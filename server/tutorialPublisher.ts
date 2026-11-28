@@ -107,8 +107,8 @@ export interface PublishReport {
   outOfQuota: boolean;
   /** Channels that reached their own day's limit: their videos wait, the others went on. */
   channelsFull: number;
-  /** The home page rows tried on all channels, and why each differed (youtube.ts `HomeCounts`). */
-  home: HomeCounts;
+  /** The home page rows put, taken away and left in place on all channels (youtube.ts `HomeCounts`). */
+  home?: HomeCounts;
   /** The first failure's code, for the job run. */
   firstError: string | null;
 }

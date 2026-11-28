@@ -269,17 +269,14 @@ interface Section { id: string; snippet: { type: string; title?: string; positio
 interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
 
 /**
- * The home page rows `setHome` tried to put or take away, each costing 50
- * units: `added` (a row with none at its place), `removed` (a row past the
- * ones wanted), and, for a row put again over one there, each way the one
- * there differed (its `type`, its `position`, its `title`, its channels or
- * playlist, `ids`). Counted before the call, so a refused one counts too. A
- * channel already laid out adds nothing; the publish job keeps the sums in
- * its run (on 2026-11-12 YouTube's day ran out by 20:17 UTC with no upload
- * that day, while the comments job could still read at 23:50).
+ * What `setHome` did to a channel's home page, summed over a publish run (its
+ * job run's `home_written`, `home_removed`, `home_renumbered`): rows put or
+ * made (50 units each), rows taken away (50 each), and rows left alone that
+ * were already in their place in the order though YouTube numbered that
+ * place differently from the code.
  */
-export interface HomeCounts { added: number; removed: number; type: number; position: number; title: number; ids: number }
-export const noHomeCounts = (): HomeCounts => ({ added: 0, removed: 0, type: 0, position: 0, title: 0, ids: 0 });
+export interface HomeCounts { written: number; removed: number; renumbered: number }
+export const noHomeCounts = (): HomeCounts => ({ written: 0, removed: 0, renumbered: 0 });
 
 /**
  * The most channels one row of the other channels holds. A channel's home page
@@ -300,10 +297,17 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * everyone's first. Only the rows that differ are put or taken away, so a
  * channel already laid out costs 2 units of the day's 10,000; each row put
  * or taken away costs 50. A playlist with no video yet has no row until it
- * has one. Rows people added by hand in Studio give way to these. `counts`,
- * when given, is told each row tried and why it differed (HomeCounts).
+ * has one. Rows people added by hand in Studio give way to these.
+ *
+ * A row counts as in place when it is at its place in YouTube's order with
+ * the same kind, channels or playlist, and title, whatever number YouTube
+ * gives that place, and whether or not YouTube's answer repeats the title.
+ * Until 2026-11-28 the number had to equal the row's index too. The evening
+ * publish runs found YouTube's day of units gone even on days with no upload
+ * (12 and 16 November): the time and units of each run fit every one of the
+ * 16 channels' 120 or so rows put again, some 6,000 units a run, two runs a day.
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, counts?: HomeCounts): Promise<'made' | 'updated'> {
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, counts: HomeCounts = noHomeCounts()): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
     .sort((a, b) => a.snippet.position - b.snippet.position);
@@ -316,27 +320,24 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
-  const differs = (row: Row, section: Section, position: number) => ({
-    type: section.snippet.type !== row.type,
-    position: section.snippet.position !== position,
-    title: row.title !== undefined && section.snippet.title !== row.title,
-    ids: JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) !== JSON.stringify(row.ids)
-  });
+  // The place is the row's index in YouTube's order; the number YouTube gives it is not compared.
+  const same = (row: Row, section: Section) =>
+    section.snippet.type === row.type && (row.title === undefined || section.snippet.title === undefined || section.snippet.title === row.title) &&
+    JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (row && section) {
-      const d = differs(row, section, position);
-      if (!d.type && !d.position && !d.title && !d.ids) continue;
-      if (counts) for (const k of ['type', 'position', 'title', 'ids'] as const) if (d[k]) counts[k] += 1;
+    if (row && section && same(row, section)) {
+      if (section.snippet.position !== position) counts.renumbered += 1;
+      continue;
     }
     if (!row) {
-      if (counts) counts.removed += 1;
+      counts.removed += 1;
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
       continue;
     }
-    if (counts && !section) counts.added += 1;
+    counts.written += 1;
     const body = {
       ...(section ? { id: section.id } : {}),
       snippet: { type: row.type, position, ...(row.title ? { title: row.title } : {}) },

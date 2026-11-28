@@ -10,10 +10,10 @@
  * `held` (comments held for review, on all channels),
  * `due`, `published`, `replaced`, `failed` and `incomplete`, `tidied` (playlist
  * places and old versions put right, tutorialPublisher.ts `tidyChannel`), `channels_full`
- * (channels at their own day's limit), `home_added`, `home_removed` and,
- * for each home page row put again, how it differed: `home_type`,
- * `home_position`, `home_title`, `home_ids` (youtube.ts `HomeCounts`, 50
- * units each), `partial` when any failed or
+ * (channels at their own day's limit), `home_written`, `home_removed` and
+ * `home_renumbered` (home page rows put, taken away, and left in place
+ * though YouTube numbered their place differently: youtube.ts `HomeCounts`),
+ * `partial` when any failed or
  * YouTube's day ran out, for the project or a channel. Each channel's banner is read from the
  * web app (API_URL) too. The log prints counts, never
  * titles or tokens.
@@ -86,7 +86,7 @@ await record({
   job: 'tutorial_publish', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && report.published === 0 ? 'error' : error !== undefined || stopping || report.failed > 0 || report.incomplete > 0 || report.brandFailed > 0 || report.outOfQuota || report.channelsFull > 0 ? 'partial' : 'ok',
   n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull,
-    home_added: report.home.added, home_removed: report.home.removed, home_type: report.home.type, home_position: report.home.position, home_title: report.home.title, home_ids: report.home.ids },
+    home_written: report.home!.written, home_removed: report.home!.removed, home_renumbered: report.home!.renumbered },
   ...(errorClass ? { errorClass } : {})
 });
 console.log(`channels: ${report.branded} brought up to date, ${report.brandFailed} failed, ${report.tidied} playlist places and old versions put right, ${report.held} comments held for review`);

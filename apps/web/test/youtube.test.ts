@@ -118,6 +118,47 @@ describe('Connect', () => {
     await setHome(f, 'at', 'es');
     expect(f.calls.filter((c) => c.method !== 'GET')).toMatchObject([{ method: 'DELETE', url: expect.stringContaining('/channelSections?id=s30') }]);
   });
+
+  it('leaves a home page alone when its rows are in order, whatever numbers YouTube gives their places and whether it repeats the titles', async () => {
+    // Each publish run (two a day) had put all of a channel's rows again when YouTube's numbers were not 0, 1, 2...: about 6,000 units a run.
+    type S = { id: string; snippet: { type: string; title?: string; position: number }; contentDetails?: { channels?: string[]; playlists?: string[] } };
+    const others = (Object.keys(CHANNELS) as (keyof typeof CHANNELS)[]).filter((l) => l !== 'es').map((l) => CHANNELS[l]);
+    const title = 'Otros canales de LangQuest';
+    const laidOut = (from: number, withTitle: boolean): S[] => [
+      { id: 's1', snippet: { type: 'multipleChannels', ...(withTitle ? { title } : {}), position: from }, contentDetails: { channels: others.slice(0, 8) } },
+      { id: 's2', snippet: { type: 'multipleChannels', ...(withTitle ? { title } : {}), position: from + 1 }, contentDetails: { channels: others.slice(8) } },
+      { id: 's3', snippet: { type: 'singlePlaylist', position: from + 2 }, contentDetails: { playlists: ['PLtodos'] } },
+      { id: 's4', snippet: { type: 'singlePlaylist', position: from + 3 }, contentDetails: { playlists: ['PLtrad'] } }
+    ];
+    const playlists = [{ id: 'PLtrad', snippet: { title: 'Traductores' } }, { id: 'PLtodos', snippet: { title: 'Todos' } }];
+    for (const [sections, renumbered] of [[laidOut(1, true), 4], [laidOut(0, false), 0], [laidOut(3, false), 4]] as const) {
+      const f = google((c) => {
+        if (c.url.includes('/channelSections?part=snippet,contentDetails&mine=true')) return Response.json({ items: sections });
+        if (c.url.includes('/playlists?part=snippet&mine=true')) return Response.json({ items: playlists });
+        if (c.url.includes('/channelSections')) return Response.json({ id: 'sNew' });
+        return undefined;
+      });
+      const counts = { written: 0, removed: 0, renumbered: 0 };
+      expect(await setHome(f, 'at', 'es', counts)).toBe('updated');
+      expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
+      expect(counts).toEqual({ written: 0, removed: 0, renumbered });
+    }
+
+    // Out of order it is still put right: the playlists' rows swapped are both put again.
+    const swapped = laidOut(1, true);
+    swapped[2]!.contentDetails = { playlists: ['PLtrad'] };
+    swapped[3]!.contentDetails = { playlists: ['PLtodos'] };
+    const f = google((c) => {
+      if (c.url.includes('/channelSections?part=snippet,contentDetails&mine=true')) return Response.json({ items: swapped });
+      if (c.url.includes('/playlists?part=snippet&mine=true')) return Response.json({ items: playlists });
+      if (c.url.includes('/channelSections')) return Response.json({ id: 'sNew' });
+      return undefined;
+    });
+    const counts = { written: 0, removed: 0, renumbered: 0 };
+    await setHome(f, 'at', 'es', counts);
+    expect(f.calls.filter((c) => c.method !== 'GET').map((c) => [c.method, (c.body as { id: string }).id])).toEqual([['PUT', 's3'], ['PUT', 's4']]);
+    expect(counts).toEqual({ written: 2, removed: 0, renumbered: 2 });
+  });
 });
 
 describe('Publish', () => {
