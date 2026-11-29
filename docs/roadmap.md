@@ -92,5 +92,18 @@ Migration `20261127233000_ops_roadmap.sql`.
 - **An item opens** the editor: the part (or Done, or Hidden), title, text,
   picture, Linear issue, and Save; then what people wrote, newest first,
   with their emails.
+- **A JSON file of items**, dropped anywhere on the page or chosen in the
+  box above Items, adds many items at once, one Save each. A title the
+  board has already (any case) is skipped, so the same file dropped twice
+  adds nothing. The page says how many it added, skipped and could not add,
+  and why. The file is a list, or `{ "items": [...] }`; each item:
+
+  ```json
+  { "state": "progress", "title": "Written translation", "body": "What it is, in a few lines.", "issue": "LAN-49" }
+  ```
+
+  `state` is `progress`, `planned`, `considering`, `done` or `hidden`, or
+  the part's name (`In progress`, `Under consideration`); `body` (or
+  `text`) and `issue` may be left out. A picture is added in the editor.
 - Each tap is recorded in `ops.actions` (`roadmap_item`,
   `roadmap_suggestion`).
