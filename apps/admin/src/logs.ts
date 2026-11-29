@@ -2,7 +2,7 @@ import { list } from './env';
 import { whoReads, type ReadDeps, type ReadLogin } from './read';
 import { httpErrorsSql, pgErrorsSql } from './sources/supabase';
 import { API_READERS, API_SOURCES, type ApiSource, type ApisEnv } from './logsApis';
-import { getJson, ISO, LOGS_MAX_MINUTES, need, num, providerStatus, redact, Refused, str, tail, type LogAnswer } from './logsShared';
+import { getJson, ISO, LOGS_MAX_MINUTES, need, num, redact, Refused, str, tail, type LogAnswer } from './logsShared';
 
 export { LOGS_MAX_LINE, LOGS_MAX_LINES, LOGS_MAX_MINUTES, head, maskPersonal, redact, tail, type LogAnswer } from './logsShared';
 
@@ -250,7 +250,7 @@ async function githubJobLog(d: LogsDeps, body: Record<string, unknown>): Promise
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'langquest-next-admin', ...(d.env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${d.env.ADMIN_GITHUB_TOKEN}` } : {}) },
     signal: AbortSignal.timeout(20_000)
   });
-  if (!res.ok) throw new Refused(`GitHub job log: HTTP ${res.status}${res.status === 401 || res.status === 403 ? ' (needs ADMIN_GITHUB_TOKEN with Actions read)' : ''}`, providerStatus(res.status));
+  if (!res.ok) throw new Refused(`GitHub job log: HTTP ${res.status}${res.status === 401 || res.status === 403 ? ' (needs ADMIN_GITHUB_TOKEN with Actions read)' : ''}`, 502);
   return tail((await res.text()).split('\n'));
 }
 
@@ -280,14 +280,15 @@ export async function handleLogs(request: Request, deps: LogsDeps): Promise<Resp
   if (!reader_) return json({ error: 'Name a source', sources: LOG_SOURCES }, 400);
 
   const started = deps.now();
-  const logLine = (outcome: string, lines: number) => deps.log(JSON.stringify({ logs: source, read: reader.login, who: reader.who, outcome, lines, ms: deps.now() - started }));
+  // `status` on a failed read: what the gate answered, so a 5xx counted on the ops path can be told from the asker's own mistake.
+  const logLine = (outcome: string, lines: number, status?: number) => deps.log(JSON.stringify({ logs: source, read: reader.login, who: reader.who, outcome, lines, ms: deps.now() - started, ...(status ? { status } : {}) }));
   try {
     const answer = await reader_(deps, body, reader.login);
     logLine('ok', answer.lines.length);
     return json({ login: reader.login, source, ...answer, ms: deps.now() - started });
   } catch (e) {
-    logLine('error', 0);
-    if (e instanceof Refused) return json({ error: e.message }, e.status);
-    return json({ error: `${source}: ${e instanceof Error ? e.message : String(e)}` }, 502);
+    const status = e instanceof Refused ? e.status : 502;
+    logLine('error', 0, status);
+    return json({ error: e instanceof Refused ? e.message : `${source}: ${e instanceof Error ? e.message : String(e)}` }, status);
   }
 }

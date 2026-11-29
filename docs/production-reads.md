@@ -24,7 +24,7 @@ Migration `20261121194800_claude_readers.sql` makes them;
 | Who | cloud threads, a laptop | the agent teams (`user-issues.yml` and `card-questions.yml` on main) |
 | Reads | `public`, `diag`, `ops`, `v2_import`, the report functions | the same tables; what people typed through the views of `masked` |
 | Never | sign-in codes, password resets, push tokens, webhook secrets, API and invite token hashes, discovery keys, emails; `auth`, `storage`, `vault` | the above, and personal data: `profiles.display_name` and `avatar_blob`, `diag.feedback`'s name, screenshot, voice and picture; the report functions |
-| Typed text | whole | `masked.events` (payloads), `masked.feedback`, `masked.join_requests`, `masked.content_reports`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
+| Typed text | whole | `masked.events` (payloads), `masked.feedback`, `masked.join_requests`, `masked.content_reports`, `masked.roadmap_notes`: emails, phone numbers and IP addresses taken out (`masked.personal`) |
 | Statistics | `masked.slow_statements` (every login's statements, from `pg_stat_statements`) and `masked.connections` (what each connection runs and waits on, and which it is blocked by): no IP address, emails and numbers masked in the text | the same |
 | Writes | nothing: no grant to insert, update, delete or truncate anywhere | nothing |
 
@@ -163,15 +163,13 @@ npm run prod:read -- --logs github-job-log job=<job id>
 | `github-job-log` | a GitHub Actions job's log in this repository | `ADMIN_GITHUB_TOKEN` (Actions Read) | whole | whole: the repository is public |
 
 An answer holds the newest 2,000 lines at most. Each read is a line in the
-Worker's log, as a statement is. The rate limit is the read gate's, counted
+Worker's log, as a statement is; a failed one also has the status the gate
+answered. When a provider API refuses a read because the read is wrong (a
+404 for a run that is not there, a 422 for a bad query), the gate answers
+the provider's status; its own trouble with a provider (its key refused, a
+rate limit, the provider down) is a 502, which the ops path counts as a
+server error. The rate limit is the read gate's, counted
 apart. Log lines are production data too: "Where answers go" below holds.
-
-When a provider refuses a read because the read was wrong (a path or an id
-that is not there, a parameter it does not take: HTTP 400, 404, 422), the
-gate answers 400 with the provider's message. Only a refused key (401, 403),
-a rate limit, a timeout or the provider's own failure is 502. The app Worker
-counts each 5xx on the ops paths as the dashboard failing, so a mistyped
-read must not be one.
 
 Every key the Worker reads logs and APIs with is read-only. Workers Logs take a token
 of their own with the Workers role Metadata Read-Only, so the dashboard's

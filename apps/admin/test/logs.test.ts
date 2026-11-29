@@ -26,6 +26,7 @@ async function deps(answer: (url: string, init?: RequestInit) => unknown, over: 
       const url = String(input);
       calls.push({ url, init });
       const body = answer(url, init);
+      if (body instanceof Response) return body;
       return typeof body === 'string' ? new Response(body) : Response.json(body);
     }) as typeof fetch,
     tokenSha256: await sha256(TOKEN),
@@ -56,22 +57,6 @@ describe('who reads logs', () => {
       const res = await handleLogs(post({ source }, TOKEN), d);
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({ sources: expect.objectContaining({ 'worker-build-log': expect.any(String) }) });
-    }
-  });
-
-  it('answers a provider\'s "not found" as the reader\'s mistake (4xx), and a refused key or a provider failure as 502', async () => {
-    // The app Worker counts each 5xx on the ops paths as the dashboard failing (requestTally.ts).
-    const status = async (source: string, extra: Record<string, unknown>, provider: number) => {
-      const d = await deps(() => ({}));
-      d.fetcher = (async () => new Response('{"message":"x"}', { status: provider, headers: { 'content-type': 'application/json' } })) as typeof fetch;
-      return (await handleLogs(post({ source, ...extra }, TOKEN), d)).status;
-    };
-    for (const [source, extra] of [['github-api', { path: 'actions/runs/1/nope' }], ['github-job-log', { job: '123' }]] as const) {
-      expect(await status(source, extra, 404)).toBe(400);
-      expect(await status(source, extra, 422)).toBe(400);
-      expect(await status(source, extra, 403)).toBe(502);
-      expect(await status(source, extra, 429)).toBe(502);
-      expect(await status(source, extra, 500)).toBe(502);
     }
   });
 
@@ -177,6 +162,24 @@ describe('EAS and GitHub', () => {
     const answer = await (await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d)).json();
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
+  });
+
+  it('answers a read of what GitHub does not have with GitHub\'s 4xx, and only the gate\'s own trouble with a 502', async () => {
+    const answers: Record<string, number> = { 'actions/runs/1/jobs': 404, 'search?q=': 422, 'actions/runs/2/jobs': 401, 'actions/runs/3/jobs': 429, 'actions/runs/4/jobs': 503 };
+    const d = await deps((url) => {
+      const status = answers[url.replace('https://api.github.com/repos/o/r/', '')];
+      return status ? new Response('{"message":"x"}', { status, headers: { 'content-type': 'application/json' } }) : { ok: 1 };
+    });
+    const statusOf = async (path: string) => (await handleLogs(post({ source: 'github-api', path }, AGENT_JWT), d)).status;
+    expect(await statusOf('actions/runs/1/jobs')).toBe(404);
+    expect(await statusOf('search?q=')).toBe(422);
+    expect(await statusOf('actions/runs/2/jobs')).toBe(502);
+    expect(await statusOf('actions/runs/3/jobs')).toBe(502);
+    expect(await statusOf('actions/runs/4/jobs')).toBe(502);
+    expect(await statusOf('actions/runs?per_page=1')).toBe(200);
+    const refused = await (await handleLogs(post({ source: 'github-api', path: 'actions/runs/1/jobs' }, AGENT_JWT), d)).json();
+    expect(refused.error).toContain('HTTP 404');
+    expect(JSON.parse(d.logs.at(-1)!)).toMatchObject({ logs: 'github-api', outcome: 'error', status: 404 });
   });
 });
 

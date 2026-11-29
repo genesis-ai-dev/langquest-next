@@ -15,6 +15,18 @@ export class Refused extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
 
+/**
+ * What the gate answers when a provider refuses a read. A 4xx that says the
+ * read itself is wrong (404: no such run or path; 422: a bad query) is the
+ * asker's mistake, and goes back with the provider's status. The gate's own
+ * trouble with a provider (its key refused, 401 or 403; a rate limit, 429;
+ * the provider down, 5xx) is a 502. Until 2026-11-29 every refusal was a
+ * 502, so an agent that asked GitHub for a path that is not there counted
+ * as a server error of the ops dashboard (`worker:ops:5xx`).
+ */
+export const providerStatus = (status: number): number =>
+  status >= 400 && status < 500 && ![401, 403, 407, 429].includes(status) ? status : 502;
+
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){2,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\w:])/gi;
@@ -75,25 +87,12 @@ export const need = (token: string | undefined, name: string, what: string): str
 };
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
-/**
- * The gate's status when a provider refuses a read. A 4xx that says the
- * reader's own request was wrong (a path or an id that is not there, a
- * parameter the provider does not take) is the reader's mistake: 400, like
- * the gate's own refusals. A refused key (401, 403), a rate limit, a timeout
- * or the provider's own failure is 502. Until 2026-11-26 every refusal was
- * 502, and the app Worker counts each 5xx on the ops paths as the dashboard
- * failing (requestTally.ts): an agent's mistyped GitHub path became a user
- * issue about the dashboard.
- */
-export const providerStatus = (status: number): 400 | 502 =>
-  status >= 400 && status < 500 && ![401, 403, 407, 408, 429].includes(status) ? 400 : 502;
-
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const res = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the token is refused or lacks a permission)' : '';
     const detail = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, providerStatus(res.status));
+    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, 502);
   }
   return (await res.json()) as T;
 }
