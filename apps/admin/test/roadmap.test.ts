@@ -5,12 +5,14 @@ import { roadmapAlerts, type Roadmap } from '../src/sources/roadmap';
 
 /** The Roadmap page (docs/roadmap.md): the items with how important people said they are, and the suggestions to answer. */
 type Row = Record<string, unknown>;
-const logic = new Function(`${ROADMAP_LOGIC}; return { rmOrder, rmBarParts, rmItemAction, rmTotal, rmWrote };`)() as {
+const logic = new Function(`${ROADMAP_LOGIC}; return { rmOrder, rmBarParts, rmItemAction, rmTotal, rmWrote, rmFileItems, rmFileSummary };`)() as {
   rmOrder: (items: Row[]) => Row[];
   rmBarParts: (counts: number[]) => { k: number; x: number; w: number }[];
   rmItemAction: (id: string, state: string, title: string, body: string, issue: string, picture?: string | null) => Row;
   rmTotal: (i: Row) => number;
   rmWrote: (i: Row) => number;
+  rmFileItems: (text: string, existing: Row[]) => { add: Row[]; skipped: string[]; errors: string[] };
+  rmFileSummary: (added: number, skipped: string[], errors: string[]) => string;
 };
 
 /** The drawing code with the page's helpers as plain stand-ins. */
@@ -97,5 +99,53 @@ describe('the Roadmap page', () => {
     const html = await page({ supabaseUrl: 'https://x.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain('RENDER.roadmap');
     expect(html).toContain('.rmboard');
+  });
+
+  it('reads a dropped file of items as new items, with the parts named either way', () => {
+    const file = JSON.stringify([
+      { kind: 'roadmap-item', id: null, state: 'progress', issue: 'lan-239', title: ' Map folders ', body: 'Add folders.' },
+      { state: 'Under consideration', title: 'USB backup', text: 'Copy to a drive.' },
+      { state: 'done', title: 'Clearer recordings' }
+    ]);
+    const { add, skipped, errors } = logic.rmFileItems(file, []);
+    expect(errors).toEqual([]);
+    expect(skipped).toEqual([]);
+    expect(add).toEqual([
+      { kind: 'roadmap-item', id: null, state: 'progress', title: 'Map folders', body: 'Add folders.', issue: 'LAN-239' },
+      { kind: 'roadmap-item', id: null, state: 'considering', title: 'USB backup', body: 'Copy to a drive.', issue: null },
+      { kind: 'roadmap-item', id: null, state: 'done', title: 'Clearer recordings', body: '', issue: null }
+    ]);
+  });
+
+  it('skips a title the board has already, and the same title twice in one file', () => {
+    const file = JSON.stringify({ items: [{ state: 'planned', title: 'Written translation' }, { state: 'planned', title: 'Lock the app' }, { state: 'done', title: 'lock the app' }] });
+    const { add, skipped } = logic.rmFileItems(file, [{ title: 'Written Translation' }]);
+    expect(add.map((a) => a.title)).toEqual(['Lock the app']);
+    expect(skipped).toEqual(['Written translation', 'lock the app']);
+  });
+
+  it('says which items it cannot add, and adds the rest', () => {
+    const file = JSON.stringify([{ state: 'planned' }, { state: 'soon', title: 'A' }, { state: 'planned', title: 'B', issue: 'nope' }, { state: 'planned', title: 'x'.repeat(121) }, { state: 'planned', title: 'C', body: 'y'.repeat(2001) }, 7, { state: 'planned', title: 'Good' }]);
+    const { add, errors } = logic.rmFileItems(file, []);
+    expect(add.map((a) => a.title)).toEqual(['Good']);
+    expect(errors).toHaveLength(6);
+    expect(errors[0]).toBe('Item 1 has no title.');
+    expect(errors[1]).toContain('no part we know');
+  });
+
+  it('refuses a file that is not JSON or holds no list', () => {
+    expect(logic.rmFileItems('{nope', []).errors).toEqual(['The file is not JSON.']);
+    expect(logic.rmFileItems('{"a":1}', []).errors).toEqual(['The file has no list of items.']);
+  });
+
+  it('sums up what a file did', () => {
+    expect(logic.rmFileSummary(1, [], [])).toBe('Added 1 item.');
+    expect(logic.rmFileSummary(3, ['A'], ['Item 2 has no title.'])).toBe('Added 3 items. Skipped 1 the board has already: A. Not added: Item 2 has no title.');
+  });
+
+  it('draws the drop box for a file of items', () => {
+    const html = draw.html(data());
+    expect(html).toContain('id="rm-drop"');
+    expect(html).toContain('accept=".json,application/json"');
   });
 });
