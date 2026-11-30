@@ -287,6 +287,8 @@ export type RoomReport =
   | { t: 'session'; tag: string | null; role: 'i' | 'r' }
   | { t: 'ended'; tag: string | null; report: SessionReportLike }
   | { t: 'level' }
+  /** The radios started or stopped finding (`NearbyRoom`'s `radios`), kept in radiosNow.ts. */
+  | { t: 'radios'; on: boolean }
   | { t: 'stopped'; why: RoomStop };
 
 // ---- the run ------------------------------------------------------------------------------
@@ -482,6 +484,9 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
     }
     case 'level':
       return { ...s, level: true };
+    case 'radios':
+      // Whichever room holds the radios says this; the header reads it from radiosNow.ts, not from one run.
+      return s;
     case 'stopped':
       return halted(s, e.why === 'asked' || e.why === 'rest' ? null : e.why, worn);
   }
@@ -566,7 +571,7 @@ export interface NearbyView {
   clockOff: boolean;
   newerAppNeeded: boolean;
   findError: string | null;
-  /** "Hold teammates' recordings", as pressed or by default. */
+  /** Whether this phone holds teammates' recordings: unless it wears a cover (`holdsTeammates`), with no row to change it. */
   hold: boolean;
   /**
    * The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): off, the
@@ -604,7 +609,6 @@ export interface NearbyActions {
   askPermissions(): Promise<void>;
   /** The phone will not prompt again: the app's settings. */
   openSettings(): Promise<void>;
-  setHold(hold: boolean): Promise<void>;
   /** The Share nearby switch, pressed. */
   setSwitch(on: boolean): Promise<void>;
 }
