@@ -360,7 +360,9 @@
     "join_offline": "Rejoindre sans Internet",
     "get_install_file": "Télécharger le fichier d’installation",
     "give_app": "Donner l’application",
-    "key_word_fields": "Champs des mots clés"
+    "key_word_fields": "Champs des mots clés",
+    "shared_key_words": "Mots clés partagés",
+    "shared_key_word": "Mot clé partagé"
   },
   "native": {
     "microphone": "LangQuest enregistre votre voix pour traduire des passages.",
@@ -8567,6 +8569,7 @@
       "status": "Statut",
       "otherForms": "Autres formes",
       "notes": "Notes sur ce mot",
+      "linkNotes": "Notes sur les liens",
       "history": "Historique"
     },
     "status": {
@@ -8655,6 +8658,86 @@
       "hidden": "{{name}} est masqué.",
       "added": "{{name}} est ajouté.",
       "saved": "{{name}} est enregistré."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Mots en {{languages}}",
+      "none": "Aucun pour l’instant",
+      "help": "Ouvre les mots clés que l’organisation partage, par exemple une liste en anglais et des mots en népalais. Chaque langue lie ses propres mots à eux."
+    },
+    "list": {
+      "sub": "Toutes les langues",
+      "search": "Trouver un mot partagé",
+      "new": "Nouveau mot partagé",
+      "newHelp": "Ajoute un mot clé que chaque langue de l’organisation peut lier.",
+      "empty": "Aucun mot clé partagé",
+      "emptySub": "Ajoutez les mots avec lesquels l’organisation travaille, par exemple une liste en anglais. Chaque langue lie ensuite ses propres mots à eux.",
+      "emptySubView": "Une personne qui ajoute des mots clés pour toute l’organisation les ajoute.",
+      "openHelp": "Ouvre ce mot : son sens, ses liens et les notes sur eux."
+    },
+    "edit": {
+      "title": "Changer {{word}}",
+      "newSub": "Toutes les langues peuvent le lier",
+      "language": "Langue",
+      "languageHelp": "Met le nouveau mot en {{language}}.",
+      "more": "Plus de langues",
+      "moreHelp": "Montre plus de langues à choisir.",
+      "word": "Mot",
+      "wordHelp": "Tapez le mot comme la liste l’écrit.",
+      "meaning": "Ce qu’il veut dire",
+      "meaningHelp": "Tapez ce que le mot veut dire, pour que chaque équipe lie le bon mot.",
+      "saveHelp": "Enregistre le mot. Chaque langue peut le lier tout de suite.",
+      "putAway": "Retirer de la liste",
+      "putAwayHelp": "Retire ce mot de la liste. Ses liens restent dans l’historique."
+    },
+    "word": {
+      "gone": "Ce mot partagé n’est pas ici.",
+      "noMeaning": "Aucun sens écrit",
+      "editHelp": "Ouvre ce mot pour le changer ou changer son sens.",
+      "links": "Liens",
+      "noLinks": "Aucun lien avec des mots d’autres langues.",
+      "noLinksOwn": "Aucun lien avec des mots partagés.",
+      "linkShared": "Lier à un mot partagé",
+      "linkSharedHelp": "Lie ce mot à un mot partagé d’une autre langue.",
+      "linkOwnWordHelp": "Lie ce mot à un mot que l’organisation partage, par exemple un mot népalais.",
+      "inLanguage": "Mots en {{language}}",
+      "noneInLanguage": "Aucun mot en {{language}} n’est lié à ce mot.",
+      "linkOwn": "Lier un mot en {{language}}",
+      "linkOwnHelp": "Lie un des mots clés en {{language}} à ce mot.",
+      "openLinkHelp": "Ouvre ce lien : ses notes, et Retirer le lien.",
+      "suggested": "Suggéré",
+      "through": "par {{words}}",
+      "accept": "Lier",
+      "acceptHelp": "Fait le lien avec {{word}}."
+    },
+    "pick": {
+      "title": "Lier {{word}} à",
+      "sub": "Mots dans d’autres langues",
+      "help": "Lie à {{word}}.",
+      "none": "Aucun mot à lier."
+    },
+    "link": {
+      "title": "{{a}} et {{b}}",
+      "open": "Ouvrir {{word}}",
+      "openHelp": "Ouvre le mot partagé : son sens et ses autres liens.",
+      "noNotes": "Aucune note sur ce lien.",
+      "sayNote": "Dites une note",
+      "orType": "Ou tapez une note",
+      "type": "Tapez une note",
+      "play": "Écouter la note",
+      "addNote": "Ajouter la note",
+      "addNoteHelp": "Enregistre la note sur ce lien.",
+      "remove": "Retirer le lien",
+      "removeHelp": "Retire le lien entre les deux mots. Ses notes restent dans l’historique."
+    },
+    "toast": {
+      "added": "{{word}} est ajouté.",
+      "saved": "{{word}} est enregistré.",
+      "putAway": "{{word}} est retiré de la liste.",
+      "linked": "{{a}} et {{b}} sont liés.",
+      "unlinked": "Le lien est retiré.",
+      "noted": "La note est enregistrée."
     }
   }
 }
