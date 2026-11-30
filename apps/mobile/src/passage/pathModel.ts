@@ -212,7 +212,12 @@ export function teamSteps(input: PathInput): TeamStep[] {
       if (!makes || !checker || row.state === 'setAside' || row.state === 'movedPast') return [row];
       const checkName = kindName(kinds, checker.c.kindId);
       const made = row.state === 'done';
-      const checked = kindCleared(checker.c, checker.st);
+      // The checking kind (the consultant check) is a check of the version on its own too, so its approval checks
+      // the back translation only when it came after the back translation was made (LAN-352): a check given before
+      // there was one, or before a newer one, never heard it.
+      const madeHlc = p.steps.find((st) => st.step.id === row.stepId)?.kinds.find((c) => c.kindId === row.kindId)?.review?.hlc;
+      const checkHlc = checker.c.review?.hlc;
+      const checked = made && kindCleared(checker.c, checker.st) && (!madeHlc || (!!checkHlc && checkHlc > madeHlc));
       const check: TeamStep = {
         stepId: checker.st.step.id, kindId: checker.c.kindId, together: false, part: 'check',
         name: t('passage.path.checkIt', { what: kindName(kinds, row.kindId) }),
