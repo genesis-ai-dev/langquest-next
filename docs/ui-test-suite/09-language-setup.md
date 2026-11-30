@@ -2051,6 +2051,42 @@ Expected:
 - On "heaven {run}", the field's row says "Not set"; after "Noun", toast "Part of
   speech {run} is saved." and the row says "Noun". Everything is sent.
 
+### SETUP-082 Shared key words: add two, link them, link a word of Alpha's, note on the link
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The organization's shared key words, and a language's links to them
+(docs/decisions/2026-11-30-shared-key-words.md).
+
+Preconditions (in addition to the global ones):
+- TRANS adds the key word "ruach {run}" to Alpha.
+- Resets: adds two shared words to the organization, links them, and links
+  "ruach {run}" to both.
+
+Steps:
+1. Org home → Setup → Reference material → "Shared key words".
+2. "New shared word". Keep "English". Type "spirit {run}" and the meaning
+   "The Spirit of God". Tap "Save".
+3. "New shared word". Tap "More languages", then "Nepali". Type
+   "आत्मा {run}". Tap "Save".
+4. Tap "आत्मा {run}". Tap "Link to a shared word". Tap "spirit {run}".
+5. Alpha's Reference material → Alpha's own words ("… with a Alpha word") →
+   "ruach {run}". Tap "Link to a shared word". Tap "आत्मा {run}".
+6. On the suggested "spirit {run}", tap "Link".
+7. Tap the link to "आत्मा {run}". Type the note "Closer to breath {run}". Tap
+   "Add note".
+
+Expected:
+- Toasts "spirit {run} is added." and "आत्मा {run} is added."; the list has an
+  English and a Nepali section.
+- Toast "आत्मा {run} and spirit {run} are linked."; "spirit {run}" shows under
+  Links.
+- On "ruach {run}": toast "ruach {run} and आत्मा {run} are linked.", and
+  "spirit {run}" shows as "Suggested", "through आत्मा {run}" (a chain never
+  makes a link).
+- After "Link": toast "ruach {run} and spirit {run} are linked."
+- The note shows on the link with toast "The note is saved.". Everything is
+  sent, and nothing is refused.
+
 ---
 
 ## The guide editor

@@ -59,7 +59,9 @@ export const SCREEN_IDS = [
   // App only: getting and checking the install file a new phone needs, online before a trip (docs/nearby-sync-plan.md 14.4)
   'get_install_file', 'give_app',
   // App only: the fields a key word holds, chosen at the organization and in a language (docs/decisions/2026-11-30-key-word-fields.md)
-  'key_word_fields'
+  'key_word_fields',
+  // App only: the organization's shared key words, which each language links its own words to (docs/decisions/2026-11-30-shared-key-words.md)
+  'shared_key_words', 'shared_key_word'
 ] as const;
 
 export type ScreenId = (typeof SCREEN_IDS)[number];
@@ -489,7 +491,16 @@ export const EDGES: Edge[] = [
   e('reference_home', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields
   e('key_word_fields', 'reference_home', 'back'), // tap Back
   e('get_ready', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields, beside the team's key words
-  e('key_word_fields', 'get_ready', 'back') // tap Back
+  e('key_word_fields', 'get_ready', 'back'), // tap Back
+  // App only: Shared key words, from Reference material and a language's key words, and a word's links (docs/decisions/2026-11-30-shared-key-words.md)
+  e('reference_home', 'shared_key_words'), // tap Shared key words
+  e('shared_key_words', 'reference_home', 'back'), // tap Back
+  e('get_ready', 'shared_key_words'), // tap Shared key words, beside the team's key words
+  e('shared_key_words', 'get_ready', 'back'), // tap Back
+  e('shared_key_words', 'shared_key_word'), // tap a shared word
+  e('shared_key_word', 'shared_key_words', 'back'), // tap Back
+  e('key_term_detail', 'shared_key_word'), // a link's sheet: tap Open
+  e('shared_key_word', 'key_term_detail', 'back') // tap Back
 ];
 
 /**
