@@ -2,8 +2,8 @@
 // what a switch writes at the organization and in a language, where a field
 // may be changed, and how a word's values and changes read.
 import { describe, expect, it } from 'vitest';
-import { keyTermFieldsFor, keyTermFieldValues, type KeyTermField, type KeyTermFieldChange } from '@langquest-next/core';
-import { changeLine, choicesReady, definitionOf, differsFromOrg, editableAt, fieldName, fieldValueLine, isValueField, shownWrite } from '../src/keyTerms/fieldsModel';
+import { keyTermDefinition, keyTermFieldsFor, keyTermFieldValues, type KeyTermField, type KeyTermFieldChange } from '@langquest-next/core';
+import { changeLine, choicesReady, differsFromOrg, editableAt, fieldName, fieldValueLine, isValueField, shownWrite } from '../src/keyTerms/fieldsModel';
 
 const field = (over: Partial<KeyTermField>): KeyTermField => ({
   fieldId: 'f-x', name: 'X', kind: 'text', options: [], source: 'organization', shown: true, shownBy: 'default', orgShown: true, ...over
@@ -69,7 +69,7 @@ describe('key-word fields on screen', () => {
 
   it('a definition set on the word wins over the meaning written when it was made', () => {
     const empty = keyTermFieldValues({});
-    expect(definitionOf({ gloss: 'Body', fields: empty })).toBe('Body');
-    expect(definitionOf({ gloss: 'Body', fields: keyTermFieldValues({ e: change({ fieldId: 'definition', value: 'Human nature' }) }) })).toBe('Human nature');
+    expect(keyTermDefinition({ gloss: 'Body', fields: empty })).toBe('Body');
+    expect(keyTermDefinition({ gloss: 'Body', fields: keyTermFieldValues({ e: change({ fieldId: 'definition', value: 'Human nature' }) }) })).toBe('Human nature');
   });
 });

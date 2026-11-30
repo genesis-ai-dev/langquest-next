@@ -2,7 +2,7 @@
 // a field's name and icon, what a word holds in it, and what a switch on
 // the Key word fields page writes at the organization or in a language.
 // What the fields are, and their values, is core's (keyTermFields.ts).
-import { keyTermFieldsFor, type KeyTermField, type KeyTermFieldChange, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type KeyTermFieldValues, type KeyTermView, type LanguageState, type OrgState } from '@langquest-next/core';
+import { keyTermFieldsFor, type KeyTermField, type KeyTermFieldChange, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type KeyTermFieldValues, type LanguageState, type OrgState } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { IconName } from '../ui/kit';
 
@@ -14,11 +14,6 @@ export const isValueField = (f: KeyTermField): boolean => f.source !== 'builtIn'
 /** Every field of the open language's key words (or the organization's, with no language), in the order a word shows them. */
 export function fieldsAt(org: OrgState | null | undefined, language: LanguageState | null | undefined, languageView: boolean): KeyTermField[] {
   return keyTermFieldsFor(org?.keyTermFields, languageView ? (language?.keyTermFields ?? { defs: {}, shown: {} }) : null);
-}
-
-/** Whether a language's words show a field (every field shows until someone hides it). */
-export function shows(fields: readonly KeyTermField[], fieldId: string): boolean {
-  return fields.find((f) => f.fieldId === fieldId)?.shown ?? true;
 }
 
 export function fieldName(f: Pick<KeyTermField, 'fieldId' | 'name' | 'source'>): string {
@@ -99,11 +94,6 @@ export function changeLine(f: KeyTermField | undefined, c: KeyTermFieldChange, t
 /** The badge tone of a word's status: the word to use green, one not to use red. */
 export function statusTone(value: string | undefined): 'green' | 'red' | 'default' {
   return value === 'preferred' ? 'green' : value === 'doNotUse' ? 'red' : 'default';
-}
-
-/** A word's definition: what someone set in the field, else the meaning written when the word was made. */
-export function definitionOf(term: Pick<KeyTermView, 'gloss' | 'fields'>): string {
-  return term.fields.values['definition']?.value ?? term.gloss;
 }
 
 /**

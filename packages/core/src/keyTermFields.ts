@@ -285,3 +285,8 @@ export function keyTermFieldValues(changes: Record<string, KeyTermFieldChange> |
   }
   return { values, items, history: all.reverse() };
 }
+
+/** A word's definition: what someone set in the Definition field, else the meaning written when the word was made. */
+export function keyTermDefinition(term: { gloss: string; fields: KeyTermFieldValues }): string {
+  return term.fields.values['definition']?.value ?? term.gloss;
+}

@@ -18,7 +18,7 @@
 // Pure reading lives in config/model.ts and the feature models (roles/, flows/,
 // keyTerms/, reference/materialModel.ts); the screens here lay it out.
 import {
-  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermsFor, keyTermView, languageName,
+  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermDefinition, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, keyTermView, languageName,
   followerItemId, materialView, privilegesFor, recommendedFor,
   unitTitle,
   type EventSpec, type FlowDoc, type FlowStep, type KeyTermField, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
@@ -72,8 +72,7 @@ import { ownTermId, ownWordOf, shortName, wordOfTermId, type KeyWordList } from 
 import { useWordPage, type WordPage } from '../keyTerms/useWordPage';
 import { useTermPassages } from '../keyTerms/useTermPassages';
 import { WordNotesSection, WordPassagesSection } from '../keyTerms/WordPageSections';
-import { FieldEditor, FieldHistory, WordFields } from '../keyTerms/WordFields';
-import { definitionOf, fieldsAt, shows } from '../keyTerms/fieldsModel';
+import { FieldEditor, FieldHistory, KeyWordFieldsPage, WordFields } from '../keyTerms/lazyFields';
 import { plainMeaning, type KeyWordFilter } from '../keyTerms/searchModel';
 import { othersSay, bibleMissing } from '../helps/helpsModel';
 import { bookOf } from '../recording/model';
@@ -928,7 +927,7 @@ export function ReferenceHome(ctx: Ctx) {
   // What translators are offered at this level (screens/reference.tsx).
   const offered = useMemo(() => recommendedFor(ctx.org.state?.recommendations, languageView ? state : null), [ctx.org.state, state, languageView]);
   const [adding, setAdding] = useState(false);
-  const wordFields = useMemo(() => fieldsAt(ctx.org.state, state, languageView), [ctx.org.state, state, languageView]);
+  const wordFields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, languageView ? state?.keyTermFields : null), [ctx.org.state, state, languageView]);
   if (!state || !view) return <Screen header={<Header title={t('config.reference.title')} onBack={ctx.back} />}><EmptyState title={t('common.loading')} /></Screen>;
 
   const own = languageView && language ? language : null;
@@ -1720,7 +1719,7 @@ export function KeyTermDetail(ctx: Ctx) {
   // Every passage it is in, and the notes and reviews about it (decision 172).
   const page = useWordPage(ctx, { term, from: fromList, uses: usedIn });
   // The fields its language shows (docs/decisions/2026-11-30-key-word-fields.md), and the one being set.
-  const fields = useMemo(() => fieldsAt(ctx.org.state, state, true), [ctx.org.state, state]);
+  const fields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, state?.keyTermFields), [ctx.org.state, state]);
   const allTerms = useMemo(() => (state ? keyTermsFor(state) : []), [state]);
   const [editing, setEditing] = useState<KeyTermField | null>(null);
   const openPassage = (p: { unitId: string; takeId: string | null }) => (p.takeId
@@ -1780,8 +1779,8 @@ export function KeyTermDetail(ctx: Ctx) {
   const scopeTitles = term.unitScope.map((u) => unitTitle(state, u));
   const voice = [...term.adjustments].reverse().find((a) => a.blobHash)?.blobHash;
   const definition = fields.find((f) => f.fieldId === 'definition');
-  const meaning = definition?.shown ? definitionOf(term) : '';
-  const history = shows(fields, 'history');
+  const meaning = definition?.shown ? keyTermDefinition(term) : '';
+  const history = keyTermFieldShown(fields, 'history');
   return (
     <Screen header={<Header title={term.term} sub={isFiaTerm(term) ? t('config.keyTerm.fiaSub', { language }) : t('config.keyTerm.sub', { language })} onBack={ctx.back} />}>
       <Card style={{ backgroundColor: C.light }} onPress={canEdit && definition?.shown ? () => setEditing(definition) : undefined}
@@ -1838,14 +1837,14 @@ export function KeyTermDetail(ctx: Ctx) {
 
       <WordFields ctx={ctx} term={term} fields={fields} terms={allTerms} {...(canEdit ? { onEdit: setEditing } : {})} />
 
-      {shows(fields, 'recording') && (canEdit || term.audioRenderings.length) ? (
+      {keyTermFieldShown(fields, 'recording') && (canEdit || term.audioRenderings.length) ? (
         <TermExamples ctx={ctx} language={language} term={term} canRecord={canEdit} busy={busy}
           onRecorded={(hash, durationMs, wayId) => void saveExample(hash, durationMs, wayId)}
           versionOf={(takeId) => versionOf(takeId)} onOpen={openVersion} />
       ) : null}
 
       <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} onOpen={openPassage} />
-      {shows(fields, 'notes') ? (
+      {keyTermFieldShown(fields, 'notes') ? (
         <WordNotesSection ctx={ctx} notes={page.notes}
           onOpen={(w) => openPassage({ unitId: w.unitId, takeId: w.note.onTakeId ?? null })} />
       ) : null}
@@ -1949,4 +1948,13 @@ const styles = StyleSheet.create({
   tieIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }
 });
 
-export const contracts = contractsFor('roles_home', 'role_editor', 'reference_home', 'material_editor', 'key_terms', 'key_term_detail', 'flows_home', 'flow_editor');
+/**
+ * Key word fields (App only; no demo screen; docs/decisions/2026-11-30-key-word-fields.md): which fields a key word
+ * holds, for every language from the organization's Reference material or for one from a language's. The screen
+ * loads when opened (keyTerms/FieldParts.tsx), with the fields on a word's page.
+ */
+export function KeyWordFields(ctx: Ctx) {
+  return <KeyWordFieldsPage ctx={ctx} />;
+}
+
+export const contracts = contractsFor('roles_home', 'role_editor', 'reference_home', 'material_editor', 'key_terms', 'key_term_detail', 'key_word_fields', 'flows_home', 'flow_editor');
