@@ -360,12 +360,14 @@ export function inFilter(b: BookSummary, filter: MapFilter): boolean {
 }
 
 /**
- * The books to list: the testaments there are (New first, demo Map), the
+ * The books to list: the testaments there are (Old first, in Bible order; the
+ * pills follow the reading direction, so a right-to-left language shows Old on
+ * the right), the
  * one showing (the one picked if the language has it, else the first), its
  * books in the filter, and the books in no testament.
  */
 export function mapShelf(books: readonly BookSummary[], filter: MapFilter, picked: Testament | null) {
-  const testaments = (['nt', 'ot'] as const).filter((x) => books.some((b) => b.book?.testament === x));
+  const testaments = (['ot', 'nt'] as const).filter((x) => books.some((b) => b.book?.testament === x));
   const matching = (x: Testament) => books.filter((b) => b.book && b.book.testament === x && inFilter(b, filter));
   // With a filter on, each testament says how many of its books match, and one not picked by hand opens
   // where the matches are, never on "Nothing here matches" while the other holds them (UI audit, finding 121).
