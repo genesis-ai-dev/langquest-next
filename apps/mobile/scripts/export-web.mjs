@@ -527,7 +527,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 207 * 1024;
 // banner's New version and the Done screen that stays open when the device goes offline (screens/translate.tsx,
 // recording/workspaceModel.ts); Keep's hold on spoken feedback (screens/passage.tsx, passage/reviewModel.ts); Done's
 // line for it (recording/publish.tsx); and the Versions page's dimmed Done. 259 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 146 * 1024;
+// Raised by 1 KB with the one Share nearby switch (Carl, 2026-11-29,
+// docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), 14 bytes past it: My Work's switch card, which only a
+// phone draws, is a plain stub on the web (shell/NearbyWorkCard.tsx), with its import and the two flow edges between
+// My Work and Share nearby (shell/flow.ts). My Work is the first screen, so none of it can load later. 1,010 bytes are
+// left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 147 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
