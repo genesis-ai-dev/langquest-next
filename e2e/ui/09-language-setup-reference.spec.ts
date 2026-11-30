@@ -3,11 +3,14 @@
 // LangQuest's question sets, but no Bible (no source@1 is seeded), so the
 // Bible rows are checked as far as an empty list goes.
 import type { Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { commands } from '@langquest-next/core';
 import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
 import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
+import { act, langAs } from './reviewing-helpers';
 
 const world = useWorld();
 
@@ -211,6 +214,12 @@ test('SETUP-057 Edit a guide; a draft is kept', async ({ page }) => {
 test('SETUP-081 Key word fields: hide one in a language, add one, set it on a word', async ({ page }) => {
   const w = world();
   const name = `Part of speech ${w.run.slice(-4)}`;
+  // A word of Alpha's for the field to be set on, added by TRANS before ADMIN opens the app.
+  const word = `heaven ${w.run.slice(-4)}`;
+  const trans = await langAs(w, 'TRANS');
+  const unitId = Object.values(w.passages)[0]!.unitId;
+  const book = trans.getState().units[unitId]?.parentUnitId ?? unitId;
+  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId: `kt-${randomUUID()}`, term: word, gloss: '', unitScope: [book], note: 'For SETUP-081' }), `TRANS adds "${word}"`);
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, 'Alpha');
   await referenceMaterial(page);
@@ -233,10 +242,10 @@ test('SETUP-081 Key word fields: hide one in a language, add one, set it on a wo
   await button(page, 'Save').click();
   await expectToast(page, `${name} is added.`);
   await expectOnScreen(page, 'One choice · Added for this language');
-  // Set on a word: its page has a row for the field.
+  // Set on a word: its page has a row for the field. Alpha's own words are the row above Key word fields.
   await back(page).click();
-  await text(page, 'Key Words').click();
-  await text(page, 'heaven').click();
+  await text(page, /with a Alpha word$/).click();
+  await text(page, word).click();
   await expectOnScreen(page, name, 'Not set');
   await text(page, name).click();
   await text(page, 'Noun').click();

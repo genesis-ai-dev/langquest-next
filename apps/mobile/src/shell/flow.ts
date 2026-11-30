@@ -487,7 +487,9 @@ export const EDGES: Edge[] = [
   e('scan_qr', 'settings_home', 'back'),
   // App only: Key word fields, from Reference material at the organization or in a language (docs/decisions/2026-11-30-key-word-fields.md)
   e('reference_home', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields
-  e('key_word_fields', 'reference_home', 'back') // tap Back
+  e('key_word_fields', 'reference_home', 'back'), // tap Back
+  e('get_ready', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields, beside the team's key words
+  e('key_word_fields', 'get_ready', 'back') // tap Back
 ];
 
 /**

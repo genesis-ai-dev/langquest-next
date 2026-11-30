@@ -125,7 +125,8 @@ const APP_ONLY: Record<string, string> = {
   'join_offline->scan_qr': 'a code that did not let them in: scan a new one from the teammate\'s phone (docs/nearby-sync-plan.md 14.1, 3)',
   'sign_in->join_offline': 'a starting copy a drop left unfinished: Sign In leads back to finishing it, and no other account signs in over it (docs/nearby-sync-plan.md 14.1)',
   'settings_home->scan_qr': 'someone let in offline and refused, or needing a helper\'s code, scans it from Me, since Sign In is not theirs (docs/nearby-sync-plan.md 14.1, 6)',
-  'reference_home->key_word_fields': 'an admin chooses which fields a key word holds, for every language or for one, and adds fields; the demo has none (docs/decisions/2026-11-30-key-word-fields.md)'
+  'reference_home->key_word_fields': 'an admin chooses which fields a key word holds, for every language or for one, and adds fields; the demo has none (docs/decisions/2026-11-30-key-word-fields.md)',
+  'get_ready->key_word_fields': "a language's Reference material has Key word fields beside the team's key words, for its admins (docs/decisions/2026-11-30-key-word-fields.md)"
 };
 
 /** App-only reference screens (docs/reference-material.md). */
