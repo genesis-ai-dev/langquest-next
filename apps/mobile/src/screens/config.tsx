@@ -18,7 +18,7 @@
 // Pure reading lives in config/model.ts and the feature models (roles/, flows/,
 // keyTerms/, reference/materialModel.ts); the screens here lay it out.
 import {
-  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermDefinition, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, keyTermView, languageName,
+  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermDefinition, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, keyTermView, languageName, sharedKeyTerms,
   followerItemId, materialView, privilegesFor, recommendedFor,
   unitTitle,
   type EventSpec, type FlowDoc, type FlowStep, type KeyTermField, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
@@ -73,6 +73,7 @@ import { useWordPage, type WordPage } from '../keyTerms/useWordPage';
 import { useTermPassages } from '../keyTerms/useTermPassages';
 import { WordNotesSection, WordPassagesSection } from '../keyTerms/WordPageSections';
 import { FieldEditor, FieldHistory, KeyWordFieldsPage, WordFields } from '../keyTerms/lazyFields';
+import { SharedWordPage, SharedWordsPage, WordLinks } from '../keyTerms/lazyShared';
 import { plainMeaning, type KeyWordFilter } from '../keyTerms/searchModel';
 import { othersSay, bibleMissing } from '../helps/helpsModel';
 import { bookOf } from '../recording/model';
@@ -94,7 +95,7 @@ import {
 import { newRoleId, addKeyTermAudioEvents, adjustKeyTermEvents, copyFlowEvents, defineKeyTermEvents, defineMaterialEvents, defineRole, linkKeyTermEvents, lockMaterialEvents, newMaterialId, setMaterialFieldsEvents, planQuestionSetReviews, recommendReference } from '../config/configCommands';
 import { privilegesOn, roleDefinition, roleDirty } from '../roles/model';
 import { SwitchRow } from '../admin/admin';
-import { flipSwitch, languageLabel, ROLE_SWITCHES, sameChecks, stepTitle, switchState } from '../admin/adminModel';
+import { flipSwitch, joinAnd, languageLabel, ROLE_SWITCHES, sameChecks, stepTitle, switchState } from '../admin/adminModel';
 import {
   fieldLabel, flowDocFrom, flowLabel, flowUse, holdersOf, isFiaTerm,
   levelLabel, libraryMaterialLine, libraryQuestions, materialDocFrom, materialItemId, moveStep, newKindId,
@@ -928,6 +929,10 @@ export function ReferenceHome(ctx: Ctx) {
   const offered = useMemo(() => recommendedFor(ctx.org.state?.recommendations, languageView ? state : null), [ctx.org.state, state, languageView]);
   const [adding, setAdding] = useState(false);
   const wordFields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, languageView ? state?.keyTermFields : null), [ctx.org.state, state, languageView]);
+  // The organization's shared key words, by the languages they are in (docs/decisions/2026-11-30-shared-key-words.md).
+  const sharedWords = useMemo(() => sharedKeyTerms(ctx.org.state?.sharedKeyTerms).filter((w) => !w.archived), [ctx.org.state]);
+  const sharedCount = sharedWords.length;
+  const sharedLanguages = joinAnd([...new Set(sharedWords.map((w) => w.language))].map(languageLabel));
   if (!state || !view) return <Screen header={<Header title={t('config.reference.title')} onBack={ctx.back} />}><EmptyState title={t('common.loading')} /></Screen>;
 
   const own = languageView && language ? language : null;
@@ -976,16 +981,21 @@ export function ReferenceHome(ctx: Ctx) {
 
       <SectionLabel label={t('config.reference.keyTermsSection')} />
       <Group>
-        <Row icon="book" label={t('config.reference.keyTermsRow')} last={!canManage}
+        <Row icon="book" label={t('config.reference.keyTermsRow')}
           sub={languageId && language ? `${t('config.reference.concepts', { count: termCount })} · ${t('config.languageRenderings', { language })}` : t('config.reference.addLanguageFirst')}
           help={t('config.reference.keyTermsHelp')}
           onPress={languageId ? () => ctx.go('key_terms', { languageId }) : undefined} />
         {canManage ? (
-          <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')} last
+          <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
             sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
             help={own ? t('keyWordFields.row.helpLanguage', { language: own }) : t('keyWordFields.row.helpOrg')}
             current={beside?.screen === 'key_word_fields'} onPress={() => ctx.go('key_word_fields', params)} />
         ) : null}
+        {/* The organization's shared key words, which each language links its own words to (docs/decisions/2026-11-30-shared-key-words.md). */}
+        <Row testID="shared-key-words" icon="globe" label={t('screens.shared_key_words')} last
+          sub={sharedCount ? t('sharedWords.row.sub', { languages: sharedLanguages }) : t('sharedWords.row.none')}
+          help={t('sharedWords.row.help')} current={beside?.screen === 'shared_key_words' || beside?.screen === 'shared_key_word'}
+          onPress={() => ctx.go('shared_key_words', params)} />
       </Group>
 
       <SectionLabel label={withCount(t('config.reference.libraryOrg'), materials.length)} />
@@ -1836,6 +1846,8 @@ export function KeyTermDetail(ctx: Ctx) {
         help={t('config.keyTerm.adjustHelp', { language })} onPress={() => setAdjusting(true)} /> : null}
 
       <WordFields ctx={ctx} term={term} fields={fields} terms={allTerms} {...(canEdit ? { onEdit: setEditing } : {})} />
+      {/* Its links to the organization's shared words, and the links a chain suggests (docs/decisions/2026-11-30-shared-key-words.md). */}
+      <WordLinks ctx={ctx} term={term} canEdit={canEdit} />
 
       {keyTermFieldShown(fields, 'recording') && (canEdit || term.audioRenderings.length) ? (
         <TermExamples ctx={ctx} language={language} term={term} canRecord={canEdit} busy={busy}
@@ -1957,4 +1969,17 @@ export function KeyWordFields(ctx: Ctx) {
   return <KeyWordFieldsPage ctx={ctx} />;
 }
 
-export const contracts = contractsFor('roles_home', 'role_editor', 'reference_home', 'material_editor', 'key_terms', 'key_term_detail', 'key_word_fields', 'flows_home', 'flow_editor');
+/**
+ * Shared key words (App only; no demo screen; docs/decisions/2026-11-30-shared-key-words.md): the words the
+ * organization shares, such as an English list and Nepali words, one section per language, which each
+ * language links its own words to; and one shared word, its links and the notes on them.
+ */
+export function SharedKeyWords(ctx: Ctx) {
+  return <SharedWordsPage ctx={ctx} />;
+}
+
+export function SharedKeyWord(ctx: Ctx) {
+  return <SharedWordPage ctx={ctx} />;
+}
+
+export const contracts = contractsFor('roles_home', 'role_editor', 'reference_home', 'material_editor', 'key_terms', 'key_term_detail', 'key_word_fields', 'shared_key_words', 'shared_key_word', 'flows_home', 'flow_editor');

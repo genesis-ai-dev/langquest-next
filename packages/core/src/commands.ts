@@ -4,6 +4,7 @@ import { MAX_KEY_TERM_AUDIO_MS, TG_MATERIAL_ID } from './materials';
 import type { FlowSelection, LanguageState } from './state';
 import { canDeleteVersion, derivePassage, latestDraftBy, type PassageState } from './passage';
 import type { UsedReference } from './references';
+import { languageLinksOf } from './sharedKeyTerms';
 import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, keyTermFieldValues, type KeyTermFieldKind, type KeyTermFieldLanguageSay } from './keyTermFields';
 import { cardVerseEvents, type PartMark } from './verses';
 import { cleanUpOf, mayCleanUp } from './cards';
@@ -166,6 +167,10 @@ export interface Commands {
   setKeyTermValue(c: { commandId: string; termId: string; fieldId: string; value: string }): EventSpec[];
   /** Put one item on a word's field that holds several (choices, linked words, other forms), or take it off. Nothing when it is already so. */
   setKeyTermItem(c: { commandId: string; termId: string; fieldId: string; item: string; on: boolean }): EventSpec[];
+  /** Link one of the language's words to a shared word of the organization, or take the link off (docs/decisions/2026-11-30-shared-key-words.md). Nothing when it is already so. */
+  linkSharedKeyTerm(c: { commandId: string; termId: string; sharedTermId: string; linked: boolean }): EventSpec[];
+  /** A note on the link between one of the language's words and a shared word: words, a voice note, or both. */
+  noteKeyTermLink(c: { commandId: string; termId: string; sharedTermId: string; text: string; blobHash?: string }): EventSpec[];
   /** A field the language adds to its own key words, with its first choices (decision 2026-11-30-key-word-fields). */
   defineKeyTermField(c: { commandId: string; fieldId: string; name: string; kind: KeyTermFieldKind; options?: { optionId: string; label: string }[] }): EventSpec[];
   /** Rename one of the language's own fields. */
@@ -586,6 +591,23 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       const on = (keyTermFieldValues(term.fieldChanges).items[c.fieldId] ?? []).includes(item);
       if (on === c.on) return [];
       return [{ id: ids(c.commandId)(), type: 'v1.KeyTermItemSet', payload: { termId: c.termId, fieldId: c.fieldId, item, on: c.on } }];
+    },
+
+    linkSharedKeyTerm(c) {
+      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (!c.sharedTermId) throw new CommandError('Choose a shared word.');
+      const on = languageLinksOf(state.sharedLinks, c.termId).some((l) => l.termId === c.sharedTermId);
+      if (on === c.linked) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermSharedLinked', payload: { termId: c.termId, sharedTermId: c.sharedTermId, linked: c.linked } }];
+    },
+
+    noteKeyTermLink(c) {
+      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (!c.sharedTermId) throw new CommandError('Choose a shared word.');
+      const text = c.text.trim();
+      if (!text && !c.blobHash) throw new CommandError('Say or type the note.');
+      const next = ids(c.commandId);
+      return [{ id: next(), type: 'v1.KeyTermLinkNoted', payload: { noteId: c.commandId, termId: c.termId, sharedTermId: c.sharedTermId, text, ...(c.blobHash ? { blobHash: c.blobHash } : {}) } }];
     },
 
     defineKeyTermField(c) {
