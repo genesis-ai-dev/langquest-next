@@ -26,7 +26,7 @@ const ids = (fields: KeyTermField[]) => fields.map((f) => f.fieldId);
 describe('key-word fields', () => {
   it('every language starts with the built-in fields, all shown', () => {
     const fields = keyTermFieldsFor(undefined, undefined);
-    expect(ids(fields)).toEqual(['recording', 'definition', 'properNoun', 'status', 'otherForms', 'notes', 'history']);
+    expect(ids(fields)).toEqual(['recording', 'definition', 'properNoun', 'status', 'otherForms', 'notes', 'linkNotes', 'history']);
     expect(fields.every((f) => f.shown && f.shownBy === 'default')).toBe(true);
     expect(fields.find((f) => f.fieldId === 'status')!.options.map((o) => o.optionId)).toEqual(['preferred', 'inUse', 'doNotUse']);
   });
@@ -39,7 +39,7 @@ describe('key-word fields', () => {
       orgEvent('d', 'v1.OrgKeyTermFieldShown', { fieldId: 'status', shown: false }, '900000000000004:000000:dA')
     ], emptyOrgState()).keyTermFields;
     const orgView = keyTermFieldsFor(org, null);
-    expect(ids(orgView)).toEqual(['recording', 'definition', 'properNoun', 'status', 'otherForms', 'f-pos', 'notes', 'history']);
+    expect(ids(orgView)).toEqual(['recording', 'definition', 'properNoun', 'status', 'otherForms', 'f-pos', 'notes', 'linkNotes', 'history']);
     expect(orgView.find((f) => f.fieldId === 'f-pos')).toMatchObject({ name: 'Part of speech', kind: 'choice', source: 'organization', options: [{ optionId: 'o-noun', label: 'Noun' }, { optionId: 'o-verb', label: 'Verb' }] });
     expect(orgView.find((f) => f.fieldId === 'status')).toMatchObject({ shown: false, shownBy: 'organization' });
 
