@@ -1,6 +1,7 @@
-import * as Network from 'expo-network';
 import { saysOffline } from './networkWake';
+import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
+import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
 import type { LanguageSession, LanguageStatus, SyncClient, SyncInspection } from '@langquest-next/sync';
 import {
@@ -181,7 +182,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   useEffect(() => onWake(wakeSession), [wakeSession]);
   // Whether the server answers, not just whether the phone has a network (decisions.md 166):
   // a VPN with no internet behind it says "connected". Back from quiet, sync at once.
-  const network = Network.useNetworkState();
+  // Read again where Android sends no event (osNetwork.ts): back in front after another app, Sync now, and while offline.
+  const network = useOsNetwork();
   const osOffline = saysOffline(network);
   const reach = useServerReach(osOffline, wakeSession);
   const { heard } = reach;
@@ -248,7 +250,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     };
   }, [orgId, languageId, openId, actorId, syncStatus, heard]);
 
-  const sync = useCallback(() => sessionRef.current?.sync() ?? Promise.resolve({ more: false }), []);
+  // Sync now: the person says the phone is online, so the network state is read again too (osNetwork.ts).
+  const sync = useCallback(() => { readOsNetworkAgain(); return sessionRef.current?.sync() ?? Promise.resolve({ more: false }); }, []);
 
   const append = useCallback(
     async <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => {
