@@ -19,8 +19,8 @@
 // the install file come from `phoneWords`. Loads the first time it is opened (lazyScreens.tsx).
 import { useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { LetInCode } from '../nearby/LetInCode';
 import { NearbyIntro } from '../nearby/NearbyIntro';
+import { LetInCode } from '../nearby/LetInCode';
 import { GetInstallFileScreen } from '../nearby/GetInstallFileScreen';
 import { GiveAppScreen } from '../nearby/GiveAppScreen';
 import { ChosenPicture } from '../auth/patternPad';
@@ -65,7 +65,6 @@ export function ShareNearby(ctx: Ctx) {
   return (
     <Screen header={<Header title={t('screens.share_nearby')} onBack={ctx.back} />}
       footer={main ? <PrimaryBtn label={main.label} icon={main.icon} help={main.help} onPress={main.onPress} /> : undefined}>
-      <NearbyIntro icon="nearby" text={t('nearby.intro')} />
       <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} />
       {/* The switch, where it is read and the phone wears no cover, whose sharing waits for a press each time (decision 231). */}
       {view.whyNot === null && view.switchOn !== null ? (
