@@ -21,7 +21,7 @@ import {
   CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermsFor, keyTermView, languageName,
   followerItemId, materialView, privilegesFor, recommendedFor,
   unitTitle,
-  type EventSpec, type FlowDoc, type FlowStep, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
+  type EventSpec, type FlowDoc, type FlowStep, type KeyTermField, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
@@ -72,6 +72,8 @@ import { ownTermId, ownWordOf, shortName, wordOfTermId, type KeyWordList } from 
 import { useWordPage, type WordPage } from '../keyTerms/useWordPage';
 import { useTermPassages } from '../keyTerms/useTermPassages';
 import { WordNotesSection, WordPassagesSection } from '../keyTerms/WordPageSections';
+import { FieldEditor, FieldHistory, WordFields } from '../keyTerms/WordFields';
+import { definitionOf, fieldsAt, shows } from '../keyTerms/fieldsModel';
 import { plainMeaning, type KeyWordFilter } from '../keyTerms/searchModel';
 import { othersSay, bibleMissing } from '../helps/helpsModel';
 import { bookOf } from '../recording/model';
@@ -926,6 +928,7 @@ export function ReferenceHome(ctx: Ctx) {
   // What translators are offered at this level (screens/reference.tsx).
   const offered = useMemo(() => recommendedFor(ctx.org.state?.recommendations, languageView ? state : null), [ctx.org.state, state, languageView]);
   const [adding, setAdding] = useState(false);
+  const wordFields = useMemo(() => fieldsAt(ctx.org.state, state, languageView), [ctx.org.state, state, languageView]);
   if (!state || !view) return <Screen header={<Header title={t('config.reference.title')} onBack={ctx.back} />}><EmptyState title={t('common.loading')} /></Screen>;
 
   const own = languageView && language ? language : null;
@@ -974,10 +977,16 @@ export function ReferenceHome(ctx: Ctx) {
 
       <SectionLabel label={t('config.reference.keyTermsSection')} />
       <Group>
-        <Row icon="book" label={t('config.reference.keyTermsRow')} last
+        <Row icon="book" label={t('config.reference.keyTermsRow')} last={!canManage}
           sub={languageId && language ? `${t('config.reference.concepts', { count: termCount })} · ${t('config.languageRenderings', { language })}` : t('config.reference.addLanguageFirst')}
           help={t('config.reference.keyTermsHelp')}
           onPress={languageId ? () => ctx.go('key_terms', { languageId }) : undefined} />
+        {canManage ? (
+          <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')} last
+            sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
+            help={own ? t('keyWordFields.row.helpLanguage', { language: own }) : t('keyWordFields.row.helpOrg')}
+            current={beside?.screen === 'key_word_fields'} onPress={() => ctx.go('key_word_fields', params)} />
+        ) : null}
       </Group>
 
       <SectionLabel label={withCount(t('config.reference.libraryOrg'), materials.length)} />
@@ -1710,6 +1719,10 @@ export function KeyTermDetail(ctx: Ctx) {
   const fromList = useMemo(() => (term ? wordOfTermId(lists, term.termId) : null) ?? listPage, [term, lists, listPage]);
   // Every passage it is in, and the notes and reviews about it (decision 172).
   const page = useWordPage(ctx, { term, from: fromList, uses: usedIn });
+  // The fields its language shows (docs/decisions/2026-11-30-key-word-fields.md), and the one being set.
+  const fields = useMemo(() => fieldsAt(ctx.org.state, state, true), [ctx.org.state, state]);
+  const allTerms = useMemo(() => (state ? keyTermsFor(state) : []), [state]);
+  const [editing, setEditing] = useState<KeyTermField | null>(null);
   const openPassage = (p: { unitId: string; takeId: string | null }) => (p.takeId
     ? ctx.go('version_detail', { unitId: p.unitId, languageId: ctx.language.languageId, takeId: p.takeId })
     : ctx.go('passage_record', { unitId: p.unitId, languageId: ctx.language.languageId }));
@@ -1766,10 +1779,14 @@ export function KeyTermDetail(ctx: Ctx) {
 
   const scopeTitles = term.unitScope.map((u) => unitTitle(state, u));
   const voice = [...term.adjustments].reverse().find((a) => a.blobHash)?.blobHash;
+  const definition = fields.find((f) => f.fieldId === 'definition');
+  const meaning = definition?.shown ? definitionOf(term) : '';
+  const history = shows(fields, 'history');
   return (
     <Screen header={<Header title={term.term} sub={isFiaTerm(term) ? t('config.keyTerm.fiaSub', { language }) : t('config.keyTerm.sub', { language })} onBack={ctx.back} />}>
-      <Card style={{ backgroundColor: C.light }}>
-        <Text style={txt.body}>{term.gloss || t('config.keyTerm.noMeaning')}</Text>
+      <Card style={{ backgroundColor: C.light }} onPress={canEdit && definition?.shown ? () => setEditing(definition) : undefined}
+        accessibilityLabel={t('keyWordFields.builtIn.definition')} help={t('keyWordFields.word.setHelp', { name: t('keyWordFields.builtIn.definition') })}>
+        {definition?.shown ? <Text style={txt.body}>{meaning || t('config.keyTerm.noMeaning')}</Text> : null}
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
 
@@ -1819,22 +1836,26 @@ export function KeyTermDetail(ctx: Ctx) {
       {canEdit ? <GhostBtn label={term.renderings.length ? t('config.keyTerm.adjustOrAdd') : t('config.keyTerm.addRendering')} icon="edit"
         help={t('config.keyTerm.adjustHelp', { language })} onPress={() => setAdjusting(true)} /> : null}
 
-      {canEdit || term.audioRenderings.length ? (
+      <WordFields ctx={ctx} term={term} fields={fields} terms={allTerms} {...(canEdit ? { onEdit: setEditing } : {})} />
+
+      {shows(fields, 'recording') && (canEdit || term.audioRenderings.length) ? (
         <TermExamples ctx={ctx} language={language} term={term} canRecord={canEdit} busy={busy}
           onRecorded={(hash, durationMs, wayId) => void saveExample(hash, durationMs, wayId)}
           versionOf={(takeId) => versionOf(takeId)} onOpen={openVersion} />
       ) : null}
 
       <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} onOpen={openPassage} />
-      <WordNotesSection ctx={ctx} notes={page.notes}
-        onOpen={(w) => openPassage({ unitId: w.unitId, takeId: w.note.onTakeId ?? null })} />
+      {shows(fields, 'notes') ? (
+        <WordNotesSection ctx={ctx} notes={page.notes}
+          onOpen={(w) => openPassage({ unitId: w.unitId, takeId: w.note.onTakeId ?? null })} />
+      ) : null}
       {fromList && listWord ? (
         <ListWordSheet ctx={ctx} list={fromList.list} word={listWord} onClose={() => setListWord(null)}
           place={passage ? { languageId: languageId ?? '', language, unitId: passage.unitId, title: passageLabel ?? '', p: passage } : { languageId: languageId ?? '', language, unitId: null, title: '', p: null }} />
       ) : null}
 
-      {adjustments.length || fromList ? <SectionLabel label={t('config.keyTerm.details')} /> : null}
-      {adjustments.length ? (
+      {(history && (adjustments.length || term.fields.history.length)) || fromList ? <SectionLabel label={t('config.keyTerm.details')} /> : null}
+      {history && adjustments.length ? (
         <Disclosure icon="history" title={t('config.keyTerm.why')} open={why.open} onToggle={why.onToggle}
           summary={`${t('config.keyTerm.changes', { count: adjustments.length })} · ${t('config.keyTerm.latestBy', { name: ctx.name(adjustments[0]!.actorId), when: when(adjustments[0]!.hlc) })}`}>
           {adjustments.map((a, i) => {
@@ -1852,6 +1873,7 @@ export function KeyTermDetail(ctx: Ctx) {
           })}
         </Disclosure>
       ) : null}
+      {history ? <FieldHistory ctx={ctx} term={term} fields={fields} terms={allTerms} /> : null}
       {fromList ? (
         <Group>
           <Row icon="key" iconColor={TINT.amberText} iconBg={TINT.amber} label={t('keyTerms.page.fromList', { name: shortName(fromList.list) })}
@@ -1859,6 +1881,7 @@ export function KeyTermDetail(ctx: Ctx) {
             onPress={() => setListWord(fromList.word)} last />
         </Group>
       ) : null}
+      {editing ? <FieldEditor ctx={ctx} term={term} field={editing} terms={allTerms} onClose={() => setEditing(null)} /> : null}
       <Sheet visible={adjusting} title={t('config.keyTerm.adjustTitle', { language, term: term.term })} onClose={() => setAdjusting(false)}
         sub={canTie ? t('config.keyTerm.adjustSubTie', { passage: passageLabel ?? '' }) : t('config.keyTerm.adjustSub')}
         action={<SavedMark status={adjust.status} help={t('saved.draftHelp')} />}

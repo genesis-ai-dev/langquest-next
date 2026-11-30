@@ -124,7 +124,8 @@ const APP_ONLY: Record<string, string> = {
   'scan_qr->join_offline': 'a scanned Let someone in code opens the new phone\'s progress screen (docs/nearby-sync-plan.md 14.1, 3)',
   'join_offline->scan_qr': 'a code that did not let them in: scan a new one from the teammate\'s phone (docs/nearby-sync-plan.md 14.1, 3)',
   'sign_in->join_offline': 'a starting copy a drop left unfinished: Sign In leads back to finishing it, and no other account signs in over it (docs/nearby-sync-plan.md 14.1)',
-  'settings_home->scan_qr': 'someone let in offline and refused, or needing a helper\'s code, scans it from Me, since Sign In is not theirs (docs/nearby-sync-plan.md 14.1, 6)'
+  'settings_home->scan_qr': 'someone let in offline and refused, or needing a helper\'s code, scans it from Me, since Sign In is not theirs (docs/nearby-sync-plan.md 14.1, 6)',
+  'reference_home->key_word_fields': 'an admin chooses which fields a key word holds, for every language or for one, and adds fields; the demo has none (docs/decisions/2026-11-30-key-word-fields.md)'
 };
 
 /** App-only reference screens (docs/reference-material.md). */
@@ -140,7 +141,7 @@ const appEdges = EDGES.filter(machine);
 
 describe('UX spec parity', () => {
   it('the screen set is the demo screen set plus sync status, account deletion, the Reports section, the reference screens, the guide editor, More Bibles, a check, a cluster, Forgot password, Share nearby, joining without internet and its install file, less the dropped screens', () => {
-    expect([...SCREEN_IDS].sort()).toEqual([...spec.screens.filter((s) => !(s in DROPPED)), 'sync_status', 'delete_account', 'reports_home', 'reports_language', ...REFERENCE_SCREENS, 'guide_editor', 'bible_explore', 'get_ready', 'settings_more', 'check_editor', 'cluster_home', 'global_viewer', 'forgot_password', 'new_password', 'share_nearby', 'let_someone_in', 'join_offline', 'get_install_file', 'give_app'].sort());
+    expect([...SCREEN_IDS].sort()).toEqual([...spec.screens.filter((s) => !(s in DROPPED)), 'sync_status', 'delete_account', 'reports_home', 'reports_language', ...REFERENCE_SCREENS, 'guide_editor', 'bible_explore', 'get_ready', 'settings_more', 'check_editor', 'cluster_home', 'global_viewer', 'forgot_password', 'new_password', 'share_nearby', 'let_someone_in', 'join_offline', 'get_install_file', 'give_app', 'key_word_fields'].sort());
     // The drop list names only screens the spec has.
     expect(Object.keys(DROPPED).filter((s) => !spec.screens.includes(s))).toEqual([]);
   });

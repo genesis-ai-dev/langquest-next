@@ -1,6 +1,7 @@
 // A key word, opened from its tile on the recorder's Key words chip (LAN-233,
 // docs/decisions/2026-11-17-key-words-tiles-sheet-in-place.md). It is a sheet over the recorder and never another screen, so
-// a recording goes on under it: the word and what it means; where it is in
+// a recording goes on under it: the word, what it means and the fields that
+// hold something (Status, Other forms; WordFields.tsx); where it is in
 // this passage (a tap plays that verse); the team's words for it, each with
 // its voice, the version it was said in and the versions that used it; every
 // passage it is in; and how the organization's other languages say it. What
@@ -8,7 +9,7 @@
 // nothing is recording. A word played here pauses the microphone first
 // (`listen`), as the Bible does. The team's words are `termWords`
 // (keyTerms/model.ts); the key-word list's word is KeyWordSheet.tsx.
-import { languageName, type KeyTermView } from '@langquest-next/core';
+import { keyTermsFor, languageName, type KeyTermView } from '@langquest-next/core';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -32,6 +33,8 @@ import { useKeyWordLists } from './useKeyWordLists';
 import { useTermPassages } from './useTermPassages';
 import { useWordPage } from './useWordPage';
 import { WordPassagesSection } from './WordPageSections';
+import { WordFields } from './WordFields';
+import { definitionOf, fieldsAt } from './fieldsModel';
 import type { WordPassage } from './wordPageModel';
 
 export function KeyTermSheet(props: {
@@ -63,9 +66,13 @@ export function KeyTermSheet(props: {
   const page = useWordPage(ctx, { term, from: fromList, uses: usedIn });
   const others = useOtherLanguageTerms(ctx, true);
   const say = useMemo(() => othersSay(others.languages, term), [others.languages, term]);
+  // The fields its language shows that hold something (docs/decisions/2026-11-30-key-word-fields.md); set on the word's page.
+  const fields = useMemo(() => fieldsAt(ctx.org.state, state, true), [ctx.org.state, state]);
+  const terms = useMemo(() => (state ? keyTermsFor(state) : []), [state]);
+  const definition = fields.find((f) => f.fieldId === 'definition')?.shown !== false;
   return (
     <Sheet visible title={term.term} sub={t('config.keyTerm.sub', { language })} onClose={props.onClose}>
-      <Text style={txt.body}>{term.gloss || t('config.keyTerm.noMeaning')}</Text>
+      {definition ? <Text style={txt.body}>{definitionOf(term) || t('config.keyTerm.noMeaning')}</Text> : null}
       {props.verses.keys.length ? (
         <View style={{ gap: space.sm }}>
           <SectionLabel label={t('keyTerms.lists.inPassage')} />
@@ -92,6 +99,7 @@ export function KeyTermSheet(props: {
         </View>
       )}
       {props.recording ? <Text style={txt.smMuted}>{t('keyTerms.ours.afterDone')}</Text> : null}
+      <WordFields ctx={ctx} term={term} fields={fields} terms={terms} />
       <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} {...(props.onOpenPassage ? { onOpen: props.onOpenPassage } : {})} />
       <OthersSay ctx={ctx} items={say} loading={others.loading} word={term.term} {...(props.listen ? { listen: props.listen } : {})} />
       {props.onPage ? <LinkBtn label={t('keyTerms.ours.openPage')} help={t('keyTerms.ours.openPageHelp', { term: term.term })} style={{ alignSelf: 'center' }} onPress={props.onPage} /> : null}

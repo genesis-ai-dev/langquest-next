@@ -57,7 +57,9 @@ export const SCREEN_IDS = [
   // App only: a teammate's phone lets a new person in with no internet, and the new phone's progress (docs/nearby-sync-plan.md 14.1)
   'let_someone_in', 'join_offline',
   // App only: getting and checking the install file a new phone needs, online before a trip (docs/nearby-sync-plan.md 14.4)
-  'get_install_file', 'give_app'
+  'get_install_file', 'give_app',
+  // App only: the fields a key word holds, chosen at the organization and in a language (docs/decisions/2026-11-30-key-word-fields.md)
+  'key_word_fields'
 ] as const;
 
 export type ScreenId = (typeof SCREEN_IDS)[number];
@@ -482,7 +484,10 @@ export const EDGES: Edge[] = [
   e('join_offline', 'sign_in', 'back', 'guest'), // tap Back
   e('sign_in', 'join_offline', undefined, 'guest'), // a copy left unfinished: tap Go on joining
   e('settings_home', 'scan_qr'), // someone let in offline and refused, or needing a helper's code: tap Scan a code
-  e('scan_qr', 'settings_home', 'back')
+  e('scan_qr', 'settings_home', 'back'),
+  // App only: Key word fields, from Reference material at the organization or in a language (docs/decisions/2026-11-30-key-word-fields.md)
+  e('reference_home', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields
+  e('key_word_fields', 'reference_home', 'back') // tap Back
 ];
 
 /**
