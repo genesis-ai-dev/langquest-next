@@ -160,6 +160,17 @@ opened, typed, ticked, focused or scrolled sideways in it, and the pictures
 already fetched. A chart that cannot be read again keeps the old one. Only the
 first load shows that it loads. `test/refresh.test.ts` holds this.
 
+The page moves only when the person scrolls (`pageHold.ts`). The card or row
+at the person's reading line is the anchor: after any change to the page (a
+new answer, a card that comes, goes or grows, a picture that loads) the page
+scrolls by as much as the anchor moved, before the browser paints. A click or
+a key lets the page move as the person's action makes it for one second. A
+list of cards keeps the order it had on the page: a new card comes first, and
+a card the part sorts again keeps its place, until the person opens another
+page. A card that leaves the open tab while it is on the screen stays, marked
+"Moved to <tab>", until the person chooses a tab. `test/hold.test.ts` holds
+this.
+
 The first load shows the page at once: the menu, the title and each box,
 with a grey shape that shimmers where its answer will go (`skel` in
 `pageLoading.ts`: lines, cards, tiles, a chart), and a turning mark beside
@@ -522,6 +533,13 @@ For sign-in from a single-sign-on account and a second factor on top of the
 password, Cloudflare Access can sit in front of `/ops-dashboard*` and
 `/ops/api/*`; the page works unchanged behind it.
 
+## The public roadmap
+
+The **Roadmap** page (menu The product) makes and changes the items of the
+public page `/roadmap`, answers new suggestions (New item, Add to item,
+Hide) and shows what people sent with their emails. `docs/roadmap.md` has
+the page, the limits on sends and the data.
+
 ## Tutorial videos on YouTube
 
 The how-to videos (`docs/tutorial-videos.md`) go on YouTube, one channel
@@ -699,8 +717,13 @@ with 40,000 installs and 3 years of totals.
 The page has a menu on the left (`apps/admin/src/pageShell.ts`,
 `docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md`): Overview,
 then one line for each section in three groups, then All sections. A line
-shows how many of its section's lines need a person and a dot for its most
-urgent level. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
+shows how many lines its page lists (Needs you, On its way and Watching; the
+User reports line counts its open problems), a small line of that count over
+the 7 days before today and now, and a dot for its most urgent level. The
+watch for user issues keeps each page's count every 15 minutes as the day's
+value (`ops.nav_counts`, `ops_nav_counts_seen`, counted by
+`apps/admin/src/navCounts.ts` without resolved lines, as the page does);
+`GET /ops/api/navcounts` (`diag.ops_nav_counts`) gives the last 8 days. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
 what it decides is `startPlan` in `pageStart.ts`, `docs/ops-dashboard-plan.md`
 5.0): one row for each part's alerts that need a person, one for each part's
 alerts to watch, a row for each open issue the watch filed (saying only what

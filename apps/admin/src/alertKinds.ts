@@ -43,9 +43,8 @@ export interface AlertKind {
   /** A person acts on it on a page (grant, publish, renew), not a code change. */
   person?: true;
   /**
-   * "Could not read": the page could not ask a provider (an answer of 502, no
-   * answer in time, a refused token), not that LangQuest has a problem. Such a
-   * line gets no Linear issue (docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md).
+   * The line says the page could not ask a provider, not that LangQuest has a problem: it gets no Linear issue
+   * (docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md, "Could not read"), and a refresh reads it again.
    */
   unread?: true;
 }
@@ -135,6 +134,7 @@ export const KINDS = {
   'long-transaction': { part: 'dbdetail', title: 'A database transaction stayed open', recheck: LIVE },
   'long-query': { part: 'dbdetail', title: 'A query ran for a long time', recheck: LIVE },
   'dead-rows': { part: 'dbdetail', title: 'A table has many dead rows', recheck: LIVE },
+  // Supabase's management service failing for a moment (a gateway error, no answer in 15 s), not the database: LAN-332.
   'supabase-unreadable': { part: 'supabase', title: 'Could not read the Supabase project', recheck: LIVE, unread: true },
   'supabase-unhealthy': { part: 'supabase', title: 'The Supabase project is not healthy', recheck: LIVE },
   'supabase-services-down': { part: 'supabase', title: 'Supabase services are down', recheck: LIVE },
@@ -194,6 +194,8 @@ export const KINDS = {
   'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
   'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },
   'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
+  'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
+  'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
 
   // ---- The page itself ----
   'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE, unread: true }
@@ -280,9 +282,9 @@ export const WATCH_LINES_MAX = 50;
  * The lines the watch must hand to Claude itself: not one a person acts on
  * in the page (a queue), not one that already names its Linear issues (a
  * nightly failure's), not one the watch finds in the records under its own
- * key, and not "Could not read" (`unread`: a whole part, or the Supabase
- * project), which says the page could not ask a provider, not that LangQuest
- * has a problem.
+ * key, and not "Could not read" (a kind marked `unread`: a whole part, or
+ * one Supabase project), which says the page could not ask a provider, not
+ * that LangQuest has a problem.
  */
 export function watchLines(items: readonly { key: string; level: string; text: string; section: string; link?: string; watchKey: string; issues?: readonly string[]; recheck?: Recheck }[]): WatchLine[] {
   const out = new Map<string, WatchLine>();

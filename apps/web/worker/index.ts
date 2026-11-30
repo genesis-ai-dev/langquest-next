@@ -230,6 +230,32 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (error) console.error(`ops_tutorial_list ${language}:`, error.message);
     return videosPage(language, error ? null : pageVideos(data));
   }
+  // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
+  if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
+    const [{ handleRoadmap }, { pageLanguage }] = await Promise.all([import('./roadmap'), import('./i18n/pages')]);
+    const answer = await handleRoadmap(request, {
+      list: async () => {
+        const { data, error } = await serviceClient(env).rpc('ops_roadmap_list');
+        if (error) throw new Error(error.message);
+        return data;
+      },
+      picture: async (id) => {
+        const { data, error } = await serviceClient(env).rpc('ops_roadmap_picture', { p_id: id });
+        if (error) throw new Error(error.message);
+        return typeof data === 'string' ? data : null;
+      },
+      send: async (row) => {
+        const { data, error } = await serviceClient(env).rpc('ops_roadmap_send', {
+          p_item: row.item, p_importance: row.importance, p_words: row.words, p_email: row.email, p_language: row.language
+        });
+        if (error) throw new Error(error.message);
+        return String(data);
+      },
+      allowed: async (req) => !env.ROADMAP_RATE_LIMIT || (await env.ROADMAP_RATE_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success,
+      language: pageLanguage
+    });
+    if (answer) return answer;
+  }
   // A tutorial video to download, by a link that lasts (decisions.md 187), linked from its description on YouTube.
   if (url.pathname.startsWith('/v/') && url.pathname.endsWith('.mp4')) {
     return handleDownload(request, async (tutorial, language) => {
@@ -547,6 +573,14 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
           const ended = await serviceClient(env).rpc('ops_line_resolves_seen', { p_lines: seen.lines, p_parts: seen.parts });
           if (ended.error) console.error(`ops_line_resolves_seen: ${ended.error.code ?? 'unknown'}`);
         }).catch((e: unknown) => console.error(`ops lines present: ${e instanceof Error ? e.name : 'unknown'}`));
+        // Each dashboard page's count of lines now, kept as the day's value for the menu's small lines
+        // (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md). A failure here never stops the watch.
+        await Promise.resolve().then(async () => {
+          const counts = await env.OPS_LINES?.counts?.();
+          if (!counts) return;
+          const kept = await serviceClient(env).rpc('ops_nav_counts_seen', { p: counts });
+          if (kept.error) console.error(`ops_nav_counts_seen: ${kept.error.code ?? 'unknown'}`);
+        }).catch((e: unknown) => console.error(`ops nav counts: ${e instanceof Error ? e.name : 'unknown'}`));
         // The issues an admin left an instruction on. Before its migration is there, the watch goes on without them.
         const notes = await serviceClient(env).rpc('ops_user_issue_notes_waiting');
         if (notes.error) console.error(`ops_user_issue_notes_waiting: ${notes.error.code ?? 'unknown'}`);

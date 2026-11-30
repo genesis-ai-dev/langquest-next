@@ -123,7 +123,7 @@ function lineCard(a, group) {
   const level = a.level in LEVEL ? a.level : 'watch';
   const t = splitAlert(tidy(a.text));
   const ud0 = userIssuesData(), ud = ud0 && { ...ud0, notes: notesWithSends(ud0.notes, SENDS) };
-  const unread = a.key === 'unreadable';
+  const unread = unreadLine(a);
   // "User issues open" counts Linear issues itself: its own cards are the issues on this page.
   const f = unread || a.key === 'user-issues-open' || a.key === 'user-issues-waiting' ? null : fixOf(a);
   const issue = f && f.issues.length === 1 ? f.issues[0] : null;
@@ -242,6 +242,7 @@ function focusCard() {
   el.classList.add('hit');
   markedCard = id; markedAt = Date.now();
   remark();
+  holdFree();
   el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   setTimeout(() => el.classList.remove('hit'), 4000);
 }

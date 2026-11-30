@@ -24,8 +24,10 @@ import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
 import { REPORT_CSS, REPORT_LOGIC, REPORT_SCRIPT } from './pageReports';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
+import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
+import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
@@ -233,7 +235,9 @@ ${RESOLVE_CSS}
 ${ISSUE_CSS}
 ${REPORT_CSS}
 ${RESEARCH_CSS}
+${ROADMAP_CSS}
 ${CARD_CSS}
+${HOLD_CSS}
 ${SUMMARY_CSS}
 ${BLOCKS_CSS}
 ${WIDTH_CSS}
@@ -598,7 +602,10 @@ function redraw(el, html) {
   const sideways = [...el.querySelectorAll('*')].filter((x) => x.scrollLeft > 0).map((x) => [fieldKey(x), x.scrollLeft]);
   const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
   const sel = focus && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+  // The card the person reads keeps its list's order and its place on the screen (pageHold.ts).
+  const seen = holdBefore(el);
   el.innerHTML = html;
+  holdAfter(el, seen);
   drawnHtml.set(el, html);
   for (const [k, d] of keyed([...el.querySelectorAll('details')], summary)) if (opened.has(k)) d.open = opened.get(k);
   for (const [k, f] of keyed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
@@ -612,6 +619,8 @@ function redraw(el, html) {
   }
   return true;
 }
+${HOLD_LOGIC}
+${HOLD_SCRIPT}
 
 function show(id, s) {
   // A part drawn again from what the page holds keeps its own answer; the page draws it without its resolved lines (pageResolve.ts).
@@ -1125,6 +1134,8 @@ ${REPORT_SCRIPT}
 const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
 ${RESEARCH_LOGIC}
 ${RESEARCH_SCRIPT}
+${ROADMAP_LOGIC}
+${ROADMAP_SCRIPT}
 // ---- each line as a card on its section's page, and the way from the Overview to it (pageCards.ts) ----
 ${CARD_LOGIC}
 ${CARD_SCRIPT}
@@ -1186,6 +1197,8 @@ async function load(fresh) {
     api('/ops/api/glance').then((d) => { glanceData = d; renderStart(); }).catch(() => {}),
     loadQuestions(),
     loadResolves(),
+    // Each page's counts of the last days, for the menu's small lines: without them the menu shows its numbers.
+    loadNavHist(),
     // The line of merges, only while the Releases page shows (pageReleaseLineDraw.ts).
     rlineLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
