@@ -304,7 +304,12 @@
       "readyShort": "Archivo de instalación listo",
       "done": "Listo. Puedes llevarlo contigo sin internet.",
       "newer": "Ya hay un archivo de instalación más nuevo. Descárgalo mientras tienes internet y luego elígelo.",
-      "newerShort": "Archivo de instalación para una persona nueva: ya hay uno más nuevo"
+      "newerShort": "Archivo de instalación para una persona nueva: ya hay uno más nuevo",
+      "newerTitle": "Ya hay un archivo de instalación más nuevo",
+      "newerNow": "Descárgalo mientras tienes internet y luego elígelo. Puede traer arreglos importantes para la persona nueva.",
+      "newerLater": "Descárgalo la próxima vez que tengas internet. Puede traer arreglos importantes para la persona nueva.",
+      "stillWorks": "El archivo que tienes sigue funcionando si no puedes conseguir el más nuevo.",
+      "stillWorksBuilt": "El archivo que tienes, del {{date}}, sigue funcionando si no puedes conseguir el más nuevo."
     },
     "join": {
       "intro": "Únete a tu equipo desde el teléfono de un compañero, sin internet. Tu cuenta se crea la primera vez que tu teléfono se conecte a internet.",
