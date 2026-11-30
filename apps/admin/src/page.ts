@@ -1190,6 +1190,8 @@ async function load(fresh) {
     api('/ops/api/glance').then((d) => { glanceData = d; renderStart(); }).catch(() => {}),
     loadQuestions(),
     loadResolves(),
+    // Each page's counts of the last days, for the menu's small lines: without them the menu shows its numbers.
+    loadNavHist(),
     // The line of merges, only while the Releases page shows (pageReleaseLineDraw.ts).
     rlineLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
