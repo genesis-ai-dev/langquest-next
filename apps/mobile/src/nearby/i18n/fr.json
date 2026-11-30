@@ -304,7 +304,12 @@
       "readyShort": "Fichier d’installation prêt",
       "done": "Prêt. Vous pouvez l’emporter avec vous hors ligne.",
       "newer": "Un fichier d’installation plus récent est prêt. Téléchargez-le tant que vous avez internet, puis choisissez-le.",
-      "newerShort": "Fichier d’installation pour une nouvelle personne : un plus récent est prêt"
+      "newerShort": "Fichier d’installation pour une nouvelle personne : un plus récent est prêt",
+      "newerTitle": "Un fichier d’installation plus récent est prêt",
+      "newerNow": "Téléchargez-le tant que vous avez internet, puis choisissez-le. Il peut corriger des problèmes importants pour la nouvelle personne.",
+      "newerLater": "Téléchargez-le la prochaine fois que vous aurez internet. Il peut corriger des problèmes importants pour la nouvelle personne.",
+      "stillWorks": "Le fichier que vous avez fonctionne toujours si vous ne pouvez pas obtenir le plus récent.",
+      "stillWorksBuilt": "Le fichier que vous avez, construit le {{date}}, fonctionne toujours si vous ne pouvez pas obtenir le plus récent."
     },
     "join": {
       "intro": "Rejoignez votre équipe depuis le téléphone d’un coéquipier, sans Internet. Votre compte est créé la première fois que votre téléphone se connecte à Internet.",

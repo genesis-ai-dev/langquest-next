@@ -6,12 +6,13 @@ import type { Ctx } from '../shell/ctx';
 import { LetInCoverNote } from '../shell/LetInCoverNote';
 import { useAppCovered } from '../shell/useAppCovered';
 import { Banner, Card, GhostBtn, Header, Ico, PrimaryBtn, Screen } from '../ui/kit';
+import { sentences } from '../sync/offlineText';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
 import { apkGet, apkShown, apkStep, type KeepResult } from './carriedApkModel';
 import { handedFileNow, subscribeHandedFile, takeHandedFile } from './handedFile';
-import { apkOffer } from './installFileOfferModel';
+import { apkHeldLook, apkOffer } from './installFileOfferModel';
 import { NearbyIntro } from './NearbyIntro';
 import { useCarriedApk } from './useCarriedApk';
 
@@ -31,7 +32,10 @@ import { useCarriedApk } from './useCarriedApk';
  * While online, a copy older than the file the Worker serves (or, where it does not say, two days
  * behind this phone's app) says a newer file is ready, and
  * Download in the browser is the main button again, with Choose the downloaded file under it (`keptOutdated`,
- * docs/decisions/2026-11-19-carried-build-refreshed-daily.md, amended 2026-11-25). Choose a file you already have (Check my file until 2026-11-19) stays for a file got
+ * docs/decisions/2026-11-19-carried-build-refreshed-daily.md, amended 2026-11-25). Such a file in
+ * hand is amber, not the green "Ready": the newer file is the one to take, since it may have
+ * important fixes, and the file here still works if it cannot be had; offline, it says to download
+ * it the next time the phone has internet (`apkHeldLook`, Carl, 2026-11-30). Choose a file you already have (Check my file until 2026-11-19) stays for a file got
  * another way. The file's name shows only when a wrong one is chosen, since the app checks the
  * file, not the person; the ready line names the day the kept copy was built. With the file in
  * hand and nothing newer known, the screen offers no download, a file the browser just handed
@@ -92,8 +96,12 @@ export function GetInstallFileScreen(ctx: Ctx) {
   // A date names nothing, so it shows on a phone that wears a cover too.
   const builtMs = inHand === 'kept' ? apk.kept?.builtMs : null;
   const heldWords = typeof builtMs === 'number' ? t('nearby.letIn.keep.keptBuilt', { date: formatDayYear(builtMs) }) : t(KEEP_WORDS[inHand]);
-  // What the card between them says: when to choose, that a newer file is ready, and what a choice came to.
-  const line = newer ? t('nearby.installFile.newer') : offer === 'choose' ? t(apk.handOff ? 'nearby.letIn.chooseLineOpen' : 'nearby.letIn.chooseLine') : null;
+  // A file in hand: green only while nothing newer is known. With a newer one, amber, saying it is the one to take and
+  // that the file here still works if it cannot be had (`apkHeldLook`, Carl, 2026-11-30).
+  const held = apkHeldLook({ step, behind: apk.behind, get });
+  const stillWorks = typeof builtMs === 'number' ? t('nearby.installFile.stillWorksBuilt', { date: formatDayYear(builtMs) }) : t('nearby.installFile.stillWorks');
+  // What the card between them says: when to choose, and what a choice came to. A newer file is the amber card's.
+  const line = offer === 'choose' ? t(apk.handOff ? 'nearby.letIn.chooseLineOpen' : 'nearby.letIn.chooseLine') : null;
   // What happens after Download in the browser, before it is pressed. Where the browser hands the
   // file over: it downloads, Open brings it to LangQuest, and if Open has gone, come back and choose
   // it (Carl, 2026-11-20). Elsewhere: the browser, its warning on an app file, coming back, and
@@ -131,7 +139,11 @@ export function GetInstallFileScreen(ctx: Ctx) {
               {get === 'offline' ? <Text style={[txt.sm, { color: TINT.amberText }]}>{t('nearby.letIn.getOffline')}</Text> : null}
             </Card>
           ) : null}
-          {step === 'done' ? <Banner icon="check" tone="green" title={t('nearby.installFile.done')} body={heldWords} /> : null}
+          {held === 'ready' ? <Banner icon="check" tone="green" title={t('nearby.installFile.done')} body={heldWords} /> : null}
+          {held === 'newer' || held === 'newerLater' ? (
+            <Banner icon="warning" tone="amber" title={t('nearby.installFile.newerTitle')}
+              body={sentences(t(held === 'newer' ? 'nearby.installFile.newerNow' : 'nearby.installFile.newerLater'), stillWorks)} />
+          ) : null}
           {told && (line || steps || wrong || kept) ? (
             <Card>
               {line ? <Text style={txt.sm}>{line}</Text> : null}
