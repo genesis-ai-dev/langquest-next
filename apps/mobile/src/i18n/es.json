@@ -359,7 +359,8 @@
     "let_someone_in": "Dejar entrar a alguien",
     "join_offline": "Unirse sin internet",
     "get_install_file": "Descargar el archivo de instalación",
-    "give_app": "Dar la app"
+    "give_app": "Dar la app",
+    "key_word_fields": "Campos de palabras clave"
   },
   "native": {
     "microphone": "LangQuest graba tu voz para traducir pasajes.",
@@ -8560,5 +8561,103 @@
     "someHelp": "Elige qué idiomas exportar.",
     "languageHelp": "Incluye u omite este idioma.",
     "downloadHelp": "Descarga el zip terminado."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Grabación",
+      "definition": "Definición",
+      "properNoun": "Nombre propio",
+      "status": "Estado",
+      "otherForms": "Otras formas",
+      "notes": "Notas sobre esta palabra",
+      "history": "Historial"
+    },
+    "status": {
+      "preferred": "Preferida",
+      "inUse": "En uso",
+      "doNotUse": "No usar"
+    },
+    "kind": {
+      "text": "Texto",
+      "choice": "Una opción",
+      "choices": "Varias opciones",
+      "words": "Palabras clave vinculadas"
+    },
+    "kindSub": {
+      "text": "Palabras que escribe el equipo",
+      "choice": "Elegir una de una lista",
+      "choices": "Elegir una o más de una lista",
+      "words": "Vincular con otras palabras clave de este idioma"
+    },
+    "source": {
+      "builtIn": "Incluido",
+      "organization": "Añadido por la organización",
+      "language": "Añadido para este idioma"
+    },
+    "notSet": "Sin definir",
+    "row": {
+      "sub": "{{shown}} de {{all}} visibles",
+      "helpOrg": "Abre los campos que muestran las palabras clave de todos los idiomas. Active o desactive campos, o añada uno.",
+      "helpLanguage": "Abre los campos que muestran las palabras clave de {{language}}. Active o desactive campos, o añada uno."
+    },
+    "screen": {
+      "subOrg": "Todos los idiomas",
+      "fields": "Campos",
+      "shown": "Visible",
+      "hidden": "Oculto",
+      "notAsOrg": "Distinto de la organización",
+      "showHelp": "Muestra {{name}} en cada palabra clave de aquí.",
+      "hideHelp": "Oculta {{name}} en cada palabra clave de aquí. Los valores se conservan.",
+      "editHelp": "Abre {{name}} para cambiar su nombre o sus opciones.",
+      "orgNote": "Cada idioma muestra estos campos. Un administrador de un idioma puede activar o desactivar un campo solo para ese idioma.",
+      "languageNote": "Un campo que añadió la organización se muestra en todos los idiomas. Desactívelo aquí para ocultarlo solo en este idioma."
+    },
+    "add": {
+      "title": "Añadir un campo",
+      "help": "Añade un campo que puede tener cada palabra clave de aquí.",
+      "name": "Nombre",
+      "namePlaceholder": "Por ejemplo: Categoría gramatical",
+      "nameHelp": "Escriba el nombre que el equipo ve en cada palabra clave.",
+      "kind": "Tipo de campo",
+      "choices": "Opciones",
+      "choicePlaceholder": "Opción {{n}}",
+      "choiceHelp": "Escriba una opción que el equipo puede elegir.",
+      "addChoice": "Añadir una opción",
+      "addChoiceHelp": "Añade una opción más a la lista.",
+      "removeChoice": "Quitar {{choice}}",
+      "removeChoiceHelp": "Quita esta opción. Las palabras clave que la tienen la conservan en su historial.",
+      "saveHelp": "Guarda el campo. Las palabras clave lo muestran enseguida."
+    },
+    "edit": {
+      "title": "Cambiar {{name}}"
+    },
+    "word": {
+      "title": "Campos",
+      "setHelp": "Abre {{name}} para definirlo en esta palabra clave.",
+      "switchHelp": "Activa o desactiva {{name}} en esta palabra clave.",
+      "saveHelp": "Guarda {{name}} para esta palabra clave.",
+      "textHelp": "Escriba {{name}} para esta palabra clave.",
+      "choiceHelp": "Elige esta opción para esta palabra clave. Tóquela otra vez para quitarla.",
+      "choicesHelp": "Pone esta opción en esta palabra clave, o la quita.",
+      "linkHelp": "Vincula esta palabra clave con {{term}}, o quita el vínculo.",
+      "newForm": "Otra forma de la palabra",
+      "newFormHelp": "Escriba otra forma de {{term}}, por ejemplo un plural.",
+      "addForm": "Añadir",
+      "addFormHelp": "Añade la forma que escribió.",
+      "removeForm": "Quitar {{form}}",
+      "removeFormHelp": "Quita esta forma de la palabra clave."
+    },
+    "history": {
+      "title": "Cambios en los campos",
+      "cleared": "Borrado",
+      "added": "Se añadió {{item}}",
+      "removed": "Se quitó {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} se muestra.",
+      "hidden": "{{name}} está oculto.",
+      "added": "{{name}} se añadió.",
+      "saved": "{{name}} se guardó."
+    }
   }
 }

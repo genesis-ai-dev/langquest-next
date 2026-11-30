@@ -357,7 +357,8 @@
     "let_someone_in": "Shigar da wani",
     "join_offline": "Shiga ba tare da intanet ba",
     "get_install_file": "Sauke fayil ɗin girkawa",
-    "give_app": "Ba da manhajar"
+    "give_app": "Ba da manhajar",
+    "key_word_fields": "Filayen muhimman kalmomi"
   },
   "native": {
     "microphone": "LangQuest yana naɗar muryarku don fassara nassosi.",
@@ -8205,5 +8206,103 @@
     "someHelp": "Zaɓi harsunan da za a fitar.",
     "languageHelp": "Haɗa ko bar wannan harshe.",
     "downloadHelp": "Yana saukar da zip ɗin da aka gama."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Rikodi",
+      "definition": "Ma'ana",
+      "properNoun": "Sunan yanka",
+      "status": "Matsayi",
+      "otherForms": "Wasu siffofi",
+      "notes": "Bayanai game da wannan kalma",
+      "history": "Tarihi"
+    },
+    "status": {
+      "preferred": "An fi so",
+      "inUse": "Ana amfani",
+      "doNotUse": "Kada a yi amfani"
+    },
+    "kind": {
+      "text": "Rubutu",
+      "choice": "Zaɓi ɗaya",
+      "choices": "Zaɓuɓɓuka da yawa",
+      "words": "Muhimman kalmomi masu alaƙa"
+    },
+    "kindSub": {
+      "text": "Kalmomin da ƙungiya ke rubutawa",
+      "choice": "Zaɓi ɗaya daga jeri",
+      "choices": "Zaɓi ɗaya ko fiye daga jeri",
+      "words": "Haɗa da wasu muhimman kalmomi a wannan harshe"
+    },
+    "source": {
+      "builtIn": "Na asali",
+      "organization": "Ƙungiyar ta ƙara",
+      "language": "An ƙara don wannan harshe"
+    },
+    "notSet": "Ba a saita ba",
+    "row": {
+      "sub": "{{shown}} cikin {{all}} ana nunawa",
+      "helpOrg": "Yana buɗe filayen da muhimman kalmomin kowane harshe ke nunawa. Kunna ko kashe filaye, ko ƙara fili.",
+      "helpLanguage": "Yana buɗe filayen da muhimman kalmomin {{language}} ke nunawa. Kunna ko kashe filaye, ko ƙara fili."
+    },
+    "screen": {
+      "subOrg": "Kowane harshe",
+      "fields": "Filaye",
+      "shown": "Ana nunawa",
+      "hidden": "A ɓoye",
+      "notAsOrg": "Ba kamar ƙungiyar ba",
+      "showHelp": "Yana nuna {{name}} a kowace muhimmiyar kalma a nan.",
+      "hideHelp": "Yana ɓoye {{name}} a kowace muhimmiyar kalma a nan. Ƙimar suna nan.",
+      "editHelp": "Yana buɗe {{name}} don canza sunansa ko zaɓuɓɓukansa.",
+      "orgNote": "Kowane harshe yana nuna waɗannan filaye. Mai kula da harshe zai iya kashe ko kunna fili don wannan harshe kawai.",
+      "languageNote": "Filin da ƙungiyar ta ƙara yana bayyana a kowane harshe. Kashe shi a nan don ɓoye shi a wannan harshe kawai."
+    },
+    "add": {
+      "title": "Ƙara fili",
+      "help": "Yana ƙara filin da kowace muhimmiyar kalma a nan za ta iya riƙewa.",
+      "name": "Suna",
+      "namePlaceholder": "Misali: Ajin kalma",
+      "nameHelp": "Rubuta sunan da ƙungiya ke gani a kowace muhimmiyar kalma.",
+      "kind": "Irin fili",
+      "choices": "Zaɓuɓɓuka",
+      "choicePlaceholder": "Zaɓi {{n}}",
+      "choiceHelp": "Rubuta zaɓi ɗaya da ƙungiya za ta iya ɗauka.",
+      "addChoice": "Ƙara zaɓi",
+      "addChoiceHelp": "Yana ƙara ƙarin zaɓi ɗaya cikin jeri.",
+      "removeChoice": "Cire {{choice}}",
+      "removeChoiceHelp": "Yana cire wannan zaɓi. Muhimman kalmomin da ke da shi suna ajiye shi a tarihinsu.",
+      "saveHelp": "Yana ajiye filin. Muhimman kalmomi suna nuna shi nan take."
+    },
+    "edit": {
+      "title": "Canza {{name}}"
+    },
+    "word": {
+      "title": "Filaye",
+      "setHelp": "Yana buɗe {{name}} don saita shi ga wannan muhimmiyar kalma.",
+      "switchHelp": "Yana kunna ko kashe {{name}} ga wannan muhimmiyar kalma.",
+      "saveHelp": "Yana ajiye {{name}} ga wannan muhimmiyar kalma.",
+      "textHelp": "Rubuta {{name}} ga wannan muhimmiyar kalma.",
+      "choiceHelp": "Yana zaɓar wannan zaɓi ga wannan muhimmiyar kalma. Taɓa shi kuma don share shi.",
+      "choicesHelp": "Yana sa wannan zaɓi a wannan muhimmiyar kalma, ko ya cire shi.",
+      "linkHelp": "Yana haɗa wannan muhimmiyar kalma da {{term}}, ko ya cire haɗin.",
+      "newForm": "Wata siffar kalmar",
+      "newFormHelp": "Rubuta wata siffar {{term}}, misali jam'i.",
+      "addForm": "Ƙara",
+      "addFormHelp": "Yana ƙara siffar da ka rubuta.",
+      "removeForm": "Cire {{form}}",
+      "removeFormHelp": "Yana cire wannan siffa daga muhimmiyar kalmar."
+    },
+    "history": {
+      "title": "Canje-canjen filaye",
+      "cleared": "An share",
+      "added": "An ƙara {{item}}",
+      "removed": "An cire {{item}}"
+    },
+    "toast": {
+      "shown": "Ana nuna {{name}}.",
+      "hidden": "An ɓoye {{name}}.",
+      "added": "An ƙara {{name}}.",
+      "saved": "An ajiye {{name}}."
+    }
   }
 }

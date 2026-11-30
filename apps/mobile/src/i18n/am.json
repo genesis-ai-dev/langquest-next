@@ -357,7 +357,8 @@
     "let_someone_in": "አንድ ሰው ያስገቡ",
     "join_offline": "ያለ በይነመረብ ይቀላቀሉ",
     "get_install_file": "የመጫኛ ፋይሉን ያውርዱ",
-    "give_app": "መተግበሪያውን ይስጡ"
+    "give_app": "መተግበሪያውን ይስጡ",
+    "key_word_fields": "የቁልፍ ቃል መስኮች"
   },
   "native": {
     "microphone": "LangQuest ክፍሎችን ለመተርጎም ድምፅዎን ይቀርጻል።",
@@ -8205,5 +8206,103 @@
     "someHelp": "የሚላኩ ቋንቋዎችን ምረጥ።",
     "languageHelp": "ይህን ቋንቋ አካትት ወይም ተው።",
     "downloadHelp": "የተጠናቀቀውን ዚፕ ያወርዳል።"
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "ቀረጻ",
+      "definition": "ፍቺ",
+      "properNoun": "የተጸውኦ ስም",
+      "status": "ሁኔታ",
+      "otherForms": "ሌሎች ቅርጾች",
+      "notes": "ስለዚህ ቃል ማስታወሻዎች",
+      "history": "ታሪክ"
+    },
+    "status": {
+      "preferred": "ተመራጭ",
+      "inUse": "በጥቅም ላይ",
+      "doNotUse": "አይጠቀሙ"
+    },
+    "kind": {
+      "text": "ጽሑፍ",
+      "choice": "አንድ ምርጫ",
+      "choices": "ብዙ ምርጫዎች",
+      "words": "የተያያዙ ቁልፍ ቃላት"
+    },
+    "kindSub": {
+      "text": "ቡድኑ የሚጽፋቸው ቃላት",
+      "choice": "ከዝርዝር አንዱን ይምረጡ",
+      "choices": "ከዝርዝር አንድ ወይም ከዚያ በላይ ይምረጡ",
+      "words": "በዚህ ቋንቋ ካሉ ሌሎች ቁልፍ ቃላት ጋር ያገናኙ"
+    },
+    "source": {
+      "builtIn": "አብሮ የተሰራ",
+      "organization": "ድርጅቱ ያከለው",
+      "language": "ለዚህ ቋንቋ የታከለ"
+    },
+    "notSet": "አልተሞላም",
+    "row": {
+      "sub": "ከ{{all}} {{shown}} ይታያሉ",
+      "helpOrg": "የእያንዳንዱ ቋንቋ ቁልፍ ቃላት የሚያሳዩአቸውን መስኮች ይከፍታል። መስኮችን ያብሩ ወይም ያጥፉ፣ ወይም መስክ ያክሉ።",
+      "helpLanguage": "የ{{language}} ቁልፍ ቃላት የሚያሳዩአቸውን መስኮች ይከፍታል። መስኮችን ያብሩ ወይም ያጥፉ፣ ወይም መስክ ያክሉ።"
+    },
+    "screen": {
+      "subOrg": "ሁሉም ቋንቋዎች",
+      "fields": "መስኮች",
+      "shown": "ይታያል",
+      "hidden": "ተደብቋል",
+      "notAsOrg": "እንደ ድርጅቱ አይደለም",
+      "showHelp": "እዚህ ባለ እያንዳንዱ ቁልፍ ቃል ላይ {{name}}ን ያሳያል።",
+      "hideHelp": "እዚህ ባለ እያንዳንዱ ቁልፍ ቃል ላይ {{name}}ን ይደብቃል። እሴቶቹ ይቆያሉ።",
+      "editHelp": "ስሙን ወይም ምርጫዎቹን ለመቀየር {{name}}ን ይከፍታል።",
+      "orgNote": "እያንዳንዱ ቋንቋ እነዚህን መስኮች ያሳያል። የቋንቋ አስተዳዳሪ ለዚያ ቋንቋ ብቻ መስክን ማጥፋት ወይም ማብራት ይችላል።",
+      "languageNote": "ድርጅቱ ያከለው መስክ በእያንዳንዱ ቋንቋ ይታያል። በዚህ ቋንቋ ብቻ ለመደበቅ እዚህ ያጥፉት።"
+    },
+    "add": {
+      "title": "መስክ ያክሉ",
+      "help": "እዚህ ያለ እያንዳንዱ ቁልፍ ቃል ሊይዘው የሚችል መስክ ያክላል።",
+      "name": "ስም",
+      "namePlaceholder": "ለምሳሌ፦ የቃል ክፍል",
+      "nameHelp": "ቡድኑ በእያንዳንዱ ቁልፍ ቃል ላይ የሚያየውን ስም ይጻፉ።",
+      "kind": "የመስክ ዓይነት",
+      "choices": "ምርጫዎች",
+      "choicePlaceholder": "ምርጫ {{n}}",
+      "choiceHelp": "ቡድኑ ሊመርጠው የሚችል አንድ ምርጫ ይጻፉ።",
+      "addChoice": "ምርጫ ያክሉ",
+      "addChoiceHelp": "በዝርዝሩ ላይ አንድ ተጨማሪ ምርጫ ያክላል።",
+      "removeChoice": "{{choice}}ን ያስወግዱ",
+      "removeChoiceHelp": "ይህን ምርጫ ያስወግዳል። ያላቸው ቁልፍ ቃላት በታሪካቸው ውስጥ ያቆዩታል።",
+      "saveHelp": "መስኩን ያስቀምጣል። ቁልፍ ቃላት ወዲያውኑ ያሳዩታል።"
+    },
+    "edit": {
+      "title": "{{name}}ን ይቀይሩ"
+    },
+    "word": {
+      "title": "መስኮች",
+      "setHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ለመሙላት ይከፍታል።",
+      "switchHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ያበራል ወይም ያጠፋል።",
+      "saveHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ያስቀምጣል።",
+      "textHelp": "ለዚህ ቁልፍ ቃል {{name}}ን ይጻፉ።",
+      "choiceHelp": "ለዚህ ቁልፍ ቃል ይህን ምርጫ ይመርጣል። ለማጽዳት እንደገና ይንኩት።",
+      "choicesHelp": "ይህን ምርጫ በዚህ ቁልፍ ቃል ላይ ያደርጋል፣ ወይም ያነሳዋል።",
+      "linkHelp": "ይህን ቁልፍ ቃል ከ{{term}} ጋር ያገናኛል፣ ወይም ግንኙነቱን ያነሳል።",
+      "newForm": "ሌላ የቃሉ ቅርጽ",
+      "newFormHelp": "ሌላ የ{{term}} ቅርጽ ይጻፉ፣ ለምሳሌ ብዙ ቁጥር።",
+      "addForm": "ያክሉ",
+      "addFormHelp": "የጻፉትን ቅርጽ ያክላል።",
+      "removeForm": "{{form}}ን ያስወግዱ",
+      "removeFormHelp": "ይህን ቅርጽ ከቁልፍ ቃሉ ያስወግዳል።"
+    },
+    "history": {
+      "title": "የመስክ ለውጦች",
+      "cleared": "ጸድቷል",
+      "added": "{{item}} ታክሏል",
+      "removed": "{{item}} ተወግዷል"
+    },
+    "toast": {
+      "shown": "{{name}} ይታያል።",
+      "hidden": "{{name}} ተደብቋል።",
+      "added": "{{name}} ታክሏል።",
+      "saved": "{{name}} ተቀምጧል።"
+    }
   }
 }

@@ -357,7 +357,8 @@
     "let_someone_in": "Mruhusu mtu aingie",
     "join_offline": "Jiunge bila intaneti",
     "get_install_file": "Pakua faili ya kusakinisha",
-    "give_app": "Mpe mtu programu"
+    "give_app": "Mpe mtu programu",
+    "key_word_fields": "Sehemu za maneno muhimu"
   },
   "native": {
     "microphone": "LangQuest hurekodi sauti yako ili kutafsiri vifungu.",
@@ -8205,5 +8206,103 @@
     "someHelp": "Chagua lugha za kuhamisha.",
     "languageHelp": "Jumuisha au acha lugha hii.",
     "downloadHelp": "Hupakua zip iliyokamilika."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Rekodi",
+      "definition": "Maana",
+      "properNoun": "Nomino ya pekee",
+      "status": "Hali",
+      "otherForms": "Maumbo mengine",
+      "notes": "Maelezo kuhusu neno hili",
+      "history": "Historia"
+    },
+    "status": {
+      "preferred": "Linapendekezwa",
+      "inUse": "Linatumika",
+      "doNotUse": "Lisitumike"
+    },
+    "kind": {
+      "text": "Maandishi",
+      "choice": "Chaguo moja",
+      "choices": "Machaguo kadhaa",
+      "words": "Maneno muhimu yaliyounganishwa"
+    },
+    "kindSub": {
+      "text": "Maneno ambayo timu inaandika",
+      "choice": "Chagua moja kutoka orodha",
+      "choices": "Chagua moja au zaidi kutoka orodha",
+      "words": "Unganisha na maneno muhimu mengine ya lugha hii"
+    },
+    "source": {
+      "builtIn": "Ya msingi",
+      "organization": "Imeongezwa na shirika",
+      "language": "Imeongezwa kwa lugha hii"
+    },
+    "notSet": "Haijawekwa",
+    "row": {
+      "sub": "{{shown}} kati ya {{all}} yanaonyeshwa",
+      "helpOrg": "Hufungua sehemu ambazo maneno muhimu ya kila lugha yanaonyesha. Washa au zima sehemu, au ongeza sehemu.",
+      "helpLanguage": "Hufungua sehemu ambazo maneno muhimu ya {{language}} yanaonyesha. Washa au zima sehemu, au ongeza sehemu."
+    },
+    "screen": {
+      "subOrg": "Kila lugha",
+      "fields": "Sehemu",
+      "shown": "Inaonyeshwa",
+      "hidden": "Imefichwa",
+      "notAsOrg": "Si kama shirika",
+      "showHelp": "Huonyesha {{name}} kwenye kila neno muhimu hapa.",
+      "hideHelp": "Huficha {{name}} kwenye kila neno muhimu hapa. Thamani zinabaki.",
+      "editHelp": "Hufungua {{name}} ili kubadilisha jina lake au machaguo yake.",
+      "orgNote": "Kila lugha inaonyesha sehemu hizi. Msimamizi wa lugha anaweza kuzima au kuwasha sehemu kwa lugha hiyo tu.",
+      "languageNote": "Sehemu ambayo shirika liliongeza inaonyeshwa katika kila lugha. Izime hapa ili kuificha katika lugha hii tu."
+    },
+    "add": {
+      "title": "Ongeza sehemu",
+      "help": "Huongeza sehemu ambayo kila neno muhimu hapa linaweza kuwa nayo.",
+      "name": "Jina",
+      "namePlaceholder": "Kwa mfano: Aina ya neno",
+      "nameHelp": "Andika jina ambalo timu inaona kwenye kila neno muhimu.",
+      "kind": "Aina ya sehemu",
+      "choices": "Machaguo",
+      "choicePlaceholder": "Chaguo {{n}}",
+      "choiceHelp": "Andika chaguo moja ambalo timu inaweza kuchagua.",
+      "addChoice": "Ongeza chaguo",
+      "addChoiceHelp": "Huongeza chaguo moja zaidi kwenye orodha.",
+      "removeChoice": "Ondoa {{choice}}",
+      "removeChoiceHelp": "Huondoa chaguo hili. Maneno muhimu yaliyo nalo yanaliweka katika historia yao.",
+      "saveHelp": "Huhifadhi sehemu. Maneno muhimu yanaionyesha mara moja."
+    },
+    "edit": {
+      "title": "Badilisha {{name}}"
+    },
+    "word": {
+      "title": "Sehemu",
+      "setHelp": "Hufungua {{name}} ili kuiweka kwa neno hili muhimu.",
+      "switchHelp": "Huwasha au kuzima {{name}} kwa neno hili muhimu.",
+      "saveHelp": "Huhifadhi {{name}} kwa neno hili muhimu.",
+      "textHelp": "Andika {{name}} kwa neno hili muhimu.",
+      "choiceHelp": "Huchagua chaguo hili kwa neno hili muhimu. Gusa tena ili kuliondoa.",
+      "choicesHelp": "Huweka chaguo hili kwenye neno hili muhimu, au kuliondoa.",
+      "linkHelp": "Huunganisha neno hili muhimu na {{term}}, au kuondoa kiungo.",
+      "newForm": "Umbo lingine la neno",
+      "newFormHelp": "Andika umbo lingine la {{term}}, kwa mfano wingi.",
+      "addForm": "Ongeza",
+      "addFormHelp": "Huongeza umbo ulioandika.",
+      "removeForm": "Ondoa {{form}}",
+      "removeFormHelp": "Huondoa umbo hili kutoka kwa neno muhimu."
+    },
+    "history": {
+      "title": "Mabadiliko ya sehemu",
+      "cleared": "Imefutwa",
+      "added": "Imeongezwa {{item}}",
+      "removed": "Imeondolewa {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} inaonyeshwa.",
+      "hidden": "{{name}} imefichwa.",
+      "added": "{{name}} imeongezwa.",
+      "saved": "{{name}} imehifadhiwa."
+    }
   }
 }
