@@ -75,6 +75,8 @@ import { useAccountSync, useDisplayNames, useProfileName } from './src/account/u
 import { useGlobalViewer, useGlobalViewerNames } from './src/account/useGlobalViewer';
 import { GlobalViewerLink } from './src/account/GlobalViewerLink';
 import { HeaderExtraContext } from './src/ui/headerExtra';
+import { HeaderNearby } from './src/shell/HeaderNearby';
+import { SyncIndicator } from './src/sync/SyncIndicator';
 import { useBlocks } from './src/moderation/useModeration';
 import { PeopleContext } from './src/ui/usePerson';
 import { titleFor } from './src/web/webPaths';
@@ -616,9 +618,17 @@ function OrgWork(props: Who & {
   }, [navPush]);
   // The bar says what waits to upload: Sync and offline opens with Uploads open (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
   const openSync = useCallback(() => openChrome('sync_status', { open: 'uploads' }), [openChrome]);
-  const headerExtra = useMemo(() => (!showLink ? null : (
-    <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} />
-  )), [showLink, viewingName, openChrome]);
+  // Every header also has the sync status and then the Share nearby button, on a phone where the switch exists, which
+  // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
+  // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+  const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
+    <>
+      {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
+      {statusShown ? <SyncIndicator language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
+      {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
+    </>
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);

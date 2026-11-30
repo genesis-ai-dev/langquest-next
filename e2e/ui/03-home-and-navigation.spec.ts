@@ -574,6 +574,21 @@ test('NAV-030 The bell\'s count and the Inbox, from My Work @p0', async ({ page 
   await expect.poll(() => headerTitle(page)).toBe('My Work');
 });
 
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md: the bell on Me as on My Work, for someone with a My Work.
+test('NAV-034 The bell on Me opens the Inbox, and Back returns to Me @p0', async ({ page }) => {
+  await open(page, 'TRANS');
+  await tab(page, 'me').click();
+  await expect.poll(() => headerTitle(page)).toBe('Me');
+  const bell = button(page, /^Updates, \d+ new$/);
+  await expect(bell).toBeVisible();
+  await bell.click();
+  await expect.poll(() => headerTitle(page)).toBe('Inbox');
+  await expect(byId(page, 'header-back')).toBeVisible();
+  await expect.poll(() => litTab(page)).toBe('me');
+  await back(page).click();
+  await expect.poll(() => headerTitle(page)).toBe('Me');
+});
+
 test('NAV-031 An update opens its passage and is marked read', async ({ page }) => {
   await open(page, 'TRANS');
   await button(page, /^Updates, \d+ new$/).click();
@@ -758,6 +773,30 @@ test('NAV-060 Header Back and ✕', async ({ page }) => {
 });
 
 // ---- Sync chip ---------------------------------------------------------------------------------
+
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md: the sync icon in every header, not My Work's alone; it opens
+// Sync and offline from wherever it is. (The Share nearby button beside it is a phone's alone: the web has none.)
+test('NAV-096 The sync icon is in every header and opens Sync and offline @p0', async ({ page }) => {
+  await open(page, 'TRANS');
+  const icon = () => byId(page, 'sync-indicator').locator('visible=true').first();
+  for (const where of ['map', 'me'] as const) {
+    await tab(page, where).click();
+    await expect(icon()).toBeVisible();
+  }
+  // A screen with Back: Sync and offline's own header has it too, and Back leaves it.
+  await icon().click();
+  await expect.poll(() => headerTitle(page)).toBe('Sync and offline');
+  await expect(icon()).toBeVisible();
+  await back(page).click();
+  await expect.poll(() => headerTitle(page)).toBe('Me');
+  // From the Map, the same: it opens Sync and offline, and Back returns to the Map.
+  await tab(page, 'map').click();
+  const mapTitle = await headerTitle(page);
+  await icon().click();
+  await expect.poll(() => headerTitle(page)).toBe('Sync and offline');
+  await back(page).click();
+  await expect.poll(() => headerTitle(page)).toBe(mapTitle);
+});
 
 test('NAV-095 The sync chip on My Work', async ({ page }) => {
   await open(page, 'TRANS');

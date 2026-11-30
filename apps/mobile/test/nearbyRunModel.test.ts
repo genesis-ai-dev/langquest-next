@@ -170,6 +170,12 @@ describe('teammates and what came across', () => {
     expect(sessionLineOf('t1', report()).guideFilesShort).toBe(0);
   });
 
+  // 2026-11-30: whichever room holds the radios says when they start and stop; the header reads it (radiosNow.ts).
+  it('a radios report changes nothing in the run', () => {
+    const on = run({ t: 'started' });
+    expect(nearbyRunReducer(on, { t: 'room', report: { t: 'radios', on: true }, worn })).toBe(on);
+  });
+
   it('says "Up to date" only once this run heard someone: level with nobody heard is still looking (5.11)', () => {
     const upToDate = (s: NearbyRunState) => nearbyViewOf({
       offered: true, whyNot: null, radiosOff: [], permissions: { state: 'granted', step: { t: 'ready' } }, worn, run: s, holding: 0, hold: true, carry: NOTHING_TO_CARRY

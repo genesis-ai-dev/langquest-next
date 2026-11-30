@@ -14,7 +14,9 @@
     "rowHelpJoin": "Binubuksan ang Ibahagi sa malapit, kung saan nagbabahagi ng gawain ang mga teleponong magkakalapit nang walang internet, at kung saan mo binibigyan ng app ang isang bagong tao at pinasasali siya sa pangkat.",
     "screenRow": "Buksan ang Ibahagi sa malapit",
     "screenRowSub": "Sino ang malapit, at ang naibahagi",
-    "screenRowSubJoin": "Sino ang malapit, ang naibahagi, at isang bagong tao",
+    "giveRow": "Ibigay ang LangQuest sa isang bagong tao",
+    "giveRowSub": "Ilagay ang LangQuest sa telepono niya, saka siya papasukin, nang walang internet",
+    "giveRowHelp": "Binubuksan ang Ibigay ang app, na nagpapadala ng LangQuest sa telepono ng bagong tao sa sariling Wi-Fi ng teleponong ito, saka siya pinasasali sa pangkat mo.",
     "why": {
       "loading": "Sinusuri ang teleponong ito…",
       "notInBuild": "Hindi makapagbahagi sa malapit ang bersiyong ito ng app. I-update ito mula sa store.",
@@ -23,6 +25,7 @@
       "noWifiDirect": "Walang Wi-Fi Direct ang teleponong ito, na kailangan ng Ibahagi sa malapit.",
       "noKey": "Hindi pa handang magbahagi ang teleponong ito. Kumonekta sa internet nang isang beses, saka bumalik.",
       "noCertificate": "Para makapagbahagi sa malapit, kailangang kumonekta sa internet nang isang beses ang teleponong ito habang naka-on ang Ibahagi sa malapit sa iyong organisasyon.",
+      "notHereYet": "Makapagbabahagi ang teleponong ito ng wikang ito sa malapit kapag nakakonekta na ito sa internet habang bukas ang wika.",
       "limited": "Masyadong marami nang bagong telepono ang na-set up ng account na ito ngayong araw. Gagana ang Ibahagi sa malapit sa teleponong ito simula bukas.",
       "readOnly": "Hindi nakapagbabahagi sa malapit ang mga account na tumitingin lang sa mga organisasyon."
     },
@@ -102,14 +105,12 @@
     "tooOld": "Masyadong luma ang app na ito para makapagbahagi. I-update ito mula sa store.",
     "farAhead": "Malayo sa hinaharap ang petsa sa telepono ni {{name}}. Maghihintay ang kanilang gawa hanggang makarating ito sa server.",
     "olderFromServer": "Manggagaling sa server ang mas lumang gawa.",
-    "hold": "Itago ang mga rekording ng mga kasamahan",
-    "holdHelp": "Kapag naka-on, itinatago ng teleponong ito ang mga rekording ng mga kasamahan hanggang makuha ito ng server. Kapag naka-off, ang mga kailangan mo lang ang itinatago nito.",
     "switch": {
       "help": "I-on para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo habang walang internet ang teleponong ito. Nagbabahagi ito habang bukas ang LangQuest at humihinto kapag namatay ang screen. Kapag may internet, wala itong ginagawa. Sa mga unang minuto, madalas itong naghahanap ng mga kasamahan, saka mas madalang, para makatipid sa baterya. Maaaring maghintay ang ilang rekording hanggang buksan ninyo nang magkasama ang Ibahagi sa malapit. Kapag walang internet nang higit sa dalawang linggo, buksan nang magkasama ang Ibahagi sa malapit kahit tuwing dalawang linggo para magpatuloy ito.",
       "off": "Naka-off. I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo.",
       "offOnline": "Naka-off. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
-      "permission": "Naka-on, pero kailangan muna itong payagan ng teleponong ito.",
-      "settings": "Naka-on, pero hinaharangan ito ng teleponong ito. Payagan ito sa settings ng telepono.",
+      "permission": "Naka-on, pero hindi pa ito makapagbahagi. Magbigay ng pahintulot ngayon.",
+      "settings": "Naka-on, pero hindi pa ito makapagbahagi. Payagan ito sa settings ng telepono ngayon.",
       "online": "Naka-on. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
       "radios": "Naka-on, pero may kailangang i-on.",
       "looking": "Naka-on. Naghahanap ng mga kasamahang malapit.",
@@ -120,6 +121,24 @@
       "offLine": "I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo habang walang internet ang teleponong ito.",
       "onlineTitle": "May internet ang teleponong ito",
       "onlineLine": "Dumadaan na sa internet ang gawain mo ngayon. Magsisimula ang Ibahagi sa malapit kapag wala nang internet ang teleponong ito."
+    },
+    "button": {
+      "off": "Ibahagi sa malapit: naka-off",
+      "cannot": "Ibahagi sa malapit: hindi makapagbahagi rito ngayon",
+      "on": "Ibahagi sa malapit: naka-on",
+      "sharing": "Ibahagi sa malapit: nagbabahagi sa isang kasamahan",
+      "waiting": "Ibahagi sa malapit: naka-on, naghihintay hanggang mawalan ng internet",
+      "resting": "Ibahagi sa malapit: naka-on, mas madalang na naghahanap para makatipid sa baterya",
+      "attention": "Ibahagi sa malapit: naka-on, kailangan mo itong tingnan",
+      "help": "Ipinapakita kung naka-on ang Ibahagi sa malapit. I-tap ito para i-on o i-off, o para buksan ang Ibahagi sa malapit.",
+      "openHelp": "Binubuksan ang Ibahagi sa malapit: sino ang malapit, ang naibahagi, at ang Kumonekta."
+    },
+    "switchNeed": {
+      "location": "Tinatawag ng Android na “lokasyon” ang paghahanap ng mga teleponong malapit. Hindi itinatala ng LangQuest kung nasaan ka. Ginagamit lang nito ito para mahanap ang telepono ng mga kasamahan habang bukas ang LangQuest.",
+      "nearbyDevices": "Hihilingin ng Android na payagan ang LangQuest na maghanap at kumonekta sa mga device sa malapit. Ginagamit lang ito habang bukas ang LangQuest.",
+      "bluetooth": "Hihilingin ng iyong iPhone na payagan ang LangQuest na gumamit ng Bluetooth para hanapin ang telepono ng mga kasamahan. Ginagamit lang ito habang bukas ang LangQuest. Kapag nagkonekta ang mga telepono, maaari rin itong humingi ng pahintulot na maghanap ng mga device sa iyong local network at sumali sa Wi-Fi ng isang kasamahan. Payagan din ang mga iyon, para makalipat ang mga rekording.",
+      "allow": "Magbigay ng pahintulot",
+      "joined": "{{line}} {{why}}"
     },
     "save": {
       "teammate": "isang kasamahan",

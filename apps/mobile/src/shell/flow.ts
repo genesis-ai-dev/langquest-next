@@ -286,6 +286,7 @@ export const EDGES: Edge[] = [
   e('key_term_detail', 'passage_record'), // tap a passage not recorded yet
   e('inbox_home', 'passage_record'), // tap update about a passage
   e('my_work', 'inbox_home'), // tap the bell (updates)
+  e('settings_home', 'inbox_home'), // App only: the bell on Me too (2026-11-30)
   e('settings_home', 'profile_edit'), // tap Edit Profile
   e('settings_home', 'org_switcher'), // tap Switch Organization
   e('org_switcher', 'create_org'), // App only: tap New organization
@@ -452,12 +453,13 @@ export const EDGES: Edge[] = [
   e('new_password', 'terms_privacy', undefined, 'guest'), // tap the terms line
   e('new_password', 'sign_in', 'reset', 'guest'), // tap Back with nothing under it
   e('new_password', 'home_hub', 'reset'), // tap Back with nothing under it, or Done
-  // App only: Share nearby, from Sync where this phone may share (docs/nearby-sync-plan.md 5.8, experimental)
+  // App only: Share nearby, from Sync where this phone may share (docs/nearby-sync-plan.md 5.8, experimental). Every
+  // header also opens it, and Sync and offline, as chrome (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
   e('sync_status', 'share_nearby'),
   e('share_nearby', 'sync_status', 'back'),
-  // App only: the Share nearby switch on My Work while offline, and Share nearby under it (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md)
-  e('my_work', 'share_nearby'),
-  e('share_nearby', 'my_work', 'back'),
+  // App only: Give LangQuest to a new person, from Sync where this phone may give the app (2026-11-30)
+  e('sync_status', 'give_app'),
+  e('give_app', 'sync_status', 'back'),
   // App only: joining without internet (docs/nearby-sync-plan.md 14.1, experimental)
   e('share_nearby', 'let_someone_in'), // tap Let someone in
   e('let_someone_in', 'share_nearby', 'back'),

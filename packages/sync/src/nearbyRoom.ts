@@ -129,6 +129,12 @@ export type NearbyRoomEvent =
   | { t: 'ended'; tag: string | null; report: NearbySessionReport }
   /** "Up to date". */
   | { t: 'level' }
+  /**
+   * The radios started or stopped finding: on from Find's start, off while paused at "Up to date", held for audio, and
+   * at a stop (2026-11-30, so the header's Share nearby button can show whether they run now). Scan bursts between
+   * pauses do not count: the phone advertises all along.
+   */
+  | { t: 'radios'; on: boolean }
   | { t: 'stopped'; why: NearbyRoomStop };
 
 export interface NearbyRoomOptions {
@@ -326,6 +332,8 @@ export class NearbyRoom {
   /** Releases the salt a responder's open pipe holds. */
   private saltRelease: (() => void) | null = null;
   private scanHeld = false;
+  /** The radios are finding (`radios` events): from Find's start until a pause, an audio hold or a stop. */
+  private finding = false;
   /** Off at "Up to date" with `levelPause`: Find stopped, the run going on. */
   private paused = false;
   private pauseMs = 0;
@@ -588,6 +596,7 @@ export class NearbyRoom {
         kFind: this.gens[0]!.kFind, scanKeys: this.gens.map((g) => g.kFind), payload: findPayload(this.myTag, this.summary, this.echoFor(r)), r: base64urlDecode(r)!, tunables: this.opt.find
       });
       if (!this.running) await this.opt.radio.stopAll();
+      else this.findingIs(true);
     } finally {
       this.startWait = null;
     }
@@ -1032,6 +1041,7 @@ export class NearbyRoom {
     if (off && !this.paused) {
       this.paused = true;
       this.scanHeld = false;
+      this.findingIs(false);
       await this.opt.radio.stopFind();
     } else if (!off && this.paused) {
       await this.resume();
@@ -1059,6 +1069,7 @@ export class NearbyRoom {
     if (!this.paused) {
       this.paused = true;
       this.scanHeld = false;
+      this.findingIs(false);
       await this.opt.radio.stopFind().catch(() => undefined);
     }
   }
@@ -1072,6 +1083,17 @@ export class NearbyRoom {
 
   get held(): boolean {
     return this.heldForAudio;
+  }
+
+  /** Whether the radios are finding now (`radios` events say each change). */
+  get radiosOn(): boolean {
+    return this.finding;
+  }
+
+  private findingIs(on: boolean): void {
+    if (this.finding === on) return;
+    this.finding = on;
+    this.opt.report({ t: 'radios', on });
   }
 
   private async holdScan(held: boolean): Promise<void> {
@@ -1088,6 +1110,7 @@ export class NearbyRoom {
 
   /** A newer generation: Find again under it, as when a certificate answer moves the key. */
   private async restartFind(): Promise<void> {
+    this.findingIs(false);
     await this.opt.radio.stopFind();
     this.scanHeld = false;
     if (!this.running) return;
@@ -1107,6 +1130,7 @@ export class NearbyRoom {
     this.scanHeld = false;
     this.paused = false;
     this.heldForAudio = false;
+    this.findingIs(false);
     await this.opt.radio.stopAll();
     const ms = Math.max(0, this.now - this.startedAt);
     const record = roomDiagOf({ ...this.tally, heard: this.heardTags.size, echoed: this.echoedTags.size, alone: this.aloneTags.size }, why, ms, this.caps, this.diagMode());

@@ -6,7 +6,7 @@
 // colours with an icon (ADR-010), and field-sized targets (ADR-008).
 import type { LucideIcon } from './icons';
 import {
-  ArrowLeftRight, ArrowRight, Ban, BookOpen, Briefcase, Building2, Camera, ChartColumn, Check, ChevronDown, ChevronLeft,
+  ArrowLeftRight, ArrowRight, ArrowRightLeft, Ban, BookOpen, Briefcase, Building2, Camera, ChartColumn, Check, ChevronDown, ChevronLeft,
   ChevronRight, ChevronUp, CircleHelp, ClipboardList, Clock, Cloud, CloudCheck, CloudOff, Download, Filter, Flag, Folder, Globe, History,
   House, Image, Inbox, LayoutTemplate, Link, Lock, LockOpen, Printer, Copy, MapIcon, MapPin, MessageCircle, MessageSquareText, Mic, Pause, Pencil,
   Play, Plus, QrCode, RotateCcw, Scissors, Search, Settings, Share2, SkipForward, Sparkles, Square, Star, StickyNote,
@@ -52,7 +52,7 @@ const ICONS = {
   help: CircleHelp, history: History, home: House, left: ChevronLeft, link: Link, lock: Lock, unlocked: LockOpen, print: Printer, copy: Copy, map: MapIcon, media: Image,
   mic: Mic, note: StickyNote, notif: Bell, pause: Pause, people: Users, place: MapPin, play: Play, plus: Plus,
   progress: ChartColumn, qr: QrCode, restart: RotateCcw, right: ChevronRight, search: Search, settings: Settings,
-  share: Share2, skip: SkipForward, sound: Volume2, sparkle: Sparkles, star: Star, stop: Square, swap: ArrowLeftRight,
+  share: Share2, skip: SkipForward, sound: Volume2, sparkle: Sparkles, star: Star, stop: Square, swap: ArrowLeftRight, nearby: ArrowRightLeft,
   template: LayoutTemplate, thumbUp: ThumbsUp, trash: Trash2, undo: Undo2, redo: Redo2, up: ChevronUp, arrowUp: ArrowUp, arrowDown: ArrowDown, upload: Upload, user: User, video: Video,
   work: Briefcase, inbox: Inbox, listen: Headphones, layers: Layers, info: Info, onPhone: CloudCheck, notOnPhone: CloudOff, cloudAlert: CloudAlert, cloudDown: CloudDownload,
   arrowL: ArrowLeft, send: Send, key: KeyRound, list: List, phone: Smartphone, grip: GripVertical, handle: Menu, sliders: SlidersHorizontal, done: CircleCheck,
@@ -224,8 +224,13 @@ export function Header(props: {
   // In a split, once: beside an open screen, a list pane leaves the ? (help for the whole window) to that screen's header.
   const openBeside = useOpenDetail();
   const helpBtn = useHelpMode() && !(layout.role === 'list' && openBeside) ? <HelpToggle testID="header-help" /> : null;
-  // What the app shows in every header, such as a Global Viewer's link (headerExtra.ts).
-  const extra = useContext(HeaderExtraContext);
+  // What the app shows in every header (headerExtra.ts): a Global Viewer's link, the sync status and the Share nearby
+  // button, before the screen's own button and the ?. In a split, the list pane leaves them to the open screen's header,
+  // as it does the ?.
+  const extraNode = useContext(HeaderExtraContext);
+  const [extraWidth, setExtraWidth] = useState(0);
+  const extra = extraNode && !(layout.role === 'list' && openBeside)
+    ? <View style={[styles.headerExtra, { gap: centred ? space.sm : space.md }]} onLayout={(e) => setExtraWidth(e.nativeEvent.layout.width)}>{extraNode}</View> : null;
   // While help is on, Back explains itself like every other part; the ? is the way out.
   const back = useHelpSpot(props.close ? t('common.close') : t('common.back'), props.backHelp ?? (props.close ? t('help.details.close') : t('help.details.back')), props.onBack);
   const crumbs = props.crumbs && props.crumbs.length > 0 && wide ? (
@@ -257,15 +262,16 @@ export function Header(props: {
     </View>
   );
   // A worded button, or several buttons, beside the title would leave the title a sliver:
-  // the title takes its own line under the buttons (decisions.md 139).
-  if (centred && (worded(props.action) || actionWidth > WIDE_ACTION)) {
+  // the title takes its own line under the buttons (decisions.md 139). The header's own buttons count with the screen's
+  // (2026-11-30): with the Share nearby button and the sync status, most task screens on a phone have several.
+  if (centred && (worded(props.action) || actionWidth + extraWidth > WIDE_ACTION)) {
     return (
       <View style={styles.headerCentredTall}>
         <View style={styles.headerTop}>
           {backBtn}
           <View style={{ flex: 1 }} />
-          {action}
           {extra}
+          {action}
           {helpBtn}
         </View>
         <View style={styles.headerUnder}>{centredTitle}</View>
@@ -276,8 +282,8 @@ export function Header(props: {
     <>
       {backBtn}
       {centredTitle}
-      {action}
       {extra}
+      {action}
       {helpBtn ?? <View style={{ width: 48 }} />}
     </>
   ) : (
@@ -295,8 +301,8 @@ export function Header(props: {
         {props.subNode ? <View style={{ marginTop: 2 }}>{props.subNode}</View>
           : props.sub ? <Text style={[txt.xs, { marginTop: 2 }]}>{props.sub}</Text> : null}
       </View>
-      {props.action}
       {extra}
+      {props.action}
       {helpBtn}
     </>
   );
@@ -1072,7 +1078,9 @@ export function Sheet(props: { visible: boolean; title: string; sub?: string; on
   /** A phone's Back in a sheet of several steps: the step before, as its own Back does (decision 137). Else Back closes it. */
   onBack?: () => void;
   /** No ✕: a sheet whose every tap is already kept ends with its own Done in the footer, so nothing reads as Cancel (LAN-134). */
-  noClose?: boolean }) {
+  noClose?: boolean;
+  /** A badge right after the title, for what the whole sheet is (Share nearby's Experimental). */
+  badge?: { label: string; tone?: 'default' | 'green' | 'amber' | 'red' | 'brand' } }) {
   const insets = useSafeAreaInsets();
   const wide = useLayout().kind !== 'phone';
   const host = useHelpHost(props.visible);
@@ -1088,7 +1096,12 @@ export function Sheet(props: { visible: boolean; title: string; sub?: string; on
           {wide ? null : <View style={styles.sheetGrip} />}
           <View style={styles.sheetHead}>
             <View style={{ flex: 1 }}>
-              <Text style={txt.title}>{props.title}</Text>
+              {props.badge ? (
+                <View style={styles.sheetTitleRow}>
+                  <Text style={txt.title}>{props.title}</Text>
+                  <Badge label={props.badge.label} {...(props.badge.tone ? { tone: props.badge.tone } : {})} />
+                </View>
+              ) : <Text style={txt.title}>{props.title}</Text>}
               {props.sub ? <Text style={[txt.smMuted, { marginTop: 4 }]}>{props.sub}</Text> : null}
             </View>
             {props.action}
@@ -1236,6 +1249,7 @@ const styles = StyleSheet.create({
   headerCentred: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, backgroundColor: C.bg },
   headerCentredTall: { gap: space.xs, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.sm, backgroundColor: C.bg },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  headerExtra: { flexDirection: 'row', alignItems: 'center' },
   headerUnder: { flexDirection: 'row', paddingHorizontal: space.sm },
   headerHome: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.sm, backgroundColor: C.bg },
   homeTitle: { fontSize: T.xxl, fontWeight: '800', color: C.dark },
@@ -1304,6 +1318,7 @@ const styles = StyleSheet.create({
   dialog: { backgroundColor: C.bg, borderRadius: radius.sheet, width: '100%', maxWidth: measure.sheet, maxHeight: '80%', paddingTop: space.md, paddingBottom: space.xl, gap: space.sm, ...lift({ opacity: 0.2 }) },
   sheetGrip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: C.border },
   sheetHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.xl, paddingTop: space.sm },
+  sheetTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   quickReason: { borderRadius: radius.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, paddingHorizontal: space.md, paddingVertical: space.sm, minHeight: target.min, justifyContent: 'center', maxWidth: '100%' },
   toastWrap: { position: 'absolute', left: space.lg, right: space.lg, alignItems: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: C.dark, borderRadius: radius.lg, paddingLeft: space.lg, paddingRight: space.xs, paddingTop: space.xs, paddingBottom: space.xs + 4, minHeight: 56, width: '100%', overflow: 'hidden', ...lift({ opacity: 0.25 }) },

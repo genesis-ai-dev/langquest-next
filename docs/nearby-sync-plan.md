@@ -868,7 +868,8 @@ What this needs. It is a work item of its own in phase 3, testable with no nativ
   so a phone back from town does not keep voices it never needed. A file open for review is
   then level 1. A needed one is kept.
 
-**Hold teammates' recordings** (Carl's answer 14). A voice is hard to deny, the events beside
+**Hold teammates' recordings** (Carl's answer 14; since 2026-11-30 no row: a phone holds them
+unless it wears a cover, `holdsTeammates`, 15.17). A voice is hard to deny, the events beside
 it name the speaker, and no file has protection at rest, so after a month offline one taken
 phone, even a viewer's, would hold a month of all five people. So every phone has a row on
 Share nearby (section 5.8). It is phone-wide, in `meta` as `nearbyHold`, written only when
@@ -5381,6 +5382,38 @@ added:
 
 Not built from the plan: rows for a passage a member never filled, and library chapters in the
 list (15.16's decision says why).
+
+### 15.17 The switch and the sync status in every header (2026-11-30)
+
+The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. What changed:
+
+- **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
+  right, with the sync status (`SyncIndicator`), the Share nearby button
+  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
+  else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
+  Me), and the ?. Both open their screens
+  from wherever they are with `openChrome`, as the tabs and a Global Viewer's link do. In a split,
+  the list pane leaves them to the open screen's header. On a phone's screens with Back, the
+  header's buttons count in the rule that puts the title on its own line (decisions.md 139).
+- **The button** shows `nearbyButtonLookOf`, purple when it works now or soon and grey when it does
+  not: off (grey, a slash), waiting while online (grey, a slash and a globe badge), resting (pale: on and offline
+  with the radios off between their runs), on (filled: the radios finding), sharing (filled, a green
+  dot) and attention (pale, an amber dot), each with its spoken name (`NEARBY_BUTTON_WORDS`). Whether
+  the radios find comes from whichever room holds them, the quiet one or Share nearby's own
+  (`NearbyRoom.radiosOn` and its `radios` event, kept in `nearby/radiosNow.ts`): off while paused at
+  "Up to date", held for audio, resting or stopped. A tap opens a sheet, Experimental beside its title: the switch's card
+  (`shell/NearbySwitchCard.native.tsx`) with its line, or, when it needs something now
+  (`switchNeedOf`), one paragraph of its line and why the phone will ask (`nearby.switchNeed.joined`;
+  `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
+  Give permission, Open settings, or the radios to turn on. Under it, a card that opens Share nearby.
+- **The bell** is on Work and on Me for someone with a My Work (`settings_home → inbox_home`).
+- **Work** has no Share nearby card. **Sync and offline** has two rows: Share nearby, whose line is
+  the switch's (`switchWords`), and Give LangQuest to a new person, opening Give the app, shown as
+  Share nearby shows it (`joinRows`; `sync_status → give_app`).
+- **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
+  row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
+  nearby after a press (decision 231) and holds what it needs.
 
 ## 16. Sources
 
