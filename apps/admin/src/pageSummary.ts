@@ -426,6 +426,7 @@ function openChart(key) {
   const go = () => {
     const chart = document.querySelector('#charts-' + part + ' .chart[data-metric="' + metric + '"]') || $('charts-' + part);
     if (!chart) return false;
+    holdFree();
     chart.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     chart.classList.add('hit');
     setTimeout(() => chart.classList.remove('hit'), 2600);

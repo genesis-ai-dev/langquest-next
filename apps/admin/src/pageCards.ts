@@ -242,6 +242,7 @@ function focusCard() {
   el.classList.add('hit');
   markedCard = id; markedAt = Date.now();
   remark();
+  holdFree();
   el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   setTimeout(() => el.classList.remove('hit'), 4000);
 }
