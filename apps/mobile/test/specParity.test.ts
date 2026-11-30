@@ -110,6 +110,7 @@ const APP_ONLY: Record<string, string> = {
   'new_password->terms_privacy': 'choosing a new password signs in, which accepts the terms, as Sign In does (AUTH-1)',
   'new_password->sign_in': 'opened from a link with nothing under it, Back leads to Sign In, as on Scan a code',
   'new_password->home_hub': 'opened from a link while signed in, Back and Done lead home, as on Scan a code',
+  'my_work->share_nearby': 'The Share nearby switch on My Work while offline, and Share nearby under it; the demo has no such flow (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md)',
   'sync_status->share_nearby': 'Share nearby: phones near each other bring each other up to date with no internet; the demo has no such flow (docs/nearby-sync-plan.md 5.8)',
   'share_nearby->let_someone_in': 'Let someone in: a new phone with no internet joins the team from a teammate\'s; the demo has no such flow (docs/nearby-sync-plan.md 14.1)',
   'share_nearby->get_install_file': 'Get the install file: the file a new phone installs LangQuest from, got and checked online before a trip; the demo has no such flow (docs/nearby-sync-plan.md 14.4)',

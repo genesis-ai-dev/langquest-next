@@ -212,13 +212,13 @@ function nearbyView(d) {
   if (!d) return null;
   const n = (x) => Number(x) || 0;
   const orgs = d.orgs || [];
-  const on = orgs.filter((o) => o.nearby).length, quiet = orgs.filter((o) => o.open).length;
+  const on = orgs.filter((o) => o.nearby).length;
   if (!on && !n(d.installs)) return null;
   const s = d.screen || {}, o = d.open || {}, c = d.deliver || {}, r = d.refusals || {};
   const t = nearbyTotals(d);
   const met = (pct) => (pct === null ? '' : ', ' + pct + '% synced with a teammate');
   return [
-    { n: on, label: quiet ? 'organizations with nearby, ' + quiet + ' sharing while open' : 'organizations with nearby' },
+    { n: on, label: 'organizations with nearby' },
     { n: n(d.installs), label: 'phones used it' },
     { n: n(s.rooms), label: 'times Share nearby ran' + met(t.screenSynced) },
     { n: n(o.runs), label: 'times it ran while open' + met(t.openSynced) },

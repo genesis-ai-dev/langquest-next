@@ -9,7 +9,7 @@ import { useLetInOffered } from '../nearby/useLetIn';
 import { useNearbyOffered } from '../nearby/useNearby';
 import { useNearbyTeammates, useQuietUntil } from '../nearby/useNearby.native';
 import { quietLineOf, type QuietLine } from '../nearby/quietUntilModel';
-import { useWhileOpenRow } from '../nearby/useNearbyWhileOpen.native';
+import { useNearbySwitch } from '../nearby/useNearbySwitch';
 import { teammatesFoldLine } from '../nearby/readyToCarryModel';
 import { nearbyRowWords } from '../nearby/shareNearbyModel';
 import { Card, Disclosure, Group, Ico, Row } from '../ui/kit';
@@ -17,6 +17,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space, TINT } from '../ui/theme';
 import type { Ctx } from './ctx';
+import { NearbySwitchNeed, NearbySwitchRow } from './NearbySwitchRow.native';
 
 /**
  * Share nearby on the Sync screen of an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8,
@@ -37,10 +38,11 @@ import type { Ctx } from './ctx';
  *
  * Above the row, where Share nearby can run here, the Teammates fold (15.4): each teammate and how
  * recent the newest work held from them is, as Ready to carry says, so a person sees where they
- * stand without opening Share nearby. Folded, its line names the least recent teammate. Where the
- * phone shares quietly with LangQuest open (15.6), the row's line says it is on, that it shares
- * now, or that Share nearby says what it needs (a permission, or offline a radio), and names
- * nobody (`nearbyRowWords`, Carl 2026-11-25). Offline,
+ * stand without opening Share nearby. Folded, its line names the least recent teammate. Above the
+ * row that opens Share nearby is the Share nearby switch (NearbySwitchRow,
+ * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), shown online too so it can be turned
+ * on before leaving, with what it needs under it (Allow, the phone's settings, the radios); a phone
+ * with a cover has none, and shares from Share nearby after a press each time. Offline,
  * where it may share that way, each teammate's row also says until when, as far as this phone
  * knows; from three days before it asks the two to meet on Share nearby, and after, that it has
  * stopped (15.8, `quietUntilOf`).
@@ -49,9 +51,9 @@ export function NearbyRow(props: { ctx: Ctx }) {
   const { ctx } = props;
   const { offered, whyNot } = useNearbyOffered(ctx);
   const letIn = useLetInOffered(ctx);
-  // Sharing while LangQuest is open, where it is on: that it is, that it shares now, or that Share nearby says what it needs (15.6).
-  const open = useWhileOpenRow(ctx, offered && whyNot === null);
-  const words = nearbyRowWords(whyNot, letIn, open);
+  // The Share nearby switch, on and off here as on Work, and online too, so it can be turned on before leaving (2026-11-29).
+  const sw = useNearbySwitch(ctx);
+  const words = nearbyRowWords(whyNot, letIn, sw !== null);
   const farAhead = farAheadOf(ctx);
   const refusals = useDeliveryRefusals(ctx);
   const team = useNearbyTeammates(ctx, offered && whyNot === null);
@@ -80,11 +82,14 @@ export function NearbyRow(props: { ctx: Ctx }) {
       ) : null}
       {offered ? (
         <Group>
-          <Row icon="swap" label={t('nearby.row')} sub={t(words.sub)} help={t(words.help)}
-            badge={t('nearby.experimental')} badgeTone="amber" disabled={whyNot !== null} muted={whyNot !== null}
+          {sw ? <NearbySwitchRow ctx={ctx} handle={sw} /> : null}
+          {/* Share nearby itself: with the switch above it, who is nearby and what came across; on a phone with a cover, the way to share. */}
+          <Row icon={sw ? 'people' : 'swap'} label={t(sw ? 'nearby.screenRow' : 'nearby.row')} sub={t(words.sub)} help={t(words.help)}
+            {...(sw ? {} : { badge: t('nearby.experimental'), badgeTone: 'amber' as const })} disabled={whyNot !== null} muted={whyNot !== null}
             onPress={() => ctx.go('share_nearby')} last />
         </Group>
       ) : null}
+      {sw ? <NearbySwitchNeed handle={sw} /> : null}
       {farAhead.length > 0 ? (
         <Card>
           {farAhead.map((actorId) => (

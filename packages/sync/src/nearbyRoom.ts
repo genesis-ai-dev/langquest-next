@@ -159,12 +159,44 @@ export interface NearbyRoomOptions {
    * never pause.
    */
   levelPause?: { onMs: number; everyMs: number };
+  /**
+   * The one switch's timings (`NearbyCadence`): given, they decide the scan's bursts and the
+   * pauses at "Up to date", and `levelScan` and `levelPause` are not read. Left out, those two
+   * decide, as on Share nearby, which passes none of the three.
+   */
+  cadence?: NearbyCadence;
   /** Which way the room runs, for its record when it stops: on Share nearby, or quietly while LangQuest is open. */
   mode?: NearbyRoomMode;
 }
 
 /** Share nearby's screen, or quietly while LangQuest is open (docs/nearby-sync-plan.md 15.6). */
 export type NearbyRoomMode = 'screen' | 'open';
+
+/**
+ * How the room times its radios when sharing nearby is one switch (docs/nearby-sync-plan.md
+ * 15.6 and 15.8, docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): it scans all the
+ * time for a while after it starts and after it hears someone new, as Share nearby does, so
+ * teammates who gather meet at once; otherwise at "Up to date" it scans in bursts and pauses as
+ * before; and when nobody has been heard for long, it scans more rarely, to save the battery.
+ */
+export interface NearbyCadence {
+  /**
+   * Scan all the time and never pause this long from the start, and from hearing a teammate not
+   * heard within `sleepAfterMs`. The app starts a room when the switch is turned on, when the app
+   * comes back to the front and when the phone goes offline, so each of those begins with this.
+   * A phone heard by its advert alone never begins one: its tag turns with its salt.
+   */
+  meetupMs: number;
+  /** No teammate heard this long, by its scan response, its advert alone or a session, counted from the start: the sleep timing. */
+  sleepAfterMs: number;
+  /** Otherwise: `levelScan` and `levelPause` as the room's own options say them, at "Up to date" only. */
+  steady: { levelScan: { onMs: number; everyMs: number }; levelPause?: { onMs: number; everyMs: number } };
+  /** The same, once nobody has been heard for `sleepAfterMs`. Anyone heard ends it at once. */
+  sleep: { levelScan: { onMs: number; everyMs: number }; levelPause?: { onMs: number; everyMs: number } };
+}
+
+/** Which of a `NearbyCadence`'s timings a room is on. */
+export type NearbyCadenceStep = 'meetup' | 'steady' | 'sleep';
 
 interface Generation {
   gen: number;
@@ -274,6 +306,10 @@ export class NearbyRoom {
   private pauseMs = 0;
   /** Held for audio (`hold`): no finding and no new session until `release`. */
   private heldForAudio = false;
+  /** With `cadence`: the meetup goes on until this, anyone was last heard at `lastHeardAt`, and each tag heard within `sleepAfterMs` when. */
+  private meetupUntil = 0;
+  private lastHeardAt = 0;
+  private readonly recentTags = new Map<string, number>();
   /** While LangQuest is open, what finished sessions moved, for the room's record. */
   private synced: NearbySyncedTally = emptySyncedTally();
   /** Tags this phone began a session with this run, so only the first counts toward `maxMeetMs`. */
@@ -305,6 +341,12 @@ export class NearbyRoom {
     return this.startWait;
   }
 
+  /** With `cadence`, which of its timings the room is on as of its last tick; null without one. */
+  get cadenceStep(): NearbyCadenceStep | null {
+    const { cadence } = this.opt;
+    return cadence ? this.stepOf(cadence) : null;
+  }
+
   async start(now: number): Promise<void> {
     if (this.running) return;
     const mine = ++this.starts;
@@ -327,6 +369,10 @@ export class NearbyRoom {
     this.echoedTags.clear();
     this.tappedAll = false;
     this.docsAgainTries.clear();
+    // Each start begins with a meetup, and sleep counts from it while nobody is heard.
+    this.meetupUntil = now + (this.opt.cadence?.meetupMs ?? 0);
+    this.lastHeardAt = now;
+    this.recentTags.clear();
     this.caps = await this.opt.radio.capabilities();
     // Stopped while it waited, before `running`: `halt` found nothing to stop, so nothing starts (security review, 2026-11-10).
     if (mine !== this.starts) return;
@@ -400,6 +446,8 @@ export class NearbyRoom {
       if (!this.paused) await this.refreshFind();
       if (!this.running) return;
       this.forget();
+      // A session is a teammate heard, though scanning stops for it, so a long one does not end in the sleep timing.
+      if (this.session) this.lastHeardAt = now;
       // A running session is exempt from both clocks, and has its own stall deadline.
       if (this.session || this.connecting) return;
       const choice = await this.choose();
@@ -529,6 +577,7 @@ export class NearbyRoom {
     if (echoes || this.scanOnly()) h.echoed = true;
     this.heard.set(seen.tag, h);
     this.heardTags.add(seen.tag);
+    this.heardNow(seen.tag);
     if (h.echoed) {
       this.echoedTags.add(seen.tag);
       this.everMet = true;
@@ -544,6 +593,8 @@ export class NearbyRoom {
    */
   private advert(heard: HeardAdvert): void {
     if (!this.running || !this.gens[heard.scan] || heard.salt === this.salts.current) return;
+    // A teammate in range, though with no tag that stays, so it keeps the room from sleep and begins no meetup.
+    this.heardNow(null);
     if ([...this.heard.values()].some((h) => !h.alone && h.seen.salt === heard.salt)) return;
     const tag = `${ALONE_TAG}${heard.salt}`;
     const seen: SeenPhone = {
@@ -575,7 +626,36 @@ export class NearbyRoom {
   private forget(): void {
     for (const [tag, h] of this.heard) if (this.now - h.lastAt >= this.tune.heardForMs) this.heard.delete(tag);
     this.formSalts = this.formSalts.filter((f) => this.now - f.at < this.tune.heardForMs);
+    const { cadence } = this.opt;
+    if (cadence) for (const [tag, at] of this.recentTags) if (this.now - at >= cadence.sleepAfterMs) this.recentTags.delete(tag);
     this.showTeammates();
+  }
+
+  /**
+   * With `cadence`, a teammate heard now: the room is kept from sleep, and a tag not heard within `sleepAfterMs` begins a
+   * meetup. Null for a phone heard by its advert alone, whose tag turns with its salt, so it would begin one at every turn.
+   */
+  private heardNow(tag: string | null): void {
+    const { cadence } = this.opt;
+    if (!cadence) return;
+    this.lastHeardAt = this.now;
+    if (tag === null) return;
+    const last = this.recentTags.get(tag);
+    if (last === undefined || this.now - last >= cadence.sleepAfterMs) this.meetupUntil = Math.max(this.meetupUntil, this.now + cadence.meetupMs);
+    this.recentTags.set(tag, this.now);
+  }
+
+  private stepOf(cadence: NearbyCadence): NearbyCadenceStep {
+    if (this.now < this.meetupUntil) return 'meetup';
+    return this.now - this.lastHeardAt >= cadence.sleepAfterMs ? 'sleep' : 'steady';
+  }
+
+  /** What times the radios at "Up to date" now: the cadence's step, where a meetup neither bursts nor pauses, else the room's own options. */
+  private levelTiming(): Pick<NearbyRoomOptions, 'levelScan' | 'levelPause'> {
+    const { cadence } = this.opt;
+    if (!cadence) return this.opt;
+    const step = this.stepOf(cadence);
+    return step === 'meetup' ? {} : cadence[step];
   }
 
   private showTeammates(): void {
@@ -829,6 +909,8 @@ export class NearbyRoom {
     }
     const heard = tag === null ? undefined : this.heard.get(tag);
     if (heard) heard.stale = new Set(heard.heardBefore);
+    // Heard until the session ended, though nothing scanned meanwhile, so hearing it again after a long one begins no meetup.
+    if (tag !== null && this.opt.cadence) this.recentTags.set(tag, this.now);
     this.opt.report({ t: 'ended', tag, report });
     if (!this.running) return;
     this.peers = await this.opt.facts.peers();
@@ -837,20 +919,32 @@ export class NearbyRoom {
   }
 
   /**
-   * With `levelScan`, between sessions: at "Up to date" a burst of `onMs` every `everyMs`, else
-   * all the time. Without it, nothing here holds the scan, as before.
+   * With `levelScan` (or the cadence's step's), between sessions: at "Up to date" a burst of `onMs`
+   * every `everyMs`, else all the time. Without it, nothing here holds the scan, as before; in a
+   * meetup, a burst's hold left from the step before is let go.
    */
   private async scanInBursts(): Promise<void> {
-    const burst = this.opt.levelScan;
-    if (!burst || this.session || this.connecting) return;
+    if (this.session || this.connecting) return;
+    const burst = this.levelTiming().levelScan;
+    if (!burst) {
+      if (this.opt.cadence) await this.holdScan(false);
+      return;
+    }
     const scanning = !this.level || (this.now - this.levelSince) % burst.everyMs < burst.onMs;
     await this.holdScan(!scanning);
   }
 
-  /** With `levelPause`, at "Up to date": Find stops for the rest of each cycle, and starts again after. True while off. */
+  /**
+   * With `levelPause` (or the cadence's step's), at "Up to date": Find stops for the rest of each
+   * cycle, and starts again after. True while off. A step that never pauses, a meetup say, starts
+   * radios that a step before it left off.
+   */
   private async pauseAtLevel(): Promise<boolean> {
-    const pause = this.opt.levelPause;
-    if (!pause) return false;
+    const pause = this.levelTiming().levelPause;
+    if (!pause) {
+      if (this.paused) await this.resume();
+      return this.paused;
+    }
     const off = (this.now - this.levelSince) % pause.everyMs >= pause.onMs;
     if (off && !this.paused) {
       this.paused = true;
@@ -862,7 +956,9 @@ export class NearbyRoom {
     return this.paused;
   }
 
+  /** Off at "Up to date", Find again. Never while held for audio, whatever the timing now says: only `release` ends that. */
   private async resume(): Promise<void> {
+    if (this.heldForAudio) return;
     this.paused = false;
     if (this.running) await this.startFind();
   }

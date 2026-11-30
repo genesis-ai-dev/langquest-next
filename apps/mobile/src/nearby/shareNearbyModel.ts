@@ -1,7 +1,7 @@
 import { joinRows } from './carriedApkModel';
 import type { LetInWhyNot } from './letInModel';
-import type { NearbyPermission, PermissionReason, PermissionsState, RadioOff } from './nearbyPermissionsModel';
-import type { NearbySessionLine, NearbyStop, NearbyTeammate, NearbyView, NearbyWhyNot, TeammateState } from './nearbyRunModel';
+import type { NearbyPermission, PermissionReason, PermissionStep, PermissionsState, RadioOff } from './nearbyPermissionsModel';
+import type { NearbyRunState, NearbySessionLine, NearbyStop, NearbyTeammate, NearbyView, NearbyWhyNot, TeammateState } from './nearbyRunModel';
 import type { CarrySeen } from './readyToCarryModel';
 
 /**
@@ -16,6 +16,10 @@ export type NearbyStage =
   | { t: 'unavailable'; why: NearbyWhyNot }
   /** A phone that wears a cover waits for a press, warns before any prompt, or says why it stopped. `NearbyCoverNotes` speaks. */
   | { t: 'cover'; stopped: NearbyStop | null }
+  /** The Share nearby switch is off: nothing runs, and the screen says how to turn it on. */
+  | { t: 'off' }
+  /** The phone has internet: the switch shares only without, so nothing runs. */
+  | { t: 'online' }
   /** Radios the person must turn on. */
   | { t: 'radios'; off: RadioOff[] }
   /** The line saying why, before the phone's question; nothing is asked until the button. */
@@ -28,13 +32,22 @@ export type NearbyStage =
   /** Everything allows it, and the radios are on their way. */
   | { t: 'starting' };
 
+/**
+ * The switch comes before the radios and the phone's questions, and the phone's questions before
+ * the internet: a permission is granted once, best before the person is where there is none, and
+ * a radio matters only offline (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). A
+ * phone that wears a cover has no switch, but shares only offline too.
+ */
 export function stageOf(v: NearbyView): NearbyStage {
   if (v.whyNot !== null) return { t: 'unavailable', why: v.whyNot };
   if (v.worn && (v.needsPress || v.permissions.step.t === 'warn')) return { t: 'cover', stopped: v.stopped };
-  if (v.radiosOff.length > 0) return { t: 'radios', off: v.radiosOff };
+  if (!v.worn && v.switchOn === null) return { t: 'unavailable', why: 'loading' };
+  if (!v.worn && !v.switchOn) return { t: 'off' };
   const step = v.permissions.step;
   if (step.t === 'explain') return { t: 'permission', reason: step.reason, permissions: step.permissions };
   if (step.t === 'settings') return { t: 'settings' };
+  if (!v.offline) return { t: 'online' };
+  if (v.radiosOff.length > 0) return { t: 'radios', off: v.radiosOff };
   if (v.stopped !== null) return { t: 'stopped', why: v.stopped };
   if (v.running) return { t: 'running', level: v.level, sharing: v.current !== null };
   return { t: 'starting' };
@@ -53,49 +66,108 @@ export const WHY_NOT_WORDS = {
 } as const satisfies Record<NearbyWhyNot, string>;
 
 /**
- * What the Sync row knows of sharing while LangQuest is open (15.6), where it is on for this
- * person here: the organization's `nearby_open` as last heard, the switch, no cover. Read without
- * a prompt (`useWhileOpenRow`); `null` is not read yet.
+ * The line of the row that opens Share nearby on Sync (docs/nearby-sync-plan.md 5.8): why it
+ * cannot run while it cannot. Otherwise what the screen holds, where the Share nearby switch row
+ * stands above it: who is nearby and what came across, and a new person only on the terms that
+ * show Let someone in on Share nearby (`joinRows`: joining on for this organization and a pass to
+ * let people in), so nobody is told of a job the screen will not offer them. On a phone that wears
+ * a cover, which has no switch (decision 231), its jobs as before: sharing work with teammates,
+ * and bringing in a new person. Help mode names the jobs either way. Getting the install file is
+ * on Ready for offline's list, not here (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
  */
-export interface WhileOpenFacts {
-  /** Its room runs now. */
-  running: boolean;
-  offline: boolean;
-  permissions: PermissionsState | null;
-  radiosOff: readonly RadioOff[] | null;
-}
-
-/**
- * The Share nearby row's line on Sync (docs/nearby-sync-plan.md 5.8): why it cannot run while it
- * cannot. Where the phone shares while LangQuest is open (15.6), that it does: sharing now while
- * its room runs; else that it is on, or, where a permission is missing or (offline) a radio is
- * off, that Share nearby says what to turn on (Carl, 2026-11-25: a person let in offline saw only
- * the row's jobs and could not tell it was on). A permission is asked for online too, since it is
- * granted once and before the person is where there is no internet; a radio only offline, where
- * the mode runs. What is not read yet counts as on. Otherwise the row's jobs: sharing work with
- * teammates both ways, and bringing in a new person only on the terms that show Let someone in on
- * Share nearby (`joinRows`: joining on for this organization and a pass to let people in), so
- * nobody is told of a job the screen will not offer them. Help mode names the jobs either way.
- * Getting the install file is on Ready for offline's list, not here
- * (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
- */
-export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot | null, open: WhileOpenFacts | null = null): {
-  sub: (typeof WHY_NOT_WORDS)[NearbyWhyNot] | 'nearby.rowSub' | 'nearby.rowSubJoin' | 'nearby.whileOpenNow' | 'nearby.whileOpenOn' | 'nearby.whileOpenNeeds';
+export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot | null, hasSwitch = false): {
+  sub: (typeof WHY_NOT_WORDS)[NearbyWhyNot] | 'nearby.rowSub' | 'nearby.rowSubJoin' | 'nearby.screenRowSub' | 'nearby.screenRowSubJoin';
   help: 'nearby.rowHelp' | 'nearby.rowHelpJoin';
 } {
   if (whyNot !== null) return { sub: WHY_NOT_WORDS[whyNot], help: 'nearby.rowHelp' };
   const join = joinRows(letIn, null).letIn !== null;
   const help = join ? 'nearby.rowHelpJoin' : 'nearby.rowHelp';
-  if (open) return { sub: whileOpenLine(open), help };
+  if (hasSwitch) return { sub: join ? 'nearby.screenRowSubJoin' : 'nearby.screenRowSub', help };
   return { sub: join ? 'nearby.rowSubJoin' : 'nearby.rowSub', help };
 }
 
-function whileOpenLine(open: WhileOpenFacts): 'nearby.whileOpenNow' | 'nearby.whileOpenOn' | 'nearby.whileOpenNeeds' {
-  if (open.running) return 'nearby.whileOpenNow';
-  const allowed = open.permissions === null || open.permissions === 'granted' || open.permissions === 'none';
-  const radiosOn = !open.offline || (open.radiosOff?.length ?? 0) === 0;
-  return allowed && radiosOn ? 'nearby.whileOpenOn' : 'nearby.whileOpenNeeds';
+// ---- the Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md) ----
+
+/** What the switch's line reads: the switch, the internet, the phone's permissions and radios read without a prompt (null: not read yet), and what the quiet room sees. */
+export interface SwitchFacts {
+  on: boolean;
+  offline: boolean;
+  permissions: PermissionsState | null;
+  radiosOff: readonly RadioOff[] | null;
+  run: Pick<NearbyRunState, 'running' | 'current' | 'level' | 'met' | 'teammates'>;
 }
+
+/** The switch's line, on Work and on Sync and offline. */
+export type SwitchLine =
+  /** Off: how to turn it on, or online that it shares only without internet. */
+  | { t: 'off'; offline: boolean }
+  /** On, and the phone must be asked first: the line says why, and Allow asks. */
+  | { t: 'permission' }
+  /** On, and the phone will not ask again: its settings. */
+  | { t: 'settings' }
+  /** On, and the phone has internet: nothing runs. */
+  | { t: 'online' }
+  /** On, offline, and radios are off. */
+  | { t: 'radios'; off: readonly RadioOff[] }
+  /** A session under way, with this teammate (null: one this phone cannot name yet). */
+  | { t: 'sharing'; with: string | null }
+  /** "Up to date": with this one teammate, or (null) with everyone nearby. */
+  | { t: 'level'; with: string | null }
+  | { t: 'looking' }
+  /** On, and the room waits: starting, resting, or held while recording or playing. */
+  | { t: 'on' };
+
+/**
+ * The switch's line. A permission is asked for online too, since it is granted once and before the
+ * person is where there is no internet (Carl, 2026-11-25); a radio only offline. What is not read
+ * yet counts as allowed and on. A room still running a moment after the phone came online goes on
+ * saying what it does.
+ */
+export function switchLineOf(f: SwitchFacts): SwitchLine {
+  if (!f.on) return { t: 'off', offline: f.offline };
+  if (f.permissions === 'blocked') return { t: 'settings' };
+  if (f.permissions === 'needed' || f.permissions === 'approximate') return { t: 'permission' };
+  if (!f.offline && !f.run.running) return { t: 'online' };
+  if (f.offline && f.radiosOff && f.radiosOff.length > 0) return { t: 'radios', off: f.radiosOff };
+  if (!f.run.running) return { t: 'on' };
+  const current = f.run.current;
+  if (current) return { t: 'sharing', with: f.run.teammates.find((m) => m.tag === current.tag)?.profileId ?? null };
+  if (f.run.level && f.run.met) {
+    const named = [...new Set(f.run.teammates.filter((m) => m.state === 'done' || m.state === 'here').map((m) => m.profileId))];
+    return { t: 'level', with: named.length === 1 ? named[0] ?? null : null };
+  }
+  return { t: 'looking' };
+}
+
+/** The switch as its rows use it (useNearbySwitch). */
+export interface NearbySwitchHandle {
+  on: boolean;
+  line: SwitchLine;
+  /** Why the phone will ask, for the line above Allow: `explain` while a permission is missing. */
+  step: PermissionStep;
+  /** An iPhone: its own words for its settings. */
+  iphone: boolean;
+  set(on: boolean): Promise<void>;
+  /** The phone's question, for what is missing. */
+  allow(): Promise<void>;
+  /** The phone will not ask again: the app's settings. */
+  openSettings(): Promise<void>;
+}
+
+/** The switch's line by catalog key. `level` with one teammate and `sharing` take a name. */
+export const SWITCH_WORDS = {
+  off: 'nearby.switch.off',
+  offOnline: 'nearby.switch.offOnline',
+  permission: 'nearby.switch.permission',
+  settings: 'nearby.switch.settings',
+  online: 'nearby.switch.online',
+  radios: 'nearby.switch.radios',
+  sharing: 'nearby.sharingWith',
+  levelWith: 'nearby.switch.upToDateWith',
+  levelAll: 'nearby.upToDateLine',
+  looking: 'nearby.switch.looking',
+  on: 'nearby.switch.on'
+} as const;
 
 export const RADIO_WORDS = { bluetooth: 'nearby.radios.bluetooth', wifi: 'nearby.radios.wifi', location: 'nearby.radios.location' } as const satisfies Record<RadioOff, string>;
 

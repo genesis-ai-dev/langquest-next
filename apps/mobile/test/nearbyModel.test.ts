@@ -1,7 +1,7 @@
 import { applyOrgEvent, emptyOrgState, type OrgState } from '@langquest-next/core';
 import {
   ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdByDefault, holdChoiceOf, isKey32, languagesToName,
-  MAX_LANGUAGES, membershipMarkOf, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, openMayRun, openSwitchOf, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
+  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
   type AskFacts, type FindKeys
 } from '../src/nearby/nearbyModel';
 
@@ -242,15 +242,19 @@ describe('holding teammates\' recordings', () => {
 
   // Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6).
   describe('sharing while LangQuest is open', () => {
-    it('is on only where the organization has both nearby and nearby_open, and is kept as a plain list', () => {
-      expect(nearbyOpenOrgsOf({ o1: ['nearby', 'nearby_open'], o2: ['nearby_open'], o3: ['nearby'], o0: ['nearby_join', 'nearby', 'nearby_open'] })).toEqual(['o0', 'o1']);
+    // One feature (2026-11-29): `nearby` alone; `nearby_join` and `nearby_open` are read no more.
+    it('is on wherever the organization has nearby, and is kept as a plain list', () => {
+      expect(nearbyOpenOrgsOf({ o1: ['nearby', 'nearby_open'], o2: ['nearby_open'], o3: ['nearby'], o4: ['nearby_join'], o0: ['nearby_join', 'nearby', 'nearby_open'] })).toEqual(['o0', 'o1', 'o3']);
       expect([...parseOpenOrgs(JSON.stringify(['o1', 'o2']))]).toEqual(['o1', 'o2']);
       // Damaged or missing turns it off, never on.
       for (const raw of [null, undefined, '', 'nope', '{"o1":true}', '[1,null]']) expect(parseOpenOrgs(raw).size, String(raw)).toBe(0);
     });
 
-    it('the switch is on until pressed off', () => {
-      expect(openSwitchOf(null)).toBe(true);
+    // Off until someone turns it on, or a teammate lets the person in offline (2026-11-29).
+    it('the switch is off until pressed on', () => {
+      expect(openSwitchOf(null)).toBe(false);
+      expect(openSwitchOf(undefined)).toBe(false);
+      expect(openSwitchOf('')).toBe(false);
       expect(openSwitchOf('true')).toBe(true);
       expect(openSwitchOf('false')).toBe(false);
     });
@@ -270,6 +274,16 @@ describe('holding teammates\' recordings', () => {
     });
 
     // Decision 230 as amended: a day met is kept only where the mode that reads it may run, and never under a cover.
+    // A moment of signal at a meetup does not cut a session; online nothing new starts (2026-11-29).
+    it('reads as offline while offline, and online only for a room already running, in a session or for its first minute', () => {
+      expect(offlineForSharing({ running: false, session: false, onlineForMs: null })).toBe(true);
+      expect(offlineForSharing({ running: false, session: false, onlineForMs: 0 })).toBe(false);
+      expect(offlineForSharing({ running: true, session: false, onlineForMs: NEARBY_ONLINE_GRACE_MS - 1 })).toBe(true);
+      expect(offlineForSharing({ running: true, session: false, onlineForMs: NEARBY_ONLINE_GRACE_MS })).toBe(false);
+      expect(offlineForSharing({ running: true, session: true, onlineForMs: 10 * NEARBY_ONLINE_GRACE_MS })).toBe(true);
+      expect(offlineForSharing({ running: false, session: true, onlineForMs: 1 })).toBe(false);
+    });
+
     it('Share nearby notes the day it meets a teammate only with the feature and the switch on, and no cover', () => {
       expect(notesMetOf({ feature: true, switchOn: true, worn: false })).toBe(true);
       for (const c of [{ feature: false }, { switchOn: false }, { worn: true }]) expect(notesMetOf({ feature: true, switchOn: true, worn: false, ...c }), JSON.stringify(c)).toBe(false);

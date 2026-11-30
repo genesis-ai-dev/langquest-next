@@ -51,7 +51,8 @@ function listRows(part, d) {
   }
   if (part === 'nearby') {
     // An organization with nearby sync on, or whose phones reported it this week (sources/ops.ts Nearby).
-    const turnedOn = (o) => [o.nearby ? 'nearby' : '', o.join ? 'joining offline' : '', o.open ? 'sharing while open' : ''].filter(Boolean).join(', ') || 'off';
+    // One feature: nearby covers joining offline and sharing while open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+    const turnedOn = (o) => (o.nearby ? 'yes' : 'no');
     const items = (d.orgs || []).map((o) => ({
       s: o.revoked ? 'fail' : o.met ? 'ok' : o.installs ? 'part' : 'none', name: o.name || String(o.orgId).slice(0, 8), at: o.lastAt,
       fields: fieldsOf([['Organization', o.name || o.orgId], ['Turned on', turnedOn(o)], ['Phones', o.installs], ['Times Share nearby ran', o.rooms],

@@ -1,12 +1,13 @@
 import { base64urlEncode, concatBytes, utf8Encode } from '@langquest-next/core/nearby';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { channelKeysOf } from '../src/nearbyOpening';
-import { ALONE_TAG, NEARBY_ROOM_DEFAULTS } from '../src/nearbyRoom';
+import type { NearbyCapabilities, SeenPhone } from '../src/nearbyLink';
+import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, newTime, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, newTime, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -577,6 +578,217 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       // Passed over, each is level and scanning in bursts, not all the time.
       expect(x!.events.some((e) => e.t === 'level')).toBe(true);
       expect(x!.room.isRunning && y!.room.isRunning).toBe(true);
+    });
+  });
+
+  // Carl, 2026-11-29 (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): sharing nearby is one switch, and
+  // the room times its radios in three steps, to catch teammates who gather and to save the battery when nobody comes.
+  describe('with the one switch\'s cadence', () => {
+    const MIN = 60_000;
+    const PAUSE = { onMs: 3 * MIN, everyMs: 4 * MIN };
+    const CADENCE: NearbyCadence = {
+      meetupMs: 10 * MIN, sleepAfterMs: 30 * MIN,
+      steady: { levelScan: { onMs: 6_000, everyMs: MIN }, levelPause: PAUSE },
+      sleep: { levelScan: { onMs: 6_000, everyMs: 3 * MIN }, levelPause: PAUSE }
+    };
+    // The room's own timings, which a cadence overrides: read, they would hold its scan and stop its radios two seconds in.
+    const OWN = {
+      taps: false, idleLimitMs: Number.POSITIVE_INFINITY, mode: 'open' as const,
+      levelScan: { onMs: 2_000, everyMs: 1_000 * MIN }, levelPause: { onMs: 2_000, everyMs: 1_000 * MIN }
+    };
+    const SWITCH = { ...OWN, cadence: CADENCE };
+
+    /** Turns for this long, counting after each whether the radios were off or scanning, and the steps the room was on. */
+    const watch = async (all: TestRoom[], r: TestRoom, ms: number) => {
+      const seen = { ticks: 0, off: 0, scanning: 0, steps: new Set<string | null>() };
+      for (const end = time.now() + ms; time.now() < end;) {
+        await turn(air, time, all);
+        seen.ticks += 1;
+        if (r.radio.find === null) seen.off += 1;
+        else if (!r.radio.scanHeld) seen.scanning += 1;
+        seen.steps.add(r.room.cadenceStep);
+      }
+      return seen;
+    };
+    const turnsWhile = async (all: TestRoom[], going: () => boolean, most = 120) => {
+      for (let i = 0; i < most && going(); i++) await turn(air, time, all);
+    };
+    /** A phone that only advertises, under a tag of its own and never echoing: a teammate as a room hears it. An iPhone's goes alone. */
+    const beacon = async (name: string, kFind: Uint8Array, tag: number, caps: Partial<NearbyCapabilities> = {}) => {
+      const radio = air.radio(name, caps);
+      await radio.startFind({ kFind, scanKeys: [], payload: new Uint8Array(14).fill(tag, 0, 6), r: new Uint8Array(2), tunables: FIND });
+      return radio;
+    };
+    /** A room on the switch whose scan responses the test can also hand it, as one that arrives as its radios go off. */
+    const lateRoom = async (wrap: (facts: NearbyRoomFacts) => NearbyRoomFacts = (facts) => facts) => {
+      const p = await testPhone(server, make(), people[0]!, shelf);
+      const r = roomFor(p, air, time, { room: { ...SWITCH, facts: wrap(roomFacts(p)) } });
+      const late: { found?: (seen: SeenPhone) => void } = {};
+      const onFound = r.radio.onFound.bind(r.radio);
+      r.radio.onFound = (h) => {
+        late.found = h;
+        return onFound(h);
+      };
+      await r.room.start(time.now());
+      return { r, late: (tag: string) => late.found!({ peer: 'gone', salt: 'AAAAAAAA', r: 'AAA', tag, summary: '00000000', echo: 'AAAAAA', connectable: true, scan: 0 }) };
+    };
+
+    it('scans all the time for ten minutes from its start, its own timings unread, then in bursts with a minute off in four', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const meetup = await watch([a!], a!, 10 * MIN);
+      expect(meetup.steps).toEqual(new Set(['meetup']));
+      expect(a!.events.some((e) => e.t === 'level')).toBe(true);
+      expect(meetup.scanning).toBe(meetup.ticks);
+      expect(a!.radio.calls.stopFind).toBe(0);
+      const steady = await watch([a!], a!, 10 * MIN);
+      expect(steady.steps).toEqual(new Set(['steady']));
+      // Ten minutes in two-second ticks: three minutes off, and a six-second burst each minute it is on.
+      expect(steady.off).toBe(90);
+      expect(steady.scanning).toBeGreaterThanOrEqual(15);
+      expect(steady.scanning).toBeLessThanOrEqual(30);
+      expect(a!.radio.calls.stopFind).toBe(3);
+    });
+
+    it('with nobody heard for half an hour it scans six seconds every three minutes, and a new teammate heard starts a meetup at once', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await watch([a!], a!, 30 * MIN);
+      const asleep = await watch([a!], a!, 12 * MIN);
+      expect(asleep.steps).toEqual(new Set(['sleep']));
+      expect(asleep.scanning).toBeGreaterThanOrEqual(3);
+      expect(asleep.scanning).toBeLessThanOrEqual(12);
+      expect(asleep.off).toBe(90);
+      await beacon('b', kFind, 0x0b);
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'sleep');
+      expect(a!.room.cadenceStep).toBe('meetup');
+      const met = await watch([a!], a!, 9 * MIN);
+      expect(met.steps).toEqual(new Set(['meetup']));
+      expect(met.scanning).toBe(met.ticks);
+    });
+
+    it('a teammate heard again within half an hour begins no second meetup, and keeps it from sleep; a new one begins one', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await beacon('b', kFind, 0x0b);
+      const first = await watch([a!], a!, 11 * MIN);
+      expect(first.steps).toEqual(new Set(['meetup', 'steady']));
+      // Heard in each burst, it is never new again, and never gone long enough for sleep.
+      const along = await watch([a!], a!, 40 * MIN);
+      expect(along.steps).toEqual(new Set(['steady']));
+      await beacon('c', kFind, 0x0c);
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'steady');
+      expect(a!.room.cadenceStep).toBe('meetup');
+    });
+
+    it('an iPhone heard by its advert alone ends sleep and keeps it from sleep, and begins no meetup', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await watch([a!], a!, 31 * MIN);
+      expect(a!.room.cadenceStep).toBe('sleep');
+      const iphone = await beacon('iphone', kFind, 0x1f, { scanResponse: false });
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'sleep');
+      expect(a!.room.cadenceStep).toBe('steady');
+      const along = await watch([a!], a!, 40 * MIN);
+      expect(along.steps).toEqual(new Set(['steady']));
+      // Gone, it is missed after half an hour, and nothing about it began a meetup.
+      await iphone.stopAll();
+      const gone = await watch([a!], a!, 32 * MIN);
+      expect(gone.steps).toEqual(new Set(['steady', 'sleep']));
+    });
+
+    it('a new teammate heard as its radios go off, or as its scan stops between bursts, starts them again, and a meetup', async () => {
+      const { r: a, late } = await lateRoom();
+      await watch([a], a, 10 * MIN);
+      await turnsWhile([a], () => a.radio.find !== null);
+      expect(a.radio.find).toBeNull();
+      expect(a.room.cadenceStep).toBe('steady');
+      late('0b0b0b0b0b0b');
+      await turn(air, time, [a]);
+      expect(a.room.cadenceStep).toBe('meetup');
+      expect(a.radio.find).not.toBeNull();
+      expect(a.radio.scanHeld).toBe(false);
+      // Ten minutes on, steady again, and between two bursts.
+      await watch([a], a, 10 * MIN);
+      await turnsWhile([a], () => a.radio.find === null || !a.radio.scanHeld);
+      expect(a.room.cadenceStep).toBe('steady');
+      expect(a.radio.scanHeld).toBe(true);
+      late('0c0c0c0c0c0c');
+      await turn(air, time, [a]);
+      expect(a.room.cadenceStep).toBe('meetup');
+      expect(a.radio.scanHeld).toBe(false);
+    });
+
+    it('a step that never pauses starts radios the step before left off, and they stay on', async () => {
+      // Sleep begins in steady's minute off, and this sleep never pauses.
+      const restless: NearbyCadence = { ...CADENCE, sleepAfterMs: 31.5 * MIN, sleep: { levelScan: CADENCE.sleep.levelScan } };
+      const [a] = await rooms(1, [{ room: { ...SWITCH, cadence: restless } }]);
+      await watch([a!], a!, 31.5 * MIN);
+      expect(a!.room.cadenceStep).toBe('steady');
+      expect(a!.radio.find).toBeNull();
+      const asleep = await watch([a!], a!, 10 * MIN);
+      expect(asleep.steps).toEqual(new Set(['sleep']));
+      expect(asleep.off).toBe(0);
+      expect(asleep.scanning).toBeGreaterThan(0);
+    });
+
+    it('held for audio, its radios stay off whatever the step, even when the hold lands mid-turn in a meetup or a new teammate is heard', async () => {
+      // The hold lands while a turn works out whom to meet, as audio may start at any moment.
+      const audio: { room?: TestRoom['room']; now?: boolean } = {};
+      const { r: a, late } = await lateRoom((facts) => ({
+        ...facts,
+        async knownKeys() {
+          if (audio.now) {
+            audio.now = false;
+            await audio.room!.hold(false);
+          }
+          return facts.knownKeys();
+        }
+      }));
+      audio.room = a.room;
+      await turn(air, time, [a]);
+      audio.now = true;
+      await turn(air, time, [a]);
+      expect(a.room.held).toBe(true);
+      expect(a.radio.find).toBeNull();
+      const held = await watch([a], a, 35 * MIN);
+      expect(held.steps).toEqual(new Set(['meetup', 'steady', 'sleep']));
+      expect(held.off).toBe(held.ticks);
+      late('0b0b0b0b0b0b');
+      await turn(air, time, [a]);
+      expect(a.room.cadenceStep).toBe('meetup');
+      expect(a.radio.find).toBeNull();
+      await a.room.release();
+      expect(a.radio.find).not.toBeNull();
+    });
+
+    it('a session is a teammate heard, though nothing scans meanwhile, so one longer than half an hour does not end in sleep', async () => {
+      const [a, b] = await rooms(2, [{ room: SWITCH }, { room: SWITCH }]);
+      await unit(a!.phone, 'a1');
+      // Sam's phone takes over half an hour to keep what it is sent, and the session waits on it.
+      const inner = b!.phone.client.receiveNearby.bind(b!.phone.client);
+      let slow = true;
+      b!.phone.client.receiveNearby = async (page, intake) => {
+        if (slow) {
+          slow = false;
+          await time.sleep(31 * MIN);
+        }
+        return inner(page, intake);
+      };
+      await turnsWhile([a!, b!], () => !b!.events.some((e) => e.t === 'session'), 30);
+      const from = time.now();
+      await turnsWhile([a!, b!], () => !b!.events.some((e) => e.t === 'ended'), 1_000);
+      expect(time.now() - from).toBeGreaterThan(30 * MIN);
+      // Heard all along as far as the timing goes: not asleep, and hearing its partner again after begins no meetup.
+      expect(b!.room.cadenceStep).toBe('steady');
+      const after = await watch([a!, b!], b!, 5 * MIN);
+      expect(after.steps).toEqual(new Set(['steady']));
+    });
+
+    it('without a cadence it has no step, and its own timings decide, as before', async () => {
+      const [a] = await rooms(1, [{ room: OWN }]);
+      for (let i = 0; i < 3; i++) await turn(air, time, [a!]);
+      expect(a!.room.cadenceStep).toBeNull();
+      expect(a!.radio.find).toBeNull();
     });
   });
 

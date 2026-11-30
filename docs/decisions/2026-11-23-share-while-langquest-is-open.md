@@ -1,6 +1,6 @@
 # Share nearby also runs quietly while LangQuest is open, in front and offline, where staff turned on `nearby_open` and the person has not turned it off; never in the background, never on a disguised phone, and never with a prompt, a tap or a hotspot
 
-Date: 2026-11-23 · By: Carl Sauder · Status: accepted
+Date: 2026-11-23 · By: Carl Sauder · Status: partly superseded by 2026-11-29-one-switch-for-sharing-nearby
 
 Reason: teams forget to open Share nearby, so review and the protection
 against a lost phone waited on someone remembering (decision 232 ran the
