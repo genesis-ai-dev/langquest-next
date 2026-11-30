@@ -62,3 +62,9 @@ organization's shared words (below).
 Reverse if: teams fill the same few fields everywhere and added fields go
 unused (then a fixed set is simpler), or a field's value needs more than one
 kind (then a field gets a value type of its own).
+
+Amended (2026-11-30, Caleb Koster): Notes on links is now a built-in field
+(`linkNotes`, after Notes on this word), shown until an admin hides it, as
+links to the organization's shared words exist
+(`docs/decisions/2026-11-30-shared-key-words.md`). `picture` stays the one id
+kept for a field to come.
