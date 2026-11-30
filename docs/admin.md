@@ -706,8 +706,13 @@ with 40,000 installs and 3 years of totals.
 The page has a menu on the left (`apps/admin/src/pageShell.ts`,
 `docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md`): Overview,
 then one line for each section in three groups, then All sections. A line
-shows how many of its section's lines need a person and a dot for its most
-urgent level. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
+shows how many lines its page lists (Needs you, On its way and Watching; the
+User reports line counts its open problems), a small line of that count over
+the 7 days before today and now, and a dot for its most urgent level. The
+watch for user issues keeps each page's count every 15 minutes as the day's
+value (`ops.nav_counts`, `ops_nav_counts_seen`, counted by
+`apps/admin/src/navCounts.ts` without resolved lines, as the page does);
+`GET /ops/api/navcounts` (`diag.ops_nav_counts`) gives the last 8 days. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
 what it decides is `startPlan` in `pageStart.ts`, `docs/ops-dashboard-plan.md`
 5.0): one row for each part's alerts that need a person, one for each part's
 alerts to watch, a row for each open issue the watch filed (saying only what
