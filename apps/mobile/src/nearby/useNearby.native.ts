@@ -13,8 +13,7 @@ import { useAppLock } from '../appLock/useAppLock';
 import type { Ctx } from '../shell/ctx';
 import { useAppCovered } from '../shell/useAppCovered';
 import { isOffline } from '../sync/uploadsModel';
-import { currentHoldChoice } from './holdChoice.native';
-import { certificateLimited, nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressHoldChoice, pressOpenSwitch } from './nearbyIdentity.native';
+import { certificateLimited, nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyFlag, onNearbyFlag } from './nearbyFlag';
 import { nearbyRowShown } from './nearbyRowModel';
 import { nearbyRadio } from './nearbyLink.native';
@@ -23,7 +22,7 @@ import { copySourceOf } from './nearbyCopySource';
 import { roomCopyTargetFor } from './nearbyCopyTarget.native';
 import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { nearbyBlockedOf } from './nearbyDiagModel';
-import { holdByDefault, notesMetOf, radiosMayRun } from './nearbyModel';
+import { holdsTeammates, notesMetOf, radiosMayRun } from './nearbyModel';
 import { nearbyOwner } from './nearbyOwner';
 import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings, phoneSystem } from './nearbyPermissions';
 import {
@@ -36,6 +35,7 @@ import {
 import { quietLinesShown, quietUntilOf } from './quietUntilModel';
 import { readyToCarryOf, teammatesOf, type CarryTeammate } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
+import { radiosReported } from './radiosNow';
 
 /**
  * Share nearby on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8, 5.11, 5.12, and
@@ -85,7 +85,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const [facts, setFacts] = useState<NativeCapabilities | null>(null);
   const [answers, setAnswers] = useState<PermissionAnswers>({});
   const [offered, setOffered] = useState<boolean | null>(null);
-  const [hold, setHoldShown] = useState(() => currentHoldChoice()?.hold ?? holdByDefault(worn));
+  // Teammates' recordings are held unless the phone wears a cover: no row to turn it off (2026-11-30).
+  const hold = holdsTeammates(worn);
   const holding = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().holding);
   const present = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().present);
   const [stored, setStored] = useState<StoredCarryFacts | null>(null);
@@ -114,7 +115,6 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     nearbyOfferedFor(actorId, orgId, languageId).then(setOffered).catch((e: unknown) => { noteExpected('nearby: offered', e); setOffered(false); });
-    setHoldShown(currentHoldChoice()?.hold ?? holdByDefault(wornRef.current));
     nearbyOpenSwitch().then(setSwitchShown).catch((e: unknown) => noteExpected('nearby: switch', e));
   }, [radio, actorId, orgId, languageId, readCarry]);
   useEffect(refresh, [refresh]);
@@ -216,6 +216,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       }
       let room: NearbyRoom | null = null;
       const report = (e: NearbyRoomEvent) => {
+        // The radios' state for the header's button, whichever room says it (radiosNow.ts).
+        if (e.t === 'radios') radiosReported(e.on);
         dispatch({ t: 'room', report: e, worn, names: names.current });
         if (e.t === 'ended') void nearbyNamesOf(open, orgId).then((n) => { names.current = n; }).catch(() => undefined);
         // Someone let in offline, met before the server knows them: their chain names them (14.1, 5).
@@ -307,10 +309,6 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     warned: () => dispatch({ t: 'warned' }),
     askPermissions,
     openSettings: openNearbySettings,
-    setHold: async (next: boolean) => {
-      await pressHoldChoice(next, worn);
-      setHoldShown(next);
-    },
     setSwitch: async (on: boolean) => {
       setSwitchShown(on);
       await pressOpenSwitch(on);
