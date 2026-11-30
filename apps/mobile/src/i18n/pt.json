@@ -360,7 +360,9 @@
     "join_offline": "Participar sem internet",
     "get_install_file": "Baixar o arquivo de instalação",
     "give_app": "Dar o app",
-    "key_word_fields": "Campos das palavras-chave"
+    "key_word_fields": "Campos das palavras-chave",
+    "shared_key_words": "Palavras-chave compartilhadas",
+    "shared_key_word": "Palavra-chave compartilhada"
   },
   "native": {
     "microphone": "O LangQuest grava a sua voz para traduzir passagens.",
@@ -8567,6 +8569,7 @@
       "status": "Status",
       "otherForms": "Outras formas",
       "notes": "Notas sobre esta palavra",
+      "linkNotes": "Notas sobre os vínculos",
       "history": "Histórico"
     },
     "status": {
@@ -8655,6 +8658,86 @@
       "hidden": "{{name}} está oculto.",
       "added": "{{name}} foi adicionado.",
       "saved": "{{name}} foi salvo."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Palavras em {{languages}}",
+      "none": "Nenhuma ainda",
+      "help": "Abre as palavras-chave que a organização compartilha, por exemplo uma lista em inglês e palavras em nepalês. Cada idioma vincula as próprias palavras a elas."
+    },
+    "list": {
+      "sub": "Todos os idiomas",
+      "search": "Encontrar uma palavra compartilhada",
+      "new": "Nova palavra compartilhada",
+      "newHelp": "Adiciona uma palavra-chave que cada idioma da organização pode vincular.",
+      "empty": "Nenhuma palavra-chave compartilhada",
+      "emptySub": "Adicione as palavras com que a organização trabalha, por exemplo uma lista em inglês. Depois cada idioma vincula as próprias palavras a elas.",
+      "emptySubView": "Quem adiciona palavras-chave para toda a organização as adiciona.",
+      "openHelp": "Abre esta palavra: o significado, os vínculos e as notas sobre eles."
+    },
+    "edit": {
+      "title": "Mudar {{word}}",
+      "newSub": "Todos os idiomas podem vinculá-la",
+      "language": "Idioma",
+      "languageHelp": "Coloca a nova palavra em {{language}}.",
+      "more": "Mais idiomas",
+      "moreHelp": "Mostra mais idiomas para escolher.",
+      "word": "Palavra",
+      "wordHelp": "Digite a palavra como a lista a escreve.",
+      "meaning": "O que significa",
+      "meaningHelp": "Digite o que a palavra significa, para que cada equipe vincule a palavra correta.",
+      "saveHelp": "Salva a palavra. Cada idioma pode vinculá-la na hora.",
+      "putAway": "Tirar da lista",
+      "putAwayHelp": "Tira esta palavra da lista. Os vínculos ficam no histórico."
+    },
+    "word": {
+      "gone": "Esta palavra compartilhada não está aqui.",
+      "noMeaning": "Nenhum significado escrito",
+      "editHelp": "Abre esta palavra para mudá-la ou mudar o significado.",
+      "links": "Vínculos",
+      "noLinks": "Nenhum vínculo com palavras de outros idiomas.",
+      "noLinksOwn": "Nenhum vínculo com palavras compartilhadas.",
+      "linkShared": "Vincular a uma palavra compartilhada",
+      "linkSharedHelp": "Vincula esta palavra a uma palavra compartilhada de outro idioma.",
+      "linkOwnWordHelp": "Vincula esta palavra a uma palavra que a organização compartilha, por exemplo uma palavra em nepalês.",
+      "inLanguage": "Palavras em {{language}}",
+      "noneInLanguage": "Nenhuma palavra em {{language}} está vinculada a esta palavra.",
+      "linkOwn": "Vincular uma palavra em {{language}}",
+      "linkOwnHelp": "Vincula uma das palavras-chave em {{language}} a esta palavra.",
+      "openLinkHelp": "Abre este vínculo: as notas, e Tirar vínculo.",
+      "suggested": "Sugerido",
+      "through": "por meio de {{words}}",
+      "accept": "Vincular",
+      "acceptHelp": "Faz o vínculo com {{word}}."
+    },
+    "pick": {
+      "title": "Vincular {{word}} a",
+      "sub": "Palavras em outros idiomas",
+      "help": "Vincula a {{word}}.",
+      "none": "Nenhuma palavra para vincular."
+    },
+    "link": {
+      "title": "{{a}} e {{b}}",
+      "open": "Abrir {{word}}",
+      "openHelp": "Abre a palavra compartilhada: o significado e os outros vínculos.",
+      "noNotes": "Nenhuma nota sobre este vínculo.",
+      "sayNote": "Fale uma nota",
+      "orType": "Ou digite uma nota",
+      "type": "Digite uma nota",
+      "play": "Tocar a nota",
+      "addNote": "Adicionar nota",
+      "addNoteHelp": "Salva a nota sobre este vínculo.",
+      "remove": "Tirar vínculo",
+      "removeHelp": "Tira o vínculo entre as duas palavras. As notas ficam no histórico."
+    },
+    "toast": {
+      "added": "{{word}} foi adicionada.",
+      "saved": "{{word}} foi salva.",
+      "putAway": "{{word}} saiu da lista.",
+      "linked": "{{a}} e {{b}} estão vinculadas.",
+      "unlinked": "O vínculo foi tirado.",
+      "noted": "A nota foi salva."
     }
   }
 }

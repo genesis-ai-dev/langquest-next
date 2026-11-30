@@ -1,0 +1,262 @@
+import type { EventEnvelope } from './events';
+import type { Hlc } from './hlc';
+import type { Register } from './state';
+
+/**
+ * The organization's shared key words, and links to them
+ * (docs/decisions/2026-11-30-shared-key-words.md).
+ *
+ * A shared word belongs to the organization, not to a language: the English
+ * list the organization works from and the Nepali words several of its
+ * languages use. It lives in the organization stream, which every phone
+ * pulls whole, with the links between two shared words in two languages and
+ * the notes on those links. A language links its own key words to shared
+ * words in its own stream, with the notes on those links (text or a voice
+ * note). So a language's log names only its own work and the organization's
+ * (invariant 6), and two team languages never link to each other directly:
+ * a shared word between them only suggests one.
+ *
+ * A link joins exactly two words in two languages (Caleb, 2026-11-28). It is
+ * never inferred: English to Nepali and Nepali to Tamang do not make English
+ * to Tamang. Such a chain is only a suggestion, which a person accepts by
+ * making the link. Suggestions are worked out at read time, never stored.
+ *
+ * Merges: a shared word's language is set once (earliest wins); its word,
+ * its meaning and whether it is put away are registers. A link is a register
+ * per pair of words, on or off, with who set it. A note on a link is kept
+ * whole by its id (grow-only; the earliest stands); `v1.Redacted` removes one.
+ */
+
+export interface SharedKeyTermOrgEvents {
+  /** A word the organization shares, in a language named by its code ("eng", "npi"). Language set once; word and meaning are registers. */
+  'v1.OrgKeyTermDefined': { termId: string; language: string; term: string; gloss: string };
+  /** Put a shared word away, or bring it back. Register per word. */
+  'v1.OrgKeyTermArchived': { termId: string; archived: boolean };
+  /** Link two shared words in two languages, or take the link off. Register per pair. */
+  'v1.OrgKeyTermLinked': { termId: string; otherTermId: string; linked: boolean };
+  /** A written note on the link between two shared words. Grow-only by note id. */
+  'v1.OrgKeyTermLinkNoted': { noteId: string; termId: string; otherTermId: string; text: string };
+}
+
+export interface SharedKeyTermWorkEvents {
+  /** Link one of the language's own key words to a shared word, or take the link off. Register per pair. */
+  'v1.KeyTermSharedLinked': { termId: string; sharedTermId: string; linked: boolean };
+  /** A note on that link, written or spoken (a voice note). Grow-only by note id. */
+  'v1.KeyTermLinkNoted': { noteId: string; termId: string; sharedTermId: string; text: string; blobHash?: string };
+}
+
+/** A language code as reference material writes it (`v1.ReferenceLanguageSet`). */
+export const SHARED_LANGUAGE_CODE = /^[a-z0-9-]{2,40}$/;
+
+export interface SharedKeyTermDef {
+  /** Set once: the earliest definition's. */
+  language: { value: string; hlc: Hlc; eventId: string };
+  term: Register<string>;
+  gloss: Register<string>;
+  archived?: Register<boolean>;
+}
+
+/** A link, on or off, and who last set it. `a` and `b` are its two words. */
+export interface KeyTermLinkState extends Register<boolean> {
+  a: string;
+  b: string;
+  actorId: string;
+}
+
+/** A note on a link between `a` and `b`. */
+export interface KeyTermLinkNote {
+  a: string;
+  b: string;
+  text: string;
+  blobHash?: string;
+  actorId: string;
+  hlc: Hlc;
+  eventId: string;
+}
+
+/** `OrgState.sharedKeyTerms`: the shared words, the links between them, and the notes on those links. */
+export interface OrgSharedKeyTerms {
+  terms: Record<string, SharedKeyTermDef>;
+  /** pairKey(a, b) -> the link. */
+  links: Record<string, KeyTermLinkState>;
+  /** noteId -> the note. */
+  notes: Record<string, KeyTermLinkNote>;
+}
+
+/** `LanguageState.sharedLinks`: the language's links from its words to shared words, and the notes on them. `a` is its word, `b` the shared one. */
+export interface LanguageSharedLinks {
+  links: Record<string, KeyTermLinkState>;
+  notes: Record<string, KeyTermLinkNote>;
+}
+
+export function emptyOrgSharedKeyTerms(): OrgSharedKeyTerms {
+  return { terms: {}, links: {}, notes: {} };
+}
+
+export function emptyLanguageSharedLinks(): LanguageSharedLinks {
+  return { links: {}, notes: {} };
+}
+
+/** One key for a link between two shared words, whichever is named first. */
+export function pairKey(a: string, b: string): string {
+  return a < b ? `${a}\n${b}` : `${b}\n${a}`;
+}
+
+/** The key for a link from a language's word to a shared word. */
+export function sharedLinkKey(termId: string, sharedTermId: string): string {
+  return `${termId}\n${sharedTermId}`;
+}
+
+const NONE = { hlc: '', eventId: '' };
+const replaces = (current: { hlc: Hlc; eventId: string } | undefined, e: EventEnvelope) =>
+  !current || current.hlc === '' || current.hlc < e.hlc || (current.hlc === e.hlc && current.eventId < e.id);
+const comesBefore = (current: { hlc: Hlc; eventId: string } | undefined, e: EventEnvelope) =>
+  !current || current.hlc === '' || e.hlc < current.hlc || (e.hlc === current.hlc && e.id < current.eventId);
+
+function applyLink(links: Record<string, KeyTermLinkState>, key: string, a: string, b: string, linked: boolean, e: EventEnvelope): void {
+  if (replaces(links[key], e)) links[key] = { value: linked, hlc: e.hlc, eventId: e.id, a, b, actorId: e.actorId };
+}
+
+function applyNote(notes: Record<string, KeyTermLinkNote>, noteId: string, note: Omit<KeyTermLinkNote, 'actorId' | 'hlc' | 'eventId'>, e: EventEnvelope): void {
+  if (comesBefore(notes[noteId], e)) notes[noteId] = { ...note, actorId: e.actorId, hlc: e.hlc, eventId: e.id };
+}
+
+/** Fold one organization-stream shared-word event. Order-independent; the caller guards ids. */
+export function applyOrgSharedKeyTermEvent(state: OrgSharedKeyTerms, e: EventEnvelope): void {
+  const p = e.payload as Record<string, unknown>;
+  switch (e.type) {
+    case 'v1.OrgKeyTermDefined': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermDefined'];
+      const t = (state.terms[q.termId] ??= { language: { value: '', ...NONE }, term: { value: '', ...NONE }, gloss: { value: '', ...NONE } });
+      if (comesBefore(t.language, e)) t.language = { value: q.language, hlc: e.hlc, eventId: e.id };
+      if (replaces(t.term, e)) t.term = { value: q.term, hlc: e.hlc, eventId: e.id };
+      if (replaces(t.gloss, e)) t.gloss = { value: q.gloss, hlc: e.hlc, eventId: e.id };
+      return;
+    }
+    case 'v1.OrgKeyTermArchived': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermArchived'];
+      const t = (state.terms[q.termId] ??= { language: { value: '', ...NONE }, term: { value: '', ...NONE }, gloss: { value: '', ...NONE } });
+      if (replaces(t.archived, e)) t.archived = { value: q.archived, hlc: e.hlc, eventId: e.id };
+      return;
+    }
+    case 'v1.OrgKeyTermLinked': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermLinked'];
+      const [a, b] = q.termId < q.otherTermId ? [q.termId, q.otherTermId] : [q.otherTermId, q.termId];
+      applyLink(state.links, pairKey(a, b), a, b, q.linked, e);
+      return;
+    }
+    case 'v1.OrgKeyTermLinkNoted': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermLinkNoted'];
+      const [a, b] = q.termId < q.otherTermId ? [q.termId, q.otherTermId] : [q.otherTermId, q.termId];
+      applyNote(state.notes, q.noteId, { a, b, text: q.text }, e);
+      return;
+    }
+  }
+}
+
+/** Fold one language-stream link to a shared word, or a note on one. */
+export function applyLanguageSharedLinkEvent(state: LanguageSharedLinks, e: EventEnvelope): void {
+  if (e.type === 'v1.KeyTermSharedLinked') {
+    const q = e.payload as SharedKeyTermWorkEvents['v1.KeyTermSharedLinked'];
+    applyLink(state.links, sharedLinkKey(q.termId, q.sharedTermId), q.termId, q.sharedTermId, q.linked, e);
+    return;
+  }
+  const q = e.payload as SharedKeyTermWorkEvents['v1.KeyTermLinkNoted'];
+  applyNote(state.notes, q.noteId, { a: q.termId, b: q.sharedTermId, text: q.text, ...(q.blobHash ? { blobHash: q.blobHash } : {}) }, e);
+}
+
+// ---- derivations ----------------------------------------------------------------
+
+export interface SharedKeyTerm {
+  termId: string;
+  /** Its language's code ("eng"). */
+  language: string;
+  term: string;
+  /** What it means, as the organization wrote it. */
+  gloss: string;
+  archived: boolean;
+}
+
+/** One link of a word: the word at its other end, and who made it when. */
+export interface KeyTermLinkView {
+  termId: string;
+  actorId: string;
+  hlc: Hlc;
+}
+
+/** A suggested link: a word two links away, and the words between. */
+export interface KeyTermLinkSuggestion {
+  termId: string;
+  /** The shared words that lead to it, in id order. */
+  via: string[];
+}
+
+const byClock = <T extends { hlc: Hlc; eventId?: string }>(a: T, b: T) =>
+  a.hlc < b.hlc ? -1 : a.hlc > b.hlc ? 1 : (a.eventId ?? '') < (b.eventId ?? '') ? -1 : 1;
+
+/** Every shared word that has been defined, put away or not, in language then word order. */
+export function sharedKeyTerms(state: OrgSharedKeyTerms | undefined): SharedKeyTerm[] {
+  return Object.entries(state?.terms ?? {})
+    .filter(([, t]) => t.language.value !== '' && t.term.value !== '')
+    .map(([termId, t]) => ({ termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true }))
+    .sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : a.term < b.term ? -1 : a.term > b.term ? 1 : a.termId < b.termId ? -1 : 1));
+}
+
+/** One shared word, or null when nobody defined it. */
+export function sharedKeyTerm(state: OrgSharedKeyTerms | undefined, termId: string): SharedKeyTerm | null {
+  const t = state?.terms[termId];
+  if (!t || t.language.value === '' || t.term.value === '') return null;
+  return { termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true };
+}
+
+/** The shared words a shared word is linked to, oldest link first. */
+export function sharedLinksOf(state: OrgSharedKeyTerms | undefined, termId: string): KeyTermLinkView[] {
+  return Object.values(state?.links ?? {})
+    .filter((l) => l.value && (l.a === termId || l.b === termId))
+    .sort(byClock)
+    .map((l) => ({ termId: l.a === termId ? l.b : l.a, actorId: l.actorId, hlc: l.hlc }));
+}
+
+/** The shared words a language's word is linked to, oldest link first. */
+export function languageLinksOf(state: LanguageSharedLinks | undefined, termId: string): KeyTermLinkView[] {
+  return Object.values(state?.links ?? {})
+    .filter((l) => l.value && l.a === termId)
+    .sort(byClock)
+    .map((l) => ({ termId: l.b, actorId: l.actorId, hlc: l.hlc }));
+}
+
+/** The language's words linked to a shared word, oldest link first. */
+export function languageWordsLinkedTo(state: LanguageSharedLinks | undefined, sharedTermId: string): KeyTermLinkView[] {
+  return Object.values(state?.links ?? {})
+    .filter((l) => l.value && l.b === sharedTermId)
+    .sort(byClock)
+    .map((l) => ({ termId: l.a, actorId: l.actorId, hlc: l.hlc }));
+}
+
+/**
+ * Shared words one more link away from `from` (the shared words a word is
+ * linked to), which the word is not linked to: each a suggestion a person
+ * may accept. `except` are the word itself and its own links; `skip` says
+ * which shared words cannot be suggested (a word put away, or one in the
+ * word's own language).
+ */
+export function suggestedSharedLinks(state: OrgSharedKeyTerms | undefined, from: readonly string[], except: readonly string[], skip: (termId: string) => boolean = () => false): KeyTermLinkSuggestion[] {
+  const out = new Map<string, Set<string>>();
+  for (const via of from) {
+    for (const l of sharedLinksOf(state, via)) {
+      if (except.includes(l.termId) || from.includes(l.termId) || skip(l.termId)) continue;
+      const set = out.get(l.termId) ?? new Set<string>();
+      set.add(via);
+      out.set(l.termId, set);
+    }
+  }
+  return [...out.entries()].map(([termId, via]) => ({ termId, via: [...via].sort() })).sort((a, b) => (a.termId < b.termId ? -1 : 1));
+}
+
+/** The notes on the link between `a` and `b` (in either order), oldest first. */
+export function linkNotesOf(notes: Record<string, KeyTermLinkNote> | undefined, a: string, b: string): (KeyTermLinkNote & { noteId: string })[] {
+  return Object.entries(notes ?? {})
+    .filter(([, n]) => (n.a === a && n.b === b) || (n.a === b && n.b === a))
+    .map(([noteId, n]) => ({ ...n, noteId }))
+    .sort(byClock);
+}
