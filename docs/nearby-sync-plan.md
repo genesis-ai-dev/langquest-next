@@ -5327,8 +5327,12 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
   the room's start and from hearing a teammate's tag not heard within `NEARBY_SLEEP_AFTER_MS` (half
   an hour), the room scans all the time and never pauses; then steady, the timing of 15.6 at "Up to
   date"; after half an hour with nobody heard, asleep, a six-second scan every three minutes with
-  the same pause. A room starts when the switch is turned on, when LangQuest comes back to the
-  front and when the phone goes offline, so each begins in meetup. An iPhone heard by its advert
+  the same pause. A meetup begins when the switch is turned on and when the phone goes offline.
+  Since 2026-11-30 a room started again for any other reason (LangQuest back in front, the screen
+  unlocked, a screen giving the radios back, a rest over) carries on from where the last run's
+  timing stood, by the clock (`NearbyCadenceState`, `start`'s `from`, kept per language while the
+  switch stays on and the language offline: `timingCarriesOn`), so a person who flips in and out of
+  the app does not scan all the time each time they come back. An iPhone heard by its advert
   alone keeps a phone from sleep but does not start a meetup, since its tag changes with its salt.
   A session under way counts as hearing its teammate, so a long one over Bluetooth never ends in
   sleep, and its teammate heard again after starts no new meetup. `cadenceStep` says the step.

@@ -1,4 +1,4 @@
-import type { NearbyRoom, NearbyRoomEvent } from '@langquest-next/sync/nearby';
+import type { NearbyCadenceState, NearbyRoom, NearbyRoomEvent } from '@langquest-next/sync/nearby';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
@@ -16,7 +16,7 @@ import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
 import { nearbySaveHeard, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
-import { offlineForSharing, openMayRun, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
+import { offlineForSharing, openMayRun, timingCarriesOn, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
 import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type OpenRest } from './openWaitModel';
 import { nearbyOwner } from './nearbyOwner';
 import { checkNearbyPermissions, phoneSystem } from './nearbyPermissions';
@@ -39,7 +39,8 @@ import { useNearbyOffered } from './useNearby.native';
  * has `nearby`, the switch is on, the phone wears no cover and the language is offline, or the
  * room already running came online a moment ago or is in a session (`offlineForSharing`,
  * `useWhileOpenWanted`). Its radios keep the meetup, steady and sleep timing
- * (`NEARBY_OPEN_CADENCE`). It never asks for a permission, never keeps the screen awake, offers no
+ * (`NEARBY_OPEN_CADENCE`), carried on from one run to the next while the switch stays on and the
+ * language offline (`timingCarriesOn`), so coming back to LangQuest begins no new meetup. It never asks for a permission, never keeps the screen awake, offers no
  * tap and touches no hotspot (`nearbyRoomOf` with `mode: 'open'`). A screen that runs the radios
  * claims them (`nearbyOwner`), which stops this room first; every start and stop goes through the
  * owner's turn, so two rooms never run at once. At "Up to date" its radios run three minutes of
@@ -125,6 +126,10 @@ function useOnlineFor(offline: boolean): number | null {
 
 const restsUntil = new Map<string, number>();
 const restKey = (orgId: string, languageId: string) => `${orgId}/${languageId}`;
+
+// ---- the radio timing where the last run left it, per language, for the next run to carry on from (`timingCarriesOn`) ----
+
+const timingKept = new Map<string, NearbyCadenceState>();
 
 // ---- what it reads --------------------------------------------------------------------------
 
@@ -276,6 +281,14 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   const gate = useRef(mayRun);
   gate.current = mayRun;
 
+  // The radio timing carries on from run to run while the switch stays on and the language offline (2026-11-30): coming
+  // back to LangQuest begins no meetup. The switch off or the internet back drops it, once the switch is known.
+  const carriesOn = timingCarriesOn({ switchOn: !!kept?.on, offline: isOffline(language.online) });
+  const keepTiming = useRef(carriesOn);
+  keepTiming.current = carriesOn;
+  const known = kept !== null;
+  useEffect(() => { if (known && !carriesOn) timingKept.delete(resting); }, [known, carriesOn, resting]);
+
   // A wait of a minute or more with the app in front and the radios its own writes one record as it ends (`openWaitModel`):
   // a phone let in offline shared nothing for 21 minutes and nothing said why (2026-11-25).
   const running = useWhileOpenNow();
@@ -302,6 +315,10 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     // Nobody is heard now, so the Map offers nothing; a save under way waits for the room to run again.
     nearbySaveRoomStopped();
     if (!h) return;
+    // Where its timing stood, for the next run, unless the switch went off or the internet came back.
+    const timing = h.room.cadenceState;
+    if (timing && keepTiming.current) timingKept.set(restingKey.current, timing);
+    else timingKept.delete(restingKey.current);
     h.forget();
     if (h.ticker) clearInterval(h.ticker);
     // A stop because a rest began says so in the room's record (decision 235 as amended).
@@ -382,7 +399,10 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
         held.forget = nearbyOwner.quiet(() => starting.stop());
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-          await startWithin(starting.start(Date.now()), new Promise<void>((done) => { timer = setTimeout(done, NEARBY_START_MS); }), () => starting.startingAt);
+          // Carrying on from the last run's timing where it was kept; a meetup otherwise.
+          const from = timingKept.get(restingKey.current);
+          timingKept.delete(restingKey.current);
+          await startWithin(starting.start(Date.now(), from), new Promise<void>((done) => { timer = setTimeout(done, NEARBY_START_MS); }), () => starting.startingAt);
         } finally {
           clearTimeout(timer);
         }

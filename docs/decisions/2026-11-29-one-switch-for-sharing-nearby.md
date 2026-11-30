@@ -70,3 +70,14 @@ Amended (2026-11-30, Carl Sauder): its first point is superseded in part.
 Letting someone in offline is a feature of its own again, `nearby_join`,
 needing `nearby` too, not granted with it and revoked with it
 (docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
+
+Amended (2026-11-30, Carl Sauder): coming back to LangQuest begins no
+meetup. Some people flip in and out of the app all day, and each return
+began ten minutes of scanning all the time, a battery cost they could not
+see the reason for. The radio timing now carries on from where the last run
+left it, by the clock, while the switch stays on and the phone offline
+(`timingCarriesOn`, `NearbyCadenceState`): LangQuest back in front, the
+screen unlocked, a screen giving the radios back or a rest ending. Turning
+the switch on, the phone going offline, and hearing a teammate not heard for
+half an hour still begin a meetup; closing LangQuest or restarting the phone
+starts afresh.

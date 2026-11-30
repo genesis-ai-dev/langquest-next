@@ -703,6 +703,45 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(a!.radio.calls.stopFind).toBe(3);
     });
 
+    // 2026-11-30: LangQuest brought back to the front carries on with the timing it had, so a person who flips in and out
+    // of the app does not scan all the time each time they come back.
+    it('carried on from where an earlier run stopped, a meetup ends when it would have, and time away counts', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      await watch([a!], a!, 4 * MIN);
+      await a!.room.stop();
+      const kept = a!.room.cadenceState!;
+      await time.runFor(2 * MIN);
+      await a!.room.start(time.now(), kept);
+      expect(a!.room.cadenceStep).toBe('meetup');
+      // Ten minutes from the first start, not from this one: four minutes of meetup are left, then steady.
+      const rest = await watch([a!], a!, 4 * MIN + 10_000);
+      expect([...rest.steps]).toEqual(['meetup', 'steady']);
+      expect(a!.room.cadenceStep).toBe('steady');
+    });
+
+    it('carried on after half an hour away with nobody heard, it sleeps; started afresh, it begins a meetup', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      await watch([a!], a!, 5 * MIN);
+      await a!.room.stop();
+      const kept = a!.room.cadenceState!;
+      await time.runFor(30 * MIN);
+      await a!.room.start(time.now(), kept);
+      expect(a!.room.cadenceStep).toBe('sleep');
+      await a!.room.stop();
+      await a!.room.start(time.now());
+      expect(a!.room.cadenceStep).toBe('meetup');
+    });
+
+    it('carried on, a teammate heard lately begins no new meetup, and only tags heard within half an hour are kept', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      await a!.room.stop();
+      const at = time.now();
+      await time.runFor(12 * MIN);
+      await a!.room.start(time.now(), { meetupUntil: at, lastHeardAt: at, recent: [['000000000b0b', at], ['000000000c0c', at - 40 * MIN]] });
+      expect(a!.room.cadenceStep).toBe('steady');
+      expect(a!.room.cadenceState!.recent).toEqual([['000000000b0b', at]]);
+    });
+
     it('with nobody heard for half an hour it scans six seconds every three minutes, and a new teammate heard starts a meetup at once', async () => {
       const [a] = await rooms(1, [{ room: SWITCH }]);
       const kFind = a!.radio.find!.kFind;

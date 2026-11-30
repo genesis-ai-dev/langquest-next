@@ -212,6 +212,17 @@ export interface NearbyCadence {
 /** Which of a `NearbyCadence`'s timings a room is on. */
 export type NearbyCadenceStep = 'meetup' | 'steady' | 'sleep';
 
+/**
+ * Where a room's timing stood when it stopped (`NearbyRoom.cadenceState`), for the next room to carry on from
+ * (`start`'s `from`, 2026-11-30): when its meetup ends, when anyone was last heard, and each tag heard lately, by the
+ * clock, so time between the two rooms counts as time with nobody heard.
+ */
+export interface NearbyCadenceState {
+  meetupUntil: number;
+  lastHeardAt: number;
+  recent: readonly (readonly [string, number])[];
+}
+
 interface Generation {
   gen: number;
   kFind: Uint8Array;
@@ -367,7 +378,18 @@ export class NearbyRoom {
     return cadence ? this.stepOf(cadence) : null;
   }
 
-  async start(now: number): Promise<void> {
+  /** With `cadence`, where its timing stands as of its last tick, also once stopped, for a next room to carry on from; null without one. */
+  get cadenceState(): NearbyCadenceState | null {
+    if (!this.opt.cadence) return null;
+    return { meetupUntil: this.meetupUntil, lastHeardAt: this.lastHeardAt, recent: [...this.recentTags] };
+  }
+
+  /**
+   * Starts the radios and the run. With `cadence`, a start begins a meetup, unless `from` says where an earlier room's
+   * timing stood (2026-11-30): then it carries on from there by the clock, so LangQuest brought back to the front, or
+   * the screen unlocked, does not scan all the time again. A teammate not heard lately still begins a meetup.
+   */
+  async start(now: number, from?: NearbyCadenceState): Promise<void> {
     if (this.running) return;
     const mine = ++this.starts;
     this.now = now;
@@ -390,10 +412,17 @@ export class NearbyRoom {
     this.echoedTags.clear();
     this.tappedAll = false;
     this.docsAgainTries.clear();
-    // Each start begins with a meetup, and sleep counts from it while nobody is heard.
-    this.meetupUntil = now + (this.opt.cadence?.meetupMs ?? 0);
-    this.lastHeardAt = now;
+    // Each start begins with a meetup, and sleep counts from it while nobody is heard; or it carries on from `from`.
     this.recentTags.clear();
+    const { cadence } = this.opt;
+    if (cadence && from) {
+      this.meetupUntil = from.meetupUntil;
+      this.lastHeardAt = Math.min(from.lastHeardAt, now);
+      for (const [tag, at] of from.recent) if (now - at < cadence.sleepAfterMs) this.recentTags.set(tag, at);
+    } else {
+      this.meetupUntil = now + (cadence?.meetupMs ?? 0);
+      this.lastHeardAt = now;
+    }
     this.caps = await this.opt.radio.capabilities();
     // Stopped while it waited, before `running`: `halt` found nothing to stop, so nothing starts (security review, 2026-11-10).
     if (mine !== this.starts) return;
