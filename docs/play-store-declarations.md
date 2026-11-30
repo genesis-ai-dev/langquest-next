@@ -73,9 +73,9 @@ Android asks for Nearby devices (or, on Android 10 to 12, location) first.
 It shares only while a phone has no internet." Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
-as before; it adds no permission. Since 2026-11-29 it follows `nearby`,
-the one feature, and needs no grant of its own
-(docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). If the developer chooses to show it,
+as before; it adds no permission. It has its own grant again since
+2026-11-30, and works only with `nearby` on too
+(docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md). If the developer chooses to show it,
 grant it too
 (`npm run org-feature -- grant <its organization id> nearby_join --hosted`)
 and add: "Let someone in (Share nearby → Let someone in) lets a new person
