@@ -1135,7 +1135,10 @@
         "question": "ما الذي سيساعد فريق {{language}}؟",
         "onHelp": "سيحصل عليه فريق {{language}}. اضغط لاستبعاده.",
         "offHelp": "مستبعد. اضغط ليحصل عليه فريق {{language}}.",
-        "nothing": "لا توجد بعد كتب مقدسة أو أدلة دراسة باللغة {{languages}}"
+        "nothing": "لا توجد بعد كتب مقدسة أو أدلة دراسة باللغة {{languages}}",
+        "count": "{{on, number}} من {{total, number}}",
+        "named": "{{names}} · {{on, number}} من {{total, number}}",
+        "find": "ابحث بالاسم"
       },
       "teamLanguages": "ما اللغات التي يستخدمها مترجمو {{language}}؟",
       "doneHelp": "ينهي إعداد {{language}}. يمكنك دعوة مترجميها من صفحتها لاحقًا."

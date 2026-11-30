@@ -1020,7 +1020,10 @@
         "question": "Apa yang akan membantu tim {{language}}?",
         "onHelp": "Tim {{language}} akan memilikinya. Ketuk untuk tidak menyertakannya.",
         "offHelp": "Tidak disertakan. Ketuk agar tim {{language}} memilikinya.",
-        "nothing": "Belum ada Alkitab atau panduan studi dalam bahasa {{languages}}"
+        "nothing": "Belum ada Alkitab atau panduan studi dalam bahasa {{languages}}",
+        "count": "{{on, number}} dari {{total, number}}",
+        "named": "{{names}} · {{on, number}} dari {{total, number}}",
+        "find": "Cari berdasarkan nama"
       },
       "teamLanguages": "Bahasa apa saja yang dipakai penerjemah {{language}}?",
       "doneHelp": "Menyelesaikan penyiapan {{language}}. Anda bisa mengundang penerjemahnya dari halamannya nanti."

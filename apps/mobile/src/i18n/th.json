@@ -1020,7 +1020,10 @@
         "question": "อะไรจะช่วยทีม {{language}} ได้?",
         "onHelp": "ทีม {{language}} จะได้สิ่งนี้ แตะเพื่อไม่ใส่",
         "offHelp": "ไม่ได้ใส่ แตะเพื่อให้ทีม {{language}} ได้สิ่งนี้",
-        "nothing": "ยังไม่มีพระคัมภีร์หรือคู่มือศึกษาภาษา{{languages}}"
+        "nothing": "ยังไม่มีพระคัมภีร์หรือคู่มือศึกษาภาษา{{languages}}",
+        "count": "{{on, number}} จาก {{total, number}}",
+        "named": "{{names}} · {{on, number}} จาก {{total, number}}",
+        "find": "ค้นหาตามชื่อ"
       },
       "teamLanguages": "ผู้แปลของ {{language}} ใช้ภาษาอะไรบ้าง",
       "doneHelp": "ตั้งค่า {{language}} เสร็จ คุณเชิญผู้แปลได้จากหน้าของภาษานี้ในภายหลัง"

@@ -382,7 +382,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
 // docs/performance-audit.md, a network rejoined behind another app), 1,157 bytes past it: the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what). 891 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 218 * 1024;
+// Raised by 1 KB with New language's Reference material as one row per kind (Caleb, 2026-11-30, decision 146 amended
+// 2026-11-30), BYTES_PAST bytes past it: the rows that open to their lists, what each closed row says is ticked, and the
+// search inside a long list. BYTES_LEFT bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 219 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the

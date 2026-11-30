@@ -1,10 +1,14 @@
 // New language's Reference material (decisions.md 146): what its team will
 // have, ticked, in the languages chosen on the page before. It comes before
 // the review flow, so each check can then say what of it its people see.
+// Each kind is one row that opens to its list (decision 146, amended
+// 2026-11-30): a long list of Bibles no longer hides the study guides and key
+// words under it.
+import { useState } from 'react';
 import { View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
-import { Group, SectionLabel } from '../ui/kit';
+import { Disclosure, Group, SearchField, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { space } from '../ui/theme';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -12,6 +16,20 @@ import { CheckRow, Question } from '../admin/admin';
 import { joinAnd, languageLabel } from '../admin/adminModel';
 import { ReferenceLanguageChip } from '../reference/ReferenceLanguagePage';
 import type { MaterialChoice } from './newLanguage';
+import { FIND_FROM, findRows, groupSummary, materialGroups, type MaterialKind } from './materialPickerModel';
+
+/** A kind's name, as Get ready's lists name it. */
+function kindName(kind: MaterialKind): string {
+  switch (kind) {
+    case 'source': return t('getReady.page.bibles');
+    case 'guide': return t('getReady.helps.studyGuides');
+    case 'words': return t('getReady.page.keyWords');
+    case 'note': return t('getReady.helps.notesForTranslators');
+  }
+}
+
+/** A kind's icon, as Get ready's rows show it. */
+const KIND_ICON: Record<MaterialKind, IconName> = { source: 'book', guide: 'star', words: 'key', note: 'note' };
 
 export function MaterialPicker(props: {
   /** The language whose team it is for, by name. */
@@ -24,32 +42,49 @@ export function MaterialPicker(props: {
   onLanguages: () => void;
   loading: boolean;
 }) {
-  const section = (kind: MaterialChoice['kind'], label: string) => {
-    const rows = props.items.filter((x) => x.kind === kind);
-    if (rows.length === 0) return null;
-    return (
-      <View key={kind} style={{ gap: space.xs }}>
-        <SectionLabel label={label} />
-        <Group>
-          {rows.map((x, i) => (
-            <HelpRow key={x.key} of={`newLanguage.material.${kind}`}>
-              <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)} last={i === rows.length - 1}
-                detail={props.on(x.key) ? t('org.newLanguage.material.onHelp', { language: props.team }) : t('org.newLanguage.material.offHelp', { language: props.team })}
-                onToggle={() => props.onToggle(x.key)} />
-            </HelpRow>
-          ))}
-        </Group>
-      </View>
-    );
-  };
+  // Every row starts closed, so every kind is in sight at once.
+  const [open, setOpen] = useState<ReadonlySet<MaterialKind>>(() => new Set());
+  const [queries, setQueries] = useState<Partial<Record<MaterialKind, string>>>({});
+  const toggle = (kind: MaterialKind) => setOpen((cur) => {
+    const next = new Set(cur);
+    if (next.has(kind)) next.delete(kind);
+    else next.add(kind);
+    return next;
+  });
+  const groups = materialGroups(props.items, props.on);
   return (
     <>
       <ReferenceLanguageChip languages={props.languages} onPress={props.onLanguages} />
       <Question>{t('org.newLanguage.material.question', { language: props.team })}</Question>
-      {section('source', t('getReady.page.bibles'))}
-      {section('guide', t('getReady.helps.studyGuides'))}
-      {section('words', t('getReady.page.keyWords'))}
-      {section('note', t('getReady.helps.notesForTranslators'))}
+      {groups.map((g) => {
+        const long = g.rows.length >= FIND_FROM;
+        const query = long ? queries[g.kind] ?? '' : '';
+        const rows = query.trim() ? findRows(g.rows, query) : g.rows;
+        return (
+          <Disclosure key={g.kind} testID={`material-${g.kind}`} icon={KIND_ICON[g.kind]} title={kindName(g.kind)} summary={groupSummary(g)}
+            open={open.has(g.kind)} onToggle={() => toggle(g.kind)}>
+            <View style={{ gap: space.sm }}>
+              {long ? (
+                <SearchField value={query} onChangeText={(v) => setQueries((cur) => ({ ...cur, [g.kind]: v }))} placeholder={t('org.newLanguage.material.find')} />
+              ) : null}
+              {rows.length ? (
+                <Group>
+                  {rows.map((x, i) => (
+                    <HelpRow key={x.key} of={`newLanguage.material.${g.kind}`}>
+                      <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)}
+                        last={i === rows.length - 1} highlight={query}
+                        detail={props.on(x.key) ? t('org.newLanguage.material.onHelp', { language: props.team }) : t('org.newLanguage.material.offHelp', { language: props.team })}
+                        onToggle={() => props.onToggle(x.key)} />
+                    </HelpRow>
+                  ))}
+                </Group>
+              ) : (
+                <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{t('common.nothingMatches', { query: query.trim() })}</Text>
+              )}
+            </View>
+          </Disclosure>
+        );
+      })}
       {props.items.length === 0 ? (
         <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>
           {props.loading ? t('common.loading') : t('org.newLanguage.material.nothing', { languages: joinAnd(props.languages.map(languageLabel)) })}
