@@ -594,6 +594,29 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(a!.room.isRunning).toBe(true);
     });
 
+    // 2026-11-30: the header's Share nearby button shows whether the radios run now, filled or pale.
+    it('says each time its radios start or stop: on from the start, off while paused or held for audio, and off at a stop', async () => {
+      const [a] = await rooms(1, [{ room: PAUSED }]);
+      const said = () => a!.events.flatMap((e) => (e.t === 'radios' ? [e.on] : []));
+      expect(said()).toEqual([true]);
+      expect(a!.room.radiosOn).toBe(true);
+      // Ten minutes in two-second ticks: each pause says off and each end of one says on, as the radio did.
+      for (let i = 0; i < 300; i++) {
+        await turn(air, time, [a!]);
+        expect(a!.room.radiosOn).toBe(a!.radio.find !== null);
+      }
+      expect(said().filter((on) => !on)).toHaveLength(a!.radio.calls.stopFind);
+      expect(said().every((on, i) => i === 0 || on !== said()[i - 1])).toBe(true);
+      for (let i = 0; i < 60 && !a!.room.radiosOn; i++) await turn(air, time, [a!]);
+      await a!.room.hold(false);
+      expect(a!.room.radiosOn).toBe(false);
+      await a!.room.release();
+      expect(a!.room.radiosOn).toBe(true);
+      await a!.room.stop();
+      expect(a!.room.radiosOn).toBe(false);
+      expect(said().at(-1)).toBe(false);
+    });
+
     it('a teammate who arrives while it is off meets it within minutes, and the two never pause with work to do', async () => {
       const [a, b] = await rooms(2, [{ room: PAUSED }, { room: PAUSED }]);
       // Both level and alone for a while: b's radio is gone, as if b were not yet there.

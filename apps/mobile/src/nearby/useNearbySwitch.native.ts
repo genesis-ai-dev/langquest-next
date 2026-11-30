@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
 import { noteExpected } from '../diagnostics/report';
@@ -7,9 +7,10 @@ import { useAppCovered } from '../shell/useAppCovered';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
+import { onRadios, radiosOnNow } from './radiosNow';
 import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings, phoneSystem } from './nearbyPermissions';
 import { afterPrompt, missingPermissions, permissionsStateOf, permissionStepOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
-import { switchLineOf, type NearbySwitchHandle } from './shareNearbyModel';
+import { nearbyButtonOf, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
 import { useFocus, useNearbyOffered } from './useNearby.native';
 import { useQuietRun } from './useNearbyWhileOpen.native';
 
@@ -26,6 +27,21 @@ import { useQuietRun } from './useNearbyWhileOpen.native';
  */
 
 export function useNearbySwitch(ctx: Ctx): NearbySwitchHandle | null {
+  return useSwitchState(ctx).handle;
+}
+
+/**
+ * The header's Share nearby button (docs/decisions/2026-11-30-share-nearby-in-every-header.md): wherever the
+ * organization has `nearby` as this phone keeps it (offline too), the switch where it can share here, and otherwise why
+ * it cannot (`nearbyButtonOf`), so the button never just goes. Nothing on a phone that wears a cover (decision 231),
+ * and nothing until what the phone keeps is read, so it never flashes a state it is not in.
+ */
+export function useNearbyButton(ctx: Ctx): NearbyButtonState | null {
+  const s = useSwitchState(ctx);
+  return nearbyButtonOf(s);
+}
+
+function useSwitchState(ctx: Ctx) {
   const radio = nearbyRadio();
   const { actorId, readOnly } = ctx.session;
   const { orgId } = ctx.language;
@@ -33,6 +49,8 @@ export function useNearbySwitch(ctx: Ctx): NearbySwitchHandle | null {
   const { offered, whyNot } = useNearbyOffered(ctx);
   const offline = isOffline(ctx.language.online);
   const run = useQuietRun();
+  // Filled or pale on the header's button: whichever room holds the radios says it (radiosNow.ts).
+  const radiosOn = useSyncExternalStore(onRadios, radiosOnNow);
   const usable = !!radio && !readOnly && !worn && offered && whyNot === null;
   const [kept, setKept] = useState<{ actorId: string; orgs: ReadonlySet<string>; on: boolean } | null>(null);
   const [answers, setAnswers] = useState<PermissionAnswers | null>(null);
@@ -41,13 +59,16 @@ export function useNearbySwitch(ctx: Ctx): NearbySwitchHandle | null {
   useEffect(() => onNearbyHeld(() => setHeard((n) => n + 1)), []);
 
   const read = useCallback(() => {
-    if (!radio || !usable) return;
+    if (worn) return;
+    // What the phone keeps: whether the organization has `nearby`, and the switch. Read where it cannot share here too,
+    // so the header's button can say why rather than go.
     Promise.all([nearbyOpenOrgs(actorId), nearbyOpenSwitch()])
       .then(([orgs, on]) => setKept({ actorId, orgs, on }))
       .catch((e: unknown) => noteExpected('nearby: switch', e));
+    if (!radio || !usable) return;
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
-  }, [radio, usable, actorId]);
+  }, [radio, usable, actorId, worn]);
   useEffect(read, [read, heard, offline]);
   useFocus(read);
   // Back from the phone's settings, where the person may have allowed or turned something on. Not back from Android's own
@@ -76,6 +97,8 @@ export function useNearbySwitch(ctx: Ctx): NearbySwitchHandle | null {
   const radiosOff = facts ? radiosOffOf(facts, os) : null;
   const line = switchLineOf({ on, offline, permissions, radiosOff, run });
   const step = permissionStepOf({ sdk, os, answers: answers ?? {}, worn: false, warned: true, firstPress: false });
-  const shown = usable && !!kept && kept.actorId === actorId && kept.orgs.has(orgId);
-  return shown ? { on, line, step, iphone: os === 'ios', set, allow, openSettings: openNearbySettings } : null;
+  const orgOn = !!kept && kept.actorId === actorId && kept.orgs.has(orgId);
+  const handle: NearbySwitchHandle | null = usable && orgOn
+    ? { on, line, step, iphone: os === 'ios', radiosOn, set, allow, openSettings: openNearbySettings } : null;
+  return { handle, known: kept !== null && kept.actorId === actorId, orgOn, worn, radio: !!radio, offered, whyNot };
 }
