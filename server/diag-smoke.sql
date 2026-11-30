@@ -377,7 +377,8 @@ begin
         'n', jsonb_build_object('ms', 600000, 'heard', 2, 'echoed', 2, 'pipeFails', 1, 'sessions', 2, 'done', 1, 'maxUnmatched', 1),
         't', jsonb_build_object('event', 'room', 'stop', 'asked', 'code', 'PIPE_TIMEOUT')),
       jsonb_build_object('id', 'dgn3', 'kind', 'nearby', 'at', v_now - 7000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
-        'n', jsonb_build_object('ms', 40000, 'fallbacks', 2, 'events', 30, 'files', 4, 'fileFails', 1),
+        'n', jsonb_build_object('ms', 40000, 'fallbacks', 2, 'events', 30, 'files', 4, 'fileFails', 1,
+          'docsKept', 2, 'docsRefused', 1, 'docsMissing', 0, 'docsCapped', 0, 'libHeld', 5, 'libTheirs', 3, 'libGot', 3, 'libServed', 1),
         't', jsonb_build_object('event', 'session', 'role', 'i', 'end', 'done', 'link', 'hotspot')),
       jsonb_build_object('id', 'dgn4', 'kind', 'nearby', 'at', v_now - 6000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
         'n', jsonb_build_object('ms', 5000),
@@ -387,7 +388,21 @@ begin
       jsonb_build_object('id', 'dgn6', 'kind', 'nearby', 'at', v_now - 4000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
         't', jsonb_build_object('event', 'find', 'code', 'Sam''s phone')),
       jsonb_build_object('id', 'dgn7', 'kind', 'nearby', 'at', v_now - 3000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
-        't', jsonb_build_object('event', 'blocked', 'why', 'permission-blocked'))
+        't', jsonb_build_object('event', 'blocked', 'why', 'permission-blocked')),
+      -- Sharing while LangQuest is open (20261124090000_diag_nearby_quiet.sql): a run that sums its
+      -- finished sessions, a refusal with its reason, and a delivery to the server.
+      jsonb_build_object('id', 'dgn8', 'kind', 'nearby', 'at', v_now - 2500, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('openMin', 40, 'scanMin', 3, 'pauseMin', 9, 'syncMin', 1, 'heard', 1, 'sessions', 2, 'done', 2, 'events', 5, 'viaDirect', 1, 'maxMeetMs', 45000,
+          'docsKept', 1, 'docsCapped', 1, 'libGot', 2, 'libServed', 4,
+          -- What the run cost the battery (20261130120000_diag_nearby_battery.sql).
+          'batteryStart', 81, 'batteryEnd', 79, 'batteryUsed', 2, 'batterySec', 2400),
+        't', jsonb_build_object('event', 'room', 'mode', 'open', 'stop', 'rest', 'plugged', 'no')),
+      jsonb_build_object('id', 'dgn9', 'kind', 'nearby', 'at', v_now - 2000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('ms', 900),
+        't', jsonb_build_object('event', 'session', 'mode', 'open', 'role', 'r', 'end', 'said', 'bye', 'identity', 'refusal', 'window')),
+      jsonb_build_object('id', 'dgn10', 'kind', 'nearby', 'at', v_now - 1500, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('ms', 800, 'sent', 10, 'events', 9, 'refused', 1, 'farAhead', 1, 'done', 2),
+        't', jsonb_build_object('event', 'deliver'))
     ));
   -- Only what the allowlist names: no tag, peer or salt, no code it does not list, no link it does not know.
   if (select n from diag.records where id = 'dgn1') ? 'tag' or (select t from diag.records where id = 'dgn1') ?| array['peer', 'salt'] then
@@ -396,6 +411,19 @@ begin
   if (select t from diag.records where id = 'dgn6') ? 'code' then raise exception 'a code the module does not list was kept'; end if;
   if (select t from diag.records where id = 'dgn4') ? 'link' then raise exception 'the fleet''s memory link was kept as a link'; end if;
   if (select t->>'code' from diag.records where id = 'dgn4') <> 'LINK_DROPPED' then raise exception 'a listed code was dropped'; end if;
+  if (select t->>'refusal' from diag.records where id = 'dgn9') is distinct from 'window' or (select n->>'pauseMin' from diag.records where id = 'dgn8') is distinct from '9' then
+    raise exception 'the quiet mode''s fields were dropped: %', (select jsonb_agg(to_jsonb(r)) from diag.records r where id in ('dgn8', 'dgn9'));
+  end if;
+  -- The battery at a run's start and end, what it used and for how long, and whether it was on power (2026-11-30): kept.
+  if (select n->>'batteryUsed' from diag.records where id = 'dgn8') is distinct from '2' or (select n->>'batterySec' from diag.records where id = 'dgn8') is distinct from '2400'
+     or (select t->>'plugged' from diag.records where id = 'dgn8') is distinct from 'no' then
+    raise exception 'the battery fields were dropped: %', (select to_jsonb(r) from diag.records r where id = 'dgn8');
+  end if;
+  -- Library documents and files between teammates (20261124213000_diag_nearby_library.sql): counts, kept.
+  if (select n from diag.records where id = 'dgn3') <> '{"ms": 40000, "files": 4, "events": 30, "fallbacks": 2, "fileFails": 1, "docsKept": 2, "docsRefused": 1, "docsMissing": 0, "docsCapped": 0, "libHeld": 5, "libTheirs": 3, "libGot": 3, "libServed": 1}'::jsonb
+     or (select n->>'libServed' from diag.records where id = 'dgn8') is distinct from '4' then
+    raise exception 'the library fields were dropped: %', (select jsonb_agg(to_jsonb(r)) from diag.records r where id in ('dgn3', 'dgn8'));
+  end if;
 end $$;
 select set_config('request.jwt.claim.sub', '', false);
 set role diag_reader;
@@ -404,21 +432,86 @@ declare v jsonb;
 begin
   v := diag.summary('dg_org', 'dg_lang', interval '1 day', 'dg_dN')->'dg_dN'->'nearby';
   if v is null then raise exception 'summary should hold the install''s nearby records'; end if;
-  if jsonb_array_length(v->'rooms') <> 2 or v->'rooms'->0->>'stop' <> 'asked' or v->'rooms'->1->>'adv' <> 'no' then raise exception 'nearby rooms: %', v->'rooms'; end if;
+  if jsonb_array_length(v->'rooms') <> 3 or v->'rooms'->0->>'mode' <> 'open' or v->'rooms'->1->>'stop' <> 'asked' or v->'rooms'->2->>'adv' <> 'no' then raise exception 'nearby rooms: %', v->'rooms'; end if;
   if (v->'roomTotals'->>'strangers')::int <> 3 or (v->'roomTotals'->>'maxUnmatched')::int <> 2 or (v->'roomTotals'->>'heard')::int <> 2 then
     raise exception 'nearby room totals: %', v->'roomTotals';
   end if;
-  if (v->'sessionTotals'->>'count')::int <> 2 or (v->'sessionTotals'->>'events')::int <> 30 then raise exception 'nearby session totals: %', v->'sessionTotals'; end if;
-  if v->'ends' <> '{"done": 1, "heard:busy": 1}'::jsonb or v->'links' <> '{"hotspot": 1}'::jsonb then raise exception 'nearby ends and links: %', v; end if;
+  -- Rooms on Share nearby and while open are totalled apart.
+  if (v->'openTotals'->>'count')::int <> 1 or (v->'openTotals'->>'met')::int <> 1 or (v->'openTotals'->>'pauseMin')::int <> 9 or (v->'openTotals'->>'events')::int <> 5
+     or (v->'openTotals'->>'batteryUsed')::int <> 2 or (v->'openTotals'->>'batterySec')::int <> 2400 then
+    raise exception 'nearby open totals: %', v->'openTotals';
+  end if;
+  if (v->'sessionTotals'->>'count')::int <> 3 or (v->'sessionTotals'->>'events')::int <> 30 then raise exception 'nearby session totals: %', v->'sessionTotals'; end if;
+  -- Library documents and files are totalled as the rest, on Share nearby and while open apart.
+  if (v->'sessionTotals'->>'docsKept')::int <> 2 or (v->'sessionTotals'->>'libGot')::int <> 3 or (v->'openTotals'->>'libServed')::int <> 4 or (v->'openTotals'->>'docsCapped')::int <> 1 then
+    raise exception 'nearby library totals: %', v;
+  end if;
+  if v->'ends' <> '{"done": 1, "heard:busy": 1, "said:identity": 1}'::jsonb or v->'links' <> '{"hotspot": 1}'::jsonb then raise exception 'nearby ends and links: %', v; end if;
+  if v->'refusals' <> '{"open:window": 1}'::jsonb then raise exception 'nearby refusals: %', v->'refusals'; end if;
+  if (v->'deliver'->>'count')::int <> 1 or (v->'deliver'->>'refused')::int <> 1 then raise exception 'nearby deliver: %', v->'deliver'; end if;
   if v->'codes' <> '{"room:PIPE_TIMEOUT": 1, "session:LINK_DROPPED": 1, "find:BLUETOOTH_OFF": 1}'::jsonb then raise exception 'nearby codes: %', v->'codes'; end if;
   if v->'blocked' <> '{"permission-blocked": 1}'::jsonb then raise exception 'nearby blocked: %', v->'blocked'; end if;
   -- The organization report, with no language, shows them too.
   v := diag.org_summary('dg_org', interval '1 day');
-  if (v->'installs'->'dg_dN'->'nearby'->'sessionTotals'->>'count')::int <> 2 then raise exception 'org_summary nearby: %', v->'installs'->'dg_dN'; end if;
+  if (v->'installs'->'dg_dN'->'nearby'->'sessionTotals'->>'count')::int <> 3 then raise exception 'org_summary nearby: %', v->'installs'->'dg_dN'; end if;
+  -- The team view: the language's phones together, by the way each room ran.
+  v := diag.nearby_summary('dg_org', interval '1 day')->'dg_lang';
+  if (v->>'installs')::int <> 1 or (v->'rooms'->'open'->>'met')::int <> 1 or (v->'rooms'->'screen'->>'count')::int <> 2
+     or v->'rooms'->'open'->'stops' <> '{"rest": 1}'::jsonb or (v->'sessions'->>'open:said:identity:window')::int <> 1 or (v->'deliver'->>'events')::int <> 9
+     or (v->'rooms'->'open'->>'libGot')::int <> 2 then
+    raise exception 'nearby_summary: %', v;
+  end if;
+  -- The ops dashboard's Nearby sync part (20261124110000_ops_nearby.sql): every organization together, this one's row by name.
+  v := diag.ops_nearby();
+  if (select count(*) from jsonb_array_elements(v->'orgs') o where o->>'orgId' = 'dg_org' and (o->>'runs')::int = 1 and (o->>'rooms')::int = 2 and (o->>'met')::int = 2 and (o->>'installs')::int = 1) <> 1
+     or (v->'refusals'->>'window')::int < 1 or (v->'deliver'->>'refused')::int < 1 or (v->'open'->>'pauseMin')::int < 9
+     -- What runs on battery used of it, summed (20261130120000_diag_nearby_battery.sql).
+     or (v->'open'->>'batteryUsed')::int < 2 or (v->'open'->>'batterySec')::int < 2400 or (v->'open'->>'onBattery')::int < 1 or v->'screen' ? 'batteryUsed' is not true then
+    raise exception 'ops_nearby: %', v;
+  end if;
+  if v::text ~ '(dg_dN|dg_t1)' then raise exception 'ops_nearby named an install or a person: %', v; end if;
 end $$;
 reset role;
 delete from diag.records where install_id = 'dg_dN';
 delete from diag.installs where install_id = 'dg_dN';
+
+-- A join on Let someone in (20261124233000_diag_nearby_join.sql): both phones' session records
+-- say `mode` `join`, the grant, the steps after the copy or why they did not run, and what of the copy moved; a word for
+-- why a teammate gave no more is kept only from its list.
+select set_config('request.jwt.claim.sub', 'dg_t1', false);
+do $$
+declare
+  v_now numeric := extract(epoch from now()) * 1000;
+begin
+  perform public.diag_ingest(
+    jsonb_build_object('installId', 'dg_dJ', 'os', 'android'),
+    jsonb_build_array(
+      jsonb_build_object('id', 'dgj1', 'kind', 'nearby', 'at', v_now - 1000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('ms', 60000, 'granted', 1, 'exchanged', 0, 'copyWhole', 0, 'copyFilled', 7, 'copyDocsKept', 3, 'copyDocsMissing', 2, 'copyDocsRefused', 1),
+        't', jsonb_build_object('event', 'session', 'mode', 'join', 'role', 'i', 'end', 'dropped', 'copyNo', 'not-filled')),
+      jsonb_build_object('id', 'dgj2', 'kind', 'nearby', 'at', v_now - 900, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('ms', 90000, 'granted', 1, 'exchanged', 1, 'copyParts', 40, 'copyNos', 1),
+        't', jsonb_build_object('event', 'session', 'mode', 'join', 'role', 'r', 'end', 'done', 'copyNo', 'Sam''s copy')),
+      jsonb_build_object('id', 'dgj3', 'kind', 'nearby', 'at', v_now - 800, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('ms', 30000, 'granted', 1, 'exchanged', 0, 'exchangeNoPieces', 1, 'copyWhole', 1),
+        't', jsonb_build_object('event', 'session', 'mode', 'join', 'role', 'i', 'end', 'done')),
+      -- The review of the fixes, 2026-11-24: a teammate that moved, a copy cut during its documents, documents a build cannot read.
+      jsonb_build_object('id', 'dgj4', 'kind', 'nearby', 'at', v_now - 700, 'orgId', 'dg_org', 'streamId', 'dg_lang',
+        'n', jsonb_build_object('ms', 20000, 'copyWhole', 1, 'copyFilled', 4, 'copyDocsCut', 1, 'copyDocsUnreadable', 2, 'docsUnreadable', 1),
+        't', jsonb_build_object('event', 'session', 'mode', 'open', 'role', 'i', 'end', 'dropped', 'copyNo', 'moved'))
+    ));
+  if (select t from diag.records where id = 'dgj1') <> '{"end": "dropped", "mode": "join", "role": "i", "event": "session", "copyNo": "not-filled"}'::jsonb
+     or (select n from diag.records where id = 'dgj1') <> '{"ms": 60000, "granted": 1, "exchanged": 0, "copyWhole": 0, "copyFilled": 7, "copyDocsKept": 3, "copyDocsMissing": 2, "copyDocsRefused": 1}'::jsonb
+     or (select n->>'copyParts' from diag.records where id = 'dgj2') is distinct from '40' or (select t from diag.records where id = 'dgj2') ? 'copyNo'
+     or (select n->>'exchangeNoPieces' from diag.records where id = 'dgj3') is distinct from '1'
+     or (select t->>'copyNo' from diag.records where id = 'dgj4') is distinct from 'moved'
+     or (select n from diag.records where id = 'dgj4') <> '{"ms": 20000, "copyWhole": 1, "copyFilled": 4, "copyDocsCut": 1, "copyDocsUnreadable": 2, "docsUnreadable": 1}'::jsonb then
+    raise exception 'a join''s fields were dropped, or a word off the list kept: %', (select jsonb_agg(to_jsonb(r)) from diag.records r where id in ('dgj1', 'dgj2', 'dgj3', 'dgj4'));
+  end if;
+end $$;
+select set_config('request.jwt.claim.sub', '', false);
+delete from diag.records where install_id = 'dg_dJ';
+delete from diag.installs where install_id = 'dg_dJ';
 
 -- A person from v2 on Welcome back: where each of their projects stands (LAN-250).
 insert into v2_import.orgs (org_id, name) values ('dg_v2org', 'To be named');

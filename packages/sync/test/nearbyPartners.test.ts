@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { choosePartner, type PartnerInRange } from '../src/nearbyPartners';
+import { choosePartner, filesFingerprint, type PartnerInRange } from '../src/nearbyPartners';
 
 /**
  * Which teammate a phone talks to next (docs/nearby-sync-plan.md 5.11, 5.12). Why: five
@@ -24,6 +24,15 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [{ ...same, dueAnyway: true }])).not.toBeNull();
   });
 
+  // Decision 230 as amended: a Share nearby resets the day the quiet mode reads only if a Hello happens, so a pair
+  // already up to date greets anyway; never one on the revocation list.
+  it('greets a teammate due on Share nearby, with nothing to swap and even when the two finished unchanged, but never a listed one', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [same])).toBeNull();
+    expect(choosePartner(me, [{ ...same, greet: true }])).toEqual({ partner: '000000000009', connect: true });
+    expect(choosePartner(me, [{ ...same, greet: true, listed: true }])).toBeNull();
+  });
+
   it('two phones that finished unchanged do not reconnect, even with summaries that differ', () => {
     const finished = peer('000000000009', { finished: { mine: me.summary, theirs: 'bbbbbbbb' } });
     expect(choosePartner(me, [finished])).toBeNull();
@@ -32,6 +41,64 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [{ ...finished, summary: 'dddddddd' }])).not.toBeNull();
     // Being due overrides only the equal-summary rule, which rests on what others claim.
     expect(choosePartner(me, [{ ...finished, dueAnyway: true }])).toBeNull();
+  });
+
+  // Review item 15: a session whose events named documents no ask covered leaves summaries that cannot say so.
+  it('a teammate with documents still to ask for is worth a session with equal summaries and a finished record, but never a listed one', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [same])).toBeNull();
+    expect(choosePartner(me, [{ ...same, docsAgain: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, docsAgain: true, listed: true }])).toBeNull();
+  });
+
+  // Review P3: one review mark made a session worth having, and nothing spaced out sessions with the same partner.
+  it('a teammate met a moment ago is met again so soon only for files, or for documents still to ask for', () => {
+    const changed = peer('000000000009', { hasWhatIWant: false, wantsWhatIHave: false });
+    expect(choosePartner(me, [changed])).not.toBeNull();
+    expect(choosePartner(me, [{ ...changed, recent: true }])).toBeNull();
+    expect(choosePartner(me, [{ ...changed, recent: true, hasWhatIWant: true }])).not.toBeNull();
+    expect(choosePartner(me, [{ ...changed, recent: true, wantsWhatIHave: true }])).not.toBeNull();
+    expect(choosePartner(me, [{ ...changed, recent: true, docsAgain: true }])).not.toBeNull();
+  });
+
+  // 2026-11-25: a phone that gained files since it last finished with a teammate (a library version's chapters filed under
+  // their hashes, recordings downloaded online) said nothing new in its summary, so the two never met again for them.
+  it('a teammate whose files changed here since the two last finished is worth a session, not a moment after, and never a listed one', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [{ ...same, filesChanged: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, filesChanged: true, recent: true }])).toBeNull();
+    expect(choosePartner(me, [{ ...same, filesChanged: true, listed: true }])).toBeNull();
+    expect(choosePartner(me, [same])).toBeNull();
+  });
+
+  // 2026-11-30: the person asked on the Map to save passages from this teammate's phone, which counts the pair finished.
+  it('a teammate the person asked to save from goes first, whatever the two finished with or how recently, and this phone connects at once', () => {
+    const same = peer('000000000001', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary }, recent: true });
+    expect(choosePartner(me, [same])).toBeNull();
+    // The higher tag would wait for the lower to connect; asked, it connects itself, ahead of a teammate with news.
+    expect(choosePartner(me, [peer('000000000002'), { ...same, asked: true }])).toEqual({ partner: '000000000001', connect: true });
+    // Never to a phone that has not echoed, nor to one on the revocation list.
+    expect(choosePartner(me, [{ ...same, asked: true, echoed: false }])).toEqual({ partner: '000000000001', connect: false });
+    expect(choosePartner(me, [{ ...same, asked: true, listed: true }])).toBeNull();
+  });
+
+  it('a teammate whose passages held whole were never said here is worth a session, but not a moment after the last', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [{ ...same, unitsUnknown: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, unitsUnknown: true, recent: true }])).toBeNull();
+    expect(choosePartner(me, [{ ...same, unitsUnknown: true, listed: true }])).toBeNull();
+  });
+
+  it('a fingerprint of the files a phone holds is the same in any order, and changes with any file gained or lost', () => {
+    const hex = fc.stringMatching(/^[0-9a-f]{64}$/);
+    fc.assert(fc.property(fc.uniqueArray(hex, { maxLength: 40 }), hex, (hashes, other) => {
+      fc.pre(!hashes.includes(other));
+      const fp = filesFingerprint(hashes);
+      expect(filesFingerprint([...hashes].reverse())).toBe(fp);
+      expect(filesFingerprint([...hashes, other])).not.toBe(fp);
+      if (hashes.length > 0) expect(filesFingerprint(hashes.slice(1))).not.toBe(fp);
+    }), { numRuns: 200 });
+    expect(filesFingerprint([])).toBe(filesFingerprint(new Set()));
   });
 
   it('a refused pair recorded as finished is not picked again', () => {

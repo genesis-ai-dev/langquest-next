@@ -84,10 +84,11 @@ declares:
 
 | Destination | Gets |
 | --- | --- |
-| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, and `NEARBY_SIGNING_KEY` when it has it. Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's (`docs/server-jobs.md`) |
+| app's Worker | `SUPABASE_SERVICE_ROLE_KEY`, read from Supabase each run, never stored in the repo; `BIBLE_BRAIN_ACCESS_KEY`, `WEBHOOK_POKE_SECRET`, `V2_SUPABASE_ANON_KEY` and `V2_DATABASE_URL` when the file has them, `YOUTUBE_CLIENT_ID` with `YOUTUBE_CLIENT_SECRET` when it has both, `LINEAR_API_KEY` when it has it, `NEARBY_SIGNING_KEY` when it has it, and, in production, `OPS_RUN_GITHUB_TOKEN` when it has it (a message to Claude from the ops dashboard starts its workflow at once, `apps/web/worker/startRun.ts`). Its job containers get them from the Worker at each start: the projection pass the database's, the v2 import v2's too, the tutorial publish job the YouTube client's, the comments job the YouTube client's and Linear's (`docs/server-jobs.md`) |
 | invite-email Worker | `INVITE_RELAY_SECRET` |
-| admin Worker (production only) | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`). Never the service-role key |
+| admin Worker (production only) | each provider token or key (`ADMIN_*`) when the file has them (`docs/admin.md`); `CLAUDE_READ_TOKEN_SHA256`, the SHA-256 of `CLAUDE_READ_TOKEN`, when the file has the token (`docs/production-reads.md`). Never the service-role key |
 | Hyperdrive `langquest-next-diag` (production only) | `DIAG_DATABASE_URL`, as the config's connection; the first run makes the config and writes its id into `apps/admin/wrangler.jsonc` to commit (`docs/admin.md`) |
+| Hyperdrive `langquest-next-read-claude` and `langquest-next-read-agent` (production only) | `CLAUDE_READ_DATABASE_URL` and `AGENT_READ_DATABASE_URL`, the read gate's logins, made the same way (bindings `READ_CLAUDE` and `READ_AGENT`, `docs/production-reads.md`) |
 | GitHub Actions secrets of this repository (production only) | `GEMINI_API_KEY` when the file has it, for the nightly filming of the tutorial videos (`.github/workflows/tutorials.yml`, `docs/tutorial-videos.md`); `CLAUDE_CODE_OAUTH_TOKEN` when it has it, a Claude plan's sign-in for the nightly look at the videos' feedback (`.github/workflows/tutorial-review.yml`, `docs/tutorial-videos.md` "Feedback") and the watch for user issues (`.github/workflows/user-issues.yml`, `docs/diagnostics.md`). The watch also uses the `LINEAR_API_KEY` repository secret that `linear-sync.yml` uses, which this script does not place. Never a production key (`scripts/workflows.test.ts`); needs `gh` signed in |
 | EAS's `production` environment (production only) | `APP_STORE_REVIEW_KEY`, `PLAY_REVIEW_KEY`, `APK_R2_ACCESS_KEY_ID` and `APK_R2_SECRET_ACCESS_KEY` when the file has them, as variables with secret visibility, which only EAS's jobs and builds can read: the App Review and Play review steps of the EAS workflows, and the carried build's (The App Store key, The Play key and The carried build, below). Needs `eas` signed in (`npx eas login`) |
 | Edge Function secrets | `INVITE_RELAY_SECRET`, `PUSH_DELIVERY_SECRET` (once `PROJECTION_WORKER_SECRET`, which this unsets), `INVITE_RELAY_URL` (public, derived from the Worker's name) |
@@ -432,6 +433,31 @@ Each run prints a line that starts with what it found:
 | `due:` | no file of this build's name is in the bucket, so the carried build runs |
 | `none:` | the file is there; nothing to build |
 | `no carried build:` | a setting or key is missing, Google or the bucket answered something unexpected, or Play's automatic protection is in the APK (step 5); the job failed and changed nothing. The next merge that changes the app checks again |
+
+### Refreshing the file by hand
+
+When testers need a merge that landed after 08:30 GMT the same day, a person
+signed in with `npx eas-cli login` (or an agent the developer asked) starts
+the refresh on main's newest commit. From a clean checkout of that commit,
+such as a detached worktree, in `apps/mobile`:
+
+```
+npx eas-cli workflow:run .eas/workflows/refresh-carried.yml --git-branch main --git-commit-hash <full SHA of origin/main>
+```
+
+This uploads the checkout, so `git status` must be clean and `git rev-parse
+HEAD` must be `origin/main`. Not these:
+
+- `--ref main`: eas-cli turns it into a commit with `git rev-parse` on the
+  laptop, so a local `main` that is behind builds old code, and EAS lists
+  the run with no branch. On 2026-11-25 it started on a commit three days
+  old and was cancelled.
+- Re-run on an earlier run: it builds that run's commit under a new, higher
+  version code, and a publish keeps the file with the higher version code.
+
+The publish step's log names what it replaced ("replaced: it held version
+code 72 … version code 74"), and `curl -I
+https://next.langquest.org/apk/<name>` shows the new size.
 
 ## Replacing a build in review
 

@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { type AnyEvent } from '@langquest-next/core';
 import { NEARBY_BATCH_MAX_EVENTS, utf8Encode, type ChainLink } from '@langquest-next/core/nearby';
 import { NEARBY_MESSAGE_MAX } from '../src/nearbyLink';
-import { NEARBY_COPY_PART_MAX_CHARS, NEARBY_HOLDINGS_MESSAGE_FILES, encodeMessage, parseMessage, utf8Decode, type Message } from '../src/nearby';
+import { NEARBY_COPY_PART_MAX_CHARS, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_UNITS_HELD_MESSAGE, encodeMessage, parseMessage, utf8Decode, type Message } from '../src/nearby';
 
 const KEY = 'iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w';
 const SIG = `${'A'.repeat(85)}A`;
@@ -22,6 +22,8 @@ const EVERY: Message[] = [
   { t: 'discovery-key', gen: 3, key: KEY },
   { t: 'arrange', summary: '1f1d85db', radios: { directByName: true, band5: false, hotspot: true, joinHotspot: false } },
   { t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true } },
+  { t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true }, soon: true },
+  { t: 'wants', files: false },
   { t: 'host', attempt: 1, kind: 'wifi-direct', ssid: 'DIRECT-ab-Android_12', passphrase: 'secret', port: 9000, band: '5', security: 'wpa2' },
   { t: 'host', attempt: 3, kind: 'bluetooth' },
   { t: 'host', kind: 'bluetooth' },
@@ -30,6 +32,11 @@ const EVERY: Message[] = [
   { t: 'have', orgId: 'org1', languageId: 'lang1', cursor: 1, claimedSeq: 2, revokedSeq: 3, vector: new Map([[KEY, { mark: 2, ahead: [[4, 5], [7, 7]] }]]), holdings: new Map([[KEY, 9]]) },
   { t: 'revoked', text: '{}', kid: 'k1', sig: SIG },
   { t: 'holdings', key: KEY, counter: 2, files: [HASH], more: true },
+  // 2026-11-24: the library files a phone holds, only between phones that both say library-files.
+  { t: 'lib-held', files: [HASH], more: false },
+  // 2026-11-30: the passages a phone holds whole, only between phones that both say units-held.
+  { t: 'units-held', units: ['GEN.1', 'MAT.5'], more: true },
+  { t: 'units-held', units: [], more: false },
   { t: 'holdings', key: KEY, counter: 2, files: [], more: false, sig: SIG, chain: CHAIN },
   { t: 'holdings-end' },
   { t: 'batch', manifest: '{}', sig: SIG, chain: CHAIN, events: [EVENT] },
@@ -43,10 +50,22 @@ const EVERY: Message[] = [
   { t: 'bye', reason: 'not-member' },
   { t: 'join-ask', installKey: KEY, idSalt: 'AAECAwQFBgcICQoLDA0ODw', profileId: 'p1', deviceId: 'd1', name: 'Sam', proof: SIG },
   { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1 },
+  { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1, features: ['nearby', 'nearby_open'] },
+  // 2026-11-24: the Worker's revocation list the inviter holds, as a `revoked` message carries it.
+  { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1, revoked: { text: '{"v":1}', kid: 'k1', sig: SIG } },
+  // 2026-11-25: the passages the inviter chose for the newcomer to work on, which their phone keeps offline.
+  { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1, kept: ['GEN.1', 'GEN.2'] },
   { t: 'copy-ask', part: 'doc', stream: 'lang1', after: '10', hash: HASH },
   { t: 'copy-ask', part: 'state' },
+  // 2026-11-24: which documents the sender holds, asked only of a phone whose Hello names copy-library.
+  { t: 'copy-ask', part: 'held', after: '0' },
+  // 2026-11-24, review item 13: the names library items go by in a language, asked only of a phone whose Hello names copy-labels.
+  { t: 'copy-ask', part: 'labels', lang: 'zh-Hans', after: '0' },
+  { t: 'copy-ask', part: 'shared', after: '0' },
   { t: 'copy-part', part: 'state', stream: 'lang1', next: null, body: 'text' },
   { t: 'copy-part', part: 'doc', next: '900', body: '' },
+  // The checkpoint a passage's rows belong to (2026-11-24, review item 4).
+  { t: 'copy-part', part: 'rows', stream: 'lang1', next: null, body: '[]', seq: 42 },
   { t: 'copy-no', reason: 'not-here' }
 ];
 
@@ -63,7 +82,7 @@ describe('nearby messages', () => {
   });
 
   it('holds a message of every type the plan names', () => {
-    expect(new Set(EVERY.map((m) => m.t)).size).toBe(24);
+    expect(new Set(EVERY.map((m) => m.t)).size).toBe(27);
   });
 
   it('a have travels with its maps as JSON objects', () => {
@@ -79,6 +98,45 @@ describe('nearby messages', () => {
     expect(parse({ t: 'done', later: { a: 1 } })).toEqual({ kind: 'message', message: { t: 'done' } });
   });
 
+  // 2026-11-24: an older inviter sends no features, and a newer one may name a feature this build does not know.
+  it('a join grant keeps only the nearby features this build knows, once each, and is a grant with none', () => {
+    const grant = { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1 };
+    const read = (features: unknown) => parseMessage(utf8Encode(JSON.stringify({ ...grant, features })));
+    expect(read(['nearby_open', 'nearby_open', 'flying', 'nearby'])).toEqual({ kind: 'message', message: { ...grant, features: ['nearby_open', 'nearby'] } });
+    expect(read(['flying'])).toEqual({ kind: 'message', message: grant });
+    expect(read([])).toEqual({ kind: 'message', message: grant });
+    // Not a list of names: malformed, as a field of the wrong kind is in every message.
+    for (const bad of ['nearby_open', ['nearby_open', 7], Array(17).fill('nearby')]) expect(read(bad).kind, JSON.stringify(bad)).toBe('malformed');
+  });
+
+  // The review of 2026-11-24, item 11: an older inviter sends no list, and an older newcomer reads past one.
+  it('a join grant carries a revocation list as a `revoked` message does, or none, and one of another shape is malformed', () => {
+    const grant = { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1 };
+    const read = (revoked: unknown) => parseMessage(utf8Encode(JSON.stringify({ ...grant, revoked })));
+    const list = { text: '{"v":1}', kid: 'k1', sig: SIG };
+    expect(read(list)).toEqual({ kind: 'message', message: { ...grant, revoked: list } });
+    // Only what a list is: anything more on it stays behind.
+    expect(read({ ...list, extra: 'x' })).toEqual({ kind: 'message', message: { ...grant, revoked: list } });
+    expect(read(undefined)).toEqual({ kind: 'message', message: grant });
+    for (const bad of ['list', [list], { ...list, text: 5 }, { ...list, kid: '' }, { ...list, sig: 'short' }, { text: list.text, kid: list.kid }]) {
+      expect(read(bad).kind, JSON.stringify(bad)).toBe('malformed');
+    }
+  });
+
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: the inviter picks the newcomer's first work set. An older
+  // inviter sends none and an older newcomer reads past it; a list too long, or of anything but ids, is malformed.
+  it('a join grant carries the passages a newcomer will work on, each once, bounded, or none', () => {
+    const grant = { t: 'join-grant', chain: CHAIN, proof: SIG, discoveryKey: KEY, gen: 2, floor: 1 };
+    const read = (kept: unknown) => parseMessage(utf8Encode(JSON.stringify({ ...grant, kept })));
+    expect(read(['GEN.1', 'GEN.2', 'GEN.1'])).toEqual({ kind: 'message', message: { ...grant, kept: ['GEN.1', 'GEN.2'] } });
+    expect(read([])).toEqual({ kind: 'message', message: grant });
+    expect(read(undefined)).toEqual({ kind: 'message', message: grant });
+    expect(read(Array.from({ length: NEARBY_GRANT_KEPT_MAX }, (_, i) => `u${i}`)).kind).toBe('message');
+    for (const bad of ['GEN.1', ['GEN.1', 7], [''], ['x'.repeat(257)], Array.from({ length: NEARBY_GRANT_KEPT_MAX + 1 }, (_, i) => `u${i}`)]) {
+      expect(read(bad).kind, JSON.stringify(bad).slice(0, 40)).toBe('malformed');
+    }
+  });
+
   it('what is not a message at all is malformed', () => {
     for (const bad of ['', 'nope', '[]', 'null', '5', '{}', '{"t":5}', '{"t":null}']) expect(parseJson(bad).kind).toBe('malformed');
     expect(parseMessage(new Uint8Array([0xff, 0xfe])).kind).toBe('malformed');
@@ -89,7 +147,8 @@ describe('nearby messages', () => {
     for (const m of EVERY) {
       const wire = JSON.parse(Buffer.from(encodeMessage(m)).toString('utf8')) as Record<string, unknown>;
       for (const k of Object.keys(wire).filter((x) => x !== 't')) {
-        const stayedOptional = (m.t === 'host' && k !== 'kind') || (m.t === 'holdings' && (k === 'sig' || k === 'chain')) || (m.t === 'copy-ask' && k !== 'part') || (m.t === 'copy-part' && k === 'stream');
+        const stayedOptional = (m.t === 'host' && k !== 'kind') || (m.t === 'holdings' && (k === 'sig' || k === 'chain')) || (m.t === 'copy-ask' && k !== 'part') || (m.t === 'copy-part' && (k === 'stream' || k === 'seq')) ||
+          (m.t === 'join-grant' && (k === 'features' || k === 'revoked' || k === 'kept')) || (m.t === 'arrange' && k === 'soon');
         // A discovery key's number is for `handedKeyHolds` to judge (below).
         for (const bad of [{ bad: 1 }, [{ bad: 1 }, 2], ...(m.t === 'discovery-key' ? [] : [-1])]) {
           const out = parse({ ...wire, [k]: bad });
@@ -112,6 +171,11 @@ describe('nearby messages', () => {
     malformed({ t: 'discovery-key', gen: 1, key: 'x'.repeat(257) });
   });
 
+  it('a language asked for names holds nothing but a language code, since it goes in a saved key\'s name', () => {
+    expect(parse({ t: 'copy-ask', part: 'labels', lang: 'fra' }).kind).toBe('message');
+    for (const lang of ['../x', 'fr/x', '', 'f', 'x'.repeat(40), 'fr-', 'fr:x', 'fr x']) malformed({ t: 'copy-ask', part: 'labels', lang });
+  });
+
   it('a transfer id and a format hold no path, since they go in a file\'s name', () => {
     malformed({ t: 'file-ask', transferId: '../x', hash: HASH, format: 'm4a' });
     malformed({ t: 'file-ask', transferId: 'a', hash: HASH, format: '../m4a' });
@@ -125,6 +189,9 @@ describe('nearby messages', () => {
     // An iPhone's radios (phase 5) are booleans when present; a phone that does not name them leaves them out.
     malformed({ t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: 'yes' } });
     malformed({ t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true, joinDirect: 1 } });
+    malformed({ t: 'arrange', summary: '1f1d85db', radios: { directByName: false, band5: true, hotspot: false, joinHotspot: true }, soon: 'yes' });
+    malformed({ t: 'wants' });
+    malformed({ t: 'wants', files: 1 });
     malformed({ t: 'host', kind: 'hotspot', attempt: 64 });
     malformed({ t: 'host', kind: 'hotspot', attempt: -1 });
   });
@@ -152,6 +219,26 @@ describe('every list is capped', () => {
     malformed({ t: 'holdings', key: KEY, counter: 1, files: [], more: false, sig: SIG, chain: [{ deep }] });
   });
 
+  it('hashes in a lib-held message', () => {
+    const part = (n: number) => ({ t: 'lib-held', more: true, files: Array.from({ length: n }, () => HASH) });
+    expect(parse(part(NEARBY_HOLDINGS_MESSAGE_FILES)).kind).toBe('message');
+    malformed(part(NEARBY_HOLDINGS_MESSAGE_FILES + 1));
+    malformed({ ...part(0), files: ['../x.apk'] });
+    malformed({ t: 'lib-held', files: [] });
+  });
+
+  // 2026-11-30: a teammate's list is only ids, at most a part's worth, and a phone that sends a list of another kind ends the session.
+  it('passage ids in a units-held message', () => {
+    const part = (n: number) => ({ t: 'units-held', more: true, units: Array.from({ length: n }, (_, i) => `MAT.${i}`) });
+    expect(parse(part(NEARBY_UNITS_HELD_MESSAGE)).kind).toBe('message');
+    malformed(part(NEARBY_UNITS_HELD_MESSAGE + 1));
+    malformed({ ...part(0), units: [''] });
+    malformed({ ...part(0), units: ['x'.repeat(257)] });
+    malformed({ ...part(0), units: [7] });
+    malformed({ t: 'units-held', units: [] });
+    malformed({ t: 'units-held', units: 'MAT.1', more: false });
+  });
+
   it('hashes in a holdings message', () => {
     const part = (n: number) => ({ t: 'holdings', key: KEY, counter: 1, more: true, files: Array.from({ length: n }, () => HASH) });
     expect(parse(part(NEARBY_HOLDINGS_MESSAGE_FILES)).kind).toBe('message');
@@ -165,6 +252,9 @@ describe('every list is capped', () => {
     malformed({ ...hello, can: Array.from({ length: 65 }, (_, i) => `a${i}`) });
     malformed({ ...hello, can: [''] });
     malformed({ t: 'copy-part', part: 'state', next: null, body: 'x'.repeat(NEARBY_COPY_PART_MAX_CHARS + 1) });
+    // A rows part's seq is a whole number or absent, as an older sender sends it.
+    expect(parse({ t: 'copy-part', part: 'rows', next: null, body: '[]' })).toEqual({ kind: 'message', message: { t: 'copy-part', part: 'rows', next: null, body: '[]' } });
+    for (const seq of [1.5, '7', Number.MAX_SAFE_INTEGER + 1]) malformed({ t: 'copy-part', part: 'rows', next: null, body: '[]', seq });
   });
 
   it('ranges in a have: more than a phone stores, since a have is only a claim, and not without end', () => {

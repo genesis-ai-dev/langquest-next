@@ -162,7 +162,9 @@ At 20:10 UTC, and when a change to `e2e/tutorials` or the workflow is
 merged into main, for each language in its `NIGHTLY_LANGUAGES` (all fifteen,
 English and French first, five at a time; English alone from 2026-11-01
 while Caleb looked at the spotlight films; English, French and Spanish from
-2026-11-16, the others after them), a runner starts the local stack and the web export as the UI tests
+2026-11-16, the others after them), (from 2026-11-21 the languages switched on in the ops dashboard, read from
+the Worker; `NIGHTLY_LANGUAGES` only when that answer does not come),
+a runner starts the local stack and the web export as the UI tests
 do, has Gemini translate any line the language lacks (`translate-lines.ts`;
 the job keeps the file as `lines-<language>`, to commit), and `nightly.ts`:
 
@@ -188,7 +190,14 @@ the job keeps the file as `lines-<language>`, to commit), and `nightly.ts`:
    wrong, or whose stills could not be looked at, is held: it is not put in
    the release, the video keeps its last film, and the job fails, with what
    is wrong under "Held by the frame check" on the run's summary and the
-   stills in its `tutorials-<language>` artifact (`check/`, `check.json`);
+   stills in its `tutorials-<language>` artifact (`check/`, `check.json`).
+   For each problem the check also gives the box round it in its still. The
+   held film and its wrong stills go into the release as `held.<language>.*`
+   (never in the manifest, so never to YouTube), and `status-<language>.json`
+   names them under the video's `heldFilm`; the intake brings them into R2,
+   so the dashboard's Film held card shows each still ringed and plays the
+   held film at its time
+   (`docs/decisions/2026-11-24-a-held-film-shows-its-wrong-stills-and-plays-at-their-time.md`);
 4. writes the language's manifest, the films that did not change and the
    new ones that passed, each with what YouTube shows (`playlists.ts`) and
    its look.
@@ -552,8 +561,35 @@ a video is filmed again"). Each suggestion keeps where its fix is
 `20261116210000_tutorial_clear_fixes.sql`): waiting for Claude, working,
 open (its checks run), merged, closed, failed with why, or unneeded (the
 video already does it). A run that stops leaves its change to the next run
-after three hours. A code change still goes to Linear, and a new video is
-still made by a person.
+after three hours. A new video is still made by a person.
+
+**A fix in the app.** A suggestion whose fix is in the app (a word in the
+French app, a screen that is wrong) is fixed by the agent team
+(`docs/agent-team.md`,
+`docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md`):
+
+1. An admin taps Fix it on a suggestion about the app that waits for an
+   answer (Only file in Linear is beside it, for a person to fix later), or
+   Fix it in the app on a change to the video that failed. The box "Ask me
+   before it merges" holds the fix for the admin's yes. When Claude finds,
+   while it makes an accepted change, that the cause is in the app, it says
+   `app` in `fix.json`, and a change a person accepted or wrote goes to the
+   agent team by itself.
+2. It is filed in Linear at once (`ops_suggestion_fix_in_app`,
+   `ops_tutorial_fix_to_app`, then `ops_suggestion_filed`), and an
+   instruction for the agent team waits on its issue, with `go`.
+3. The watch for user issues hands it to the agent team within 15 minutes.
+   The team changes the app, not the video. The fix merges with no person
+   when it keeps the team's rule; otherwise, or when the admin asked first,
+   it waits on the card, with why and a Merge button.
+4. Once its pull request merged, the next fix run films the video again in
+   its language (`tutorials.yml`'s workflow_dispatch, `refilm` in `queue`),
+   unless a film run goes; then the run after it does.
+
+The video's card shows the chain as steps (You asked, Claude fixes the app,
+Checks, Merged, Filmed again) and as its record, until a day after the new
+film. A later instruction in its box ("ask me first", "merge it") goes to
+the agent team on the same issue.
 
 **An admin's instruction.** A card on the dashboard for a comment, a screen
 change, or a film that failed or was held has a box for what Claude must do.
@@ -588,12 +624,19 @@ Four tabs with counts; the page opens on the first when something waits:
   films to publish and channels to connect. A suggestion's card shows its
   pictures: numbered, ringed where Claude saw the place, with a caption
   under each. A picture with a small ring shows that part zoomed in. A click
-  opens a picture full size. An instruction sent from a card is an accepted
+  opens a picture full size. A held film's card shows the stills the frame
+  check found wrong in the same way, ringed where the check saw each
+  problem. Every card about one video has a "Watch the video" line: the
+  held film (not on YouTube) and the film on YouTube and on LangQuest, each
+  with a link at each time the card is about (`#t=` on LangQuest's copy,
+  `?t=` on YouTube), or from the start. An instruction sent from a card is an accepted
   suggestion of kind `instruction`: Claude's next fix run writes it as a
   pull request, with no second Accept.
 - **Automatic**: what needs no answer. Claude acts next: a held or failing
   film before Claude's look, a new comment, a changed screen (an admin may
-  still tell Claude what to do there). Jobs, now and tonight: the filming
+  still tell Claude what to do there). Done, nothing to do: a change that
+  failed which a pull request of its own fixed ("Fixed by PR N, filmed
+  again", for a day). Jobs, now and tonight: the filming
   run, or the next one at 20:10 UTC; videos a screen change slots for
   tonight's check; changes Claude writes, and pull requests that merge
   themselves when their checks pass; comments Claude reads; films waiting
@@ -607,8 +650,12 @@ Four tabs with counts; the page opens on the first when something waits:
   says what and when, and a click shows the change, the films before and
   after, the comment as written, the PR or the log. Ctrl and the scroll
   wheel, or a pinch, zooms it; narrow days show dots. A button under a
-  video's name opens its cards in place. Paused languages (not in
-  `NIGHTLY_LANGUAGES`) are a line under the list.
+  video's name opens its cards in place. Paused languages are a line under
+  the list. Under Language, the chosen language's switch says whether it is
+  filmed each night: Pause filming, or Turn on filming, which asks once more
+  ("Film N videos at 20:10 UTC?"). A paused language whose connected channel
+  has no video has its own card under Waits on you, with the same switch
+  (decision `docs/decisions/2026-11-21-filming-languages-switch-on-the-dashboard.md`).
 - **Changes made**: the record of each change Claude made in the last 30
   days, with who said yes (Claude for a clear fix, an admin, or an admin's
   instruction), its state, its pull request, and its pictures before and,
@@ -617,7 +664,15 @@ Four tabs with counts; the page opens on the first when something waits:
 A held or failing film waits on Claude's next look first (Automatic); it
 waits on an admin when a look after it made nothing for it, or what it made
 was rejected. A change that failed, or whose pull request was closed, waits
-on an admin.
+on an admin, until a pull request of its own fixes it: the video fix run
+finds a pull request merged into main after the failure that names the
+suggestion (its first 8 characters) or changed a file Claude named as the
+cause, and a film of the video newer than that merge (migration
+`20261121233000_tutorial_fixed_elsewhere.sql`). Then the card says "Fixed by
+PR N, filmed again" for a day and waits on nobody, and Changes made says "Fixed, filmed again",
+with a link to that pull request (docs/decisions/2026-11-21-a-failed-video-change-learns-the-pull-request-that-fixed-it.md).
+To link a pull request to a change that failed, write "Fixes video
+suggestion" and the suggestion's first 8 characters in its text.
 
 **A reply to a comment** is posted by a person on YouTube, never from the
 dashboard (decisions.md 186). Its card shows the comment and the reply

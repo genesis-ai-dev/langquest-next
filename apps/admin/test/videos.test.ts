@@ -53,6 +53,45 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(keys(videoBoard(input({ status: { en: status([{ tonight: 'failed' }]) } }), NOW))[0]).toBe('fails');
   });
 
+  it('shows a held film\'s wrong stills, ringed, and links the film at their times (2026-11-24)', () => {
+    const still = (c: string) => `${sha(c)}.jpg`;
+    const heldFilm = { sha256: sha('h'), bytes: 900, stills: [
+      { t: 9.4, says: 'Ouvrez la langue.', picture: still('1'), bytes: 50, problems: ['The row says "1 terminés".'], boxes: [[0.4, 0.5, 0.2, 0.05] as [number, number, number, number]] },
+      { t: 21, says: 'Ruth vérifie.', picture: still('2'), bytes: 60, problems: ['A serif font.', 'A second problem.'], boxes: [null, [0.1, 0.1, 0.1, 0.1] as [number, number, number, number]] }
+    ] };
+    const b = videoBoard(input({ status: { en: status([{ tonight: 'held', held: ['0:09 ("Ouvrez la langue."): The row says "1 terminés".', '0:21: A serif font.'], heldFilm }]) } }), NOW);
+    const card = b.admin.find((a) => a.kind === 'held')!;
+    expect(card.pictures).toEqual([
+      { picture: still('1'), language: 'en', tutorial: 'record-a-passage', kind: 'still', n: 1, at: 9.4, caption: 'The row says "1 terminés".', ring: [0.4, 0.5, 0.2, 0.05] },
+      { picture: still('2'), language: 'en', tutorial: 'record-a-passage', kind: 'still', n: 2, at: 21, caption: 'A serif font.' },
+      { picture: still('2'), language: 'en', tutorial: 'record-a-passage', kind: 'still', n: 2, at: 21, caption: 'A second problem.', ring: [0.1, 0.1, 0.1, 0.1] }
+    ]);
+    // The held film itself (never on YouTube), then the film on YouTube now, each at 0:09 and 0:21.
+    expect(card.watch).toEqual([
+      { film: 'held', label: 'The held film, not on YouTube', links: [
+        { text: 'At 0:09', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4#t=9` }, { text: 'At 0:21', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4#t=21` }] },
+      { film: 'youtube', label: 'On YouTube now, the film before it', links: [{ text: 'At 0:09', href: 'https://youtu.be/dQw4w9WgXcQ?t=9' }, { text: 'At 0:21', href: 'https://youtu.be/dQw4w9WgXcQ?t=21' }] },
+      { film: 'langquest', label: 'The same film, on LangQuest, the film before it', links: [
+        { text: 'At 0:09', href: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4#t=9` }, { text: 'At 0:21', href: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4#t=21` }] }
+    ]);
+    expect(en(b).marks.at(-1)!.detail).toMatchObject({ films: [{ label: 'The held film', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4` }], pictures: card.pictures });
+
+    // Held before the stills were kept: no pictures, and the times come from the frame check's lines.
+    const old = videoBoard(input({ status: { en: status([{ tonight: 'held', held: ['0:09 ("x"): A.', '1:46: B.'] }]) } }), NOW).admin.find((a) => a.kind === 'held')!;
+    expect(old.pictures).toBeUndefined();
+    expect(old.watch![0]).toEqual({ film: 'youtube', label: 'On YouTube now', links: [{ text: 'At 0:09', href: 'https://youtu.be/dQw4w9WgXcQ?t=9' }, { text: 'At 1:46', href: 'https://youtu.be/dQw4w9WgXcQ?t=106' }] });
+
+    // A suggestion whose stills are the held film's plays that film at their times; any other card, each film from the start.
+    const sg = suggestion({ pictures: [{ picture: still('2'), language: 'en', tutorial: 'record-a-passage', kind: 'still', n: 2, at: 21, caption: 'Serif.' }], language: 'en' });
+    const withSg = videoBoard(input({ feedback: feedback({ suggestions: [sg] }), status: { en: status([{ tonight: 'held', held: ['0:21: A serif font.'], heldFilm }]) } }), NOW);
+    expect(withSg.admin.find((a) => a.kind === 'approve')!.watch![0]).toEqual({ film: 'held', label: 'The held film, not on YouTube', links: [{ text: 'At 0:21', href: `/api/tutorials/en/record-a-passage/${sha('h')}.mp4#t=21` }] });
+    const plain = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ language: 'en' })] }) }), NOW).admin.find((a) => a.kind === 'approve')!;
+    expect(plain.watch).toEqual([
+      { film: 'youtube', label: 'On YouTube now', links: [{ text: 'From the start', href: 'https://youtu.be/dQw4w9WgXcQ' }] },
+      { film: 'langquest', label: 'The same film, on LangQuest', links: [{ text: 'From the start', href: `/api/tutorials/en/record-a-passage/${sha('a')}.mp4` }] }
+    ]);
+  });
+
   it('follows a suggestion from approval to a fix merged', () => {
     const ask = videoBoard(input({ feedback: feedback({ suggestions: [suggestion()] }) }), NOW);
     expect(keys(ask)).toEqual(['approve']);
@@ -72,7 +111,9 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     const merged = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ ...accepted, fix: { state: 'merged', pr: 460, at: at(2), run: null, note: null } })] }) }), NOW);
     expect(keys(merged)).toEqual(['tonight']);
     const failedFix = videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ ...accepted, fix: { state: 'failed', pr: null, at: at(2), run: 'https://github.com/r/2', note: 'the script would not run' } })] }) }), NOW);
-    expect(failedFix.admin[0]).toMatchObject({ kind: 'fixFailed', who: 'you', detail: 'the script would not run', link: 'https://github.com/r/2',
+    // The card says what was asked, then why Claude stopped (docs/card-words.md); Claude's note goes under Details.
+    expect(failedFix.admin[0]).toMatchObject({ kind: 'fixFailed', who: 'you', detail: 'Say "Language" in full', link: 'https://github.com/r/2',
+      stopped: { why: 'unknown', technical: 'the script would not run' },
       retry: 'Try this change again: Say "Language" in full. Step 3 cuts the G.' });
     expect(en(failedFix).marks.find((m) => m.kind === 'fix')).toMatchObject({ cause: 'failed' });
     // Closed by the fix run (its checks failed, or it waited a day): the card opens the pull request.
@@ -100,7 +141,7 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     ] }) }), NOW).changes;
     expect(record.map((c) => [c.pr, c.by, c.state, c.language])).toEqual([[481, 'admin', 'open', 'en'], [482, 'instruction', 'failed', 'fr'], [null, 'claude', 'unneeded', 'en'], [480, 'claude', 'merged', 'en']]);
     expect(record[0]).toMatchObject({ video: 'Record a passage', change: 'Say "Language" in full', link: 'https://github.com/genesis-ai-dev/langquest-next/pull/481' });
-    expect(record[1]).toMatchObject({ change: 'tap On this device', note: expect.stringContaining('24 hours') });
+    expect(record[1]).toMatchObject({ change: 'tap On this device', note: expect.stringContaining('did not merge within a day') });
     expect(record[2]).toMatchObject({ link: 'https://github.com/r/5', note: 'Step 3 already says Language.' });
   });
 
@@ -182,6 +223,19 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
     expect(b.videos.find((v) => v.language === 'fr')!.states.map((s) => s.key)).toEqual(['paused']);
     expect(b.admin.filter((a) => a.kind === 'paused')).toHaveLength(1);
     expect(b.admin.find((a) => a.kind === 'paused')!.title).toBe('15 languages are paused');
+  });
+
+  it('says a paused language whose connected channel has no video, and counts it on the language', () => {
+    const channel = (language: string) => ({ channelId: 'UC' + language, language, title: language, connectedAt: at(400), section: 'made' });
+    const b = videoBoard(input({ films: [film(), film({ language: 'fr' })], tutorials: { channels: [channel('en'), channel('fr'), channel('tl')], waiting: [] } }), NOW);
+    const empty = b.admin.filter((a) => a.kind === 'empty');
+    // French has a video up, and Portuguese has no connected channel here: only Tagalog's channel is empty.
+    expect(empty.map((a) => a.language)).toEqual(['tl']);
+    expect(empty[0]).toMatchObject({ title: 'Tagalog: 0 videos on YouTube', who: 'you' });
+    expect(b.languages.find((l) => l.language === 'tl')).toMatchObject({ nightly: false, issues: 1 });
+    expect(b.languages.find((l) => l.language === 'fr')).toMatchObject({ nightly: false, issues: 0 });
+    // Filmed each night, it waits on the night, not on the admin.
+    expect(videoBoard(input({ tutorials: { channels: [channel('tl')], waiting: [] }, nightly: ['en', 'tl'] }), NOW).admin.filter((a) => a.kind === 'empty')).toEqual([]);
   });
 
   it('counts in each language the videos that need a person, not the pause', () => {
@@ -282,5 +336,100 @@ describe('reading', () => {
     expect(d.languages.find((l) => l.language === 'en')).toMatchObject({ nightly: true, statusAt: at(10) });
     expect(d.videos.filter((v) => v.language === 'en').map((v) => v.tutorial)).toEqual(['record-a-passage']);
     expect(d.missing).toContain('suggestions and comments');
+  });
+});
+
+describe('Fix it: the agent team fixes the app for a suggestion (docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md)', () => {
+  const asked = (o: Record<string, unknown> = {}) => ({ askedAt: at(5), notes: [], fix: null, ...o });
+  const note = (o: Record<string, unknown> = {}) => ({ at: at(5), text: 'Fix it, from the Tutorial videos page', takenAt: null, tries: 0, answeredAt: null, result: null, answer: null, pr: null, ...o });
+  const record = (o: Record<string, unknown> = {}) => ({ decision: 'waits', reason: 'instruction', why: null, pr: 640, verdict: 'review', summary: 'The French button shortens "la" before a vowel.',
+    cause: null, review: null, runUrl: null, at: at(3), before: true, beforeAfter: true, ...o });
+  const code = (o: Record<string, unknown> = {}) => suggestion({ kind: 'code', decision: 'accepted', decidedAt: at(5), issue: 'LAN-400', issueUrl: 'https://linear.app/x/issue/LAN-400', ...o });
+  const board = (s: Record<string, unknown>, prs: VideosInput['prs'] = []) => videoBoard(input({ feedback: feedback({ suggestions: [s as never] }), prs }), NOW);
+
+  const card = (b: ReturnType<typeof videoBoard>) => b.admin.find((a) => a.kind === 'appFix');
+
+  it('offers Fix it beside Only file in Linear on a suggestion about the app, and Fix it in the app on a change to the video that failed', () => {
+    const waiting = board(suggestion({ kind: 'code' }));
+    expect(waiting.admin[0]).toMatchObject({ kind: 'approve', fixApp: 's1' });
+    expect(waiting.admin[0]!.next).toMatch(/^Fix it: Claude changes the app\. The fix merges by itself/);
+    expect(board(suggestion()).admin[0]!.fixApp).toBeUndefined();
+    const failed = board(suggestion({ kind: 'instruction', decision: 'accepted', decidedAt: at(5), fix: { state: 'failed', pr: null, at: at(4), run: null, note: 'The capital comes from the app.' } }));
+    expect(failed.admin[0]).toMatchObject({ kind: 'fixFailed', fixApp: 's1' });
+    // Once asked (or handed over by the video fix run), the failed change becomes the fix in the app's card: Claude's turn.
+    const moved = board(suggestion({ kind: 'instruction', decision: 'accepted', decidedAt: at(5), issue: 'LAN-401', fix: { state: 'failed', pr: null, at: at(4), run: null, note: 'x' }, app: asked({ notes: [note()], handed: true }) }));
+    expect(moved.admin.filter((a) => a.kind !== 'paused').map((a) => a.kind)).toEqual(['appFix']);
+    expect(card(moved)).toMatchObject({ who: 'claude', app: { stage: 'queued', issue: 'LAN-401' } });
+  });
+
+  it('follows the fix on one card with no tap: to Linear, the team\'s run, the checks, the merge and the new film', () => {
+    const filing = card(board(code({ issue: null, issueUrl: null, app: asked() })))!;
+    expect(filing).toMatchObject({ who: 'claude', app: { stage: 'filing', issue: null } });
+    expect(card(board(code({ app: asked({ notes: [note()] }) })))).toMatchObject({ who: 'claude', app: { stage: 'queued' } });
+    const writing = board(code({ app: asked({ notes: [note({ takenAt: at(4), tries: 1 })] }) }));
+    expect(card(writing)).toMatchObject({ who: 'claude', app: { stage: 'writing' } });
+    expect(keys(writing)).toContain('fixing');
+    // The fix keeps the rules: it merges by itself when its checks pass. Nothing waits on the admin.
+    const checks = board(code({ app: asked({ notes: [note({ takenAt: at(4), answeredAt: at(3), result: 'changed', answer: 'I changed the French words.', pr: 640 })], fix: record({ decision: 'merge', reason: null }) }) }),
+      [{ number: 640, title: 'x', url: 'u', state: 'open', mergedAt: null, issues: ['LAN-400'] }]);
+    expect(card(checks)).toMatchObject({ who: 'claude', link: 'https://github.com/genesis-ai-dev/langquest-next/pull/640',
+      app: { stage: 'checks', pr: 640, answer: 'I changed the French words.', before: true, after: true, why: null } });
+    expect(card(checks)!.next).toMatch(/merges by itself when its checks pass/);
+    expect(keys(checks)).toContain('merge');
+    // Merged: the next fix run films the video again; then the film run has it; then the new film is in.
+    const merged = board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }) }) }), [{ number: 640, title: 'x', url: 'u', state: 'merged', mergedAt: at(1), issues: ['LAN-400'] }]);
+    expect(card(merged)).toMatchObject({ who: 'claude', app: { stage: 'merged', pr: 640 } });
+    expect(keys(merged)).toContain('filming');
+    expect(card(board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }), refilmAt: at(0.5), refilmPr: 640 }) })))).toMatchObject({ app: { stage: 'filming', pr: 640 } });
+    const filmed = board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }), refilmAt: at(2), refilmPr: 640, filmedAt: at(1) }) }));
+    expect(card(filmed)).toMatchObject({ who: 'claude', app: { stage: 'filmed' } });
+    expect(card(filmed)!.next).toMatch(/^Done/);
+    // A day after the new film, the card goes away; the record keeps the chain.
+    expect(card(board(code({ app: asked({ fix: record({ decision: 'merge', reason: null }), refilmAt: at(30), refilmPr: 640, filmedAt: at(25) }) })))).toBeUndefined();
+  });
+
+  it('waits on the admin only when they asked to see it first, the rule needs a developer, or the team made no fix', () => {
+    const open = [{ number: 640, title: 'x', url: 'u', state: 'open' as const, mergedAt: null, issues: ['LAN-400'] }];
+    const first = card(board(code({ app: asked({ askFirst: true, notes: [note({ answeredAt: at(3), result: 'changed' })], fix: record() }) }), open))!;
+    expect(first).toMatchObject({ who: 'you', app: { stage: 'yours', pr: 640, askFirst: true, why: 'You asked to see the change before it merges.' } });
+    expect(first.next).toMatch(/^You asked to see the change before it merges\. Merge it/);
+    const dev = card(board(code({ app: asked({ notes: [note({ answeredAt: at(3), result: 'changed' })], fix: record({ reason: 'paths', why: 'supabase/migrations/1_x.sql is outside the app.' }) }) }), open))!;
+    expect(dev).toMatchObject({ who: 'you', app: { stage: 'yours', why: 'It needs a developer: supabase/migrations/1_x.sql is outside the app.' } });
+    expect(keys(board(code({ app: asked({ notes: [note({ answeredAt: at(3), result: 'changed' })], fix: record({ reason: 'paths' }) }) }), open))[0]).toBe('approve');
+    // "merge it" on the card: Claude merges it when its checks pass.
+    const merging = card(board(code({ app: asked({ notes: [note({ text: 'merge it', at: at(1) }), note({ answeredAt: at(3), result: 'changed' })], fix: record() }) })))!;
+    expect(merging).toMatchObject({ who: 'claude', app: { stage: 'checks' } });
+    const none = card(board(code({ app: asked({ notes: [note({ answeredAt: at(3), result: 'none', answer: 'Main has the fix already: PR 507.' })], fix: record({ decision: 'none', reason: 'not_a_bug', pr: null }) }) })))!;
+    expect(none).toMatchObject({ who: 'you', app: { stage: 'none', pr: null, why: 'Main has the fix already: PR 507.' } });
+  });
+});
+
+describe('a change that failed, which a pull request of its own fixed (docs/decisions/2026-11-21-a-failed-video-change-learns-the-pull-request-that-fixed-it.md)', () => {
+  const failedFix = { state: 'failed', pr: null, at: at(6), run: null, note: 'The capital comes from the app (common.justNow in apps/mobile/src/i18n/fr.json).' };
+  const fixedBy = (o: Record<string, unknown> = {}) => ({ pr: 633, mergedAt: at(5), file: 'apps/mobile/src/i18n/fr.json', filmedAt: at(4), at: at(3), ...o });
+  const board = (s: Record<string, unknown>) => videoBoard(input({ feedback: feedback({ suggestions: [suggestion({ kind: 'instruction', decision: 'accepted', decidedAt: at(7), fix: failedFix, ...s }) as never] }) }), NOW);
+
+  it('says "Fixed by PR N, filmed again", waits on nobody, and no longer says the change failed', () => {
+    const b = board({ fixedBy: fixedBy() });
+    const cards = b.admin.filter((a) => a.kind !== 'paused');
+    expect(cards.map((a) => a.kind)).toEqual(['fixed']);
+    expect(cards[0]).toMatchObject({ who: 'done', title: 'Record a passage: Fixed by PR 633, filmed again', link: 'https://github.com/genesis-ai-dev/langquest-next/pull/633' });
+    // The file goes under the technical part; the next step says it in plain words.
+    expect(cards[0]!.next).toMatch(/^Pull request 633 fixed the problem in the app\. The filming made the video again/);
+    expect(cards[0]!.detail).toMatch(/For the fix: pull request 633 changed apps\/mobile\/src\/i18n\/fr\.json, the file Claude named as the cause/);
+    expect(keys(b)).not.toContain('fixFailed');
+    expect(b.changes[0]).toMatchObject({ state: 'failed', pr: 633, link: 'https://github.com/genesis-ai-dev/langquest-next/pull/633', fixedBy: { pr: 633 } });
+    // A pull request that names the change.
+    expect(board({ fixedBy: fixedBy({ file: null }) }).admin.find((a) => a.kind === 'fixed')!.detail).toMatch(/pull request 633 names this change\./);
+  });
+
+  it('keeps the card a day, then only the record and Changes made say it', () => {
+    const old = board({ fixedBy: fixedBy({ at: at(30) }) });
+    expect(old.admin.filter((a) => a.kind !== 'paused')).toEqual([]);
+    expect(old.changes[0]!.fixedBy).toMatchObject({ pr: 633 });
+  });
+
+  it('without it, the change failed still waits on the admin', () => {
+    expect(board({ fixedBy: null }).admin.find((a) => a.kind !== 'paused')).toMatchObject({ kind: 'fixFailed', who: 'you' });
   });
 });

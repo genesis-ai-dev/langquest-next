@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import { parseJsonc, wranglerFor } from './env-files.mjs';
 import {
-  ADMIN_KEYS, CRON_JOB, EAS_KEYS, EAS_PROJECT, HYPERDRIVE_PLACEHOLDER, ONLY, createdId, hyperdriveId, withHyperdriveId, FILE_KEYS, OPTIONAL_KEYS, PUSH_FUNCTION, REQUIRED_KEYS, RETIRED_FUNCTION_SECRETS, RETIRED_JOB, SCHEDULE_MIGRATION, WEBHOOK_MIGRATION, WORKERS, destinations, digest, drift, easNames, failure, hyperdriveGone, parseArgs, queryRows, relayUrl, secretListFailure, summarize, unknownKeys, unreadable, vaultSql, workersIn
+  ADMIN_KEYS, CRON_JOB, EAS_KEYS, EAS_PROJECT, HYPERDRIVE_PLACEHOLDER, HYPERDRIVES, hyperdriveArgs, ONLY, createdId, hyperdriveId, withHyperdriveId, FILE_KEYS, OPTIONAL_KEYS, PUSH_FUNCTION, REQUIRED_KEYS, RETIRED_FUNCTION_SECRETS, RETIRED_JOB, SCHEDULE_MIGRATION, WEBHOOK_MIGRATION, WORKERS, destinations, digest, drift, easNames, failure, hyperdriveGone, parseArgs, queryRows, relayUrl, secretListFailure, summarize, unknownKeys, unreadable, vaultSql, workersIn
 } from './secrets.mjs';
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -25,7 +25,7 @@ describe('secrets', () => {
     const file = { ...values, DIAG_DATABASE_URL: 'postgresql://diag', ADMIN_EXPO_TOKEN: 'e', ADMIN_GITHUB_TOKEN: '' };
     const production = destinations('production', file, 'ref', 'service');
     expect(production.workers.admin).toEqual({ ADMIN_EXPO_TOKEN: 'e' });
-    expect(production.hyperdrive).toEqual({ connectionString: 'postgresql://diag' });
+    expect(production.hyperdrive).toEqual({ DIAG: { connectionString: 'postgresql://diag' } });
     expect(destinations('preview', file, 'ref', 'service').workers).not.toHaveProperty('admin');
     expect(destinations('preview', file, 'ref', 'service').hyperdrive).toBeNull();
     expect(destinations('production', { ...values, DIAG_DATABASE_URL: 'postgresql://diag' }, 'ref', 'service').workers).not.toHaveProperty('admin');
@@ -33,6 +33,17 @@ describe('secrets', () => {
       expect(FILE_KEYS).toContain(key);
       expect(wranglerFor(parseJsonc(read(WORKERS.admin)), 'production').secrets?.required ?? []).not.toContain(key);
     }
+  });
+
+  it("gives the read gate's two logins to Hyperdrive and only the token's SHA-256 to the Worker (docs/production-reads.md)", () => {
+    const file = { ...values, CLAUDE_READ_DATABASE_URL: 'postgresql://claude', AGENT_READ_DATABASE_URL: 'postgresql://agent', CLAUDE_READ_TOKEN: 'tok' };
+    const production = destinations('production', file, 'ref', 'service');
+    expect(production.hyperdrive).toEqual({ READ_CLAUDE: { connectionString: 'postgresql://claude' }, READ_AGENT: { connectionString: 'postgresql://agent' } });
+    expect(production.workers.admin).toEqual({ CLAUDE_READ_TOKEN_SHA256: '1a7674eb4ee78df7e1ac439a93c3fa8e3c945784d4dec9fd8e3011738b2f1d62' });
+    expect(JSON.stringify(production)).not.toContain('"tok"');
+    for (const key of ['CLAUDE_READ_DATABASE_URL', 'AGENT_READ_DATABASE_URL', 'CLAUDE_READ_TOKEN']) expect(FILE_KEYS).toContain(key);
+    expect(destinations('preview', file, 'ref', 'service').hyperdrive).toBeNull();
+    expect(destinations('preview', file, 'ref', 'service').workers).not.toHaveProperty('admin');
   });
 
   it('passes the Bible Brain key to the app\'s Worker only when the file has it, and never requires it', () => {
@@ -107,6 +118,15 @@ describe('secrets', () => {
     expect(Object.keys(destinations('preview', values, 'ref', 'k').workers.app)).not.toContain('NEARBY_SIGNING_KEY');
     expect(OPTIONAL_KEYS).toContain('NEARBY_SIGNING_KEY');
     expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*NEARBY_SIGNING_KEY/);
+  });
+
+  it('gives the app Worker the token that starts a message\'s workflow, in production only', () => {
+    const all = { ...values, OPS_RUN_GITHUB_TOKEN: 'github_pat_x' };
+    expect(destinations('production', all, 'ref', 'k').workers.app).toMatchObject({ OPS_RUN_GITHUB_TOKEN: 'github_pat_x' });
+    expect(Object.keys(destinations('preview', all, 'ref', 'k').workers.app)).not.toContain('OPS_RUN_GITHUB_TOKEN');
+    expect(Object.keys(destinations('production', values, 'ref', 'k').workers.app)).not.toContain('OPS_RUN_GITHUB_TOKEN');
+    expect(FILE_KEYS).toContain('OPS_RUN_GITHUB_TOKEN');
+    expect(read('apps/web/wrangler.jsonc')).not.toMatch(/"required": \[[^\]]*OPS_RUN_GITHUB_TOKEN/);
   });
 
   it('gives GitHub the Gemini key for the nightly filming and the Claude token for the nightly look and frame check, from production\'s file only, and nothing else', () => {
@@ -245,6 +265,16 @@ describe('secrets', () => {
 });
 
 describe('the ops dashboard\'s Hyperdrive config', () => {
+  it("keeps each config under the pooler's 20 session clients for each login, with room for the CLI (2026-11-23 EMAXCONNSESSION)", () => {
+    for (const [binding, h] of Object.entries(HYPERDRIVES)) {
+      expect(h.connections).toBeGreaterThanOrEqual(5);
+      expect(h.connections).toBeLessThanOrEqual(10);
+      const args = hyperdriveArgs(binding, 'postgresql://x');
+      expect(args.slice(args.indexOf('--origin-connection-limit'), args.indexOf('--origin-connection-limit') + 2)).toEqual(['--origin-connection-limit', String(h.connections)]);
+      expect(args).toContain('--caching-disabled');
+    }
+  });
+
   const config = `{\n  "name": "langquest-next-admin",\n  // diag_reader's login lives in Hyperdrive\n  "hyperdrive": [{ "binding": "DIAG", "id": "${HYPERDRIVE_PLACEHOLDER}" }]\n}\n`;
   const id = '0123456789abcdef0123456789abcdef';
 
@@ -258,6 +288,18 @@ describe('the ops dashboard\'s Hyperdrive config', () => {
     expect(written).toBe(config.replace(HYPERDRIVE_PLACEHOLDER, id));
     expect(() => withHyperdriveId(config, 'not-an-id')).toThrow(/not a Hyperdrive id/);
     expect(() => withHyperdriveId(written, id)).toThrow(/has no/);
+  });
+
+  it('adds a binding that is not there yet at the end of the list, and fills in only its own placeholder', () => {
+    const real = withHyperdriveId(config, id);
+    const other = 'fedcba9876543210fedcba9876543210';
+    const added = withHyperdriveId(real, other, 'READ_CLAUDE');
+    expect(added).toContain(`"hyperdrive": [{ "binding": "DIAG", "id": "${id}" }, { "binding": "READ_CLAUDE", "id": "${other}" }]`);
+    expect(hyperdriveId(added, 'READ_CLAUDE')).toBe(other);
+    expect(hyperdriveId(added)).toBe(id);
+    expect(hyperdriveId(added, 'READ_AGENT')).toBeNull();
+    const waiting = config.replace(']', `, { "binding": "READ_AGENT", "id": "${HYPERDRIVE_PLACEHOLDER}" }]`);
+    expect(withHyperdriveId(waiting, other, 'READ_AGENT')).toContain(`"binding": "DIAG", "id": "${HYPERDRIVE_PLACEHOLDER}" }, { "binding": "READ_AGENT", "id": "${other}" }`);
   });
 
   it('finds the id in what wrangler prints when it makes the config', () => {

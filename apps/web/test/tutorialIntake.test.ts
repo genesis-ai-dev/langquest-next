@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { chosenOnIntake, filmName, filmProblem, readManifest, takeInFilms, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
+import { chosenOnIntake, filmName, filmProblem, heldFilmName, heldStillName, readManifest, takeInFilms, type Film, type IntakeReport } from '../../../server/tutorialIntakeModel';
 import type { ChannelLanguage } from '../../../server/youtube';
 
 /** The intake job (server/tutorialIntakeModel.ts) against a release and an R2 kept in memory. */
@@ -33,7 +33,8 @@ function world(manifests: Partial<Record<ChannelLanguage, unknown>>, files: Reco
       listed.add(key);
       return true;
     },
-    stopping: () => false
+    stopping: () => false,
+    wait: async () => {}
   };
   return { deps, r2, listed, downloads };
 }
@@ -49,6 +50,37 @@ describe('tutorial intake', () => {
     expect([...w.r2.keys()]).toEqual([`es/record-a-passage/${record.sha256}`, `es/key-words/${keyWords.sha256}`]);
     expect(await takeInFilms(w.deps, fresh())).toEqual({ languages: 1, films: 2, brought: 0, listed: 0, failed: 0, firstError: null });
     expect(w.downloads).toHaveLength(2);
+  });
+
+  it('brings a held film and its wrong stills for the dashboard, never lists them, and checks their hashes (2026-11-24)', async () => {
+    const record = film('record-a-passage', 'grabar');
+    const still = sha('still one');
+    const statusJson = { language: 'es', videos: [
+      { tutorial: 'record-a-passage', tonight: 'filmed' },
+      { tutorial: 'key-words', tonight: 'held', heldFilm: { sha256: sha('held film'), bytes: bytesOf('held film').length, stills: [
+        { t: 9, says: '', picture: `${still}.jpg`, bytes: bytesOf('still one').length, problems: ['Wrong.'], boxes: [null] },
+        { t: 21, says: '', picture: `${sha('still two')}.jpg`, bytes: 9, problems: ['Also wrong.'], boxes: [null] }
+      ] } }
+    ] };
+    const w = world({ es: { language: 'es', films: [record] } }, { [filmName('es', 'record-a-passage', record.sha256)]: 'grabar' });
+    const assets: Record<string, string> = {
+      [heldFilmName('es', 'key-words', sha('held film'))]: 'held film', [heldStillName('es', still)]: 'still one', [heldStillName('es', sha('still two'))]: 'not still two'
+    };
+    const pictures = new Map<string, Uint8Array>();
+    const deps = { ...w.deps, held: {
+      status: async (language: ChannelLanguage) => (language === 'es' ? statusJson : null),
+      asset: async (name: string) => { if (assets[name] === undefined) throw Object.assign(new Error('x'), { name: 'held_download_404' }); return bytesOf(assets[name]!); },
+      storedPicture: async (name: string) => pictures.has(name),
+      putPicture: async (name: string, bytes: Uint8Array) => { pictures.set(name, bytes); }
+    } };
+    expect(await takeInFilms(deps, fresh())).toEqual({ languages: 1, films: 1, brought: 1, listed: 1, failed: 1, firstError: 'held_digest', held: 2 });
+    expect(w.r2.has(`es/key-words/${sha('held film')}`)).toBe(true);
+    expect([...pictures.keys()]).toEqual([`${still}.jpg`]);
+    // A held film is in R2 to be played on the card, never listed for YouTube.
+    expect([...w.listed]).toEqual([`es/record-a-passage/${record.sha256}`]);
+    const again = await takeInFilms(deps, fresh());
+    expect(again).toMatchObject({ brought: 0, failed: 1 });
+    expect(again.held).toBeUndefined();
   });
 
   it('lists a film R2 already has without downloading it again', async () => {
@@ -89,6 +121,29 @@ describe('tutorial intake', () => {
     let stop = false;
     const report = await takeInFilms({ ...w.deps, made: async (l, f) => { stop = true; return w.deps.made(l, f); }, stopping: () => stop }, fresh());
     expect(report).toMatchObject({ films: 1, brought: 1, listed: 1 });
+  });
+
+  it('tries a step the server failed once again, then stops the run, so a storage fault is not hundreds of failed requests (LAN-325)', async () => {
+    const films = Array.from({ length: 20 }, (_, i) => film(`t${i}`, `video ${i}`));
+    const server = () => Object.assign(new Error('stored 500'), { name: 'stored_500', server: true });
+    // A fault that passes: the second try answers.
+    let first = true;
+    const w = world({ es: { language: 'es', films: films.slice(0, 1) } }, {});
+    const report = await takeInFilms({ ...w.deps, stored: async () => { if (first) { first = false; throw server(); } return true; } }, fresh());
+    expect(report).toMatchObject({ films: 1, failed: 0, listed: 1 });
+    expect(report.stopped).toBeUndefined();
+    // A fault that stays: 2 requests, then the run stops; the other films and languages wait for the next run.
+    let asked = 0;
+    const down = world({ es: { language: 'es', films }, fr: { language: 'fr', films } }, {});
+    const stopped = await takeInFilms({ ...down.deps, stored: async () => { asked += 1; throw server(); } }, fresh());
+    expect(asked).toBe(2);
+    expect(stopped).toMatchObject({ films: 1, failed: 1, firstError: 'stored_500', stopped: true });
+    // A film's own fault (not the server's) is not tried again, and the run goes on.
+    let tries = 0;
+    const own = world({ es: { language: 'es', films: films.slice(0, 3) } }, {});
+    const going = await takeInFilms({ ...own.deps, stored: async () => { tries += 1; throw Object.assign(new Error('stored 403'), { name: 'stored_403', server: false }); } }, fresh());
+    expect(tries).toBe(3);
+    expect(going).toMatchObject({ films: 3, failed: 3 });
   });
 });
 

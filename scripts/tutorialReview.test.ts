@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, knownPictures, OPEN_HOURS, openVerdict, pictureLabel, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
+import { addedLines, AUDIENCE, API, changesOf, CHANGES_MAX, checkFix, checkResults, checkVet, codeRefusal, FIX_LIMITS, FIXABLE, fixBranch, fixPull, fixRefusal, fixedElsewhereOf, knownPictures, namedFiles, OPEN_HOURS, openVerdict, pictureLabel, refilmInputs, pictureOf, picturePlaces, PICTURE_LIMITS, picturesMarkdown, prOf, prStateOf, problemsOf, runUrl, withPictures, withRun } from './tutorial-review.mjs';
 import { FIXES_PATH, FIXES_PER_RUN, PICTURES_PATH, REVIEW_PATH, REVIEW_RULE } from '../apps/web/worker/tutorialReview';
 import { FIXABLE_KINDS, parseReview, PICTURE_MAX } from '../server/tutorialFeedback';
 
@@ -21,7 +21,7 @@ describe('tutorial-review.mjs', () => {
     expect(yml).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
     expect(yml).toContain('node scripts/tutorial-review.mjs fetch .tutorial-review');
     // After Claude, the script as checked out, from a copy made before Claude: Claude can write in the checkout.
-    const copy = yml.indexOf('cp scripts/tutorial-review.mjs "$RUNNER_TEMP/look/scripts/"');
+    const copy = yml.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/look/scripts/"');
     expect(copy).toBeGreaterThan(0);
     expect(yml).toContain('cp server/tutorialFeedback.ts "$RUNNER_TEMP/look/server/"');
     expect(copy).toBeLessThan(yml.indexOf('anthropics/claude-code-action'));
@@ -266,7 +266,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.check).toContain('package-manager-cache: false');
       expect(jobs.open).not.toMatch(/npm (ci|install)|npx /);
       expect(jobs.open).toContain('node scripts/tutorial-review.mjs fix-open .tutorial-fix');
-      expect(yml).toContain('cp scripts/tutorial-review.mjs "$RUNNER_TEMP/fix/"');
+      expect(yml).toContain('cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/fix/"');
     });
 
     it('has a second Claude read only the change, with no key but its own, before the App opens a pull request that merges itself', () => {
@@ -275,7 +275,7 @@ describe('tutorial-review.mjs', () => {
       expect(jobs.vet).not.toMatch(/id-token|contents: write|pull-requests|secrets\.(?!CLAUDE_CODE_OAUTH_TOKEN)/);
       expect(jobs.vet).toContain('persist-credentials: false');
       expect(jobs.vet).not.toMatch(/suggestion\.json|tutorial-fix-input|npm (ci|install)|npx /);
-      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
+      expect(jobs.vet.indexOf('cp scripts/tutorial-review.mjs scripts/card-words.mjs "$RUNNER_TEMP/vet/"')).toBeLessThan(jobs.vet.indexOf('anthropics/claude-code-action'));
       expect(jobs.vet).toContain('node "$RUNNER_TEMP/vet/tutorial-review.mjs" vet-out .tutorial-vet');
       // The opener: after the second Claude, with LangQuest's GitHub App, whose pull requests start the checks.
       expect(jobs.open).toContain('needs: [queue, fix, check, vet]');
@@ -363,12 +363,60 @@ describe('tutorial-review.mjs', () => {
 
     it('takes Claude\'s summary or why there is none, and only the check\'s fixed words', () => {
       expect(checkFix({ summary: ' Step 9 says "Tap Done." ' })).toEqual({ summary: 'Step 9 says "Tap Done."', noFix: '', already: '' });
-      expect(checkFix({ noFix: 'A code change.' })).toEqual({ summary: '', noFix: 'A code change.', already: '' });
+      // No change: why, as one of Claude's reasons, and Claude's plain words for the card (docs/card-words.md).
+      expect(checkFix({ noFix: 'A code change.' })).toEqual({ summary: '', noFix: 'A code change.', already: '', why: 'unknown', plain: '' });
+      expect(checkFix({ noFix: 'film.ts draws the light for every video.', why: 'needsChoice', plain: 'The light looks the same in all videos. Choose: 1. Change it in all videos. 2. Keep it.' }))
+        .toEqual({ summary: '', noFix: 'film.ts draws the light for every video.', already: '', why: 'needsChoice', plain: 'The light looks the same in all videos. Choose: 1. Change it in all videos. 2. Keep it.' });
+      // Only Claude's own reasons: a reason the workflow gives (a test failed) is not Claude's to say.
+      expect(checkFix({ noFix: 'x', why: 'checksFailed' }).why).toBe('unknown');
+      expect(checkFix({ noFix: 'x', plain: 'y'.repeat(400) }).plain).toHaveLength(FIX_LIMITS.plain);
       // The video already does it: no change needed, not a failure.
       expect(checkFix({ already: 'Step 4 already has no pause.', summary: 'x' })).toEqual({ summary: '', noFix: '', already: 'Step 4 already has no pause.' });
-      expect(checkFix(null).noFix).toBe('Claude wrote no summary of a change.');
+      expect(checkFix(null)).toMatchObject({ noFix: 'Claude wrote no summary of a change.', why: 'broke' });
       expect(checkFix({ summary: 'x'.repeat(5000) }).summary).toHaveLength(FIX_LIMITS.summary);
+      // The cause is in the app: only with why there is no change to the video.
+      expect(checkFix({ noFix: 'The capital comes from the app (common.justNow).', app: true })).toEqual({ summary: '', noFix: 'The capital comes from the app (common.justNow).', already: '', why: 'needsApp', plain: '', app: true });
+      expect(checkFix({ summary: 'Step 9 says Done.', app: true })).toEqual({ summary: 'Step 9 says Done.', noFix: '', already: '' });
+      expect(checkFix({ noFix: 'x', app: 'yes' })).not.toHaveProperty('app');
       expect(checkResults({ typecheck: 'passed', tests: 'all good, trust me' })).toEqual({ typecheck: 'passed', tests: 'not run' });
+    });
+
+    it('films again, in one run, only the videos whose fix in the app merged, in their languages', () => {
+      expect(refilmInputs([{ tutorial: 'consultant-check', language: 'fr' }, { tutorial: 'record-a-passage', language: 'es' }, { tutorial: 'consultant-check', language: 'es' }]))
+        .toEqual({ languages: 'fr,es', videos: 'consultant-check record-a-passage' });
+      // A suggestion for every language films the nightly list.
+      expect(refilmInputs([{ tutorial: 'consultant-check', language: 'fr' }, { tutorial: 'record-a-passage', language: null }])).toEqual({ languages: '', videos: 'consultant-check record-a-passage' });
+      expect(refilmInputs([{ tutorial: '../x; rm', language: 'fr; rm' }, { tutorial: 'a', language: 'fr' }])).toEqual({ languages: 'fr', videos: 'a' });
+    });
+
+    it('reads the files Claude named in why a change failed', () => {
+      expect(namedFiles("The capital À comes from the app: the French word for 'just now' (common.justNow in apps/mobile/src/i18n/fr.json) starts with a capital."))
+        .toEqual(['apps/mobile/src/i18n/fr.json']);
+      expect(namedFiles('The light is drawn by the filming code (film.ts), not e2e/tutorials/edit-a-finished-version.ts.')).toEqual(['film.ts', 'e2e/tutorials/edit-a-finished-version.ts']);
+      expect(namedFiles('comes from the app\'s Spanish words (es.json in the app)')).toEqual(['es.json']);
+      expect(namedFiles('./a.ts and a.ts again, fr.json.')).toEqual(['a.ts', 'fr.json']);
+      expect(namedFiles(null)).toEqual([]);
+    });
+
+    it('finds the pull request of its own that fixed a change that failed, merged before the newest film', () => {
+      const fr = { id: 'f8c4546f-b8d8-4079-a436-bd36f5f06ae9', tutorial: 'how-langquest-works', language: 'fr', fixAt: '2026-11-21T21:25:26Z', filmedAt: '2026-11-21T22:17:20Z',
+        note: 'The capital À comes from the app (common.justNow in apps/mobile/src/i18n/fr.json).' };
+      const pull = (number: number, mergedAt: string, files: string[], text = 'Show joined just now in lowercase', head = 'claude/x') => ({ number, mergedAt, head, text, files });
+      const pr633 = pull(633, '2026-11-21T22:01:00Z', ['apps/mobile/src/i18n/fr.json', 'apps/mobile/src/org/model.ts']);
+      expect(fixedElsewhereOf([fr], [pr633])).toEqual([{ id: fr.id, pr: 633, mergedAt: '2026-11-21T22:01:00Z', file: 'apps/mobile/src/i18n/fr.json' }]);
+      // Before the failure, or after the newest film (that film did not have it): not this one.
+      expect(fixedElsewhereOf([fr], [pull(600, '2026-11-21T20:00:00Z', ['apps/mobile/src/i18n/fr.json'])])).toEqual([]);
+      expect(fixedElsewhereOf([fr], [pull(640, '2026-11-21T23:00:00Z', ['apps/mobile/src/i18n/fr.json'])])).toEqual([]);
+      // A file Claude did not name, or the video fix run's own pull request: not this one.
+      expect(fixedElsewhereOf([fr], [pull(634, '2026-11-21T22:02:00Z', ['apps/mobile/src/i18n/es.json'])])).toEqual([]);
+      expect(fixedElsewhereOf([fr], [pull(635, '2026-11-21T22:02:00Z', ['apps/mobile/src/i18n/fr.json'], 'x', 'tutorial-fix/2b156cdd')])).toEqual([]);
+      // A pull request that names the suggestion wins, whatever it changed; else the first that changed a named file.
+      expect(fixedElsewhereOf([fr], [pr633, pull(636, '2026-11-21T22:05:00Z', ['apps/admin/src/a.ts'], 'Fixes video suggestion f8c4546f')]))
+        .toEqual([{ id: fr.id, pr: 636, mergedAt: '2026-11-21T22:05:00Z', file: null }]);
+      expect(fixedElsewhereOf([fr], [pull(637, '2026-11-21T22:10:00Z', ['apps/mobile/src/i18n/fr.json']), pr633])[0]!.pr).toBe(633);
+      // No film after the failure, or no note naming a file: nothing.
+      expect(fixedElsewhereOf([{ ...fr, filmedAt: null }], [pr633])).toEqual([]);
+      expect(fixedElsewhereOf([{ ...fr, note: 'A person needs to look.' }], [pr633])).toEqual([]);
     });
 
     it('opens a pull request that says what was accepted, links what it answers and never quotes a commenter', () => {

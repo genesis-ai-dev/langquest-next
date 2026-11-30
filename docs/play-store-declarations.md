@@ -64,14 +64,19 @@ Share nearby (Android, labelled experimental) appears only for an
 organization that LangQuest staff have turned nearby sync on for, so
 "LangQuest Sample" must have it on before a build with it goes to review
 (`npm run org-feature -- grant <its organization id> nearby --hosted`), and
-the instructions add: "Share nearby (Sync → Share nearby) passes the team's
-work between two Android phones with no internet. Sign in as the test
-account on two Android 10 or later phones, open the same language on both,
-and open Share nearby on both; Android asks for Nearby devices (or, on
-Android 10 to 12, location) first." Without the flag the reviewer cannot
+the instructions add: "Share nearby passes the team's work between two
+Android phones with no internet. Sign in as the test account on two Android
+10 or later phones and open the same language on both. Turn the internet off
+on both (airplane mode, then Bluetooth and Wi-Fi back on), tap the Share
+nearby button at the top of the screen on both and turn it on; Android asks
+for Nearby devices (or, on Android 10 to 12, location) first. It shares only
+while a phone has no internet." (Since 2026-11-30 the switch is a button in
+every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md.) Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
-as before; it adds no permission. If the developer chooses to show it,
+as before; it adds no permission. It has its own grant again since
+2026-11-30, and works only with `nearby` on too
+(docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md). If the developer chooses to show it,
 grant it too
 (`npm run org-feature -- grant <its organization id> nearby_join --hosted`)
 and add: "Let someone in (Share nearby → Let someone in) lets a new person
@@ -130,15 +135,19 @@ web page outside the Android app: a person shares one, and whoever answers
 on it gives a name, a comment and perhaps a voice note, which reach the app
 as reviews (name, messages, voice recordings: types already declared).
 Share nearby (Android, from phase 3) sends events, recordings, names in
-signed certificates, and install keys straight from one member's phone to
-another's in the same organization, encrypted between the two phones, when
-both people have opened Share nearby. Each recipient is a member who could
+signed certificates, install keys and, since 2026-11-30, which passages a
+phone holds whole (so the Map can offer to save them from it) straight from
+one member's phone to another's in the same organization, encrypted between the two phones, when
+both people have opened Share nearby, and from phase 10, while LangQuest is open, in front and
+offline on both with the Share nearby switch on (since 2026-11-29 that switch is the one way to
+share, off until the person turns it on, and every sharing runs only offline)
+(`docs/nearby-sync-plan.md` 15.6). Each recipient is a member who could
 already read that work from our server, so it is the same data reaching the
 same people another way: a transfer the users start and expect, not a third
 party, so it is not sharing in Play's terms, and every type it carries is
-already declared collected (the server gets it too). "Hold teammates'
-recordings" changes how much a phone keeps, not who may read it, so it
-changes no answer. **Processed ephemerally: No** for every type.
+already declared collected (the server gets it too). Whether a phone holds
+teammates' recordings (on unless it wears a cover; a row until 2026-11-30)
+changes how much it keeps, not who may read it, so it changes no answer. **Processed ephemerally: No** for every type.
 
 | Category | Data type | Collected | Shared | Required or optional | Purposes |
 | --- | --- | --- | --- | --- | --- |
@@ -219,6 +228,10 @@ when the app launches (a content provider that reads the device's Android
 ID, with the INTERNET and ACCESS_NETWORK_STATE permissions), which would
 add "Device or other IDs", collected and shared with Microsoft. Check for it
 before raising the version.
+Since 2026-11-21 an iPhone build takes the same 1.22.0 from Microsoft's
+NuGet package and the module's `vendor` folder
+(`./plugins/withOnnxRuntimePods`), because Microsoft's pod download stopped:
+the same code, so no answer changes.
 
 Clean up (decisions.md 179) takes background noise out of a part on the
 phone, when the person asks for it: DeepFilterNet 3, an 8.6 MB file in the
@@ -365,19 +378,51 @@ team's unsent work between the two phones, with no internet.
   `FOREGROUND_SERVICE`, `ACCESS_LOCAL_NETWORK` or `REQUEST_INSTALL_PACKAGES`. Nothing is
   asked until someone opens Share nearby, and the screen says why before Android's prompt,
   because on Android 10 to 12L the prompt names location although none is read or kept.
+  From phase 10 the radios may also run while LangQuest is open and in front, offline; since
+  2026-11-29 that is what the Share nearby switch turns on (off until the person turns it on),
+  and the switch says why before Android's prompt: on Work and Sync until 2026-11-30, then in
+  the sheet the header's Share nearby button opens, where the switch's card says it is used only
+  while LangQuest is open, above Give permission, which brings the prompt. The
+  quiet room itself asks for nothing, runs only once these were granted, and stops when the
+  screen goes off, so it needs no `FOREGROUND_SERVICE` either.
   None of these needs a Play Console declaration form (only background location does), but
   they show in the release's permission list.
 - **What stays on the phone.** Teammates' events and recordings, until the server confirms
-  them (a backup goes as soon as it does, on every phone), with "Hold teammates' recordings"
-  deciding how many of the recordings a phone keeps; holdings, the batch vector, the names in
+  them (a backup goes as soon as it does, on every phone), with whether it wears a cover
+  deciding how many of the recordings a phone keeps (a row until 2026-11-30); holdings, the batch vector, the names in
   certificates it checked, and the partners it last finished with, with no time, place or
-  meeting record. None of it reaches our server or any third party: phones exchange it only
-  with each other.
+  meeting record; from 2026-11-24, on a phone that may share while LangQuest is open, the day
+  it last met each teammate on Share nearby, never older than two weeks, gone at sign-out and
+  under a disguise (decision 230 as amended); from 2026-11-24 also, on a phone that let people
+  in, the ids of those it let in under each of its last few passes, so it stops at a pass's
+  count, gone at sign-out, and the hashes of library documents this build cannot read, until the app updates.
+  From 2026-11-24 also (review items 13, 17 and 18): the confirmed work of its language that its
+  own checkpoints dropped, at most 10,000 rows and 16 MB a language, which it already held and
+  keeps, only while it holds a certificate, so a teammate a little behind can be given it; the hashes of the library documents
+  its language's earlier lists named, at most 2,000; and a mark that some of the names library
+  items go by in the app's language came from a teammate.
+  None of it reaches our server or any third party: phones exchange the rest only with each
+  other, the hashes of documents earlier lists named among it, and the days, the ids let in and
+  the hashes of documents this build cannot read not at all.
 - **What goes to teammates.** The language's unsent events and recordings with their
   authors' names, signed batches, holdings, the revocation list, a newer discovery key, and
   each phone's certificate (install key, profile id, device id, organization and role
   privileges), only to members of the same organization whose certificate checks and who may
-  read that language. Data safety, above: not sharing, no new type.
+  read that language. From 2026-11-24 also the library documents that language uses which the
+  other phone lacks (templates, flows, key-word lists, study guides, sources), and which of
+  them this phone holds, and over Wi-Fi the files a team's guides and key-word lists and FIA's
+  guides name (pictures, maps and audio, never a film) and a library source's chapter audio for
+  passages the phone keeps (never Bible Brain's), with which of them this phone holds, FIA's by
+  a hash of their web address: reference material the organization chose, which every member already reads in the app and which the
+  app already declares (guide media). Never a recording as such a file. From 2026-11-24 also
+  (review items 12, 13, 16 and 17): the reviews listeners and review links gave, releases and work
+  imported from LangQuest v2, which the server wrote and every member reads from it, with the
+  server's signed word for each; the names checked certificates give people a member let in
+  offline, passed on as the certificates already were; the names other organizations give the
+  library items the language uses, in the app's language; older versions of those
+  documents; and (review item 9) the list of Bibles other organizations share that the team
+  reads, with those Bibles, which every member already sees from our server. Data safety,
+  above: not sharing, no new type.
 - **Data safety, Location** stays "not collected": the location permissions exist only because
   Android 10 to 12L require them to scan and use Wi-Fi Direct, and the scan is marked
   `neverForLocation` from Android 12.
@@ -402,7 +447,11 @@ member taps once after both compare two pictures.
   teammate's, to the new phone: a signed invitation (the member's certificate and a link naming
   the new person, their key, role and organization), a discovery key, and a starting copy of the
   language: its work, this organization's member names, and the library documents the language
-  uses, with no source audio or guide media and nothing of other languages. Only a member who
+  uses, every kind since 2026-11-24 (a publisher's study guides and key words, sources), with no
+  source audio or guide media and nothing of other languages (guide media come later over Wi-Fi
+  from any teammate, as above), plus whether the organization
+  shares while LangQuest is open. The documents are reference material the organization chose,
+  which every member already reads in the app. Only a member who
   holds Invite can start it, after the one tap, for a role with no manage privilege, so the new
   person is someone that member chose to bring into the organization, which already sees this
   work. It is the same data reaching the person a member invited, a transfer the users start and
@@ -431,8 +480,11 @@ member taps once after both compare two pictures.
   track, as drafts.
 - **Finding and checking the file** (decision 246, amended 2026-11-09 and 2026-11-19). Download
   the install file (Get the install file until 2026-11-19), a screen opened from Share nearby,
-  Let someone in and Sync, opens that address in the phone's own browser; the app makes no
-  request to it. It remembers two names, each in one row on the phone holding only that name
+  Let someone in and Sync, opens that address in the phone's own browser. Since 2026-11-25 a
+  phone keeping a copy also asks that address, by a HEAD request while online, when the file
+  there was built, and compares it on the phone with its copy's, to say a newer one is ready:
+  the request names only the versions this phone runs, nothing is downloaded, and the Worker
+  keeps nothing of it but its route's count. It remembers two names, each in one row on the phone holding only that name
   (no person, organization or time): the file last opened, to say when it is for an older
   version, and since 2026-11-19 the file last found right, to say when one is in hand. Neither
   leaves the phone. Choosing a file opens Android's system file picker through
@@ -459,9 +511,35 @@ member taps once after both compare two pictures.
   only that SDK, which sends nothing, and the new person joins the same organization's work by
   invitation, as before.
 
+Nearby sync, phase 10: sharing while LangQuest is open (`docs/nearby-sync-plan.md` 15.6 to
+15.13). Where staff turned `nearby_open` on for an organization (`npm run org-feature`), a
+phone with no internet shares with teammates nearby while LangQuest is open and in front,
+unless the person turned "Share while LangQuest is open" off on Share nearby. Since 2026-11-29
+(docs/nearby-sync-plan.md 15.15) the one feature `nearby` covers it, and it runs where the person
+turned the Share nearby switch on (off until then, except on a phone let in offline). It uses only the
+permissions Share nearby was already granted and never asks, keeps no screen awake, runs no
+service and shows no notification, stops when the screen goes off, never hosts or joins a
+hotspot, and never runs on a phone that wears a disguise or behind the app lock; it shares only
+with teammates whose certificate was renewed within the last two weeks, or whom this phone met
+on Share nearby, or let in or was let in by on Let someone in (2026-11-24), within that time, for
+which the phone keeps the day of each such meeting on the phone alone. It sends the same data to the same members as Share nearby, and the days never leave
+the phone, so no Data safety, permission, content or audience answer changes. From 2026-11-24 it
+also gives a starting copy on Android to a teammate let in offline whose copy is short or lost,
+and such a person takes one, as on Share nearby: the same data between the same members, so
+again no answer changes.
+
 Share nearby's diagnostics (`docs/diagnostics.md`, the `nearby` kind in the facts block):
 on Android, a record when a room stops, when a session ends, when Find fails and when the
-screen cannot run, with counts, durations and the nearby module's fixed codes. They name no
+screen cannot run, with counts, durations and the nearby module's fixed codes; from phase 10
+a room's record also says whether it ran on Share nearby or while LangQuest was open, and
+then the minutes it ran and scanned; from 2026-11-24 the minutes its radios paused and
+synced, the sums of the sessions it finished while open (which no longer write a record
+each), how many sessions Share nearby began only to note a teammate's day, the longest wait
+from hearing a teammate to meeting them, a stop to rest, and, when the phone turned another
+away, a reason from a fixed list (past the two weeks, revoked, another organization, expired,
+other); and how many library documents a session took from a teammate, refused, could not get
+or left for a cap, and how many library files it held, could use of the teammate's, got and
+served, summed in the room's record while LangQuest was open; and, from 2026-11-24 too, a join on Let someone in records a session on both phones, whether the grant went, whether the newest work followed the copy on the same link and, when it did not, which of three fixed reasons (an older app, the phone's own language not opening, the person leaving), and any session that moved a starting copy says whether it came whole, how many passages it filled, how many of its documents were kept, not given or refused, how many parts the giver sent or refused, and a fixed word for why a teammate gave no more (from 2026-11-24 also `moved`, its checkpoint moved meanwhile), whether the link went during the documents after a whole copy, and how many documents came whole but in a format this build cannot read, which a member's documents and a quiet room's sums count too; the newcomer's record waits on the phone until it is someone's and online; and, from 2026-11-25, a record when sharing while LangQuest is open waited a minute or more with the app in front: how long, how long each of its fixed conditions held it, how many rests began for each of five fixed causes, and a fixed word when the phone's own certificate or key was missing; and how often a session while LangQuest is open stopped at its limit of file bytes; and, from 2026-11-30, a room's record says the battery's whole percent as the run started and stopped, whether the phone was on power at either, and, on battery at both, the percent it used and the seconds it ran (`expo-battery`, which reads the level and the charging state and asks no permission). They name no
 teammate's phone (no tag, salt, key, install key, profile or device id), say nothing of a
 disguise, carry no content, and go only to our own database with the person's other
 diagnostics, under the same Settings switch and 90 days. That is more of "App info and
@@ -535,6 +613,7 @@ this block.
   "moduleFeatures": ["android.hardware.bluetooth required=false", "android.hardware.bluetooth_le required=false", "android.hardware.wifi.direct required=false"],
   "plugins": [
     "./plugins/withAndroidAppIcons",
+    "./plugins/withOnnxRuntimePods",
     "expo-audio {\"enableBackgroundPlayback\":false,\"microphonePermission\":\"LangQuest records your voice to translate passages.\"}",
     "expo-camera {\"cameraPermission\":\"LangQuest uses the camera to scan invite QR codes.\"}",
     "expo-localization {\"supportedLocales\":[\"en\",\"es\",\"pt-BR\",\"fr\",\"ar\",\"sw\",\"ha\",\"am\",\"hi\",\"bn\",\"ne\",\"id\",\"zh-Hans\",\"th\",\"my\",\"fil\"]}",
@@ -546,7 +625,7 @@ this block.
     "@expo/metro-runtime", "@langquest-next/core", "@langquest-next/sync", "@noble/ciphers", "@noble/curves", "@noble/hashes",
     "@react-native-async-storage/async-storage", "@react-navigation/native",
     "@react-navigation/native-stack", "@supabase/supabase-js", "d3-geo", "expo", "expo-audio",
-    "expo-alternate-app-icons", "expo-application", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",
+    "expo-alternate-app-icons", "expo-application", "expo-battery", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",
     "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates",
     "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "onnxruntime-web", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
     "react-native-safe-area-context", "react-native-screens", "react-native-svg",
@@ -555,14 +634,14 @@ this block.
   "diagnostics": {
     "context": ["appVersion", "channel", "embedded", "installId", "model", "os", "osVersion", "protocolVersion", "reducerVersion", "runtimeVersion", "updateId"],
     "kinds": {
-      "audio": ["encodeFail", "interrupted", "maxWaitMs", "micRefused", "playFail", "playNotHere", "plays", "saveFail", "startFail", "stopFail", "streamFail", "takeMs", "takes", "tooShort", "waitMs", "waits", "wavKept"],
+      "audio": ["encodeFail", "interrupted", "maxWaitBusyMs", "maxWaitCopyMs", "maxWaitLinkMs", "maxWaitLoadMs", "maxWaitMs", "maxWaitStreamed", "micRefused", "playFail", "playNotHere", "plays", "saveFail", "startFail", "stopFail", "streamFail", "streamWaitMs", "streamWaits", "takeMs", "takes", "tooShort", "waitMs", "waits", "wavKept"],
       "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
       "checkpoint": ["kb", "ms", "path", "pruned", "seq"],
       "device": ["blobCacheMb", "blobsWanted", "dbMb", "diagDropped", "diagQueued", "freeDiskMb", "journalFailed", "journalPending", "localEvents", "lostFiles", "lostRecordings", "oldestUnsentMin", "streams", "totalDiskMb", "uploadsWaiting", "wantedStuckMin"],
       "error": ["code", "errorId", "fatal", "name", "where"],
       "expected": ["code", "count", "name", "where"],
       "fill": ["event", "headKb", "ms", "msToMap", "passages", "reason", "rows", "why"],
-      "nearby": ["adv", "alone", "busy", "bye", "clockOff", "code", "cutBackups", "direct", "done", "echoed", "end", "error", "event", "events", "fallbacks", "farAhead", "fileFails", "files", "heard", "hotspot", "keyRefused", "levelMs", "link", "maxUnmatched", "maybe", "ms", "newerApp", "noAnswer", "noRoom", "older", "overBudget", "pipeFails", "refused", "role", "sent", "served", "sessions", "stop", "strangers", "taps", "why"],
+      "nearby": ["adv", "alone", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "link", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "taps", "viaDirect", "waitMs", "why"],
       "load": ["checkpoint", "events", "foldMs", "fromSnapshot", "ms", "readMs", "reason", "staleCheckpointSeq"],
       "open": ["cold", "loadMs", "ms", "pulled", "snapshotMs", "syncs"],
       "snapshot": ["bytes", "chunks", "ms", "outcome", "resumedChunks", "seq", "why"],

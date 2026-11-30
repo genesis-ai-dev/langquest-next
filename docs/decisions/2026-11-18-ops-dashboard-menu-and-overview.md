@@ -1,6 +1,6 @@
 # The ops dashboard has a menu of sections on the left and opens on an Overview of rows, numbers and a map
 
-Date: 2026-11-18 · By: Caleb Koster · Status: accepted
+Date: 2026-11-18 · By: Caleb Koster · Status: partly superseded by 2026-11-24-overview-map-of-where-problems-happen
 
 Reason: Caleb asked that the ops dashboard take the layout of the owner
 console in his prayer-robin repository (`web/admin` there), because that page
@@ -55,3 +55,24 @@ pull request and the Linear issue.
 Reverse if: the menu's counts and the rows disagree often enough to confuse
 (then one of them goes), or the team stops using the map (then it gives its
 place to the sections' own pictures).
+
+Amended (2026-11-21, Caleb Koster): the Overview groups its lines by who
+acts (Needs you; This week, you decide; On its way; Watching), leads with
+four numbers of today against their usual range, and keeps its eight numbers
+behind "More numbers". Four menu names are plainer: Work safety, Web traffic,
+Storage and cost, Keys and access. A section's own page leads with a summary
+above All the details
+(`docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md`).
+
+Amended (2026-11-30, Caleb Koster): a menu line's number is now every line
+its page lists (Needs you, On its way and Watching, a part not read as one),
+not only those that need a person, so each dot has its number and the menu
+and the page agree; User reports still counts its open problems. Beside it,
+a small line shows the count on each of the 7 days before today and now, so
+an admin sees whether it goes up or down. No history of the counts existed:
+the watch for user issues (every 15 minutes) stores each page's count as the
+day's value in `ops.nav_counts` (migration
+`20261130031000_ops_nav_counts.sql`, 60 days kept). The Worker counts as the
+page does, without resolved lines (`apps/admin/src/navCounts.ts`, kept equal
+to the page's rules by `apps/admin/test/navCounts.test.ts`). The line shows
+only while the count is above zero.

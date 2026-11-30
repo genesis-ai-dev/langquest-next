@@ -67,6 +67,10 @@ export const VIDEO_CSS = String.raw`
 .vreply .vsteps { display: grid; gap: 8px; }
 .vreply .vsteps button, .vretry { min-height: 48px; display: inline-flex; gap: 8px; align-items: center; justify-content: center; text-align: start; }
 .vretry { justify-self: start; margin: 4px 0; }
+/* "Ask me before it merges", beside Fix it: a 48 pt tap row. */
+.vask { display: inline-flex; gap: 8px; align-items: center; min-height: 48px; font-size: 14px; cursor: pointer; }
+.vask input { width: 20px; height: 20px; margin: 0; }
+.vfixapp { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; flex-basis: 100%; margin: 4px 0; }
 /* A reply to post is a card (pageIssues.ts issueCard) whose right side is as wide as the comment: it holds the reply. */
 .icard.reply { grid-template-columns: minmax(0, 1fr) minmax(280px, 1fr); }
 @container (max-width: 760px) { .icard.reply { grid-template-columns: minmax(0, 1fr); } }
@@ -74,6 +78,18 @@ export const VIDEO_CSS = String.raw`
 .vreply .n { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--line); color: var(--ink); flex: none; }
 .vreply button.primary .n { background: #fff; color: var(--primary); }
 .vpaused { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+/* A language's Film each night switch: its state, then one button; turning on asks once more. */
+.vfilm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vfilm .state { font-size: 13px; font-weight: 600; }
+.vfilm .state.on { color: var(--ok, #22c55e); } .vfilm .state.off { color: var(--muted); }
+.vfilm .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.vfilm button { min-height: 48px; }
+/* Where a card's video is in the grid of squares: a small square and its place, as a button that shows it. */
+.vsquare { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; font-size: 13px; }
+.vsqi { width: 12px; height: 12px; border-radius: 3px; background: var(--amber); display: inline-block; }
+.vsqi.fail { background: var(--red); } .vsqi.run { background: var(--primary); } .vsqi.ok { background: var(--green); } .vsqi.off { background: var(--grey); }
+.vsqcards { display: grid; gap: 8px; margin: 0 0 12px; } .vsqcards .icards { margin: 0; }
+svg.sq .q.flash { stroke: var(--ink); stroke-width: 3; }
 @media (max-width: 760px) { .vrow { grid-template-columns: minmax(0, 1fr); } .vrow.head > span:first-child { display: none; } }
 `;
 
@@ -124,6 +140,18 @@ function rowMark(v, cards) {
 /** Drawing; uses the page's helpers (esc, num, when, table, languageName, say, perform, annotate, $) and pageOps.ts's video state and cards. */
 export const VIDEO_SCRIPT = String.raw`
 let videoTab = null;
+/**
+ * A language's Film each night switch (decision 2026-11-21, filming languages switch). Pause is one press; Turn on asks
+ * once more, because the first night films every video of the language and uses YouTube's upload limit for days.
+ */
+function filmingSwitch(language, on, videos) {
+  const l = esc(language), name = esc(languageName(language));
+  return '<div class="vfilm" data-film="' + l + '"><span class="state ' + (on ? 'on' : 'off') + '">' + name + ': ' + (on ? 'filmed each night' : 'paused') + '</span>' +
+    (on ? '<button type="button" data-filming="' + l + '" data-on="0">Pause filming</button>'
+      : '<button type="button" class="primary" data-filming-ask="' + l + '">Turn on filming</button>' +
+        '<span class="ask" hidden>Film ' + (videos ? num(videos) + ' videos' : 'every video') + ' at 20:10 UTC? <button type="button" class="primary" data-filming="' + l + '" data-on="1">Yes, film them</button>' +
+        '<button type="button" data-filming-cancel>Cancel</button></span>') + '</div>';
+}
 const VSHAPE = {
   film: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>', up: '<path d="M12 17V5M7 10l5-5 5 5M5 20h14"/>', comment: '<path d="M4 5h16v11H10l-5 4v-4H4z"/>',
   suggested: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.6 10.8c.4.4.6.8.6 1.4V16h6v-.8c0-.6.2-1 .6-1.4A6 6 0 0012 3z"/>', accepted: '<path d="M5 12.5l4.5 4.5L19 7"/>', rejected: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -136,16 +164,47 @@ const ROW_MARKS = { you: 'Something waits on you', bad: 'A film is held or fails
 
 /** The first part of the Tutorial videos page: the tabs, and the chosen tab's pane. */
 function videosHtml(d) { return '<div id="video-part">' + videoPart(d) + '</div>'; }
-function videoPart(d) {
+/** A tab's cards in order, with the short card each card answered on this tab left in its place. */
+function tabCards(cards, tab) {
+  const gone = new Map([...GONE].filter((x) => x[1].tab === tab));
+  return withGone(cards, gone, cardId).map((x) => x.gone ? goneCard(x.gone) : adminCard(x.card)).join('');
+}
+/** The cards with the messages sent from this page that the server does not hold yet (pageSends.ts cardWithSend). */
+const withSends = (d) => ({ ...d, admin: d.admin.map((a) => cardWithSend(a, SENDS.get('video:' + cardId(a)))) });
+/**
+ * A tap on a card in a tab's list: where the card is, so that its answer leaves a short card in its place, and the
+ * tab stays the one open. Null for a card under a video's row, which stays where it is.
+ */
+function tabCard(button, a, extra) {
+  const el = button.closest('#video-part .vq > .icard');
+  if (!el || !VIDEOS) return null;
+  videoTab = videoTabs(withSends(VIDEOS), videoTab).tab;
+  return { key: cardId(a), index: [...el.parentNode.children].indexOf(el), a, tab: videoTab,
+    tags: '<span class="tag">' + esc(ADMIN_KIND[a.kind] || a.kind) + '</span>' + (a.language ? '<span>' + esc(languageName(a.language)) + '</span>' : ''), ...extra };
+}
+/** An instruction from a card: it shows on the card at once; on Waits on you, the card leaves a short card when it is sent. */
+function instructOpts(button, a, text, box) {
+  const onYou = videoTabs(withSends(VIDEOS), videoTab).tab === 'you';
+  return { talk: { key: 'video:' + cardId(a), text, box },
+    card: onYou ? tabCard(button, a, { pill: ['Claude acts next', 'claude'], where: ['The card is now under Automatic.', 'auto', 'Show Automatic'] }) : null };
+}
+function videoPart(raw) {
+  const d = withSends(raw);
   const t = videoTabs(d, videoTab);
   let h = '<div class="vtabs" role="tablist" aria-label="Tutorial videos">' + VIDEO_TABS.map((x) => '<button type="button" role="tab" aria-selected="' + (t.tab === x[0]) + '" data-vtab="' + x[0] + '" data-help-key="' + esc(x[1]) + '">' + esc(x[1]) +
     '<span class="count' + (x[0] === 'you' && t.count.you ? ' you' : '') + '">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>';
   if (d.missing.length) h += '<p class="muted">Not read: ' + esc(d.missing.join('; ')) + '. The lists leave those out.</p>';
-  if (t.tab === 'you') h += t.you.length ? '<div class="icards vq">' + t.you.map(adminCard).join('') + '</div>' : '<p class="vnone">' + vicon('big') + 'Nothing waits on you.</p>';
+  if (t.tab === 'you') {
+    const cards = tabCards(t.you, 'you');
+    h += (cards ? '<div class="icards vq">' + cards + '</div>' : '') + (t.you.length ? '' : '<p class="vnone">' + vicon('big') + (cards ? 'Nothing else waits on you.' : 'Nothing waits on you.') + '</p>');
+  }
   if (t.tab === 'auto') {
     const job = (w) => '<div class="vjob"><span class="vdot' + (w.when === 'now' ? ' now' : '') + '" role="img" aria-label="' + (w.when === 'now' ? 'Runs now' : 'Waits its turn') + '">' + vicon(w.when === 'now' ? 'now' : 'info') + '</span><div><p><b>' + esc(w.title) + '</b>' +
       (w.at ? ' <small>' + when(w.at) + '</small>' : '') + '</p>' + (w.detail ? '<p><small>' + esc(w.detail) + '</small></p>' : '') + (w.link ? '<p>' + cardLink(w) + '</p>' : '') + '</div></div>';
-    h += (t.claude.length ? '<h3>Claude acts next</h3><div class="icards vq">' + t.claude.map(adminCard).join('') + '</div>' : '') +
+    // Claude's turn first; then what is done and waits on nobody (a change that failed, which a pull request of its own fixed).
+    const cards = tabCards(t.claude.filter((a) => a.who !== 'done'), 'auto'), done = tabCards(t.claude.filter((a) => a.who === 'done'), 'auto');
+    h += (cards ? '<h3>Claude acts next</h3><div class="icards vq">' + cards + '</div>' : '') +
+      (done ? '<h3>Done, nothing to do</h3><div class="icards vq">' + done + '</div>' : '') +
       '<h3>Jobs, now and tonight</h3>' + (d.worker.length ? '<div class="vjobs">' + d.worker.map(job).join('') + '</div>' : '<p class="muted">Nothing queued.</p>');
   }
   if (t.tab === 'videos') {
@@ -157,10 +216,12 @@ function videoPart(d) {
     h += changes.length ? table([
       { h: 'When', v: (c) => when(c.at) },
       { h: 'Video', v: (c) => esc(c.video) + ' <small class="muted">' + esc(languageName(c.language)) + '</small>' },
-      { h: 'Change', v: (c) => esc(detailParts(c.change)[0]) + (c.note ? '<br><small class="' + (c.state === 'failed' ? 'bad' : 'muted') + '">' + esc(c.note) + '</small>' : '') +
+      { h: 'Change', v: (c) => esc(detailParts(c.change)[0]) + (c.note ? '<br><small class="' + (c.state === 'failed' && !c.fixedBy ? 'bad' : 'muted') + '">' + esc(c.note) + '</small>' : '') +
         ((c.pictures || []).length || (c.after || []).length ? '<details class="vtech"><summary>Pictures' + ((c.after || []).length ? ', before and after' : '') + '</summary>' + pictureStrip(c.pictures, c.after) + '</details>' : '') },
       { h: 'Yes from', v: (c) => esc(CHANGE_BY[c.by] || c.by) },
-      { h: 'State', v: (c) => '<span class="tag ' + (CHANGE_LEVEL[c.state] || '') + '">' + esc(CHANGE_STATE[c.state] || c.state) + '</span>' },
+      // A change that failed, which a pull request of its own fixed (its link is the last column): that, and not "Failed".
+      { h: 'State', v: (c) => c.fixedBy ? '<span class="tag good" title="Pull request ' + num(c.fixedBy.pr) + ' fixed it, and a new film came in after it">Fixed, filmed again</span>'
+        : '<span class="tag ' + (CHANGE_LEVEL[c.state] || '') + '">' + esc(CHANGE_STATE[c.state] || c.state) + '</span>' },
       { h: '', v: (c) => c.link ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">' + (c.pr ? 'PR ' + num(c.pr) : 'The run') + '</a>' : '' }
     ], changes) : '<p class="muted">Claude made no change to a video in the last 30 days.</p>';
   }
@@ -188,7 +249,10 @@ function videoRows() {
     '<div><button type="button" data-vzoom="out" aria-label="Show more days">−</button> <button type="button" data-vzoom="in" aria-label="Show fewer days">+</button> ' +
     '<button type="button" data-vfit="14">14 days</button> <button type="button" data-vfit="60">60 days</button></div>' +
     '<div><label class="check"><input type="checkbox" id="video-mine"' + (onlyMine ? ' checked' : '') + '> Only videos that wait on you</label></div></div>';
-  const cardsOf = (v) => d.admin.filter((a) => a.tutorial === v.tutorial && a.language === v.language);
+  const chosen = d.languages.find((l) => l.language === videoLanguage);
+  if (chosen) h += filmingSwitch(chosen.language, chosen.nightly, d.videos.filter((v) => v.language === chosen.language).length);
+  const admin = withSends(d).admin;
+  const cardsOf = (v) => admin.filter((a) => a.tutorial === v.tutorial && a.language === v.language);
   const rows = d.videos.filter((v) => v.language === videoLanguage && (!onlyMine || cardsOf(v).some((a) => a.who === 'you')));
   if (!rows.length) return h + '<p class="muted">' + (onlyMine ? 'No video in this language waits on you.' : 'No videos in this language yet.') + '</p>';
   const key = marksShown(rows);
@@ -212,16 +276,50 @@ function videoRows() {
       (v.film ? '<div class="vfilm"><span>Filmed ' + when(v.film.madeAt) + '</span>' + (v.film.causes || []).map(cause).join('') + '</div>' : '') + '</div></div>' +
       '<div class="tlw"><div class="tl">' + cells.map((c, i) => '<span' + (days[i].getUTCDay() === 0 ? ' class="wk"' : '') + '>' + c.map(mark).join('') + '</span>').join('') + '</div></div></div>' +
       '<div class="vdet" id="vdet-' + r + '" hidden></div>' +
-      (cards.length ? '<div class="vcards icards" id="vcards-' + r + '"' + (open ? '' : ' hidden') + ' data-key="' + esc(v.tutorial + '/' + v.language) + '">' + cards.map(adminCard).join('') + '</div>' : '');
+      (cards.length ? '<div class="vcards icards" id="vcards-' + r + '"' + (open ? '' : ' hidden') + ' data-key="' + esc(v.tutorial + '/' + v.language) + '" data-card="' + esc('video:' + v.tutorial + '/' + v.language) + '">' + cards.map(adminCard).join('') + '</div>' : '');
   });
   return h;
+}
+
+/**
+ * A square of the videos' grid (pageLists.ts openItem): which video it is, in plain words, then the cards about that
+ * video, with their buttons, so a person sees at once how the square and the cards below go together.
+ */
+function squareCards(x) {
+  if (!VIDEOS || !x.video) return '';
+  const v = VIDEOS.videos.find((y) => y.tutorial === x.video.tutorial && y.language === x.video.language);
+  const cards = withSends(VIDEOS).admin.filter((a) => a.tutorial === x.video.tutorial && a.language === x.video.language);
+  const name = '"' + (v ? v.title : x.video.tutorial) + '" in ' + languageName(x.video.language);
+  const states = v ? v.states.filter((st) => st.key !== 'current') : [];
+  const said = !cards.length
+    ? (states.length ? 'This square is the video ' + name + '. No card is about this video alone.' : 'This square is the video ' + name + '. Nothing waits on a person or on Claude.')
+    : 'This square is the video ' + name + '. ' + (cards.length === 1 ? 'The card about this video is below. It is also on the Tutorial videos page.' : 'The ' + num(cards.length) + ' cards about this video are below. They are also on the Tutorial videos page.');
+  return '<div class="vsqcards"><p class="setup">' + esc(said) + '</p>' + (states.length ? '<p class="vstates">' + states.map((st) => '<span class="tag ' + esc(st.level) + '">' + esc(st.text) + '</span>').join('') + '</p>' : '') +
+    (cards.length ? '<div class="icards">' + cards.map(adminCard).join('') + '</div>' : '') + '</div>';
+}
+/** A card's "Square N in the row" button: the grid scrolls into view and that square is marked. */
+function showSquare(language, i) {
+  const s = results.videos;
+  const rows = s && s.state === 'ok' ? listRows('videos', s.data) : [];
+  const row = rows.findIndex((r) => r.label === language);
+  const svg = row < 0 ? null : document.querySelector('.lstbox[data-part="videos"] svg.sq[data-row="' + row + '"]');
+  if (!svg) { say('The grid of squares is not on this page.'); return; }
+  markBucket(svg, i);
+  const el = svg.querySelector('[data-i="' + i + '"]');
+  holdFree();
+  svg.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2400); }
+  svg.focus({ preventScroll: true });
 }
 
 document.addEventListener('click', (e) => {
   const t = e.target.closest ? e.target : null;
   if (!t) return;
+  const sq = t.closest('[data-square]');
+  if (sq) { closeDetail(); showSquare(sq.dataset.square, Number(sq.dataset.sqi)); }
   const tab = t.closest('[data-vtab]');
-  if (tab && VIDEOS) { videoTab = tab.dataset.vtab; const body = $('video-part'); body.innerHTML = videoPart(VIDEOS); annotate(body); const now = body.querySelector('[data-vtab="' + videoTab + '"]'); if (now) now.focus(); }
+  // A new tab: the short cards of answered cards go, and the tab shows its cards as they are now.
+  if (tab && VIDEOS) { videoTab = tab.dataset.vtab; GONE.clear(); const body = $('video-part'); body.innerHTML = videoPart(VIDEOS); annotate(body); const now = body.querySelector('[data-vtab="' + videoTab + '"]'); if (now) now.focus(); }
   const copy = t.closest('[data-reply-copy]');
   if (copy) {
     const box = $('rp-' + copy.dataset.replyCopy), text = ((box || {}).value || '').trim();
@@ -235,12 +333,23 @@ document.addEventListener('click', (e) => {
     const done = copy.parentNode.querySelector('[data-done="posted"]');
     copy.classList.remove('primary'); if (done) done.classList.add('primary');
   }
+  const ask = t.closest('[data-filming-ask]');
+  if (ask) { ask.hidden = true; ask.nextElementSibling.hidden = false; }
+  const cancel = t.closest('[data-filming-cancel]');
+  if (cancel) { const box = cancel.closest('.vfilm'); box.querySelector('.ask').hidden = true; box.querySelector('[data-filming-ask]').hidden = false; }
+  const filming = t.closest('[data-filming]');
+  if (filming) perform({ kind: 'tutorial-filming', language: filming.dataset.filming, on: filming.dataset.on === '1' }, filming);
   const done = t.closest('[data-reply-done]');
-  if (done) perform({ kind: 'tutorial-reply', id: done.dataset.replyDone, done: done.dataset.done }, done);
+  if (done) {
+    const a = VIDEOS && VIDEOS.admin.find((x) => x.reply && x.reply.id === done.dataset.replyDone);
+    perform({ kind: 'tutorial-reply', id: done.dataset.replyDone, done: done.dataset.done }, done,
+      { card: a && tabCard(done, a, { pill: ['Done', 'done'], where: ['The card left the list for every admin.'] }) });
+  }
   const retry = t.closest('[data-retry]');
   if (retry && VIDEOS) {
     const a = VIDEOS.admin.find((x) => cardId(x) === retry.dataset.retry);
-    if (a && a.retry) perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: a.retry.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200), language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, retry);
+    if (a && a.retry) perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: a.retry.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200), language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, retry,
+      instructOpts(retry, a, a.retry.slice(0, 2000), null));
   }
 });
 `;

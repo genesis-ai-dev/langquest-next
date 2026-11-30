@@ -2,8 +2,8 @@ import type { OrgState } from '@langquest-next/core';
 import { summaryOf, summaryText, type ChainLink, type DiscoveryKey, type Holdings, type RevocationList } from '@langquest-next/core/nearby';
 import { ensureDeviceId, type SyncInspection } from '@langquest-next/sync';
 import {
-  nearbyKeepOf, NEARBY_DIAG_SCHEMA, NearbyRoom, NearbySession, type FindTunables, type NearbyDiagInput, type NearbyCrypto, type NearbyGate, type NearbyGenerations, type NearbyRoomEvent,
-  type NearbyRoomFacts, type NearbySessionReport, type NearbySigner, type NearbyCopySource, type StartingCopyTarget
+  nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, NEARBY_DIAG_SCHEMA, NEARBY_OPEN_FILE_BYTES, NearbyRoom, NearbySession, type FindTunables, type NearbyDiagInput, type NearbyCrypto, type NearbyGate, type NearbyGenerations, type NearbyRoomEvent,
+  type NearbyRoomFacts, type NearbySessionReport, type NearbySigner, type NearbyCopySource, type NearbyLibrary, type StartingCopyTarget
 } from '@langquest-next/sync/nearby';
 import * as Crypto from 'expo-crypto';
 import { diagnostics } from '../diagnostics/diagnostics';
@@ -14,7 +14,8 @@ import type { NearbyLanguage } from '../sync/useLanguage';
 import type { PhoneRadio } from './nearbyLink.native';
 import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
-import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, orgSeqHereOf, radiosFor, roomLimitsFor, swapOf } from './nearbyRunModel';
+import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, swapOf, type RoomMode } from './nearbyRunModel';
+import { nearbyBatteryNow } from './nearbyBattery.native';
 
 /**
  * Share nearby's room for the open language, from the phone's identity pieces
@@ -23,7 +24,8 @@ import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered,
  * checkpoint, the Worker's keys, the revocation list, this language's discovery key with its
  * generations, the language session's client as its port and its file moves. A plain module:
  * `useNearby` decides when the room runs (`radiosMayRun`) and turns what it reports into the
- * screen's data. Nothing here logs a key.
+ * screen's data, and `useNearbyWhileOpen` runs it quietly while LangQuest is open (`openMayRun`,
+ * 15.6). Nothing here logs a key.
  */
 
 /** Find's times and retries, from JavaScript so the real-phone test can move them (5.12, Find; starting guesses). */
@@ -95,12 +97,29 @@ export interface NearbyRoomArgs {
   languageId: string;
   /** Wears a cover: stops sooner, and never joins a hotspot (Carl's answer 15). */
   worn: boolean;
+  /** Share nearby's screen, or quietly while LangQuest is open (15.6): no tap, no idle stop, no hotspot, an iPhone on Bluetooth alone. */
+  mode?: RoomMode;
+  /**
+   * While LangQuest is open: Hello refuses a teammate whose certificate was issued longer ago than
+   * this, by the clock Hello reads (15.8, the security review of 2026-11-23).
+   */
+  freshWithinMs?: number;
+  /** Diagnostics record nothing while this says so: a room stopped because a cover went on must not date it (decision 235). */
+  silent?: () => boolean;
+  /**
+   * Share nearby on a phone that may share while LangQuest is open (`notesMetOf`, 15.8): Hello
+   * notes the day each teammate is met, kept this long, and the room greets a teammate not met
+   * for half of it, with nothing to swap, so the quiet mode goes on taking them. Never while open.
+   */
+  notesMetForMs?: number;
   report(event: NearbyRoomEvent): void;
   progress(report: Readonly<NearbySessionReport>): void;
   /** Phase 6: what this phone sends a newcomer as a starting copy after an ordinary Hello, to whoever passed its read gate (14.1, 4). */
   copy?: NearbyCopySource;
   /** Phase 6: this phone's own starting copy is not whole yet, and a teammate on the same versions finishes it (14.1, 3). */
   takeCopy?: Omit<StartingCopyTarget, 'sha256'>;
+  /** Any member: the library documents its language uses, served to a teammate and asked of one (14.1, 2026-11-24). */
+  library?: NearbyLibrary;
 }
 
 /**
@@ -115,17 +134,38 @@ export function nearbyDiagFor(orgId: string, languageId: string): (input: Nearby
 
 const time = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }) };
 
+/** How long the teammates whose passages held whole this phone keeps are read once for, by the room's turns. */
+const UNITS_KNOWN_FRESH_MS = 30_000;
+
+/** How long a summary worked out with no write since stands, at most: a write some path makes without the client's knowing is caught by then. */
+const SUMMARY_FRESH_MS = 60_000;
+
 /** The room's facts from the language's store, as a session works them out: the summary after signing, and holdings for what each side lacks. */
-function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>): NearbyRoomFacts {
+function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names: () => Promise<ReadonlyMap<string, string>>, notesMetForMs: number | undefined): NearbyRoomFacts {
   const { client } = a.language;
   const { crypto, signer, revoked } = a.pieces;
   let holdings: Holdings = new Map();
+  // The summary as last worked out, and the writes it was worked out after (2026-11-24 review, P1): every 2-second tick
+  // signed under the language's lock and read every holdings entry, though nothing had changed between ticks.
+  let last: { stamp: string; at: number; summary: string } | null = null;
+  let lists: { at: number; keys: ReadonlySet<string> } | null = null;
   return {
+    ...(notesMetForMs !== undefined ? {
+      async greetDue() {
+        const now = client.nearbyHelloNow;
+        return nearbyGreetDue(await keep.met(nearbyFirstDayWithin(now, notesMetForMs)), now, notesMetForMs);
+      }
+    } : {}),
     async summary() {
+      const now = Date.now();
+      if (last && last.stamp === client.writeStamp && now - last.at < SUMMARY_FRESH_MS) return last.summary;
       await client.signUnsigned(signer);
       holdings = await keep.holdings();
       const { cursor, claimedSeq, vector } = await client.nearbyHave();
-      return summaryOf(summaryText(Math.max(cursor, claimedSeq), vector, holdings, (await keep.revoked())?.list.seq ?? 0), crypto.sha256);
+      const summary = await summaryOf(summaryText(Math.max(cursor, claimedSeq), vector, holdings, (await keep.revoked())?.list.seq ?? 0), crypto.sha256);
+      // After the signing, which writes: the stamp the next tick finds when nothing more was written.
+      last = { stamp: client.writeStamp, at: now, summary };
+      return summary;
     },
     peers: () => keep.peers(),
     async knownKeys() {
@@ -133,7 +173,17 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
       return [...new Set([...vector.keys(), ...holdings.keys(), ...(await names()).keys()])];
     },
     swap: (key) => swapOf(holdings, crypto.publicKey, key),
-    listed: (key) => listedKey(revoked, key)
+    listed: (key) => listedKey(revoked, key),
+    // Teammates whose passages held whole this phone keeps (`units-held`): one with none is met once a run to learn them (2026-11-30).
+    // Read at most every half minute, not every tick: a pair that just finished is spent for the run already.
+    ...(a.language.moves?.unitsHeld && keep.unitsHeld ? {
+      async unitsKnown() {
+        const now = Date.now();
+        if (!lists || now - lists.at >= UNITS_KNOWN_FRESH_MS) lists = { at: now, keys: new Set((await keep.unitsHeld!()).map((u) => u.key)) };
+        const { keys } = lists;
+        return (key: string) => keys.has(key);
+      }
+    } : {})
   };
 }
 
@@ -144,19 +194,26 @@ export async function nearbyNamesOf(language: NearbyLanguage, orgId: string): Pr
 
 export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
   const { radio, pieces, language, orgId, languageId, actorId, worn } = a;
+  const mode = a.mode ?? 'screen';
   const { client, moves } = language;
   const keep = nearbyKeepOf(client, { orgId, streamId: languageId });
   let key = pieces.findKey;
   const certOrgSeq = certOrgSeqOf(pieces.chain);
+  // Only Share nearby notes a day: a quiet meeting must not keep a taken phone in by itself.
+  const notesMetForMs = mode === 'screen' ? a.notesMetForMs : undefined;
   return new NearbyRoom({
     radio, crypto: pieces.crypto, keys: () => ({ gen: key.gen, key: key.key, floor: key.floor }),
-    facts: factsOf(a, keep, () => nearbyNamesOf(language, orgId)),
-    ...roomLimitsFor(worn),
-    // An iPhone's awdl and joinDirect go through as its module says them, joinDirect while the tunable allows it.
-    radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES),
+    // A file gained since two teammates finished makes them meet again, as no summary says it (2026-11-25).
+    facts: { ...factsOf(a, keep, () => nearbyNamesOf(language, orgId), notesMetForMs), filesFingerprint: () => moves?.fingerprint?.() ?? null },
+    ...roomLimitsFor(worn, mode),
+    mode,
+    // An iPhone's awdl and joinDirect go through as its module says them, joinDirect while the tunable allows it; neither while open.
+    radios: (caps) => radiosFor(caps, worn, NEARBY_RADIO_TUNABLES, mode === 'open'),
     find: NEARBY_FIND,
     report: a.report,
-    diag: nearbyDiagFor(orgId, languageId),
+    diag: recordUnless(nearbyDiagFor(orgId, languageId), a.silent),
+    // What each run cost: the battery as the room starts and stops, in its record (2026-11-30).
+    battery: nearbyBatteryNow,
     openSession: (args) => {
       const generations: NearbyGenerations = {
         sessionGen: args.gen,
@@ -171,7 +228,12 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
-        ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {})
+        ...(a.copy ? { copy: a.copy } : {}), ...(a.takeCopy ? { takeCopy: a.takeCopy } : {}), ...(a.library ? { library: a.library } : {}),
+        ...(a.freshWithinMs !== undefined ? { freshWithinMs: a.freshWithinMs } : {}),
+        ...(notesMetForMs !== undefined ? { notesMetForMs } : {}),
+        // While LangQuest is open a session moves about 100 MB of files with one teammate, most wanted first; Share nearby has no
+        // limit (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
+        ...(mode === 'open' ? { fileBytes: NEARBY_OPEN_FILE_BYTES } : {})
       });
     }
   });

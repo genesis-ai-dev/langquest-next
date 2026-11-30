@@ -1,10 +1,10 @@
 import { Diagnostics, MemoryDiagStore, sanitizeDiag } from '../src/diagnostics';
-import { nearbyCodeOf, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, type NearbyDiagInput } from '../src/nearbyDiag';
+import { addSynced, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
 import type { NearbySessionReport } from '../src/nearbySession';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
 import { OfflineError } from '../src/types';
-import { STORES, teammate, type Teammate } from './nearbyFixtures';
+import { LANG, STORES, teammate, type Teammate } from './nearbyFixtures';
 import { newTime, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
@@ -17,7 +17,30 @@ import { newTime, roomFor, testPhone, turn, unit, type TestRoom } from './nearby
 const allow = NEARBY_DIAG_SCHEMA;
 const clean = (input: NearbyDiagInput) => sanitizeDiag({ id: 'r', kind: 'nearby', at: 1, ...input }, allow);
 
+/** A session as a report says it, with a peer the record must never name. */
+const report = {
+  role: 'i', ended: { how: 'heard', reason: 'busy' }, peer: { installKey: 'KEY', profileId: 'sam', deviceId: 'd-sam', tag: 'abcdef' }, names: [{ profileId: 'nc-1', name: 'Nyibol' }], refusedTag: null,
+  newerAppNeeded: false, clockOff: true, linkKind: 'hotspot', fallbacks: 2, code: 'LINK_DROPPED', signed: null,
+  got: { pages: 3, events: 40, refused: 1, droppedPages: 0, overBudget: 0, counted: 40 }, sent: { batches: 1, claims: 0, events: 12, skipped: 0 },
+  files: { got: 2, served: 1, answeredNo: 0, toldNo: 0, failed: 1, noRoom: true, cutBackups: false, capped: false }, holdings: { taken: 1, dropped: 0, sent: 1 },
+  older: false, farAhead: [{ actorId: 'sam', hlc: '1' }], handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: true,
+  join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, topUp: null, libraryFiles: null, docsAgain: false
+} satisfies NearbySessionReport;
+
 describe('nearby diagnostics: the fields', () => {
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: how often the limit while LangQuest is open leaves
+  // files for the next meeting.
+  it('says a session stopped asking for files at its limit, and a quiet room sums those sessions', () => {
+    const capped = { ...report, files: { ...report.files, capped: true } };
+    expect(clean(sessionDiagOf(capped, 1_000, 'open'))?.n).toMatchObject({ filesCapped: 1 });
+    expect(clean(sessionDiagOf(report, 1_000, 'open'))?.n).not.toHaveProperty('filesCapped');
+    const sum = emptySyncedTally();
+    addSynced(sum, capped, 10);
+    addSynced(sum, capped, 10);
+    addSynced(sum, report, 10);
+    expect(sum.filesCapped).toBe(2);
+  });
+
   it('a code is one of the module\'s codes, from a drop\'s message or an error\'s code, and nothing else', () => {
     expect(nearbyCodeOf(new OfflineError('LINK_DROPPED'))).toBe('LINK_DROPPED');
     expect(nearbyCodeOf(Object.assign(new Error('x'), { code: 'GROUP_BUSY' }))).toBe('GROUP_BUSY');
@@ -27,37 +50,49 @@ describe('nearby diagnostics: the fields', () => {
   });
 
   it('a session says how it ended and what moved, as counts and flags', () => {
-    const report = {
-      role: 'i', ended: { how: 'heard', reason: 'busy' }, peer: { installKey: 'KEY', profileId: 'sam', deviceId: 'd-sam', tag: 'abcdef' }, refusedTag: null,
-      newerAppNeeded: false, clockOff: true, linkKind: 'hotspot', fallbacks: 2, code: 'LINK_DROPPED', signed: null,
-      got: { pages: 3, events: 40, refused: 1, droppedPages: 0, overBudget: 0, counted: 40 }, sent: { batches: 1, claims: 0, events: 12, skipped: 0 },
-      files: { got: 2, served: 1, answeredNo: 0, toldNo: 0, failed: 1, noRoom: true, cutBackups: false }, holdings: { taken: 1, dropped: 0, sent: 1 },
-      older: false, farAhead: [{ actorId: 'sam', hlc: '1' }], handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: true,
-      join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }
-    } satisfies NearbySessionReport;
     const d = sessionDiagOf(report, 5_000);
     expect(d.t).toEqual({ event: 'session', role: 'i', end: 'heard', bye: 'busy', code: 'LINK_DROPPED', link: 'hotspot' });
     expect(d.n).toMatchObject({ ms: 5_000, fallbacks: 2, events: 40, sent: 12, refused: 1, files: 2, served: 1, fileFails: 1, farAhead: 1, noRoom: 1, clockOff: 1, newerApp: 0 });
     expect(clean(d)).toMatchObject({ t: d.t, n: d.n });
-    expect(JSON.stringify(d)).not.toMatch(/KEY|sam|abcdef/);
+    expect(JSON.stringify(d)).not.toMatch(/KEY|sam|abcdef|nc-1|Nyibol/);
     // A store fault names its class; the fleet's memory link names no link.
     const failed = sessionDiagOf({ ...report, ended: { how: 'failed', error: 'SQLiteError' }, linkKind: 'memory', code: null }, 1);
     expect(failed.t).toEqual({ event: 'session', role: 'i', end: 'failed', error: 'SQLiteError' });
   });
 
   it('a room says why it stopped, what it heard and what the radio can do', () => {
-    const tally = { heard: 2, echoed: 1, alone: 2, maybe: 1, taps: 0, maxUnmatched: 3, pipeFails: 1, strangers: 4, busy: 0, noAnswer: 0, sessions: 1, done: 1, levelMs: 9_000, code: 'PIPE_TIMEOUT' as const };
+    const tally = { heard: 2, echoed: 1, alone: 2, maybe: 1, taps: 0, maxUnmatched: 3, pipeFails: 1, strangers: 4, busy: 0, noAnswer: 0, sessions: 1, done: 1, greets: 0, levelMs: 9_000, maxMeetMs: null, code: 'PIPE_TIMEOUT' as const };
     const caps = { sdk: 33, advertise: false, directByName: true, band5: false, hotspot: true, joinHotspot: true, bluetoothOn: true, wifiOn: true, locationOn: true };
     const d = roomDiagOf(tally, 'idle', 60_000, caps);
     expect(d.t).toEqual({ event: 'room', stop: 'idle', code: 'PIPE_TIMEOUT', adv: 'no', direct: 'yes', hotspot: 'yes' });
-    expect(d.n).toEqual({ ms: 60_000, levelMs: 9_000, heard: 2, echoed: 1, alone: 2, maybe: 1, taps: 0, maxUnmatched: 3, pipeFails: 1, strangers: 4, busy: 0, noAnswer: 0, sessions: 1, done: 1 });
+    expect(d.n).toEqual({ ms: 60_000, levelMs: 9_000, heard: 2, echoed: 1, alone: 2, maybe: 1, taps: 0, maxUnmatched: 3, pipeFails: 1, strangers: 4, busy: 0, noAnswer: 0, sessions: 1, done: 1, greets: 0 });
     expect(clean(d)).toMatchObject(d);
+  });
+
+  // docs/decisions/2026-11-30-share-nearby-records-the-battery.md: what a run cost, summed over many runs to percent an hour.
+  it('a room says the battery at its start and end, and on battery at both the percent it used and the seconds it ran', () => {
+    const d: NearbyDiagInput = { t: { event: 'room', stop: 'asked', mode: 'open' }, n: { ms: 600_000, openMin: 10 } };
+    const onBattery = withBatteryOf(d, { level: 0.814, plugged: false }, { level: 0.79, plugged: false }, 600_000);
+    expect(onBattery).toEqual({ t: { event: 'room', stop: 'asked', mode: 'open', plugged: 'no' }, n: { ms: 600_000, openMin: 10, batteryStart: 81, batteryEnd: 79, batteryUsed: 2, batterySec: 600 } });
+    expect(clean(onBattery)).toMatchObject(onBattery);
+    // On power at either end: the levels and `plugged`, and nothing that would read as cost.
+    const charging = withBatteryOf(d, { level: 0.5, plugged: false }, { level: 0.6, plugged: true }, 600_000);
+    expect(charging).toEqual({ t: { ...d.t, plugged: 'yes' }, n: { ...d.n, batteryStart: 50, batteryEnd: 60 } });
+    // A level that rose on battery (a reading's rounding) uses none; a day is the most it says it ran.
+    expect(withBatteryOf(d, { level: 0.5, plugged: false }, { level: 0.51, plugged: false }, 2 * 86_400_000).n).toMatchObject({ batteryUsed: 0, batterySec: NEARBY_BATTERY_SEC_CAP });
+  });
+
+  it('a room whose battery cannot be read at either end says nothing of it', () => {
+    const d: NearbyDiagInput = { t: { event: 'room', stop: 'asked' }, n: { ms: 1 } };
+    expect(withBatteryOf(d, null, { level: 0.5, plugged: false }, 1)).toBe(d);
+    expect(withBatteryOf(d, { level: -1, plugged: false }, { level: 0.5, plugged: false }, 1)).toBe(d);
+    expect(withBatteryOf(d, { level: 0.5, plugged: false }, { level: Number.NaN, plugged: false }, 1)).toBe(d);
   });
 
   it('a room stopped by the run limit or at "Up to date" reads as one stopped by asking, and no record runs past ten minutes', () => {
     // Why: only a disguised phone has a run limit or stops when level, so either stop, or a run
     // ending at exactly ten minutes, would mark the person in records support and Claude read.
-    const tally = { heard: 1, echoed: 1, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 1, done: 1, levelMs: 700_000, code: null };
+    const tally = { heard: 1, echoed: 1, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 1, done: 1, greets: 0, levelMs: 700_000, maxMeetMs: null, code: null };
     const caps = { sdk: 33, advertise: true, directByName: true, band5: false, hotspot: true, joinHotspot: true, bluetoothOn: true, wifiOn: true, locationOn: true };
     const plain = roomDiagOf(tally, 'asked', 2 * NEARBY_ROOM_MS_CAP, caps);
     expect(roomDiagOf(tally, 'run', NEARBY_ROOM_MS_CAP + 1_999, caps)).toEqual(plain);
@@ -68,6 +103,168 @@ describe('nearby diagnostics: the fields', () => {
     // Stops a plain phone makes are kept as they are.
     expect(roomDiagOf(short, 'idle', 90_000, caps).t.stop).toBe('idle');
     expect(roomDiagOf(short, 'wait', 90_000, caps).t.stop).toBe('wait');
+  });
+
+  it('a room says which way it ran, and while LangQuest was open the minutes it ran and scanned, past the ten-minute cap', () => {
+    // Why: what the quiet mode costs and whether it meets anyone is read from these (docs/nearby-sync-plan.md 15.6).
+    const tally = { heard: 1, echoed: 1, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 1, done: 1, greets: 0, levelMs: 30_000, maxMeetMs: null, code: null };
+    const caps = { sdk: 33, advertise: true, directByName: true, band5: false, hotspot: true, joinHotspot: true, bluetoothOn: true, wifiOn: true, locationOn: true };
+    const quiet = (scanMs: number, pauseMs = 0, synced = emptySyncedTally()) => ({ mode: 'open' as const, scanMs, pauseMs, synced });
+    const open = roomDiagOf(tally, 'asked', 95 * 60_000, caps, quiet(12 * 60_000 + 20_000));
+    expect(open.t).toMatchObject({ event: 'room', stop: 'asked', mode: 'open' });
+    expect(open.n).toMatchObject({ ms: NEARBY_ROOM_MS_CAP, openMin: 95, scanMin: 12 });
+    expect(clean(open)).toMatchObject(open);
+    // Never more scanning than running, and never more than a day.
+    expect(roomDiagOf(tally, 'asked', 60_000, caps, quiet(5 * 60_000)).n).toMatchObject({ openMin: 1, scanMin: 1 });
+    expect(roomDiagOf(tally, 'asked', 3 * 86_400_000, caps, quiet(0)).n).toMatchObject({ openMin: 24 * 60, scanMin: 0 });
+    // Share nearby says its mode and nothing more; a room told no mode says none, as before.
+    const screen = roomDiagOf(tally, 'idle', 60_000, caps, { mode: 'screen' });
+    expect(screen.t.mode).toBe('screen');
+    expect(screen.n).not.toHaveProperty('openMin');
+    expect(roomDiagOf(tally, 'idle', 60_000, caps).t).not.toHaveProperty('mode');
+  });
+
+  // 2026-11-24 (decision 235 as amended): enough to tell how the quiet mode works for a team, and never who.
+  it('a session says its room\'s mode, and why this phone turned a phone away, in a word from a fixed list', () => {
+    const refused = (detail?: string) => sessionDiagOf({ ...report, ended: { how: 'said', reason: 'identity', ...(detail ? { detail } : {}) } }, 1, 'open');
+    expect(refused('certificate not recent').t).toMatchObject({ event: 'session', mode: 'open', end: 'said', bye: 'identity', refusal: 'window' });
+    expect([refused('key revoked'), refused('listed'), refused('wrong organization'), refused('no certificate for this organization'), refused('certificate expired'), refused('bad proof'), refused()]
+      .map((d) => d.t.refusal)).toEqual(['revoked', 'revoked', 'org', 'org', 'expired', 'other', 'other']);
+    expect(clean(refused('certificate not recent'))?.t).toMatchObject({ refusal: 'window', mode: 'open' });
+    // 2026-11-24: a newcomer whose join pass ran out has its own word, not "other", and the allowlist keeps it.
+    expect(refused('pass expired').t.refusal).toBe('pass-expired');
+    expect(clean(refused('pass expired'))?.t).toMatchObject({ refusal: 'pass-expired' });
+    // Being turned away, or another bye, says no reason: this phone does not know it.
+    expect(sessionDiagOf({ ...report, ended: { how: 'heard', reason: 'identity' } }, 1, 'screen').t).not.toHaveProperty('refusal');
+    expect(sessionDiagOf({ ...report, ended: { how: 'said', reason: 'not-member' } }, 1).t).not.toHaveProperty('refusal');
+    expect(sessionDiagOf(report, 1).t).not.toHaveProperty('mode');
+  });
+
+  it('a quiet room sums its finished sessions, its pause and its greetings, and its longest wait to meet, capped as other durations', () => {
+    const tally = { heard: 2, echoed: 2, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 3, done: 2, greets: 1, levelMs: 4_000, maxMeetMs: 45_000, code: null };
+    const synced = emptySyncedTally();
+    addSynced(synced, { ...report, linkKind: 'wifi-direct' }, 90_000);
+    addSynced(synced, { ...report, linkKind: 'bluetooth', fallbacks: 0 }, 30_000);
+    const d = roomDiagOf(tally, 'rest', 40 * 60_000, null, { mode: 'open', scanMs: 3 * 60_000, pauseMs: 9 * 60_000, synced });
+    expect(d.t).toEqual({ event: 'room', stop: 'rest', mode: 'open' });
+    expect(d.n).toMatchObject({
+      openMin: 40, scanMin: 3, pauseMin: 9, syncMin: 2, events: 80, sent: 24, files: 4, served: 2, fileFails: 2, fallbacks: 2, viaDirect: 1, greets: 1, maxMeetMs: 45_000
+    });
+    expect(clean(d)).toMatchObject({ t: d.t, n: d.n });
+    expect(roomDiagOf({ ...tally, maxMeetMs: 3_600_000 }, 'asked', 60_000, null).n?.maxMeetMs).toBe(NEARBY_ROOM_MS_CAP);
+    // Share nearby's room keeps its sessions apart, so it sums none.
+    expect(roomDiagOf(tally, 'idle', 60_000, null, { mode: 'screen' }).n).not.toHaveProperty('events');
+  });
+
+  // 2026-11-24: whether library documents and files move between teammates must be readable in the
+  // field, as counts: never which document or file, nor whose.
+  const LIBRARY_FIELDS = ['docsKept', 'docsRefused', 'docsMissing', 'docsCapped', 'libHeld', 'libTheirs', 'libGot', 'libServed'];
+
+  it('a session says the library documents it took and the library files it held, could use, got and served, and nothing of either when there was none', () => {
+    const d = sessionDiagOf({ ...report, topUp: { kept: 3, refused: 1, missing: 2, capped: true }, libraryFiles: { held: 5, theirs: 4, got: 3, served: 2, short: 0 } }, 1_000, 'screen');
+    expect(d.n).toMatchObject({ docsKept: 3, docsRefused: 1, docsMissing: 2, docsCapped: 1, libHeld: 5, libTheirs: 4, libGot: 3, libServed: 2 });
+    // The language's recordings are counted apart, as before.
+    expect(d.n).toMatchObject({ files: 2, served: 1, fileFails: 1 });
+    expect(clean(d)).toMatchObject({ t: d.t, n: d.n });
+    // Asked for no documents and exchanged no library files: no field at all, so "none asked" reads apart from "asked, got none".
+    const none = sessionDiagOf(report, 1_000).n!;
+    for (const k of LIBRARY_FIELDS) expect(none).not.toHaveProperty(k);
+    const empty = sessionDiagOf({ ...report, topUp: { kept: 0, refused: 0, missing: 4, capped: false }, libraryFiles: { held: 0, theirs: 0, got: 0, served: 0, short: 0 } }, 1).n;
+    expect(empty).toMatchObject({ docsKept: 0, docsRefused: 0, docsMissing: 4, docsCapped: 0, libHeld: 0, libTheirs: 0, libGot: 0, libServed: 0 });
+  });
+
+  it('a quiet room sums the library documents and the library files got and served of its finished sessions, never what a phone holds', () => {
+    const tally = { heard: 1, echoed: 1, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 3, done: 3, greets: 0, levelMs: null, maxMeetMs: null, code: null };
+    const synced = emptySyncedTally();
+    addSynced(synced, { ...report, topUp: { kept: 2, refused: 1, missing: 0, capped: true }, libraryFiles: { held: 4, theirs: 2, got: 2, served: 1, short: 0 } }, 1_000);
+    addSynced(synced, { ...report, topUp: { kept: 1, refused: 0, missing: 1, capped: false } }, 1_000);
+    addSynced(synced, { ...report, libraryFiles: { held: 4, theirs: 0, got: 0, served: 3, short: 0 } }, 1_000);
+    const d = roomDiagOf(tally, 'asked', 60_000, null, { mode: 'open', scanMs: 0, pauseMs: 0, synced });
+    expect(d.n).toMatchObject({ docsKept: 3, docsRefused: 1, docsMissing: 1, docsCapped: 1, libGot: 2, libServed: 4, files: 6, served: 3 });
+    expect(d.n).not.toHaveProperty('libHeld');
+    expect(d.n).not.toHaveProperty('libTheirs');
+    expect(clean(d)).toMatchObject({ t: d.t, n: d.n });
+    // A quiet room with nothing of the library says zeros, as it does for events; Share nearby's room sums none.
+    expect(roomDiagOf(tally, 'asked', 60_000, null, { mode: 'open', scanMs: 0, pauseMs: 0, synced: emptySyncedTally() }).n).toMatchObject({ docsKept: 0, libGot: 0 });
+    const screen = roomDiagOf(tally, 'idle', 60_000, null, { mode: 'screen' }).n!;
+    for (const k of LIBRARY_FIELDS) expect(screen).not.toHaveProperty(k);
+  });
+
+  // The review of 2026-11-24, item 14: a join on Let someone in wrote no record, and none said what came of a starting copy,
+  // so a newcomer who came away short showed in the field only as a complaint.
+  it('a join\'s session says it was a join, whether the grant went, whether the steps after the copy ran, and what of the copy moved', () => {
+    const newcomer = sessionDiagOf({
+      ...report, ended: { how: 'dropped' }, join: { pictures: [1, 2], granted: true, refused: null, exchange: false, exchangeSkip: null },
+      copy: { whole: false, filled: 7, docs: { kept: 3, missing: 2, refused: 1, capped: false } }, copyRefused: 'not-filled'
+    }, 2_000, 'join');
+    expect(newcomer.t).toMatchObject({ event: 'session', mode: 'join', role: 'i', end: 'dropped', copyNo: 'not-filled' });
+    expect(newcomer.n).toMatchObject({ granted: 1, exchanged: 0, copyWhole: 0, copyFilled: 7, copyDocsKept: 3, copyDocsMissing: 2, copyDocsRefused: 1 });
+    expect(newcomer.n).not.toHaveProperty('copyParts');
+    expect(clean(newcomer)).toMatchObject({ t: newcomer.t, n: newcomer.n });
+    const inviter = sessionDiagOf({
+      ...report, role: 'r', ended: { how: 'done' }, join: { pictures: [1, 2], granted: true, refused: null, exchange: true, exchangeSkip: null },
+      copyServed: { parts: 40, no: 1, stateRefused: null }
+    }, 9_000, 'join');
+    expect(inviter.t).toMatchObject({ mode: 'join', role: 'r', end: 'done' });
+    expect(inviter.t).not.toHaveProperty('copyNo');
+    expect(inviter.n).toMatchObject({ granted: 1, exchanged: 1, copyParts: 40, copyNos: 1 });
+    expect(inviter.n).not.toHaveProperty('copyWhole');
+    // A sender with no language to give says why; a refused join says no grant; nothing names who.
+    expect(sessionDiagOf({ ...report, copyServed: { parts: 1, no: 1, stateRefused: 'not-filled' } }, 1).t.copyNo).toBe('not-filled');
+    expect(sessionDiagOf({ ...report, join: { pictures: null, granted: false, refused: 'pass expired', exchange: false, exchangeSkip: null }, ended: { how: 'said', reason: 'identity', detail: 'pass expired' } }, 1, 'join'))
+      .toMatchObject({ t: { refusal: 'pass-expired', mode: 'join' }, n: { granted: 0 } });
+    // An ordinary session moved no copy and was no join: none of these fields.
+    for (const k of ['granted', 'exchanged', 'copyWhole', 'copyFilled', 'copyParts']) expect(sessionDiagOf(report, 1).n).not.toHaveProperty(k);
+    expect(JSON.stringify([newcomer, inviter])).not.toMatch(/KEY|sam|abcdef/);
+  });
+
+  // The review of 2026-11-24, item 14, again: `exchanged` 0 beside a whole copy had three causes, an older app, the newcomer's own
+  // language not opening, and the person leaving, and the record could not tell them apart.
+  it('a join whose newest work did not follow its copy says why, as one count the summaries total, and the schema keeps it', () => {
+    const skipped = (exchangeSkip: 'older' | 'no-pieces' | 'left' | null, exchange = false) => sessionDiagOf({
+      ...report, ended: { how: 'done' }, join: { pictures: [1, 2], granted: true, refused: null, exchange, exchangeSkip },
+      copy: { whole: true, filled: 3, docs: { kept: 0, missing: 0, refused: 0, capped: false } }
+    }, 1, 'join');
+    const SKIPS = ['exchangeOlder', 'exchangeNoPieces', 'exchangeLeft'];
+    const only = (d: ReturnType<typeof skipped>) => SKIPS.filter((k) => k in d.n!);
+    expect(skipped('older').n).toMatchObject({ exchanged: 0, exchangeOlder: 1 });
+    expect(skipped('no-pieces').n).toMatchObject({ exchanged: 0, exchangeNoPieces: 1 });
+    expect(skipped('left').n).toMatchObject({ exchanged: 0, exchangeLeft: 1 });
+    for (const why of ['older', 'no-pieces', 'left'] as const) {
+      expect(only(skipped(why))).toHaveLength(1);
+      expect(clean(skipped(why))!.n).toMatchObject(skipped(why).n!);
+    }
+    // Ran, or not known: none of the three.
+    expect(only(skipped(null, true))).toEqual([]);
+    expect(only(skipped(null))).toEqual([]);
+    for (const k of SKIPS) expect(NEARBY_DIAG_SCHEMA.nearby.n).toContain(k);
+  });
+
+  // The review of the fixes, 2026-11-24: a teammate whose checkpoint moved refused the copy as `moved`, which the list did not
+  // know, so the record said nothing of why; and a copy whole before its documents were cut, or documents this build cannot
+  // read, showed nowhere.
+  it('a copy refused because its teammate moved, cut during its documents, or with documents this build cannot read, says so', () => {
+    const moved = sessionDiagOf({
+      ...report, ended: { how: 'done' }, copy: null, copyRefused: 'moved'
+    }, 1, 'open');
+    expect(moved.t.copyNo).toBe('moved');
+    expect(clean(moved)!.t).toMatchObject({ copyNo: 'moved' });
+    const cut = sessionDiagOf({
+      ...report, ended: { how: 'dropped' }, join: { pictures: [1, 2], granted: true, refused: null, exchange: false, exchangeSkip: null },
+      copy: { whole: true, filled: 9, docs: { kept: 4, missing: 0, refused: 0, capped: false, unreadable: 2, cut: true } }
+    }, 1, 'join');
+    expect(cut.n).toMatchObject({ copyWhole: 1, copyDocsCut: 1, copyDocsUnreadable: 2, copyDocsKept: 4 });
+    expect(clean(cut)!.n).toMatchObject(cut.n!);
+    const whole = sessionDiagOf({ ...report, copy: { whole: true, filled: 9, docs: { kept: 4, missing: 0, refused: 0, capped: false } } }, 1);
+    expect(whole.n).toMatchObject({ copyDocsCut: 0, copyDocsUnreadable: 0 });
+    // A member's documents, and a quiet room's sum of them.
+    const topUp = sessionDiagOf({ ...report, topUp: { kept: 3, refused: 0, missing: 0, capped: false, unreadable: 1 } }, 1);
+    expect(topUp.n).toMatchObject({ docsUnreadable: 1 });
+    const synced = emptySyncedTally();
+    addSynced(synced, { ...report, topUp: { kept: 3, refused: 0, missing: 0, capped: false, unreadable: 1 } }, 1);
+    addSynced(synced, { ...report, topUp: { kept: 1, refused: 0, missing: 0, capped: false, unreadable: 2 } }, 1);
+    expect(synced.docsUnreadable).toBe(3);
+    for (const k of ['docsUnreadable', 'copyDocsUnreadable', 'copyDocsCut']) expect(NEARBY_DIAG_SCHEMA.nearby.n).toContain(k);
   });
 
   it('the allowlist drops a code it does not list and a reason it does not know', () => {
@@ -132,6 +329,91 @@ describe('nearby diagnostics: what a room records', () => {
     const text = JSON.stringify([a!.diag, b!.diag]);
     for (const who of people) for (const secret of [who.profileId, who.deviceId, who.key]) expect(text).not.toContain(secret);
     for (const r of [a!, b!]) expect(text).not.toContain(r.radio.salt!);
+  });
+
+  it('a room that can read the battery reads it as it starts and as it stops, and its record says what the run used', async () => {
+    const level = { now: 0.9 };
+    const read = vi.fn(async () => ({ level: level.now, plugged: false }));
+    const [a] = await rooms(1, [{ room: { battery: read } }]);
+    expect(read).toHaveBeenCalledTimes(1);
+    level.now = 0.87;
+    for (let i = 0; i < 5; i++) await turn(air, time, [a!]);
+    await a!.room.stop();
+    await time.runFor(0);
+    expect(read).toHaveBeenCalledTimes(2);
+    const record = roomRecord(a!.diag)!;
+    expect(record).toMatchObject({ t: { event: 'room', plugged: 'no' }, n: { batteryStart: 90, batteryEnd: 87, batteryUsed: 3 } });
+    // The seconds the room ran, to its last tick, as its `ms` says.
+    expect(record.n!.batterySec).toBe(Math.round(record.n!.ms! / 1000));
+    expect(record.n!.batterySec).toBeGreaterThan(0);
+  });
+
+  it('a battery that cannot be read, or a read that fails, leaves the room\'s record as it was', async () => {
+    const [a, b] = await rooms(2, [{ room: { battery: async () => null } }, { room: { battery: async () => { throw new Error('no module'); } } }]);
+    await a!.room.stop();
+    await b!.room.stop();
+    await time.runFor(0);
+    for (const r of [a!, b!]) {
+      expect(roomRecord(r.diag)?.t.plugged).toBeUndefined();
+      expect(roomRecord(r.diag)?.n?.batteryStart).toBeUndefined();
+    }
+  });
+
+  // 2026-11-24 (decision 235 as amended): a phone offline for weeks with the quiet mode writes one record a run,
+  // not one a session, so its queue keeps the start of the trip; a session that went wrong still has its own.
+  it('while LangQuest is open a finished session writes no record of its own: the room sums it, says its mode and the one who began it says how long it took to meet', async () => {
+    const OPEN = { taps: false, idleLimitMs: Number.POSITIVE_INFINITY, levelScan: { onMs: 6_000, everyMs: 60_000 }, mode: 'open' as const };
+    const [a, b] = await rooms(2, [{ room: OPEN }, { room: OPEN }]);
+    await unit(a!.phone, 'a1');
+    await unit(b!.phone, 'b1');
+    for (let i = 0; i < 12; i++) await turn(air, time, [a!, b!]);
+    await a!.room.stop('rest');
+    await b!.room.stop();
+    for (const r of [a!, b!]) {
+      expect(sessions(r.diag)).toEqual([]);
+      expect(roomRecord(r.diag)).toMatchObject({ t: { event: 'room', mode: 'open' }, n: { sessions: 1, done: 1, events: 1, sent: 1, viaDirect: 0, pauseMin: 0 } });
+      for (const d of r.diag) expect(clean(d)).toMatchObject(d);
+    }
+    expect(roomRecord(a!.diag)!.t.stop).toBe('rest');
+    expect(roomRecord(b!.diag)!.t.stop).toBe('asked');
+    const began = [a!, b!].filter((r) => roomRecord(r.diag)!.n!.maxMeetMs !== undefined);
+    expect(began.length).toBe(1);
+    expect(roomRecord(began[0]!.diag)!.n!.maxMeetMs).toBeGreaterThan(0);
+  });
+
+  // The review of 2026-11-24, item 14: summed in the room's record, what came of a copy was lost.
+  it('while LangQuest is open a finished session that moved a starting copy writes its own record, saying what of it moved', async () => {
+    const OPEN = { taps: false, idleLimitMs: Number.POSITIVE_INFINITY, levelScan: { onMs: 6_000, everyMs: 60_000 }, mode: 'open' as const };
+    const giver = await testPhone(server, make(), people[0]!, shelf);
+    await unit(giver, 'a1');
+    await giver.client.sync();
+    // A phone with nothing from the server, whose copy is to come from a teammate.
+    const taker = await testPhone(server, make(), people[1]!, shelf);
+    const target = {
+      languageId: LANG, org: null,
+      language: { holdsCopy: () => taker.client.holdsCopy(), adoptStartingCopy: (c: Parameters<typeof taker.client.adoptStartingCopy>[0]) => taker.client.adoptStartingCopy(c), keptOnDisk: false, state: () => taker.client.getState() as never }
+    };
+    const out: (TestRoom & { diag: NearbyDiagInput[] })[] = [];
+    for (const [p, session] of [[giver, { copy: { language: giver.client } }], [taker, { takeCopy: target }]] as const) {
+      const diag: NearbyDiagInput[] = [];
+      out.push({ ...roomFor(p, air, time, { room: { ...OPEN, diag: (x) => diag.push(x) }, session }), diag });
+    }
+    for (const r of out) await r.room.start(time.now());
+    for (let i = 0; i < 12; i++) await turn(air, time, out);
+    for (const r of out) await r.room.stop();
+    const [gave, took] = out as [typeof out[0], typeof out[0]];
+    expect(await taker.client.holdsCopy()).toBe(true);
+    expect(sessions(took.diag)).toEqual([expect.objectContaining({ t: expect.objectContaining({ end: 'done', mode: 'open' }), n: expect.objectContaining({ copyWhole: 1 }) })]);
+    expect(sessions(gave.diag)).toHaveLength(1);
+    expect(sessions(gave.diag)[0]!.n!['copyParts']).toBeGreaterThan(0);
+    for (const r of out) for (const d of r.diag) expect(clean(d)).toMatchObject(d);
+  });
+
+  it('on Share nearby a session still writes its own record, now saying its mode', async () => {
+    const [a, b] = await rooms(2, [{ room: { mode: 'screen' } }, { room: { mode: 'screen' } }]);
+    await unit(a!.phone, 'a1');
+    for (let i = 0; i < 10; i++) await turn(air, time, [a!, b!]);
+    for (const r of [a!, b!]) expect(sessions(r.diag).map((x) => x.t)).toEqual([expect.objectContaining({ end: 'done', mode: 'screen' })]);
   });
 
   it('heard but never echoed, as a replay leaves it: a tap offered, no session', async () => {

@@ -79,7 +79,7 @@ describe('meters and shares (plan 5c4)', () => {
     fc.assert(fc.property(fc.option(fc.nat(900)), fc.option(fc.nat(9000)), fc.array(table, { maxLength: 14 }), (longestQueryS, oldestXactS, tables) => {
       // Largest first, as the database answers (diag.ops_database_detail).
       const d = { bytes: 0, connections: 1, longestQueryS, oldestXactS, indexes: [],
-        tables: tables.sort((a, b) => b.bytes - a.bytes).map((t, i) => ({ ...t, name: `public.t${i}` })) } as DbDetail;
+        tables: tables.sort((a, b) => b.bytes - a.bytes).map((t, i) => ({ ...t, name: i === 1 ? 'public.snapshot_units_staged' : `public.t${i}` })) } as DbDetail;
       const alerts = dbDetailAlerts(d);
       const amber = rows('dbdetail', d).flatMap((r) => r.items).filter((x) => x.s === 'part').map((x) => x.name);
       expect(amber.length).toBe(alerts.length);
@@ -169,21 +169,6 @@ describe('meters and shares (plan 5c4)', () => {
     for (const c of QUEUE_CONTROLS) expect(queue.test(`<button ${c}="x">`) && queue.test(`<input type="checkbox" ${c}>`), c).toBe(true);
     for (const c of FOLDED_CONTROLS) expect(queue.test(`<button ${c}="x">`), c).toBe(false);
     expect(html).toContain('!QUEUE.test(html) ? numbers(id, html)');
-  });
-
-  it('says each line of a part in words at the part, so a status never waits behind the numbers', async () => {
-    const html = await page({ supabaseUrl: 'https://x.supabase.co', anonKey: 'k' }, 'n').text();
-    const src = /function partLines\(alerts\) \{[\s\S]*?\n\}\n/.exec(html)![0];
-    const esc = (t: string) => t.replace(/</g, '&lt;');
-    const partLines = new Function('LEVEL', 'esc', 'tidy', `${src}; return partLines;`)({ urgent: { title: 'Act now' }, problem: { title: 'Fix soon' }, watch: { title: 'Watch' } }, esc, (t: string) => t) as (a: unknown) => string;
-    expect(partLines([])).toBe('');
-    const said = partLines([{ level: 'watch', key: 'long-transaction', text: 'A database transaction <x> has been open for 75 minutes.' }, { level: 'problem', key: 'slow-rpc', text: 'Slow.', link: 'https://example.org/run' }, { level: 'odd', text: 'Odd.', link: 'javascript:alert(1)' }]);
-    expect(said).toContain('<span class="dot watch"></span><span><b>Watch</b> A database transaction &lt;x> has been open for 75 minutes.</span>');
-    expect(said).toContain('<b>Fix soon</b> Slow. <a href="https://example.org/run"');
-    expect(said).toContain('<span class="dot watch"></span><span><b>Watch</b> Odd.</span>');
-    // The part draws them above its picture and its numbers, and the Jobs part reads the job container's lines too.
-    expect(html).toContain("head + lines + counted(s.data)");
-    expect(html).toContain("(s.alerts || []).concat(results.container.alerts || [])");
   });
 
   it('puts the drawing on the page with no inline style', async () => {

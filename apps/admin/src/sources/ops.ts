@@ -218,6 +218,69 @@ export function safetyAlerts(s: Safety): Alert[] {
   return out;
 }
 
+// ---- nearby sync ------------------------------------------------------------------------------
+
+/**
+ * diag.ops_nearby() (20261124110000_ops_nearby.sql): the phones' nearby records that arrived in
+ * the last 7 days, across every organization, and the organizations with a nearby feature on.
+ * Counts and codes, organizations by name, never a language, a person or who met whom (decision
+ * 235, as amended 2026-11-24).
+ */
+/**
+ * What rooms cost the battery (2026-11-30, docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the percent
+ * used and the seconds run by rooms on battery at both ends, and how many rooms were on battery or on power at either.
+ * Absent from a database before the migration that sums them.
+ */
+export interface NearbyBattery {
+  batteryUsed: number; batterySec: number; onBattery: number; plugged: number;
+}
+
+export interface Nearby {
+  installs: number;
+  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number } & Partial<NearbyBattery>;
+  open: {
+    runs: number; installs: number; met: number; sessions: number; done: number; openMin: number; pauseMin: number; scanMin: number; syncMin: number;
+    events: number; files: number; viaDirect: number;
+  } & Partial<NearbyBattery>;
+  /** Sessions that did not finish, by `end` or `end:bye`. */
+  unfinished: Record<string, number>;
+  /** Why this phone turned a phone away: window, revoked, org, expired, pass-expired, other. */
+  refusals: Record<string, number>;
+  links: Record<string, number>;
+  /** Teammates' work a phone carried to the server. */
+  deliver: { times: number; installs: number; sent: number; taken: number; refused: number; farAhead: number; keyRefused: number };
+  /** The last day: installs whose Find failed for a fault (diag.ops_nearby_fault_codes), installs by every Find code, and carried work refused as stamped ahead. */
+  day: { findFaultInstalls: number; findCodes: Record<string, number>; farAhead: number; farAheadInstalls: number };
+  revoked: { orgId: string; name: string | null; refusals: number; installs: number; lastAt: string }[];
+  orgs: { orgId: string; name: string | null; nearby: boolean; join: boolean; open: boolean; installs: number; rooms: number; runs: number; met: number; revoked: number; lastAt: string | null }[];
+}
+
+/** Installs whose Find failed for a fault in one day before it is a line: one phone is a field report (npm run diag), several a release. */
+export const NEARBY_FIND_FAILING_INSTALLS = 3;
+
+/**
+ * Nearby sync's lines (docs/ops-dashboard-plan.md 5.4): only what a person acts on, never a radio
+ * link that dropped (decision 235). Find failing on several phones at once, as a release might
+ * break it; work a phone carried for a teammate refused as stamped ahead, which waits until its
+ * author's own phone reaches the server; and a phone whose key was revoked trying to share with a
+ * team, which is for a person to raise with the organization.
+ */
+export function nearbyAlerts(d: Nearby): Alert[] {
+  const out: Alert[] = [];
+  const day = d.day;
+  if (num(day.findFaultInstalls) >= NEARBY_FIND_FAILING_INSTALLS) {
+    const codes = Object.entries(day.findCodes ?? {}).sort((a, b) => num(b[1]) - num(a[1])).map(([code, n]) => `${code} on ${plural(num(n), 'install')}`).join(', ');
+    out.push({ level: 'problem', key: 'nearby-find-failing', text: `Share nearby could not start finding phones on ${plural(num(day.findFaultInstalls), 'install')} in the last day (${codes}). A release or a phone maker's change may have broken Find: the codes say where, and npm run diag -- nearby names the organizations.` });
+  }
+  if (num(day.farAhead) > 0) {
+    out.push({ level: 'watch', key: 'nearby-carried-ahead', text: `${plural(num(day.farAhead), 'event')} a phone carried to the server for a teammate ${num(day.farAhead) === 1 ? 'was' : 'were'} refused in the last day as stamped too far ahead, from ${plural(num(day.farAheadInstalls), 'install')}. The author's clock is wrong: that work waits until the author's own phone reaches the server.` });
+  }
+  for (const r of d.revoked ?? []) {
+    out.push({ level: 'watch', key: 'nearby-revoked-near', subject: r.orgId, text: `A phone whose key was revoked tried to share with ${r.name ?? r.orgId}'s phones ${plural(num(r.refusals), 'time')} this week, and was turned away. Ask the organization whether that phone is lost or its member was removed, and whether the team knows.` });
+  }
+  return out;
+}
+
 // ---- people and organizations -----------------------------------------------------------------
 
 export interface People {
@@ -280,7 +343,7 @@ export interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 export const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'webhook', 'ops', 'other'] as const;
+export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'ops', 'other'] as const;
 
 export interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -331,6 +394,18 @@ export const LONG_QUERY_S = 300;
 /** A table with this share of dead rows, of at least this many rows, is a line. */
 export const DEAD_ROWS_SHARE = 0.3;
 export const DEAD_ROWS_MIN = 10_000;
+/**
+ * Tables that a job fills and then empties all at once. The snapshot job stages a cut's rows in
+ * public.snapshot_units_staged and deletes them all when the cut ends (put_snapshot), so from that
+ * moment until the next autovacuum round, about a minute later, every row is dead. That is normal,
+ * not "autovacuum is behind": production showed a vacuum about a minute after each cut (LAN-313).
+ * The dead-rows line leaves these tables out; a queue that vacuum stopped cleaning still shows as
+ * a table that grows, among the largest tables.
+ */
+export const QUEUE_TABLES: readonly string[] = ['public.snapshot_units_staged'];
+/** Whether a table's dead rows are a line (the Database pictures draw the same rule, pageMeters.ts). */
+export const deadRowsLine = (t: DbDetail['tables'][number]): boolean =>
+  num(t.deadRatio) >= DEAD_ROWS_SHARE && t.rows >= DEAD_ROWS_MIN && !QUEUE_TABLES.includes(t.name);
 
 export function dbDetailAlerts(d: DbDetail): Alert[] {
   const out: Alert[] = [];
@@ -342,7 +417,7 @@ export function dbDetailAlerts(d: DbDetail): Alert[] {
     const q = d.longestQuery;
     out.push({ level: 'watch', key: 'long-query', text: `A query${q ? ` by ${whose(q)}` : ''} has been running for ${Math.round(num(d.longestQueryS) / 60)} minutes${q?.waitingOn === 'Lock' ? ', blocked by a lock' : ''}.` });
   }
-  for (const t of d.tables) if (num(t.deadRatio) >= DEAD_ROWS_SHARE && t.rows >= DEAD_ROWS_MIN) out.push({ level: 'watch', key: 'dead-rows', subject: t.name, text: `${t.name} is ${Math.round(num(t.deadRatio) * 100)}% dead rows: autovacuum is behind.` });
+  for (const t of d.tables) if (deadRowsLine(t)) out.push({ level: 'watch', key: 'dead-rows', subject: t.name, text: `${t.name} is ${Math.round(num(t.deadRatio) * 100)}% dead rows: autovacuum is behind.` });
   return out;
 }
 
@@ -567,6 +642,32 @@ export interface UserIssueNote {
  * gate decided and why, the team's reasoning in its own words, and which problems sent from help mode among
  * the issue's kinds came with a screenshot or a picture (the page asks for each file by its id).
  */
+/**
+ * diag.ops_user_issue_plans(): what Claude does next on an issue whose cause it did not prove yet, and when the
+ * watch hands it back (docs/agent-team.md "When the cause is not proven yet"). Absent before migration
+ * 20261121235200_user_issue_plans.sql.
+ */
+/** One issue in the order the fix team takes them (server/userIssues.ts OrderedIssue). */
+export interface UserIssueOrdered { issue: string; from: 'plan' | 'research' | 'untried' | 'again'; /** A person sent it from help mode: it goes first (migration 20261124061500_user_reports.sql). */ sent?: boolean; priority: number; people: number; kinds: number; places: number; times: number; firstAt: string | null }
+
+export interface UserIssuePlan { next: string; steps: string | null; nextAt: string; tries: number; at: string }
+
+/**
+ * Each issue's fix record only when it is about the issue as it is now: a record written before the issue last
+ * opened again in Linear (its newest step `reopened`) is about the problem before it came back, so the card does
+ * not show it as what Claude says now; the card's Steps keep it
+ * (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
+ */
+export function currentFixes(fixes: Record<string, UserIssueFix>, steps: Record<string, IssueStep[]>): Record<string, UserIssueFix> {
+  const reopenedAt = (issue: string) => Math.max(-Infinity, ...(steps[issue] ?? []).filter((s) => s.kind === 'reopened').map((s) => Date.parse(s.at)).filter(Number.isFinite));
+  return Object.fromEntries(Object.entries(fixes).filter(([issue, f]) => !(Date.parse(f.at) < reopenedAt(issue))));
+}
+
+/** Each fix record with its issue's plan, when the record waits because the cause is not proven yet, or for the plan's timing. */
+export function withPlans(fixes: Record<string, UserIssueFix>, plans: Record<string, UserIssuePlan>): Record<string, UserIssueFix> {
+  return Object.fromEntries(Object.entries(fixes).map(([issue, f]) => [issue, plans[issue] ? { ...f, plan: plans[issue] } : f]));
+}
+
 export interface UserIssueFix {
   decision: 'merge' | 'waits' | 'none'; reason: string | null; why: string | null; pr: number | null;
   verdict: string | null; model: string | null; effort: string | null;
@@ -577,17 +678,82 @@ export interface UserIssueFix {
   before?: boolean;
   /** It also holds the picture of the same screen with the fix (a display fix's proof). */
   beforeAfter?: boolean;
+  /** What Claude does next to prove the cause, and when (withPlans). */
+  plan?: UserIssuePlan;
 }
 
 /** One step of an issue's diagram (server/userIssues.ts DiagramStep): where, what happens, and whether it goes wrong. */
 export interface DiagramStep { where: string | null; text: string; wrong: boolean }
 
-/** One thing the agent team's research found (docs/agent-team.md "The research team", server/userIssues.ts ResearchItem). */
+/**
+ * One thing the research team found (docs/research-team.md, server/userIssues.ts ResearchItem): the same
+ * mistake as a fixed issue in another place (`like`), or what a scout of the day found looking ahead (`beat`,
+ * `kind`, `severity` and the rest; absent before migration 20261121030000_research_team_reports.sql).
+ */
 export interface ResearchItem {
   tag: string; title: string; like: string | null; found: string; why: string; places: string[]; steps?: DiagramStep[] | null;
   decision: 'recommend' | 'watch' | 'reject'; action: 'fix' | 'ask' | 'none';
   issue: string | null; issueUrl: string | null; handedAt: string | null; firstAt: string; at: string; runUrl: string | null;
+  beat?: string | null; kind?: string | null; severity?: 'critical' | 'high' | 'medium' | 'low' | 'info' | null; links?: string[];
+  package?: string | null; from?: string | null; to?: string | null; deadline?: string | null;
+  /** A choice the team asks of a developer: why, and 2 to 4 choices, the team's pick first. */
+  ask?: { why: string; choices: { label: string; then: string | null }[] } | null;
 }
+
+/** One scout's line in a day's report: what it looked at and what came of it. */
+export interface ResearchBeatLine { id: string; title: string; model: string; checked: string; result: 'clear' | 'found' | 'failed' | 'skipped'; note: string | null }
+
+/** The research team's report of one run (ops.research_reports). */
+export interface ResearchReport {
+  day: string; at: string; runUrl: string; headline: string; summary: string[]; beats: ResearchBeatLine[]; lead: 'ok' | 'failed';
+  minutes: number | null; turns: number | null;
+  counts: { found: number; recommended: number; rejected: number; watching: number; toFix: number; toAsk: number };
+  facts: { packages: number; advisories: number; outdated: number; actions: number } | null;
+}
+
+/** diag.ops_research(), with each item's fix record and instructions: the Research page. */
+export interface Research {
+  items: ResearchItem[]; lastAt: string | null;
+  /** The reports of the last 14 days, the newest first. Absent before migration 20261121030000_research_team_reports.sql. */
+  reports?: ResearchReport[];
+  notes?: Record<string, UserIssueNote[]>;
+  fixes?: Record<string, UserIssueFix>;
+}
+
+/** A recommended item with nobody's answer yet: a choice the team asked, or a fix that waits for a developer. */
+export function researchWaiting(r: Research): ResearchItem[] {
+  return r.items.filter((i) => {
+    if (i.decision !== 'recommend' || !i.issue) return false;
+    const fix = r.fixes?.[i.issue];
+    const told = (r.notes?.[i.issue] ?? []).some((n) => n.state === 'waiting' || n.state === 'working');
+    return !told && !(fix && fix.decision === 'merge') && (i.action === 'ask' || !!fix?.pr);
+  });
+}
+
+export function researchAlerts(r: Research): Alert[] {
+  const out: Alert[] = [];
+  const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && !(i.issue && r.fixes?.[i.issue]?.decision === 'merge'));
+  if (holes.length) out.push({ level: 'problem', key: 'research-security-hole', text: `${plural(holes.length, 'serious security hole')} in the packages ${holes.length === 1 ? 'waits' : 'wait'} for a fix (Research).` });
+  const waiting = researchWaiting(r).length;
+  if (waiting) out.push({ level: 'watch', key: 'research-waits', text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
+  const newest = r.reports?.[0];
+  // The run is each day at 13:23 UTC: two days with no new report means it stopped. Before its first report there
+  // is nothing to say (a failed run is the workflow's own line).
+  if (newest && Date.now() - Date.parse(newest.at) > 50 * 3_600_000) out.push({ level: 'watch', key: 'research-stopped', text: 'The research team wrote no report in 2 days (Research).' });
+  return out;
+}
+
+/**
+ * One entry of a card's record (diag.ops_card_record, docs/decisions/2026-11-21-every-dashboard-tap-shows-its-state.md):
+ * when, who (an admin's display name, or Claude), what (the tap's action, or suggested, fix, answered), its result and
+ * detail, the card it belongs to (a Linear id, or '<tutorial>/<language>'), the words it was about and a pull request.
+ */
+export interface CardRecord {
+  at: string; who: string; what: string; result: 'ok' | 'refused' | 'error'; detail: string | null; key: string; words: string | null; pr: number | null;
+}
+
+/** One step on a user issue (ops.user_issue_steps): its kind, the record's facts and Claude's words in detail, a pull request and the run. */
+export interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
 
 /** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
 export interface UserIssues {
@@ -596,13 +762,27 @@ export interface UserIssues {
   notes?: Record<string, UserIssueNote[]>;
   /** diag.ops_user_issue_fixes(): each issue's fix record. Absent before migration 20261119234117_user_issue_fix_record.sql. */
   fixes?: Record<string, UserIssueFix>;
-  /** diag.ops_research(): what the research team found, the newest first. Absent before migration 20261119234319_agent_research.sql. */
-  research?: { items: ResearchItem[]; lastAt: string | null };
   /** diag.ops_user_issue_diagrams(): each issue's diagram. Absent before migration 20261119234541_user_issue_diagrams.sql. */
   diagrams?: Record<string, DiagramStep[]>;
   /** Absent before migration 20261117213500_ops_lines_linear.sql. */
   lines?: UserIssueLine[];
+  /** diag.ops_user_issue_tries(): when a run last handed each issue to the fix jobs. Absent before migration 20261121221500_user_issue_tries.sql. */
+  tries?: Record<string, string>;
+  /**
+   * diag.ops_user_issue_order(): every issue that waits for the fix team, the most important first, with the facts
+   * the order used (docs/agent-team.md "Which issue Claude takes first"). Absent before migration 20261122044500_user_issue_order.sql.
+   */
+  order?: UserIssueOrdered[];
+  /**
+   * diag.ops_user_issue_steps(): each issue's last 25 steps, the newest first: what the watch and Claude's agent team did, with
+   * the run (docs/decisions/2026-11-24-each-issue-card-shows-its-steps.md). Absent before migration 20261124193000_user_issue_steps.sql.
+   */
+  steps?: Record<string, IssueStep[]>;
+  /** diag.ops_card_record('issue'): who did what on each issue's card, and Claude's answers; newest first. Absent before migration 20261121213000_ops_card_record.sql. */
+  records?: CardRecord[];
   open: number; closed: number; fixed: number; noiseWeek: number;
+  /** Kinds the newest watch left past its 20 a run, for later runs. Absent before migration 20261121031500_user_issue_watch_gaps.sql. */
+  waiting?: number;
   last: { at: string; outcome: string; n: Record<string, number> | null } | null;
 }
 
@@ -613,24 +793,47 @@ export function userIssuesOf(row: UserIssues): UserIssues {
 export function userIssueAlerts(u: UserIssues): Alert[] {
   const out: Alert[] = [];
   if (u.open) out.push({ level: 'watch', key: 'user-issues-open', text: `${plural(u.open, 'user issue')} open in Linear (User issues).` });
+  if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
   if (u.last && u.last.outcome !== 'ok') out.push({ level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' });
   return out;
 }
 
+/**
+ * One report a person sent from help mode in the app (diag.ops_user_reports, docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md):
+ * a problem or an idea, what it says and from which screen, what the watch decided about it, and the state of its Linear issue.
+ * Never a name, an address, an install or an account.
+ */
+export interface UserReport {
+  id: string; at: string; kind: 'bug' | 'idea'; says: string; screen: string | null; os: string | null;
+  screenshot: boolean; picture: boolean; voiceMs: number | null;
+  /** What the watch decided: filed (a new issue), known (added to an issue), fixed (already fixed), noise; null before it looked. */
+  verdict: 'filed' | 'known' | 'fixed' | 'noise' | null; note: string | null; lookedAt: string | null;
+  issue: string | null; issueUrl: string | null; title: string | null; state: string | null;
+  closedAt: string | null; fixedBy: number | null; fixedAt: string | null;
+  problem: string | null; known: string | null; solution: string | null;
+  /** Linear's priority as the watch last read it: 0 none, 1 Urgent, 2 High, 3 Medium, 4 Low. */
+  priority: number | null;
+}
+/** diag.ops_user_reports(): the reports of the last 90 days, the newest first, and how many came from test accounts. */
+export interface UserReports { reports: UserReport[]; test: number }
+
 const USER_ISSUES_MIGRATION = 'Needs migration 20261103204500_user_issues_fixed.sql on this database.';
+const USER_REPORTS_MIGRATION = 'Needs migration 20261124061500_user_reports.sql on this database.';
+const RESEARCH_MIGRATION = 'Needs migration 20261119234319_agent_research.sql on this database.';
+const NEARBY_MIGRATION = 'Needs migration 20261124110000_ops_nearby.sql on this database.';
 
 // ---- one load ---------------------------------------------------------------------------------
 
 export interface OpsSections {
   fleet: Section; safety: Section; people: Section; cron: Section; dbdetail: Section;
   push: Section; worker: Section; integrations: Section; support: Section; security: Section; tutorials: Section; videofeedback: Section;
-  userissues: Section;
+  userissues: Section; userreports: Section; research: Section; nearby: Section;
 }
 
-/** Every section above on one connection; each statement fails alone, and a missing function turns off only its section. */
+/** Every section above in one answer (db.ts withDiag); each statement fails alone, and a missing function turns off only its section. */
 export async function opsSections(query: Query): Promise<OpsSections> {
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -659,8 +862,15 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<QuietAccounts>(query, `select diag.ops_quiet_accounts() as v`),
     part<Record<string, UserIssueNote[]>>(query, `select diag.ops_user_issue_notes() as v`),
     part<Record<string, UserIssueFix>>(query, `select diag.ops_user_issue_fixes() as v`),
-    part<NonNullable<UserIssues['research']>>(query, `select diag.ops_research() as v`),
-    part<Record<string, DiagramStep[]>>(query, `select diag.ops_user_issue_diagrams() as v`)
+    part<Research>(query, `select diag.ops_research() as v`),
+    part<Record<string, DiagramStep[]>>(query, `select diag.ops_user_issue_diagrams() as v`),
+    part<CardRecord[]>(query, `select diag.ops_card_record('issue') as v`),
+    part<Record<string, string>>(query, `select diag.ops_user_issue_tries() as v`),
+    part<Record<string, UserIssuePlan>>(query, `select diag.ops_user_issue_plans() as v`),
+    part<UserIssueOrdered[]>(query, `select diag.ops_user_issue_order() as v`),
+    part<UserReports>(query, `select diag.ops_user_reports() as v`),
+    part<Nearby>(query, `select diag.ops_nearby() as v`),
+    part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`)
   ]);
 
   const routes = workerTotals.ok ? routeRows(workerTotals.value) : [];
@@ -686,6 +896,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
       return ok({ ...p, orgs: { ...p.orgs, top: val(orgs).orgs }, eventsByDay: eventsByDay.ok ? eventsByDay.value : [] }, peopleAlerts(p));
     }),
     cron: build([cron], MIGRATION, () => ok(val(cron), cronAlerts(val(cron)))),
+    nearby: build([nearby], NEARBY_MIGRATION, () => ok(val(nearby), nearbyAlerts(val(nearby)))),
     dbdetail: build([dbdetail], MIGRATION, () => ok(val(dbdetail), dbDetailAlerts(val(dbdetail)))),
     push: build([push], MIGRATION, () => {
       const p: Push = { ...val(push), runs: pushRuns.ok ? pushRuns.value : {} };
@@ -728,8 +939,17 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     userissues: build([userissues], USER_ISSUES_MIGRATION, () => {
       // Before its migration the cards show without the box, and without the agent team's record.
-      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: userfixes.value } : {}), ...(research.ok ? { research: research.value } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}) };
+      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: currentFixes(withPlans(userfixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}) };
       return ok(u, userIssueAlerts(u));
+    }),
+    // No line of its own: each open report is a user issue already, and the User issues part has the lines (alertKinds.ts).
+    userreports: build([userreports], USER_REPORTS_MIGRATION, () => {
+      const u = val(userreports);
+      return ok({ reports: Array.isArray(u.reports) ? u.reports : [], test: num(u.test) }, []);
+    }),
+    research: build([research], RESEARCH_MIGRATION, () => {
+      const r: Research = { ...val(research), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: userfixes.value } : {}) };
+      return ok(r, researchAlerts(r));
     })
   };
 }

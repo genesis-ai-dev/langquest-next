@@ -33,6 +33,11 @@ queue section lists the latest. A job already running is left alone.
 Suspending or deleting an account, moderation and Global Viewer grants stay
 in the command-line scripts, run on a call.
 
+The same Worker answers one path that is not the page: `/ops/api/read`, the
+read gate, where Claude's cloud threads and the agent teams run read-only
+SQL with a token of their own, not a person's sign-in
+(`docs/production-reads.md`).
+
 ## Who can open it
 
 Global Viewers (decision 158, `docs/global-viewers.md`), on a session
@@ -95,14 +100,14 @@ known start (the billing month, the last reset of Postgres' counters, the
 first nightly size), `oldest 2 days ago` for a queue, `now` for a state,
 `all time` for a total. A count whose start is not known says so.
 
-The page has fourteen sections, each about one subject (`apps/admin/src/pageOps.ts`
-`GROUPS`): Look up, User issues, Sync and data safety, Phones and browsers, Releases,
-Server jobs, Database, Workers and traffic, Storage and capacity, People and
-organizations, Support, Access and integrations, App stores, and Tutorial
+The page has these sections, each about one subject (`apps/admin/src/pageOps.ts`
+`GROUPS`): Look up, User reports, User issues, Research, Work safety, Phones and browsers, Releases,
+Server jobs, Database, Web traffic, Storage and cost, People and
+organizations, Support, Keys and access, App stores, Nightly tests and Tutorial
 videos. A section
 gathers the parts below (one source's answer each) under sub-headings, and
 each figure is shown in one place only: the database's size with Capacity,
-deploy times in Releases' timeline, the live commit in Code and deploys,
+deploy times in Releases' timeline, the live commit in The web app and automatic jobs,
 whether a job runs now in the Jobs table, what was made this week in
 Integrations. A section's status is its parts' together, and a part that is
 not connected says so under its own sub-heading. A test holds every source
@@ -116,25 +121,27 @@ the page loads to exactly one section.
 | v2 import | `diag.v2_import_status()` | `DIAG_DATABASE_URL` |
 | Feedback | its open count from `diag.ops_feedback_open()` (migration `20261026120000_ops_feedback_and_since.sql`; `diag_reader` cannot read the table); `diag.feedback()`, `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()`, once the feedback store's migration is on the database; until then the section says so. Screenshots, chosen pictures and voice notes load when asked for, and only as JPEG, WAV or m4a | `DIAG_DATABASE_URL` |
 | Look up | an error code (`diag.error`), an email (`diag.lookup_email`: the profile id and its installs, never the address back), a profile id (`diag.person`), an install's last three days (`diag.timeline`), or an organization or language by name (`diag.find`) | `DIAG_DATABASE_URL` |
-| Sync and data safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql` |
+| Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby on (covering sharing while open since 2026-11-29) and whether joining offline is on too (its own grant again since 2026-11-30), and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
 | Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`) | `DIAG_DATABASE_URL` |
 | Release health | merges on `main`, Worker deploys and EAS updates over 14 days against errors phones reported; the commit each host serves; hosted migrations against `main` (`diag.migrations_applied` and the files on GitHub) | `DIAG_DATABASE_URL`; the Cloudflare, Expo and GitHub tokens add to the timeline |
+| The line of merges | at the top of the Releases page, read only when that page opens (`/ops/api/timeline`): every pull request merged into `main` in the last 30 days, the commit of each production EAS update and store build, when production phones first ran each bundle and the failures each hour (`diag.ops_release_line`, migration `20261126233000_ops_release_line.sql`), the commit the web app serves, and each Linear issue's title and report time (the app Worker's `issue-info`). No line of its own. See "The line of merges" below | `ADMIN_GITHUB_TOKEN`; `ADMIN_EXPO_TOKEN`, `DIAG_DATABASE_URL` and the app Worker's `LINEAR_API_KEY` add to it |
 | Job container | each server job's object, asked through the app Worker's read-only `JobStatus` entrypoint (`APP_JOBS` binding): running or not, since when, its limit | the binding |
 | Scheduled database jobs, Database detail, Push and Inbox, Integrations, Support queue, Security and limits | `diag.ops_cron`, `ops_database`, `ops_push`, `ops_integrations`, `ops_support`, `ops_limits`, and job runs (`push_delivery`, `webhook_dispatch`, `account_delete`, `worker_requests` for the rate limits' refusals). The longest query and oldest transaction name their role, client and wait (never the query's text) and leave out background work that always runs: every backend that is not a client's (autovacuum, WAL senders, pg_cron's and pg_net's workers) and Realtime's sessions, listed apart (migration `20261026160000_ops_database_who.sql`). To see its text, "Which query is it" below | `DIAG_DATABASE_URL`, the migration |
 | App Worker | requests by route, server errors, rate-limit refusals and time taken, from the request tally | `DIAG_DATABASE_URL` |
-| User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's three lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
+| User reports | `diag.ops_user_reports` (migration `20261124061500_user_reports.sql`): each report a person sent from help mode in the last 90 days, a problem or an idea, with its words, screen, whether it has a screenshot, picture or voice note, what the watch for user issues decided about it and its Linear issue's state, words and priority; reports from `ops.watch_ignored` accounts only counted. No line of its own: each open problem is a user issue already. The menu line counts the open problems and says Fix soon while one is open | `DIAG_DATABASE_URL`, the migration |
+| User issues | `diag.ops_user_issues`: each Linear issue the watch for user issues filed or commented on and each kind it found already fixed, the last 90 days, open ones first, with its state in Linear, the pull request that fixed it and when, and the last look; each issue's lines in words (`context`, `problem`, `solution`, migration `20261118070000_user_issue_words.sql`; `known`, migration `20261121231500_user_issue_known.sql`); each issue's instructions from an admin with Claude's answers (`diag.ops_user_issue_notes`, migration `20261118073000_user_issue_notes.sql`; before it, the cards have no box); and each dashboard line's decision (`lines`, migration `20261117213500_ops_lines_linear.sql`) (`docs/diagnostics.md`, migration `20261103204500_user_issues_fixed.sql`). Issues open in Linear are a watch; a look that failed is a problem | `DIAG_DATABASE_URL`, the migration |
 | Tutorial videos | `diag.ops_tutorials`: each app language's YouTube channel and when it was connected, each video's newest version not on YouTube (ready, or chosen and waiting, with the last failure's code), and the count up in each language; never a token (migration `20261028090000_tutorial_videos.sql`). `diag.ops_tutorial_feedback`: Claude's suggestions with what each answers, what came in that it has not looked at or suggested nothing for, and its last look (migration `20261029120000_tutorial_feedback.sql`) | `DIAG_DATABASE_URL`, the migrations; Connect and Publish need `YOUTUBE_CLIENT_ID` and `YOUTUBE_CLIENT_SECRET` on the app's Worker; filing an accepted code change in Linear at once needs `LINEAR_API_KEY` there |
 | People and organizations | `diag.ops_people` and `ops_orgs`, counted, never named; an organization opens its own page at `/ops-dashboard/org/<id>` (`diag.ops_org` and its installs' sync errors) | `DIAG_DATABASE_URL`, the migration |
 | Storage and backups | Supabase's backups and point-in-time recovery, R2's size (`r2StorageAdaptiveGroups`), files lost on phones, the nightly R2 check | `DIAG_DATABASE_URL`; `ADMIN_SUPABASE_TOKEN` with read access to database backups; `ADMIN_CLOUDFLARE_TOKEN` |
 | Expiry dates | each provider token's end date where its provider reports one (Cloudflare, GitHub), Apple's certificates and provisioning profiles, and the dates in `apps/admin/expiry.json` | the tokens; the file needs nothing |
 | Capacity and cost | the database's size and growth (the fold canary records sizes nightly) against its disk (the size Supabase says, or `SUPABASE_DB_LIMIT_GB` when the token may not read it), R2's growth, and this month's Workers, Durable Object and R2 usage against the plan's allowance (`apps/admin/src/sources/storage.ts` `ALLOWANCE`) | `DIAG_DATABASE_URL`; `ADMIN_CLOUDFLARE_TOKEN` |
-| Filming (Tutorial videos) | GitHub: the run of `.github/workflows/tutorials.yml` on `main` filming now (a run held behind it is counted, not shown), or the latest, and each job of it: Grace's pieces, then each app language waiting its turn (five film at once), filming with the step it is on, done or failed, when it started, how long it took, and its log. No alerts: a failed run is said under Code and deploys | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
-| Code and deploys | `main` on GitHub, the latest run of each workflow on `main`, and the commit `app.langquest.org/version.json` says it serves. A web app still behind `main` 45 minutes after a merge that changed a file it is built from (its watch paths, `docs/cloudflare.md`) is a problem: the deploy failed (as every Workers Build did from 2026-10-16 to 10-19). A failed run of this repository's own (a push, a schedule or a run by hand) that says what only a person can fix, in an annotation titled "Needs you: …" (Gemini's credit or key for the tutorial videos, `e2e/tutorials/needs-you.mjs`; the Claude token of `tutorial-review.yml` and `user-issues.yml`), is a problem with an Open link to the page that fixes it; the next run that works takes it away. A pull request's runs are never read for it. Each of the repository's active workflows is read on its own (`ownWorkflows`), so one that runs every few minutes cannot push the others out; a failed scheduled run of a nightly test workflow raises nothing here when every job that failed in it is one Nightly tests says (`saidByNightly`) | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit (about ten calls a refresh) |
+| Filming (Tutorial videos) | GitHub: the run of `.github/workflows/tutorials.yml` on `main` filming now (a run held behind it is counted, not shown), or the latest, and each job of it: Grace's pieces, then each app language waiting its turn (five film at once), filming with the step it is on, done or failed, when it started, how long it took, and its log. No alerts: a failed run is said under The web app and automatic jobs | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
+| The web app and automatic jobs (was Code and deploys) | `main` on GitHub, the latest run of each workflow on `main`, and the commit `app.langquest.org/version.json` says it serves. The picture (`pageCode.ts`) names both commits by their pull request titles with one sentence on whether the web app is up to date, and lists each workflow by a plain name with what it does (`JOB_SAID`; a new workflow keeps its GitHub name until it gets one there), worst first; it says that phone updates and store builds are in Where each build and update is. A web app still behind `main` 45 minutes after a merge that changed a file it is built from (its watch paths, `docs/cloudflare.md`) is a problem: the deploy failed (as every Workers Build did from 2026-10-16 to 10-19). A failed run of this repository's own (a push, a schedule or a run by hand) that says what only a person can fix, in an annotation titled "Needs you: …" (Gemini's credit or key for the tutorial videos, `e2e/tutorials/needs-you.mjs`; the Claude token of `tutorial-review.yml` and `user-issues.yml`), is a problem with an Open link to the page that fixes it; the next run that works takes it away. A pull request's runs are never read for it. Each of the repository's active workflows is read on its own (`ownWorkflows`), so one that runs every few minutes cannot push the others out; a failed scheduled run of a nightly test workflow raises nothing here when every job that failed in it is one Nightly tests says (`saidByNightly`) | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit (about ten calls a refresh) |
 | Nightly tests (its own section) | GitHub: for `guardrails.yml` and `phone-tests.yml` (`apps/admin/src/sources/nightly.ts` `NIGHTLIES`), the latest completed scheduled run on `main`, and the line each reporting job left on it, an annotation titled "Nightly: <suite>" (`scripts/nightly-report.mjs` `nightNotice`, decisions.md 209): the web UI suite, the fleet simulation, the mutation tests and each phone, with how many passed or why it broke, and the Linear issue of each failure. The detail of a failure is in Linear. A failed test is a watch; a suite that broke, a reporting job that failed and left no line, or a nightly last run more than 36 hours ago is a problem | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
 | Cloudflare | each Worker's requests, errors and CPU over the last day (GraphQL Analytics), its latest deploy and its latest Workers Build | `ADMIN_CLOUDFLARE_TOKEN` |
 | Supabase | for LangQuest Next (`SUPABASE_PROJECTS`; v2 is left off): project status, each service's health, Edge Functions, and counts from the day's logs (API 5xx, Edge Function 5xx, Postgres errors, Auth 5xx), with the errors grouped: a Postgres error by its SQLSTATE (named), role, client and the RPC a PostgREST call named; a server error by method, the path's first parts (ids hidden) and status. Never a log message, which can quote what someone typed | `ADMIN_SUPABASE_TOKEN` |
 | Where each build and update is (Releases) | A diagram: each new store build in the stage it is in now (building on EAS; TestFlight or Play's internal testing; App Review or Play review; approved; what people download), and inside each build the over-the-air updates it takes (published on the production branch for its runtime after it was made), each linked to its pull request with how many of the platform's phones run it (`apps/admin/src/sources/pipeline.ts`, decisions.md 157). Carried builds (Play's alpha track, decisions.md 246) are not store builds and do not show. A pull request shows in each build that has it: from main in the new build, and in the public build as a copy through its release branch, named with its copy pull request, first as "PR open, not merged yet" (an open pull request onto `release/<platform>`, read from GitHub) and then as the update it sent (decisions.md 155). A copy says when it waits for Claude, who examines every copy before it merges, when its tests failed and Claude is fixing them, and when Claude has not finished it (the hourly run starts Claude again, up to 3 times); a copy whose tests still fail, or that is still not finished, after Claude's 3 tries, or that has been open for 3 hours, is a problem under Needs attention, linked to the copy. EAS says what was built and sent where; App Store Connect says where an iPhone build stands; Play's tracks, read in an edit that is deleted unsent, and Play's public page say where an Android build stands. A build waiting 3 hours with nothing in review is a watch. A store that cannot be read leaves its lane to what EAS knows, and says so | `ADMIN_EXPO_TOKEN`; `ADMIN_APP_STORE_KEY`, `ADMIN_GOOGLE_PLAY_KEY` and `DIAG_DATABASE_URL` each fill in more |
-| App builds and updates | EAS builds, store submissions and the newest update on each branch | `ADMIN_EXPO_TOKEN` |
+| Phone app builds and updates (Expo) | EAS builds, store submissions and the newest update on each branch. The picture (`pageExpo.ts`) lists the builds newest first by phone, what the profile is for and version, each with the store send of the same phone and version, then the newest update of each branch by the phones that take it; it says that which build each phone runs is in Where each build and update is | `ADMIN_EXPO_TOKEN` |
 | Update adoption | for each channel, platform and runtime the phones run: the newest update EAS published there and how many installs active in the last 7 days run it, an older update, or their build's embedded one. EAS gives each update's id per platform, the id a phone reports in its diagnostics (`Updates.updateId`), so they match exactly; a channel serving two branches (a rollout) takes the newer. Browsers are left out, and a phone with diagnostics off is not counted (`apps/admin/src/sources/adoption.ts`) | `ADMIN_EXPO_TOKEN`; `DIAG_DATABASE_URL` |
 | Google Play | Android vitals for the last 7 days Play has (user-perceived crash and ANR rates, 7-day user-weighted as Play Console shows them, against Play's bad-behaviour lines, 1.09% and 0.47%), the top crash and ANR clusters, and the last week's reviews | `ADMIN_GOOGLE_PLAY_KEY` |
 | App Store | each recent App Store version and where it stands in review, the latest builds and whether Apple processed them, TestFlight testers' crash reports (device and system only), recent customer reviews | `ADMIN_APP_STORE_KEY` |
@@ -151,7 +158,34 @@ or says "Loading…", so the page does not move under the reader. A box whose
 HTML is the same is left alone; a box with new HTML keeps what the person
 opened, typed, ticked, focused or scrolled sideways in it, and the pictures
 already fetched. A chart that cannot be read again keeps the old one. Only the
-first load says "Loading…". `test/refresh.test.ts` holds this.
+first load shows that it loads. `test/refresh.test.ts` holds this.
+
+The page moves only when the person scrolls (`pageHold.ts`). The card or row
+at the person's reading line is the anchor: after any change to the page (a
+new answer, a card that comes, goes or grows, a picture that loads) the page
+scrolls by as much as the anchor moved, before the browser paints. A click or
+a key lets the page move as the person's action makes it for one second. A
+list of cards keeps the order it had on the page: a new card comes first, and
+a card the part sorts again keeps its place, until the person opens another
+page. A card that leaves the open tab while it is on the screen stays, marked
+"Moved to <tab>", until the person chooses a tab. `test/hold.test.ts` holds
+this.
+
+The first load shows the page at once: the menu, the title and each box,
+with a grey shape that shimmers where its answer will go (`skel` in
+`pageLoading.ts`: lines, cards, tiles, a chart), and a turning mark beside
+the page's sentence and each "Loading…" status. The page does not wait for
+the sign-in check (`/ops/api/me`) before it reads: every call checks the
+sign-in itself, and a refused one hides the page and asks for it. A part
+whose answer fails shows why with a Try again button, which reads that part
+again (with the parts read together: `diag`, `ops`); so do a page's numbers
+and its charts. While a page still loads, the Overview's sentence does not
+say "Nothing needs you". On the server, one answer's statements run on a few
+connections side by side (`DIAG_CONNECTIONS` in `db.ts`): each statement is
+four trips to the database, and the 32 of the ops answer, which holds User
+issues, queued on one connection for seconds
+(`docs/decisions/2026-11-21-ops-dashboard-shows-loading-and-retry.md`).
+`test/loading.test.ts` holds this.
 
 ### Time to a usable Map
 
@@ -187,6 +221,151 @@ Store reviews are shown, since they are public already, without the name. Feedba
 person's name and email only when they chose to share them. Install and
 project ids are shortened on screen.
 
+One exception, which Caleb asked for (2026-11-21,
+`docs/decisions/2026-11-21-every-dashboard-tap-shows-its-state.md`): the
+record on each card that talks with Claude, and its talk, name the Global
+Viewer who tapped, by the display name of their LangQuest account, so each
+admin sees what another admin did already. Only Global Viewers see it; it
+is never written to GitHub or Linear.
+
+The same holds for a claim on an issue
+(`docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md`): the
+issue's card says "Claimed by" and the display name of the Global Viewer who
+claimed it. The page gets the name and whether the claim is the viewer's own,
+never a profile id.
+
+## The line of merges
+
+The Releases page opens with every change merged into `main` in the last 30
+days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-releases-page.md).
+
+- **A card for each merge**: its areas by the paths of its files (App,
+  UI/UX, Dashboard, Backend, Videos, Agents and jobs, Tests, Docs, each with
+  parts; `areaOf` in `apps/admin/src/sources/timeline.ts`), its pull request,
+  its title, the first Linear issue it names or what people see, who merged
+  it, and where it is. Cards that have no room go into a "+N" that zooms in.
+  The deepest zoom gives any three changes in a row room for two cards, so
+  every card shows.
+- **A dot on the center line**: green when a production phone ran a bundle
+  that holds it, blue while it is on its way, a ring when it did not change
+  the phone app, a diamond when a store build was made from it.
+- **Its own line under the center line**: reported (the earliest issue it
+  names, when Linear says, before the merge), work started (its first commit,
+  or its pull request when that is earlier), merged, the first iPhone and the
+  first Android phone. A bundle holds every merge up to its commit (an
+  update's, as Expo says, else 15 minutes before its id's time; a store
+  build's version time), and only runs at or after the merge count.
+- **Failures each hour** behind it, from `diag.hourly` (and `diag.daily`
+  before its 14 days): failures shown to people, errors, failed downloads,
+  sign-in trouble, server errors, failed jobs and database timers. "Choose
+  failures" picks the kinds.
+- **Filters**: areas and their parts, words, who merged it, where it is, how
+  it reached phones, its issue, and whether it changes the database.
+- **A tap** on a card, a dot or a line lights that change and dims the rest,
+  and opens its detail under the line: its line in steps, why it was made,
+  what people see, failures in the 24 hours before and after the first phone
+  ran it, where it is now (each platform, the web app, the database, store
+  review from the Pipeline part), who merged it, and Ask Claude (card
+  `page:releases/pr-<number>`). Nothing shows on hover.
+
+The Worker reads GitHub's search in 5-day windows side by side, keeps what it
+read for six hours and then reads only the last day again. Without
+`ADMIN_GITHUB_TOKEN` the line says to add it; without Expo or the database
+it shows the rest and says what it could not read.
+
+## A tap and its record
+
+Each tap says it works ("Sending…"), then what happened, next to the button
+and at the top of the page, which stays in view (`perform` in
+`apps/admin/src/pageOps.ts`, `apps/admin/src/pageSends.ts`). A message to
+Claude shows on its card at once: sending, sent with the time of the run that
+reads it, or not sent with the reason and the words back in the box. A card
+that a tap takes off its tab leaves a short card in its place until another
+tab is picked. After a tap, the parts it changed are read again with
+`?fresh=1` (`reread` in `page.ts`), not from the minute's copy. Each card's
+record comes from `diag.ops_card_record('video' | 'issue')`: the taps
+(`ops.actions`), Claude's suggestions and changes to a video, and Claude's
+answers on a Linear issue, 30 days, newest first.
+
+## Ask Claude on every card and page
+
+Each line's card with no Linear issue, each page (at the end of its summary)
+and the Overview have a box, "Ask Claude" (`apps/admin/src/pageAsk.ts`,
+`docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md`). A card
+with one Linear issue keeps its box to tell Claude what to do. The question
+goes as `card-question` with the card's key (`line:<key>[:<subject>]` or
+`page:<section>`), its title and its words as the page shows them, without
+the talk and the record. `card-questions.yml` takes it within 5 minutes:
+Claude reads the code, production and the logs as agent_reader, and public
+web pages when the answer needs them (the card-questions skill). The page
+reads each card's questions from `/ops/api/questions`
+(`diag.ops_card_questions()`) when it loads, after a question, and each
+minute while Claude owes an answer. The talk names who asked and when:
+waiting, working, answered, or stopped (two runs took it and neither
+answered; ask again).
+
+The question can also ask for a change in Linear ("the iPhone one is fixed
+now", "drop this one"). Claude names each change in `answers.json`
+(`linear`: an issue, and its status, priority, title or a comment); the step
+that sends the answers back, the only one with `LINEAR_API_KEY`, makes it
+when the card or the question names that issue, and puts what Linear did
+first in the answer (`scripts/card-questions.mjs` `linearFor`,
+`docs/decisions/2026-11-24-dashboard-claude-changes-linear-from-any-card.md`).
+Deploying, Verifying and Outage stay with `linear-sync.mjs`.
+
+## Resolved: a line hidden until its problem comes back
+
+Each Overview row and each line's card has a Resolved button
+(`apps/admin/src/pageResolve.ts`,
+`docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md`).
+A row's button resolves every line in the row; a card's button resolves its
+line. The tap sends `line-resolve` with each line's id (`<key>[:<subject>]`),
+its part, its level, its measure (usage-billed: the cost so far), its title
+and its words; `ops.line_resolves` keeps them with who and when (migrations
+`20261124013000_ops_line_resolves.sql`,
+`20261124034500_ops_line_resolve_checks.sql`). The page reads the open
+resolves from `/ops/api/resolves` (`diag.ops_line_resolves()`), keeps each
+part's answer as it came, and draws it without the resolved lines, so the
+Overview, the menu's counts and each page agree.
+
+Claude decides whether a resolved problem came back, from what the line
+counts. The workflow `card-questions.yml` (every 5 minutes) asks the app
+Worker's door for the resolves due a check (`GET /api/card-questions?resolves=1`,
+`ops_line_resolves_due()`: open, not found back, last tried more than 3 hours
+ago, at most 20), each with the line's words now (`OpsLines.shown()`).
+Claude reads the line's source and compares its words at the resolve with
+its words now (`.agents/skills/card-questions/SKILL.md`, "Resolved lines"),
+and writes `same` or `back` with a reason. The workflow sends the verdicts
+back (`ops_line_resolves_checked()`); a run that could not decide sends
+`none`, and the resolve waits for the next check. A resolved line shows
+again, with the tag "Came back", when:
+
+- Claude found that the problem came back: the line shows Claude's reason;
+- its level is higher than when it was resolved (at once, without Claude);
+- Claude has not checked it for 27 hours (the workflow is down).
+
+When the line goes from the page, the watch for user issues ends its resolve
+within 15 minutes (`OpsLines.present()`, `ops_line_resolves_seen`): only for
+a part that answered. The next time the problem comes, the line shows at
+once. The Overview's Resolved list starts with the lines resolved by hand:
+who resolved each, when, Claude's last reason, and Show again (`line-show`).
+The watch for user issues and `/ops/api/attention` still see every line: a
+resolve changes only what the page shows. `ops.actions` logs `line_resolved`
+and `line_shown` with the first line's id and how many.
+
+## Claude's replies and claims
+
+A bell at the top right counts Claude's replies the admin has not seen, and
+opens the list of the latest ones: on each card the admin talked on with
+Claude (an instruction on a user issue, a question from a card or a page, an
+instruction on a tutorial video), and on each issue the admin claimed. A row
+opens its card. Opening the list marks the replies seen, on every device
+(`replies_seen` in `ops.actions`). A developer taps Claim on an issue's card
+so that no other developer works on it; only that developer can release it.
+Both come from `/ops/api/mine` (`diag.ops_mine`), for the person the Worker
+checked (`apps/admin/src/pageMine.ts`,
+`docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md`).
+
 ## Setting it up
 
 Done once, in this order, by someone who can sign in to each service
@@ -208,7 +387,9 @@ rest it:
   `.env.production` holds (step 5). The Worker has no code yet, so nothing
   answers.
 - makes the Hyperdrive config `langquest-next-diag` from
-  `DIAG_DATABASE_URL`, diag_reader's read-only login, with caching off, and
+  `DIAG_DATABASE_URL`, diag_reader's read-only login, with caching off and
+  at most 10 connections to the database (`HYPERDRIVES` in
+  `scripts/secrets.mjs`; the pooler takes 20 for each login), and
   writes its id into `apps/admin/wrangler.jsonc` in place of
   `made-by-npm-run-secrets`. Commit that file on the branch. The id is not
   a secret; the login stays in the Hyperdrive config, which cannot be read
@@ -273,6 +454,13 @@ without showing it, and once you have the ones you want, run
   Permissions, all Account-level: Account Analytics Read, Workers Scripts
   Read, Workers CI Read. Account Resources: include only the LangQuest
   account. Set an end date.
+- **`ADMIN_CLOUDFLARE_LOGS_TOKEN`** (Workers Logs for Claude, through the
+  log gate: `docs/production-reads.md`, Logs). My Profile > API Tokens >
+  Create Token. Policies: Start from scratch > Start with an Account
+  policy, the LangQuest account. Permission: search `Workers`, then
+  Developer Platform > Workers, role Metadata Read-Only for all Workers
+  (Cloudflare's Workers roles replaced the old Workers Observability
+  permissions). Nothing else. Set an end date.
 - **`ADMIN_SUPABASE_TOKEN`** (Supabase section, and backups in Storage).
   supabase.com > Account > Access Tokens > Generate new token, as a scoped
   token: the LangQuest Next project only; Read for
@@ -280,12 +468,21 @@ without showing it, and once you have the ones you want, run
   (`infra_disk_config_read`, for Capacity); an expiry.
   Supabase gives no API for a token's end date, so put it in
   `apps/admin/expiry.json` for the Expiry section.
-- **`ADMIN_GITHUB_TOKEN`** (Code and deploys; works without one, but a
+- **`ADMIN_GITHUB_TOKEN`** (The web app and automatic jobs; works without one, but a
   Worker shares GitHub's anonymous limit). github.com > Settings >
   Developer settings > Fine-grained tokens > Generate. Resource owner
   `genesis-ai-dev` (the organization may have to approve it); only the
   `langquest-next` repository; Repository permissions: Actions Read and
   Contents Read; an expiry.
+- **`OPS_RUN_GITHUB_TOKEN`** (not read-only, and on the app's Worker, not
+  this one: a message to Claude from a card starts the watch or
+  `card-questions.yml` at once, `apps/web/worker/startRun.ts`; without it the
+  message waits for the schedule). github.com > Settings > Developer
+  settings > Fine-grained tokens > Generate. Resource owner
+  `genesis-ai-dev`; only the `langquest-next` repository; Repository
+  permissions: Actions Read and write, nothing else; an expiry. Then
+  `npm run env:update -- production OPS_RUN_GITHUB_TOKEN` and
+  `npm run secrets -- production`.
 - **`ADMIN_EXPO_TOKEN`** (App builds and updates). On expo.dev, open the
   account that owns LangQuest Next > Settings > Robot users > Create
   robot, role Viewer (if builds then show "Could not read", give it
@@ -335,6 +532,13 @@ answer, usually a missing permission.
 For sign-in from a single-sign-on account and a second factor on top of the
 password, Cloudflare Access can sit in front of `/ops-dashboard*` and
 `/ops/api/*`; the page works unchanged behind it.
+
+## The public roadmap
+
+The **Roadmap** page (menu The product) makes and changes the items of the
+public page `/roadmap`, answers new suggestions (New item, Add to item,
+Hide) and shows what people sent with their emails. `docs/roadmap.md` has
+the page, the limits on sends and the data.
 
 ## Tutorial videos on YouTube
 
@@ -513,20 +717,126 @@ with 40,000 installs and 3 years of totals.
 The page has a menu on the left (`apps/admin/src/pageShell.ts`,
 `docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md`): Overview,
 then one line for each section in three groups, then All sections. A line
-shows how many of its section's lines need a person and a dot for its most
-urgent level. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
+shows how many lines its page lists (Needs you, On its way and Watching; the
+User reports line counts its open problems), a small line of that count over
+the 7 days before today and now, and a dot for its most urgent level. The
+watch for user issues keeps each page's count every 15 minutes as the day's
+value (`ops.nav_counts`, `ops_nav_counts_seen`, counted by
+`apps/admin/src/navCounts.ts` without resolved lines, as the page does);
+`GET /ops/api/navcounts` (`diag.ops_nav_counts`) gives the last 8 days. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
 what it decides is `startPlan` in `pageStart.ts`, `docs/ops-dashboard-plan.md`
 5.0): one row for each part's alerts that need a person, one for each part's
 alerts to watch, a row for each open issue the watch filed (saying only what
 is verified: Claude works on it now only while a run works on an admin's
 instruction on it), rows for what waits on a store,
-eight numbers, a map of the parts with a dot for each, two charts of errors
+eight numbers, a map of every part where a problem can happen
+(`apps/admin/src/pageSysMap.ts`,
+`docs/decisions/2026-11-24-overview-map-of-where-problems-happen.md`: one box
+for each part, left to right as the work flows, each with its state and its
+open lines; zoom, drag, a search and two walk-throughs), two charts of errors
 over 14 days, and the newest merged pull requests. `GET /ops/api/glance`
 (`diag.ops_glance`) gives a row or a number its 14-day picture: one number
 for each section (`GLANCE` in `sources/history.ts`). `#g/<section>` shows one
-section: each part's lines, picture and tables first, then a chart for each
-number over the range, so what needs a person is in view when the page opens;
-`#all` shows every section on one page.
+section: its summary, then the section's card as All the details
+(`apps/admin/src/pageSummary.ts`,
+`docs/decisions/2026-11-21-ops-dashboard-summary-and-details.md`). The
+summary is one sentence under the title (`verdictOf`), up to four tiles
+(`PAGE_TILES`), the cards of its lines that need a person, a row for each
+line on its way or to watch (a tap opens its card), each number of the last
+14 days as a row against its usual range (`usualOf`, `healthOf`: the last
+full day against the days before it), and the numbers at zero as chips. A
+tap on a tile, row or chip opens All the details at that number's chart. All
+the details is each part's lines, picture and tables, then a chart for each
+number over the range; it opens closed on a page with a summary, except on
+User reports, User issues, Research, Support, Tutorial videos and Nightly tests, and keeps
+each page's choice (`lq-ops-details` in the browser). `#all` shows every
+section on one page, each line's card in its part.
+
+Some pages add blocks of their own to the summary (`apps/admin/src/pageBlocks.ts`
+`PAGE_BLOCKS`, and the first words of their sentence, `PAGE_SAY`), each from
+what its parts already answered. Releases: where each store build is, as a
+track of stages with each build as a chip that opens its card; the web app
+against the newest merge (`codeView`); who has the newest update, a meter for
+each store build on the production channel; the automatic jobs on GitHub.
+App stores: Android crashes and freezes as meters against Google's line
+(`CRASH_LINE`, `ANR_LINE`), the App Store's newest versions in words, and the
+reviews. People and organizations: the totals and who waits to join. Phones
+and browsers: what people used in the last 7 days, by platform. Work safety:
+nearby sync over the last 7 days in plain facts (`nearbyView`), only where an
+organization has it on or a phone used it.
+
+The pages whose list is the work keep All the details open, and their
+summary says where the work is. User issues, Research and Tutorial videos: a
+box for each tab of the list with its count (`tabStrip`); a tap opens the
+list at that tab. Tutorial videos also shows each app language as a chip
+(paused, in order, or how many videos need a person). Support: what waits on
+staff (`supportWaits`: open content reports and whether the oldest is past
+the 24-hour promise, feedback, blue checks to decide). Nightly tests: each
+nightly as a meter of the suites that passed, and a nightly that did not run
+in 36 hours (`nightlyView`, `STALE_H`). Their sentence says only what the
+parts read; what waits on a person is said once, by the page's lines.
+
+The pages behind the scenes show their state the same way. Server jobs: each
+job in plain words (`JOB_WORDS`; its code name is in its help), worst first:
+stopped, failing, failed or did part of the work last time, runs now, in
+order. Database: connections in use against the most allowed, the size, reads
+from memory, the longest query and oldest transaction now (against
+`LONG_QUERY_S`, `LONG_XACT_S`) and deadlocks. Web traffic: each Worker's
+requests and errors in the last 24 hours. Storage and cost: the database
+against the plan (red past it) and this month's Cloudflare use against the
+free allowance (amber past it: the rest is paid, not a fault)
+(`capacityView`), then the newest backup and the nightly check of
+recordings. Keys and access: what expires next, a bar of a year each
+(`expiryRows`, red from `PROBLEM_DAYS`, amber from `WARN_DAYS`). pg_cron is
+called Database timers on the page.
+
+The Overview's sentence under its title counts its lines by who acts
+(`lineBucket`): Needs you (Act now, Fix soon), This week, you decide (a
+choice at Watch: `person` kinds in `alertKinds.ts`, and the watch's issues
+where Claude stopped, gave no answer, or wrote a draft fix that waits to be
+read), On its way (only what moves without a person, in time order: what
+Claude works on now, the issues the next run takes, Claude's fixes that merge
+alone, each merged fix by the time its check should clear it, a developer's
+issue In Progress in Linear, store reviews; each row's colour is who acts
+next) and Watching
+(`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`). It leads with four numbers of today (people active, phones and
+browsers, errors, crashes: each part's own last 24 hours) against the usual
+range of the days before; its eight earlier numbers are behind More
+numbers.
+
+**How much of the Frontier Claude plan is used** (part `claudeplan`,
+`apps/admin/src/sources/claudePlan.ts`,
+`docs/decisions/2026-11-21-the-overview-shows-the-frontier-claude-plan.md`).
+Under the rows, a small card shows two bars: the share of this week's
+Frontier Claude plan used, and the share of the week gone, with when the week
+starts again. Used more than 10 points ahead of the week turns the bar amber
+and says when the plan runs out at that speed; 90% used turns it red. It
+raises no line, so the watch files nothing for it. The reading comes from
+`.github/workflows/claude-plan.yml`, every hour at :07:
+`scripts/claude-plan.mjs` asks Claude Code one tiny question (Haiku, no
+tools) with `AGENT_TEAM_CLAUDE_TOKEN` in its environment, keeps the plan's
+numbers from Claude Code's `rate_limit_event`, and leaves them as an
+annotation titled "Claude plan" on the run. The Worker reads the latest
+run's annotation with its GitHub token and holds no Claude token. A reading
+over 3 hours old says it is late; a reading from before the week started
+again, or none, shows no number and says why. The same numbers are under
+Keys and access.
+
+**What each PR and LAN number is about** (`apps/admin/src/pageRefs.ts`,
+`docs/decisions/2026-11-21-pr-and-issue-numbers-say-what-they-are-about.md`).
+Every "PR 596", "pull request 596" and "LAN-316" in the page's text gets a
+dotted line. A mouse over it, a tap on it or the keyboard's focus on it shows
+a box: the title without codes, a few plain lines, and the state. A pull
+request's words come from `GET /ops/api/prs?n=596,597` (`sources/prs.ts`,
+at most 40 numbers): GitHub's title, and from its text a `Plain words:` line,
+else the start of its `## What people see` section, else its first paragraph.
+The Worker keeps a merged or closed one for the isolate's life and an open
+one for 5 minutes. A copy onto a release branch says it is the same change
+as the pull request on main, sent as an update to the store app. A Linear
+issue's words come from the watch for user issues (title, the issue in its
+own words, state) and the pull requests that name it; there is no Linear
+key on this Worker. A copy line under Releases starts with the title of the
+change people do not have yet.
 
 **Each line's Linear issue and fix** (`apps/admin/src/pageFixes.ts`,
 `docs/decisions/2026-11-17-each-ops-line-has-a-linear-issue.md`). Every alert
@@ -568,7 +878,7 @@ needs a case in `listRows`, a line in `LIST_SAID` and a test in
 `apps/admin/test/lists.test.ts`; never put a name or an email in its fields.
 
 Some rows draw another shape (`draw` on the row, plan 5c3): `track` (the
-store lanes, and main next to what the web host serves), `line` (What
+store lanes), `line` (What
 shipped: errors a day, crashes, and a tick on each day with a change) and
 `axis` (Expiry dates: days left, 0 to 120). The same tap, arrow keys and
 detail panel work on each. A row with `count: false` is context, and the
@@ -637,16 +947,29 @@ title with Context, Issue and Solution lines, and at the right who acts next,
 its steps as dots with the step it waits at in words, the talk (what an admin
 said, then where Claude is with it) and the box to tell Claude what to do.
 
+- **User reports** (`apps/admin/src/pageReports.ts`): a first line that
+  says how many problems people sent are open, then tabs with counts (Open,
+  Not in Linear yet, Ideas, Fixed or closed, Not a problem, All), then one
+  card for each report in the user issue's card format: what the person said
+  and from which screen, Show screenshot, and its Linear issue's Wrong, Known
+  and Next. Open problems lead in the fix team's order (Linear's priority,
+  then the one that waits longest). Tell Claude what to do opens the issue's
+  card on User issues, so each issue keeps one talk with Claude
+  (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
 - **User issues**: tabs with counts (Waits on you, No fix yet, Merged,
   Closed, All), then one card for each issue. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
   a pull request that names it is open; the card then links that pull
   request. Before the pull requests are read, or when they could not be, an
-  open issue says only Open. Each line leads with the words Claude wrote
-  when the watch filed the issue (`context`, `problem`, `solution`), and
-  under them what the records say: the people and when, the kind's keys, the
-  pull request. An issue filed before the watch kept words shows only those.
+  open issue says only Open. The card is short
+  (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,
+  the people, when, and the step in words; then three lines, Wrong
+  (`problem`, or the kind's keys for an issue filed before the watch kept
+  words), Known (`known`, what the records show and what they do not) and
+  Next (the pull request, or `solution`); then the buttons, and one Details
+  tap that holds the diagram or pictures, the steps, What happened
+  (`context`), the keys and What Claude did.
   An open issue's card has the box (`issueTalk`): what an admin sends
   (`user-issue-note`) the watch hands to Claude at its next run, and Claude's
   answer shows under the admin's words, with the pull request it changed

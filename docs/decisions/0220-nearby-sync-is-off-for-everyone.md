@@ -27,3 +27,23 @@ amends 53.
 Reverse if: an admin toggle is wanted while it is still experimental, or
 the default becomes on (then the records list the organizations that turned
 it off).
+
+Amended (2026-11-23, Carl Sauder): a third feature, `nearby_open`, sharing
+while LangQuest is open (2026-11-23-share-while-langquest-is-open), granted
+and revoked the same way and on only with `nearby` on too. Unlike the first
+two it is kept on the phone (`nearbyOpenOrgs:<profile>`), because the mode it
+turns on runs only offline, where the flag is not heard; a turn-off reaches a
+phone the next time it is online and stops only that mode, never Share
+nearby.
+
+Amended (2026-11-29, Carl Sauder): one feature. `nearby` alone turns
+nearby sync on or off, joining offline and the Share nearby switch among
+it; `nearby_join` and `nearby_open` are refused by name, and the server
+keeps `nearby_join` live beside `nearby` only for builds that still read it
+(docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+
+Amended (2026-11-30, Carl Sauder): two features again. `nearby` turns on
+sharing between phones, the Share nearby switch and sharing while LangQuest
+is open; `nearby_join`, granted apart, turns on letting someone in offline
+where `nearby` is on too, and goes when `nearby` is revoked
+(docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).

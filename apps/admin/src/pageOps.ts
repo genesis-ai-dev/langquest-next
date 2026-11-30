@@ -16,40 +16,44 @@
  */
 export const GROUPS = [
   { id: 'lookup', title: 'Look up', src: 'An error code someone read out (E-…), an email or profile id, an install id, or an organization or language name', parts: [] },
+  { id: 'userreports', title: 'User reports', src: 'What people sent from help mode in the app: each problem and idea, what the watch for user issues did with it, and its Linear issue. Problems a person sent go first for the fix team', wide: true, parts: ['userreports'] },
   { id: 'userissues', title: 'User issues', src: 'What the watch for user issues filed in Linear or found already fixed, each issue\'s state and the pull request that fixed it', wide: true, parts: ['userissues'] },
-  { id: 'safety', title: 'Sync and data safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots', wide: true, parts: ['safety'] },
+  { id: 'research', title: 'Research', src: 'What the research team looked at each day, what it found, recommends and rejected, and what the fix team fixed from it', wide: true, parts: ['research'] },
+  { id: 'safety', title: 'Work safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots, and nearby sync between phones', wide: true, parts: ['safety', 'nearby'] },
   { id: 'phones', title: 'Phones and browsers', src: 'What phones and browsers report, the builds they run and how often each crashes, and phones that are stuck or quiet', wide: true, parts: ['clients', 'fleet'] },
-  { id: 'releases', title: 'Releases', src: 'Where each store build and update is now, main and its CI, what each host serves, migrations, what shipped against errors, EAS builds and updates', wide: true, parts: ['pipeline', 'code', 'releases', 'expo', 'adoption'] },
-  { id: 'jobs', title: 'Server jobs', src: 'Each job\'s runs and whether it runs now, pg_cron, push delivery, and the v2 import', wide: true, parts: ['jobs', 'container', 'cron', 'push', 'v2'] },
+  { id: 'releases', title: 'Releases', src: 'Where each store build and update is now, main and its CI, what each host serves, migrations, what shipped against errors, phone app builds and updates (Expo)', wide: true, parts: ['pipeline', 'code', 'releases', 'expo', 'adoption'] },
+  { id: 'jobs', title: 'Server jobs', src: 'Each job\'s runs and whether it runs now, the database\'s timers (pg_cron), push delivery, and the v2 import', wide: true, parts: ['jobs', 'container', 'cron', 'push', 'v2'] },
   { id: 'database', title: 'Database', src: 'Connections, cache, slow calls, largest tables, long transactions, and the Supabase project', parts: ['database', 'dbdetail', 'supabase'] },
-  { id: 'traffic', title: 'Workers and traffic', src: 'Each Cloudflare Worker\'s requests, errors and latest build, and the app Worker\'s routes', parts: ['cloudflare', 'worker'] },
-  { id: 'storage', title: 'Storage and capacity', src: 'Backups, R2, files lost on phones, the nightly R2 check, growth against the plan and this month\'s usage', parts: ['storage', 'capacity'] },
+  { id: 'traffic', title: 'Web traffic', src: 'Each Cloudflare Worker\'s requests, errors and latest build, and the app Worker\'s routes', parts: ['cloudflare', 'worker'] },
+  { id: 'storage', title: 'Storage and cost', src: 'Backups, R2, files lost on phones, the nightly R2 check, growth against the plan and this month\'s usage', parts: ['storage', 'capacity'] },
   { id: 'people', title: 'People and organizations', src: 'Counted, never named: accounts, activity, organizations, joining', wide: true, parts: ['people'] },
   { id: 'support', title: 'Support', src: 'Content reports, suspensions, deletions, feedback, and what was done from this page', wide: true, parts: ['support', 'feedback'] },
-  { id: 'access', title: 'Access and integrations', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry'] },
+  { id: 'access', title: 'Keys and access', src: 'Global Viewers, limits hit, tokens, device grants, webhooks, review links, and what expires', parts: ['security', 'integrations', 'expiry', 'claudeplan'] },
   { id: 'stores', title: 'App stores', src: 'Google Play vitals and reviews, App Store review state, builds and reviews', parts: ['googleplay', 'appstore'] },
   { id: 'nightly', title: 'Nightly tests', src: 'The line each nightly suite left on its latest scheduled run on main: what ran, what passed, and the Linear issue of each test that failed', wide: true, parts: ['nightly'] },
+  { id: 'roadmap', title: 'Roadmap', src: 'The public roadmap at /roadmap: each item and its part, how important people said it is and what they wrote, and the suggestions that wait for an answer', wide: true, parts: ['roadmap'] },
   { id: 'tutorials', title: 'Tutorial videos', src: 'Each video\'s state and timeline in each app language, what an admin must do, what the workers do now and tonight, each channel, Publish, and what came in', wide: true, parts: ['videos', 'tutorials', 'videofeedback'] }
 ] as const;
 
 /** Sub-headings where a source's own title would repeat its section's, or say too little inside it. */
 export const PART_TITLES: Record<string, string> = {
-  pipeline: 'Where each build and update is', clients: 'What phones and browsers report', fleet: 'Builds in the field and stuck phones', code: 'Code and deploys', releases: 'What shipped',
-  expo: 'EAS builds and updates', adoption: 'Update adoption', jobs: 'Jobs', cron: 'pg_cron', push: 'Push delivery and Inbox', v2: 'v2 import',
+  pipeline: 'Where each build and update is', clients: 'What phones and browsers report', fleet: 'Builds in the field and stuck phones', code: 'The web app and automatic jobs', releases: 'What shipped',
+  expo: 'Phone app builds and updates (Expo)', adoption: 'Update adoption', jobs: 'Jobs', cron: 'Database timers', push: 'Push delivery and Inbox', v2: 'v2 import',
   database: 'Health', dbdetail: 'Where the space goes', supabase: 'Supabase project', cloudflare: 'Cloudflare Workers', worker: 'App Worker routes, last 24 h',
   storage: 'Storage and backups', capacity: 'Capacity and cost', support: 'Queue', feedback: 'Feedback', security: 'Global Viewers and limits',
   integrations: 'Integrations', expiry: 'Expiry dates', googleplay: 'Google Play', appstore: 'App Store', videos: 'Videos and what waits on you', tutorials: 'Channels and videos', videofeedback: 'What came in, and notes',
-  userissues: 'Problems people hit', nightly: 'Nightly tests'
+  userissues: 'Problems people hit', userreports: 'What people sent', research: 'The research team', nightly: 'Nightly tests', claudeplan: 'Frontier Claude plan this week',
+  safety: 'Refused work and the pipeline', nearby: 'Nearby sync, last 7 days'
 };
 
 /** Read as diag_reader in one call (/ops/api/ops). */
-export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues'] as const;
+export const OPS_IDS = ['fleet', 'safety', 'people', 'cron', 'dbdetail', 'push', 'worker', 'integrations', 'support', 'security', 'tutorials', 'videofeedback', 'userissues', 'userreports', 'research', 'nearby'] as const;
 
 /** Each from its own call (/ops/api/<id>), like the providers. */
-export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly'] as const;
+export const OWN_CALL_IDS = ['expiry', 'storage', 'capacity', 'releases', 'container', 'adoption', 'videos', 'pipeline', 'nightly', 'claudeplan', 'roadmap'] as const;
 
 export const OPS_SECTIONS = [
-  { id: 'safety', title: 'Sync and data safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots', wide: true },
+  { id: 'safety', title: 'Work safety', src: 'Refused work, upload delay, clock skew, the fold canary, projection lag and snapshots', wide: true },
   { id: 'fleet', title: 'Builds and stuck phones', src: 'Updates in the field and their crash-free rate, versions, time to a usable Map, stuck and silent phones', wide: true },
   { id: 'releases', title: 'Release health', src: 'Merges, deploys and EAS updates over 14 days against errors; hosts; migrations against main' },
   { id: 'adoption', title: 'Update adoption', src: 'For each channel, platform and runtime: the newest EAS update and how many active installs run it' },
@@ -70,7 +74,12 @@ export const OPS_SECTIONS = [
   { id: 'tutorials', title: 'Tutorial videos', src: 'ops.youtube_channels and ops.tutorial_videos (decisions.md 180)' },
   { id: 'videofeedback', title: 'Feedback on the videos', src: 'ops.tutorial_inputs and ops.tutorial_suggestions: comments, code changes and notes, and what Claude suggests each night (decisions.md 186)' },
   { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed in Linear, closed there, or found already fixed, with the pull request (decisions.md 202)' },
-  { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' }
+  { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its Linear issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
+  { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each day and what it found (docs/research-team.md)' },
+  { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers sharing while open, and with joining offline on (decision 235)' },
+  { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },
+  { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
+  { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' }
 ] as const;
 
 export const OPS_SCRIPT = String.raw`
@@ -101,9 +110,20 @@ function silentPhones(q) {
 const accountLink = (id) => '<button class="link" data-q="' + esc(id) + '"><code>' + esc(id) + '</code></button>';
 const share = (a, b) => b ? ((a / b) * 100).toFixed(1) + '%' : '–';
 const hours = (msv) => msv === null || msv === undefined ? '–' : ms(Number(msv));
+// What rooms that stayed on battery used of it (2026-11-30, docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the
+// percent over the time on battery, and an hour once ten minutes are summed, since one run's whole percents say little.
+const batteryLine = (what, r) => {
+  const sec = Number(r.batterySec || 0);
+  const used = Number(r.batteryUsed || 0);
+  const power = r.plugged ? ' ' + num(r.plugged) + ' on power at the start or end.' : '';
+  if (!sec) return what + ': no run stayed on battery.' + power;
+  const rate = sec >= 600 ? ', about ' + (Math.round((used / sec) * 36000) / 10).toFixed(1) + '% an hour' : '';
+  return what + ': ' + num(used) + '% over ' + num(Math.round(sec / 60)) + ' min on battery in ' + num(r.onBattery) + ' runs' + rate + '.' + power;
+};
 const ageOf = (iso) => iso ? ago(iso) : '–';
 /** An app language's name in English ('zh-Hans', Simplified Chinese), from the browser. */
-const languageName = (code) => { try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
+// Intl names tl Filipino; the team and the app call it Tagalog.
+const languageName = (code) => { if (code === 'tl') return 'Tagalog'; try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code; } catch { return code; } };
 
 Object.assign(RENDER, {
   safety(d) {
@@ -208,7 +228,7 @@ Object.assign(RENDER, {
       return shown.map((p) => { const name = 'PR ' + p.pr + (p.title ? ' · ' + p.title : ''); return link(p.pr, name, '<b>' + esc(name) + '</b><small>' + small + '</small>'); }).join('') +
         (more ? link(u.copy, num(more) + ' more PRs in copy PR ' + u.copy, '<b>' + esc(num(more) + ' more PRs in copy PR ' + u.copy) + '</b><small>' + small + '</small>') : '');
     };
-    const card = (c, platform) => '<div class="pc ' + esc(c.tone) + '"><b>' + esc(c.title) + '</b>' + (c.version ? ' <small>' + esc(c.version) + '</small>' : '') +
+    const card = (c, platform) => '<div class="pc ' + esc(c.tone) + '" data-card="' + esc(storeCardId(platform, c.title)) + '"><b>' + esc(c.title) + '</b>' + (c.version ? ' <small>' + esc(c.version) + '</small>' : '') +
       '<span>' + esc(c.state) + '</span>' + (c.at ? '<small>' + when(c.at) + '</small>' : '') +
       (c.updates.length ? '<div class="pus"><div class="puh">Over-the-air updates</div>' + c.updates.map((u) => update(u, platform)).join('') + '</div>' : '') + '</div>';
     const arrow = '<div class="pa" aria-hidden="true"></div>';
@@ -241,6 +261,38 @@ Object.assign(RENDER, {
     h += '<h3>Errors phones reported</h3>' + table([{ h: 'Day', v: (r) => esc(r.day) }, { h: 'Errors', n: true, v: (r) => num(r.errors) }, { h: 'Crashes', n: true, v: (r) => '<span class="' + (r.crashes ? 'warn' : '') + '">' + num(r.crashes) + '</span>' }, { h: 'Installs', n: true, v: (r) => num(r.installs) }], d.errorsByDay.slice().reverse());
     h += '<h3>What shipped, 14 days</h3>' + table([{ h: 'When', v: (e) => when(e.at) }, { h: 'What', v: (e) => '<span class="tag">' + esc(e.kind) + '</span> ' + esc(e.text) }], d.timeline.slice(0, 40));
     for (const n of d.notes || []) h += '<p class="muted">' + esc(n) + '</p>';
+    return h;
+  },
+  nearby(d) {
+    const s = d.screen || {}, o = d.open || {}, c = d.deliver || {};
+    // Sums as numbers (pageBlocks.ts nearbyTotals): num() formats as text, and text added joins.
+    const t = nearbyTotals(d);
+    const share = (pct) => pct === null ? '–' : pct + '%';
+    let h = '<div class="stats">' + stat(num(d.installs), 'phones that used it') +
+      stat(num(s.rooms), 'times Share nearby ran', '', 'synced with a teammate in ' + share(t.screenSynced)) +
+      stat(num(o.runs), 'times it ran while open', '', 'synced with a teammate in ' + share(t.openSynced)) +
+      stat(num(t.finished), 'sessions finished', t.notFinished ? 'warn' : '', num(t.notFinished) + ' did not') +
+      stat(num(c.taken), 'carried events the server took', c.refused ? 'warn' : '', num(c.refused) + ' refused') + '</div>';
+    // nearby covers sharing while open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), and joining offline is
+    // set apart (docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md): the view's old open flag is not shown.
+    const on = (r) => [r.nearby ? 'nearby' : '', r.join ? (r.nearby ? 'joining offline' : 'joining offline (waits for nearby)') : ''].filter(Boolean).join(', ') || 'off';
+    h += '<h3>Organizations with nearby sync</h3>' + table([
+      { h: 'Organization', v: (r) => orgLink(r.orgId, r.name) }, { h: 'Turned on', v: (r) => esc(on(r)) },
+      { h: 'Phones', n: true, v: (r) => num(r.installs) }, { h: 'Share nearby ran', n: true, v: (r) => num(r.rooms) }, { h: 'Ran while open', n: true, v: (r) => num(r.runs) },
+      { h: 'Synced with a teammate', n: true, v: (r) => num(r.met) },
+      { h: 'Revoked phones', n: true, v: (r) => '<span class="' + (r.revoked ? 'warn' : '') + '">' + num(r.revoked) + '</span>' },
+      { h: 'Last record', v: (r) => r.lastAt ? ago(r.lastAt) : '–' }
+    ], d.orgs || []);
+    h += '<h3>While LangQuest was open</h3><p>' + num(o.openMin) + ' min on the air, ' + num(o.pauseMin) + ' paused at Up to date, ' + num(o.scanMin) + ' scanning, ' + num(o.syncMin) + ' syncing; ' +
+      num(o.events) + ' events and ' + num(o.files) + ' recordings in; ' + num(o.viaDirect) + ' of ' + num(o.done) + ' finished sessions over Wi-Fi Direct.</p>';
+    // What sharing cost the battery, on rooms that stayed on battery (docs/decisions/2026-11-30-share-nearby-records-the-battery.md).
+    h += '<h3>Battery</h3><p>' + esc(batteryLine('While LangQuest was open', o)) + ' ' + esc(batteryLine('On Share nearby', d.screen || {})) + '</p>';
+    const pairs = (m) => Object.entries(m || {}).sort((a, b) => num(b[1]) - num(a[1]));
+    const words = { window: 'Past the two weeks', revoked: 'Revoked key', org: 'Another organization', expired: 'Certificate expired', 'pass-expired': 'Newcomer past their 90 days or pass', other: 'Did not check' };
+    h += '<h3>Phones turned away, by reason</h3>' + table([{ h: 'Reason', v: (x) => esc(words[x[0]] || x[0]) }, { h: 'Times', n: true, v: (x) => num(x[1]) }], pairs(d.refusals));
+    h += '<h3>Sessions that did not finish</h3>' + table([{ h: 'How it ended', v: (x) => '<code>' + esc(x[0]) + '</code>' }, { h: 'Times', n: true, v: (x) => num(x[1]) }], pairs(d.unfinished));
+    h += '<h3>Teammates\' work carried to the server</h3><p>' + num(c.times) + ' deliveries from ' + num(c.installs) + ' phones: ' + num(c.taken) + ' of ' + num(c.sent) + ' events new to the server, ' +
+      num(c.refused) + ' refused (' + num(c.farAhead) + ' stamped too far ahead, ' + num(c.keyRefused) + ' a revoked key\'s).</p>';
     return h;
   },
   cron(d) {
@@ -431,7 +483,12 @@ Object.assign(RENDER, {
     return h;
   },
   // What the watch for user issues filed, closed or found already fixed, with the pull request (decisions.md 202).
-  userissues(d) { return userIssuesHtml(d); },
+  // As the live check says it now: a closed issue whose line shows again (pageFixes.ts liveIssues).
+  userissues(d) { return userIssuesHtml(liveIssues(d)); },
+  // What people sent from help mode, each with its Linear issue (pageReports.ts).
+  userreports(d) { return userReportsHtml(d); },
+  // The research team's report of each day and what it found (pageResearch.ts, docs/research-team.md).
+  research(d) { return researchHtml(d); },
   // Last night's tests, every suite together (sources/nightly.ts, decisions.md 209): counts and Linear issues; the detail is in Linear.
   nightly(d) {
     const issue = (i) => /^https:\/\/linear\.app\//.test(String(i.url || '')) ? '<a href="' + esc(i.url) + '" target="_blank" rel="noopener noreferrer">' + esc(i.id) + '</a>' : esc(i.id);
@@ -444,6 +501,15 @@ Object.assign(RENDER, {
       { h: 'Result', v: (x) => x.s ? result(x.s) : '' },
       { h: 'Linear', v: (x) => x.s ? x.s.issues.map(issue).join(', ') : '' }
     ], rows) + '<p class="muted">Each failure, with its error and screen, is in its Linear issue.</p>';
+  },
+  // The Frontier Claude plan this week (sources/claudePlan.ts): the same words as the Overview's monitor (pageOverview.ts planOf), with the run they came from.
+  claudeplan(d) {
+    const p = planOf({ claudeplan: { state: 'ok', alerts: [], data: d } }, Date.now());
+    const pct = (x) => x === null ? '–' : Math.round(x * 100) + '%';
+    return table([{ h: 'Used', v: () => pct(p.used) }, { h: 'Week gone', v: () => pct(p.gone) }, { h: 'Starts again', v: () => p.resetsAt ? esc(new Date(p.resetsAt).toLocaleString()) : '–' },
+      { h: 'Read', v: () => d.run ? '<a href="' + esc(d.run.url) + '" target="_blank" rel="noopener">' + when(p.readAt || d.run.at) + '</a>' : 'never' }], [d]) +
+      '<p>' + esc(p.said) + (p.runsOut ? ' At this speed it runs out ' + esc(new Date(p.runsOut).toLocaleString()) + '.' : '') + '</p>' +
+      '<p class="muted">The automatic jobs and the agent team use this plan. A reading every hour.</p>';
   }
 });
 
@@ -462,21 +528,87 @@ const PUBLISHED = {
   started: 'Going up on YouTube now, 100 a day.', running: 'A run is going; it takes them too, or the next daily run does.',
   disabled: 'Chosen, but publishing is off here (no YouTube client).'
 };
-async function perform(action, button) {
-  if (button) button.disabled = true;
+/**
+ * A button's answer also next to the button: the page's notice is at the top of the page, often out
+ * of view when the button is far down (the box to tell Claude what to do on a card).
+ */
+function sayAt(button, text, tone) {
+  if (!button || !button.isConnected) return;
+  const box = button.closest('.tell');
+  let p = box ? box.querySelector(':scope > .here') : button.nextElementSibling && button.nextElementSibling.classList.contains('here') ? button.nextElementSibling : null;
+  if (!p) {
+    p = document.createElement('p');
+    p.setAttribute('role', tone === 'red' ? 'alert' : 'status');
+    if (box) box.appendChild(p); else button.insertAdjacentElement('afterend', p);
+  }
+  p.className = 'here notice ' + (tone || 'good');
+  p.textContent = text;
+}
+/** What a button says while its tap goes, by the tap's kind. */
+const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…' };
+/** The parts a tap changes, read again from their source when it is done (page.ts reread). */
+const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['videos', 'ops'], 'tutorial-fix': ['videos', 'ops'], 'tutorial-reply': ['videos', 'ops'], 'tutorial-filming': ['videos', 'ops'], 'tutorials-publish': ['videos', 'ops'],
+  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'quiet-account': ['ops'], verification: ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
+/** Each part of the page a message to Claude shows on, drawn again from what the page holds. */
+function redrawSends() { for (const id of ['videos', 'userissues', 'research']) if (results[id]) show(id, results[id]); redrawAsks(); }
+/**
+ * One tap on the page, from start to end (docs/decisions/2026-11-21-every-dashboard-tap-shows-its-state.md).
+ * The button says it works at once and cannot be tapped again until the answer. The answer shows next to
+ * the button and at the top of the page, which stays in view. Then the parts the tap changed are read again
+ * from their source. talk: a message to Claude ({ key, text, box }), which shows on its card at once, as
+ * sending, then sent with when Claude reads it, or not sent with the reason and the words back in the box.
+ * card: a tutorial video card the answer takes off the list ({ key, a, said, where }), which leaves a short
+ * card in its place that says what happened and where the card is now.
+ */
+async function perform(action, button, opts) {
+  const o = opts || {}, talk = o.talk || null;
+  const label = button ? button.innerHTML : '';
+  if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = BUSY[action.kind] || 'Working…'; }
+  if (talk) { SENDS.set(talk.key, { key: talk.key, text: talk.text, at: Date.now(), state: 'sending' }); const box = talk.box && $(talk.box); if (box) box.value = ''; redrawSends(); }
+  const answer = (text, tone) => { say(text, tone); sayAt(button, text, tone); };
   try {
     const body = await post(action);
-    say(action.kind === 'run' ? (body.result === 'started' ? 'Started ' + action.key + '.' : action.key + ' was ' + body.result + '; nothing started.')
+    const said = action.kind === 'run' ? (body.result === 'started' ? 'Started ' + action.key + '.' : action.key + ' was ' + body.result + '; nothing started.')
       : action.kind === 'verification' ? 'Blue check ' + body.result + '.'
       : action.kind === 'tutorials-publish' ? num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
-      : action.kind === 'tutorial-note' ? (body.result === 'instructed' ? 'Sent. Claude starts the fix at its next fix run (:20 and :50 each hour).' : 'Sent. Claude reads it at its next look (10:00 UTC).')
-      : action.kind === 'user-issue-note' ? 'Sent. Claude starts at the next run of the watch (each 15 minutes).'
+      : action.kind === 'tutorial-note' ? (body.result === 'instructed' ? 'Sent. Claude starts the change at its next fix run, ' + fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
+      : action.kind === 'user-issue-note' ? (body.run === 'started' ? 'Sent. ' + STARTS_SAID : 'Sent. Claude reads it at the next run of the watch, ' + watchSaid() + '.')
+      : action.kind === 'card-question' ? (body.run === 'started' ? 'Sent. ' + STARTS_SAID : 'Sent. Claude starts on it at about ' + askNext() + '.') + ' The answer shows under your question.'
+      : action.kind === 'line-resolve' ? (action.lines.length === 1 ? 'Resolved. It shows again when the problem comes back.' : num(action.lines.length) + ' resolved. Each shows again when its problem comes back.')
+      : action.kind === 'line-show' ? 'It shows again.'
+      : action.kind === 'issue-claim' ? (body.result === 'claimed' ? 'You claimed ' + action.issue + '.' : 'You released ' + action.issue + '.')
+      : action.kind === 'issue-close' ? 'You closed ' + action.issue + ' in Linear. It is ' + body.result + ' there now.'
       : action.kind === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
+      : action.kind === 'tutorial-filming' ? languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
       : action.kind === 'tutorial-reply' ? (body.result === 'posted' ? 'Marked as posted.' : body.result === 'none' ? 'Marked: no reply needed.' : 'The reply waits again.')
+      : action.kind === 'tutorial-fix' ? (body.result === 'fixing:waiting' ? 'Sent. It goes to Linear tonight, then Claude\'s agent team fixes the app.' : 'Sent as ' + body.result.slice(7) + '. Claude\'s agent team starts the app fix within 15 minutes.')
+        + (action.askFirst ? ' The fix waits for your yes before it merges.' : ' The fix merges by itself when it keeps the rules, and then the video is filmed again.')
       : action.kind === 'tutorial-suggestion' ? (DECIDED[body.result] || (body.result.startsWith('accepted:') ? 'Accepted, and filed in Linear as ' + body.result.slice(9) + '.' : body.result))
-      : 'Feedback marked ' + body.result + '.');
-    load(false);
-  } catch (err) { if (err.message !== 'Signed out') say(err.message, 'red'); if (button) button.disabled = false; }
+      : 'Feedback marked ' + body.result + '.';
+    if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); }
+    if (o.card) {
+      const c = o.card;
+      GONE.set(c.key, { key: c.key, tab: c.tab, index: c.index, title: c.a.title, tags: c.tags || '', said: c.said || said, where: c.where || null, text: talk ? talk.text : '', at: Date.now(), pill: c.pill || null });
+      if (!talk) say(said, 'good');
+    }
+    if (talk || o.card) redrawSends(); else { if (button) { button.removeAttribute('aria-busy'); button.textContent = 'Done'; } answer(said, 'good'); }
+    await reread(AFTER[action.kind] || []);
+    if (!AFTER[action.kind]) load(false);
+    // A button the new answer did not draw again can be tapped again; its answer stays next to it.
+    if (button && button.isConnected && !talk && !o.card) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = label; }
+  } catch (err) {
+    const why = err.message === 'Signed out' ? 'You are signed out. Sign in, then send it again.' : err.message;
+    if (talk) {
+      SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'refused', error: why });
+      redrawSends();
+      const box = talk.box && $(talk.box);
+      if (box && !box.value) box.value = talk.text;
+      say('Not sent: ' + why + ' Your words are back in the box.', 'red');
+    } else if (err.message !== 'Signed out') answer(why, 'red');
+    if (button && button.isConnected) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = label; }
+    // A refusal can mean the card changed under the admin (another admin answered it first): show it as it is now.
+    if (err.message !== 'Signed out' && AFTER[action.kind]) reread(AFTER[action.kind]);
+  }
 }
 
 // ---- tutorial videos (decisions.md 180): Connect goes to Google and back; Publish chooses what goes up ----
@@ -531,10 +663,18 @@ document.addEventListener('click', (e) => {
   const sg = e.target.closest && e.target.closest('[data-sg]');
   if (sg) {
     const id = sg.dataset.sg, d = sg.dataset.decision;
-    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It goes to Linear.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) perform({ kind: 'tutorial-suggestion', id, decision: 'accept', detail: null, reason: null }, sg);
+    // The card the suggestion is on, when it is in a tab's list: its answer leaves a short card in its place.
+    const a = VIDEOS && VIDEOS.admin.find((x) => x.suggestion && x.suggestion.id === id);
+    const fixes = sg.dataset.kind !== 'code' && sg.dataset.kind !== 'new';
+    if (d === 'accept' && confirm('Accept this suggestion?' + (sg.dataset.kind === 'code' ? ' It goes to Linear.' : sg.dataset.kind === 'new' ? '' : ' Claude makes the change as a pull request that merges itself when its checks pass.'))) {
+      perform({ kind: 'tutorial-suggestion', id, decision: 'accept', detail: null, reason: null }, sg, { card: a && tabCard(sg, a, {
+        pill: fixes ? ['Claude acts next', 'claude'] : ['Accepted', 'done'],
+        where: fixes ? ['Claude starts the change at its next fix run, ' + fixRunSaid() + '. The card is now under Automatic.', 'auto', 'Show Automatic'] : ['The card left this list.'] }) });
+    }
     if (d === 'reject') {
       const reason = prompt('Why not? Claude reads this before suggesting it again. (You may leave it empty.)', '');
-      if (reason !== null) perform({ kind: 'tutorial-suggestion', id, decision: 'reject', detail: null, reason: reason.slice(0, 500) }, sg);
+      if (reason !== null) perform({ kind: 'tutorial-suggestion', id, decision: 'reject', detail: null, reason: reason.slice(0, 500) }, sg,
+        { card: a && tabCard(sg, a, { pill: ['Rejected', ''], where: ['The card left this list. Claude reads your reason before it suggests this again.'] }) });
     }
     if (d === 'edit') {
       const detail = (document.getElementById('sg-' + id) || {}).value || '';
@@ -542,6 +682,18 @@ document.addEventListener('click', (e) => {
       else say('Write what to change before saving.', 'red');
     }
   }
+  // Fix it: the agent team changes the app for this suggestion; the fix merges on the agent team's rule, then the video is filmed again.
+  const fx = e.target.closest && e.target.closest('[data-fixapp]');
+  if (fx) {
+    // "Ask me before it merges", beside the button: the fix then waits for the admin's yes.
+    const box = document.querySelector('[data-askfirst="' + fx.dataset.fixapp + '"]');
+    const askFirst = !!(box && box.checked);
+    if (confirm(askFirst ? 'Fix this in the app? Claude\'s agent team changes the app. You see the change, and it merges only after you say Merge. Then the video is filmed again.'
+      : 'Fix this in the app? Claude\'s agent team changes the app. The fix merges by itself when it keeps the rules, with no tap from you. Then the video is filmed again.')) perform({ kind: 'tutorial-fix', id: fx.dataset.fixapp, askFirst }, fx);
+  }
+  // Merge on an app fix's card: the instruction "merge it" on its issue, as on a user issue's card.
+  const mg = e.target.closest && e.target.closest('[data-appmerge]');
+  if (mg && confirm('Merge Claude\'s app fix? Claude merges the pull request when its checks pass.')) perform({ kind: 'user-issue-note', issue: mg.dataset.appmerge, text: 'merge it' }, mg);
   const note = e.target.closest && e.target.closest('[data-note]');
   if (note) {
     const text = ($('note-text') || {}).value || '';
@@ -555,7 +707,7 @@ let VIDEOS = null;
 // The timeline shows 60 days; its zoom is how wide a day is. A pinch on a touchpad (or Ctrl and the scroll wheel) zooms it; it opens at the last 14 days.
 let videoLanguage = 'en', dayWidth = 0, shownMarks = [], onlyMine = false, openCards = null;
 const TIMELINE_DAYS = 60;
-const ADMIN_LEVEL = { fails: 'bad', held: 'bad', fixFailed: 'bad', approve: 'warn', reply: 'warn', connect: 'warn', publish: 'warn', paused: '' };
+const ADMIN_LEVEL = { fails: 'bad', held: 'bad', fixFailed: 'bad', fixed: 'good', approve: 'warn', appFix: '', reply: 'warn', connect: 'warn', empty: 'warn', publish: 'warn', paused: '' };
 const cardLink = (x) => x.link ? '<a href="' + esc(x.link) + '"' + (x.link.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + esc(ADMIN_LINKS[x.kind] || WORKER_LINKS[x.kind] || 'Open') + '</a>' : '';
 const FIX_STATE = { working: 'Claude writes the change now.', open: 'Claude\'s pull request merges itself when its checks pass.', merged: 'The change is merged. The next night films the video again.', closed: 'The pull request was closed without a merge.', failed: 'Claude could not make the change.', unneeded: 'No change was needed: the video already does this.' };
 // The record of changes Claude made (sources/videos.ts ChangeItem).
@@ -646,12 +798,12 @@ document.addEventListener('click', (e) => {
   const a = VIDEOS.admin.find((x) => cardId(x) === b.dataset.instruct);
   const text = (($('ins-' + b.dataset.instruct) || {}).value || '').trim();
   if (!a) return;
-  if (!text) { say('Write what Claude must do first.', 'red'); return; }
+  if (!text) { say('Write what Claude must do first.', 'red'); sayAt(b, 'Write what Claude must do first.', 'red'); return; }
   perform({ kind: 'tutorial-note', tutorial: a.tutorial, text: text.slice(0, 2000), instruct: true, problem: a.instruct.slice(0, 200),
-    language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, b);
+    language: a.language || 'en', inputs: (a.inputIds || []).slice(0, 20) }, b, instructOpts(b, a, text.slice(0, 2000), 'ins-' + b.dataset.instruct));
 });
 const WORKER_LINKS = { filming: 'Open the filming run', fixing: 'Open the run', merging: 'Open the PR' };
-const ADMIN_LINKS = { fails: 'Open the filming log', held: 'Open the filming log', fixFailed: 'See what happened', reply: 'Reply on YouTube', comment: 'Open the comment', screen: 'See what changed', publish: 'Go to Publish', connect: 'Go to the channels', paused: 'Open tutorials.yml' };
+const ADMIN_LINKS = { fails: 'Open the filming log', held: 'Open the filming log', fixFailed: 'See what happened', reply: 'Reply on YouTube', comment: 'Open the comment', screen: 'See what changed', publish: 'Go to Publish', connect: 'Go to the channels', empty: 'Open tutorials.yml', paused: 'Open tutorials.yml' };
 const timelineStart = () => { const end = new Date(); end.setUTCHours(0, 0, 0, 0); return end.getTime() - (TIMELINE_DAYS - 1) * 86400000; };
 /** Each timeline's width from the zoom; when a day is wide enough, each mark sits at its time of day. */
 let timelineLeft = null, timelineSet = null;
@@ -768,7 +920,7 @@ async function toggleDiag(button) {
   const box = $('diag-' + button.dataset.fbId);
   if (!box.hidden) { box.hidden = true; button.textContent = "Show this phone's diagnostics"; return; }
   box.hidden = false; button.textContent = "Hide this phone's diagnostics";
-  box.innerHTML = '<p class="muted">Loading…</p>';
+  box.innerHTML = skel('lines');
   try {
     const r = await api('/ops/api/lookup?q=' + encodeURIComponent(button.dataset.install));
     box.innerHTML = r.kind === 'install' ? installView(r.result)
@@ -792,7 +944,7 @@ function renderPerson(r) {
 async function openOrg(id, push) {
   if (push) history.pushState({ org: id }, '', '/ops-dashboard/org/' + encodeURIComponent(id));
   const box = $('org'); box.hidden = false;
-  box.innerHTML = '<div class="head"><h2>Organization</h2><button type="button" id="org-close">Close</button></div><p class="muted">Loading…</p>';
+  box.innerHTML = '<div class="head"><h2>Organization</h2><button type="button" id="org-close">Close</button></div>' + skel('lines');
   $('org-close').onclick = closeOrg;
   box.scrollIntoView({ block: 'start' });
   try {

@@ -1,11 +1,13 @@
 import { base64urlEncode, concatBytes, utf8Encode } from '@langquest-next/core/nearby';
+import { nearbyDayOf } from '../src/nearbyKeep';
 import { channelKeysOf } from '../src/nearbyOpening';
-import { ALONE_TAG, NEARBY_ROOM_DEFAULTS } from '../src/nearbyRoom';
+import type { NearbyCapabilities, SeenPhone } from '../src/nearbyLink';
+import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, newTime, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, newTime, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -99,6 +101,83 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(air.maskRepeats).toEqual([]);
   });
 
+  // 2026-11-25: a phone that gained files since it last finished with a teammate (a library version's chapters filed under
+  // their hashes, recordings downloaded online) said nothing new in its summary, so the two never met again for them.
+  it('two teammates that finished meet once more when one gains a file, then are up to date again', async () => {
+    const [a, b] = await rooms(2);
+    await unit(a!.phone, 'a1');
+    for (let i = 0; i < 10; i++) await turn(air, time, [a!, b!]);
+    expect(air.pipes.length).toBe(1);
+    const [record] = await a!.phone.keep.peers();
+    expect(record?.files).toBe(a!.phone.files.fingerprint!());
+    // Nothing changed: no second session, however long they stay together.
+    for (let i = 0; i < 60; i++) await turn(air, time, [a!, b!]);
+    expect(air.pipes.length).toBe(1);
+    // A gains a file outside any session, as a download online or a library file filed under its hash would.
+    shelf.set(`${a!.phone.who.deviceId}/f00d`, new Uint8Array([1]));
+    a!.phone.files.here.add('f00d');
+    for (let i = 0; i < 60; i++) await turn(air, time, [a!, b!]);
+    expect(air.pipes.length).toBe(2);
+    expect((await a!.phone.keep.peers())[0]?.files).toBe(a!.phone.files.fingerprint!());
+    // And then no third.
+    for (let i = 0; i < 60; i++) await turn(air, time, [a!, b!]);
+    expect(air.pipes.length).toBe(2);
+  });
+
+  // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: the person asks on the Map to save passages from a
+  // teammate's phone, and the two meet at once though they are up to date.
+  describe('saving from a teammate\'s phone', () => {
+    const level = async (a: TestRoom, b: TestRoom) => {
+      await unit(a.phone, 'a1');
+      await unit(b.phone, 'b1');
+      for (let i = 0; i < 20; i++) await turn(air, time, [a, b]);
+      for (let i = 0; i < 30; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+    };
+
+    it('asked, a phone meets a teammate it is up to date with at once, connecting itself, and only once', async () => {
+      const [a, b] = await rooms(2);
+      await level(a!, b!);
+      a!.room.ask(b!.phone.who.key);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(2);
+      expect(air.pipes[1]!.from).toBe(a!.radio.name);
+      // The session answered the ask.
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(2);
+    });
+
+    it('an ask let go before the two meet brings no session', async () => {
+      const [a, b] = await rooms(2);
+      await level(a!, b!);
+      a!.room.ask(b!.phone.who.key);
+      a!.room.letGo(b!.phone.who.key);
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+    });
+
+    it('a teammate whose passages held whole were never said here is met for them once a run, and a list kept ends that', async () => {
+      const pa = await testPhone(server, make(), people[0]!, shelf);
+      const pb = await testPhone(server, make(), people[1]!, shelf);
+      await unit(pa, 'a1');
+      await unit(pb, 'b1');
+      const known = new Set<string>();
+      const run = async (turns: number) => {
+        const there = memoryNearbyAir({ time, files: shelf });
+        const rs = [roomFor(pa, there, time, { room: { facts: { ...roomFacts(pa), unitsKnown: async () => (key: string) => known.has(key) } } }), roomFor(pb, there, time)];
+        for (const r of rs) await r.room.start(time.now());
+        for (let i = 0; i < turns; i++) await turn(there, time, rs);
+        for (const r of rs) await r.room.stop();
+        return there.pipes.length;
+      };
+      // The first meeting, for the events; then, finished, once more only because no list was kept; then none.
+      expect(await run(20)).toBe(1);
+      expect(await run(40)).toBe(1);
+      known.add(pb.who.key);
+      expect(await run(40)).toBe(0);
+    });
+  });
+
   it('stops scanning during a session and keeps advertising, and holds the salt only while the responder\'s pipe is open', async () => {
     const [a, b] = await rooms(2);
     await unit(a!.phone, 'a1');
@@ -152,6 +231,26 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     await a!.room.lookAgain(time.now());
     expect(a!.room.isRunning).toBe(true);
     expect(a!.radio.calls.startFind).toBe(2);
+  });
+
+  // The 2026-11-24 review (P2): a reviewer plays clip after clip; each used to stop the room and build it again.
+  it('held for audio, it finds nobody and starts no session, and runs on; released, it meets its teammate', async () => {
+    const [a, b] = await rooms(2);
+    await unit(a!.phone, 'a1');
+    await unit(b!.phone, 'b1');
+    await a!.room.hold(false);
+    await b!.room.hold(false);
+    expect(a!.radio.find).toBeNull();
+    for (let i = 0; i < 20; i++) await turn(air, time, [a!, b!]);
+    expect(air.pipes).toEqual([]);
+    expect(a!.room.isRunning).toBe(true);
+    expect(stopped(a!)).toBeUndefined();
+    await a!.room.release();
+    await b!.room.release();
+    expect(a!.room.held).toBe(false);
+    for (let i = 0; i < 20; i++) await turn(air, time, [a!, b!]);
+    expect(air.pipes.length).toBe(1);
+    expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
   });
 
   it('a played-back advert draws no connection and shows nobody, and the screen offers a tap after a while', async () => {
@@ -413,6 +512,445 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(air.pipes[0]?.from).toBe(android!.radio.name);
       expect(iphone!.keys.current).toMatchObject({ gen: 5, key: base64urlEncode(key5), direct: false });
       expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
+    });
+  });
+
+  // Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6): nobody is looking, so no tap is
+  // offered, "Up to date" never stops it (the screen going off does), and level it scans in bursts.
+  describe('while LangQuest is open', () => {
+    const OPEN = { taps: false, idleLimitMs: Number.POSITIVE_INFINITY, levelScan: { onMs: 6_000, everyMs: 60_000 }, mode: 'open' as const };
+    const IPHONE = { caps: { scanResponse: false } };
+
+    it('never offers a tap, and a played-back advert neither draws a connection nor keeps it from "Up to date"', async () => {
+      const [a, b] = await rooms(2, [{ room: OPEN }, {}]);
+      await unit(b!.phone, 'b1');
+      await b!.room.tick(time.now());
+      const recorded = air.adverts.find((ad) => ad.peer === b!.radio.name)!;
+      await b!.room.stop();
+      for (let i = 0; i < 90; i++) {
+        air.replay(recorded);
+        await turn(air, time, [a!], false);
+      }
+      expect(air.pipes).toEqual([]);
+      expect(a!.events.some((e) => e.t === 'maybe')).toBe(false);
+      expect(a!.events.some((e) => e.t === 'level')).toBe(true);
+      expect(a!.room.isRunning).toBe(true);
+    });
+
+    it('"Up to date" with nobody near never stops it, and it scans six seconds a minute while advertising all along', async () => {
+      const [a] = await rooms(1, [{ room: OPEN }]);
+      let scanning = 0;
+      const ticks = 300;
+      for (let i = 0; i < ticks; i++) {
+        await turn(air, time, [a!]);
+        if (!a!.radio.scanHeld) scanning += 1;
+      }
+      expect(stopped(a!)).toBeUndefined();
+      expect(a!.room.isRunning).toBe(true);
+      // Ten minutes in two-second ticks: a burst is three ticks of every thirty.
+      expect(scanning).toBeGreaterThanOrEqual(25);
+      expect(scanning).toBeLessThanOrEqual(40);
+      expect(a!.radio.find).not.toBeNull();
+      expect(a!.radio.calls.updateFind).toBe(ticks);
+    });
+
+    it('two phones both open and bursting still meet within minutes, and both end up to date', async () => {
+      const [a, b] = await rooms(2, [{ room: OPEN }, { room: OPEN }]);
+      // Both are level first, with nobody near.
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!], false);
+      await unit(a!.phone, 'a1');
+      await unit(b!.phone, 'b1');
+      // The air carries only what a phone hears while it scans.
+      let i = 0;
+      for (; i < 150 && air.pipes.length === 0; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      expect(i * 2_000).toBeLessThanOrEqual(3 * 60_000);
+      for (let j = 0; j < 10; j++) await turn(air, time, [a!, b!]);
+      expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
+      expect([...a!.events, ...b!.events].some((e) => e.t === 'maybe')).toBe(false);
+    });
+
+    // Carl, 2026-11-24: in place of a run cut at 30 minutes and a 10-minute rest, the same share of time on the
+    // air at "Up to date", never cutting work short and never keeping a teammate who arrives waiting long.
+    const PAUSED = { ...OPEN, levelPause: { onMs: 180_000, everyMs: 240_000 } };
+
+    it('at "Up to date" its radios are off one minute of every four, advertising nothing, and the run goes on', async () => {
+      const [a] = await rooms(1, [{ room: PAUSED }]);
+      let off = 0;
+      let scanning = 0;
+      const ticks = 600;
+      for (let i = 0; i < ticks; i++) {
+        await turn(air, time, [a!]);
+        if (a!.radio.find === null) off += 1;
+        else if (!a!.radio.scanHeld) scanning += 1;
+      }
+      // Twenty minutes in two-second ticks: a quarter off, and the scan's bursts only while on.
+      expect(off).toBeGreaterThanOrEqual(140);
+      expect(off).toBeLessThanOrEqual(160);
+      expect(scanning).toBeGreaterThanOrEqual(40);
+      expect(scanning).toBeLessThanOrEqual(70);
+      expect(a!.radio.calls.stopFind).toBe(5);
+      expect(stopped(a!)).toBeUndefined();
+      expect(a!.room.isRunning).toBe(true);
+    });
+
+    // 2026-11-30: the header's Share nearby button shows whether the radios run now, filled or pale.
+    it('says each time its radios start or stop: on from the start, off while paused or held for audio, and off at a stop', async () => {
+      const [a] = await rooms(1, [{ room: PAUSED }]);
+      const said = () => a!.events.flatMap((e) => (e.t === 'radios' ? [e.on] : []));
+      expect(said()).toEqual([true]);
+      expect(a!.room.radiosOn).toBe(true);
+      // Ten minutes in two-second ticks: each pause says off and each end of one says on, as the radio did.
+      for (let i = 0; i < 300; i++) {
+        await turn(air, time, [a!]);
+        expect(a!.room.radiosOn).toBe(a!.radio.find !== null);
+      }
+      expect(said().filter((on) => !on)).toHaveLength(a!.radio.calls.stopFind);
+      expect(said().every((on, i) => i === 0 || on !== said()[i - 1])).toBe(true);
+      for (let i = 0; i < 60 && !a!.room.radiosOn; i++) await turn(air, time, [a!]);
+      await a!.room.hold(false);
+      expect(a!.room.radiosOn).toBe(false);
+      await a!.room.release();
+      expect(a!.room.radiosOn).toBe(true);
+      await a!.room.stop();
+      expect(a!.room.radiosOn).toBe(false);
+      expect(said().at(-1)).toBe(false);
+    });
+
+    it('a teammate who arrives while it is off meets it within minutes, and the two never pause with work to do', async () => {
+      const [a, b] = await rooms(2, [{ room: PAUSED }, { room: PAUSED }]);
+      // Both level and alone for a while: b's radio is gone, as if b were not yet there.
+      await b!.room.stop();
+      for (let i = 0; i < 100; i++) await turn(air, time, [a!], false);
+      expect(a!.radio.find).toBeNull();
+      const late = roomFor(b!.phone, air, time, { room: PAUSED });
+      await late.room.start(time.now());
+      await unit(late.phone, 'b1');
+      await unit(a!.phone, 'a1');
+      let i = 0;
+      for (; i < 150 && air.pipes.length === 0; i++) await turn(air, time, [a!, late]);
+      expect(air.pipes.length).toBe(1);
+      expect(i * 2_000).toBeLessThanOrEqual(3 * 60_000);
+      for (let j = 0; j < 10; j++) await turn(air, time, [a!, late]);
+      expect(await idsOf(a!.phone.store)).toEqual(await idsOf(late.phone.store));
+      expect([a!, late].some((r) => stopped(r))).toBe(false);
+    });
+
+    it('an Android and an iPhone meet with no tap; two iPhones never do, and pass each other over', async () => {
+      const [android, iphone] = await rooms(2, [{ room: OPEN }, { ...IPHONE, room: OPEN }]);
+      await unit(android!.phone, 'a1');
+      await unit(iphone!.phone, 'i1');
+      for (let i = 0; i < 40 && air.pipes.length === 0; i++) await turn(air, time, [android!, iphone!]);
+      for (let i = 0; i < 6; i++) await turn(air, time, [android!, iphone!]);
+      expect(air.pipes.length).toBe(1);
+      expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
+
+      const air2 = memoryNearbyAir({ time, files: shelf });
+      air = air2;
+      const [x, y] = await rooms(2, [{ ...IPHONE, room: OPEN }, { ...IPHONE, room: OPEN }]);
+      await unit(x!.phone, 'x1');
+      for (let i = 0; i < 120; i++) await turn(air2, time, [x!, y!]);
+      expect(air2.pipes).toEqual([]);
+      expect([...x!.events, ...y!.events].some((e) => e.t === 'maybe')).toBe(false);
+      // Passed over, each is level and scanning in bursts, not all the time.
+      expect(x!.events.some((e) => e.t === 'level')).toBe(true);
+      expect(x!.room.isRunning && y!.room.isRunning).toBe(true);
+    });
+  });
+
+  // Carl, 2026-11-29 (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): sharing nearby is one switch, and
+  // the room times its radios in three steps, to catch teammates who gather and to save the battery when nobody comes.
+  describe('with the one switch\'s cadence', () => {
+    const MIN = 60_000;
+    const PAUSE = { onMs: 3 * MIN, everyMs: 4 * MIN };
+    const CADENCE: NearbyCadence = {
+      meetupMs: 10 * MIN, sleepAfterMs: 30 * MIN,
+      steady: { levelScan: { onMs: 6_000, everyMs: MIN }, levelPause: PAUSE },
+      sleep: { levelScan: { onMs: 6_000, everyMs: 3 * MIN }, levelPause: PAUSE }
+    };
+    // The room's own timings, which a cadence overrides: read, they would hold its scan and stop its radios two seconds in.
+    const OWN = {
+      taps: false, idleLimitMs: Number.POSITIVE_INFINITY, mode: 'open' as const,
+      levelScan: { onMs: 2_000, everyMs: 1_000 * MIN }, levelPause: { onMs: 2_000, everyMs: 1_000 * MIN }
+    };
+    const SWITCH = { ...OWN, cadence: CADENCE };
+
+    /** Turns for this long, counting after each whether the radios were off or scanning, and the steps the room was on. */
+    const watch = async (all: TestRoom[], r: TestRoom, ms: number) => {
+      const seen = { ticks: 0, off: 0, scanning: 0, steps: new Set<string | null>() };
+      for (const end = time.now() + ms; time.now() < end;) {
+        await turn(air, time, all);
+        seen.ticks += 1;
+        if (r.radio.find === null) seen.off += 1;
+        else if (!r.radio.scanHeld) seen.scanning += 1;
+        seen.steps.add(r.room.cadenceStep);
+      }
+      return seen;
+    };
+    const turnsWhile = async (all: TestRoom[], going: () => boolean, most = 120) => {
+      for (let i = 0; i < most && going(); i++) await turn(air, time, all);
+    };
+    /** A phone that only advertises, under a tag of its own and never echoing: a teammate as a room hears it. An iPhone's goes alone. */
+    const beacon = async (name: string, kFind: Uint8Array, tag: number, caps: Partial<NearbyCapabilities> = {}) => {
+      const radio = air.radio(name, caps);
+      await radio.startFind({ kFind, scanKeys: [], payload: new Uint8Array(14).fill(tag, 0, 6), r: new Uint8Array(2), tunables: FIND });
+      return radio;
+    };
+    /** A room on the switch whose scan responses the test can also hand it, as one that arrives as its radios go off. */
+    const lateRoom = async (wrap: (facts: NearbyRoomFacts) => NearbyRoomFacts = (facts) => facts) => {
+      const p = await testPhone(server, make(), people[0]!, shelf);
+      const r = roomFor(p, air, time, { room: { ...SWITCH, facts: wrap(roomFacts(p)) } });
+      const late: { found?: (seen: SeenPhone) => void } = {};
+      const onFound = r.radio.onFound.bind(r.radio);
+      r.radio.onFound = (h) => {
+        late.found = h;
+        return onFound(h);
+      };
+      await r.room.start(time.now());
+      return { r, late: (tag: string) => late.found!({ peer: 'gone', salt: 'AAAAAAAA', r: 'AAA', tag, summary: '00000000', echo: 'AAAAAA', connectable: true, scan: 0 }) };
+    };
+
+    it('scans all the time for ten minutes from its start, its own timings unread, then in bursts with a minute off in four', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const meetup = await watch([a!], a!, 10 * MIN);
+      expect(meetup.steps).toEqual(new Set(['meetup']));
+      expect(a!.events.some((e) => e.t === 'level')).toBe(true);
+      expect(meetup.scanning).toBe(meetup.ticks);
+      expect(a!.radio.calls.stopFind).toBe(0);
+      const steady = await watch([a!], a!, 10 * MIN);
+      expect(steady.steps).toEqual(new Set(['steady']));
+      // Ten minutes in two-second ticks: three minutes off, and a six-second burst each minute it is on.
+      expect(steady.off).toBe(90);
+      expect(steady.scanning).toBeGreaterThanOrEqual(15);
+      expect(steady.scanning).toBeLessThanOrEqual(30);
+      expect(a!.radio.calls.stopFind).toBe(3);
+    });
+
+    // 2026-11-30: LangQuest brought back to the front carries on with the timing it had, so a person who flips in and out
+    // of the app does not scan all the time each time they come back.
+    it('carried on from where an earlier run stopped, a meetup ends when it would have, and time away counts', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      await watch([a!], a!, 4 * MIN);
+      await a!.room.stop();
+      const kept = a!.room.cadenceState!;
+      await time.runFor(2 * MIN);
+      await a!.room.start(time.now(), kept);
+      expect(a!.room.cadenceStep).toBe('meetup');
+      // Ten minutes from the first start, not from this one: four minutes of meetup are left, then steady.
+      const rest = await watch([a!], a!, 4 * MIN + 10_000);
+      expect([...rest.steps]).toEqual(['meetup', 'steady']);
+      expect(a!.room.cadenceStep).toBe('steady');
+    });
+
+    it('carried on after half an hour away with nobody heard, it sleeps; started afresh, it begins a meetup', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      await watch([a!], a!, 5 * MIN);
+      await a!.room.stop();
+      const kept = a!.room.cadenceState!;
+      await time.runFor(30 * MIN);
+      await a!.room.start(time.now(), kept);
+      expect(a!.room.cadenceStep).toBe('sleep');
+      await a!.room.stop();
+      await a!.room.start(time.now());
+      expect(a!.room.cadenceStep).toBe('meetup');
+    });
+
+    it('carried on, a teammate heard lately begins no new meetup, and only tags heard within half an hour are kept', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      await a!.room.stop();
+      const at = time.now();
+      await time.runFor(12 * MIN);
+      await a!.room.start(time.now(), { meetupUntil: at, lastHeardAt: at, recent: [['000000000b0b', at], ['000000000c0c', at - 40 * MIN]] });
+      expect(a!.room.cadenceStep).toBe('steady');
+      expect(a!.room.cadenceState!.recent).toEqual([['000000000b0b', at]]);
+    });
+
+    it('with nobody heard for half an hour it scans six seconds every three minutes, and a new teammate heard starts a meetup at once', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await watch([a!], a!, 30 * MIN);
+      const asleep = await watch([a!], a!, 12 * MIN);
+      expect(asleep.steps).toEqual(new Set(['sleep']));
+      expect(asleep.scanning).toBeGreaterThanOrEqual(3);
+      expect(asleep.scanning).toBeLessThanOrEqual(12);
+      expect(asleep.off).toBe(90);
+      await beacon('b', kFind, 0x0b);
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'sleep');
+      expect(a!.room.cadenceStep).toBe('meetup');
+      const met = await watch([a!], a!, 9 * MIN);
+      expect(met.steps).toEqual(new Set(['meetup']));
+      expect(met.scanning).toBe(met.ticks);
+    });
+
+    it('a teammate heard again within half an hour begins no second meetup, and keeps it from sleep; a new one begins one', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await beacon('b', kFind, 0x0b);
+      const first = await watch([a!], a!, 11 * MIN);
+      expect(first.steps).toEqual(new Set(['meetup', 'steady']));
+      // Heard in each burst, it is never new again, and never gone long enough for sleep.
+      const along = await watch([a!], a!, 40 * MIN);
+      expect(along.steps).toEqual(new Set(['steady']));
+      await beacon('c', kFind, 0x0c);
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'steady');
+      expect(a!.room.cadenceStep).toBe('meetup');
+    });
+
+    it('an iPhone heard by its advert alone ends sleep and keeps it from sleep, and begins no meetup', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await watch([a!], a!, 31 * MIN);
+      expect(a!.room.cadenceStep).toBe('sleep');
+      const iphone = await beacon('iphone', kFind, 0x1f, { scanResponse: false });
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'sleep');
+      expect(a!.room.cadenceStep).toBe('steady');
+      const along = await watch([a!], a!, 40 * MIN);
+      expect(along.steps).toEqual(new Set(['steady']));
+      // Gone, it is missed after half an hour, and nothing about it began a meetup.
+      await iphone.stopAll();
+      const gone = await watch([a!], a!, 32 * MIN);
+      expect(gone.steps).toEqual(new Set(['steady', 'sleep']));
+    });
+
+    it('a new teammate heard as its radios go off, or as its scan stops between bursts, starts them again, and a meetup', async () => {
+      const { r: a, late } = await lateRoom();
+      await watch([a], a, 10 * MIN);
+      await turnsWhile([a], () => a.radio.find !== null);
+      expect(a.radio.find).toBeNull();
+      expect(a.room.cadenceStep).toBe('steady');
+      late('0b0b0b0b0b0b');
+      await turn(air, time, [a]);
+      expect(a.room.cadenceStep).toBe('meetup');
+      expect(a.radio.find).not.toBeNull();
+      expect(a.radio.scanHeld).toBe(false);
+      // Ten minutes on, steady again, and between two bursts.
+      await watch([a], a, 10 * MIN);
+      await turnsWhile([a], () => a.radio.find === null || !a.radio.scanHeld);
+      expect(a.room.cadenceStep).toBe('steady');
+      expect(a.radio.scanHeld).toBe(true);
+      late('0c0c0c0c0c0c');
+      await turn(air, time, [a]);
+      expect(a.room.cadenceStep).toBe('meetup');
+      expect(a.radio.scanHeld).toBe(false);
+    });
+
+    it('a step that never pauses starts radios the step before left off, and they stay on', async () => {
+      // Sleep begins in steady's minute off, and this sleep never pauses.
+      const restless: NearbyCadence = { ...CADENCE, sleepAfterMs: 31.5 * MIN, sleep: { levelScan: CADENCE.sleep.levelScan } };
+      const [a] = await rooms(1, [{ room: { ...SWITCH, cadence: restless } }]);
+      await watch([a!], a!, 31.5 * MIN);
+      expect(a!.room.cadenceStep).toBe('steady');
+      expect(a!.radio.find).toBeNull();
+      const asleep = await watch([a!], a!, 10 * MIN);
+      expect(asleep.steps).toEqual(new Set(['sleep']));
+      expect(asleep.off).toBe(0);
+      expect(asleep.scanning).toBeGreaterThan(0);
+    });
+
+    it('held for audio, its radios stay off whatever the step, even when the hold lands mid-turn in a meetup or a new teammate is heard', async () => {
+      // The hold lands while a turn works out whom to meet, as audio may start at any moment.
+      const audio: { room?: TestRoom['room']; now?: boolean } = {};
+      const { r: a, late } = await lateRoom((facts) => ({
+        ...facts,
+        async knownKeys() {
+          if (audio.now) {
+            audio.now = false;
+            await audio.room!.hold(false);
+          }
+          return facts.knownKeys();
+        }
+      }));
+      audio.room = a.room;
+      await turn(air, time, [a]);
+      audio.now = true;
+      await turn(air, time, [a]);
+      expect(a.room.held).toBe(true);
+      expect(a.radio.find).toBeNull();
+      const held = await watch([a], a, 35 * MIN);
+      expect(held.steps).toEqual(new Set(['meetup', 'steady', 'sleep']));
+      expect(held.off).toBe(held.ticks);
+      late('0b0b0b0b0b0b');
+      await turn(air, time, [a]);
+      expect(a.room.cadenceStep).toBe('meetup');
+      expect(a.radio.find).toBeNull();
+      await a.room.release();
+      expect(a.radio.find).not.toBeNull();
+    });
+
+    it('a session is a teammate heard, though nothing scans meanwhile, so one longer than half an hour does not end in sleep', async () => {
+      const [a, b] = await rooms(2, [{ room: SWITCH }, { room: SWITCH }]);
+      await unit(a!.phone, 'a1');
+      // Sam's phone takes over half an hour to keep what it is sent, and the session waits on it.
+      const inner = b!.phone.client.receiveNearby.bind(b!.phone.client);
+      let slow = true;
+      b!.phone.client.receiveNearby = async (page, intake) => {
+        if (slow) {
+          slow = false;
+          await time.sleep(31 * MIN);
+        }
+        return inner(page, intake);
+      };
+      await turnsWhile([a!, b!], () => !b!.events.some((e) => e.t === 'session'), 30);
+      const from = time.now();
+      await turnsWhile([a!, b!], () => !b!.events.some((e) => e.t === 'ended'), 1_000);
+      expect(time.now() - from).toBeGreaterThan(30 * MIN);
+      // Heard all along as far as the timing goes: not asleep, and hearing its partner again after begins no meetup.
+      expect(b!.room.cadenceStep).toBe('steady');
+      const after = await watch([a!, b!], b!, 5 * MIN);
+      expect(after.steps).toEqual(new Set(['steady']));
+    });
+
+    it('without a cadence it has no step, and its own timings decide, as before', async () => {
+      const [a] = await rooms(1, [{ room: OWN }]);
+      for (let i = 0; i < 3; i++) await turn(air, time, [a!]);
+      expect(a!.room.cadenceStep).toBeNull();
+      expect(a!.radio.find).toBeNull();
+    });
+  });
+
+  // Carl, 2026-11-24 (decision 230 as amended): Share nearby notes the day each teammate is met, so the quiet mode
+  // goes on taking a teammate whose certificate is older than its window. A gathering must greet every pair that is due.
+  describe('on Share nearby where the quiet mode may run', () => {
+    const WINDOW = 14 * 86_400_000;
+
+    it('notes the day each pair met, greets a pair that is up to date only once its days are half gone, and once a run', async () => {
+      const [a, b] = await rooms(2, [{ notesMetForMs: WINDOW }, { notesMetForMs: WINDOW }]);
+      await unit(a!.phone, 'a1');
+      await unit(b!.phone, 'b1');
+      for (let i = 0; i < 12; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      const today = nearbyDayOf(a!.phone.client.nearbyHelloNow);
+      expect(await a!.phone.keep.met(0)).toEqual([{ key: people[1]!.key, profileId: 'sam', day: today }]);
+      expect(await b!.phone.keep.met(0)).toEqual([{ key: people[0]!.key, profileId: 'ana', day: today }]);
+      // Up to date, finished, and met today: nothing more.
+      for (let i = 0; i < 12; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      await a!.room.stop();
+      await b!.room.stop();
+
+      // A later run where both days are eight days old: the two greet once, with nothing to swap, and the days are today's again.
+      await a!.phone.keep.noteMet({ key: people[1]!.key, profileId: 'sam', day: today - 8 }, 0);
+      await b!.phone.keep.noteMet({ key: people[0]!.key, profileId: 'ana', day: today - 8 }, 0);
+      const later = memoryNearbyAir({ time, files: shelf });
+      const records: { t: Record<string, string>; n?: Record<string, number> }[] = [];
+      const again = [a!, b!].map((r) => roomFor(r.phone, later, time, { notesMetForMs: WINDOW, room: { diag: (x) => records.push(x) } }));
+      for (const r of again) await r.room.start(time.now());
+      for (let i = 0; i < 24; i++) await turn(later, time, again);
+      expect(later.pipes.length).toBe(1);
+      // The phone that began it counts it as a greeting, for the room's record.
+      for (const r of again) await r.room.stop();
+      expect(records.filter((x) => x.t.event === 'room').map((x) => x.n?.greets).sort()).toEqual([0, 1]);
+      expect((await a!.phone.keep.met(0)).map((m) => m.day)).toEqual([today]);
+      expect((await b!.phone.keep.met(0)).map((m) => m.day)).toEqual([today]);
+
+      // Plain Share nearby, where the quiet mode may not run, greets nobody and notes nothing.
+      await a!.phone.keep.noteMet({ key: people[1]!.key, profileId: 'sam', day: today - 8 }, 0);
+      const plain = memoryNearbyAir({ time, files: shelf });
+      const off = [roomFor(a!.phone, plain, time), roomFor(b!.phone, plain, time)];
+      for (const r of off) await r.room.start(time.now());
+      for (let i = 0; i < 24; i++) await turn(plain, time, off);
+      expect(plain.pipes).toEqual([]);
+      expect((await a!.phone.keep.met(0)).map((m) => m.day)).toEqual([today - 8]);
     });
   });
 

@@ -26,11 +26,17 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | Key | Since | Why |
 | --- | --- | --- |
 | `NSMicrophoneUsageDescription` | the first build | Recording passages. |
-| `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open. Asked once, after the screen's line saying why (`askPermission`). |
+| `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open, and, from phase 10, while LangQuest is open and offline; since 2026-11-29 only with the Share nearby switch on and only offline (`docs/nearby-sync-plan.md` 15.6, 15.15). Asked once, after a line saying why, on Share nearby or under the switch's row (`askPermission`); the quiet room never asks and runs only once it was allowed. |
 | `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; the app cannot ask ahead. |
 | `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up. |
 
-No background modes: the radios run only while Share nearby is open.
+No background modes: the radios run only while LangQuest is open and in
+front and the phone is offline, with the Share nearby switch on (since
+2026-11-29, off until the person turns it on): on Share nearby, or quietly
+elsewhere (`docs/nearby-sync-plan.md` 15.6, 15.15). Quietly, an iPhone joins no
+Wi-Fi and moves only the team's changes over Bluetooth, so neither the local
+network prompt nor the hotspot join comes up, and no App Store Connect answer
+changes.
 
 ## Capabilities
 
@@ -71,7 +77,26 @@ matching App Privacy answer is **Identifiers → Device ID: collected, linked
 to the user, used for App Functionality, not for tracking**. Add it before
 the first iPhone build with Share nearby goes to review. Nothing else in App
 Privacy changes: no location is read on an iPhone, and Bluetooth and Wi-Fi
-only carry the team's own work.
+only carry the team's own work and the reference documents its language uses,
+with the pictures and audio its guides, key-word lists and library sources name,
+FIA's among them, which every member already reads (2026-11-24). The same day's
+review added only more of what members already read: listener and review-link
+reviews, releases and v2 imports the server wrote, names checked certificates
+give, the names library items go by in the app's language, and the Bibles other
+organizations share that the team reads. On 2026-11-30 a phone also began to
+say which passages it holds whole, so a teammate's Map can offer to save them
+from it: only passage ids the team already reads. No App Privacy answer changes.
+
+From 2026-11-30 Share nearby's room record in field diagnostics also says the
+battery's whole percent as each run started and stopped and whether the phone
+was on power (`expo-battery`, which asks no permission and is read on a device
+only), to measure what sharing costs
+(docs/decisions/2026-11-30-share-nearby-records-the-battery.md). Apple counts
+energy use under **Diagnostics → Performance Data**. This file does not record
+the app's general diagnostics answers, so check that App Privacy lists
+Diagnostics → Performance Data as Play lists App info and performance →
+Diagnostics (collected, used for App Functionality and Analytics, not for
+tracking) before the first iPhone build with it goes to review.
 
 ## Encryption (export compliance)
 
@@ -94,11 +119,17 @@ developer can make.
 Share nearby appears only for an organization LangQuest staff have turned
 nearby sync on for, so "LangQuest Sample" must have it on before a build
 with it goes to review (`npm run org-feature -- grant <its organization id>
-nearby --hosted`). The notes add: "Share nearby (Sync → Share nearby) passes
+nearby --hosted`). The notes add: "Share nearby passes
 the team's work between phones with no internet, iPhone to iPhone or iPhone
-to Android. Sign in as the test account on two phones, open the same
-language on both, and open Share nearby on both. On an iPhone, iOS asks for
+to Android. Sign in as the test account on two phones and open the same
+language on both. Turn the internet off on both (airplane mode, then
+Bluetooth and Wi-Fi back on), tap the Share nearby button at the top of the screen on both and turn it on: it
+shares only while a phone has no internet. On an iPhone, iOS asks for
 Bluetooth first, and for the local network when the phones first connect
 over Wi-Fi; between two iPhones, tap 'A teammate may be nearby' once." A
 reviewer has one device, so attach a short video of two phones sharing.
 Joining offline (Let someone in) is not on iPhones and is not described.
+Sharing while LangQuest is open (phase 10) is the same switch since
+2026-11-29, with no feature of its own, and is not described further: it
+asks for nothing beyond what the switch asks, and shows nothing more a
+reviewer must reach.

@@ -1,6 +1,6 @@
 # 166. What is on the device and what waits to upload is shown by passage: a download button on every passage, an upload bar while anything waits, and the Sync screen by passage with a record of what went up
 
-Date: 2026-10-25 · By: Caleb Koster · Status: accepted
+Date: 2026-10-25 · By: Caleb Koster · Status: partly superseded by 2026-11-25-text-goes-whole-and-recordings-go-by-want
 
 Reason: a tester asked whether translators can work fully offline and then
 sync, after the app "would not load" with the phone offline (a build from
@@ -143,3 +143,5 @@ and leave screens without a header without it.
 Amended (2026-11-18, Carl Sauder): the Sync screen's packages scene is turned on its side into the status card's strip (`TransitStrip`), whose line is the status, and the uploads card and the To receive card are gone; Uploads is a fold with the Waiting and Uploaded lists, and Downloads a line that offline still never says "Up to date" (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
 
 Amended (2026-11-20, Carl Sauder): the reversal named above came: people who will be offline for a while want a whole book on their device (LAN-316). The line over a book's passages, which said how many are ready, is now the button that downloads them all, and says how much audio would come before the tap; an outline section has the same button beside its name. It keeps to this decision's rule that a line says only what the device knows (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md).
+
+Amended (2026-11-27, Caleb Koster): the packages scene is back upright on Sync and offline's status card (`TransitScene`), with the belt and both counts; the side strip is gone (docs/decisions/2026-11-27-the-packages-scene-is-back.md).

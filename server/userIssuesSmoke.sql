@@ -22,16 +22,18 @@ insert into diag.records (id, install_id, delivered_by, org_id, kind, at, receiv
   ('ui-2', 'ui-b', 'ui-p2', 'ui-org', 'error', now(), now() - interval '2 hours', '{}', '{"name":"TypeError","where":"record"}', null),
   ('ui-3', 'ui-dev', 'ui-p3', null, 'error', now(), now() - interval '1 hour', '{}', '{"name":"TypeError","where":"record"}', null),
   ('ui-4', 'ui-rev', 'ui-review', null, 'error', now(), now() - interval '1 hour', '{}', '{"name":"TypeError","where":"record"}', null),
-  -- Downloads of reference audio failing, besides offline ones; a wrong password; a sign-in that went fine.
+  -- Downloads of reference audio failing, besides offline ones; a renewal the server failed; a sign-in that went fine;
+  -- a wrong password, no fault of the server or the app (diag.sign_in_class), not handed over.
   ('ui-5', 'ui-a', 'ui-p1', 'ui-org', 'transfer', now(), now() - interval '1 hour', '{"count":5,"failOther":3,"failOffline":9}', '{"dir":"down","src":"source"}', null),
   ('ui-6', 'ui-a', 'ui-p1', null, 'auth', now(), now() - interval '1 hour', '{}', '{"op":"sign_in","outcome":"ok"}', null),
-  ('ui-7', 'ui-a', 'ui-p1', null, 'auth', now(), now() - interval '1 hour', '{}', '{"op":"sign_in","outcome":"refused","code":"invalid_credentials"}', null),
+  ('ui-7', 'ui-a', 'ui-p1', null, 'auth', now(), now() - interval '1 hour', '{}', '{"op":"renew","outcome":"server","code":"unexpected_failure"}', null),
+  ('ui-7b', 'ui-b', 'ui-p2', null, 'auth', now(), now() - interval '1 hour', '{}', '{"op":"sign_in","outcome":"refused","code":"invalid_credentials"}', null),
   -- An expected failure seen only 3 times: counted, not handed over.
   ('ui-8', 'ui-b', 'ui-p2', null, 'expected', now(), now() - interval '1 hour', '{"count":3}', '{"where":"mic","name":"Refused","code":"-"}', null),
   -- Recordings lost, and one waiting over a day to upload; a download wanted for half an hour is fine.
   ('ui-9', 'ui-a', 'ui-p1', null, 'device', now(), now() - interval '1 hour', '{"lostRecordings":2,"oldestUnsentMin":2000,"wantedStuckMin":30}', '{}', null),
   ('ui-10', 'ui-b', 'ui-p2', 'ui-org', 'sync', now(), now() - interval '1 hour', '{}', '{"outcome":"error","phase":"pull","code":"57014","error":"ServerError"}', null),
-  -- Older than a week: gone; three days old and quiet since: counted, not handed over.
+  -- Older than a week: gone; three days old and quiet since, never looked at: handed over, last.
   ('ui-11', 'ui-a', 'ui-p1', null, 'error', now(), now() - interval '9 days', '{}', '{"name":"Old","where":"x"}', null),
   ('ui-12', 'ui-b', 'ui-p2', null, 'error', now(), now() - interval '3 days', '{}', '{"name":"Quiet","where":"x"}', null);
 insert into diag.feedback (id, profile_id, kind, body, install_id, context, shared_name, shared_email, screenshot, done_at) values
@@ -62,10 +64,12 @@ begin
        < (select min(o) from unnest(keys) with ordinality u(k, o) where k !~ '^(job|worker|feedback):'), 'then the server: %', keys;
   assert (select k from unnest(keys) with ordinality u(k, o) where k !~ '^(job|worker|feedback):' order by o limit 1) = 'error:TypeError@record:-',
     'then the error two people hit: %', keys;
-  assert keys @> array['transfer:down:source:failOther', 'auth:sign_in:refused:invalid_credentials', 'device:lostRecordings',
+  assert keys @> array['transfer:down:source:failOther', 'auth:renew:server:unexpected_failure', 'device:lostRecordings',
     'device:uploadWaitingOverADay', 'sync:error:pull:57014:ServerError'], 'the other kinds: %', keys;
+  assert keys[array_length(keys, 1)] = 'error:Quiet@x:-', 'a kind never looked at, from days ago, last: %', keys;
   assert not keys && array['transfer:down:source:failOffline', 'device:downloadWantedOverADay', 'expected:mic:Refused:-', 'error:Old@x:-',
-    'error:Quiet@x:-', 'worker:reports:5xx', 'auth:sign_in:ok:-'], 'nothing offline, short, under ten, old, quiet or fine: %', keys;
+    'worker:reports:5xx', 'auth:sign_in:ok:-', 'auth:sign_in:refused:invalid_credentials'], 'nothing offline, short, under ten, old, fine or no fault: %', keys;
+  assert (v->>'waiting')::int = 0, 'nothing waits: %', v->>'waiting';
   assert not exists (select 1 from unnest(keys) k where k like 'feedback:%f2' or k like 'feedback:%f3' or k like 'feedback:%f4'), 'no idea, review account or done feedback: %', keys;
   assert (v->>'active')::int >= 10, 'the phones'' 8 kinds and the server''s 2 at least, quiet ones too: %', v->>'active';
   assert v->'grew' = '[]'::jsonb, 'nothing filed yet';
@@ -91,8 +95,8 @@ begin
     'looked', jsonb_build_array(
       jsonb_build_object('key', 'feedback:0d000000-0000-4000-8000-0000000000f1', 'verdict', 'filed', 'issue', 'LAN-300', 'issueUrl', 'https://linear.app/x/issue/LAN-300', 'people', 1, 'count', 1),
       jsonb_build_object('key', 'error:TypeError@record:-', 'verdict', 'filed', 'issue', 'LAN-300', 'issueUrl', 'https://linear.app/x/issue/LAN-300', 'people', 2, 'count', 2,
-        'context', 'A person saves a recording.', 'problem', 'The recording is gone.', 'solution', 'Keep the file until the save ends.'),
-      jsonb_build_object('key', 'auth:sign_in:refused:invalid_credentials', 'verdict', 'noise', 'people', 1, 'count', 1, 'note', 'A wrong password, once.'),
+        'context', 'A person saves a recording.', 'problem', 'The recording is gone.', 'known', 'The phone saw the save start, not its end.', 'solution', 'Keep the file until the save ends.'),
+      jsonb_build_object('key', 'auth:renew:server:unexpected_failure', 'verdict', 'noise', 'people', 1, 'count', 1, 'note', 'One server failure, once.'),
       jsonb_build_object('key', 'job:blob_reconcile:failing', 'verdict', 'known', 'issue', 'LAN-12', 'issueUrl', 'https://linear.app/x/issue/LAN-12', 'people', 0, 'count', 3),
       jsonb_build_object('key', 'worker:blobs_get:5xx', 'verdict', 'known', 'issue', 'LAN-12', 'issueUrl', 'https://linear.app/x/issue/LAN-12', 'people', 0, 'count', 6)),
     'grew', '[]'::jsonb));
@@ -100,7 +104,7 @@ begin
 
   v := public.ops_user_issue_watch();
   select array_agg(e->>'key') into keys from jsonb_array_elements(v->'look') e;
-  assert not keys && array['feedback:0d000000-0000-4000-8000-0000000000f1', 'error:TypeError@record:-', 'auth:sign_in:refused:invalid_credentials',
+  assert not keys && array['feedback:0d000000-0000-4000-8000-0000000000f1', 'error:TypeError@record:-', 'auth:renew:server:unexpected_failure',
     'job:blob_reconcile:failing', 'worker:blobs_get:5xx'], 'each looked at once: %', keys;
   assert keys @> array['transfer:down:source:failOther', 'device:lostRecordings', 'device:uploadWaitingOverADay', 'sync:error:pull:57014:ServerError'],
     'the rest still to look at: %', keys;
@@ -110,7 +114,7 @@ reset role;
 -- Three more people hit the filed error and the noise: the error grows, the noise comes back to be looked at again.
 insert into diag.installs (install_id, profile_id, context) values ('ui-c', 'ui-p4', '{"os":"ios"}'), ('ui-d', 'ui-p5', '{"os":"ios"}'), ('ui-e', 'ui-p6', '{"os":"ios"}');
 insert into diag.records (id, install_id, delivered_by, kind, at, received_at, t)
-select 'ui-g' || i || k, 'ui-' || i, 'ui-p' || (ascii(i) - 95), 'auth', now(), now(), jsonb_build_object('op', 'sign_in', 'outcome', 'refused', 'code', 'invalid_credentials')
+select 'ui-g' || i || k, 'ui-' || i, 'ui-p' || (ascii(i) - 95), 'auth', now(), now(), jsonb_build_object('op', 'renew', 'outcome', 'server', 'code', 'unexpected_failure')
 from unnest(array['c', 'd', 'e']) i, generate_series(1, 1) k;
 insert into diag.records (id, install_id, delivered_by, kind, at, received_at, t)
 select 'ui-h' || i, 'ui-' || i, 'ui-p' || (ascii(i) - 95), 'error', now(), now(), '{"name":"TypeError","where":"record"}'::jsonb
@@ -124,13 +128,13 @@ begin
   x := v->'grew'->0;
   assert x->>'key' = 'error:TypeError@record:-' and x->>'issue' = 'LAN-300' and (x->>'people')::int = 5 and (x->>'peopleBefore')::int = 2
     and (x->'platforms'->>'ios')::int = 3, 'with its new counts: %', x;
-  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'auth:sign_in:refused:invalid_credentials';
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'auth:renew:server:unexpected_failure';
   assert x->'before'->>'verdict' = 'noise' and (x->'before'->>'people')::int = 1 and (x->>'people')::int = 4, 'the noise, back with what was decided: %', x;
   assert not exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'error:TypeError@record:-'), 'a filed kind is not looked at again, it grows';
 
   v := public.ops_user_issues_looked(jsonb_build_object('sha', repeat('b', 40), 'runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/124/attempts/2',
     'looked', '[]'::jsonb, 'grew', jsonb_build_array(jsonb_build_object('key', 'error:TypeError@record:-', 'people', 5, 'count', 5),
-      jsonb_build_object('key', 'auth:sign_in:refused:invalid_credentials', 'people', 4, 'count', 4))));
+      jsonb_build_object('key', 'auth:renew:server:unexpected_failure', 'people', 4, 'count', 4))));
   assert v = '{"looked":0,"grew":1,"closed":0,"reopened":0}'::jsonb, 'noise does not grow, it is looked at again: %', v;
   assert jsonb_array_length(public.ops_user_issue_watch()->'grew') = 0, 'counted again from the new number';
 end $$;
@@ -285,7 +289,7 @@ begin
   assert x->>'verdict' = 'fixed' and x->>'state' = 'Live' and (x->>'fixedBy')::int = 312 and x->>'closedAt' is not null
     and x->>'issueUrl' = 'https://linear.app/x/issue/LAN-300' and x->>'title' = 'Recordings vanish on save', 'the closed one, with its title in Linear';
   -- Its three lines for the card are those one of its kinds was filed with, kept through the looks since.
-  assert x->>'context' = 'A person saves a recording.' and x->>'problem' = 'The recording is gone.' and x->>'solution' = 'Keep the file until the save ends.',
+  assert x->>'context' = 'A person saves a recording.' and x->>'problem' = 'The recording is gone.' and x->>'known' = 'The phone saw the save start, not its end.' and x->>'solution' = 'Keep the file until the save ends.',
     'the lines of its card';
   assert (select count(*) = 1 from ops.user_issues where issue = 'LAN-300' and context is not null), 'only the kind that was sent lines holds them';
   select e into x from jsonb_array_elements(v->'issues') e where e->'keys' = '["transfer:down:source:failOther"]'::jsonb;
@@ -297,12 +301,22 @@ end $$;
 -- at most twice, answered once, and shown on the ops dashboard without who wrote it.
 do $$
 declare
-  v jsonb; n jsonb; a text; b text;
+  v jsonb; n jsonb; a text; b text; c text;
   run text := 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/140';
   admin uuid := '0d000000-0000-0000-0000-0000000000aa';
 begin
-  assert public.ops_user_issue_instruct('LAN-300', 'Fix it.', admin) = 'not_found', 'not on a closed issue';
-  assert public.ops_user_issue_instruct('LAN-999', 'Fix it.', admin) = 'not_found', 'nor on one the watch does not have';
+  -- A closed issue of the watch takes an instruction too: the watch opens it again in Linear before Claude takes it
+  -- (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
+  c := public.ops_user_issue_instruct('LAN-300', 'Fix it.', admin);
+  assert c ~ '^[0-9a-f-]{36}$', 'kept on a closed issue: %', c;
+  assert exists (select 1 from jsonb_array_elements(public.ops_user_issue_notes_waiting()) e where e->>'issue' = 'LAN-300'), 'the watch takes it';
+  delete from ops.user_issue_notes where id = c::uuid;
+  assert public.ops_user_issue_instruct('LAN-999', 'Fix it.', admin) = 'not_found', 'not on one the watch does not have';
+  -- An issue a line of the dashboard names itself (a nightly test's): the app Worker says so.
+  c := public.ops_user_issue_instruct('LAN-998', 'Find the cause.', admin, true);
+  assert (select named from ops.user_issue_notes where id = c::uuid), 'kept as named';
+  assert public.ops_user_issue_notes_waiting()->0->>'issue' = 'LAN-998', 'the watch takes it';
+  delete from ops.user_issue_notes where id = c::uuid;
   a := public.ops_user_issue_instruct('LAN-12', '  Wait for the passage first.  ', admin);
   b := public.ops_user_issue_instruct('LAN-12', 'Why 30 seconds?', admin);
   assert a ~ '^[0-9a-f-]{36}$' and b ~ '^[0-9a-f-]{36}$', 'kept, with an id';
@@ -362,7 +376,7 @@ begin
   update ops.user_issue_notes set taken_at = now() - interval '4 hours' where id = b::uuid;
   assert diag.ops_user_issue_notes()->'LAN-12'->1->>'state' = 'stopped', 'two runs took it and neither answered';
 
-  assert not has_function_privilege('authenticated', 'public.ops_user_issue_instruct(text, text, uuid)', 'execute')
+  assert not has_function_privilege('authenticated', 'public.ops_user_issue_instruct(text, text, uuid, boolean)', 'execute')
     and not has_function_privilege('anon', 'public.ops_user_issue_notes(text)', 'execute')
     and not has_function_privilege('authenticated', 'public.ops_user_issue_notes_done(jsonb)', 'execute')
     and not has_function_privilege('anon', 'public.ops_user_issue_notes_waiting()', 'execute'), 'only the service role';
@@ -465,15 +479,15 @@ declare
     'found', 'The label has a fixed width.', 'why', 'A long word shows as half a word.', 'places', jsonb_build_array('apps/mobile/src/screens/invite.tsx:142'),
     'decision', 'recommend', 'action', 'fix', 'issue', 'LAN-310', 'issueUrl', 'https://linear.app/frontierrandd/issue/LAN-310/x');
 begin
-  assert public.ops_research_done(jsonb_build_object('runUrl', run)) = jsonb_build_object('research', 0, 'handed', 0), 'a run with none';
+  assert public.ops_research_done(jsonb_build_object('runUrl', run)) = jsonb_build_object('research', 0, 'handed', 0, 'report', 0), 'a run with none';
   assert public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item,
     jsonb_build_object('tag', 'not-proven', 'title', 'Maybe the same', 'found', 'It can be.', 'why', 'Not shown.', 'decision', 'watch', 'action', 'none'))))
-    = jsonb_build_object('research', 2, 'handed', 0), 'two items kept';
+    = jsonb_build_object('research', 2, 'handed', 0, 'report', 0), 'two items kept';
   assert public.ops_research_waiting() = '["LAN-310"]'::jsonb, 'the recommended fix waits for the fix team';
   v := public.ops_research_context();
   assert jsonb_array_length(v->'items') = 2 and jsonb_typeof(v->'issues') = 'array', 'the lead reads the items of earlier runs';
   -- Handed to the fix team one time; found again without its issue, it keeps the issue.
-  assert public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-310', 'LAN-999'))) = jsonb_build_object('research', 0, 'handed', 1), 'handed';
+  assert public.ops_research_done(jsonb_build_object('runUrl', run, 'handed', jsonb_build_array('LAN-310', 'LAN-999'))) = jsonb_build_object('research', 0, 'handed', 1, 'report', 0), 'handed';
   assert public.ops_research_waiting() = '[]'::jsonb, 'not handed twice';
   perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item - 'issue' - 'issueUrl' || jsonb_build_object('title', 'Words are cut off'))));
   v := (select x from jsonb_array_elements(diag.ops_research()->'items') x where x->>'tag' = 'fixed-width-label');
@@ -493,6 +507,28 @@ begin
   v := (select x from jsonb_array_elements(diag.ops_research()->'items') x where x->>'tag' = 'fixed-width-label');
   assert jsonb_array_length(v->'steps') = 2 and (v->'steps'->1->>'wrong')::boolean, 'the item keeps its diagram';
   assert diag.ops_research()->>'lastAt' is not null and jsonb_array_length(diag.ops_research()->'items') = 2, 'the dashboard reads both';
+  -- The team that looks ahead (migration *_research_team_reports.sql): an item with its package, proof and choice,
+  -- and the day's report, which a second run of the same day replaces.
+  assert public.ops_research_done(jsonb_build_object('runUrl', run || '/attempts/2', 'research', jsonb_build_array(jsonb_build_object(
+      'tag', 'hono-cookie-hole', 'title', 'A hole in hono', 'found', 'hono 4.6.1 reads cookies slowly.', 'why', 'One person can stop the Worker.',
+      'places', '[]'::jsonb, 'decision', 'recommend', 'action', 'ask', 'beat', 'security', 'kind', 'vulnerability', 'severity', 'high',
+      'links', jsonb_build_array('https://github.com/advisories/GHSA-aaaa'), 'package', 'hono', 'from', '4.6.1', 'to', '4.6.5', 'deadline', '2026-12-31',
+      'ask', jsonb_build_object('why', 'A package change waits.', 'choices', jsonb_build_array(jsonb_build_object('label', 'Upgrade'), jsonb_build_object('label', 'Wait'))))),
+    'report', jsonb_build_object('day', current_date::text, 'headline', 'One hole needs an upgrade.', 'summary', '[]'::jsonb, 'beats', '[]'::jsonb, 'lead', 'ok')))
+    = jsonb_build_object('research', 1, 'handed', 0, 'report', 1), 'an item and a report kept';
+  perform public.ops_research_done(jsonb_build_object('runUrl', run || '/attempts/2', 'report', jsonb_build_object('day', current_date::text, 'headline', 'Replaced.', 'lead', 'ok')));
+  v := diag.ops_research();
+  assert jsonb_array_length(v->'reports') = 1 and v->'reports'->0->>'headline' = 'Replaced.' and v->'reports'->0->>'day' = current_date::text
+   , 'the report of a run, replaced by its second';
+  v := (select x from jsonb_array_elements(diag.ops_research()->'items') x where x->>'tag' = 'hono-cookie-hole');
+  assert v->>'beat' = 'security' and v->>'package' = 'hono' and v->>'to' = '4.6.5' and v->>'deadline' = '2026-12-31'
+    and jsonb_array_length(v->'ask'->'choices') = 2 and v->'links'->>0 = 'https://github.com/advisories/GHSA-aaaa', 'the item keeps what the team found';
+  assert public.ops_research_context()->'last'->>'headline' = 'Replaced.', 'the leads read the last headline';
+  begin
+    perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'odd-beat', 'beat', 'gossip'))));
+    assert false, 'an odd beat was kept';
+  exception when check_violation then null;
+  end;
   begin
     perform public.ops_research_done(jsonb_build_object('runUrl', run, 'research', jsonb_build_array(item || jsonb_build_object('tag', 'Not A Tag'))));
     assert false, 'an odd tag was kept';
@@ -506,7 +542,8 @@ begin
   assert not has_function_privilege('authenticated', 'public.ops_research_done(jsonb)', 'execute')
     and not has_function_privilege('anon', 'public.ops_research_context()', 'execute')
     and not has_function_privilege('authenticated', 'public.ops_research_waiting()', 'execute')
-    and not has_function_privilege('authenticated', 'diag.ops_research()', 'execute'), 'only the service role writes, only the dashboard reads';
+    and not has_function_privilege('authenticated', 'diag.ops_research()', 'execute')
+    and not has_table_privilege('authenticated', 'ops.research_reports', 'select'), 'only the service role writes, only the dashboard reads';
 end $$;
 
 -- Kinds found fixed are taken out 90 days after they were looked at, like noise.
@@ -591,5 +628,279 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+-- What the watch reads since 2026-11-21 (migration 20261121031500_user_issue_watch_gaps.sql): slowness by
+-- the field report's limits, a stale snapshot, taps on audio not yet on the phone, records a phone dropped,
+-- each stack's top line, and what waits past the 20 a run. In a savepoint, so the checks above stand alone.
+savepoint gaps;
+delete from diag.records;
+update diag.feedback set done_at = now() where done_at is null;
+delete from ops.user_issues;
+delete from diag.job_runs where job in ('blob_reconcile', 'worker_requests', 'user_issue_watch');
+insert into diag.records (id, install_id, delivered_by, org_id, stream_id, kind, at, received_at, n, t, stack) values
+  -- A sync slow on the phone, one slow on the network, one fine.
+  ('gp-1', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'sync', now(), now(), '{"applyMs":15000,"pushNetMs":1000,"pullNetMs":2000}', '{"outcome":"ok"}', null),
+  ('gp-2', 'ui-b', 'ui-p2', 'ui-org', 'ui-s1', 'sync', now(), now(), '{"applyMs":1000,"pullNetMs":70000}', '{"outcome":"ok"}', null),
+  ('gp-3', 'ui-b', 'ui-p2', 'ui-org', 'ui-s1', 'sync', now(), now(), '{"applyMs":3000,"pullNetMs":3000}', '{"outcome":"ok"}', null),
+  -- A language open of 8 s; one of 2 s.
+  ('gp-4', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'load', now(), now(), '{"ms":8000}', '{"reason":"open","checkpoint":"ok"}', null),
+  ('gp-5', 'ui-b', 'ui-p2', 'ui-org', 'ui-s1', 'load', now(), now(), '{"ms":2000}', '{"reason":"open","checkpoint":"ok"}', null),
+  -- A checkpoint of 4 s.
+  ('gp-6', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'checkpoint', now(), now(), '{"ms":4000}', '{"path":"slow"}', null),
+  -- Two first downloads of 20 minutes: one all online, one with 10 minutes offline (not slow).
+  ('gp-7', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
+  ('gp-8', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'open', now(), now(), '{"ms":1200000}', '{"cold":"yes"}', null),
+  ('gp-9', 'ui-b', 'ui-p2', 'ui-org', 'ui-s2', 'sync', now() - interval '1 minute', now(), '{"offlineMs":600000}', '{"outcome":"ok"}', null),
+  -- A fill over a day; a file over 2 minutes.
+  ('gp-10', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'fill', now(), now(), '{"ms":90000000}', '{"event":"done"}', null),
+  ('gp-11', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'transfer', now(), now(), '{"count":2,"maxMs":200000}', '{"dir":"down","src":"lang"}', null),
+  -- A play that waited 4 s for its first sound, and 12 taps on audio not on the phone; 3 taps elsewhere are not counted.
+  ('gp-12', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'audio', now(), now(), '{"maxWaitMs":4000,"playNotHere":12}', '{}', null),
+  ('gp-13', 'ui-b', 'ui-p2', 'ui-org', 'ui-s1', 'audio', now(), now(), '{"maxWaitMs":400,"playNotHere":3}', '{}', null),
+  -- A stale snapshot; records a phone dropped.
+  ('gp-14', 'ui-a', 'ui-p1', 'ui-org', 'ui-s1', 'snapshot', now(), now(), '{"ms":100}', '{"outcome":"stale","why":"redaction"}', null),
+  ('gp-15', 'ui-a', 'ui-p1', null, null, 'device', now(), now(), '{"diagDropped":40}', '{}', null),
+  -- One error from two places in the code.
+  ('gp-16', 'ui-a', 'ui-p1', null, null, 'error', now(), now(), '{}', '{"name":"RangeError","where":"map"}', E'at draw (map.ts:4)\nat run (a.ts:1)'),
+  ('gp-17', 'ui-a', 'ui-p1', null, null, 'error', now(), now(), '{}', '{"name":"RangeError","where":"map"}', E'at draw (map.ts:4)\nat run (a.ts:1)'),
+  ('gp-18', 'ui-b', 'ui-p2', null, null, 'error', now(), now(), '{}', '{"name":"RangeError","where":"map"}', E'at zoom (map.ts:9)\nat run (a.ts:1)');
+-- A language folded again 21 times in a day beyond opening it.
+insert into diag.records (id, install_id, delivered_by, org_id, stream_id, kind, at, received_at, n, t)
+select 'gp-r' || i, 'ui-b', 'ui-p2', 'ui-org', 'ui-s1', 'load', date_trunc('day', now()) + interval '1 minute', now(), '{"ms":100}', '{"reason":"requeue"}'
+from generate_series(1, 21) i;
+
+set local role service_role;
+do $$
+declare v jsonb; x jsonb; keys text[];
+begin
+  v := public.ops_user_issue_watch();
+  select array_agg(e->>'key') into keys from jsonb_array_elements(v->'look') e;
+  assert keys @> array['slow:sync:phone', 'slow:sync:network', 'slow:load:open:ok', 'slow:checkpoint:slow', 'slow:open:first', 'slow:fill:done',
+    'slow:transfer:down:lang', 'slow:audio:firstSound', 'slow:refolds', 'audio:playNotHere', 'snapshot:stale:redaction', 'device:diagDropped',
+    'error:RangeError@map:-'], 'the new kinds: %', keys;
+  assert (v->>'waiting')::int = 0, 'nothing waits: %', v->>'waiting';
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:open:first';
+  assert x->'installIds' = '["ui-a"]'::jsonb, 'only the download that was slow online: %', x;
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:load:open:ok';
+  assert x->'installIds' = '["ui-a"]'::jsonb, 'only the slow open: %', x;
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'audio:playNotHere';
+  assert (x->>'count')::int = 12 and x->'installIds' = '["ui-a"]'::jsonb, 'only the hour over 10 taps, counted by taps: %', x;
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'slow:refolds';
+  assert (x->>'count')::int = 1 and x->'installIds' = '["ui-b"]'::jsonb, 'one phone-day: %', x;
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'error:RangeError@map:-';
+  assert x->'tops' = '[{"frame":"at draw (map.ts:4)","records":2},{"frame":"at zoom (map.ts:9)","records":1}]'::jsonb, 'each stack''s top line: %', x->'tops';
+  assert not exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' like 'slow:%' and e->'installIds' @> '["ui-b"]'::jsonb
+    and e->>'key' not in ('slow:sync:network', 'slow:refolds')), 'nothing fine counted as slow: %', keys;
+end $$;
+reset role;
+
+-- 25 more errors than the watch looks at in a run: 20 go, the rest wait.
+insert into diag.records (id, install_id, delivered_by, kind, at, received_at, t)
+select 'gp-w' || i, 'ui-a', 'ui-p1', 'error', now(), now(), jsonb_build_object('name', 'Many' || i, 'where', 'x') from generate_series(1, 25) i;
+insert into diag.job_runs (job, started_at, ms, outcome, n) values ('user_issue_watch', now(), 10, 'ok', '{"active":40,"look":20,"grew":0,"waiting":18}');
+set local role service_role;
+do $$
+declare v jsonb;
+begin
+  v := public.ops_user_issue_watch();
+  assert jsonb_array_length(v->'look') = 20 and (v->>'waiting')::int = 18, 'twenty, and 18 wait: % %', jsonb_array_length(v->'look'), v->>'waiting';
+end $$;
+reset role;
+set local role diag_reader;
+do $$ begin
+  assert (diag.ops_user_issues()->>'waiting')::int = 18, 'the dashboard reads what waits: %', diag.ops_user_issues()->>'waiting';
+end $$;
+reset role;
+rollback to savepoint gaps;
+
+-- The plan of an issue whose cause is not proven yet (migration 20261121235200_user_issue_plans.sql):
+-- kept, handed back when its time comes, counted, removed, and shown to the dashboard without the probe.
+savepoint plans;
+insert into ops.user_issues (key, verdict, issue, issue_url) values
+  ('error:PlanA@x:-', 'filed', 'LAN-901', 'https://linear.app/x/issue/LAN-901'),
+  ('error:PlanB@x:-', 'filed', 'LAN-902', 'https://linear.app/x/issue/LAN-902');
+set local role service_role;
+do $$ begin
+  assert public.ops_user_issue_plans_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/777', 'plans', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-901', 'next', 'Run a probe.', 'steps', '1. Probe.', 'inHours', 0.25, 'probe', 'took 4100 ms'),
+    jsonb_build_object('issue', 'LAN-902', 'next', 'Read production.', 'inHours', 9999, 'reads', jsonb_build_array('select 1'))))) = 2, 'two plans kept';
+  assert public.ops_user_issue_plans_due() = '[]'::jsonb, 'nothing due yet';
+  -- The reads the next try starts with (migration 20261123171500_user_issue_plan_reads.sql); none when the plan names none.
+  assert public.ops_user_issue_plan('LAN-902')->'reads' = '["select 1"]'::jsonb, 'the reads are kept';
+  assert jsonb_typeof(public.ops_user_issue_plan('LAN-901')->'reads') = 'null', 'no reads';
+  begin
+    perform public.ops_user_issue_plans_done(jsonb_build_object('runUrl', 'https://github.com/someone/else/actions/runs/1', 'plans', '[]'::jsonb));
+    assert false, 'another repository''s run';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+do $$ begin
+  assert (select next_at > now() + interval '14 minutes' and next_at < now() + interval '16 minutes' from ops.user_issue_plans where issue = 'LAN-901'), 'a quarter hour';
+  assert (select next_at < now() + interval '169 hours' from ops.user_issue_plans where issue = 'LAN-902'), 'at most a week';
+  assert not has_function_privilege('authenticated', 'public.ops_user_issue_plans_done(jsonb)', 'execute')
+    and not has_function_privilege('anon', 'public.ops_user_issue_plans_due(int)', 'execute'), 'only the Worker';
+end $$;
+update ops.user_issue_plans set next_at = now() - interval '1 minute';
+set local role service_role;
+do $$ begin
+  assert public.ops_user_issue_plans_due() = '["LAN-901", "LAN-902"]'::jsonb, 'both due: %', public.ops_user_issue_plans_due();
+  assert public.ops_user_issue_plan('LAN-901')->>'probe' = 'took 4100 ms', 'the next try reads the probe';
+  -- A hand-back counts a try, and the issue waits 2 hours, so a run whose job failed (no plan) cannot loop.
+  perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/778', 'tried', jsonb_build_array('LAN-901')));
+  assert (public.ops_user_issue_plan('LAN-901')->>'tries')::int = 2, 'two tries';
+  assert public.ops_user_issue_plans_due() = '["LAN-902"]'::jsonb, 'handed back, not due again: %', public.ops_user_issue_plans_due();
+  -- The run's own plan sets the time the manager chose, and does not count the try again.
+  perform public.ops_user_issue_plans_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/778', 'plans', jsonb_build_array(jsonb_build_object('issue', 'LAN-901', 'next', 'Probe again.', 'inHours', 1))));
+  assert (public.ops_user_issue_plan('LAN-901')->>'tries')::int = 2, 'still two tries';
+end $$;
+reset role;
+do $$ begin
+  assert (select next_at < now() + interval '61 minutes' from ops.user_issue_plans where issue = 'LAN-901'), 'the manager''s hour';
+end $$;
+-- At the limit an issue is still handed back (migration 20261122203000_user_issue_plans_never_stop.sql),
+-- and after the 10th try it waits a day, not 2 hours. A closed one is not handed back.
+update ops.user_issue_plans set next_at = now() - interval '1 minute';
+set local role service_role;
+do $$ begin
+  assert public.ops_user_issue_plans_due(2) = '["LAN-901", "LAN-902"]'::jsonb, 'at the limit, still due';
+end $$;
+reset role;
+update ops.user_issue_plans set tries = 9 where issue = 'LAN-901';
+set local role service_role;
+do $$ begin
+  perform public.ops_user_issue_tried(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/780', 'tried', jsonb_build_array('LAN-901')));
+end $$;
+reset role;
+do $$ begin
+  assert (select tries = 10 and next_at > now() + interval '23 hours' from ops.user_issue_plans where issue = 'LAN-901'), 'the 10th try waits a day';
+end $$;
+update ops.user_issue_plans set next_at = now() - interval '1 minute';
+update ops.user_issues set verdict = 'fixed', fixed_at = now(), closed_at = now() where issue = 'LAN-902';
+set local role service_role;
+do $$ begin
+  assert public.ops_user_issue_plans_due() = '["LAN-901"]'::jsonb, 'a closed issue stays: %', public.ops_user_issue_plans_due();
+  -- A record with no next step removes the plan.
+  perform public.ops_user_issue_plans_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/779', 'plans', jsonb_build_array(jsonb_build_object('issue', 'LAN-902', 'next', null))));
+  assert public.ops_user_issue_plan('LAN-902') is null, 'removed';
+end $$;
+reset role;
+set local role diag_reader;
+do $$ begin
+  assert diag.ops_user_issue_plans()->'LAN-901'->>'next' = 'Probe again.', 'the dashboard reads the next step';
+  assert not (diag.ops_user_issue_plans()->'LAN-901' ? 'probe'), 'never the probe';
+end $$;
+reset role;
+rollback to savepoint plans;
+
+-- The order the fix team takes the issues that wait (migration 20261122044500_user_issue_order.sql):
+-- Linear's priority, then people, kinds, places, times, and the oldest; an instruction is not in it.
+savepoint ordered;
+delete from ops.user_issues;
+delete from ops.user_issue_tries;
+delete from ops.user_issue_plans;
+delete from ops.research_items;
+insert into ops.user_issues (key, verdict, issue, issue_url, people, n, first_looked_at) values
+  ('error:Few@x:-', 'filed', 'LAN-951', 'https://linear.app/x/issue/LAN-951', 1, 2, now() - interval '3 days'),
+  ('error:Many@x:-', 'filed', 'LAN-952', 'https://linear.app/x/issue/LAN-952', 40, 90, now() - interval '1 day'),
+  ('error:Urgent@x:-', 'filed', 'LAN-953', 'https://linear.app/x/issue/LAN-953', 1, 1, now()),
+  ('error:Wide1@x:-', 'filed', 'LAN-954', 'https://linear.app/x/issue/LAN-954', 1, 1, now() - interval '2 days'),
+  ('error:Wide2@x:-', 'known', 'LAN-954', 'https://linear.app/x/issue/LAN-954', 1, 1, now() - interval '2 days'),
+  ('error:Low@x:-', 'filed', 'LAN-955', 'https://linear.app/x/issue/LAN-955', 99, 99, now()),
+  ('error:Tried@x:-', 'filed', 'LAN-956', 'https://linear.app/x/issue/LAN-956', 500, 500, now()),
+  ('error:Dev@x:-', 'filed', 'LAN-957', 'https://linear.app/x/issue/LAN-957', 500, 500, now());
+update ops.user_issues set issue_state = 'In Progress' where issue = 'LAN-957';
+insert into ops.user_issue_tries (issue) values ('LAN-956');
+set local role service_role;
+do $$
+declare
+  v jsonb;
+begin
+  assert public.ops_user_issue_priorities_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/880', 'priorities', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-953', 'priority', 1), jsonb_build_object('issue', 'LAN-955', 'priority', 4), jsonb_build_object('issue', 'LAN-951', 'priority', 0),
+    jsonb_build_object('issue', 'LAN-952', 'priority', 9)))) = 3, 'three kept, a wrong number left out';
+  assert public.ops_user_issue_priorities_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/881', 'priorities', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-953', 'priority', 1)))) = 0, 'the same priority changes nothing';
+  begin
+    perform public.ops_user_issue_priorities_done(jsonb_build_object('runUrl', 'https://github.com/someone/else/actions/runs/1'));
+    assert false, 'another repository''s run';
+  exception when sqlstate '22023' then null;
+  end;
+  v := public.ops_user_issue_order();
+  -- Urgent first; then 40 people; then two kinds over one; then the oldest; Low last. Tried and a developer's are not in it.
+  assert (select jsonb_agg(x->>'issue') from jsonb_array_elements(v) x) = '["LAN-953", "LAN-952", "LAN-954", "LAN-951", "LAN-955"]'::jsonb, 'the order: %', v;
+  assert v->0->>'from' = 'untried' and (v->0->>'priority')::int = 1 and (v->1->>'people')::int = 40 and (v->2->>'kinds')::int = 2, 'the facts: %', v;
+end $$;
+reset role;
+do $$ begin
+  assert not has_function_privilege('authenticated', 'public.ops_user_issue_order(int)', 'execute')
+    and not has_function_privilege('anon', 'public.ops_user_issue_priorities_done(jsonb)', 'execute'), 'only the Worker';
+end $$;
+set local role diag_reader;
+do $$ begin
+  assert jsonb_array_length(diag.ops_user_issue_order()) = 5, 'the dashboard reads the same order';
+end $$;
+reset role;
+-- Migration 20261124030000_user_issue_order_again.sql: a choice Claude asked for before 2026-11-24 06:00 UTC
+-- is tried once more; a newer one, one with a pull request and one handed over since are not.
+insert into ops.user_issues (key, verdict, issue, issue_url, people, n, first_looked_at) values
+  ('error:Old@x:-', 'filed', 'LAN-958', 'https://linear.app/x/issue/LAN-958', 1, 1, now()),
+  ('error:New@x:-', 'filed', 'LAN-959', 'https://linear.app/x/issue/LAN-959', 1, 1, now()),
+  ('error:Again@x:-', 'filed', 'LAN-960', 'https://linear.app/x/issue/LAN-960', 1, 1, now()),
+  ('error:Pr@x:-', 'filed', 'LAN-961', 'https://linear.app/x/issue/LAN-961', 1, 1, now()),
+  ('error:Bug@x:-', 'filed', 'LAN-962', 'https://linear.app/x/issue/LAN-962', 1, 1, now());
+insert into ops.user_issue_fixes (issue, decision, reason, why, pr, at) values
+  ('LAN-958', 'none', 'decision', 'Give Claude a token.', null, timestamptz '2026-11-22 13:00:00+00'),
+  ('LAN-959', 'none', 'decision', 'Choose the words.', null, timestamptz '2026-11-24 07:00:00+00'),
+  ('LAN-960', 'none', 'decision', 'Give Claude a token.', null, timestamptz '2026-11-22 13:00:00+00'),
+  ('LAN-961', 'waits', 'decision', 'Choose the words.', 12, timestamptz '2026-11-22 13:00:00+00'),
+  ('LAN-962', 'none', 'not_a_bug', 'It works.', null, timestamptz '2026-11-22 13:00:00+00');
+insert into ops.user_issue_tries (issue, handed_at) values ('LAN-958', timestamptz '2026-11-22 12:40:00+00'), ('LAN-960', timestamptz '2026-11-24 07:00:00+00');
+set local role service_role;
+do $$
+declare
+  v jsonb := public.ops_user_issue_order();
+begin
+  assert (select jsonb_agg(x->>'issue') from jsonb_array_elements(v) x where x->>'from' = 'again') = '["LAN-958"]'::jsonb, 'tried once more: ' || v::text;
+end $$;
+reset role;
+-- Migration 20261124061500_user_reports.sql: an issue a person sent goes first, even a Low one with one person,
+-- also when the report was added to an issue the watch filed for another kind (verdict known); between two
+-- that people sent, Linear's priority as before (none counts as Medium, so LAN-964 before the Low LAN-963).
+insert into ops.user_issues (key, verdict, issue, issue_url, people, n, first_looked_at, looked_at, problem) values
+  ('feedback:0d000000-0000-4000-8000-0000000000a1', 'filed', 'LAN-963', 'https://linear.app/x/issue/LAN-963', 1, 1, now(), now(), 'The list does not scroll.'),
+  ('error:Joined@x:-', 'filed', 'LAN-964', 'https://linear.app/x/issue/LAN-964', 1, 1, now(), now(), null),
+  ('feedback:0d000000-0000-4000-8000-0000000000a2', 'known', 'LAN-964', 'https://linear.app/x/issue/LAN-964', 1, 1, now(), now() - interval '1 minute', null);
+insert into ops.user_issue_priorities (issue, priority) values ('LAN-963', 4) on conflict (issue) do update set priority = 4;
+insert into diag.feedback (id, created_at, profile_id, kind, body, install_id, context, shared_name, shared_email) values
+  ('0d000000-0000-4000-8000-0000000000a1', now() - interval '1 hour', 'ui-p1', 'bug', 'It does not scroll', 'ui-a', '{"screen":"book_map","os":"ios"}', 'Secret Person', 'secret@example.org'),
+  ('0d000000-0000-4000-8000-0000000000a2', now() - interval '2 hours', 'ui-p2', 'bug', 'Same as the crash', 'ui-b', '{}', null, null),
+  ('0d000000-0000-4000-8000-0000000000a3', now() - interval '3 hours', 'ui-p2', 'idea', 'Say passages', 'ui-b', '{"screen":"map_home"}', null, null),
+  ('0d000000-0000-4000-8000-0000000000a4', now() - interval '4 hours', 'ui-review', 'bug', 'Test feedback', 'ui-rev', '{}', null, null);
+set local role service_role;
+do $$
+declare
+  v jsonb := public.ops_user_issue_order();
+begin
+  assert (select jsonb_agg(x->>'issue') from (select x from jsonb_array_elements(v) x limit 2) s) = '["LAN-964", "LAN-963"]'::jsonb, 'a person''s first: ' || v::text;
+  assert (v->0->>'sent')::boolean and (v->1->>'sent')::boolean and not (v->2->>'sent')::boolean, 'each says sent: ' || v::text;
+end $$;
+reset role;
+set local role diag_reader;
+do $$
+declare
+  v jsonb := diag.ops_user_reports();
+  a jsonb := (select x from jsonb_array_elements(v->'reports') x where x->>'id' = '0d000000-0000-4000-8000-0000000000a1');
+  b jsonb := (select x from jsonb_array_elements(v->'reports') x where x->>'id' = '0d000000-0000-4000-8000-0000000000a2');
+begin
+  assert a->>'issue' = 'LAN-963' and a->>'verdict' = 'filed' and a->>'screen' = 'book_map' and a->>'problem' = 'The list does not scroll.' and (a->>'priority')::int = 4, 'a report and its issue: ' || a::text;
+  assert b->>'issue' = 'LAN-964' and b->>'verdict' = 'known', 'a report added to an issue: ' || b::text;
+  assert exists (select 1 from jsonb_array_elements(v->'reports') x where x->>'id' = '0d000000-0000-4000-8000-0000000000a3' and x->>'kind' = 'idea' and x->>'issue' is null), 'an idea: ' || v::text;
+  assert not exists (select 1 from jsonb_array_elements(v->'reports') x where x->>'id' = '0d000000-0000-4000-8000-0000000000a4'), 'a test account''s report is only counted';
+  assert (v->>'test')::int >= 1, 'counted: ' || v::text;
+  assert v::text not like '%Secret Person%' and v::text not like '%secret@%' and v::text not like '%ui-p1%' and v::text not like '%ui-a"%', 'no name, address, account or install';
+end $$;
+reset role;
+rollback to savepoint ordered;
 
 rollback;

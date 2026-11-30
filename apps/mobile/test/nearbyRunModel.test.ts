@@ -2,7 +2,9 @@ import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
-  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, roomLimitsFor, sessionLineOf, swapOf, type NearbyRunAction, type NearbyRunState, type SessionReportLike
+  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
+  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS,
+  type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
 
 /**
@@ -20,7 +22,7 @@ const gateOf = (s: NearbyRunState, g: Partial<RadiosGate> = {}) => radiosMayRun(
 
 const report = (over: Partial<SessionReportLike> = {}): SessionReportLike => ({
   role: 'i', ended: { how: 'done' }, peer: { profileId: 'sam', tag: 'aaaaaaaaaaaa' }, newerAppNeeded: false, clockOff: false, linkKind: 'wifi-direct',
-  got: { events: 4, refused: 1 }, sent: { events: 2 }, files: { got: 3, served: 1, failed: 0, noRoom: false, cutBackups: false }, older: false, farAhead: [],
+  got: { events: 4, refused: 1 }, sent: { events: 2 }, files: { got: 3, served: 1, failed: 0, noRoom: false, cutBackups: false }, libraryFiles: null, older: false, farAhead: [],
   ...over
 });
 
@@ -150,6 +152,28 @@ describe('teammates and what came across', () => {
     expect(s.teammates[0]).toMatchObject({ tag: 't1', profileId: 'sam', state: 'done' });
     expect(s.sessions).toEqual([sessionLineOf('t1', report())]);
     expect(s).toMatchObject({ clockOff: true, farAhead: [{ actorId: 'kim', hlc: '9' }], newerAppNeeded: false });
+  });
+
+  it('counts guide pictures and audio apart from recordings, as they come and in the line, and none when the phones swapped none', () => {
+    // A newcomer's starting copy carries no guide files; their first Wi-Fi session brings them (5.12, Library files).
+    const guides = report({ libraryFiles: { got: 7 } });
+    let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn });
+    expect(s.current).toMatchObject({ guideFilesIn: 0 });
+    s = nearbyRunReducer(s, { t: 'progress', report: guides });
+    expect(s.current).toMatchObject({ filesIn: 3, guideFilesIn: 7 });
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: guides }, worn });
+    expect(s.sessions[0]).toMatchObject({ filesIn: 3, guideFilesIn: 7 });
+    // Over the Bluetooth pipe, or with a phone that cannot take them, the report says null.
+    expect(sessionLineOf('t1', report()).guideFilesIn).toBe(0);
+    // Those the teammate held that waited for room are said too (2026-11-24 review, item 22).
+    expect(sessionLineOf('t1', report({ libraryFiles: { got: 1, short: 4 } })).guideFilesShort).toBe(4);
+    expect(sessionLineOf('t1', report()).guideFilesShort).toBe(0);
+  });
+
+  // 2026-11-30: whichever room holds the radios says when they start and stop; the header reads it (radiosNow.ts).
+  it('a radios report changes nothing in the run', () => {
+    const on = run({ t: 'started' });
+    expect(nearbyRunReducer(on, { t: 'room', report: { t: 'radios', on: true }, worn })).toBe(on);
   });
 
   it('says "Up to date" only once this run heard someone: level with nobody heard is still looking (5.11)', () => {
@@ -313,5 +337,77 @@ describe('an iPhone (section 7, phase 5)', () => {
     expect(nearbyRunReducer(s, { t: 'tapped', tag: '@salt1', all: true }).teammates.map((t) => t.state)).toEqual(['here', 'here', 'here']);
     expect(nearbyRunReducer(s, { t: 'tapped', tag: '@salt1' }).teammates.map((t) => t.state)).toEqual(['here', 'maybe', 'maybe']);
     expect(nearbyRunReducer(s, { t: 'tapped', tag: '@salt1', all: true }).met).toBe(true);
+  });
+});
+
+// Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6).
+describe('the room while LangQuest is open', () => {
+  it('has no idle stop, no run limit and no tap, keeps the meetup, steady and sleep timing, and keeps the wait backstop', () => {
+    expect(roomLimitsFor(false, 'open')).toEqual({
+      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, cadence: NEARBY_OPEN_CADENCE
+    });
+    // 2026-11-29: ten minutes of meetup from each start and from hearing a teammate again; steady is the timing before
+    // it at "Up to date"; asleep after half an hour with nobody heard, a burst every three minutes, the same pause.
+    expect(NEARBY_OPEN_CADENCE).toEqual({
+      meetupMs: 10 * 60_000, sleepAfterMs: 30 * 60_000,
+      steady: { levelScan: NEARBY_OPEN_SCAN, levelPause: NEARBY_OPEN_PAUSE },
+      sleep: { levelScan: { onMs: 6_000, everyMs: 3 * 60_000 }, levelPause: NEARBY_OPEN_PAUSE }
+    });
+    expect(NEARBY_OPEN_CADENCE.sleep.levelScan.everyMs).toBeGreaterThan(NEARBY_OPEN_CADENCE.steady.levelScan.everyMs);
+    expect(NEARBY_OPEN_SCAN.onMs).toBeLessThan(NEARBY_OPEN_SCAN.everyMs);
+    // Carl, 2026-11-24: three minutes on the air of every four at "Up to date", the share the old 30-minute run and
+    // 10-minute rest gave, with a burst at the start of each on-time; a rest of a minute; a window of two weeks.
+    expect(NEARBY_OPEN_PAUSE).toEqual({ onMs: 3 * 60_000, everyMs: 4 * 60_000 });
+    expect(NEARBY_OPEN_PAUSE.onMs / NEARBY_OPEN_PAUSE.everyMs).toBe(30 / 40);
+    expect(NEARBY_OPEN_PAUSE.everyMs % NEARBY_OPEN_SCAN.everyMs).toBe(0);
+    expect([NEARBY_OPEN_REST_MS, NEARBY_OPEN_FRESH_MS]).toEqual([60_000, 14 * 86_400_000]);
+    // Share nearby's own are as they were.
+    expect(roomLimitsFor(false)).toEqual(roomLimitsFor(false, 'screen'));
+  });
+
+  it('never offers a hotspot, a hotspot join, a Wi-Fi Direct join as a client or Apple\'s Wi-Fi: Wi-Fi Direct between Androids, else Bluetooth', () => {
+    const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+    const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, true)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, true)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false });
+  });
+
+  it('a room stopped as a cover goes on writes no record, read at the moment it is written', () => {
+    const kept: string[] = [];
+    let worn = false;
+    const record = recordUnless((r: string) => kept.push(r), () => worn);
+    record('a session');
+    worn = true;
+    record('the room, stopped by the cover');
+    expect(kept).toEqual(['a session']);
+    // Share nearby passes no such rule, and records as before.
+    const plain = recordUnless((r: string) => kept.push(r), undefined);
+    plain('a screen room');
+    expect(kept).toEqual(['a session', 'a screen room']);
+  });
+
+  // Carl, 2026-11-24: a teammate whose window ran out, standing near the team, must not stop the mode for everyone.
+  it('rests only after turning away a phone whose chain did not check; a teammate past the window is passed over', () => {
+    expect(turnedAwayUnwelcome({ ended: { how: 'said', reason: 'identity', detail: 'listed' } })).toBe(true);
+    expect(turnedAwayUnwelcome({ ended: { how: 'said', reason: 'identity', detail: 'wrong organization' } })).toBe(true);
+    for (const ended of [
+      { how: 'said', reason: 'identity', detail: 'certificate not recent' }, { how: 'said', reason: 'not-member' }, { how: 'heard', reason: 'identity' },
+      { how: 'done' }, { how: 'said', reason: 'busy' }, { how: 'heard', reason: 'stopped' }, { how: 'silent' }, { how: 'dropped' }
+    ]) {
+      expect(turnedAwayUnwelcome({ ended }), JSON.stringify(ended)).toBe(false);
+    }
+  });
+
+  // The one switch (2026-11-29): a phone that wears a cover has none, and waits for a press each time (decision 231).
+  it('shows the Share nearby switch once read, never on a worn phone, and whether the phone is offline', () => {
+    const facts = {
+      offered: true, iphone: false, tapCoversAll: false, whyNot: null, radiosOff: [], permissions: { state: 'granted' as const, step: { t: 'ready' as const } },
+      worn: false, run: NEARBY_RUN_START, holding: 0, hold: true, carry: NOTHING_TO_CARRY
+    };
+    expect(nearbyViewOf(facts).switchOn).toBeNull();
+    expect(nearbyViewOf(facts).offline).toBe(false);
+    expect(nearbyViewOf({ ...facts, switchOn: true, offline: true })).toMatchObject({ switchOn: true, offline: true });
+    expect(nearbyViewOf({ ...facts, switchOn: false }).switchOn).toBe(false);
+    expect(nearbyViewOf({ ...facts, worn: true, switchOn: true }).switchOn).toBeNull();
   });
 });

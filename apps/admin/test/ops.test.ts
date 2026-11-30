@@ -6,9 +6,11 @@ import { containerAlerts, containerSection } from '../src/sources/container';
 import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
-  FLEET_SQL, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts, tutorialsOf, userIssueAlerts,
-  userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Pipeline, type QuietAccounts, type Safety, type Tutorials, type UserIssues
+  FLEET_SQL, currentFixes, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
+  tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
+  type Tutorials, type UserIssues
 } from '../src/sources/ops';
+import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
 import { CHANNELS } from '../../../server/youtube';
 import { isMerge, migrationsBehind, releaseAlerts, type Releases } from '../src/sources/releases';
 import { ALLOWANCE, PRICE_USD, capacityAlerts, capacitySection, extraUsd, growthPerDay, latestBackup, r2ByClass, storageAlerts, type Capacity, type Storage } from '../src/sources/storage';
@@ -321,6 +323,7 @@ describe('reading as diag_reader', () => {
     expect(s.tutorials).toMatchObject({ state: 'off', setup: expect.stringContaining('20261028090000_tutorial_videos.sql') });
     expect(s.videofeedback).toMatchObject({ state: 'off', setup: expect.stringContaining('20261029120000_tutorial_feedback.sql') });
     expect(s.userissues).toMatchObject({ state: 'off', setup: expect.stringContaining('20261103204500_user_issues_fixed.sql') });
+    expect(s.nearby).toMatchObject({ state: 'off', setup: expect.stringContaining('20261124110000_ops_nearby.sql') });
   });
 
   it('marks for the page the languages that the projection passes left behind', async () => {
@@ -421,6 +424,14 @@ describe('the longest query and oldest transaction', () => {
 
   it('still reads a database from before the migration, which named no one', () => {
     expect(dbDetailAlerts(db({ longestQueryS: 600 }))).toEqual([{ level: 'watch', key: 'long-query', text: 'A query has been running for 10 minutes.' }]);
+  });
+  it('leaves out the staging table, which is all dead rows from the end of each cut until its vacuum (LAN-313)', () => {
+    // Production at the end of a cut: 0 live rows and 52,000 dead ones, a minute before autovacuum cleans them.
+    const tables = [
+      { name: 'public.snapshot_units_staged', bytes: 140_000_000, rows: 52_000, deadRatio: 1 },
+      { name: 'public.snapshot_units', bytes: 8_000_000_000, rows: 1_771_000, deadRatio: 0.45 }
+    ];
+    expect(dbDetailAlerts(db({ tables })).map((a) => a.subject)).toEqual(['public.snapshot_units']);
   });
 });
 
@@ -537,6 +548,12 @@ describe('the watch for user issues (decisions.md 202)', () => {
     ]);
   });
 
+  it('says how many problems wait past the 20 the watch looks at each run', () => {
+    expect(userIssueAlerts(issues({ waiting: 0 }))).toEqual([]);
+    expect(userIssueAlerts(issues({ waiting: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', text: '1 problem the watch found waits for a later run: it looks at 20 each run (User issues).' }]);
+    expect(userIssueAlerts(issues({ waiting: '7' as unknown as number }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', text: '7 problems the watch found wait for a later run: it looks at 20 each run (User issues).' }]);
+  });
+
   it('reads diag.ops_user_issues into its section, with the pull request that fixed each', async () => {
     const s = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })]]));
     expect(s.userissues).toMatchObject({ state: 'ok', data: { closed: 1, issues: [{ issue: 'LAN-220', fixedBy: 312, state: 'Live' }] } });
@@ -558,4 +575,64 @@ describe('the watch for user issues (decisions.md 202)', () => {
     const before = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })]]));
     expect((before.userissues.data as { fixes?: unknown }).fixes).toBeUndefined();
   });
+
+  // docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md 5: what Claude said before the problem came back is history.
+  it('keeps only the fix records newer than their issue\'s last opening in Linear', async () => {
+    const rec = (at: string) => ({ decision: 'merge' as const, reason: null, why: null, pr: 640, verdict: 'fix', model: null, effort: null, summary: 'The build passes.', cause: null, proof: null, review: null, twins: null, runUrl: null, at, pictures: [] });
+    const step = (at: string, kind: string) => ({ at, kind, detail: {}, pr: null, run: null });
+    const fixes = { 'LAN-312': rec(hoursAgo(50)), 'LAN-220': rec(hoursAgo(2)), 'LAN-221': rec(hoursAgo(50)) };
+    const steps = { 'LAN-312': [step(hoursAgo(1), 'reopened'), step(hoursAgo(60), 'reopened')], 'LAN-220': [step(hoursAgo(3), 'reopened')], 'LAN-221': [step(hoursAgo(1), 'filed')] };
+    expect(Object.keys(currentFixes(fixes, steps)).sort()).toEqual(['LAN-220', 'LAN-221']);
+    expect(currentFixes(fixes, {})).toEqual(fixes);
+    const s = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })], ['ops_user_issue_fixes', fixes], ['ops_user_issue_steps', steps]]));
+    expect(Object.keys((s.userissues.data as UserIssues).fixes ?? {}).sort()).toEqual(['LAN-220', 'LAN-221']);
+  });
 });
+
+// Nearby sync in Work safety (docs/ops-dashboard-plan.md 5.4, decision 235 as amended 2026-11-24): a line only
+// for what a person acts on, never for a radio link that dropped.
+describe('nearby sync', () => {
+  const quiet = (over: Partial<Nearby['day']> = {}, revoked: Nearby['revoked'] = []): Nearby => ({
+    installs: 4, screen: { rooms: 3, installs: 2, heardAny: 3, met: 2, sessions: 4, done: 3, greets: 1 },
+    open: { runs: 9, installs: 3, met: 4, sessions: 12, done: 11, openMin: 300, pauseMin: 70, scanMin: 30, syncMin: 12, events: 80, files: 6, viaDirect: 5 },
+    unfinished: { dropped: 2 }, refusals: { window: 1 }, links: { 'wifi-direct': 3 },
+    deliver: { times: 2, installs: 1, sent: 40, taken: 38, refused: 0, farAhead: 0, keyRefused: 0 },
+    day: { findFaultInstalls: 0, findCodes: {}, farAhead: 0, farAheadInstalls: 0, ...over }, revoked, orgs: []
+  });
+
+  it('says nothing for a week of ordinary use, dropped links and a teammate past the two weeks included', () => {
+    expect(nearbyAlerts(quiet())).toEqual([]);
+    // One phone with Bluetooth off, or a fault on fewer phones than the line's mark, is a field report.
+    expect(nearbyAlerts(quiet({ findFaultInstalls: NEARBY_FIND_FAILING_INSTALLS - 1, findCodes: { SCAN_FAILED: 2, BLUETOOTH_OFF: 5 } }))).toEqual([]);
+  });
+
+  it('raises Find failing on several phones at once as a problem, with the codes', () => {
+    const [a] = nearbyAlerts(quiet({ findFaultInstalls: NEARBY_FIND_FAILING_INSTALLS, findCodes: { SCAN_FAILED: 3, BLUETOOTH_OFF: 1 } }));
+    expect(a).toMatchObject({ level: 'problem', key: 'nearby-find-failing' });
+    expect(a!.text).toMatch(/^Share nearby could not start finding phones on 3 installs in the last day \(SCAN_FAILED on 3 installs, BLUETOOTH_OFF on 1 install\)\. /);
+  });
+
+  it('raises carried work refused as stamped ahead, and a revoked phone near a team once for each organization, which a person decides', () => {
+    const lines = nearbyAlerts(quiet({ farAhead: 4, farAheadInstalls: 1 }, [
+      { orgId: 'org-a', name: "Carl's Org", refusals: 2, installs: 1, lastAt: hoursAgo(2) },
+      { orgId: 'org-b', name: null, refusals: 1, installs: 1, lastAt: hoursAgo(30) }
+    ]));
+    expect(lines.map((l) => [l.key, l.subject ?? null, l.level])).toEqual([
+      ['nearby-carried-ahead', null, 'watch'], ['nearby-revoked-near', 'org-a', 'watch'], ['nearby-revoked-near', 'org-b', 'watch']
+    ]);
+    expect(lines[0]!.text).toMatch(/^4 events a phone carried to the server for a teammate were refused in the last day as stamped too far ahead, from 1 install\. /);
+    expect(lines[1]!.text).toContain("Carl's Org's phones 2 times this week");
+    expect(lines[2]!.text).toContain("org-b's phones 1 time this week");
+    // A revoked phone near a team is for a person to raise with the organization, not a Linear issue.
+    expect(KINDS['nearby-revoked-near'].person).toBe(true);
+    const watched = watchLines(lines.map((l) => ({ ...l, section: 'nearby', watchKey: watchKeyOf(l) }))).map((l) => l.key);
+    expect(watched).toEqual(['ops:nearby-carried-ahead']);
+  });
+
+  it('reads the part from diag.ops_nearby', async () => {
+    const s = await opsSections(fakeQuery([['ops_nearby', quiet({ farAhead: 1, farAheadInstalls: 1 })]]));
+    expect(s.nearby.state).toBe('ok');
+    expect(s.nearby.alerts.map((a) => a.key)).toEqual(['nearby-carried-ahead']);
+  });
+});
+

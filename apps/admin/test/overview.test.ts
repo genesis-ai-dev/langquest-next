@@ -4,15 +4,12 @@ import { OVERVIEW_LOGIC } from '../src/pageOverview';
 import { mergedPull } from '../src/sources/releases';
 
 interface Tile { group: string; label: string; value: string | null; sub: string; small: boolean; spark: string | null }
-interface MapNode { id: string; title: string; group: string; icon: string; state: string; said: string; sub: string }
-const logic = new Function(`${OVERVIEW_LOGIC}; return { tilesOf, mapOf, shippedOf, liveBuilds, MAP_COLS, MAP_WIRES };`)() as {
+const logic = new Function(`${OVERVIEW_LOGIC}; return { tilesOf, shippedOf, liveBuilds, planOf };`)() as {
+  planOf: (results: Record<string, unknown>, now: number) => Plan;
   tilesOf: (results: Record<string, unknown>) => Tile[];
-  mapOf: (results: Record<string, unknown>, levels: string[]) => { title: string; nodes: MapNode[] }[];
   shippedOf: (releases: unknown, max: number) => { at: string; pr: number | null; title: string }[];
-  MAP_COLS: { nodes: { id: string; group: string; parts: string[] }[] }[];
-  MAP_WIRES: [string, string][];
 };
-const LEVELS = ['urgent', 'problem', 'watch'];
+interface Plan { used: number | null; gone: number | null; level: string; said: string; resetsAt: string | null; runsOut: string | null; readAt: string | null; old: boolean }
 const ok = (data: unknown, alerts: unknown[] = []) => ({ state: 'ok', alerts, data });
 const lane = (id: string, cards: Record<string, { title: string; tone: string }[]>) => ({ id, stages: Object.entries(cards).map(([stage, cs]) => ({ id: stage, cards: cs })) });
 const pipeline = ok({ repo: 'o/r', lanes: [
@@ -48,38 +45,6 @@ describe('At a glance', () => {
   });
 });
 
-describe('How it fits together', () => {
-  it('names only sections and parts the page has, and wires only boxes it draws', () => {
-    const parts = new Set(GROUPS.flatMap((g) => [...g.parts]));
-    const nodes = logic.MAP_COLS.flatMap((c) => c.nodes);
-    for (const n of nodes) {
-      expect(GROUPS.some((g) => g.id === n.group), n.id).toBe(true);
-      for (const p of n.parts) expect(parts.has(p), `${n.id}: ${p}`).toBe(true);
-    }
-    const ids = new Set(nodes.map((n) => n.id));
-    expect(ids.size).toBe(nodes.length);
-    for (const [a, b] of logic.MAP_WIRES) { expect(ids.has(a), a).toBe(true); expect(ids.has(b), b).toBe(true); }
-  });
-
-  it('shows each box as its parts answered: loading, not connected, could not read, its most urgent alert, or working', () => {
-    const node = (results: Record<string, unknown>, id: string) => logic.mapOf(results, LEVELS).flatMap((c) => c.nodes).find((n) => n.id === id)!;
-    expect(node({}, 'linear')).toMatchObject({ state: 'wait', sub: 'Loading…' });
-    expect(node({ userissues: { state: 'off', alerts: [] } }, 'linear')).toMatchObject({ state: 'off', sub: 'Not connected' });
-    expect(node({ userissues: { state: 'error', alerts: [] } }, 'linear')).toMatchObject({ state: 'error', sub: 'Could not read' });
-    expect(node({ userissues: ok({ open: 3 }, [{ level: 'watch', text: 'w' }]) }, 'linear')).toMatchObject({ state: 'watch', sub: '3 open issues' });
-    expect(node({ userissues: ok({ open: 1 }) }, 'linear')).toMatchObject({ state: 'ok', sub: '1 open issue' });
-    // One part of a box loading keeps the box from saying Working.
-    expect(node({ storage: ok({ r2: { objects: 12 } }) }, 'r2').state).toBe('wait');
-  });
-
-  it("gives a store's box that store's own builds, not the other store's failure", () => {
-    const cols = logic.mapOf({ pipeline }, LEVELS);
-    const node = (id: string) => cols.flatMap((c) => c.nodes).find((n) => n.id === id)!;
-    expect(node('ios')).toMatchObject({ state: 'problem', sub: 'build 45 is live · 1 failed' });
-    expect(node('android')).toMatchObject({ state: 'ok', sub: 'build 54 is live · 1 in review' });
-  });
-});
-
 describe('Merged lately', () => {
   it('lists the newest merges first, with the pull request and its title when the commit names them', () => {
     const list = logic.shippedOf({ timeline: [
@@ -96,5 +61,37 @@ describe('Merged lately', () => {
     expect(mergedPull('Merge pull request #7 from o/b')).toEqual({ pr: 7, title: 'Pull request 7' });
     expect(mergedPull('Show the fix (LAN-158) (#500)\n\nbody')).toEqual({ pr: 500, title: 'Show the fix (LAN-158)' });
     expect(mergedPull("Merge remote-tracking branch 'origin/main' into x")).toBeNull();
+  });
+});
+
+describe('The Frontier Claude plan monitor', () => {
+  const resetsAt = '2026-11-26T00:00:00.000Z';
+  const start = Date.parse(resetsAt) - 7 * 864e5;
+  const at = (days: number) => start + days * 864e5;
+  const plan = (used: number, readDay: number) => ({ claudeplan: ok({ repo: 'o/r', run: { url: 'https://github.com/o/r/actions/runs/1', at: new Date(at(readDay)).toISOString(), conclusion: 'success' },
+    week: { used, resetsAt }, fiveHour: null, readAt: new Date(at(readDay)).toISOString(), said: null }) });
+
+  it('sets the share used against the share of the week gone', () => {
+    const p = logic.planOf(plan(0.2, 2.1), at(2.1));
+    expect(p).toMatchObject({ used: 0.2, level: 'ok', said: 'Less used than the week gone.', runsOut: null, old: false });
+    expect(p.gone).toBeCloseTo(0.3);
+    expect(logic.planOf(plan(0.35, 2.1), at(2.1))).toMatchObject({ level: 'ok', said: 'About even with the week.' });
+  });
+
+  it('is a watch past 10 points ahead of the week, with when it runs out at that speed, and a problem at 90%', () => {
+    const p = logic.planOf(plan(0.6, 2.1), at(2.1));
+    expect(p).toMatchObject({ level: 'watch', said: 'Used faster than the week goes.' });
+    expect(Date.parse(p.runsOut!)).toBeCloseTo(at(3.5), -3);
+    expect(logic.planOf(plan(0.92, 6), at(6))).toMatchObject({ level: 'problem', said: 'Almost used up. The automatic jobs stop at 100%.' });
+    expect(logic.planOf(plan(1, 6), at(6))).toMatchObject({ level: 'problem', runsOut: null });
+  });
+
+  it('says a reading is late, and never shows last week\'s reading or a missing one as a number', () => {
+    expect(logic.planOf(plan(0.2, 2), at(2.5)).old).toBe(true);
+    expect(logic.planOf(plan(0.9, 6.9), at(7.01))).toMatchObject({ used: null, level: 'none' });
+    expect(logic.planOf({ claudeplan: ok({ repo: 'o/r', run: null, week: null, fiveHour: null, readAt: null, said: 'The plan has not been read yet.' }) }, at(1)))
+      .toMatchObject({ used: null, said: 'The plan has not been read yet.' });
+    expect(logic.planOf({ claudeplan: { state: 'error', alerts: [], error: 'x' } }, at(1))).toMatchObject({ used: null, said: 'Could not read' });
+    expect(logic.planOf({}, at(1))).toMatchObject({ used: null, said: 'Loading…' });
   });
 });

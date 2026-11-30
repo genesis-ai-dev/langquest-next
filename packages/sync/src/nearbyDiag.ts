@@ -1,6 +1,6 @@
 import type { DiagSpec } from './diagnostics';
 import type { NearbyCapabilities } from './nearbyLink';
-import type { NearbySessionReport } from './nearbySession';
+import type { NearbyJoinExchangeSkip, NearbySessionReport } from './nearbySession';
 
 /**
  * What Share nearby records for field diagnostics (docs/diagnostics.md, docs/nearby-sync-plan.md
@@ -41,6 +41,27 @@ export type NearbyDiagBlocked = (typeof NEARBY_DIAG_BLOCKED)[number];
 const YES_NO = ['yes', 'no'] as const;
 
 /**
+ * Why this phone's Hello turned a phone away as `identity` (docs/nearby-sync-plan.md 15.8): its
+ * certificate and the day met are older than the quiet mode's window, its key was revoked, it is
+ * of another organization, its certificate expired, a newcomer's join pass or 90 days from their
+ * link ran out (`pass-expired`, from 2026-11-24, which was filed as `other`), or anything else (a
+ * bad proof or signature, a key this build does not know, another device). Never who it was.
+ */
+export const NEARBY_DIAG_REFUSALS = ['window', 'revoked', 'org', 'expired', 'pass-expired', 'other'] as const;
+
+export type NearbyDiagRefusal = (typeof NEARBY_DIAG_REFUSALS)[number];
+
+const REFUSAL_OF: Record<string, NearbyDiagRefusal> = {
+  'certificate not recent': 'window', 'key revoked': 'revoked', listed: 'revoked',
+  'wrong organization': 'org', 'no certificate for this organization': 'org', 'certificate expired': 'expired', 'pass expired': 'pass-expired'
+};
+
+/** A refusal's reason as the record says it, from Hello's own words. */
+export function refusalOf(detail: string | undefined): NearbyDiagRefusal {
+  return (detail !== undefined ? REFUSAL_OF[detail] : undefined) ?? 'other';
+}
+
+/**
  * The `nearby` kind. `event` says which record: `room` when a room stops (`stop` why, never
  * `run` or `level`, which read as `asked`; `ms` it ran and `levelMs` to its first "Up to date",
  * each at most `NEARBY_ROOM_MS_CAP`; the phones `heard` that matched a key and how many
@@ -55,26 +76,104 @@ const YES_NO = ['yes', 'no'] as const;
  * cannot run (`why`); `deliver` when a sync delivered teammates' work to the server (docs/nearby-sync-plan.md
  * section 6): `ms`, events `sent`, `events` the server took as new, `refused` here, of them `farAhead` and
  * `keyRefused` (a revoked key's later work or its cap), `noAnswer` batches the relay did not try, `done`
- * batches answered, and `error` the class of what stopped it early (`later` for not yet).
+ * batches answered, and `error` the class of what stopped it early (`later` for not yet). A room record
+ * from a build with sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6) also says its
+ * `mode`, `screen` or `open`, and for `open` the minutes it ran, `openMin`, and of them the minutes
+ * spent scanning, `scanMin`, which is what the mode costs and whether it meets anyone.
+ *
+ * From 2026-11-24 (docs/nearby-sync-plan.md 15.8, decision 235 as amended): a session record says
+ * its `mode`, and when this phone turned a phone away as `identity`, the `refusal` reason. A room
+ * says `greets`, the sessions Share nearby began only to note a teammate's day again, and
+ * `maxMeetMs`, the longest from first hearing a teammate to the first session this phone began
+ * with it; `stop` `rest` is the quiet mode stopping to rest. While LangQuest is open, a session
+ * that finished writes no record of its own: its room sums them (`events`, `sent`, `files`,
+ * `served`, `fileFails`, `fallbacks`, `viaDirect` for those over Wi-Fi Direct, `syncMin`), so a
+ * phone offline for weeks does not fill its queue, and says `pauseMin`, the minutes its radios
+ * were off at "Up to date". Any other end still writes its own record.
+ *
+ * Also from 2026-11-24 (library documents and files between teammates): a session in which this
+ * phone asked a teammate for library documents its language uses says how many it kept, how many
+ * it refused (a text that did not check), how many the teammate could not give, and whether it
+ * stopped at its cap (`docsKept`, `docsRefused`, `docsMissing`, `docsCapped` as 0 or 1); with
+ * `library-files` on both sides, how many library files it said it holds, how many of the
+ * teammate's it could use, and how many it got and served (`libHeld`, `libTheirs`, `libGot`,
+ * `libServed`; `files` and `served` count only the language's recordings). Neither is there when
+ * the session asked for no documents or exchanged no library files. A quiet room sums the
+ * documents and the files got and served of its finished sessions; what a phone holds is not a sum.
+ *
+ * Also from 2026-11-24 (review item 14): a join on Let someone in writes a `session` record on both
+ * phones, `mode` `join` (the inviter's `role` is `r`, the newcomer's `i`), with `granted` (0 or 1)
+ * and `exchanged`, 1 when the ordinary steps ran on the join's link after a whole copy; when they
+ * did not, one of `exchangeOlder` (the other phone's Hello named no `join-exchange`),
+ * `exchangeNoPieces` (the newcomer's own language did not open, or came short of what its Hello
+ * said) and `exchangeLeft` (the newcomer's person left first) says why, as 1: counts, so the field
+ * sums them. Each is said only after a whole copy: the last two by the newcomer alone, and
+ * `exchangeOlder` by the inviter only once the newcomer ended a copy it gave whole. Any session
+ * that moved a starting copy says what of it: the newcomer how it ended, `copyWhole` (0 or 1), the
+ * passages it filled, `copyFilled`, its documents kept, missing and refused (`copyDocsKept`,
+ * `copyDocsMissing`, `copyDocsRefused`) and, when a teammate gave no more, why (`copyNo`); the
+ * sender the parts it sent, `copyParts`, the asks it answered no, `copyNos`, and why it gave no
+ * language or organization (`copyNo`). A quiet room's finished session that took a copy writes its
+ * own record rather than adding to the room's sums, so the copy is never lost in them. The newcomer's
+ * record is queued with the rest, and goes once its person is set and the phone is online.
+ *
+ * Also from 2026-11-24 (review items 3, 4 and 28): documents that came whole, hashing to their
+ * names, but in a format this build cannot read, skipped rather than refused, `docsUnreadable` (a
+ * member's documents, summed by a quiet room) and `copyDocsUnreadable` (a starting copy's); a
+ * starting copy whole once its passages were filled whose link went during the names or documents
+ * after, `copyDocsCut` (0 or 1); and `copyNo` `moved`, a teammate whose checkpoint moved while this
+ * phone took its copy, or whose rows and state came from two checkpoints, so another finishes it.
+ *
+ * From 2026-11-25 (why sharing while LangQuest is open waited): `wait`, `mode` `open`, when the
+ * mode was wanted, the app in front and nothing else owning the radios, yet no room ran for a
+ * minute or more (the app's `openWaitModel`). `waitMs` is how long, uncapped since the mode never
+ * runs under a cover; `heldFeatureMs`, `heldSwitchMs`, `heldAllowMs`, `heldRadiosMs`,
+ * `heldOfferedMs`, `heldAudioMs`, `heldRestMs` and `heldReadyMs` how long each gate input held it
+ * (never the app lock, which is no wait: time behind it would say the person uses it), and `startingMs` how long the gate stood open with no room yet; `restPieces`,
+ * `restStart`, `restRadio`, `restUnwelcome` and `restStopped` the rests that began for each cause;
+ * and `why` (`no-key`, `no-certificate`) when the room's pieces were missing. A wait a cover ended
+ * writes nothing.
+ *
+ * Also from 2026-11-25 (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md): a
+ * session that stopped asking for files at its limit while LangQuest is open says `filesCapped` 1,
+ * and a quiet room sums them, so the field shows how often the limit leaves files for the next meeting.
+ *
+ * From 2026-11-30 (docs/decisions/2026-11-30-share-nearby-records-the-battery.md): a room record from a
+ * phone that can say its battery has `batteryStart` and `batteryEnd`, the percent at the run's start and
+ * end, and `plugged` `yes` when it was on power at either; on battery at both, `batteryUsed`, the
+ * percent it fell, and `batterySec`, the seconds it ran, so the sums of many runs say percent an hour
+ * (`withBatteryOf`).
  */
+export const NEARBY_DIAG_COPY_NO = ['versions', 'not-filled', 'not-allowed', 'not-here', 'malformed', 'moved'] as const;
+
 export const NEARBY_DIAG_SCHEMA = {
   nearby: {
     n: ['ms', 'levelMs', 'heard', 'echoed', 'alone', 'maybe', 'taps', 'maxUnmatched', 'pipeFails', 'strangers', 'busy', 'noAnswer', 'sessions', 'done',
       'fallbacks', 'events', 'sent', 'refused', 'overBudget', 'files', 'served', 'fileFails', 'keyRefused', 'farAhead',
-      'noRoom', 'cutBackups', 'older', 'clockOff', 'newerApp'],
+      'noRoom', 'cutBackups', 'older', 'clockOff', 'newerApp', 'openMin', 'scanMin', 'pauseMin', 'syncMin', 'viaDirect', 'greets', 'maxMeetMs',
+      'docsKept', 'docsRefused', 'docsMissing', 'docsCapped', 'libHeld', 'libTheirs', 'libGot', 'libServed',
+      'granted', 'exchanged', 'copyWhole', 'copyFilled', 'copyDocsKept', 'copyDocsMissing', 'copyDocsRefused', 'copyParts', 'copyNos',
+      'exchangeOlder', 'exchangeNoPieces', 'exchangeLeft', 'docsUnreadable', 'copyDocsUnreadable', 'copyDocsCut',
+      'waitMs', 'heldFeatureMs', 'heldSwitchMs', 'heldAllowMs', 'heldRadiosMs', 'heldOfferedMs', 'heldAudioMs', 'heldRestMs', 'heldReadyMs',
+      'startingMs', 'restPieces', 'restStart', 'restRadio', 'restUnwelcome', 'restStopped', 'filesCapped',
+      'batteryStart', 'batteryEnd', 'batteryUsed', 'batterySec'],
     t: {
-      event: ['room', 'session', 'find', 'blocked', 'deliver'],
-      stop: ['asked', 'idle', 'wait', 'run', 'level', 'no-key'],
+      event: ['room', 'session', 'find', 'blocked', 'deliver', 'wait'],
+      mode: ['screen', 'open', 'join'],
+      stop: ['asked', 'idle', 'wait', 'run', 'level', 'no-key', 'rest'],
       role: ['i', 'r'],
       end: ['done', 'silent', 'no-answer', 'said', 'heard', 'dropped', 'stalled', 'failed'],
       bye: ['done', 'nothing', 'busy', 'protocol', 'identity', 'not-member', 'stopped'],
+      refusal: NEARBY_DIAG_REFUSALS,
       link: ['wifi-direct', 'hotspot', 'awdl', 'bluetooth'],
       code: NEARBY_DIAG_CODES,
       error: 'token',
       why: NEARBY_DIAG_BLOCKED,
       adv: YES_NO,
       direct: YES_NO,
-      hotspot: YES_NO
+      hotspot: YES_NO,
+      copyNo: NEARBY_DIAG_COPY_NO,
+      plugged: YES_NO
     }
   }
 } as const satisfies Record<string, DiagSpec>;
@@ -98,21 +197,59 @@ export function nearbyCodeOf(error: unknown): NearbyDiagCode | undefined {
 
 const flag = (b: boolean) => (b ? 1 : 0);
 
-/** One of this phone's sessions, as it ended. Nothing in it says who the other phone was. */
-export function sessionDiagOf(report: NearbySessionReport, ms: number): NearbyDiagInput {
-  const { ended, got, sent, files } = report;
-  const t: Record<string, string> = { event: 'session', role: report.role, end: ended.how };
+/** A session's `mode`: its room's, or `join` for Let someone in's link a QR code started (2026-11-24). */
+export type NearbySessionModeDiag = NearbyRoomModeDiag | 'join';
+
+/** Why a teammate gave no more of a starting copy, as the record says it, or nothing for a reason it does not list. */
+function copyNoOf(reason: string | null): string | undefined {
+  return reason !== null && (NEARBY_DIAG_COPY_NO as readonly string[]).includes(reason) ? reason : undefined;
+}
+
+/** Why the steps after a join's copy did not run, as the one count of the three that is 1; nothing when they ran or it is not known. */
+function exchangeSkipOf(skip: NearbyJoinExchangeSkip | null): Record<string, number> {
+  if (skip === 'older') return { exchangeOlder: 1 };
+  if (skip === 'no-pieces') return { exchangeNoPieces: 1 };
+  if (skip === 'left') return { exchangeLeft: 1 };
+  return {};
+}
+
+/** What a session moved of a starting copy (2026-11-24, review item 14): what this phone took, or what it sent. Empty when it moved none. */
+function copyDiagOf(report: NearbySessionReport): { n: Record<string, number>; copyNo?: string } {
+  const { copy, copyServed } = report;
+  const n: Record<string, number> = {};
+  if (copy) {
+    Object.assign(n, {
+      copyWhole: flag(copy.whole), copyFilled: copy.filled, copyDocsKept: copy.docs.kept, copyDocsMissing: copy.docs.missing, copyDocsRefused: copy.docs.refused,
+      copyDocsUnreadable: copy.docs.unreadable ?? 0, copyDocsCut: flag(!!copy.docs.cut)
+    });
+  }
+  if (copyServed.parts > 0 || copyServed.no > 0) Object.assign(n, { copyParts: copyServed.parts, copyNos: copyServed.no });
+  const copyNo = copyNoOf(report.copyRefused) ?? copyNoOf(copyServed.stateRefused);
+  return copyNo ? { n, copyNo } : { n };
+}
+
+/** One of this phone's sessions, as it ended, and in which room's `mode`, or `join`. Nothing in it says who the other phone was. */
+export function sessionDiagOf(report: NearbySessionReport, ms: number, mode?: NearbySessionModeDiag): NearbyDiagInput {
+  const { ended, got, sent, files, topUp, libraryFiles: lib, join } = report;
+  const t: Record<string, string> = { event: 'session', role: report.role, end: ended.how, ...(mode ? { mode } : {}) };
   if (ended.how === 'said' || ended.how === 'heard') t.bye = ended.reason;
+  if (ended.how === 'said' && ended.reason === 'identity') t.refusal = refusalOf(ended.detail);
   if (ended.how === 'failed') t.error = ended.error;
   if (report.code) t.code = report.code;
   if (report.linkKind && report.linkKind !== 'memory') t.link = report.linkKind;
+  const copied = copyDiagOf(report);
+  if (copied.copyNo) t.copyNo = copied.copyNo;
   return {
     t,
     n: {
       ms, fallbacks: report.fallbacks, events: got.events, sent: sent.events, refused: got.refused, overBudget: got.overBudget,
       files: files.got, served: files.served, fileFails: files.failed, keyRefused: report.handedKeyRefused, farAhead: report.farAhead.length,
-      noRoom: flag(files.noRoom), cutBackups: flag(files.cutBackups), older: flag(report.older), clockOff: flag(report.clockOff),
-      newerApp: flag(report.newerAppNeeded)
+      noRoom: flag(files.noRoom), cutBackups: flag(files.cutBackups), older: flag(report.older), clockOff: flag(report.clockOff), ...(files.capped ? { filesCapped: 1 } : {}),
+      newerApp: flag(report.newerAppNeeded),
+      ...(topUp ? { docsKept: topUp.kept, docsRefused: topUp.refused, docsMissing: topUp.missing, docsCapped: flag(topUp.capped), docsUnreadable: topUp.unreadable ?? 0 } : {}),
+      ...(lib ? { libHeld: lib.held, libTheirs: lib.theirs, libGot: lib.got, libServed: lib.served } : {}),
+      ...(join ? { granted: flag(join.granted), exchanged: flag(join.exchange), ...exchangeSkipOf(join.exchangeSkip) } : {}),
+      ...copied.n
     }
   };
 }
@@ -132,14 +269,72 @@ export interface NearbyRoomTally {
   noAnswer: number;
   sessions: number;
   done: number;
+  /** Sessions begun only to note a teammate's day again (15.8). */
+  greets: number;
   /** From the room's start to its first "Up to date"; null when it never was. */
   levelMs: number | null;
+  /** The longest from first hearing a teammate to the first session this phone began with it; null when none began. */
+  maxMeetMs: number | null;
   code: NearbyDiagCode | null;
 }
 
 export const emptyRoomTally = (): NearbyRoomTally => ({
-  heard: 0, echoed: 0, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 0, done: 0, levelMs: null, code: null
+  heard: 0, echoed: 0, alone: 0, maybe: 0, taps: 0, maxUnmatched: 0, pipeFails: 0, strangers: 0, busy: 0, noAnswer: 0, sessions: 0, done: 0, greets: 0,
+  levelMs: null, maxMeetMs: null, code: null
 });
+
+/** While LangQuest is open, the sessions that finished, summed in the room's record (decision 235 as amended). */
+export interface NearbySyncedTally {
+  events: number;
+  sent: number;
+  files: number;
+  served: number;
+  fileFails: number;
+  fallbacks: number;
+  viaDirect: number;
+  /** Library documents taken from teammates, and the sessions that stopped at the cap. */
+  docsKept: number;
+  docsRefused: number;
+  docsMissing: number;
+  docsCapped: number;
+  /** Documents that came whole but in a format this build cannot read (review item 28). */
+  docsUnreadable: number;
+  /** Sessions that stopped asking for files at their limit (2026-11-25). */
+  filesCapped: number;
+  /** Library files got and served. */
+  libGot: number;
+  libServed: number;
+  ms: number;
+}
+
+export const emptySyncedTally = (): NearbySyncedTally => ({
+  events: 0, sent: 0, files: 0, served: 0, fileFails: 0, fallbacks: 0, viaDirect: 0, docsKept: 0, docsRefused: 0, docsMissing: 0, docsCapped: 0, docsUnreadable: 0, filesCapped: 0, libGot: 0, libServed: 0,
+  ms: 0
+});
+
+/** Adds a finished session to the room's sums. */
+export function addSynced(sum: NearbySyncedTally, report: NearbySessionReport, ms: number): void {
+  sum.events += report.got.events;
+  sum.sent += report.sent.events;
+  sum.files += report.files.got;
+  sum.served += report.files.served;
+  sum.fileFails += report.files.failed;
+  sum.filesCapped += flag(report.files.capped);
+  sum.fallbacks += report.fallbacks;
+  if (report.linkKind === 'wifi-direct') sum.viaDirect += 1;
+  if (report.topUp) {
+    sum.docsKept += report.topUp.kept;
+    sum.docsRefused += report.topUp.refused;
+    sum.docsMissing += report.topUp.missing;
+    sum.docsCapped += flag(report.topUp.capped);
+    sum.docsUnreadable += report.topUp.unreadable ?? 0;
+  }
+  if (report.libraryFiles) {
+    sum.libGot += report.libraryFiles.got;
+    sum.libServed += report.libraryFiles.served;
+  }
+  sum.ms += ms;
+}
 
 /**
  * The longest a room record says it ran: a disguised phone's run limit (the app's
@@ -155,10 +350,22 @@ export const NEARBY_ROOM_MS_CAP = 10 * 60_000;
  */
 const STOP_RECORDED: Record<string, string> = { run: 'asked', level: 'asked' };
 
-/** A room that stopped, why, how long it ran (to the cap), and what this phone's radio can do. */
-export function roomDiagOf(tally: NearbyRoomTally, stop: string, ms: number, caps: NearbyCapabilities | null): NearbyDiagInput {
-  const { levelMs, code, ...counts } = tally;
-  const t: Record<string, string> = { event: 'room', stop: STOP_RECORDED[stop] ?? stop };
+/** The longest `openMin` says: a day. */
+export const NEARBY_OPEN_MIN_CAP = 24 * 60;
+
+export type NearbyRoomModeDiag = 'screen' | 'open';
+
+/** Which way a room ran, and while LangQuest was open how long it scanned and paused, and what its finished sessions moved. */
+export type RoomDiagMode = { mode: 'screen' } | { mode: 'open'; scanMs: number; pauseMs: number; synced: NearbySyncedTally };
+
+/**
+ * A room that stopped, why, how long it ran (to the cap), and what this phone's radio can do. With
+ * `mode`, which way it ran; only a phone with no cover runs while LangQuest is open, so an `open`
+ * room's minutes are not capped at a disguised phone's run limit.
+ */
+export function roomDiagOf(tally: NearbyRoomTally, stop: string, ms: number, caps: NearbyCapabilities | null, how?: RoomDiagMode): NearbyDiagInput {
+  const { levelMs, maxMeetMs, code, ...counts } = tally;
+  const t: Record<string, string> = { event: 'room', stop: STOP_RECORDED[stop] ?? stop, ...(how ? { mode: how.mode } : {}) };
   if (code) t.code = code;
   if (caps) {
     t.adv = caps.advertise ? 'yes' : 'no';
@@ -166,7 +373,40 @@ export function roomDiagOf(tally: NearbyRoomTally, stop: string, ms: number, cap
     t.hotspot = caps.hotspot ? 'yes' : 'no';
   }
   const capped = (x: number) => Math.min(x, NEARBY_ROOM_MS_CAP);
-  return { t, n: { ms: capped(ms), ...counts, ...(levelMs !== null ? { levelMs: capped(levelMs) } : {}) } };
+  const minutes = (x: number) => Math.min(NEARBY_OPEN_MIN_CAP, Math.round(x / 60_000));
+  let open: Record<string, number> = {};
+  if (how?.mode === 'open') {
+    const { ms: syncMs, ...synced } = how.synced;
+    open = { openMin: minutes(ms), scanMin: minutes(Math.min(how.scanMs, ms)), pauseMin: minutes(Math.min(how.pauseMs, ms)), ...synced, syncMin: minutes(Math.min(syncMs, ms)) };
+  }
+  return {
+    t,
+    n: { ms: capped(ms), ...counts, ...(levelMs !== null ? { levelMs: capped(levelMs) } : {}), ...(maxMeetMs !== null ? { maxMeetMs: capped(maxMeetMs) } : {}), ...open }
+  };
+}
+
+/** The phone's battery as the app reads it: `level` from 0 to 1, and whether it is on power (charging, full, or plugged in and held). */
+export interface NearbyBattery {
+  level: number;
+  plugged: boolean;
+}
+
+/** The longest `batterySec` says: a day, as `openMin`. */
+export const NEARBY_BATTERY_SEC_CAP = 24 * 60 * 60;
+
+/**
+ * A room record with the battery at the run's start and end (2026-11-30): `batteryStart` and `batteryEnd` in whole
+ * percent, and `plugged` `yes` when the phone was on power at either. On battery at both, `batteryUsed`, the percent it
+ * fell, never below 0, and `batterySec`, the seconds it ran: summed over many runs they say what sharing costs an hour,
+ * which one run's whole percents cannot. Unknown at either end (the app cannot read it, a simulator), the record as it was.
+ */
+export function withBatteryOf(input: NearbyDiagInput, start: NearbyBattery | null, end: NearbyBattery | null, ms: number): NearbyDiagInput {
+  const known = (b: NearbyBattery | null): b is NearbyBattery => b !== null && Number.isFinite(b.level) && b.level >= 0 && b.level <= 1;
+  if (!known(start) || !known(end)) return input;
+  const percent = (b: NearbyBattery) => Math.round(b.level * 100);
+  const plugged = start.plugged || end.plugged;
+  const used: Record<string, number> = plugged ? {} : { batteryUsed: Math.max(0, percent(start) - percent(end)), batterySec: Math.min(NEARBY_BATTERY_SEC_CAP, Math.round(Math.max(0, ms) / 1000)) };
+  return { t: { ...input.t, plugged: plugged ? 'yes' : 'no' }, n: { ...input.n, batteryStart: percent(start), batteryEnd: percent(end), ...used } };
 }
 
 /** One sync's delivery of teammates' work: counts, and why it stopped early. Names no author, key or event. */

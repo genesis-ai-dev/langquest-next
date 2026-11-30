@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { handleUserIssues, USER_ISSUES_RULE, type UserIssuesDeps } from '../worker/userIssues';
 import { handleApi, type ApiDeps } from '../worker/api';
-import { evidenceAsked, KEY, LOOKED_MAX, LookedError, parseLooked, type Looked, type Media, type Phone, type Watch } from '../../../server/userIssues';
+import { evidenceAsked, KEY, LOOKED_MAX, LookedError, maskLogLine, parseLooked, parseSavedLogs, SAVED_LOGS_MAX, type Looked, type Media, type Phone, type SavedLogs, type Watch } from '../../../server/userIssues';
 import type { JobRun } from '../../../server/jobRuns';
 
 /** The watch for user issues (decisions.md 202): who gets in, and what it may send back. */
@@ -51,11 +51,27 @@ describe('what the workflow sends back', () => {
     expect(l.looked.map((x) => x.verdict)).toEqual(['filed', 'noise', 'known']);
     expect(l.looked[2]?.note).toBeNull();
     // An issue's three lines for its card: kept as sent, null where none was.
-    expect(l.looked[0]).toMatchObject({ context: null, problem: null, solution: null });
-    const lines = { context: 'A person saves a recording.', problem: 'The recording is gone.', solution: '' };
+    expect(l.looked[0]).toMatchObject({ context: null, problem: null, known: null, solution: null });
+    const lines = { context: 'A person saves a recording.', problem: 'The recording is gone.', known: 'The phone saw the save start.', solution: '' };
     expect(parseLooked(looked({ looked: [{ ...looked().looked[0], ...lines }] as Looked['looked'] })).looked[0]).toMatchObject({ ...lines, solution: null });
     expect(l.grew).toEqual([{ key: 'transfer:down:source:failOther', people: 6, count: 40 }]);
-    expect(parseLooked({ sha: SHA, runUrl: `${RUN}/attempts/2` })).toEqual({ sha: SHA, runUrl: `${RUN}/attempts/2`, looked: [], grew: [], states: [], notes: [], fixes: [], research: [], handed: [], diagrams: [] });
+    expect(parseLooked({ sha: SHA, runUrl: `${RUN}/attempts/2` })).toEqual({ sha: SHA, runUrl: `${RUN}/attempts/2`, looked: [], grew: [], states: [], notes: [], fixes: [], research: [], handed: [], tried: [], diagrams: [], plans: [], priorities: [], report: null });
+  });
+
+  it('takes what the manager does next on an issue whose cause it did not prove yet, and refuses odd hours or an address', () => {
+    const plans = [{ issue: 'LAN-9', next: 'Run a probe of the sync.', steps: '1. Probe.', inHours: 0.25, probe: 'took 4100 ms' }, { issue: 'LAN-8', next: null }];
+    expect(parseLooked({ sha: SHA, runUrl: RUN, plans }).plans).toEqual([{ ...plans[0], reads: null }, { issue: 'LAN-8', next: null, steps: null, inHours: null, probe: null }]);
+    // The reads of production the next try starts with: read-only statements, at most 6, no address.
+    expect(parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], reads: ['select 1', 'with a as (select 1) select * from a'] }] }).plans[0]!.reads).toEqual(['select 1', 'with a as (select 1) select * from a']);
+    expect(parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], reads: ['--logs supabase-logs query=postgres-errors'] }] }).plans[0]!.reads).toEqual(['--logs supabase-logs query=postgres-errors']);
+    for (const reads of [['delete from x'], ['--logs x; rm -rf /'], Array(7).fill('select 1'), ['select \'a@b.org\''], ['select ' + 'x'.repeat(1500)], 'select 1'])
+      expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], reads }] }), JSON.stringify(reads).slice(0, 40)).toThrow(LookedError);
+    expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], inHours: 500 }] })).toThrow(LookedError);
+    expect(parseLooked({ sha: SHA, runUrl: RUN, priorities: [{ issue: 'LAN-9', priority: 1 }, { issue: 'LAN-8', priority: 0 }] }).priorities).toEqual([{ issue: 'LAN-9', priority: 1 }, { issue: 'LAN-8', priority: 0 }]);
+    expect(() => parseLooked({ sha: SHA, runUrl: RUN, priorities: [{ issue: 'LAN-9', priority: 5 }] })).toThrow(LookedError);
+    expect(() => parseLooked({ sha: SHA, runUrl: RUN, priorities: [{ issue: 'LAN-9', priority: 1 }, { issue: 'LAN-9', priority: 2 }] })).toThrow(LookedError);
+    expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [{ ...plans[0], next: 'Ask a@b.org' }] })).toThrow(LookedError);
+    expect(() => parseLooked({ sha: SHA, runUrl: RUN, plans: [plans[0], plans[0]] })).toThrow(LookedError);
   });
 
   it('takes a kind already fixed by a pull request, with or without the issue that closed, and issues that closed or opened again in Linear', () => {
@@ -112,6 +128,7 @@ describe('what the workflow sends back', () => {
       [one({ context: 'x'.repeat(301) }), 'looked[0].context: at most 300 characters, no address'],
       [one({ problem: 'Ask me@example.com.' }), 'looked[0].problem: at most 300 characters, no address'],
       [one({ solution: 7 }), 'looked[0].solution: at most 300 characters, no address'],
+      [one({ known: 'x'.repeat(301) }), 'looked[0].known: at most 300 characters, no address'],
       [looked({ states: [{ issue: 'LAN-1', state: 'Live', closed: 'yes' }] as unknown as Looked['states'] }), 'states[0].closed: true or false'],
       [looked({ states: [{ issue: 'LAN-1', state: 'Todo', closed: false, closedAt: '2026-11-03T17:09:42Z' }] as unknown as Looked['states'] }), 'states[0]: an open issue has no closedAt or fix'],
       [looked({ states: [{ issue: 'LAN-1', state: 'Live', closed: true }, { issue: 'LAN-1', state: 'Live', closed: true }] as unknown as Looked['states'] }), 'states[1].issue: a Linear issue (LAN-12), once'],
@@ -145,6 +162,7 @@ describe('/api/user-issues', () => {
   function deps(over: Partial<UserIssuesDeps> = {}) {
     const runs: JobRun[] = [];
     const sent: Looked[] = [];
+    const kept: SavedLogs[] = [];
     const d: UserIssuesDeps = {
       verify: async (t, rule) => (t === 'good' && rule === USER_ISSUES_RULE ? { repository: 'genesis-ai-dev/langquest-next', workflowRef: USER_ISSUES_RULE.workflowRef, runId: '123456', runAttempt: '1', eventName: 'schedule' } : null),
       watch: async () => watch,
@@ -153,11 +171,13 @@ describe('/api/user-issues', () => {
       research: async () => ({ issues: [{ issue: 'LAN-220' }], items: [] }),
       notes: async (issue) => ({ waiting: issue === 'LAN-220' ? [{ id: FEEDBACK, at: '2026-11-03T17:00:00Z', text: 'Wait for the passage first.' }] : [], before: [] }),
       looked: async (l) => { sent.push(l); return { looked: l.looked.length, grew: l.grew.length }; },
+      logs: async (issue) => (issue === 'LAN-12' ? [{ key: 'ops:v2-failed', why: 'back', at: '2026-11-22T10:00:00Z', runUrl: RUN, logs: [] }] : []),
+      logsSaved: async (saved) => { kept.push(saved); return saved.logs.length; },
       record: async (run) => { runs.push(run); },
       now: () => NOW,
       ...over
     };
-    return { d, runs, sent };
+    return { d, runs, sent, kept };
   }
   const req = (method: string, auth: string | null, body?: unknown) =>
     new Request('https://next.langquest.org/api/user-issues', { method, headers: auth ? { authorization: `Bearer ${auth}` } : {}, ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }) });
@@ -167,6 +187,22 @@ describe('/api/user-issues', () => {
       audience: 'https://next.langquest.org/api/user-issues',
       workflowRef: 'genesis-ai-dev/langquest-next/.github/workflows/user-issues.yml@refs/heads/main'
     });
+  });
+
+  it('keeps the logs of the moment a run read, and hands an issue\'s to the run that writes its fix', async () => {
+    const { d, kept, runs } = deps();
+    const post = (body: unknown, auth = 'good') => handleUserIssues(new Request('https://next.langquest.org/api/user-issues?logs=1', { method: 'POST', headers: { authorization: `Bearer ${auth}` }, body: JSON.stringify(body) }), d);
+    const logs = [{ key: 'ops:v2-failed', why: 'back', logs: [{ source: 'worker-logs', ask: 'worker-logs', note: null, lines: ['x'] }] }];
+    expect((await post({ runUrl: RUN, logs }, 'stolen')).status).toBe(401);
+    expect((await post({ runUrl: 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/9', logs })).status).toBe(400);
+    const res = await post({ runUrl: RUN, logs });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ saved: 1 });
+    expect(kept[0]!.logs[0]!.key).toBe('ops:v2-failed');
+    // Not a look: no run of the watch is recorded for it.
+    expect(runs).toEqual([]);
+    const got = await handleUserIssues(new Request('https://next.langquest.org/api/user-issues?logs=LAN-12', { headers: { authorization: 'Bearer good' } }), d);
+    expect((await got.json() as unknown[]).length).toBe(1);
   });
 
   it('lets in only the watch workflow\'s token', async () => {
@@ -184,7 +220,7 @@ describe('/api/user-issues', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(await res.json()).toEqual(watch);
-    expect(runs).toEqual([{ job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'ok', n: { active: 12, look: 0, grew: 0 } }]);
+    expect(runs).toEqual([{ job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'ok', n: { active: 12, look: 0, grew: 0, waiting: 0 } }]);
   });
 
   it('hands over a problem\'s screenshot and picture, and a phone\'s records around a time, without recording them as runs', async () => {
@@ -213,8 +249,8 @@ describe('/api/user-issues', () => {
     expect(q(`phone=${INSTALL}`)).toEqual({ phone: INSTALL, at: null });
     expect(q('phone=ui-a&at=2026-11-04T04:29:00.000Z')).toEqual({ phone: 'ui-a', at: '2026-11-04T04:29:00.000Z' });
     const wrong: [string, string][] = [
-      [`media=${FEEDBACK}&phone=ui-a`, 'media, phone, notes or research: one of them'],
-      ['notes=LAN-9&phone=ui-a', 'media, phone, notes or research: one of them'],
+      [`media=${FEEDBACK}&phone=ui-a`, 'media, phone, notes, research or logs: one of them'],
+      ['notes=LAN-9&phone=ui-a', 'media, phone, notes, research or logs: one of them'],
       ['notes=lan-9', 'notes: a Linear issue (LAN-12)'],
       ['notes=', 'notes: a Linear issue (LAN-12)'],
       ['media=LAN-224', 'media: the id of a problem sent from help mode'],
@@ -264,7 +300,7 @@ describe('/api/user-issues', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ looked: 3, grew: 1 });
     expect(sent).toHaveLength(1);
-    expect(runs).toEqual([{ job: 'user_issue_look', startedAt: NOW, ms: 0, outcome: 'ok', n: { looked: 3, filed: 1, known: 1, noise: 1, fixed: 0, grew: 1, closed: 0, reopened: 0, notesTaken: 0, notesAnswered: 0, fixes: 0, research: 0, handed: 0 } }]);
+    expect(runs).toEqual([{ job: 'user_issue_look', startedAt: NOW, ms: 0, outcome: 'ok', n: { looked: 3, filed: 1, known: 1, noise: 1, fixed: 0, grew: 1, closed: 0, reopened: 0, notesTaken: 0, notesAnswered: 0, fixes: 0, research: 0, handed: 0, tried: 0 } }]);
   });
 
   it('refuses what is wrong, names another run or is too big, and records the wrong one', async () => {
@@ -289,5 +325,38 @@ describe('/api/user-issues', () => {
     const { d } = deps();
     const on = await handleApi(req('GET', 'good'), { ...base, userIssues: d });
     expect(on.status).toBe(200);
+  });
+});
+
+describe('the logs of the moment', () => {
+  const LOG = { key: 'ops:v2-failed', why: 'back', logs: [{ source: 'worker-logs', ask: 'worker-logs level=error minutes=120', note: null, lines: ['2026-11-22T10:00:00Z\tlangquest-next\terror\tlist org/x/ (502)'] }] };
+
+  it('takes a run\'s logs, each line with personal data out once more', () => {
+    const got = parseSavedLogs({ runUrl: RUN, logs: [{ ...LOG, logs: [{ ...LOG.logs[0]!, lines: ['a@b.org from 10.0.0.1 with Bearer abc.def eyJa.eyJb.c and +1 604 555 0100'] }] }] });
+    expect(got.logs[0]!.logs[0]!.lines).toEqual(['[email] from [ip] with Bearer [hidden] [jwt] and [number]']);
+    expect(maskLogLine('ids stay: 0d000000-0000-4000-8000-000000000001 E-7K2Q01')).toBe('ids stay: 0d000000-0000-4000-8000-000000000001 E-7K2Q01');
+  });
+
+  it('refuses what is not a kind, a why or a run of this repository', () => {
+    expect(() => parseSavedLogs({ runUrl: 'https://github.com/x/y/actions/runs/1', logs: [] })).toThrow(LookedError);
+    expect(() => parseSavedLogs({ runUrl: RUN, logs: [{ ...LOG, key: 'nothing' }] })).toThrow(/key/);
+    expect(() => parseSavedLogs({ runUrl: RUN, logs: [{ ...LOG, why: 'later' }] })).toThrow(/why/);
+    expect(() => parseSavedLogs({ runUrl: RUN, logs: Array.from({ length: SAVED_LOGS_MAX.kinds + 1 }, () => LOG) })).toThrow(/at most/);
+    expect(() => parseSavedLogs({ runUrl: RUN, logs: [{ ...LOG, logs: [{ ...LOG.logs[0]!, source: 'Drop Table' }] }] })).toThrow(/source/);
+  });
+
+  it('keeps the newest lines that fit in the database\'s 64 KB a kind', () => {
+    const lines = Array.from({ length: 400 }, (_, i) => `${String(i).padStart(4, '0')} ${'x'.repeat(590)}`);
+    const got = parseSavedLogs({ runUrl: RUN, logs: [{ ...LOG, logs: [{ ...LOG.logs[0]!, lines }, { ...LOG.logs[0]!, lines }] }] });
+    const kept = got.logs[0]!.logs.flatMap((r) => r.lines);
+    expect(kept.length).toBeLessThanOrEqual(SAVED_LOGS_MAX.lines);
+    expect(got.logs[0]!.logs[0]!.lines.at(-1)).toMatch(/^0399 /);
+    expect(new TextEncoder().encode(JSON.stringify(got.logs[0]!.logs)).length).toBeLessThan(64 * 1024);
+  });
+
+  it('is asked for by issue', () => {
+    expect(evidenceAsked(new URLSearchParams('logs=LAN-12'))).toEqual({ logs: 'LAN-12' });
+    expect(() => evidenceAsked(new URLSearchParams('logs=drop'))).toThrow(LookedError);
+    expect(() => evidenceAsked(new URLSearchParams('logs=LAN-1&notes=LAN-1'))).toThrow(/one of them/);
   });
 });

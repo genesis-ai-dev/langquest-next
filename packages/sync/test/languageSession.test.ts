@@ -1,5 +1,5 @@
 import { HlcClock, type BlobRef } from '@langquest-next/core';
-import { LanguageSession, type LanguageSessionOptions, type LocalFiles } from '../src/languageSession';
+import { keepOfflineUnopened, LanguageSession, type LanguageSessionOptions, type LocalFiles } from '../src/languageSession';
 import { Diagnostics, MemoryDiagStore } from '../src/diagnostics';
 import { MemoryStore } from '../src/memoryStore';
 import { SyncClient } from '../src/syncClient';
@@ -112,6 +112,22 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     const second = await open();
     expect([...second.status.keptUnits]).toEqual(['Luke 2']);
     second.close();
+  });
+
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: a newcomer let in offline keeps the passages the
+  // inviter chose before the join's steps open the language, so their recordings are wanted on that link.
+  it('passages kept before the language opens join what it keeps, and the session reads them when it opens', async () => {
+    const { open, store } = phone();
+    const first = await open();
+    await first.keepOffline('Luke 2', true);
+    first.close();
+    await keepOfflineUnopened(store, 'org1', 'luke', ['Luke 1', 'Luke 2']);
+    await keepOfflineUnopened(store, 'org1', 'luke', []);
+    const second = await open();
+    expect([...second.status.keptUnits].sort()).toEqual(['Luke 1', 'Luke 2']);
+    second.close();
+    // Another language's keep is not touched.
+    expect(await store.meta('keep:org1/other')).toBeFalsy();
   });
 
   it("uploads this person's recording once started, and the server's confirmation clears it", async () => {
@@ -251,6 +267,52 @@ describe('LanguageSession: commands, waking and what settles', () => {
     second.close();
   });
 
+  // A book's button kept its passages for their recordings alone, in a list of their own, from 2026-11-20 until 2026-11-23,
+  // when every kept passage took its reference material along again (decision amended 2026-11-23).
+  it("a book kept for its recordings by an earlier build is kept with its reference material, in the one list", async () => {
+    const { store, open } = phone();
+    await store.setMeta('keep:org1/luke', JSON.stringify(['Luke 1']));
+    await store.setMeta('keep-recordings:org1/luke', JSON.stringify(['Luke 2', 'Luke 3']));
+    const writes = vi.spyOn(store, 'setMeta');
+    const first = await open();
+    expect([...first.status.keptUnits].sort()).toEqual(['Luke 1', 'Luke 2', 'Luke 3']);
+    // The one list is written before the old one is emptied, so an app stopped between the two still keeps them.
+    expect(writes.mock.calls.map(([key]) => key.split(':')[0])).toEqual(['keep', 'keep-recordings']);
+    expect((JSON.parse((await store.meta('keep:org1/luke')) || '[]') as string[]).sort()).toEqual(['Luke 1', 'Luke 2', 'Luke 3']);
+    expect(await store.meta('keep-recordings:org1/luke')).toBe('[]');
+    first.close();
+    // Once moved, nothing is written again when the language opens.
+    writes.mockClear();
+    const second = await open();
+    expect([...second.status.keptUnits].sort()).toEqual(['Luke 1', 'Luke 2', 'Luke 3']);
+    expect(writes).not.toHaveBeenCalled();
+    second.close();
+  });
+
+  it('an app stopped between the two writes finds the passage in both lists, and keeps it once', async () => {
+    const { store, open } = phone();
+    await store.setMeta('keep:org1/luke', JSON.stringify(['Luke 1', 'Luke 2']));
+    await store.setMeta('keep-recordings:org1/luke', JSON.stringify(['Luke 2']));
+    const session = await open();
+    expect([...session.status.keptUnits].sort()).toEqual(['Luke 1', 'Luke 2']);
+    expect(JSON.parse((await store.meta('keep:org1/luke')) || '[]')).toEqual(['Luke 1', 'Luke 2']);
+    session.close();
+  });
+
+  it('keeping what is kept, or letting go what is not, writes and tells nothing', async () => {
+    const { store, open } = phone();
+    const session = await open();
+    await session.keepOffline(['Luke 1', 'Luke 2'], true);
+    const writes = vi.spyOn(store, 'setMeta');
+    let told = 0;
+    session.subscribe(() => { told += 1; });
+    await session.keepOffline(['Luke 1', 'Luke 2'], true);
+    await session.keepOffline('Luke 9', false);
+    expect(writes).not.toHaveBeenCalled();
+    expect(told).toBe(0);
+    session.close();
+  });
+
   it('letting a list go leaves the passages kept one by one', async () => {
     const { open } = phone();
     const session = await open();
@@ -275,6 +337,67 @@ describe('LanguageSession: commands, waking and what settles', () => {
     session.close();
   });
 
+  // Carl's simulator, 2026-11-23: the file server was down while the events still synced, so nothing looked offline.
+  // Once it was back, Sync now brought most files at once and left two waiting out a ten-minute backoff.
+  it('Sync now fetches at once a file that failed while the file server could not be reached, rather than at the end of its wait', async () => {
+    const tried: string[] = [];
+    let away = true;
+    const { server, files, open } = phone({
+      download: async (ref: BlobRef) => {
+        tried.push(ref.hash);
+        if (away) throw new Error('file server unreachable');
+        files.put(ref.hash, 10);
+      }
+    });
+    await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] });
+    server.storeBlob('org1', 'luke', 'h1', 10);
+    const session = await open();
+    session.start();
+    await session.keepOffline('Luke 1', true);
+    await session.sync();
+    await until(() => tried.length === 1);
+    // Failed once: the next try waits 30 s, and a sync that finds the server as it was does not cut that short.
+    away = false;
+    await session.sync();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(tried).toEqual(['h1']);
+    expect(files.snapshot().has('h1')).toBe(false);
+    // Sync now: the wait ends, and the file comes down.
+    session.triggerDownload();
+    await until(() => files.snapshot().has('h1'));
+    expect(tried).toEqual(['h1', 'h1']);
+    session.close();
+  });
+
+  it('a phone back in reach fetches at once the files that failed while it was away', async () => {
+    const tried: string[] = [];
+    let away = true;
+    const { server, files, open } = phone({
+      download: async (ref: BlobRef) => {
+        tried.push(ref.hash);
+        if (away) throw new Error('unreachable');
+        files.put(ref.hash, 10);
+      }
+    });
+    await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] });
+    server.storeBlob('org1', 'luke', 'h1', 10);
+    const session = await open();
+    session.start();
+    await session.keepOffline('Luke 1', true);
+    await session.sync();
+    await until(() => tried.length === 1);
+    // The server goes out of reach, then answers again: that sync clears the download's wait.
+    server.offline = true;
+    await session.sync();
+    expect(session.status.online).toBe(false);
+    away = false;
+    server.offline = false;
+    await session.sync();
+    await until(() => files.snapshot().has('h1'));
+    expect(tried).toEqual(['h1', 'h1']);
+    session.close();
+  });
+
   it('says what keeping passages would bring down, each file once, before any is kept', async () => {
     const { server, files, open } = phone();
     await from(server, 'bol', 'v1.RecordingAdded', { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] });
@@ -285,13 +408,17 @@ describe('LanguageSession: commands, waking and what settles', () => {
     server.storeBlob('org1', 'luke', 'h2', 2500);
     const session = await open();
     await session.sync();
-    expect(await session.offlineCost(['Luke 1', 'Luke 2', 'Luke 3', 'Luke 1'])).toEqual({ files: 2, bytes: 3500, freeable: 0 });
-    expect(await session.offlineCost([])).toEqual({ files: 0, bytes: 0, freeable: 0 });
+    expect(await session.offlineCost(['Luke 1', 'Luke 2', 'Luke 3', 'Luke 1'])).toEqual({ files: 2, bytes: 3500, freeable: 0, here: 0 });
+    expect(await session.offlineCost([])).toEqual({ files: 0, bytes: 0, freeable: 0, here: 0 });
     // Asking keeps nothing.
     expect([...session.status.keptUnits]).toEqual([]);
     // One of them is here already.
     files.put('h1', 1000);
-    expect(await session.offlineCost(['Luke 1', 'Luke 2'])).toMatchObject({ files: 1, bytes: 2500 });
+    expect(await session.offlineCost(['Luke 1', 'Luke 2'])).toMatchObject({ files: 1, bytes: 2500, here: 1 });
+    // All here already, nothing to fetch: not the same as nothing recorded (Carl, 2026-11-23).
+    files.put('h2', 2500);
+    expect(await session.offlineCost(['Luke 1', 'Luke 2'])).toMatchObject({ files: 0, bytes: 0, here: 2 });
+    expect(await session.offlineCost(['Luke 3'])).toMatchObject({ files: 0, bytes: 0, here: 0 });
     session.close();
   });
 
@@ -323,11 +450,11 @@ describe('LanguageSession: commands, waking and what settles', () => {
     // Luke 1's file is here from an earlier listen, and nothing keeps it.
     files.put('h1', 1000);
     // Keeping Luke 2 could push Luke 1's file out to make room; keeping Luke 1 itself could not.
-    expect(await session.offlineCost(['Luke 2'])).toEqual({ files: 1, bytes: 2500, freeable: 1000 });
-    expect(await session.offlineCost(['Luke 1'])).toEqual({ files: 0, bytes: 0, freeable: 0 });
+    expect(await session.offlineCost(['Luke 2'])).toEqual({ files: 1, bytes: 2500, freeable: 1000, here: 0 });
+    expect(await session.offlineCost(['Luke 1'])).toEqual({ files: 0, bytes: 0, freeable: 0, here: 1 });
     // Once Luke 1 is kept, its file is no longer the device's to free.
     await session.keepOffline('Luke 1', true);
-    expect(await session.offlineCost(['Luke 2'])).toEqual({ files: 1, bytes: 2500, freeable: 0 });
+    expect(await session.offlineCost(['Luke 2'])).toEqual({ files: 1, bytes: 2500, freeable: 0, here: 0 });
     session.close();
   });
 });

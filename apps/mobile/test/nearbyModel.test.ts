@@ -1,7 +1,7 @@
 import { applyOrgEvent, emptyOrgState, type OrgState } from '@langquest-next/core';
 import {
-  ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdByDefault, holdChoiceOf, isKey32, languagesToName,
-  MAX_LANGUAGES, membershipMarkOf, nearbyOrgsOf, orgFeaturesOf, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesForOrgs, passFor, revokedSeqsOf,
+  ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdChoiceOf, holdsTeammates, isKey32, languagesToName,
+  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, timingCarriesOn, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
   type AskFacts, type FindKeys
 } from '../src/nearby/nearbyModel';
 
@@ -128,8 +128,23 @@ describe('the certificate answer', () => {
     expect(parsePasses(null)).toEqual([]);
     expect(parsePasses('{}')).toEqual([]);
     expect(passesForOrgs(held, new Set(['o2']))).toEqual([held[1]]);
-    expect(passFor(held, 'o1', 'L1')).toEqual(pass);
-    expect(passFor(held, 'o1', 'L2')).toBeNull();
+    expect(passFor(held, 'o1', 'L1', 5)).toEqual(pass);
+    expect(passFor(held, 'o1', 'L2', 5)).toBeNull();
+  });
+
+  // Carl, 2026-11-24: in a window's last 30 days an answer holds the next window's pass too, after this one's.
+  it('offers the pass in effect: the soonest of those not expired, else the last to expire, so the screen can say it ran out', () => {
+    const next = { ...pass, body: { ...pass.body, passId: 'p2', expiresAt: 99 } };
+    const held = [{ orgId: 'o1', languageId: 'L1', pass }, { orgId: 'o1', languageId: 'L1', pass: next }, { orgId: 'o1', languageId: 'L2', pass }];
+    expect(passesFor(held, 'o1', 'L1')).toEqual([pass, next]);
+    expect(passFor(held, 'o1', 'L1', 9)).toEqual(pass);
+    expect(passFor(held, 'o1', 'L1', 10)).toEqual(next);
+    expect(passFor(held, 'o1', 'L1', 100)).toEqual(next);
+    // In whatever order the answer listed them.
+    expect(passInEffect([next, pass], 3)).toEqual(pass);
+    expect(passInEffect([], 3)).toBeNull();
+    expect(passesUntil([pass, next])).toBe(99);
+    expect(passesUntil([])).toBeNull();
   });
 
   it('takes nothing from an answer the Worker would not send', () => {
@@ -216,12 +231,70 @@ describe('a membership as one string', () => {
 });
 
 describe('holding teammates\' recordings', () => {
-  it('holds by default, not on a disguised phone, and a pressed choice stays', () => {
-    expect(holdByDefault(false)).toBe(true);
-    expect(holdByDefault(true)).toBe(false);
-    expect(holdChoiceOf(null, false)).toEqual({ hold: true });
-    expect(holdChoiceOf(undefined, true)).toEqual({ hold: false, reviewWindow: 5 });
-    expect(holdChoiceOf('true', true)).toEqual({ hold: true });
-    expect(holdChoiceOf('false', false, 3)).toEqual({ hold: false, reviewWindow: 3 });
+  // 2026-11-30: no row turns it off any more; the Share nearby switch is that choice, and a phone with a cover holds
+  // what it needs, as decision 227 chose by default for it.
+  it('holds teammates\' recordings unless the phone wears a cover, with nothing to press', () => {
+    expect(holdsTeammates(false)).toBe(true);
+    expect(holdsTeammates(true)).toBe(false);
+    expect(holdChoiceOf(false)).toEqual({ hold: true });
+    expect(holdChoiceOf(true)).toEqual({ hold: false, reviewWindow: 5 });
+    expect(holdChoiceOf(true, 3)).toEqual({ hold: false, reviewWindow: 3 });
+  });
+
+  // Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6).
+  describe('sharing while LangQuest is open', () => {
+    // One feature (2026-11-29): `nearby` alone; `nearby_join` and `nearby_open` are read no more.
+    it('is on wherever the organization has nearby, and is kept as a plain list', () => {
+      expect(nearbyOpenOrgsOf({ o1: ['nearby', 'nearby_open'], o2: ['nearby_open'], o3: ['nearby'], o4: ['nearby_join'], o0: ['nearby_join', 'nearby', 'nearby_open'] })).toEqual(['o0', 'o1', 'o3']);
+      expect([...parseOpenOrgs(JSON.stringify(['o1', 'o2']))]).toEqual(['o1', 'o2']);
+      // Damaged or missing turns it off, never on.
+      for (const raw of [null, undefined, '', 'nope', '{"o1":true}', '[1,null]']) expect(parseOpenOrgs(raw).size, String(raw)).toBe(0);
+    });
+
+    // Off until someone turns it on, or a teammate lets the person in offline (2026-11-29).
+    it('the switch is off until pressed on', () => {
+      expect(openSwitchOf(null)).toBe(false);
+      expect(openSwitchOf(undefined)).toBe(false);
+      expect(openSwitchOf('')).toBe(false);
+      expect(openSwitchOf('true')).toBe(true);
+      expect(openSwitchOf('false')).toBe(false);
+    });
+
+    it('runs only with every input agreeing: never on a worn phone, behind the app lock, with a screen open, while busy, online or resting', () => {
+      const all: OpenGate = {
+        feature: true, switchOn: true, granted: true, radiosOn: true, offered: true, worn: false, locked: false, active: true, offline: true, busy: false, screenOpen: false,
+        resting: false, ready: true
+      };
+      expect(openMayRun(all)).toBe(true);
+      const closes: Partial<OpenGate>[] = [
+        { feature: false }, { switchOn: false }, { granted: false }, { radiosOn: false }, { offered: false }, { worn: true }, { locked: true }, { active: false }, { offline: false },
+        { busy: true }, { screenOpen: true }, { resting: true }, { ready: false }
+      ];
+      expect(closes.length).toBe(Object.keys(all).length);
+      for (const c of closes) expect(openMayRun({ ...all, ...c }), JSON.stringify(c)).toBe(false);
+    });
+
+    // Decision 230 as amended: a day met is kept only where the mode that reads it may run, and never under a cover.
+    // A moment of signal at a meetup does not cut a session; online nothing new starts (2026-11-29).
+    it('reads as offline while offline, and online only for a room already running, in a session or for its first minute', () => {
+      expect(offlineForSharing({ running: false, session: false, onlineForMs: null })).toBe(true);
+      expect(offlineForSharing({ running: false, session: false, onlineForMs: 0 })).toBe(false);
+      expect(offlineForSharing({ running: true, session: false, onlineForMs: NEARBY_ONLINE_GRACE_MS - 1 })).toBe(true);
+      expect(offlineForSharing({ running: true, session: false, onlineForMs: NEARBY_ONLINE_GRACE_MS })).toBe(false);
+      expect(offlineForSharing({ running: true, session: true, onlineForMs: 10 * NEARBY_ONLINE_GRACE_MS })).toBe(true);
+      expect(offlineForSharing({ running: false, session: true, onlineForMs: 1 })).toBe(false);
+    });
+
+    // 2026-11-30: a person who flips in and out of LangQuest must not get a fresh meetup, scanning all the time, each time.
+    it('the radio timing carries on from run to run while the switch stays on and the language offline, and starts afresh otherwise', () => {
+      expect(timingCarriesOn({ switchOn: true, offline: true })).toBe(true);
+      expect(timingCarriesOn({ switchOn: false, offline: true })).toBe(false);
+      expect(timingCarriesOn({ switchOn: true, offline: false })).toBe(false);
+    });
+
+    it('Share nearby notes the day it meets a teammate only with the feature and the switch on, and no cover', () => {
+      expect(notesMetOf({ feature: true, switchOn: true, worn: false })).toBe(true);
+      for (const c of [{ feature: false }, { switchOn: false }, { worn: true }]) expect(notesMetOf({ feature: true, switchOn: true, worn: false, ...c }), JSON.stringify(c)).toBe(false);
+    });
   });
 });

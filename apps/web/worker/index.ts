@@ -12,6 +12,8 @@ import { publishLangQuestTimings } from './timings';
 import { checkImports, runImports } from '../../../server/publisherImport';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
+import { PLAN_TRIES } from '../../../server/userIssues';
+import { dueWithNow, type Checked } from '../../../server/lineResolves';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
 import { cachedBlobAccess, cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache, type Identity } from './isolateCache';
@@ -22,6 +24,7 @@ import { isOpsPath, toOps } from './ops';
 import { pokeInBatches } from './batches';
 import { handleDownload, handleWatch } from './tutorialVideos';
 import { githubOidc } from './githubOidc';
+import { fileSuggestion } from './fileSuggestion';
 import { nearbySigner, parseCertKeys, subtleSha256, subtleVerify, type NearbySigner } from './nearbyKeys';
 import type { AccountDeps } from './nearbyJoin';
 
@@ -98,11 +101,13 @@ function randomPassword(): string {
 /** A newcomer's account in the database and Auth (nearbyJoin.ts), for the join route and the relay alike. */
 function newcomerAccounts(env: Env): Omit<AccountDeps, 'rootKeys' | 'verify' | 'sha256'> {
   return {
-    state: async ({ profileId, key, salt, pass, roleId }) => await serviceClient(env).rpc('nearby_join_state', {
-      p_profile: profileId, p_key: key, p_salt: salt, p_pass: pass, p_role: roleId
+    // `p_made_at` only for a link that has one, so a link from an older build still reaches a database before it (decision 240 as amended).
+    state: async ({ profileId, key, salt, pass, roleId, madeAt }) => await serviceClient(env).rpc('nearby_join_state', {
+      p_profile: profileId, p_key: key, p_salt: salt, p_pass: pass, p_role: roleId, ...(madeAt !== undefined ? { p_made_at: madeAt } : {})
     }),
-    finish: async ({ profileId, key, salt, deviceId, name, pass, roleId, token }) => await serviceClient(env).rpc('nearby_join_finish', {
-      p_profile: profileId, p_key: key, p_salt: salt, p_install: deviceId, p_name: name, p_pass: pass, p_role: roleId, p_token: token ?? null
+    finish: async ({ profileId, key, salt, deviceId, name, pass, roleId, token, madeAt }) => await serviceClient(env).rpc('nearby_join_finish', {
+      p_profile: profileId, p_key: key, p_salt: salt, p_install: deviceId, p_name: name, p_pass: pass, p_role: roleId, p_token: token ?? null,
+      ...(madeAt !== undefined ? { p_made_at: madeAt } : {})
     }),
     preview: async (token) => await serviceClient(env).rpc('preview_invite', { p_token: token }),
     // `managed` makes it a looked-after account to the server, and `chain_key` says which key reaches it; only the service role writes app_metadata.
@@ -239,6 +244,32 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
     // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
     return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+  }
+  // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
+  if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
+    const [{ handleRoadmap }, { pageLanguage }] = await Promise.all([import('./roadmap'), import('./i18n/pages')]);
+    const answer = await handleRoadmap(request, {
+      list: async () => {
+        const { data, error } = await serviceClient(env).rpc('ops_roadmap_list');
+        if (error) throw new Error(error.message);
+        return data;
+      },
+      picture: async (id) => {
+        const { data, error } = await serviceClient(env).rpc('ops_roadmap_picture', { p_id: id });
+        if (error) throw new Error(error.message);
+        return typeof data === 'string' ? data : null;
+      },
+      send: async (row) => {
+        const { data, error } = await serviceClient(env).rpc('ops_roadmap_send', {
+          p_item: row.item, p_importance: row.importance, p_words: row.words, p_email: row.email, p_language: row.language
+        });
+        if (error) throw new Error(error.message);
+        return String(data);
+      },
+      allowed: async (req) => !env.ROADMAP_RATE_LIMIT || (await env.ROADMAP_RATE_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success,
+      language: pageLanguage
+    });
+    if (answer) return answer;
   }
   // A tutorial video to download, by a link that lasts (decisions.md 187), linked from its description on YouTube.
   if (url.pathname.startsWith('/v/') && url.pathname.endsWith('.mp4')) {
@@ -398,7 +429,12 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     // The filming saying its films are in: the intake starts, and the publish after it (tutorialFilmed.ts, decisions.md 192).
     tutorialFilmed: {
       verify: githubOidcCached ??= githubOidc((input, init) => fetch(input, init)),
-      intake: () => env.JOBS.get(env.JOBS.idFromName('tutorial-intake')).run({ again: true })
+      intake: () => env.JOBS.get(env.JOBS.idFromName('tutorial-intake')).run({ again: true }),
+      languages: async () => {
+        const { data, error } = await serviceClient(env).rpc('ops_tutorial_filming_languages');
+        if (error) throw new Error(`ops_tutorial_filming_languages: ${error.message}`);
+        return (data as string[]) ?? [];
+      }
     },
     // Claude's nightly look at the tutorial videos' feedback (tutorialReview.ts, decisions.md 186).
     tutorialReview: {
@@ -421,6 +457,23 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       fixed: async (u, runUrl) => {
         const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed', { p_id: u.id, p_state: u.state, p_pr: u.pr, p_run: runUrl, p_note: u.note });
         if (error) throw new Error(`ops_tutorial_fixed: ${error.message}`);
+        if (data !== 'ok' || !u.app) return data as string;
+        // The cause is in the app: the agent team fixes it, as if the admin who said yes had tapped Fix it.
+        const handed = await serviceClient(env).rpc('ops_tutorial_fix_to_app', { p_id: u.id });
+        if (handed.error) throw new Error(`ops_tutorial_fix_to_app: ${handed.error.message}`);
+        if (handed.data !== 'handed') return `ok:${String(handed.data)}`;
+        // Filed in Linear now, as Fix it on the card does; without a key, or when Linear fails, the comments job files it at night.
+        await fileSuggestion(serviceClient(env), env.LINEAR_API_KEY, u.id).catch((e: unknown) => console.error(`tutorial fix to app: ${e instanceof Error ? e.name : 'unknown'}`));
+        return 'ok:handed';
+      },
+      refilmed: async (r) => {
+        const { data, error } = await serviceClient(env).rpc('ops_tutorial_app_refilmed', { p_id: r.id, p_pr: r.pr });
+        if (error) throw new Error(`ops_tutorial_app_refilmed: ${error.message}`);
+        return data as string;
+      },
+      fixedElsewhere: async (r) => {
+        const { data, error } = await serviceClient(env).rpc('ops_tutorial_fixed_elsewhere', { p_id: r.id, p_pr: r.pr, p_merged_at: r.mergedAt, p_file: r.file });
+        if (error) throw new Error(`ops_tutorial_fixed_elsewhere: ${error.message}`);
         return data as string;
       },
       record: jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY),
@@ -485,6 +538,36 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       verify: subtleVerify,
       sha256: subtleSha256
     },
+    // Questions from the ops dashboard's cards, every 5 minutes from GitHub Actions (cardQuestions.ts,
+    // docs/decisions/2026-11-23-ask-claude-from-every-dashboard-card.md).
+    cardQuestions: {
+      verify: githubOidcCached ??= githubOidc((input, init) => fetch(input, init)),
+      waiting: async () => {
+        const { data, error } = await serviceClient(env).rpc('ops_card_questions_waiting');
+        if (error) throw new Error(`ops_card_questions_waiting: ${error.message}`);
+        return data ?? [];
+      },
+      done: async (answered) => {
+        const { data, error } = await serviceClient(env).rpc('ops_card_questions_done', { p: answered });
+        if (error) throw new Error(`ops_card_questions_done: ${error.message}`);
+        return data as { taken: number; answered: number };
+      },
+      // Resolved lines for Claude to check, each with its line's words now
+      // (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md).
+      ...(env.OPS_LINES?.shown ? {
+        dueResolves: async () => {
+          const { data, error } = await serviceClient(env).rpc('ops_line_resolves_due');
+          if (error) throw new Error(`ops_line_resolves_due: ${error.message}`);
+          if (!Array.isArray(data) || !data.length) return [];
+          return dueWithNow(data, (await env.OPS_LINES?.shown?.()) ?? []);
+        },
+        checked: async (checked: Checked) => {
+          const { data, error } = await serviceClient(env).rpc('ops_line_resolves_checked', { p: checked });
+          if (error) throw new Error(`ops_line_resolves_checked: ${error.message}`);
+          return { checked: Number(data) || 0 };
+        }
+      } : {})
+    },
     // The watch for user issues, every 15 minutes from GitHub Actions (userIssues.ts, decisions.md 202).
     userIssues: {
       verify: githubOidcCached ??= githubOidc((input, init) => fetch(input, init)),
@@ -497,13 +580,52 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         });
         const { data, error } = await serviceClient(env).rpc('ops_user_issue_watch', { p_lines: lines });
         if (error) throw new Error(`ops_user_issue_watch: ${error.message}`);
+        // A resolved line whose problem went from the page ends, so it shows when the problem comes back
+        // (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md). A failure here never stops the watch.
+        await Promise.resolve().then(async () => {
+          const seen = await env.OPS_LINES?.present?.();
+          if (!seen) return;
+          const ended = await serviceClient(env).rpc('ops_line_resolves_seen', { p_lines: seen.lines, p_parts: seen.parts });
+          if (ended.error) console.error(`ops_line_resolves_seen: ${ended.error.code ?? 'unknown'}`);
+        }).catch((e: unknown) => console.error(`ops lines present: ${e instanceof Error ? e.name : 'unknown'}`));
+        // Each dashboard page's count of lines now, kept as the day's value for the menu's small lines
+        // (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md). A failure here never stops the watch.
+        await Promise.resolve().then(async () => {
+          const counts = await env.OPS_LINES?.counts?.();
+          if (!counts) return;
+          const kept = await serviceClient(env).rpc('ops_nav_counts_seen', { p: counts });
+          if (kept.error) console.error(`ops_nav_counts_seen: ${kept.error.code ?? 'unknown'}`);
+        }).catch((e: unknown) => console.error(`ops nav counts: ${e instanceof Error ? e.name : 'unknown'}`));
         // The issues an admin left an instruction on. Before its migration is there, the watch goes on without them.
         const notes = await serviceClient(env).rpc('ops_user_issue_notes_waiting');
         if (notes.error) console.error(`ops_user_issue_notes_waiting: ${notes.error.code ?? 'unknown'}`);
         // The research's issues that wait for the fix team (docs/agent-team.md). Before its migration is there, none.
         const research = await serviceClient(env).rpc('ops_research_waiting');
         if (research.error) console.error(`ops_research_waiting: ${research.error.code ?? 'unknown'}`);
-        return { ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data };
+        // The open issues Claude never tried (docs/agent-team.md). Before its migration is there, none.
+        const untried = await serviceClient(env).rpc('ops_user_issue_untried');
+        if (untried.error) console.error(`ops_user_issue_untried: ${untried.error.code ?? 'unknown'}`);
+        // The issues whose plan's time has come (docs/agent-team.md "When the cause is not proven yet"). Before its migration is there, none.
+        const due = await serviceClient(env).rpc('ops_user_issue_plans_due', { p_tries: PLAN_TRIES });
+        if (due.error) console.error(`ops_user_issue_plans_due: ${due.error.code ?? 'unknown'}`);
+        // Every issue that waits for the fix team, the most important first (docs/agent-team.md "Which issue Claude takes first"). Before its migration is there, none: the watch uses the lists above.
+        const order = await serviceClient(env).rpc('ops_user_issue_order', { p_tries: PLAN_TRIES });
+        if (order.error) console.error(`ops_user_issue_order: ${order.error.code ?? 'unknown'}`);
+        // The open issues whose failure is there again now, for the watch to save their logs (docs/agent-team.md
+        // "The logs of the moment"). Before its migration is there, none.
+        const back = await serviceClient(env).rpc('ops_user_issue_back', { p_lines: lines });
+        if (back.error) console.error(`ops_user_issue_back: ${back.error.code ?? 'unknown'}`);
+        return { ...data, notes: notes.error ? [] : notes.data, research: research.error ? [] : research.data, untried: untried.error ? [] : untried.data, due: due.error ? [] : due.data, ...(order.error ? {} : { order: order.data }), ...(back.error ? {} : { back: back.data ?? [] }) };
+      },
+      logs: async (issue) => {
+        const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_of', { p_issue: issue });
+        if (error) throw new Error(`ops_user_issue_logs_of: ${error.message}`);
+        return Array.isArray(data) ? data : [];
+      },
+      logsSaved: async (saved) => {
+        const { data, error } = await serviceClient(env).rpc('ops_user_issue_logs_saved', { p: saved });
+        if (error) throw new Error(`ops_user_issue_logs_saved: ${error.message}`);
+        return Number(data) || 0;
       },
       research: async () => {
         const { data, error } = await serviceClient(env).rpc('ops_research_context');
@@ -513,7 +635,13 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       notes: async (issue) => {
         const { data, error } = await serviceClient(env).rpc('ops_user_issue_notes', { p_issue: issue });
         if (error) throw new Error(`ops_user_issue_notes: ${error.message}`);
-        return data;
+        // The manager's last plan, to go on from. Before its migration is there, none.
+        const plan = await serviceClient(env).rpc('ops_user_issue_plan', { p_issue: issue });
+        if (plan.error) console.error(`ops_user_issue_plan: ${plan.error.code ?? 'unknown'}`);
+        // A developer's claim on it: the fix team assists and never merges. Before its migration is there, none.
+        const claim = await serviceClient(env).rpc('ops_issue_claimed', { p_issue: issue });
+        if (claim.error) console.error(`ops_issue_claimed: ${claim.error.code ?? 'unknown'}`);
+        return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true };
       },
       media: async (id) => {
         const { data, error } = await serviceClient(env).rpc('ops_user_issue_media', { p_id: id });
@@ -526,7 +654,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         return data;
       },
       looked: async (looked) => {
-        const { notes, fixes, research, handed, diagrams, ...rest } = looked;
+        const { notes, fixes, research, report, handed, tried, diagrams, plans, priorities, ...rest } = looked;
         const { data, error } = await serviceClient(env).rpc('ops_user_issues_looked', { p: rest });
         if (error) throw new Error(`ops_user_issues_looked: ${error.message}`);
         // The agent team's record of each fix (docs/agent-team.md). Before its migration is there, the run goes on without it.
@@ -535,10 +663,19 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         // Each new issue's diagram for its card. Before its migration is there, the run goes on without it.
         const drawn = diagrams.length ? await serviceClient(env).rpc('ops_user_issue_diagrams_done', { p: { runUrl: looked.runUrl, diagrams } }) : null;
         if (drawn?.error) console.error(`ops_user_issue_diagrams_done: ${drawn.error.code ?? 'unknown'}`);
-        // What the research team found, and its issues handed to the fix team.
-        const found = research.length || handed.length ? await serviceClient(env).rpc('ops_research_done', { p: { runUrl: looked.runUrl, research, handed } }) : null;
+        // What the manager does next on each issue whose cause it did not prove yet. Before its migration is there, none.
+        const planned = plans.length ? await serviceClient(env).rpc('ops_user_issue_plans_done', { p: { runUrl: looked.runUrl, plans } }) : null;
+        if (planned?.error) console.error(`ops_user_issue_plans_done: ${planned.error.code ?? 'unknown'}`);
+        // What the research team found, its report of the day, and its issues handed to the fix team.
+        const found = research.length || handed.length || report ? await serviceClient(env).rpc('ops_research_done', { p: { runUrl: looked.runUrl, research, handed, report } }) : null;
         if (found?.error) throw new Error(`ops_research_done: ${found.error.message}`);
-        const recorded = { fixes: kept && !kept.error ? Number(kept.data) || 0 : 0, ...(found?.data ?? {}) };
+        // When Claude started on each issue, for the dashboard. Before its migration is there, the run goes on without it.
+        const started = tried.length ? await serviceClient(env).rpc('ops_user_issue_tried', { p: { runUrl: looked.runUrl, tried } }) : null;
+        if (started?.error) console.error(`ops_user_issue_tried: ${started.error.code ?? 'unknown'}`);
+        // Each open issue's priority in Linear, for the order the fix team takes them. Before its migration is there, the run goes on without it.
+        const ranked = priorities.length ? await serviceClient(env).rpc('ops_user_issue_priorities_done', { p: { runUrl: looked.runUrl, priorities } }) : null;
+        if (ranked?.error) console.error(`ops_user_issue_priorities_done: ${ranked.error.code ?? 'unknown'}`);
+        const recorded = { tried: started && !started.error ? Number(started.data) || 0 : 0, fixes: kept && !kept.error ? Number(kept.data) || 0 : 0, ...(found?.data ?? {}) };
         if (!notes.length) return { ...data, ...recorded };
         const done = await serviceClient(env).rpc('ops_user_issue_notes_done', { p: { runUrl: looked.runUrl, notes } });
         if (done.error) throw new Error(`ops_user_issue_notes_done: ${done.error.message}`);

@@ -3,6 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { keptOfflineMap, type OfflineOverview } from './offlineText';
 import { onStudyFiles, studyRevision } from '../study/studyFiles';
+import { onReferenceFiles, referenceRevision } from '../sources/referenceCounts';
 
 /**
  * The whole scope: the audio counts worked out from the phone's table after
@@ -11,7 +12,7 @@ import { onStudyFiles, studyRevision } from '../study/studyFiles';
  */
 export function useOfflineSummary(ctx: Ctx): OfflineOverview | null {
   const { offlineSummary: audio, keptOffline } = ctx.language.blobs;
-  const rev = useStudyRevision();
+  const rev = useReferenceRevision();
   return useMemo(() => {
     if (!audio) return null;
     const kept = [...keptOfflineMap(ctx).values()];
@@ -20,7 +21,12 @@ export function useOfflineSummary(ctx: Ctx): OfflineOverview | null {
   }, [audio, keptOffline, rev]);
 }
 
-/** Re-render when a study file arrives or the prefetcher learns a guide. */
-export function useStudyRevision(): number {
-  return useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
+/**
+ * Re-render when a kept passage's reference material changes: a study file
+ * arrives or the prefetcher learns a guide, or a chapter of reference audio
+ * arrives or what is wanted of it is worked out.
+ */
+export function useReferenceRevision(): number {
+  const study = useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
+  return study * 1_000_000 + useSyncExternalStore(onReferenceFiles, referenceRevision, referenceRevision);
 }

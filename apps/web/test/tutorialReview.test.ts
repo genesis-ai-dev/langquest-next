@@ -197,6 +197,8 @@ describe('handleTutorialReview', () => {
       record: async (run) => { runs.push(run); },
       fixes: async (limit) => ({ toFix: [], open: [], limit }),
       fixed: async (u) => { moves.push(u); return u.id === UNKNOWN ? 'not_found' : 'ok'; },
+      refilmed: async (r) => (r.id === UNKNOWN ? 'refused' : 'ok'),
+      fixedElsewhere: async (r) => { moves.push(r as never); return r.id === UNKNOWN ? 'not_found' : 'ok'; },
       now: () => NOW,
       ...over
     };
@@ -250,11 +252,35 @@ describe('handleTutorialReview', () => {
     const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
     const id = '0d000000-0000-4000-8000-000000000001';
     const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [{ id, state: 'open', pr: 451 }, { id: UNKNOWN, state: 'working' }] }, FIXES), d);
-    expect(await posted.json()).toEqual({ results: ['ok', 'not_found'] });
+    expect(await posted.json()).toEqual({ results: ['ok', 'not_found'], refilmed: [], fixedElsewhere: [] });
     expect(moves).toEqual([{ id, state: 'open', pr: 451, note: null }, { id: UNKNOWN, state: 'working', pr: null, note: null }]);
     expect((await handleTutorialReview(req('POST', 'good', { runUrl: runUrl.replace('123456', '999'), updates: [] }, FIXES), d)).status).toBe(400);
     expect(await (await handleTutorialReview(req('POST', 'good', { runUrl, updates: [{ id, state: 'merged' }] }, FIXES), d)).json()).toEqual({ error: 'updates[0].pr: the pull request, for merged' });
     expect(runs).toEqual([]);
+  });
+
+  it('takes a cause in the app, and the fixes in the app whose video was sent to be filmed again', async () => {
+    // docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md
+    const { d } = deps();
+    const FIXES = '/api/tutorial-review/fixes';
+    const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
+    const id = '0d000000-0000-4000-8000-000000000001';
+    const posted = await handleTutorialReview(req('POST', 'good', {
+      runUrl, updates: [{ id, state: 'failed', note: 'The word comes from the app.', app: true }], refilmed: [{ id, pr: 640 }, { id: UNKNOWN, pr: 641 }]
+    }, FIXES), d);
+    expect(await posted.json()).toEqual({ results: ['ok'], refilmed: ['ok', 'refused'], fixedElsewhere: [] });
+    expect(moves).toEqual([{ id, state: 'failed', pr: null, note: 'The word comes from the app.', app: true }]);
+  });
+
+  it('takes the changes that failed which a pull request of their own fixed', async () => {
+    // docs/decisions/2026-11-21-a-failed-video-change-learns-the-pull-request-that-fixed-it.md
+    const { d } = deps();
+    const runUrl = 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/123456';
+    const id = '0d000000-0000-4000-8000-000000000001';
+    const fixed = [{ id, pr: 633, mergedAt: '2026-11-21T22:01:00Z', file: 'apps/mobile/src/i18n/fr.json' }, { id: UNKNOWN, pr: 634, mergedAt: '2026-11-21T22:02:00Z', file: null }];
+    const posted = await handleTutorialReview(req('POST', 'good', { runUrl, updates: [], fixedElsewhere: fixed }, '/api/tutorial-review/fixes'), d);
+    expect(await posted.json()).toEqual({ results: [], refilmed: [], fixedElsewhere: ['ok', 'not_found'] });
+    expect(moves).toEqual(fixed);
   });
 });
 
@@ -324,6 +350,20 @@ describe('the look\'s pictures (decisions.md 186, amended 2026-11-17)', () => {
     expect((await get('/api/tutorial-pictures/../tutorials/en/x/a.mp4')).status).toBe(404);
     expect((await get(`/api/tutorial-pictures/${name}`, 'PUT')).status).toBe(405);
   });
+
+  it('takes a held film\'s still from the intake job with the service key, and from no one else', async () => {
+    const { kept, bucket } = store();
+    const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    const name = `${await shaOf(JPG)}.jpg`;
+    const send = (auth: string | null) => handleTutorialPicture(new Request(`https://next.langquest.org/api/tutorial-pictures/${name}`, {
+      method: 'PUT', body: JPG, headers: { 'content-length': String(JPG.length), ...(auth ? { authorization: `Bearer ${auth}` } : {}) }
+    }), bucket, 'service-key');
+    expect((await send(null)).status).toBe(401);
+    expect((await send('not-the-key')).status).toBe(401);
+    expect(kept).toEqual({});
+    expect((await send('service-key')).status).toBe(200);
+    expect(kept[`tutorial-pictures/${name}`]).toEqual({ body: JPG, type: 'image/jpeg' });
+  });
 });
 
 describe('parseFixUpdates', () => {
@@ -331,7 +371,7 @@ describe('parseFixUpdates', () => {
   const id = '0d000000-0000-4000-8000-000000000001';
   it('takes each move with its pull request, or why there is no fix', () => {
     expect(parseFixUpdates({ runUrl, updates: [{ id, state: 'failed', note: ' The script has no such line. ' }, { id, state: 'closed', pr: 9 }] })).toEqual({
-      runUrl, updates: [{ id, state: 'failed', pr: null, note: 'The script has no such line.' }, { id, state: 'closed', pr: 9, note: null }]
+      runUrl, updates: [{ id, state: 'failed', pr: null, note: 'The script has no such line.' }, { id, state: 'closed', pr: 9, note: null }], refilmed: [], fixedElsewhere: []
     });
     // A fix that needs no change, and one whose checks failed (its pull request closed).
     expect(parseFixUpdates({ runUrl, updates: [{ id, state: 'unneeded', note: 'Step 4 already taps it.' }, { id, state: 'failed', pr: 9, note: 'Its checks failed.' }] }).updates)
@@ -344,7 +384,14 @@ describe('parseFixUpdates', () => {
       [{ runUrl, updates: [{ id, state: 'done' }] }, 'updates[0].state'],
       [{ runUrl, updates: [{ id, state: 'open', pr: 0 }] }, 'updates[0].pr'],
       [{ runUrl, updates: [{ id, state: 'failed', note: 'x'.repeat(1001) }] }, 'updates[0].note'],
-      [{ runUrl, updates: Array.from({ length: FIX_UPDATES_MAX + 1 }, () => ({ id, state: 'working' })) }, 'updates: a list']
+      [{ runUrl, updates: Array.from({ length: FIX_UPDATES_MAX + 1 }, () => ({ id, state: 'working' })) }, 'updates: a list'],
+      [{ runUrl, updates: [{ id, state: 'open', pr: 3, app: true }] }, 'updates[0].app'],
+      [{ runUrl, updates: [{ id, state: 'failed', app: 'yes' }] }, 'updates[0].app'],
+      [{ runUrl, updates: [], refilmed: [{ id, pr: null }] }, 'refilmed[0].pr'],
+      [{ runUrl, updates: [], refilmed: [{ id: 'x', pr: 3 }] }, 'refilmed[0].id'],
+      [{ runUrl, updates: [], fixedElsewhere: [{ id, pr: 3, mergedAt: 'yesterday', file: null }] }, 'fixedElsewhere[0].mergedAt'],
+      [{ runUrl, updates: [], fixedElsewhere: [{ id, pr: 3, mergedAt: '2026-11-21T22:01:00Z', file: '../secrets' }] }, 'fixedElsewhere[0].file'],
+      [{ runUrl, updates: [], fixedElsewhere: [{ id, pr: -1, mergedAt: '2026-11-21T22:01:00Z' }] }, 'fixedElsewhere[0].pr']
     ] as const) expect(() => parseFixUpdates(sent), error).toThrow(new RegExp(`^${error.replace(/[[\]]/g, '\\$&')}`));
   });
 });

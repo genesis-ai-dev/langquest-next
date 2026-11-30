@@ -1,10 +1,12 @@
 import { createHmac, hkdfSync } from 'node:crypto';
 import {
-  base64urlEncode, concatBytes, isCounted, issueInviteLink, joinPassBody, NEARBY_OPENING_BYTES, nearbyBytes, newcomerProfileId, openingMaskInput, revocationText, utf8Encode,
+  base64urlEncode, concatBytes, isCounted, issueInviteLink, joinPassBody, NEARBY_CERTIFICATE_MS, NEARBY_OPENING_BYTES, nearbyBytes, newcomerProfileId, openingMaskInput, revocationText, utf8Encode,
   withMyHolding, type HoldingEntry, type RevocationList, type WorkerLink
 } from '@langquest-next/core/nearby';
 import * as v from '../../core/test/nearbyVectors';
-import { arrangePlan, mayHandOn, type NearbySessionReport } from '../src/nearbySession';
+import { nearbyDayOf } from '../src/nearbyKeep';
+import { arrangePlan, mayHandOn, NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySession';
+import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOf } from '../src/nearbyOpening';
 import { parseMessage, encodeMessage, type Message } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -64,7 +66,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     expect(ra.peer).toMatchObject({ profileId: 'sam', installKey: sam.key, tag: findTagOf(sam.crypto, keys.kFind, sam.key) });
     expect(ra.changed).toBe(true);
     // Each records the pair in `nearbyPeers`, under the tag from Hello's chain.
-    expect(await a.keep.peers()).toEqual([{ tag: ra.peer!.tag, gen: 0, mine: ra.finals!.mine, theirs: ra.finals!.theirs }]);
+    // With the files this phone held as the two finished (2026-11-25).
+    expect(await a.keep.peers()).toEqual([{ tag: ra.peer!.tag, gen: 0, mine: ra.finals!.mine, theirs: ra.finals!.theirs, files: a.files.fingerprint!() }]);
     // Signing came first: the rows went as batches, so their numbers count on the other side.
     expect(isCounted((await b.client.nearbyHave()).vector, ana.key, 1)).toBe(true);
     // A teammate's rows are nearby, never pending: only the author pushes.
@@ -236,6 +239,53 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       const [ra, rb] = await run(a, b, pair);
       expect(rb.ended).toMatchObject({ how: 'said', reason: 'identity', detail: 'wrong organization' });
       expect(ra.ended).toEqual({ how: 'heard', reason: 'identity' });
+    });
+
+    // The security review of 2026-11-23 (docs/nearby-sync-plan.md 15.8): while LangQuest is open, a lost or
+    // taken phone still signed in collects nothing quietly once its certificate is older than the window.
+    it('while LangQuest is open, a certificate signed longer ago than the window is refused as identity; a recent one, or Share nearby, passes', async () => {
+      const DAY = 86_400_000;
+      const [a, b] = await two();
+      const signedAgo = async (ms: number) => worker.certify(
+        { installKey: ana.key, profileId: 'ana', deviceId: ana.deviceId }, { orgId: ORG }, { expiresAt: b.client.nearbyHelloNow - ms + NEARBY_CERTIFICATE_MS }
+      );
+      a.who = { ...ana, chain: await signedAgo(15 * DAY) };
+      const [ra, rb] = await run(a, b, pairOf(), {}, { freshWithinMs: 14 * DAY });
+      expect(rb.ended).toMatchObject({ how: 'said', reason: 'identity', detail: 'certificate not recent' });
+      expect(ra.ended).toEqual({ how: 'heard', reason: 'identity' });
+      // Share nearby has no such rule: both people chose to open it.
+      expect((await run(a, b, pairOf()))[1].ended).toEqual({ how: 'done' });
+      a.who = { ...ana, chain: await signedAgo(13 * DAY) };
+      expect((await run(a, b, pairOf(), {}, { freshWithinMs: 14 * DAY }))[1].ended).toEqual({ how: 'done' });
+    });
+
+    // Carl, 2026-11-24 (decision 230 as amended): a team may be out of reach for longer than the window, with one
+    // person carrying the team's work online now and then. A Share nearby both people opened resets it, per pair.
+    it('while LangQuest is open, a teammate met on Share nearby within the window passes with an old certificate; a quiet meeting notes nothing', async () => {
+      const DAY = 86_400_000;
+      const WINDOW = 14 * DAY;
+      const [a, b] = await two();
+      const quiet = { freshWithinMs: WINDOW };
+      // A quiet meeting that passes a teammate notes no day, so it cannot keep a taken phone in by itself.
+      expect((await run(a, b, pairOf(), { ...quiet, notesMetForMs: WINDOW }, { ...quiet, notesMetForMs: WINDOW }))[1].ended).toEqual({ how: 'done' });
+      expect(await b.keep.met(0)).toEqual([]);
+      a.who = { ...ana, chain: await worker.certify({ installKey: ana.key, profileId: 'ana', deviceId: ana.deviceId }, { orgId: ORG }, { expiresAt: b.client.nearbyHelloNow - 40 * DAY + NEARBY_CERTIFICATE_MS }) };
+      expect((await run(a, b, pairOf(), {}, quiet))[1].ended).toMatchObject({ how: 'said', reason: 'identity', detail: 'certificate not recent' });
+      // Nor does a refused one.
+      expect(await b.keep.met(0)).toEqual([]);
+      // Share nearby notes the day each side met the other, after the other's proof.
+      expect((await run(a, b, pairOf(), { notesMetForMs: WINDOW }, { notesMetForMs: WINDOW }))[1].ended).toEqual({ how: 'done' });
+      const today = nearbyDayOf(b.client.nearbyHelloNow);
+      expect(await b.keep.met(0)).toEqual([{ key: ana.key, profileId: 'ana', day: today }]);
+      expect(await a.keep.met(0)).toEqual([{ key: sam.key, profileId: 'sam', day: today }]);
+      expect((await run(a, b, pairOf(), {}, quiet))[1].ended).toEqual({ how: 'done' });
+      // The day counts from its start and no longer: met fifteen days ago is out, and is forgotten as it is read.
+      await b.keep.noteMet({ key: ana.key, profileId: 'ana', day: today - 15 }, 0);
+      expect((await run(a, b, pairOf(), {}, quiet))[1].ended).toMatchObject({ how: 'said', reason: 'identity', detail: 'certificate not recent' });
+      expect(await b.keep.met(0)).toEqual([]);
+      // Only the same key and person: someone else on that key is not who was met.
+      await b.keep.noteMet({ key: ana.key, profileId: 'not-ana', day: today }, 0);
+      expect((await run(a, b, pairOf(), {}, quiet))[1].ended).toMatchObject({ reason: 'identity' });
     });
 
     it('a chain naming another phone\'s key fails its proof', async () => {
@@ -530,6 +580,30 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     expect([...entries.keys()].filter((k) => held.has(k))).toHaveLength(3);
     expect(held.get(cy.key)).toEqual(cys);
     expect(rb.holdings.dropped).toBe(2);
+    // The names their chains give the three kept go to the screen, and only theirs (review item 12): a member's chain names nobody.
+    expect(rb.names.map((n) => n.name).sort()).toEqual(['Flood 0', 'Flood 1', 'Flood 2']);
+    expect(ra.names).toEqual([]);
+  });
+
+  it('a newcomer\'s batch carried by a teammate names them on the phone it reaches, which never met them (review item 12)', async () => {
+    const [a, b] = await two();
+    const ana = await teammate('ana');
+    ana.chain = await worker.certify({ installKey: ana.key, profileId: 'ana', deviceId: ana.deviceId }, { orgId: ORG, privileges: ['invite_members', 'translate', 'view_status'] });
+    const body = (await joinPassBody({ orgId: ORG, languageId: LANG, inviter: 'ana', inviterKey: ana.key, roles: [{ roleId: 'translator', privileges: ['translate', 'view_status'] }], nowMs: NOW }, fakeSha256))!;
+    const pass = await worker.signPass(body);
+    const crypto = fakeSigner('nyibol');
+    const idSalt = base64urlEncode(new Uint8Array(16).fill(3));
+    const profileId = (await newcomerProfileId(crypto.publicKey, idSalt, fakeSha256))!;
+    const link = await issueInviteLink({ inviterLink: ana.chain[0] as WorkerLink, pass, ask: { installKey: crypto.publicKey, idSalt, profileId, deviceId: 'd-nyibol', name: '  Nyibol   Deng ' }, roleId: 'translator', now: NOW, sha256: fakeSha256, sign: ana.crypto.sign });
+    if (!link.ok) throw new Error(link.reason);
+    const nyibol: Teammate = { profileId, deviceId: 'd-nyibol', crypto, key: crypto.publicKey, chain: [ana.chain[0]!, link.link] };
+    const intake = { people: () => a.people, rootKeys: worker.rootKeys, verify: crypto.verify, sha256: fakeSha256, budget: { maxRows: 1000, maxBytes: 1e7, maxManifestBytes: 1e7 }, peerKey: nyibol.key };
+    const work = { id: `by:${profileId}:u-ny:0`, type: 'v1.UnitAdded', orgId: ORG, streamId: LANG, actorId: profileId, deviceId: 'd-nyibol', hlc: `${String(NOW + 5).padStart(15, '0')}:000000:d-nyibol`, payload: { unitId: 'u-ny', parentUnitId: null, kind: 'passage', label: 'u-ny', order: 'u-ny' } } as never;
+    expect(await a.client.receiveNearby(await pageOf(nyibol, 1, [work]), intake)).toMatchObject({ outcome: 'taken', kept: 1, named: { profileId, name: 'Nyibol Deng' } });
+    const [ra, rb] = await run(a, b, pairOf());
+    expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+    expect(rb.got.events).toBeGreaterThan(0);
+    expect(rb.names).toEqual([{ profileId, name: 'Nyibol Deng' }]);
   });
 
   it('drops an entry whose hold field was turned on after its owner signed it off, or that another key signed', async () => {
@@ -591,6 +665,87 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     });
   });
 
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: while LangQuest is open a session moves about 100 MB of
+  // files with one teammate, most wanted first, and leaves the rest for the next meeting; Share nearby and a join have no limit.
+  describe('a limit on file bytes, while LangQuest is open', () => {
+    it('moves at least one file, stops asking once past the limit, says so, and does not record the pair as finished', async () => {
+      const [a, b] = await two();
+      for (let i = 0; i < 3; i++) await record(a, shelf, `r${i}`);
+      const [, rb] = await run(a, b, pairOf(), {}, { fileBytes: 1 });
+      expect(rb.files.got).toBe(1);
+      expect(rb.files.capped).toBe(true);
+      expect(rb.ended.how).toBe('done');
+      expect(await b.keep.peers()).toEqual([]);
+    });
+
+    it('moves everything wanted with no limit, as Share nearby and a join do', async () => {
+      const [a, b] = await two();
+      for (let i = 0; i < 3; i++) await record(a, shelf, `r${i}`);
+      const [, rb] = await run(a, b, pairOf());
+      expect(rb.files.got).toBe(3);
+      expect(rb.files.capped).toBe(false);
+    });
+
+    it('the limit is about 100 MB', () => {
+      expect(NEARBY_OPEN_FILE_BYTES).toBe(100 * 1024 * 1024);
+    });
+
+    // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: what the person asked to save now comes first, and
+    // the limit does not hold it back.
+    it('files the person asked to save come first and outside the limit, and the rest stop at it', async () => {
+      const [a, b] = await two();
+      const hashes = [];
+      for (let i = 0; i < 3; i++) hashes.push(await record(a, shelf, `r${i}`));
+      const last = hashes[2]!;
+      b.files.asked = async () => new Set([last]);
+      const [, rb] = await run(a, b, pairOf(), {}, { fileBytes: 1 });
+      expect(b.files.here.has(last)).toBe(true);
+      // The asked file, then one more that went past the limit.
+      expect(rb.files.got).toBe(2);
+      expect(rb.files.capped).toBe(true);
+    });
+  });
+
+  // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: after done, each phone says which passages it holds
+  // whole, and keeps the other's, so its Map can offer to save them from that phone.
+  describe('the passages each phone holds whole', () => {
+    it('both say theirs after done, and each keeps the other\'s under its install key', async () => {
+      const [a, b] = await two();
+      a.files.unitsHeld = async () => ['u1', 'u2'];
+      b.files.unitsHeld = async () => ['u3'];
+      const [ra, rb] = await run(a, b, pairOf());
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(ra.unitsHeld).toEqual({ said: 2, heard: 1 });
+      expect(rb.unitsHeld).toEqual({ said: 1, heard: 2 });
+      expect((await b.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: rb.peer!.installKey, units: ['u1', 'u2'] }]);
+      expect((await a.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: ra.peer!.installKey, units: ['u3'] }]);
+    });
+
+    it('in parts, and a teammate\'s new list takes the place of the one before', async () => {
+      const [a, b] = await two();
+      const many = Array.from({ length: NEARBY_UNITS_HELD_MESSAGE + 5 }, (_, i) => `u${i}`);
+      a.files.unitsHeld = async () => many;
+      b.files.unitsHeld = async () => [];
+      await run(a, b, pairOf());
+      expect((await b.keep.unitsHeld!())[0]!.units).toEqual(many);
+      a.files.unitsHeld = async () => ['u9'];
+      await unit(a, 'later');
+      await run(a, b, pairOf());
+      const kept = await b.keep.unitsHeld!();
+      expect(kept.map((u) => u.units)).toEqual([['u9']]);
+    });
+
+    it('a phone that says it meets one that does not, and keeps none for it, so the room does not meet it again only to ask', async () => {
+      const [a, b] = await two();
+      b.files.unitsHeld = async () => ['u3'];
+      const [ra, rb] = await run(a, b, pairOf());
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.unitsHeld).toBeUndefined();
+      expect((await b.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: rb.peer!.installKey, units: [] }]);
+      expect(await a.keep.unitsHeld!()).toEqual([]);
+    });
+  });
+
   describe('a pipe, and the link it arranges', () => {
     it('a Bluetooth link leaves out holdings and files, and still moves events', async () => {
       const [a, b] = await two();
@@ -607,6 +762,24 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(ra.linkKind).toBe('bluetooth');
     });
 
+    // Review P3: every session formed a Wi-Fi Direct group first, even one that moved a few KB of events.
+    it('with only events to move, stays on the pipe and forms no group; both say so before Wi-Fi would come up', async () => {
+      const [a, b] = await two();
+      await unit(a, 'a1');
+      const air = memoryNearbyAir({ time, files: shelf });
+      const radios = { directByName: true, band5: false, hotspot: true, joinHotspot: true };
+      const pipe = pairOf({ kind: 'bluetooth' });
+      const [ra, rb] = await run(a, b, pipe, { arrange: { radio: air.radio('a'), radios } }, { arrange: { radio: air.radio('b'), radios } });
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.got.events).toBeGreaterThan(0);
+      expect([ra.linkKind, rb.linkKind]).toEqual(['bluetooth', 'bluetooth']);
+      expect(ra.files.wanted).toEqual({ mine: false, theirs: false });
+      expect(air.links).toEqual([]);
+      const said = [...typesOf(pipe.sent.a.frames), ...typesOf(pipe.sent.b.frames)];
+      expect(said.filter((t) => t === 'wants')).toHaveLength(2);
+      for (const t of ['host', 'holdings', 'file-ask']) expect(said).not.toContain(t);
+    });
+
     it('arranges Wi-Fi Direct, moves files over it, and closes the pipe', async () => {
       const [a, b] = await two();
       await record(a, shelf, 'ra');
@@ -618,6 +791,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(ra.linkKind).toBe('wifi-direct');
       expect(b.files.here.size).toBe(1);
       expect(pipe.closedBy.a || pipe.closedBy.b).toBe(true);
+      // The link came up after the events, since a file waited (review P3).
+      expect(ra.files.wanted).toEqual({ mine: true, theirs: false });
     });
 
     it('with no ready by the deadline it tries the hotspot, then stays on the pipe', async () => {
@@ -634,7 +809,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
 
     it('takes down every group hosted for an abandoned attempt, and keeps the one whose link won', async () => {
       const [a, b] = await two();
-      await unit(a, 'a1');
+      // A file to move, so the link that moves files comes up (review P3).
+      await record(a, shelf, 'ra');
       const air = memoryNearbyAir({ time, files: shelf });
       const radios = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
       // Wi-Fi Direct never comes up, at either band; the hotspot does.
@@ -667,7 +843,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       // Why: a link secured for an abandoned attempt, and its sealed goodbye, would otherwise
       // reuse the winning attempt's keys and nonces from counter 0.
       const [a, b] = await two();
-      await unit(a, 'a1');
+      // A file to move, so the link that moves files comes up (review P3).
+      await record(a, shelf, 'ra');
       const air = memoryNearbyAir({ time, files: shelf });
       const radios = { directByName: true, band5: true, hotspot: false, joinHotspot: false };
       const keysBy: { attempt: number; side: 'a' | 'b'; send: string; receive: string }[] = [];
@@ -721,7 +898,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
 
     it('takes down a group whose attempt never came up, when the pipe carries on as the link', async () => {
       const [a, b] = await two();
-      await unit(a, 'a1');
+      // A file to move, so the link that moves files comes up (review P3).
+      await record(a, shelf, 'ra');
       const air = memoryNearbyAir({ time, files: shelf });
       const radios = { directByName: true, band5: false, hotspot: false, joinHotspot: false };
       const stuck = { neverUp: ['wifi-direct', 'hotspot'] as ('wifi-direct' | 'hotspot')[] };

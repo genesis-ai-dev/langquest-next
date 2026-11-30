@@ -1,8 +1,9 @@
 import { carriedApkName, carriedFileName, CARRIED_APK_PATH } from '@langquest-next/core';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { apkCheck, apkGet, apkShown, apkStale, apkStep, cannotGive, installFileItem, joinRows, KEPT_BEHIND_MS, keptBehind, letInVersionsWords } from '../src/nearby/carriedApkModel';
-import { CARRIED_APK_KEPT_UNDER_KEY, keptFromOlderBuild } from '../src/nearby/keptBuildModel';
+import { apkCheck, apkGet, apkShown, apkStale, apkStep, cannotGive, installFileItem, installFileRow, joinRows, KEPT_BEHIND_MS, keptBehind, letInVersionsWords } from '../src/nearby/carriedApkModel';
+import { apkHeldLook, apkOffer, checkFailed } from '../src/nearby/installFileOfferModel';
+import { CARRIED_APK_KEPT_UNDER_KEY, keptFromOlderBuild, keptOutdated } from '../src/nearby/keptBuildModel';
 import { carriedApkAddress } from '../src/server/carriedApkModel';
 
 /**
@@ -101,6 +102,106 @@ describe('the step after the browser', () => {
     expect(at({ opened: NOW, kept: undefined, canGive: false })).toBe('choose');
     expect(at({ opened: NOW, canGive: false, right: undefined })).toBeNull();
     expect(at({ needed: null })).toBeNull();
+  });
+});
+
+describe('what Download the install file offers', () => {
+  // Why: Carl, online before a trip, downloaded the file, tapped the browser's Open, and LangQuest
+  // took and kept it, yet the screen still offered Download the newest file, which read as
+  // LangQuest not having the newest file just after it arrived (2026-11-24). The ready state
+  // offered it whatever the phone held. Now a file in hand offers nothing unless a newer one is
+  // known, and the download comes back only for a newer file, a file gone, or one that did not check.
+  const offer = (over: Partial<Parameters<typeof apkOffer>[0]> = {}) => apkOffer({ step: 'done', get: 'ready', behind: false, checked: null, ...over });
+
+  it('offers no download for a file just handed over by the browser, or chosen, and kept', () => {
+    expect(offer({ checked: { result: 'right', keep: 'kept' } })).toBeNull();
+    // While it is being kept, nothing either: the copy in hand still stands.
+    expect(offer({ checked: { result: 'right', keep: 'keeping' } })).toBeNull();
+    // A phone that keeps no copy goes by the name, which was right.
+    expect(offer({ checked: { result: 'right', keep: 'needs-android' } })).toBeNull();
+    expect(offer({ checked: { result: 'right', keep: 'needs-update' } })).toBeNull();
+  });
+
+  it('offers no download for a file already in hand with nothing newer known, online or not', () => {
+    expect(offer()).toBeNull();
+    expect(offer({ get: 'offline' })).toBeNull();
+    expect(offer({ get: null })).toBeNull();
+  });
+
+  // Carl, 2026-11-30: an older file opened from the browser showed a green "Ready" beside a plain line about a newer
+  // one, which read as nothing to do. The file still works, but the newer one may hold fixes the new person needs.
+  it('shows a file in hand green only while nothing newer is known, and amber with a newer one, now or the next time online', () => {
+    const look = (over: Partial<Parameters<typeof apkHeldLook>[0]> = {}) => apkHeldLook({ step: 'done', behind: false, get: 'ready', ...over });
+    expect(look()).toBe('ready');
+    expect(look({ get: 'offline' })).toBe('ready');
+    expect(look({ behind: true })).toBe('newer');
+    expect(look({ behind: true, get: 'offline' })).toBe('newerLater');
+    expect(look({ behind: true, get: null })).toBe('newerLater');
+    for (const step of [null, 'get', 'choose'] as const) expect(look({ step, behind: true })).toBeNull();
+  });
+
+  it('offers the newer file as the main way while one is known and it can be downloaded', () => {
+    expect(offer({ behind: true })).toBe('newer');
+    // Even after a keep on this visit: the copy kept is what the rules say is behind.
+    expect(offer({ behind: true, checked: { result: 'right', keep: 'kept' } })).toBe('newer');
+    // Offline, or with no address, there is nothing to download, so nothing is said to be newer.
+    expect(offer({ behind: true, get: 'offline' })).toBeNull();
+    expect(offer({ behind: true, get: null })).toBeNull();
+  });
+
+  it('offers the step\'s own way while no file is in hand: never got, the copy gone, or one for other versions', () => {
+    expect(offer({ step: 'get' })).toBe('get');
+    expect(offer({ step: 'choose' })).toBe('choose');
+    expect(offer({ step: 'get', get: 'offline' })).toBe('get');
+    // Which step a gone copy leaves is apkStep's: it is no longer in hand.
+    expect(apkStep({ needed: NOW, opened: NOW, kept: null, canGive: true, right: NOW })).toBe('choose');
+    expect(apkStep({ needed: NOW, opened: null, kept: null, canGive: true, right: null })).toBe('get');
+  });
+
+  it('offers it again when the file handed over or chosen did not check or could not be kept', () => {
+    expect(offer({ checked: { result: 'other' } })).toBe('again');
+    for (const keep of ['not-ours', 'no-space', 'unreadable', 'failed'] as const) {
+      expect(offer({ checked: { result: 'right', keep } }), keep).toBe('again');
+      // Offline too: choosing it again needs no internet.
+      expect(offer({ get: 'offline', checked: { result: 'right', keep } }), keep).toBe('again');
+    }
+    expect(offer({ step: 'choose', checked: { result: 'other' } })).toBe('choose');
+  });
+
+  it('offers nothing until the step is read, so no button changes under a finger', () => {
+    expect(offer({ step: null })).toBeNull();
+    expect(offer({ step: null, behind: true, checked: { result: 'other' } })).toBeNull();
+  });
+
+  it('counts only another version or a copy not kept as a file that did not check', () => {
+    expect(checkFailed({ result: 'other' })).toBe(true);
+    expect(checkFailed({ result: 'right' })).toBe(false);
+    for (const keep of ['keeping', 'kept', 'needs-android', 'needs-update'] as const) expect(checkFailed({ result: 'right', keep }), keep).toBe(false);
+    for (const keep of ['not-ours', 'no-space', 'unreadable', 'failed'] as const) expect(checkFailed({ result: 'right', keep }), keep).toBe(true);
+  });
+});
+
+describe('the install file on Share nearby', () => {
+  // Why: offline, Share nearby's first step under A new person was Download the install file, which
+  // cannot be done then; with the file already in hand it is a fact, not a step (Carl, 2026-11-24).
+  const row = (over: Partial<Parameters<typeof installFileRow>[0]> = {}) => installFileRow({ shown: true, step: 'done', online: false, ...over });
+
+  it('says the file is ready, offline with it in hand', () => {
+    expect(row()).toBe('ready');
+  });
+
+  it('stays a step online, while it is not known whether the phone is online, and while no file is in hand', () => {
+    expect(row({ online: true })).toBe('step');
+    expect(row({ online: null })).toBe('step');
+    // Offline without one, choosing a file got another way still works from that screen.
+    expect(row({ step: 'get' })).toBe('step');
+    expect(row({ step: 'choose' })).toBe('step');
+    expect(row({ step: null })).toBe('step');
+  });
+
+  it('shows nothing where Share nearby shows no install file row', () => {
+    expect(row({ shown: false })).toBeNull();
+    expect(row({ shown: false, online: true, step: 'get' })).toBeNull();
   });
 });
 
@@ -271,5 +372,42 @@ describe('the inviter told of a version refusal', () => {
   it('names the file this phone needs, or the version without a name where there is none', () => {
     expect(letInVersionsWords(NOW)).toEqual({ key: 'nearby.letIn.end.versions', file: 'r21-l1-p1-….apk' });
     expect(letInVersionsWords(null)).toEqual({ key: 'nearby.letIn.end.versionsUnnamed' });
+  });
+});
+
+describe('a newer file on the Worker than the kept copy', () => {
+  // Why: the two-day rule said nothing of a file refreshed the same day, so a carrier who kept the
+  // morning's file never heard of the one made at noon with the fix they were testing (Carl,
+  // 2026-11-25). The Worker now says when its file was built, from the same commitTime native reads
+  // in the kept copy, so the same file is never newer, and a newer one shows at once.
+  const MORNING = Date.UTC(2026, 10, 25, 8, 50);
+  const NOON = Date.UTC(2026, 10, 25, 10, 40);
+  const copy = (builtMs?: number | null) => ({ name: 'r21-l1-p1-34f7634a.apk', size: 213 * 1024 * 1024, builtMs });
+
+  it('is ready when the Worker\'s file was built after the copy, and not for the same file or an older one', () => {
+    expect(keptOutdated(copy(MORNING), NOON, NOON + 60_000)).toBe(true);
+    expect(keptOutdated(copy(NOON), NOON, NOON + 60_000)).toBe(false);
+    expect(keptOutdated(copy(NOON), MORNING, NOON + 60_000)).toBe(false);
+  });
+
+  it('goes by the Worker over the two-day rule when it answers, so a refresh that failed for days does not send the carrier for the same file', () => {
+    const late = MORNING + KEPT_BEHIND_MS + 60_000;
+    expect(keptBehind(copy(MORNING), late)).toBe(true);
+    expect(keptOutdated(copy(MORNING), MORNING, late)).toBe(false);
+  });
+
+  it('falls back to the two-day rule when either time is unknown: no answer yet or offline, a file published before its time was recorded, or a copy native could not read', () => {
+    const late = MORNING + KEPT_BEHIND_MS + 60_000;
+    for (const server of [null, undefined]) {
+      expect(keptOutdated(copy(MORNING), server, late)).toBe(true);
+      expect(keptOutdated(copy(MORNING), server, NOON)).toBe(false);
+    }
+    expect(keptOutdated(copy(null), NOON, late)).toBe(false);
+    expect(keptOutdated(copy(undefined), NOON, NOON)).toBe(false);
+  });
+
+  it('says nothing with no copy', () => {
+    expect(keptOutdated(null, NOON, NOON)).toBe(false);
+    expect(keptOutdated(undefined, NOON, NOON)).toBe(false);
   });
 });

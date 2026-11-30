@@ -229,9 +229,11 @@ The cards below are now rows, and the menu took the place of the OK lines. So:
   the job squares, a square a night for 14 nights.
 - **Lanes and lines** (built, 5c3): from the data each part already read.
   Store builds and updates draw a lane for each platform, a dot for each
-  stage with its build above; Code and deploys draws main and what the web
-  host serves on a track (red when the host is behind main with a change
-  for the web app), and a square for each workflow on main; App Store draws
+  stage with its build above; The web app and automatic jobs (was Code and
+  deploys; since 2026-11-21 its own picture, `pageCode.ts`) names the newest
+  merge and what the web app runs by their pull request titles, says in one
+  sentence whether the web app is up to date, and lists each workflow by a
+  plain name; App Store draws
   a square for each version and build; What shipped draws errors a day as a
   line, an x on a day with a crash and a tick on a day with a merge, a
   deploy or an update; Expiry dates draws each key as a dot on a line of
@@ -355,6 +357,23 @@ Needs attention on the page.
 - **Largest languages and organizations**: events, snapshot size, the fold's
   peak memory from `projection` runs (`maxPeakRssMb`). This is the
   `diag.largest_orgs` function the proposed DO memory canary asks for.
+- **Nearby sync** (built 2026-11-24, `diag.ops_nearby`, a part of Work
+  safety): the phones' nearby records of the last 7 days across every
+  organization, read live since they are few. Each organization with nearby
+  (which covers sharing while open since 2026-11-29) or joining offline on, and what its phones did (a
+  square each on the Overview: a revoked phone near it, synced with
+  teammates, used but synced with none, not used); how many times Share
+  nearby ran and how many times it ran while LangQuest was open, each from
+  start to stop and not a sync (2026-11-24: "rooms" read as nothing), and
+  how many of those synced with a teammate; the quiet mode's minutes on the air,
+  paused, scanning and syncing; phones turned away by reason; sessions that
+  did not finish; teammates' work carried to the server. Lines only for what
+  a person acts on (decision 235): Find failing on several phones in a day,
+  carried work refused as stamped ahead, and a revoked phone near a team, a
+  person's to raise with the organization, which files no Linear issue.
+  Organizations are named as elsewhere on the page; never a language, a
+  person or who met whom. One organization in detail is
+  `npm run diag -- nearby <organization>`.
 - **Org Durable Objects**: memory resets and refusals counted from the
   Worker's logs through Cloudflare's GraphQL (decision 132's limits).
 

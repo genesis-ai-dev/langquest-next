@@ -16,7 +16,8 @@
 // amended 2026-11-13 and 2026-11-16), in the workflow's fix jobs:
 //
 //   node scripts/tutorial-review.mjs queue <dir>                 says which pull requests were merged, closed or failed (closing
-//                                                                one whose checks failed or that waited a day), and starts at
+//                                                                one whose checks failed or that waited a day), which changes
+//                                                                that failed a pull request of their own fixed, and starts at
 //                                                                most three accepted changes: <dir>/<id>.json each
 //   node scripts/tutorial-review.mjs fix-patch <dir>             after Claude: its change as a patch, and its fix.json, checked
 //   node scripts/tutorial-review.mjs fix-paths <patch> <video>   refuses a patch that changes more than the video's own file and
@@ -36,6 +37,8 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+// The workflow copies this file next to the script (docs/card-words.md): why Claude stopped, kept in the fix's note.
+import { CLAUDE_WHY, cardWordProblems, fixNote } from './card-words.mjs';
 
 export const API = process.env.TUTORIAL_REVIEW_API ?? 'https://next.langquest.org/api/tutorial-review';
 /** What the Worker expects the token to be for (apps/web/worker/tutorialReview.ts REVIEW_RULE). */
@@ -122,7 +125,21 @@ export async function problemsOf(review, state, changes, sha, env) {
     if (!i.lookedAt && !placed.has(i.id)) problems.push(`Input ${i.id} (a ${i.kind}) is in no place: put it in a suggestion's inputs, in attach, or in looked with an outcome.`);
   }
   for (const key of keys) if (!placed.has(key)) problems.push(`code key ${shown(key)} is in no place: name it in the suggestion it is for.`);
-  return problems;
+  return [...problems, ...wordProblems(review)];
+}
+
+/**
+ * The words an admin reads on a card that break the standard (docs/card-words.md): a suggestion's title, the part of
+ * its detail before "For the fix:", and each picture's caption, new or written again. Claude mends them with the rest.
+ */
+export function wordProblems(review) {
+  const plainPart = (d) => String(d ?? '').split(/^For the fix:/m)[0];
+  const words = (where, text, max) => cardWordProblems(text, max ? { max } : {}).map((p) => `${where}: ${p}`);
+  const pics = (where, list) => (Array.isArray(list) ? list : []).flatMap((x, k) => words(`${where}.pictures[${k}].caption`, x?.caption, 50));
+  return [
+    ...entries(review, 'suggestions').flatMap((x, n) => [...words(`suggestions[${n}].title`, x?.title, 20), ...words(`suggestions[${n}].detail (the part before "For the fix:")`, plainPart(x?.detail)), ...pics(`suggestions[${n}]`, x?.pictures)]),
+    ...entries(review, 'pictures').flatMap((x, n) => [...(x?.title ? words(`pictures[${n}].title`, x.title, 20) : []), ...(x?.detail ? words(`pictures[${n}].detail`, plainPart(x.detail)) : []), ...pics(`pictures[${n}]`, x?.pictures)])
+  ];
 }
 
 // ---- the pictures a look names (decisions.md 186, amended 2026-11-17) --------------------------------
@@ -366,13 +383,14 @@ async function send(dir) {
 
 /** The changes Claude makes; a code change goes to Linear and a new video is made by a person (server/tutorialFeedback.ts FIXABLE_KINDS). */
 export const FIXABLE = ['script', 'screen', 'voice', 'instruction'];
-export const FIX_LIMITS = { files: 20, bytes: 200_000, summary: 3000, noFix: 1000, already: 1000, why: 1000 };
+export const FIX_LIMITS = { files: 20, bytes: 200_000, summary: 3000, noFix: 1000, already: 1000, why: 1000, plain: 300 };
 /** A fix's pull request that has not merged in this long is closed, and its fix failed. */
 export const OPEN_HOURS = 24;
 /** The phone's disguise (decisions.md 171, server/tutorialFeedback.ts DISGUISE): no video shows or explains it. */
 const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
 const VIDEO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
 const REPO = 'genesis-ai-dev/langquest-next';
 const FIX_BOT = { name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com' };
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -503,7 +521,15 @@ export function checkFix(raw) {
   if (already) return { summary: '', noFix: '', already };
   const summary = cut(said(o.summary), FIX_LIMITS.summary);
   const noFix = cut(said(o.noFix), FIX_LIMITS.noFix);
-  return { summary, noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), already: '' };
+  // `app`: with noFix, the cause is in the app (its code, its words or the library), not the video. A change a
+  // person accepted then goes to the agent team (docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md).
+  const fix = { summary, noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), already: '' };
+  if (!fix.noFix) return fix;
+  // Why there is no change, for the card (docs/card-words.md): one of Claude's reasons, and Claude's plain words for
+  // an admin. A noFix the workflow wrote, not Claude, is a job that broke.
+  const app = o.app === true && !!noFix;
+  const why = app ? 'needsApp' : !noFix || o.why === 'broke' ? 'broke' : CLAUDE_WHY.includes(o.why) ? o.why : 'unknown';
+  return { ...fix, why, plain: noFix ? cut(said(o.plain), FIX_LIMITS.plain) : '', ...(app ? { app: true } : {}) };
 }
 
 /** The second Claude's verdict.json: only `ok: true` lets the fix open; `why` says what it found, in a line. */
@@ -599,6 +625,122 @@ async function github(method, path, body, token = process.env.GITHUB_TOKEN) {
 }
 
 /**
+ * The fixes in the app whose pull request merged: their videos filmed again now, in one run of tutorials.yml
+ * (only those videos, in their languages; a suggestion for every language films the nightly list). Not while
+ * a film run is going or waits: a second run waiting in its group would cancel the first. Then the next fix
+ * run, 30 minutes later, tries again. Returns what was sent, for the Worker.
+ */
+export function refilmInputs(list) {
+  const videos = [...new Set(list.map((r) => r.tutorial))].filter((v) => VIDEO.test(v ?? ''));
+  const languages = list.some((r) => !r.language) ? '' : [...new Set(list.map((r) => r.language))].filter((l) => LANGUAGE.test(l ?? '')).join(',');
+  return { languages, videos: videos.join(' ') };
+}
+
+async function refilm(list) {
+  const merged = [];
+  for (const r of list.filter((x) => isObj(x) && ID.test(x.id ?? '') && Number.isInteger(x.pr) && VIDEO.test(x.tutorial ?? ''))) {
+    const got = await github('GET', `/pulls/${r.pr}`);
+    if (got.status !== 200) {
+      console.log(`::warning::PR ${r.pr}: GitHub answered ${got.status}`);
+      continue;
+    }
+    if (got.json.merged_at) merged.push(r);
+  }
+  if (!merged.length) return [];
+  for (const status of ['in_progress', 'queued', 'waiting', 'pending']) {
+    const runs = await github('GET', `/actions/workflows/tutorials.yml/runs?status=${status}&per_page=1`);
+    if (runs.status === 200 && runs.json.total_count > 0) {
+      console.log(`${merged.length} merged fix${merged.length === 1 ? '' : 'es'} in the app: a film run is ${status.replace('_', ' ')}; the next fix run films them`);
+      return [];
+    }
+  }
+  const inputs = refilmInputs(merged);
+  const sent = await github('POST', '/actions/workflows/tutorials.yml/dispatches', { ref: 'main', inputs });
+  if (sent.status !== 204) {
+    console.log(`::warning::GitHub answered ${sent.status} to filming ${inputs.videos} again (${String(sent.json.message ?? '').slice(0, 200)})`);
+    return [];
+  }
+  console.log(`filming again: ${inputs.videos} (${inputs.languages || 'the nightly languages'})`);
+  return merged.map((r) => ({ id: r.id, pr: r.pr }));
+}
+
+/** The files Claude named in why a change failed ("common.justNow in apps/mobile/src/i18n/fr.json", "film.ts"). */
+export function namedFiles(note) {
+  const found = String(note ?? '').match(/[A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:tsx|ts|mts|mjs|js|json|sql|yml)\b/g) ?? [];
+  return [...new Set(found.map((f) => f.replace(/^\.\//, '')))];
+}
+
+/** A file a pull request changed is one Claude named: the same path, or a path that ends with the name Claude gave. */
+const isNamed = (file, name) => file === name || file.endsWith(`/${name}`);
+
+/**
+ * Each change whose fix failed (ops_tutorial_fixes `failed`) that a pull request of its own fixed: merged into main
+ * after the failure and before the video's newest film (a film in the release passed the frame check), and either
+ * naming the suggestion (its first 8 characters) or changing a file Claude named as the cause. The video fix run's
+ * own pull requests (tutorial-fix/...) do not count: their fix has its own state. The first such pull request wins;
+ * one that names the suggestion before one that only changed a file. `pulls`: { number, mergedAt, head, text, files }.
+ */
+export function fixedElsewhereOf(failed, pulls) {
+  const found = [];
+  for (const f of failed) {
+    if (!isObj(f) || !ID.test(f.id ?? '') || !f.fixAt || !f.filmedAt) continue;
+    const from = Date.parse(f.fixAt);
+    const to = Date.parse(f.filmedAt);
+    const names = namedFiles(f.note);
+    const inTime = pulls
+      .filter((p) => Number.isInteger(p.number) && !String(p.head ?? '').startsWith('tutorial-fix/'))
+      .filter((p) => Date.parse(p.mergedAt) > from && Date.parse(p.mergedAt) < to)
+      .sort((a, b) => Date.parse(a.mergedAt) - Date.parse(b.mergedAt));
+    const short = f.id.slice(0, 8);
+    const named = inTime.find((p) => String(p.text ?? '').includes(short));
+    if (named) {
+      found.push({ id: f.id, pr: named.number, mergedAt: named.mergedAt, file: null });
+      continue;
+    }
+    for (const p of inTime) {
+      const file = (p.files ?? []).find((x) => names.some((n) => isNamed(x, n)));
+      if (file) {
+        found.push({ id: f.id, pr: p.number, mergedAt: p.mergedAt, file });
+        break;
+      }
+    }
+  }
+  return found;
+}
+
+/** At most this many pull requests' files are read in one run. */
+const FILES_READ_MAX = 40;
+
+/** The pull requests merged into main since the oldest failure: their words, and their files only where a file can decide. */
+async function fixedElsewhere(failed) {
+  const list = failed.filter((f) => isObj(f) && ID.test(f.id ?? '') && f.fixAt && f.filmedAt);
+  if (!list.length) return [];
+  const since = Math.min(...list.map((f) => Date.parse(f.fixAt)));
+  // Newest change first, page by page, until a page reaches before the oldest failure (a merged pull request
+  // changed then too). At most five pages.
+  const closed = [];
+  for (let page = 1; page <= 5; page++) {
+    const got = await github('GET', `/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=${page}`);
+    if (got.status !== 200 || !Array.isArray(got.json)) {
+      console.log(`::warning::the merged pull requests: GitHub answered ${got.status}`);
+      return [];
+    }
+    closed.push(...got.json);
+    if (got.json.length < 100 || Date.parse(got.json.at(-1)?.updated_at) < since) break;
+  }
+  const pulls = closed.filter((p) => p.merged_at && Date.parse(p.merged_at) > since)
+    .map((p) => ({ number: p.number, mergedAt: p.merged_at, head: p.head?.ref ?? '', text: `${p.title ?? ''}\n${p.body ?? ''}`, files: [] }));
+  // Files only of a pull request that merged inside the time of a failure whose note names a file.
+  const windows = list.filter((f) => namedFiles(f.note).length).map((f) => [Date.parse(f.fixAt), Date.parse(f.filmedAt)]);
+  const mayDecide = (p) => !p.head.startsWith('tutorial-fix/') && windows.some(([a, b]) => Date.parse(p.mergedAt) > a && Date.parse(p.mergedAt) < b);
+  for (const p of pulls.filter(mayDecide).slice(0, FILES_READ_MAX)) {
+    const files = await github('GET', `/pulls/${p.number}/files?per_page=100`);
+    if (files.status === 200 && Array.isArray(files.json)) p.files = files.json.map((x) => x.filename).filter((x) => typeof x === 'string');
+  }
+  return fixedElsewhereOf(list, pulls);
+}
+
+/**
  * Which pull requests were merged or closed since, which are closed now because their checks failed or
  * they waited a day (their fix failed), and at most three accepted changes started (only with a Claude
  * token: without one the look says so): each <dir>/<id>.json, and their ids as the step's `fixes`
@@ -627,13 +769,18 @@ async function queue(dir) {
       console.log(`::warning::PR ${pr}: GitHub answered ${closed.status} to closing it`);
       continue;
     }
-    updates.push({ id, state: 'failed', pr, note: why });
+    updates.push({ id, state: 'failed', pr, note: fixNote(/did not merge/.test(why) ? 'tooSlow' : 'checksFailed', '', why) });
   }
+  const refilmed = await refilm(waiting.refilm ?? []);
+  const elsewhere = await fixedElsewhere(waiting.failed ?? []);
   const claude = process.env.HAS_CLAUDE_TOKEN === 'true';
   const take = claude ? (waiting.toFix ?? []).filter((s) => ID.test(s.id) && FIXABLE.includes(s.kind) && VIDEO.test(s.tutorial ?? '')) : [];
   const moved = updates.length;
   updates.push(...take.map((s) => ({ id: s.id, state: 'working', pr: null })));
-  const { results = [] } = updates.length ? await call('POST', { runUrl: runUrl(process.env), updates }, '/fixes') : {};
+  const sending = updates.length || refilmed.length || elsewhere.length;
+  const { results = [], refilmed: filmed = [], fixedElsewhere: known = [] } = sending ? await call('POST', { runUrl: runUrl(process.env), updates, refilmed, fixedElsewhere: elsewhere }, '/fixes') : {};
+  refilmed.forEach((r, n) => console.log(`${r.id.slice(0, 8)}: PR ${r.pr} merged, the video is filmed again${filmed[n] === 'ok' ? '' : ` (${filmed[n]})`}`));
+  elsewhere.forEach((r, n) => console.log(`${r.id.slice(0, 8)}: its change failed; PR ${r.pr} fixed it${r.file ? ` (${r.file})` : ''} and the video was filmed again${known[n] === 'ok' ? '' : ` (${known[n] ?? 'not sent'})`}`));
   updates.slice(0, moved).forEach((u, n) => console.log(`PR ${u.pr}: ${u.state}${u.note ? `: ${u.note}` : ''}${results[n] === 'ok' ? '' : ` (${results[n]})`}`));
   const started = take.filter((_, n) => results[moved + n] === 'ok');
   for (const s of started) writeFileSync(join(dir, `${s.id}.json`), JSON.stringify(s, null, 2));
@@ -650,20 +797,20 @@ function fixPatch(dir) {
   const out = process.env.FIX_OUT || join(dir, 'out');
   mkdirSync(out, { recursive: true });
   const path = join(dir, 'fix.json');
-  let raw = { noFix: 'Claude wrote no fix.json.' };
+  let raw = { noFix: 'Claude wrote no fix.json.', why: 'broke' };
   if (existsSync(path) && readFileSync(path).length < 100_000) {
     try {
       raw = readJson(path);
     } catch {
-      raw = { noFix: 'fix.json is not JSON.' };
+      raw = { noFix: 'fix.json is not JSON.', why: 'broke' };
     }
   }
   const fix = checkFix(raw);
   git('add', '-A', '--', '.', `:(exclude)${dir}`);
   const patch = git('diff', '--cached', '--binary');
-  if (fix.already && patch) Object.assign(fix, { already: '', noFix: 'Claude said the video already does it, and changed it too.' });
-  if (!fix.noFix && !fix.already && !patch) fix.noFix = 'Claude changed no file.';
-  if (!fix.noFix && !fix.already && DISGUISE.test(`${patch}\n${fix.summary}`)) fix.noFix = 'The change names the phone\'s disguise (decisions.md 171), which no video shows; a person makes it.';
+  if (fix.already && patch) Object.assign(fix, { already: '', noFix: 'Claude said the video already does it, and changed it too.', why: 'broke', plain: '' });
+  if (!fix.noFix && !fix.already && !patch) Object.assign(fix, { noFix: 'Claude changed no file.', why: 'broke', plain: '' });
+  if (!fix.noFix && !fix.already && DISGUISE.test(`${patch}\n${fix.summary}`)) Object.assign(fix, { noFix: 'The change names the phone\'s disguise (decisions.md 171), which no video shows; a person makes it.', why: 'safety', plain: '' });
   writeFileSync(join(out, 'fix.json'), JSON.stringify(fix, null, 2));
   if (!fix.noFix && !fix.already) writeFileSync(join(out, 'fix.patch'), patch);
   console.log(fix.already ? 'no change needed' : fix.noFix ? 'no fix' : `a fix: ${patch.length} bytes`);
@@ -705,34 +852,39 @@ function vetOut(dir) {
 async function fixOpen(dir, id) {
   if (!ID.test(id ?? '')) throw new Error(`not a suggestion: ${id}`);
   const run = runUrl(process.env);
-  const tell = async (state, pr, note) => {
-    const { results } = await call('POST', { runUrl: run, updates: [{ id, state, pr, note }] }, '/fixes');
-    console.log(`${id.slice(0, 8)}: ${state}${pr ? ` (PR ${pr})` : ''}${results?.[0] === 'ok' ? '' : `, which the Worker answered ${results?.[0]}`}`);
+  const tell = async (state, pr, note, app = false) => {
+    const { results } = await call('POST', { runUrl: run, updates: [{ id, state, pr, note, ...(app ? { app: true } : {}) }] }, '/fixes');
+    console.log(`${id.slice(0, 8)}: ${state}${pr ? ` (PR ${pr})` : ''}${app ? ', the cause is in the app' : ''}${results?.[0] === 'ok' ? '' : `, which the Worker answered ${results?.[0]}`}`);
   };
   const suggestion = readJson(join(dir, 'input', `${id}.json`));
   const fixPath = join(dir, 'fix', 'fix.json');
-  const fix = existsSync(fixPath) ? checkFix(readJson(fixPath)) : { summary: '', noFix: 'The job that writes it failed.', already: '' };
+  const fix = existsSync(fixPath) ? checkFix(readJson(fixPath)) : { summary: '', noFix: 'The job that writes it failed.', already: '', why: 'broke', plain: '' };
   if (fix.already) return tell('unneeded', null, fix.already);
+  // The cause is in the app: the agent team fixes it, and the video is filmed again after its merge.
+  if (fix.app) return tell('failed', null, fix.noFix, true);
   const patchPath = join(dir, 'fix', 'fix.patch');
   const checkPath = join(dir, 'check', 'check.json');
   const checks = checkResults(existsSync(checkPath) ? readJson(checkPath) : {});
   const vetPath = join(dir, 'vet', 'verdict.json');
   const vet = checkVet(existsSync(vetPath) ? readJson(vetPath) : {});
+  // Why there is no fix: Claude's reason and plain words when Claude wrote none, else the workflow's reason (docs/card-words.md).
+  let why = fix.noFix ? fix.why ?? 'unknown' : 'broke';
   let reason = fix.noFix || (existsSync(patchPath) ? null : 'Its patch is missing.');
   if (!reason) {
     try {
       await fixPaths(patchPath, suggestion.tutorial);
     } catch (e) {
       reason = e instanceof Error ? e.message : String(e);
+      why = 'safety';
     }
   }
-  if (!reason && !vet.ok) reason = `The second check stopped it: ${vet.why}`;
-  if (!reason && !process.env.PR_TOKEN) reason = 'No token from LangQuest\'s GitHub App (secrets RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY), which opens the pull request.';
+  if (!reason && !vet.ok) [reason, why] = [`The second check stopped it: ${vet.why}`, 'safety'];
+  if (!reason && !process.env.PR_TOKEN) [reason, why] = ['No token from LangQuest\'s GitHub App (secrets RELEASE_APP_ID and RELEASE_APP_PRIVATE_KEY), which opens the pull request.', 'noAccess'];
   const pull = reason ? null : fixPull(suggestion, fix, checks, run, vet);
-  if (pull && DISGUISE.test(`${pull.title}\n${pull.body}`)) reason = 'The pull request would name the phone\'s disguise (decisions.md 171); a person makes this change.';
-  if (reason) return tell('failed', null, cut(reason, 1000));
+  if (pull && DISGUISE.test(`${pull.title}\n${pull.body}`)) [reason, why] = ['The pull request would name the phone\'s disguise (decisions.md 171); a person makes this change.', 'safety'];
+  if (reason) return tell('failed', null, fixNote(why, fix.noFix ? fix.plain : '', cut(reason, 900)));
   const branch = fixBranch(id);
-  if (git('ls-remote', '--heads', 'origin', branch).trim()) return tell('failed', null, `The branch ${branch} is there already.`);
+  if (git('ls-remote', '--heads', 'origin', branch).trim()) return tell('failed', null, fixNote('broke', '', `The branch ${branch} is there already.`));
   git('checkout', '-q', '-b', branch);
   git('apply', '--index', patchPath);
   execFileSync('git', ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`, 'commit', '--no-verify', '-q', '-F', '-'], {
@@ -743,7 +895,7 @@ async function fixOpen(dir, id) {
   const made = await github('POST', '/pulls', { title: pull.title, head: branch, base: 'main', body: pull.body, draft: false }, process.env.PR_TOKEN);
   if (made.status !== 201) {
     console.log(`::error title=Needs you%3A tutorial fix pull request::GitHub answered ${made.status} (${String(made.json.message ?? '').slice(0, 200)}) to the App opening the fix for ${id}; the branch ${branch} is pushed. The App needs Pull requests write on this repository.`);
-    return tell('failed', null, `GitHub did not let the App open the pull request (${made.status}); the branch ${branch} is pushed.`);
+    return tell('failed', null, fixNote('noAccess', '', `GitHub did not let the App open the pull request (${made.status}); the branch ${branch} is pushed.`));
   }
   // Merges itself through the merge queue once its checks pass; a later queue closes it if they fail.
   try {

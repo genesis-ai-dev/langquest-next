@@ -75,7 +75,8 @@ export function planOf(raw) {
  *   review       a real bug with a change that is bigger or riskier: a developer reads it
  *   decision     the fix needs a product choice (behaviour, look, words); the change, if any, is what it recommends
  *   not_a_bug    the app works as it is meant to
- *   unconfirmed  the cause is not proven: no change
+ *   unconfirmed  the cause is not proven yet: `next` says what the manager does next to prove it, and when
+ *                (a change, when there is one, is the timing or the test the plan needs, and a developer reads it)
  *   approved     only with an admin's instruction that says to merge the draft fix as it is
  */
 export const VERDICTS = ['fix', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'approved'];
@@ -92,8 +93,78 @@ export function verdictOf(raw) {
     twins: cut(said(o.twins), VERDICT_LIMITS.twins),
     // A display fix: what a person sees is wrong (words cut off, parts that overlap), and nothing else changes.
     // Its proof is a picture of the screen before the fix and one after it, not a test.
-    display: o.display === true
+    display: o.display === true,
+    // The manager read the admin's instructions as "show me the change before it merges" (with `go`, below).
+    askFirst: o.askFirst === true,
+    // What the manager does next to prove the cause, and when the watch hands the issue back (nextOf).
+    next: nextOf(o.next)
   };
+}
+
+// ---- when the cause is not proven yet ------------------------------------------------------------
+
+/** The longest of a plan's words (server/userIssues.ts PLAN_TEXT holds the same numbers). */
+export const NEXT_LIMITS = { do: 300, steps: 600 };
+/** In how many hours the watch hands the issue back: from the next run of the watch to a week (server/userIssues.ts PLAN_HOURS). */
+export const NEXT_HOURS = { min: 0.25, max: 168 };
+/** After this many tries to prove the cause (each a hand-back of the issue to the fix jobs) the watch hands it back once a day (server/userIssues.ts PLAN_TRIES). */
+export const PLAN_TRIES = 10;
+/** The file of the manager's own test, beside fix.json: the job `check` runs it on main, and the next try reads what it printed. */
+export const PROBE_TEST = 'probe.test.ts';
+/** Where the probe may run: a folder of tests the repository's vitest reads. */
+export const PROBE_DIRS = ['apps/mobile/test', 'apps/admin/test', 'apps/web/test', 'packages/core/test', 'packages/sync/test', 'scripts'];
+
+/** The most production reads a plan may name, and the longest of each (server/userIssues.ts PLAN_READS holds the same). */
+export const READS_LIMITS = { count: 6, sql: 1500 };
+
+/**
+ * The reads of production a plan names (fix.json `next.reads`): each one read-only statement, `select` or
+ * `with`, cut to READS_LIMITS. The fix job runs them before the next try's Claude starts, through the read gate
+ * as agent_reader, and gives Claude the answers in .user-issues/reads.json: Claude's own shell cannot get the
+ * job's token (claude-code-action removes it), and the gate is what holds a read to reading.
+ */
+/** A log the plan reads: `--logs <source> name=value ...` (prod-read.mjs, docs/production-reads.md "Logs"). */
+export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+
+export function readsOf(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((r) => typeof r === 'string').map((r) => r.trim().replace(/;\s*$/, ''))
+    .filter((r) => r && r.length <= READS_LIMITS.sql && (/^(select|with)\b/i.test(r) ? !r.includes(';') : READS_LOGS.test(r)))
+    .slice(0, READS_LIMITS.count);
+}
+
+/**
+ * fix.json `next`: { do, steps, inHours, probeAt, reads }. `do` says in a sentence what the manager does next to
+ * prove the cause (read production again, run its probe, wait for records a timing makes); `steps` the
+ * whole plan; `inHours` when the watch hands the issue back (cut to NEXT_HOURS); `probeAt` the folder its
+ * probe runs in (PROBE_DIRS). Null when there is no `do`.
+ */
+export function nextOf(raw) {
+  const o = isObj(raw) ? raw : {};
+  const what = cut(said(o.do), NEXT_LIMITS.do);
+  if (!what) return null;
+  const hours = Number(o.inHours);
+  const inHours = Number.isFinite(hours) ? Math.min(NEXT_HOURS.max, Math.max(NEXT_HOURS.min, hours)) : 1;
+  return { do: what, steps: cut(said(o.steps), NEXT_LIMITS.steps), inHours, probeAt: PROBE_DIRS.includes(o.probeAt) ? o.probeAt : null, reads: readsOf(o.reads) };
+}
+
+/**
+ * The manager's run ended before it wrote fix.json (or its job failed): it gave no verdict, so it did not
+ * find that the cause cannot be proven either. The card says so, and the watch runs the manager again.
+ */
+export const ENDED = {
+  why: 'The manager\'s run ended before it wrote its verdict, so the cause is neither proven nor ruled out.',
+  next: { do: 'Claude runs the manager again at the next run of the watch, to read production and prove the cause.', steps: '', inHours: 0.25, probeAt: null, reads: [] }
+};
+
+/**
+ * What the manager does next when it did not prove the cause. A manager that wrote no plan never leaves
+ * the issue at "not proven": it tries again at the next run, with the probe it wrote, if any.
+ */
+export function planNext(verdict) {
+  if (verdict?.ended === true) return ENDED.next;
+  if (!verdict || verdict.verdict !== 'unconfirmed') return verdict?.next ?? null;
+  return verdict.next ?? { do: 'Claude tries again: it reads production and writes a test that runs the code, to prove the cause.', steps: '', inHours: 1, probeAt: null, reads: [] };
 }
 
 /** The manager named the cause and how a test proves it. The gate also wants that test in the change. */
@@ -155,6 +226,16 @@ export function changesOf(numstatZ) {
 /** Words in an instruction that can mean "merge it as it is". The manager decides; this only stops a guess. */
 const MERGE_WORDS = /\b(merge|merged|merging|approve|approved|lgtm|ship it|go ahead|looks good)\b/i;
 export const saysMerge = (texts) => (Array.isArray(texts) ? texts : []).some((t) => MERGE_WORDS.test(String(t ?? '')));
+/**
+ * Words in an instruction that ask to see the change before it merges ("ask me first", "wait for my yes",
+ * "don't merge"). With `go`, they hold the fix for the admin. A miss is safe only one way, so the list is wide:
+ * the manager can also say so in fix.json (`askFirst`).
+ */
+const ASK_FIRST_WORDS = /\b(ask me|check with me|wait for (me|my)|(my|your) (ok|okay|yes|input|approval|go)\b|show me|let me (see|look|check|read|review)|before (it |you |this )?(merge|merging|merges|goes in|ships)|(don'?t|do not|never) (auto-?)?merge|not (auto-?)?merge|hold (it|the (fix|change|merge)))/i;
+export const saysAskFirst = (texts) => (Array.isArray(texts) ? texts : []).some((t) => ASK_FIRST_WORDS.test(String(t ?? '')));
+
+/** Why a fix waits on an issue a developer claimed (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
+export const CLAIMED_WHY = 'A developer claimed this issue on the ops dashboard. Claude\'s change is a suggestion: the developer reads it and merges it.';
 
 /**
  * What happens to a change: it merges without a person, or it waits for a
@@ -168,25 +249,36 @@ export const saysMerge = (texts) => (Array.isArray(texts) ? texts : []).some((t)
  *                pull request and in the merge queue are what GitHub holds a merge to)
  *   vet          checkVet(the reviewer's verdict), or null when the reviewer did not run
  *   instructed   an admin's instruction came with this run
+ *   go           the issue's fix was asked for with Fix it on a tutorial video's card (ops.user_issue_notes
+ *                `go`), in this run or before it (a repair): the admin's word is the yes, so neither the
+ *                instruction nor mode `ask` holds the fix, and every other part of the rule still does
+ *   askFirst     the admin asked to see the change before it merges (Fix it's box, the instruction's words, or
+ *                the manager's reading of them): the fix waits for the admin
  *   approved     that instruction says to merge the draft fix, the manager's verdict is `approved`, and the
  *                manager left the draft fix as it was
+ *   claimed      a developer claimed the issue on the ops dashboard: the team assists, and the fix waits for
+ *                that developer (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md)
  *   app          the job holds LangQuest's GitHub App's token (it opens the pull request so its checks start)
  *   pictures     { before, after }: the picture job made a picture of the screen without the change and with it
  */
-export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = null, instructed = false, approved = false, app = true, pictures = {} }) {
+export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = null, instructed = false, go = false, askFirst = false, approved = false, claimed = false, app = true, pictures = {} }) {
   const wait = (reason, why) => ({ merge: false, reason, why: cut(said(why), 600) });
   if (!verdict) return wait('unconfirmed', 'The manager gave no verdict.');
   if (!changes.length) {
     if (verdict.verdict === 'not_a_bug') return wait('not_a_bug', verdict.why || 'The manager found that the app works as it is meant to.');
     if (verdict.verdict === 'decision') return wait('decision', verdict.why || 'The fix needs a choice from a developer.');
-    return wait('unconfirmed', verdict.why || 'The manager did not prove the cause, so it changed nothing.');
+    return wait('unconfirmed', verdict.why || 'The cause is not proven yet. Claude carries out its plan to prove it.');
   }
   if (checks.typecheck === 'failed' || checks.tests === 'failed') return wait('checks', `${checks.typecheck === 'failed' ? 'Typecheck' : 'A test'} fails with the change.`);
   if (!app) return wait('app', 'The job has no token of LangQuest\'s GitHub App, which opens a pull request that merges.');
   // A developer's own word: the draft fix they read merges as it is. The paths a draft fix may never
   // change were refused before this, and guardrails still hold the merge.
   if (approved) return { merge: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
-  if (instructed) return wait('instruction', 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.');
+  // A developer works on it: Claude's change is a suggestion for them, never a merge of its own.
+  if (claimed) return wait('claimed', CLAIMED_WHY);
+  const asked = askFirst || verdict.askFirst === true;
+  if (go && asked) return wait('instruction', 'The admin asked on the tutorial video\'s card to see the change before it merges. Say "merge it" on the card to merge it.');
+  if (instructed && !go) return wait('instruction', 'It follows an instruction from the ops dashboard. The developer who sent it reads the change.');
   if (verdict.verdict === 'decision') return wait('decision', verdict.why || 'The fix needs a choice from a developer.');
   if (verdict.verdict !== 'fix') return wait('review', verdict.why || 'The manager asks a developer to read the change.');
   if (!causeProven(verdict)) return wait('cause', 'The manager did not say the cause and the test that proves it.');
@@ -202,12 +294,13 @@ export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = n
   }
   if (!vet) return wait('reviewer', 'The reviewer did not run.');
   if (!vet.ok) return wait('reviewer', `The reviewer asks a developer to look: ${vet.why}`);
+  if (go) return { merge: true, reason: null, why: `An admin said Fix it on a tutorial video's card, and the fix keeps every part of the rule. ${vet.why}` };
   if (mode !== 'on') return wait('mode', 'The agent team is in mode ask: every fix waits for a developer. This fix passed every other part of the rule.');
   return { merge: true, reason: null, why: vet.why };
 }
 
 /** The reasons a fix waits, as the gate says them (server/userIssues.ts FIX_REASONS holds the same list). */
-export const REASONS = ['mode', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'cause', 'paths', 'checks', 'reviewer', 'instruction', 'app', 'stalled'];
+export const REASONS = ['mode', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'cause', 'paths', 'checks', 'reviewer', 'instruction', 'app', 'stalled', 'claimed'];
 
 /** Whether the reviewer must read the change: only when everything before it in the gate passes. */
 export function reviewNeeded(input) {
@@ -352,7 +445,8 @@ export function gateInput(dir) {
   return {
     pictures,
     verdict: fix ? verdictOf(fix) : null, changes, checks: { typecheck: one(check.typecheck), tests: one(check.tests) },
-    vet: vetRaw ? checkVet(vetRaw) : null, instructed: Array.isArray(notes?.ids) && notes.ids.length > 0, approved: notes?.approved === true
+    vet: vetRaw ? checkVet(vetRaw) : null, instructed: Array.isArray(notes?.ids) && notes.ids.length > 0, approved: notes?.approved === true,
+    go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true
   };
 }
 
@@ -487,6 +581,19 @@ async function follow() {
     if (!issue || listed.draft || !String(listed.body ?? '').includes(MERGE_MARK)) continue;
     const full = await github('GET', `/pulls/${listed.number}`);
     const p = full.status === 200 ? full.json : listed;
+    // A developer claimed the issue after the fix was opened: it stops merging by itself and waits for them.
+    // An answer that does not come leaves the pull request as it is until the next run.
+    const notes = await call('GET', undefined, `?notes=${issue}`).catch(() => null);
+    if (notes?.claimed === true) {
+      const why = CLAIMED_WHY;
+      if (!(await toWaiting(p, why))) {
+        console.log(`::warning::PR ${p.number}: GitHub did not make it a draft`);
+        continue;
+      }
+      fixes.push({ issue, decision: 'waits', reason: 'claimed', why, pr: p.number, verdict: null, model: null, effort: null });
+      console.log(`PR ${p.number} (${issue}) waits for the developer who claimed the issue`);
+      continue;
+    }
     const runs = await github('GET', `/commits/${p.head.sha}/check-runs?check_name=gate&per_page=20`);
     const gateRuns = runs.status === 200 ? runs.json.check_runs : [];
     const tries = triesOf(p.body);
@@ -529,9 +636,46 @@ async function follow() {
   else console.log('no pull request of the team waits for a developer now');
 }
 
+// ---- how the manager's run ended -------------------------------------------------------------------
+
+/**
+ * How a Claude run ended, from the action's execution file (an array of messages): its end, its turns, the
+ * names of the tools it was refused, and how many workers it started in the background and in the
+ * foreground. Only names and numbers: never what Claude or people wrote, since the log is public.
+ */
+export function runEnd(messages, fixWritten) {
+  const all = Array.isArray(messages) ? messages : [];
+  const r = all.filter((m) => m && m.type === 'result').pop() || {};
+  const names = [...new Set((r.permission_denials || []).map((d) => String(d.tool_name || '').replace(/[^A-Za-z_]/g, '').slice(0, 40)))];
+  const ok = (v) => (typeof v === 'string' && /^[a-z_]{1,40}$/.test(v) ? v : 'unknown');
+  let background = 0, foreground = 0;
+  for (const m of all) {
+    const content = m && m.type === 'assistant' && m.message && Array.isArray(m.message.content) ? m.message.content : [];
+    for (const c of content) {
+      if (!c || c.type !== 'tool_use' || !['Agent', 'Task'].includes(c.name)) continue;
+      // A worker runs in the background unless the call says otherwise (Claude Code's default).
+      if (c.input && c.input.run_in_background === false) foreground++;
+      else background++;
+    }
+  }
+  const fix = fixWritten ? 'written' : 'missing';
+  return {
+    fix,
+    line: `end: ${ok(r.subtype)}; turns: ${Number(r.num_turns) || 0}; refused: ${(r.permission_denials || []).length} (${names.join(', ') || 'none'}); workers: ${foreground} waited for, ${background} in the background; fix.json: ${fix}`
+  };
+}
+
+function runEndStep(out, fixPath) {
+  let messages = [];
+  try { messages = JSON.parse(readFileSync(out, 'utf8')); } catch { /* no execution file: the run did not start */ }
+  const e = runEnd(messages, existsSync(fixPath));
+  console.error(e.line);
+  console.log(`fix=${e.fix}`);
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, dir, to] = process.argv.slice(2);
-  const commands = { 'review-needed': reviewNeededStep, 'vet-out': vetOut, pictures: () => picturesStep(dir, to ?? '.'), follow };
+  const commands = { 'review-needed': reviewNeededStep, 'vet-out': vetOut, pictures: () => picturesStep(dir, to ?? '.'), 'run-end': () => runEndStep(dir, to ?? '.user-issues/fix.json'), follow };
   if (!Object.hasOwn(commands, command) || (command !== 'follow' && !dir)) {
     console.error(`usage: node scripts/agent-team.mjs <${Object.keys(commands).join('|')}> [dir]`);
     process.exit(2);

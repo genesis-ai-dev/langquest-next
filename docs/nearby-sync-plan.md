@@ -5,7 +5,11 @@ phases 1 to 4 and 6 since 2026-11-13 (pull request 403, decisions 211 to 246), a
 iPhones sharing with Androids and with each other, since 2026-11-17 (pull request 481,
 decision 256). Joining offline stays Android only; Give the app (section 14.5) joined it on
 2026-11-19 (pull request 527, `docs/decisions/2026-11-18-give-the-app-over-wifi.md`).
-Section 11's real-phone test has no results written in yet. What follows is the plan as it
+Section 11's real-phone test has no results written in yet. Section 15, sharing while the app
+is open, was drafted on 2026-11-23: its phases 7, 8 and 10 are built (the Teammates fold, the
+reminder, the `villageDay` fleet scenario, and the mode itself behind `nearby_open`, decision
+`docs/decisions/2026-11-23-share-while-langquest-is-open.md`), and phase 9 needs real phones
+(15.10). What follows is the plan as it
 stood on 2026-11-07 (Carl Sauder), with the answers and sections added since. The purposes and the
 future requirement in section 1, and the choices in section 2, are Carl's, and his answers
 of 2026-11-06 and 2026-11-07 override anything older here. Everything else was checked
@@ -50,7 +54,7 @@ section 5.10), so no team has it until staff turn it on.
 | Does a phone deliver a teammate's unsent work to the server? | Yes. Any one phone can upload the whole team's work. This is phase 4, and partners get the first release only with it. Keys and signatures go in from the start so that it can. |
 | Which audio does a phone take? | Every recording the server does not have yet, from every phone: what this person needs first, then what they could review, then the rest. It stops only to keep 500 MB free. |
 | What must the link work on? | Android phones without Google Play services, including in China, so it is our own link on Android's own APIs and not Nearby Connections. iPhones are a lower priority (section 4). |
-| How does an exchange start? | Both people open Share nearby. The radios are on only while that screen is open. |
+| How does an exchange start? | Both people open Share nearby. The radios are on only while that screen is open. Section 15 proposes also sharing while LangQuest is open and offline (a draft). |
 | When a phone runs short of space, may a backup go? | Yes. Files the server has and this person does not need go first, then backups, then recordings they could review. The rest are never deleted (section 5.6). |
 | What are these copies called? | Nearby, for anything from a teammate's phone that the server has not confirmed. Needed and backup say why a file is kept (section 5). |
 | Who gets it at the start? | It starts as experimental and off for everyone. Staff turn it on one organization at a time, beginning with a test organization. Later, an organization's admins may turn it on or off (section 5.10). |
@@ -67,7 +71,7 @@ and anything the readers of the code proposed.
 | 3 | How do the SQL and Kotlin get run? | A draft pull request plus a new CI job. Commit each phase on the branch and push to a draft pull request at each phase's end, so CI runs the SQL and web tests. Add a required `android-native` job scoped to the module (prebuild, compile, JUnit, lint), amending decision 150's list. Nothing merges. | Section 7 |
 | 4 | What happens to work signed by a key later revoked? | Earlier work is accepted. Events dated before `revoked_at` are accepted and later ones refused, per event, in `relay_append_events`. | Section 6 |
 | 5 | On a shared phone, whose unsent work may be shared? | A signed-out person's too, with the key unsealed. The install key and their certificate sit outside decision 168's seal, used only when someone signed in has opened Share nearby. Decision 168 is amended and this goes to the security review. Caleb should see it, since 168 is his entry. | Section 5.5 |
-| 6 | What is in a starting copy? | State, member names and the library documents this language uses, checked by hash. No source audio or guide media. Documents from a publisher's import need a terms check that Carl has to confirm; until then they stay out of the copy. | Section 14.1 |
+| 6 | What is in a starting copy? | State, member names and the library documents this language uses, checked by hash. No source audio or guide media. Documents from a publisher's import need a terms check that Carl has to confirm; until then they stay out of the copy. (2026-11-24: Carl confirmed the terms; every format goes, section 14.1.) | Section 14.1 |
 | 7 | What do phones below Android 10 do? | The row is disabled, with a line saying why. | Section 5.8 |
 | 8 | Which roles may a join pass grant? | Only roles with no manage privilege (Translator, Reviewer, Viewer and custom roles like them). An admin can raise the role after first contact. | Section 14.1 |
 | 9 | How does a pass stop? | Automatically only: past expiry or uses, inviter lost Invite or that role, role retired, inviter's key revoked. An organization that is turned off refuses new joins. There is no withdraw button. | Section 14.1 |
@@ -92,9 +96,9 @@ in the same way.
 | 14 | Must every phone hold every teammate's voice? | No. A per-phone switch on Share nearby, "Hold teammates' recordings": on by default, off by default on a disguised phone. With it off a phone takes needed files and a small window of open-for-review passages in `upNextOf` order, sheds outside that set once the server has a file or another person is known to hold it, and keeps the last known copy. Ready to carry says so. On every phone, whatever the row says, a backup goes when the server confirms it. | Sections 5.6, 5.8, 5.11 |
 | 15 | Is Share nearby offered under a disguise? | Yes, with limits. Opening the screen does nothing, with no radios and no prompts, and a press starts it. Ten minutes, an argument from JavaScript, or "Up to date" stops it, with no listening bursts. Going to the background stops it for good, and only a new press after the code restarts it. One warning before any permission prompt. `radios.joinHotspot` is false. Code goes through a `.android` seam and the words stay in `src/disguise/i18n`. | Section 5.8 |
 | 16 | How far may a revoked key's backdated events go? | 50,000 events and 100 MB per revoked key, counted one by one on the `install_keys` row, with a reason that reads as `NOT_ALLOWED`, so the row is listed with Try again. A staff function raises one row's limit. Duplicates are not counted. No closing date. | Section 6 |
-| 17 | What is a pass's id? | One id per organization, language, inviter, key and 90-day window, derived by the Worker, expiring at the window's end. | Sections 5.12, 14.1 |
+| 17 | What is a pass's id? | One id per organization, language, inviter, key and 90-day window, derived by the Worker, expiring at the window's end. (2026-11-24: in a window's last 30 days an answer holds the next window's pass too, and someone let in is accepted for 90 days from their invite link, not to the pass's end.) | Sections 5.12, 14.1 |
 | 18 | May looked-after accounts hold join passes? | Yes. | Section 14.1 |
-| 19 | Do publishers' documents and `study@2` go in a starting copy? | No, both stay out, and the allowlist fails closed. Carl may confirm terms later and widen it. | Section 14.1 |
+| 19 | Do publishers' documents and `study@2` go in a starting copy? | No, both stay out, and the allowlist fails closed. Carl may confirm terms later and widen it. (2026-11-24: Carl confirmed the terms, and both go: a phone that joined offline does what its inviter's does.) | Section 14.1 |
 | 20 | What happens to other people on a lost shared phone? | Only the named person is revoked in the first release. No third helper question. A follow-up issue goes to Caleb. The list holds pairs. | Sections 6, 13 |
 | 21 | Which of the security review's changes stand? | The vector per install key, the budget per signer (70,000 rows, 50 MB), the tap where no echo came, and a QR that holds no pass or key. | Sections 5.3, 5.4, 5.8, 14.1 |
 | 22 | When does `android-native` run? | Also on changes to `apps/mobile/package.json` and the lockfile, as well as the module's files. This widens answer 3. | Section 7 |
@@ -261,6 +265,15 @@ true:
    a teammate's holdings entry can lead it to shed a teammate's file it chose not to keep
    (section 5.6). Its own work carries no mark, so that never goes.
 
+   A row the server wrote in a language's stream (an id only it makes) travels only as an
+   attested claim, and only when it is team work: a type this build knows whose privilege
+   is not null, never `v1.BlobStored`, `v1.BlobInvalidated`, `v1.Redacted` or
+   `v1.ExternalValueSet` (2026-11-24, review item 16). That takes in listener and
+   review-link reviews (`api-`), releases (`api-release-`) and imports from LangQuest v2
+   (`v2:`), so a reviewer back in the village sees them. A batch never carries one: a phone
+   cannot sign for the server, and the door refuses one in a batch at step 6
+   (`serverRowMayBeClaimed`, `packages/core/src/nearbyDoor.ts`).
+
 A newcomer's starting copy keeps these rules: its cursor stays at 0 until the server moves
 it (section 14).
 
@@ -377,12 +390,22 @@ eight finer steps, and "step" there means those.
    across.
 
 The sender skips rejected rows, redacted events and files only they reference, and
-server-only events. It also skips a confirmed row at or below the other's `cursor`, or a
+server-only events other than team work it may claim (section 5.1). It also skips a confirmed row at or below the other's `cursor`, or a
 phone whose language came from a server snapshot would be sent its whole unpruned log:
 adopting a snapshot writes no events and no vector. A phone can send only what is still in
-its log. Older confirmed events were pruned into its checkpoint and arrive from the server
-later. That is safe: unconfirmed events are never pruned. When it happens the sender says
-so in its last events message, and the screen says older work will come from the server.
+its log, or what its own checkpoints kept for claims: since 2026-11-24 (review item 18,
+Carl's answer) a checkpoint this phone takes of its own log moves the confirmed rows it
+drops to a side table, `nearby_claimable`, which keeps the newest 10,000 rows and at most
+16 MB of them (`NEARBY_CLAIMABLE`), so a phone back from town whose pull checkpointed as it
+went can still claim a consultant's reviews to a teammate a little behind. Claims and
+attestations read the log, then that table (`claimableAfter`), and an answer goes only once
+all its rows have. A server snapshot keeps none, since rows below it may never have been on
+the phone. Nor does a checkpoint on a phone that holds no certificate for the organization
+(`NearbyPart.claimable` is null then): it asks for no attestation, so nothing it kept could be
+claimed, and its next checkpoint empties the table. Older confirmed events still arrive from the server later. That is safe:
+unconfirmed events are never pruned. When what a sender can claim starts past what the
+other was told of, it says so in its last events message, and the screen says older work
+will come from the server.
 
 ### 5.4 Taking events in
 
@@ -679,7 +702,9 @@ through someone whose identity already was (section 14).
   met nobody who has been online stays exposed.
 - **Expiry.** Hello checks a teammate's certificate against `max(wall, last hlc)`, with no
   not-before: `HlcClock.last` never goes back, so setting the date back does not revive an
-  expired certificate, and a phone with an old date does not refuse a fresh one. Batches
+  expired certificate, and a phone with an old date does not refuse a fresh one. A newcomer
+  let in offline is accepted for 90 days from when their invite link was made, on the
+  inviter's same clock (section 5.12, Expiry). Batches
   are carried for months, so a batch's chain is checked with expiry skipped, on phones and
   at the relay, and a retired Worker key stays listed.
 
@@ -725,6 +750,20 @@ real phone, and section 13 what stays open.
 
 ### 5.6 Audio
 
+**Text whole, recordings by want (2026-11-25,
+docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).** Every member keeps a
+language's events, state and the documents it uses; a recording moves only when the phone that
+takes it wants it, for one of the purposes below. Nothing is pushed. A person adds to what their
+phone wants by keeping a passage or a book offline, and where Share nearby can run that works
+offline too (`useKeepToggle` and `offlineLook` in `apps/mobile/src/sync/`, from
+`useNearbyCanRun`): the passage says a teammate's phone can bring it, then that it waits for one,
+and any teammate who holds its files brings them, since a kept passage is needed. A book that would
+not fit above the 500 MB kept for recording is still not kept, offline as online. A newcomer's
+first passages come from the inviter's choice on Let someone in (14.1). While LangQuest is open a
+session moves at most `NEARBY_OPEN_FILE_BYTES`, about 100 MB, with one teammate, both ways
+together, in this order, and stops asking past it (`files.capped`, which also has the room pick the
+pair again, as `docsAgain` does); Share nearby and a join have no limit.
+
 The list a phone asks for follows the purposes in section 1, in order:
 
 1. **Needed.** Files for the passages in its offline scope (`defaultOfflineScope`: asked
@@ -738,6 +777,9 @@ The list a phone asks for follows the purposes in section 1, in order:
    that this phone can carry the whole team's work (section 5.11). The fewest known copies
    go first, then `plan.order`. No file has an age, and adding one would change kept rows
    for everyone. Only with that row on.
+
+Library files (2026-11-24, section 5.12, Library files) come between 2 and 3: small, and
+what makes a guide show as it does on a teammate's phone (Carl: small files first).
 
 A file the server already has does not need carrying, so it moves only if it is needed or
 open for review. A kept language's plan names only what memory and the asked passages
@@ -826,7 +868,8 @@ What this needs. It is a work item of its own in phase 3, testable with no nativ
   so a phone back from town does not keep voices it never needed. A file open for review is
   then level 1. A needed one is kept.
 
-**Hold teammates' recordings** (Carl's answer 14). A voice is hard to deny, the events beside
+**Hold teammates' recordings** (Carl's answer 14; since 2026-11-30 no row: a phone holds them
+unless it wears a cover, `holdsTeammates`, 15.17). A voice is hard to deny, the events beside
 it name the speaker, and no file has protection at rest, so after a month offline one taken
 phone, even a viewer's, would hold a month of all five people. So every phone has a row on
 Share nearby (section 5.8). It is phone-wide, in `meta` as `nearbyHold`, written only when
@@ -906,9 +949,10 @@ protocol version.
 - **Two jobs, said as two** (Carl's choice, 2026-11-09). Share nearby brings teammates'
   phones up to date, and, with joining without internet (14.1), gives a new person the app
   and lets them join. Two headed sections each have a line saying what the job is for; the
-  intro above them said both again, and since 2026-11-19 says only "Works without internet."
-  beside the Experimental badge, with no second title under the header (the same on every
-  nearby screen, `NearbyIntro.tsx`). "With teammates": phones that already have LangQuest
+  intro above them said both again, and from 2026-11-19 said only "Works without internet."
+  beside the Experimental badge; since 2026-11-30 Share nearby has no intro at all, since it
+  added nothing (Carl), and the switch row carries Experimental. Give the app and Get the
+  install file keep theirs (`NearbyIntro.tsx`), which hold their own lines. "With teammates": phones that already have LangQuest
   bring each other up to date; it holds the stage, warnings, teammates, what was shared, what
   this phone holds and Hold teammates' recordings. On screen "What came across" is now "What
   was shared" and "Ready to carry" is "What this phone holds" (2026-11-19: "share" for the
@@ -962,9 +1006,13 @@ protocol version.
   holdings entry says, since it needs no carrying (found on two emulators, 2026-11-09).
   It lists teammates from the vector, holdings and the language's members, not from who met
   whom, because no phone can know about work on a phone it has not met since. Each shows as
-  "today", "since you were last online" or "not since you were last online", and those not
-  met today also show the newest work held from them (`batchKeys`' `firstHlc`, the author's
-  clock), which adds no new record and counts work relayed by a third phone. No meeting
+  "today", "since you were last online" or "not since you were last online", with the newest
+  work held from them (`batchKeys`' `firstHlc`, the author's clock), which adds no new record
+  and counts work relayed by a third phone. Since 2026-11-24 the words say so outright, because
+  a bare "Today" read as "we shared today": "This phone has their work up to 3:05 PM today",
+  "This phone has their work up to Dec 4, 3:05 PM", "Nothing new from them since you were last
+  online" (`apps/mobile/src/nearby/carryWords.ts`; "This phone" from 2026-11-25, Carl: the line
+  had no subject and read too terse). No meeting
   time is kept (section 5.12, The store). So the person leaving for town can see that
   nothing is left behind. When a teammate could not send what was pruned, it says that
   older work will come from the server. If a batch carries a stamp far ahead, it says one
@@ -1109,7 +1157,11 @@ tried in the field. Share nearby stays labelled experimental until that ends.
 - **Two features.** `nearby` is the exchange. `nearby_join` is joining offline (Carl's
   answer, 2026-11-06), granted separately. A pass is issued and redeemed only when both are
   on, because a newcomer also needs the discovery key, and staff turning an organization
-  off by revoking `nearby` must stop joins too.
+  off by revoking `nearby` must stop joins too. From 2026-11-29 `nearby` covered joining
+  offline as well (15.15); since 2026-11-30 joining is set apart again: granted by name, not
+  with `nearby`, and revoked with it (`supabase/migrations/20261130140000_nearby_join_apart.sql`,
+  docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md). `nearby` alone covers the
+  Share nearby switch and sharing while LangQuest is open.
 - **The certificate carries it to the phone.** Nearby sync cannot run without a
   certificate and a language's discovery key (section 5.5). The Worker hands those out
   only for organizations that are on, one certificate each. Holding them is what makes
@@ -1281,14 +1333,14 @@ route, a QR code or a native callback, such as `idSalt`, a discovery key, a salt
 | core | `validate.ts` | `idAuthor`, with a parity block in `scripts/record-parity-sql.ts`, and `sameEventBytes`: every client needs both (a command mints a bound id, and a pull compares). |
 | core | `commands.ts` | `newCommandId(actorId)`, the one way to mint a `commandId` (section 5.4, Bound ids). |
 | core | `org.ts` | Export `EventPrivilege`. In phase 6, `withChainMembership` and `newcomerOrgState`. |
-| core | `nearbyDoor.ts` | `NearbyPeople`, `DoorFacts`, `peopleFromOrg`, `nearbyDoor`, `nearbyCopy` (envelope only, no `serverSeq`), `isServerEventId` with its parity block. |
+| core | `nearbyDoor.ts` | `NearbyPeople`, `DoorFacts`, `peopleFromOrg`, `nearbyDoor`, `nearbyCopy` (envelope only, no `serverSeq`), `isServerEventId` with its parity block, `serverRowMayBeClaimed` (2026-11-24). |
 | core | `nearbySend.ts` | `NearbyVector`, `parseVector`, `countBatch`, `applyFloor`, `batchRowsToSend`, `shouldClaim`. |
 | core | `nearbyHoldings.ts` | `Holdings`, `mergeHoldings`, `withMyHolding`, `copiesOf`, `parseHoldings`, `summaryText`, `nearbyGroupOf`, `wantedFilesOf`. |
 | core | `nearbySigning.ts` | The texts below, `eventDigest`, the manifest and attestation types, the opening's bytes, `utf8Encode`, since core has no `TextEncoder`, `nearbyPayloadError`, and in phase 6 the two pictures from `th`. |
 | core | `nearbyChain.ts` | `ChainLink`, `JoinPass`, `Verify`, `Sha256`, `checkChain`, `newcomerProfileId`, `RevocationList`, `peopleWithChains`. |
 | core | `nearbyGenerations.ts` | `olderDiscoveryKey`, `discoveryKeyAt`, `handedKeyHolds` (Generations, below). |
 | core | `nearby.ts` | The barrel behind `@langquest-next/core/nearby` (`packages/core/package.json`), for every `nearby*` file here. Absent from `index.ts`: Metro does not shake an entry's unused modules out of the web bundle. |
-| core | `libraryInUse.ts` | In phase 6, `STARTING_COPY_FORMATS`, `mayGoInStartingCopy`, `docsThisLanguageNames`, `docsThisLanguageUses` (Documents a language uses, below). |
+| core | `libraryInUse.ts` | In phase 6, `STARTING_COPY_FORMATS`, `mayGoInStartingCopy`, `docsThisLanguageNames`, `guidesThisLanguageOffers`, `docsThisLanguageUses` (Documents a language uses, below), which walks `docHeadOf` heads from `libraryDocs.ts`. |
 | core | `passageLines.ts` | `isOpenForReview`, `openForReviewOf`. |
 | core | `blobs.ts` | A third argument to `lostFilesOf`, and `forScope` exported. `nearbyEvictableOf`, `nearbyShedOf` and `backupsConfirmedOf` are in `nearbyHoldings.ts`, behind the nearby entry, since they take marks and no plan. In phase 4, `filesNamedBy`. |
 | sync | `nearbyLink.ts` | `NearbyLink`, `NearbyRadio`, `NEARBY_MESSAGE_MAX`. |
@@ -1417,7 +1469,8 @@ type Message =
       linesVersion: number; deviceId: string; wallMs: number; chain: ChainLink[]; proof: string }
   | { t: 'you-first' } // the initiator, in place of its hello, under an older generation
   | { t: 'discovery-key'; gen: number; key: string } // the hand-on, one hop: a newer generation of the session's language
-  | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean /* false on a disguised phone */ } }
+  | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean /* false on a disguised phone */ }; soon?: boolean } // `soon` only between phones that say files-when-wanted: a starting copy is coming now (2026-11-24)
+  | { t: 'wants'; files: boolean } // after the events, only between phones that say files-when-wanted: the link that moves files comes up only if either says true (2026-11-24)
   | { t: 'host'; attempt: number /* its place in the arranged plan */; kind: 'wifi-direct' | 'hotspot' | 'bluetooth'; ssid?: string; passphrase?: string; port?: number; band?: string; security?: string }
   | { t: 'ready' }
   | { t: 'have'; orgId: string; languageId: string; cursor: number; claimedSeq: number; revokedSeq: number;
@@ -1429,6 +1482,8 @@ type Message =
   | { t: 'batch'; manifest: string; sig: string; chain: ChainLink[]; events: AnyEvent[] }
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
+  | { t: 'lib-held'; files: string[]; more: boolean } // step 7's start, only when both say library-files; at most 8,000 a message
+  | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
   | { t: 'files-done' }
@@ -1437,21 +1492,50 @@ type Message =
   | { t: 'bye'; reason: 'done' | 'nothing' | 'busy' | 'protocol' | 'identity' | 'not-member' | 'stopped' }
   // Phase 6, with the abilities let-in and starting-copy (section 14.1):
   | { t: 'join-ask'; installKey: string; idSalt: string; profileId: string; deviceId: string; name: string; proof: string } // the newcomer, first
-  | { t: 'join-grant'; chain: ChainLink[]; proof: string; discoveryKey: string; gen: number; floor: number } // the inviter, after one tap; the pass is inside the chain
-  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc'; stream?: string; after?: string; hash?: string }
-  | { t: 'copy-part'; part: string; stream?: string; next: string | null; body: string } // body at most 900 KiB
+  | { t: 'join-grant'; chain: ChainLink[]; proof: string; discoveryKey: string; gen: number; floor: number; features?: string[]; revoked?: { text: string; kid: string; sig: string }; kept?: string[] } // the inviter, after one tap; the pass is inside the chain; `revoked` as a `revoked` message carries it (2026-11-24); `kept`, the passages the newcomer will work on (2026-11-25)
+  | { t: 'copy-ask'; part: 'state' | 'rows' | 'names' | 'doc' | 'held' | 'labels' | 'shared'; stream?: string; after?: string; hash?: string; lang?: string } // 'held' only to a phone that says copy-library; 'labels', with `lang`, only to one that says copy-labels; 'shared' only to one that says copy-shared (2026-11-24)
+  | { t: 'copy-part'; part: string; stream?: string; next: string | null; body: string; seq?: number } // body at most 900 KiB; `seq` on a `rows` part, the sender's checkpoint (2026-11-24)
   | { t: 'copy-no'; reason: 'versions' | 'not-filled' | 'not-allowed' | 'not-here' };
 ```
 
 `hello` never loses a field, because it is how two versions learn to talk. `can` holds
 ability names, and one a phone does not know is ignored. The first release says `files`,
-`let-in` and `starting-copy`. `wallMs` lets each side warn about a clock over 5 minutes
+`let-in` and `starting-copy`. `copy-library` (2026-11-24) says a phone answers `copy-ask`
+`held` and serves the library documents its language uses of every format: with
+`starting-copy` on the same versions, and as any member on any versions (Documents a language
+uses, below). An older phone ends the session on a `copy-ask` part it does not know, so `held`
+goes only to a phone that says `copy-library`; `NEARBY_PROTOCOL` does not change, since abilities
+grow without a new version. `copy-labels` (2026-11-24, review item 13) says a phone answers
+`copy-ask` `labels` with `lang`: the names its language's library items go by in that
+language, from what it keeps (`library-labels:<lang>`), only for the followed items its list
+uses (`labelKeysOf`), as `[key, { name, description? }]`, at most 5,000 and 2 MB. `lang` is a
+language code and nothing else, since it names a saved key. `copy-shared` (2026-11-24, review
+item 9) says a phone answers `copy-ask` `shared`: the rows of the Bibles other organizations
+share that its team reads (Documents a language uses, below). `docs-after-events` (2026-11-24,
+review P4) says a phone takes documents after the events on a link that moves no files, and
+serves the other's asks until its `done`; when both say it on the Bluetooth pipe, both do, else
+documents come before Have. `files-when-wanted` (2026-11-24, review P3) says a phone over the
+Bluetooth pipe arranges the link that moves files before the events but brings it up only after
+them, if either phone's `wants` says files should move (it lacks a recording it needs or
+reviews, a backup the other holds or a library file its kept passages need, or holds a file the
+server lacks that the other is not known to hold), or at once if either's `arrange` says `soon`
+(a starting copy is coming); holdings then go over that link. Both must say it. `library-files` (2026-11-24) says a phone sends `lib-held` and serves
+and takes library files in step 7 (Library files, below); both must say it. `join-exchange`
+(2026-11-24) says a phone on a QR link runs steps 4 to 8 after a whole starting copy; both
+must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
+it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
+whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
+it, and a phone that says it keeps an empty list for one that does not. `wallMs` lets each side warn about a clock over 5 minutes
 off and refuse to let someone in (section 14.1). A link that cannot move files leaves out
 steps 5 and 7 and the `holdings` of step 8, so it costs only events. Parse `vector`,
 `holdings` and every other map into a `Map`, using `objectMemberNameIn`, because assigning
 a `__proto__` key on a plain object sets its prototype. Cap every list by size. A QR link has
 no step 3. `join-ask`, `join-grant` and the copy come between steps 2 and 4, and so does a
-copy asked of a teammate after an ordinary Hello.
+copy asked of a teammate after an ordinary Hello, and the documents any member lacks. On a QR
+link where both Hellos say `join-exchange` (2026-11-24), a whole copy is followed on the same
+link by steps 4 to 8: the newcomer sends `have`, and each side says `files` and `library-files`
+in its Hello for those steps, the newcomer before the grant by what it will bring (section 14.1,
+4, The newest work).
 
 **The batch counter.** `n` is a safe integer from 1, per install key and stream, kept in its
 own row, `nearbyCount:<org>/<stream>:<key>`, so a new key after a revocation counts from 1.
@@ -1523,19 +1607,22 @@ Try again does not bring those back.
 /api/nearby/attest` to vouch for what it pulled, so `syncNow` becomes push, deliver, pull,
 attest, sweep. It checks each answer against its own rows as it arrives, so a mismatch shows
 in diagnostics while it is still online, and keeps answers in `nearby_attests`, dropped as
-`prune` passes them. It attests in `serverSeq` order and claims only up to the contiguous
+`prune` passes them, or with a checkpoint of its own once the side table lets all their rows
+go (section 5.3). It asks from the oldest row it still holds, the side table's included, so
+rows a checkpoint moved there are vouched for at the next syncs. It attests in `serverSeq` order and claims only up to the contiguous
 attested seq, so a failed page cannot push `claimedSeq` past rows the receiver never got. It
 sends only attested rows, and Ready to carry counts the rest.
 
 Claims have their own mark. `nearbyClaimed:<org>/<stream>` is the highest `serverSeq` this
 phone has been sent by claim, and Have carries it as `claimedSeq`. `shouldClaim` is true
 for a `confirmed` row with `serverSeq` above `max(them.cursor, them.claimedSeq)`, attested
-here, not server-only, not `v1.Redacted`, not `v1.ExternalValueSet`, not of an organization
+here, not server-only unless it is team work (section 5.1), not `v1.Redacted`, not `v1.ExternalValueSet`, not of an organization
 type, not redacted. Claims go in `serverSeq` order, 200 to a page or 512 KiB. Receiving a
 `claims` page verifies `sig` against `rootKeys[kid]`, checks that `orgId` and `streamId` are
 the session's, and that each event's digest and `serverSeq` are in the attestation's rows. A
 claim with no valid attestation is refused. It runs the door with `claim: true`, which is
-steps 1 to 8 and 12, skipping 9 to 11 because the server already held the event, which also
+steps 1 to 8 and 12, with step 6 letting through a server-written row that is team work,
+skipping 9 to 11 because the server already held the event, which also
 means a reviewer added after the village went offline is not refused. It commits with `via: { claim: { key, seq } }`, `key`
 being Hello's, and the new mark. A row already here is left as it is, whichever way it came,
 because any difference is a pre-restamp clock and the pull's comparison settles it. If every
@@ -1563,7 +1650,7 @@ synchronous and already a dependency of `apps/mobile`, and on the Worker it is
 | Holdings entry | `lq-nearby-holdings-v2\n` | `canonicalJson({ v: 2, orgId, streamId, key, counter, filesHash, hold })`, `hold` true when the owner's "Hold teammates' recordings" row is on, `filesHash` being the lowercase hex SHA-256 of `utf8Encode(canonicalJson(files))`, files sorted, which the receiver works out itself | The owner's install key |
 | Newcomer's id | `lq-nearby-newcomer-v1\n` | The 32 decoded key bytes, then the 16 `idSalt` bytes (section 5.12, Chains) | Hashed, not signed |
 | Session proof | `lq-nearby-proof-v1\n` | `<i or r>\n<hex of th>` | The sender's install key |
-| Chain link | `lq-nearby-link-v1\n` | `canonicalJson({ kind, kid, body, prev })`, `prev` being the link before's `sig`, or `''`. An `invite@1` link has no `kid`, which canonicalizes as absent. | The Worker, or the key the link before names |
+| Chain link | `lq-nearby-link-v1\n` | `canonicalJson({ kind, kid, body, prev })`, `prev` being the link before's `sig`, or `''`. An `invite@1` link has no `kid`, which canonicalizes as absent; its body's `madeAt`, when there is one, is signed with the rest, and a body with none signs as before. | The Worker, or the key the link before names |
 | Join pass | `lq-nearby-pass-v1\n` | `canonicalJson({ kind, kid, body })` | The Worker |
 | Pass id | `lq-nearby-passid-v1\n` | `canonicalJson({ orgId, languageId, inviter, inviterKey, window })`, of which `passId` is the first 16 bytes of the SHA-256, in lowercase hex (The server's names, below) | Hashed, not signed |
 | Certificate request | `lq-nearby-certreq-v1\n` | `canonicalJson({ profileId, deviceId, publicKey })`. No time, since field clocks are wrong and this is useless without that person's token. | The install key |
@@ -1676,13 +1763,17 @@ for "today", dropped when the day changes, and both dropped when this phone take
 generation; `nearbyHold`, one phone-wide true or false, written only when someone presses the
 row (section 5.6); `nearbyNames:<org>`, install key to `profileId`,
 filled from every checked chain, which does not by itself say a meeting took place;
-`nearbyRevoked:<org>`, the newest list; `nearbyRestamped:<org>/<stream>`, by a restamp;
+`nearbyRevoked:<org>`, the newest list; `nearbyMet:<org>`, on a phone that may share while
+LangQuest is open (15.8), each teammate's install key, `profileId` and the day this phone last met
+them on Share nearby, none older than the quiet mode's window; `nearbyRestamped:<org>/<stream>`, by a restamp;
 `nearbyChain:<profileId>`, a map of organization id to that organization's chain, replaced
 whole when a certificate answer arrives, never merged, so a turned-off organization's goes,
 except that an organization whose new chain this build cannot check (the Worker's key rotated
 past it) keeps the chain it held, and its discovery keys, while that chain still checks;
 in phase 6, `nearbyPasses:<profileId>`, that person's join passes, replaced whole the same
-way, and `startingCopy:<org>/<stream>`.
+way, and `startingCopy:<org>/<stream>`; from 2026-11-24, `nearbyLetIn:<org>/<language>`, the
+ids of the people this phone let in under each of its last 8 passes (14.1, 3, Uses), gone at
+any sign-out like `nearbyPeers`.
 
 The install key is in `secureStorage`, and so is `nearbyFindKeys:<profileId>`, the discovery
 keys of whoever is signed in, one entry per language (Generations, below). At sign-out they
@@ -1690,7 +1781,9 @@ are sealed with that person's session, in the
 same place (`server/lock.ts`), and they come back at sign-in. Everything above is plain
 SQLite, and `nearbyPeers`, `nearbyToday`, the vector and chains
 say who is on the team, so they are not secrets but not harmless either, because a taken
-phone gives them up. So no meeting time is kept. `nearbyPeers` and `nearbyToday` are cleared
+phone gives them up. So no meeting time is kept, but one: `nearbyMet`, only the day, at most 14
+days old, only where the quiet mode may run, and gone at any sign-out and the moment a cover is on
+(15.8, decision 230 as amended). `nearbyPeers` and `nearbyToday` are cleared
 at the end of any completed sync, unless the room is running, and at any sign-out. All that
 costs is partner order and perhaps one extra session. Android's backup rules leave the
 database out today (`configureAndroidBackup`), and a test holds that, so a later rules change
@@ -1721,7 +1814,8 @@ interface JoinPass {
 interface InviteLink { // issued from phase 6; checked from phase 2
   kind: 'invite@1';
   body: { pass: JoinPass; installKey: string; idSalt: string; profileId: string; deviceId: string; name: string;
-          roleId: string; privileges: Privilege[] };
+          roleId: string; privileges: Privilege[];
+          madeAt?: number }; // ms, the inviter's Hello clock at the tap; from 2026-11-24, absent before
   sig: string; // by the installKey the link before names
 }
 type ChainLink = WorkerLink | InviteLink;
@@ -1753,8 +1847,10 @@ from the invite link's privileges at language scope, with the first link's `orgS
   `profileId`. Its chosen `roleId` is in `pass.roles` with the same privileges, none of
   them in core's `MANAGE_PRIVILEGES`. The link before holds `invite_members` and every one
   of those privileges in that language. That is `mayGrantRole`'s rule on signed
-  privileges, so it works with a stale fold. Uses are counted only by the server at first
-  contact.
+  privileges, so it works with a stale fold. Uses are counted by the server at first
+  contact, and by the inviter's phone, the pass's only user, before each grant (14.1, 1,
+  2026-11-24): a teammate cannot count them, and keeps at most `maxUses` newcomers' keys
+  under one pass.
 - **A newcomer's id follows from their key.** A newcomer who chose their own `profileId`
   could name an admin, or an imported v2 person who has not signed in yet, and the inviter's
   tap shows only a typed name. So an `invite@1` link's `profileId` must equal
@@ -1773,10 +1869,23 @@ from the invite link's privileges at language scope, with the first link's `orgS
   shared phone is not refused because of one person's lost phone (section 6). The list's
   highest `seq` wins, and an entry drops a year after `revokedAtMs`, when Hello's expiry
   covers it.
-- **Expiry.** With `now` a number, the `worker@1` link and the pass must not be past
-  `expiresAt`. Hello passes `max(wall, last hlc)`. Nothing has a not-before. Every batch's
-  chain and the relay pass `now: null`: batches are carried for months, and for the relay
-  the `install_keys` row is the truth.
+- **Expiry.** With `now` a number, the `worker@1` link must not be past `expiresAt`. Hello
+  passes `max(wall, last hlc)`. Nothing has a not-before. Every batch's chain and the relay
+  pass `now: null`: batches are carried for months, and for the relay the `install_keys` row
+  is the truth. A newcomer's life is counted from their link, not from the pass's window
+  (Carl, 2026-11-24, decision 240 as amended): every pass expires at its 90-day window's
+  end, the same date for every pass, so a newcomer let in the day before was refused by
+  every teammate the day after. The inviter's phone signs `madeAt`, its Hello clock at the
+  tap, into the link, and a link with `madeAt` must not have been made past the pass's
+  `expiresAt`, whatever `now` is (so `now: null` refuses it too), and with `now` a number,
+  `now` must be within `NEARBY_NEWCOMER_MS` (90 days) of `madeAt`. Every newcomer gets the
+  same 90 days, and an inviter whose clock runs ahead can give at most 90 days past the
+  pass's expiry. `madeAt` is optional rather than a new link kind, because a phone on an
+  older build reads the signed body whole and still accepts the newcomer, until the pass
+  expires, where it would refuse a kind it does not know; a link with none, from an older
+  inviter, is held to the pass's `expiresAt`, as before. The server applies the same rule at
+  first contact (`pass_refusal(pass, role, madeAt)`, section 14.1). A refusal is `pass
+  expired` either way, which field diagnostics record as `pass-expired` (section 15.8).
 - **Which door answer it gives.** `peopleWithChains(org, verdicts, orgSeqHere, revoked)` wraps
   a `NearbyPeople` and takes the `OrgState`, because it must tell no entry from a removed
   one. `orgSeqHere` is `max(store.cursor, the organization checkpoint's serverSeq)` on every
@@ -2168,6 +2277,8 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   older: boolean; // heard under a generation below this phone's newest, so it cannot hear this phone
   listed: boolean; // its key is on the revocation list
   dueAnyway: boolean; // from the room's own timer, so this stays pure
+  docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
+  filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
 }[]): { partner: string; connect: boolean } | null;
 ```
 
@@ -2177,7 +2288,10 @@ not keep picking the same teammate, and a session that cut backups records none,
 pair can go on later. It drops one with an equal summary and nothing to swap either way,
 unless `dueAnyway` says the two have not exchanged for a set time, which overrides only
 this rule, because it rests on what others claim. That gives each pair at most one extra
-session, so five phones need 10 pairings at worst, not 6, and only after the wait. It
+session, so five phones need 10 pairings at worst, not 6, and only after the wait. A phone
+whose last session with it ended `docsAgain` keeps it whatever the summaries and `finished`
+say, a set number of times a run (14.1, Again after the events). So does one whose files have
+changed here since the two finished (`filesChanged`, below, A gap per teammate). It
 prefers one never met, then the lowest `position`, then the lowest tag. `connect` is
 `echoed && (older || me.tag < partner)`, and the other side waits with a time-out from
 JavaScript, then calls it again with connecting allowed. A phone that answers `busy`, or gives no
@@ -2269,18 +2383,26 @@ chain's first link on the newcomer's.
 
 **Documents a language uses.** `packages/core/src/libraryInUse.ts`, in phase 6. It settles what
 answer 6 means by "the library documents this language uses": what a language's own events name
-and what is chosen for it, not what it could reach.
+and what is chosen for it, and (2026-11-24) the guides the app offers it from the rest of the
+organization's library, not everything it could reach.
 
 ```ts
-export const STARTING_COPY_FORMATS = ['template@1', 'template@2', 'flow@1', 'material@1', 'versification@1', 'names@1'] as const;
-export function mayGoInStartingCopy(doc: LibraryDoc): boolean;
+export const STARTING_COPY_FORMATS: readonly LibraryDoc['format'][]; // every format, from a table over LibraryDoc's
+export function formatMayGoInStartingCopy(format: unknown): boolean;
+export function mayGoInStartingCopy(doc: LibraryDoc | null | undefined): boolean;
 type OrgLibrary = Pick<OrgState, 'library' | 'recommendations'>;
 export function docsThisLanguageNames(org: OrgLibrary, state: LanguageState): string[];
-export function docsThisLanguageUses(org: OrgLibrary, state: LanguageState, get: (hash: string) => LibraryDoc | null): string[];
+export const GUIDE_FORMATS: readonly LibraryDoc['format'][]; // study@1, study@2, collection@1
+export function guidesThisLanguageOffers(org: OrgLibrary, state: LanguageState): string[];
+// libraryDocs.ts: what a walk needs of a document, never the whole document
+export interface DocHead { format: string; refs: readonly string[] | null }
+export function docHeadOf(doc: LibraryDoc): DocHead;
+export function docsThisLanguageUses(org: OrgLibrary, state: LanguageState, get: (hash: string) => DocHead | null | undefined): string[];
 ```
 
-`mayGoInStartingCopy` is true when `doc.format` is on the list and, for `material@1`, the document
-has neither `source` nor `pattern`. A format added later is false.
+`mayGoInStartingCopy` is true when `doc.format` is on the table (2026-11-24: every format this
+build reads, Carl having confirmed the terms for publishers' documents). A format added to
+`LibraryDoc` does not compile until someone decides on it there, and any other string is false.
 
 `docsThisLanguageNames` gives these, sorted, with no repeats, and only what `isHash` passes:
 
@@ -2294,29 +2416,223 @@ has neither `source` nor `pattern`. A format added later is false.
 5. Each `item:<id>` with a true register anywhere in `state.checkHelps`: the same view's
    `current`, archived or not, as `useCheckHelpRows` does.
 
-In 4 and 5 an item of kind `material` counts only if its view's `source` is `own`, so one followed
-or copied from another organization stays out, because that is how a publisher's material arrives.
+In 4 and 5 an item counts whether the organization owns it, copied it or follows it (2026-11-24).
 
-`docsThisLanguageUses` walks from those. A hash `get` cannot answer stays on the list, with nothing
-to walk. A document `mayGoInStartingCopy` refuses leaves the list and is not walked. Any other
-stays, and each of its `referencedDocs` goes by the same rule, which brings a template's or a
-material's numbering. The result is sorted.
+`guidesThisLanguageOffers` gives what the app's guide offer (`reference/offered.ts`) reads beyond
+those: the current version of every material item in the organization's library, not archived and
+not hidden by the language, less what `docsThisLanguageNames` names. Only its guides count.
 
-`NearbySession` takes a port, `docs: { read(hash): Promise<LibraryDoc | null>; text(hash):
-Promise<string | null>; keep(hash, text): Promise<boolean> }`, which `src/nearby/` builds over
-`docStore.ts`, since sync has no file store.
+`docsThisLanguageUses` walks from the names, then from the offered guides. A hash `get` cannot
+answer stays on the list, with nothing to walk. A document whose format may not go, or one this
+build cannot read through (`refs` null), leaves the list and is not walked. An offered document
+that is not a guide leaves the list too. Any other stays, and each of its `refs` goes by the same
+rule, which brings a template's or a material's numbering and a collection's guides. The result is
+what the names reach, sorted, then what the offered guides reach, sorted, so a phone that can take
+only some this time takes what the language chose first.
+
+`NearbySession` takes a port, `docs: { head(hash): Promise<DocHead | null>; text(hash):
+Promise<string | null>; keep(hash, text): Promise<boolean> }`, which `src/nearby/nearbyLibrary.native.ts`
+builds over `docStore.ts`, since sync has no file store. `head` reads a document from disk once a
+run and keeps only its head (`heldDocHead`), and `keep` writes a guide, a source's book or a timing
+to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them in memory.
 
 - **The sender's check.** It works the list out once a session, for the language in the checked
-  chain, calling `docsThisLanguageUses` with what `read` has returned so far until the list stops
-  growing. For `copy-ask` with `part: 'doc'`, a `hash` not on the list gets `copy-no` `not-allowed`,
+  chain, calling `docsThisLanguageUses` with what `head` has returned so far until the list stops
+  growing. For `copy-ask` with `part: 'held'` it answers the sorted hashes on the list that it holds,
+  as a JSON list in parts. For `part: 'doc'`, a `hash` not on the list gets `copy-no` `not-allowed`,
   and one on the list that this phone lacks gets `not-here`. Otherwise it answers `copy-part` with a
-  slice of the canonical text, `after` and `next` being character offsets in decimal. So no other
-  document leaves a phone, whatever hash is asked for: not another language's template, and not a
-  publisher's document this phone holds.
-- **The newcomer's check.** It works out the same list from the adopted state, asks for each hash
-  it lacks, and asks another teammate after `not-here`. `keep` takes the joined text only if its
-  SHA-256 is the name, `validateDoc` passes and `mayGoInStartingCopy` holds, and writes no outbox
-  row, because this phone did not make it. It is a new `docStore.ts` function beside `keepNewDoc`.
+  slice of the canonical text, `after` and `next` being character offsets in decimal, and drops the
+  text once its last part has gone. So no other document leaves a phone, whatever hash is asked
+  for: not another language's template, and nothing the language does not use. Besides the
+  list it serves, and says it holds, the older versions of the items on it (2026-11-24, review
+  item 17): those the organization's library records (`olderVersionsOf`, at most four an item),
+  and the documents this language's earlier lists named on this phone, which it keeps naming in
+  `nearbyListed:<org>/<language>` (at most 2,000, newest first, noted from every walk), since a
+  followed item records only its newest pin. So a teammate whose organization data is behind
+  still gets the version of a guide its own data names. Both are this language's own.
+- **The taker's check** (`takeLibraryDocs`). It works out the same list from its own state (a
+  newcomer's from the adopted copy), and asks nothing when it lacks nothing. Of a phone that says
+  `copy-library` it asks `held` once (at most `COPY_HELD_MAX_CHARS`) and then only for those;
+  of an older phone, each hash it lacks. Each text is at most `COPY_DOC_MAX_CHARS` (4 MB, the
+  server's own limit), every character that comes counts against the bounds below, kept or not,
+  and a teammate whose text does not check or runs past its bound is asked nothing more that
+  session (security review, 2026-11-24). A phone under a cover takes only what its language itself
+  names, not the library's other guides. `keep` takes the joined text only if its SHA-256 is the
+  name, it is canonical, `validateDoc` passes and its format may go, and writes no outbox row,
+  because this phone did not make it. A copy or session keeps at most `COPY_DOCS_MAX_COUNT` (5,000)
+  documents and `COPY_DOCS_MAX_CHARS` (128 MB), so a forged collection cannot fill a newcomer's
+  disk, and over the Bluetooth pipe a member's session takes `NEARBY_TOP_UP_PIPE_CHARS` (256 KB)
+  and leaves the rest for the next, so events are not held up.
+- **Several at once** (2026-11-24, review P5). A phone keeps up to three asks out (`copyAsker`), and
+  every build answers them in the order they came, so no message changes: a newcomer's fill takes
+  up to 16 passages a page, three in flight, kept in one commit (a page cut short keeps the
+  passages that came in order before the failure, and the next page meets it), and over a link
+  that moves files the first parts of the next two documents are asked ahead, the rest of each in
+  its turn. Heads are kept on disk beside the documents (`heads-nearby<NEARBY_HEAD_VERSION>.json`),
+  so the first walk after a launch reads one file; documents are hashed by the phone's native
+  hash, a teammate's text is checked once, and a sent text by its hash alone (review P6).
+- **Over the Bluetooth pipe** (2026-11-24, review P4). When both phones say `docs-after-events`,
+  a member's documents come after the events, not before Have, so a slow link moves the work
+  first and an event that names a document in the same session is covered. The session's first
+  document may be as long as any (so a large one still comes in time); each one after it only
+  within what is left of the share, the rest waiting for the next session. `held` counts against
+  the share, and over the pipe is asked only when a phone lacks more than `HELD_WORTH_ASKING` (16)
+  documents; fewer are asked one by one, so a phone lacking a handful no teammate holds is not
+  sent the whole list every session. A phone that finishes first serves the other's asks while
+  it waits for its `done`.
+- **Any member** (2026-11-24). Every phone passes `library` to its sessions, Share nearby and
+  while LangQuest is open, on Android and iPhone: it says `copy-library`, serves `held` and `doc`
+  from its own state on any versions to whoever passed its read gate, and, after Hello as a copy
+  is, asks a teammate that says `copy-library` for what it lacks (`report.topUp`). So a copy that
+  came short, or a guide one teammate read online, reaches the rest. While one phone asks, it
+  answers the other's asks, so two phones asking at once both go on. Phones whose summaries are
+  equal do not meet for documents alone: they come with the next exchange.
+- **Again after the events** (2026-11-24, review item 15). Documents are asked for before Have,
+  from the state as it was, so an event in the session can name a template, flow, book names or
+  material no ask covered. Once the events are in, a phone works out what it lacks again
+  (`docsLackingOf`); when that names a document the walk before them did not, or the top-up or copy
+  stopped at a bound, the session reports `docsAgain` and records no partner line. The summaries
+  cannot say so, and the other phone counts the pair finished, so the room of the phone that
+  reported it keeps that teammate worth a session (`PartnerInRange.docsAgain`), though the
+  summary it hears is one from before, and meets it again in the same run, after the usual wait
+  for the other to connect: that session asks for the rest, and then for their files. A run does
+  this at most `docsAgainMax` (3) times with one teammate, so a pair whose documents never settle
+  does not meet for ever. A later run meets the pair for documents only with new work or once
+  it is due (`dueAfterMs`), and a phone that stops at "Up to date" (a disguised one) may be gone
+  before the second session. Over the pipe between phones that say `docs-after-events` the
+  documents come after the events, so an event in the session that names one is covered then.
+- **A gap per teammate** (2026-11-24, review P3). A room meets a teammate it finished with less
+  than `partnerGapMs` (2.5 minutes) ago only when files wait either way (`hasWhatIWant`,
+  `wantsWhatIHave`) or documents do (`docsAgain`): a review mark alone waits. The room's summary
+  is worked out again only after a write (`SyncClient.writeStamp`) or a minute, and each find tag
+  once per key and generation (review P1).
+- **Files gained since** (2026-11-25,
+  docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md as amended). The summary
+  says nothing of the files a phone holds outside holdings (confirmed recordings it downloaded,
+  library files), so a phone that gained some online, as an inviter whose chapter audio a library
+  version named by hash, never met its teammates again for them: it read "Up to date". A pair's
+  record (`NearbyPeerRecord.files`) now keeps `filesFingerprint` of the files this phone held as
+  the two finished (`NearbyFileMoves.fingerprint`: their count, sum and exclusive-or of hash
+  heads, the same in any order). The room compares it with the phone's own now
+  (`NearbyRoomFacts.filesFingerprint`); a difference makes that teammate worth a session
+  (`filesChanged`), after the gap above and the usual wait for the other to connect, which counts
+  the pair finished. The summary, and so "Up to date" and the quiet mode's rest, are unchanged,
+  since teammates hold different files by design. A record from before it has no fingerprint and
+  counts as unchanged. What it cannot do: a library version that arrived on one phone from the
+  server is not current on another until that phone hears it from the server, since organization
+  changes do not travel between phones (14.1); only a starting copy carries them.
+- **Names in the app's language** (2026-11-24, review item 13). Between phones that say
+  `copy-labels`, a member's top-up and a newcomer's copy also ask `labels` for the app's language
+  (`takeLabels`): the names other organizations give the followed items the language uses, from
+  what the sender keeps (`library-labels:<lang>`), filtered by the sender to its list's items
+  (`labelKeysOf`). A phone asks only while what it keeps there came from no server read
+  (`library-labels-teammate:<lang>` marks a teammate's), only for keys it lacks, and keeps none
+  over what it has. English asks for none. The server's next read replaces the set whole. A store
+  that cannot read or keep them gives none and tells the app (`NearbyLabels.failed`, noted as an
+  expected error, `nearby: labels`), and the session or copy goes on, as the names step does; a
+  sender holds one language's names at a time.
+- **Shared Bibles** (2026-11-24, review item 9; Carl: shared Bibles travel). A team whose
+  language recommends no Bible reads other organizations' shared ones, from the list a phone
+  keeps of what others share (`library-shared:material`). The list of documents a language uses
+  takes, after what the language names and before the offered guides, the shared Bibles the app
+  lists (`NearbyShared.hashes`: other organizations' `source@1` in the team's languages, and any
+  whose document is not here to tell) and their books; a phone under a cover takes none. Between
+  phones that say `copy-shared`, a member's top-up and a newcomer's copy first ask `shared`
+  (`takeShared`): the rows behind them, at most 200 and 512 KB, each a row of material naming a
+  document by hash. A phone keeps them only while its list came from no server read
+  (`library-shared-teammate:material` marks a teammate's; asked again just before it writes), and
+  only rows for items it has none for, never its own organization's, at most 200 in all; the
+  server's next read replaces the list and clears the mark. Below a shared Bible the walk follows
+  only its books, numbering and timings, at most `SHARED_DOCS_MAX` (2,000) documents, and a row
+  whose document came and is no Bible in the team's languages is dropped (security review,
+  2026-11-24). A teammate's document waits while the phone is short of the room it keeps for
+  recording. A store that cannot read or keep them gives none and tells the app (`nearby: shared
+  bibles`), and the session goes on.
+
+**Library files** (2026-11-24, docs/decisions/2026-11-24-library-files-move-between-teammates-as-reference-files.md).
+The files the documents on a language's list name go in step 7 as wanted files, never in the
+starting copy, which comes before the person is set and partly over Bluetooth.
+
+- **What counts.** Core's `libraryFilesOf` (the nearby entry, which the web never loads), in each
+  head a phone's walk reads (`nearbyDocHeadOf`): a team's guide's (`study@2`)
+  step and word audio and the phone's copy of each picture, map and illustration
+  (`mediaFileOf`, which `guideMatch.mediaFile` uses too), and a key-word list's audio that has no
+  address. Audio and picture formats only (`LIBRARY_FILE_FORMATS`), so never a film and never a
+  carried build's file. A source book's (`sourceBook@1`) chapter audio by hash, as `kind: 'source'`,
+  but taken only for chapters this phone's kept passages want and lack (`sourceAudioWanted`, from
+  the sources' pass), within the sources' 1 GB share: never a stream-only source's, and never
+  Bible Brain's. The pass indexes such a chapter offline too. The BSB's chapters are named by
+  hash once `npm run library:bsb-audio` has hashed each MP3 (`library/bsb-audio.json`, which the
+  seed reads); a chapter a phone downloaded by its address moves to its hash's entry and is
+  recorded as the library's (2026-11-24, review item 19). Audio the web guide editor recorded as
+  webm counts where a document names audio, never as a picture (item 21).
+- **Named by address** (FIA's). `libraryLinksOf`, in the same heads: the https addresses of
+  audio and pictures a guide names, as the app takes them along for a passage kept offline
+  (`studyUrls`), never a film. A phone keeps them by address in its study folder
+  (`study/studyFiles.ts`), so it lists the SHA-256 of each address it holds in `lib-held`, never
+  the address, and asks for one with `file-ask` under that key, as group `link` with its address.
+  No hash holds the bytes to it: they come on the teammate's word (Carl, 2026-11-24). They land
+  under the address's name in the study folder (`nearbyStudyFiles.native.ts`), what a kept
+  passage needs first and the rest only while the folder's spare room for files no kept passage
+  needs lasts. Each is at most 8 MB, all of them not yet fetched again stay within that spare
+  room, needed or not, and only bytes that begin as a picture or audio of the address's kind are
+  kept (security review, 2026-11-24). The address is written down before the file takes its
+  name. Each address is written down (`study-files:nearby`). What kept passages need has a room
+  of its own besides the spare room, `STUDY_LINK_NEEDED_BYTES` (512 MB), and both are worked out
+  each session from the files here, so one the folder's clearing deleted no longer counts (review
+  items 22 and 23). Once online the phone fetches again from its address each one a kept passage
+  needs, replacing the teammate's word, and lets the rest go once the wish list is whole (P12);
+  one its source refuses goes.
+- **Saying what is held.** When both Hellos name `library-files`, step 7 opens with each phone
+  sending `lib-held`: the hashes of `libraryFilesNamed(library)` that its file moves say it
+  holds (`reference.held`), sorted, at most `NEARBY_HOLDINGS_MESSAGE_FILES` a message and
+  `NEARBY_HOLDINGS_MAX_FILES` in all. Of the other's it keeps only those its own documents name.
+  A file named by hash is said to be held only if it is in the phone's record of where library
+  files came from (`LibraryFileOrigins`, below).
+- **Asking.** After needed and review recordings and before backups, it asks with `file-ask`
+  for those it lacks that the other holds, as group `reference` (the native hash check holds),
+  then those named by address, as group `link`; a source's chapters last, after backups. Of a
+  team's guide files, those its kept passages' guides name come first (`guideFilesWanted`, review
+  item 20). A phone under a cover (decision 171) takes only what its kept passages need: their
+  guide files, FIA files and source chapters.
+- **Serving.** A `file-ask` the language's recordings do not name falls through to a library
+  file its documents name, in the format they say, only while it is here, is in the record of
+  where library files came from, is not a teammate's recording marked here, and no `audio` row in
+  any organization or stream on this phone names it (`EventStore.keptIdsAnywhere`), nor this
+  language's file plan. The record (`LibraryFileOrigins`, a `library_files` table in the file
+  ledger's database, security review 2026-11-24) holds a guide file fetched from the
+  organization's guide files or uploaded from the guide editor, a library source's chapter
+  downloaded with its hash checked, and a library file taken from a teammate. A redacted
+  recording, another language's unsent one, or Bible Brain's audio never enters it, so a document
+  naming one never makes a phone pass it on.
+- **Landing.** With no nearby mark: no holdings entry counts it, and it never makes room by
+  deleting. With less free than every file keeps, it waits and the rest go on, and the session
+  says how many waited (`libraryFiles.short`; Share nearby: "Guide pictures and audio that did
+  not fit"). Library files no kept passage of any language on the phone needs
+  (`libraryFilesKept`: kept passages' guide files, as each language last listed them whole, and
+  every source chapter the sources keep) are spare: a teammate's comes only within
+  `LIBRARY_SPARE_BYTES` (256 MB) of them, and when the phone is short of room they go after level
+  1 and before teammates' recordings (review item 24). A phone that cannot say treats none as
+  spare.
+- **Ahead of time** (review item 20). A team's own guide's files, named by hash, are fetched for
+  kept passages while online (`study/guideFilesAhead.ts`), counted among the passage's study files
+  so it is not called ready without them, and an open guide shows a picture or plays audio that
+  arrives without being reopened (item 25).
+- **Report.** `report.libraryFiles`: how many this phone said it holds, how many of the other's it
+  could use, and how many it got and served. Field diagnostics record them (`libHeld`, `libTheirs`,
+  `libGot`, `libServed`), and the documents a session topped up (`docsKept` and the rest).
+- **On screen** (2026-11-24). Share nearby counts what came, apart from recordings, only when any
+  did: "Guide pictures and audio received" (`guideFilesIn`). A starting copy carries none, but
+  since 2026-11-24 the join's link brings them after a whole copy when both phones run a build
+  from then (`join-exchange`, `library-files`). So Let someone in once the person is in
+  (`letInGuideFilesLine`), and the new phone's progress screen once the copy is left to finish
+  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come the
+  first time the new person uses Share nearby with a teammate over Wi-Fi, only when none came on
+  the link: the session did not end done, or its library files step moved none
+  (`letInGuideFilesWent`, `joinGuideFilesCame`). While the copy comes the progress screen says
+  nothing of them, since they may yet come on the link. When some came, neither says anything:
+  any the inviter's phone did not hold come in a later session, as for everyone (review of
+  2026-11-24, item 2).
 
 **Where the readers disagreed, and what was decided.**
 
@@ -2979,6 +3295,10 @@ not be committed, so stage files by name.
 | After the merge | A Play-signed universal APK and its install, Play updates after that install, the carried build job (it first runs in EAS after merge), and the store review. |
 | In the field | Real team sizes, time to level (the fleet's is relative until there are link speeds), and phones reaching the server from China. |
 
+**Phases 7 to 10: sharing while the app is open.** A draft, in section 15.10. Unlike the
+first release, each merges on its own: phase 7 at any time, and phase 10 only after phases 8
+and 9 and a security review.
+
 **Later, if asked for:** section 10.
 
 ## 8. Tests
@@ -2990,14 +3310,16 @@ export, and Maestro cannot run radios. New tests go where `docs/testing.md` says
 | Layer | What |
 | --- | --- |
 | Property (`packages/core`, `packages/sync`) | Any split of events among phones, any sequence of pairwise exchanges with drops, then any order of reaching the server: every phone ends equal to the server's fold. In `nearbyConverges.test.ts`, an async property, with fresh stores and `FakeServer` each run. Until phase 4, a lost phone's scenarios assert only that survivors hold the work and agree, since only the author can push. From phase 4: after a full round of exchanges, any one phone with "Hold teammates' recordings" on, alone reaching the server, leaves the server with every event and file, for authors within their budget. Runs also generate phones with the row off: any phone reaching the server still leaves it with every event, a file reaches the server once any phone holding it does, and no two phones with the row off shed the last copy between them. Merging holdings is commutative, associative and idempotent, and hostile keys do not change it. A vector entry never counts a batch this phone neither holds whole nor could get from the server, against a hostile sender too: a hostile `have`, an empty or subset replay of a real manifest, a certificate naming someone else's device and a signer with a huge `n` change no other signer's entry, and an honest phone relaying part of a batch closes it for nobody. |
-| Unit | Every trap in section 5.4. The door against hostile input over mangled fixtures: `__proto__` names, reserved ids, oversized payloads, depth, NUL, lone surrogates, server-only types, `v1.Redacted`, `v1.ExternalValueSet`, a bad clock, the wrong stream. It returns a refusal or null and never throws. Batches: forged, tampered, a subset still checks, the wrong key or author, a manifest with no events counts only when every id is already here. A number stays open while any id is missing, a digest mismatch never closes an id, a floor moves only its signer's mark, and ranges past their cap record nothing new. A restamp clears `via` and signs again in a later batch. A retry refusal leaves the number open. A manifest goes once no row needs it, and each signer's newest stays. Bound ids: another author's `by:` id or entity id is refused, an old unbound id behaves as today, every `Commands` method's result can be signed, and a pull cannot replace a pending bound row with another actor's event. Claims: one with no attestation or a digest not in it is refused, a door refusal at steps 9 to 11 cannot happen, and a row already here stays. Budget: a claim flood naming Sam does not stop Sam's batches, unknown types count, a `REDUCER_VERSION` re-run refuses no counted row, and the number stays open over budget and closes after settling. Revocation: a listed pair is refused at Hello, its earlier events pass and later ones are refused one by one, a newer list marks rows already taken, and another person on that key is not refused. The opening: golden vectors for both sides, no byte position constant across sessions, and random bytes, a wrong key, a replay, a reflection and a silent connection all drawing zero bytes and the same close, with rotation not held off. Find: a fake radio fails if a mask repeats under one salt, equal summaries compare equal under two salts, a recording draws no connection and no row on screen, and the slot changes at the same rate with or without a replay. Generations: a golden vector for the hash, a chain made from its far end agrees with core at any `g`, and a phone scans from its newest down to `floor` and no further than 16. A phone ahead hears a phone behind, is echoed through a salt no key matched, connects whatever the tags say, and sends `you-first`. A lure with no valid chain gets no name from it, and a chain this phone's fold has seen removed draws `bye`. The hand-on goes only from a `direct` entry whose `orgSeqHere` has reached the certificate's `orgSeq`, only after the other's `arrange`, and never from a key got by hand-on. `handedKeyHolds` refuses a wrong key, a lower `gen`, a jump over 1,000 and the wrong length, and a refusal ends nothing. A hand-on leaves `floor` alone, and a certificate answer moves it. Radios: a disguised phone opening the screen starts nothing and asks nothing, and a press starts it; a lock clears the press, a typed code is still refused, and a new press is allowed; a resume, focus and the continuation after a prompt all ask the gate; it stops at `runLimitMs` even during a session, and at "Up to date" with no bursts, and both latch; the warning comes before any prompt; `arrange` says `joinHotspot: false` and it may still host, and two such phones stay on Bluetooth with audio waiting. An undisguised phone resumes, a waiter outlasts a long swap, a stranger's connection does not extend the idle clock, waking does not restart the radios, and a latecomer is found after Look again. Golden vectors for each signing text. Store contract for `nearby` on both stores: excluded from pending queries, included in the fold, never pruned, `receive` never overwrites, `dropNearby` removes only nearby rows, a confirm clears `via`, the same id on another stream. Freeing space (section 5.6): an unmarked file is never deleted, a backup goes only once level 1 cannot free enough, a file open for review goes after every backup, the 2 GB cap alone deletes no nearby file, one pass does not over-delete, a confirmed backup goes at once with the row on or off, a confirmed file open for review falls to level 1, a confirmed needed file stays, a marked file no reference names goes first. The list and `upNextOf` agree on what is open for review. Hold teammates' recordings (section 5.6): with nothing written the row is on, and off when `worn`, and a pressed choice stays whatever the disguise does. Off, only needed files and the window are wanted, the window follows `upNextOf`'s order and holds to its size, and no backup is asked for. `nearbyShedOf` sheds a file the server has, or one held by another person with a lower key, and keeps a last known copy; another install of the signed-in person does not count; two phones with the row off cannot both shed one file; an unmarked file never goes, and neither does a file in the wanted set. Ready to carry says so. Teams (section 5.11): with the row on, every unconfirmed file is wanted and a confirmed one is not, level 1 gives way for a nearby file, the fewest copies are fetched first and the most copies deleted first, the time limit cuts only backups, only one of two phones connects, and two phones that finished unchanged do not reconnect. Holdings: a forged entry, a wrong key and an unknown chain are dropped alone, a counter near the top of the safe range pins nothing, and 50 chains from one person add one copy. A `not-member` bye does not make a phone pick the same teammate again. Chains (section 5.5): one link and two links are accepted, and an unknown link kind, an unknown `kid`, an expired pass, a wrong organization, a role the inviter could not grant, a role with a manage privilege, an id that does not derive from the key and a self-link are refused; `now: null` skips expiry. A removed entry refuses a two-link chain, a live one answers from the fold, a removed or demoted inviter or a retired role refuses at or above `orgSeq` and not below, and on a starting copy the fold beats an older one-link chain. A person in two organizations: no `hello`, `batch` or `join-grant` for one holds the other's id. Hello picks the newest protocol both speak. |
-| Joining (phase 6) | Any starting copy, any exchanges, then first contact with the server: the phone ends equal to the server's fold, with every pending event pushed under the newcomer's id. A forged starting copy does not survive first contact, whether or not the server has a snapshot. `docsThisLanguageUses`: a language's template, its template history, its flow and its book names are on the list, and a template's numbering follows. A recommended, linked or helping `material@1` of this organization's own is on it. FIA's key words (`source` and `pattern`), a followed or copied `material@1`, `study@1`, `study@2`, `collection@1`, `source@1`, `sourceBook@1`, `timing@1`, `labels@1` and a format made up for the test are not. An item the language hid, or an archived recommendation, is not on it, and an archived help is. The rest of the organization's library and another language's template are not. A sender answers `not-allowed` to any hash off the list, `not-here` to one it lacks, and serves the rest in parts. A newcomer's `keep` refuses a text that does not hash to its name, a failed `validateDoc` and a document the allowlist refuses, even from a teammate who sent it. A pass: every answer in a window gives the same `passId`, a new key or window gives a new one, `expiresAt` is the window's end, a golden vector holds it, and a first use's row holds the fields section 14.1 lists. A looked-after account holds a pass, and a helper's code with `lost` then stops it at the join route and the relay. The join route is safe to repeat, and refuses a pass past expiry or uses, one from an inviter who lost Invite or that role, a retired role, a role raised to a manage privilege, a revoked inviter's key, an organization turned off, and a key that does not match, and a refused join leaves no `auth.users` row unless one existed before the call. A chain naming an imported person's id, a v2 id not yet imported, another newcomer's id, a shared phone's other person or an upper-case id is refused, and none makes an account. A role widened with no manage privilege still redeems. A repeat by someone already in still answers the organization after the uses run out, the flag goes off or the key is revoked, a retry after `createUser` with no key row recovers, and a refused first use leaves no `v1.InviteIssued`. Key sign-in stops at the key's first session: a certified key on an ordinary account gets no session, no redemption and no `v1.MemberAdded`, nor does another person on a shared key; a revoked row gets no session; a lost reply retried hours later succeeds; sign-in is refused after the certificate call and after a helper's code on another phone; and a chain person's old batch still passes after their first session. A pass cannot be reached by a token: `redeem_invite_v2` and `preview_invite` refuse tokens built from a pass's fields, `issue_invite_v3` refuses a `pass:` hash, and neither new function is callable by an API role. A second newcomer with another role gets that role. A QR holder who is refused, or never tapped, ends with no pass, chain, discovery key, inviter device id, copy part or event, and nothing sent before the tap holds any of them. A second phone is refused and the inviter told. A copy from a sender in two organizations with organization-level Invite and a pending join request holds only this organization's live members, and only this language. A starting copy moves only between phones on the same reducer and lines versions, and a mismatch names the file needed. A merge that changes those versions, the protocol range or the Android fingerprint makes a carried build, and `play-review.mjs` never promotes one. |
+| Unit | Every trap in section 5.4. The door against hostile input over mangled fixtures: `__proto__` names, reserved ids, oversized payloads, depth, NUL, lone surrogates, server-only types, `v1.Redacted`, `v1.ExternalValueSet`, a bad clock, the wrong stream. It returns a refusal or null and never throws. Batches: forged, tampered, a subset still checks, the wrong key or author, a manifest with no events counts only when every id is already here. A number stays open while any id is missing, a digest mismatch never closes an id, a floor moves only its signer's mark, and ranges past their cap record nothing new. A restamp clears `via` and signs again in a later batch. A retry refusal leaves the number open. A manifest goes once no row needs it, and each signer's newest stays. Bound ids: another author's `by:` id or entity id is refused, an old unbound id behaves as today, every `Commands` method's result can be signed, and a pull cannot replace a pending bound row with another actor's event. Claims: one with no attestation or a digest not in it is refused, a door refusal at steps 9 to 11 cannot happen, and a row already here stays. A listener's review, a release and a v2 import the server wrote pass as claims and are refused in a batch; a file's record, a redaction and a server row of a type this build does not know are refused either way (review item 16). A checkpoint of a phone's own keeps the rows it drops for claims, newest first within 10,000 rows and 16 MB, read after the log, an id in both read once, an answer dropped only once all its rows have gone, and a server snapshot, or a phone without a certificate, keeps none; a teammate a little behind is claimed what the checkpoint pruned (review item 18). Budget: a claim flood naming Sam does not stop Sam's batches, unknown types count, a `REDUCER_VERSION` re-run refuses no counted row, and the number stays open over budget and closes after settling. Revocation: a listed pair is refused at Hello, its earlier events pass and later ones are refused one by one, a newer list marks rows already taken, and another person on that key is not refused. The opening: golden vectors for both sides, no byte position constant across sessions, and random bytes, a wrong key, a replay, a reflection and a silent connection all drawing zero bytes and the same close, with rotation not held off. Find: a fake radio fails if a mask repeats under one salt, equal summaries compare equal under two salts, a recording draws no connection and no row on screen, and the slot changes at the same rate with or without a replay. Generations: a golden vector for the hash, a chain made from its far end agrees with core at any `g`, and a phone scans from its newest down to `floor` and no further than 16. A phone ahead hears a phone behind, is echoed through a salt no key matched, connects whatever the tags say, and sends `you-first`. A lure with no valid chain gets no name from it, and a chain this phone's fold has seen removed draws `bye`. The hand-on goes only from a `direct` entry whose `orgSeqHere` has reached the certificate's `orgSeq`, only after the other's `arrange`, and never from a key got by hand-on. `handedKeyHolds` refuses a wrong key, a lower `gen`, a jump over 1,000 and the wrong length, and a refusal ends nothing. A hand-on leaves `floor` alone, and a certificate answer moves it. Radios: a disguised phone opening the screen starts nothing and asks nothing, and a press starts it; a lock clears the press, a typed code is still refused, and a new press is allowed; a resume, focus and the continuation after a prompt all ask the gate; it stops at `runLimitMs` even during a session, and at "Up to date" with no bursts, and both latch; the warning comes before any prompt; `arrange` says `joinHotspot: false` and it may still host, and two such phones stay on Bluetooth with audio waiting. An undisguised phone resumes, a waiter outlasts a long swap, a stranger's connection does not extend the idle clock, waking does not restart the radios, and a latecomer is found after Look again. Golden vectors for each signing text. Store contract for `nearby` on both stores: excluded from pending queries, included in the fold, never pruned, `receive` never overwrites, `dropNearby` removes only nearby rows, a confirm clears `via`, the same id on another stream. Freeing space (section 5.6): an unmarked file is never deleted, a backup goes only once level 1 cannot free enough, a file open for review goes after every backup, the 2 GB cap alone deletes no nearby file, one pass does not over-delete, a confirmed backup goes at once with the row on or off, a confirmed file open for review falls to level 1, a confirmed needed file stays, a marked file no reference names goes first. The list and `upNextOf` agree on what is open for review. Hold teammates' recordings (section 5.6): with nothing written the row is on, and off when `worn`, and a pressed choice stays whatever the disguise does. Off, only needed files and the window are wanted, the window follows `upNextOf`'s order and holds to its size, and no backup is asked for. `nearbyShedOf` sheds a file the server has, or one held by another person with a lower key, and keeps a last known copy; another install of the signed-in person does not count; two phones with the row off cannot both shed one file; an unmarked file never goes, and neither does a file in the wanted set. Ready to carry says so. Teams (section 5.11): with the row on, every unconfirmed file is wanted and a confirmed one is not, level 1 gives way for a nearby file, the fewest copies are fetched first and the most copies deleted first, the time limit cuts only backups, only one of two phones connects, and two phones that finished unchanged do not reconnect, unless one's session ended `docsAgain`, when its room meets the other again that run and takes the document, at most three times (review item 15). Holdings: a forged entry, a wrong key and an unknown chain are dropped alone, a counter near the top of the safe range pins nothing, and 50 chains from one person add one copy. A `not-member` bye does not make a phone pick the same teammate again. Chains (section 5.5): one link and two links are accepted, and an unknown link kind, an unknown `kid`, an expired pass (a link with `madeAt` lasts 90 days from it, past the pass's expiry, and one made past the pass's expiry is refused even with `now: null`), a wrong organization, a role the inviter could not grant, a role with a manage privilege, an id that does not derive from the key and a self-link are refused; `now: null` skips expiry. A removed entry refuses a two-link chain, a live one answers from the fold, a removed or demoted inviter or a retired role refuses at or above `orgSeq` and not below, and on a starting copy the fold beats an older one-link chain. A person in two organizations: no `hello`, `batch` or `join-grant` for one holds the other's id. Hello picks the newest protocol both speak. |
+| Joining (phase 6) | Any starting copy, any exchanges, then first contact with the server: the phone ends equal to the server's fold, with every pending event pushed under the newcomer's id. A forged starting copy does not survive first contact, whether or not the server has a snapshot. `docsThisLanguageUses`: a language's template, its template history, its flow and its book names are on the list, and a template's numbering follows. A recommended, linked or helping `material@1` is on it whether the organization owns, copied or follows it, and FIA's key words with it. Every `LibraryDoc` format may go; a format made up for the test, and a document a build cannot read through, are refused and not walked. A guide the wider library offers is on it, after what the language names; another kind of document it offers is not, nor a guide the language hid or an archived one. An item the language hid, or an archived recommendation, is not on it, and an archived help is. Another language's template is not. A sender answers `not-allowed` to any hash off the list, `not-here` to one it lacks, serves the rest in parts, and answers `held` with only what it holds of the list. A taker asks `held` once of a phone that says `copy-library` and then only those, asks each hash of an older phone, asks nothing when it lacks nothing, stops at 5,000 documents or 128 MB, and over the Bluetooth pipe at its share. Two members asking each other at once both finish and the session ends `done`; a phone that serves no documents is asked none. A taker's `keep` refuses a text that does not hash to its name, a failed `validateDoc` and a format off the table, even from a teammate who sent it. A teammate's guide goes to disk only, and a walk reads heads, never documents. Library files: a guide's audio and the phone's copy of each picture count, a film, a format that is not audio or a picture, a name that is not a hash and an address-only file do not; each phone says what it holds and asks for the rest before backups and not as recordings; a guide that names a recording's hash moves nothing as a library file; a phone that cannot take them is sent no `lib-held`; the Bluetooth pipe has no files step; one lands unmarked, counts for no one and makes no room; `keptIdsAnywhere` answers across organizations and streams on both stores. FIA's addresses: only https audio and pictures count, never a film, an install file or another scheme; a phone takes one on its teammate's word under the address's SHA-256, which is all `lib-held` says; one with no study folder lists none and is asked for none; the folder takes what a kept passage needs first and the rest while its spare room lasts, never with the phone short of room, never under another address's staging name, and online fetches each again, dropping one its source refuses. A pass: every answer in a window gives the same `passId`, a new key or window gives a new one, `expiresAt` is the window's end, a golden vector holds it, an answer in a window's last 30 days also holds the next window's pass, which is the one the next window gives, and a first use's row holds the fields section 14.1 lists. Let someone in offers the pass in effect on Hello's clock, says the days left and warns under 30. A newcomer let in an hour before their pass expired still shares with every teammate in the days after, until 90 days from their link. A looked-after account holds a pass, and a helper's code with `lost` then stops it at the join route and the relay. The join route is safe to repeat, and refuses a pass past expiry (for a link with `madeAt`, one made past it or over 90 days ago, while one made before it is let in past it) or uses, one from an inviter who lost Invite or that role, a retired role, a role raised to a manage privilege, a revoked inviter's key, an organization turned off, and a key that does not match, and a refused join leaves no `auth.users` row unless one existed before the call. A chain naming an imported person's id, a v2 id not yet imported, another newcomer's id, a shared phone's other person or an upper-case id is refused, and none makes an account. A role widened with no manage privilege still redeems. A repeat by someone already in still answers the organization after the uses run out, the flag goes off or the key is revoked, a retry after `createUser` with no key row recovers, and a refused first use leaves no `v1.InviteIssued`. Key sign-in stops at the key's first session: a certified key on an ordinary account gets no session, no redemption and no `v1.MemberAdded`, nor does another person on a shared key; a revoked row gets no session; a lost reply retried hours later succeeds; sign-in is refused after the certificate call and after a helper's code on another phone; and a chain person's old batch still passes after their first session. A pass cannot be reached by a token: `redeem_invite_v2` and `preview_invite` refuse tokens built from a pass's fields, `issue_invite_v3` refuses a `pass:` hash, and neither new function is callable by an API role. A second newcomer with another role gets that role. A QR holder who is refused, or never tapped, ends with no pass, chain, discovery key, inviter device id, copy part or event, and nothing sent before the tap holds any of them. A second phone is refused and the inviter told. A copy from a sender in two organizations with organization-level Invite and a pending join request holds only this organization's live members, and only this language. A starting copy moves only between phones on the same reducer and lines versions, and a mismatch names the file needed. A merge that changes those versions, the protocol range or the Android fingerprint makes a carried build, and `play-review.mjs` never promotes one. Before any phone reaches the server (2026-11-24): with `join-exchange` on both sides, the newcomer leaves the join holding every unit, recording, take and note its inviter's phone held, confirmed past the copy's checkpoint, unsent or carried, and the files it wants, also when its pieces are the language opened idle on the copy's store; an older newcomer, an older inviter (sent no `have`), pieces that cannot open or a person who left end with the copy, both phones say done, and the newcomer says which; the inviter waits past its minute while the newcomer opens its language after the copy, and not while the copy's state is still to come; a record marked when the copy came whole sets the person at the next start with no teammate; a newcomer whose grant answers no keep of the person's goes on, holding the list for the session. The join notes the other as met on both phones, so the quiet mode takes the two though the inviter's certificate is older than its window, and notes nothing where the phone may not share while open. The grant's revocation list is kept before the copy, so the newcomer turns a listed phone away at its first Hello; a list the Worker did not sign is dropped and counted; a chain the list names is refused. Both phones record the join in field diagnostics. The review of 2026-11-24, items 3 to 7 and 26 to 28: a link that goes during the names or documents leaves the copy whole, said once and before them, with what came kept (`docs.cut`), and a drop before the passages are filled says nothing whole; every rows part says its checkpoint's seq, rows from another checkpoint fill no passage, the newcomer then drops its part-filled copy and takes that teammate's whole, a teammate at the same checkpoint finishes it, and with no way to drop it the copy is refused; a teammate that cannot give a passage's rows refuses the copy and the session ends done; a stream whose first download was cut short gives no copy, and says `downloading`, until a pull reaches the server's newest, and one still filling says how far; Let someone in shows no code until both streams can give a whole copy, nor once the pass has let in its count; the inviter counts each person once per pass, offers a pass with room first, and turns the next away before the tap; a copy another reducer dropped is marked lost and needed, a copy taken again or the first download clears the mark, and a phone that downloaded from the server marks nothing; Share nearby and the quiet room take a copy only for the local person of that organization and language, and ask nobody once it is whole; no update is looked for while a copy is held, and expo-updates never looks by itself; a document this build cannot read, listed first, is skipped and remembered, every readable one after it is taken, the next session asks for none of it, and a wrong hash still ends the asking. Items 12, 13, 15 and 17: a session reports the names the chains of the newcomers' batches and holdings entries it took give, and a copy's names hold the authors whose batches the language holds and none from another team; the names followed items go by in the app's language come with the copy and a top-up from a phone that says `copy-labels`, only those the language uses, only what the taker lacks, never while what it keeps came from the server, and a phone that says none is never asked; a document an event in the session names leaves the pair unfinished, and the next session takes it, as does a top-up cut short over the pipe; a sender serves an older version of an item on its list, and one its earlier lists named, and a phone behind takes it. The rest of the review (2026-11-24): after the join the newcomer holds the inviter's documents and the guide and key-word files they name, each known to have come from the library; members on different versions top each other up; every key the app saves says what a newcomer gets of it (`savedKeysInventory`); a guide's screen plays and shows only files and addresses that move (a property test); a copy's texts split and join exactly, and the walk's shortcut ends where the walk would (property tests); a sender drops each passage's rows after its last part and holds a few at most; a newcomer's fill takes several passages a page; documents go three at a time over Wi-Fi and one over the pipe, a held list counted against the share; only events stay on the pipe with no group formed; a held room finds nobody and meets its teammate once released; a teammate met a moment ago is met again only for files; shared Bibles' rows and documents move; source chapters named by hash in the seed are library files, and a chapter downloaded by its address moves under its hash. |
 | Parity | Nearby events through `keptLanguage.test.ts`: a kept phone agrees with a memory phone, across checkpoints, restarts and a reducer bump. The `phone()` helper needs a materializer option first. The door against SQL's rules, and `isServerEventId` against `_server_event_id`, in `scripts/record-parity-sql.ts`'s style. |
 | Flag | Organization off: no Share nearby, no radios, no key, no prompt and no new server call, and the Worker's certificate answer holds no chain, key or pass for it. Turned off after use: nearby events still settle and nearby files still upload, except a newcomer's with no account yet. A certificate that does not name the language's organization is refused at Hello. With `nearby_join` off, no pass is issued, and the join route refuses, and likewise with `nearby` off and `nearby_join` on. No file an iPhone or the web bundles imports `modules/nearby-link`. |
 | Fleet | New scenarios: a village team with no server for a month, one phone with a wrong date, one phone lost (`Fleet.lose`), five phones in one room (pairings and time to level, with chosen partners against plain rotation, and again with one phone behind after a trip to town), a batch stamped ten years ahead whose author never returns, where a phone reaching the server ends equal to the server's fold with `unconfirmedCount` at 0, an honest restamp arrives by pull and a lost author's row is delivered once its date passes, a phone 45 days behind that still folds its teammates' work, one phone back from town with a newer generation that moves the room in one trip while a removed member's phone stays on the old key and draws nothing, a room with the row off on two phones, (phase 4) one phone carrying everyone's work to the server and a trip to town, and (phase 6) a newcomer joining with no server. The village scenario also reports load and fold times, and again with one member at the budget. Fleet phones run with the row on unless a scenario turns it off. |
 | Server | `known_events`, certificates, attestations (no route signs a digest it was sent), generations (the first key call makes a chain, a key is due at 90 days, after a removal covering the language and after a revocation, not for a removal in another language, at most one a day, and two calls at once make one; a row under `floor` is never returned, and no event append makes one), (phase 4) every `grantsSmoke` refusal through the relay, the cap (events and bytes counted one by one as `append_events` took them, a duplicate uncounted across two carriers, the event past either limit refused alone and read as `NOT_ALLOWED`, an unrevoked key taking no lock, a raise then Try again delivering it, the raise never lowering a limit and not callable by an API role), every type the door refuses by name through the relay, a relay then an author's push answering duplicate, a coordinator's signed redaction refused with its target kept, even by a revoked key with a backdated clock, while their own push and `remove_content` still work, a revoked key per event, an email account's key revoked through a reset with `lost` and its pass then refused at the join route and the relay, a reset without `lost` leaving keys alone, a suspended author, a far-ahead stamp refused while a near one answers `CLOCK_AHEAD`, a translator's undo of an unknown departure refused and an override holder's kept, a below-gate caller answered as a whole request, a file from someone who only views, by each event type, and refused under the wrong extension, by an event that names no file, or by a redacted event, (phase 6) chain joins, in SQL smokes and the integration test. Worker routes with real Ed25519 and injected deps, including one under workerd. `install_keys` and a person's revocation rows go with the account. Every supported store build still passes (decision 152). |
 | Native | JUnit in `android-native` over the pure classes: golden vectors from `wire.ts`, matching an advert against several `scanKeys` with the right `scan` given back, a form match handing up a salt and nothing else, tamper and truncation, oversize `len`, nonce order, the framer at MTU 23 and 517, `PartWriter`'s limits, and a real `LinkSession` pair on a loopback socket moving 50 MB with encryption and a mid-transfer drop. `apps/mobile/test/nearbyNative.test.ts`, text guards over the Kotlin: module functions equal the TypeScript class, API 29 symbols only behind `SDK_INT`, no manifest components, no `ACCESS_LOCAL_NETWORK`, and a guard that fails when `targetSdk` reaches 37. |
 | Phones | The gate (section 7). Real phones, including China-market ones with no Play services: airplane mode with Bluetooth and Wi-Fi on, record on one, review on the other (asked, and not asked), then reach the server. One phone carries the team's work. One phone with a wrong date. One phone back from a server with a newer generation, which meets the others with no tap and moves them on. A disguised phone: open Share nearby, and a second phone sees nothing and no prompt comes. Press "Start sharing": the warning, then the prompts, each naming the application as the warning says, then the code and a new press, and it finds the teammate. Press Home, then reopen, and with the calculator up a second phone sees nothing and the screen sleeps, after the code still nothing, and after a press it runs. It stops at ten minutes, and at "Up to date", and a second phone then sees nothing. Two disguised phones with Wi-Fi Direct failing stay on Bluetooth with audio waiting. Each Android version in the field, including one below 10, for the disabled row. A factory-fresh phone: install, join, record, then first contact. The QR scanner on a phone with no Play services, since `expo-camera`'s analyzer has not been run on one. Maestro cannot run radios, and any flow there is tagged `android-only`. |
+
+Tests for sharing while the app is open (phases 7 to 10) are in section 15.11.
 
 ## 9. Store declarations
 
@@ -3096,6 +3418,9 @@ hash check is worth an issue, and exchange records are for reading a field repor
 records the other person's id (`docs/diagnostics.md`), and
 `apps/mobile/public/privacy.html` gets the same change.
 
+Sharing while the app is open (phase 10) changes no console answer; section 15.12 says which
+wording in the two declaration docs changes with it.
+
 ## 10. Not in the first release
 
 Each of these is a separate decision, and none is blocked by this design. Phase 6 needs
@@ -3111,13 +3436,14 @@ the first two, in the forms section 14 describes.
   could travel sealed and unfolded later, if admins' changes turn out to matter. In phase
   6 a newcomer's starting copy includes the part of the organization this language needs,
   and this rule stays for everyone else.
-- **Source Bible audio and guide media.** One phone downloading in town and sharing with
-  the team would be very useful, but publishers' terms need checking first
-  (`docs/source-bible-audio.md`, `docs/licensing.md`). They are not in a starting copy
-  either (Carl's answer, 2026-11-06), so a newcomer may not be able to do much that needs
-  them.
+- **Bible Brain audio.** One phone downloading in town and sharing with
+  the team would be very useful, but its license says never exportable, purged if FCBH revokes
+  (`docs/source-bible-audio.md`, `docs/licensing.md`), and a phone cannot be purged offline. It is
+  not in a starting copy either (Carl's answer, 2026-11-06). Guide media and a library source's
+  chapter audio do move between teammates since 2026-11-24 (section 5.12, Library files).
 - **A file bundle by share sheet or SD card**, for phones whose radios cannot do this.
-- **Sharing in the background.** Turned down in section 2.
+- **Sharing in the background.** Turned down in section 2, and again in section 15.3,
+  which proposes sharing while the app is open instead.
 - **Reviewing a passage a phone has not filled in.** A follow-up after phase 6, since the
   row path will exist by then.
 - **The author's phone telling teammates what the server refused** (section 5.7).
@@ -3127,7 +3453,8 @@ the first two, in the forms section 14 describes.
 ## 11. What the real-phone test must answer
 
 There is no spike now. Every question here stays open until the test at the end of the
-branch (section 7), and its answers and numbers get written in here.
+branch (section 7), and its answers and numbers get written in here. Section 15.7 adds four
+battery cases for sharing while the app is open.
 
 | Question | Why it matters |
 | --- | --- |
@@ -3264,6 +3591,10 @@ merging main.
     when the server confirms it, phase 3).
   - **`docs/invites-and-accounts.md` flow E:** a new person can come in offline, and a
     third kind of key (phase 6).
+- **Sharing while the app is open** (section 15, a draft): phase 7 amends
+  `docs/decisions/2026-11-18-sync-and-offline-one-screen.md`, and phase 10 records the
+  decision in section 15.13, which partly supersedes 232, amends 220 with a third feature, and
+  keeps 171, 211 and 230.
 - **Kept:** 5 (our own sync); 15 (clocks are as they were, since the vector counts
   batches); 51 (no private key in a build system); 58 (no nearby sync on the web); 110
   (pruning stays, so phones cannot supply pruned events); 143 and 147 (nearby events take
@@ -3280,17 +3611,18 @@ belongs: section 2 for Carl's answers, and sections 5 to 14 for the rest.
 | Question | Who | Draft answer |
 | --- | --- | --- |
 | Which phones, and whose stack, for the real-phone test? | Carl | Section 7 lists the kinds of phone. It needs someone's own Supabase and Worker. Nobody has been named. |
-| Are the terms clear for publishers' documents to go in a starting copy? | Carl, whenever he can | They stay out until he confirms, and `study@2` with them, so a team's own guides also wait for first contact, and the allowlist fails closed (answer 19, section 14.1). If he confirms, widen `STARTING_COPY_FORMATS` and `mayGoInStartingCopy`. Nothing waits on this. |
+| Are the terms clear for publishers' documents to go in a starting copy? | Carl, whenever he can | Answered (2026-11-24): yes. Every format goes (section 14.1, docs/decisions/2026-11-24-a-starting-copy-carries-every-library-document-a-language-uses.md). A team's guide and key-word files, FIA's guide media on a teammate's word, and a library source's chapters a phone's kept passages want move in step 7 (2026-11-24, section 5.12, Library files); Bible Brain audio stays out. |
 | Is the amber upload bar right on a phone holding backups? | Carl, when it ships | It counts them, as true of this phone (section 5.8). He should be told, so he can object. |
 | Is decision 168's amendment acceptable? | Caleb | Carl's answer stands: the pre-merge security review (2026-11-10) found no reason against it (section 5.5). A copied key with a live pass can let in a new person with no manage privilege, and he should know that too. |
 | A teammate holding any of the Worker's attestations can push a phone's claim mark past rows it never got. Fix it, or accept it? | Carl | Open (security review, 2026-11-10). Honest teammates then send that phone no claims below the mark, so work confirmed in town reaches it only from the server; nothing is lost or wrongly confirmed. A fix signs `afterSeq` into the attestation and moves the mark only over rows held or on the page, which changes the Worker's answer, so it waits for his word. |
-| Smaller items the pre-merge security review left open | Carl, after the first release | A certificate call racing a revocation could sign a fresh key within about 100 ms (both could take one lock on the person). A phone serves a file by hash from any language whose fold names it, looser than the server's rule per stream, though the asker must know the hash. A member could backdate one-event batches so every carrier delivers theirs first, 25 a sync. Teammates' certificates show a newcomer their other languages before first contact, as the organization stream shows members. |
+| Smaller items the pre-merge security review left open | Carl, after the first release | A certificate call racing a revocation could sign a fresh key within about 100 ms (both could take one lock on the person). A phone serves a file by hash from any language whose fold names it, looser than the server's rule per stream, though the asker must know the hash. A member could backdate one-event batches so every carrier delivers theirs first, 25 a sync. Teammates' certificates show a newcomer their other languages before first contact, as the organization stream shows members. Left open by the review of 2026-11-24 (library documents and files): a phone holds one document store and one file store for every organization and person on it, so a document an organization's library names is served if held, whichever organization fetched it (the one naming it must know its hash); a study file's name is a 52-bit FNV hash of its address, so a guide could name an address made to share an FIA file's name; and the join grant's `features` are the inviter's unsigned word, which turns on sharing while LangQuest is open until first contact. |
 | Follow-up issue, "A lost shared phone: other people's keys stay good" (section 6). Should a helper's code say a shared phone is gone? | Carl raises it with Caleb, after the first release | Only the named person is revoked for now (answer 20), and the list holds pairs. A taken shared phone's private key is gone for all of its people, but the others' rows stay good. A third question in a new `issue_sign_in_code_v3`, "Was the shared phone lost too?", with v2 left as no, would revoke every row with that key. It changes the helper flow (decision 59), so it needs Caleb. The issue does not exist yet. |
-| A pass fetched late in its 90-day window has little time left, so should an answer also hold the next window's pass in that window's last 30 days? | Carl | Answer 17 is built as worded, so a phone that last reached the server near a window's end can hold a pass with days left, and every pass ends on the same date. Holding the next window's too would keep a team leaving town able to let someone in, at the cost of up to 20 uses in that time. Not built unless he says so (section 14.1). |
+| A pass fetched late in its 90-day window has little time left, so should an answer also hold the next window's pass in that window's last 30 days? | Carl | Answered (2026-11-24): yes. An answer in a window's last 30 days holds the next window's pass too, and Let someone in says the days left and warns under 30. A newcomer now lasts 90 days from their invite link, not to the pass's end (section 14.1, decision 240 as amended). |
 | What ends the experiment? | Carl, later | A follow-up issue, as decision 53 asks. A suggested test: teams have used it offline for a month, the test's numbers hold in the field, and no work was lost or wrongly confirmed. |
 | When admins get the toggle, may they turn it on without staff? | Later | Yes, once it is no longer experimental. Until then, staff choose who tries it. |
 | Can an iPhone that already has the app join offline? | Later | Optional, as phase 5's last step (answer 25). Only the install is impossible, and with no carried build the reducer version is the real limit. |
 | Could an existing member use a starting copy for a language they never opened? | Later | By the same path. Newcomers come first. |
+| Sharing while the app is open: build it at all, the switch's default, a disguised phone, `asOf`, the battery bar | Carl, with Caleb for the disguise | Section 15.14, with draft answers. |
 
 ## 14. Joining offline
 
@@ -3313,9 +3645,19 @@ it does today (decision 54).
    language, inviter and inviter's key, the roles allowed, 10 uses and an expiry (section 5.12).
    **One pass to a window** (Carl's answer 17). The Worker derives its `passId` from the
    organization, language, inviter, key and 90-day window, and it expires at the window's end,
-   so the daily refresh makes no new uses. A pass fetched late in a window has little time left,
-   and Let someone in says when this phone's pass has run out and that it needs the server again
-   (section 13 asks about this).
+   so the daily refresh makes no new uses. A pass's expiry ends only who may be let in: a
+   newcomer is accepted for 90 days from when their invite link was made (section 5.12,
+   Expiry). In a window's last 30 days the answer holds the next window's pass too, after this
+   one's (core's `passWindowTimes`, Carl, 2026-11-24, answering section 13). It is the very
+   pass the next window's own answers give, so it adds no third id, but up to 10 more uses in
+   those 30 days. A phone offers the pass in effect (`passInEffect`): of those not past their
+   expiry, the one that ends soonest, so this window's uses go first; a build before then takes
+   the first a language has, which is this window's. Let someone in checks it on the clock
+   Hello checks with (`nearbyHelloNow`), which setting the date back does not move, as the
+   session that signs the link does. It says how many days this phone can still let people
+   in, to the last of its passes' expiries, and under 30 warns that it needs the internet
+   once before they run out, and that people already let in are not affected; past them it
+   says the pass has run out and that it needs the server again.
    **Nothing is written at issue.** An invites row could not be refreshed this way,
    because `issue_invite_v3` appends `v1.InviteIssued` for each one, so one per inviter,
    language, role and sync would grow the immutable log without end. The first use at the
@@ -3334,6 +3676,23 @@ it does today (decision 54).
      the key's revocation is the stop that holds. Every account can now reach it: one with an
      email through New password, a looked-after one through a helper's code with `lost`, and
      anyone through staff (section 6).
+   - **Uses, on the inviter's phone** (2026-11-24, review item 7). A pass is used only by
+     the phone that holds it, so that phone counts exactly whom it let in under each pass,
+     by id (`nearbyLetIn:<org>/<language>`, at most 8 passes kept), written before the grant
+     is sent, so a grant that never arrives costs a use here and never one past the count.
+     It says who joined the team through this phone, so it goes at any sign-out with
+     `nearbyPeers` and `nearbyMet` (`nearbySignOut.ts`); a pass's count starts again only if
+     the same person signs in again while that pass still holds, and the server still
+     refuses past the count at first contact.
+     The same person again (a link that dropped, another code) is still one use. At
+     `maxUses` the session turns the newcomer away before the tap (`join.refused` `pass used
+     up`, `bye` `stopped`, which the newcomer reads as not let in), and Let someone in shows
+     no code and says the phone has let in as many people as it can without internet. Before,
+     nothing counted: an eleventh newcomer was let in, then cut by teammates, each keeping the
+     first ten keys it met, so differently on each phone, and refused by the server at first
+     contact. Of the passes held, Let someone in offers one with room first (`passInEffect`),
+     so the next window's pass, held in this one's last 30 days, takes over when this one is
+     used up.
 2. **The app.** A coordinator or teammate carries a universal APK file in one piece, built
    from the team's latest JavaScript (Carl's choice, 2026-11-06, section 14.4), and sends
    it by Quick Share or copies it by SD card or USB. The newcomer has to allow installing
@@ -3383,12 +3742,29 @@ it does today (decision 54).
      and that key's generation and `floor`. The newcomer runs `checkChain`, checks the proof
      against the first link's key and that the invite link names the key, profile, device and name it asked
      with, and only then stores the key.
+   - **A copy to give** (2026-11-24, review item 5). Before it shows the code, Let someone
+     in asks the language and the organization whether each would give a whole copy now
+     (`canGiveCopy`): not while the language's passages are still being filled in, and not
+     before the stream was downloaded right up to the server's newest (step 4, Only from a
+     whole download). Otherwise it shows no code and says why, with how far the fill has come,
+     and that only the internet finishes it. Before, an inviter whose own download never
+     finished let the newcomer in with only the organization (`copy-short`), and so did every
+     teammate who downloaded the same way.
    - **How long.** A QR nobody has used dies at two minutes, and "New code" is one tap
      that keeps the chosen role and makes a new secret, group and opening. So does a No.
      After the first opening a longer deadline covers the ask and the tap. After the grant
-     the link stays up until the session ends, because the starting copy runs over it. A
+     the link stays up until the session ends, because the starting copy runs over it, and
+     after a whole copy the newest work (step 4, The newest work). A
      drop before the grant needs a new code. A drop after it resumes through ordinary
      Find, because the newcomer now holds the chain and key.
+   - **A meeting** (2026-11-24, review item 8). The join counts as a meeting on both
+     phones, as Share nearby's Hello does (section 15.8, Noting): each notes the other's
+     install key and person (`nearbyNames`), and where it may share while LangQuest is open
+     (`notesMetOf`; the newcomer by the grant's `features`) the day, `nearbyMet:<org>`. The
+     newcomer's chain starts with the inviter's certificate, so it is exactly as old as the
+     inviter's, and the quiet mode refused the two until they opened Share nearby together.
+     The join happens on a screen with a tap, never quietly, so a taken phone still cannot
+     keep itself in.
 4. **The starting copy** (Carl's answer, 2026-11-06). The inviter's phone, or any
    teammate's whose read gate passes the chain as Hello's does and that runs the same
    reducer and lines versions as the newcomer, sends the following. A newcomer looking for
@@ -3410,7 +3786,34 @@ it does today (decision 54).
      events, and one the server has no snapshot of pulls every event, so a young language
      has none: asked for a copy, the sender takes one then, which holds only confirmed work
      and prunes as any checkpoint does. Without it every copy of such a language stopped
-     after the organization (found on two emulators, 2026-11-09). The
+     after the organization (found on two emulators, 2026-11-09).
+     **Only from a whole download** (2026-11-24, review item 27). A stream gives a copy only
+     once a pull on this phone reached the server's newest since its cursor last went back to
+     0 (`downloaded:<org>/<stream>`, written with the last page's cursor; `startingCopy`
+     answers null without it), or while it holds a whole copy itself. A first download cut
+     short, or a checkpoint another reducer dropped and a pull from 0 not yet finished, gave
+     whatever was there: an organization missing roles, members or library items, which the
+     newcomer kept for good, since it asks for the organization only while it holds none. A
+     stream from a build before the mark counts as downloaded once it holds anything from the
+     server, as that build gave copies.
+     **One checkpoint** (2026-11-24, review item 4). Every `rows` part says the seq of the
+     sender's checkpoint its rows belong to (`copy-part` `seq`, read with the rows in the
+     stream's turn), and a fill takes rows only of the checkpoint its copy came from. A
+     teammate at another checkpoint, or one that says none (a build before then) when the copy
+     was not taken from it in the same session, finishes no passage: the newcomer asks for
+     that teammate's whole copy, and only once it has come and been read drops its part-filled
+     language copy (`dropStartingCopy`, which keeps the log and its unsent work) and takes the
+     new one in its place, both on the phone (`fillAgain`), so a link that goes during the ask,
+     many parts on Bluetooth, leaves the filled passages as they were. A teammate whose rows
+     and state came from two checkpoints, or whose checkpoint moved during the fill that
+     follows, refuses the copy (`CopyRefused` `moved`), and the session goes on; a teammate from
+     before then (no seq) whose state is at the copy's own checkpoint holds the same copy, so
+     the fill goes on from it with nothing dropped. Before, a copy the inviter began and
+     an older teammate finished filled passages with the older rows, or none, and said it was
+     whole; claims start above the copy, so the gap never closed until first contact. A
+     teammate whose own fill is unfinished answers a passage's rows `copy-no` `not-filled`,
+     which refuses the copy (`copyRefused`) and lets the session go on, where it was a drop
+     that ended the session. The
      organization part is `newcomerOrgState(state, languageId)`, a pure function in core
      that starts empty and copies an allowlist: the organization, `roles`, `license`,
      `library`, `recommendations`, this language, and live members at organization scope
@@ -3424,7 +3827,21 @@ it does today (decision 54).
      caller belongs to and, for someone with Invite, everyone with a pending join request,
      so unfiltered it would give a stranger the inviter's other team. A name the fold has
      not caught up with shows as "someone" until first contact. The chain's name is merged
-     in on teammates' phones.
+     in on teammates' phones. Since 2026-11-24 (review item 12) the sender lays its chain
+     names under the directory and keeps the authors of the signed batches its language
+     holds as well as the cut's members, so people let in offline show by name; at most
+     4 MB, 256 characters a name.
+   - **Names in the app's language** (2026-11-24, review item 13). From a sender that says
+     `copy-labels`, after the member names: the names the followed items of the language go by
+     in the newcomer's app language, as the sender's phone keeps them (section 5.12,
+     Documents a language uses), so a newcomer whose app is in French sees the names its
+     inviter sees. The server's first read replaces them.
+   - **Spoken help** (decision 81) stays out until the first sync (2026-11-24, review item 10,
+     Carl's answer). Help recordings come only from the Worker, on an unmetered network, and
+     neither the copy nor a teammate carries them: a phone that joined offline shows help mode's
+     words without the play button until it reaches the internet. Bundling them into the app,
+     or moving them as files checked against an index the Worker signs, was weighed and not
+     taken.
    - **Library documents this language uses,** checked by hash: a document's name is the
      SHA-256 of its canonical text (`library/docStore.ts`). `library_get_documents` is
      signed-in only, so without these a screen such as `map_home` has nothing to read.
@@ -3432,40 +3849,150 @@ it does today (decision 54).
        uses) says: what this language's own events name, which is its template and every
        template it has used, its flow and its book names; the current version of each library
        item chosen for it, by being recommended and not hidden, linked to a passage, or a help
-       on a check; and what those refer to, such as a template's numbering. What it could reach
-       does not count: the rest of the organization's library, and what other organizations
-       share. The sender and the newcomer work out the same list.
-     - **What may go.** Only formats on an allowlist in core: `template@1`, `template@2`,
-       `flow@1`, `material@1`, `versification@1` and `names@1`. An allowlist fails closed if a
-       new format appears. A `material@1` goes only if it says neither `source` nor `pattern`
-       and its item is this organization's own, not followed or copied, because FIA's key words
-       are a `material@1` (`scripts/fia-terms.ts`), and a copy keeps those fields
-       (`libraryMaterialDoc`).
-     - **What stays out** (Carl's answer 19). Publishers' imports make `study@1` and
-       `collection@1` too, and sources make `source@1`, `sourceBook@1` and `timing@1`, so all of
-       those wait until Carl confirms the terms. `study@2` stays out too: the guide editor makes
-       it for an organization's own guide and also for a publisher's copied to adapt, so its
-       format cannot say which, and a team's own guides wait for first contact with it.
-       `labels@1` is not on the allowlist either, because no language names a set: the app finds
-       them through `library_shared_items`, which needs the server, so a followed item shows the
-       name it was published with until first contact.
+       on a check; the guides the app offers it from the rest of the organization's library,
+       not archived and not hidden by the language (2026-11-24, Carl: everything the app
+       shows); and what those refer to, such as a template's numbering or a collection's
+       guides. Nothing else of the library counts. What other organizations share counts only
+       as the Bibles the team reads (2026-11-24, review item 9: Shared Bibles, section 5.12). The
+       sender and the newcomer work out the same list.
+     - **What may go** (2026-11-24, Carl confirmed the terms: a phone that joined offline
+       does what its inviter's does). Every format this build reads, on a table in core over
+       `LibraryDoc`'s formats (`STARTING_COPY_FORMATS`): templates, flows, materials (FIA's key
+       words among them), versifications, book names, study guides and collections (`study@1`,
+       `study@2`, `collection@1`), sources (`source@1`, `sourceBook@1`, `timing@1`) and
+       `labels@1`. A format added later does not compile until someone decides on it there,
+       and any other string is refused, so the copy still fails closed. A material the language
+       chose counts whether the organization owns it, copied it or follows it.
+     - **What stays out.** Whatever the language does not use, and any format this build does
+       not read. The files those documents name never go in the copy: a team's guide's pictures
+       and audio, its key words' audio and FIA's step audio, pictures and maps (on the
+       teammate's word) come in the first Wi-Fi session after, from any teammate that holds
+       them, and a library source's chapters for the passages it keeps (section 5.12, Library
+       files). Bible Brain audio never does.
      - **The check.** A sender answers `copy-no` to any hash off that list, so a chain holder
-       cannot read another language's template or a publisher's document this phone holds, and
-       the newcomer keeps a text only if it hashes to its name and the allowlist takes it.
-   - **No source audio or guide media.**
+       cannot read another language's template through it, and the newcomer keeps a text only
+       if it hashes to its name, is canonical, validates and is a format on the table.
+     - **Only what the sender holds, within bounds** (2026-11-24). A sender that says
+       `copy-library` answers `held`, and the newcomer asks only for those, not one round trip
+       per guide of a 1,525-guide collection. One copy keeps at most 5,000 documents and 128 MB.
+       Setting the person never waits on documents (2026-11-24, review item 3): the copy is
+       whole once its passages are filled, before the names and documents, which are the
+       longest part, one round trip each. The session says so then (`whole`, and
+       `report.copy`), so a drop or a stall during them leaves the copy whole and the person
+       set, with what came kept and `docs.cut`; the rest is asked of the next teammate, or at
+       first contact.
+     - **A document this build cannot read** (2026-11-24, review item 28). A text that hashes
+       to its name and is in canonical form, but in a format this build does not know or does
+       not take (one a newer build added, as `labels@1` was without a reducer change), is no
+       forgery: it is skipped, counted (`unreadable`), remembered under this build
+       (`library-unreadable`, at most 1,000) so no session asks for it again, forgotten when
+       the app updates, and the rest are still taken. Only a wrong hash, or a text not in
+       canonical form, is a forgery that ends the asking. Before, one such document listed first
+       stopped every later document from that teammate, every session.
+     - **Any teammate finishes it.** After the join, every member's phone tops up the
+       documents its language uses from any teammate, on any versions and over any link
+       (section 5.12, Documents a language uses), so what one sender lacked comes from another.
+   - **Guide media and a library source's audio** come in step 7 (above), never in the copy.
+   - **The organization's nearby features** (2026-11-24). The join grant carries them as the
+     inviter's phone last heard them (`join-grant` `features`), and the newcomer keeps
+     `nearby_open` (`nearbyOpenOrgs:<profile>`) until its first contact replaces it, so it
+     shares while LangQuest is open as its inviter does. An older inviter sends none, and an
+     older newcomer ignores the field.
+   - **What they will work on** (2026-11-25,
+     docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). Before the code,
+     beside the role, the inviter may pick a book the new person will work on ("They will work
+     on", `WorkSetChoice` on Let someone in, `letInBooks`). The grant carries its passages
+     (`join-grant` `kept`, at most `NEARBY_GRANT_KEPT_MAX`, 1,000, each once), and the newcomer's
+     phone keeps them offline in the grant's language (`keepGrant`'s `keepOffline`,
+     `keepOfflineUnopened`) before the steps after the copy open it, so the recordings the
+     inviter's phone holds of them come on the join's link rather than never: before, the team's
+     confirmed recordings were in no purpose of a newcomer's (5.6), and their Map called them not
+     on the phone. The passages around them are not added. This build offers a book; choosing
+     passages one by one is left for later. An older inviter sends none, and an older newcomer
+     ignores the field.
+   - **The revocation list** (2026-11-24, review item 11). The grant carries the Worker's list
+     as the inviter's phone holds it (`join-grant` `revoked`, exactly a `revoked` message's
+     text, `kid` and signature). The newcomer checks it against the Worker's keys for the
+     granted organization, checks the grant's chain against it, and keeps it in its own keep
+     (`nearbyRevoked:<org>`) before it asks for the copy, unless it holds a newer one. A list
+     that does not check is dropped and counted (`revokedDropped`), as a `revoked` message's
+     is, and the join goes on. So from the start the newcomer turns away a stolen phone still
+     signed in, which before took it for a teammate until it met an honest one. A list too long
+     to ride in one message with the chain goes as before, after `have`. An older inviter sends
+     none, and an older newcomer ignores the field.
+   - **The newest work** (2026-11-24, review item 2). The copy is the sender's last checkpoint,
+     up to 1,999 confirmed events old on a language kept on disk, and the session used to end
+     straight after it, so the newcomer started behind the phone beside it: without what that
+     phone had pulled since, its unsent work, the teammates' work it carries, and their files.
+     Where both Hellos say `join-exchange`, once the copy is whole the newcomer sends `have` and
+     the two run steps 4 to 8 on the same link (have, holdings, events, files and library files
+     when both say so, done), exactly as any session does. The newcomer runs them on its own
+     pieces (`exchange.open`): its language opened as the app opens it but idle, with no server,
+     sync or transfer worker, on the store the copy went into, so the session moves each file
+     itself; its door, its signer with the granted chain, and its own keep. It is closed when the
+     session ends, before the person is set, since setting the person starts the app over as
+     them and the app then opens the language itself. Setting the person waits on these steps,
+     on the progress screen the copy already shows; a drop, leaving or a stop during them still
+     sets the person, since the copy is whole, and the inviter's screen says done
+     (`join.exchange`). A phone that dies during them, or an app swiped away, is covered too:
+     the session says the copy is whole (`whole`) before the steps, the app marks the record
+     (`copyWhole`, still `filling`, so `Shell` does not remount), and the join screen's check
+     at the next start sets the person from that mark with no teammate (`wholeAtStart`). Once
+     the inviter has answered the names or a document, every state part is given, and it waits
+     for the newcomer's `have` a file's time (`fileStallMs`) rather than a message's, since the
+     newcomer keeps its documents and opens its language meanwhile and the link shows none of
+     it. A copy that is not whole, a newcomer whose pieces cannot open, a newcomer whose person
+     left, or a phone on an older build ends with the copy, as before, and the next session
+     brings the rest; the report says which (`join.exchangeSkip`: `older`, `no-pieces`,
+     `left`). A newcomer whose `granted` answers no keep of the person's (the app always
+     answers one) holds the grant's list for the session alone, notes no meeting and runs no
+     steps after the copy, rather than writing to `joinOnlyKeep`, which refuses. No QR link
+     knows a find tag, so its pair is never recorded in `nearbyPeers`.
+   - **Field diagnostics** (2026-11-24, review item 14). Only rooms wrote session records, and
+     the join runs outside a room on both phones, so a newcomer who came away short showed only
+     as a complaint. Both phones now record the join as a `nearby` `session` with `mode` `join`,
+     `granted` and `exchanged` and, when the steps after a whole copy did not run, why, as one count
+     of `exchangeOlder`, `exchangeNoPieces` and `exchangeLeft` (the inviter says `exchangeOlder`
+     only once the newcomer has ended a copy it gave whole), so the newcomer's own language
+     failing to open is told apart from an older app; and any session that moved a copy says what of it: the taker
+     `copyWhole`, `copyFilled` and the documents kept, missing and refused, the giver the parts
+     it sent and refused, and either why a teammate gave no more (`copyNo`). Counts and words,
+     never who (decision 235). The inviter's record goes with the rest of its queue; the
+     newcomer's waits in its queue until its person is set and it is online. A quiet room's
+     finished session that moved a copy writes its own record rather than adding to the room's
+     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`).
 
    `adoptStartingCopy` writes it in one commit with the cursor at 0, a marker,
    `startingCopy:<org>/<stream>` (section 5.1), and `nearbyClaimed` set to the copy's
-   `serverSeq`, so claims resume above what the copy already holds. The ordinary exchange
-   then brings everything newer as `nearby`, and audio follows section 5.6. Only a newcomer takes an
+   `serverSeq`, so claims resume above what the copy already holds. The steps after the copy,
+   and every ordinary exchange after them, then bring everything newer as `nearby`, and audio
+   follows section 5.6. Only a newcomer takes an
    organization state from a phone; everyone else still gets it only from the server. A
    link's row source throws `OfflineError` on a drop and never answers null, or `KeptFill`
    reads it as a gone cut and drops the language. A sender that gives no organization or
    language (`copyServed.stateRefused`: its own download still running, or nothing from the
    server yet) still lets the person in, and its screen says so (`copy-short`): they are in,
-   and any teammate with Share nearby open can finish the copy. Once the copy has committed, the progress
+   and any teammate with Share nearby open can finish the copy. A link that goes after the
+   newcomer asked for names or documents (on a build that names `join-exchange`, which sets
+   the person once the passages are filled) cut only those and what follows: the inviter's
+   report says the copy was whole (`join.copyWhole`), and its screen says they are in and can
+   start working, and any teammate gives the rest (`dropped-docs`), rather than that their copy
+   needs finishing (`dropped-after`, 2026-11-24, review item 3). Once the copy has committed, the progress
    screen says one line, to everyone: "This phone no longer needs the install file. You can
-   delete it, unless you will pass it on."
+   delete it, unless you will pass it on." and a second: until the phone reaches the internet,
+   install no other version of LangQuest on it, since the copy would be removed and a teammate
+   would have to give it again (2026-11-24, review item 26).
+
+   While the copy goes, Let someone in shows a bar beside the parts sent (Carl, 2026-11-25).
+   The inviter sees only the asks it answers, so it estimates in characters (`CopyTally` in
+   `packages/sync/src/nearbyCopy.ts`, `copyServed.progress`). It counts against what a newcomer
+   with nothing asks for: each passage whose rows follow the state, with its rows
+   (`kept.units`), and each document on the language's list that it holds. An item not yet
+   asked counts at the average length of those gone (500 characters a row and 40,000 a
+   document before any has). The bar never moves back and stops short of the end until the
+   copy is whole. Then, while the newest work and the guides' files follow on the same link
+   (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
+   message changes: the newcomer's screen still counts parts.
 5. **Working.** The app runs with a *local person*: an actor id and no server session, in
    `secureStorage` (`src/server/localPerson.ts`). Only one per install, because a local
    person cannot sign out and Sign In is unreachable for them.
@@ -3480,6 +4007,33 @@ it does today (decision 54).
      first contact makes their account, and the server's first download fills in what
      the copy did not. Found on two emulators: such a person sat online on that screen and
      never reached the server, since first contact runs only once the person is set.
+   - **A copy short or lost, after the person is set** (2026-11-24, review items 6 and 26).
+     A person never goes back a stage, so the join screen's Look, which finishes a copy only
+     while the person is `filling`, cannot help once they are set: by `goOnOnline` with the
+     signal gone before the first download, by a join the server refused, or with a copy an
+     update dropped. Share nearby and the quiet room (section 15.6) therefore pass a copy
+     target (`roomCopyTargetFor`) whenever the local person's organization or language needs
+     one (`SyncClient.copyNeed`: `missing`, `filling`, or `lost`), and every session with a
+     teammate on the same versions takes it, asking nobody once it is whole (`wanted`). A
+     stream with anything from the server counts as held, since it refuses a copy. Share
+     nearby says the copy is short, or that an update removed it, and the quiet room serves
+     copies on Android as Share nearby does, only to a phone that asks.
+   - **Updates while a copy is held** (2026-11-24, review item 26). A build on another
+     reducer cannot read the copy's checkpoint, so at its next start it was dropped, with the
+     copy's marker, and offline the organization was empty and the language held only events
+     above the copy. A checkpoint dropped that way that was a starting copy leaves a mark
+     (`copyLost:<org>/<stream>`, cleared by a copy taken again or the first download), which is
+     how Share nearby tells `lost` from `missing`. The app's own looks for an update, on coming
+     back to the front and at the first launch, do not run while the phone holds a starting copy
+     the server has not replaced (`startingCopyHere`, `startingCopyHeldIn`), nor does its own look
+     at each start (`useUpdateAtStart`), which runs only once a build stops expo-updates looking
+     by itself (`updatesLookByThemselves`). That is app.json's `checkAutomatically: NEVER`, a
+     native setting that changes the fingerprint, so it lands with the next store build, not in
+     a change that must reach phones by update; until then expo-updates' own look at each start
+     (`ON_LOAD`) can still fetch an update while a copy is held. An install file is a person's
+     choice, so it is warned of, not held: Share nearby's line that the two apps are too far
+     apart says, on a phone holding a copy, to install no other version until it reaches the
+     internet, and so does the progress screen once the copy is whole.
    - **Membership.** An overlay of the chain's membership (`withChainMembership`) on
      `org.state` at `Workspace` means nothing below it changes, and `privilegesFor` gives
      real answers. It gives the link's signed privileges, not the fold's role of that id,
@@ -3501,6 +4055,12 @@ it does today (decision 54).
      chain only), so does the inviter's tap, and the app keeps it under
      `chain-names:<actorId>`, laid under the directory, which a read from the server
      replaces whole, so the server's name wins once it has one (`chainNamesModel.ts`).
+     Since 2026-11-24 (review item 12) a session also reports the names the checked chains
+     of the batches and holdings entries it took give (`report.names`, at most 64, each as a
+     join gives a name), so a phone that never met them shows their work by name too; and a
+     starting copy's names take the sender's chain names under its directory, for its
+     members and for the authors of the batches its language holds (`nearbyAuthors`), and the
+     newcomer keeps those its copy's organization does not list as chain names too.
      Teammates see them by name only until first contact,
      and cannot ask them for work yet. Account changes wait in the account outbox
      (`durableOutbox.ts`), which already gives a retryable error with no session.
@@ -3516,6 +4076,11 @@ it does today (decision 54).
    `accountFromChain`, so one implementation can be tested here with fakes.
    `supabase/functions/join` stays untouched for current builds, and Edge Functions cannot
    import core.
+   - **What field diagnostics say (2026-11-25).** A newcomer's phone came online and nothing
+     said when first contact went through, since only its failures were noted. An `auth`
+     record, op `first_contact`, says `ok` with action `session` when the join route's
+     session is saved and `certificate` when the certificate route answers, or how it was
+     refused (`joinRefusalRecord`), with the call's ms and the turn since the app started.
    - **The account.** `accountFromChain` takes a two-link chain only, and `checkChain` has
      already recomputed the id from the key, so it cannot name an existing member, an
      imported v2 person who has not signed in yet, or anyone else (section 5.12, Chains).
@@ -3528,10 +4093,15 @@ it does today (decision 54).
         between the two calls recovers on retry. Anything else is refused.
      2. A deleted id is refused, from `deleted_profile_ids`, a small table `_delete_account`
         writes, because `accountdeleted:` events are written only for live memberships.
-     3. `pass_refusal(pass, role)` is asked before any Auth call, unless this person has
-        already redeemed this pass. It is read-only and shares its checks with
+     3. `pass_refusal(pass, role, madeAt)` is asked before any Auth call, unless this person
+        has already redeemed this pass. It is read-only and shares its checks with
         `redeem_pass_for`, so a dead pass makes no account at all, and `createUser` is not
-        an unlimited factory.
+        an unlimited factory. `madeAt` is the invite link's, after `checkChain` checked its
+        signature, and is left out for a link with none: the pass then stops a first use
+        made past its `expiresAt`, or, with `madeAt`, a link made past it or more than 90
+        days ago (2026-11-24, `20261124232000_nearby_newcomer_life.sql`). A pass's own
+        invites row keeps the pass's expiry and no longer refuses by it, since
+        `pass_refusal` has just decided under the same `now()`.
      4. `createUser` with the phone's own id and `app_metadata: { managed: true, chain_key }`,
         which is atomic with the account and only the service role can write. Today's retry on
         "already" errors is wrong with a fixed id, so it does not copy that.
@@ -3738,7 +4308,11 @@ The carried APK holds the team's JavaScript, so no update has to travel (Carl's 
   Share nearby's A new person lists three numbered steps, each with its moment (2026-11-19):
   1. Download the install file, before you go offline; 2. Give the app, when you are with the
   new person; 3. Let someone in, once their app is installed, on the same terms (a pass held,
-  joining on, Android). Let someone in opens the screen from a line at its top saying the new
+  joining on, Android). Offline with the file in hand, the first is no step, since nothing on
+  its screen can be done then: a line in its place says "Install file for a new person: Ready to
+  give to a new person.", as Ready for offline does, with no number and no press, and the other
+  two are numbered 1 and 2 (`installFileRow`, Carl, 2026-11-24). Online, or with no file in hand,
+  it stays the first step: offline that screen can still choose a file got another way. Let someone in opens the screen from a line at its top saying the new
   phone needs LangQuest installed first, only while no copy is kept, since downloading needs
   the internet the field lacks; and Sync and offline's Ready for offline list opens it from its
   install file item (below). Let someone in keeps only the field: the role, Show the code, the
@@ -3812,12 +4386,21 @@ The carried APK holds the team's JavaScript, so no update has to travel (Carl's 
       which ships with the filter, still downloads the `.apk` with the old steps, since Open
       would find nothing to hand it to.
   - *How old, and the newest* (Carl's choices, 2026-11-20). The ready line names the day the kept
-    copy was built (`builtMs`), and while online the ready state offers Download the newest file,
-    which the Worker answers with the newest file for these versions, and which replaces the copy
-    once opened or chosen. A kept copy from an older native build than this phone runs, by its
+    copy was built (`builtMs`). A kept copy from an older native build than this phone runs, by its
     name's fingerprint, counts as behind at once (`keptFromOlderBuild`), so the screens say a newer
     file is ready, until a copy is kept under this build (`carriedApkKeptUnder`). The two-day rule
     for JavaScript stays (docs/decisions/2026-11-19-carried-build-refreshed-daily.md, amended).
+  - *Nothing to download with the file in hand* (Carl, 2026-11-24). From 2026-11-20 the ready
+    state offered Download the newest file while online, whatever the phone held, so right after
+    the browser's Open handed the newest file over the screen still offered it, which read as
+    LangQuest not having it. Now what the screen offers is one rule (`apkOffer`): with no file in
+    hand, the step's own buttons (`apkStep`); with one, Download in the browser as the main button
+    while a newer file is known and online (`behind`), Choose the downloaded file with Download it
+    again under it when the file handed over or chosen on this visit did not check or could not
+    be kept (`checkFailed`), and otherwise nothing. While a handed file is being kept, the card
+    says so; once kept, the green line names the new copy's day. Coming back to the front, as
+    from the browser, the screen reads the phone's copy again (`reread`), and a read that ends
+    after a copy was kept never puts back the one it replaced (`readKeptFile`).
   - *Too old.* The press keeps the name in one phone-wide meta row, `carriedApkOpened`,
     which holds no person, organization or time. While the name this phone needs differs
     from it, the screen says the install file is for an older version and to download the new
@@ -3860,6 +4443,17 @@ The carried APK holds the team's JavaScript, so no update has to travel (Carl's 
     newer file is ready. Since 2026-11-19 it is amber, on Sync's folded line too ("Install file
     for a new person: a newer one is ready"): the older copy still lets a new phone join, but
     the newer app may hold fixes the newcomer needs offline (Carl).
+  - *Told the day a newer file lands* (Carl's choice, 2026-11-25). The two-day rule said nothing
+    of a file refreshed the same day: a carrier who kept the morning's file never heard of one
+    made at noon, by hand, with the fix they were to test. The publish now records when each
+    file's JavaScript was built (R2 metadata `built-ms`, the same `commitTime` native reads in
+    the kept copy), and the Worker gives it on `GET` and `HEAD /apk/<name>` as
+    `x-carried-built-ms`. A phone keeping a copy asks with `HEAD` while online, at most once in
+    ten minutes for its screens together (`builtOnServer`), and a file built after its copy is a
+    newer one ready (`keptOutdated`). The same file is never newer, so a download never brings
+    it back. With no answer (offline, a file published before the time was recorded, a copy
+    whose time native could not read) the two-day rule decides as before, and a copy from an
+    older native build still counts at once (`keptFromOlderBuild`).
   - *A phone whose build has no file.* Files are made only at merges into main, for main's
     fingerprint, so a phone on another build (a store build from before publishing worked, or
     a release branch's) asks for a name the bucket lacks. The Worker sends it, by a 302 that
@@ -4108,7 +4702,721 @@ amends 246, which says the newcomer's file travels by Quick Share, SD card or US
 **Rough size.** About 400 to 600 lines of Kotlin and TypeScript, with tests. Nobody has
 measured that.
 
-## 15. Sources
+## 15. Sharing while the app is open
+
+Drafted on 2026-11-23 for Carl Sauder: improvements to the experimental feature, so a team
+shares without anyone remembering to open Share nearby. Its phases are 7 to 10 (15.10). Phases 7,
+8 and 10 are built (2026-11-23), and 15.10 has phase 8's numbers. Carl chose to build phase 10
+after them, since it can be turned off wherever battery life, security or anything else argues
+against it; 15.14 has his answer and the defaults taken, and 15.13 is recorded as
+`docs/decisions/2026-11-23-share-while-langquest-is-open.md`. Where what was built differs from
+the draft, 15.6 says so under "As built". Nothing in it was run on a phone.
+
+### 15.1 The goal
+
+Today a team shares work without internet only when two people both open Share nearby and keep
+it open until it says "Up to date" (decision 232, section 2). People
+forget, so review and the protection against a lost phone wait on someone remembering.
+
+Carl asked (2026-11-23) whether sharing could just happen when phones have no internet, so
+nobody has to pay attention to it, and named three costs to weigh: battery, security, and how a
+person sees how up to date they are with teammates who may or may not have been nearby lately.
+
+This section proposes three things, in this order:
+
+1. **Shows each teammate on Sync and offline**, with how recent the newest work held from them
+   is, so a person can see where they stand without opening Share nearby (section 15.4).
+2. **Reminds a person** when their recordings are on no teammate's phone, using no radio
+   (section 15.5).
+3. **Shares quietly while LangQuest is open**, in front, on a phone with no internet, for
+   organizations staff turn it on for (section 15.6). Never in the background, and never on a
+   phone that wears a disguise.
+
+Items 1 and 2 change no decision and can be built at any time. Item 3 partly supersedes
+decision 232 and widens the security bound in section 5.5, so it waits for
+Carl's yes, a fleet scenario that shows it helps, battery numbers from the real-phone test, and
+a security review (section 15.10).
+
+### 15.2 What does not change
+
+- **The protocol.** Find, the echo, Hello, the door, batches, manifests, claims, holdings,
+  chains, generations and the revocation list are as section 5.12 says. Two
+  phones in this mode speak to each other, and to a phone with Share nearby open, exactly as two
+  phones on the screen do. No new event, no reducer change, no `REDUCER_VERSION` bump.
+- **What a nearby phone may do** (decision 211). It is not a `Transport`; only the server
+  confirms.
+- **Share nearby itself.** Its screen, its permissions, Hold teammates' recordings, A new
+  person, Give the app and Let someone in stay as they are.
+- **What is kept** (decision 230). No meeting time, place or person is kept, here or in
+  diagnostics, but one exception taken on 2026-11-24 (15.8): on a phone that may run the mode,
+  the day it last met each teammate on Share nearby, for 14 days at most. Section 15.9 asks
+  whether another is worth it.
+- **The disguise** (decision 171, answer 15). A phone that wears
+  a cover still shares only after a press, for ten minutes at most.
+
+### 15.3 Why not in the background
+
+Sharing with the app closed was turned down in section 10. Looked
+at again, it is mostly not possible, and where it is possible it costs more than it gives.
+
+- **iPhones cannot do it with this design.** In the background iOS scans only for a fixed
+  service UUID and moves an app's advert into an overflow area only other iPhones scanning for
+  that UUID can read. Find's advert has nothing fixed in it on purpose (5.12, Find; decision
+  171), so a backgrounded iPhone could neither find teammates nor be found. Joining an
+  Android's Wi-Fi Direct group or hotspot also takes a system prompt each time (decision 256),
+  which cannot happen in the background.
+- **Android would have to announce itself.** An unfiltered scan stops when the screen goes off
+  (5.8). Keeping radios on in the background needs a foreground service, which on Android 14
+  and later needs a declared type (`connectedDevice`) and a Play Console declaration, and always
+  shows a notification that names the application. On a disguised phone that notification gives
+  the disguise away.
+- **The phones the link was chosen for kill background work.** Xiaomi, OPPO, vivo and Huawei
+  stop background services unless each person finds and changes a battery setting, and these are
+  the phones without Play services that decision 224 built the link for.
+- **Battery and exposure have no natural end.** In the background nothing bounds how long the
+  radios run, and a phone in a pocket would broadcast through a market.
+
+While the app is open and in front, all four go away: an iPhone scans without a filter as it does
+on Share nearby, Android needs no service or notification, nothing is killed, and the screen
+going off ends it.
+
+### 15.4 Teammates on Sync and offline
+
+Ready to carry already works out, for each teammate, whether the newest work this phone holds
+from them is from today, since this phone was last online, or older, and when they made it
+(`readyToCarryOf`, `apps/mobile/src/nearby/readyToCarryModel.ts`). It reads facts from the
+language's store (`carryFactsOf`, `nearbyCarry.native.ts`), and only `inRange` comes from a
+running room. Today only Share nearby shows it.
+
+- **A Teammates fold on Sync and offline** (`apps/mobile/src/screens/sync.tsx`), shown where the
+  organization has `nearby` on and this phone holds a certificate. Its line says the least recent
+  teammate ("Furthest behind: Sam, nothing new since you were last online", or "This phone has
+  today's work from every teammate"), and it opens to one row each: name, and the words Share nearby uses for
+  what this phone holds of their work, up to when. Its help says it is not when the two last
+  shared: a teammate who has not worked today shows an older time. It is computed with an empty
+  `inRange`.
+- **It lists teammates as Ready to carry does,** from the vector, holdings and the language's
+  members, never from who met whom (decision 230), and counts work a third phone relayed.
+- **It is read when the screen opens and after each exchange,** never ticking in `ctx`.
+- **Offline, where this phone may share while LangQuest is open,** each row also says until when
+  it shares with that teammate (2026-11-24, 15.8).
+- **Words:** the existing `CarrySeen` keys, so all 16 catalogs and help mode reuse them; one new
+  title and one new help line.
+- **This amends** `docs/decisions/2026-11-18-sync-and-offline-one-screen.md` (a fold it does not
+  list).
+
+### 15.5 A reminder that uses no radio
+
+Sync and offline's row on Me says first what needs noticing. It gains one case, after refused
+and before waiting to send: offline, and some of this person's recordings waiting to upload are
+named by no teammate's holdings. The line says "N recordings are only on this phone" and opens
+Sync and offline, where a button opens Share nearby.
+
+- **Holdings are what this phone was last told** (section 5.11), so the line
+  says "as far as this phone knows" in help, and is wrong only towards reminding.
+- **Shown only where Share nearby is offered** (`nearbyRowShown`), and never as a notification.
+- It counts recordings, not events: a phone cannot know what events a teammate holds of its own
+  without a meeting record (decision 230).
+
+### 15.6 Sharing while the app is open
+
+**When it runs.** One pure gate in `nearbyModel`, beside `radiosMayRun`
+(`apps/mobile/src/nearby/nearbyModel.ts:385`):
+
+`openMayRun({ feature, switchOn, granted, offered, worn, active, offline, busy, screenOpen })`
+
+| Input | True when |
+| --- | --- |
+| `feature` | The organization has `nearby` on, as last heard, or the phone holds its certificate (15.15; before 2026-11-29, `nearby_open`, The flag, below). |
+| `switchOn` | The Share nearby switch is on (15.15; before 2026-11-29, "Share while LangQuest is open", on until turned off). |
+| `granted` | Every permission Share nearby needs was already granted. The mode never asks. |
+| `offered` | `nearbyOffered`: a certificate for the organization and a discovery key for the language. |
+| `worn` | The phone wears a cover (`useAppCovered`). The mode never runs then. |
+| `active` | `AppState` is `active`, so LangQuest is in front with the screen on. |
+| `offline` | `isOffline(ctx.language.online)` (`apps/mobile/src/sync/uploadsModel.ts:167`). Unknown is not offline. Since 2026-11-29 a room already running reads as offline for a minute after the phone comes online, and while in a session (`offlineForSharing`, 15.15). |
+| `busy` | Recording (`isRecording`, `recording/recorderState.ts:76`) or playing (`subscribeNowPlaying`, `audio/nowPlaying.ts`). The mode pauses, as transfers already defer while recording. |
+| `screenOpen` | Share nearby or Let someone in is open. They own the radios then, and the mode steps aside. |
+
+It runs when `feature && switchOn && granted && offered && !worn && active && offline && !busy &&
+!screenOpen`, for the open language only (decision 37), and asks again after every await, as
+Share nearby's starts do.
+
+**One owner for the radios.** The native module is one radio. The room moves out of
+`useNearby.native.ts` into one owner per open language, mounted where `ctx.language` lives, with
+two modes: `screen` (today's Share nearby) and `open` (this). Share nearby opening switches it to
+`screen`, which starts a fresh run as today; closing it switches back. Progress stays in the
+owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
+
+**What the `open` mode does differently from the screen:**
+
+| | Share nearby (`screen`) | While open (`open`) |
+| --- | --- | --- |
+| Starts | On opening (on a disguised phone, on a press) | By itself, when the gate opens |
+| Asks for permissions | Yes, after a line saying why | Never |
+| Keeps the screen awake | From Find on | Never: the screen going off ends it |
+| Taps ("A teammate may be nearby") | Yes | Never. Two iPhones, which only meet by a tap, wait for Share nearby |
+| Hotspot | Hosts, and joins after a system dialog | Neither: Wi-Fi Direct only, or events over Bluetooth |
+| An iPhone joins Wi-Fi | After a system prompt | Never: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`) |
+| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes) | Keeps advertising; scans in short bursts; no idle stop |
+| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct; otherwise events only |
+| A starting copy (2026-11-24, review items 6 and 26) | Given on Android, to a teammate whose read gate passes; taken whenever this person's copy is missing, short or lost | The same: an Android gives one only to a phone that asks, and a person let in offline takes one whenever theirs is missing, short or lost |
+| Shows | Progress, teammates, What was shared | Nothing while it runs; section 15.4's fold after |
+
+- **No hotspot.** A local-only hotspot's server listens on every network the phone is on
+  (decision 224, amended 2026-11-07), and joining one shows a dialog in the middle of someone's
+  work. Between two Androids where Wi-Fi Direct will not come up, events go over Bluetooth and
+  audio waits for Share nearby.
+- **Between an iPhone and an Android**, an Android echoes the iPhone's salt, so they meet
+  without a tap (decision 256), and events go over Bluetooth. Audio waits.
+- **No idle stop, but a quieter wait.** At "Up to date" the room keeps advertising, since that is
+  how a teammate who arrives finds it, and scans in bursts (a starting guess of 6 seconds a
+  minute, an argument from JavaScript like every other tunable). The idle limit exists on the
+  screen so a pocketed phone with its screen kept on stops broadcasting; here the screen is never
+  kept on, so the screen going off is the limit.
+- **A session cut short resumes.** If the screen goes off during a transfer, the room stops as
+  it does on `blur`, and the next run resumes from the vector. Needed files and files open for
+  review go first, so what matters most moves in the shortest meetings.
+
+**The switch.** "Share while LangQuest is open", a 48 pt switch row on Share nearby's With
+teammates, beside Hold teammates' recordings, with a line: "When you have no internet, your phone
+shares with teammates nearby while LangQuest is open." On by default where the organization has
+`nearby_open` (Carl to confirm, section 15.14). On a disguised phone the row is not shown and the
+mode does not run, whatever the switch says. A person who never opened Share nearby has granted
+nothing, so the mode does nothing until they open it once; the reminder in 15.5 brings them there.
+
+**What shows while it runs.** Nothing that ticks, no notification and no name on screen, since
+a name popping up in front of others is its own exposure. Sync and offline's status sentence says
+"Sharing with teammates nearby while LangQuest is open" while the gate is open, and the Teammates
+fold (15.4) and What was shared on Share nearby show what moved.
+
+Where the mode is on for the person (the organization's `nearby_open`, the switch, no cover), the
+Share nearby row's line on Sync and offline says so even while the room does not run (Carl,
+2026-11-25: a person let in offline saw only the row's jobs and could not tell it was on).
+`nearbyRowWords` picks one of three: sharing now while the room runs; "On, but this phone needs
+something allowed or turned on. Open Share nearby to see what." where a permission is missing
+(online too, since it is granted once, before the person is where there is no internet) or,
+offline, a radio is off; else "On: shares with teammates nearby while LangQuest is open without
+internet". `useWhileOpenRow` reads the permissions and radios without a prompt, again on coming
+back to Sync or to the front; what is not read yet counts as on.
+
+**Why it waited (2026-11-25).** A phone let in offline shared nothing for about 21 minutes after
+its join, and no record said why: the gate wrote nothing, nor did a rest after the room's pieces
+were missing. Now a wait of a minute or more, with the mode wanted, the app in front, no screen
+owning the radios and no room running, writes one `nearby` `wait` record as it ends
+(`openWaitModel`, docs/diagnostics.md): how long, how long each gate input held it, how long the
+gate stood open with no room yet, the rests that began by cause, and `no-key` or
+`no-certificate` when the pieces were missing. A locked screen, the app lock (time behind it would say the person uses
+it), Share nearby, online and a cover are no wait, and a wait a cover ended records nothing. `npm run diag` shows their totals, and a
+signal says what held them.
+
+**The flag.** A third feature, `nearby_open`, granted per organization by staff as `nearby_join`
+is (decision 220), and only with `nearby` on. It needs the check in
+`supabase/migrations/20261112010000_nearby_identity.sql` widened by a new migration, and
+`npm run org-feature` to know the name. `get_user_state`'s `orgFeatures` carries it to the phone
+with no new call. Turning it off reaches a phone the next time it is online, and only stops the
+mode; Share nearby stays.
+
+**Diagnostics** (decision 235). The room's record gains `mode: 'screen' | 'open'` and, for
+`open`, the minutes the gate was open and the minutes spent scanning, with no teammate named.
+That is what tells us in the field what the mode costs and whether it meets anyone.
+
+**As built** (phase 10, 2026-11-23). Where the code differs from the draft above:
+
+- **The gate** (`openMayRun`, `apps/mobile/src/nearby/nearbyModel.ts`) also reads `radiosOn`
+  (Bluetooth, Wi-Fi and where it counts Location on, since the mode never asks for them either),
+  `locked` (the app lock shows), `resting` (below) and `ready` (the folds loaded). `offered` is `useNearbyOffered` with no reason
+  not to, so a read-only session never runs it.
+- **The flag is kept on the phone.** `get_user_state` is heard only online and the mode runs only
+  offline, so `refreshNearbyIdentity` keeps the organizations with both `nearby` and `nearby_open`
+  as `nearbyOpenOrgs:<profile>` each time the server says, and the mode reads that. A damaged value
+  reads as none.
+- **One owner, without moving Share nearby's room.** `nearbyOwner` (`apps/mobile/src/nearby/nearbyOwner.ts`)
+  is the owner: a screen that runs the radios claims them while focused (`useRadioClaim`: Share
+  nearby, Let someone in, Give the app, joining offline), a claim stops the quiet room at once, and
+  every room's start and stop runs in its turn, one at a time. Share nearby's room stays in
+  `useNearby.native.ts`; the quiet room is `useNearbyWhileOpen.native.ts`, mounted once beside the
+  screens (`apps/mobile/src/shell/NearbyWhileOpen.native.tsx`) and reading the radios only where
+  the cheap facts (the kept flag, the switch, no cover, offline) say it may be wanted.
+- **The room** (`packages/sync/src/nearbyRoom.ts`) takes `taps: false`, which passes a phone that
+  never echoed over for the run instead of offering a tap, `levelScan`, the bursts
+  (`NEARBY_OPEN_SCAN`, six seconds of every sixty from the moment it is level), `levelPause`,
+  the radios off a minute of every four at "Up to date" (`NEARBY_OPEN_PAUSE`, 2026-11-24, 15.8),
+  and `mode`. Its idle limit is infinite, it has no run limit, and its wait limit stays 30
+  minutes.
+- **Rest.** After this phone turned away a phone whose chain did not check, a stop of the room's
+  own (the wait limit, no key), or a radio error, the mode rests `NEARBY_OPEN_REST_MS` (a minute
+  since 2026-11-24; ten at first), per language, before it starts again (15.8).
+- **The security review's bounds** (15.8): the app lock closes both gates, Hello in the quiet mode
+  takes only a certificate signed within 14 days, or a teammate this phone met on Share nearby
+  within that long (2026-11-24), the other radio screens wait for the owner's turn before their
+  first radio call, and the server refuses `nearby_open` without `nearby`.
+- **What shows while it runs** is the Share nearby row's line on Sync and offline ("Sharing with
+  teammates nearby while LangQuest is open"), not the status card's sentence, so the shared Sync
+  screen carries none of it on the web. What was shared on Share nearby lists only that screen's
+  own sessions; the Teammates fold shows what the quiet room moved.
+- **The switch's help** adds that it stops when the screen goes off and that recordings may wait
+  for Share nearby. It is kept per phone (`nearbyOpen`), as Hold teammates' recordings is.
+- **Diagnostics**: `mode` (`screen` or `open`) on every room record from these builds, and for
+  `open` `openMin` and `scanMin`, each to a day; the ten-minute cap on `ms` stays.
+- **The fleet** has an `open` option (`packages/sync/src/testing/fleet/nearby.ts`), which
+  `villageDay`'s while-open runs use and `fiveInRoom --open=1` turns on.
+
+### 15.7 Battery
+
+Nothing here is measured. Section 11 already asks what an hour under
+Find costs on a 2 GB phone, and its real-phone test has no results yet.
+
+- **Waiting costs least.** Phones with equal summaries never connect (5.11), so when the team is
+  up to date the cost is Bluetooth advertising and scan bursts.
+- **Moving audio costs most.** Wi-Fi Direct coming up and every phone taking every teammate's
+  recordings (decision 227) is the heavy part. It is work the team wants done, but the mode makes
+  it happen more often in shorter meetings.
+- **The screen is not kept on.** Today's Share nearby probably spends more on keeping the screen
+  awake than on the radios. The mode adds radios to a screen that is already on.
+
+What the real-phone test must add, on a 2 GB Android and an older iPhone, LangQuest open and
+offline for an hour each:
+
+| Case | Measure |
+| --- | --- |
+| Mode off | The baseline drain |
+| Mode on, nobody in range | Drain from advertising and scan bursts |
+| Mode on, one teammate already up to date | Drain with summaries compared and no connection |
+| Mode on, a teammate with an hour of new recordings | Drain and time to move it, by band |
+
+**A bar to accept** (a starting guess for Carl): with nobody to swap, the mode costs no more than
+2 percentage points of battery an hour over the baseline. If it costs more, the scan burst
+shortens before the mode ships.
+
+**Measured in the field (2026-11-30).** Every room's record now says the battery as the run
+started and stopped, and on battery at both, the percent it used and the seconds it ran
+(`withBatteryOf`, read with `expo-battery`; docs/decisions/2026-11-30-share-nearby-records-the-battery.md).
+`npm run diag`, its signals and the ops dashboard sum them to percent an hour, for runs while
+LangQuest is open and on Share nearby apart, which is the number the bar above is checked against.
+It is the phone's whole drain over the run, the screen and other apps included, so it is read
+over many runs and phones, not one.
+
+### 15.8 Security
+
+What gets weaker, and what holds it:
+
+1. **More time on the air.** The bound section 5.5 relies on, "the radios run
+   only while the screen is open, for a limited time", becomes: only while LangQuest is in front,
+   the screen on, the phone offline and the language open. The advert is unchanged, so what a
+   scanner learns per minute is unchanged, but it gets more minutes: more chances to log a phone
+   whose maker does not randomize its Wi-Fi address, to see `DIRECT-` group names, and to link
+   adverts by timing in a small room.
+2. **Consent moves from the moment to a setting.** Today a teammate's work reaches a phone only
+   when both people chose to open the screen. With the mode on both, it reaches any certified
+   teammate's phone nearby, including a lost or taken phone that is still signed in, until the
+   revocation list reaches this phone (section 5.5). The mode makes that
+   passive: whoever holds the taken phone only needs LangQuest open near a teammate.
+3. **People who are most exposed stay out.** A disguised phone never runs the mode (section 15.2),
+   and staff not granting `nearby_open` keeps a whole organization out.
+4. **Less on the air than the screen in one way.** The mode never hosts or joins a hotspot, so
+   the hotspot's server, which listens on every network, never runs in it.
+
+**For the security review** before phase 10 merges: whether point 2 needs a narrower rule (for
+example, the mode moves work only with teammates this phone has already finished an exchange
+with on Share nearby since it was last online, from `nearbyPeers`, which keeps no time), and
+whether a phone in the mode should stop for some minutes after a Hello that the door refused.
+
+**The security review (2026-11-23).** An independent review of pull request 675, against 5.5,
+5.12 and this section, found no high-severity vulnerability, one medium one, and three to check.
+Carl asked for every change it recommended, made in the same pull request:
+
+- **The app lock** (decision 253) keeps every screen running behind its face, and nothing in the
+  gate read it, so a lost phone left on the lock offline near teammates shared quietly, and Share
+  nearby, left open, started again behind it. Both gates now read it (`locked` in `openMayRun`,
+  and the lock as a cover in `radiosMayRun`).
+- **Point 2's narrower rule, in another form.** In the quiet mode Hello takes only a teammate
+  whose certificate was signed within 14 days (`NEARBY_OPEN_FRESH_MS`), worked out from its
+  `expiresAt` and the certificate's one-year life (`certificateSignedAt`, `NEARBY_CERTIFICATE_MS`
+  in core) by the clock Hello reads, which setting the date back cannot move. Certificates renew
+  daily online, so a lost or taken phone still signed in collects nothing quietly once 14 days
+  have passed since it last reached the server, though the revocation list has not reached anyone.
+  The rule keeps decision 230 (it is the certificate's own time, not a meeting's), and unlike the
+  draft's rule it does not send the first meeting of every trip back to Share nearby. A team
+  offline for longer shares on Share nearby, which has no such rule, since both people chose to
+  open it, and each Share nearby resets the window for the pair that met (below).
+- **The rest** after a refused Hello, a stop of the room's own or a radio error is kept per
+  language, so a remount (a moment online, a language switch) does not end it. (Shortened, and no
+  longer after every refusal, on 2026-11-24: below.) A teammate's `bye`
+  can make another phone rest, which only denies the quiet mode; Share nearby is untouched.
+- **Each run stops at 30 minutes** (`NEARBY_OPEN_RUN_MS`, replaced on 2026-11-24 by a pause at
+  "Up to date": below) and rests, so a phone whose screen
+  never sleeps does not broadcast without end.
+- **The other radio screens** (Let someone in, Give the app, joining offline) wait for the
+  owner's turn (`nearbyOwner.settled`) before their first radio call, so a quiet room still
+  stopping never cuts it. No security effect was found; it is reliability.
+- **The server** refuses to grant `nearby_open` while `nearby` is off (`needs_nearby`).
+- **Diagnostics.** A record that says `mode: open` shows the phone wears no cover, which decision
+  235 kept out; Carl accepted it there, as the only way to see the mode's cost. A quiet room
+  stopped because a cover went on writes no record (`recordUnless`, `wornNow`), which would have
+  dated the disguise.
+
+What the review checked and found holding: every other input to the gate closes it, with no gap
+on the first frame for a cover; no path leaves two rooms on the radio or the radios on after the
+gate closes; the quiet mode adds nothing to the protocol (a replayed advert is passed over with no
+tap, a stranger gets silence, no starting copy is served, and Hello reads the revocation list
+fresh); nothing prompts, notifies or keeps the screen awake; a damaged stored list turns the mode
+off; and the migrations only add (the allowlist's new fields, the feature's name), keeping their
+grants.
+
+**A Share nearby resets the window (2026-11-24).** Carl found 14 days too short: a team may be
+out of reach for longer, with one person traveling now and then to carry the whole team's work
+online. That person's certificate renews; the others' do not, and the check runs on the phone
+that receives the Hello, so the trip helps nobody else. Nor can a phone reset its own date, since a
+teammate's phone cannot take its word for it. So the meeting is recorded by the phone that will
+check it:
+
+- **Noting.** On a phone that may run the mode (`notesMetOf`: the organization's `nearby_open`,
+  the switch, no cover), Share nearby's Hello notes the day it met each teammate, after their
+  proof and read gate pass: `nearbyMet:<org>`, one line a teammate with the install key,
+  `profileId` and the day by Hello's clock, nothing else (`noteMet`, `notesMetForMs`). A quiet
+  meeting never notes one, so a taken phone cannot keep itself in. Let someone in's join notes
+  one on both phones once the grant has gone or checked (2026-11-24, section 14.1, 3, A
+  meeting), on the same terms, the newcomer's by the grant's `features`.
+- **Checking.** Hello in the quiet mode takes a teammate whose certificate is older than the
+  window if this phone met that key and person on Share nearby on a day that began within it
+  (`recent`); a day counts from its start, so never longer. The revocation list still refuses
+  first.
+- **Greeting.** A gathering that is already up to date would otherwise open no session and reset
+  nothing. So on such a phone Share nearby greets, once a run, a teammate not met on a day within
+  half the window (seven days), or whose key it does not know yet, even with nothing to swap and
+  even when the two finished unchanged, but never one the door refused or the list names
+  (`greetDue`, `greet` in `choosePartner`). The whole team meeting on Share nearby once a
+  fortnight keeps every pair in the mode.
+- **Forgetting.** Days older than the window go as the row is read or written, all of them at any
+  sign-out, at "Remove me from this phone", and the moment a cover is on (`useNoMetUnderCover`).
+- **Saying until when.** Nothing else would tell a team the mode is about to stop taking someone,
+  since a teammate turned away for it is only passed over. So offline, where this phone may run the mode, each
+  row of Sync and offline's Teammates fold says until when it shares with that teammate, as far as
+  it knows ("Shares while LangQuest is open until Dec 5"); from three days before, in amber, "Open
+  Share nearby together before Dec 5 to keep sharing while LangQuest is open"; after, "Not sharing
+  while LangQuest is open. Open Share nearby together." (`quietUntilOf`, `quietLineOf`,
+  `apps/mobile/src/nearby/quietUntilModel.ts`; `quietFactsOf`; `useQuietUntil`). One Hello notes
+  the same day on both phones, so a pair lasts until the later of the day met plus the window and
+  the older certificate plus the window; a teammate's certificate is the one their newest holdings
+  entry carries, so the date is never later than the one Hello holds to, and a teammate this phone
+  knows nothing of gets no line. The switch's help says to meet on Share nearby at least every two
+  weeks when out of reach for longer. It shows on screen roughly when the person last met each
+  teammate, which is what the record holds; never under a cover, where the days are gone.
+
+What it costs: a taken phone that some teammate meets on Share nearby (both screens open, in range)
+shares quietly with that teammate, and only that one, for 14 days after; and a taken phone gives
+up which teammates it met on Share nearby in the last 14 days, and on which day. Decision 230 is
+amended to accept that. Not taken: a dated note each phone signs for the other and shows in
+every quiet Hello (one meeting with anyone would let a taken phone in with the whole team, and
+every quiet meeting would tell teammates who that person last met, and when); the traveler
+bringing back renewed certificates for the team (the window would then run from the trip, and it
+needs the Worker and the protocol to change); a longer window (a taken phone works that much
+longer, and a Share nearby still resets nothing).
+
+**Diagnostics enough to improve it (2026-11-24).** A review of the records found they could
+answer one person's report but not how the mode works for a team. Sessions did not say their
+mode; a refusal said `identity` whether the window or a lost phone caused it; nothing showed the
+pause, the greetings, the rests or how long a teammate waited to be met; a phone syncing quietly
+all day wrote a record each session, so weeks offline could drop the start of a trip from its
+queue of 3,000; and the only reading was per install, with delivery left out. Now a session says
+its `mode` and a `refusal` reason (`window`, `revoked`, `org`, `expired`, `other`, and from
+2026-11-24 `pass-expired`, a newcomer whose pass or 90 days ran out, which was `other`,
+`20261124232500_diag_nearby_pass_expired.sql`); a room says
+`greets`, `maxMeetMs`, `stop` `rest`, and while open `pauseMin` and the sums of its finished
+sessions, which write no record each (`packages/sync/src/nearbyDiag.ts`); the install summary
+keeps the modes apart with refusals and delivery; and `diag.nearby_summary`, read by
+`npm run diag -- nearby <org>`, shows each language's phones together
+(`20261124090000_diag_nearby_quiet.sql`, decision 235 as amended). Battery is still read only in
+the real-phone test (15.7): the field has minutes on, off, scanning and syncing to set against it.
+
+**A pause in place of the cap, and a shorter rest (2026-11-24).** Carl found the ten-minute rest
+long, and a run cut at 30 minutes wrong while the radios were doing useful work. Thirty minutes on
+and ten off is a quarter of the time off the air; three on and one off is the same quarter, with a
+burst of listening at the start of each on-time. So the room no longer stops at 30 minutes: at "Up
+to date", with nothing to swap with anyone in range, its radios run three minutes of every four,
+counted from the moment it was level, and are off the fourth, neither advertising nor scanning
+(`levelPause`, `NEARBY_OPEN_PAUSE`); the run goes on, so a pause writes no record and costs no
+start. While anything is to be done it never pauses, and a session is never cut. A teammate who
+arrives while it is off is met within a minute or two instead of ten. The mode rests a minute
+(`NEARBY_OPEN_REST_MS`), and only after this phone turned away a phone whose chain did not check
+(`turnedAwayUnwelcome`), a stop of the room's own, or a radio error. A teammate turned away only
+because their certificate and the day met are past the window, a person with no role in the
+language, or being turned away, no longer rests the mode: the room passes that phone over for the
+rest of its run, and before, one such teammate standing near the team made every phone that met
+them stop sharing with everyone for ten minutes, again and again. A phone that turned away an
+unwelcome one now gives it the air back after a minute, not ten; the rest never kept that phone
+from hearing this one the rest of the time, so it bought little.
+
+### 15.9 How up to date a person is
+
+Section 15.4 shows each teammate as "today", "since you were last online" or "not since", with
+the newest work held from them. That line keeps decision 230: it reads no meeting time. The line
+under it while LangQuest is open (15.8) reads the days met on Share nearby, which the decision now
+allows.
+
+It has one blind spot. "Newest work from Sam: Tuesday" cannot tell "Sam has done nothing since
+Tuesday" from "nobody has met Sam since Tuesday". With the mode on, people stop remembering when
+they last shared, so the blind spot matters more.
+
+Closing it needs each phone to sign, with each summary it hands on, the time on its own clock
+that it last brought its own work up to date (`asOf`), which travels as holdings do. Then the
+fold can say "Sam: up to date as of today, newest work Tuesday". It is Sam's clock, relayed, not
+the time this phone met Sam, but on a taken phone it says roughly when each teammate was last in
+touch with the team, which is close to what decision 230 keeps off the phone. It is Carl's call
+(section 15.14), and nothing else in this section needs it.
+
+### 15.10 Phases
+
+Each merges on its own, unlike the first release (section 7).
+
+- **Phase 7: the Teammates fold and the reminder** (15.4, 15.5). App only, no radio and no
+  decision change beyond the amendment to the Sync and offline decision. Can merge at any time.
+- **Phase 8: a fleet scenario first.** `villageDay`, beside `villageMonth`
+  (`scripts/fleet/scenarios/villageMonth.ts`): five phones that each open LangQuest offline for
+  a few short windows a day and meet only when windows overlap in range, run once with the mode
+  and once with Share nearby each evening. It measures hours until a review reaches its
+  translator, how many phones hold each recording by the trip to town, and radio megabytes. If
+  the mode does not beat an evening of Share nearby clearly, stop here. Its result is below.
+- **Phase 9: the real-phone test** of section 11, with section 15.7's four cases added.
+- **Phase 10: the mode** (15.6), behind `nearby_open`, granted first to Carl's test
+  organization. The decision in section 15.13 lands with it. Its gate is a security review of
+  15.8 on its pull request, before it merges. Built on 2026-11-23 (15.6, "As built"; 15.8, "The
+  review, as built"). With the fleet's rooms run as the mode runs them, `villageDay` gives the
+  numbers below unchanged, and `fiveInRoom --open=1` reaches "Up to date" in a minute with every
+  phone agreeing with the server after the trip to town.
+
+**Phase 8's result** (2026-11-23, `npm run fleet -- villageDay`). Five phones offline for five
+days, on one seed, three ways: sharing while open alone (each phone open four times a day for 20
+minutes, near the team 60% of the time), Share nearby each evening, and both, which is what a team
+with the mode would do. Seed 1, with what changes in the last two rows:
+
+| Run | Reviews that reached their translator's phone before town | Hours to get there, p50 / p90 | Recordings on one phone only | Radio MB | Phone-minutes with the radios on |
+| --- | --- | --- | --- | --- | --- |
+| While open, alone | 40 of 129 | 5.1 / 31 | 0 of 218 | 105 | 1,146 |
+| Each evening, everyone comes | 128 of 128 | 5.1 / 8.3 | 0 of 268 | 134 | 150 |
+| Both | 132 of 132 | 3.8 / 7.5 | 0 of 270 | 136 | 1,290 |
+| Each evening, each phone comes half the time | 0 of 68 | none arrived | 61 of 187 | 46 | 38 |
+| Both, each phone comes half the time | 54 of 129 | 4.9 / 22 | 8 of 226 | 106 | 1,176 |
+
+Seeds 2 and 3 agree: both beat the evening by about an hour at p50 (5.0 to 4.1, and 4.9 to 4.0
+hours) and a little at p90, at about 8 times the phone-minutes, and while open alone reaches half
+or a third of the reviews, at a p50 near 23 hours. Opening LangQuest eight times a day instead of
+four brings while open alone to 136 of 144 reviews (p90 21 hours), and both to a p90 of 5.8.
+Every run ended with every phone agreeing with the server and nothing left nearby.
+
+What it says: when the team meets every evening, the mode takes about an hour off a review's trip
+and costs about 8 times the minutes with the radios on, though those minutes are with the screen
+already on, where Share nearby keeps it awake (15.7). Alone, short windows seldom overlap. When
+people forget the evening, the mode recovers much of what is lost. So it does not clearly beat an
+evening of Share nearby; it helps a team that forgets, and how often teams forget is not known.
+Phase 10 waits for Carl (15.14). The fleet does not model a phone's battery, recording pausing
+the mode, iPhones (which would move events only), or people being together more by day than at
+random.
+
+### 15.11 Tests
+
+| Layer | What |
+| --- | --- |
+| Unit | `openMayRun` over every input, and that it never opens on a worn phone, with a screen open, or while busy. `radiosFor` with `quiet` never offers a hotspot or a Wi-Fi join. The owner switches from `open` to `screen` and back without two rooms at once. The fold's rows equal Ready to carry's for the same facts. The reminder counts only this person's recordings that no holdings name. |
+| Room | In `open`, "Up to date" never halts the room, scans follow the burst tunables, no tap is ever offered, and a session stopped by the screen going off resumes from the vector. On Share nearby where the mode may run, each pair notes the day it met, and a pair up to date greets once a run only when its days are half gone; Hello in the mode takes a teammate met within the window whatever their certificate's age, and a quiet meeting notes nothing. |
+| Fleet | `villageDay` (phase 8), and `fiveInRoom` with every phone in `open` agrees with the server after a trip to town. |
+| UI | The fold and the reminder on Sync and offline, in the web build with a stubbed store; the switch row on Share nearby, absent on a worn phone. The fold's until-when line is phone-only: its dates are unit tests (`quietUntilModel.test.ts`). |
+| Real phones | Section 15.7's four cases; two Androids and an iPhone meeting with nobody touching them; a recording made while a teammate is in range is not disturbed. |
+
+### 15.12 Store declarations
+
+No Play Console or App Store Connect answer changes: the permissions, the data and who receives
+it are the same, nothing runs in the background, and nothing is asked outside Share nearby. The
+docs' wording changes with phase 10 (done on 2026-11-23, with the diagnostics list in the Play
+facts block gaining `mode`, `openMin` and `scanMin`):
+
+- `docs/app-store-declarations.md`: `NSBluetoothAlwaysUsageDescription`'s row says "while its
+  screen is open", and "No background modes: the radios run only while Share nearby is open"
+  becomes "only while LangQuest is open and in front". App Review notes add one line saying the
+  mode exists and is off for LangQuest Sample unless staff grant `nearby_open`.
+- `docs/play-store-declarations.md`: "Nothing is asked until someone opens Share nearby" stays
+  true; add that the radios may also run while LangQuest is open, offline, where the
+  organization has `nearby_open` and the person has not turned it off.
+- The purpose strings in `apps/mobile/app.json` stay true as written.
+
+### 15.13 The decision to record
+
+Lands as a new file in `docs/decisions/`, named for the day it is accepted, with phase 10. It sets
+decision 232's status to `partly superseded by` it, and appends an amendment to decision 220.
+Recorded on 2026-11-23 as `docs/decisions/2026-11-23-share-while-langquest-is-open.md`, with
+what the security review settled; the draft below is kept as it was proposed.
+
+> **Share nearby also runs quietly while LangQuest is open, in front and offline, where staff
+> turned on `nearby_open` and the person has not turned it off; never in the background, never
+> on a disguised phone, and never with a prompt, a tap or a hotspot**
+>
+> Date: (the day accepted) · By: Carl Sauder · Status: accepted
+>
+> Reason: teams forget to open Share nearby, so review and the protection against a lost phone
+> waited on someone remembering (decision 232 ran the radios only while that screen was open,
+> opened by both people). Sharing in the background was looked at again and turned down:
+> iPhones cannot find or be found in the background with an advert that has nothing fixed in it,
+> nor join Wi-Fi without a prompt; Android needs a foreground service whose notification names
+> the app, which gives a disguise away; and the phones decision 224 chose the link for stop
+> background work. While LangQuest is in front none of that applies. So one owner per open
+> language runs the room in two modes, `screen` and `open`, and `openMayRun` opens the second
+> only with the feature, the person's switch, permissions already granted, no cover, the app
+> active, the language offline, nothing recording or playing (2026-11-24, review P2: once running,
+> audio holds the room rather than stopping it, recording cuts its session, and it finds again after
+> 15 seconds of quiet) and no nearby screen open. In
+> `open` it never asks, taps, keeps the screen awake or touches a hotspot, an iPhone joins no
+> Wi-Fi (events over Bluetooth, audio waiting), and at "Up to date" it keeps advertising and
+> scans in bursts with no idle stop, because the screen going off is the limit. The bound in
+> `docs/nearby-sync-plan.md` 5.5 becomes "while LangQuest is in front, offline", and the
+> security review accepted what that costs. Supersedes in part 232; amends 220 with a third
+> feature; keeps 171, 211 and 230.
+>
+> Reverse if: the field's diagnostics show the mode rarely meets anyone, or its battery cost is
+> over the bar in `docs/nearby-sync-plan.md` 15.7; a lost or taken phone is found collecting a
+> team's work through it; or people report sharing they did not expect (then the switch's
+> default goes to off).
+
+### 15.14 Open questions
+
+| Question | Who | Draft answer |
+| --- | --- | --- |
+| Build the mode at all (phase 10), given section 15.8 and phase 8's result (15.10)? | Carl | Answered (2026-11-23): build it, since it can be turned off if battery life, security or another reason means it should not be used everywhere. The draft answer was to wait for phase 7. |
+| Is the switch on by default where the organization has `nearby_open`? | Carl | Built on, the draft answer, since the point is that nobody has to remember. The organization grant is staff's choice, and the first opening of Share nearby is each person's consent to the permissions. `openSwitchOf` is the one place to change it. Superseded (2026-11-29): off until turned on, except on a phone let in offline (15.15). |
+| May a disguised phone opt in? | Carl, with Caleb (decision 171 is his) | No. Answer 15's limits exist because a broadcasting calculator is a danger, and the mode removes the press. |
+| Should phones sign an `asOf` with their summary (15.9)? | Carl | Not in the first release. Ship 15.4 as it is, and add `asOf` only if teams say they cannot tell a quiet teammate from an absent one. It would amend decision 230. |
+| Is 2 percentage points an hour the right battery bar? | Carl | A starting guess for a 2 GB Android; the real-phone test can move it. |
+| Is 14 days too short for a team out of reach for longer, with one person carrying its work online now and then? | Carl | Answered (2026-11-24): yes, and a Share nearby now resets it for each pair that meets (15.8), kept as the day per teammate on the phone; decision 230 is amended. The window stays 14 days, since the team then has only to meet on Share nearby once a fortnight. |
+| Should the mode tell anyone it moved something? | Carl | No toast and no name on screen; the fold shows it. A name popping up in front of others is its own exposure. |
+| Should two iPhones in the mode get a quiet hint that a teammate may be nearby? | Later | No: the echo exists so a played-back advert shows nobody, and the hint would need it. iPhones meet each other on Share nearby. |
+
+### 15.15 One switch (2026-11-29)
+
+Carl asked for one way to share in place of two (Share nearby, opened by both people, and the
+quiet mode while LangQuest is open), controlled by an on/off switch that is easy to find, with
+radio timing that saves the battery and still catches teammates, most of all at a meetup. The
+decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What it changed:
+
+- **One feature.** `nearby` turns everything on or off. The server refuses `nearby_join` and
+  `nearby_open` by name (`one_feature`), grants and revokes `nearby_join` with `nearby` for older
+  builds, and revoked every `nearby_open` once, so an older build never starts the quiet mode by
+  itself (`supabase/migrations/20261129100000_one_nearby_feature.sql`). `_org_joins_on` reads
+  `nearby` alone. The phone reads only `nearby` (`nearbyOpenOrgsOf`), and counts an organization
+  whose certificate it holds, since a list kept before the change names only the organizations
+  that had `nearby_open` (`nearbyOpenOrgs`). Amended 2026-11-30: joining offline is set apart
+  again, `_org_joins_on` reads both, and staff grant and revoke `nearby_join` by name, never with
+  `nearby`, which still takes it when revoked; rows the 2026-11-29 migration turned on stay on
+  (`supabase/migrations/20261130140000_nearby_join_apart.sql`).
+- **The switch.** The key `nearbyOpen` holds it, off until pressed on (`openSwitchOf`). A phone
+  let in offline turns it on as it keeps the grant (`keepGrant`'s `switchOn`), unless it wears a
+  cover. A phone with a cover has no switch: it shares from Share nearby after a press each time
+  (decision 231).
+- **Where it is.** `NearbySwitchRow` (`apps/mobile/src/shell/NearbySwitchRow.native.tsx`) on Work
+  while offline (`NearbyWorkCard`, under the card Work leads with) and on Sync and offline always,
+  above the row that opens Share nearby. Its line is `switchLineOf` (`shareNearbyModel.ts`): off,
+  a permission to allow (asked online too), the phone's settings, online, radios to turn on,
+  looking, sharing with a teammate, up to date. Allow asks for what is missing there, after the
+  line says why (`useNearbySwitch.native.ts`). The quiet room tells the line what it sees through
+  `useQuietRun`, the screen's reducer kept outside any screen.
+- **Only offline.** Online nothing starts. A room already running goes on for
+  `NEARBY_ONLINE_GRACE_MS` (a minute) after the phone comes online, and while a session is under way
+  (`offlineForSharing`), so one bar of signal at a meetup does not cut a session.
+- **Share nearby.** It shows the switch at its top. Off, it says so with Turn on Share nearby;
+  online, that it waits for no internet; on and offline, its own room runs while it is open, as
+  before (the screen awake, Connect, the hotspot, no limit on files). Its stages put the switch
+  first, then the phone's questions, then the internet, then the radios (`stageOf`).
+- **Meetup, steady and sleep.** `NEARBY_OPEN_CADENCE` (`nearbyRunModel.ts`), sync's
+  `NearbyCadence` (`packages/sync/src/nearbyRoom.ts`): for `NEARBY_MEETUP_MS` (ten minutes) from
+  the room's start and from hearing a teammate's tag not heard within `NEARBY_SLEEP_AFTER_MS` (half
+  an hour), the room scans all the time and never pauses; then steady, the timing of 15.6 at "Up to
+  date"; after half an hour with nobody heard, asleep, a six-second scan every three minutes with
+  the same pause. A meetup begins when the switch is turned on and when the phone goes offline.
+  Since 2026-11-30 a room started again for any other reason (LangQuest back in front, the screen
+  unlocked, a screen giving the radios back, a rest over) carries on from where the last run's
+  timing stood, by the clock (`NearbyCadenceState`, `start`'s `from`, kept per language while the
+  switch stays on and the language offline: `timingCarriesOn`), so a person who flips in and out of
+  the app does not scan all the time each time they come back. An iPhone heard by its advert
+  alone keeps a phone from sleep but does not start a meetup, since its tag changes with its salt.
+  A session under way counts as hearing its teammate, so a long one over Bluetooth never ends in
+  sleep, and its teammate heard again after starts no new meetup. `cadenceStep` says the step.
+  All are starting guesses, to be tuned from the diagnostics' `openMin`, `scanMin` and `pauseMin`.
+
+Left as they were: the 14-day window and Connect as the way to meet a teammate outside it (15.8),
+the 100 MB limit on quiet sessions, the rest after a phone that did not check, and no prompt, tap
+or hotspot from the quiet room.
+
+### 15.16 Saving from a teammate's phone on the Map (2026-11-30)
+
+Carl asked that the Map, while in contact with a nearby phone, offer to save the chapters and books
+that phone has and this one lacks, move them in real time, and say how it goes and how it ended.
+The decision is `docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md`. What it
+added:
+
+- **What a phone holds whole.** `units-held` (5.12): after `done`, each phone sends the passages
+  whose own recordings are all here, at least one (`NearbyFileMoves.unitsHeld`, from the file
+  plan's own recordings per passage), in parts of `NEARBY_UNITS_HELD_MESSAGE` (2,000), at most
+  `NEARBY_UNITS_HELD_MAX` (20,000) in all. The other keeps it as `nearbyUnits:<org>/<language>`
+  (`NearbyKeep.noteUnitsHeld`), one list a teammate, the newest in place of the one before, at most
+  `NEARBY_UNITS_KEPT` (64) teammates, cleared at sign-out. The room's facts say whether a known
+  teammate's list is kept (`unitsKnown`); one with none is worth a session once a run
+  (`PartnerInRange.unitsUnknown`, after the `recent` rule).
+- **Who is in range.** The quiet room tells `nearbySave.native.ts` who echoed and who it met; a
+  teammate heard in the last `NEARBY_IN_RANGE_MS` (two minutes) is in range, so a pause at "Up to
+  date" does not hide one. The store reads the kept lists and this phone's own held passages when
+  the room starts and after each session, and forgets them when it stops.
+- **The offer.** `holdersOf` names, for each passage not held whole here, the teammate in range
+  heard last who holds it. A book offers the teammate who holds most of its missing passages
+  (`bookOfferOf`, `NearbySaveBar` under the book's download), and a chapter's tile and a passage's
+  row show a button that saves it (`PassageSaveButton`) in place of the download button. None while
+  the language fills in (decisions.md 147), none for a language other than the open one, none on
+  the web.
+- **The save.** A tap keeps the passages offline, after the book download's room check, and asks
+  the room (`NearbyRoom.ask`): the asked teammate goes first in `choosePartner`, is worth a session
+  whatever the two finished with and however recently, and this phone connects as soon as it has
+  echoed; with a cadence, a meetup begins. `NearbyFilesPlatform.asked` gives the save's passages,
+  whose files (`forScope`) a session asks for first, outside `fileBytes`. The ask ends when a
+  session with that teammate ends done or moves a file; `NearbyRoom.letGo` ends it and that session.
+- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
+  counted, sent to the server or not), then done, partial (the teammate did not hold all of it),
+  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
+  whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
+  An outcome stays ten minutes, or until closed.
+
+Not built from the plan: rows for a passage a member never filled, and library chapters in the
+list (15.16's decision says why).
+
+### 15.17 The switch and the sync status in every header (2026-11-30)
+
+The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. What changed:
+
+- **Every header** (kit `Header`, through `HeaderExtraContext`, filled in `App.tsx`) ends, left to
+  right, with the sync status (`SyncIndicator`), the Share nearby button
+  (`shell/HeaderNearby.native.tsx`, a plain stub on the web) wherever the organization has `nearby` as the
+  phone keeps it (`useNearbyButton`, `nearbyButtonOf`): the switch where this phone can share the open language,
+  else grey with a slash and a sheet that says why, never gone; the screen's own button (the bell on Work and
+  Me), and the ?. Both open their screens
+  from wherever they are with `openChrome`, as the tabs and a Global Viewer's link do. In a split,
+  the list pane leaves them to the open screen's header. On a phone's screens with Back, the
+  header's buttons count in the rule that puts the title on its own line (decisions.md 139).
+- **The button** shows `nearbyButtonLookOf`, purple when it works now or soon and grey when it does
+  not: off (grey, a slash), waiting while online (grey, a slash and a globe badge), resting (pale: on and offline
+  with the radios off between their runs), on (filled: the radios finding), sharing (filled, a green
+  dot) and attention (pale, an amber dot), each with its spoken name (`NEARBY_BUTTON_WORDS`). Whether
+  the radios find comes from whichever room holds them, the quiet one or Share nearby's own
+  (`NearbyRoom.radiosOn` and its `radios` event, kept in `nearby/radiosNow.ts`): off while paused at
+  "Up to date", held for audio, resting or stopped. A tap opens a sheet, Experimental beside its title: the switch's card
+  (`shell/NearbySwitchCard.native.tsx`) with its line, or, when it needs something now
+  (`switchNeedOf`), one paragraph of its line and why the phone will ask (`nearby.switchNeed.joined`;
+  `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
+  Give permission, Open settings, or the radios to turn on. Under it, a card that opens Share nearby.
+- **The bell** is on Work and on Me for someone with a My Work (`settings_home → inbox_home`).
+- **Work** has no Share nearby card. **Sync and offline** has two rows: Share nearby, whose line is
+  the switch's (`switchWords`), and Give LangQuest to a new person, opening Give the app, shown as
+  Share nearby shows it (`joinRows`; `sync_status → give_app`).
+- **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
+  row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
+  nearby after a press (decision 231) and holds what it needs.
+
+## 16. Sources
 
 - [Nearby Connections overview](https://developers.google.com/nearby/connections/overview), [strategies](https://developers.google.com/nearby/connections/strategies), [permissions](https://developers.google.com/nearby/connections/android/get-started), [payloads](https://developers.google.com/nearby/connections/android/exchange-data) and [authentication](https://developers.google.com/nearby/connections/android/manage-connections)
 - [Nearby Connections: BLE between Android and iOS](https://github.com/google/nearby/issues/2465)

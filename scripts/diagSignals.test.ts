@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { BACKGROUND_RPCS, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from './diagSignals';
+import { BACKGROUND_RPCS, BATTERY_RATE_MIN_SEC, batteryWords, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from './diagSignals';
 
 // The hypotheses a report leads with. Each case is a cause we expect to
 // meet in the field, stated as the numbers it leaves behind.
@@ -114,6 +114,46 @@ describe('diagnostic signals', () => {
     expect(t.join('\n')).toMatch(/organizations could not be fetched \(http503\) 2 times/);
   });
 
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: how often the limit while open left files for later.
+  it('says how often sessions while LangQuest was open stopped at their file limit, and nothing when none did', () => {
+    const t = texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 20, filesCapped: 2 } } }) }).join('\n');
+    expect(t).toMatch(/info: While LangQuest was open 2 sessions stopped at their limit of about 100 MB of files, leaving the rest for the next meeting\./);
+    expect(texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 20 } } }) }).join('\n')).not.toMatch(/limit of about 100 MB/);
+  });
+
+  // docs/decisions/2026-11-30-share-nearby-records-the-battery.md: what sharing cost the battery, on runs that stayed on it.
+  it('says what sharing used of the battery while open and on Share nearby, an hour once long enough, and nothing with no time on battery', () => {
+    const t = texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 90, batteryUsed: 6, batterySec: 5400 }, roomTotals: { batteryUsed: 1, batterySec: 300 } } }) }).join('\n');
+    expect(t).toMatch(/info: While LangQuest was open, sharing used 6% of the battery over 90 min on battery, about 4\.0% an hour\./);
+    expect(t).toMatch(/info: On Share nearby, sharing used 1% of the battery over 5 min on battery\./);
+    expect(texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 20 } } }) }).join('\n')).not.toMatch(/battery/);
+  });
+
+  it('says the battery an hour only past ten minutes on battery, to one place', () => {
+    expect(batteryWords({ batteryUsed: 0, batterySec: 0 })).toBeNull();
+    expect(batteryWords(null)).toBeNull();
+    expect(batteryWords({ batteryUsed: 1, batterySec: BATTERY_RATE_MIN_SEC - 1 })).toBe('1% of the battery over 10 min on battery');
+    expect(batteryWords({ batteryUsed: 7, batterySec: 3 * 3600 })).toBe('7% of the battery over 180 min on battery, about 2.3% an hour');
+  });
+
+  // 2026-11-25: a newcomer's phone came online, and nothing said when first contact went through.
+  it('says when a person let in offline got their sign-in and certificate, and when first contact was refused', () => {
+    const t = texts({ a: install({ auth: [
+      { op: 'first_contact', outcome: 'ok', code: null, action: 'session', count: 1, lastAt: 'T1', maxMs: 400, last: { ms: 400, attempt: 3 } },
+      { op: 'first_contact', outcome: 'ok', code: null, action: 'certificate', count: 1, lastAt: 'T2', maxMs: 300, last: { ms: 300, attempt: 4 } }
+    ] }) });
+    expect(t).toContain('info: First contact (session) went through at T1, on turn 3.');
+    expect(t).toContain('info: First contact (certificate) went through at T2, on turn 4.');
+    const refused = texts({ a: install({ auth: [
+      { op: 'first_contact', outcome: 'expired', code: 'expired', action: null, count: 2, lastAt: 'T', maxMs: 200, last: { ms: 200, attempt: 1 } }
+    ] }) });
+    expect(refused).toContain('problem: First contact for a person let in offline was refused ("expired") 2 times: their work stays on the phone, and an ordinary invite lets the same id in.');
+    const needsCode = texts({ a: install({ auth: [
+      { op: 'first_contact', outcome: 'refused', code: 'needs_code', action: null, count: 1, lastAt: 'T', maxMs: 200, last: { ms: 200, attempt: 1 } }
+    ] }) });
+    expect(needsCode).toContain('watch: First contact found this account\'s key sign-in over once: a helper\'s code signs the person in, and their work stays on the phone meanwhile.');
+  });
+
   it("notices a member's phone that syncs the organization but never opened the language", () => {
     const t = texts({ a: install({ orgSync: { count: 4, p95Ms: 1000, applyMs: 10, pulled: 3, outcomes: { ok: 4 }, lastAt: 'T' } }) });
     expect(t.join('\n')).toMatch(/synced the organization \(4 times, last T\) but recorded nothing about this language/);
@@ -177,6 +217,76 @@ describe('diagnostic signals', () => {
     expect(left).toMatch(/watch: Share nearby heard another iPhone by its advert alone in 1 room but closed before Connect was offered/);
     // Offered and tapped: a session followed, and nothing needs saying.
     expect(texts({ b: install({ nearby: { rooms: [{ at: 'T', stop: 'asked', heard: 0, echoed: 0, alone: 1, maybe: 1, taps: 1, sessions: 1, done: 1 }], ends: { done: 1 }, links: { awdl: 1 } } }) })).toEqual([]);
+  });
+
+  // 2026-11-25: a phone let in offline shared nothing for about 21 minutes after its join, and nothing said why.
+  it('says what held sharing while LangQuest is open over a minute with the app in front, the longest first, and why rests began', () => {
+    const t = texts({ a: install({ nearby: { openWaits: {
+      count: 2, waitMs: 1_350_000, maxWaitMs: 1_260_000, heldAudioMs: 1_200_000, heldAllowMs: 90_000, startingMs: 60_000, restPieces: 1,
+      why: { 'no-certificate': 1 }
+    } } }) }).join('\n');
+    expect(t).toMatch(/watch: Sharing while LangQuest was open waited over a minute 2 times with the app in front \(longest 21 min\): held by audio playing or recording 20 min, permission not allowed 90\.0 s, starting 60\.0 s; rests began for: the room's certificate or key missing once \(no-certificate\)\./);
+    expect(texts({ a: install({ nearby: { openWaits: null } }) }).join('\n')).not.toMatch(/waited over a minute/);
+  });
+
+  // 2026-11-24 (docs/nearby-sync-plan.md 15.8): enough to see how sharing while LangQuest is open works for a team.
+  it('reads sharing while LangQuest is open apart: hearing nobody is no fault, its finished sessions count, and a refusal says why', () => {
+    const quiet = { at: 'T', stop: 'asked', mode: 'open', heard: 0, echoed: 0, sessions: 0, done: 0, openMin: 30 };
+    expect(texts({ a: install({ nearby: { rooms: [quiet] } }) }).join('\n')).not.toMatch(/heard no teammate's phone/);
+    const t = texts({ a: install({ nearby: {
+      rooms: [quiet],
+      openTotals: { count: 4, met: 2, openMin: 90, pauseMin: 20, scanMin: 8, syncMin: 3, done: 9, events: 30, files: 2 },
+      // One dropped of ten: the nine finished while open have no record of their own.
+      ends: { dropped: 1 },
+      refusals: { 'open:window': 2, 'screen:revoked': 1 },
+      deliver: { count: 2, sent: 40, events: 35, refused: 3, farAhead: 3, keyRefused: 0 }
+    } }) });
+    const all = t.join('\n');
+    expect(all).toMatch(/info: Shared while LangQuest was open 4 times for 90 min \(radios off 20, scanning 8, syncing 3\); met a teammate in 2, 9 sessions finished/);
+    expect(all).toMatch(/watch: 1 of 10 nearby sessions did not finish: 1 dropped/);
+    expect(all).toMatch(/watch: While LangQuest was open this phone turned a teammate away 2 times because their certificate and the day they last met here were over two weeks old/);
+    expect(all).toMatch(/problem: This phone turned away a phone on Share nearby once: its key was revoked/);
+    expect(all).toMatch(/watch: Delivering teammates' work to the server, 3 events were refused here \(3 stamped too far ahead/);
+  });
+
+  // 2026-11-24: library documents from a teammate that do not check are a fault on one side; documents a teammate lacked are not.
+  it('reads library documents from a teammate that did not check, on Share nearby and while open together, and nothing for ones it lacked', () => {
+    const t = texts({ a: install({ nearby: { sessionTotals: { count: 2, docsKept: 4, docsRefused: 1, docsMissing: 3 }, openTotals: { count: 1, docsRefused: 2, libGot: 5 } } }) });
+    expect(t.join('\n')).toMatch(/watch: 3 library documents from a teammate's phone did not check/);
+    expect(texts({ b: install({ nearby: { sessionTotals: { count: 1, docsKept: 2, docsMissing: 5, docsCapped: 1, libGot: 3 } } }) })).toEqual([]);
+  });
+
+  // The review of the fixes, 2026-11-24 (items 3 and 28): documents in a format a newer build added are skipped, not refused,
+  // so no fault; a copy whole before its documents, whose link went then, left the person set. Both are info, never a watch.
+  it('reads documents this app cannot read, and a copy whole before its documents were cut, as information, not faults', () => {
+    const t = texts({ a: install({ nearby: { sessionTotals: { count: 2, docsUnreadable: 1, copyWhole: 1, copyDocsCut: 1, copyDocsUnreadable: 2 }, openTotals: { count: 1, docsUnreadable: 1 } } }) }).join('\n');
+    expect(t).toMatch(/info: 4 library documents from a teammate's phone came whole in a format this app cannot read, and were skipped: this phone needs a newer app/);
+    expect(t).toMatch(/info: 1 starting copy was whole, but the link went during the names or documents after/);
+    expect(t).not.toMatch(/watch|problem/);
+  });
+
+  // The review of 2026-11-24, item 14: a join on Let someone in, and what came of a starting copy, are readable in the field.
+  it('reads a starting copy this phone took that never came whole, its documents that did not check, and a join turned away by name', () => {
+    const t = texts({ a: install({ nearby: { sessionTotals: { count: 2, granted: 1, copyWhole: 0, copyFilled: 12, copyDocsMissing: 4, copyDocsRefused: 1 }, refusals: { 'join:pass-expired': 1 } } }) }).join('\n');
+    expect(t).toMatch(/watch: This phone took part of a starting copy but never a whole one \(12 passages filled, 4 documents not given\)/);
+    expect(t).toMatch(/watch: 1 document of a starting copy from a teammate's phone did not check/);
+    expect(t).toMatch(/This phone turned away a phone on Let someone in once: they were let in offline, and their 90 days/);
+    // Whole, and the newest work followed on the link: nothing to say. Whole without it, and no cause recorded: nothing blamed.
+    expect(texts({ b: install({ nearby: { sessionTotals: { count: 1, granted: 1, exchanged: 1, copyWhole: 1, copyFilled: 3 } } }) })).toEqual([]);
+    expect(texts({ c: install({ nearby: { sessionTotals: { count: 1, granted: 1, exchanged: 0, copyWhole: 1 } } }) })).toEqual([]);
+    // An inviter gave parts and took none: nothing of a copy taken.
+    expect(texts({ d: install({ nearby: { sessionTotals: { count: 1, granted: 1, exchanged: 1, copyParts: 40 } } }) })).toEqual([]);
+  });
+
+  // The review of 2026-11-24, item 14, again: `exchanged` 0 beside a whole copy had three causes the record could not tell apart,
+  // and the signal blamed the inviter's app for all three. Pieces that would not open are this phone's, and the decision on the
+  // join's link is reversed if they are common, so they are a watch, apart from an older app and a person who left.
+  it('says why the newest work did not follow a join\'s copy: an older app, this phone\'s own language not opening, or the person leaving', () => {
+    const totals = (x: Record<string, number>) => texts({ a: install({ nearby: { sessionTotals: { count: 1, granted: 1, exchanged: 0, copyWhole: 1, ...x } } }) });
+    expect(totals({ exchangeOlder: 1 })).toEqual([expect.stringMatching(/^info: 1 join on Let someone in ended with the starting copy, without the newest work after it, because the other phone's app is older/)]);
+    expect(totals({ exchangeNoPieces: 2 })).toEqual([expect.stringMatching(/^watch: 2 joins on Let someone in came away with a whole starting copy, but this phone could not open its own language/)]);
+    expect(totals({ exchangeLeft: 1 })).toEqual([expect.stringMatching(/^info: 1 join on Let someone in ended after a whole starting copy, before the newest work followed, because the person left the screen/)]);
+    expect(totals({ exchangeNoPieces: 1 }).join('\n')).not.toMatch(/older/);
   });
 
   it("names Share nearby's expected failures, and an attestation that did not match as a problem", () => {

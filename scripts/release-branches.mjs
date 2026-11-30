@@ -320,8 +320,23 @@ export function mergesToCopy(merges, rebuildShas) {
  */
 export function mergeName(message) {
   const m = /^Merge pull request #(\d+) from \S+[^\n]*(?:\r?\n\s*([^\n]+))?/.exec(message);
-  return m ? { pr: Number(m[1]), title: m[2]?.trim() || null, label: `#${m[1]}${m[2]?.trim() ? ` ${m[2].trim()}` : ''}` }
-    : { pr: null, title: null, label: message.split('\n', 1)[0] };
+  const title = m?.[2] ? withoutIssueIds(m[2]) : '';
+  return m ? { pr: Number(m[1]), title: title || null, label: `#${m[1]}${title ? ` ${title}` : ''}` }
+    : { pr: null, title: null, label: withoutIssueIds(message.split('\n', 1)[0]) };
+}
+
+/**
+ * A copy names no Linear issue (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md):
+ * Linear's GitHub integration moves an issue a newly opened pull request names to In Progress,
+ * and an issue the merge on main had already sent to Deploying or Live stayed there. The copy
+ * names its merge on main ("#382"), which names the issue.
+ */
+export function withoutIssueIds(text) {
+  return String(text)
+    .replace(/\s*\(\s*LAN-\d+(?:\s*,\s*LAN-\d+)*\s*\)/gi, '')
+    .replace(/\bLAN-\d+\b:?\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** The commits a copy pull request carries, from its body's list (`- <sha> #<pr> <title>`), oldest first. */
@@ -329,9 +344,13 @@ export function commitsOfCopy(body) {
   return [...(body ?? '').matchAll(/^- ([0-9a-f]{40})\b/gm)].map((m) => m[1]);
 }
 
+// spawnSync stops at 1 MB of output by default and then gives no status, which read as a failed
+// command: release/ios's log of messages passed 1 MB on 2026-11-21 and every copy's finish failed (#611, #612).
+const MAX_OUTPUT = 256 * 1024 * 1024;
+
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', ...opts });
-  if (r.status !== 0 && !opts.allowFail) throw new Error(`${cmd} ${args.join(' ')}: ${r.stderr || r.stdout}`);
+  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: MAX_OUTPUT, ...opts });
+  if (r.status !== 0 && !opts.allowFail) throw new Error(`${cmd} ${args.join(' ')}: ${r.error?.message ?? (r.stderr || r.stdout)}`);
   return r;
 }
 const git = (...args) => run('git', args).stdout.trim();
@@ -658,8 +677,14 @@ export function conflictNote(sha, base, files, after = []) {
   ].join('\n');
 }
 
-/** Whether HEAD already carries a copy of `sha` (git cherry-pick -x names it). */
-const copied = (sha) => git('log', '--format=%B', 'HEAD').includes(`cherry picked from commit ${sha}`);
+/**
+ * Whether `ref` already carries a copy of `sha` (git cherry-pick -x names it). Git searches the
+ * messages, so the answer does not grow with the branch's history (2026-11-21, #611, #612).
+ */
+export function copiedOn(sha, ref = 'HEAD', cwd = root) {
+  return run('git', ['log', '-1', '--format=%H', '--fixed-strings', `--grep=cherry picked from commit ${sha}`, ref], { cwd }).stdout.trim() !== '';
+}
+const copied = (sha) => copiedOn(sha);
 
 /** Try the next copy again on this branch to find the files in conflict, then put it back and comment once. */
 function noteConflict(branch, pr) {
@@ -722,15 +747,12 @@ function finishCopy(branch, pr, start, denied = 0, file = RESULT_FILE) {
     || git('status', '--porcelain', '--untracked-files=no') !== '';
   let outcome = midway ? { done: false, why: 'Claude left changes that are not committed' }
     : copyResult({ listed: commitsOfCopy(view.body), names, result, onBranch: copied });
-  // A run that could not run what it needed checked nothing, whatever Claude wrote (#549, #559 and
-  // #564, 2026-11-19: the action refused npm ci on every copy, and #549 merged itself unchecked).
-  if (denied > 0) {
-    outcome = { done: false, why: `the workflow did not let Claude run ${denied} command(s) it needed (such as npm ci), so nothing was checked; the workflow needs a fix (release-copy-conflict.yml)` };
-    makeLabel(BLOCKED_LABEL);
-    run('gh', ['pr', 'edit', pr, '--add-label', BLOCKED_LABEL]);
-  } else {
-    run('gh', ['pr', 'edit', pr, '--remove-label', BLOCKED_LABEL], { allowFail: true });
-  }
+  // A refused command no longer holds a copy back (2026-11-21): the release branch takes a copy only
+  // when its guardrails gate passes (.github/rulesets/release.json), so the tests run on every copy
+  // whatever Claude could run. Holding copies back for a refused command left checked copies
+  // unfinished four times in two days (#578, #588, #590, #595, #597). The count is only logged.
+  if (denied > 0) console.log(`#${pr}: Claude was refused ${denied} npm, npx or node command(s); the gate still runs the tests`);
+  run('gh', ['pr', 'edit', pr, '--remove-label', BLOCKED_LABEL], { allowFail: true });
   const head = git('rev-parse', 'HEAD');
   if (head !== start) {
     // Pushed even when not finished, so that the next try starts from Claude's commits.

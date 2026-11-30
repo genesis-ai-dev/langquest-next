@@ -231,12 +231,158 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // shared let-in model. The hand-over, the new phone's finder and Give the app's rules are in files
 // only Android loads (giveHandOver.ts, useGiveJoinFinder.android.ts, giveAppModel.ts), and the screens
 // are Android only. 486 bytes are left; a first visit has 9,813.
-// Raised by 6 KB with two changes made ready together (Caleb Koster, 2026-11-20), so that they merge
-// in any order: each carries this same raise, and the first to merge brings it. Help mode's list of
-// each screen's tutorial videos (LAN-244) adds about 3.4 KB and Connect's web button and Setup row
-// (LAN-237) about 1.5 KB, with their words in 16 languages. If one of them does not merge, lower this
-// by what it adds.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 160 * 1024;
+// Raised by 5 KB with the download buttons' key and a book's Remove sheet (Carl, 2026-11-20, LAN-316,
+// docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended 2026-11-20), 3,865 bytes past
+// it: the key that names every mark a download button shows, the sheet that asks before a book's files are
+// removed, the line naming study files their source does not have, and their English words in the catalog
+// every visit carries. The Map is where a visit starts, so none of it can load later. 1,255 bytes are left;
+// a first visit has 6,897.
+// Raised by 2 KB with a play's wait for sound measured in parts (Caleb Koster, 2026-11-21, LAN-323,
+// docs/decisions/0182-every-recording-people-make-plays-at.md, amended 2026-11-21), about 1 KB past it:
+// the measure (src/audio/playWait.ts) that the three players use and the tally's new fields. Every
+// player of a recording can be on the first screen, so it cannot load later.
+// Raised by 3 KB with reference audio counted in "On this device" (Carl, 2026-11-23, LAN-316,
+// docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended 2026-11-23), 1,938 bytes
+// past it: each passage's reference audio worked out and published (src/sources/referenceCounts.ts,
+// `wantsByUnit`), the pass working it out offline from the documents the device holds and keeping
+// it for the next start, and the words for reference audio that cannot come in every catalog. The
+// pass runs from the app's root and the Map's download buttons read it, so none of it can load
+// later. 1,134 bytes are left; a first visit has 1,751.
+// Raised by 2 KB with a recording not yet sent named on its passage's line, and a cleaned part's original
+// kept while a version still plays it (Carl, 2026-11-23, LAN-316, docs/decisions/0061-every-passage-says-whether-it-is.md
+// and 0176-clean-up-puts-a-parts-cleaned.md, both amended 2026-11-23), 289 bytes past it: the passage's
+// and the book's words for a recording its device has not sent, in every catalog, and core's file plan
+// asking which takes still play a part as recorded. Both are read by the Map and the sync every visit
+// starts, so neither can load later. 1,759 bytes are left; a first visit has 328.
+// Raised by 1 KB with a book's counts in its header and only buttons over its passages (Carl, 2026-11-23,
+// LAN-316, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended twice more that day),
+// 143 bytes past it: the header's line, the size on the Download button and what a dimmed one says, and
+// their words in every catalog (four keys, sixteen languages), all in the Map every visit opens on.
+// 881 bytes are left; a first visit has 493.
+// Raised by 1 KB with study files no kept passage needs cleared when the device needs room (Carl,
+// 2026-11-23, LAN-316, docs/decisions/2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md),
+// 310 bytes past it: each language's saved list and the clearing in study/studyFiles.ts, which the Map's
+// download buttons read, so it cannot load later; on the web it does nothing, since a browser keeps no study
+// files. 714 bytes are left; a first visit has 326.
+// Raised by 1 KB with the Teammates fold on Sync and offline and Me's reminder that recordings are only
+// on this phone (Carl, 2026-11-23, docs/nearby-sync-plan.md 15.4 and 15.5,
+// docs/decisions/2026-11-18-sync-and-offline-one-screen.md, amended 2026-11-23), 69 bytes past it: their
+// English words in the nearby chunk the web loads with Share nearby, a teammate's line in a module Share
+// nearby and the fold share, and Me's stub. The fold, the reminder and their rules are in files only a
+// phone loads (NearbyRow.native.tsx, useNearby.native.ts, useOnlyHereNote.native.ts,
+// readyToCarryModel.ts), since the web shares nothing nearby. 955 bytes are left; a first visit has 117.
+// Raised by 1 KB with a Share nearby resetting the quiet mode's window, and the Teammates fold saying until
+// when it shares with each teammate (Carl, 2026-11-24, docs/nearby-sync-plan.md 15.8,
+// docs/decisions/0230-a-phone-keeps-who-it-last.md, amended 2026-11-24), 335 bytes past it: the fold's
+// three lines and the switch's new help sentence, in English, in the nearby chunk the web loads with Share
+// nearby. The dates, their reading and the line are in files only a phone loads (quietUntilModel.ts,
+// nearbyCarry.native.ts, useNearby.native.ts, NearbyRow.native.tsx), since the web shares nothing nearby.
+// 689 bytes are left; a first visit has 749.
+// Raised by 2 KB with @supabase/supabase-js 2.119.0 to 2.119.2 (Carl, 2026-11-24, Dependabot's app group),
+// 1,156 bytes past it: the client now names the runtime and platform it runs on in the X-Client-Info header
+// it already sent, and storage-js builds its object URLs in one place, 1,845 bytes in all. The client is
+// made as the app starts, in the bundle every visit loads, so none of it can load later. lucide-react-native
+// 1.74 to 1.77, in the same bump, changed none of the icons the app draws (src/ui/icons.ts). 892 bytes are
+// left; a first visit has 952.
+// Raised by 1 KB with Download the install file offering no download once the file is in hand, and
+// Share nearby saying offline that the file is ready (Carl, 2026-11-24, docs/nearby-sync-plan.md 14.4,
+// docs/decisions/2026-11-19-carried-build-refreshed-daily.md and decision 246, amended 2026-11-24), 86
+// bytes past it with the Teammates fold's lines (PR 685) merged in: Share nearby's ready line and its rule
+// (installFileRow), in the nearby chunk the web loads with Share nearby. The screen's own rule is in a file
+// only a phone loads (installFileOfferModel.ts), and its three words left all 16 catalogs. 938 bytes are
+// left; a first visit has 847.
+// Raised by 1 KB with the library documents a language uses going between any two teammates (Carl,
+// 2026-11-24): the same 880 bytes a first visit grew by (see there), in the document store every screen
+// reads through. 1,082 bytes are left; a first visit has 991.
+// Raised by 1 KB with FIA's study files going between teammates (Carl, 2026-11-24): the same 590 bytes a
+// first visit grew by (see there). 1,065 bytes are left; a first visit has 974.
+// Raised by 1 KB with a library source's chapter audio going between teammates and the lines that say guide
+// pictures and audio come over Wi-Fi (Carl, 2026-11-24, docs/nearby-sync-plan.md 5.12, Library files), 371
+// bytes past it: the sources' pass now indexes a chapter already in the store while offline and says which
+// chapters it wants by hash (sources/offline.ts, useSourceOffline.ts), in the chunk the sources' screens load,
+// and Share nearby's count of guide files and Let someone in's and Join without internet's line, in English, in
+// the nearby chunk. The asking and the landing are in files only a phone loads. 653 bytes are left; a first
+// visit has 352.
+// Raised by 1 KB with a newcomer let in offline lasting 90 days from their invite link, and Let someone in
+// saying how many days this phone can still let people in and warning under 30 (Carl, 2026-11-24,
+// docs/decisions/0240-a-join-pass-lets-a-member.md, amended that day), 340 bytes past it: the screen's line
+// and its amber warning, and their two English lines, in the nearby chunk the web loads with Share nearby.
+// Which pass is in effect, the days left and the clock they are read on are in files only a phone loads
+// (nearbyModel.ts, useLetIn.android.ts), and the link's time is in the nearby entry. 684 bytes are left; a
+// first visit has 947.
+// Raised by 5 KB with the review of 2026-11-24's items 3 to 7 and 26 to 28 (Carl, 2026-11-24,
+// docs/decisions/2026-11-24-a-starting-copy-comes-whole-from-one-checkpoint.md and
+// 2026-11-24-a-lost-or-short-copy-is-taken-again-and-updates-wait.md), 4,569 bytes past it: `SyncClient`, which the
+// web runs too, marks a stream downloaded to the server's newest, and a copy lost, and answers whether it can give
+// a copy and what a copy still needs (about 2.4 KB, in a first visit as well); the app looks for an over-the-air
+// update itself (shell/useUpdateAtStart.ts); and Share nearby's and Let someone in's lines and their six English
+// words, in the nearby chunk. The copy's checks, the copy target, the update hold and a document this build cannot
+// read are in files only a phone loads (the nearby entry, nearbyCopyTarget.native.ts, updatesHeld.native.ts,
+// nearbyModel.ts). 551 bytes are left; a first visit has 659. The review of the fixes (2026-11-24) added the inviter's
+// line for a copy cut during its documents, and moved the start look's setting check into updatesHeld.native.ts: 433
+// bytes are left; a first visit has 747.
+// Raised by 5 KB with the review of 2026-11-24's items 12, 13, 15 to 18 (Carl, 2026-11-24,
+// docs/decisions/2026-11-24-a-checkpoint-keeps-its-rows-for-claims.md and
+// 2026-11-24-server-written-team-work-travels-as-a-claim.md), 4,425 bytes past it: the event stores, which the web
+// runs too, keep the rows a checkpoint of a phone's own drops for claims (`nearby_claimable`, `claimableAfter`,
+// `claimableFrom`) and `SyncClient` asks for that on its own checkpoints (about 3.5 KB, in a first visit as well);
+// saved names are split from the server's read so a phone's nearby code reads them without the server's client
+// (library/labelsKept.ts); and the chain names a session reports are kept in one write. Claims, labels between
+// phones, the documents worked out again after events and older versions are in the nearby entry and in files only
+// a phone loads (library/labelsTeammate.native.ts, nearbyLibrary.native.ts). 695 bytes are left; a first visit
+// has 1,008.
+// Raised by 4 KB with the review of 2026-11-24's files and performance groups (Carl, 2026-11-24,
+// docs/decisions/2026-11-24-nearby-sessions-spare-the-radios-and-the-round-trips.md), about 3 KB past it: the 2 KB
+// a first visit grew by (FIRST_VISIT_BUDGET_BYTES, below, says what), and Share nearby's line for guide files that did
+// not fit in its 16 languages. The rest of the review's work is in the nearby entry and in files only a phone loads.
+// Raised by 1 KB with Let someone in's bar and Sync's line for sharing while LangQuest is open (Carl, 2026-11-25,
+// docs/decisions/2026-11-18-sync-and-offline-one-screen.md as amended), 305 bytes past it with main merged in: the
+// starting copy's estimate (`CopyTally`), the Let someone in stage's share, and the Sync row's rule with its three
+// English lines, all in the nearby chunk, which the web never opens. A first visit does not grow (58 bytes left).
+// Raised by 4 KB with what teammates share (Carl, 2026-11-25,
+// docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md), 3,678 bytes past it: the first visit's
+// growth below, and in the nearby chunk the work set on Let someone in (`letInBooks`, `workSetOf` and the grant's `kept`)
+// and the limit of file bytes a session moves while LangQuest is open, which the web never opens.
+// Raised by 4 KB with a book's download asking first and showing how far it has come (Carl, 2026-11-25,
+// docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended that day), 3,907 bytes past it: the first
+// visit's growth below, which every chunk counts too. 189 bytes are left.
+// Raised by 4 KB with every request ending (Caleb, 2026-11-26, LAN-339,
+// docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md), 3,229 bytes past it: the first
+// visit's growth below, and nearby's calls to the Worker held to the same limit. 867 bytes are left.
+// Raised by 3 KB with the follow-up to LAN-317 (Carl, 2026-11-25,
+// docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md as amended), 2,264 bytes past it with main merged in: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the back translation's hold on deleting a
+// part that cannot be heard. 808 bytes are left.
+// Raised by 2 KB with the one Share nearby switch (Carl, 2026-11-29,
+// docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), 1,844 bytes past it: the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and on the web's Share nearby, which only says it is not in this
+// build, the switch's stages and their English lines (the switch's help among them) in place of the quiet mode's
+// five. 204 bytes are left.
+// Raised by 2 KB with saving from a teammate's phone on the Map (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md), 1,762 bytes past it: the save's English
+// lines in the nearby chunk (1,436 bytes), which the web never opens, and the Map's plain stubs on the web
+// (map/NearbySave.tsx: no offer over a book, and a chapter's own download button), which load with the book. A first
+// visit does not grow. 286 bytes are left.
+// Raised by 1 KB with an older install file shown amber beside a newer one (Carl, 2026-11-30), 152 bytes past it: its
+// five English lines in the nearby chunk, which the web never opens (Download the install file is Android's alone). A
+// first visit does not grow. 872 bytes are left.
+// Raised by 1 KB with the sync status and the Share nearby button in every header (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 279 bytes past it: the first visit's growth (below), and
+// Sync's two nearby rows in the nearby chunk. 745 bytes are left.
+// Raised by 1 KB with the switch's card in the Share nearby button's sheet (Carl, 2026-11-30, the same decision), 748
+// bytes past it: its English lines that say to give permission now and that LangQuest uses it only while it is open, in
+// the nearby chunk the web never opens; and, in a first visit, which stays under its own budget, the Sheet's badge beside
+// its title and the header's round buttons made one size. 276 bytes are left.
+// Raised by 2 KB with the Share nearby button's looks (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 1,650 bytes past it: grey with a slash and a globe while
+// it waits for no internet, pale or filled as the radios rest or find, and, where the organization has Share nearby but
+// this phone cannot share the open language, grey with a slash and a sheet that says why, never gone; their words in the
+// nearby chunk, which the web never opens; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// 398 bytes are left.
+// Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
+// docs/performance-audit.md, a network rejoined behind another app), 1,157 bytes past it: the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what). 891 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 218 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -320,7 +466,117 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 160 * 1024;
 // grouping in the key terms model, the recorder's listen hooks in the clip player, and their English
 // words in the catalog every visit carries. They show on the recording screen as it opens; the word's
 // sheet loads when first opened (keyTerms/lazySheets.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 112 * 1024;
+// Raised by 1 KB with a book's download button on a row of its own and Sync now fetching what failed at
+// once (Carl, 2026-11-23, LAN-316, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md,
+// amended 2026-11-23), 105 bytes past it: the line's two styles in the Map every visit opens on, and
+// the session's download trigger beside the upload one, which the language hook every screen uses
+// hands on. 919 bytes are left; all chunks have 1,306.
+// Raised by 1 KB with where a book's passages stand said in its header, under how many are recorded (Carl,
+// 2026-11-23, LAN-316, the same decision, amended again that day), 301 bytes past it: the header's line
+// that holds its height, the group's count lifted so the screen's header and its line share it
+// (sync/useGroupOffline.ts), and the none/some/all words in the catalog every visit carries. All chunks
+// have 87 bytes left.
+// Raised by 1 KB with a book being downloaded said in its header and Remove's sheet saying it stops
+// keeping (Carl, 2026-11-23, LAN-316, the same decision, amended again that day), 136 bytes past it: the
+// header's waiting and connect words and the sheet's longer words, in the catalog every visit carries.
+// 888 bytes are left; all chunks have 252.
+// Raised by 1 KB with sharing while LangQuest is open (Carl, 2026-11-23, docs/nearby-sync-plan.md 15.6,
+// docs/decisions/2026-11-23-share-while-langquest-is-open.md), 152 bytes past it with main merged in: the
+// plain stub the web takes for the mode's mount beside the screens (src/shell/NearbyWhileOpen.tsx), and
+// whether anything is playing (src/audio/nowPlaying.ts), which the mode pauses for and every player shares.
+// The mode, its gate and its room are in files only a phone loads (useNearbyWhileOpen.native.ts,
+// NearbyWhileOpen.native.tsx), since the web shares nothing nearby. 872 bytes are left; all chunks have 132.
+// Raised by 2 KB with @supabase/supabase-js 2.119.0 to 2.119.2 (Carl, 2026-11-24, Dependabot's app group),
+// 1,096 bytes past it: the same 1,845 bytes all chunks grew by (see there), since the client is made as the
+// app starts. 952 bytes are left; all chunks have 892.
+// Raised by 1 KB with the library documents a language uses going between any two teammates (Carl,
+// 2026-11-24, docs/nearby-sync-plan.md 5.12 and 14.1, docs/decisions/2026-11-24-a-starting-copy-carries-every-library-document-a-language-uses.md,
+// amended that day), 33 bytes past it: the document store every screen reads through
+// (library/docStore.ts) keeps a teammate's guides on disk only and reads them as heads (`docHeadOf`),
+// so a walk over FIA's 1,525 English guides never holds them in memory, tells the screens once per half
+// second of them, and `useLibraryDocs` reads from disk what an open screen still lacks when they come.
+// The walk, the asks and the serving are in files only a phone loads (nearbyLibrary.native.ts and the
+// nearby entries). 991 bytes are left; all chunks have 1,082.
+// Raised by 1 KB with FIA's study files going between teammates on a teammate's word (Carl, 2026-11-24,
+// docs/nearby-sync-plan.md 5.12, docs/decisions/2026-11-24-library-files-move-between-teammates-as-reference-files.md,
+// amended that day), 50 bytes past it: the study folder every guide screen reads through
+// (study/studyFiles.ts) now hands a phone's nearby moves its folder, file names and wish list
+// (`studyFolder`), 590 bytes, since the minifier no longer folds those away. The moves, the landing
+// and fetching them again online are in a file only a phone loads (study/nearbyStudyFiles.native.ts),
+// and the team's own library files' rule is in the nearby entry. 974 bytes are left; all chunks have 1,065.
+// Raised by 1 KB with the security review of the library files (Carl, 2026-11-24, docs/decisions/2026-11-24-library-files-move-between-teammates-as-reference-files.md,
+// amended that day), 63 bytes past it with the sources' chapters and the lines on screen merged in: a phone keeps a
+// record of where each library file came from, so the guide file a screen fetches (study/useStudyFileUri.ts), the
+// guide editor's upload (guides/files.ts) and a source's chapter (sources/offline.ts) each note it
+// (library/libraryOrigins.ts). The web keeps no record: its copy of that module does nothing, and the record itself
+// is in a file only a phone loads (libraryOrigins.native.ts). 961 bytes are left; all chunks have 189.
+// Raised by 3 KB with the review of 2026-11-24's items 4 to 7, 26 and 27 (Carl, 2026-11-24,
+// docs/decisions/2026-11-24-a-starting-copy-comes-whole-from-one-checkpoint.md), 2,413 bytes past it: `SyncClient`,
+// which every visit carries, marks a stream downloaded to the server's newest (`downloaded:`) and a copy lost
+// (`copyLost:`), and answers `canGiveCopy`, `copyNeed`, `dropStartingCopy` and `startingCopyRowsAt`, which need its
+// own fields; the app's own look for an over-the-air update at start (shell/useUpdateAtStart.ts), whose hold is a
+// web stub here (updatesHeld.ts); and Let someone in's two new reasons. 659 bytes are left; all chunks have 551.
+// After the review of the fixes (2026-11-24), 747 bytes are left; all chunks have 433.
+// Raised by 5 KB with the review of 2026-11-24's items 12, 13, 15 to 18 (Carl, 2026-11-24,
+// docs/decisions/2026-11-24-a-checkpoint-keeps-its-rows-for-claims.md), 4,112 bytes past it: the event stores and
+// `SyncClient`, which every visit carries, keep a checkpoint's rows for claims on a phone that shares nearby (the
+// web never asks them to); saved library names in the app's language split from the server's read
+// (library/labelsKept.ts); and a session's chain names kept in one write (account/chainNames.ts). What moves names
+// between phones is in files only a phone loads (library/labelsTeammate.native.ts). 1,008 bytes are left; all
+// chunks have 695.
+// Raised by 3 KB with the review of 2026-11-24's files and performance groups (Carl, 2026-11-24,
+// docs/decisions/2026-11-24-nearby-sessions-spare-the-radios-and-the-round-trips.md), about 2 KB past it: an open
+// guide takes up a picture or audio that arrives without being reopened (study/ui.tsx, study/useStudyAudio.ts), a
+// passage's study counts take in a team's guide files by hash (study/studyFiles.ts), core's head names a guide set so
+// the app and nearby leave out the same languages, and `SyncClient` says when it last wrote. What only a phone does
+// stays in files the web never loads: the download ahead (study/guideFilesAhead.native.ts), heads kept on disk
+// (library/docHeads.native.ts) and shared Bibles between phones (library/sharedTeammate.native.ts).
+// Raised by 4 KB with what teammates share (Carl, 2026-11-25,
+// docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md), 3,386 bytes past it: the download buttons'
+// rule for keeping a passage or a book offline where Share nearby can run (sync/offlineModel.ts, sync/offline.tsx,
+// sync/useGroupOffline.ts), the one answer they share (nearby/useNearbyCanRun.ts), and their seven English lines in the
+// catalog every visit carries. The web never shows those lines, since Share nearby never runs there, but the buttons
+// are the same code on every platform.
+// Raised by 4 KB with a book's download asking first and showing how far it has come (Carl, 2026-11-25,
+// docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended that day), 3,482 bytes past it: the sheet
+// that says how much data the recordings are before they come, with Download and Cancel, and the file count and bar
+// that take the Download button's place (sync/offline.tsx), the words and the count they read
+// (`keepAsk`, `groupProgress` in sync/offlineModel.ts, sync/useGroupOffline.ts), and their thirteen English lines in
+// the catalog every visit carries. A book's screen is the Map's, which every visit loads, so none of it can load
+// later. 614 bytes are left; all chunks have 189.
+// Raised by 4 KB with every request ending (Caleb, 2026-11-26, LAN-339,
+// docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md), 2,755 bytes past it: the time
+// limit held through a body's read, the list of requests still out that a network change stops, and the limited
+// fetch for the Worker (server/sessionSafeFetch.ts), the stop on a network change (sync/wake.ts), and `SyncClient`'s
+// backup limit (packages/sync/src/requestLimit.ts). Every Supabase request and every sync go through them, so none
+// of it can load later. 1,341 bytes are left; all chunks have 867.
+// Raised by 2 KB with the follow-up to LAN-317 (Carl, 2026-11-25,
+// docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md as amended), 1,789 bytes past it with main merged in: six
+// English lines in the catalog every visit carries (the lock banner's three, Keep's two, Done's one); the lock
+// banner's New version and the Done screen that stays open when the device goes offline (screens/translate.tsx,
+// recording/workspaceModel.ts); Keep's hold on spoken feedback (screens/passage.tsx, passage/reviewModel.ts); Done's
+// line for it (recording/publish.tsx); and the Versions page's dimmed Done. 259 bytes are left.
+// Raised by 1 KB with the one Share nearby switch (Carl, 2026-11-29,
+// docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), 14 bytes past it: My Work's switch card, which only a
+// phone draws, is a plain stub on the web (shell/NearbyWorkCard.tsx), with its import and the two flow edges between
+// My Work and Share nearby (shell/flow.ts). My Work is the first screen, so none of it can load later. 1,010 bytes are
+// left.
+// Raised by 1 KB with the sync status in every header and the bell on Me (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 292 bytes past it: the header's slot filled in App.tsx
+// with the sync icon and the Share nearby button's plain stub, the title rule that counts them, and Me's bell and its
+// route; the Work card's stub and its routes went. Every header is on the first screen, so none of it can load later.
+// 732 bytes are left.
+// Raised by 1 KB with the header's round buttons made one (Carl, 2026-11-30, the same decision), 526 bytes past it: the
+// sync status, Share nearby, the bell and the ? one size and outline, their dots on the edge, the offline cloud grey;
+// the Sheet's badge beside its title; Share nearby's own arrows the other way up, so the slash it shares with the offline
+// cloud misses their heads; and the header's button hook on the web, which draws nothing. Every header is on the first
+// screen. 498 bytes are left.
+// Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
+// docs/performance-audit.md, a network rejoined behind another app), 1,068 bytes past it: src/sync/osNetwork.ts, its
+// model and its hook, which replace expo-network's useNetworkState. A phone that left and rejoined Wi-Fi with LangQuest
+// behind another app stayed Offline until the next change; the language's online state, which every screen reads,
+// needs them on the first screen. 980 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 151 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

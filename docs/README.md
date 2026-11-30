@@ -37,7 +37,9 @@ The app
 - [ux/screen-path.md](./ux/screen-path.md) — Each screen's main action, secondary actions and way back
 - [localization.md](./localization.md) — The app's own words in each person's language: the catalogs, how a word reaches the screen, and what is shown as written (decision 81)
 - [tutorial-teaching.md](./tutorial-teaching.md) — What a tutorial owes the person watching: their goal first, the whole job, every line checked against the app
+- [card-words.md](./card-words.md) — The word standard for every ops dashboard card and every line Claude writes for one: the shape of a card, the words, why Claude stopped, and the checks that enforce it
 - [tutorial-videos.md](./tutorial-videos.md) — The how-to videos: scripts the app plays through on the web export, filmed and voiced in every app language (decision 177)
+- [roadmap.md](./roadmap.md) — The public roadmap at /roadmap: what the team works on, plans and considers, what anyone can send about it, and the dashboard page that controls it
 
 People, organizations and outside apps
 
@@ -53,7 +55,9 @@ Running it
 - [cloudflare.md](./cloudflare.md) — Workers Builds: what merging to develop and main deploys; builds hold no secrets
 - [admin.md](./admin.md) — The ops dashboard: what it shows staff, where each part comes from, who may open it, and what is not built yet
 - [diagnostics.md](./diagnostics.md) — Field diagnostics: the content-free records a phone keeps and sends, so support can answer a field report from records (decision 39)
+- [production-reads.md](./production-reads.md) — Read-only SQL on the production database for Claude's cloud threads and the agent teams: the two logins, the read gate, the logs it hands out (build, Worker, Supabase, EAS, GitHub job), where each key lives
 - [agent-team.md](./agent-team.md) — The agent team: Claude agents that write a fix for each user issue, the rule that decides whether it merges without a person, and the research that looks for the same mistake in other places
+- [research-team.md](./research-team.md) — The research team that looks ahead: each day a lead and its scouts look at known security holes, new versions and one more subject, and write a report for the ops dashboard's Research page
 - [routines/](./routines/README.md) — The routines that run the Linear board without a person: each one's prompt, when it runs and what it may change
 - [play-store-declarations.md](./play-store-declarations.md) — Every answer given to Google Play (data safety, content rating, permissions, the listing), kept true in the same change as the app (decision 49)
 - [app-store-declarations.md](./app-store-declarations.md) — Its counterpart for Apple: the App Store Connect answers that Share nearby on iPhones touches (decision 256)
@@ -72,7 +76,7 @@ LangQuest v2
 
 ## Plans
 
-- [nearby-sync-plan.md](./nearby-sync-plan.md) — Nearby sync: phones near each other swap events and audio with no internet, and a new person joins offline
+- [nearby-sync-plan.md](./nearby-sync-plan.md) — Nearby sync: phones near each other swap events and audio with no internet, a new person joins offline, and sharing while the app is open
 - [ops-dashboard-plan.md](./ops-dashboard-plan.md) — The ops dashboard, phase by phase (how it works now: admin.md)
 - [streams-and-languages.md](./streams-and-languages.md) — Below an organization only languages, each its own stream (decision 63)
 - [big-languages-plan.md](./big-languages-plan.md) — Big languages on a 2 GB phone (decisions 143 and 147)

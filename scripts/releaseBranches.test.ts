@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
+import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
 
 /**
  * The public build keeps getting fixes while a new build is in store review
@@ -191,7 +193,10 @@ describe('a copy with a conflict', () => {
 
   it('names each merge it copies by its pull request and title, as the ops dashboard reads it', () => {
     expect(mergeName('Merge pull request #317 from genesis-ai-dev/claude/project-thread-nm4lpf\n\nShow maps the study guide points to (LAN-222)\n'))
-      .toEqual({ pr: 317, title: 'Show maps the study guide points to (LAN-222)', label: '#317 Show maps the study guide points to (LAN-222)' });
+      .toEqual({ pr: 317, title: 'Show maps the study guide points to', label: '#317 Show maps the study guide points to' });
+    // A copy names no Linear issue: Linear's GitHub integration would move it back to In Progress.
+    expect(mergeName('Merge pull request #382 from genesis-ai-dev/claude/x\n\nLAN-232: New language starts on Whole Bible\n').label).toBe('#382 New language starts on Whole Bible');
+    expect(mergeName('Merge pull request #557 from o/b\n\nTwo iPhones offer Connect (LAN-148, LAN-216)').title).toBe('Two iPhones offer Connect');
     expect(mergeName('Merge pull request #315 from genesis-ai-dev/claude/b')).toEqual({ pr: 315, title: null, label: '#315' });
     expect(mergeName('Fix a typo\n\nMore')).toEqual({ pr: null, title: null, label: 'Fix a typo' });
   });
@@ -328,17 +333,54 @@ describe('a copy with a conflict', () => {
     expect(copyFn).not.toContain("'--auto'");
   });
 
-  it('a Claude run that was not allowed to run a command is never a finished copy, and says so with a label', () => {
-    // 2026-11-19: the action refused npm ci on #549, #559 and #564; #549 still said "copied in part" and merged itself unchecked.
+  it('a refused command never holds a copy back, because the release branch takes a copy only when its gate passes', () => {
+    // 2026-11-19 to 21: refused commands left checked copies unfinished (#578, #588, #590, #595, #597), while the gate ran the tests on each.
+    const ruleset = JSON.parse(readFileSync('.github/rulesets/release.json', 'utf8'));
+    expect(ruleset.conditions.ref_name.include).toEqual(['refs/heads/release/*']);
+    expect(ruleset.rules.find((r: { type: string }) => r.type === 'required_status_checks').parameters.required_status_checks.map((c: { context: string }) => c.context)).toEqual(['gate']);
     expect(BLOCKED_LABEL).toBe('copy-claude-blocked');
     const yml = readFileSync('.github/workflows/release-copy-conflict.yml', 'utf8');
     expect(yml).toContain('--denied "$DENIED"');
     expect(yml).toContain('steps.denied.outputs.count');
+    // Only a refused npm, npx or node counts: a refused echo or python3 left #578 and #588 unfinished although Claude checked them.
+    const counter = yml.slice(yml.indexOf('- id: denied'), yml.indexOf("- name: Push Claude's commits"));
+    const source = String.raw`(^|[;&|(]\s*)(npm|npx|node)\s`;
+    expect(counter).toContain(`/${source}/.test(`);
+    const re = new RegExp(source);
+    for (const c of ['npm ci', 'cd apps/mobile && npx tsc -b', 'node scripts/x.mjs']) expect(re.test(c)).toBe(true);
+    for (const c of ["echo '{}' > .release-copy.json", "python3 - <<'E'", 'cd apps/mobile; grep -n BUDGET x']) expect(re.test(c)).toBe(false);
+    expect(counter).toContain('count=${blocked.length}');
+    // A joined command is refused whole when one part is not allowed: Claude runs each one alone, and may read output (#578, #588).
+    expect(yml).toContain('Run each command on its own');
+    const allowed = /--allowedTools "([^"]*)"/.exec(yml)?.[1].split(',') ?? [];
+    for (const t of ['Bash(npm:*)', 'Bash(cat:*)', 'Bash(head:*)', 'Bash(tail:*)', 'Bash(grep:*)', 'Bash(ls:*)', 'Bash(wc:*)']) expect(allowed).toContain(t);
     const script = readFileSync('scripts/release-branches.mjs', 'utf8');
     const finish = script.slice(script.indexOf('function finishCopy('), script.indexOf('async function main'));
-    expect(finish.indexOf('if (denied > 0)')).toBeGreaterThan(-1);
-    expect(finish.indexOf('if (denied > 0)')).toBeLessThan(finish.indexOf('if (!outcome.done)'));
-    expect(finish).toContain("'--add-label', BLOCKED_LABEL");
+    expect(finish).not.toContain("'--add-label', BLOCKED_LABEL");
+    expect(finish).toContain("'--remove-label', BLOCKED_LABEL");
+    const deniedLine = finish.slice(finish.indexOf('if (denied > 0)'), finish.indexOf('\n', finish.indexOf('if (denied > 0)')));
+    expect(deniedLine).toContain('console.log(');
+    expect(deniedLine).not.toContain('outcome');
+  });
+
+  it('finds a copied commit on a branch whose messages pass 1 MB', () => {
+    // 2026-11-21: release/ios's log of messages passed spawnSync's 1 MB, and every copy's finish failed (#611, #612).
+    const dir = mkdtempSync(posix.join(tmpdir(), 'copied-'));
+    try {
+      const git = (...args: string[]) => {
+        const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+        expect(r.status, r.stderr).toBe(0);
+      };
+      const a = 'a'.repeat(40);
+      git('init', '-q');
+      git('commit', '-q', '--allow-empty', '-m', `Copy\n\n(cherry picked from commit ${a})`);
+      writeFileSync(posix.join(dir, 'long.txt'), 'x'.repeat(1_500_000));
+      git('commit', '-q', '--allow-empty', '-F', 'long.txt');
+      expect(copiedOn(a, 'HEAD', dir)).toBe(true);
+      expect(copiedOn('b'.repeat(40), 'HEAD', dir)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('Claude reads the failed checks and fixes them, and never skips a test', () => {

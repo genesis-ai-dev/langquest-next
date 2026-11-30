@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
   ACTS, causeProven, changesOf, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
-  pathRefusal, PICTURES, planOf, REASONS, reviewNeeded, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
+  ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import * as model from '../server/userIssues';
 
@@ -46,7 +46,7 @@ describe('the manager', () => {
   it('gives a verdict the script checks: an odd one waits for a developer', () => {
     expect(VERDICTS).toEqual([...model.FIX_VERDICTS]);
     expect(verdictOf({ verdict: 'merge it now' }).verdict).toBe('review');
-    expect(verdictOf(null)).toEqual({ verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false });
+    expect(verdictOf(null)).toEqual({ verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null });
     expect(verdictOf({ display: 'yes' }).display).toBe(false);
     expect(verdictOf({ verdict: 'fix', cause: ' a\nb ', twins: 'x'.repeat(5000) })).toMatchObject({ cause: 'a b', twins: expect.stringMatching(/^x{999}…$/) });
     expect(causeProven(verdict())).toBe(true);
@@ -55,7 +55,84 @@ describe('the manager', () => {
   });
 });
 
+describe('when the cause is not proven yet', () => {
+  it('reads what the manager does next, cut, with its hours held between the next run and a week', () => {
+    expect(nextOf(null)).toBeNull();
+    expect(nextOf({ do: '  ' })).toBeNull();
+    expect(nextOf({ do: ' Run a probe\nof the sync. ', steps: 'x'.repeat(900), inHours: 0.01, probeAt: 'packages/sync/test' }))
+      .toEqual({ do: 'Run a probe of the sync.', steps: expect.stringMatching(/^x{599}…$/), inHours: NEXT_HOURS.min, probeAt: 'packages/sync/test', reads: [] });
+    // The reads the next try starts with: read-only statements only, the same limits as the server.
+    expect(nextOf({ do: 'Read.', reads: ['select 1', 'update x set y = 1', 'x'.repeat(10), 'select ' + 'x'.repeat(2000), 7] })?.reads).toEqual(['select 1']);
+    // Logs, as prod-read.mjs takes them; never a second command or a value with a space.
+    expect(nextOf({ do: 'Read.', reads: ['--logs worker-logs worker=langquest-next minutes=120', '--logs eas-builds', '--logs x; rm -rf /', '--logs supabase-logs sql=select 1', '--logs'] })?.reads)
+      .toEqual(['--logs worker-logs worker=langquest-next minutes=120', '--logs eas-builds']);
+    expect(READS_LIMITS).toEqual({ ...model.PLAN_READS });
+    expect(READS_LOGS.source).toBe(model.PLAN_READS_LOGS.source);
+    expect(nextOf({ do: 'Read production.', inHours: 9999 })).toMatchObject({ inHours: NEXT_HOURS.max, probeAt: null });
+    expect(nextOf({ do: 'Read production.', inHours: 'soon' })).toMatchObject({ inHours: 1 });
+    // A probe runs only in a folder of tests: never a path a manager makes up.
+    expect(nextOf({ do: 'Probe.', probeAt: '../.github' })?.probeAt).toBeNull();
+    expect(nextOf({ do: 'x'.repeat(500) })?.do).toHaveLength(NEXT_LIMITS.do);
+    expect(verdictOf({ verdict: 'unconfirmed', next: { do: 'Probe.', inHours: 2 } }).next).toMatchObject({ do: 'Probe.', inHours: 2 });
+  });
+
+  it('never leaves an unproven cause without a next step', () => {
+    expect(planNext(verdictOf({ verdict: 'unconfirmed' }))).toMatchObject({ do: expect.stringMatching(/^Claude tries again/), inHours: 1 });
+    expect(planNext({ ...verdictOf({}), ended: true })).toBe(ENDED.next);
+    expect(planNext(verdictOf({ verdict: 'unconfirmed', next: { do: 'Probe.', inHours: 3 } }))).toMatchObject({ do: 'Probe.', inHours: 3 });
+    // A timing the plan needs is a change a developer reads: it keeps its next step.
+    expect(planNext(verdictOf({ verdict: 'review', next: { do: 'After the merge, read 50 records.', inHours: 48 } }))).toMatchObject({ inHours: 48 });
+    expect(planNext(verdictOf({ verdict: 'fix' }))).toBeNull();
+    expect(gate({ verdict: verdictOf({ verdict: 'unconfirmed' }) })).toMatchObject({ reason: 'unconfirmed', why: expect.stringMatching(/not proven yet/) });
+  });
+
+  it('holds the same numbers as the server and the folders the job check runs a probe in', () => {
+    expect(NEXT_HOURS).toEqual({ ...model.PLAN_HOURS });
+    expect(NEXT_LIMITS.do).toBe(model.PLAN_TEXT.next);
+    expect(NEXT_LIMITS.steps).toBe(model.PLAN_TEXT.steps);
+    expect(PLAN_TRIES).toBe(model.PLAN_TRIES);
+    const workflow = read('.github/workflows/user-issues.yml');
+    expect(workflow).toContain(`const ok=${JSON.stringify(PROBE_DIRS)};`);
+  });
+});
+
+describe('how the manager\'s run ended', () => {
+  it('says only names and numbers: its end, turns, refused tools, workers in the background and fix.json', () => {
+    const tool = (bg?: boolean) => ({ type: 'tool_use', name: 'Agent', input: { prompt: 'secret words', ...(bg === undefined ? {} : { run_in_background: bg }) } });
+    const messages = [
+      { type: 'assistant', message: { content: [tool(), tool(true), tool(false), { type: 'text', text: 'people wrote this' }] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: {} }] } },
+      { type: 'result', subtype: 'success', num_turns: 30, permission_denials: [{ tool_name: 'Bash' }, { tool_name: 'Bash' }] }
+    ];
+    const e = runEnd(messages, false);
+    expect(e).toEqual({ fix: 'missing', line: 'end: success; turns: 30; refused: 2 (Bash); workers: 1 waited for, 2 in the background; fix.json: missing' });
+    expect(e.line).not.toMatch(/secret|people/);
+    expect(runEnd(null, true)).toEqual({ fix: 'written', line: 'end: unknown; turns: 0; refused: 0 (none); workers: 0 waited for, 0 in the background; fix.json: written' });
+  });
+
+  it('goes on in the same session, once, when the manager wrote no fix.json, and never stops the patch step', () => {
+    const yml = read('.github/workflows/user-issues.yml');
+    expect(yml).toContain('run: node "$RUNNER_TEMP/watch/agent-team.mjs" run-end "$OUT" .user-issues/fix.json >> "$GITHUB_OUTPUT"');
+    expect(yml).toContain("if: ${{ always() && steps.ended.outputs.fix == 'missing' && steps.manager.outputs.session_id != '' }}");
+    expect(yml).toContain('claude_args: --resume ${{ steps.manager.outputs.session_id }} --model ${{ env.FIX_MODEL }}');
+    const step = yml.slice(yml.indexOf('- name: The manager writes its verdict'), yml.indexOf('- name: The change, as a patch'));
+    expect(step).toContain('continue-on-error: true');
+    expect(yml).toContain('each with run_in_background: false, and wait for each answer');
+  });
+});
+
 describe('the gate', () => {
+  it('holds every fix on an issue a developer claimed for that developer, unless the developer said to merge it', () => {
+    const fixIt = { go: true, instructed: true, mode: 'ask' };
+    expect(gate(all({ claimed: true }))).toMatchObject({ merge: false, reason: 'claimed', why: expect.stringContaining('the developer reads it and merges it') });
+    // Fix it on a tutorial video's card is no yes on a claimed issue.
+    expect(gate(all({ ...fixIt, claimed: true }))).toMatchObject({ merge: false, reason: 'claimed' });
+    // The developer's own "merge it" on the card still merges the draft fix as it is.
+    expect(gate(all({ claimed: true, instructed: true, approved: true, verdict: verdict({ verdict: 'approved' }) })).merge).toBe(true);
+    // A claimed issue's change is not read by the reviewer: it waits for the developer either way.
+    expect(reviewNeeded({ verdict: verdict(), changes: CHANGES, checks: PASSED, claimed: true })).toBe(false);
+  });
+
   it('lets a fix merge without a person only when every part of the rule holds', () => {
     expect(gate(all())).toEqual({ merge: true, reason: null, why: 'The change does what it says.' });
     // No limit on its size, and none on how many merge in a day.
@@ -87,9 +164,44 @@ describe('the gate', () => {
     expect(reason({ vet: { ok: false, why: 'It also changes what a tap does.' } })).toBe('reviewer');
     expect(reason({ instructed: true })).toBe('instruction');
     expect(reason({ app: false })).toBe('app');
+    expect(reason({ claimed: true })).toBe('claimed');
     // Every reason is one the Worker keeps and the ops dashboard can say.
     expect(REASONS).toEqual([...model.FIX_REASONS]);
     expect(gate(all({ mode: 'ask' })).why).toContain('passed every other part of the rule');
+  });
+
+  it('takes Fix it on a tutorial video\'s card as the yes, and keeps every other part of the rule', () => {
+    // docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md: no Merge tap.
+    const fixIt = { instructed: true, go: true, mode: 'ask' };
+    expect(gate(all(fixIt))).toMatchObject({ merge: true, reason: null, why: expect.stringContaining('Fix it on a tutorial video') });
+    // A repair of that fix, with no new instruction, merges on the same yes.
+    expect(gate(all({ go: true, mode: 'ask' })).merge).toBe(true);
+    // Every other part of the rule holds it.
+    expect(gate(all({ ...fixIt, verdict: verdict({ verdict: 'review' }) })).reason).toBe('review');
+    expect(gate(all({ ...fixIt, verdict: verdict({ verdict: 'decision' }) })).reason).toBe('decision');
+    expect(gate(all({ ...fixIt, verdict: verdict({ proof: '' }) })).reason).toBe('cause');
+    expect(gate(all({ ...fixIt, changes: [CHANGES[0]] })).reason).toBe('cause');
+    expect(gate(all({ ...fixIt, changes: [...CHANGES, { file: 'supabase/migrations/1_x.sql', lines: 3 }] })).reason).toBe('paths');
+    expect(gate(all({ ...fixIt, changes: [...CHANGES, { file: 'apps/mobile/src/sync/pull.ts', lines: 3 }] })).reason).toBe('paths');
+    expect(gate(all({ ...fixIt, checks: { typecheck: 'passed', tests: 'not run' } })).reason).toBe('checks');
+    expect(gate(all({ ...fixIt, vet: null })).reason).toBe('reviewer');
+    expect(gate(all({ ...fixIt, vet: { ok: false, why: 'It changes more than was asked.' } })).reason).toBe('reviewer');
+    expect(gate(all({ ...fixIt, app: false })).reason).toBe('app');
+    // "Ask me first": from Fix it's box or the words, or as the manager reads them.
+    expect(gate(all({ ...fixIt, askFirst: true }))).toMatchObject({ merge: false, reason: 'instruction', why: expect.stringContaining('see the change before it merges') });
+    expect(gate(all({ ...fixIt, verdict: verdict({ askFirst: true }) })).reason).toBe('instruction');
+    // Then "merge it" on the card merges the draft fix as it is.
+    expect(gate(all({ ...fixIt, askFirst: true, approved: true, verdict: verdict({ verdict: 'approved' }) })).merge).toBe(true);
+    // Without go, an instruction still waits for the developer who sent it.
+    expect(gate(all({ instructed: true, mode: 'on' })).reason).toBe('instruction');
+  });
+
+  it('reads "ask me first" in an admin\'s words', () => {
+    for (const t of ['Ask me first.', 'Fix it but wait for my yes', 'show me before it merges', 'Don\'t merge it, I want to look', 'Do not auto-merge this one',
+      'Let me see the change first', 'I need my approval on this', 'hold the merge', 'Check with me before it goes in']) expect(saysAskFirst([t]), t).toBe(true);
+    for (const t of ['Fix the capital in the app, then film it again.', 'Use "Faire l\'approbation finale".', 'merge it',
+      'Fix it, from the Tutorial videos page of the ops dashboard. Change the app (its code, its words or the library), not the video. The video "x" (fr) is filmed again once the change is in main.']) expect(saysAskFirst([t]), t).toBe(false);
+    expect(saysAskFirst(undefined)).toBe(false);
   });
 
   it('merges the draft fix a developer read when they say so on the ops dashboard, and never with failing checks', () => {

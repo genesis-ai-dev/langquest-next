@@ -3,14 +3,44 @@ import type { OfflineSummary, UnitOffline } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { formatBytes } from '../i18n/format';
-import { studyCounts, studyRevision } from '../study/studyFiles';
+import { studyCounts, studyKnown, studyRevision } from '../study/studyFiles';
+import { referenceCounts, referenceKnown, referenceRevision } from '../sources/referenceCounts';
 
-/** A passage's audio counts with its study files folded in: ready means both are here. */
-export type KeptOffline = UnitOffline & { studyHere: number; studyTotal: number };
+/**
+ * A passage's audio counts with its reference material folded in: its study
+ * guide's files (`study`) and its chapters of reference audio (`ref`,
+ * sources/referenceCounts.ts). Ready means all of it is here. `studyUnknown`,
+ * `refUnknown`: its guide has not been looked up, or its reference audio not
+ * worked out, yet, so the device cannot say they are here: not ready, still
+ * checking (decisions.md 166).
+ */
+export type KeptOffline = UnitOffline & {
+  studyHere: number; studyTotal: number; studyUnknown: boolean;
+  refHere: number; refTotal: number; refUnknown: boolean;
+  /** Study files the guide names that their source refused (not there): left out of `studyTotal`, and named instead. */
+  studyRefused?: number;
+  /** Chapters of reference audio that cannot come, left out of `refTotal` and named instead: no room kept for them, or not downloadable now. */
+  refFull?: number;
+  refUnavailable?: number;
+};
 
+/**
+ * Every kept passage takes its reference material along: its study guide's files and its reference audio
+ * (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended 2026-11-23). A file that cannot come (a
+ * study file its source refused, reference audio there is no room for or that cannot be downloaded now) cannot keep
+ * the passage from being ready, and is named instead, as a recording nobody has sent yet is (decisions.md 61).
+ */
 export function withStudy(u: UnitOffline, unitId: string): KeptOffline {
-  const { here, total } = u.reason ? studyCounts(unitId) : { here: 0, total: 0 };
-  return { ...u, studyHere: here, studyTotal: total, ready: u.ready && here === total };
+  if (!u.reason) return { ...u, studyHere: 0, studyTotal: 0, studyUnknown: false, refHere: 0, refTotal: 0, refUnknown: false };
+  const { here, total, refused } = studyCounts(unitId);
+  const studyUnknown = !studyKnown(unitId);
+  const ref = referenceCounts(unitId);
+  const refUnknown = !referenceKnown(unitId);
+  return {
+    ...u, studyHere: here, studyTotal: total, studyUnknown, ...(refused ? { studyRefused: refused } : {}),
+    refHere: ref.here, refTotal: ref.total, refUnknown, ...(ref.full ? { refFull: ref.full } : {}), ...(ref.unavailable ? { refUnavailable: ref.unavailable } : {}),
+    ready: u.ready && !studyUnknown && here === total && !refUnknown && ref.here === ref.total
+  };
 }
 
 /**
@@ -20,9 +50,9 @@ export function withStudy(u: UnitOffline, unitId: string): KeptOffline {
  * every draw (decisions.md 143).
  */
 export function keptOfflineMap(ctx: Ctx): Map<string, KeptOffline> {
-  const counted = ctx.language.blobs.keptOffline;
+  const { keptOffline: counted } = ctx.language.blobs;
   if (!counted) return new Map();
-  const rev = studyRevision();
+  const rev = studyRevision() * 1_000_000 + referenceRevision();
   const last = keptCache;
   if (last && last.counted === counted && last.rev === rev) return last.map;
   const map = new Map<string, KeptOffline>();
@@ -39,7 +69,9 @@ export type OfflineOverview = OfflineSummary & { studyToFetch: number };
 /** Words for a Map row's screen reader label. */
 export function offlineWords(u: KeptOffline | undefined): string {
   if (!u?.reason) return t('offline.audioNotKept');
-  return u.ready ? t('offline.onDevice') : t('offline.downloading');
+  if (u.ready) return t('offline.onDevice');
+  // Its recordings are here and its reference material not worked out yet: nothing is coming down, the device is still checking.
+  return (u.studyUnknown || u.refUnknown) && u.toFetch === 0 ? t('offline.summary.checking') : t('offline.downloading');
 }
 
 /** Settings' one line. */

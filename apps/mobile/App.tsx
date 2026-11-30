@@ -18,6 +18,7 @@ import type { Ctx } from './src/shell/ctx';
 import { DevMenu } from './src/shell/DevMenu';
 import { UpdateBanner } from './src/shell/UpdateBanner';
 import { useFirstLaunchUpdate } from './src/shell/useFirstLaunchUpdate';
+import { useUpdateAtStart } from './src/shell/useUpdateAtStart';
 import { AppVersionPrompt } from './src/appVersion/AppVersionPrompt';
 import { useAppVersion } from './src/appVersion/useAppVersion';
 import { maySwitchPersona } from './src/session/dev';
@@ -25,6 +26,7 @@ import { MAP_SCREENS, PASSAGE_READING, SCREEN_IDS, TAB_SCREENS, type ScreenId } 
 import { frame, layoutKind } from './src/ui/layout';
 import { chromeVisible, showsGlobalViewerLink, TASK_SCREENS } from './src/shell/chromeModel';
 import { NavChrome } from './src/shell/NavChrome';
+import { NearbyWhileOpen } from './src/shell/NearbyWhileOpen';
 import { lockPhonesToPortrait } from './src/shell/orientation';
 import { paneFor, type SplitSpec } from './src/shell/panes';
 import { LayoutContext, PaneSelectionContext, type Layout, type OpenDetail, FooterHeightContext } from './src/ui/useLayout';
@@ -66,12 +68,15 @@ import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
 import { watchRenewals } from './src/server/renewalWatch';
+import { watchStoppedRequests } from './src/server/stoppedRequests';
 import { C, space } from './src/ui/theme';
 import { recordUserEvent } from './src/account/accountData';
 import { useAccountSync, useDisplayNames, useProfileName } from './src/account/useAccount';
 import { useGlobalViewer, useGlobalViewerNames } from './src/account/useGlobalViewer';
 import { GlobalViewerLink } from './src/account/GlobalViewerLink';
 import { HeaderExtraContext } from './src/ui/headerExtra';
+import { HeaderNearby } from './src/shell/HeaderNearby';
+import { SyncIndicator } from './src/sync/SyncIndicator';
 import { useBlocks } from './src/moderation/useModeration';
 import { PeopleContext } from './src/ui/usePerson';
 import { titleFor } from './src/web/webPaths';
@@ -80,6 +85,7 @@ import { useOrg, type OrgHandle } from './src/sync/useOrg';
 import { useLibraryFollow, useTranslatorReview } from './src/library/useLibraryFollow';
 import { useSourceOffline } from './src/sources/useSourceOffline';
 import { useLanguage } from './src/sync/useLanguage';
+import { useOsNetwork } from './src/sync/useOsNetwork';
 import { useHandOvers } from './src/sync/useHandOvers';
 import { LostFilesAlert } from './src/sync/lostFiles';
 import { hasWelcome, isFromV2 } from './src/account/welcomeBack';
@@ -351,6 +357,8 @@ export default function App() {
   useEffect(() => { installGlobalHandlers(); lockPhonesToPortrait(); }, []);
   // The first launch after install waits up to 5 s for the latest OTA update (decisions.md 153).
   const updateLooked = useFirstLaunchUpdate();
+  // Then at each start, unless a teammate's starting copy is held, once a store build stops expo-updates looking by itself (2026-11-24).
+  useUpdateAtStart(updateLooked);
   // Work people left unsent when they signed out of this phone goes as them (decisions.md 60).
   useHandOvers(auth === undefined ? undefined : auth?.user.id ?? null);
   // Who was signed in when supabase-js next speaks, for diagnostics of a sign-out the person did not choose.
@@ -375,7 +383,8 @@ export default function App() {
     // Back in from the lock on this phone: supabase-js has no event for that (decisions.md 168).
     const offUnlocked = onUnlocked((s) => setAuth(s));
     const unwatch = watchRenewals();
-    return () => { active = false; unsubscribe(); offUnlocked(); unwatch(); };
+    const unwatchStops = watchStoppedRequests();
+    return () => { active = false; unsubscribe(); offUnlocked(); unwatch(); unwatchStops(); };
   }, []);
   // "New version available", and below the minimum version "Please update the app" with sync stopped (decisions.md 154).
   const appVersion = useAppVersion(!!auth);
@@ -452,8 +461,8 @@ function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean
   arrival: Arrival | null; }) {
   // A local person's membership is their chain's until the fold has any entry for them (docs/nearby-sync-plan.md 14.1, 5).
   const org = useChainMembership(useOrg(props.orgId, props.actorId), props.orgId, props.local);
-  // Help audio waits for this organization's first sync (src/helpMode/useKeepHelpAudio.ts).
-  useKeepHelpAudio(org.settled);
+  // Help audio waits for this organization's first sync, and Wi-Fi or a cable (src/helpMode/useKeepHelpAudio.ts).
+  useKeepHelpAudio(org.settled, useOsNetwork().type);
   // So is fetching the screens that load when opened, on the web (src/shell/lazyScreens.tsx).
   usePrefetchLazyScreens(org.settled);
   const known = org.state !== null && (org.state.org !== null || org.settled);
@@ -609,9 +618,17 @@ function OrgWork(props: Who & {
   }, [navPush]);
   // The bar says what waits to upload: Sync and offline opens with Uploads open (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
   const openSync = useCallback(() => openChrome('sync_status', { open: 'uploads' }), [openChrome]);
-  const headerExtra = useMemo(() => (!showLink ? null : (
-    <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} />
-  )), [showLink, viewingName, openChrome]);
+  // Every header also has the sync status and then the Share nearby button, on a phone where the switch exists, which
+  // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
+  // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+  const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
+    <>
+      {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
+      {statusShown ? <SyncIndicator language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
+      {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
+    </>
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);
@@ -685,6 +702,8 @@ function OrgWork(props: Who & {
           <FooterReportContext.Provider value={reportFooter}>
           <CtxContext.Provider value={ctx}>
             <StudyPrefetch ctx={ctx} />
+            {/* Sharing with teammates nearby while LangQuest is open and offline, on a phone only (docs/nearby-sync-plan.md 15.6). */}
+            <NearbyWhileOpen ctx={ctx} />
             {/* Its own box, so the native stack ends where the tab bar begins
                 rather than drawing screens underneath it. */}
             <View style={{ flex: 1, overflow: 'hidden' }}>

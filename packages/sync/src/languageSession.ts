@@ -71,7 +71,11 @@ export interface LanguageStatus {
   peakDown: number;
   /** Hashes of the files on this device now. */
   present: ReadonlySet<string>;
-  /** Units this person chose to keep offline, beyond their own work. */
+  /**
+   * Units this person chose to keep offline, beyond their own work: one by
+   * one, or a book's or a section's at once. Each takes its reference
+   * material along (study guide, reference audio).
+   */
   keptUnits: ReadonlySet<string>;
   /**
    * The passages kept offline and how much of each one's audio is here,
@@ -143,7 +147,7 @@ export interface LanguageSessionOptions {
   /** Recording and local saves come first: transfers and checkpoints wait while this is true. */
   isDeferred?: () => boolean;
   /** Passed to the SyncClient. `nearby` only from the Android app (`nearbyClient`, docs/nearby-sync-plan.md 5.12). */
-  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby'>;
+  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby' | 'requestLimitMs'>;
   /** Wraps every `client.sync()`, for a test-state probe. */
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
   /**
@@ -179,6 +183,27 @@ const INBOX_PASSAGES_PER_READ = 25;
 export const FILE_NEWS_MS = 500;
 
 const keepKey = (orgId: string, languageId: string) => `keep:${orgId}/${languageId}`;
+
+/**
+ * Keep passages offline for a language not open yet, merged with what it keeps; read when it opens
+ * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). A newcomer let in
+ * offline keeps the passages the inviter chose before the join's steps after the copy open the
+ * language, so their recordings are wanted on that link.
+ */
+export async function keepOfflineUnopened(store: Pick<EventStore, 'meta' | 'setMeta'>, orgId: string, languageId: string, unitIds: readonly string[]): Promise<void> {
+  if (unitIds.length === 0) return;
+  const kept = new Set<string>(JSON.parse((await store.meta(keepKey(orgId, languageId))) || '[]') as string[]);
+  const before = kept.size;
+  for (const unitId of unitIds) kept.add(unitId);
+  if (kept.size !== before) await store.setMeta(keepKey(orgId, languageId), JSON.stringify([...kept]));
+}
+/**
+ * Where a book's button kept its passages, for their recordings alone, until
+ * every kept passage took its reference material along
+ * (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md, amended
+ * 2026-11-23). Read once when a language opens and folded into `keepKey`'s.
+ */
+const keepRecordingsKey = (orgId: string, languageId: string) => `keep-recordings:${orgId}/${languageId}`;
 const sentKey = (orgId: string, languageId: string) => `sent:${orgId}/${languageId}`;
 /** Recordings of a language still to upload, as its session last counted them: what other languages' screens say is waiting there. */
 export const filesWaitingKey = (orgId: string, languageId: string) => `files-waiting:${orgId}/${languageId}`;
@@ -242,7 +267,13 @@ export class LanguageSession {
     });
     await client.trackOpen();
     await client.load('open');
-    const kept = new Set<string>(JSON.parse((await o.store.meta(keepKey(o.orgId, o.languageId))) || '[]') as string[]);
+    const light = JSON.parse((await o.store.meta(keepRecordingsKey(o.orgId, o.languageId))) || '[]') as string[];
+    const kept = new Set<string>([...JSON.parse((await o.store.meta(keepKey(o.orgId, o.languageId))) || '[]') as string[], ...light]);
+    if (light.length) {
+      // The old list joins the one list before it is emptied, so an app stopped between the two writes still keeps them.
+      await o.store.setMeta(keepKey(o.orgId, o.languageId), JSON.stringify([...kept]));
+      await o.store.setMeta(keepRecordingsKey(o.orgId, o.languageId), '[]');
+    }
     const sent = readSentLog(await o.store.meta(sentKey(o.orgId, o.languageId)));
     session = new LanguageSession(o, client, kept, sent);
     await session.near?.load();
@@ -255,7 +286,9 @@ export class LanguageSession {
     return [...this.current.scope, ...this.current.keptUnits, ...concerning(lines, this.o.actorId)];
   }
 
-  private constructor(private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[]) {
+  private constructor(
+    private readonly o: LanguageSessionOptions, readonly client: SyncClient, kept: ReadonlySet<string>, sent: readonly SentEntry[]
+  ) {
     this.current = {
       revision: client.publishedRevision, pending: 0, refusedEvents: 0, lastSync: 'never',
       online: null, tooOld: false, refused: null, pulled: false, live: false,
@@ -446,11 +479,15 @@ export class LanguageSession {
       // which clears waits. A finished sync while not deferred runs the
       // waiting upload pass now: nudge()'s debounce, restarted by every
       // following sync, held a just-recorded file until the minute tick.
-      // Failure backoff stays put; only trigger() clears it.
-      if (!r.offline && wasOnline === false) this.up.trigger();
+      // Failure backoff stays put; only trigger() clears it. Back in reach,
+      // downloads that failed while the server was away go now too, not at
+      // the end of a wait of up to ten minutes (docs/blobs.md rule 4).
+      const back = !r.offline && wasOnline === false;
+      if (back) this.up.trigger();
       else if (!r.offline && !o.isDeferred?.()) this.up.nudge(0);
       else this.up.nudge();
-      this.down.nudge();
+      if (back) this.down.trigger();
+      else this.down.nudge();
     } catch (err) {
       // Not a transport failure: those come back as `offline` above. Whether
       // the server is reachable is unknown, so the flag stays where it was.
@@ -497,20 +534,23 @@ export class LanguageSession {
    * Keep a passage offline, or stop keeping it. A book's or a section's
    * passages go as one list (docs/decisions/2026-11-20-a-book-has-its-own-download-button.md):
    * one write, one download pass and one recount, however many they are.
+   * Each kept passage takes its reference material along, however it was
+   * kept (amended 2026-11-23).
    */
   async keepOffline(unitIds: string | readonly string[], keep: boolean): Promise<void> {
-    const next = new Set(this.current.keptUnits);
+    const kept = new Set(this.current.keptUnits);
     let changed = false;
     for (const unitId of typeof unitIds === 'string' ? [unitIds] : unitIds) {
-      if (next.has(unitId) === keep) continue;
-      if (keep) next.add(unitId);
-      else next.delete(unitId);
+      if (keep ? kept.has(unitId) : !kept.has(unitId)) continue;
+      if (keep) kept.add(unitId);
+      else kept.delete(unitId);
       changed = true;
     }
     // Nothing to write: a second tap on a book already kept, or one let go.
     if (!changed) return;
-    this.set({ keptUnits: next });
-    await this.o.store.setMeta(keepKey(this.o.orgId, this.o.languageId), JSON.stringify([...next]));
+    this.set({ keptUnits: kept });
+    const { store, orgId, languageId } = this.o;
+    await store.setMeta(keepKey(orgId, languageId), JSON.stringify([...kept]));
     this.down.nudge();
     this.recount();
   }
@@ -525,7 +565,7 @@ export class LanguageSession {
    * is not refused for want of room the device would make. Nothing is kept
    * by asking.
    */
-  async offlineCost(unitIds: readonly string[]): Promise<{ files: number; bytes: number; freeable: number }> {
+  async offlineCost(unitIds: readonly string[]): Promise<{ files: number; bytes: number; freeable: number; here: number }> {
     const present = this.here();
     const cost = await this.plan.cost(unitIds, present);
     const scope = await this.scope();
@@ -627,9 +667,20 @@ export class LanguageSession {
     return this.near?.moves() ?? null;
   }
 
-  /** After recording: clear upload backoff and start a pass now. */
+  /** After recording, and Sync now: clear upload backoff and start a pass now. */
   triggerUpload(): void {
     this.up.trigger();
+  }
+
+  /**
+   * Sync now: clear download backoff and start a pass now. A file that failed
+   * while the file server could not be reached (the events still syncing, so
+   * nothing looked offline) otherwise waited out its backoff, up to ten
+   * minutes, with its passage amber and "to receive" on the Sync screen
+   * (Carl's simulator, 2026-11-23).
+   */
+  triggerDownload(): void {
+    this.down.trigger();
   }
 
   /** This person's recordings here the server has not confirmed: what a hand-over must still send. A teammate's waits for the next session on the phone (5.2). */

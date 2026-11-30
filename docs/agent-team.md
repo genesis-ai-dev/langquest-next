@@ -43,7 +43,8 @@ flowchart TD
 | Agent | Where | Model | It can | It cannot |
 | --- | --- | --- | --- | --- |
 | Coordinator | job `watch` | the action's default | read the code, write `decisions.json` | change code, reach Linear or the network |
-| Issue manager | job `fix` | `sonnet` or `opus`, effort `low` to `high`, as the coordinator chose (`manager` in `decisions.json`) | read and change the checkout, start workers | run a shell, reach the network, hold a key besides Claude's |
+| Issue manager | job `fix` | `sonnet` or `opus`, effort `low` to `high`, as the coordinator chose (`manager` in `decisions.json`) | read and change the checkout, start workers, read the answers to the production reads its plan named, run before it starts as `agent_reader` (`docs/production-reads.md`), write a probe test that the job `check` runs | run any other shell, reach any other network, hold a key besides Claude's |
+| Probe | job `check` | none: vitest | run the manager's own test on main (with the change, when there is one) and keep its last 6000 characters for the manager's next try | hold a secret, write a cache |
 | Workers (finder, fixer, twin finder) | inside the manager's run | the manager chooses for each task | what the manager can | what the manager cannot |
 | Pictures | job `picture` | none: Playwright in the UI suite's local stack | run the manager's steps to a screen on main, then on main with the patch, and keep one picture each time | hold a secret, write a cache, show a person's work (the world is the suite's fixture world) |
 | Reviewer | job `vet` | `opus` | read the change and the checkout, look at the two pictures, write `verdict.json` | see the issue or what a person wrote, change the patch |
@@ -71,8 +72,16 @@ checks each one in code.
 5. Typecheck and the tests nearest the change ran and passed (for a display
    fix: typecheck passed and no test failed).
 6. The reviewer agrees.
-7. No instruction from a developer waits on the issue.
-8. Guardrails pass on the pull request and again in the merge queue
+7. No instruction from a developer waits on the issue. (Fix it on a
+   tutorial video's card is the exception: below.)
+8. No developer claimed the issue on the ops dashboard. On a claimed issue
+   the team assists the developer: it still writes a fix and opens a pull
+   request, but the pull request waits for that developer (reason
+   `claimed`). A pull request of the team that merges without a person
+   stops and waits when its issue is claimed later (the job `follow`).
+   Caleb Koster, 2026-11-24: "Claude fix team can suggest solutions and make
+   PRs for an issue a developer has claimed, but shouldn't merge on its own."
+9. Guardrails pass on the pull request and again in the merge queue
    (`.github/rulesets/main.json`). GitHub holds this, not the team.
 
 There is no limit on the size of a change and none on how many merge in a
@@ -84,8 +93,8 @@ who may do what; an event's shape; packages; native code; build and store
 settings; workflows; scripts; secrets; agent instructions; privacy and
 diagnostics; store answers; `docs/decisions/`. `MERGE_PATHS` and
 `MERGE_REFUSED` in `scripts/agent-team.mjs` are the list. So does a fix that
-needs a product choice, and one whose cause is not proven (then the manager
-changes nothing).
+needs a product choice, and one whose cause is not proven yet (then the
+manager carries out a plan to prove it: below).
 
 ### Display fixes
 
@@ -110,10 +119,36 @@ and nothing else changed. The gate wants both pictures
 (`gate()`, `verdict.display`). They are JPEG files of at most 150 KB, kept
 with the record and shown on the issue's card.
 
+### Fix it on a tutorial video's card
+
+An admin can say Fix it on a tutorial video's suggestion whose fix is in the
+app, and the video fix run hands one over itself when it finds that the cause
+of a change a person accepted is in the app
+(`docs/decisions/2026-11-21-fix-it-sends-a-video-suggestion-to-the-agent-team.md`).
+Its instructions are kept with `go`. The admin's word is the yes for that one
+fix: rules 1 and 7 do not hold it, and every other rule still does. So it
+merges with no person, also in mode `ask`, only when it changes app screens
+or words, the dashboard, the core and tests, its cause is proven and it does
+only what was asked, a test or the two pictures prove it, and the checks and
+the reviewer pass. It waits for the admin when they ticked "Ask me before it
+merges", when an instruction on the card asks that in words (`saysAskFirst`),
+or when the manager says `askFirst` in `fix.json`. A repair of such a fix
+(below) keeps `go`. After the merge, the video fix run films the video again.
+
 A developer can also merge a draft fix from the ops dashboard: write "merge
 it" in the box on the issue's card. The manager then says `approved` and
 changes nothing; the script checks both, and the draft pull request merges
 when its checks pass.
+
+An instruction can also change the issue in Linear: its status, priority
+or title, a comment, or the issue it duplicates. The manager decides from
+what the admin means, with no list of words, and writes the changes in
+`fix.json` (`linear`, checked by `linearChanges`). The job `open`, which
+holds the Linear key, makes them on this issue only, and only in a run with
+an admin's instruction, so what people reported cannot ask for one. Claude's
+answer on the card starts with what Linear did or refused (`linearAsked`).
+The deploy's statuses (Deploying, Verifying, Outage) stay with
+`linear-sync.mjs`.
 
 ## The mode
 
@@ -121,7 +156,7 @@ when its checks pass.
 
 | Mode | What happens |
 | --- | --- |
-| `ask` | Every fix waits for a developer. The record says when a fix passed every other part of the rule. This is where it starts. |
+| `ask` | Every fix waits for a developer, except one an admin asked for with Fix it on a tutorial video's card (above). The record says when a fix passed every other part of the rule. This is where it starts. |
 | `on` | A fix that passes the rule merges without a person. |
 | `off` | The team writes no fix. The watch still files issues. |
 
@@ -147,6 +182,32 @@ pull request: never what a person wrote.
 
 A pull request that merges without a person carries the label `agent-merge`;
 one that waits, `agent-waits`.
+
+Each card also shows its **Steps**, the oldest first: the watch filed it,
+each try (with the reads of the field diagnostics, the production database
+and the logs it ran first), each plan, the fix and the reviewer, the merge
+and Linear's state, each with its run. The steps of a run on an admin's
+instruction show under the instruction. Triggers on the issue's tables keep
+them in `ops.user_issue_steps` (migration
+`20261124193000_user_issue_steps.sql`), so the team's scripts write nothing
+more (docs/decisions/2026-11-24-each-issue-card-shows-its-steps.md).
+
+## Every try ends with a result
+
+The job `open` writes one record for each try, so the card's last step is
+never "started a try":
+
+- A fix with a pull request: the record names it.
+- GitHub refuses to open the pull request: the record says so (no change,
+  reason `app`, with GitHub's answer), and the plan tries again in 6 hours.
+  The branch stays, and the Linear issue has a link to open it by hand.
+- A new try finds the issue's branch with no open pull request: its fix
+  takes the branch's place, and the job opens the pull request again. With
+  an open draft fix, the new change goes on that draft.
+- A step of `open` fails before the Worker heard of the try: a record with
+  no verdict, and Claude tries again, as when the manager wrote none.
+- A run that a person or GitHub cancelled writes nothing. After 4 hours, the
+  card says "No result came back from this try" under it.
 
 ## When a fix does not get into main
 
@@ -188,6 +249,170 @@ flowchart TD
 - At most 2 pull requests a run go back to the manager; they do not take
   the room of new issues (`FIX_MAX`).
 
+## When the cause is not proven yet
+
+Caleb Koster, 2026-11-21: a card that ends with "the cause was not proven"
+asks a developer for the obvious answer, "then prove it". The manager must
+prove the cause itself, or propose a plan that proves it and carry the plan
+out (`docs/decisions/2026-11-21-the-issue-manager-proves-the-cause-or-carries-out-a-plan.md`).
+
+```mermaid
+flowchart LR
+  M["Issue manager"] -->|cause proven| F["Fix with a test<br/>(the rule above)"]
+  M -->|not proven yet| N["next: what Claude does,<br/>and in how many hours"]
+  N --> P["Probe: the manager's test,<br/>run on main in job check"]
+  N --> Q["Read production again<br/>when more records come"]
+  N --> T["A timing in the app<br/>(waits for a developer's yes)"]
+  P --> B["The watch hands the issue back<br/>at that time, with the probe's output"]
+  Q --> B
+  T --> B
+  B --> M
+  M -->|a person must choose| D["decision: what the developer chooses"]
+```
+
+1. The manager reads production first (read only, as `agent_reader`), and
+   follows the code from where the numbers point. It reads in its own run,
+   through the relay the job starts before Claude (`docs/production-reads.md`,
+   "Reads while Claude runs"). A read whose answer is not there yet goes in
+   `next.reads`, and the next try starts with its answer in
+   `.user-issues/reads.json` ("The fix team's reads").
+2. When it has no proof, `fix.json` holds `next` (`nextOf` in
+   `scripts/agent-team.mjs`): `do`, what Claude does next, in a sentence;
+   `steps`, the whole plan; `inHours`, from 0.25 to 168; and `probeAt`, the
+   test folder of a probe. A manager that wrote no `next` (or whose job
+   failed) gets a default one: it tries again at the next run (`planNext`).
+3. A probe (`.user-issues/probe.test.ts`) runs in the job `check`, which
+   holds no key, on main with the change when there is one. Its last 6000
+   characters go with the record (`ops.user_issue_plans.probe`), never to the
+   dashboard or the pull request.
+4. A timing the plan needs is a change to diagnostics, so it waits for a
+   developer (`review`). The card says so, and what Claude does after the
+   merge.
+5. The watch reads `ops_user_issue_plans_due()` each run and hands each
+   issue whose time came back to the fix jobs, in the order of "Which issue
+   Claude takes first", while `FIX_MAX` has room. `issue.json` then holds `plan`: the last plan, its
+   tries and what the probe printed.
+6. The issue's card says what Claude does next and when, never only "not
+   proven". A Linear comment says the same.
+7. Each hand-back counts one try, and the issue waits at least 2 hours
+   before the next, also when the run's job failed and wrote no plan. After
+   `PLAN_TRIES` (10) tries the issue waits 24 hours between tries, and the
+   watch never stops handing it back while it is open. A record with a fix,
+   a decision or no plan removes the plan.
+8. A manager whose run ended before it wrote `fix.json` gave no verdict.
+   The card says so (never "did not prove the cause"), and the watch runs
+   the manager again. The job log's step "How the manager's run ended"
+   says how it ended, its turns, the tools it was refused and how many
+   workers it left in the background, and nothing that Claude or people
+   wrote. When `fix.json` is missing, the step "The manager writes its
+   verdict" goes on in the same session once, to write it.
+9. A card never ends at "a developer decides" alone. With no plan, it says
+   what Claude found: "Claude found no bug" with the reason, "Claude needs
+   your choice" with the choice, or the gate's reason with Claude's words.
+10. A card asks a person only for what a person must do, in words an admin
+   who does not know databases or code understands: no table, setting,
+   file, token or SQL. A read of production is never a choice for a
+   person: the manager names it in `next.reads`. The choices Claude asked
+   for before 2026-11-24 06:00 UTC come back to the fix team once (`again`
+   in "Which issue Claude takes first")
+   (`docs/decisions/2026-11-24-a-card-asks-only-what-a-person-must-do.md`).
+
+## Which issue Claude takes first
+
+Each run hands at most `FIX_MAX` (3) issues to the fix jobs. First go the
+team's pull requests that did not get into main (room of their own), then
+the issues with an admin's instruction. Then one order holds every other
+issue that waits for the fix team: the new issues, the plans whose time
+came, the research's, the issues Claude never tried, and once each the
+choices Claude asked a developer for before 2026-11-24 06:00 UTC (`again`)
+(`ops_user_issue_order()`, `orderToTake()` in `scripts/user-issues.mjs`).
+A problem that a person sent from help mode in the app goes before every
+other issue, also when the watch added the report to an issue it filed for
+another kind (`sent`;
+`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
+After those, an open issue whose failure came back goes before every other
+issue (`back`), once for each time the watch keeps its logs after the fix
+team last had the issue ("The logs of the moment" below).
+Inside each part the order is Linear's priority (Urgent, High, Medium or none, Low), then
+the most people of one of its kinds in 7 days, then how many kinds point to
+it, then how many places the research found with the same mistake, then
+times, then the oldest. Each run reads each open issue's priority with its
+state (`ops.user_issue_priorities`), so a developer who changes a priority
+in Linear changes the order at the next run. The run that files new issues
+reads the order again after it files them, so a new urgent issue goes
+first at once. The job log says each issue's place and why. The Overview's
+"On its way" shows the next run's issues in this order with the same why
+(`diag.ops_user_issue_order()`).
+(`docs/decisions/2026-11-22-the-fix-team-takes-the-most-important-issue-first.md`)
+
+## The logs of the moment
+
+The Worker logs keep 24 hours, and the fix team can come to an issue days
+after the failure. So the watch reads the logs at the moment it sees a
+failure, and the database keeps them with the kind for 30 days
+(`docs/decisions/2026-11-25-the-watch-keeps-the-logs-of-the-moment-a-failure-starts.md`).
+
+```mermaid
+flowchart LR
+  W["The watch, every 15 minutes"] -->|"a kind for Claude now"| L["Step: the logs of the moment<br/>(log gate, as agent_reader)"]
+  W -->|"an open issue's job or ops line<br/>fails again now"| L
+  L --> K["ops.user_issue_logs<br/>(30 days, personal data out)"]
+  L -->|"evidence.logs"| C["Claude looks"]
+  K -->|"back: goes first"| O["The order"]
+  O --> F["Fix team: issue.json evidence.logs<br/>(logs-kept.json)"]
+  K --> F
+```
+
+1. The step "The logs of the moment" (`scripts/user-issues.mjs logs`) runs
+   after "What is new" and before Claude, with the job's OIDC token. It
+   reads, as agent_reader, through the log gate (`docs/production-reads.md`):
+   - the errors and the warnings of every Worker, and Supabase's Postgres
+     and API errors, of the last 2 hours (`MOMENT_READS`): once a run, the
+     same for every kind;
+   - a day of the Worker logs that name the kind, for a server job (its
+     name) or a Worker route (`logsSearchOf`);
+   - what the watch saw: a job's last run and error class, an ops line's
+     words (`watch`): the error text.
+2. It does this for each kind Claude looks at now (`new`), and for each
+   open issue whose server job or ops line fails now while the watch does
+   not hand it to Claude (`back`, `ops_user_issue_back()`): looked at in
+   the last 7 days, with no logs kept for that kind in 12 hours. At most
+   20 kinds a run, the `back` ones first.
+3. The Worker keeps them (`POST /api/user-issues?logs=1`,
+   `ops.user_issue_logs`). The log gate already took emails, IP addresses,
+   phone numbers, tokens and long values out for agent_reader; the script
+   and the Worker (`maskLogLine`) take them out again. No log line goes to
+   Linear, a pull request or the job log, which says counts and keys only.
+4. Claude in the watch reads them in `evidence.logs`. The fix team reads
+   every save of the issue's kinds, the newest first, in
+   `.user-issues/evidence/logs-kept.json` (`GET /api/user-issues?logs=LAN-12`,
+   `ops_user_issue_logs_of()`), named by `issue.json` `evidence.logs`.
+5. A `back` issue goes first in the order at the same run (the step `file`
+   reads the order again), and its Linear issue gets a comment that the
+   failure came back (`backComment`). A failure that stays gets its logs
+   kept again after 12 hours, and goes to the fix team again then.
+
+A failure on a phone (an error, a sync or a download) keeps its records in
+the phone's diagnostics, which the fix team reads anyway; only the kinds
+Claude looks at get the logs of the moment.
+
+## Issues Claude never tried
+
+Each run hands at most `FIX_MAX` (3) issues to the fix jobs, one after the
+other, in the order above. The open issues Claude never tried are in it:
+no fix record, and no run handed them over (`ops_user_issue_untried()` has
+the same rule). Each run tells the Worker
+every issue it handed over (`tried`, kept in `ops.user_issue_tries`), so an
+issue is not tried twice this way, and the ops dashboard knows when Claude
+started on it. An issue a developer has In Progress or In Review in Linear
+is left alone. An issue whose try gave no record comes back only on an
+admin's instruction from its card
+(`docs/decisions/2026-11-21-on-its-way-says-what-happens-next.md`).
+
+The Overview's "On its way" shows the next run's issues and how many wait
+after them; an issue where Claude stopped, or whose draft fix waits to be
+read, is under "This week, you decide".
+
 ## The research team
 
 The fix team repairs one issue in one place. One time each day (13:23 UTC,
@@ -218,11 +443,15 @@ and presents what it finds on the ops dashboard.
    whether its fix merges without a person or waits for a developer. An
    item with the action `ask` waits for a developer.
 
-**User issues** on the ops dashboard shows them under the cards, in
-**Research: the same mistake in other places**: what was found, why it
-matters, where (each place a link to the file on main), its Linear issue,
-and the record of its fix when the fix team wrote one. In mode `off` there
-is no research.
+The ops dashboard shows them on the **Research** page (menu Care), with
+the items of the team that looks ahead: what was found, why it matters,
+where (each place a link to the file on main), its Linear issue, and the
+record of its fix when the fix team wrote one. **User issues** links to it
+under its cards. In mode `off` there is no research.
+
+The same job also runs the research team that looks ahead: known security
+holes, new versions and one more subject each weekday, with a report each
+day. `docs/research-team.md` has how it works.
 
 ## An image on each card
 
@@ -260,6 +489,8 @@ box **Tell Claude what to do**
   no fix is written, an admin's instruction waits on its card, and no
   research runs. The watch still judges and files each problem, with its
   own token (`CLAUDE_CODE_OAUTH_TOKEN`), as before the team.
+  `.github/workflows/claude-plan.yml` reads, with it, how much of the
+  account's week is used, each hour, for the ops dashboard's Overview.
 - `RELEASE_APP_ID` (variable) and `RELEASE_APP_PRIVATE_KEY` (secret):
   LangQuest's GitHub App, which the tutorial videos' fixes already use. It
   opens the pull request so that its checks start, and turns on its merge.

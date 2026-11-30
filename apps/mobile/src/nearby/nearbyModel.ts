@@ -1,4 +1,5 @@
 import type { OrgState, Privilege } from '@langquest-next/core';
+import type { LetInCopyReady } from './letInModel';
 
 /**
  * What a phone keeps of its nearby identity, and when it asks for more
@@ -24,6 +25,42 @@ export { orgFeaturesOf, revokedSeqsOf } from './nearbyFlagModel';
 /** The organizations of mine with nearby sync on. */
 export function nearbyOrgsOf(features: Readonly<Record<string, readonly string[]>>): Set<string> {
   return new Set(Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org));
+}
+
+/**
+ * The organizations of mine whose phones share while LangQuest is open: every one with `nearby` on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); the `nearby_open` the server once
+ * granted apart is read no more. Letting someone in offline also needs `nearby_join` (letInModel.ts,
+ * docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
+ */
+export function nearbyOpenOrgsOf(features: Readonly<Record<string, readonly string[]>>): string[] {
+  return Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org).sort();
+}
+
+/**
+ * `nearbyOpenOrgs:<profileId>` as kept: the organizations `nearbyOpenOrgsOf` named when the server
+ * last said. Kept on the phone, unlike the flag, because the mode runs only offline. Anything
+ * unreadable is none, so a damaged value turns the mode off, never on.
+ */
+export function parseOpenOrgs(raw: string | null | undefined): Set<string> {
+  if (!raw) return new Set();
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return new Set(Array.isArray(parsed) ? parsed.filter((o): o is string => typeof o === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The Share nearby switch as pressed (`nearbyOpen`), else off: a phone starts off until someone
+ * turns it on, or until a teammate lets its person in offline, which turns it on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Before that decision the key held
+ * "Share while LangQuest is open", which counted as on until pressed off: only a phone where
+ * someone pressed it on stays on.
+ */
+export function openSwitchOf(pressed: string | null | undefined): boolean {
+  return pressed === 'true';
 }
 
 // ---- the Worker's public keys --------------------------------------------------------
@@ -259,9 +296,94 @@ export function passesForOrgs(held: readonly HeldPass[], orgs: ReadonlySet<strin
   return held.filter((p) => orgs.has(p.orgId));
 }
 
-/** This person's pass for one language, or null: what Let someone in offers (14.1, 3). */
-export function passFor(held: readonly HeldPass[], orgId: string, languageId: string): PassShape | null {
-  return held.find((p) => p.orgId === orgId && p.languageId === languageId)?.pass ?? null;
+/**
+ * This person's passes for one language, in the answer's order. From 2026-11-24 an answer in a
+ * window's last 30 days holds the next window's pass too, after this one's (core `passWindowTimes`).
+ */
+export function passesFor(held: readonly HeldPass[], orgId: string, languageId: string): PassShape[] {
+  return held.filter((p) => p.orgId === orgId && p.languageId === languageId).map((p) => p.pass);
+}
+
+/**
+ * The pass Let someone in offers at `now` (14.1, 3), or null with none held: of those not past their
+ * expiry the one that ends soonest, so this window's uses go first; with none still good, the last to
+ * expire, so the screen says it ran out. `now` is the clock Hello checks with (`nearbyHelloNow`).
+ * `used` says how many people this phone let in under a pass (`nearbyLetIn`, 2026-11-24, review
+ * item 7): a pass that has let in its `maxUses` is passed over for one with room, and offered only
+ * when none has any, so the screen says it is used up.
+ */
+export function passInEffect(passes: readonly PassShape[], now: number, used: (passId: string) => number = () => 0): PassShape | null {
+  const good = passes.filter((p) => now <= p.body.expiresAt);
+  const open = good.filter((p) => used(p.body.passId) < p.body.maxUses);
+  const pick = (from: readonly PassShape[], soonest: boolean) =>
+    from.reduce<PassShape | null>((best, p) => (!best || (soonest ? p.body.expiresAt < best.body.expiresAt : p.body.expiresAt > best.body.expiresAt) ? p : best), null);
+  return open.length > 0 ? pick(open, true) : good.length > 0 ? pick(good, true) : pick(passes, false);
+}
+
+/** When this phone can no longer let anyone in to the language without the server: the last of its passes' expiries, or null with none. */
+export function passesUntil(passes: readonly PassShape[]): number | null {
+  return passes.length > 0 ? Math.max(...passes.map((p) => p.body.expiresAt)) : null;
+}
+
+/** Under this many days left, Let someone in warns that this phone needs the internet again (Carl, 2026-11-24). */
+export const LET_IN_WARN_DAYS = 30;
+
+/**
+ * How long this phone can still let people in to the language without the server: whole days,
+ * rounded up, until the last of its passes expires (`passesUntil`), and whether to warn, under
+ * `LET_IN_WARN_DAYS`. Null with no pass, or once they have all run out (`letInWhyNot` says so).
+ * `now` is the clock Hello checks with, which setting the date back does not move. Only who may
+ * be let in ends then: anyone let in is accepted for 90 days from their tap (decision 240 as
+ * amended), and online the phone holds the next window's pass from 30 days before the end.
+ * Here, not in `letInModel.ts`, since only a phone's own files read it and the web need not
+ * carry it (apps/mobile/scripts/export-web.mjs).
+ */
+export function letInDaysLeft(until: number | null, now: number): { days: number; warn: boolean } | null {
+  if (until === null || !(now <= until)) return null;
+  const days = Math.max(1, Math.ceil((until - now) / ASK_EVERY_MS));
+  return { days, warn: days < LET_IN_WARN_DAYS };
+}
+
+/**
+ * Whether this phone can give a whole starting copy, from both streams' `canGiveCopy` answers
+ * (2026-11-24, review item 5): not while either cannot, and the language's fill, which says how
+ * far it has come, before anything else; null until both are read. Here, not in `letInModel.ts`,
+ * since only a phone's own files read it.
+ */
+export function copyReadyOf(language: LetInCopyReady | null, org: LetInCopyReady | null): LetInCopyReady | null {
+  if (!language || !org) return null;
+  return language.ok ? org : language;
+}
+
+/** How often Let someone in reads `canGiveCopy` again while the copy is not known ready (`copyReadAgain`). */
+export const LET_IN_COPY_READ_MS = 3_000;
+
+/**
+ * Both streams' `canGiveCopy`, read from the sessions open now (2026-11-24, review item 5), or
+ * `undefined` while either is not open: nothing is said against the copy then, as before the
+ * check, and it is read again once both are (`copyReadAgain`), rather than the screen saying
+ * "Checking this phone" until the person leaves and comes back.
+ */
+export async function readCopyReady(
+  language: { canGiveCopy(): Promise<LetInCopyReady> } | null, org: { canGiveCopy(): Promise<LetInCopyReady> } | null
+): Promise<LetInCopyReady | null | undefined> {
+  if (!language || !org) return undefined;
+  const [l, o] = await Promise.all([language.canGiveCopy(), org.canGiveCopy()]);
+  return copyReadyOf(l, o);
+}
+
+/**
+ * Whether Let someone in reads the copy again, every `LET_IN_COPY_READ_MS` while in view: until it
+ * is known ready, since a session opening, or a fill or download running on this phone, changes
+ * the answer, and "filled N of M" moves with it. Once ready, nothing on the phone makes it less so.
+ */
+export function copyReadAgain(copy: LetInCopyReady | null | undefined): boolean {
+  return copy?.ok !== true;
+}
+
+/** This person's pass for one language at `now`, or null: what Let someone in offers (14.1, 3). */
+export function passFor(held: readonly HeldPass[], orgId: string, languageId: string, now: number): PassShape | null {
+  return passInEffect(passesFor(held, orgId, languageId), now);
 }
 
 // ---- when to ask -----------------------------------------------------------------------
@@ -352,15 +474,20 @@ export type HoldChoice = { hold: true } | { hold: false; reviewWindow: number };
 /** Open-for-review passages a phone with the row off takes, as a starting guess (5.6). */
 export const REVIEW_WINDOW = 5;
 
-/** With nothing pressed, a phone holds teammates' recordings, unless it wears a disguise (Carl's answer 14). */
-export function holdByDefault(worn: boolean): boolean {
+/**
+ * Whether this phone holds teammates' recordings: always, unless it wears a cover
+ * (docs/decisions/2026-11-30-share-nearby-in-every-header.md). There is no row to turn it off: the Share nearby switch
+ * is that choice, since a phone that shares holds its teammates' work. A phone with a cover still shares after a press
+ * (decision 231) and holds what it needs, as decision 227 chose by default for it. A `nearbyHold` pressed before is no
+ * longer read (decision 227, superseded in part).
+ */
+export function holdsTeammates(worn: boolean): boolean {
   return !worn;
 }
 
-/** `nearbyHold` as pressed, or the default: a pressed choice stays, whatever the disguise does later. */
-export function holdChoiceOf(pressed: string | null | undefined, worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
-  const hold = pressed === 'true' ? true : pressed === 'false' ? false : holdByDefault(worn);
-  return hold ? { hold: true } : { hold: false, reviewWindow };
+/** What a language's nearby files hold by (`holdsTeammates`): under a cover, its needed files and a few passages open for review, no backups. */
+export function holdChoiceOf(worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
+  return holdsTeammates(worn) ? { hold: true } : { hold: false, reviewWindow };
 }
 
 // ---- whether the radios may run (docs/nearby-sync-plan.md 5.8) ----------------------------
@@ -384,4 +511,87 @@ export interface RadiosGate {
 /** Every start path asks this, and asks again after any await (5.8). */
 export function radiosMayRun(g: RadiosGate): boolean {
   return g.focused && g.onScreen && !g.covered && !g.stopped && (!g.worn || g.pressed);
+}
+
+// ---- sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6) -------------------------
+
+/** What the quiet mode's gate reads. `worn` comes from `useAppCovered`, so this file names no cover. */
+export interface OpenGate {
+  /** The organization has `nearby` on, as the phone last heard. */
+  feature: boolean;
+  /** The Share nearby switch is on. */
+  switchOn: boolean;
+  /** Every permission Share nearby needs was already granted: the mode never asks. */
+  granted: boolean;
+  /** Bluetooth, Wi-Fi and (where it counts) Location are on: the mode never asks for those either. */
+  radiosOn: boolean;
+  /** Share nearby could run here: a certificate, the language's discovery key, a phone that can, someone who may write. */
+  offered: boolean;
+  /** The phone wears a cover: then the mode never runs (Carl's answer 15). */
+  worn: boolean;
+  /** The app lock shows (decision 253): every screen keeps running behind it, and the mode waits. */
+  locked: boolean;
+  /** LangQuest is in front with the screen on (`AppState` is `active`). */
+  active: boolean;
+  /**
+   * The language is offline (unknown is not offline), or the room already running may go on a
+   * while online (`offlineForSharing`): a moment of signal at a meetup does not cut a session.
+   */
+  offline: boolean;
+  /**
+   * Recording or playing with no room running: the mode waits to start. A room already running is
+   * held instead and finds again after a quiet spell (2026-11-24 review, P2), so this is false then.
+   */
+  busy: boolean;
+  /** A screen that runs the radios is open (Share nearby, Let someone in, …): it owns them then. */
+  screenOpen: boolean;
+  /** Resting after a Hello the door refused, or after the room stopped by itself. */
+  resting: boolean;
+  /** The organization's and the language's folds are loaded. */
+  ready: boolean;
+}
+
+/** Whether the radios run quietly for the open language now. Every start asks it again after each await. */
+export function openMayRun(g: OpenGate): boolean {
+  return g.feature && g.switchOn && g.granted && g.radiosOn && g.offered && !g.worn && !g.locked && g.active && g.offline && !g.busy && !g.screenOpen && !g.resting && g.ready;
+}
+
+/**
+ * How long a room already running goes on after the language comes online: a phone with one bar
+ * of signal at a meetup flips between online and offline, and a session under way finishes
+ * whatever the time (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Online nothing
+ * new starts: the switch shares only while the phone has no internet.
+ */
+export const NEARBY_ONLINE_GRACE_MS = 60_000;
+
+/**
+ * Whether the quiet room's radio timing carries on from one run to the next (2026-11-30,
+ * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md as amended): while the switch stays on
+ * and the language offline, a run stopped because LangQuest went to the background, the screen
+ * locked, a screen took the radios or a rest began leaves its timing for the next, so a person who
+ * flips in and out of the app does not scan all the time each time they come back. The switch
+ * turned off, or the language online (by its own reading, not the minute's grace), drops it, so
+ * turning the switch on or losing the internet begins a meetup.
+ */
+export function timingCarriesOn(f: { switchOn: boolean; offline: boolean }): boolean {
+  return f.switchOn && f.offline;
+}
+
+/**
+ * Whether the quiet room's gate reads the language as offline (`OpenGate.offline`): while it is,
+ * and online only for a room already running, during a session or within
+ * `NEARBY_ONLINE_GRACE_MS` of coming online. `onlineForMs` is null while offline.
+ */
+export function offlineForSharing(f: { running: boolean; session: boolean; onlineForMs: number | null }): boolean {
+  if (f.onlineForMs === null) return true;
+  return f.running && (f.session || f.onlineForMs < NEARBY_ONLINE_GRACE_MS);
+}
+
+/**
+ * Whether Share nearby notes the day it meets each teammate (`nearbyMet`, 15.8, decision 230 as
+ * amended): only where this phone may share while LangQuest is open, the only thing that reads
+ * those days. A phone with a cover never runs the mode, so it keeps none.
+ */
+export function notesMetOf(g: Pick<OpenGate, 'feature' | 'switchOn' | 'worn'>): boolean {
+  return g.feature && g.switchOn && !g.worn;
 }

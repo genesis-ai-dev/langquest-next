@@ -1,6 +1,7 @@
-import * as Network from 'expo-network';
 import { saysOffline } from './networkWake';
+import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
+import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
 import type { LanguageSession, LanguageStatus, SyncClient, SyncInspection } from '@langquest-next/sync';
 import {
@@ -83,10 +84,10 @@ export interface LanguageHandle {
     streamUri: (ref: BlobFile) => Promise<string>;
     store: BlobStore | null;
     keptUnits: ReadonlySet<string>;
-    /** Keep a passage offline or stop keeping it; a book's or a section's passages go as one list. */
+    /** Keep a passage offline, with its reference material, or stop keeping it; a book's or a section's passages go as one list. */
     keepOffline: (unitIds: string | readonly string[], keep: boolean) => Promise<void>;
     /** What keeping these passages would bring down (the session's `offlineCost`); null before a session is open. */
-    offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number } | null>;
+    offlineCost: (unitIds: readonly string[]) => Promise<{ files: number; bytes: number; freeable: number; here: number } | null>;
     /** Recordings here the server has not confirmed: what a hand-over must still send (handOver.ts). */
     unsent: () => Promise<BlobRef[]>;
     /**
@@ -132,6 +133,8 @@ export interface LanguageHandle {
   updatesFor: (actorId: string) => Promise<Update[]>;
   /** Call after recording: clears upload backoff and starts a pass now. */
   triggerUpload: () => void;
+  /** Sync now: clear download backoff and fetch what is missing at once. */
+  triggerDownload: () => void;
   append: <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => Promise<void>;
   /** Many events, one store transaction: template instantiation, bulk assignment. */
   appendMany: <T extends EventType>(items: { type: T; payload: EventPayloads[T] }[]) => Promise<void>;
@@ -187,7 +190,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   useEffect(() => onGateOpen(wakeSession), [wakeSession]);
   // Whether the server answers, not just whether the phone has a network (decisions.md 166):
   // a VPN with no internet behind it says "connected". Back from quiet, sync at once.
-  const network = Network.useNetworkState();
+  // Read again where Android sends no event (osNetwork.ts): back in front after another app, Sync now, and while offline.
+  const network = useOsNetwork();
   const osOffline = saysOffline(network);
   const reach = useServerReach(osOffline, wakeSession);
   const { heard } = reach;
@@ -254,7 +258,8 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     };
   }, [orgId, languageId, openId, actorId, syncStatus, heard]);
 
-  const sync = useCallback(() => sessionRef.current?.sync() ?? Promise.resolve({ more: false }), []);
+  // Sync now: the person says the phone is online, so the network state is read again too (osNetwork.ts).
+  const sync = useCallback(() => { readOsNetworkAgain(); return sessionRef.current?.sync() ?? Promise.resolve({ more: false }); }, []);
 
   const append = useCallback(
     async <T extends EventType>(type: T, payload: EventPayloads[T], parentEventId?: string) => {
@@ -309,6 +314,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     [uriFor, streamUri, files, keptUnits, keepOffline, offlineCost, rates, unsent, keptOffline, offlineSummary, scope, lost]
   );
   const triggerUpload = useCallback(() => sessionRef.current?.triggerUpload(), []);
+  const triggerDownload = useCallback(() => sessionRef.current?.triggerDownload(), []);
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const nearby = useCallback((): NearbyLanguage | null => {
     const session = sessionRef.current;
@@ -329,10 +335,10 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   return useMemo(
     () => ({
       orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
-      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, append, appendMany, run, sync
+      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync
     }),
     [orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
-      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, append, appendMany, run, sync]
+      lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync]
   );
 }
 

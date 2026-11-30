@@ -103,6 +103,11 @@ export const KINDS = {
   'snapshots-overdue': { part: 'safety', title: 'Snapshots are overdue', recheck: COUNTED },
   'snapshots-old-reducer': { part: 'safety', title: 'Snapshots wait for the current reducer', recheck: COUNTED },
 
+  // ---- Nearby sync (diag.ops_nearby, the last 7 days; decision 235 as amended 2026-11-24) ----
+  'nearby-find-failing': { part: 'nearby', title: 'Share nearby could not start on several phones', recheck: DAY_PHONES },
+  'nearby-carried-ahead': { part: 'nearby', title: 'Work carried for a teammate was refused as stamped ahead', recheck: DAY_PHONES },
+  'nearby-revoked-near': { part: 'nearby', title: 'A revoked phone tried to share with a team', recheck: WEEK_PHONES, person: true },
+
   // ---- Releases ----
   'version-json-down': { part: 'code', title: 'The web app did not answer', recheck: LIVE },
   'deploy-behind': { part: 'code', title: 'The web app is behind main', recheck: LIVE },
@@ -177,7 +182,14 @@ export const KINDS = {
   'suggestions-wait': { part: 'videofeedback', title: 'Video suggestions wait for a yes or no', recheck: LIVE, person: true },
   'changes-not-filed': { part: 'videofeedback', title: 'Accepted video changes are not in Linear', recheck: { daily: ['10:00'], takesMin: 30 } },
   'user-issues-open': { part: 'userissues', title: 'User issues are open in Linear', recheck: LIVE, person: true },
+  'user-issues-waiting': { part: 'userissues', title: 'Problems wait for the watch for user issues', recheck: { everyMin: 15 }, person: true },
   'user-issue-watch-failed': { part: 'userissues', title: 'The watch for user issues failed', recheck: { everyMin: 15 } },
+  // Each research item has its Linear issue already (scripts/agent-research.mjs files it): a person acts on these two.
+  'research-security-hole': { part: 'research', title: 'A serious security hole waits for a fix', recheck: LIVE, person: true },
+  'research-waits': { part: 'research', title: 'Research items wait for a developer', recheck: LIVE, person: true },
+  'research-stopped': { part: 'research', title: 'The research team stopped writing reports', recheck: { daily: ['13:23'], takesMin: 60 } },
+  'roadmap-suggestions': { part: 'roadmap', title: 'Roadmap suggestions wait for an answer', recheck: LIVE, person: true },
+  'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
 
   // ---- The page itself ----
   'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE }
@@ -223,8 +235,39 @@ export function intervalMinutes(every: string | null | undefined): number | null
   return min > 0 ? min : null;
 }
 
-/** A line as the watch for user issues takes it (ops_user_issue_watch's p_lines). */
-export interface WatchLine { key: string; level: string; text: string; title: string; part: string; link?: string }
+/** A Linear issue's id, as ops.user_issue_notes keeps it. */
+const ISSUE_ID = /^[A-Z]{1,10}-[0-9]{1,7}$/;
+
+/**
+ * The Linear issues the lines name themselves (a nightly test's), each once:
+ * the watch did not file them, so an admin's instruction on one needs the
+ * page to say that a line names it now (ops_user_issue_instruct's p_named).
+ */
+export function lineIssues(items: readonly { issues?: readonly string[] }[]): string[] {
+  const out = new Set<string>();
+  for (const i of items) for (const id of i.issues ?? []) if (ISSUE_ID.test(id)) out.add(id);
+  return [...out].slice(0, 200);
+}
+
+/**
+ * A line as the watch for user issues takes it (ops_user_issue_watch's p_lines). `settleMin`: the most minutes
+ * after a fix's merge (or a close in Linear) before the line's check has run again and can no longer find it
+ * (settleMinutes): past that, a line whose issue closed is a problem that shows again, and the watch hands it
+ * to Claude at once (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
+ */
+export interface WatchLine { key: string; level: string; text: string; title: string; part: string; link?: string; settleMin: number }
+
+/** How long a merge takes to reach what a line's check reads: the deploy on merge (pageFixes.ts DEPLOY_MIN). */
+export const DEPLOY_MIN = 30;
+
+/**
+ * The most minutes from a merge or a close to the first check that no longer counts what came before it: the
+ * deploy, the hours the check counts, the wait for its next run (a day for a daily check, a month for a monthly
+ * one) and the run itself. Never less than pageFixes.ts clearsAt says.
+ */
+export function settleMinutes(r: Recheck): number {
+  return DEPLOY_MIN + (r.windowH ?? 0) * 60 + (r.everyMin ?? 0) + (r.takesMin ?? 0) + (r.daily?.length ? 1440 : 0) + (r.monthly ? 31 * 1440 : 0);
+}
 
 /** At most this many lines go to one watch: a flood of new lines is one look's worth. */
 export const WATCH_LINES_MAX = 50;
@@ -236,14 +279,14 @@ export const WATCH_LINES_MAX = 50;
  * key, and not "Could not read", which says the page could not ask a
  * provider, not that LangQuest has a problem.
  */
-export function watchLines(items: readonly { key: string; level: string; text: string; section: string; link?: string; watchKey: string; issues?: readonly string[] }[]): WatchLine[] {
+export function watchLines(items: readonly { key: string; level: string; text: string; section: string; link?: string; watchKey: string; issues?: readonly string[]; recheck?: Recheck }[]): WatchLine[] {
   const out = new Map<string, WatchLine>();
   for (const i of items) {
     const kind = (KINDS as Record<string, AlertKind>)[i.key];
     if (!kind || kind.person || i.key === 'unreadable' || i.issues?.length || !i.watchKey.startsWith('ops:') || out.has(i.watchKey)) continue;
     out.set(i.watchKey, {
       key: i.watchKey, level: i.level, text: i.text.slice(0, 600), title: kind.title, part: i.section,
-      ...(i.link?.startsWith('https://') ? { link: i.link.slice(0, 500) } : {})
+      ...(i.link?.startsWith('https://') ? { link: i.link.slice(0, 500) } : {}), settleMin: settleMinutes({ ...kind.recheck, ...i.recheck })
     });
   }
   return [...out.values()].slice(0, WATCH_LINES_MAX);

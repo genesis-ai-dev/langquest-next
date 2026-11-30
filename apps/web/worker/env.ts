@@ -17,7 +17,7 @@ export interface Env {
    * dashboard's lines that need a Linear issue, which the watch for user
    * issues hands to Claude (userIssues.ts). Production only, as OPS.
    */
-  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]> };
+  OPS_LINES?: { lines(): Promise<{ key: string; level: string; text: string; title: string; part: string; link?: string }[]>; named?(): Promise<string[]>; present?(): Promise<{ lines: string[]; parts: string[] }>; shown?(): Promise<{ id: string; level: string; text: string }[]>; counts?(): Promise<Record<string, number> | null> };
   /** Recordings and guide media (blobs.ts, decisions.md 69). */
   BLOBS: R2Bucket;
   /**
@@ -33,6 +33,8 @@ export interface Env {
   NEARBY_RATE_LIMIT?: RateLimit;
   /** Per-address limit on a newcomer's first contact (nearbyJoin.ts), which anyone may call signed out. */
   JOIN_RATE_LIMIT?: RateLimit;
+  /** Per-address limit on what readers send from the public roadmap (roadmap.ts), signed out. */
+  ROADMAP_RATE_LIMIT?: RateLimit;
   SUPABASE_URL: string;
   /**
    * Where the job container reaches the database when that differs from the
@@ -87,6 +89,13 @@ export interface Env {
    * accepted code changes wait, counted on the dashboard.
    */
   LINEAR_API_KEY?: string;
+  /**
+   * A fine-grained GitHub token for this repository alone, with only Actions:
+   * Read and write (startRun.ts, docs/admin.md): a message to Claude from the
+   * ops dashboard starts its workflow at once. Optional: without it the
+   * message waits for the workflow's schedule.
+   */
+  OPS_RUN_GITHUB_TOKEN?: string;
   /**
    * Nearby sync's signing key (nearby.ts, docs/nearby-sync-plan.md 5.12):
    * one compact Ed25519 JWK with its `kid`, made by

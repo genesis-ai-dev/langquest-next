@@ -84,8 +84,11 @@ Android emulator. When `CLAUDE_CODE_REMOTE` is `true`:
   one phone-check thread on the Mac, which runs one simulator at a time
   (`run-app`); say what it should look at and on which screens.
 - The machine has no `.env.keys`: nothing there decrypts env files, pushes to
-  EAS, applies secrets or touches a hosted database. Those steps stay on the
-  Mac.
+  EAS, applies secrets or writes to a hosted database. Those steps stay on
+  the Mac. It may read production: `npm run prod:read -- "select ..."`, as
+  claude_reader, with the `CLAUDE_READ_TOKEN` the environment adds
+  (`docs/production-reads.md`). Rows it answers are production data: never
+  put them in a pull request, commit, issue or other public place.
 
 ## Store declarations
 
@@ -137,6 +140,9 @@ Project skills, written for this app (use these first):
 - `infrastructure-as-code`: hosted settings, secrets and env files live in the repo, never only in a dashboard.
 - `tutorial-review`: the nightly look at the tutorial videos' comments, changes and notes, and what to suggest.
 - `user-issues`: the watch every 15 minutes: judge new problems people hit and file each real one in Linear.
+- `research-team`: the daily look ahead: known security holes, new versions and one more subject each weekday, as a report on the ops dashboard.
+- `card-questions`: answer an admin's question from a card or a page of the ops dashboard, with the code, production reads, the logs and the web.
+- `merge-issues`: after each merge into main, say which open Linear issues it fixes or is part of, though no commit names them.
 
 Third-party skills, by task:
 

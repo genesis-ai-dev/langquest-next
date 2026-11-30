@@ -1,6 +1,6 @@
 /**
  * The pictures for fixed lists (docs/ops-dashboard-plan.md 5c2): a square
- * for each nightly suite, EAS build, v2 project, user issue, feedback item,
+ * for each nightly suite, v2 project, user issue, feedback item,
  * YouTube channel, video and suggestion, drawn from the data each part has
  * already read, on its card on the start page and at the top of its part. A
  * tap on a square opens that item's detail. A row that grows with people
@@ -38,18 +38,6 @@ function listRows(part, d) {
       link: ((s.issues || []).find((i) => i.url) || {}).url || (r.run ? r.run.url : null)
     })).sort(byState) })).filter((r) => r.items.length);
   }
-  if (part === 'expo') {
-    const eas = (st) => st === 'ERRORED' ? 'fail' : st === 'FINISHED' ? 'ok' : st === 'CANCELED' ? 'off' : 'run';
-    // Newest on the right, as time runs.
-    return [
-      { label: 'Builds', items: (d.builds || []).map((b) => ({ s: eas(b.status), name: b.platform + ' · ' + (b.profile || '?') + (b.appVersion ? ' · ' + b.appVersion : ''), at: b.at,
-        fields: fieldsOf([['Status', b.status], ['Started', b.at], ['Version', b.appVersion], ['Runtime', b.runtime]]) })).reverse() },
-      { label: 'Store submissions', items: (d.submissions || []).map((x) => ({ s: eas(x.status), name: x.platform + (x.version ? ' · ' + x.version : ''), at: x.at,
-        fields: fieldsOf([['Status', x.status], ['Sent', x.at], ['Version', x.version], ['Error', x.error]]) })).reverse() },
-      { label: 'Updates', items: (d.updates || []).map((u) => ({ s: 'ok', name: u.branch + (u.platform ? ' · ' + u.platform : ''), at: u.at,
-        fields: fieldsOf([['Branch', u.branch], ['Published', u.at], ['Platforms', u.platform], ['Runtime', u.runtime], ['Group', u.group]]) })).reverse() }
-    ].filter((r) => r.items.length);
-  }
   if (part === 'v2') {
     const v2 = { error: 'fail', cut_off: 'part', running: 'run', done: 'ok' };
     const read = (d.projects || []).map((p) => ({ s: v2[p.state] || 'none', name: 'Project ' + String(p.project_id).slice(0, 8), at: p.started_at,
@@ -60,6 +48,18 @@ function listRows(part, d) {
     const rest = Array.from({ length: unread }, () => ({ s: 'ok', name: 'A project that is done', at: null, fields: [['Detail', 'The page reads only the 5 latest projects that are done.']] }));
     const items = read.concat(rest).sort(byState);
     return items.length ? [{ label: 'Projects', items }] : [];
+  }
+  if (part === 'nearby') {
+    // An organization with nearby sync on, or whose phones reported it this week (sources/ops.ts Nearby).
+    // nearby covers sharing while open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), and joining offline is
+    // set apart (docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md): the view's old open flag is not shown.
+    const turnedOn = (o) => [o.nearby ? 'nearby' : '', o.join ? (o.nearby ? 'joining offline' : 'joining offline (waits for nearby)') : ''].filter(Boolean).join(', ') || 'off';
+    const items = (d.orgs || []).map((o) => ({
+      s: o.revoked ? 'fail' : o.met ? 'ok' : o.installs ? 'part' : 'none', name: o.name || String(o.orgId).slice(0, 8), at: o.lastAt,
+      fields: fieldsOf([['Organization', o.name || o.orgId], ['Turned on', turnedOn(o)], ['Phones', o.installs], ['Times Share nearby ran', o.rooms],
+        ['Times it ran while open', o.runs], ['Synced with a teammate', o.met], ['Revoked phones turned away', o.revoked || null], ['Last record', o.lastAt]])
+    })).sort(byState);
+    return items.length ? [{ label: 'Organizations, 7 days', items }] : [];
   }
   if (part === 'userissues') {
     const items = (d.issues || []).map((r) => {
@@ -121,26 +121,6 @@ function listRows(part, d) {
           ['Updates it takes', c.updates && c.updates.length ? c.updates.length : null]])) : [['Builds', st.unseen || 'none']] };
     }) })).filter((r) => r.items.length);
   }
-  if (part === 'code') {
-    const run = (r) => r.status !== 'completed' ? 'run' : r.conclusion === 'success' ? 'ok'
-      : r.conclusion === 'failure' || r.conclusion === 'timed_out' ? (r.nightly ? 'part' : 'fail') : 'off';
-    const stale = d.behind !== 0 && d.appChanged !== false;
-    let host = String((d.live || {}).url || '');
-    try { host = new URL(host).host; } catch {}
-    const main = d.main || {};
-    return [
-      { label: 'The web app', draw: 'track', count: false, items: [
-        { s: 'ok', name: 'main', short: String(main.sha || '').slice(0, 8), at: main.at || null,
-          fields: fieldsOf([['Commit', main.sha], ['Merged', main.at], ['Title', main.title]]), link: d.repo && main.sha ? 'https://github.com/' + d.repo + '/commit/' + main.sha : null },
-        { s: !d.live || !d.live.build || stale ? 'fail' : 'ok', name: 'web host', short: d.live && d.live.build ? String(d.live.build).slice(0, 8) : '?', at: null,
-          fields: fieldsOf([['Host', host], ['Build', d.live && d.live.build ? d.live.build : 'no answer'], ['Error', d.live ? d.live.error : null],
-            ['Commits not deployed', d.behind === null || d.behind === undefined ? 'unknown' : d.behind], ['Any for the web app', d.appChanged === null || d.appChanged === undefined ? null : d.appChanged ? 'yes' : 'no']]),
-          link: d.live ? d.live.url : null }] },
-      { label: 'Workflows on main', items: (d.runs || []).map((r) => ({ s: run(r), name: r.workflow, at: r.at,
-        fields: fieldsOf([['Result', r.conclusion || r.status], ['Started', r.at], ['Event', r.event], ['Commit', r.sha], ['Run', r.number ? '#' + r.number : null],
-          ['Nightly', r.nightly ? 'Nightly tests says its failures' : null]]), link: r.url })).sort(byState) }
-    ].filter((r) => r.items.length);
-  }
   if (part === 'releases') {
     // Errors a day as a line; under it, a tick for each day that shipped a merge, a deploy or an update.
     const items = (d.errorsByDay || []).slice().sort((a, b) => String(a.day).localeCompare(String(b.day))).map((e) => {
@@ -181,7 +161,7 @@ function listRows(part, d) {
       return { s: st.key === 'paused' ? 'off' : lv[st.level] || 'none', name: v.title, at: v.film ? v.film.madeAt : null,
         fields: fieldsOf([['Language', v.language], ['Video', v.tutorial], ['State', (v.states || []).map((x) => x.text).filter(Boolean).join(' · ')],
           ['Filmed', v.film ? v.film.madeAt : null], ['Why filmed', v.film ? v.film.why : null], ['On YouTube', v.film ? (v.film.up ? 'yes' : 'no') : null]]),
-        link: st.link || null };
+        link: st.link || null, video: { tutorial: v.tutorial, language: v.language } };
     }) })).filter((r) => r.items.length);
   }
   // Meters and shares (pageMeters.ts) are rows of the same lists.
@@ -210,18 +190,18 @@ export const LISTS_SCRIPT = String.raw`
 // ---- a square for each item of a fixed list (plan 5c2) ----------------------------------------
 const LIST_SAID = {
   nightly: { one: 'suite', many: 'suites', fail: 'Broke', part: 'Tests failed', ok: 'Passed' },
-  expo: { one: 'build or update', many: 'builds and updates', fail: 'Failed', run: 'In progress', ok: 'Done', off: 'Cancelled' },
   v2: { one: 'project', many: 'projects', fail: 'Failed', part: 'Stopped part way', run: 'Running', ok: 'Done' },
   userissues: { one: 'issue', many: 'issues', part: 'Open in Linear', ok: 'Closed', off: 'Already fixed when seen' },
   feedback: { one: 'item', many: 'items', part: 'Not seen', run: 'Seen', ok: 'Done' },
   tutorials: { one: 'channel', many: 'channels', fail: 'Failed on YouTube', part: 'Videos or comments wait', ok: 'Connected', none: 'Not connected' },
   videofeedback: { one: 'thing that came in', many: 'things that came in', fail: 'Claude could not', part: 'Waits for you', run: 'Claude works on it', ok: 'Accepted', off: 'No change', none: 'Not looked at yet' },
-  videos: { one: 'video', many: 'videos', fail: 'Failed or held', part: 'Waits on someone', run: 'A worker has it', ok: 'Up to date', off: 'Paused' },
+  videos: { one: 'video', many: 'videos', fail: 'Failed or held', part: 'Waits on a person', run: 'Claude or the filming has it', ok: 'Up to date', off: 'Paused',
+    how: 'Each square is one video in one language. A row is a language, and a column is the same video in each language. Tap a square to see what is wrong with that video and its cards.' },
   pipeline: { one: 'stage', many: 'stages', pic: 'a dot for each stage, its build above', fail: 'Needs a person', part: 'Waiting', run: 'On its way', ok: 'What people get', none: 'No build' },
-  code: { one: 'workflow', many: 'workflows', pic: 'main, what the web host serves, and each workflow', fail: 'Failed, or behind main', part: 'Failed, Nightly tests says why', run: 'Running', ok: 'Passed, or up to date', off: 'Cancelled or skipped' },
   releases: { one: 'day', many: 'days', pic: 'errors and crashes each day, a tick on each day with a change', line: true },
   expiry: { one: 'key', many: 'keys', pic: 'a dot for each key on a line of days left', fail: 'Expired, or 7 days or less', part: '30 days or less', ok: 'More than 30 days', none: 'No date' },
-  appstore: { one: 'version or build', many: 'versions and builds', fail: 'Rejected or not valid', part: 'Waits for Apple', run: 'In review or processing', ok: 'On the App Store, or valid', off: 'Replaced or expired', none: 'Not sent' }
+  appstore: { one: 'version or build', many: 'versions and builds', fail: 'Rejected or not valid', part: 'Waits for Apple', run: 'In review or processing', ok: 'On the App Store, or valid', off: 'Replaced or expired', none: 'Not sent' },
+  nearby: { one: 'organization', many: 'organizations', fail: 'A revoked phone came near', part: 'Used, synced with no teammate', ok: 'Synced with teammates', none: 'Not used this week' }
 };
 const rowName = (r) => r.lang ? languageName(r.label) : r.label;
 const itemName = (x) => x.lang ? languageName(x.name) : x.name;
@@ -245,7 +225,7 @@ function rowSvg(part, at, r, w, h, n, cols, body, how, k, hv) {
     ' data-part="' + esc(part) + '" data-row="' + at + '" data-n="' + n + '" data-cols="' + cols + '"' + (hv || '') + '>' + body + '</svg>';
 }
 
-/** A lane's stages, or main and what the web host serves: a dot on a track for each, what it holds above, its name below. */
+/** A lane's stages: a dot on a track for each, what it holds above, its name below. */
 function trackSvg(part, at, r, mini) {
   // On a card a lane must fit about 200 px at full size, so its stages close up and a long name takes two lines.
   const said = LIST_SAID[part], n = r.items.length, gap = mini && n > 2 ? 52 : 72, two = mini && n > 2, w = 48 + (n - 1) * gap, h = two ? 58 : 50, X = (i) => 24 + i * gap;
@@ -336,7 +316,7 @@ function listBox(part, d, mini) {
   const rows = said ? listRows(part, d) : null;
   if (!rows || !rows.length) return '';
   const all = rows.flatMap((r) => r.items);
-  // The head counts the list's items; a row of context (main and what the web host serves) is left out.
+  // The head counts the list's items; a row of context (count: false) is left out.
   const counted = rows.filter((r) => r.count !== false).flatMap((r) => r.items);
   // A share counts what it splits (syncs, requests, installs), not its parts.
   const weigh = (xs) => said.sum ? xs.reduce((a, x) => a + (Number(x.v) || 0), 0) : xs.length;
@@ -350,6 +330,7 @@ function listBox(part, d, mini) {
     '<div class="sqrows">' + shown.map((o) => '<div class="sqrow"><span title="' + esc(rowName(o.r)) + '">' + esc(rowName(o.r)) + (o.r.items.length > SHARE_PAST ? ' (1% each)' : '') + '</span>' +
       listSvg(part, o.at, o.r, wrap, mini) + '</div>').join('') + '</div>' +
     (shown.length < rows.length ? '<p class="muted">' + num(rows.length - shown.length) + ' more rows in ' + esc(PART_TITLE[part] || part) + '.</p>' : '') +
+    (said.how && !mini ? '<p class="sqhow">' + esc(said.how) + '</p>' : '') +
     (said.line ? '<div class="sqleg"><span><i class="ln"></i>Errors a day</span><span><i class="cx"></i>Crashes <b>' + num(all.reduce((a, x) => a + (x.crashes || 0), 0)) + '</b></span>' +
       '<span><i class="tick"></i>Shipped <b>' + num(all.reduce((a, x) => a + (x.shipped || 0), 0)) + '</b></span></div></div>'
       : '<div class="sqleg">' + LIST_ORDER.filter((s) => said[s] && (!mini || all.some((x) => x.s === s))).map((s) => '<span><i class="' + s + '"></i>' + esc(said[s]) + ' <b>' + num(weigh(all.filter((x) => x.s === s))) + '</b></span>').join('') + '</div></div>');
@@ -372,12 +353,16 @@ function r2Pic(mini) {
 /** The picture at the top of a part, in its section and on All sections. */
 function listPicture(part, d) {
   if (part === 'storage') return r2Pic(false);
+  if (part === 'code') return codeBox(d, false);
+  if (part === 'expo') return expoBox(d, false);
   return LIST_SAID[part] ? listBox(part, d, false) : '';
 }
 /** The picture on a part's card on the start page, or '' when it has none. */
 function listCardPic(part) {
   const s = results[part];
   if (part === 'storage') return r2Pic(true);
+  if (part === 'code') return s && s.state === 'ok' ? codeBox(s.data, true) : '';
+  if (part === 'expo') return s && s.state === 'ok' ? expoBox(s.data, true) : '';
   return LIST_SAID[part] && s && s.state === 'ok' ? listBox(part, s.data, true) : '';
 }
 
@@ -407,7 +392,7 @@ function openItem(svg, i) {
   $('detail').innerHTML = '<div class="head"><h2 id="detail-title">' + (share ? esc(said[state] || state) + ': ' + num(items.length) + ' of ' + num(r.items.length) : esc(itemName(x))) + '</h2>' +
     '<button type="button" id="detail-close" aria-label="Close the details">Close</button></div>' +
     '<p class="muted">' + esc(where) + '</p>' +
-    (share ? '<div id="detail-rows"></div>' : fieldsTable(x.fields) + '<p class="tools">' + openLink(x.link) + '<button type="button" id="detail-copy">Copy as JSON</button></p>');
+    (share ? '<div id="detail-rows"></div>' : (part === 'videos' && typeof squareCards === 'function' ? squareCards(x) : '') + fieldsTable(x.fields) + '<p class="tools">' + openLink(x.link) + '<button type="button" id="detail-copy">Copy as JSON</button></p>');
   $('detail-close').addEventListener('click', closeDetail);
   if (share) drawShare();
   else $('detail-copy').addEventListener('click', async () => {
@@ -447,11 +432,12 @@ document.addEventListener('keydown', (e) => {
 /**
  * The controls with which a person answers a queue: Grant or Deny, Accept, Reject or Edit, Send to
  * Claude, a video's cards, the Tutorial videos tabs (which open on what waits on the admin), a reply
- * copied or marked done, Try again, Add a note, Connect or Publish, Seen or Done, an issue tab. A part that
+ * copied or marked done, Try again, Add a note, Connect or Publish, Seen or Done, an issue tab, a research
+ * tab or a choice the research team asks. A part that
  * shows one keeps its body open under its picture, so an answer never waits behind "Show the numbers".
  */
 export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'data-cards', 'data-note', 'data-yt-connect', 'data-yt-publish', 'data-yt-item', 'data-yt-all', 'data-fb', 'data-itab', 'data-uinote',
-  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry'];
+  'data-vtab', 'data-reply-copy', 'data-reply-done', 'data-retry', 'data-rtab', 'data-rchoice', 'data-filming', 'data-filming-ask', 'data-fixapp', 'data-askfirst', 'data-appmerge', 'data-ask', 'data-claim', 'data-rptab', 'data-close'];
 /**
  * The controls that may wait behind "Show the numbers": they open, look, move or zoom, or only quiet a
  * warning or start a job early (Not an issue, Run now). A new control goes in one list or the other
@@ -459,11 +445,18 @@ export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'dat
  */
 export const FOLDED_CONTROLS = ['data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
   'data-mark', 'data-vzoom', 'data-vfit', 'data-vclose', 'data-voice', 'data-goto', 'data-range', 'data-key', 'data-lookup', 'data-h', 'data-s', 'data-t', 'data-l',
-  'data-kind', 'data-ver', 'data-done', 'data-href', 'data-help', 'data-help-key'];
+  'data-kind', 'data-ver', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
+  'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
+  // The line of merges on the Releases page (pageReleaseLineDraw.ts): filters, zoom and the change to look at.
+  'data-rl-a', 'data-rl-all', 'data-rl-clear', 'data-rl-g', 'data-rl-ga', 'data-rl-go', 'data-rl-goto', 'data-rl-h', 'data-rl-i', 'data-rl-k', 'data-rl-on', 'data-rl-s', 'data-rl-v',
+  'data-rl-za', 'data-rl-zb', 'data-rl-zoom',
+  // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
+  'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 
 export const LISTS_CSS = String.raw`
+.sqhow { margin: 8px 0 0; font-size: 13px; color: var(--ink2); max-width: 72ch; }
 svg.sq .q.run { fill: var(--primary); } svg.sq .q.off { fill: var(--grey); }
 svg.sq .rg { fill: none; stroke: var(--card); stroke-width: 1.4; pointer-events: none; }
 .lstbox svg.sq .q { pointer-events: all; } .lstbox svg.sq circle.q.none { fill: var(--card); stroke: var(--muted); }

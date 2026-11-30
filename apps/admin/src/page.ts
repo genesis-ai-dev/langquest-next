@@ -9,14 +9,34 @@
 import { GROUP_HELP, HELP, HELP_PREFIXES, SECTION_HELP } from './pageHelp';
 import { GROUPS, OPS_IDS, OPS_SCRIPT, OPS_SECTIONS, OWN_CALL_IDS, PART_TITLES } from './pageOps';
 import { VIDEO_CSS, VIDEO_LOGIC, VIDEO_SCRIPT } from './pageVideos';
+import { CODE_CSS, CODE_LOGIC, CODE_SCRIPT } from './pageCode';
+import { EXPO_LOGIC, EXPO_SCRIPT } from './pageExpo';
 import { LISTS_CSS, LISTS_LOGIC, LISTS_SCRIPT, QUEUE_SOURCE } from './pageLists';
 import { METERS_CSS, METERS_LOGIC, METERS_SCRIPT } from './pageMeters';
 import { HOVER_CSS, HOVER_LOGIC, HOVER_SCRIPT } from './pageHover';
+import { REF_CSS, REF_LOGIC, REF_SCRIPT } from './pageRefs';
 import { START_CSS, START_HTML, START_LOGIC, START_SCRIPT } from './pageStart';
 import { ICONS, NAV, SHELL_CSS, SHELL_HTML, SHELL_LOGIC, SHELL_SCRIPT } from './pageShell';
 import { OVERVIEW_CSS, OVERVIEW_HTML, OVERVIEW_LOGIC, OVERVIEW_SCRIPT } from './pageOverview';
+import { SYSMAP_CSS, SYSMAP_LOGIC, SYSMAP_SCRIPT } from './pageSysMap';
 import { FIX_CSS, FIX_LOGIC, FIX_SCRIPT } from './pageFixes';
+import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
+import { REPORT_CSS, REPORT_LOGIC, REPORT_SCRIPT } from './pageReports';
+import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
+import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
+import { RESEARCH_TEAM } from './researchTeam';
+import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
+import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
+import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
+import { STEPS_CSS } from './pageSteps';
+import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
+import { MINE_CSS, MINE_HTML, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
+import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
+import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
+import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from './pageReleaseLine';
+import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 import { SQLSTATE } from './sources/supabase';
@@ -31,14 +51,14 @@ export function page(cfg: { supabaseUrl: string; anonKey: string }, nonce: strin
 <meta name="robots" content="noindex, nofollow">
 <title>LangQuest operations</title>
 <style nonce="${nonce}">
-:root { --primary:#6B48C8; --bg:#F4F4F1; --card:#FCFCFB; --raised:#fff; --soft:#ECEBE6; --ink:#121417; --ink2:#52514E; --muted:#6F6D68; --line:#E1E0D9; --red:#B42318; --redbg:#FBE6E3; --orange:#EC835A; --yellow:#FAB219; --blue:#2A78D6; --amber:#9A5B00; --amberbg:#FCF1D6; --green:#1F7A4D; --greenbg:#E5F4E3; --grey:#898781; color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root { --primary:#A48BF0; --bg:#0F0F0E; --card:#1A1A19; --raised:#20201F; --soft:#242422; --ink:#F0EFEC; --ink2:#C3C2B7; --muted:#A3A198; --line:#2C2C2A; --red:#F07A6E; --redbg:#3A1C19; --orange:#EC835A; --yellow:#FAB219; --blue:#3987E5; --amber:#FAB219; --amberbg:#31270F; --green:#5CC28C; --greenbg:#15291A; --grey:#898781; color-scheme: dark; } }
+:root { --primary:#5A43D4; --bg:#F5F4F0; --card:#FFFFFF; --raised:#fff; --soft:#F0EEE8; --ink:#16181D; --ink2:#3A3D45; --muted:#6F727B; --line:#E7E5DF; --red:#C03A26; --redbg:#FBE6E1; --orange:#EC835A; --yellow:#E8A317; --blue:#1D5FD6; --amber:#9A5F05; --amberbg:#FBF0D9; --green:#167A4C; --greenbg:#E5F3EB; --grey:#8F9299; --sh:0 1px 2px rgb(20 20 30 / .04), 0 4px 18px rgb(20 20 30 / .05); color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --primary:#A48BF0; --bg:#0F0F0E; --card:#1A1A19; --raised:#20201F; --soft:#242422; --ink:#F0EFEC; --ink2:#C3C2B7; --muted:#A3A198; --line:#2C2C2A; --red:#F07A6E; --redbg:#3A1C19; --orange:#EC835A; --yellow:#FAB219; --blue:#3987E5; --amber:#FAB219; --amberbg:#31270F; --green:#5CC28C; --greenbg:#15291A; --grey:#898781; --sh:none; color-scheme: dark; } }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
 main { max-width: 1280px; margin: 0 auto; }
 h2 { font-size: 17px; margin: 0; } h3 { font-size: 14px; margin: 14px 0 6px; color: var(--muted); font-weight: 600; }
 p { margin: 6px 0; } .muted { color: var(--muted); } small { color: var(--muted); }
-section.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+section.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; min-width: 0; box-shadow: var(--sh); }
 .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); grid-auto-flow: dense; gap: 16px; align-items: start; }
 .nowrap { white-space: nowrap; }
 .head { display:flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -57,9 +77,6 @@ section.card { background: var(--card); border: 1px solid var(--line); border-ra
 .dot.urgent { background: var(--red); box-shadow: 0 0 0 3px var(--redbg); }
 #attention li.level { display: block; padding: 12px 0 2px; border-top: 0; font-size: 13px; font-weight: 600; }
 #attention li.level small { font-weight: 400; color: var(--muted); }
-ul.plines { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 6px; }
-ul.plines li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-ul.plines li b { margin-inline-end: 4px; }
 .where { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .stats { display:flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
 .stat { flex: 1 1 90px; background: var(--bg); border-radius: 10px; padding: 8px 10px; }
@@ -82,6 +99,7 @@ label { display:block; font-weight:600; margin: 14px 0 6px; }
 input[type=email], input[type=password], input[type=search], input[type=text], textarea, select { width:100%; min-height:44px; padding: 8px 12px; border:1px solid var(--line); border-radius:10px; background:var(--bg); color:var(--ink); font:inherit; }
 .notice { padding: 12px 14px; border-radius: 10px; background: var(--bg); margin: 12px 0; }
 .notice.red { color: var(--red); background: var(--redbg); }
+.notice.here { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 12px; font-size: 13.5px; } .notice.here.good { color: var(--green); background: var(--greenbg); }
 .setup { white-space: pre-line; }
 pre { white-space: pre-wrap; word-break: break-word; background: var(--bg); padding: 10px; border-radius: 10px; font-size: 12px; max-height: 360px; overflow: auto; margin: 8px 0; }
 .fb { border-top: 1px solid var(--line); padding: 10px 0; } .fb:first-child { border-top: 0; }
@@ -139,6 +157,13 @@ label.check { display: inline-flex; gap: 6px; align-items: center; font-weight: 
 .vring rect.halo { stroke: #fff; stroke-width: 8; opacity: .9; }
 .vnum { position: absolute; top: 6px; inset-inline-start: 6px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: #E5484D; color: #fff; font: 700 14px/24px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 .vpic figcaption { font-size: 13px; line-height: 1.35; margin-top: 4px; }
+.vwatch { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vwatch li { display: grid; grid-template-columns: minmax(0, 13em) 1fr; gap: 4px 10px; align-items: center; }
+@media (max-width: 560px) { .vwatch li { grid-template-columns: 1fr; } }
+.vwlinks { display: flex; flex-wrap: wrap; gap: 6px; }
+.vwname { display: inline-flex; gap: 6px; align-items: center; } .vwname svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+a.vwat { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; font-variant-numeric: tabular-nums; }
+a.vwat:hover { border-color: currentColor; }
 .vtech summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .vfilms { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; } .vfilms figure { margin: 0; } .vfilms video { width: 100%; border-radius: 8px; background: #000; }
 .vkey { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 6px 0; } .vkey span { display: inline-flex; gap: 4px; align-items: center; }
@@ -204,12 +229,30 @@ td button { white-space: nowrap; }
 ${SHELL_CSS}
 ${START_CSS}
 ${OVERVIEW_CSS}
+${SYSMAP_CSS}
 ${FIX_CSS}
+${RESOLVE_CSS}
 ${ISSUE_CSS}
+${REPORT_CSS}
+${RESEARCH_CSS}
+${ROADMAP_CSS}
+${CARD_CSS}
+${HOLD_CSS}
+${SUMMARY_CSS}
+${BLOCKS_CSS}
+${WIDTH_CSS}
 ${LISTS_CSS}
+${CODE_CSS}
 ${METERS_CSS}
 ${VIDEO_CSS}
 ${HOVER_CSS}
+${REF_CSS}
+${SEND_CSS}
+${STEPS_CSS}
+${ASK_CSS}
+${MINE_CSS}
+${LOADING_CSS}
+${RLINE_CSS}
 </style>
 </head>
 <body>
@@ -217,10 +260,11 @@ ${HOVER_CSS}
 ${SHELL_HTML}
 <div class="mainw">
 <header class="top">
-  <h1 id="view-title">LangQuest operations</h1>
+  <div class="tt"><h1 id="view-title">LangQuest operations</h1><p class="verdict" id="view-say" role="status"></p></div>
   <form class="look" id="start-look" role="search"><label for="start-q" hidden>Look up</label>
     <input id="start-q" type="search" placeholder="Look up E-7K2Q01, an install id, an email or a name" required><button type="submit">Look up</button></form>
   <span class="tools"><button id="expand-all" type="button" hidden>Expand all</button><button id="collapse-all" type="button" hidden>Collapse all</button></span>
+  ${MINE_HTML}
   <button id="refresh" type="button" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS.refresh}</svg>Refresh <small id="checked"></small></button>
   <button id="signout" type="button" hidden>Sign out</button>
 </header>
@@ -247,6 +291,8 @@ ${START_HTML}
       <ul id="attention-list"></ul>
     </section>
     <section class="card wide" id="org" hidden></section>
+${RLINE_HTML}
+    <div id="sum"></div>
     <div class="grid" id="grid"></div>
   </div>
 </main>
@@ -302,7 +348,9 @@ const short = (id) => id ? '<code title="' + esc(id) + '">' + esc(String(id).sli
 // ---- the session ----------------------------------------------------------------
 function session() { try { return JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch { return null; } }
 function keep(s) { sessionStorage.setItem(KEY, JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at })); }
-function say(text, tone) { $('out').innerHTML = text ? '<p class="notice ' + (tone || '') + '">' + esc(text) + '</p>' : ''; }
+/** The page's answer at the top: it stays in view while the page scrolls, until the next answer or its Close. */
+function say(text, tone) { $('out').innerHTML = text ? '<p class="notice ' + (tone || '') + '"' + (tone === 'red' ? ' role="alert"' : '') + '><span>' + esc(text) + '</span><button type="button" data-close-out aria-label="Close">×</button></p>' : ''; }
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-close-out]')) say(''); });
 
 async function auth(grant, body) {
   const res = await fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=' + grant, {
@@ -348,7 +396,7 @@ async function api(path) {
 }
 
 function showSignIn(message) {
-  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true;
+  $('board').hidden = true; $('refresh').hidden = true; $('signout').hidden = true; $('mfa').hidden = true; $('mine').hidden = true; $('mine-panel').hidden = true;
   $('signin').hidden = false; say(message || '', message ? 'red' : '');
 }
 
@@ -406,12 +454,12 @@ $('refresh').addEventListener('click', () => load(true));
 // ---- the sections ----------------------------------------------------------------
 const BASE_SECTIONS = [
   { id: 'jobs', title: 'Server jobs', src: 'diag.jobs: projections, push delivery, v2 import, the web Worker\\'s cron, webhooks, invite email' },
-  { id: 'code', title: 'Code and deploys', src: 'GitHub main, its Actions runs, and what app.langquest.org serves' },
+  { id: 'code', title: 'The web app and automatic jobs', src: 'GitHub main, its Actions runs, and what app.langquest.org serves' },
   { id: 'clients', title: 'Phones and browsers', src: 'Field diagnostics every install sends (docs/diagnostics.md)', wide: true },
   { id: 'cloudflare', title: 'Cloudflare', src: 'Workers requests, errors, deploys and builds, last 24 h' },
   { id: 'supabase', title: 'Supabase', src: 'Project health, Edge Functions and log counts, last 24 h' },
   { id: 'database', title: 'Database', src: 'Size, connections and RPC timings (pg_stat_statements)' },
-  { id: 'expo', title: 'App builds and updates', src: 'EAS builds, store submissions and over-the-air updates' },
+  { id: 'expo', title: 'Phone app builds and updates (Expo)', src: 'EAS builds, store submissions and over-the-air updates' },
   { id: 'googleplay', title: 'Google Play', src: 'Android vitals (crashes and ANRs) and reviews' },
   { id: 'appstore', title: 'App Store', src: 'App Store Connect: versions in review, builds and reviews' },
   { id: 'v2', title: 'v2 import', src: 'diag.v2_import_status: the latest transfer of each v2 project' },
@@ -429,7 +477,7 @@ const results = {};
 
 function layout() {
   $('grid').innerHTML = SECTIONS.map((s) => '<section class="card' + (s.wide ? ' wide' : '') + '" id="card-' + s.id + '"><div class="head" data-toggle="' + s.id + '"><div><h2>' +
-    '<button type="button" class="toggle" id="toggle-' + s.id + '" aria-expanded="true" aria-controls="body-' + s.id + '"><span class="chev" aria-hidden="true">▾</span><span data-help-key="group:' + s.id + '">' + esc(s.title) + '</span></button>' +
+    '<button type="button" class="toggle" id="toggle-' + s.id + '" aria-expanded="true" aria-controls="body-' + s.id + '"><span class="chev" aria-hidden="true">▾</span><span class="gt" data-help-key="group:' + s.id + '">' + esc(s.title) + '</span><span class="dt">All the details</span></button>' +
     '</h2><div class="src">' + esc(s.src) + '</div></div><span class="pill wait" id="pill-' + s.id + '">' + (s.id === 'lookup' ? '' : 'Loading…') + '</span></div>' +
     '<div class="body" id="body-' + s.id + '"></div><div class="hist" id="hist-' + s.id + '" hidden></div></section>').join('');
   for (const s of SECTIONS) applyOpen(s.id);
@@ -479,11 +527,12 @@ function pill(g) {
 function partHtml(g, id) {
   const s = results[id];
   const head = g.parts.length > 1 ? '<h3 class="part"><span data-help-key="section:' + id + '">' + esc(PART_TITLE[id] || id) + '</span></h3>' : '';
-  if (!s) return head + '<p class="muted">Loading…</p>';
+  if (!s) return head + skel('lines');
   if (s.state === 'off') return head + '<p class="setup muted">Not connected. ' + esc(s.setup) + '</p>';
-  // The container's answer has no part of its own (show), so its lines read with the jobs'.
-  const lines = partLines(id === 'jobs' && results.container ? (s.alerts || []).concat(results.container.alerts || []) : s.alerts);
-  if (s.state === 'error') return head + lines + '<p class="bad">Could not read: ' + esc(s.error) + '</p>';
+  // Each line is a card (pageCards.ts); the container's answer has no part of its own (show), so its lines read with the jobs'.
+  // On a section's own page the cards lead its summary (pageSummary.ts), so All the details leaves them out: each shows once.
+  const lines = cardsUp() ? '' : lineCards(id === 'jobs' && results.container ? (s.alerts || []).map((a) => Object.assign({ part: 'jobs' }, a)).concat((results.container.alerts || []).map((a) => Object.assign({ part: 'container' }, a))) : s.alerts, g.id, id);
+  if (s.state === 'error') return head + lines + (cardsUp() ? failed('Could not read: ' + (s.error || 'unknown') + '.', retryPart(id)) : lineCards([{ level: 'watch', key: 'unreadable', subject: id, text: 'Could not read: ' + (s.error || 'unknown') + '.' }], g.id, id) + '<p><button type="button" ' + retryPart(id) + '>Try again</button></p>');
   try {
     if (id === 'jobs') return head + lines + numbers(id, renderJobs(s.data, results.container));
     // A picture leads its part (pageLists.ts, pageMeters.ts); its numbers and tables wait behind one tap.
@@ -492,21 +541,6 @@ function partHtml(g, id) {
     // A part that nothing draws (no picture, no line over time) keeps its table open, and so does one that holds a queue for a person.
     return head + lines + counted(s.data) + (pic ? '<div class="part-pic">' + pic + '</div>' : '') + ((pic || METRIC[id]) && !QUEUE.test(html) ? numbers(id, html) : html);
   } catch (err) { return head + lines + '<p class="bad">Could not show this: ' + esc(err.message) + '</p>'; }
-}
-
-/**
- * A part's lines in words, at the part: what its section's status counts. A
- * picture cannot mark every line (a transaction open for an hour is no bar),
- * so the words lead, and nobody opens the numbers to learn what a status is about.
- * Each line's Linear issue and fix stay on the Overview (pageFixes.ts).
- */
-function partLines(alerts) {
-  if (!alerts || !alerts.length) return '';
-  const link = (a) => String(a.link || '').startsWith('https://') ? ' <a href="' + esc(a.link) + '" target="_blank" rel="noopener">Open</a>' : '';
-  return '<ul class="plines">' + alerts.map((a) => {
-    const l = a.level in LEVEL ? a.level : 'watch';
-    return '<li><span class="dot ' + l + '"></span><span><b>' + LEVEL[l].title + '</b> ' + esc(tidy(a.text)) + link(a) + '</span></li>';
-  }).join('') + '</ul>';
 }
 
 /**
@@ -568,7 +602,10 @@ function redraw(el, html) {
   const sideways = [...el.querySelectorAll('*')].filter((x) => x.scrollLeft > 0).map((x) => [fieldKey(x), x.scrollLeft]);
   const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
   const sel = focus && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+  // The card the person reads keeps its list's order and its place on the screen (pageHold.ts).
+  const seen = holdBefore(el);
   el.innerHTML = html;
+  holdAfter(el, seen);
   drawnHtml.set(el, html);
   for (const [k, d] of keyed([...el.querySelectorAll('details')], summary)) if (opened.has(k)) d.open = opened.get(k);
   for (const [k, f] of keyed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
@@ -582,24 +619,47 @@ function redraw(el, html) {
   }
   return true;
 }
+${HOLD_LOGIC}
+${HOLD_SCRIPT}
 
 function show(id, s) {
-  results[id] = s;
+  // A part drawn again from what the page holds keeps its own answer; the page draws it without its resolved lines (pageResolve.ts).
+  if (s !== results[id] || !(id in RAW)) RAW[id] = s;
+  results[id] = withoutResolved(RAW[id]);
+  s = results[id];
+  if (id === 'videos' && s && s.state === 'ok') VIDEOS = s.data;
+  if (SENDS.size) pruneSends();
   const g = groupOf(id);
   if (!g) return;
   const [cls, text] = pill(g);
   const el = $('pill-' + g.id); el.className = 'pill ' + cls; el.textContent = text;
-  // The container's answer lives in the Jobs table, not as a part of its own.
-  if (redraw($('body-' + g.id), g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join(''))) {
-    if (g.parts.includes('feedback') || g.parts.includes('userissues')) wireScreenshots();
-    if (g.parts.includes('userissues')) wireFixPictures();
-    if (g.parts.includes('tutorials')) layoutTimelines();
-    annotate($('body-' + g.id));
-  }
+  drawBody(g);
+  if (id === 'userissues') redrawLineCards();
+  // A line that came in shows a closed issue's problem again, or no more: User issues says so too (pageFixes.ts liveIssues).
+  else if (backChanged()) drawBody(groupOf('userissues'));
+  // The open issues' states in Linear, at most each 2 minutes (pageMine.ts syncIssueStates).
+  if (id === 'userissues' && s && s.state === 'ok') syncIssueStates();
+  // A report's card shows its issue's step from the User issues part's answer (pageReports.ts).
+  if (id === 'userissues' && results.userreports) drawBody(groupOf('userreports'));
+  drawSummary();
+  focusCard();
   if (view().name === 'all') applyOpen(g.id);
   attention();
   renderStart();
 }
+
+/** A section's card from its parts' answers, drawn over the old one in place. */
+function drawBody(g) {
+  // The container's answer lives in the Jobs table, not as a part of its own.
+  if (redraw($('body-' + g.id), g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join(''))) {
+    if (g.parts.includes('feedback') || g.parts.includes('userissues') || g.parts.includes('userreports')) wireScreenshots();
+    if (g.parts.includes('userissues') || g.parts.includes('videos')) wireFixPictures();
+    if (g.parts.includes('tutorials')) layoutTimelines();
+    annotate($('body-' + g.id));
+  }
+}
+/** On a section's own page its lines' cards lead the summary above (pageSummary.ts), not its parts. */
+const cardsUp = () => view().name === 'group';
 
 function attention() {
   const items = [];
@@ -985,7 +1045,9 @@ document.addEventListener('click', (e) => {
   if (!head || e.target.closest('.body')) return;
   const id = head.dataset.toggle;
   const open = $('card-' + id).classList.contains('collapsed');
-  setOpen(id, open); saveOpen(id, open);
+  // A section's own page keeps its own choice for All the details (pageSummary.ts); All sections keeps its own.
+  setOpen(id, open);
+  if (view().name === 'group') saveDetails(id, open); else saveOpen(id, open);
 });
 $('expand-all').addEventListener('click', () => { for (const s of SECTIONS) { setOpen(s.id, true); saveOpen(s.id, true); } });
 $('collapse-all').addEventListener('click', () => { for (const s of SECTIONS) { setOpen(s.id, s.id === 'lookup'); saveOpen(s.id, s.id === 'lookup'); } });
@@ -1031,6 +1093,9 @@ document.addEventListener('focusout', hideTip);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 window.addEventListener('scroll', hideTip, { passive: true });
 
+// ---- what a tap shows while it goes and after, and each card's record (pageSends.ts) ----
+${SEND_LOGIC}
+${SEND_SCRIPT}
 ${OPS_SCRIPT}
 // ---- the Tutorial videos page's tabs, cards' buttons and rows (pageVideos.ts) ----
 ${VIDEO_LOGIC}
@@ -1050,22 +1115,73 @@ ${OVERVIEW_LOGIC}
 ${OVERVIEW_SCRIPT}
 // ---- each line's Linear issue and fix, and the lines resolved (pageFixes.ts) ----
 const KINDS = ${JSON.stringify(KINDS).replace(/</g, '\\u003c')};
+${SYSMAP_LOGIC}
+${SYSMAP_SCRIPT}
 ${FIX_LOGIC}
 ${FIX_SCRIPT}
+// ---- Resolved: a line hidden until its problem comes back (pageResolve.ts) ----
+${RESOLVE_LOGIC}
+${RESOLVE_SCRIPT}
+// ---- what each PR and LAN number is about, in a box over it (pageRefs.ts) ----
+${REF_LOGIC}
+${REF_SCRIPT}
 // ---- the cards of the User issues page and of a tutorial video's questions (pageIssues.ts) ----
 ${ISSUE_LOGIC}
 ${ISSUE_SCRIPT}
+${REPORT_LOGIC}
+${REPORT_SCRIPT}
+// ---- the Research page (pageResearch.ts): the team's report, its map and week, and what it found ----
+const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
+${RESEARCH_LOGIC}
+${RESEARCH_SCRIPT}
+${ROADMAP_LOGIC}
+${ROADMAP_SCRIPT}
+// ---- each line as a card on its section's page, and the way from the Overview to it (pageCards.ts) ----
+${CARD_LOGIC}
+${CARD_SCRIPT}
+// ---- Ask Claude on every card and page (pageAsk.ts) ----
+${ASK_LOGIC}
+${ASK_SCRIPT}
+// ---- Claude's replies in the corner, and a claim on each issue (pageMine.ts) ----
+${MINE_LOGIC}
+${MINE_SCRIPT}
+// ---- each section's page: its verdict, numbers with their usual range, lines, and All the details (pageSummary.ts) ----
+${SUMMARY_LOGIC}
+${SUMMARY_SCRIPT}
+// ---- the blocks of their own some pages show in their summary (pageBlocks.ts) ----
+${BLOCKS_LOGIC}
+${BLOCKS_SCRIPT}
 ${LISTS_LOGIC}
+${CODE_LOGIC}
+${EXPO_LOGIC}
 ${METERS_LOGIC}
 ${LISTS_SCRIPT}
+${CODE_SCRIPT}
+${EXPO_SCRIPT}
 ${METERS_SCRIPT}
 // ---- what a chart says under the pointer: a line and its values (pageHover.ts) ----
 ${HOVER_LOGIC}
 ${HOVER_SCRIPT}
+// ---- what a box shows while it loads, and when its answer fails (pageLoading.ts) ----
+${LOADING_SCRIPT}
+// ---- the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts) ----
+${RLINE_LOGIC}
+${RLINE_SCRIPT}
 
-let loading = false;
+let loading = false, loadAgain = false;
+/**
+ * After a tap: the parts it changed, read again from their source, not from the minute's copy a provider
+ * keeps (index.ts memo), so the card shows the tap's result. A part that fails keeps what it showed.
+ */
+async function reread(parts) {
+  await Promise.all(parts.map((p) => (p === 'questions' ? loadQuestions() : p === 'resolves' ? loadResolves() : p === 'ops'
+    ? api('/ops/api/ops?fresh=1').then((d) => { for (const id of ${JSON.stringify(OPS_IDS)}) show(id, d[id]); })
+    : p === 'diag' ? api('/ops/api/diag?fresh=1').then((d) => { for (const id of ['jobs', 'clients', 'database', 'v2', 'feedback']) show(id, d[id]); })
+    : api('/ops/api/' + p + '?fresh=1').then((d) => show(p, d))).catch(() => {})));
+}
 async function load(fresh) {
-  if (loading) return;
+  // A load asked for while one runs goes after it, so the page never keeps an answer older than the ask.
+  if (loading) { loadAgain = true; return; }
   loading = true;
   $('refresh').disabled = true;
   // A refresh keeps every number, chart and status on the page until its new answer comes,
@@ -1079,32 +1195,50 @@ async function load(fresh) {
     ...['code', 'cloudflare', 'supabase', 'expo', 'googleplay', 'appstore', ...${JSON.stringify(OWN_CALL_IDS)}].map((id) => api('/ops/api/' + id + q).then((d) => show(id, d)).catch(fail([id]))),
     // The start page's pictures: without them it still shows every card and line.
     api('/ops/api/glance').then((d) => { glanceData = d; renderStart(); }).catch(() => {}),
+    loadQuestions(),
+    loadResolves(),
+    // Each page's counts of the last days, for the menu's small lines: without them the menu shows its numbers.
+    loadNavHist(),
+    // The line of merges, only while the Releases page shows (pageReleaseLineDraw.ts).
+    rlineLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
     // The User issues page says each issue's pull request, so it is drawn again with them.
     api('/ops/api/fixes' + q).then((d) => { fixData = d; if (results.userissues) show('userissues', results.userissues); else { renderStart(); attention(); } })
       .catch((err) => { fixData = { state: 'error', error: err.message }; if (results.userissues) show('userissues', results.userissues); else renderStart(); })
   ];
   await Promise.all(jobs);
+  rlineRedraw();
   $('checked').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   $('refresh').disabled = false;
   loading = false;
+  if (loadAgain) { loadAgain = false; load(false); }
 }
 
 async function start() {
-  const me = await api('/ops/api/me').catch(() => null);
-  if (!me) return;
+  // The page shows at once, each box shimmering until its answer comes (pageLoading.ts), while the
+  // server checks the sign-in. Every call checks it again, so the reads start now too: a refused
+  // sign-in hides the page and asks for it (api), and nothing waits for one answer before the rest.
   $('signin').hidden = true; $('mfa').hidden = true; say('');
-  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
+  $('board').hidden = false; $('refresh').hidden = false; $('signout').hidden = false; $('mine').hidden = false; $('expand-all').hidden = false; $('collapse-all').hidden = false;
   if (!$('grid').children.length) layout();
   route();
+  const me = api('/ops/api/me').catch(() => null);
   await finishYouTube();
   const deep = /^\\/ops-dashboard\\/org\\/([^/]+)$/.exec(location.pathname);
   if (deep) openOrg(decodeURIComponent(deep[1]), false);
-  await load(false);
+  // Claims on the issues' cards and Claude's replies in the corner: one small read, beside the rest.
+  loadMine();
+  await Promise.all([me, load(false)]);
 }
 
 // Every five minutes while the tab is in front.
 setInterval(() => { if (document.visibilityState === 'visible' && !$('board').hidden) load(false); }, 300000);
+// While Claude owes an answer to an instruction on a user issue, the issues are read again each minute,
+// so its state (works on it now, answered) shows without a reload.
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || $('board').hidden || loading || !issueWaits()) return;
+  api('/ops/api/ops').then((d) => { for (const id of ${JSON.stringify(OPS_IDS)}) show(id, d[id]); }).catch(() => {});
+}, 60000);
 if (session() || borrowed()) start(); else showSignIn();
 </script>
 </body>

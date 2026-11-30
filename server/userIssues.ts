@@ -16,7 +16,7 @@ import { REPOSITORY } from './tutorialFeedback';
  * ops dashboard the records do not hold (apps/admin/src/alertKinds.ts), which
  * the app Worker reads from the dashboard's Worker for each watch.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'job', 'worker', 'feedback', 'ops'] as const;
+export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops'] as const;
 export type Family = (typeof FAMILIES)[number];
 
 /**
@@ -65,6 +65,12 @@ export interface WatchKind {
   /** The newest stack seen for an error: frames only, no message (diagnostics.md). */
   stack: string | null;
   /**
+   * The top line of each of its stacks, by records, at most 5. Two lines can be two bugs under one
+   * error name and place: the key stays one kind, and the look says so. Absent before migration
+   * 20261121031500_user_issue_watch_gaps.sql, and on help mode's problems and the server's.
+   */
+  tops?: { frame: string; records: number }[];
+  /**
    * What an earlier look decided, when it is looked at again: noise that grew,
    * or a kind fixed (`fixedBy`, the pull request, merged at `fixedAt`) or whose
    * issue closed (`closedAt`, its Linear `state`) that people hit after the fix.
@@ -98,6 +104,8 @@ export interface Watch {
   /** Kinds seen in the last 7 days, before choosing what to look at. */
   active: number;
   look: WatchKind[];
+  /** Kinds to look at past the 20 a run: they wait for the next runs. Absent before migration 20261121031500_user_issue_watch_gaps.sql. */
+  waiting?: number;
   grew: GrownKind[];
   /** Every Linear issue the watch filed or commented on in 180 days, with the state last read (the workflow reads them again each run). */
   issues: { issue: string; state: string | null; closed: boolean }[];
@@ -109,6 +117,64 @@ export interface Watch {
   notes?: { issue: string; ids: string[] }[];
   /** The issues the research recommends a fix for, which the fix team did not get yet, the oldest first. */
   research?: string[];
+  /**
+   * The open issues Claude never tried (no fix record, never handed to the fix jobs), the oldest first
+   * (docs/agent-team.md "Issues Claude never tried"). Absent before migration 20261121221500_user_issue_tries.sql.
+   */
+  untried?: string[];
+  /**
+   * The open issues whose plan's time has come: the manager did not prove the cause yet and said what it does
+   * next and when (docs/agent-team.md "When the cause is not proven yet"), the oldest first. Absent before
+   * migration 20261121235200_user_issue_plans.sql.
+   */
+  due?: string[];
+  /**
+   * Every issue that waits for the fix team (due, research, untried), the most important first
+   * (docs/agent-team.md "Which issue Claude takes first", `ops_user_issue_order`). Absent before
+   * migration 20261122044500_user_issue_order.sql.
+   */
+  order?: OrderedIssue[];
+  /**
+   * The open issues whose server job or ops line fails now, which the watch does not hand to Claude (looked at
+   * in the last 7 days), with no logs saved for that kind in 12 hours (docs/agent-team.md "The logs of the
+   * moment", `ops_user_issue_back`). The workflow saves their logs at once. Absent before migration
+   * 20261125171500_user_issue_logs.sql.
+   */
+  back?: BackKind[];
+}
+
+/** The kind of an open issue whose failure is there again now: its key, its issue, and the job's or the line's facts. */
+export interface BackKind { key: string; issue: string; server: Record<string, unknown> | null }
+
+/**
+ * Where an issue that waits for the fix team comes from: its failure came back and the watch saved its logs
+ * (back), a plan whose time came, the research, never tried, or a choice Claude asked for before it could
+ * read production, tried once more (again).
+ */
+export const ORDER_FROM = ['back', 'plan', 'research', 'untried', 'again'] as const;
+
+/** One issue in the order the fix team takes them, with the facts the order used. */
+export interface OrderedIssue {
+  issue: string;
+  from: (typeof ORDER_FROM)[number];
+  /** A person sent it from help mode: it goes before every issue that nobody sent (migration 20261124061500_user_reports.sql). Absent before it. */
+  sent?: boolean;
+  /**
+   * Its failure came back and the watch saved its logs after the fix team last had it: it goes after the issues a
+   * person sent and before every other issue (migration 20261125171500_user_issue_logs.sql). Absent before it.
+   */
+  back?: boolean;
+  /** Linear's number: 0 none, 1 Urgent, 2 High, 3 Medium, 4 Low. */
+  priority: number;
+  /** The most people of one of its kinds, in 7 days. */
+  people: number;
+  /** How many kinds of failure point to it. */
+  kinds: number;
+  /** How many places the research found with the same mistake. */
+  places: number;
+  /** How many times its kinds happened. */
+  times: number;
+  firstAt: string | null;
 }
 
 /** One issue's instructions for the run that writes its fix (`GET /api/user-issues?notes=LAN-12`). */
@@ -117,6 +183,13 @@ export interface IssueNotes {
   waiting: { id: string; at: string; text: string }[];
   /** The last answered ones, the oldest first: what was said before. */
   before: { at: string; text: string; result: NoteResult; answer: string | null }[];
+  /** The manager's last plan for the issue, with what its probe printed, or null. Absent before migration 20261121235200_user_issue_plans.sql. */
+  plan?: { next: string; steps: string | null; nextAt: string; probe: string | null; tries: number; at: string; reads?: string[] | null } | null;
+  /**
+   * A developer claimed the issue on the ops dashboard (ops.issue_claims): the fix team assists and never merges
+   * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). Absent before migration 20261124023000.
+   */
+  claimed?: boolean;
 }
 
 /** What a run did with an instruction: changed the draft fix (or wrote one), answered in words only, or neither. */
@@ -143,7 +216,7 @@ const ISSUE_URL = /^https:\/\/linear\.app\/[A-Za-z0-9/_.-]{1,300}$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 /** No address may ride along in a note: the database keeps none (docs/diagnostics.md). */
 export const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
-export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 30, handed: 10, diagrams: 20 } as const;
+export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20, priorities: 100 } as const;
 
 // ---- what the agent team did with an issue (docs/agent-team.md, scripts/agent-team.mjs) -----------
 
@@ -151,7 +224,7 @@ export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixe
 export const FIX_DECISIONS = ['merge', 'waits', 'none'] as const;
 export type FixDecision = (typeof FIX_DECISIONS)[number];
 /** Why a fix waits, as the gate says it (scripts/agent-team.mjs REASONS; scripts/agentTeam.test.ts holds them equal). */
-export const FIX_REASONS = ['mode', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'cause', 'paths', 'checks', 'reviewer', 'instruction', 'app', 'stalled'] as const;
+export const FIX_REASONS = ['mode', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'cause', 'paths', 'checks', 'reviewer', 'instruction', 'app', 'stalled', 'claimed'] as const;
 export type FixReason = (typeof FIX_REASONS)[number];
 /** The manager's verdict (scripts/agent-team.mjs VERDICTS). */
 export const FIX_VERDICTS = ['fix', 'review', 'decision', 'not_a_bug', 'unconfirmed', 'approved'] as const;
@@ -177,6 +250,23 @@ export interface FixRecord {
    */
   before: string | null; after: string | null;
 }
+/**
+ * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
+ * is not proven yet"): `next` in a sentence, all the `steps`, in how many hours the watch hands the issue
+ * back, and what its probe printed on main. `next: null` removes the plan (the issue has a cause now, or a
+ * developer decides). Claude's words only, and the probe ran in the local test world, never on production.
+ */
+export interface PlanRecord { issue: string; next: string | null; steps: string | null; inHours: number | null; probe: string | null; reads?: string[] | null }
+/** The reads of production a plan may name, run before the next try's Claude starts (scripts/agent-team.mjs READS_LIMITS). */
+export const PLAN_READS = { count: 6, sql: 1500 } as const;
+/** A log a plan reads, as prod-read.mjs takes it: `--logs <source> name=value ...` (scripts/agent-team.mjs READS_LOGS). */
+export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+/** The longest of a plan's words, and its hours (scripts/agent-team.mjs NEXT_LIMITS and NEXT_HOURS). */
+export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 } as const;
+export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
+/** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
+export const PLAN_TRIES = 10;
+
 /** A JPEG in base64, of at most 150 000 bytes (scripts/agent-team.mjs PICTURES). */
 export const FIX_PICTURE = /^\/9j\/[A-Za-z0-9+/]{100,200000}={0,2}$/;
 
@@ -214,12 +304,31 @@ export const RESEARCH_ACTIONS = ['fix', 'ask', 'none'] as const;
 export const RESEARCH_TAG = /^[a-z0-9][a-z0-9-]{2,59}$/;
 /** Where in the code: a path in this repository, with or without a line. */
 export const RESEARCH_PLACE = /^[A-Za-z0-9_@.()[\]/-]{1,200}(:[0-9]{1,6})?$/;
-export const RESEARCH_TEXT = { title: 200, found: 600, why: 600, places: 8 } as const;
+export const RESEARCH_TEXT = { title: 200, found: 600, why: 600, places: 8, links: 6, link: 300 } as const;
 
 /**
- * One thing the research found: the same mistake as an issue the team fixed,
- * in another place. Claude's words about the code only: the research reads
- * the team's own words and the code, never what a person wrote.
+ * The research team that looks ahead (docs/research-team.md, scripts/research-team.mjs BEATS): the subject of
+ * each scout, what kind of thing it found and how bad. scripts/agentResearch.test.ts holds these to the script's.
+ */
+export const RESEARCH_BEATS = ['security', 'versions', 'packages', 'offline', 'code-security', 'speed', 'platform', 'alternatives', 'supply-chain'] as const;
+export const RESEARCH_KINDS = ['vulnerability', 'upgrade', 'replace', 'bug', 'risk', 'cost', 'deadline', 'other'] as const;
+export const RESEARCH_SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
+export const RESEARCH_RESULTS = ['clear', 'found', 'failed', 'skipped'] as const;
+export const RESEARCH_MODELS = ['opus', 'sonnet', 'haiku'] as const;
+/** A public page that backs an item: an advisory, release notes, a store's rule. */
+export const RESEARCH_LINK = /^https:\/\/[^\s<>"'`]{4,295}$/;
+export const RESEARCH_PACKAGE = /^(@[a-z0-9._-]{1,100}\/)?[a-z0-9._-]{1,100}$/;
+export const RESEARCH_VERSION = /^[0-9A-Za-z.+-]{1,40}$/;
+export const RESEARCH_ASK = { why: 300, label: 80, then: 200, min: 2, max: 4 } as const;
+export const RESEARCH_REPORT = { headline: 200, summary: 5, line: 300, beats: 12, title: 60, checked: 400 } as const;
+
+/** A choice the team asks of a developer: why it is theirs, and 2 to 4 choices, the team's pick first. */
+export interface ResearchAsk { why: string; choices: { label: string; then: string | null }[] }
+
+/**
+ * One thing the research found. The same mistake as an issue the team fixed, in another place (`like`), or what a
+ * scout of the day found looking ahead (`beat` and the fields after it). Claude's words only: the research reads
+ * the team's own words, the code and public pages, never what a person wrote.
  */
 export interface ResearchItem {
   tag: string; title: string; like: string | null; found: string; why: string; places: string[];
@@ -228,6 +337,17 @@ export interface ResearchItem {
   decision: (typeof RESEARCH_DECISIONS)[number]; action: (typeof RESEARCH_ACTIONS)[number];
   /** The Linear issue filed for a recommended item. */
   issue: string | null; issueUrl: string | null;
+  beat: (typeof RESEARCH_BEATS)[number] | null; kind: (typeof RESEARCH_KINDS)[number] | null; severity: (typeof RESEARCH_SEVERITIES)[number] | null;
+  links: string[]; package: string | null; from: string | null; to: string | null; deadline: string | null; ask: ResearchAsk | null;
+}
+
+/** The report of one run of the research team: what the ops dashboard's Research page shows on top. */
+export interface ResearchReport {
+  day: string; headline: string; summary: string[];
+  beats: { id: string; title: string; model: (typeof RESEARCH_MODELS)[number]; checked: string; result: (typeof RESEARCH_RESULTS)[number]; note: string | null }[];
+  lead: 'ok' | 'failed'; minutes: number | null; turns: number | null;
+  counts: { found: number; recommended: number; rejected: number; watching: number; toFix: number; toAsk: number };
+  facts: { packages: number; advisories: number; outdated: number; actions: number } | null;
 }
 /** What the lead reads before it starts (`GET /api/user-issues?research=1`, `ops_research_context`). */
 export interface ResearchContext { issues: unknown[]; items: unknown[] }
@@ -246,9 +366,10 @@ export interface Looked {
     /**
      * The issue in three lines for its card on the ops dashboard (decisions.md 202, amended 2026-11-18): what the
      * person was doing and where, what goes wrong, and what would fix it or what a person must decide. Claude's
-     * words, never what someone wrote. A look that sends none keeps the lines the kind has.
+     * words, never what someone wrote. A look that sends none keeps the lines the kind has. `known` (2026-11-21):
+     * what the records show and what they do not.
      */
-    context: string | null; problem: string | null; solution: string | null;
+    context: string | null; problem: string | null; known: string | null; solution: string | null;
     /** `fixed` only: the pull request on main that fixed it (when known), and when it merged or its issue closed. */
     fixedBy: number | null; fixedAt: string | null;
   }[];
@@ -264,10 +385,18 @@ export interface Looked {
   fixes: FixRecord[];
   /** What the research team found this run. Absent from every other run. */
   research: ResearchItem[];
+  /** The research team's report of this run. Absent from every other run. */
+  report: ResearchReport | null;
   /** The research's issues this run hands to the fix team. */
   handed: string[];
+  /** Every issue this run hands to the fix jobs, so the dashboard knows when Claude started on it. */
+  tried: string[];
   /** The diagram of each issue this run filed, for its card. */
   diagrams: { issue: string; steps: DiagramStep[] }[];
+  /** What the manager does next on each issue whose cause it did not prove yet, or `next: null` to remove the plan. */
+  plans: PlanRecord[];
+  /** Each open issue's priority in Linear (0 none, 1 Urgent, 2 High, 3 Medium, 4 Low), for the order the fix team takes them. */
+  priorities: { issue: string; priority: number }[];
 }
 
 export class LookedError extends Error {
@@ -310,7 +439,7 @@ export interface Phone {
 export const FEEDBACK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const INSTALL_ID = /^[A-Za-z0-9_.-]{1,64}$/;
 
-export type EvidenceAsk = { media: string } | { phone: string; at: string | null } | { notes: string } | { research: true };
+export type EvidenceAsk = { media: string } | { phone: string; at: string | null } | { notes: string } | { research: true } | { logs: string };
 
 /** What a GET asks for besides what is new: null for the watch itself, or a LookedError for what is wrong. */
 export function evidenceAsked(params: URLSearchParams): EvidenceAsk | null {
@@ -318,8 +447,13 @@ export function evidenceAsked(params: URLSearchParams): EvidenceAsk | null {
   const phone = params.get('phone');
   const notes = params.get('notes');
   const research = params.get('research');
-  if (media === null && phone === null && notes === null && research === null) return null;
-  if ([media, phone, notes, research].filter((v) => v !== null).length > 1) throw new LookedError('media, phone, notes or research: one of them');
+  const logs = params.get('logs');
+  if (media === null && phone === null && notes === null && research === null && logs === null) return null;
+  if ([media, phone, notes, research, logs].filter((v) => v !== null).length > 1) throw new LookedError('media, phone, notes, research or logs: one of them');
+  if (logs !== null) {
+    if (!ISSUE.test(logs)) throw new LookedError('logs: a Linear issue (LAN-12)');
+    return { logs };
+  }
   if (research !== null) {
     if (research !== '1') throw new LookedError('research: 1');
     return { research: true };
@@ -387,7 +521,7 @@ function titleOf(o: Obj, where: string): string | null {
 export const LINE_MAX = 300;
 
 /** One of an issue's three lines for its card: at most LINE_MAX characters and never an address. */
-function lineOf(o: Obj, field: 'context' | 'problem' | 'solution', where: string): string | null {
+function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', where: string): string | null {
   const v = o[field];
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > LINE_MAX || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${LINE_MAX} characters, no address`);
@@ -406,6 +540,67 @@ function words(o: Obj, field: keyof typeof FIX_TEXT, where: string): string | nu
   if (absent(v) || v === '') return null;
   if (typeof v !== 'string' || v.length > FIX_TEXT[field] || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${FIX_TEXT[field]} characters, no address`);
   return v;
+}
+
+/** Words of the research team: a string of 1 to max characters with no address, or null when it may be absent. */
+function researchWords(v: unknown, max: number, where: string, mayBeAbsent = false): string | null {
+  if (mayBeAbsent && (absent(v) || v === '')) return null;
+  if (typeof v !== 'string' || !v.trim() || v.length > max || EMAIL.test(v)) throw new LookedError(`${where}: 1 to ${max} characters, no address`);
+  return v;
+}
+
+function researchAsk(v: unknown, where: string): ResearchAsk {
+  if (!isObj(v)) throw new LookedError(`${where}: an object`);
+  const choices = v['choices'];
+  if (!Array.isArray(choices) || choices.length < RESEARCH_ASK.min || choices.length > RESEARCH_ASK.max) throw new LookedError(`${where}.choices: ${RESEARCH_ASK.min} to ${RESEARCH_ASK.max}`);
+  return {
+    why: researchWords(v['why'], RESEARCH_ASK.why, `${where}.why`) as string,
+    choices: choices.map((c, n) => {
+      if (!isObj(c)) throw new LookedError(`${where}.choices[${n}]: an object`);
+      return { label: researchWords(c['label'], RESEARCH_ASK.label, `${where}.choices[${n}].label`) as string, then: researchWords(c['then'], RESEARCH_ASK.then, `${where}.choices[${n}].then`, true) };
+    })
+  };
+}
+
+function researchReport(v: unknown): ResearchReport {
+  const where = 'report';
+  if (!isObj(v)) throw new LookedError(`${where}: an object`);
+  const day = v['day'];
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new LookedError(`${where}.day: a date`);
+  const summary = list(v, 'summary', RESEARCH_REPORT.summary).map((x, n) => researchWords(x, RESEARCH_REPORT.line, `${where}.summary[${n}]`) as string);
+  const ids = new Set<string>([...RESEARCH_BEATS, 'twins']);
+  const beats = list(v, 'beats', RESEARCH_REPORT.beats).map((b, n) => {
+    const at = `${where}.beats[${n}]`;
+    if (!isObj(b) || typeof b['id'] !== 'string' || !ids.has(b['id'])) throw new LookedError(`${at}.id: a beat of the team`);
+    const model = oneOf(b, 'model', RESEARCH_MODELS, at), result = oneOf(b, 'result', RESEARCH_RESULTS, at);
+    if (!model || !result) throw new LookedError(`${at}: a model and a result`);
+    return {
+      id: b['id'], title: researchWords(b['title'], RESEARCH_REPORT.title, `${at}.title`) as string, model,
+      checked: absent(b['checked']) || b['checked'] === '' ? '' : (researchWords(b['checked'], RESEARCH_REPORT.checked, `${at}.checked`) as string),
+      result, note: researchWords(b['note'], RESEARCH_REPORT.line, `${at}.note`, true)
+    };
+  });
+  const lead = v['lead'];
+  if (lead !== 'ok' && lead !== 'failed') throw new LookedError(`${where}.lead: ok or failed`);
+  const counts = v['counts'];
+  if (!isObj(counts)) throw new LookedError(`${where}.counts: an object`);
+  const facts = v['facts'];
+  if (!absent(facts) && !isObj(facts)) throw new LookedError(`${where}.facts: an object`);
+  const minutes = v['minutes'];
+  if (!absent(minutes) && (typeof minutes !== 'number' || !Number.isFinite(minutes) || minutes < 0 || minutes > 600)) throw new LookedError(`${where}.minutes: 0 to 600`);
+  return {
+    day, headline: researchWords(v['headline'], RESEARCH_REPORT.headline, `${where}.headline`) as string, summary, beats, lead,
+    minutes: absent(minutes) ? null : Math.round((minutes as number) * 10) / 10,
+    turns: absent(v['turns']) ? null : count(v, 'turns', where),
+    counts: {
+      found: count(counts, 'found', `${where}.counts`), recommended: count(counts, 'recommended', `${where}.counts`), rejected: count(counts, 'rejected', `${where}.counts`),
+      watching: count(counts, 'watching', `${where}.counts`), toFix: count(counts, 'toFix', `${where}.counts`), toAsk: count(counts, 'toAsk', `${where}.counts`)
+    },
+    facts: isObj(facts) ? {
+      packages: count(facts, 'packages', `${where}.facts`), advisories: count(facts, 'advisories', `${where}.facts`),
+      outdated: count(facts, 'outdated', `${where}.facts`), actions: count(facts, 'actions', `${where}.facts`)
+    } : null
+  };
 }
 
 /** What the workflow sent, checked; a LookedError says the first thing wrong. */
@@ -440,7 +635,7 @@ export function parseLooked(input: unknown): Looked {
     }
     return {
       key: k, verdict: verdict as Verdict, issue: issue as string | null, issueUrl: issueUrl as string | null, people: count(l, 'people', where), count: count(l, 'count', where),
-      note: note as string | null, title, context: lineOf(l, 'context', where), problem: lineOf(l, 'problem', where), solution: lineOf(l, 'solution', where), fixedBy, fixedAt
+      note: note as string | null, title, context: lineOf(l, 'context', where), problem: lineOf(l, 'problem', where), known: lineOf(l, 'known', where), solution: lineOf(l, 'solution', where), fixedBy, fixedAt
     };
   });
   const grew = list(input, 'grew', LOOKED_MAX.grew).map((g, n) => {
@@ -535,16 +730,39 @@ export function parseLooked(input: unknown): Looked {
     if (!decision || !action) throw new LookedError(`${where}: decision (${RESEARCH_DECISIONS.join(', ')}) and action (${RESEARCH_ACTIONS.join(', ')})`);
     // Only something recommended has work to do, and something to do is somewhere in the code.
     if (decision !== 'recommend' && action !== 'none') throw new LookedError(`${where}.action: none unless recommended`);
-    if (decision === 'recommend' && (action === 'none' || !places.length)) throw new LookedError(`${where}: a recommended item has an action and a place`);
     const issue = issueOf('issue');
     const issueUrl = absent(r['issueUrl']) || r['issueUrl'] === '' ? null : r['issueUrl'];
     if (issueUrl !== null && (typeof issueUrl !== 'string' || !ISSUE_URL.test(issueUrl))) throw new LookedError(`${where}.issueUrl: the issue in Linear`);
     if ((issue === null) !== (issueUrl === null)) throw new LookedError(`${where}: an issue with its address, or neither`);
     const steps = absent(r['steps']) ? null : parseSteps(r['steps'], `${where}.steps`);
-    return { tag, title: said('title'), like: issueOf('like'), found: said('found'), why: said('why'), places, steps, decision, action, issue, issueUrl: issueUrl as string | null };
+    const links = list(r, 'links', RESEARCH_TEXT.links).map((x) => {
+      if (typeof x !== 'string' || !RESEARCH_LINK.test(x) || EMAIL.test(x)) throw new LookedError(`${where}.links: each a public https address`);
+      return x;
+    });
+    const plain = (field: 'package' | 'from' | 'to' | 'deadline', re: RegExp): string | null => {
+      const v = r[field];
+      if (absent(v) || v === '') return null;
+      if (typeof v !== 'string' || !re.test(v)) throw new LookedError(`${where}.${field}: not one`);
+      return v;
+    };
+    const ask = absent(r['ask']) ? null : researchAsk(r['ask'], `${where}.ask`);
+    if (ask && action !== 'ask') throw new LookedError(`${where}.ask: only with the action ask`);
+    // Only something recommended has work to do, and something to do is somewhere: in the code or on a public page.
+    if (decision === 'recommend' && (action === 'none' || (!places.length && !links.length))) throw new LookedError(`${where}: a recommended item has an action and a place or a link`);
+    return {
+      tag, title: said('title'), like: issueOf('like'), found: said('found'), why: said('why'), places, steps, decision, action, issue, issueUrl: issueUrl as string | null,
+      beat: oneOf(r, 'beat', RESEARCH_BEATS, where), kind: oneOf(r, 'kind', RESEARCH_KINDS, where), severity: oneOf(r, 'severity', RESEARCH_SEVERITIES, where),
+      links, package: plain('package', RESEARCH_PACKAGE), from: plain('from', RESEARCH_VERSION), to: plain('to', RESEARCH_VERSION),
+      deadline: plain('deadline', /^\d{4}-\d{2}-\d{2}$/), ask
+    };
   });
+  const report = absent(input['report']) ? null : researchReport(input['report']);
   const handed = list(input, 'handed', LOOKED_MAX.handed).map((x, n) => {
     if (typeof x !== 'string' || !ISSUE.test(x)) throw new LookedError(`handed[${n}]: a Linear issue (LAN-12)`);
+    return x;
+  });
+  const tried = list(input, 'tried', LOOKED_MAX.tried).map((x, n) => {
+    if (typeof x !== 'string' || !ISSUE.test(x)) throw new LookedError(`tried[${n}]: a Linear issue (LAN-12)`);
     return x;
   });
   const drawn = new Set<string>();
@@ -556,5 +774,122 @@ export function parseLooked(input: unknown): Looked {
     drawn.add(issue);
     return { issue, steps: parseSteps(d['steps'], `${where}.steps`) };
   });
-  return { sha: input['sha'], runUrl: input['runUrl'], looked, grew, states, notes, fixes, research, handed, diagrams };
+  const planned = new Set<string>();
+  const plans = list(input, 'plans', LOOKED_MAX.plans).map((x, n): PlanRecord => {
+    const where = `plans[${n}]`;
+    if (!isObj(x)) throw new LookedError(`${where}: an object`);
+    const issue = x['issue'];
+    if (typeof issue !== 'string' || !ISSUE.test(issue) || planned.has(issue)) throw new LookedError(`${where}.issue: a Linear issue (LAN-12), once`);
+    planned.add(issue);
+    const said = (field: keyof typeof PLAN_TEXT): string | null => {
+      const v = x[field];
+      if (absent(v) || v === '') return null;
+      if (typeof v !== 'string' || v.length > PLAN_TEXT[field] || EMAIL.test(v)) throw new LookedError(`${where}.${field}: at most ${PLAN_TEXT[field]} characters, no address`);
+      return v;
+    };
+    const next = said('next');
+    if (next === null) return { issue, next: null, steps: null, inHours: null, probe: null };
+    const hours = x['inHours'];
+    if (typeof hours !== 'number' || !Number.isFinite(hours) || hours < PLAN_HOURS.min || hours > PLAN_HOURS.max) throw new LookedError(`${where}.inHours: ${PLAN_HOURS.min} to ${PLAN_HOURS.max}`);
+    const r = x['reads'];
+    let reads: string[] | null = null;
+    if (!absent(r)) {
+      if (!Array.isArray(r) || r.length > PLAN_READS.count || r.some((s) => typeof s !== 'string' || !s || s.length > PLAN_READS.sql || EMAIL.test(s) || !(/^\s*(select|with)\b/i.test(s) || PLAN_READS_LOGS.test(s.trim()))))
+        throw new LookedError(`${where}.reads: at most ${PLAN_READS.count} statements that start with select or with, or logs (--logs <source> name=value), each at most ${PLAN_READS.sql} characters, no address`);
+      reads = r.length ? (r as string[]) : null;
+    }
+    return { issue, next, steps: said('steps'), inHours: hours, probe: said('probe'), reads };
+  });
+  const ranked = new Set<string>();
+  const priorities = list(input, 'priorities', LOOKED_MAX.priorities).map((x, n) => {
+    const where = `priorities[${n}]`;
+    if (!isObj(x)) throw new LookedError(`${where}: an object`);
+    const issue = x['issue'];
+    if (typeof issue !== 'string' || !ISSUE.test(issue) || ranked.has(issue)) throw new LookedError(`${where}.issue: a Linear issue (LAN-12), once`);
+    ranked.add(issue);
+    const priority = x['priority'];
+    if (!Number.isInteger(priority) || (priority as number) < 0 || (priority as number) > 4) throw new LookedError(`${where}.priority: 0 to 4, as Linear numbers it`);
+    return { issue, priority: priority as number };
+  });
+  return { sha: input['sha'], runUrl: input['runUrl'], looked, grew, states, notes, fixes, research, report, handed, tried, diagrams, plans, priorities };
+}
+
+// ---- the logs of the moment (POST /api/user-issues?logs=1) ---------------------------------------
+
+/**
+ * What the watch read when it saw a failure (docs/agent-team.md "The logs of the moment",
+ * migration 20261125171500_user_issue_logs.sql): for each kind, the answers of the log gate as
+ * agent_reader, which took personal data out. `new`: a kind the watch handed to Claude; `back`: the
+ * failure of an open issue came back while the watch did not hand it over.
+ */
+export const LOG_WHYS = ['new', 'back'] as const;
+export interface SavedLog {
+  key: string;
+  why: (typeof LOG_WHYS)[number];
+  logs: { source: string; ask: string; note: string | null; lines: string[] }[];
+}
+export interface SavedLogs { runUrl: string; logs: SavedLog[] }
+
+/** How much one run saves: kinds, reads for each kind, lines for each read, characters for each line, and bytes for each kind. */
+export const SAVED_LOGS_MAX = { kinds: 20, reads: 8, lines: 200, line: 600, bytes: 50_000 } as const;
+
+const EMAIL_ALL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi;
+const PHONE = /\+\d[\d ().-]{6,}\d/g;
+
+/**
+ * A saved log line with personal data taken out once more: the log gate already did it for agent_reader
+ * (apps/admin/src/logsShared.ts redact); this is the second lock, as the lines stay 30 days. Emails, IP
+ * addresses, phone numbers, JWTs and bearer tokens go. Ids, codes and times stay.
+ */
+export function maskLogLine(line: string): string {
+  return line
+    .replace(EMAIL_ALL, '[email]')
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[jwt]')
+    .replace(/\bbearer\s+[^\s"',}]+/gi, 'Bearer [hidden]')
+    .replace(IPV4, '[ip]').replace(IPV6, '[ip]')
+    .replace(PHONE, '[number]');
+}
+
+/** The logs a run saves, checked, each line masked and cut. Throws a LookedError for what is wrong. */
+export function parseSavedLogs(input: unknown): SavedLogs {
+  if (!isObj(input)) throw new LookedError('an object');
+  const runUrl = input['runUrl'];
+  if (typeof runUrl !== 'string' || !RUN.test(runUrl)) throw new LookedError('runUrl: a run of this repository\'s workflow');
+  const logs = list(input, 'logs', SAVED_LOGS_MAX.kinds).map((x, n) => {
+    const where = `logs[${n}]`;
+    if (!isObj(x)) throw new LookedError(`${where}: an object`);
+    const key = x['key'];
+    if (typeof key !== 'string' || !KEY.test(key)) throw new LookedError(`${where}.key: a kind's key`);
+    const why = x['why'];
+    if (!LOG_WHYS.includes(why as SavedLog['why'])) throw new LookedError(`${where}.why: ${LOG_WHYS.join(' or ')}`);
+    const reads = x['logs'];
+    if (!Array.isArray(reads) || reads.length > SAVED_LOGS_MAX.reads) throw new LookedError(`${where}.logs: a list of at most ${SAVED_LOGS_MAX.reads}`);
+    let bytes = 0;
+    const kept = reads.map((r, m) => {
+      if (!isObj(r)) throw new LookedError(`${where}.logs[${m}]: an object`);
+      const source = r['source'];
+      const ask = r['ask'];
+      const note = r['note'];
+      const lines = r['lines'];
+      if (typeof source !== 'string' || !/^[a-z0-9-]{1,40}$/.test(source)) throw new LookedError(`${where}.logs[${m}].source: a log source`);
+      if (typeof ask !== 'string' || ask.length > 300) throw new LookedError(`${where}.logs[${m}].ask: at most 300 characters`);
+      if (note !== null && note !== undefined && (typeof note !== 'string' || note.length > 300)) throw new LookedError(`${where}.logs[${m}].note: at most 300 characters`);
+      if (!Array.isArray(lines) || lines.some((l) => typeof l !== 'string')) throw new LookedError(`${where}.logs[${m}].lines: a list of lines`);
+      const cutLines: string[] = [];
+      // The newest lines are at the end (the log gate's `tail`): keep the last ones that fit.
+      for (const l of (lines as string[]).slice(-SAVED_LOGS_MAX.lines).reverse()) {
+        const one = maskLogLine(l.length > SAVED_LOGS_MAX.line ? `${l.slice(0, SAVED_LOGS_MAX.line - 1)}…` : l);
+        // As the database counts it: the line in JSON, in UTF-8 (ops.user_issue_logs holds at most 64 KB a kind).
+        const size = new TextEncoder().encode(JSON.stringify(one)).length + 2;
+        if (bytes + size > SAVED_LOGS_MAX.bytes) break;
+        bytes += size;
+        cutLines.unshift(one);
+      }
+      return { source, ask: maskLogLine(ask), note: typeof note === 'string' ? maskLogLine(note) : null, lines: cutLines };
+    });
+    return { key, why: why as SavedLog['why'], logs: kept };
+  });
+  return { runUrl, logs };
 }
