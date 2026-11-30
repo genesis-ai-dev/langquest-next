@@ -304,7 +304,12 @@
       "readyShort": "Fayil ɗin girkawa ya shirya",
       "done": "A shirye yake. Za ka iya tafiya da shi inda babu intanet.",
       "newer": "Sabon fayil ɗin girkawa ya shirya. Ka sauke shi yayin da kake da intanet, sannan ka zaɓe shi.",
-      "newerShort": "Fayil ɗin girkawa don sabon mutum: sabon fayil ya shirya"
+      "newerShort": "Fayil ɗin girkawa don sabon mutum: sabon fayil ya shirya",
+      "newerTitle": "Sabon fayil ɗin girkawa ya shirya",
+      "newerNow": "Ka sauke shi yayin da kake da intanet, sannan ka zaɓe shi. Yana iya ƙunsar muhimman gyare-gyare don sabon mutum.",
+      "newerLater": "Ka sauke shi a lokaci na gaba da kake da intanet. Yana iya ƙunsar muhimman gyare-gyare don sabon mutum.",
+      "stillWorks": "Fayil ɗin da kake da shi har yanzu yana aiki idan ba ka iya samun sabon ba.",
+      "stillWorksBuilt": "Fayil ɗin da kake da shi, wanda aka yi a ranar {{date}}, har yanzu yana aiki idan ba ka iya samun sabon ba."
     },
     "join": {
       "intro": "Ka shiga tawagarka daga wayar abokin aiki, ba tare da intanet ba. Za a buɗe asusunka a karon farko da wayarka ta sami intanet.",
