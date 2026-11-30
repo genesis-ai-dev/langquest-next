@@ -358,7 +358,9 @@
     "join_offline": "Jiunge bila intaneti",
     "get_install_file": "Pakua faili ya kusakinisha",
     "give_app": "Mpe mtu programu",
-    "key_word_fields": "Sehemu za maneno muhimu"
+    "key_word_fields": "Sehemu za maneno muhimu",
+    "shared_key_words": "Maneno muhimu ya pamoja",
+    "shared_key_word": "Neno muhimu la pamoja"
   },
   "native": {
     "microphone": "LangQuest hurekodi sauti yako ili kutafsiri vifungu.",
@@ -8215,6 +8217,7 @@
       "status": "Hali",
       "otherForms": "Maumbo mengine",
       "notes": "Maelezo kuhusu neno hili",
+      "linkNotes": "Maelezo kuhusu viungo",
       "history": "Historia"
     },
     "status": {
@@ -8303,6 +8306,86 @@
       "hidden": "{{name}} imefichwa.",
       "added": "{{name}} imeongezwa.",
       "saved": "{{name}} imehifadhiwa."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Maneno katika {{languages}}",
+      "none": "Bado hakuna",
+      "help": "Hufungua maneno muhimu ambayo shirika linashiriki, kwa mfano orodha ya Kiingereza na maneno ya Kinepali. Kila lugha huunganisha maneno yake na hayo."
+    },
+    "list": {
+      "sub": "Lugha zote",
+      "search": "Tafuta neno la pamoja",
+      "new": "Neno jipya la pamoja",
+      "newHelp": "Huongeza neno muhimu ambalo kila lugha ya shirika inaweza kuunganisha.",
+      "empty": "Hakuna maneno muhimu ya pamoja",
+      "emptySub": "Ongeza maneno ambayo shirika linatumia, kwa mfano orodha ya Kiingereza. Kisha kila lugha huunganisha maneno yake na hayo.",
+      "emptySubView": "Mtu anayeongeza maneno muhimu kwa shirika lote huyaongeza.",
+      "openHelp": "Hufungua neno hili: maana yake, viungo vyake na maelezo kuhusu viungo hivyo."
+    },
+    "edit": {
+      "title": "Badilisha {{word}}",
+      "newSub": "Kila lugha inaweza kuliunganisha",
+      "language": "Lugha",
+      "languageHelp": "Huweka neno jipya katika {{language}}.",
+      "more": "Lugha zaidi",
+      "moreHelp": "Huonyesha lugha zaidi za kuchagua.",
+      "word": "Neno",
+      "wordHelp": "Andika neno kama orodha inavyoliandika.",
+      "meaning": "Maana yake",
+      "meaningHelp": "Andika maana ya neno, ili kila timu iunganishe neno sahihi.",
+      "saveHelp": "Huhifadhi neno. Kila lugha inaweza kuliunganisha mara moja.",
+      "putAway": "Ondoa kwenye orodha",
+      "putAwayHelp": "Huondoa neno hili kwenye orodha. Viungo vyake vinabaki kwenye historia."
+    },
+    "word": {
+      "gone": "Neno hili la pamoja halipo hapa.",
+      "noMeaning": "Hakuna maana iliyoandikwa",
+      "editHelp": "Hufungua neno hili ili kulibadilisha au kubadilisha maana yake.",
+      "links": "Viungo",
+      "noLinks": "Hakuna viungo na maneno ya lugha nyingine.",
+      "noLinksOwn": "Hakuna viungo na maneno ya pamoja.",
+      "linkShared": "Unganisha na neno la pamoja",
+      "linkSharedHelp": "Huunganisha neno hili na neno la pamoja la lugha nyingine.",
+      "linkOwnWordHelp": "Huunganisha neno hili na neno ambalo shirika linashiriki, kwa mfano neno la Kinepali.",
+      "inLanguage": "Maneno katika {{language}}",
+      "noneInLanguage": "Hakuna neno la {{language}} lililounganishwa na neno hili.",
+      "linkOwn": "Unganisha neno la {{language}}",
+      "linkOwnHelp": "Huunganisha mojawapo ya maneno muhimu ya {{language}} na neno hili.",
+      "openLinkHelp": "Hufungua kiungo hiki: maelezo yake, na Ondoa kiungo.",
+      "suggested": "Limependekezwa",
+      "through": "kupitia {{words}}",
+      "accept": "Unganisha",
+      "acceptHelp": "Hutengeneza kiungo na {{word}}."
+    },
+    "pick": {
+      "title": "Unganisha {{word}} na",
+      "sub": "Maneno ya lugha nyingine",
+      "help": "Huunganisha na {{word}}.",
+      "none": "Hakuna neno la kuunganisha."
+    },
+    "link": {
+      "title": "{{a}} na {{b}}",
+      "open": "Fungua {{word}}",
+      "openHelp": "Hufungua neno la pamoja: maana yake na viungo vyake vingine.",
+      "noNotes": "Hakuna maelezo kuhusu kiungo hiki.",
+      "sayNote": "Sema maelezo",
+      "orType": "Au andika maelezo",
+      "type": "Andika maelezo",
+      "play": "Cheza maelezo",
+      "addNote": "Ongeza maelezo",
+      "addNoteHelp": "Huhifadhi maelezo kuhusu kiungo hiki.",
+      "remove": "Ondoa kiungo",
+      "removeHelp": "Huondoa kiungo kati ya maneno haya mawili. Maelezo yake yanabaki kwenye historia."
+    },
+    "toast": {
+      "added": "{{word}} limeongezwa.",
+      "saved": "{{word}} limehifadhiwa.",
+      "putAway": "{{word}} limeondolewa kwenye orodha.",
+      "linked": "{{a}} na {{b}} vimeunganishwa.",
+      "unlinked": "Kiungo kimeondolewa.",
+      "noted": "Maelezo yamehifadhiwa."
     }
   }
 }

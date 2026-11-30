@@ -48,11 +48,13 @@ export const BUILT_IN_KEY_TERM_FIELDS: readonly { fieldId: string; kind: BuiltIn
   { fieldId: 'status', kind: 'choice' },
   { fieldId: 'otherForms', kind: 'forms' },
   { fieldId: 'notes', kind: 'notes' },
+  // Notes on a word's links to the organization's shared words (sharedKeyTerms.ts).
+  { fieldId: 'linkNotes', kind: 'notes' },
   { fieldId: 'history', kind: 'history' }
 ];
 
-/** Built-in ids, and those kept for fields to come (a picture; notes on links to shared words), which no added field may take. */
-export const RESERVED_KEY_TERM_FIELD_IDS: readonly string[] = [...BUILT_IN_KEY_TERM_FIELDS.map((f) => f.fieldId), 'picture', 'linkNotes'];
+/** Built-in ids, and the one kept for a field to come (a picture), which no added field may take. */
+export const RESERVED_KEY_TERM_FIELD_IDS: readonly string[] = [...BUILT_IN_KEY_TERM_FIELDS.map((f) => f.fieldId), 'picture'];
 
 /** Status's choices (TBX usage status): the word to use, a word in use, a word not to use. */
 export const KEY_TERM_STATUSES = ['preferred', 'inUse', 'doNotUse'] as const;

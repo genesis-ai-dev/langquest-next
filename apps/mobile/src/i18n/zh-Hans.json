@@ -356,7 +356,9 @@
     "join_offline": "不用互联网加入",
     "get_install_file": "下载安装文件",
     "give_app": "发送应用",
-    "key_word_fields": "关键词字段"
+    "key_word_fields": "关键词字段",
+    "shared_key_words": "共享关键词",
+    "shared_key_word": "共享关键词"
   },
   "native": {
     "microphone": "LangQuest 会录下你的声音，用来翻译经段。",
@@ -7860,6 +7862,7 @@
       "status": "状态",
       "otherForms": "其他形式",
       "notes": "关于这个词的备注",
+      "linkNotes": "关联的备注",
       "history": "历史"
     },
     "status": {
@@ -7948,6 +7951,86 @@
       "hidden": "{{name}} 已隐藏。",
       "added": "{{name}} 已添加。",
       "saved": "{{name}} 已保存。"
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "{{languages}}的词",
+      "none": "还没有",
+      "help": "打开组织共享的关键词，例如英语词表和尼泊尔语词。每种语言把自己的词关联到这些词。"
+    },
+    "list": {
+      "sub": "所有语言",
+      "search": "查找共享词",
+      "new": "新的共享词",
+      "newHelp": "添加一个关键词，组织中的每种语言都可以关联到它。",
+      "empty": "没有共享关键词",
+      "emptySub": "添加组织使用的词，例如英语词表。然后每种语言把自己的词关联到这些词。",
+      "emptySubView": "由为整个组织添加关键词的人添加。",
+      "openHelp": "打开这个词：它的意思、它的关联和关联的备注。"
+    },
+    "edit": {
+      "title": "修改{{word}}",
+      "newSub": "每种语言都可以关联到它",
+      "language": "语言",
+      "languageHelp": "把新词放在{{language}}中。",
+      "more": "更多语言",
+      "moreHelp": "显示更多可选的语言。",
+      "word": "词",
+      "wordHelp": "按词表的写法输入这个词。",
+      "meaning": "意思",
+      "meaningHelp": "输入这个词的意思，让每个团队关联正确的词。",
+      "saveHelp": "保存这个词。每种语言可以立即关联到它。",
+      "putAway": "从词表中移除",
+      "putAwayHelp": "把这个词从词表中移除。它的关联留在历史中。"
+    },
+    "word": {
+      "gone": "这个共享词不在这里。",
+      "noMeaning": "没有写意思",
+      "editHelp": "打开这个词，修改它或它的意思。",
+      "links": "关联",
+      "noLinks": "没有关联到其他语言的词。",
+      "noLinksOwn": "没有关联到共享词。",
+      "linkShared": "关联到共享词",
+      "linkSharedHelp": "把这个词关联到另一种语言的共享词。",
+      "linkOwnWordHelp": "把这个词关联到组织共享的词，例如一个尼泊尔语词。",
+      "inLanguage": "{{language}}的词",
+      "noneInLanguage": "没有{{language}}的词关联到这个词。",
+      "linkOwn": "关联一个{{language}}的词",
+      "linkOwnHelp": "把{{language}}的一个关键词关联到这个词。",
+      "openLinkHelp": "打开这个关联：它的备注，以及移除关联。",
+      "suggested": "建议",
+      "through": "经由{{words}}",
+      "accept": "关联",
+      "acceptHelp": "建立到{{word}}的关联。"
+    },
+    "pick": {
+      "title": "把{{word}}关联到",
+      "sub": "其他语言的词",
+      "help": "关联到{{word}}。",
+      "none": "没有可关联的词。"
+    },
+    "link": {
+      "title": "{{a}}和{{b}}",
+      "open": "打开{{word}}",
+      "openHelp": "打开共享词：它的意思和其他关联。",
+      "noNotes": "这个关联没有备注。",
+      "sayNote": "说一条备注",
+      "orType": "或输入备注",
+      "type": "输入备注",
+      "play": "播放备注",
+      "addNote": "添加备注",
+      "addNoteHelp": "保存这个关联的备注。",
+      "remove": "移除关联",
+      "removeHelp": "移除两个词之间的关联。它的备注留在历史中。"
+    },
+    "toast": {
+      "added": "已添加{{word}}。",
+      "saved": "已保存{{word}}。",
+      "putAway": "已从词表中移除{{word}}。",
+      "linked": "{{a}}和{{b}}已关联。",
+      "unlinked": "关联已移除。",
+      "noted": "备注已保存。"
     }
   }
 }

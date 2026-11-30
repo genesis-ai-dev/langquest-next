@@ -387,10 +387,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // in their own chunk that loads when a word or the screen opens (src/keyTerms/FieldParts.tsx, about 19 KB); the rows
 // and switches the reference screens add in the config chunk; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES,
 // below, says what). 1,249 bytes are left.
-// Raised by 2 KB with New language's Reference material as one row per kind (Caleb Koster, 2026-11-30, decision 146
-// amended 2026-11-30), 1,135 bytes past it: the rows that open to their lists, what each closed row says is
-// ticked, and the search inside a long list. 913 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 254 * 1024;
+// Raised by 32 KB with shared key words and their links (Caleb Koster, 2026-11-30,
+// docs/decisions/2026-11-30-shared-key-words.md), 30,259 bytes past it: the Shared key words screens, a word's links,
+// the link picker and the sheet with notes on a link, in their own chunk that loads when a word or the screen opens
+// (src/keyTerms/SharedParts.tsx, about 18 KB); the rows the reference screens add in the config chunk; and the first
+// visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 2,508 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 284 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -589,7 +591,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 254 * 1024;
 // with their commands, checks and reducer cases, about 9.6 KB), and their English words are in the catalog that every
 // visit carries (about 3.2 KB). The Key word fields screen and a word's fields load when they open
 // (src/keyTerms/FieldParts.tsx through lazyFields.tsx). 1,504 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 165 * 1024;
+// Raised by 12 KB with shared key words and their links (Caleb Koster, 2026-11-30,
+// docs/decisions/2026-11-30-shared-key-words.md), 10,226 bytes past it: the fold that every phone and browser runs
+// must know the six new events (packages/core/src/sharedKeyTerms.ts with their commands, checks and reducer cases,
+// about 8 KB), and their English words are in the catalog that every visit carries (about 3.9 KB). The screens load
+// when they open (src/keyTerms/SharedParts.tsx through lazyShared.tsx). 2,062 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 177 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

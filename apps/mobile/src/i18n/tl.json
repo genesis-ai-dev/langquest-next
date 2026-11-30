@@ -358,7 +358,9 @@
     "join_offline": "Sumali nang walang internet",
     "get_install_file": "I-download ang install file",
     "give_app": "Ibigay ang app",
-    "key_word_fields": "Mga field ng mahalagang salita"
+    "key_word_fields": "Mga field ng mahalagang salita",
+    "shared_key_words": "Mga pinagsasaluhang susing salita",
+    "shared_key_word": "Pinagsasaluhang susing salita"
   },
   "native": {
     "microphone": "Nire-record ng LangQuest ang iyong boses para isalin ang mga sipi.",
@@ -8215,6 +8217,7 @@
       "status": "Katayuan",
       "otherForms": "Iba pang anyo",
       "notes": "Mga tala tungkol sa salitang ito",
+      "linkNotes": "Mga tala sa mga ugnay",
       "history": "Kasaysayan"
     },
     "status": {
@@ -8303,6 +8306,86 @@
       "hidden": "Nakatago na ang {{name}}.",
       "added": "Naidagdag na ang {{name}}.",
       "saved": "Na-save na ang {{name}}."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Mga salita sa {{languages}}",
+      "none": "Wala pa",
+      "help": "Binubuksan ang mga susing salita na ibinabahagi ng organisasyon, halimbawa isang listahan sa Ingles at mga salita sa Nepali. Iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito."
+    },
+    "list": {
+      "sub": "Lahat ng wika",
+      "search": "Maghanap ng pinagsasaluhang salita",
+      "new": "Bagong pinagsasaluhang salita",
+      "newHelp": "Nagdadagdag ng susing salita na maiuugnay ng bawat wika sa organisasyon.",
+      "empty": "Walang pinagsasaluhang susing salita",
+      "emptySub": "Idagdag ang mga salitang ginagamit ng organisasyon, halimbawa isang listahan sa Ingles. Pagkatapos, iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito.",
+      "emptySubView": "Idinadagdag ito ng taong nagdadagdag ng mga susing salita para sa buong organisasyon.",
+      "openHelp": "Binubuksan ang salitang ito: ang kahulugan, ang mga ugnay, at ang mga tala sa mga ito."
+    },
+    "edit": {
+      "title": "Baguhin ang {{word}}",
+      "newSub": "Maiuugnay ito ng bawat wika",
+      "language": "Wika",
+      "languageHelp": "Inilalagay ang bagong salita sa {{language}}.",
+      "more": "Iba pang wika",
+      "moreHelp": "Nagpapakita ng iba pang wikang mapipili.",
+      "word": "Salita",
+      "wordHelp": "I-type ang salita gaya ng pagkakasulat sa listahan.",
+      "meaning": "Ang kahulugan",
+      "meaningHelp": "I-type ang kahulugan ng salita, para maiugnay ng bawat koponan ang tamang salita.",
+      "saveHelp": "Sine-save ang salita. Maiuugnay ito agad ng bawat wika.",
+      "putAway": "Alisin sa listahan",
+      "putAwayHelp": "Inaalis ang salitang ito sa listahan. Nananatili sa kasaysayan ang mga ugnay nito."
+    },
+    "word": {
+      "gone": "Wala rito ang pinagsasaluhang salitang ito.",
+      "noMeaning": "Walang nakasulat na kahulugan",
+      "editHelp": "Binubuksan ang salitang ito para baguhin ito o ang kahulugan nito.",
+      "links": "Mga ugnay",
+      "noLinks": "Walang ugnay sa mga salita sa ibang wika.",
+      "noLinksOwn": "Walang ugnay sa mga pinagsasaluhang salita.",
+      "linkShared": "Iugnay sa pinagsasaluhang salita",
+      "linkSharedHelp": "Iniuugnay ang salitang ito sa pinagsasaluhang salita sa ibang wika.",
+      "linkOwnWordHelp": "Iniuugnay ang salitang ito sa salitang ibinabahagi ng organisasyon, halimbawa isang salita sa Nepali.",
+      "inLanguage": "Mga salita sa {{language}}",
+      "noneInLanguage": "Walang salita sa {{language}} na nakaugnay sa salitang ito.",
+      "linkOwn": "Iugnay ang salita sa {{language}}",
+      "linkOwnHelp": "Iniuugnay ang isa sa mga susing salita sa {{language}} sa salitang ito.",
+      "openLinkHelp": "Binubuksan ang ugnay na ito: ang mga tala, at Alisin ang ugnay.",
+      "suggested": "Mungkahi",
+      "through": "sa pamamagitan ng {{words}}",
+      "accept": "Iugnay",
+      "acceptHelp": "Ginagawa ang ugnay sa {{word}}."
+    },
+    "pick": {
+      "title": "Iugnay ang {{word}} sa",
+      "sub": "Mga salita sa ibang wika",
+      "help": "Iniuugnay sa {{word}}.",
+      "none": "Walang salitang maiuugnay."
+    },
+    "link": {
+      "title": "{{a}} at {{b}}",
+      "open": "Buksan ang {{word}}",
+      "openHelp": "Binubuksan ang pinagsasaluhang salita: ang kahulugan at iba pang ugnay nito.",
+      "noNotes": "Walang tala sa ugnay na ito.",
+      "sayNote": "Sabihin ang tala",
+      "orType": "O i-type ang tala",
+      "type": "I-type ang tala",
+      "play": "Patugtugin ang tala",
+      "addNote": "Idagdag ang tala",
+      "addNoteHelp": "Sine-save ang tala sa ugnay na ito.",
+      "remove": "Alisin ang ugnay",
+      "removeHelp": "Inaalis ang ugnay ng dalawang salita. Nananatili sa kasaysayan ang mga tala nito."
+    },
+    "toast": {
+      "added": "Naidagdag ang {{word}}.",
+      "saved": "Na-save ang {{word}}.",
+      "putAway": "Naalis sa listahan ang {{word}}.",
+      "linked": "Nakaugnay na ang {{a}} at {{b}}.",
+      "unlinked": "Naalis ang ugnay.",
+      "noted": "Na-save ang tala."
     }
   }
 }

@@ -1,6 +1,7 @@
 import type { AnyEvent, EventEnvelope, EventType, Role } from './events';
 import type { Hlc } from './hlc';
 import { applyOrgRecommendation, type ReferenceOrgEvents } from './references';
+import { applyOrgSharedKeyTermEvent, emptyOrgSharedKeyTerms, type OrgSharedKeyTerms, type SharedKeyTermOrgEvents } from './sharedKeyTerms';
 import { applyOrgKeyTermFieldEvent, emptyOrgKeyTermFields, type KeyTermFieldOrgEvents, type OrgKeyTermFields } from './keyTermFields';
 import { applyLibraryEvent, LIBRARY_EVENT_TYPES, type LibraryEvents, type LibraryItemState } from './library';
 import { DEFAULT_LICENSE, licenseRank, type License } from './license';
@@ -23,7 +24,7 @@ export interface LanguageTarget {
   targetDate: string;
 }
 
-export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, KeyTermFieldOrgEvents {
+export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, KeyTermFieldOrgEvents, SharedKeyTermOrgEvents {
   'v1.OrgCreated': { name: string };
   /** The organization's name from now on. Same register as `OrgCreated`'s name: the later clock wins. */
   'v1.OrgRenamed': { name: string };
@@ -91,7 +92,8 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
   'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet',
   'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
-  'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', ...LIBRARY_EVENT_TYPES
+  'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
+  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', ...LIBRARY_EVENT_TYPES
 ];
 
 /**
@@ -136,6 +138,11 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.OrgKeyTermFieldDefined': 'manage_reference',
   'v1.OrgKeyTermFieldOptionSet': 'manage_reference',
   'v1.OrgKeyTermFieldShown': 'manage_reference',
+  // The organization's shared key words and the links between them (docs/decisions/2026-11-30-shared-key-words.md): whoever fills in key words at org scope.
+  'v1.OrgKeyTermDefined': 'fill_reference',
+  'v1.OrgKeyTermArchived': 'fill_reference',
+  'v1.OrgKeyTermLinked': 'fill_reference',
+  'v1.OrgKeyTermLinkNoted': 'fill_reference',
   'v1.LibraryItemDefined': 'by_kind',
   'v1.LibraryVersionPublished': 'by_kind',
   'v1.LibrarySharingSet': 'by_kind',
@@ -197,6 +204,9 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.KeyTermFieldShown': 'manage_reference',
   'v1.KeyTermValueSet': 'fill_reference',
   'v1.KeyTermItemSet': 'fill_reference',
+  // A language's links to the organization's shared words, and notes on them.
+  'v1.KeyTermSharedLinked': 'fill_reference',
+  'v1.KeyTermLinkNoted': 'fill_reference',
   'v1.ReferenceSet': 'manage_reference',
   'v1.ReferenceLanguageAdded': 'manage_reference',
   'v1.ReferenceLanguageSet': 'manage_reference',
@@ -413,6 +423,8 @@ export interface OrgState {
   clusters?: Record<string, OrgCluster>;
   /** The organization's key-word fields and which show (keyTermFields.ts); absent until one is set, and in older states. */
   keyTermFields?: OrgKeyTermFields;
+  /** The organization's shared key words, their links and notes (sharedKeyTerms.ts); absent until one is set, and in older states. */
+  sharedKeyTerms?: OrgSharedKeyTerms;
 }
 
 export function emptyOrgState(): OrgState {
@@ -577,6 +589,12 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     case 'v1.OrgKeyTermFieldOptionSet':
     case 'v1.OrgKeyTermFieldShown':
       applyOrgKeyTermFieldEvent((state.keyTermFields ??= emptyOrgKeyTermFields()), event);
+      break;
+    case 'v1.OrgKeyTermDefined':
+    case 'v1.OrgKeyTermArchived':
+    case 'v1.OrgKeyTermLinked':
+    case 'v1.OrgKeyTermLinkNoted':
+      applyOrgSharedKeyTermEvent((state.sharedKeyTerms ??= emptyOrgSharedKeyTerms()), event);
       break;
     case 'v1.Redacted':
       state.redactions[event.payload.eventId] = true;

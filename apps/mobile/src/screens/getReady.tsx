@@ -762,14 +762,19 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
             {/* The team's own words first, then the lists it is offered (FIA's key words). */}
             {showTerms ? (
               // Named by what it holds: the section above already says Key words (UI audit, finding 18).
-              <Row label={t('getReady.page.keyTermsSub', { count: terms.length, rendered: formatNumber(rendered), language: lang })} last={!s.words.length && !h.may}
+              <Row label={t('getReady.page.keyTermsSub', { count: terms.length, rendered: formatNumber(rendered), language: lang })}
                 help={t('getReady.page.keyTermsHelp')} onPress={() => ctx.go('key_terms', { languageId })} />
             ) : null}
             {/* Which fields this team's key words hold (docs/decisions/2026-11-30-key-word-fields.md). */}
             {showTerms && h.may ? (
-              <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')} last={!s.words.length}
+              <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
                 sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
                 help={t('keyWordFields.row.helpLanguage', { language: lang })} onPress={() => ctx.go('key_word_fields', { languageId })} />
+            ) : null}
+            {/* The organization's shared key words, which this team links its own words to (docs/decisions/2026-11-30-shared-key-words.md). */}
+            {showTerms ? (
+              <Row testID="shared-key-words" icon="globe" label={t('screens.shared_key_words')} last={!s.words.length}
+                help={t('sharedWords.row.help')} onPress={() => ctx.go('shared_key_words', { languageId })} />
             ) : null}
             {s.words.map((x, i) => wordRow(x, i === s.words.length - 1))}
           </Group>
