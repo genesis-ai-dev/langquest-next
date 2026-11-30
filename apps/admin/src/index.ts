@@ -24,7 +24,7 @@ import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
 import { expirySection } from './sources/expiry';
 import { opsSections, orgDetail, type OpsSections, type UserReports } from './sources/ops';
-import { reportOpen } from './navCounts';
+import { reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
@@ -132,11 +132,8 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
 
 /** Each card's questions to Claude (migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
-/** The open resolves of lines (migration 20261124013000_ops_line_resolves.sql); before it, the page hides no line. */
-const RESOLVES_SQL = 'select diag.ops_line_resolves() as v';
 /** Each page's count of lines, a value a day (migration 20261130031000_ops_nav_counts.sql); before it, the menu draws no lines. */
 const NAV_COUNTS_SQL = 'select diag.ops_nav_counts() as v';
-export { RESOLVES_SQL };
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
 const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
 

@@ -12,6 +12,9 @@ import { GROUPS } from './pageOps';
  * resolveBack (pageResolve.ts) and reportTab (pageReports.ts) beside these.
  */
 
+/** The open resolves of lines (migration 20261124013000_ops_line_resolves.sql); before it, the page hides no line. */
+export const RESOLVES_SQL = 'select diag.ops_line_resolves() as v';
+
 /** As pageResolve.ts RESOLVE_UNCHECKED_MS. */
 const RESOLVE_UNCHECKED_MS = 27 * 3_600_000;
 const RESOLVE_RANK: Readonly<Record<string, number>> = { urgent: 0, problem: 1, watch: 2 };

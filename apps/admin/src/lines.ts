@@ -2,9 +2,9 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { lineIssues, watchLines, type WatchLine } from './alertKinds';
 import { keepAlive, type Keep } from './auth';
 import type { Env } from './env';
-import { attention, RESOLVES_SQL } from './index';
+import { attention } from './index';
 import { diagConnection, withDiag } from './db';
-import { navCounts, type OpenResolve } from './navCounts';
+import { navCounts, RESOLVES_SQL, type OpenResolve } from './navCounts';
 
 /**
  * One answer for the calls of one run of the watch, which asks for the lines and then what is there. Later
