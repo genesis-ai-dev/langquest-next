@@ -1,10 +1,12 @@
-// The one feature staff turn on one organization at a time (docs/nearby-sync-plan.md
-// 5.10, docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): `nearby`,
-// sharing work between phones with no internet, which also turns on letting
-// someone in offline and sharing while LangQuest is open (15.6). `nearby_join`
-// and `nearby_open` were switches of their own until 2026-11-29; the server
-// refuses them by name now ('one_feature'), keeps `nearby_join` on wherever
-// `nearby` is for older builds, and `list` still shows their rows as history.
+// Features staff turn on one organization at a time (docs/nearby-sync-plan.md
+// 5.10): `nearby`, sharing work between phones with no internet, the Share
+// nearby switch and sharing while LangQuest is open with it
+// (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); and
+// `nearby_join`, letting someone in offline, which works only while `nearby`
+// is on too, is not turned on with it, and goes when it is revoked
+// (docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
+// `nearby_open` was a switch of its own until 2026-11-29; the server refuses it
+// by name ('one_feature'), and `list` still shows its rows as history.
 // Off for everyone by default. A grant reaches an organization's phones the next
 // time each reaches the server (get_user_state's orgFeatures, then a
 // certificate); a revoke stops new certificates, and phones drop theirs, within
@@ -12,7 +14,9 @@
 //
 //   npm run org-feature -- list                              every grant, live or revoked
 //   npm run org-feature -- grant <organization id> nearby
-//   npm run org-feature -- revoke <organization id> nearby
+//   npm run org-feature -- grant <organization id> nearby_join
+//   npm run org-feature -- revoke <organization id> nearby       nearby_join goes with it
+//   npm run org-feature -- revoke <organization id> nearby_join
 //
 // Add --hosted to work on the hosted project (after `npx supabase login` and
 // `npx supabase link`); without it, the local database (--workdir <dir> for a
@@ -43,12 +47,13 @@ export function parseArgs(argv: readonly string[]): Args {
 
 /** The features staff grant. `org_features`' check also names the two that `nearby` took in. */
 export const FEATURES: Record<string, string> = {
-  nearby: 'Share nearby: phones in the organization share work with no internet, let someone in offline, and share while LangQuest is open'
+  nearby: 'Share nearby: phones in the organization share work with no internet, and share while LangQuest is open',
+  nearby_join: 'joining offline: a teammate\'s phone lets a new person in, while nearby is on too'
 };
 
-/** The features that were switches of their own until 2026-11-29, and what was said instead. */
-const FOLDED = new Set(['nearby_join', 'nearby_open']);
-const ONE_FEATURE = 'There is one feature now: nearby. It covers letting someone in offline and sharing while LangQuest is open, so grant or revoke nearby.';
+/** The feature that was a switch of its own until 2026-11-29, and what is said instead. */
+const FOLDED = new Set(['nearby_open']);
+const ONE_FEATURE = 'Sharing while LangQuest is open is part of nearby now, so grant or revoke nearby.';
 
 export function featureOf(value: string | undefined): string {
   if (value && FOLDED.has(value)) throw new Error(ONE_FEATURE);
@@ -90,12 +95,16 @@ export function listText(rows: readonly ListRow[]): string {
 
 /** What a grant or revoke answers, in words; throws for a refusal. */
 export function answerText(command: 'grant' | 'revoke', feature: string, answer: string | undefined): string {
-  if (command === 'grant' && answer === 'granted' && feature === 'nearby') {
-    return 'Turned on: each member\'s phone gets its certificate the next time it reaches the server, and Share nearby appears for the languages it holds; ' +
-      'letting someone in offline and sharing while LangQuest is open come with it.';
+  if (command === 'grant' && answer === 'granted') {
+    return feature === 'nearby'
+      ? 'Turned on: each member\'s phone gets its certificate the next time it reaches the server, and Share nearby appears for the languages it holds, ' +
+        'sharing while LangQuest is open with it. Letting someone in offline stays off until you grant nearby_join too.'
+      : 'Turned on: passes to let someone in offline are issued only while nearby is on for this organization too (npm run org-feature -- list).';
   }
-  if (command === 'revoke' && answer === 'revoked' && feature === 'nearby') {
-    return 'Turned off: phones drop their certificates and Share nearby within a day of reaching the server; joining offline and sharing while LangQuest is open stop too. Work already shared still settles.';
+  if (command === 'revoke' && answer === 'revoked') {
+    return feature === 'nearby'
+      ? 'Turned off: phones drop their certificates and Share nearby within a day of reaching the server; sharing while LangQuest is open stops too, and nearby_join goes with it. Work already shared still settles.'
+      : 'Turned off: no new passes to let someone in offline; nearby sharing itself stays on.';
   }
   throw new Error(answer === 'no_org' ? 'No organization has that id.'
     : answer === 'one_feature' ? ONE_FEATURE

@@ -41,3 +41,9 @@ nearby sync on or off, joining offline and the Share nearby switch among
 it; `nearby_join` and `nearby_open` are refused by name, and the server
 keeps `nearby_join` live beside `nearby` only for builds that still read it
 (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+
+Amended (2026-11-30, Carl Sauder): two features again. `nearby` turns on
+sharing between phones, the Share nearby switch and sharing while LangQuest
+is open; `nearby_join`, granted apart, turns on letting someone in offline
+where `nearby` is on too, and goes when `nearby` is revoked
+(docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).

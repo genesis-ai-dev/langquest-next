@@ -1155,9 +1155,11 @@ tried in the field. Share nearby stays labelled experimental until that ends.
 - **Two features.** `nearby` is the exchange. `nearby_join` is joining offline (Carl's
   answer, 2026-11-06), granted separately. A pass is issued and redeemed only when both are
   on, because a newcomer also needs the discovery key, and staff turning an organization
-  off by revoking `nearby` must stop joins too. Since 2026-11-29 there is one feature:
-  `nearby` covers joining offline and the Share nearby switch, and the server keeps
-  `nearby_join` beside it only for builds that still read it (15.15).
+  off by revoking `nearby` must stop joins too. From 2026-11-29 `nearby` covered joining
+  offline as well (15.15); since 2026-11-30 joining is set apart again: granted by name, not
+  with `nearby`, and revoked with it (`supabase/migrations/20261130140000_nearby_join_apart.sql`,
+  docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md). `nearby` alone covers the
+  Share nearby switch and sharing while LangQuest is open.
 - **The certificate carries it to the phone.** Nearby sync cannot run without a
   certificate and a language's discovery key (section 5.5). The Worker hands those out
   only for organizations that are on, one certificate each. Holding them is what makes
@@ -5290,7 +5292,10 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
   itself (`supabase/migrations/20261129100000_one_nearby_feature.sql`). `_org_joins_on` reads
   `nearby` alone. The phone reads only `nearby` (`nearbyOpenOrgsOf`), and counts an organization
   whose certificate it holds, since a list kept before the change names only the organizations
-  that had `nearby_open` (`nearbyOpenOrgs`).
+  that had `nearby_open` (`nearbyOpenOrgs`). Amended 2026-11-30: joining offline is set apart
+  again, `_org_joins_on` reads both, and staff grant and revoke `nearby_join` by name, never with
+  `nearby`, which still takes it when revoked; rows the 2026-11-29 migration turned on stay on
+  (`supabase/migrations/20261130140000_nearby_join_apart.sql`).
 - **The switch.** The key `nearbyOpen` holds it, off until pressed on (`openSwitchOf`). A phone
   let in offline turns it on as it keeps the grant (`keepGrant`'s `switchOn`), unless it wears a
   cover. A phone with a cover has no switch: it shares from Share nearby after a press each time

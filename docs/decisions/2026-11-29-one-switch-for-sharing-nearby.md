@@ -1,6 +1,6 @@
 # Phones share nearby by one switch, off until turned on, only while offline, under one organization feature
 
-Date: 2026-11-29 · By: Carl Sauder · Status: accepted
+Date: 2026-11-29 · By: Carl Sauder · Status: partly superseded by 2026-11-30-joining-offline-is-set-apart-again
 
 Reason: supersedes 232 in part and
 docs/decisions/2026-11-23-share-while-langquest-is-open.md in part, and
@@ -65,3 +65,8 @@ default for some organizations or roles would be the next step), teammates
 with internet are often the only ones holding what others need, the timing
 misses teammates at meetups or drains batteries in the field, or staff need
 to turn joining offline off alone.
+
+Amended (2026-11-30, Carl Sauder): its first point is superseded in part.
+Letting someone in offline is a feature of its own again, `nearby_join`,
+needing `nearby` too, not granted with it and revoked with it
+(docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
