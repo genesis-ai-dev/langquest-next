@@ -12,12 +12,14 @@ import { quietLineOf, type QuietLine } from '../nearby/quietUntilModel';
 import { useNearbySwitch } from '../nearby/useNearbySwitch';
 import { teammatesFoldLine } from '../nearby/readyToCarryModel';
 import { nearbyRowWords } from '../nearby/shareNearbyModel';
+import { joinRows } from '../nearby/carriedApkModel';
+import { useCarriedApk } from '../nearby/useCarriedApk';
 import { Card, Disclosure, Group, Ico, Row } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { space, TINT } from '../ui/theme';
 import type { Ctx } from './ctx';
-import { NearbySwitchNeed, NearbySwitchRow } from './NearbySwitchRow.native';
+import { switchWords } from '../nearby/switchWords';
 
 /**
  * Share nearby on the Sync screen of an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8,
@@ -38,11 +40,10 @@ import { NearbySwitchNeed, NearbySwitchRow } from './NearbySwitchRow.native';
  *
  * Above the row, where Share nearby can run here, the Teammates fold (15.4): each teammate and how
  * recent the newest work held from them is, as Ready to carry says, so a person sees where they
- * stand without opening Share nearby. Folded, its line names the least recent teammate. Above the
- * row that opens Share nearby is the Share nearby switch (NearbySwitchRow,
- * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), shown online too so it can be turned
- * on before leaving, with what it needs under it (Allow, the phone's settings, the radios); a phone
- * with a cover has none, and shares from Share nearby after a press each time. Offline,
+ * stand without opening Share nearby. Folded, its line names the least recent teammate. The Share
+ * nearby switch itself is in the sheet the header's Share nearby button opens (NearbySwitchCard,
+ * docs/decisions/2026-11-30-share-nearby-in-every-header.md); the row here says what it is doing. A
+ * phone with a cover has no switch, and shares from Share nearby after a press each time. Offline,
  * where it may share that way, each teammate's row also says until when, as far as this phone
  * knows; from three days before it asks the two to meet on Share nearby, and after, that it has
  * stopped (15.8, `quietUntilOf`).
@@ -53,7 +54,10 @@ export function NearbyRow(props: { ctx: Ctx }) {
   const letIn = useLetInOffered(ctx);
   // The Share nearby switch, on and off here as on Work, and online too, so it can be turned on before leaving (2026-11-29).
   const sw = useNearbySwitch(ctx);
-  const words = nearbyRowWords(whyNot, letIn, sw !== null);
+  const words = nearbyRowWords(whyNot, letIn);
+  // Give LangQuest to a new person, where Share nearby shows it: a new person may be let in and an install file exists (`joinRows`).
+  const apk = useCarriedApk();
+  const give = whyNot === null && joinRows(letIn, apk.needed).installFile;
   const farAhead = farAheadOf(ctx);
   const refusals = useDeliveryRefusals(ctx);
   const team = useNearbyTeammates(ctx, offered && whyNot === null);
@@ -81,15 +85,18 @@ export function NearbyRow(props: { ctx: Ctx }) {
         </Disclosure>
       ) : null}
       {offered ? (
+        // Two lines (Carl, 2026-11-30): Share nearby, saying what the switch in every header is doing, and giving
+        // LangQuest to a new person where Share nearby would offer it. The switch itself is in the header.
         <Group>
-          {sw ? <NearbySwitchRow ctx={ctx} handle={sw} /> : null}
-          {/* Share nearby itself: with the switch above it, who is nearby and what came across; on a phone with a cover, the way to share. */}
-          <Row icon={sw ? 'people' : 'swap'} label={t(sw ? 'nearby.screenRow' : 'nearby.row')} sub={t(words.sub)} help={t(words.help)}
-            {...(sw ? {} : { badge: t('nearby.experimental'), badgeTone: 'amber' as const })} disabled={whyNot !== null} muted={whyNot !== null}
-            onPress={() => ctx.go('share_nearby')} last />
+          <Row icon="nearby" label={t('nearby.row')} sub={sw && whyNot === null ? switchWords(sw.line, ctx.name) : t(words.sub)} help={t(words.help)}
+            badge={t('nearby.experimental')} badgeTone="amber" disabled={whyNot !== null} muted={whyNot !== null}
+            onPress={() => ctx.go('share_nearby')} last={!give} testID="sync-share-nearby" />
+          {give ? (
+            <Row icon="send" label={t('nearby.giveRow')} sub={t('nearby.giveRowSub')} help={t('nearby.giveRowHelp')}
+              onPress={() => ctx.go('give_app')} last testID="sync-give-app" />
+          ) : null}
         </Group>
       ) : null}
-      {sw ? <NearbySwitchNeed handle={sw} /> : null}
       {farAhead.length > 0 ? (
         <Card>
           {farAhead.map((actorId) => (

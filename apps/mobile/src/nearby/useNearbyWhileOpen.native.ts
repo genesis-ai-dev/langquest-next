@@ -30,6 +30,7 @@ import {
   type NearbyRunAction, type NearbyRunState
 } from './nearbyRunModel';
 import { useNearbyOffered } from './useNearby.native';
+import { radiosReported } from './radiosNow';
 
 /**
  * Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6, phase 10): the room for the open
@@ -357,6 +358,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       let names = await nearbyNamesOf(open, orgId);
       let lastProgress = 0;
       const report = (e: NearbyRoomEvent) => {
+        // The radios' state for the header's button, whichever room says it (radiosNow.ts).
+        if (e.t === 'radios') radiosReported(e.on);
         if (room && holding.current?.room === room) {
           quietDid({ t: 'room', report: e, worn: false, names });
           // Who is in range and what they hold, for saving from a teammate's phone on the Map (2026-11-30).
