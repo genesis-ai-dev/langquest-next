@@ -85,6 +85,17 @@ reviews, releases and v2 imports the server wrote, names checked certificates
 give, the names library items go by in the app's language, and the Bibles other
 organizations share that the team reads. No App Privacy answer changes.
 
+From 2026-11-30 Share nearby's room record in field diagnostics also says the
+battery's whole percent as each run started and stopped and whether the phone
+was on power (`expo-battery`, which asks no permission and is read on a device
+only), to measure what sharing costs
+(docs/decisions/2026-11-30-share-nearby-records-the-battery.md). Apple counts
+energy use under **Diagnostics → Performance Data**. This file does not record
+the app's general diagnostics answers, so check that App Privacy lists
+Diagnostics → Performance Data as Play lists App info and performance →
+Diagnostics (collected, used for App Functionality and Analytics, not for
+tracking) before the first iPhone build with it goes to review.
+
 ## Encryption (export compliance)
 
 `apps/mobile/app.json` says `ITSAppUsesNonExemptEncryption: false`, which was

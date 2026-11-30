@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { BACKGROUND_RPCS, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from './diagSignals';
+import { BACKGROUND_RPCS, BATTERY_RATE_MIN_SEC, batteryWords, buildLabel, jobSignals, signals, slowRpcs, type InstallSummary, type JobStat, type LanguageHealth } from './diagSignals';
 
 // The hypotheses a report leads with. Each case is a cause we expect to
 // meet in the field, stated as the numbers it leaves behind.
@@ -119,6 +119,21 @@ describe('diagnostic signals', () => {
     const t = texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 20, filesCapped: 2 } } }) }).join('\n');
     expect(t).toMatch(/info: While LangQuest was open 2 sessions stopped at their limit of about 100 MB of files, leaving the rest for the next meeting\./);
     expect(texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 20 } } }) }).join('\n')).not.toMatch(/limit of about 100 MB/);
+  });
+
+  // docs/decisions/2026-11-30-share-nearby-records-the-battery.md: what sharing cost the battery, on runs that stayed on it.
+  it('says what sharing used of the battery while open and on Share nearby, an hour once long enough, and nothing with no time on battery', () => {
+    const t = texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 90, batteryUsed: 6, batterySec: 5400 }, roomTotals: { batteryUsed: 1, batterySec: 300 } } }) }).join('\n');
+    expect(t).toMatch(/info: While LangQuest was open, sharing used 6% of the battery over 90 min on battery, about 4\.0% an hour\./);
+    expect(t).toMatch(/info: On Share nearby, sharing used 1% of the battery over 5 min on battery\./);
+    expect(texts({ a: install({ nearby: { openTotals: { count: 3, openMin: 20 } } }) }).join('\n')).not.toMatch(/battery/);
+  });
+
+  it('says the battery an hour only past ten minutes on battery, to one place', () => {
+    expect(batteryWords({ batteryUsed: 0, batterySec: 0 })).toBeNull();
+    expect(batteryWords(null)).toBeNull();
+    expect(batteryWords({ batteryUsed: 1, batterySec: BATTERY_RATE_MIN_SEC - 1 })).toBe('1% of the battery over 10 min on battery');
+    expect(batteryWords({ batteryUsed: 7, batterySec: 3 * 3600 })).toBe('7% of the battery over 180 min on battery, about 2.3% an hour');
   });
 
   // 2026-11-25: a newcomer's phone came online, and nothing said when first contact went through.

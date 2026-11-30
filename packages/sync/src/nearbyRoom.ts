@@ -1,6 +1,8 @@
 import { base64urlDecode, base64urlEncode, discoveryKeyAt, type DiscoveryKey } from '@langquest-next/core/nearby';
 import type { NearbyPeerRecord } from './nearbyKeep';
-import { addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode } from './nearbyDiag';
+import {
+  addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyBattery, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode
+} from './nearbyDiag';
 import type { FindTunables, HeardAdvert, NearbyCapabilities, NearbyCrypto, NearbyLink, NearbyRadio, SeenPhone } from './nearbyLink';
 import { channelKeysOf, findEchoOf, findPayload, findTagOf } from './nearbyOpening';
 import { choosePartner, worthBesidesGreeting, type PartnerInRange } from './nearbyPartners';
@@ -139,6 +141,12 @@ export interface NearbyRoomOptions {
   report(event: NearbyRoomEvent): void;
   /** Field diagnostics: a record when the room stops and when one of this phone's sessions ends (nearbyDiag.ts). */
   diag?: (input: NearbyDiagInput) => void;
+  /**
+   * The phone's battery now, or null when it cannot say (2026-11-30): read as the room starts and as it stops, so the
+   * room's record says what the run cost (`withBatteryOf`). Never waited on before the radios start or the stop is
+   * reported. Left out, the record has no battery.
+   */
+  battery?: () => Promise<NearbyBattery | null>;
   /**
    * Offers a tap ("A teammate may be nearby") for a phone that never echoed. False while LangQuest
    * is open (docs/nearby-sync-plan.md 15.6): nobody is looking, so such a phone is passed over
@@ -288,6 +296,8 @@ export class NearbyRoom {
   private readonly echoedTags = new Set<string>();
   private readonly began = new Map<NearbyRoomSession, number>();
   private startWait: 'summary' | 'peers' | 'find' | null = null;
+  /** The battery as this run started (`battery`), read while the room starts, for the record its stop writes. */
+  private batteryAtStart: Promise<NearbyBattery | null> | null = null;
   /** Moves at every start and every stop, so a start whose stop came before it set `running` turns nothing on. */
   private starts = 0;
 
@@ -310,6 +320,7 @@ export class NearbyRoom {
     const mine = ++this.starts;
     this.now = now;
     this.startedAt = now;
+    this.batteryAtStart = this.batteryNow();
     this.lastTick = null;
     this.idleMs = 0;
     this.waitMs = 0;
@@ -929,8 +940,21 @@ export class NearbyRoom {
     this.paused = false;
     this.heldForAudio = false;
     await this.opt.radio.stopAll();
-    this.note(roomDiagOf({ ...this.tally, heard: this.heardTags.size, echoed: this.echoedTags.size, alone: this.aloneTags.size }, why, Math.max(0, this.now - this.startedAt), this.caps, this.diagMode()));
+    const ms = Math.max(0, this.now - this.startedAt);
+    const record = roomDiagOf({ ...this.tally, heard: this.heardTags.size, echoed: this.echoedTags.size, alone: this.aloneTags.size }, why, ms, this.caps, this.diagMode());
+    // With the battery as the run started and as it stops, once both are read: the stop is not held up for it.
+    const atStart = this.batteryAtStart;
+    const atEnd = this.batteryNow();
+    this.batteryAtStart = null;
+    if (atStart && atEnd) void Promise.all([atStart, atEnd]).then(([start, end]) => this.note(withBatteryOf(record, start, end, ms)));
+    else this.note(record);
     this.opt.report({ t: 'stopped', why });
+  }
+
+  /** The battery now, never rejecting; null without `battery`. */
+  private batteryNow(): Promise<NearbyBattery | null> | null {
+    const read = this.opt.battery;
+    return read ? Promise.resolve().then(read).catch(() => null) : null;
   }
 
   /** The mode for a room record, with the minutes spent scanning while LangQuest was open. */
