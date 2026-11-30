@@ -8674,8 +8674,7 @@
       "empty": "No hay palabras clave compartidas",
       "emptySub": "Agregue las palabras con las que trabaja la organización, por ejemplo una lista en inglés. Luego cada idioma enlaza sus propias palabras con ellas.",
       "emptySubView": "Las agrega una persona que agrega palabras clave para toda la organización.",
-      "openHelp": "Abre esta palabra: su significado, sus enlaces y las notas sobre ellos.",
-      "note": "Un enlace une dos palabras de dos idiomas. La aplicación no hace un enlace a partir de una cadena de enlaces. Muestra la cadena como sugerencia."
+      "openHelp": "Abre esta palabra: su significado, sus enlaces y las notas sobre ellos."
     },
     "edit": {
       "title": "Cambiar {{word}}",

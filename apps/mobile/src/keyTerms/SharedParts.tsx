@@ -92,7 +92,6 @@ export function SharedWordsPage(props: { ctx: Ctx }) {
           )} />
         </View>
       ))}
-      <Text style={txt.smMuted}>{t('sharedWords.list.note')}</Text>
       {adding ? <SharedWordSheet ctx={ctx} word={null} words={words} onClose={() => setAdding(false)} /> : null}
     </Screen>
   );

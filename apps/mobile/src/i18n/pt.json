@@ -8674,8 +8674,7 @@
       "empty": "Nenhuma palavra-chave compartilhada",
       "emptySub": "Adicione as palavras com que a organização trabalha, por exemplo uma lista em inglês. Depois cada idioma vincula as próprias palavras a elas.",
       "emptySubView": "Quem adiciona palavras-chave para toda a organização as adiciona.",
-      "openHelp": "Abre esta palavra: o significado, os vínculos e as notas sobre eles.",
-      "note": "Um vínculo une duas palavras de dois idiomas. O app não faz um vínculo a partir de uma cadeia de vínculos. Ele mostra a cadeia como sugestão."
+      "openHelp": "Abre esta palavra: o significado, os vínculos e as notas sobre eles."
     },
     "edit": {
       "title": "Mudar {{word}}",

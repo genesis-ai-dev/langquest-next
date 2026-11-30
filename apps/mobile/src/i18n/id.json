@@ -7964,8 +7964,7 @@
       "empty": "Belum ada kata kunci bersama",
       "emptySub": "Tambahkan kata yang dipakai organisasi, misalnya daftar bahasa Inggris. Lalu setiap bahasa menautkan katanya sendiri ke kata itu.",
       "emptySubView": "Orang yang menambah kata kunci untuk seluruh organisasi menambahkannya.",
-      "openHelp": "Membuka kata ini: artinya, tautannya, dan catatan tentang tautan itu.",
-      "note": "Tautan menghubungkan dua kata dalam dua bahasa. Aplikasi tidak membuat tautan dari rantai tautan. Aplikasi menunjukkan rantai itu sebagai saran."
+      "openHelp": "Membuka kata ini: artinya, tautannya, dan catatan tentang tautan itu."
     },
     "edit": {
       "title": "Ubah {{word}}",

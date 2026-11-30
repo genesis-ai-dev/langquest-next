@@ -8319,8 +8319,7 @@
       "empty": "No shared key words",
       "emptySub": "Add the words that the organization works from, for example an English list. Each language then links its own words to them.",
       "emptySubView": "A person who adds key words for the whole organization adds them.",
-      "openHelp": "Opens this word: its meaning, its links and the notes on them.",
-      "note": "A link joins two words in two languages. The app does not make a link from a chain of links. It shows the chain as a suggestion."
+      "openHelp": "Opens this word: its meaning, its links and the notes on them."
     },
     "edit": {
       "title": "Change {{word}}",

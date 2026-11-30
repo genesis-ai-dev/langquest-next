@@ -9,7 +9,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
+import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
 import { act, langAs } from './reviewing-helpers';
 
 const world = useWorld();
@@ -295,6 +295,10 @@ test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, n
   await expectToast(page, `${nepali} and ${english} are linked.`);
   await expect(linkRow(english)).toBeVisible();
   await expectOrgSent(page, w);
+  // Back to the organization's page, where the tabs are.
+  await goBack(page, 'Shared key words');
+  await goBack(page, 'Reference material');
+  await goBack(page, w.orgName);
 
   // Alpha's word links to the Nepali word; the English one is only suggested through it.
   await languagePage(page, w, 'Alpha');

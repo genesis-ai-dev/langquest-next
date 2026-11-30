@@ -8319,8 +8319,7 @@
       "empty": "Walang pinagsasaluhang susing salita",
       "emptySub": "Idagdag ang mga salitang ginagamit ng organisasyon, halimbawa isang listahan sa Ingles. Pagkatapos, iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito.",
       "emptySubView": "Idinadagdag ito ng taong nagdadagdag ng mga susing salita para sa buong organisasyon.",
-      "openHelp": "Binubuksan ang salitang ito: ang kahulugan, ang mga ugnay, at ang mga tala sa mga ito.",
-      "note": "Pinagdudugtong ng isang ugnay ang dalawang salita sa dalawang wika. Hindi gumagawa ang app ng ugnay mula sa isang kadena ng mga ugnay. Ipinapakita nito ang kadena bilang mungkahi."
+      "openHelp": "Binubuksan ang salitang ito: ang kahulugan, ang mga ugnay, at ang mga tala sa mga ito."
     },
     "edit": {
       "title": "Baguhin ang {{word}}",

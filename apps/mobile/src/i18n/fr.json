@@ -8674,8 +8674,7 @@
       "empty": "Aucun mot clé partagé",
       "emptySub": "Ajoutez les mots avec lesquels l’organisation travaille, par exemple une liste en anglais. Chaque langue lie ensuite ses propres mots à eux.",
       "emptySubView": "Une personne qui ajoute des mots clés pour toute l’organisation les ajoute.",
-      "openHelp": "Ouvre ce mot : son sens, ses liens et les notes sur eux.",
-      "note": "Un lien joint deux mots de deux langues. L’application ne fait pas de lien à partir d’une chaîne de liens. Elle montre la chaîne comme une suggestion."
+      "openHelp": "Ouvre ce mot : son sens, ses liens et les notes sur eux."
     },
     "edit": {
       "title": "Changer {{word}}",
