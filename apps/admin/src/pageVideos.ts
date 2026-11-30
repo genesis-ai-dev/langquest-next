@@ -306,6 +306,7 @@ function showSquare(language, i) {
   if (!svg) { say('The grid of squares is not on this page.'); return; }
   markBucket(svg, i);
   const el = svg.querySelector('[data-i="' + i + '"]');
+  holdFree();
   svg.scrollIntoView({ block: 'center', behavior: 'smooth' });
   if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2400); }
   svg.focus({ preventScroll: true });

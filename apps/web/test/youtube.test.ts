@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   accessToken, bannerPath, channelAbout, channelFull, CHANNELS, consentUrl, exchangeCode, languageOfChannel, myChannel, outOfQuota, placeInPlaylist, playlistFor,
-  readState, retire, setHome, signState, uploadVideo, WORDS, YouTubeError, type Fetch
+  noHomeCounts, readState, retire, setHome, signState, uploadVideo, WORDS, YouTubeError, type Fetch
 } from '../../../server/youtube';
 
 /** Tutorial videos on YouTube (server/youtube.ts, decisions.md 180), against a YouTube that answers by URL. */
@@ -120,7 +120,7 @@ describe('Connect', () => {
   });
 
   it('leaves a home page alone when its rows are in order, whatever numbers YouTube gives their places and whether it repeats the titles', async () => {
-    // Each publish run (two a day) had put all of a channel's rows again when YouTube's numbers were not 0, 1, 2...: about 6,000 units a run.
+    // Each publish run had put every row of every channel again when YouTube's numbers were not 0, 1, 2...: about 6,000 units a run.
     type S = { id: string; snippet: { type: string; title?: string; position: number }; contentDetails?: { channels?: string[]; playlists?: string[] } };
     const others = (Object.keys(CHANNELS) as (keyof typeof CHANNELS)[]).filter((l) => l !== 'es').map((l) => CHANNELS[l]);
     const title = 'Otros canales de LangQuest';
@@ -135,29 +135,30 @@ describe('Connect', () => {
       const f = google((c) => {
         if (c.url.includes('/channelSections?part=snippet,contentDetails&mine=true')) return Response.json({ items: sections });
         if (c.url.includes('/playlists?part=snippet&mine=true')) return Response.json({ items: playlists });
-        if (c.url.includes('/channelSections')) return Response.json({ id: 'sNew' });
         return undefined;
       });
-      const counts = { written: 0, removed: 0, renumbered: 0 };
+      const counts = noHomeCounts();
       expect(await setHome(f, 'at', 'es', counts)).toBe('updated');
       expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
       expect(counts).toEqual({ written: 0, removed: 0, renumbered });
     }
 
-    // Out of order it is still put right: the playlists' rows swapped are both put again.
-    const swapped = laidOut(1, true);
-    swapped[2]!.contentDetails = { playlists: ['PLtrad'] };
-    swapped[3]!.contentDetails = { playlists: ['PLtodos'] };
+    // A row out of order, or with another title, is still put again, and counted.
+    const wrong = laidOut(0, true);
+    wrong[0]!.snippet.title = 'Old title';
+    // The two playlists' rows swapped in YouTube's order.
+    wrong[2]!.snippet.position = 3;
+    wrong[3]!.snippet.position = 2;
     const f = google((c) => {
-      if (c.url.includes('/channelSections?part=snippet,contentDetails&mine=true')) return Response.json({ items: swapped });
+      if (c.url.includes('/channelSections?part=snippet,contentDetails&mine=true')) return Response.json({ items: wrong });
       if (c.url.includes('/playlists?part=snippet&mine=true')) return Response.json({ items: playlists });
-      if (c.url.includes('/channelSections')) return Response.json({ id: 'sNew' });
+      if (c.url.includes('/channelSections?part=snippet,contentDetails') && c.method === 'PUT') return Response.json({ id: 'ok' });
       return undefined;
     });
-    const counts = { written: 0, removed: 0, renumbered: 0 };
+    const counts = noHomeCounts();
     await setHome(f, 'at', 'es', counts);
-    expect(f.calls.filter((c) => c.method !== 'GET').map((c) => [c.method, (c.body as { id: string }).id])).toEqual([['PUT', 's3'], ['PUT', 's4']]);
-    expect(counts).toEqual({ written: 2, removed: 0, renumbered: 2 });
+    expect(f.calls.filter((c) => c.method === 'PUT').map((c) => (c.body as { id: string }).id)).toEqual(['s1', 's4', 's3']);
+    expect(counts).toEqual({ written: 3, removed: 0, renumbered: 0 });
   });
 });
 

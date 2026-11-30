@@ -1,0 +1,66 @@
+import { GROUPS } from './pageOps';
+
+/**
+ * How many lines each page of the ops dashboard lists now, as the menu shows
+ * it beside the page's dot (pageShell.ts navCount): every line of the page's
+ * parts (Needs you, On its way and Watching), a part that could not be read as
+ * one line, and no line an admin resolved while it stays resolved. The User
+ * reports page counts its open problems a person sent, when it has any. The
+ * watch for user issues stores these counts once each 15 minutes
+ * (ops_nav_counts_seen), so the menu can draw each page's last 7 days.
+ * Kept equal to the page's own rules: test/navCounts.test.ts runs the page's
+ * resolveBack (pageResolve.ts) and reportTab (pageReports.ts) beside these.
+ */
+
+/** The open resolves of lines (migration 20261124013000_ops_line_resolves.sql); before it, the page hides no line. */
+export const RESOLVES_SQL = 'select diag.ops_line_resolves() as v';
+
+/** As pageResolve.ts RESOLVE_UNCHECKED_MS. */
+const RESOLVE_UNCHECKED_MS = 27 * 3_600_000;
+const RESOLVE_RANK: Readonly<Record<string, number>> = { urgent: 0, problem: 1, watch: 2 };
+
+/** An open resolve, as diag.ops_line_resolves() gives it. */
+export interface OpenResolve { line: string; level?: string | null; at?: string | null; checkedAt?: string | null; verdict?: string | null }
+
+/** As pageResolve.ts resolveBack: whether a resolved line shows again now. */
+export function resolveShows(level: string, r: OpenResolve, now: number): boolean {
+  const at = Date.parse(r.at ?? '');
+  if (!Number.isFinite(at)) return true;
+  if ((RESOLVE_RANK[level] ?? 2) < (RESOLVE_RANK[r.level ?? ''] ?? 2)) return true;
+  if (r.verdict === 'back') return true;
+  const checked = Date.parse(r.checkedAt ?? '');
+  return now >= Math.max(at, Number.isFinite(checked) ? checked : at) + RESOLVE_UNCHECKED_MS;
+}
+
+/** A user report, as sources/ops.ts UserReport, with only what its tab needs. */
+export interface ReportTabOf { kind: string; issue?: string | null; closedAt?: string | null; verdict?: string | null }
+
+/** As pageReports.ts reportsOpen: a problem whose issue is open, or that the watch has not put in Linear yet. */
+export function reportOpen(r: ReportTabOf): boolean {
+  if (r.kind === 'idea') return false;
+  if (r.issue) return !r.closedAt;
+  return r.verdict !== 'fixed' && r.verdict !== 'noise';
+}
+
+/** Each page's count now. items: attention's lines (a part's id in `section`, 'unreadable' for a part not read). */
+export function navCounts(
+  items: readonly { section: string; key: string; id: string; level: string }[],
+  resolves: readonly OpenResolve[],
+  reportsOpen: number | null,
+  now: number
+): Record<string, number> {
+  const byLine = new Map(resolves.filter((r) => r && typeof r.line === 'string').map((r) => [r.line, r] as const));
+  const perPart = new Map<string, number>();
+  for (const i of items) {
+    const r = i.key === 'unreadable' ? undefined : byLine.get(i.id);
+    if (r && !resolveShows(i.level, r, now)) continue;
+    perPart.set(i.section, (perPart.get(i.section) ?? 0) + 1);
+  }
+  const out: Record<string, number> = {};
+  for (const g of GROUPS) {
+    if (!g.parts.length) continue;
+    out[g.id] = (g.parts as readonly string[]).reduce((n, p) => n + (perPart.get(p) ?? 0), 0);
+  }
+  if (reportsOpen && 'userreports' in out) out.userreports = reportsOpen;
+  return out;
+}

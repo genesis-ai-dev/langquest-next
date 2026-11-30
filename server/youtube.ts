@@ -269,11 +269,10 @@ interface Section { id: string; snippet: { type: string; title?: string; positio
 interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
 
 /**
- * What `setHome` did to a channel's home page, summed over a publish run (its
- * job run's `home_written`, `home_removed`, `home_renumbered`): rows put or
- * made (50 units each), rows taken away (50 each), and rows left alone that
- * were already in their place in the order though YouTube numbered that
- * place differently from the code.
+ * What `setHome` did to the channels' home pages, summed over a publish run
+ * (its job run's `home_written`, `home_removed`, `home_renumbered`): rows put
+ * or made (50 units each), rows taken away (50 each), and rows left alone in
+ * their place in the order though YouTube numbered that place differently.
  */
 export interface HomeCounts { written: number; removed: number; renumbered: number }
 export const noHomeCounts = (): HomeCounts => ({ written: 0, removed: 0, renumbered: 0 });
@@ -299,13 +298,13 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * or taken away costs 50. A playlist with no video yet has no row until it
  * has one. Rows people added by hand in Studio give way to these.
  *
- * A row counts as in place when it is at its place in YouTube's order with
- * the same kind, channels or playlist, and title, whatever number YouTube
- * gives that place, and whether or not YouTube's answer repeats the title.
- * Until 2026-11-28 the number had to equal the row's index too. The evening
- * publish runs found YouTube's day of units gone even on days with no upload
- * (12 and 16 November): the time and units of each run fit every one of the
- * 16 channels' 120 or so rows put again, some 6,000 units a run, two runs a day.
+ * A row is in place when it is at its place in YouTube's order with the same
+ * kind, channels or playlist, and title, whatever number YouTube gives that
+ * place, and whether or not YouTube's answer repeats the title. Until
+ * 2026-11-30 the number had to equal the row's index too. The evening publish
+ * runs found YouTube's day of units gone after 10 to 40 s with no upload
+ * (LAN-295): the time fits every channel's rows put again, about 50 units a
+ * row and 120 rows, on each run.
  */
 export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, counts: HomeCounts = noHomeCounts()): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
@@ -320,7 +319,7 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
-  // The place is the row's index in YouTube's order; the number YouTube gives it is not compared.
+  // `have` is in YouTube's order, so a row's place is its index there; YouTube's own number for it is not compared.
   const same = (row: Row, section: Section) =>
     section.snippet.type === row.type && (row.title === undefined || section.snippet.title === undefined || section.snippet.title === row.title) &&
     JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
@@ -333,17 +332,17 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       continue;
     }
     if (!row) {
-      counts.removed += 1;
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
+      counts.removed += 1;
       continue;
     }
-    counts.written += 1;
     const body = {
       ...(section ? { id: section.id } : {}),
       snippet: { type: row.type, position, ...(row.title ? { title: row.title } : {}) },
       contentDetails: row.type === 'multipleChannels' ? { channels: row.ids } : { playlists: row.ids }
     };
     await answer(await fetcher(`${API}/channelSections?part=snippet,contentDetails`, { method: section ? 'PUT' : 'POST', headers: json(token), body: JSON.stringify(body) }));
+    counts.written += 1;
     made ||= !section;
   }
   return made ? 'made' : 'updated';

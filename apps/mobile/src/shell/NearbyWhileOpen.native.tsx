@@ -4,10 +4,11 @@ import type { Ctx } from './ctx';
 
 /**
  * Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6), on an Android phone or an
- * iPhone: mounted once beside the screens, whatever screen is open, and drawing nothing. It reads
- * only what costs nothing (the organization's `nearby_open` as last heard, the switch, a cover, the
- * language offline); the room's own hook, which reads the radios and permissions, mounts only when
- * those say it may be wanted, and stops its room when it unmounts. Under a cover it forgets the
+ * iPhone: mounted once beside the screens, whatever screen is open, and drawing nothing. It is
+ * what the Share nearby switch turns on (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+ * It reads only what costs nothing (the organization's `nearby` as last heard, the switch, a cover,
+ * the language offline); the room's own hook, which reads the radios and permissions, mounts only
+ * when those say it may be wanted, and stops its room when it unmounts. Under a cover it forgets the
  * days teammates were met on Share nearby, which only the mode reads.
  */
 export function NearbyWhileOpen(props: { ctx: Ctx }) {

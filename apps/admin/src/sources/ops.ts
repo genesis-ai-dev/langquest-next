@@ -226,13 +226,22 @@ export function safetyAlerts(s: Safety): Alert[] {
  * Counts and codes, organizations by name, never a language, a person or who met whom (decision
  * 235, as amended 2026-11-24).
  */
+/**
+ * What rooms cost the battery (2026-11-30, docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the percent
+ * used and the seconds run by rooms on battery at both ends, and how many rooms were on battery or on power at either.
+ * Absent from a database before the migration that sums them.
+ */
+export interface NearbyBattery {
+  batteryUsed: number; batterySec: number; onBattery: number; plugged: number;
+}
+
 export interface Nearby {
   installs: number;
-  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number };
+  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number } & Partial<NearbyBattery>;
   open: {
     runs: number; installs: number; met: number; sessions: number; done: number; openMin: number; pauseMin: number; scanMin: number; syncMin: number;
     events: number; files: number; viaDirect: number;
-  };
+  } & Partial<NearbyBattery>;
   /** Sessions that did not finish, by `end` or `end:bye`. */
   unfinished: Record<string, number>;
   /** Why this phone turned a phone away: window, revoked, org, expired, pass-expired, other. */

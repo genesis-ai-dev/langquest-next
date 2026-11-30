@@ -39,6 +39,19 @@ export interface NearbyMetRecord {
   day: number;
 }
 
+/**
+ * One line of `nearbyUnits:<org>/<language>` (2026-11-30): the passages a teammate's phone said it held whole, every
+ * recording of each, when the two last finished a session, and when by this phone's clock. Only passage ids, under the
+ * teammate's install key: the Map offers to save those passages from that phone while it is in range
+ * (docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md). An empty list is a phone that says none, or
+ * one too old to say, so the room does not meet it again only to ask.
+ */
+export interface NearbyUnitsHeld {
+  key: string;
+  units: string[];
+  at: number;
+}
+
 const DAY_MS = 86_400_000;
 
 /** The day `ms` falls in, as `nearbyMet` counts it. */
@@ -92,7 +105,17 @@ export interface NearbyKeep {
    */
   listedDocs?(): Promise<readonly string[]>;
   noteListedDocs?(list: readonly string[]): Promise<void>;
+  /**
+   * `nearbyUnits:<org>/<language>` (2026-11-30): each teammate's passages held whole, as it last said them, most recent
+   * last. It says who was met and what their phone holds, so the app clears it at any sign-out, as `nearbyPeers`.
+   */
+  unitsHeld?(): Promise<readonly NearbyUnitsHeld[]>;
+  /** Keeps a teammate's list in place of the one before, at most `NEARBY_UNITS_KEPT` teammates. */
+  noteUnitsHeld?(record: NearbyUnitsHeld): Promise<void>;
 }
+
+/** Teammates whose lists of passages a phone keeps (`unitsHeld`): far above a team. The one heard from longest ago goes first. */
+export const NEARBY_UNITS_KEPT = 64;
 
 /** Documents of a language's earlier lists a phone keeps naming (`listedDocs`): far above the versions a team moves through between trips to town. */
 export const NEARBY_LISTED_KEPT = 2_000;
@@ -128,6 +151,11 @@ const isMet = (m: unknown): m is NearbyMetRecord => {
   return typeof r === 'object' && r !== null && typeof r.key === 'string' && typeof r.profileId === 'string' && Number.isSafeInteger(r.day);
 };
 
+const isUnitsHeld = (u: unknown): u is NearbyUnitsHeld => {
+  const r = u as Partial<NearbyUnitsHeld> | null;
+  return typeof r === 'object' && r !== null && typeof r.key === 'string' && Number.isSafeInteger(r.at) && Array.isArray(r.units) && r.units.every((x) => typeof x === 'string');
+};
+
 const isPeer = (p: unknown): p is NearbyPeerRecord => {
   const r = p as Partial<NearbyPeerRecord> | null;
   return typeof r === 'object' && r !== null && typeof r.tag === 'string' && typeof r.gen === 'number' && typeof r.mine === 'string' && typeof r.theirs === 'string' &&
@@ -144,6 +172,11 @@ export function nearbyKeepOf(meta: NearbyMeta, at: { orgId: string; streamId: st
   const metKey = `nearbyMet:${at.orgId}`;
   const letInKey = `nearbyLetIn:${where}`;
   const listedKey = `nearbyListed:${where}`;
+  const unitsKey = `nearbyUnits:${where}`;
+  const allUnits = async (): Promise<NearbyUnitsHeld[]> => {
+    const raw = parsed(await meta.nearbyMeta(unitsKey));
+    return Array.isArray(raw) ? raw.filter(isUnitsHeld) : [];
+  };
   const listed = async (): Promise<string[]> => {
     const raw = parsed(await meta.nearbyMeta(listedKey));
     return Array.isArray(raw) ? raw.filter((h): h is string => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)).slice(0, NEARBY_LISTED_KEPT) : [];
@@ -227,6 +260,12 @@ export function nearbyKeepOf(meta: NearbyMeta, at: { orgId: string; streamId: st
       // Written only when the list named something new: most sessions write nothing.
       if (fresh.length === 0) return;
       await meta.writeNearbyMeta({ [listedKey]: JSON.stringify([...fresh, ...held].slice(0, NEARBY_LISTED_KEPT)) });
+    },
+    unitsHeld: allUnits,
+    async noteUnitsHeld(record) {
+      const rest = (await allUnits()).filter((u) => u.key !== record.key);
+      const line: NearbyUnitsHeld = { key: record.key, units: [...new Set(record.units)], at: record.at };
+      await meta.writeNearbyMeta({ [unitsKey]: JSON.stringify([...rest, line].slice(-NEARBY_UNITS_KEPT)) });
     },
     async noteLetIn(passId, profileId, max) {
       const all = await letInAll();

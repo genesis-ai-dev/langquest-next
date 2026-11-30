@@ -2,9 +2,12 @@
 // no internet, each under its own heading: With teammates, phones near each other bring each other
 // up to date, events and recordings both ways; A new person, shown on Let someone in's terms, gets
 // the app and joins the team from this phone. Opened from Sync while the organization has it on;
-// labelled experimental (section 5.10). The radios
-// run only while this screen is open and on screen (useNearby, `radiosMayRun`); nothing here asks
-// the phone for anything until a button is pressed. A phone that wears a cover waits for a press,
+// labelled experimental (section 5.10). At its top is the Share nearby switch, the one way phones
+// share (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), as on Work and Sync: off, it
+// says how to turn it on, and online, that it shares only without internet. With it on and the
+// phone offline, the radios run here while this screen is open and on screen (useNearby,
+// `radiosMayRun`), with Connect, the hotspot and no limit on files, and quietly while LangQuest is
+// open elsewhere; nothing here asks the phone for anything until a button is pressed. A phone that wears a cover waits for a press,
 // and its own words stay in src/disguise/i18n behind NearbyCoverNotes (decision 171 as amended).
 // Joining without internet (14.1) adds Let someone in, from here, and the new phone's progress
 // screen, a guest screen from Scan a code; both are app only, Android only for now, and labelled
@@ -64,6 +67,13 @@ export function ShareNearby(ctx: Ctx) {
       footer={main ? <PrimaryBtn label={main.label} icon={main.icon} help={main.help} onPress={main.onPress} /> : undefined}>
       <NearbyIntro icon="swap" text={t('nearby.intro')} />
       <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} />
+      {/* The switch, where it is read and the phone wears no cover, whose sharing waits for a press each time (decision 231). */}
+      {view.whyNot === null && view.switchOn !== null ? (
+        <Group>
+          <Row icon="swap" label={t('nearby.row')} help={t('nearby.switch.help')} role="switch" checked={view.switchOn}
+            badge={t('nearby.experimental')} badgeTone="amber" onPress={() => { void actions.setSwitch(!view.switchOn); }} last />
+        </Group>
+      ) : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
       <Teammates view={view} actions={actions} who={who} look={look} />
@@ -71,12 +81,7 @@ export function ShareNearby(ctx: Ctx) {
       {view.whyNot === null ? <CarryCard carry={view.carry} holding={view.holding} who={who} /> : null}
       <Group>
         <Row icon="layers" label={t('nearby.hold')} help={t('nearby.holdHelp')} role="switch" checked={view.hold}
-          onPress={() => { void actions.setHold(!view.hold); }} last={view.whileOpen === null} />
-        {/* Where the organization has it, and never on a phone that wears a cover (docs/nearby-sync-plan.md 15.6). */}
-        {view.whileOpen !== null ? (
-          <Row icon="swap" label={t('nearby.whileOpen')} help={t('nearby.whileOpenHelp')} role="switch" checked={view.whileOpen}
-            onPress={() => { void actions.setWhileOpen(!view.whileOpen); }} last />
-        ) : null}
+          onPress={() => { void actions.setHold(!view.hold); }} last />
       </Group>
       <JoinRows ctx={ctx} needed={apk.needed} apkOld={apk.stale && ctx.language.online === true} apkNewer={apk.behind && ctx.language.online === true}
         apkStep={apkStep({ needed: apk.needed, opened: apk.opened, kept: apk.kept, canGive: apk.canGive, right: apk.right })} />
@@ -148,8 +153,9 @@ function JoinRows(props: { ctx: Ctx; needed: string | null; apkOld: boolean; apk
   );
 }
 
-/** The one main thing to do now, as a 56 pt button: Continue to the phone's question, Open settings, or Look again. */
+/** The one main thing to do now, as a 56 pt button: Turn on, Continue to the phone's question, Open settings, or Look again. */
 function mainAction(stage: NearbyStage, view: NearbyView, actions: NearbyActions): { label: string; icon: IconName; help: string; onPress: () => void } | null {
+  if (stage.t === 'off') return { label: t('nearby.switch.turnOn'), icon: 'swap', help: t('nearby.switch.help'), onPress: () => { void actions.setSwitch(true); } };
   if (stage.t === 'permission') return { label: t('nearby.permission.allow'), icon: 'arrowR', help: t(phoneWords(view).allowHelp), onPress: () => { void actions.askPermissions(); } };
   if (stage.t === 'settings') return { label: t('nearby.permission.openSettings'), icon: 'settings', help: t('nearby.permission.openSettingsHelp'), onPress: () => { void actions.openSettings(); } };
   if (stage.t === 'stopped') return { label: t('nearby.lookAgain'), icon: 'search', help: t('nearby.lookAgainHelp'), onPress: actions.lookAgain };
@@ -173,6 +179,10 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
       const general = stage.stopped ? STOP_WORDS[stage.stopped] : null;
       return <NearbyCoverNotes view={view} actions={props.actions} stopLine={general ? t(general) : null} />;
     }
+    case 'off':
+      return <Banner icon="info" title={t('nearby.switch.offTitle')} body={t('nearby.switch.offLine')} />;
+    case 'online':
+      return <Banner icon="info" title={t('nearby.switch.onlineTitle')} body={t('nearby.switch.onlineLine')} />;
     case 'radios':
       return (
         <Card>

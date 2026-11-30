@@ -51,7 +51,11 @@ import { useRadioClaim } from './useRadioClaim';
  * nearbyPermissions.ios.ts), and only Android serves a newcomer's starting copy (nearbyCopySource).
  * While focused it claims the radios (`useRadioClaim`), which stops the quiet room of sharing while
  * LangQuest is open, and its room starts and stops in `nearbyOwner`'s turn, so the two never run
- * together (15.6). It also shows and sets that mode's switch where the organization has it.
+ * together (15.6). Its room runs only while the Share nearby switch is on and the phone is
+ * offline, as the quiet room's does, and it shows and sets that switch
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); a phone that wears a cover has no
+ * switch and runs after a press, offline too. Here, with the person watching, it keeps the screen
+ * awake, offers Connect and the hotspot, and moves files with no limit.
  */
 
 const KEEP_AWAKE = 'nearby-share';
@@ -85,7 +89,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const holding = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().holding);
   const present = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().present);
   const [stored, setStored] = useState<StoredCarryFacts | null>(null);
-  const [whileOpen, setWhileOpenShown] = useState<boolean | null>(null);
+  /** The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), null until read. */
+  const [switchOn, setSwitchShown] = useState<boolean | null>(null);
+  const offline = isOffline(language.online);
   /** What this person's starting copy still needs of a teammate (2026-11-24, review items 6 and 26), as Share nearby says it. */
   const [copyNeed, setCopyNeed] = useState<CopyNeed>(null);
   const [copyHeld, setCopyHeld] = useState(false);
@@ -109,9 +115,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     nearbyOfferedFor(actorId, orgId, languageId).then(setOffered).catch((e: unknown) => { noteExpected('nearby: offered', e); setOffered(false); });
     setHoldShown(currentHoldChoice()?.hold ?? holdByDefault(wornRef.current));
-    Promise.all([nearbyOpenOrgs(actorId), nearbyOpenSwitch()])
-      .then(([orgs, on]) => setWhileOpenShown(orgs.has(orgId) ? on : null))
-      .catch((e: unknown) => noteExpected('nearby: open', e));
+    nearbyOpenSwitch().then(setSwitchShown).catch((e: unknown) => noteExpected('nearby: switch', e));
   }, [radio, actorId, orgId, languageId, readCarry]);
   useEffect(refresh, [refresh]);
 
@@ -159,7 +163,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
 
   // The app lock stands in front like a cover: a phone left on this screen does not start again behind it (decision 253).
   const locked = showsLock(useAppLock());
+  // The switch on (a phone that wears a cover has none, and waits for a press instead), and only offline (2026-11-29).
   const mayRun = radiosMayRun({ focused, onScreen, covered: covered || locked, worn, pressed: run.pressed, stopped: run.stopped !== null })
+    && (worn || switchOn === true) && offline
     && whyNot === null && radiosOff.length === 0 && step.t === 'ready' && org.state !== null && language.state !== null;
   const gate = useRef(mayRun);
   gate.current = mayRun;
@@ -305,9 +311,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       await pressHoldChoice(next, worn);
       setHoldShown(next);
     },
-    setWhileOpen: async (on: boolean) => {
+    setSwitch: async (on: boolean) => {
+      setSwitchShown(on);
       await pressOpenSwitch(on);
-      setWhileOpenShown(on);
     }
   }), [worn, askPermissions, tapCoversAll]);
 
@@ -322,8 +328,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
 
   const iphone = os === 'ios';
   const view = useMemo(
-    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, whileOpen, carry, copyNeed, copyHeld }),
-    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, whileOpen, carry, copyNeed, copyHeld]
+    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, offline, carry, copyNeed, copyHeld }),
+    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, offline, carry, copyNeed, copyHeld]
   );
   return useMemo(() => ({ view, actions }), [view, actions]);
 }

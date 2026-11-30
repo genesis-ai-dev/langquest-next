@@ -135,6 +135,16 @@ export function bottleneckText(r: LanguageReport): string | null {
   return top ? t('reports.language.bottleneckValue', { count: top.passages, step: stageName(top.name) }) : null;
 }
 
+/**
+ * A review step's line in the flow panel: "3 cleared · 2 waiting", or only
+ * the cleared count when none wait. Each count takes its own plural form, so
+ * French says "1 passé", not "1 passés".
+ */
+export function flowCountText(cleared: number, waiting: number): string {
+  const passed = t('reports.flow.cleared', { count: cleared });
+  return waiting > 0 ? t('reports.flow.clearedWaiting', { cleared: passed, waiting: t('reports.flow.waiting', { count: waiting }) }) : passed;
+}
+
 export function levelLabel(level: AlertLevel): string {
   switch (level) {
     case 'attention': return t('reports.alerts.levels.attention');

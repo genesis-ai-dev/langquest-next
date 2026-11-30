@@ -27,12 +27,14 @@ export function nearbyOrgsOf(features: Readonly<Record<string, readonly string[]
   return new Set(Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org));
 }
 
-/** The flag for sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6), which works only with `nearby` on too. */
-export const NEARBY_OPEN_FEATURE = 'nearby_open';
-
-/** The organizations of mine whose phones share while LangQuest is open: `nearby_open` and `nearby` both on. */
+/**
+ * The organizations of mine whose phones share while LangQuest is open: every one with `nearby` on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); the `nearby_open` the server once
+ * granted apart is read no more. Letting someone in offline also needs `nearby_join` (letInModel.ts,
+ * docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
+ */
 export function nearbyOpenOrgsOf(features: Readonly<Record<string, readonly string[]>>): string[] {
-  return Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE) && f.includes(NEARBY_OPEN_FEATURE)).map(([org]) => org).sort();
+  return Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org).sort();
 }
 
 /**
@@ -50,9 +52,15 @@ export function parseOpenOrgs(raw: string | null | undefined): Set<string> {
   }
 }
 
-/** "Share while LangQuest is open" as pressed (`nearbyOpen`), else on (docs/nearby-sync-plan.md 15.14). */
+/**
+ * The Share nearby switch as pressed (`nearbyOpen`), else off: a phone starts off until someone
+ * turns it on, or until a teammate lets its person in offline, which turns it on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Before that decision the key held
+ * "Share while LangQuest is open", which counted as on until pressed off: only a phone where
+ * someone pressed it on stays on.
+ */
 export function openSwitchOf(pressed: string | null | undefined): boolean {
-  return pressed !== 'false';
+  return pressed === 'true';
 }
 
 // ---- the Worker's public keys --------------------------------------------------------
@@ -504,9 +512,9 @@ export function radiosMayRun(g: RadiosGate): boolean {
 
 /** What the quiet mode's gate reads. `worn` comes from `useAppCovered`, so this file names no cover. */
 export interface OpenGate {
-  /** The organization has `nearby_open` and `nearby` on, as the phone last heard. */
+  /** The organization has `nearby` on, as the phone last heard. */
   feature: boolean;
-  /** The person has not turned "Share while LangQuest is open" off. */
+  /** The Share nearby switch is on. */
   switchOn: boolean;
   /** Every permission Share nearby needs was already granted: the mode never asks. */
   granted: boolean;
@@ -520,7 +528,10 @@ export interface OpenGate {
   locked: boolean;
   /** LangQuest is in front with the screen on (`AppState` is `active`). */
   active: boolean;
-  /** The language is offline; unknown is not offline. */
+  /**
+   * The language is offline (unknown is not offline), or the room already running may go on a
+   * while online (`offlineForSharing`): a moment of signal at a meetup does not cut a session.
+   */
   offline: boolean;
   /**
    * Recording or playing with no room running: the mode waits to start. A room already running is
@@ -538,6 +549,37 @@ export interface OpenGate {
 /** Whether the radios run quietly for the open language now. Every start asks it again after each await. */
 export function openMayRun(g: OpenGate): boolean {
   return g.feature && g.switchOn && g.granted && g.radiosOn && g.offered && !g.worn && !g.locked && g.active && g.offline && !g.busy && !g.screenOpen && !g.resting && g.ready;
+}
+
+/**
+ * How long a room already running goes on after the language comes online: a phone with one bar
+ * of signal at a meetup flips between online and offline, and a session under way finishes
+ * whatever the time (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Online nothing
+ * new starts: the switch shares only while the phone has no internet.
+ */
+export const NEARBY_ONLINE_GRACE_MS = 60_000;
+
+/**
+ * Whether the quiet room's radio timing carries on from one run to the next (2026-11-30,
+ * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md as amended): while the switch stays on
+ * and the language offline, a run stopped because LangQuest went to the background, the screen
+ * locked, a screen took the radios or a rest began leaves its timing for the next, so a person who
+ * flips in and out of the app does not scan all the time each time they come back. The switch
+ * turned off, or the language online (by its own reading, not the minute's grace), drops it, so
+ * turning the switch on or losing the internet begins a meetup.
+ */
+export function timingCarriesOn(f: { switchOn: boolean; offline: boolean }): boolean {
+  return f.switchOn && f.offline;
+}
+
+/**
+ * Whether the quiet room's gate reads the language as offline (`OpenGate.offline`): while it is,
+ * and online only for a room already running, during a session or within
+ * `NEARBY_ONLINE_GRACE_MS` of coming online. `onlineForMs` is null while offline.
+ */
+export function offlineForSharing(f: { running: boolean; session: boolean; onlineForMs: number | null }): boolean {
+  if (f.onlineForMs === null) return true;
+  return f.running && (f.session || f.onlineForMs < NEARBY_ONLINE_GRACE_MS);
 }
 
 /**

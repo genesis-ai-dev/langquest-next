@@ -327,7 +327,7 @@ describe('the nearby identity', () => {
     expect(Object.keys(findKeys())).toEqual(['o1/L1']);
   });
 
-  it('a sign-out the server forced leaves no discovery key in the clear, and no nearbyPeers, nearbyMet or nearbyLetIn (5.12 "The store")', async () => {
+  it('a sign-out the server forced leaves no discovery key in the clear, and no nearbyPeers, nearbyMet, nearbyLetIn or nearbyUnits (5.12 "The store")', async () => {
     const p = await load();
     p.flag.heardUserState(ME, { orgFeatures: { o1: ['nearby'] } });
     await input(p);
@@ -339,6 +339,8 @@ describe('the nearby identity', () => {
     await store().setMeta('nearbyMet:o1', '[{"key":"k","profileId":"p","day":20000}]');
     // Whom this phone let in under its passes says who joined the team through it (2026-11-24, review item 7).
     await store().setMeta('nearbyLetIn:o1/L1', '[["pass-1",["p-new"]]]');
+    // What each teammate's phone held says who was met and what their phones hold (2026-11-30).
+    await store().setMeta('nearbyUnits:o1/L1', '[{"key":"k","units":["u1"],"at":1}]');
     await store().setMeta('deviceId', 'd1');
     // supabase-js deleted the session when renewing was refused, then said SIGNED_OUT; nobody chose it.
     fake.secure.delete('sb-session');
@@ -349,6 +351,7 @@ describe('the nearby identity', () => {
     expect(await store().meta('nearbyPeers:o1/L2')).toBeUndefined();
     expect(await store().meta('nearbyMet:o1')).toBeUndefined();
     expect(await store().meta('nearbyLetIn:o1/L1')).toBeUndefined();
+    expect(await store().meta('nearbyUnits:o1/L1')).toBeUndefined();
     expect(fake.secure.get('nearbyFindKeys:mary')).toBe('mary\'s, untouched');
     expect(await store().meta('deviceId')).toBe('d1');
     // Any other event, or a sign-out with nobody signed in before, touches nothing.

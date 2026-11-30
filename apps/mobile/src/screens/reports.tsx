@@ -27,7 +27,7 @@ import { ActivityChart, DayBars, ProgressLine, WorkBar } from '../reports/charts
 import { countryCodes, countryName } from '../reports/countries';
 import { useLibrary } from '../library/useLibrary';
 import { useReports } from '../reports/useReports';
-import { bottleneckText, milestoneText, paceAdvice, paceLabel, PACE_TONE, recencyAdvice, recencyLabel, RECENCY_TONE, scopeLabel, stageName } from '../reports/labels';
+import { bottleneckText, flowCountText, milestoneText, paceAdvice, paceLabel, PACE_TONE, recencyAdvice, recencyLabel, RECENCY_TONE, scopeLabel, stageName } from '../reports/labels';
 import { Activity, Alerts, FieldReport, Geography, Languages, Ledger, Overview, Pace, type SectionProps } from '../reports/sections';
 import { openAlerts, sectionLabel, SECTIONS, type SectionId, sectionHelp } from '../reports/sectionsModel';
 import { AttentionPanel, Bar, Columns, CoverageRows, Freshness, HeadlineStats, ListLine, NoReports, Notice, Panel, ProgressPair, Stat, Stats, ToneBadge } from '../reports/ui';
@@ -316,7 +316,7 @@ function FlowPanel(props: { report: LanguageReport }) {
               <Text style={[txt.sm, { fontWeight: '700' }]}>{name}</Text>
               {s.checkpoint ? <ToneBadge tone="amber" label={t('reports.flow.checkpoint')} /> : null}
               <Text style={[txt.xs, { marginStart: 'auto' }]}>
-                {s.passages > 0 ? t('reports.flow.clearedWaiting', { cleared: num(cleared), waiting: num(s.passages) }) : t('reports.flow.cleared', { cleared: num(cleared) })}
+                {flowCountText(cleared, s.passages)}
               </Text>
             </View>
             <Bar value={percent(cleared, r.progress.total)} tone="green" label={t('reports.flow.bar', { name, share: pctText(percent(cleared, r.progress.total)) })} />

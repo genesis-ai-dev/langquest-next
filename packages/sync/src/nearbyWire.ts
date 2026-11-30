@@ -26,6 +26,14 @@ export const NEARBY_GRANT_FEATURES = ['nearby', 'nearby_join', 'nearby_open'] as
  */
 export const NEARBY_GRANT_KEPT_MAX = 1000;
 
+/**
+ * The passages one `units-held` message names at most (2026-11-30): at 256 characters an id, well inside a message.
+ * Never lowered: a part over it is malformed on a phone that reads it.
+ */
+export const NEARBY_UNITS_HELD_MESSAGE = 2000;
+/** The passages a phone says it holds whole, all parts together, at most: far above a whole Bible's. Past it the session ends. */
+export const NEARBY_UNITS_HELD_MAX = 20_000;
+
 export type Message =
   | { t: 'hello'; protocol: { min: number; max: number }; can: string[]; reducerVersion: number; linesVersion: number; deviceId: string; wallMs: number; chain: ChainLink[]; proof: string }
   /** The initiator, in place of its hello, under an older generation. */
@@ -63,6 +71,13 @@ export type Message =
    * `NEARBY_HOLDINGS_MESSAGE_FILES` a message, the last with `more` false. The other asks only for those, with `file-ask`.
    */
   | { t: 'lib-held'; files: string[]; more: boolean }
+  /**
+   * From 2026-11-30, only between phones whose Hellos both name `units-held`, after `done` and before `final`: the
+   * passages whose every recording this phone holds, at most `NEARBY_UNITS_HELD_MESSAGE` a message, the last with
+   * `more` false. The other keeps the list under this phone's install key, so its Map can offer to save those passages
+   * from this phone while the two are in range (docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md).
+   */
+  | { t: 'units-held'; units: string[]; more: boolean }
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
   | { t: 'files-done' }
@@ -216,6 +231,11 @@ function read(t: string, o: Raw): Message | null | undefined {
       const { files, more } = o;
       if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_HOLDINGS_MESSAGE_FILES || !files.every((f) => isHash(f))) return null;
       return { t, files: files as string[], more };
+    }
+    case 'units-held': {
+      const { units, more } = o;
+      if (typeof more !== 'boolean' || !Array.isArray(units) || units.length > NEARBY_UNITS_HELD_MESSAGE || !units.every(isId)) return null;
+      return { t, units: units as string[], more };
     }
     case 'holdings': {
       const { key, counter, files, more, hold, sig, chain } = o;

@@ -76,7 +76,7 @@ export const OPS_SECTIONS = [
   { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed in Linear, closed there, or found already fixed, with the pull request (decisions.md 202)' },
   { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its Linear issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
   { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each day and what it found (docs/research-team.md)' },
-  { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby, joining offline or sharing while open on (decision 235)' },
+  { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers sharing while open, and with joining offline on (decision 235)' },
   { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },
   { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
   { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' }
@@ -110,6 +110,16 @@ function silentPhones(q) {
 const accountLink = (id) => '<button class="link" data-q="' + esc(id) + '"><code>' + esc(id) + '</code></button>';
 const share = (a, b) => b ? ((a / b) * 100).toFixed(1) + '%' : '–';
 const hours = (msv) => msv === null || msv === undefined ? '–' : ms(Number(msv));
+// What rooms that stayed on battery used of it (2026-11-30, docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the
+// percent over the time on battery, and an hour once ten minutes are summed, since one run's whole percents say little.
+const batteryLine = (what, r) => {
+  const sec = Number(r.batterySec || 0);
+  const used = Number(r.batteryUsed || 0);
+  const power = r.plugged ? ' ' + num(r.plugged) + ' on power at the start or end.' : '';
+  if (!sec) return what + ': no run stayed on battery.' + power;
+  const rate = sec >= 600 ? ', about ' + (Math.round((used / sec) * 36000) / 10).toFixed(1) + '% an hour' : '';
+  return what + ': ' + num(used) + '% over ' + num(Math.round(sec / 60)) + ' min on battery in ' + num(r.onBattery) + ' runs' + rate + '.' + power;
+};
 const ageOf = (iso) => iso ? ago(iso) : '–';
 /** An app language's name in English ('zh-Hans', Simplified Chinese), from the browser. */
 // Intl names tl Filipino; the team and the app call it Tagalog.
@@ -263,7 +273,9 @@ Object.assign(RENDER, {
       stat(num(o.runs), 'times it ran while open', '', 'synced with a teammate in ' + share(t.openSynced)) +
       stat(num(t.finished), 'sessions finished', t.notFinished ? 'warn' : '', num(t.notFinished) + ' did not') +
       stat(num(c.taken), 'carried events the server took', c.refused ? 'warn' : '', num(c.refused) + ' refused') + '</div>';
-    const on = (r) => [r.nearby ? 'nearby' : '', r.join ? 'joining' : '', r.open ? 'while open' : ''].filter(Boolean).join(', ') || 'off';
+    // nearby covers sharing while open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), and joining offline is
+    // set apart (docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md): the view's old open flag is not shown.
+    const on = (r) => [r.nearby ? 'nearby' : '', r.join ? (r.nearby ? 'joining offline' : 'joining offline (waits for nearby)') : ''].filter(Boolean).join(', ') || 'off';
     h += '<h3>Organizations with nearby sync</h3>' + table([
       { h: 'Organization', v: (r) => orgLink(r.orgId, r.name) }, { h: 'Turned on', v: (r) => esc(on(r)) },
       { h: 'Phones', n: true, v: (r) => num(r.installs) }, { h: 'Share nearby ran', n: true, v: (r) => num(r.rooms) }, { h: 'Ran while open', n: true, v: (r) => num(r.runs) },
@@ -273,6 +285,8 @@ Object.assign(RENDER, {
     ], d.orgs || []);
     h += '<h3>While LangQuest was open</h3><p>' + num(o.openMin) + ' min on the air, ' + num(o.pauseMin) + ' paused at Up to date, ' + num(o.scanMin) + ' scanning, ' + num(o.syncMin) + ' syncing; ' +
       num(o.events) + ' events and ' + num(o.files) + ' recordings in; ' + num(o.viaDirect) + ' of ' + num(o.done) + ' finished sessions over Wi-Fi Direct.</p>';
+    // What sharing cost the battery, on rooms that stayed on battery (docs/decisions/2026-11-30-share-nearby-records-the-battery.md).
+    h += '<h3>Battery</h3><p>' + esc(batteryLine('While LangQuest was open', o)) + ' ' + esc(batteryLine('On Share nearby', d.screen || {})) + '</p>';
     const pairs = (m) => Object.entries(m || {}).sort((a, b) => num(b[1]) - num(a[1]));
     const words = { window: 'Past the two weeks', revoked: 'Revoked key', org: 'Another organization', expired: 'Certificate expired', 'pass-expired': 'Newcomer past their 90 days or pass', other: 'Did not check' };
     h += '<h3>Phones turned away, by reason</h3>' + table([{ h: 'Reason', v: (x) => esc(words[x[0]] || x[0]) }, { h: 'Times', n: true, v: (x) => num(x[1]) }], pairs(d.refusals));
