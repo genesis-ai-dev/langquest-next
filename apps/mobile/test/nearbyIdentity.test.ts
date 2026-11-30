@@ -361,15 +361,16 @@ describe('the nearby identity', () => {
     expect(await store().meta('nearbyPeers:o1/L1')).toBe('[]');
   });
 
-  it('keeps the hold choice: on by default, off under a disguise, as pressed once pressed', async () => {
+  it('keeps the hold choice by the cover alone: on, off under a disguise, and a choice pressed before no longer read', async () => {
     const p = await load();
     expect(p.hold.currentHoldChoice()).toBeNull();
     await p.identity.refreshHoldChoice(false);
     expect(p.hold.currentHoldChoice()).toEqual({ hold: true });
     await p.identity.refreshHoldChoice(true);
     expect(p.hold.currentHoldChoice()).toEqual({ hold: false, reviewWindow: 5 });
-    await store().setMeta('nearbyHold', 'true');
-    await p.identity.refreshHoldChoice(true);
+    // A phone that pressed the old row (decision 227) goes by its cover now (2026-11-30).
+    await store().setMeta('nearbyHold', 'false');
+    await p.identity.refreshHoldChoice(false);
     expect(p.hold.currentHoldChoice()).toEqual({ hold: true });
   });
 

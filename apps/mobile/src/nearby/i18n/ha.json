@@ -14,7 +14,9 @@
     "rowHelpJoin": "Yana buɗe Raba da na kusa, inda wayoyin da ke kusa da juna suke raba aiki ba tare da intanet ba, kuma inda kake ba sabon mutum manhajar ka bar shi ya shiga tawagar.",
     "screenRow": "Buɗe Raba da na kusa",
     "screenRowSub": "Wa ke kusa, da abin da aka raba",
-    "screenRowSubJoin": "Wa ke kusa, abin da aka raba, da sabon mutum",
+    "giveRow": "Ba sabon mutum LangQuest",
+    "giveRowSub": "Ka sa LangQuest a wayarsa, sannan ka shigar da shi, ba tare da intanet ba",
+    "giveRowHelp": "Yana buɗe Ba da manhajar, inda wannan waya ke aika LangQuest zuwa wayar sabon mutum ta hanyar Wi-Fi ta kanta, sannan ta bar shi ya shiga tawagarka.",
     "why": {
       "loading": "Ana duba wannan waya…",
       "notInBuild": "Wannan sigar manhajar ba za ta iya rabawa da na kusa ba. Sabunta ta daga shago.",
@@ -23,6 +25,7 @@
       "noWifiDirect": "Wannan waya ba ta da Wi-Fi Direct, wanda Raba da na kusa ke buƙata.",
       "noKey": "Wannan waya ba ta shirya rabawa ba tukuna. Ka haɗa da intanet sau ɗaya, sannan ka dawo.",
       "noCertificate": "Don rabawa da na kusa, dole wannan waya ta haɗa da intanet sau ɗaya yayin da ƙungiyarka ta kunna Raba da na kusa.",
+      "notHereYet": "Wannan waya za ta iya raba wannan harshe da na kusa bayan ta haɗa da intanet yayin da harshen yake a buɗe.",
       "limited": "Wannan asusu ya saita sababbin wayoyi da yawa fiye da kima a yau. Raba da na kusa zai yi aiki a wannan waya daga gobe.",
       "readOnly": "Asusun da ke kallon ƙungiyoyi kawai ba sa rabawa da na kusa."
     },
@@ -102,14 +105,12 @@
     "tooOld": "Wannan manhaja ta tsufa da yawa don rabawa. Sabunta ta daga shago.",
     "farAhead": "Wayar {{name}} tana da kwanan wata mai nisa a nan gaba. Aikinsu zai jira har sai ya iso sabar.",
     "olderFromServer": "Tsohon aiki zai zo daga sabar.",
-    "hold": "Riƙe naɗe-naɗen abokan aiki",
-    "holdHelp": "Idan a kunne, wannan waya tana riƙe naɗe-naɗen abokan aiki har sai sabar ta samu su. Idan a kashe, tana riƙe waɗanda kake buƙata kawai.",
     "switch": {
       "help": "Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai yayin da wannan waya ba ta da intanet. Yana raba yayin da LangQuest ke buɗe, kuma yana tsayawa idan allon ya kashe. Idan akwai intanet, ba ya yin komai. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Wasu naɗe-naɗe na iya jira har sai kun buɗe Raba da na kusa tare. Idan ba ku da intanet fiye da makonni biyu, ku buɗe Raba da na kusa tare aƙalla duk bayan makonni biyu don ya ci gaba.",
       "off": "A kashe. Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai.",
       "offOnline": "A kashe. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
-      "permission": "A kunne, amma dole wannan waya ta ba da izini tukuna.",
-      "settings": "A kunne, amma wannan waya ta hana shi. Ka ba da izini a saitunan wayar.",
+      "permission": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini yanzu.",
+      "settings": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini a saitunan wayar yanzu.",
       "online": "A kunne. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
       "radios": "A kunne, amma dole a kunna wani abu.",
       "looking": "A kunne. Ana neman abokan aiki na kusa.",
@@ -120,6 +121,24 @@
       "offLine": "Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai yayin da wannan waya ba ta da intanet.",
       "onlineTitle": "Wannan waya tana da intanet",
       "onlineLine": "Yanzu aikinka yana bi ta intanet. Raba da na kusa yana farawa idan wannan waya ba ta da intanet."
+    },
+    "button": {
+      "off": "Raba da na kusa: a kashe",
+      "cannot": "Raba da na kusa: ba zai iya rabawa a nan yanzu ba",
+      "on": "Raba da na kusa: a kunne",
+      "sharing": "Raba da na kusa: ana rabawa da wani abokin aiki",
+      "waiting": "Raba da na kusa: a kunne, yana jira har sai babu intanet",
+      "resting": "Raba da na kusa: a kunne, yana nema lokaci-lokaci don adana batir",
+      "attention": "Raba da na kusa: a kunne, yana buƙatar kulawarka",
+      "help": "Yana nuna ko Raba da na kusa yana a kunne. Taɓa shi don kunna shi ko kashe shi, ko don buɗe Raba da na kusa.",
+      "openHelp": "Yana buɗe Raba da na kusa: wa ke kusa, abin da aka raba, da Haɗa."
+    },
+    "switchNeed": {
+      "location": "Android tana kiran neman wayoyin da ke kusa \"wuri\". LangQuest ba ya rubuta inda kake. Yana amfani da wannan ne kawai don nemo wayoyin abokan aiki yayin da LangQuest ke buɗe.",
+      "nearbyDevices": "Android za ta nemi ka bar LangQuest ya nemo kuma ya haɗa da na'urorin da ke kusa. Yana amfani da wannan ne kawai yayin da LangQuest ke buɗe.",
+      "bluetooth": "iPhone ɗinka za ta nemi ka bar LangQuest ya yi amfani da Bluetooth don nemo wayoyin abokan aiki. Yana amfani da wannan ne kawai yayin da LangQuest ke buɗe. Idan wayoyin suka haɗu, za ta iya kuma neman izinin nemo na'urori a cibiyar sadarwarka ta gida da kuma shiga Wi-Fi na abokin aiki. Ka ba da izinin waɗannan ma, don naɗe-naɗe su iya wucewa.",
+      "allow": "Ba da izini",
+      "joined": "{{line}} {{why}}"
     },
     "save": {
       "teammate": "wani abokin aiki",

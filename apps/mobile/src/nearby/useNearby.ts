@@ -18,7 +18,7 @@ const NOT_HERE: NearbyHandle = {
     carry: { everything: true, missing: 0, coming: 0, elsewhere: [], noRoom: false, notAllRecordings: false, pulledUnshared: false, olderFromServer: false, farAhead: [], teammates: [] },
     copyNeed: null, copyHeld: false
   },
-  actions: { press: NOTHING, lookAgain: NOTHING, tap: NOTHING, warned: NOTHING, askPermissions: NOTHING_LATER, openSettings: NOTHING_LATER, setHold: NOTHING_LATER, setSwitch: NOTHING_LATER }
+  actions: { press: NOTHING, lookAgain: NOTHING, tap: NOTHING, warned: NOTHING, askPermissions: NOTHING_LATER, openSettings: NOTHING_LATER, setSwitch: NOTHING_LATER }
 };
 
 const NOT_OFFERED = { offered: false, whyNot: 'not-in-build' as NearbyWhyNot | null };

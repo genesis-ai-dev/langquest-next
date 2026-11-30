@@ -65,12 +65,12 @@ export function ShareNearby(ctx: Ctx) {
   return (
     <Screen header={<Header title={t('screens.share_nearby')} onBack={ctx.back} />}
       footer={main ? <PrimaryBtn label={main.label} icon={main.icon} help={main.help} onPress={main.onPress} /> : undefined}>
-      <NearbyIntro icon="swap" text={t('nearby.intro')} />
+      <NearbyIntro icon="nearby" text={t('nearby.intro')} />
       <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} />
       {/* The switch, where it is read and the phone wears no cover, whose sharing waits for a press each time (decision 231). */}
       {view.whyNot === null && view.switchOn !== null ? (
         <Group>
-          <Row icon="swap" label={t('nearby.row')} help={t('nearby.switch.help')} role="switch" checked={view.switchOn}
+          <Row icon="nearby" label={t('nearby.row')} help={t('nearby.switch.help')} role="switch" checked={view.switchOn}
             badge={t('nearby.experimental')} badgeTone="amber" onPress={() => { void actions.setSwitch(!view.switchOn); }} last />
         </Group>
       ) : null}
@@ -79,10 +79,6 @@ export function ShareNearby(ctx: Ctx) {
       <Teammates view={view} actions={actions} who={who} look={look} />
       <CameAcross sessions={view.sessions} who={who} />
       {view.whyNot === null ? <CarryCard carry={view.carry} holding={view.holding} who={who} /> : null}
-      <Group>
-        <Row icon="layers" label={t('nearby.hold')} help={t('nearby.holdHelp')} role="switch" checked={view.hold}
-          onPress={() => { void actions.setHold(!view.hold); }} last />
-      </Group>
       <JoinRows ctx={ctx} needed={apk.needed} apkOld={apk.stale && ctx.language.online === true} apkNewer={apk.behind && ctx.language.online === true}
         apkStep={apkStep({ needed: apk.needed, opened: apk.opened, kept: apk.kept, canGive: apk.canGive, right: apk.right })} />
     </Screen>
@@ -155,7 +151,7 @@ function JoinRows(props: { ctx: Ctx; needed: string | null; apkOld: boolean; apk
 
 /** The one main thing to do now, as a 56 pt button: Turn on, Continue to the phone's question, Open settings, or Look again. */
 function mainAction(stage: NearbyStage, view: NearbyView, actions: NearbyActions): { label: string; icon: IconName; help: string; onPress: () => void } | null {
-  if (stage.t === 'off') return { label: t('nearby.switch.turnOn'), icon: 'swap', help: t('nearby.switch.help'), onPress: () => { void actions.setSwitch(true); } };
+  if (stage.t === 'off') return { label: t('nearby.switch.turnOn'), icon: 'nearby', help: t('nearby.switch.help'), onPress: () => { void actions.setSwitch(true); } };
   if (stage.t === 'permission') return { label: t('nearby.permission.allow'), icon: 'arrowR', help: t(phoneWords(view).allowHelp), onPress: () => { void actions.askPermissions(); } };
   if (stage.t === 'settings') return { label: t('nearby.permission.openSettings'), icon: 'settings', help: t('nearby.permission.openSettingsHelp'), onPress: () => { void actions.openSettings(); } };
   if (stage.t === 'stopped') return { label: t('nearby.lookAgain'), icon: 'search', help: t('nearby.lookAgainHelp'), onPress: actions.lookAgain };
