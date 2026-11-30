@@ -556,6 +556,7 @@ document.addEventListener('click', (e) => {
   const box = b && b.closest('.issues');
   if (!box) return;
   issueTab = b.dataset.itab;
+  holdLetGo(box);
   for (const x of box.querySelectorAll('[data-itab]')) x.setAttribute('aria-pressed', String(x === b));
   for (const c of box.querySelectorAll('.icard[data-tab]')) c.hidden = !onTab({ tab: c.dataset.tab, claude: c.dataset.claude }, issueTab);
 });

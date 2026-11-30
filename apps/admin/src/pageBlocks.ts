@@ -428,6 +428,7 @@ document.addEventListener('click', (e) => {
     if (!t) return false;
     t.click();
     const again = document.querySelector('#card-' + v.id + ' [data-' + attr + '="' + tab + '"]') || t;
+    holdFree();
     again.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     again.focus({ preventScroll: true });
     return true;
