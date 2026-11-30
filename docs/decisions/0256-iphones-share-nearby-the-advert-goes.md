@@ -1,6 +1,6 @@
 # 256. iPhones share nearby: the advert goes out alone and is known by its salt, two iPhones meet after one tap per opening and over Apple's own direct Wi-Fi, and an iPhone joins an Android's network as a plain client
 
-Date: 2026-11-17 · By: Carl Sauder · Status: accepted, partly superseded by 2026-11-30-iphones-send-their-scan-response-as-their-name
+Date: 2026-11-17 · By: Carl Sauder · Status: partly superseded by 2026-11-30-iphones-send-their-scan-response-as-their-name
 
 Reason: sharing between an iPhone and an Android, and between two iPhones,
 comes first for iPhones; joining offline on an iPhone is optional and later
