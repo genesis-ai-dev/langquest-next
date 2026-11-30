@@ -136,6 +136,11 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermAudioRenderingAdded':
     case 'v1.KeyTermAdjusted':
     case 'v1.KeyTermLinked':
+    case 'v1.KeyTermFieldDefined':
+    case 'v1.KeyTermFieldOptionSet':
+    case 'v1.KeyTermFieldShown':
+    case 'v1.KeyTermValueSet':
+    case 'v1.KeyTermItemSet':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.PassageReferenceLinked':
@@ -162,6 +167,9 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.ClusterNamed':
     case 'v1.LanguageClusterSet':
     case 'v1.ReferenceRecommended':
+    case 'v1.OrgKeyTermFieldDefined':
+    case 'v1.OrgKeyTermFieldOptionSet':
+    case 'v1.OrgKeyTermFieldShown':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':
