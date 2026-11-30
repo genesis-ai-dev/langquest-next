@@ -355,7 +355,8 @@
     "let_someone_in": "Izinkan seseorang masuk",
     "join_offline": "Gabung tanpa internet",
     "get_install_file": "Unduh file instalasi",
-    "give_app": "Berikan aplikasi"
+    "give_app": "Berikan aplikasi",
+    "key_word_fields": "Kolom kata kunci"
   },
   "native": {
     "microphone": "LangQuest merekam suara Anda untuk menerjemahkan perikop.",
@@ -7847,5 +7848,103 @@
     "someHelp": "Pilih bahasa yang akan diekspor.",
     "languageHelp": "Sertakan atau lewati bahasa ini.",
     "downloadHelp": "Mengunduh zip yang sudah selesai."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Rekaman",
+      "definition": "Definisi",
+      "properNoun": "Nama diri",
+      "status": "Status",
+      "otherForms": "Bentuk lain",
+      "notes": "Catatan tentang kata ini",
+      "history": "Riwayat"
+    },
+    "status": {
+      "preferred": "Diutamakan",
+      "inUse": "Dipakai",
+      "doNotUse": "Jangan dipakai"
+    },
+    "kind": {
+      "text": "Teks",
+      "choice": "Satu pilihan",
+      "choices": "Beberapa pilihan",
+      "words": "Kata kunci terkait"
+    },
+    "kindSub": {
+      "text": "Kata yang diketik tim",
+      "choice": "Pilih satu dari daftar",
+      "choices": "Pilih satu atau lebih dari daftar",
+      "words": "Tautkan ke kata kunci lain dalam bahasa ini"
+    },
+    "source": {
+      "builtIn": "Bawaan",
+      "organization": "Ditambahkan oleh organisasi",
+      "language": "Ditambahkan untuk bahasa ini"
+    },
+    "notSet": "Belum diisi",
+    "row": {
+      "sub": "{{shown}} dari {{all}} ditampilkan",
+      "helpOrg": "Membuka kolom yang ditampilkan kata kunci setiap bahasa. Nyalakan atau matikan kolom, atau tambahkan kolom.",
+      "helpLanguage": "Membuka kolom yang ditampilkan kata kunci {{language}}. Nyalakan atau matikan kolom, atau tambahkan kolom."
+    },
+    "screen": {
+      "subOrg": "Semua bahasa",
+      "fields": "Kolom",
+      "shown": "Ditampilkan",
+      "hidden": "Disembunyikan",
+      "notAsOrg": "Tidak sama dengan organisasi",
+      "showHelp": "Menampilkan {{name}} pada setiap kata kunci di sini.",
+      "hideHelp": "Menyembunyikan {{name}} pada setiap kata kunci di sini. Isinya tetap ada.",
+      "editHelp": "Membuka {{name}} untuk mengubah nama atau pilihannya.",
+      "orgNote": "Setiap bahasa menampilkan kolom ini. Admin sebuah bahasa dapat mematikan atau menyalakan kolom untuk bahasa itu saja.",
+      "languageNote": "Kolom yang ditambahkan organisasi tampil di setiap bahasa. Matikan di sini untuk menyembunyikannya di bahasa ini saja."
+    },
+    "add": {
+      "title": "Tambah kolom",
+      "help": "Menambahkan kolom yang dapat diisi setiap kata kunci di sini.",
+      "name": "Nama",
+      "namePlaceholder": "Misalnya: Jenis kata",
+      "nameHelp": "Ketik nama yang dilihat tim pada setiap kata kunci.",
+      "kind": "Jenis kolom",
+      "choices": "Pilihan",
+      "choicePlaceholder": "Pilihan {{n}}",
+      "choiceHelp": "Ketik satu pilihan yang dapat dipilih tim.",
+      "addChoice": "Tambah pilihan",
+      "addChoiceHelp": "Menambahkan satu pilihan lagi ke daftar.",
+      "removeChoice": "Hapus {{choice}}",
+      "removeChoiceHelp": "Menghapus pilihan ini. Kata kunci yang memilikinya tetap menyimpannya di riwayat.",
+      "saveHelp": "Menyimpan kolom. Kata kunci langsung menampilkannya."
+    },
+    "edit": {
+      "title": "Ubah {{name}}"
+    },
+    "word": {
+      "title": "Kolom",
+      "setHelp": "Membuka {{name}} untuk mengisinya pada kata kunci ini.",
+      "switchHelp": "Menyalakan atau mematikan {{name}} untuk kata kunci ini.",
+      "saveHelp": "Menyimpan {{name}} untuk kata kunci ini.",
+      "textHelp": "Ketik {{name}} untuk kata kunci ini.",
+      "choiceHelp": "Memilih pilihan ini untuk kata kunci ini. Ketuk lagi untuk mengosongkan.",
+      "choicesHelp": "Memasang pilihan ini pada kata kunci ini, atau melepasnya.",
+      "linkHelp": "Menautkan kata kunci ini ke {{term}}, atau melepas tautannya.",
+      "newForm": "Bentuk lain kata ini",
+      "newFormHelp": "Ketik bentuk lain dari {{term}}, misalnya bentuk jamak.",
+      "addForm": "Tambah",
+      "addFormHelp": "Menambahkan bentuk yang Anda ketik.",
+      "removeForm": "Hapus {{form}}",
+      "removeFormHelp": "Menghapus bentuk ini dari kata kunci."
+    },
+    "history": {
+      "title": "Perubahan kolom",
+      "cleared": "Dikosongkan",
+      "added": "{{item}} ditambahkan",
+      "removed": "{{item}} dihapus"
+    },
+    "toast": {
+      "shown": "{{name}} ditampilkan.",
+      "hidden": "{{name}} disembunyikan.",
+      "added": "{{name}} ditambahkan.",
+      "saved": "{{name}} disimpan."
+    }
   }
 }

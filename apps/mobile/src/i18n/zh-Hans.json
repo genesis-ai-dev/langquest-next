@@ -355,7 +355,8 @@
     "let_someone_in": "让人加入",
     "join_offline": "不用互联网加入",
     "get_install_file": "下载安装文件",
-    "give_app": "发送应用"
+    "give_app": "发送应用",
+    "key_word_fields": "关键词字段"
   },
   "native": {
     "microphone": "LangQuest 会录下你的声音，用来翻译经段。",
@@ -7847,5 +7848,103 @@
     "someHelp": "选择要导出的语言。",
     "languageHelp": "包含或不包含这种语言。",
     "downloadHelp": "下载已生成的压缩包。"
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "录音",
+      "definition": "定义",
+      "properNoun": "专有名词",
+      "status": "状态",
+      "otherForms": "其他形式",
+      "notes": "关于这个词的备注",
+      "history": "历史"
+    },
+    "status": {
+      "preferred": "首选",
+      "inUse": "在用",
+      "doNotUse": "不要用"
+    },
+    "kind": {
+      "text": "文本",
+      "choice": "单选",
+      "choices": "多选",
+      "words": "关联的关键词"
+    },
+    "kindSub": {
+      "text": "团队输入的文字",
+      "choice": "从列表中选一个",
+      "choices": "从列表中选一个或多个",
+      "words": "关联到这个语言的其他关键词"
+    },
+    "source": {
+      "builtIn": "内置",
+      "organization": "由机构添加",
+      "language": "为这个语言添加"
+    },
+    "notSet": "未设置",
+    "row": {
+      "sub": "显示 {{shown}}/{{all}} 个",
+      "helpOrg": "打开每个语言的关键词显示的字段。打开或关闭字段，或添加字段。",
+      "helpLanguage": "打开 {{language}} 的关键词显示的字段。打开或关闭字段，或添加字段。"
+    },
+    "screen": {
+      "subOrg": "所有语言",
+      "fields": "字段",
+      "shown": "显示",
+      "hidden": "隐藏",
+      "notAsOrg": "与机构不同",
+      "showHelp": "在这里的每个关键词上显示 {{name}}。",
+      "hideHelp": "在这里的每个关键词上隐藏 {{name}}。值会保留。",
+      "editHelp": "打开 {{name}} 以更改名称或选项。",
+      "orgNote": "每个语言都显示这些字段。语言的管理员可以只为该语言关闭或打开某个字段。",
+      "languageNote": "机构添加的字段在每个语言中显示。在这里关闭它，只在这个语言中隐藏。"
+    },
+    "add": {
+      "title": "添加字段",
+      "help": "添加一个这里每个关键词都可以有的字段。",
+      "name": "名称",
+      "namePlaceholder": "例如：词性",
+      "nameHelp": "输入团队在每个关键词上看到的名称。",
+      "kind": "字段类型",
+      "choices": "选项",
+      "choicePlaceholder": "选项 {{n}}",
+      "choiceHelp": "输入团队可以选的一个选项。",
+      "addChoice": "添加选项",
+      "addChoiceHelp": "在列表中再添加一个选项。",
+      "removeChoice": "删除 {{choice}}",
+      "removeChoiceHelp": "删除这个选项。有这个选项的关键词会在历史中保留它。",
+      "saveHelp": "保存字段。关键词会立即显示它。"
+    },
+    "edit": {
+      "title": "更改 {{name}}"
+    },
+    "word": {
+      "title": "字段",
+      "setHelp": "打开 {{name}}，为这个关键词设置。",
+      "switchHelp": "为这个关键词打开或关闭 {{name}}。",
+      "saveHelp": "为这个关键词保存 {{name}}。",
+      "textHelp": "为这个关键词输入 {{name}}。",
+      "choiceHelp": "为这个关键词选这个选项。再点一次可清除。",
+      "choicesHelp": "把这个选项加到这个关键词上，或去掉。",
+      "linkHelp": "把这个关键词关联到 {{term}}，或去掉关联。",
+      "newForm": "这个词的另一种形式",
+      "newFormHelp": "输入 {{term}} 的另一种形式，例如复数。",
+      "addForm": "添加",
+      "addFormHelp": "添加你输入的形式。",
+      "removeForm": "删除 {{form}}",
+      "removeFormHelp": "从关键词中删除这个形式。"
+    },
+    "history": {
+      "title": "字段更改",
+      "cleared": "已清除",
+      "added": "已添加 {{item}}",
+      "removed": "已删除 {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} 已显示。",
+      "hidden": "{{name}} 已隐藏。",
+      "added": "{{name}} 已添加。",
+      "saved": "{{name}} 已保存。"
+    }
   }
 }

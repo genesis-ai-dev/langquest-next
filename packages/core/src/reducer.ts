@@ -4,6 +4,7 @@ import { emptyLanguageState } from './state';
 import { validateEvent } from './validate';
 import { studyMarkKey, type Undo } from './record';
 import { applyReferenceEvent } from './references';
+import { applyKeyTermFieldChange, applyLanguageKeyTermFieldEvent, emptyLanguageKeyTermFields } from './keyTermFields';
 import { earlier } from './ties';
 import { countEvent } from './changes';
 
@@ -12,7 +13,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 21;
+export const REDUCER_VERSION = 22;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -358,6 +359,17 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
       break;
     }
 
+    case 'v1.KeyTermFieldDefined':
+    case 'v1.KeyTermFieldOptionSet':
+    case 'v1.KeyTermFieldShown':
+      applyLanguageKeyTermFieldEvent((state.keyTermFields ??= emptyLanguageKeyTermFields()), event);
+      break;
+
+    case 'v1.KeyTermValueSet':
+    case 'v1.KeyTermItemSet':
+      applyKeyTermFieldChange((keyTerm(state, event.payload.termId).fieldChanges ??= {}), event);
+      break;
+
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.ReferenceLanguageAdded':
@@ -406,6 +418,9 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.ClusterNamed':
     case 'v1.LanguageClusterSet':
     case 'v1.ReferenceRecommended':
+    case 'v1.OrgKeyTermFieldDefined':
+    case 'v1.OrgKeyTermFieldOptionSet':
+    case 'v1.OrgKeyTermFieldShown':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':

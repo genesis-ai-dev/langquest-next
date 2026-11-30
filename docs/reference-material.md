@@ -47,6 +47,18 @@ reference material review and design" (2026-10-05).
   Lists are picked on their own; turning on FIA's guides turns on its key
   words too, and every reference list can be searched and filtered to what
   goes together.
+- **A key word's fields are chosen at two levels**
+  (`docs/decisions/2026-11-30-key-word-fields.md`, `keyTermFields.ts`).
+  Every language starts with Recording, Definition, Proper noun, Status,
+  Other forms, Notes on this word and History. An organization adds fields
+  for every language and a language adds its own (text, one choice, several
+  choices, or links to other key words of the language). Reference material
+  → Key word fields turns each one on or off: the organization's page for
+  every language (`v1.OrgKeyTermFieldShown`), a language's page for its team
+  (`v1.KeyTermFieldShown`, which follows the organization until it says
+  otherwise). A word's sheet and its page show the fields that are on, and
+  whoever fills in key words sets their values (`v1.KeyTermValueSet`,
+  `v1.KeyTermItemSet`); History lists every change.
 - **Timings join any text to any recording.** A `timing@1` names the
   recording by SHA-256 and lists each verse's start and end, so any text in
   the same versification can be highlighted against it. Order of preference
