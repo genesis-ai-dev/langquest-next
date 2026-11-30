@@ -13,7 +13,7 @@
 // 'template', 'helps' and 'flow' for a ready language's three picks (decision 138). `only: '1'` opens
 // question 1 alone, as "What to translate" from a ready language's page.
 import {
-  newCommandId, commands, CUSTOM_FLOW, deriveFlow, keyTermsFor, languageName, materialsFor,
+  newCommandId, commands, CUSTOM_FLOW, deriveFlow, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
   followerItemId, goesWith, isTemplateDoc, recommendedFor, templateBooks,
   type CollectionDoc, type EventSpec, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
@@ -702,6 +702,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
   // A note for every language goes to the organization's library; without that, it is written in this language (UI audit, finding 54).
   const noteTo: Record<string, string> = useLibrary(ctx).canWrite('material') ? { itemId: 'new', kind: 'note', languageId } : { languageId };
   const terms = useMemo(() => keyTermsFor(state), [state]);
+  const wordFields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, state.keyTermFields), [ctx.org.state, state]);
   const written = useMemo(() => materialsFor(state).filter((m) => m.kind !== 'questions' && m.kind !== 'key_terms' && m.kind !== 'fia_study'), [state]);
   // Only what is in the team's language, and what the team already has (decision 130 amended); a search looks through everything.
   const s = search.searching ? helpSections(search.found, true) : helpSections(h.items.filter((x) => inTeamLanguage(x, h.languages)), false);
@@ -761,8 +762,19 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
             {/* The team's own words first, then the lists it is offered (FIA's key words). */}
             {showTerms ? (
               // Named by what it holds: the section above already says Key words (UI audit, finding 18).
-              <Row label={t('getReady.page.keyTermsSub', { count: terms.length, rendered: formatNumber(rendered), language: lang })} last={!s.words.length}
+              <Row label={t('getReady.page.keyTermsSub', { count: terms.length, rendered: formatNumber(rendered), language: lang })}
                 help={t('getReady.page.keyTermsHelp')} onPress={() => ctx.go('key_terms', { languageId })} />
+            ) : null}
+            {/* Which fields this team's key words hold (docs/decisions/2026-11-30-key-word-fields.md). */}
+            {showTerms && h.may ? (
+              <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
+                sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
+                help={t('keyWordFields.row.helpLanguage', { language: lang })} onPress={() => ctx.go('key_word_fields', { languageId })} />
+            ) : null}
+            {/* The organization's shared key words, which this team links its own words to (docs/decisions/2026-11-30-shared-key-words.md). */}
+            {showTerms ? (
+              <Row testID="shared-key-words" icon="globe" label={t('screens.shared_key_words')} last={!s.words.length}
+                help={t('sharedWords.row.help')} onPress={() => ctx.go('shared_key_words', { languageId })} />
             ) : null}
             {s.words.map((x, i) => wordRow(x, i === s.words.length - 1))}
           </Group>

@@ -26,6 +26,11 @@ function referenceHashes(state: LanguageState, scope: ReadonlySet<string>): Set<
       for (const adjustment of Object.values(term.adjustments)) if (adjustment.blobHash) needed.add(adjustment.blobHash);
       for (const audio of Object.values(term.audioRenderings ?? {})) needed.add(audio.blobHash);
     }
+    // A voice note on a link to a shared word goes where its word's recordings go (sharedKeyTerms.ts).
+    for (const note of Object.values(state.sharedLinks?.notes ?? {})) {
+      const scope = state.keyTerms[note.a]?.unitScope ?? [];
+      if (note.blobHash && (!scope.length || scope.some((id) => ancestors.has(id)))) needed.add(note.blobHash);
+    }
   }
   return needed;
 }

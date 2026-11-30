@@ -30,6 +30,8 @@ export * from './libraryApply';
 export * from './breakup';
 export * from './bibleBreaks';
 export * from './references';
+export * from './keyTermFields';
+export * from './sharedKeyTerms';
 export * from './timingPublication';
 export * from './verses';
 export * from './checks';
