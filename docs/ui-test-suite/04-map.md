@@ -192,8 +192,9 @@ Steps:
 
 Expected:
 - With only New Testament books, there are no pills.
-- With both, the pills "New Testament" and "Old Testament" show, with New
-  Testament chosen first.
+- With both, the pills "Old Testament" and "New Testament" show, in that
+  order (Old on the left; on the right in a right-to-left language), with
+  Old Testament chosen first.
 - Each pill shows only its testament's books.
 - With a filter on, each pill says how many of its books match ("Old
   Testament · 1"), and the map opens on a testament that has matches rather
