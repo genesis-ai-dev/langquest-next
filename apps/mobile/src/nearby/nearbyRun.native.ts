@@ -15,6 +15,7 @@ import type { PhoneRadio } from './nearbyLink.native';
 import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
 import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, swapOf, type RoomMode } from './nearbyRunModel';
+import { nearbyBatteryNow } from './nearbyBattery.native';
 
 /**
  * Share nearby's room for the open language, from the phone's identity pieces
@@ -211,6 +212,8 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
     find: NEARBY_FIND,
     report: a.report,
     diag: recordUnless(nearbyDiagFor(orgId, languageId), a.silent),
+    // What each run cost: the battery as the room starts and stops, in its record (2026-11-30).
+    battery: nearbyBatteryNow,
     openSession: (args) => {
       const generations: NearbyGenerations = {
         sessionGen: args.gen,

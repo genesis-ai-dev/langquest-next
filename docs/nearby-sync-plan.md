@@ -4986,6 +4986,14 @@ offline for an hour each:
 2 percentage points of battery an hour over the baseline. If it costs more, the scan burst
 shortens before the mode ships.
 
+**Measured in the field (2026-11-30).** Every room's record now says the battery as the run
+started and stopped, and on battery at both, the percent it used and the seconds it ran
+(`withBatteryOf`, read with `expo-battery`; docs/decisions/2026-11-30-share-nearby-records-the-battery.md).
+`npm run diag`, its signals and the ops dashboard sum them to percent an hour, for runs while
+LangQuest is open and on Share nearby apart, which is the number the bar above is checked against.
+It is the phone's whole drain over the run, the screen and other apps included, so it is read
+over many runs and phones, not one.
+
 ### 15.8 Security
 
 What gets weaker, and what holds it:
