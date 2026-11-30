@@ -83,3 +83,9 @@ Amended (2026-11-23, Carl Sauder): a Teammates fold sits above Share nearby's ro
 Amended (2026-11-25, Carl Sauder): where sharing while LangQuest is open is on for the person (the organization's `nearby_open`, the switch, no cover), Share nearby's row says so in place of its jobs, even while the room does not run: a person let in offline saw "Share work with teammates without internet" and could not tell the mode was on. It says one of three: sharing now while the room runs; on, but the phone needs something allowed or turned on, and Share nearby says what, where a permission is missing (online too, since it is granted once) or, offline, a radio is off; else on, sharing while LangQuest is open without internet. The permissions and radios are read without a prompt, and what is not read yet counts as on (`nearbyRowWords`, `useWhileOpenRow`). docs/nearby-sync-plan.md 15.6.
 
 Amended (2026-11-27, Caleb Koster): the status card's picture is decision 166's packages scene upright again (`TransitScene`, sync/transitScene.tsx), with the belt of waiting recordings and both counts, keeping the strip's link on the lines and the refused alert on the cloud. The strip had lost the belt and most of the height. docs/decisions/2026-11-27-the-packages-scene-is-back.md.
+
+Amended (2026-11-30, Carl Sauder): Share nearby's part is two rows: Share
+nearby, saying what the switch in every header is doing, and Give LangQuest to
+a new person, which opens Give the app. The sync status that opens this screen
+is in every header, not My Work's alone
+(docs/decisions/2026-11-30-share-nearby-in-every-header.md).

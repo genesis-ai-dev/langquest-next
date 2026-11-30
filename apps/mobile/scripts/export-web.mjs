@@ -366,7 +366,20 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 1 KB with an older install file shown amber beside a newer one (Carl, 2026-11-30), 152 bytes past it: its
 // five English lines in the nearby chunk, which the web never opens (Download the install file is Android's alone). A
 // first visit does not grow. 872 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 212 * 1024;
+// Raised by 1 KB with the sync status and the Share nearby button in every header (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 279 bytes past it: the first visit's growth (below), and
+// Sync's two nearby rows in the nearby chunk. 745 bytes are left.
+// Raised by 1 KB with the switch's card in the Share nearby button's sheet (Carl, 2026-11-30, the same decision), 748
+// bytes past it: its English lines that say to give permission now and that LangQuest uses it only while it is open, in
+// the nearby chunk the web never opens; and, in a first visit, which stays under its own budget, the Sheet's badge beside
+// its title and the header's round buttons made one size. 276 bytes are left.
+// Raised by 2 KB with the Share nearby button's looks (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 1,650 bytes past it: grey with a slash and a globe while
+// it waits for no internet, pale or filled as the radios rest or find, and, where the organization has Share nearby but
+// this phone cannot share the open language, grey with a slash and a sheet that says why, never gone; their words in the
+// nearby chunk, which the web never opens; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// 398 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 216 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -545,7 +558,17 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 212 * 1024;
 // phone draws, is a plain stub on the web (shell/NearbyWorkCard.tsx), with its import and the two flow edges between
 // My Work and Share nearby (shell/flow.ts). My Work is the first screen, so none of it can load later. 1,010 bytes are
 // left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 147 * 1024;
+// Raised by 1 KB with the sync status in every header and the bell on Me (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 292 bytes past it: the header's slot filled in App.tsx
+// with the sync icon and the Share nearby button's plain stub, the title rule that counts them, and Me's bell and its
+// route; the Work card's stub and its routes went. Every header is on the first screen, so none of it can load later.
+// 732 bytes are left.
+// Raised by 1 KB with the header's round buttons made one (Carl, 2026-11-30, the same decision), 526 bytes past it: the
+// sync status, Share nearby, the bell and the ? one size and outline, their dots on the edge, the offline cloud grey;
+// the Sheet's badge beside its title; Share nearby's own arrows the other way up, so the slash it shares with the offline
+// cloud misses their heads; and the header's button hook on the web, which draws nothing. Every header is on the first
+// screen. 498 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 149 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

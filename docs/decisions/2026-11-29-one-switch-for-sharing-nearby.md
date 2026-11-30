@@ -81,3 +81,10 @@ screen unlocked, a screen giving the radios back or a rest ending. Turning
 the switch on, the phone going offline, and hearing a teammate not heard for
 half an hour still begin a meetup; closing LangQuest or restarting the phone
 starts afresh.
+
+Amended (2026-11-30, Carl Sauder): the switch is in every header now, as a
+button that opens a sheet with the switch and a row to Share nearby, beside
+the sync status, which is in every header too; Work has no Share nearby card,
+and Sync and offline has a Share nearby row and a Give LangQuest to a new
+person row in place of the switch row
+(docs/decisions/2026-11-30-share-nearby-in-every-header.md).

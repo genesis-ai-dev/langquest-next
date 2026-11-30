@@ -5,8 +5,8 @@ import { nearbyViewOf, NEARBY_RUN_START, type NearbyRunState, type NearbyView } 
 import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, FOLD_WORDS, linesShown, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  switchLineOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  connectHelp, endedWords, FOLD_WORDS, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -76,12 +76,12 @@ describe('the Share nearby row on Sync', () => {
     });
   });
 
-  // 2026-11-29: the Share nearby switch stands above the row, which then opens Share nearby for who is nearby and what came across.
-  it('under the switch, says what Share nearby holds, a new person only where it offers Let someone in', () => {
-    expect(nearbyRowWords(null, null, true)).toEqual({ sub: 'nearby.screenRowSubJoin', help: 'nearby.rowHelpJoin' });
-    expect(nearbyRowWords(null, 'no-pass', true)).toEqual({ sub: 'nearby.screenRowSub', help: 'nearby.rowHelp' });
-    expect(nearbyRowWords('no-key', null, true)).toEqual({ sub: 'nearby.why.noKey', help: 'nearby.rowHelp' });
-    for (const k of ['screenRow', 'screenRowSub', 'screenRowSubJoin']) expect(has(en, `nearby.${k}`), k).toBe(true);
+  // 2026-11-30: the switch moved to every header; the header's sheet opens Share nearby, and Sync's two rows are Share
+  // nearby, saying what the switch is doing, and Give LangQuest to a new person.
+  it('the header\'s sheet and Sync\'s rows have their words', () => {
+    for (const k of ['screenRow', 'screenRowSub', 'giveRow', 'giveRowSub', 'giveRowHelp', 'button.help', 'button.openHelp']) expect(has(en, `nearby.${k}`), k).toBe(true);
+    expect(has(en, 'nearby.screenRowSubJoin')).toBe(false);
+    expect(has(en, 'nearby.hold')).toBe(false);
   });
 });
 
@@ -245,5 +245,57 @@ describe('the History line for a row still nearby', () => {
     expect(originsOf([row('confirmed', undefined), row('pending', { batch: 1, key: 'K-sam' })], names).size).toBe(0);
     expect(originWords(null)).toBeNull();
     for (const k of ['nearby', 'nearbyUnknown', 'claim', 'claimUnknown']) expect(has(en, `nearby.history.${k}`), k).toBe(true);
+  });
+});
+
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md: the Share nearby button in every header, at a glance.
+describe('the Share nearby button in every header', () => {
+  it('is off, waiting while online, resting or on as the radios are, sharing, or needs attention, each with its own spoken name', () => {
+    expect(nearbyButtonLookOf(false, { t: 'off', offline: true }, false)).toBe('off');
+    expect(nearbyButtonLookOf(false, { t: 'off', offline: true }, true)).toBe('off');
+    // Offline and on: filled while the radios find, pale while they rest between runs.
+    for (const line of [{ t: 'looking' }, { t: 'level', with: null }, { t: 'on' }] as const) {
+      expect(nearbyButtonLookOf(true, line, true), line.t).toBe('on');
+      expect(nearbyButtonLookOf(true, line, false), line.t).toBe('resting');
+    }
+    expect(nearbyButtonLookOf(true, { t: 'sharing', with: 'p1' }, true)).toBe('sharing');
+    // With internet it waits, grey, whatever the radios: they run on only for a moment after the internet comes.
+    expect(nearbyButtonLookOf(true, { t: 'online' }, false)).toBe('waiting');
+    expect(nearbyButtonLookOf(true, { t: 'online' }, true)).toBe('waiting');
+    for (const line of [{ t: 'permission' }, { t: 'settings' }, { t: 'radios', off: ['bluetooth'] }] as const) expect(nearbyButtonLookOf(true, line, false), line.t).toBe('attention');
+    for (const key of Object.values(NEARBY_BUTTON_WORDS)) expect(has(en, key), key).toBe(true);
+  });
+
+  // Carl, 2026-11-30: it went with no word where this phone could not share the open language; now it says why.
+  it('shows wherever the organization has Share nearby: the switch where it can share here, else why it cannot', () => {
+    const handle = { on: true, line: { t: 'on' as const }, step: { t: 'ready' as const }, iphone: false, radiosOn: false,
+      set: async () => undefined, allow: async () => undefined, openSettings: async () => undefined };
+    const base = { handle: null, known: true, orgOn: true, worn: false, radio: true, offered: false, whyNot: null };
+    expect(nearbyButtonOf({ ...base, handle, offered: true })).toEqual({ t: 'switch', handle });
+    // A language this phone was never online with: no key for it yet.
+    expect(nearbyButtonOf(base)).toEqual({ t: 'cannot', why: 'not-here-yet' });
+    expect(nearbyButtonOf({ ...base, whyNot: 'no-certificate' })).toEqual({ t: 'cannot', why: 'no-certificate' });
+    expect(nearbyButtonOf({ ...base, whyNot: 'android-too-old' })).toEqual({ t: 'cannot', why: 'android-too-old' });
+    expect(nearbyButtonOf({ ...base, whyNot: 'read-only' })).toEqual({ t: 'cannot', why: 'read-only' });
+    expect(nearbyButtonOf({ ...base, radio: false })).toEqual({ t: 'cannot', why: 'not-in-build' });
+    // Nothing: no Share nearby in the organization, a cover (decision 231), or before the phone is read, so no false look.
+    expect(nearbyButtonOf({ ...base, orgOn: false })).toBeNull();
+    expect(nearbyButtonOf({ ...base, worn: true })).toBeNull();
+    expect(nearbyButtonOf({ ...base, known: false })).toBeNull();
+    expect(nearbyButtonOf({ ...base, whyNot: 'loading' })).toBeNull();
+    for (const key of Object.values(NEARBY_BUTTON_WHY_WORDS)) expect(has(en, key), key).toBe(true);
+  });
+
+  it('its sheet shows what the switch needs now, saying the switch shares while LangQuest is open', () => {
+    expect(switchNeedOf({ t: 'permission' }, { t: 'explain', reason: 'nearby-devices', permissions: [] })).toBe('permission');
+    // Before the phone's answers are read there is nothing to ask yet.
+    expect(switchNeedOf({ t: 'permission' }, { t: 'ready' })).toBe(null);
+    expect(switchNeedOf({ t: 'settings' }, { t: 'settings' })).toBe('settings');
+    expect(switchNeedOf({ t: 'radios', off: ['wifi'] }, { t: 'ready' })).toBe('radios');
+    for (const line of [{ t: 'on' }, { t: 'looking' }, { t: 'online' }, { t: 'off', offline: true }] as const) expect(switchNeedOf(line, { t: 'ready' }), line.t).toBe(null);
+    const words = (key: string) => key.split('.').reduce<Tree | string | undefined>((at, k) => (typeof at === 'object' ? at[k] : undefined), en);
+    for (const key of [...Object.values(SWITCH_PERMISSION_WORDS), 'nearby.switchNeed.allow', 'nearby.switchNeed.joined']) expect(has(en, key), key).toBe(true);
+    // Share nearby's own words are for its screen; the switch's must not say "while this screen is open".
+    for (const key of Object.values(SWITCH_PERMISSION_WORDS)) expect(words(key), key).not.toMatch(/this screen/);
   });
 });
