@@ -374,12 +374,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // the nearby chunk the web never opens; and, in a first visit, which stays under its own budget, the Sheet's badge beside
 // its title and the header's round buttons made one size. 276 bytes are left.
 // Raised by 2 KB with the Share nearby button's looks (Carl, 2026-11-30,
-// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 1,031 bytes past it: grey with a globe while it waits for no
-// internet, pale or filled as the radios rest or
-// find, and, where the organization has Share nearby but this phone cannot share the open language, grey with a slash and
-// a sheet that says why, never gone; their words in the nearby chunk, which the web never opens; and, in a first visit,
-// which stays under its own budget, Share nearby's own arrows the other way up, so the slash it shares with the offline
-// cloud misses their heads. 1,017 bytes are left.
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 1,650 bytes past it: grey with a slash and a globe while
+// it waits for no internet, pale or filled as the radios rest or find, and, where the organization has Share nearby but
+// this phone cannot share the open language, grey with a slash and a sheet that says why, never gone; their words in the
+// nearby chunk, which the web never opens; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// 398 bytes are left.
 const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 216 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
@@ -564,7 +563,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 216 * 1024;
 // with the sync icon and the Share nearby button's plain stub, the title rule that counts them, and Me's bell and its
 // route; the Work card's stub and its routes went. Every header is on the first screen, so none of it can load later.
 // 732 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 148 * 1024;
+// Raised by 1 KB with the header's round buttons made one (Carl, 2026-11-30, the same decision), 526 bytes past it: the
+// sync status, Share nearby, the bell and the ? one size and outline, their dots on the edge, the offline cloud grey;
+// the Sheet's badge beside its title; Share nearby's own arrows the other way up, so the slash it shares with the offline
+// cloud misses their heads; and the header's button hook on the web, which draws nothing. Every header is on the first
+// screen. 498 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 149 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
