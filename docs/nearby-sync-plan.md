@@ -949,9 +949,10 @@ protocol version.
 - **Two jobs, said as two** (Carl's choice, 2026-11-09). Share nearby brings teammates'
   phones up to date, and, with joining without internet (14.1), gives a new person the app
   and lets them join. Two headed sections each have a line saying what the job is for; the
-  intro above them said both again, and since 2026-11-19 says only "Works without internet."
-  beside the Experimental badge, with no second title under the header (the same on every
-  nearby screen, `NearbyIntro.tsx`). "With teammates": phones that already have LangQuest
+  intro above them said both again, and from 2026-11-19 said only "Works without internet."
+  beside the Experimental badge; since 2026-11-30 Share nearby has no intro at all, since it
+  added nothing (Carl), and the switch row carries Experimental. Give the app and Get the
+  install file keep theirs (`NearbyIntro.tsx`), which hold their own lines. "With teammates": phones that already have LangQuest
   bring each other up to date; it holds the stage, warnings, teammates, what was shared, what
   this phone holds and Hold teammates' recordings. On screen "What came across" is now "What
   was shared" and "Ready to carry" is "What this phone holds" (2026-11-19: "share" for the
