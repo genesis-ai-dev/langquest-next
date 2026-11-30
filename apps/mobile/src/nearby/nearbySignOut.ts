@@ -20,6 +20,8 @@ import { getStore } from '../storage/store';
  *   (2026-11-24, review item 7), which says who joined the team through it. Its count of a pass
  *   starts again only if the same person signs in again while that pass still holds, and the
  *   server still refuses past the count at first contact (decision 240 as amended).
+ * - `nearbyUnits` goes too, phone-wide: the passages each teammate's phone held whole, as it last
+ *   said them (2026-11-30), which says who was met and what their phones hold.
  *
  * Plain on every build: no nearby entry is imported, and on the web there is
  * nothing to find. It never throws and never holds up the sign-out.
@@ -30,6 +32,7 @@ export async function nearbyAfterAuthEvent(event: AuthChangeEvent, before: Pick<
     keepFindKeys(before.user.id, null).catch((e: unknown) => noteExpected('nearby sign-out: keys', e)),
     (async () => { await (await getStore()).clearMeta('nearbyPeers:'); })().catch((e: unknown) => noteExpected('nearby sign-out: peers', e)),
     (async () => { await (await getStore()).clearMeta('nearbyMet:'); })().catch((e: unknown) => noteExpected('nearby sign-out: met', e)),
-    (async () => { await (await getStore()).clearMeta('nearbyLetIn:'); })().catch((e: unknown) => noteExpected('nearby sign-out: let in', e))
+    (async () => { await (await getStore()).clearMeta('nearbyLetIn:'); })().catch((e: unknown) => noteExpected('nearby sign-out: let in', e)),
+    (async () => { await (await getStore()).clearMeta('nearbyUnits:'); })().catch((e: unknown) => noteExpected('nearby sign-out: units held', e))
   ]);
 }

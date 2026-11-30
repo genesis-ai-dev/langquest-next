@@ -300,6 +300,8 @@ let range = savedRange();
 /** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#all' every section. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
+  // A new page shows its lists in their own order, from its top (pageHold.ts).
+  holdRoute();
   const v = view();
   $('start').hidden = v.name !== 'start';
   $('attention').hidden = v.name !== 'all';

@@ -15,6 +15,7 @@ import type { PhoneRadio } from './nearbyLink.native';
 import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
 import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, swapOf, type RoomMode } from './nearbyRunModel';
+import { nearbyBatteryNow } from './nearbyBattery.native';
 
 /**
  * Share nearby's room for the open language, from the phone's identity pieces
@@ -133,6 +134,9 @@ export function nearbyDiagFor(orgId: string, languageId: string): (input: Nearby
 
 const time = { now: () => Date.now(), sleep: (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); }) };
 
+/** How long the teammates whose passages held whole this phone keeps are read once for, by the room's turns. */
+const UNITS_KNOWN_FRESH_MS = 30_000;
+
 /** How long a summary worked out with no write since stands, at most: a write some path makes without the client's knowing is caught by then. */
 const SUMMARY_FRESH_MS = 60_000;
 
@@ -144,6 +148,7 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
   // The summary as last worked out, and the writes it was worked out after (2026-11-24 review, P1): every 2-second tick
   // signed under the language's lock and read every holdings entry, though nothing had changed between ticks.
   let last: { stamp: string; at: number; summary: string } | null = null;
+  let lists: { at: number; keys: ReadonlySet<string> } | null = null;
   return {
     ...(notesMetForMs !== undefined ? {
       async greetDue() {
@@ -168,7 +173,17 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
       return [...new Set([...vector.keys(), ...holdings.keys(), ...(await names()).keys()])];
     },
     swap: (key) => swapOf(holdings, crypto.publicKey, key),
-    listed: (key) => listedKey(revoked, key)
+    listed: (key) => listedKey(revoked, key),
+    // Teammates whose passages held whole this phone keeps (`units-held`): one with none is met once a run to learn them (2026-11-30).
+    // Read at most every half minute, not every tick: a pair that just finished is spent for the run already.
+    ...(a.language.moves?.unitsHeld && keep.unitsHeld ? {
+      async unitsKnown() {
+        const now = Date.now();
+        if (!lists || now - lists.at >= UNITS_KNOWN_FRESH_MS) lists = { at: now, keys: new Set((await keep.unitsHeld!()).map((u) => u.key)) };
+        const { keys } = lists;
+        return (key: string) => keys.has(key);
+      }
+    } : {})
   };
 }
 
@@ -197,6 +212,8 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
     find: NEARBY_FIND,
     report: a.report,
     diag: recordUnless(nearbyDiagFor(orgId, languageId), a.silent),
+    // What each run cost: the battery as the room starts and stops, in its record (2026-11-30).
+    battery: nearbyBatteryNow,
     openSession: (args) => {
       const generations: NearbyGenerations = {
         sessionGen: args.gen,
