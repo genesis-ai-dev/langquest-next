@@ -135,6 +135,21 @@ describe('the passage path (decision 71)', () => {
     expect(team[3]).toMatchObject({ status: 'after the community check' });
   });
 
+  it('the back translation is never checked before it is made, though the checking check passed (LAN-352)', () => {
+    const l = language();
+    l.record('akol', 'h1');
+    const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
+    l.run('lead', (c) => c.recordReview({ commandId: 'c1', takeIds: [takeId], kindId: 'consultant', outcome: 'looks_good', via: 'app' }));
+    let team = teamSteps(l.input('akol'));
+    expect(team[1]).toMatchObject({ kindId: 'bt', part: 'make', state: 'todo' });
+    expect(team[2]).toMatchObject({ part: 'check', state: 'todo', status: 'after it is made' });
+    // Once it is made, the passed check checks it.
+    l.run('ayen', (c) => c.produceContent({ commandId: 'b1', fromTakeId: takeId, kindId: 'bt', cards: [{ hash: 'bt1', durationMs: 60_000, format: 'wav' }] }));
+    team = teamSteps(l.input('akol'));
+    expect(team[1]).toMatchObject({ part: 'make', state: 'done' });
+    expect(team[2]).toMatchObject({ part: 'check', state: 'done', status: 'checked' });
+  });
+
   it('says "Published just now", not "Published Just now"', () => {
     const l = language();
     l.record('akol', 'h1');

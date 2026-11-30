@@ -212,7 +212,9 @@ export function teamSteps(input: PathInput): TeamStep[] {
       if (!makes || !checker || row.state === 'setAside' || row.state === 'movedPast') return [row];
       const checkName = kindName(kinds, checker.c.kindId);
       const made = row.state === 'done';
-      const checked = kindCleared(checker.c, checker.st);
+      // The checking kind (the consultant check) is a check of its own too: passing it checks the back translation
+      // only once there is one to check (LAN-352).
+      const checked = made && kindCleared(checker.c, checker.st);
       const check: TeamStep = {
         stepId: checker.st.step.id, kindId: checker.c.kindId, together: false, part: 'check',
         name: t('passage.path.checkIt', { what: kindName(kinds, row.kindId) }),
