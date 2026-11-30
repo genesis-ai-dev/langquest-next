@@ -83,7 +83,9 @@ FIA's among them, which every member already reads (2026-11-24). The same day's
 review added only more of what members already read: listener and review-link
 reviews, releases and v2 imports the server wrote, names checked certificates
 give, the names library items go by in the app's language, and the Bibles other
-organizations share that the team reads. No App Privacy answer changes.
+organizations share that the team reads. On 2026-11-30 a phone also began to
+say which passages it holds whole, so a teammate's Map can offer to save them
+from it: only passage ids the team already reads. No App Privacy answer changes.
 
 ## Encryption (export compliance)
 

@@ -124,6 +124,60 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(air.pipes.length).toBe(2);
   });
 
+  // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: the person asks on the Map to save passages from a
+  // teammate's phone, and the two meet at once though they are up to date.
+  describe('saving from a teammate\'s phone', () => {
+    const level = async (a: TestRoom, b: TestRoom) => {
+      await unit(a.phone, 'a1');
+      await unit(b.phone, 'b1');
+      for (let i = 0; i < 20; i++) await turn(air, time, [a, b]);
+      for (let i = 0; i < 30; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+    };
+
+    it('asked, a phone meets a teammate it is up to date with at once, connecting itself, and only once', async () => {
+      const [a, b] = await rooms(2);
+      await level(a!, b!);
+      a!.room.ask(b!.phone.who.key);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(2);
+      expect(air.pipes[1]!.from).toBe(a!.radio.name);
+      // The session answered the ask.
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(2);
+    });
+
+    it('an ask let go before the two meet brings no session', async () => {
+      const [a, b] = await rooms(2);
+      await level(a!, b!);
+      a!.room.ask(b!.phone.who.key);
+      a!.room.letGo(b!.phone.who.key);
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+    });
+
+    it('a teammate whose passages held whole were never said here is met for them once a run, and a list kept ends that', async () => {
+      const pa = await testPhone(server, make(), people[0]!, shelf);
+      const pb = await testPhone(server, make(), people[1]!, shelf);
+      await unit(pa, 'a1');
+      await unit(pb, 'b1');
+      const known = new Set<string>();
+      const run = async (turns: number) => {
+        const there = memoryNearbyAir({ time, files: shelf });
+        const rs = [roomFor(pa, there, time, { room: { facts: { ...roomFacts(pa), unitsKnown: async () => (key: string) => known.has(key) } } }), roomFor(pb, there, time)];
+        for (const r of rs) await r.room.start(time.now());
+        for (let i = 0; i < turns; i++) await turn(there, time, rs);
+        for (const r of rs) await r.room.stop();
+        return there.pipes.length;
+      };
+      // The first meeting, for the events; then, finished, once more only because no list was kept; then none.
+      expect(await run(20)).toBe(1);
+      expect(await run(40)).toBe(1);
+      known.add(pb.who.key);
+      expect(await run(40)).toBe(0);
+    });
+  });
+
   it('stops scanning during a session and keeps advertising, and holds the salt only while the responder\'s pipe is open', async () => {
     const [a, b] = await rooms(2);
     await unit(a!.phone, 'a1');

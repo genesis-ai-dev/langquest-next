@@ -42,6 +42,12 @@ export interface NearbyRoomFacts {
    * again. A key not yet known counts as due. Left out, nobody is.
    */
   greetDue?(): Promise<(key: string | null) => boolean>;
+  /**
+   * Read once a turn (2026-11-30): whether this phone keeps a list of the passages a teammate holds whole (`units-held`).
+   * A known teammate without one is worth a session once a run, so the Map can offer to save from its phone. Left out,
+   * every teammate counts as known.
+   */
+  unitsKnown?(): Promise<(key: string) => boolean>;
 }
 
 /** What the room needs to build a session; the caller adds the store, the files and the crypto. */
@@ -312,6 +318,10 @@ export class NearbyRoom {
   private readonly recentTags = new Map<string, number>();
   /** While LangQuest is open, what finished sessions moved, for the room's record. */
   private synced: NearbySyncedTally = emptySyncedTally();
+  /** The teammate whose phone the person asked to save passages from (`ask`, 2026-11-30), by install key, until a session with it moved them. */
+  private askedKey: string | null = null;
+  /** The install key of the teammate this phone's session under way is with, where the room knew it as it connected. */
+  private sessionKey: string | null = null;
   /** Tags this phone began a session with this run, so only the first counts toward `maxMeetMs`. */
   private readonly connectedTags = new Set<string>();
   /** Tags the last choice found worth a session only to greet (15.8), for `greets`. */
@@ -428,6 +438,25 @@ export class NearbyRoom {
       this.showTeammates();
     }
     this.tally.taps += 1;
+  }
+
+  /**
+   * The person asked to save passages from this teammate's phone, on the Map (2026-11-30): it is worth a session at once,
+   * whatever the two last finished with, and this phone connects as soon as it is heard and has echoed. With `cadence`,
+   * a meetup begins, so a room asleep or paused at "Up to date" scans all the time again. The ask stands until a session
+   * with that teammate ends done or moves a file; null withdraws it.
+   */
+  ask(key: string | null): void {
+    this.askedKey = key;
+    if (key === null || !this.opt.cadence) return;
+    this.meetupUntil = Math.max(this.meetupUntil, this.now + this.opt.cadence.meetupMs);
+    this.lastHeardAt = this.now;
+  }
+
+  /** The person stopped a save (2026-11-30): the ask goes, and so does a session under way with that teammate, where the room knows it is with them. */
+  letGo(key: string): void {
+    if (this.askedKey === key) this.askedKey = null;
+    if (this.session && this.sessionKey === key) this.session.stop();
   }
 
   /** One turn of the loop, with the time. Refreshes the scan response whether or not anyone was heard, so no mask is reused. */
@@ -690,15 +719,19 @@ export class NearbyRoom {
   private async choose(): Promise<{ partner: string; connect: boolean } | null> {
     await this.learnKeys();
     const greetDue = await this.opt.facts.greetDue?.() ?? null;
+    const unitsKnown = await this.opt.facts.unitsKnown?.() ?? null;
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
     for (const h of this.heard.values()) {
       const { tag, scan, summary } = h.seen;
       if (this.passedOver.has(tag) && !h.echoed && !h.tapped) continue;
       const off = this.backoff.get(tag);
-      // A teammate that still has documents for this phone is met again though its summary is one heard before that session.
+      // A teammate that still has documents for this phone is met again though its summary is one heard before that session,
+      // and so is one the person asked to save from (2026-11-30).
       const docsAgain = this.docsWanted.has(tag);
-      if ((off && off.until > this.now) || (h.stale.has(summary) && !docsAgain)) continue;
+      const askedKey = this.askedKey;
+      const asked = askedKey !== null && this.keyOfTag.get(`${scan}:${tag}`) === askedKey;
+      if ((off && off.until > this.now) || (h.stale.has(summary) && !docsAgain && !asked)) continue;
       // Heard alone on this phone's own generation, it can check this phone's echo and connects itself; only an iPhone, which it cannot echo, connects to it.
       if (h.alone && scan === 0 && !this.advertAlone()) continue;
       const echoed = h.echoed || h.tapped;
@@ -728,10 +761,13 @@ export class NearbyRoom {
       const filesChanged = record?.files !== undefined && filesNow !== null && record.files !== filesNow;
       const last = this.lastExchange.get(tag);
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
+      // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
+      const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
       inRange.push({
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
+        ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}),
         // Once a run, and never again to a phone the door refused.
         greet: greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
         // An Android cannot see an iPhone's tag, so the iPhone connects; of two iPhones, the lower salt.
@@ -796,6 +832,7 @@ export class NearbyRoom {
       radios: this.opt.radios(this.caps), otherWaiting: () => waiting
     });
     this.session = session;
+    this.sessionKey = this.keyOfTag.get(`${seen.scan}:${tag}`) ?? null;
     this.began.set(session, this.now);
     this.everMet = true;
     if (!this.connectedTags.has(tag)) {
@@ -862,7 +899,13 @@ export class NearbyRoom {
 
   private async settle(session: NearbyRoomSession, tag: string | null, mine: string, theirs: string | null, report: NearbySessionReport): Promise<void> {
     const mineToSettle = this.session === session || this.connecting;
-    if (this.session === session) this.session = null;
+    if (this.session === session) {
+      this.session = null;
+      this.sessionKey = null;
+    }
+    // A save the person asked for is answered once a session with that teammate ended done or moved a file (2026-11-30); a
+    // busy teammate or a pipe that failed leaves it standing, and the room tries again.
+    if (this.askedKey !== null && report.peer?.installKey === this.askedKey && (report.ended.how === 'done' || report.files.got > 0)) this.askedKey = null;
     if (mineToSettle) {
       this.connecting = false;
       this.saltRelease?.();

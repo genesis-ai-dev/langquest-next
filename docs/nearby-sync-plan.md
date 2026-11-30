@@ -1479,6 +1479,7 @@ type Message =
   | { t: 'claims'; text: string; kid: string; sig: string; events: AnyEvent[] } // the Worker's attestation; events may be a subset of its rows
   | { t: 'events-done'; older: boolean }
   | { t: 'lib-held'; files: string[]; more: boolean } // step 7's start, only when both say library-files; at most 8,000 a message
+  | { t: 'units-held'; units: string[]; more: boolean } // after done and before final, only when both say units-held; the passages held whole, at most 2,000 a message (2026-11-30)
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
   | { t: 'files-done' }
@@ -1518,7 +1519,9 @@ server lacks that the other is not known to hold), or at once if either's `arran
 and takes library files in step 7 (Library files, below); both must say it. `join-exchange`
 (2026-11-24) says a phone on a QR link runs steps 4 to 8 after a whole starting copy; both
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends
-it. `wallMs` lets each side warn about a clock over 5 minutes
+it. `units-held` (2026-11-30) says a phone sends, after `done` and before `final`, the passages
+whose own recordings it holds whole, and keeps the other's list for the Map (15.16); both must say
+it, and a phone that says it keeps an empty list for one that does not. `wallMs` lets each side warn about a clock over 5 minutes
 off and refuse to let someone in (section 14.1). A link that cannot move files leaves out
 steps 5 and 7 and the `holdings` of step 8, so it costs only events. Parse `vector`,
 `holdings` and every other map into a `Map`, using `objectMemberNameIn`, because assigning
@@ -5321,6 +5324,46 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
 Left as they were: the 14-day window and Connect as the way to meet a teammate outside it (15.8),
 the 100 MB limit on quiet sessions, the rest after a phone that did not check, and no prompt, tap
 or hotspot from the quiet room.
+
+### 15.16 Saving from a teammate's phone on the Map (2026-11-30)
+
+Carl asked that the Map, while in contact with a nearby phone, offer to save the chapters and books
+that phone has and this one lacks, move them in real time, and say how it goes and how it ended.
+The decision is `docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md`. What it
+added:
+
+- **What a phone holds whole.** `units-held` (5.12): after `done`, each phone sends the passages
+  whose own recordings are all here, at least one (`NearbyFileMoves.unitsHeld`, from the file
+  plan's own recordings per passage), in parts of `NEARBY_UNITS_HELD_MESSAGE` (2,000), at most
+  `NEARBY_UNITS_HELD_MAX` (20,000) in all. The other keeps it as `nearbyUnits:<org>/<language>`
+  (`NearbyKeep.noteUnitsHeld`), one list a teammate, the newest in place of the one before, at most
+  `NEARBY_UNITS_KEPT` (64) teammates, cleared at sign-out. The room's facts say whether a known
+  teammate's list is kept (`unitsKnown`); one with none is worth a session once a run
+  (`PartnerInRange.unitsUnknown`, after the `recent` rule).
+- **Who is in range.** The quiet room tells `nearbySave.native.ts` who echoed and who it met; a
+  teammate heard in the last `NEARBY_IN_RANGE_MS` (two minutes) is in range, so a pause at "Up to
+  date" does not hide one. The store reads the kept lists and this phone's own held passages when
+  the room starts and after each session, and forgets them when it stops.
+- **The offer.** `holdersOf` names, for each passage not held whole here, the teammate in range
+  heard last who holds it. A book offers the teammate who holds most of its missing passages
+  (`bookOfferOf`, `NearbySaveBar` under the book's download), and a chapter's tile and a passage's
+  row show a button that saves it (`PassageSaveButton`) in place of the download button. None while
+  the language fills in (decisions.md 147), none for a language other than the open one, none on
+  the web.
+- **The save.** A tap keeps the passages offline, after the book download's room check, and asks
+  the room (`NearbyRoom.ask`): the asked teammate goes first in `choosePartner`, is worth a session
+  whatever the two finished with and however recently, and this phone connects as soon as it has
+  echoed; with a cadence, a meetup begins. `NearbyFilesPlatform.asked` gives the save's passages,
+  whose files (`forScope`) a session asks for first, outside `fileBytes`. The ask ends when a
+  session with that teammate ends done or moves a file; `NearbyRoom.letGo` ends it and that session.
+- **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
+  counted, sent to the server or not), then done, partial (the teammate did not hold all of it),
+  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
+  whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
+  An outcome stays ten minutes, or until closed.
+
+Not built from the plan: rows for a passage a member never filled, and library chapters in the
+list (15.16's decision says why).
 
 ## 16. Sources
 

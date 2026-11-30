@@ -15,6 +15,7 @@ import { getStore } from '../storage/store';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
+import { nearbySaveHeard, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
 import { offlineForSharing, openMayRun, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
 import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type OpenRest } from './openWaitModel';
 import { nearbyOwner } from './nearbyOwner';
@@ -298,6 +299,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     holding.current = null;
     setRunningNow(false);
     quietDid('reset');
+    // Nobody is heard now, so the Map offers nothing; a save under way waits for the room to run again.
+    nearbySaveRoomStopped();
     if (!h) return;
     h.forget();
     if (h.ticker) clearInterval(h.ticker);
@@ -337,7 +340,11 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       let names = await nearbyNamesOf(open, orgId);
       let lastProgress = 0;
       const report = (e: NearbyRoomEvent) => {
-        if (room && holding.current?.room === room) quietDid({ t: 'room', report: e, worn: false, names });
+        if (room && holding.current?.room === room) {
+          quietDid({ t: 'room', report: e, worn: false, names });
+          // Who is in range and what they hold, for saving from a teammate's phone on the Map (2026-11-30).
+          nearbySaveHeard(e, names, open, orgId, languageId).catch((x: unknown) => noteExpected('nearby save: facts', x));
+        }
         if (e.t === 'ended') void nearbyNamesOf(open, orgId).then((n) => { names = n; }).catch(() => undefined);
         // Someone let in offline, met before the server knows them: their chain names them (14.1, 5).
         // And whoever else a checked chain named, on a batch or a holdings entry this phone took (review item 12).
@@ -390,6 +397,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       if (!starting.isRunning) { holding.current = null; held.forget(); return; }
       setRunningNow(true);
       quietDid({ t: 'started' });
+      nearbySaveRoomStarted({ ask: (key) => starting.ask(key), letGo: (key) => starting.letGo(key) }, open, orgId, languageId)
+        .catch((x: unknown) => noteExpected('nearby save: facts', x));
       held.ticker = setInterval(() => { void starting.tick(Date.now()).catch((e: unknown) => noteExpected('nearby: open tick', e)); }, NEARBY_TICK_MS);
     } catch (e) {
       noteExpected('nearby: open start', e, e instanceof NearbyStartHeld ? e.at : undefined);

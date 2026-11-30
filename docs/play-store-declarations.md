@@ -134,8 +134,9 @@ web page outside the Android app: a person shares one, and whoever answers
 on it gives a name, a comment and perhaps a voice note, which reach the app
 as reviews (name, messages, voice recordings: types already declared).
 Share nearby (Android, from phase 3) sends events, recordings, names in
-signed certificates, and install keys straight from one member's phone to
-another's in the same organization, encrypted between the two phones, when
+signed certificates, install keys and, since 2026-11-30, which passages a
+phone holds whole (so the Map can offer to save them from it) straight from
+one member's phone to another's in the same organization, encrypted between the two phones, when
 both people have opened Share nearby, and from phase 10, while LangQuest is open, in front and
 offline on both with the Share nearby switch on (since 2026-11-29 that switch is the one way to
 share, off until the person turns it on, and every sharing runs only offline)
