@@ -360,6 +360,47 @@ describe('a request that gets no answer (sessionSafeFetch.ts answerWithin)', () 
     }
   });
 
+  it('a count that answered is not stopped later: its answer has no body to read (LAN-350)', async () => {
+    // Why: supabase-js sends a count only (`head: true`) as HEAD and reads
+    // no body, so the limit, which ended at the first body read, fired 2
+    // minutes after the answer. The Inbox badge counts every minute, so each
+    // open app told about one no_answer a minute on a good link.
+    const told: StopReason[] = [];
+    const off = listenToStops((why) => { told.push(why); });
+    try {
+      const methods: string[] = [];
+      const p = phone(now() + 3600, async (_url, init) => {
+        methods.push(init?.method ?? 'GET');
+        return new Response(null, { status: 200, headers: { 'content-range': '*/3' } });
+      });
+      const { count, error } = await p.client.from('join_requests').select('id', { count: 'exact', head: true }).eq('org_id', 'org1');
+      expect(error).toBeNull();
+      expect(count).toBe(3);
+      expect(methods).toEqual(['HEAD']);
+      await vi.advanceTimersByTimeAsync(2 * ANSWER_WITHIN_MS);
+      expect(stopRequestsInFlight()).toBe(0);
+      expect(told).toEqual([]);
+    } finally {
+      off();
+    }
+  });
+
+  it('an answer with no body ends its limit when it comes, though nobody reads it', async () => {
+    const told: StopReason[] = [];
+    const off = listenToStops((why) => { told.push(why); });
+    try {
+      const answered = (async () => new Response(null, { status: 204 })) as typeof fetch;
+      const head = (async () => new Response(null, { status: 200 })) as typeof fetch;
+      expect((await answerWithin(answered, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/rpc/x', { method: 'POST' })).status).toBe(204);
+      expect((await answerWithin(head, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/t', { method: 'HEAD' })).status).toBe(200);
+      expect(stopRequestsInFlight()).toBe(0);
+      await vi.advanceTimersByTimeAsync(2 * ANSWER_WITHIN_MS);
+      expect(told).toEqual([]);
+    } finally {
+      off();
+    }
+  });
+
   it('a request with no answer is told as no_answer, for field diagnostics', async () => {
     const told: StopReason[] = [];
     const off = listenToStops((why) => { told.push(why); });

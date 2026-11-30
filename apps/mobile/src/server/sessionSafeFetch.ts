@@ -191,7 +191,10 @@ const BODY_READS = ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'] 
  * `base`, failing as a lost network does once a request has waited `ms`
  * for its answer and its body, and stopping the request. The limit holds
  * until the body is read: Expo's fetch answers as soon as the headers come,
- * and a body can stop coming too. A caller's own signal still stops it.
+ * and a body can stop coming too. An answer that has no body (a HEAD
+ * request, a 204) ends the limit when it comes: nothing reads its body, and
+ * the limit would fire 2 minutes later on a request that answered (LAN-350).
+ * A caller's own signal still stops it.
  * `listed: false` leaves it out of `stopRequestsInFlight`.
  */
 export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean } = {}): typeof fetch {
@@ -222,10 +225,24 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
     // A `base` that throws at once fails this request too, and its timer goes with it.
     const sent = new Promise<Response>((resolve) => resolve(base(input, { ...init, signal: halt.signal })));
     return Promise.race([sent, failed]).then(
-      (res) => readWithin(res, failed, done),
+      (res) => {
+        // An answer with no body is whole when it comes; nobody reads one (supabase-js's counts are HEAD).
+        if (hasNoBody(methodOf(input, init), res.status)) { done(); return res; }
+        return readWithin(res, failed, done);
+      },
       (e: unknown) => { done(); throw e; }
     );
   };
+}
+
+function methodOf(input: RequestInfo | URL, init: RequestInit | undefined): string {
+  const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
+  return method.toUpperCase();
+}
+
+/** A HEAD request's answer, and 1xx, 204, 205 and 304, carry no body (Fetch standard, "null body status"). */
+function hasNoBody(method: string, status: number): boolean {
+  return method === 'HEAD' || (status >= 100 && status < 200) || status === 204 || status === 205 || status === 304;
 }
 
 /** `res`, its body reads held to the request's limit: the first read that settles ends the limit. */
