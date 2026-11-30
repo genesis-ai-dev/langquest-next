@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Experimental",
-    "intro": "Works without internet.",
     "withTeammates": "With teammates",
     "withTeammatesLine": "Phones that already have LangQuest bring each other up to date.",
     "newPerson": "A new person",
