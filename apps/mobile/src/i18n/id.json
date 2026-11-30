@@ -356,7 +356,9 @@
     "join_offline": "Gabung tanpa internet",
     "get_install_file": "Unduh file instalasi",
     "give_app": "Berikan aplikasi",
-    "key_word_fields": "Kolom kata kunci"
+    "key_word_fields": "Kolom kata kunci",
+    "shared_key_words": "Kata kunci bersama",
+    "shared_key_word": "Kata kunci bersama"
   },
   "native": {
     "microphone": "LangQuest merekam suara Anda untuk menerjemahkan perikop.",
@@ -7857,6 +7859,7 @@
       "status": "Status",
       "otherForms": "Bentuk lain",
       "notes": "Catatan tentang kata ini",
+      "linkNotes": "Catatan tentang tautan",
       "history": "Riwayat"
     },
     "status": {
@@ -7945,6 +7948,87 @@
       "hidden": "{{name}} disembunyikan.",
       "added": "{{name}} ditambahkan.",
       "saved": "{{name}} disimpan."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Kata dalam {{languages}}",
+      "none": "Belum ada",
+      "help": "Membuka kata kunci yang dibagikan organisasi, misalnya daftar bahasa Inggris dan kata bahasa Nepal. Setiap bahasa menautkan katanya sendiri ke kata itu."
+    },
+    "list": {
+      "sub": "Semua bahasa",
+      "search": "Cari kata bersama",
+      "new": "Kata bersama baru",
+      "newHelp": "Menambah kata kunci yang dapat ditautkan oleh setiap bahasa di organisasi.",
+      "empty": "Belum ada kata kunci bersama",
+      "emptySub": "Tambahkan kata yang dipakai organisasi, misalnya daftar bahasa Inggris. Lalu setiap bahasa menautkan katanya sendiri ke kata itu.",
+      "emptySubView": "Orang yang menambah kata kunci untuk seluruh organisasi menambahkannya.",
+      "openHelp": "Membuka kata ini: artinya, tautannya, dan catatan tentang tautan itu.",
+      "note": "Tautan menghubungkan dua kata dalam dua bahasa. Aplikasi tidak membuat tautan dari rantai tautan. Aplikasi menunjukkan rantai itu sebagai saran."
+    },
+    "edit": {
+      "title": "Ubah {{word}}",
+      "newSub": "Semua bahasa dapat menautkannya",
+      "language": "Bahasa",
+      "languageHelp": "Menaruh kata baru dalam {{language}}.",
+      "more": "Bahasa lain",
+      "moreHelp": "Menunjukkan lebih banyak bahasa untuk dipilih.",
+      "word": "Kata",
+      "wordHelp": "Ketik kata seperti yang ditulis daftar.",
+      "meaning": "Artinya",
+      "meaningHelp": "Ketik arti kata ini, supaya setiap tim menautkan kata yang benar.",
+      "saveHelp": "Menyimpan kata. Setiap bahasa dapat langsung menautkannya.",
+      "putAway": "Keluarkan dari daftar",
+      "putAwayHelp": "Mengeluarkan kata ini dari daftar. Tautannya tetap ada di riwayat."
+    },
+    "word": {
+      "gone": "Kata bersama ini tidak ada di sini.",
+      "noMeaning": "Belum ada arti",
+      "editHelp": "Membuka kata ini untuk mengubahnya atau artinya.",
+      "links": "Tautan",
+      "noLinks": "Tidak ada tautan ke kata dalam bahasa lain.",
+      "noLinksOwn": "Tidak ada tautan ke kata bersama.",
+      "linkShared": "Tautkan ke kata bersama",
+      "linkSharedHelp": "Menautkan kata ini ke kata bersama dalam bahasa lain.",
+      "linkOwnWordHelp": "Menautkan kata ini ke kata yang dibagikan organisasi, misalnya kata bahasa Nepal.",
+      "inLanguage": "Kata dalam {{language}}",
+      "noneInLanguage": "Belum ada kata {{language}} yang tertaut ke kata ini.",
+      "linkOwn": "Tautkan kata {{language}}",
+      "linkOwnHelp": "Menautkan salah satu kata kunci {{language}} ke kata ini.",
+      "openLinkHelp": "Membuka tautan ini: catatannya, dan Hapus tautan.",
+      "suggested": "Saran",
+      "through": "melalui {{words}}",
+      "accept": "Tautkan",
+      "acceptHelp": "Membuat tautan ke {{word}}."
+    },
+    "pick": {
+      "title": "Tautkan {{word}} ke",
+      "sub": "Kata dalam bahasa lain",
+      "help": "Menautkan ke {{word}}.",
+      "none": "Tidak ada kata untuk ditautkan."
+    },
+    "link": {
+      "title": "{{a}} dan {{b}}",
+      "open": "Buka {{word}}",
+      "openHelp": "Membuka kata bersama: artinya dan tautan lainnya.",
+      "noNotes": "Belum ada catatan tentang tautan ini.",
+      "sayNote": "Ucapkan catatan",
+      "orType": "Atau ketik catatan",
+      "type": "Ketik catatan",
+      "play": "Putar catatan",
+      "addNote": "Tambah catatan",
+      "addNoteHelp": "Menyimpan catatan tentang tautan ini.",
+      "remove": "Hapus tautan",
+      "removeHelp": "Menghapus tautan antara dua kata ini. Catatannya tetap ada di riwayat."
+    },
+    "toast": {
+      "added": "{{word}} sudah ditambahkan.",
+      "saved": "{{word}} sudah disimpan.",
+      "putAway": "{{word}} sudah dikeluarkan dari daftar.",
+      "linked": "{{a}} dan {{b}} sudah tertaut.",
+      "unlinked": "Tautan sudah dihapus.",
+      "noted": "Catatan sudah disimpan."
     }
   }
 }
