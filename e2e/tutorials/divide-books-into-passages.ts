@@ -53,13 +53,6 @@ export const divideBooksIntoPassages: Tutorial = {
       part: (page) => button(page, /^Lumari: /),
       say: 'Open the language.',
       tap: true,
-      until: (page) => words(page, 'Old Testament').waitFor({ timeout: 30_000 }),
-      stay: 0.6
-    },
-    {
-      screen: 'map_home',
-      part: (page) => words(page, 'Old Testament'),
-      tap: true,
       until: (page) => words(page, 'Proverbs').waitFor({ timeout: 30_000 }),
       stay: 0.6
     },

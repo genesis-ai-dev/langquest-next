@@ -481,7 +481,7 @@ export function MapHome(ctx: Ctx) {
   // The search runs on the query a beat behind the field, so typing never waits on a long language's passages.
   const searched = useDeferredValue(query);
   const found = useMemo(() => mapSearch(searched, books, entries), [searched, books, entries]);
-  // New Testament first (demo Map), then Old.
+  // Old Testament first (Bible order), then New.
   const shelf = useMemo(() => mapShelf(books, filter, testament), [books, filter, testament]);
 
   const language = languageId ? languageName(ctx.org.state, languageId) : t('map.home.title');
