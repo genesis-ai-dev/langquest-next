@@ -379,7 +379,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // this phone cannot share the open language, grey with a slash and a sheet that says why, never gone; their words in the
 // nearby chunk, which the web never opens; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
 // 398 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 216 * 1024;
+// Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
+// docs/performance-audit.md, a network rejoined behind another app), 1,157 bytes past it: the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what). 891 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 218 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -568,7 +571,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 216 * 1024;
 // the Sheet's badge beside its title; Share nearby's own arrows the other way up, so the slash it shares with the offline
 // cloud misses their heads; and the header's button hook on the web, which draws nothing. Every header is on the first
 // screen. 498 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 149 * 1024;
+// Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
+// docs/performance-audit.md, a network rejoined behind another app), 1,068 bytes past it: src/sync/osNetwork.ts, its
+// model and its hook, which replace expo-network's useNetworkState. A phone that left and rejoined Wi-Fi with LangQuest
+// behind another app stayed Offline until the next change; the language's online state, which every screen reads,
+// needs them on the first screen. 980 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 151 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

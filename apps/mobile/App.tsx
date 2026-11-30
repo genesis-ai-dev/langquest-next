@@ -85,6 +85,7 @@ import { useOrg, type OrgHandle } from './src/sync/useOrg';
 import { useLibraryFollow, useTranslatorReview } from './src/library/useLibraryFollow';
 import { useSourceOffline } from './src/sources/useSourceOffline';
 import { useLanguage } from './src/sync/useLanguage';
+import { useOsNetwork } from './src/sync/useOsNetwork';
 import { useHandOvers } from './src/sync/useHandOvers';
 import { LostFilesAlert } from './src/sync/lostFiles';
 import { hasWelcome, isFromV2 } from './src/account/welcomeBack';
@@ -460,8 +461,8 @@ function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean
   arrival: Arrival | null; }) {
   // A local person's membership is their chain's until the fold has any entry for them (docs/nearby-sync-plan.md 14.1, 5).
   const org = useChainMembership(useOrg(props.orgId, props.actorId), props.orgId, props.local);
-  // Help audio waits for this organization's first sync (src/helpMode/useKeepHelpAudio.ts).
-  useKeepHelpAudio(org.settled);
+  // Help audio waits for this organization's first sync, and Wi-Fi or a cable (src/helpMode/useKeepHelpAudio.ts).
+  useKeepHelpAudio(org.settled, useOsNetwork().type);
   // So is fetching the screens that load when opened, on the web (src/shell/lazyScreens.tsx).
   usePrefetchLazyScreens(org.settled);
   const known = org.state !== null && (org.state.org !== null || org.settled);
