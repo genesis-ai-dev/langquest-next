@@ -304,7 +304,12 @@
       "readyShort": "File instalasi siap",
       "done": "Siap. Anda bisa membawanya ke tempat tanpa internet.",
       "newer": "File instalasi yang lebih baru sudah siap. Unduh selagi Anda punya internet, lalu pilih file-nya.",
-      "newerShort": "File instalasi untuk orang baru: yang lebih baru sudah siap"
+      "newerShort": "File instalasi untuk orang baru: yang lebih baru sudah siap",
+      "newerTitle": "File instalasi yang lebih baru sudah siap",
+      "newerNow": "Unduh selagi Anda punya internet, lalu pilih file-nya. File ini mungkin berisi perbaikan penting untuk orang baru.",
+      "newerLater": "Unduh lain kali saat Anda punya internet. File ini mungkin berisi perbaikan penting untuk orang baru.",
+      "stillWorks": "File yang Anda punya masih bisa dipakai jika Anda tidak bisa mendapatkan yang lebih baru.",
+      "stillWorksBuilt": "File yang Anda punya, yang dibuat pada {{date}}, masih bisa dipakai jika Anda tidak bisa mendapatkan yang lebih baru."
     },
     "join": {
       "intro": "Bergabung dengan tim Anda dari ponsel rekan tim, tanpa internet. Akun Anda dibuat saat ponsel Anda pertama kali tersambung ke internet.",
