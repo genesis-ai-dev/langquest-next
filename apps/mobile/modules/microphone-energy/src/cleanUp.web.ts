@@ -7,6 +7,7 @@
 // the app forgets the part; mixes are WAVs, as the web keeps its recordings
 // (there is no AAC encoder to hand).
 import { addSums, BAR_SLICES, DEEP_FILTER, deepFilter, emptySums, mix, mixGain, pcm16, Resampler, type DeepFilterNet } from './deepFilter';
+import { throwNotLoaded } from './notLoaded';
 import { runtime } from './speechModel.web';
 import { encodeWav } from './vadCore';
 
@@ -109,11 +110,12 @@ async function decode(uri: string): Promise<Float32Array> {
 }
 
 async function load(): Promise<DeepFilterNet> {
-  // A file the build left out is the page itself (the Worker serves a single-page app).
-  const res = await fetch(MODEL);
+  // A fetch that fails is marked (notLoaded.ts): with no connection, the model and the runtime cannot come.
+  // A file the build left out is the page itself (the Worker serves a single-page app): a fault, not marked.
+  const res = await fetch(MODEL).catch(throwNotLoaded);
   if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw new Error(`${MODEL} is not in this build`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const ort = await runtime();
+  const bytes = new Uint8Array(await res.arrayBuffer().catch(throwNotLoaded));
+  const ort = await runtime().catch(throwNotLoaded);
   const session = await ort.InferenceSession.create(bytes);
   return async (erb, spec, frames) => {
     const out = await session.run({

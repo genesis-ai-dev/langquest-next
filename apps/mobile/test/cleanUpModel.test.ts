@@ -1,6 +1,21 @@
 import { buildIndexes, commands, emptyLanguageState, foldLanguage, type AnyEvent, type EventPayloads, type EventType } from '@langquest-next/core';
 import { mixGain } from '../modules/microphone-energy/src/deepFilter';
-import { buttonLabel, cleanSums, cleanUpOffer, gainOf, limitAt, mixBars, placeOf, SLIDER_START, snapPlace, toneBars, type CleanSums } from '../src/recording/cleanUpModel';
+import { buttonLabel, cleanSums, cleanUpOffer, gainOf, limitAt, mixBars, needsConnection, placeOf, SLIDER_START, snapPlace, toneBars, type CleanSums } from '../src/recording/cleanUpModel';
+
+describe('a part Clean up could not start in a browser (LAN-333)', () => {
+  it('needs a connection when its files could not come while offline, and is not a fault', () => {
+    expect(needsConnection(true, false, undefined)).toBe(true);
+    expect(needsConnection(true, null, false)).toBe(true);
+    expect(needsConnection(true, true, false)).toBe(true);
+  });
+
+  it('is a fault when its files could not come while online, or when cleaning failed', () => {
+    // Why: online, a missing file is a server or build problem someone must see.
+    expect(needsConnection(true, true, true)).toBe(false);
+    expect(needsConnection(true, null, undefined)).toBe(false);
+    expect(needsConnection(false, false, false)).toBe(false);
+  });
+});
 
 describe('the slider (decision 179; Caleb, 2026-10-28)', () => {
   it('starts at 12 dB, goes from 6 dB at Less to no limit at More, and reads back its place', () => {

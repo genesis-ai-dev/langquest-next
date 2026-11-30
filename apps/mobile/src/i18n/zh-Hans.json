@@ -5010,7 +5010,8 @@
       "keptBy": "{{name}} 在 {{date}} 试过清理，并保留了原录音。",
       "noisy": "背景噪音很多",
       "noisyLabel": "{{part}}：背景噪音很多",
-      "noisyHelp": "这一段背景噪音很多。点按查看，并清理这一段。"
+      "noisyHelp": "这一段背景噪音很多。点按查看，并清理这一段。",
+      "needsConnection": "首次清理需要联网。联网后请再试一次。"
     },
     "quoted": "“{{text}}”",
     "listening": "正在听……{{time}}",
