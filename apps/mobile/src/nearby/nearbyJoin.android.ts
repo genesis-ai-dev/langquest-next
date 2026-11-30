@@ -481,8 +481,8 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
       ...(notesMet ? { notesMetForMs: NEARBY_OPEN_FRESH_MS } : {}),
       join: {
         as: 'inviter', pass: o.pass, discovery: { key: findKey.key, gen: findKey.gen, floor: findKey.floor },
-        // The one feature, and joining's old name for older builds; never `nearby_open`, which an older build would read as
-        // sharing quietly by default (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+        // Both are on, or this phone could not let anyone in (letInModel.ts); never `nearby_open`, which an older build would
+        // read as sharing quietly by default (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
         features: ['nearby', 'nearby_join'],
         // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
         ...(o.kept?.length ? { kept: o.kept } : {}),

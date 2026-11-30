@@ -1,8 +1,8 @@
 -- Joining offline, the server's part (docs/nearby-sync-plan.md 14.1, section 6
 -- "Authors with no account yet", phase 6): passes in the certificate facts
--- only with nearby on, which turns joining on too (one feature,
--- docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), whatever an old
--- nearby_join row says, for someone with Invite, looked after
+-- only with both nearby and nearby_join on (joining set apart again,
+-- docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md), for
+-- someone with Invite, looked after
 -- or not, over roles with no manage privilege they may grant; every stop of
 -- Carl's answer 9 in pass_refusal and redeem_pass_for; a first use's invites
 -- row and its one v1.InviteIssued, uses counted, a second newcomer's own role,
@@ -147,19 +147,22 @@ end $$;
 reset role;
 select pg_temp.as_caller(null);
 
--- 2. Passes in the certificate facts: none with nearby off; with nearby on,
--- which brings nearby_join for older builds and turns joining on whatever
--- that row says, for each language named where the person holds Invite,
--- over live roles with no manage privilege whose privileges they hold, for
--- a looked-after inviter too, and for nobody without Invite.
+-- 2. Passes in the certificate facts: none with nearby off, none with only
+-- nearby on, which leaves joining off; with nearby_join too, for each
+-- language named where the person holds Invite, over live roles with no
+-- manage privilege whose privileges they hold, for a looked-after inviter
+-- too, and for nobody without Invite.
 do $$ declare v jsonb; begin
-  if public.org_feature_grant('jn-org', 'nearby_join', 'Smoke') <> 'one_feature' then raise exception 'nearby_join was granted by name'; end if;
   v := public.nearby_certificate_facts(pg_temp.u('0b'), 'dev-a', pg_temp.k(101), array['jn-org/jn-L', 'jn-org/jn-L2']);
   if v->'orgs' is distinct from '[]'::jsonb then raise exception 'facts with nearby off: %', v; end if;
   if public.org_feature_grant('jn-org', 'nearby', 'Smoke') <> 'granted' then raise exception 'granting nearby'; end if;
-  if not public._org_feature_on('jn-org', 'nearby_join') then raise exception 'nearby left nearby_join off, which older builds read'; end if;
-  -- An old row revoked by hand, as before one feature, stops no pass.
-  update public.org_features set revoked_at = now(), revoked_by = 'Smoke' where org_id = 'jn-org' and feature = 'nearby_join';
+  if public._org_feature_on('jn-org', 'nearby_join') then raise exception 'granting nearby turned joining on'; end if;
+end $$;
+-- Two statements: a stable function reads the snapshot its statement began with.
+do $$ declare v jsonb; begin
+  v := public.nearby_certificate_facts(pg_temp.u('0b'), 'dev-a', pg_temp.k(101), array['jn-org/jn-L', 'jn-org/jn-L2']);
+  if v->'orgs'->0->'passes' is distinct from '[]'::jsonb then raise exception 'a pass with nearby_join off: %', v; end if;
+  if public.org_feature_grant('jn-org', 'nearby_join', 'Smoke') <> 'granted' then raise exception 'granting nearby_join'; end if;
 end $$;
 do $$ declare v jsonb; p jsonb; begin
   v := public.nearby_certificate_facts(pg_temp.u('0b'), 'dev-a', pg_temp.k(101), array['jn-org/jn-L', 'jn-org/jn-L2']);
@@ -274,18 +277,17 @@ begin
   perform pg_temp.refused(pg_temp.pass(pg_temp.u('0b'), pg_temp.k(101), array['translator'], 'jn-L2'), 'translator', 'pass role is no longer available from whoever sent it', 'a language the inviter has no Invite in');
   perform pg_temp.refused(pa || '{"maxUses":0}', 'translator', 'not a pass: maxUses', 'a body the Worker would not sign');
 
-  -- One feature: nearby_join is not revoked by name, and joining follows nearby alone.
-  if public.org_feature_revoke('jn-org', 'nearby_join', 'Smoke') <> 'one_feature' then raise exception 'nearby_join was revoked by name'; end if;
-  perform pg_temp.refused(pb, 'translator', null, 'nearby on, its old nearby_join row off');
-  -- Two statements: a stable function reads the snapshot its statement began with.
-  if public.org_feature_grant('jn-org', 'nearby', 'Smoke') <> 'granted' then raise exception 'granting nearby again'; end if;
-  if not public._org_feature_on('jn-org', 'nearby_join') then raise exception 'granting nearby again left nearby_join off'; end if;
+  -- Joining set apart again (2026-11-30): nearby_join revoked by name stops passes with nearby still on, and revoking
+  -- nearby takes nearby_join with it.
+  if public.org_feature_revoke('jn-org', 'nearby_join', 'Smoke') <> 'revoked' then raise exception 'revoking nearby_join'; end if;
+  perform pg_temp.refused(pb, 'translator', 'joining offline is off for this organization', 'nearby_join off');
+  if public.org_feature_grant('jn-org', 'nearby_join', 'Smoke') <> 'granted' then raise exception 'granting nearby_join again'; end if;
   if public.org_feature_revoke('jn-org', 'nearby', 'Smoke') <> 'revoked' then raise exception 'revoking nearby'; end if;
-  if public._org_feature_on('jn-org', 'nearby_join') then raise exception 'revoking nearby left nearby_join on, which older builds read'; end if;
+  if public._org_feature_on('jn-org', 'nearby_join') then raise exception 'revoking nearby left nearby_join on'; end if;
   perform pg_temp.refused(pb, 'translator', 'joining offline is off for this organization', 'nearby off');
-  -- An old nearby_join row on by itself, as before one feature, lets nobody in.
+  -- A nearby_join row on by itself lets nobody in.
   update public.org_features set revoked_at = null, revoked_by = null where org_id = 'jn-org' and feature = 'nearby_join';
-  perform pg_temp.refused(pb, 'translator', 'joining offline is off for this organization', 'nearby off, an old nearby_join row on');
+  perform pg_temp.refused(pb, 'translator', 'joining offline is off for this organization', 'nearby off, nearby_join on');
   -- A repeat by someone already in still answers with the flag off.
   if pg_temp.finish(1, pg_temp.pass(pg_temp.u('0b'), pg_temp.k(101), array['reviewer', 'translator']), 'translator')->>'orgId' <> 'jn-org' then
     raise exception 'a repeat with the flag off';

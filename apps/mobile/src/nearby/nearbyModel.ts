@@ -28,9 +28,10 @@ export function nearbyOrgsOf(features: Readonly<Record<string, readonly string[]
 }
 
 /**
- * The organizations of mine whose phones share while LangQuest is open: every one with `nearby` on.
- * One feature turns nearby sync on or off (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md);
- * the `nearby_join` and `nearby_open` the server once granted apart are read no more.
+ * The organizations of mine whose phones share while LangQuest is open: every one with `nearby` on
+ * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); the `nearby_open` the server once
+ * granted apart is read no more. Letting someone in offline also needs `nearby_join` (letInModel.ts,
+ * docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).
  */
 export function nearbyOpenOrgsOf(features: Readonly<Record<string, readonly string[]>>): string[] {
   return Object.entries(features).filter(([, f]) => f.includes(NEARBY_FEATURE)).map(([org]) => org).sort();

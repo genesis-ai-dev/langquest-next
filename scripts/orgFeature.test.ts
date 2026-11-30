@@ -10,28 +10,28 @@ describe('npm run org-feature (docs/nearby-sync-plan.md 5.10)', () => {
     expect(parseArgs([]).command).toBe('list');
   });
 
-  it('takes only nearby, and says plainly that it covers the two features it took in', () => {
-    expect(Object.keys(FEATURES)).toEqual(['nearby']);
+  it('takes nearby and nearby_join, and says plainly that nearby covers sharing while open (2026-11-30)', () => {
+    expect(Object.keys(FEATURES)).toEqual(['nearby', 'nearby_join']);
     expect(featureOf('nearby')).toBe('nearby');
-    for (const old of ['nearby_join', 'nearby_open']) {
-      expect(() => featureOf(old)).toThrow(/one feature now: nearby\. It covers letting someone in offline and sharing while LangQuest is open/);
-    }
-    for (const bad of [undefined, '', 'toString', 'nearby\'; drop table x; --', 'NEARBY']) expect(() => featureOf(bad)).toThrow(/Name the feature: nearby\./);
+    expect(featureOf('nearby_join')).toBe('nearby_join');
+    expect(() => featureOf('nearby_open')).toThrow(/Sharing while LangQuest is open is part of nearby now/);
+    for (const bad of [undefined, '', 'toString', 'nearby\'; drop table x; --', 'NEARBY']) expect(() => featureOf(bad)).toThrow(/Name the feature: nearby, nearby_join\./);
   });
 
   it('says what each answer means, and refuses what the database refused', () => {
     expect(answerText('grant', 'nearby', 'granted')).toMatch(/certificate/);
-    expect(answerText('grant', 'nearby', 'granted')).toMatch(/letting someone in offline and sharing while LangQuest is open come with it/);
-    expect(answerText('revoke', 'nearby', 'revoked')).toMatch(/joining offline and sharing while LangQuest is open stop too/);
+    expect(answerText('grant', 'nearby', 'granted')).toMatch(/Letting someone in offline stays off until you grant nearby_join too/);
+    expect(answerText('grant', 'nearby_join', 'granted')).toMatch(/only while nearby is on/);
+    expect(answerText('revoke', 'nearby', 'revoked')).toMatch(/nearby_join goes with it/);
+    expect(answerText('revoke', 'nearby_join', 'revoked')).toMatch(/nearby sharing itself stays on/);
     expect(() => answerText('grant', 'nearby', 'no_org')).toThrow('No organization has that id.');
-    expect(() => answerText('grant', 'nearby_open', 'one_feature')).toThrow(/one feature now: nearby/);
-    expect(() => answerText('revoke', 'nearby_join', 'one_feature')).toThrow(/one feature now: nearby/);
+    expect(() => answerText('grant', 'nearby_open', 'one_feature')).toThrow(/part of nearby now/);
     expect(() => answerText('revoke', 'nearby', 'not_granted')).toThrow(/does not have that feature on/);
     expect(() => answerText('grant', 'nearby', 'say_who')).toThrow(/git config user.name/);
     expect(() => answerText('grant', 'nearby', undefined)).toThrow('No answer.');
   });
 
-  it('lists live and revoked grants with who did each, the old features among them', () => {
+  it('lists live and revoked grants with who did each, the old feature among them', () => {
     expect(listText([])).toBe('No organization has a feature on.');
     const text = listText([
       { org_id: 'o1', org_name: 'Test Org', feature: 'nearby', granted_at: '2026-11-07', granted_by: 'Carl Sauder', revoked_at: null, revoked_by: null },
