@@ -351,6 +351,22 @@ describe('how fresh a language is when it is read', () => {
     expect(recordsAsked.length).toBeGreaterThanOrEqual(2);
     expect(recordsAsked.every((a) => a.fresh)).toBe(true);
   });
+
+  it('answers a poll of the change feed with nothing new without opening the language', async () => {
+    // Why (LAN-297): a partner polls the change feed of each language every ten minutes. Each poll opened the
+    // language's records only to check the token, so the object read every language back from its storage each
+    // time, and after a new reducer downloaded each one whole: 6 to 17 s a poll, and once over the CPU limit.
+    const { call, token, recordsAsked } = setup();
+    const t = await token('rev', { scopes: ['read'] });
+    const start = await call('GET', '/api/v1/languages/din/changes', t);
+    recordsAsked.length = 0;
+    const poll = await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}`, t);
+    expect(poll.status).toBe(200);
+    expect(poll.body.changes).toEqual([]);
+    expect(recordsAsked).toEqual([]);
+    // The check still refuses a language the organization does not list.
+    expect((await call('GET', '/api/v1/languages/nowhere/changes', t)).body.code).toBe('no_language');
+  });
 });
 
 describe('reading', () => {

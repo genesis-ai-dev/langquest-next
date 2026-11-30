@@ -168,12 +168,17 @@ export class AgentOrg {
 
   async read(grant: Grant, q: AgentQuery): Promise<Answer<LanguageView[] | LanguageView['can'] | { passages: PassageListItem[]; nextAfter: string | null } | PassageDetail | ExternalValueOut | ReturnType<typeof externalValuesFor>>> {
     if (q.op === 'languages') return yes(languagesFor(grant, await this.folder.orgOnly()));
+    if (q.op === 'can') {
+      // What a token may do lives in the organization stream alone. Opening the language for it made each poll of the
+      // change feed read the language back from the object's storage, and download it whole after a new reducer (LAN-297).
+      const can = languageAccess(grant, await this.folder.orgOnly(), q.languageId);
+      return can ? yes(can) : no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
+    }
     const began = this.now();
     const held = await this.language(q.languageId);
     const caughtUp = this.now();
     const can = held ? languageAccess(grant, held.org, q.languageId) : null;
     if (!held || !can) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
-    if (q.op === 'can') return yes(can);
     if (q.op === 'externalValues' || q.op === 'externalValue') {
       if (!can.externalValues.read) return no({ status: 403, code: 'scope', error: 'Reading external values needs the read or external_values scope.' });
       if (q.op === 'externalValues') return yes(externalValuesFor(held.records.shared, q.filter));
