@@ -28,6 +28,7 @@ import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
 import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
+import { SESSION_LOGIC } from './pageSession';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
@@ -357,7 +358,12 @@ async function auth(grant, body) {
     method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify(body)
   });
   const s = await res.json().catch(() => ({}));
-  if (!res.ok || !s.access_token) throw new Error(s.error_description || s.msg || 'Sign-in failed (' + res.status + ')');
+  if (!res.ok || !s.access_token) {
+    const err = new Error(s.error_description || s.msg || 'Sign-in failed (' + res.status + ')');
+    // A renewal reads it: only Supabase Auth's own refusal ends the sign-in (pageSession.ts).
+    err.status = res.status;
+    throw err;
+  }
   keep(s);
   return s;
 }
@@ -371,14 +377,13 @@ function borrowed() {
   } catch { return null; }
 }
 
-/** A live access token: this tab's own, renewed with its refresh token when it is about to run out, else the app's while it lasts. */
-async function token() {
-  const s = session();
-  if (!s) return borrowed();
-  if ((s.expires_at || 0) * 1000 > Date.now() + 60000) return s.access_token;
-  try { return (await auth('refresh_token', { refresh_token: s.refresh_token })).access_token; }
-  catch { sessionStorage.removeItem(KEY); return null; }
-}
+${SESSION_LOGIC}
+/** A live access token, with one renewal for all the reads a load starts at once (pageSession.ts). */
+const token = tokenSource({
+  session, borrowed, now: () => Date.now(),
+  renew: (refresh) => auth('refresh_token', { refresh_token: refresh }),
+  forget: () => sessionStorage.removeItem(KEY)
+});
 
 async function api(path) {
   const t = await token();
