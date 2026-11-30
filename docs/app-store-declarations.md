@@ -108,11 +108,11 @@ developer can make.
 Share nearby appears only for an organization LangQuest staff have turned
 nearby sync on for, so "LangQuest Sample" must have it on before a build
 with it goes to review (`npm run org-feature -- grant <its organization id>
-nearby --hosted`). The notes add: "Share nearby (Sync → Share nearby) passes
+nearby --hosted`). The notes add: "Share nearby passes
 the team's work between phones with no internet, iPhone to iPhone or iPhone
 to Android. Sign in as the test account on two phones and open the same
 language on both. Turn the internet off on both (airplane mode, then
-Bluetooth and Wi-Fi back on), open Share nearby on both and turn it on: it
+Bluetooth and Wi-Fi back on), tap the Share nearby button at the top of the screen on both and turn it on: it
 shares only while a phone has no internet. On an iPhone, iOS asks for
 Bluetooth first, and for the local network when the phones first connect
 over Wi-Fi; between two iPhones, tap 'A teammate may be nearby' once." A
