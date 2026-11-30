@@ -35,3 +35,9 @@ two it is kept on the phone (`nearbyOpenOrgs:<profile>`), because the mode it
 turns on runs only offline, where the flag is not heard; a turn-off reaches a
 phone the next time it is online and stops only that mode, never Share
 nearby.
+
+Amended (2026-11-29, Carl Sauder): one feature. `nearby` alone turns
+nearby sync on or off, joining offline and the Share nearby switch among
+it; `nearby_join` and `nearby_open` are refused by name, and the server
+keeps `nearby_join` live beside `nearby` only for builds that still read it
+(docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).

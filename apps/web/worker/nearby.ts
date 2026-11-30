@@ -15,9 +15,10 @@ import { hexBytes, type NearbySigner } from './nearbyKeys';
  * `POST /api/nearby/certificate`, bearer token, `{ publicKey, deviceId, languages, proof }`:
  * one `worker@1` link per organization that has nearby on, the discovery keys
  * of the languages named that this person may read, each organization's
- * signed revocation list, and, where `nearby_join` is on too, a join pass for
- * each language named where they hold Invite (14.1, Carl's answers 8, 11, 17,
- * 18), signed with core's `joinPassBody` and `signJoinPass` over the roles
+ * signed revocation list, and a join pass for each language named where they
+ * hold Invite, since joining offline follows `nearby` alone (14.1, Carl's
+ * answers 8, 17, 18; docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md),
+ * signed with core's `joinPassBody` and `signJoinPass` over the roles
  * core's `passRoles` keeps, the same functions phones use, and nothing written;
  * in a window's last 30 days the next window's pass as well (`passWindowTimes`).
  * `{ revoked: true }` for a revoked key.

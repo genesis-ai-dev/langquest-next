@@ -66,13 +66,16 @@ organization that LangQuest staff have turned nearby sync on for, so
 (`npm run org-feature -- grant <its organization id> nearby --hosted`), and
 the instructions add: "Share nearby (Sync → Share nearby) passes the team's
 work between two Android phones with no internet. Sign in as the test
-account on two Android 10 or later phones, open the same language on both,
-and open Share nearby on both; Android asks for Nearby devices (or, on
-Android 10 to 12, location) first." Without the flag the reviewer cannot
+account on two Android 10 or later phones and open the same language on
+both. Turn the internet off on both (airplane mode, then Bluetooth and Wi-Fi
+back on), open Share nearby on both (Sync → Share nearby) and turn it on;
+Android asks for Nearby devices (or, on Android 10 to 12, location) first.
+It shares only while a phone has no internet." Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
-as before; it adds no permission. So does `nearby_open` (sharing while
-LangQuest is open, phase 10), which asks for nothing. If the developer chooses to show it,
+as before; it adds no permission. Since 2026-11-29 it follows `nearby`,
+the one feature, and needs no grant of its own
+(docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). If the developer chooses to show it,
 grant it too
 (`npm run org-feature -- grant <its organization id> nearby_join --hosted`)
 and add: "Let someone in (Share nearby → Let someone in) lets a new person
@@ -131,10 +134,12 @@ web page outside the Android app: a person shares one, and whoever answers
 on it gives a name, a comment and perhaps a voice note, which reach the app
 as reviews (name, messages, voice recordings: types already declared).
 Share nearby (Android, from phase 3) sends events, recordings, names in
-signed certificates, and install keys straight from one member's phone to
-another's in the same organization, encrypted between the two phones, when
-both people have opened Share nearby, and from phase 10, where staff turned
-`nearby_open` on, while LangQuest is open, in front and offline on both
+signed certificates, install keys and, since 2026-11-30, which passages a
+phone holds whole (so the Map can offer to save them from it) straight from
+one member's phone to another's in the same organization, encrypted between the two phones, when
+both people have opened Share nearby, and from phase 10, while LangQuest is open, in front and
+offline on both with the Share nearby switch on (since 2026-11-29 that switch is the one way to
+share, off until the person turns it on, and every sharing runs only offline)
 (`docs/nearby-sync-plan.md` 15.6). Each recipient is a member who could
 already read that work from our server, so it is the same data reaching the
 same people another way: a transfer the users start and expect, not a third
@@ -372,10 +377,11 @@ team's unsent work between the two phones, with no internet.
   `FOREGROUND_SERVICE`, `ACCESS_LOCAL_NETWORK` or `REQUEST_INSTALL_PACKAGES`. Nothing is
   asked until someone opens Share nearby, and the screen says why before Android's prompt,
   because on Android 10 to 12L the prompt names location although none is read or kept.
-  From phase 10 the radios may also run while LangQuest is open and in front, offline, where
-  the organization has `nearby_open` and the person has not turned it off; that asks for
-  nothing, runs only once these were granted on Share nearby, and stops when the screen goes
-  off, so it needs no `FOREGROUND_SERVICE` either.
+  From phase 10 the radios may also run while LangQuest is open and in front, offline; since
+  2026-11-29 that is what the Share nearby switch turns on (off until the person turns it on),
+  and the switch's row on Work and Sync says why before Allow brings Android's prompt. The
+  quiet room itself asks for nothing, runs only once these were granted, and stops when the
+  screen goes off, so it needs no `FOREGROUND_SERVICE` either.
   None of these needs a Play Console declaration form (only background location does), but
   they show in the release's permission list.
 - **What stays on the phone.** Teammates' events and recordings, until the server confirms
@@ -505,7 +511,9 @@ member taps once after both compare two pictures.
 Nearby sync, phase 10: sharing while LangQuest is open (`docs/nearby-sync-plan.md` 15.6 to
 15.13). Where staff turned `nearby_open` on for an organization (`npm run org-feature`), a
 phone with no internet shares with teammates nearby while LangQuest is open and in front,
-unless the person turned "Share while LangQuest is open" off on Share nearby. It uses only the
+unless the person turned "Share while LangQuest is open" off on Share nearby. Since 2026-11-29
+(docs/nearby-sync-plan.md 15.15) the one feature `nearby` covers it, and it runs where the person
+turned the Share nearby switch on (off until then, except on a phone let in offline). It uses only the
 permissions Share nearby was already granted and never asks, keeps no screen awake, runs no
 service and shows no notification, stops when the screen goes off, never hosts or joins a
 hotspot, and never runs on a phone that wears a disguise or behind the app lock; it shares only

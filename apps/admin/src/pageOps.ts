@@ -76,7 +76,7 @@ export const OPS_SECTIONS = [
   { id: 'userissues', title: 'User issues', src: 'ops.user_issues: what the watch filed in Linear, closed there, or found already fixed, with the pull request (decisions.md 202)' },
   { id: 'userreports', title: 'User reports', src: 'diag.feedback with ops.user_issues: each report a person sent, what the watch decided and its Linear issue (docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md)' },
   { id: 'research', title: 'Research', src: 'ops.research_reports and ops.research_items: the research team\'s report of each day and what it found (docs/research-team.md)' },
-  { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby, joining offline or sharing while open on (decision 235)' },
+  { id: 'nearby', title: 'Nearby sync', src: 'diag.ops_nearby: the phones\' nearby records of the last 7 days, and the organizations with nearby on, which covers joining offline and sharing while open (decision 235)' },
   { id: 'nightly', title: 'Nightly tests', src: 'GitHub: the line each nightly suite leaves on its latest scheduled run on main (decisions.md 209)' },
   { id: 'claudeplan', title: 'Frontier Claude plan this week', src: 'GitHub: the reading claude-plan.yml leaves on its latest run, every hour, with the agent team\'s token' },
   { id: 'roadmap', title: 'Roadmap', src: 'diag.ops_roadmap: ops.roadmap_items and ops.roadmap_notes, what people sent from the public roadmap (docs/roadmap.md)' }
@@ -263,7 +263,8 @@ Object.assign(RENDER, {
       stat(num(o.runs), 'times it ran while open', '', 'synced with a teammate in ' + share(t.openSynced)) +
       stat(num(t.finished), 'sessions finished', t.notFinished ? 'warn' : '', num(t.notFinished) + ' did not') +
       stat(num(c.taken), 'carried events the server took', c.refused ? 'warn' : '', num(c.refused) + ' refused') + '</div>';
-    const on = (r) => [r.nearby ? 'nearby' : '', r.join ? 'joining' : '', r.open ? 'while open' : ''].filter(Boolean).join(', ') || 'off';
+    // One feature: nearby covers joining offline and sharing while open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), so the view's old join and open flags are not shown.
+    const on = (r) => (r.nearby ? 'yes' : 'no');
     h += '<h3>Organizations with nearby sync</h3>' + table([
       { h: 'Organization', v: (r) => orgLink(r.orgId, r.name) }, { h: 'Turned on', v: (r) => esc(on(r)) },
       { h: 'Phones', n: true, v: (r) => num(r.installs) }, { h: 'Share nearby ran', n: true, v: (r) => num(r.rooms) }, { h: 'Ran while open', n: true, v: (r) => num(r.runs) },

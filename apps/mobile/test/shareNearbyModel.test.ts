@@ -5,8 +5,8 @@ import { nearbyViewOf, NEARBY_RUN_START, type NearbyRunState, type NearbyView } 
 import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, FOLD_WORDS, linesShown, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, teammatesShown, TEAMMATE_WORDS,
-  WHY_NOT_WORDS, type WhileOpenFacts
+  connectHelp, endedWords, FOLD_WORDS, linesShown, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  switchLineOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -20,7 +20,7 @@ const has = (tree: Tree, key: string) => typeof key.split('.').reduce<Tree | str
 
 const view = (over: Partial<Omit<Parameters<typeof nearbyViewOf>[0], 'run'>> = {}, run: Partial<NearbyRunState> = {}): NearbyView => nearbyViewOf({
   offered: true, iphone: false, tapCoversAll: false, whyNot: null, radiosOff: [], permissions: { state: 'granted', step: { t: 'ready' } }, worn: false, holding: 0, hold: true,
-  carry: NOTHING_TO_CARRY,
+  carry: NOTHING_TO_CARRY, switchOn: true, offline: true,
   ...over, run: { ...NEARBY_RUN_START, ...run }
 });
 
@@ -76,35 +76,59 @@ describe('the Share nearby row on Sync', () => {
     });
   });
 
-  // Where the organization has sharing while LangQuest is open on and the switch is on (15.6), the line says the mode is
-  // on, rather than the row's jobs: a person let in offline saw the plain line and could not tell it was on (Carl, 2026-11-25).
-  const open = (over: Partial<WhileOpenFacts> = {}): WhileOpenFacts => ({ running: false, offline: true, permissions: 'granted', radiosOff: [], ...over });
+  // 2026-11-29: the Share nearby switch stands above the row, which then opens Share nearby for who is nearby and what came across.
+  it('under the switch, says what Share nearby holds, a new person only where it offers Let someone in', () => {
+    expect(nearbyRowWords(null, null, true)).toEqual({ sub: 'nearby.screenRowSubJoin', help: 'nearby.rowHelpJoin' });
+    expect(nearbyRowWords(null, 'no-pass', true)).toEqual({ sub: 'nearby.screenRowSub', help: 'nearby.rowHelp' });
+    expect(nearbyRowWords('no-key', null, true)).toEqual({ sub: 'nearby.why.noKey', help: 'nearby.rowHelp' });
+    for (const k of ['screenRow', 'screenRowSub', 'screenRowSubJoin']) expect(has(en, `nearby.${k}`), k).toBe(true);
+  });
+});
 
-  it('says the mode is on where it is on, online or offline, and that it shares while its room runs', () => {
-    expect(nearbyRowWords(null, null, open())).toEqual({ sub: 'nearby.whileOpenOn', help: 'nearby.rowHelpJoin' });
-    expect(nearbyRowWords(null, 'no-pass', open({ offline: false }))).toEqual({ sub: 'nearby.whileOpenOn', help: 'nearby.rowHelp' });
-    expect(nearbyRowWords(null, null, open({ running: true })).sub).toBe('nearby.whileOpenNow');
-    // An Android that asks nothing runs it as granted, as `openMayRun` does.
-    expect(nearbyRowWords(null, null, open({ permissions: 'none' })).sub).toBe('nearby.whileOpenOn');
+// The Share nearby switch's line on Work and on Sync and offline (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+describe('the Share nearby switch', () => {
+  const facts = (over: Partial<SwitchFacts> = {}, run: Partial<NearbyRunState> = {}): SwitchFacts => ({
+    on: true, offline: true, permissions: 'granted', radiosOff: [], ...over, run: { ...NEARBY_RUN_START, ...run }
+  });
+  const sam = { tag: 's', key: 'k', profileId: 'sam', older: false, state: 'here' as const };
+  const ana = { tag: 'a', key: 'k2', profileId: 'ana', older: false, state: 'done' as const };
+
+  it('off, says how to turn it on, or online that it shares only without internet', () => {
+    expect(switchLineOf(facts({ on: false }))).toEqual({ t: 'off', offline: true });
+    expect(switchLineOf(facts({ on: false, offline: false, permissions: 'needed' }, { running: true }))).toEqual({ t: 'off', offline: false });
   });
 
-  it('sends the person to Share nearby when a permission is missing, and offline when a radio is off', () => {
-    for (const permissions of ['needed', 'approximate', 'blocked'] as const) {
-      expect(nearbyRowWords(null, null, open({ permissions })).sub, permissions).toBe('nearby.whileOpenNeeds');
-      // Allowing is done once, so it is asked for online too, before the person goes where there is no internet.
-      expect(nearbyRowWords(null, null, open({ permissions, offline: false })).sub, permissions).toBe('nearby.whileOpenNeeds');
+  it('asks for a permission online too, before anything else, and for radios only offline', () => {
+    for (const permissions of ['needed', 'approximate'] as const) {
+      expect(switchLineOf(facts({ permissions })), permissions).toEqual({ t: 'permission' });
+      expect(switchLineOf(facts({ permissions, offline: false })), permissions).toEqual({ t: 'permission' });
     }
-    expect(nearbyRowWords(null, null, open({ radiosOff: ['bluetooth'] })).sub).toBe('nearby.whileOpenNeeds');
-    // Radios go on and off all day: online, where the mode never runs, a radio off says nothing.
-    expect(nearbyRowWords(null, null, open({ offline: false, radiosOff: ['wifi'] })).sub).toBe('nearby.whileOpenOn');
+    expect(switchLineOf(facts({ permissions: 'blocked', radiosOff: ['wifi'] }))).toEqual({ t: 'settings' });
+    expect(switchLineOf(facts({ radiosOff: ['bluetooth'] }))).toEqual({ t: 'radios', off: ['bluetooth'] });
+    expect(switchLineOf(facts({ offline: false, radiosOff: ['wifi'] }))).toEqual({ t: 'online' });
+    // An Android that asks nothing, and what is not read yet, count as allowed and on.
+    expect(switchLineOf(facts({ permissions: 'none' }))).toEqual({ t: 'on' });
+    expect(switchLineOf(facts({ permissions: null, radiosOff: null }))).toEqual({ t: 'on' });
   });
 
-  it('counts what it has not read yet as on, and says why the row cannot run before anything of the mode', () => {
-    expect(nearbyRowWords(null, null, open({ permissions: null, radiosOff: null })).sub).toBe('nearby.whileOpenOn');
-    expect(nearbyRowWords('no-key', null, open({ running: true }))).toEqual({ sub: 'nearby.why.noKey', help: 'nearby.rowHelp' });
-    // Not on for this person here (the organization, the switch, a cover): the row's jobs, as before.
-    expect(nearbyRowWords(null, null, null)).toEqual({ sub: 'nearby.rowSubJoin', help: 'nearby.rowHelpJoin' });
-    for (const k of ['whileOpenOn', 'whileOpenNeeds', 'whileOpenNow']) expect(has(en, `nearby.${k}`), k).toBe(true);
+  it('says what the room does: looking, sharing with a teammate by name, up to date with one or with everyone', () => {
+    expect(switchLineOf(facts({}, { running: true }))).toEqual({ t: 'looking' });
+    const current = { tag: 's', role: 'i' as const, eventsIn: 0, eventsOut: 0, filesIn: 2, filesOut: 0, guideFilesIn: 0 };
+    expect(switchLineOf(facts({}, { running: true, current, teammates: [sam] }))).toEqual({ t: 'sharing', with: 'sam' });
+    expect(switchLineOf(facts({}, { running: true, current: { ...current, tag: 'x' }, teammates: [sam] }))).toEqual({ t: 'sharing', with: null });
+    expect(switchLineOf(facts({}, { running: true, level: true, met: true, teammates: [sam] }))).toEqual({ t: 'level', with: 'sam' });
+    expect(switchLineOf(facts({}, { running: true, level: true, met: true, teammates: [sam, ana] }))).toEqual({ t: 'level', with: null });
+    // Level with nobody heard is still looking (5.11).
+    expect(switchLineOf(facts({}, { running: true, level: true }))).toEqual({ t: 'looking' });
+    // A room still running a moment after the phone came online goes on saying what it does.
+    expect(switchLineOf(facts({ offline: false }, { running: true, current, teammates: [sam] }))).toEqual({ t: 'sharing', with: 'sam' });
+  });
+
+  it('has English words for every line and for the switch itself', () => {
+    expect(Object.values(SWITCH_WORDS).filter((k) => !has(en, k))).toEqual([]);
+    for (const k of ['help', 'turnOn', 'offTitle', 'offLine', 'onlineTitle', 'onlineLine']) expect(has(en, `nearby.switch.${k}`), k).toBe(true);
+    // The quiet mode's own switch and lines are gone: there is one switch.
+    for (const k of ['whileOpen', 'whileOpenHelp', 'whileOpenNow', 'whileOpenOn', 'whileOpenNeeds']) expect(has(en, `nearby.${k}`), k).toBe(false);
   });
 });
 
@@ -121,11 +145,17 @@ describe('Share nearby\'s states', () => {
     expect(stageOf(view({ worn: true }, { stopped: 'left' }))).toEqual({ t: 'cover', stopped: 'left' });
   });
 
-  it('asks for radios, then says why before Android asks, then the settings when Android will not ask', () => {
-    expect(stageOf(view({ radiosOff: ['bluetooth', 'location'] }))).toEqual({ t: 'radios', off: ['bluetooth', 'location'] });
+  // 2026-11-29: the switch first; a permission online too, since it is granted once; then the internet; radios only offline.
+  it('says the switch is off, then why before Android asks, the settings when Android will not ask, the internet, then radios', () => {
     const explain = { t: 'explain' as const, reason: 'nearby-devices' as const, permissions: ['BLUETOOTH_SCAN' as const] };
-    expect(stageOf(view({ permissions: { state: 'needed', step: explain } }))).toEqual({ t: 'permission', reason: 'nearby-devices', permissions: ['BLUETOOTH_SCAN'] });
+    expect(stageOf(view({ switchOn: false, radiosOff: ['wifi'], permissions: { state: 'needed', step: explain } }))).toEqual({ t: 'off' });
+    expect(stageOf(view({ switchOn: null }))).toEqual({ t: 'unavailable', why: 'loading' });
+    expect(stageOf(view({ offline: false, radiosOff: ['wifi'], permissions: { state: 'needed', step: explain } }))).toEqual({ t: 'permission', reason: 'nearby-devices', permissions: ['BLUETOOTH_SCAN'] });
     expect(stageOf(view({ permissions: { state: 'blocked', step: { t: 'settings' } } }))).toEqual({ t: 'settings' });
+    expect(stageOf(view({ offline: false, radiosOff: ['wifi'] }, { running: true }))).toEqual({ t: 'online' });
+    expect(stageOf(view({ radiosOff: ['bluetooth', 'location'] }))).toEqual({ t: 'radios', off: ['bluetooth', 'location'] });
+    // A phone that wears a cover has no switch, and shares only offline too.
+    expect(stageOf(view({ worn: true, offline: false }, { pressed: true }))).toEqual({ t: 'online' });
   });
 
   it('then a stop that latched, then running, level or sharing, then starting', () => {
@@ -147,8 +177,8 @@ describe('Share nearby\'s states', () => {
     expect(keys.filter((k) => !has(en, k))).toEqual([]);
     // Sync and offline's Teammates fold and Me's reminder (docs/nearby-sync-plan.md 15.4, 15.5).
     expect([...Object.values(FOLD_WORDS), ...['teamTitle', 'teamHelp', 'onlyHere', 'onlyHereHelp'].map((k) => `nearby.carry.${k}`)].filter((k) => !has(en, k))).toEqual([]);
-    // Sharing while LangQuest is open: its switch on Share nearby, and the line on Sync and offline (15.6).
-    expect(['whileOpen', 'whileOpenHelp', 'whileOpenNow'].filter((k) => !has(en, `nearby.${k}`))).toEqual([]);
+    // The Share nearby switch's stages (2026-11-29).
+    expect(['switch.offTitle', 'switch.offLine', 'switch.onlineTitle', 'switch.onlineLine', 'switch.turnOn'].filter((k) => !has(en, `nearby.${k}`))).toEqual([]);
     expect([STOP_WORDS.run, STOP_WORDS.level, STOP_WORDS.left]).toEqual([null, null, null]);
     for (const k of ['start', 'startLine', 'warning', 'warned', 'left', 'run', 'level']) expect(has(disguiseEn, `disguise.nearby.${k}`), k).toBe(true);
     expect(endedWords('done')).toBeNull();

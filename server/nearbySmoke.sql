@@ -1,5 +1,6 @@
 -- Nearby sync's identity and flag (docs/nearby-sync-plan.md 5.4, 5.5, 5.10,
--- 5.12, phase 2): features off by default and staff-only to grant; install
+-- 5.12, phase 2): features off by default and staff-only to grant, `nearby`
+-- the one granted by name, bringing `nearby_join` for older builds; install
 -- keys per person, with the cap's columns; discovery generations made lazily,
 -- at most one a day; known_events for members only; get_user_state carrying
 -- features; and append_events refusing another author's bound id.
@@ -116,26 +117,36 @@ do $$ begin
   if public.org_feature_revoke('nb-org', 'nearby', 'Staff') <> 'not_granted' then raise exception 'revoking what was never on'; end if;
   begin perform public.org_feature_grant('nb-org', 'radio', 'Staff'); raise exception 'an unknown feature was kept';
   exception when check_violation then null; end;
+  -- One feature (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): nearby covers joining
+  -- offline and sharing while LangQuest is open, so neither is granted or revoked by name.
+  if public.org_feature_grant('nb-off', 'nearby_join', 'Staff') <> 'one_feature' then raise exception 'nearby_join was granted by name'; end if;
+  if public.org_feature_grant('nb-off', 'nearby_open', 'Staff') <> 'one_feature' then raise exception 'nearby_open was granted by name'; end if;
+  if public.org_feature_grant('nb-nowhere', 'nearby_join', 'Staff') <> 'no_org' then raise exception 'no_org comes first'; end if;
+  if public.org_feature_grant('nb-off', 'nearby_open', ' ') <> 'say_who' then raise exception 'say_who comes first'; end if;
   if public.org_feature_grant('nb-org', 'nearby', 'Staff') <> 'granted' then raise exception 'granting nearby'; end if;
-  if public.org_feature_grant('nb-off', 'nearby_join', 'Staff') <> 'granted' then raise exception 'granting nearby_join'; end if;
-  if (select count(*) from public.org_feature_list() where org_id in ('nb-org', 'nb-off') and revoked_at is null) <> 2 then raise exception 'the list'; end if;
-  -- Sharing while LangQuest is open only with nearby on too (docs/nearby-sync-plan.md 15.6, the security review of 2026-11-23).
-  if public.org_feature_grant('nb-off', 'nearby_open', 'Staff') <> 'needs_nearby' then raise exception 'nearby_open was granted without nearby'; end if;
-  if public.org_feature_grant('nb-org', 'nearby_open', 'Staff') <> 'granted' then raise exception 'granting nearby_open'; end if;
-  if public.org_feature_revoke('nb-org', 'nearby_open', 'Staff') <> 'revoked' then raise exception 'revoking nearby_open'; end if;
+  -- nearby brings nearby_join, by the same person, for builds before one feature.
+  if (select string_agg(feature || ':' || granted_by, ',' order by feature) from public.org_feature_list()
+      where org_id in ('nb-org', 'nb-off') and revoked_at is null) is distinct from 'nearby:Staff,nearby_join:Staff' then
+    raise exception 'the list: %', (select jsonb_agg(l) from public.org_feature_list() l where l.org_id in ('nb-org', 'nb-off'));
+  end if;
+  if public.org_feature_grant('nb-org', 'nearby_open', 'Staff') <> 'one_feature' then raise exception 'nearby_open was granted with nearby on'; end if;
+  if public.org_feature_revoke('nb-org', 'nearby_open', 'Staff') <> 'one_feature' then raise exception 'nearby_open was revoked by name'; end if;
+  if public.org_feature_revoke('nb-org', 'nearby_join', 'Staff') <> 'one_feature' then raise exception 'nearby_join was revoked by name'; end if;
+  if public.org_feature_revoke('nb-org', 'nearby_join', ' ') <> 'say_who' then raise exception 'say_who comes first on a revoke'; end if;
+  if not public._org_feature_on('nb-org', 'nearby_join') or public._org_feature_on('nb-org', 'nearby_open') then raise exception 'a refusal changed a row'; end if;
 end $$;
 
 -- 3. get_user_state names each of the caller's organizations' features, and no one else's.
 set local role authenticated;
 select pg_temp.as_caller('4c000000-0000-0000-0000-00000000000a');
 do $$ begin
-  if public.get_user_state()->'orgFeatures' <> '{"nb-org": ["nearby"], "nb-off": ["nearby_join"]}'::jsonb then
+  if public.get_user_state()->'orgFeatures' <> '{"nb-org": ["nearby", "nearby_join"]}'::jsonb then
     raise exception 'the admin''s features: %', public.get_user_state()->'orgFeatures';
   end if;
 end $$;
 select pg_temp.as_caller('4c000000-0000-0000-0000-00000000000b');
 do $$ begin
-  if public.get_user_state()->'orgFeatures' <> '{"nb-org": ["nearby"]}'::jsonb then raise exception 'the translator''s features: %', public.get_user_state(); end if;
+  if public.get_user_state()->'orgFeatures' <> '{"nb-org": ["nearby", "nearby_join"]}'::jsonb then raise exception 'the translator''s features: %', public.get_user_state(); end if;
 end $$;
 select pg_temp.as_caller('4c000000-0000-0000-0000-00000000000c');
 do $$ begin
@@ -152,7 +163,7 @@ do $$ declare v jsonb; o jsonb; begin
   if jsonb_array_length(v->'orgs') <> 1 or v#>>'{orgs,0,orgId}' <> 'nb-org' then raise exception 'the admin''s organizations: %', v; end if;
   o := v->'orgs'->0;
   if (o->>'orgSeq')::bigint <> (select next_seq - 1 from public.stream_cursors where org_id = 'nb-org' and stream_id = '_org') then raise exception 'orgSeq: %', o; end if;
-  if o->'features' <> '["nearby"]' or o->'discoveryKeys' <> '[]' or (o->>'revokedSeq')::int <> 0 or o->'revocations' <> '[]' then raise exception 'the organization: %', o; end if;
+  if o->'features' <> '["nearby", "nearby_join"]' or o->'discoveryKeys' <> '[]' or (o->>'revokedSeq')::int <> 0 or o->'revocations' <> '[]' then raise exception 'the organization: %', o; end if;
   if o->'scopes' <> '[{"level": "org", "roleId": "admin", "privileges": ["invite_members", "manage_roles", "manage_structure", "translate"]}]'::jsonb then
     raise exception 'resolved privileges: %', o->'scopes';
   end if;
@@ -353,6 +364,9 @@ end $$;
 do $$ declare v jsonb; begin
   if public.org_feature_revoke('nb-org', 'nearby', 'Staff') <> 'revoked' then raise exception 'revoking nearby'; end if;
   if not exists (select 1 from public.org_feature_list() where org_id = 'nb-org' and feature = 'nearby' and revoked_by = 'Staff') then raise exception 'the history went'; end if;
+  -- nearby_join goes with it, so joining stops on builds before one feature too.
+  if not exists (select 1 from public.org_feature_list() where org_id = 'nb-org' and feature = 'nearby_join' and revoked_by = 'Staff') then raise exception 'nearby_join outlived nearby'; end if;
+  if public.org_feature_revoke('nb-org', 'nearby', 'Staff') <> 'not_granted' then raise exception 'revoking nearby twice'; end if;
   v := public.nearby_certificate_facts('4c000000-0000-0000-0000-00000000000b', 'dev-1', pg_temp.k(1), array['nb-org/L1']);
   if v->'orgs' <> '[]' then raise exception 'facts with nearby revoked: %', v; end if;
 end $$;

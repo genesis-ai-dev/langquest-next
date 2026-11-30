@@ -360,7 +360,7 @@ Needs attention on the page.
 - **Nearby sync** (built 2026-11-24, `diag.ops_nearby`, a part of Work
   safety): the phones' nearby records of the last 7 days across every
   organization, read live since they are few. Each organization with nearby,
-  joining offline or sharing while open on, and what its phones did (a
+  joining offline and sharing while open, one feature since 2026-11-29, on, and what its phones did (a
   square each on the Overview: a revoked phone near it, synced with
   teammates, used but synced with none, not used); how many times Share
   nearby ran and how many times it ran while LangQuest was open, each from
