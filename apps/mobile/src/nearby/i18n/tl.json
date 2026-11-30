@@ -304,7 +304,12 @@
       "readyShort": "Handa na ang install file",
       "done": "Handa na. Puwede mo na itong dalhin kahit walang internet.",
       "newer": "May mas bagong install file na. I-download ito habang may internet ka, saka piliin ito.",
-      "newerShort": "Install file para sa bagong tao: may mas bago na"
+      "newerShort": "Install file para sa bagong tao: may mas bago na",
+      "newerTitle": "May mas bagong install file na",
+      "newerNow": "I-download ito habang may internet ka, saka piliin ito. Maaaring may mahahalagang pag-aayos ito para sa bagong tao.",
+      "newerLater": "I-download ito sa susunod na may internet ka. Maaaring may mahahalagang pag-aayos ito para sa bagong tao.",
+      "stillWorks": "Gumagana pa rin ang file na mayroon ka kung hindi mo makuha ang mas bago.",
+      "stillWorksBuilt": "Gumagana pa rin ang file na mayroon ka, na ginawa noong {{date}}, kung hindi mo makuha ang mas bago."
     },
     "join": {
       "intro": "Sumali sa pangkat mo mula sa telepono ng isang kasamahan, nang walang internet. Gagawin ang account mo sa unang beses na makakonekta sa internet ang telepono mo.",

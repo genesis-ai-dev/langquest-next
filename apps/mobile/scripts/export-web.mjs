@@ -363,7 +363,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines in the nearby chunk (1,436 bytes), which the web never opens, and the Map's plain stubs on the web
 // (map/NearbySave.tsx: no offer over a book, and a chapter's own download button), which load with the book. A first
 // visit does not grow. 286 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 211 * 1024;
+// Raised by 1 KB with an older install file shown amber beside a newer one (Carl, 2026-11-30), 152 bytes past it: its
+// five English lines in the nearby chunk, which the web never opens (Download the install file is Android's alone). A
+// first visit does not grow. 872 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 212 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
