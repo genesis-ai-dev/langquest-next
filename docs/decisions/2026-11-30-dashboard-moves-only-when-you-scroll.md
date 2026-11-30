@@ -36,3 +36,6 @@ changes" button. The person would read old states, and Caleb asked that the
 page change in place but not move.
 
 After the change, in the same five cases, the card read moved 0 px.
+
+Reverse if: an anchor pulls the page back from a scroll the person made, or a
+list must show a new order at once (then show a mark that the order changed).
