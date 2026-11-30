@@ -13,7 +13,6 @@
 // others. Nothing here gates the work; every passage is still reachable from
 // the Map. Getting started is gone: help mode (the ? in the header) explains
 // each part for field workers, and the Get ready card leads coordinators.
-import { NearbyWorkCard } from '../shell/NearbyWorkCard';
 import { OrgLine } from '../verified/VerifiedSeal';
 import {
   checkPeople, highlightsOf, languageName, libraryItemView, membershipsOf, recommendedFor, unitPlace, unitTitle, upNextOf, waitingOf,
@@ -46,7 +45,6 @@ import { DownloadButton } from '../sync/offline';
 import { useReadySummary, type ReadySummary } from '../admin/useReadySummary';
 import { switchedFrom } from '../work/switchedFrom';
 import { divideSub, elsewhereCounts, nextSub, readinessFrom, THEN_CAP, undecided, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat, type Readiness } from '../work/homeModel';
-import { SyncIndicator } from '../sync/SyncIndicator';
 import { C, space, TINT } from '../ui/theme';
 import { useOrgInChrome } from '../ui/useLayout';
 
@@ -125,12 +123,6 @@ function useElsewhere(ctx: Ctx): { rows: { languageId: string; count: number; id
   return { rows, markSeen };
 }
 
-/** The sync state as one icon beside the bell, always: live or not, and what is still moving. */
-function SyncChip(ctx: Ctx) {
-  if (!canGo(ctx, 'sync_status')) return null;
-  return <SyncIndicator language={ctx.language} org={ctx.org} onPress={() => ctx.go('sync_status')} />;
-}
-
 interface WorkItem {
   id: string;
   icon: IconName;
@@ -198,7 +190,8 @@ export function MyWork(ctx: Ctx) {
   const header = (
     <Header title={t('work.title')} sub={[language, orgName].filter(Boolean).join(' · ') || undefined}
       {...(orgName ? { subNode: <OrgLine text={[language, orgName].filter(Boolean).join(' · ')} orgName={orgName} orgId={ctx.language.orgId} style={txt.xs} /> } : {})}
-      action={<View style={styles.headerActions}><SyncChip {...ctx} />{bell}</View>} />
+      // The bell; the sync status and the Share nearby button are in every header (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+      {...(bell ? { action: bell } : {})} />
   );
   // Not on this phone and no connection: say so, as the Map does, not "loading" for ever or "nothing waiting" (UI audit, finding 79).
   const notHere = <EmptyState icon="cloud" title={t('map.home.needsConnection', { language })} sub={t('map.home.needsConnectionSub')} />;
@@ -352,8 +345,6 @@ export function MyWork(ctx: Ctx) {
   return (
     <Screen header={header}>
       {lead}
-      {/* Offline, the Share nearby switch, under the one decision Work leads with (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). */}
-      <NearbyWorkCard ctx={ctx} />
       {empty === 'notHere' ? notHere : null}
       {/* Not set up yet: nothing to record is not the same as done (finding 79). */}
       {empty === 'noPassages' ? <EmptyState icon="book" title={t('map.home.noPassages')} sub={t('work.notReady', { language })} /> : null}
@@ -429,7 +420,6 @@ export function MyWork(ctx: Ctx) {
 }
 
 const styles = StyleSheet.create({
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   caughtUp: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 76, paddingVertical: space.md },
   tile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   quietLinks: { gap: space.sm, paddingTop: space.xs }

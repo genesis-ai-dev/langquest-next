@@ -37,7 +37,6 @@ export interface IdentityInput {
 }
 
 const askKey = (profileId: string) => `nearbyCertAsked:${profileId}`;
-const HOLD_KEY = 'nearbyHold';
 const openOrgsKey = (profileId: string) => `nearbyOpenOrgs:${profileId}`;
 const OPEN_KEY = 'nearbyOpen';
 
@@ -82,15 +81,9 @@ export function refreshNearbyIdentity(input: IdentityInput): Promise<void> {
   return turn;
 }
 
-/** "Hold teammates' recordings", as pressed or by default, where `openLanguage` reads it (5.6). */
+/** Whether this phone holds teammates' recordings, by its cover alone (`holdChoiceOf`), where `openLanguage` reads it (5.6). Async as it was. */
 export async function refreshHoldChoice(worn: boolean): Promise<void> {
-  keepHoldChoice(holdChoiceOf(await (await getStore()).meta(HOLD_KEY), worn));
-}
-
-/** The row pressed: written as pressed, so it stays whatever the disguise does later, then kept where `openLanguage` reads it. */
-export async function pressHoldChoice(hold: boolean, worn: boolean): Promise<void> {
-  await (await getStore()).setMeta(HOLD_KEY, hold ? 'true' : 'false');
-  await refreshHoldChoice(worn);
+  keepHoldChoice(holdChoiceOf(worn));
 }
 
 /**

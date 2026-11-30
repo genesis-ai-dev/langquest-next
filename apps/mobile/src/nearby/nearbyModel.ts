@@ -474,15 +474,20 @@ export type HoldChoice = { hold: true } | { hold: false; reviewWindow: number };
 /** Open-for-review passages a phone with the row off takes, as a starting guess (5.6). */
 export const REVIEW_WINDOW = 5;
 
-/** With nothing pressed, a phone holds teammates' recordings, unless it wears a disguise (Carl's answer 14). */
-export function holdByDefault(worn: boolean): boolean {
+/**
+ * Whether this phone holds teammates' recordings: always, unless it wears a cover
+ * (docs/decisions/2026-11-30-share-nearby-in-every-header.md). There is no row to turn it off: the Share nearby switch
+ * is that choice, since a phone that shares holds its teammates' work. A phone with a cover still shares after a press
+ * (decision 231) and holds what it needs, as decision 227 chose by default for it. A `nearbyHold` pressed before is no
+ * longer read (decision 227, superseded in part).
+ */
+export function holdsTeammates(worn: boolean): boolean {
   return !worn;
 }
 
-/** `nearbyHold` as pressed, or the default: a pressed choice stays, whatever the disguise does later. */
-export function holdChoiceOf(pressed: string | null | undefined, worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
-  const hold = pressed === 'true' ? true : pressed === 'false' ? false : holdByDefault(worn);
-  return hold ? { hold: true } : { hold: false, reviewWindow };
+/** What a language's nearby files hold by (`holdsTeammates`): under a cover, its needed files and a few passages open for review, no backups. */
+export function holdChoiceOf(worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
+  return holdsTeammates(worn) ? { hold: true } : { hold: false, reviewWindow };
 }
 
 // ---- whether the radios may run (docs/nearby-sync-plan.md 5.8) ----------------------------

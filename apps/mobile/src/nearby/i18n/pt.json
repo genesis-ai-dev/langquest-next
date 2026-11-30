@@ -14,7 +14,9 @@
     "rowHelpJoin": "Abre Compartilhar por perto, onde celulares próximos compartilham o trabalho sem internet, e onde você dá o app a uma pessoa nova e a deixa entrar na equipe.",
     "screenRow": "Abrir Compartilhar por perto",
     "screenRowSub": "Quem está por perto e o que foi compartilhado",
-    "screenRowSubJoin": "Quem está por perto, o que foi compartilhado e uma pessoa nova",
+    "giveRow": "Dar o LangQuest a uma pessoa nova",
+    "giveRowSub": "Coloque o LangQuest no celular dela e depois deixe-a entrar, sem internet",
+    "giveRowHelp": "Abre Dar o app, que envia o LangQuest para o celular de uma pessoa nova pelo próprio Wi-Fi deste celular e depois a deixa entrar na sua equipe.",
     "why": {
       "loading": "Verificando este celular…",
       "notInBuild": "Esta versão do app não consegue compartilhar por perto. Atualize pela loja.",
@@ -23,6 +25,7 @@
       "noWifiDirect": "Este celular não tem Wi-Fi Direct, e o Compartilhar por perto precisa dele.",
       "noKey": "Este celular ainda não está pronto para compartilhar. Conecte-se à internet uma vez e depois volte.",
       "noCertificate": "Para compartilhar por perto, este celular precisa se conectar à internet uma vez enquanto a sua organização estiver com o Compartilhar por perto ligado.",
+      "notHereYet": "Este celular vai poder compartilhar este idioma por perto depois de se conectar à internet com o idioma aberto.",
       "limited": "Esta conta configurou celulares novos demais hoje. O Compartilhar por perto vai funcionar neste celular a partir de amanhã.",
       "readOnly": "Contas que só visualizam organizações não compartilham por perto."
     },
@@ -102,14 +105,12 @@
     "tooOld": "Este app é antigo demais para compartilhar. Atualize pela loja.",
     "farAhead": "O celular de {{name}} está com uma data muito no futuro. O trabalho dessa pessoa espera até chegar ao servidor.",
     "olderFromServer": "O trabalho mais antigo virá do servidor.",
-    "hold": "Guardar gravações dos colegas",
-    "holdHelp": "Ligado: este celular guarda as gravações dos colegas até o servidor recebê-las. Desligado: guarda só as de que você precisa.",
     "switch": {
       "help": "Ligue para compartilhar o trabalho com os celulares dos colegas por perto enquanto este celular está sem internet. Ele compartilha enquanto o LangQuest está aberto e para quando a tela se apaga. Com internet, ele não faz nada. Nos primeiros minutos, ele procura colegas com frequência, depois menos, para poupar a bateria. Algumas gravações podem esperar até vocês abrirem o Compartilhar por perto juntos. Sem internet por mais de duas semanas, abram o Compartilhar por perto juntos pelo menos a cada duas semanas para continuar.",
       "off": "Desligado. Ligue para compartilhar o trabalho com os celulares dos colegas por perto.",
       "offOnline": "Desligado. Ele só compartilha enquanto este celular está sem internet.",
-      "permission": "Ligado, mas este celular precisa permitir primeiro.",
-      "settings": "Ligado, mas este celular está bloqueando. Permita nas configurações do celular.",
+      "permission": "Ligado, mas ainda não consegue compartilhar. Dê permissão agora.",
+      "settings": "Ligado, mas ainda não consegue compartilhar. Permita nas configurações do celular agora.",
       "online": "Ligado. Ele só compartilha enquanto este celular está sem internet.",
       "radios": "Ligado, mas é preciso ligar algo.",
       "looking": "Ligado. Procurando colegas por perto.",
@@ -120,6 +121,24 @@
       "offLine": "Ligue para compartilhar o trabalho com os celulares dos colegas por perto enquanto este celular está sem internet.",
       "onlineTitle": "Este celular tem internet",
       "onlineLine": "Agora seu trabalho vai pela internet. O Compartilhar por perto começa quando este celular ficar sem internet."
+    },
+    "button": {
+      "off": "Compartilhar por perto: desligado",
+      "cannot": "Compartilhar por perto: não consegue compartilhar aqui agora",
+      "on": "Compartilhar por perto: ligado",
+      "sharing": "Compartilhar por perto: compartilhando com um colega",
+      "waiting": "Compartilhar por perto: ligado, esperando até ficar sem internet",
+      "resting": "Compartilhar por perto: ligado, procurando com menos frequência para poupar a bateria",
+      "attention": "Compartilhar por perto: ligado, precisa da sua atenção",
+      "help": "Mostra se o Compartilhar por perto está ligado. Toque para ligar ou desligar, ou para abrir o Compartilhar por perto.",
+      "openHelp": "Abre Compartilhar por perto: quem está por perto, o que foi compartilhado e Conectar."
+    },
+    "switchNeed": {
+      "location": "O Android chama de \"localização\" encontrar celulares próximos. O LangQuest não registra onde você está. Ele usa isso só para encontrar os celulares dos colegas enquanto o LangQuest está aberto.",
+      "nearbyDevices": "O Android vai pedir para deixar o LangQuest encontrar dispositivos por perto e se conectar a eles. Ele usa isso só enquanto o LangQuest está aberto.",
+      "bluetooth": "O iPhone vai pedir para deixar o LangQuest usar o Bluetooth para encontrar os celulares dos colegas. Ele usa isso só enquanto o LangQuest está aberto. Quando os celulares se conectarem, ele também pode pedir para encontrar dispositivos na sua rede local e para entrar no Wi-Fi de um colega. Permita isso também, para que as gravações possam passar.",
+      "allow": "Dar permissão",
+      "joined": "{{line}} {{why}}"
     },
     "save": {
       "teammate": "um colega",
