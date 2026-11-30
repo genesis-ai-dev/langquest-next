@@ -1,5 +1,5 @@
 // SETUP: reference material and the guide editor (docs/ui-test-suite/09-language-setup.md,
-// SETUP-049 to SETUP-057). The local library has FIA's study guides and
+// SETUP-049 to SETUP-057, and SETUP-081 for key word fields). The local library has FIA's study guides and
 // LangQuest's question sets, but no Bible (no source@1 is seeded), so the
 // Bible rows are checked as far as an empty list goes.
 import type { Page } from '@playwright/test';
@@ -7,7 +7,7 @@ import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, languagePage, orgHome, orgRefused, referenceLibrary, setup } from './setup-helpers';
+import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
 
 const world = useWorld();
 
@@ -206,4 +206,42 @@ test('SETUP-057 Edit a guide; a draft is kept', async ({ page }) => {
   await expect(field(page, 'Title')).toHaveValue('Draft kept');
   await expect(byId(page, 'saved-mark')).toHaveAttribute('aria-label', 'Saved');
   void syncNow;
+});
+
+test('SETUP-081 Key word fields: hide one in a language, add one, set it on a word', async ({ page }) => {
+  const w = world();
+  const name = `Part of speech ${w.run.slice(-4)}`;
+  await openAs(page, w, 'ADMIN');
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  await text(page, 'Key word fields').click();
+  await expectOnScreen(page, 'Recording', 'Definition', 'Proper noun', 'Status', 'Other forms', 'Notes on this word', 'History');
+  // Hidden in Alpha only, it differs from the organization; on again, Alpha follows the organization.
+  await byId(page, 'kwf-status').click();
+  await expectToast(page, 'Status is hidden.');
+  await expectOnScreen(page, 'Not as the organization');
+  await byId(page, 'kwf-status').click();
+  await expectToast(page, 'Status is shown.');
+  await expect(text(page, 'Not as the organization')).toBeHidden();
+  // A field of Alpha's own, with two choices.
+  await button(page, 'Add a field').click();
+  await field(page, 'Name').fill(name);
+  await byId(page, 'kwf-kind-choice').click();
+  await byId(page, 'kwf-choice-0').fill('Noun');
+  await button(page, 'Add a choice').click();
+  await byId(page, 'kwf-choice-1').fill('Verb');
+  await button(page, 'Save').click();
+  await expectToast(page, `${name} is added.`);
+  await expectOnScreen(page, 'One choice · Added for this language');
+  // Set on a word: its page has a row for the field.
+  await back(page).click();
+  await text(page, 'Key Words').click();
+  await text(page, 'heaven').click();
+  await expectOnScreen(page, name, 'Not set');
+  await text(page, name).click();
+  await text(page, 'Noun').click();
+  await expectToast(page, `${name} is saved.`);
+  await expectOnScreen(page, 'Noun');
+  await expectSent(page, w);
+  await expectNothingRefused(page, w);
 });
