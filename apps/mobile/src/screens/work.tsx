@@ -13,6 +13,7 @@
 // others. Nothing here gates the work; every passage is still reachable from
 // the Map. Getting started is gone: help mode (the ? in the header) explains
 // each part for field workers, and the Get ready card leads coordinators.
+import { NearbyWorkCard } from '../shell/NearbyWorkCard';
 import { OrgLine } from '../verified/VerifiedSeal';
 import {
   checkPeople, highlightsOf, languageName, libraryItemView, membershipsOf, recommendedFor, unitPlace, unitTitle, upNextOf, waitingOf,
@@ -351,6 +352,8 @@ export function MyWork(ctx: Ctx) {
   return (
     <Screen header={header}>
       {lead}
+      {/* Offline, the Share nearby switch, under the one decision Work leads with (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). */}
+      <NearbyWorkCard ctx={ctx} />
       {empty === 'notHere' ? notHere : null}
       {/* Not set up yet: nothing to record is not the same as done (finding 79). */}
       {empty === 'noPassages' ? <EmptyState icon="book" title={t('map.home.noPassages')} sub={t('work.notReady', { language })} /> : null}

@@ -226,13 +226,22 @@ export function safetyAlerts(s: Safety): Alert[] {
  * Counts and codes, organizations by name, never a language, a person or who met whom (decision
  * 235, as amended 2026-11-24).
  */
+/**
+ * What rooms cost the battery (2026-11-30, docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the percent
+ * used and the seconds run by rooms on battery at both ends, and how many rooms were on battery or on power at either.
+ * Absent from a database before the migration that sums them.
+ */
+export interface NearbyBattery {
+  batteryUsed: number; batterySec: number; onBattery: number; plugged: number;
+}
+
 export interface Nearby {
   installs: number;
-  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number };
+  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number } & Partial<NearbyBattery>;
   open: {
     runs: number; installs: number; met: number; sessions: number; done: number; openMin: number; pauseMin: number; scanMin: number; syncMin: number;
     events: number; files: number; viaDirect: number;
-  };
+  } & Partial<NearbyBattery>;
   /** Sessions that did not finish, by `end` or `end:bye`. */
   unfinished: Record<string, number>;
   /** Why this phone turned a phone away: window, revoked, org, expired, pass-expired, other. */
@@ -334,7 +343,7 @@ export interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 export const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'ops', 'automation', 'other'] as const;
+export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'ops', 'other'] as const;
 
 export interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -354,11 +363,10 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * `agent_list`, a page of a language's passages: a partner paging through every language of its
  * organization makes the organization's Durable Object open each language from its own storage,
  * 2 to 19 s a page in the nightly bulk read of 2026-11-17 (making it faster: LAN-292).
- * `automation`, the doors only this repository's GitHub workflows get through: the watch for user
- * issues and questions from the ops dashboard wait on the dashboard's whole answer, as `ops` does,
- * and no person waits on them (LAN-328).
+ * `jobs`, the doors only the team's GitHub workflows use: the watch's read waits for this dashboard's whole
+ * answer, as `ops` does, 7 to 20 s since 2026-11-17 (LAN-328). Its time shows as the `user_issue_watch` job run.
  */
-export const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'automation']);
+export const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];

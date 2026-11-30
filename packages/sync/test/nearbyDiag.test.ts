@@ -1,5 +1,5 @@
 import { Diagnostics, MemoryDiagStore, sanitizeDiag } from '../src/diagnostics';
-import { addSynced, emptySyncedTally, nearbyCodeOf, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, type NearbyDiagInput } from '../src/nearbyDiag';
+import { addSynced, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
 import type { NearbySessionReport } from '../src/nearbySession';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
@@ -67,6 +67,26 @@ describe('nearby diagnostics: the fields', () => {
     expect(d.t).toEqual({ event: 'room', stop: 'idle', code: 'PIPE_TIMEOUT', adv: 'no', direct: 'yes', hotspot: 'yes' });
     expect(d.n).toEqual({ ms: 60_000, levelMs: 9_000, heard: 2, echoed: 1, alone: 2, maybe: 1, taps: 0, maxUnmatched: 3, pipeFails: 1, strangers: 4, busy: 0, noAnswer: 0, sessions: 1, done: 1, greets: 0 });
     expect(clean(d)).toMatchObject(d);
+  });
+
+  // docs/decisions/2026-11-30-share-nearby-records-the-battery.md: what a run cost, summed over many runs to percent an hour.
+  it('a room says the battery at its start and end, and on battery at both the percent it used and the seconds it ran', () => {
+    const d: NearbyDiagInput = { t: { event: 'room', stop: 'asked', mode: 'open' }, n: { ms: 600_000, openMin: 10 } };
+    const onBattery = withBatteryOf(d, { level: 0.814, plugged: false }, { level: 0.79, plugged: false }, 600_000);
+    expect(onBattery).toEqual({ t: { event: 'room', stop: 'asked', mode: 'open', plugged: 'no' }, n: { ms: 600_000, openMin: 10, batteryStart: 81, batteryEnd: 79, batteryUsed: 2, batterySec: 600 } });
+    expect(clean(onBattery)).toMatchObject(onBattery);
+    // On power at either end: the levels and `plugged`, and nothing that would read as cost.
+    const charging = withBatteryOf(d, { level: 0.5, plugged: false }, { level: 0.6, plugged: true }, 600_000);
+    expect(charging).toEqual({ t: { ...d.t, plugged: 'yes' }, n: { ...d.n, batteryStart: 50, batteryEnd: 60 } });
+    // A level that rose on battery (a reading's rounding) uses none; a day is the most it says it ran.
+    expect(withBatteryOf(d, { level: 0.5, plugged: false }, { level: 0.51, plugged: false }, 2 * 86_400_000).n).toMatchObject({ batteryUsed: 0, batterySec: NEARBY_BATTERY_SEC_CAP });
+  });
+
+  it('a room whose battery cannot be read at either end says nothing of it', () => {
+    const d: NearbyDiagInput = { t: { event: 'room', stop: 'asked' }, n: { ms: 1 } };
+    expect(withBatteryOf(d, null, { level: 0.5, plugged: false }, 1)).toBe(d);
+    expect(withBatteryOf(d, { level: -1, plugged: false }, { level: 0.5, plugged: false }, 1)).toBe(d);
+    expect(withBatteryOf(d, { level: 0.5, plugged: false }, { level: Number.NaN, plugged: false }, 1)).toBe(d);
   });
 
   it('a room stopped by the run limit or at "Up to date" reads as one stopped by asking, and no record runs past ten minutes', () => {
@@ -309,6 +329,34 @@ describe('nearby diagnostics: what a room records', () => {
     const text = JSON.stringify([a!.diag, b!.diag]);
     for (const who of people) for (const secret of [who.profileId, who.deviceId, who.key]) expect(text).not.toContain(secret);
     for (const r of [a!, b!]) expect(text).not.toContain(r.radio.salt!);
+  });
+
+  it('a room that can read the battery reads it as it starts and as it stops, and its record says what the run used', async () => {
+    const level = { now: 0.9 };
+    const read = vi.fn(async () => ({ level: level.now, plugged: false }));
+    const [a] = await rooms(1, [{ room: { battery: read } }]);
+    expect(read).toHaveBeenCalledTimes(1);
+    level.now = 0.87;
+    for (let i = 0; i < 5; i++) await turn(air, time, [a!]);
+    await a!.room.stop();
+    await time.runFor(0);
+    expect(read).toHaveBeenCalledTimes(2);
+    const record = roomRecord(a!.diag)!;
+    expect(record).toMatchObject({ t: { event: 'room', plugged: 'no' }, n: { batteryStart: 90, batteryEnd: 87, batteryUsed: 3 } });
+    // The seconds the room ran, to its last tick, as its `ms` says.
+    expect(record.n!.batterySec).toBe(Math.round(record.n!.ms! / 1000));
+    expect(record.n!.batterySec).toBeGreaterThan(0);
+  });
+
+  it('a battery that cannot be read, or a read that fails, leaves the room\'s record as it was', async () => {
+    const [a, b] = await rooms(2, [{ room: { battery: async () => null } }, { room: { battery: async () => { throw new Error('no module'); } } }]);
+    await a!.room.stop();
+    await b!.room.stop();
+    await time.runFor(0);
+    for (const r of [a!, b!]) {
+      expect(roomRecord(r.diag)?.t.plugged).toBeUndefined();
+      expect(roomRecord(r.diag)?.n?.batteryStart).toBeUndefined();
+    }
   });
 
   // 2026-11-24 (decision 235 as amended): a phone offline for weeks with the quiet mode writes one record a run,

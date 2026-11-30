@@ -71,6 +71,24 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [same])).toBeNull();
   });
 
+  // 2026-11-30: the person asked on the Map to save passages from this teammate's phone, which counts the pair finished.
+  it('a teammate the person asked to save from goes first, whatever the two finished with or how recently, and this phone connects at once', () => {
+    const same = peer('000000000001', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary }, recent: true });
+    expect(choosePartner(me, [same])).toBeNull();
+    // The higher tag would wait for the lower to connect; asked, it connects itself, ahead of a teammate with news.
+    expect(choosePartner(me, [peer('000000000002'), { ...same, asked: true }])).toEqual({ partner: '000000000001', connect: true });
+    // Never to a phone that has not echoed, nor to one on the revocation list.
+    expect(choosePartner(me, [{ ...same, asked: true, echoed: false }])).toEqual({ partner: '000000000001', connect: false });
+    expect(choosePartner(me, [{ ...same, asked: true, listed: true }])).toBeNull();
+  });
+
+  it('a teammate whose passages held whole were never said here is worth a session, but not a moment after the last', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [{ ...same, unitsUnknown: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, unitsUnknown: true, recent: true }])).toBeNull();
+    expect(choosePartner(me, [{ ...same, unitsUnknown: true, listed: true }])).toBeNull();
+  });
+
   it('a fingerprint of the files a phone holds is the same in any order, and changes with any file gained or lost', () => {
     const hex = fc.stringMatching(/^[0-9a-f]{64}$/);
     fc.assert(fc.property(fc.uniqueArray(hex, { maxLength: 40 }), hex, (hashes, other) => {

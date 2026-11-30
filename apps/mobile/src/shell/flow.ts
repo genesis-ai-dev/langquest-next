@@ -455,6 +455,9 @@ export const EDGES: Edge[] = [
   // App only: Share nearby, from Sync where this phone may share (docs/nearby-sync-plan.md 5.8, experimental)
   e('sync_status', 'share_nearby'),
   e('share_nearby', 'sync_status', 'back'),
+  // App only: the Share nearby switch on My Work while offline, and Share nearby under it (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md)
+  e('my_work', 'share_nearby'),
+  e('share_nearby', 'my_work', 'back'),
   // App only: joining without internet (docs/nearby-sync-plan.md 14.1, experimental)
   e('share_nearby', 'let_someone_in'), // tap Let someone in
   e('let_someone_in', 'share_nearby', 'back'),

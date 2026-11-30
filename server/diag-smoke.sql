@@ -393,8 +393,10 @@ begin
       -- finished sessions, a refusal with its reason, and a delivery to the server.
       jsonb_build_object('id', 'dgn8', 'kind', 'nearby', 'at', v_now - 2500, 'orgId', 'dg_org', 'streamId', 'dg_lang',
         'n', jsonb_build_object('openMin', 40, 'scanMin', 3, 'pauseMin', 9, 'syncMin', 1, 'heard', 1, 'sessions', 2, 'done', 2, 'events', 5, 'viaDirect', 1, 'maxMeetMs', 45000,
-          'docsKept', 1, 'docsCapped', 1, 'libGot', 2, 'libServed', 4),
-        't', jsonb_build_object('event', 'room', 'mode', 'open', 'stop', 'rest')),
+          'docsKept', 1, 'docsCapped', 1, 'libGot', 2, 'libServed', 4,
+          -- What the run cost the battery (20261130120000_diag_nearby_battery.sql).
+          'batteryStart', 81, 'batteryEnd', 79, 'batteryUsed', 2, 'batterySec', 2400),
+        't', jsonb_build_object('event', 'room', 'mode', 'open', 'stop', 'rest', 'plugged', 'no')),
       jsonb_build_object('id', 'dgn9', 'kind', 'nearby', 'at', v_now - 2000, 'orgId', 'dg_org', 'streamId', 'dg_lang',
         'n', jsonb_build_object('ms', 900),
         't', jsonb_build_object('event', 'session', 'mode', 'open', 'role', 'r', 'end', 'said', 'bye', 'identity', 'refusal', 'window')),
@@ -411,6 +413,11 @@ begin
   if (select t->>'code' from diag.records where id = 'dgn4') <> 'LINK_DROPPED' then raise exception 'a listed code was dropped'; end if;
   if (select t->>'refusal' from diag.records where id = 'dgn9') is distinct from 'window' or (select n->>'pauseMin' from diag.records where id = 'dgn8') is distinct from '9' then
     raise exception 'the quiet mode''s fields were dropped: %', (select jsonb_agg(to_jsonb(r)) from diag.records r where id in ('dgn8', 'dgn9'));
+  end if;
+  -- The battery at a run's start and end, what it used and for how long, and whether it was on power (2026-11-30): kept.
+  if (select n->>'batteryUsed' from diag.records where id = 'dgn8') is distinct from '2' or (select n->>'batterySec' from diag.records where id = 'dgn8') is distinct from '2400'
+     or (select t->>'plugged' from diag.records where id = 'dgn8') is distinct from 'no' then
+    raise exception 'the battery fields were dropped: %', (select to_jsonb(r) from diag.records r where id = 'dgn8');
   end if;
   -- Library documents and files between teammates (20261124213000_diag_nearby_library.sql): counts, kept.
   if (select n from diag.records where id = 'dgn3') <> '{"ms": 40000, "files": 4, "events": 30, "fallbacks": 2, "fileFails": 1, "docsKept": 2, "docsRefused": 1, "docsMissing": 0, "docsCapped": 0, "libHeld": 5, "libTheirs": 3, "libGot": 3, "libServed": 1}'::jsonb
@@ -430,7 +437,8 @@ begin
     raise exception 'nearby room totals: %', v->'roomTotals';
   end if;
   -- Rooms on Share nearby and while open are totalled apart.
-  if (v->'openTotals'->>'count')::int <> 1 or (v->'openTotals'->>'met')::int <> 1 or (v->'openTotals'->>'pauseMin')::int <> 9 or (v->'openTotals'->>'events')::int <> 5 then
+  if (v->'openTotals'->>'count')::int <> 1 or (v->'openTotals'->>'met')::int <> 1 or (v->'openTotals'->>'pauseMin')::int <> 9 or (v->'openTotals'->>'events')::int <> 5
+     or (v->'openTotals'->>'batteryUsed')::int <> 2 or (v->'openTotals'->>'batterySec')::int <> 2400 then
     raise exception 'nearby open totals: %', v->'openTotals';
   end if;
   if (v->'sessionTotals'->>'count')::int <> 3 or (v->'sessionTotals'->>'events')::int <> 30 then raise exception 'nearby session totals: %', v->'sessionTotals'; end if;
@@ -456,7 +464,9 @@ begin
   -- The ops dashboard's Nearby sync part (20261124110000_ops_nearby.sql): every organization together, this one's row by name.
   v := diag.ops_nearby();
   if (select count(*) from jsonb_array_elements(v->'orgs') o where o->>'orgId' = 'dg_org' and (o->>'runs')::int = 1 and (o->>'rooms')::int = 2 and (o->>'met')::int = 2 and (o->>'installs')::int = 1) <> 1
-     or (v->'refusals'->>'window')::int < 1 or (v->'deliver'->>'refused')::int < 1 or (v->'open'->>'pauseMin')::int < 9 then
+     or (v->'refusals'->>'window')::int < 1 or (v->'deliver'->>'refused')::int < 1 or (v->'open'->>'pauseMin')::int < 9
+     -- What runs on battery used of it, summed (20261130120000_diag_nearby_battery.sql).
+     or (v->'open'->>'batteryUsed')::int < 2 or (v->'open'->>'batterySec')::int < 2400 or (v->'open'->>'onBattery')::int < 1 or v->'screen' ? 'batteryUsed' is not true then
     raise exception 'ops_nearby: %', v;
   end if;
   if v::text ~ '(dg_dN|dg_t1)' then raise exception 'ops_nearby named an install or a person: %', v; end if;

@@ -66,23 +66,23 @@ describe('the Worker request tally', () => {
     expect(routeClass('POST', '/api/nearby/certificate')).toBe('nearby');
     expect(routeClass('HEAD', '/api/tutorials/es/record-a-passage/x.mp4')).toBe('tutorials');
     expect(routeClass('PUT', '/api/tutorials/es/record-a-passage/x.mp4')).toBe('tutorials');
+    // The team's own workflows' doors wait for the ops dashboard's whole answer: apart from people's requests (LAN-328).
+    expect(routeClass('GET', '/api/user-issues')).toBe('jobs');
+    expect(routeClass('POST', '/api/user-issues')).toBe('jobs');
+    expect(routeClass('GET', '/api/card-questions')).toBe('jobs');
+    expect(routeClass('GET', '/api/tutorial-review')).toBe('jobs');
+    expect(routeClass('GET', '/api/tutorial-review/fixes')).toBe('jobs');
+    expect(routeClass('PUT', '/api/tutorial-review/pictures/a.png')).toBe('jobs');
+    expect(routeClass('POST', '/api/tutorial-filmed')).toBe('jobs');
+    // Anyone reads a review's pictures, and a path that only begins like a door is not one.
+    expect(routeClass('GET', '/api/tutorial-pictures/a.png')).toBe('other');
+    expect(routeClass('GET', '/api/user-issues-x')).toBe('other');
     expect(routeClass('GET', '/r/abc')).toBe('other');
     expect(routeClass('GET', '/v/es/record-a-passage')).toBe('other');
     expect(routeClass('GET', '/ops-dashboard')).toBe('ops');
     expect(routeClass('GET', '/ops-dashboard/x')).toBe('ops');
     expect(routeClass('GET', '/ops/api/runs')).toBe('ops');
     expect(routeClass('GET', '/api/bible/x')).toBe('other');
-    // The GitHub workflows' doors wait on the whole ops dashboard; they count apart from people's pages (LAN-328).
-    expect(routeClass('GET', '/api/user-issues')).toBe('automation');
-    expect(routeClass('POST', '/api/user-issues')).toBe('automation');
-    expect(routeClass('GET', '/api/card-questions')).toBe('automation');
-    expect(routeClass('POST', '/api/tutorial-filmed')).toBe('automation');
-    expect(routeClass('GET', '/api/tutorial-review')).toBe('automation');
-    expect(routeClass('GET', '/api/tutorial-review/fixes')).toBe('automation');
-    expect(routeClass('PUT', '/api/tutorial-review/pictures/a.jpg')).toBe('automation');
-    // Anyone reads a tutorial picture, and a path that only begins like a door is not one.
-    expect(routeClass('GET', '/api/tutorial-pictures/a.jpg')).toBe('other');
-    expect(routeClass('GET', '/api/user-issues-x')).toBe('other');
     expect(routeClass('GET', '/index.html')).toBeNull();
   });
 
