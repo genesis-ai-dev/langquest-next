@@ -118,10 +118,12 @@ export function FeedbackHost(props: { ctx: Ctx; screen: string; signedIn: boolea
           </View>
         ) : null}
         {showing && videos.length > 0 ? (
-          // help-ignore: help mode's own button, like the ?: it opens the screen's video rather than explaining
+          // help-ignore: help mode's own button, like the ?: it opens the screen's video rather than explaining, and it
+          // stays lit, as Send feedback does, so the dimming does not hide it
           <Pressable testID="help-video" accessibilityRole="button" accessibilityLabel={t('tutorial.open')} onPress={() => setVideoOpen(true)}
             style={[styles.videoBtn, { bottom: Math.max(0, (HELP_FOOT_ROOM - 48) / 2) }]}>
             <Ico name="play" size={22} color={C.white} />
+            <HelpLit />
           </Pressable>
         ) : null}
       </View>
