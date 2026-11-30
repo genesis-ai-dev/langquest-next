@@ -61,28 +61,30 @@ export function MaterialPicker(props: {
         const query = long ? queries[g.kind] ?? '' : '';
         const rows = query.trim() ? findRows(g.rows, query) : g.rows;
         return (
-          <Disclosure key={g.kind} testID={`material-${g.kind}`} icon={KIND_ICON[g.kind]} title={kindName(g.kind)} summary={groupSummary(g)}
-            open={open.has(g.kind)} onToggle={() => toggle(g.kind)}>
-            <View style={{ gap: space.sm }}>
-              {long ? (
-                <SearchField value={query} onChangeText={(v) => setQueries((cur) => ({ ...cur, [g.kind]: v }))} placeholder={t('org.newLanguage.material.find')} />
-              ) : null}
-              {rows.length ? (
-                <Group>
-                  {rows.map((x, i) => (
-                    <HelpRow key={x.key} of={`newLanguage.material.${g.kind}`}>
-                      <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)}
-                        last={i === rows.length - 1} highlight={query}
-                        detail={props.on(x.key) ? t('org.newLanguage.material.onHelp', { language: props.team }) : t('org.newLanguage.material.offHelp', { language: props.team })}
-                        onToggle={() => props.onToggle(x.key)} />
-                    </HelpRow>
-                  ))}
-                </Group>
-              ) : (
-                <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{t('common.nothingMatches', { query: query.trim() })}</Text>
-              )}
-            </View>
-          </Disclosure>
+          <HelpRow key={g.kind} of="newLanguage.material.kinds">
+            <Disclosure testID={`material-${g.kind}`} icon={KIND_ICON[g.kind]} title={kindName(g.kind)} summary={groupSummary(g)}
+              open={open.has(g.kind)} onToggle={() => toggle(g.kind)}>
+              <View style={{ gap: space.sm }}>
+                {long ? (
+                  <SearchField value={query} onChangeText={(v) => setQueries((cur) => ({ ...cur, [g.kind]: v }))} placeholder={t('org.newLanguage.material.find')} />
+                ) : null}
+                {rows.length ? (
+                  <Group>
+                    {rows.map((x, i) => (
+                      <HelpRow key={x.key} of={`newLanguage.material.${g.kind}`}>
+                        <CheckRow label={x.label} sub={x.sub} subOrg={x.shared ? { name: x.shared.org_name, id: x.shared.org_id } : null} checked={props.on(x.key)}
+                          last={i === rows.length - 1} highlight={query}
+                          detail={props.on(x.key) ? t('org.newLanguage.material.onHelp', { language: props.team }) : t('org.newLanguage.material.offHelp', { language: props.team })}
+                          onToggle={() => props.onToggle(x.key)} />
+                      </HelpRow>
+                    ))}
+                  </Group>
+                ) : (
+                  <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{t('common.nothingMatches', { query: query.trim() })}</Text>
+                )}
+              </View>
+            </Disclosure>
+          </HelpRow>
         );
       })}
       {props.items.length === 0 ? (

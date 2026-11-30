@@ -388,8 +388,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // and switches the reference screens add in the config chunk; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES,
 // below, says what). 1,249 bytes are left.
 // Raised by 2 KB with New language's Reference material as one row per kind (Caleb Koster, 2026-11-30, decision 146
-// amended 2026-11-30), 1,071 bytes past it: the rows that open to their lists, what each closed row says is
-// ticked, and the search inside a long list. 977 bytes are left.
+// amended 2026-11-30), 1,135 bytes past it: the rows that open to their lists, what each closed row says is
+// ticked, and the search inside a long list. 913 bytes are left.
 const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 254 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
