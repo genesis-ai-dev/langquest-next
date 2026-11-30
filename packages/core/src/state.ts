@@ -2,6 +2,7 @@ import { emptyReferenceState, type ReferenceState } from './references';
 import type { Card } from './events';
 import type { Hlc } from './hlc';
 import { emptyRecordState, type RecordState } from './record';
+import type { KeyTermFieldChange, LanguageKeyTermFields } from './keyTermFields';
 
 /**
  * Projected state of one language's stream. Plain JSON so it can be
@@ -112,6 +113,8 @@ interface KeyTerm {
   /** Absent in a state saved before decision 207. */
   audioRenderings?: Record<string, { blobHash: string; durationMs: number; actorId: string; wayId: string; duringTakeId?: string; hlc: Hlc }>;
   adjustments: Record<string, { note: string; blobHash?: string; duringTakeId?: string; actorId: string; hlc: Hlc }>;
+  /** eventId -> one change to a field's value (keyTermFields.ts); absent until the first. */
+  fieldChanges?: Record<string, KeyTermFieldChange>;
 }
 
 /** The template a language uses (v1.TemplateSelected). */
@@ -195,6 +198,8 @@ export interface LanguageState extends RecordState, ReferenceState {
   responses: Record<string, { respondsToTakeId: string; note?: string; blobHash?: string; actorId: string; hlc: Hlc }>;
   materials: Record<string, Material>;
   keyTerms: Record<string, KeyTerm>;
+  /** The language's own key-word fields and its say on which show (keyTermFields.ts); absent until one is set. */
+  keyTermFields?: LanguageKeyTermFields;
   /** takeId -> termId -> link */
   keyTermLinks: Record<string, Record<string, { note?: string; adjustmentId?: string; actorId: string; hlc: Hlc }>>;
 }
