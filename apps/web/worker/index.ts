@@ -573,6 +573,14 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
           const ended = await serviceClient(env).rpc('ops_line_resolves_seen', { p_lines: seen.lines, p_parts: seen.parts });
           if (ended.error) console.error(`ops_line_resolves_seen: ${ended.error.code ?? 'unknown'}`);
         }).catch((e: unknown) => console.error(`ops lines present: ${e instanceof Error ? e.name : 'unknown'}`));
+        // Each dashboard page's count of lines now, kept as the day's value for the menu's small lines
+        // (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md). A failure here never stops the watch.
+        await Promise.resolve().then(async () => {
+          const counts = await env.OPS_LINES?.counts?.();
+          if (!counts) return;
+          const kept = await serviceClient(env).rpc('ops_nav_counts_seen', { p: counts });
+          if (kept.error) console.error(`ops_nav_counts_seen: ${kept.error.code ?? 'unknown'}`);
+        }).catch((e: unknown) => console.error(`ops nav counts: ${e instanceof Error ? e.name : 'unknown'}`));
         // The issues an admin left an instruction on. Before its migration is there, the watch goes on without them.
         const notes = await serviceClient(env).rpc('ops_user_issue_notes_waiting');
         if (notes.error) console.error(`ops_user_issue_notes_waiting: ${notes.error.code ?? 'unknown'}`);

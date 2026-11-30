@@ -2,7 +2,9 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { lineIssues, watchLines, type WatchLine } from './alertKinds';
 import { keepAlive, type Keep } from './auth';
 import type { Env } from './env';
-import { attention } from './index';
+import { attention, RESOLVES_SQL } from './index';
+import { diagConnection, withDiag } from './db';
+import { navCounts, type OpenResolve } from './navCounts';
 
 /**
  * One answer for the calls of one run of the watch, which asks for the lines and then what is there. Later
@@ -51,6 +53,18 @@ export class OpsLines extends WorkerEntrypoint<Env> {
   async shown(): Promise<{ id: string; level: string; text: string }[]> {
     const a = await answer(this.env, keepOf(this.ctx));
     return a.items.filter((i) => i.key !== 'unreadable').map((i) => ({ id: i.id, level: i.level, text: i.text }));
+  }
+
+  /**
+   * How many lines each page lists now, as the menu counts them (navCounts.ts), for the watch to keep one
+   * value a day (ops_nav_counts_seen). Null when the open resolves cannot be read: a count with resolved lines
+   * in it would not agree with the page.
+   */
+  async counts(): Promise<Record<string, number> | null> {
+    const a = await answer(this.env, keepOf(this.ctx));
+    const resolves = await withDiag(diagConnection(this.env), (query) => query<OpenResolve[] | null>(RESOLVES_SQL)).catch(() => undefined);
+    if (resolves === undefined) return null;
+    return navCounts(a.items, resolves ?? [], a.reportsOpen, Date.now());
   }
 
   /** The Linear issues the lines name themselves now (a nightly test's), for an admin's instruction on one. */
