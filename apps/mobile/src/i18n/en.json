@@ -357,7 +357,8 @@
     "let_someone_in": "Let someone in",
     "join_offline": "Join without internet",
     "get_install_file": "Download the install file",
-    "give_app": "Give the app"
+    "give_app": "Give the app",
+    "key_word_fields": "Key word fields"
   },
   "native": {
     "microphone": "LangQuest records your voice to translate passages.",
@@ -8202,5 +8203,103 @@
     "someHelp": "Choose which languages to export.",
     "languageHelp": "Include or leave out this language.",
     "downloadHelp": "Downloads the finished zip."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Recording",
+      "definition": "Definition",
+      "properNoun": "Proper noun",
+      "status": "Status",
+      "otherForms": "Other forms",
+      "notes": "Notes on this word",
+      "history": "History"
+    },
+    "status": {
+      "preferred": "Preferred",
+      "inUse": "In use",
+      "doNotUse": "Do not use"
+    },
+    "kind": {
+      "text": "Text",
+      "choice": "One choice",
+      "choices": "Several choices",
+      "words": "Linked key words"
+    },
+    "kindSub": {
+      "text": "Words the team types",
+      "choice": "Pick one from a list",
+      "choices": "Pick one or more from a list",
+      "words": "Link to other key words in this language"
+    },
+    "source": {
+      "builtIn": "Built in",
+      "organization": "Added by the organization",
+      "language": "Added for this language"
+    },
+    "notSet": "Not set",
+    "row": {
+      "sub": "{{shown}} of {{all}} shown",
+      "helpOrg": "Opens the fields every language’s key words show. Turn fields on or off, or add a field.",
+      "helpLanguage": "Opens the fields {{language}}’s key words show. Turn fields on or off, or add a field."
+    },
+    "screen": {
+      "subOrg": "Every language",
+      "fields": "Fields",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "notAsOrg": "Not as the organization",
+      "showHelp": "Shows {{name}} on every key word here.",
+      "hideHelp": "Hides {{name}} on every key word here. The values stay.",
+      "editHelp": "Opens {{name}} to change its name or its choices.",
+      "orgNote": "Each language shows these fields. An admin of a language can turn a field off or on for that language only.",
+      "languageNote": "A field the organization added shows in every language. Turn it off here to hide it in this language only."
+    },
+    "add": {
+      "title": "Add a field",
+      "help": "Adds a field that every key word here can hold.",
+      "name": "Name",
+      "namePlaceholder": "For example: Part of speech",
+      "nameHelp": "Type the name the team sees on each key word.",
+      "kind": "Kind of field",
+      "choices": "Choices",
+      "choicePlaceholder": "Choice {{n}}",
+      "choiceHelp": "Type one choice the team can pick.",
+      "addChoice": "Add a choice",
+      "addChoiceHelp": "Adds one more choice to the list.",
+      "removeChoice": "Remove {{choice}}",
+      "removeChoiceHelp": "Removes this choice. Key words that have it keep it in their history.",
+      "saveHelp": "Saves the field. Key words show it at once."
+    },
+    "edit": {
+      "title": "Change {{name}}"
+    },
+    "word": {
+      "title": "Fields",
+      "setHelp": "Opens {{name}} to set it for this key word.",
+      "switchHelp": "Sets {{name}} on or off for this key word.",
+      "saveHelp": "Saves {{name}} for this key word.",
+      "textHelp": "Type {{name}} for this key word.",
+      "choiceHelp": "Picks this choice for this key word. Tap it again to clear it.",
+      "choicesHelp": "Puts this choice on this key word, or takes it off.",
+      "linkHelp": "Links this key word to {{term}}, or takes the link off.",
+      "newForm": "Another form of the word",
+      "newFormHelp": "Type another form of {{term}}, for example a plural.",
+      "addForm": "Add",
+      "addFormHelp": "Adds the form you typed.",
+      "removeForm": "Remove {{form}}",
+      "removeFormHelp": "Removes this form from the key word."
+    },
+    "history": {
+      "title": "Field changes",
+      "cleared": "Cleared",
+      "added": "Added {{item}}",
+      "removed": "Removed {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} is shown.",
+      "hidden": "{{name}} is hidden.",
+      "added": "{{name}} is added.",
+      "saved": "{{name}} is saved."
+    }
   }
 }
