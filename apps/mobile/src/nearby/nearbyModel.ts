@@ -560,6 +560,19 @@ export function openMayRun(g: OpenGate): boolean {
 export const NEARBY_ONLINE_GRACE_MS = 60_000;
 
 /**
+ * Whether the quiet room's radio timing carries on from one run to the next (2026-11-30,
+ * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md as amended): while the switch stays on
+ * and the language offline, a run stopped because LangQuest went to the background, the screen
+ * locked, a screen took the radios or a rest began leaves its timing for the next, so a person who
+ * flips in and out of the app does not scan all the time each time they come back. The switch
+ * turned off, or the language online (by its own reading, not the minute's grace), drops it, so
+ * turning the switch on or losing the internet begins a meetup.
+ */
+export function timingCarriesOn(f: { switchOn: boolean; offline: boolean }): boolean {
+  return f.switchOn && f.offline;
+}
+
+/**
  * Whether the quiet room's gate reads the language as offline (`OpenGate.offline`): while it is,
  * and online only for a room already running, during a session or within
  * `NEARBY_ONLINE_GRACE_MS` of coming online. `onlineForMs` is null while offline.
