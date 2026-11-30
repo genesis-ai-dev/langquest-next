@@ -30,6 +30,24 @@ export function apkOffer(o: { step: ApkStep | null; get: ApkGet; behind: boolean
 }
 
 /**
+ * How Download the install file shows a file in hand (step `done`; Carl, 2026-11-30):
+ * - `ready`, green: nothing newer is known.
+ * - `newer`, amber: a newer file is known (`behind`) and can be downloaded now (`get` ready). The
+ *   file in hand still works, but the newer one may hold fixes the new person needs, so it is the
+ *   one to take: a green "Ready" beside a plain line about it read as nothing to do.
+ * - `newerLater`, amber: the same while it cannot be downloaded now (offline): the next time the
+ *   phone has internet.
+ * Null before a file is in hand.
+ */
+export type ApkHeldLook = 'ready' | 'newer' | 'newerLater' | null;
+
+export function apkHeldLook(o: { step: ApkStep | null; behind: boolean; get: ApkGet }): ApkHeldLook {
+  if (o.step !== 'done') return null;
+  if (!o.behind) return 'ready';
+  return o.get === 'ready' ? 'newer' : 'newerLater';
+}
+
+/**
  * A file handed over or chosen that is not the one this phone needs (another version), or whose
  * copy could not be kept: not this app's own, no room, unreadable, or failed otherwise. A phone
  * that keeps no copy (`needs-android`, `needs-update`) has the file it needs, so that is no failure.
