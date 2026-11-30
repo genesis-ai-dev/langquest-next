@@ -687,7 +687,7 @@ export class NearbyRoom {
     this.showTeammates();
   }
 
-  /** This phone's advert goes out alone (an iPhone): others cannot see its tag, summary or echo. */
+  /** This phone sends no scan response (an iPhone): its response goes out as its name, or not at all on older code. */
   private advertAlone(): boolean {
     return this.caps?.scanResponse === false;
   }
@@ -819,8 +819,7 @@ export class NearbyRoom {
         ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}),
         // Once a run, and never again to a phone the door refused.
         greet: greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
-        // An Android cannot see an iPhone's tag, so the iPhone connects; of two iPhones, the lower salt.
-        ...(this.advertAlone() ? { connectsFirst: h.alone ? (this.salts.current ?? '') < h.seen.salt : true } : {})
+        ...this.connectsFirstTo(h)
       });
     }
     const me = { tag: this.myTag, summary: this.summary };
@@ -840,6 +839,23 @@ export class NearbyRoom {
     if (choice?.partner !== this.chosen) this.echoTurn = 0;
     this.chosen = choice?.partner ?? null;
     return choice;
+  }
+
+  /**
+   * Who opens the link (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md). An iPhone sends its
+   * scan response as its name, so phones know it by tag, summary and echo as they know an Android (`viaName`). An
+   * Android connects to an iPhone it hears so: an iPhone connecting to an Android 16 KB1004S is made to pair, and the
+   * link dies. An iPhone leaves an Android to connect, and connects itself only after `waitToConnectMs` (an Android
+   * that could not read its name). Two iPhones heard by name, and two Androids, go by tag (`choosePartner`). An iPhone
+   * heard by its advert alone, its name not come whole, as before: an Android leaves it to connect, and of two iPhones
+   * the lower salt.
+   */
+  private connectsFirstTo(h: Heard): { connectsFirst?: boolean } {
+    if (this.advertAlone()) {
+      if (h.alone) return { connectsFirst: (this.salts.current ?? '') < h.seen.salt };
+      return h.seen.viaName ? {} : { connectsFirst: false };
+    }
+    return h.seen.viaName ? { connectsFirst: true } : {};
   }
 
   /** Before this session began, someone else in range had something to swap: backups may be cut. */
