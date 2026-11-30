@@ -3233,7 +3233,8 @@
       "sentBody": "If {{email}} has a LangQuest account, a link to choose a new password is on its way.",
       "failed": "Could not send the link. Try again.",
       "noEmailTitle": "This account has no email",
-      "noEmailBody": "Someone on your team can show you a code to sign in."
+      "noEmailBody": "Someone on your team can show you a code to sign in.",
+      "refused": "Email to this address cannot be delivered, so no link was sent. Sending again will not help. Someone on your team can show you a code to sign in."
     },
     "newPassword": {
       "title": "New Password",

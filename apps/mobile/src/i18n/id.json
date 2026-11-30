@@ -3132,7 +3132,8 @@
       "sentBody": "Jika {{email}} punya akun LangQuest, tautan untuk memilih kata sandi baru sedang dikirim.",
       "failed": "Tidak dapat mengirim tautan. Coba lagi.",
       "noEmailTitle": "Akun ini tidak punya email",
-      "noEmailBody": "Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk."
+      "noEmailBody": "Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk.",
+      "refused": "Email tidak dapat dikirim ke alamat ini, jadi tidak ada tautan yang dikirim. Mengirim lagi tidak akan membantu. Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk."
     },
     "newPassword": {
       "title": "Kata Sandi Baru",

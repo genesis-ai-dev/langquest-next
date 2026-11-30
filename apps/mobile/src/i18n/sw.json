@@ -3233,7 +3233,8 @@
       "sentBody": "Ikiwa {{email}} ina akaunti ya LangQuest, kiungo cha kuchagua nenosiri jipya kiko njiani.",
       "failed": "Imeshindwa kutuma kiungo. Jaribu tena.",
       "noEmailTitle": "Akaunti hii haina barua pepe",
-      "noEmailBody": "Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia."
+      "noEmailBody": "Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia.",
+      "refused": "Barua pepe haiwezi kufika kwenye anwani hii, kwa hiyo hakuna kiungo kilichotumwa. Kutuma tena hakutasaidia. Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia."
     },
     "newPassword": {
       "title": "Nenosiri Jipya",

@@ -198,6 +198,8 @@ export function resetErrorText(code: string, fallback: string): string {
   switch (code) {
     case 'offline': return t('common.notConnected');
     case 'expired': return t('entry.newPassword.expired');
+    // The email service refuses the address itself, so sending again cannot work.
+    case 'email_refused': return t('entry.forgot.refused');
     case 'unavailable': return fallback;
     default: return authErrorText({ code }, fallback);
   }

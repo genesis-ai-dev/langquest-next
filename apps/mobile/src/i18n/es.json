@@ -3334,7 +3334,8 @@
       "sentBody": "Si {{email}} tiene una cuenta de LangQuest, va en camino un enlace para elegir una contraseña nueva.",
       "failed": "No se pudo enviar el enlace. Inténtalo de nuevo.",
       "noEmailTitle": "Esta cuenta no tiene correo",
-      "noEmailBody": "Alguien de tu equipo puede mostrarte un código para iniciar sesión."
+      "noEmailBody": "Alguien de tu equipo puede mostrarte un código para iniciar sesión.",
+      "refused": "No se puede entregar correo a esta dirección, así que no se envió ningún enlace. Enviarlo de nuevo no servirá. Alguien de tu equipo puede mostrarte un código para iniciar sesión."
     },
     "newPassword": {
       "title": "Contraseña nueva",

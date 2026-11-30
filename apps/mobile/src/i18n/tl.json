@@ -3233,7 +3233,8 @@
       "sentBody": "Kung may LangQuest account ang {{email}}, papunta na ang link para pumili ng bagong password.",
       "failed": "Hindi maipadala ang link. Subukang muli.",
       "noEmailTitle": "Walang email ang account na ito",
-      "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in."
+      "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in.",
+      "refused": "Hindi maihahatid ang email sa address na ito, kaya walang link na naipadala. Hindi makatutulong ang muling pagpapadala. Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in."
     },
     "newPassword": {
       "title": "Bagong Password",

@@ -3334,7 +3334,8 @@
       "sentBody": "Si {{email}} a un compte LangQuest, un lien pour choisir un nouveau mot de passe est en route.",
       "failed": "Impossible d’envoyer le lien. Réessayez.",
       "noEmailTitle": "Ce compte n’a pas d’e-mail",
-      "noEmailBody": "Quelqu’un de votre équipe peut vous montrer un code pour vous connecter."
+      "noEmailBody": "Quelqu’un de votre équipe peut vous montrer un code pour vous connecter.",
+      "refused": "Les e-mails ne peuvent pas être remis à cette adresse : aucun lien n’a été envoyé. Renvoyer ne servira à rien. Quelqu’un de votre équipe peut vous montrer un code pour vous connecter."
     },
     "newPassword": {
       "title": "Nouveau mot de passe",

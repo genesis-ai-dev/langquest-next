@@ -29,6 +29,8 @@ const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const CODE = /^[0-9a-f]{64}$/i;
 const LOCALE = /^[a-z]{2,3}(-[A-Za-z]{4})?$/;
 const BUSY = { error: 'Unable to do this right now. Please retry.', code: 'unavailable' };
+/** The email service's refusals of the recipient itself (apps/invite-email): the same address is refused again. */
+const REFUSED = new Set(['E_RECIPIENT_SUPPRESSED', 'E_RECIPIENT_NOT_ALLOWED']);
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers });
@@ -94,6 +96,11 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
     // A code nobody was sent never works.
     await service.rpc('password_reset_drop', { p_code_hash: hash });
     record('error', { failed: 1 }, failure);
+    // The email service refuses this address itself (it bounced or complained
+    // before): a retry is refused too, so the app says so instead of "retry".
+    if (REFUSED.has(failure)) {
+      return reply({ error: 'Email to this address cannot be delivered. Retrying will not help.', code: 'email_refused' }, 502);
+    }
     return reply({ error: 'The email could not be sent. Please retry.', code: 'unavailable' }, 502);
   }
   record('ok', { sent: 1 });

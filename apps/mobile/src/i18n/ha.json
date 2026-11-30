@@ -3233,7 +3233,8 @@
       "sentBody": "Idan {{email}} yana da asusun LangQuest, mahaɗi don zaɓar sabuwar kalmar sirri yana kan hanya.",
       "failed": "An kasa aika mahaɗin. Ku sake gwadawa.",
       "noEmailTitle": "Wannan asusu ba shi da imel",
-      "noEmailBody": "Wani a tawagarku zai iya nuna muku lambar shiga."
+      "noEmailBody": "Wani a tawagarku zai iya nuna muku lambar shiga.",
+      "refused": "Ba za a iya isar da imel zuwa wannan adireshin ba, don haka ba a aika mahaɗi ba. Sake aikawa ba zai taimaka ba. Wani a tawagarku zai iya nuna muku lambar shiga."
     },
     "newPassword": {
       "title": "Sabuwar Kalmar Sirri",

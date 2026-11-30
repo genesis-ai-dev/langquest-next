@@ -3,9 +3,23 @@
 import { describe, expect, it } from 'vitest';
 import type { Update } from '@langquest-next/core';
 import {
-  firstName, groupByRead, joinRequestIdOf, ownName, teamLabel, updateText, VISION_STEPS, welcomeRoleFor,
+  firstName, groupByRead, joinRequestIdOf, ownName, resetErrorText, teamLabel, updateText, VISION_STEPS, welcomeRoleFor,
   WELCOME_POINTS, withArticle
 } from '../src/account/accountText';
+import { t } from '../src/i18n';
+
+describe('Forgot password refusals', () => {
+  const fallback = 'Could not send the link. Try again.';
+  it('says retry only when a retry can work', () => {
+    expect(resetErrorText('unavailable', fallback)).toBe(fallback);
+  });
+  it('says the address refuses email, not retry, when the email service refuses it (LAN-353)', () => {
+    const text = resetErrorText('email_refused', fallback);
+    expect(text).toBe(t('entry.forgot.refused'));
+    expect(text).not.toBe(fallback);
+    expect(text).not.toBe('entry.forgot.refused');
+  });
+});
 
 const people: Record<string, string> = { sarah: 'Sarah Kim', ayen: 'Ayen Deng', me: 'You' };
 const words = {
