@@ -2022,6 +2022,35 @@ Expected:
 
 Changed (2026-10-16, decision 134): no toast offers Undo; no lasting way back yet: each copied question is removed on the check's page.
 
+### SETUP-081 Key word fields: hide one in a language, add one, set it on a word
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+What a key word holds besides its words (docs/decisions/2026-11-30-key-word-fields.md).
+
+Preconditions (in addition to the global ones):
+- TRANS adds the key word "heaven {run}" to Alpha.
+- Resets: adds a field to Alpha's key words, and sets it on "heaven {run}".
+
+Steps:
+1. Alpha's Reference material → "Key word fields" (under Key words,
+   below Alpha's own words).
+2. Turn "Status" off, then on again.
+3. "Add a field". Name it "Part of speech {run}". Pick "One choice". Type
+   the choices "Noun" and "Verb". Tap "Save".
+4. Back → Alpha's own words ("… with a Alpha word") → "heaven {run}". Tap
+   "Part of speech {run}". Tap "Noun".
+
+Expected:
+- The list shows Recording, Definition, Proper noun, Status, Other forms,
+  Notes on this word and History, each with a switch.
+- Status off: toast "Status is hidden.", and "Not as the organization" on
+  its row. On again: toast "Status is shown.", and the badge goes (Alpha
+  follows the organization again).
+- Toast "Part of speech {run} is added.", and its row says "One choice ·
+  Added for this language".
+- On "heaven {run}", the field's row says "Not set"; after "Noun", toast "Part of
+  speech {run} is saved." and the row says "Noun". Everything is sent.
+
 ---
 
 ## The guide editor
