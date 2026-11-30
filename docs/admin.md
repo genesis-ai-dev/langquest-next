@@ -160,6 +160,17 @@ opened, typed, ticked, focused or scrolled sideways in it, and the pictures
 already fetched. A chart that cannot be read again keeps the old one. Only the
 first load shows that it loads. `test/refresh.test.ts` holds this.
 
+The page moves only when the person scrolls (`pageHold.ts`). The card or row
+at the person's reading line is the anchor: after any change to the page (a
+new answer, a card that comes, goes or grows, a picture that loads) the page
+scrolls by as much as the anchor moved, before the browser paints. A click or
+a key lets the page move as the person's action makes it for one second. A
+list of cards keeps the order it had on the page: a new card comes first, and
+a card the part sorts again keeps its place, until the person opens another
+page. A card that leaves the open tab while it is on the screen stays, marked
+"Moved to <tab>", until the person chooses a tab. `test/hold.test.ts` holds
+this.
+
 The first load shows the page at once: the menu, the title and each box,
 with a grey shape that shimmers where its answer will go (`skel` in
 `pageLoading.ts`: lines, cards, tiles, a chart), and a turning mark beside
