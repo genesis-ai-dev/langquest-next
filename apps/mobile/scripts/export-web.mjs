@@ -358,7 +358,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and on the web's Share nearby, which only says it is not in this
 // build, the switch's stages and their English lines (the switch's help among them) in place of the quiet mode's
 // five. 204 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 209 * 1024;
+// Raised by 2 KB with saving from a teammate's phone on the Map (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md), 1,762 bytes past it: the save's English
+// lines in the nearby chunk (1,436 bytes), which the web never opens, and the Map's plain stubs on the web
+// (map/NearbySave.tsx: no offer over a book, and a chapter's own download button), which load with the book. A first
+// visit does not grow. 286 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 211 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
