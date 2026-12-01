@@ -1,5 +1,6 @@
-import { Dimensions, Platform } from 'react-native';
+import { AppState, Dimensions, Platform } from 'react-native';
 import { reportError } from '../diagnostics/report';
+import { lockFailureCode } from './orientationModel';
 
 /**
  * Phones stay portrait; tablets turn (decisions.md 55). iOS says so in
@@ -9,7 +10,8 @@ import { reportError } from '../diagnostics/report';
  *
  * The native module is loaded only here, on Android, and inside the try: a
  * binary built without it reports the miss and runs on, rather than failing
- * at startup.
+ * at startup. A refused lock is reported with a code of its own
+ * (orientationModel.ts): the native one is a class name R8 renamed.
  */
 export function lockPhonesToPortrait(): void {
   if (Platform.OS !== 'android') return;
@@ -18,7 +20,7 @@ export function lockPhonesToPortrait(): void {
   try {
     const ScreenOrientation = require('expo-screen-orientation') as typeof import('expo-screen-orientation');
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP)
-      .catch((e: unknown) => { reportError('lock phone to portrait', e); });
+      .catch((e: unknown) => { reportError('lock phone to portrait', e, false, lockFailureCode(e, AppState.currentState)); });
   } catch (e) {
     reportError('lock phone to portrait', e);
   }
