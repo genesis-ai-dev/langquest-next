@@ -1,6 +1,6 @@
 # 256. iPhones share nearby: the advert goes out alone and is known by its salt, two iPhones meet after one tap per opening and over Apple's own direct Wi-Fi, and an iPhone joins an Android's network as a plain client
 
-Date: 2026-11-17 · By: Carl Sauder · Status: accepted
+Date: 2026-11-17 · By: Carl Sauder · Status: partly superseded by 2026-11-30-iphones-send-their-scan-response-as-their-name
 
 Reason: sharing between an iPhone and an Android, and between two iPhones,
 comes first for iPhones; joining offline on an iPhone is optional and later
@@ -85,3 +85,12 @@ that cannot reach Share nearby may hold later iPhone builds.
 
 Amended (2026-11-19, Carl Sauder): the first real-phone test of two iPhones (build 60) found nothing in 30 to 60 seconds, because the tap was offered only after the minute a phone waits for an echo, which can never come from an iPhone. Between two iPhones it is now offered after 10 seconds (`tapAfterAloneMs` in `packages/sync/src/nearbyRoom.ts`); an iPhone still waits the minute for an Android, whose echo may yet come. Room records also count the bare adverts heard (`alone`, migration `20261119233000_diag_nearby_alone.sql`), since `heard` counts only full matches and read as nothing heard between two iPhones.
 
+Amended (2026-11-30, Carl Sauder): superseded in part by
+docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md.
+An iPhone now sends its whole scan response as its Bluetooth name, so phones
+know it by tag, summary and echo, as this decision's "Reverse if" foresaw: an
+Android connects to an iPhone it hears so, an iPhone leaves an Android to
+connect (an iPhone connecting to an Android 16 KB1004S was made to pair, and
+the link died), and two iPhones meet with no tap. What this decision says of
+an iPhone heard by its advert alone, and of the tap, holds where an iPhone's
+name does not come whole.

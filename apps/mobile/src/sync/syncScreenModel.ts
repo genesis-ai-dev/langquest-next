@@ -6,6 +6,8 @@ import { offlineCount } from '../account/meModel';
 import { syncSummary } from '../account/model';
 import type { InstallItem } from '../nearby/carriedApkModel';
 import type { SyncStanding } from './syncStanding';
+import type { WaitingWork } from '@langquest-next/sync';
+import { workCount } from './uploadsModel';
 
 /** Where the line between phone and server stands, as the strip draws it (transit.tsx). */
 export type StripLink = 'live' | 'checking' | 'offline' | 'refused';
@@ -111,11 +113,11 @@ export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {
  * teammate's phone holds come before what waits (useOnlyHereNote, docs/nearby-sync-plan.md 15.5).
  */
 export function meSyncLine(p: {
-  refused: string | null; refusedEvents: number; pending: number; recordings: number; live: boolean; online: boolean | null; lastSync: string;
+  refused: string | null; refusedEvents: number; work: WaitingWork; live: boolean; online: boolean | null; lastSync: string;
   offline: { kept: number; ready: number } | null;
 }): string {
   if (p.refused) return syncSummary(p);
   if (p.refusedEvents > 0) return t('account.sync.refusedCount', { n: p.refusedEvents });
-  if (p.pending + p.recordings > 0) return syncSummary(p);
+  if (workCount(p.work) > 0) return syncSummary(p);
   return offlineCount(p.offline);
 }

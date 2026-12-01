@@ -363,7 +363,60 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines in the nearby chunk (1,436 bytes), which the web never opens, and the Map's plain stubs on the web
 // (map/NearbySave.tsx: no offer over a book, and a chapter's own download button), which load with the book. A first
 // visit does not grow. 286 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 211 * 1024;
+// Raised by 1 KB with an older install file shown amber beside a newer one (Carl, 2026-11-30), 152 bytes past it: its
+// five English lines in the nearby chunk, which the web never opens (Download the install file is Android's alone). A
+// first visit does not grow. 872 bytes are left.
+// Raised by 1 KB with the sync status and the Share nearby button in every header (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 279 bytes past it: the first visit's growth (below), and
+// Sync's two nearby rows in the nearby chunk. 745 bytes are left.
+// Raised by 1 KB with the switch's card in the Share nearby button's sheet (Carl, 2026-11-30, the same decision), 748
+// bytes past it: its English lines that say to give permission now and that LangQuest uses it only while it is open, in
+// the nearby chunk the web never opens; and, in a first visit, which stays under its own budget, the Sheet's badge beside
+// its title and the header's round buttons made one size. 276 bytes are left.
+// Raised by 2 KB with the Share nearby button's looks (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 1,650 bytes past it: grey with a slash and a globe while
+// it waits for no internet, pale or filled as the radios rest or find, and, where the organization has Share nearby but
+// this phone cannot share the open language, grey with a slash and a sheet that says why, never gone; their words in the
+// nearby chunk, which the web never opens; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// 398 bytes are left.
+// Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
+// docs/performance-audit.md, a network rejoined behind another app), 1,157 bytes past it: the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what). 891 bytes are left.
+// Raised by 34 KB with key word fields (Caleb Koster, 2026-11-30, docs/decisions/2026-11-30-key-word-fields.md), 33,567
+// bytes past it: the Key word fields screen, a word's field rows, the sheets that set a value and the word's History,
+// in their own chunk that loads when a word or the screen opens (src/keyTerms/FieldParts.tsx, about 19 KB); the rows
+// and switches the reference screens add in the config chunk; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES,
+// below, says what). 1,249 bytes are left.
+// Raised by 32 KB with shared key words and their links (Caleb Koster, 2026-11-30,
+// docs/decisions/2026-11-30-shared-key-words.md), 30,259 bytes past it: the Shared key words screens, a word's links,
+// the link picker and the sheet with notes on a link, in their own chunk that loads when a word or the screen opens
+// (src/keyTerms/SharedParts.tsx, about 18 KB); the rows the reference screens add in the config chunk; and the first
+// visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 2,508 bytes are left.
+// Raised by 3 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 2,591 bytes past it in production with main at PR 771: the button, the sheet
+// that lists the videos, the hook that asks the Worker for them and their words in every catalog. The button is in
+// help mode on every screen, so none of it can load later. 481 bytes are left.
+// Raised by 1 KB with what a book waiting for its files from a teammate's phone says (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md), 626 bytes past it with main at PR 773: its
+// words in English in the nearby chunk, which the web never opens, and the header's check in the shared download hook.
+// A first visit carries none of the words. 398 bytes are left.
+// Raised by 1 KB, measured before PR 780 merged, with Share nearby's one Teammates list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-teammates-on-share-nearby.md), 261 bytes past it: the list that joins the teammates heard
+// and Ready to carry's rows (`teammateRowsOf`), their badges and the until-when line's words, in the nearby chunk the
+// web never opens. The until-when model stays in the phone's hook (useNearby.native.ts). 763 bytes are left.
+// Raised by 1 KB with each teammate's last session on that list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md), 154 bytes past it: the row's
+// "Last shared" and amber lines and their words (`lastSharedWords`, `lastFailedWords`), in the nearby chunk the web
+// never opens, and the view's empty record in the web's stub. The record's model stays in the phone's hook
+// (nearbyCarry.native.ts). With PR 780 merged in, 802 bytes are left.
+// Raised by 4 KB with the sync icon, the upload bar and Sync's Uploads fold counting the work people did, by passage
+// (Carl, 2026-12-01, docs/decisions/2026-12-01-sync-counts-work-by-passage.md), 3,312 bytes past it, measured with main
+// at 8a87ea05 (the dependency updates of PRs 755, 756 and 795 in): the rule that turns waiting events and files into
+// passages and things done runs in the sync session every phone and browser opens (packages/sync/src/waitingWork.ts,
+// about 2.2 KB), the icon and Me's badge now read the other languages' waiting work too, and the upload bar keeps its
+// tallest height on a screen until the next (useBarMoves, with "All uploaded"). The Uploads fold's lists moved to the
+// Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 784 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -542,7 +595,43 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 211 * 1024;
 // phone draws, is a plain stub on the web (shell/NearbyWorkCard.tsx), with its import and the two flow edges between
 // My Work and Share nearby (shell/flow.ts). My Work is the first screen, so none of it can load later. 1,010 bytes are
 // left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 147 * 1024;
+// Raised by 1 KB with the sync status in every header and the bell on Me (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-share-nearby-in-every-header.md), 292 bytes past it: the header's slot filled in App.tsx
+// with the sync icon and the Share nearby button's plain stub, the title rule that counts them, and Me's bell and its
+// route; the Work card's stub and its routes went. Every header is on the first screen, so none of it can load later.
+// 732 bytes are left.
+// Raised by 1 KB with the header's round buttons made one (Carl, 2026-11-30, the same decision), 526 bytes past it: the
+// sync status, Share nearby, the bell and the ? one size and outline, their dots on the edge, the offline cloud grey;
+// the Sheet's badge beside its title; Share nearby's own arrows the other way up, so the slash it shares with the offline
+// cloud misses their heads; and the header's button hook on the web, which draws nothing. Every header is on the first
+// screen. 498 bytes are left.
+// Raised by 2 KB with one copy of the phone's network state, read again where Android sends no event (Carl, 2026-11-30,
+// docs/performance-audit.md, a network rejoined behind another app), 1,068 bytes past it: src/sync/osNetwork.ts, its
+// model and its hook, which replace expo-network's useNetworkState. A phone that left and rejoined Wi-Fi with LangQuest
+// behind another app stayed Offline until the next change; the language's online state, which every screen reads,
+// needs them on the first screen. 980 bytes are left.
+// Raised by 14 KB with key word fields (Caleb Koster, 2026-11-30, docs/decisions/2026-11-30-key-word-fields.md), 12,832
+// bytes past it: the fold that every phone and browser runs must know the new events (packages/core/src/keyTermFields.ts
+// with their commands, checks and reducer cases, about 9.6 KB), and their English words are in the catalog that every
+// visit carries (about 3.2 KB). The Key word fields screen and a word's fields load when they open
+// (src/keyTerms/FieldParts.tsx through lazyFields.tsx). 1,504 bytes are left.
+// Raised by 12 KB with shared key words and their links (Caleb Koster, 2026-11-30,
+// docs/decisions/2026-11-30-shared-key-words.md), 10,226 bytes past it: the fold that every phone and browser runs
+// must know the six new events (packages/core/src/sharedKeyTerms.ts with their commands, checks and reducer cases,
+// about 8 KB), and their English words are in the catalog that every visit carries (about 3.9 KB). The screens load
+// when they open (src/keyTerms/SharedParts.tsx through lazyShared.tsx). 2,062 bytes are left.
+// Raised by 2 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, the same decision as TOTAL_BUDGET_BYTES above), 1,277 bytes past it in production: help mode is on every
+// first screen. 648 bytes are left.
+// Raised by 1 KB with study files' refusals kept across restarts (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md), 333 bytes past it:
+// src/study/studyFiles.ts is shared with the web, which keeps no study files, and reading and writing the kept list
+// is its own state. What only nearby uses went to nearbyStudyFiles.native.ts. 691 bytes are left.
+// Raised by 1 KB with More settings folded into Me (Carl, 2026-12-01, decision 71 amended 2026-12-01), 307 bytes past
+// it in production with the raise above (990 bytes more in the development export): Me, in the first visit's account.tsx, now draws the
+// account card with the role, organization and helper lines, and the running build that Sync and offline's details
+// had (that screen loads when opened, so it shrank outside the first visit). 717 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 181 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

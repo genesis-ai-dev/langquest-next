@@ -15,7 +15,7 @@ import { getStore } from '../storage/store';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
-import { nearbySaveHeard, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
+import { nearbySaveHeard, nearbySaveProgress, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
 import { offlineForSharing, openMayRun, timingCarriesOn, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
 import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type OpenRest } from './openWaitModel';
 import { nearbyOwner } from './nearbyOwner';
@@ -30,6 +30,9 @@ import {
   type NearbyRunAction, type NearbyRunState
 } from './nearbyRunModel';
 import { useNearbyOffered } from './useNearby.native';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
+import { radiosReported } from './radiosNow';
+import { noteLastSession } from './nearbyCarry.native';
 
 /**
  * Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6, phase 10): the room for the open
@@ -52,7 +55,7 @@ import { useNearbyOffered } from './useNearby.native';
  * cover went on writes no diagnostics record, which would date it (the security review of
  * 2026-11-23). It draws nothing: what its room sees (who is in range, a session's progress, "Up to
  * date") goes to the switch's line on Work and on Sync and offline (`useQuietRun`, useNearbySwitch),
- * and the Teammates fold says what moved. A wait of a minute or more with the app in front, no room running and no
+ * and Share nearby's Teammates list says what moved. A wait of a minute or more with the app in front, no room running and no
  * screen owning the radios writes one diagnostics record as it ends, naming what held it and why
  * each rest began (`openWaitModel`, 2026-11-25).
  */
@@ -202,14 +205,16 @@ function useOfflineForSharing(offline: boolean): boolean {
 
 /**
  * A phone with a cover keeps no day it met a teammate on Share nearby (`nearbyMet`, decision 230
- * as amended): the mode that reads them never runs under one, and they say who was together and
- * when. They go the moment a cover is on, and at every start while it is.
+ * as amended), nor when it last finished a session with each one (`nearbyLast`, 2026-11-30): they
+ * say who was together and when. They go the moment a cover is on, and at every start while it is.
  */
 export function useNoMetUnderCover(): void {
   const { worn } = useAppCovered();
   useEffect(() => {
     if (!worn) return;
     getStore().then((store) => store.clearMeta('nearbyMet:')).catch((e: unknown) => noteExpected('nearby: met under cover', e));
+    // Nor when it last finished a session with each teammate (`nearbyLast`, 2026-11-30), for the same reason.
+    getStore().then((store) => store.clearMeta('nearbyLast:')).catch((e: unknown) => noteExpected('nearby: last under cover', e));
   }, [worn]);
 }
 
@@ -251,6 +256,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     radio.facts().then((f) => { if (live) setFacts(f); }).catch((e: unknown) => noteExpected('nearby: capabilities', e));
     return () => { live = false; };
   }, [radio, actorId, active, screenOpen, held]);
+  // A radio turned on from Android's quick settings leaves the app in front: read again while one is off (2026-12-01).
+  useRadiosRecheck(radio, facts, os, active && !screenOpen, setFacts);
 
   // A rest ends by itself.
   const [now, setNow] = useState(() => Date.now());
@@ -357,6 +364,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       let names = await nearbyNamesOf(open, orgId);
       let lastProgress = 0;
       const report = (e: NearbyRoomEvent) => {
+        // The radios' state for the header's button, whichever room says it (radiosNow.ts).
+        if (e.t === 'radios') radiosReported(e.on);
         if (room && holding.current?.room === room) {
           quietDid({ t: 'room', report: e, worn: false, names });
           // Who is in range and what they hold, for saving from a teammate's phone on the Map (2026-11-30).
@@ -369,6 +378,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
           const named = [...(e.report.peer?.name ? [{ profileId: e.report.peer.profileId, name: e.report.peer.name }] : []), ...e.report.names];
           void noteChainNames(actorId, named).catch((x: unknown) => noteExpected('nearby: chain name', x));
         }
+        // How the session ended, for the teammate's row on Share nearby (`nearbyLast`, 2026-11-30): a quiet one counts too. Never under a cover.
+        if (e.t === 'ended' && !wornNow()) void noteLastSession(open, orgId, languageId, e.report).catch((x: unknown) => noteExpected('nearby: last session', x));
         // A phone whose chain did not check: nothing more from the air for a while (15.8). A teammate whose window ran out is only passed over.
         if (e.t === 'ended' && turnedAwayUnwelcome(e.report)) rest('unwelcome');
         // A stop of its own (waiting too long, no key): it rests rather than start again at once.
@@ -380,8 +391,11 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       room = nearbyRoomOf({
         radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn: false, mode: 'open', report,
         progress: (r) => {
+          if (!room || holding.current?.room !== room) return;
+          // Each file that comes, for the Map's line on a book still waiting for its files (2026-11-30): it changes only when one does.
+          nearbySaveProgress(r);
           const at = Date.now();
-          if (at - lastProgress < NEARBY_PROGRESS_MS || !room || holding.current?.room !== room) return;
+          if (at - lastProgress < NEARBY_PROGRESS_MS) return;
           lastProgress = at;
           quietDid({ t: 'progress', report: r });
         },
