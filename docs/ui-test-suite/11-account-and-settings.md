@@ -957,6 +957,26 @@ Expected:
   the words and a picture: a JPEG of at most 1 MB, no longer than 1600 px on
   either side (`npm run diag -- feedback --picture <id>`).
 
+### ACCT-062 Help mode's play button lists the screen's videos, and help opens again after
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions: My Work has a tutorial video in English (the fixture world
+adds "Use the help", as up on YouTube).
+
+Steps:
+1. On My Work, tap the "?" in the header. Tap the purple play button at the
+   bottom left.
+2. Wait a second.
+3. Tap the sheet's ✕. Tap the "?" again.
+
+Expected:
+- Step 1: the "Watch how" sheet opens and lists "Use the help". Help mode
+  turns off under it (no "Send feedback").
+- Step 2: the sheet stays open. Before the fix (2026-12-01, Android) it
+  closed as it opened, and each "?" after that turned help mode off at once.
+- Step 3: the sheet closes. Help mode turns on and stays on, with "Send
+  feedback" and the play button; the sheet does not open again by itself.
+
 ---
 
 ## Signing out
