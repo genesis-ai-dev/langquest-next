@@ -46,6 +46,13 @@ export interface PartnerInRange {
    */
   asked?: boolean;
   /**
+   * This phone's last session with it was cut partway (`cutPartway`, 2026-11-30): the link went or the teammate stopped
+   * while their work was under way, files among it, which no summary says. Worth another session in the same run, after
+   * the back-off, whatever the summaries say, until such sessions move nothing a few times running
+   * (`NearbyRoomTunables.cutAgainMax`). Both phones saw the cut, so the tags say who connects.
+   */
+  cutAgain?: boolean;
+  /**
    * This phone keeps no list of the passages the teammate holds whole (`units-held`, 2026-11-30): worth one session, so
    * the Map can say what it could save from that phone, unless the two met a moment ago. The room asks it once a run.
    */
@@ -73,6 +80,8 @@ export function worthBesidesGreeting(me: { summary: string }, p: PartnerInRange)
   if (p.asked === true) return true;
   // Documents still to ask for after the last session's events: the summaries cannot say so, and nor can a finished record.
   if (p.docsAgain === true) return true;
+  // The last session was cut partway: its work, files among it, is not finished, and nothing else says so (2026-11-30).
+  if (p.cutAgain === true) return true;
   // Met a moment ago: only files waiting either way bring them together again so soon (review P3).
   if (p.recent === true && !p.hasWhatIWant && !p.wantsWhatIHave) return false;
   // Files gained or lost here since the two finished: the summaries cannot say so, and nor can a finished record (2026-11-25).
