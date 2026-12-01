@@ -108,7 +108,9 @@ const styles = StyleSheet.create({
   bell: { width: target.min, height: target.min, borderRadius: target.min / 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 22, minHeight: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: onColor.amber, borderWidth: 2, borderColor: C.card, alignItems: 'center', justifyContent: 'center' },
   badgeStale: { backgroundColor: C.muted },
-  badgeDot: { minWidth: 14, minHeight: 14, borderRadius: 7, paddingHorizontal: 0 },
+  // The size of the header's other dots, its centre on the bell's edge at the top right as theirs are: 48/2 × (1 − 1/√2)
+  // ≈ 7 from each side, less half the dot and the 1-point border.
+  badgeDot: { minWidth: 10, minHeight: 10, borderRadius: 5, paddingHorizontal: 0, top: 1, right: 1 },
   badgeText: { color: C.white, fontSize: T.xs, fontWeight: '800' },
   next: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: 2, borderColor: C.primary, padding: space.lg, gap: space.md },
   nextLabel: { fontSize: T.xs, fontWeight: '800', letterSpacing: 1.4, color: C.primary, textTransform: 'uppercase', marginBottom: space.xs },

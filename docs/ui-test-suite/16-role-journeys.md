@@ -68,7 +68,7 @@ Expected:
   - "My Work shows what's next for you."
 - After Welcome:
   - Tabs are Work, Map and Me.
-  - Me → More settings shows "No email yet".
+  - Me's account card shows "No email yet".
 - Step 9: P-NEW is the "Next for you" card, with COORD named as the one who asked.
 - Step 11: the parts card shows two parts.
 - Step 12: the Done screen shows "Version 1", then "Next check" with the Peer check and its people, and the main button "Ask the Peer check team". Nothing is published yet.
@@ -248,7 +248,7 @@ Steps:
    - Turn on "Check recordings" only, and save.
 7. Manage → "Invite people": open "Other roles", choose the language, then tap Community Checker (its code shows on the same page; tick no checks).
 8. (Decision 91: Review teams are gone.) Manage → Journey Language → "Review flow" → "Edit" (Checks, decision 138): the Standard Bible Flow's checks are the language's own. Until its translators are invited the page is the Get ready checklist, where they show under "Who checks the recordings?" ("In use · your own steps").
-9. Me → More settings → Switch Organization: check that only Journey Org is listed (the account has no other).
+9. Me → Switch Organization: check that only Journey Org is listed (the account has no other).
 
 Expected:
 - Step 3: the open-licence warning "People outside can hear your team" shows.
@@ -410,12 +410,12 @@ Roles: KEPT, COORD · Priority: P1 · Platforms: iOS, Android · Run: Auto
 Steps:
 1. Device 1 (COORD): Manage → Members → KEPT. Make a sign-in code for them.
 2. Device 2 (fresh install): tap "Scan a code" and paste the code. Tap "Sign in".
-3. Open Me → More settings.
+3. Open Me.
 
 Expected:
 - Step 2:
   - The banner reads "Someone is helping you sign in".
   - After "Sign in", My Work shows KEPT's work.
   - The device where KEPT was signed in before is signed out.
-- Step 3: the line reads "Signed in on this device with {COORD's name}'s help · {date}".
+- Step 3: the account card reads "Signed in on this device with {COORD's name}'s help · {date}".
 - Known issue (2026-10-12): the sign-in code is shown only as a QR code, with no typed form and no share (unlike "Invite by QR"'s "Or type this code"), so it cannot be pasted into "Or paste the code or link". A person whose camera fails cannot use it, and the journey cannot be automated on one phone. It stays a two-device run until the code has a typed form.

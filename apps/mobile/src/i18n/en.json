@@ -316,7 +316,7 @@
     "key_term_detail": "Key Word",
     "inbox_home": "Inbox",
     "settings_home": "Me",
-    "profile_edit": "Edit Profile",
+    "profile_edit": "Edit Account",
     "org_switcher": "Switch Org",
     "sign_out_confirm": "Sign Out",
     "org_home": "Org Home",
@@ -347,7 +347,6 @@
     "guide_editor": "Write a Guide",
     "bible_explore": "More Bibles",
     "get_ready": "Get ready",
-    "settings_more": "More settings",
     "check_editor": "Check",
     "cluster_home": "Cluster",
     "global_viewer": "Global Viewer",
@@ -357,7 +356,10 @@
     "let_someone_in": "Let someone in",
     "join_offline": "Join without internet",
     "get_install_file": "Download the install file",
-    "give_app": "Give the app"
+    "give_app": "Give the app",
+    "key_word_fields": "Key word fields",
+    "shared_key_words": "Shared key words",
+    "shared_key_word": "Shared key word"
   },
   "native": {
     "microphone": "LangQuest records your voice to translate passages.",
@@ -1043,7 +1045,10 @@
         "question": "What will help {{language}}’s team?",
         "onHelp": "{{language}}’s team will have it. Tap to leave it out.",
         "offHelp": "Left out. Tap so {{language}}’s team has it.",
-        "nothing": "No Bibles or study guides in {{languages}} yet"
+        "nothing": "No Bibles or study guides in {{languages}} yet",
+        "count": "{{on, number}} of {{total, number}}",
+        "named": "{{names}} · {{on, number}} of {{total, number}}",
+        "find": "Find by name"
       },
       "teamLanguages": "Which languages do {{language}}'s translators use?",
       "doneHelp": "Finishes setting up {{language}}. You can invite its translators from its page later."
@@ -3379,15 +3384,12 @@
     },
     "me": {
       "title": "Me",
-      "nameSub": "Name, email and password",
       "tour": "How LangQuest works",
       "tourSub": "Listen to a short tour",
-      "more": "More settings",
       "signOut": "Sign out",
       "signOutHelp": "Leaves this account on this device. Work not yet sent is kept until it is.",
-      "nameHelp": "Opens your profile, to change your name, email or password.",
       "tourHelp": "Opens three short cards on what LangQuest is for.",
-      "moreHelp": "Opens your notifications and account settings.",
+      "accountHelp": "Opens Edit Account, to change your name, email or password, or delete your account.",
       "local": {
         "title": "{{name}}, you joined without internet",
         "letInBy": "{{name}} let you in from their phone.",
@@ -3434,9 +3436,6 @@
       "switchOrStart": "{{org}} · or start a new one",
       "thisDevice": "This device",
       "syncRefused": "This account cannot sync this organization",
-      "syncPending_one": "{{count, number}} change waiting to send",
-      "syncPending_other": "{{count, number}} changes waiting to send",
-      "syncPendingMixed": "{{total, number}} waiting to send · recordings: {{recordings, number}}",
       "syncLive": "Live: changes arrive as they happen",
       "syncOffline": "Offline: work is kept on this device",
       "syncUpToDate": "Up to date",
@@ -3448,7 +3447,6 @@
       "blockedCount_one": "{{count, number}} person",
       "blockedCount_other": "{{count, number}} people",
       "deleteAccount": "Delete account",
-      "deleteSub": "Your account and your name, for good",
       "removeMe": "Remove me from this phone",
       "removeMeSub": "Instead of signing out: this phone forgets you",
       "removeMeHelp": "Asks first. Then this phone forgets you and goes back to Sign In.",
@@ -3475,8 +3473,7 @@
       "blockAgainHelp": "Hides what they add again, for you only."
     },
     "profile": {
-      "title": "Edit Profile",
-      "save": "Save Profile",
+      "title": "Edit Account",
       "nameLabel": "Full Name",
       "shortPassword": "Choose a password of 6 or more characters.",
       "passwordNeedsConnection": "Setting a password needs a connection.",
@@ -3502,7 +3499,8 @@
       "emailNeedsConnection": "Changing your email needs a connection.",
       "emailTaken": "Another account already uses this email.",
       "emailFailed": "The email could not be saved. Try again.",
-      "savedWithEmail": "Saved. You sign in with {{email}} from now on."
+      "savedWithEmail": "Saved. You sign in with {{email}} from now on.",
+      "deleteHelp": "Shows what deleting your account removes and what your organization keeps. It asks before deleting anything."
     },
     "orgs": {
       "stale": "Unable to refresh. Saved organizations remain available.",
@@ -3531,7 +3529,7 @@
       "blocked": "Still to send: {{things}}. Sign out once they have synced so they are not stranded here.",
       "blockedOffline": "Still to send: {{things}}. This device is offline. Sign out once they have synced so they are not stranded here.",
       "refused": "This account cannot sync this organization: the server refused it. Signing out is safe; anything queued stays on this device.",
-      "setPasswordFirst": "To sign back in without help, add your email or a password in Edit Profile first.",
+      "setPasswordFirst": "To sign back in without help, add your email or a password in Edit Account first.",
       "forgets": "You can sign back in anytime. This browser forgets everything it kept for you, so the next person here sees none of it.",
       "anytime": "You can sign back in anytime.",
       "offlineBackIn": "This device is offline, so signing back in will have to wait for a connection.",
@@ -4239,7 +4237,9 @@
       "sayWhy": "Say why. {{who}} and the team will hear it.",
       "tapAndSay": "Tap and say why",
       "keepItHelp": "Keeps this version as it is, and sends your reason.",
-      "sayWhyHelp": "Keep this version as it is. You say why; they hear it."
+      "sayWhyHelp": "Keep this version as it is. You say why; they hear it.",
+      "waitsOffline": "This feedback was spoken, and it is not on this device. Go online and listen to it before you keep the version as it is.",
+      "waitsNotUploaded": "This feedback was spoken, and it has not been uploaded yet from the device it was made on. Listen to it before you keep the version as it is."
     },
     "addNote": {
       "done": "Note added — it follows this passage",
@@ -4865,6 +4865,19 @@
       "stillToCome": "Some files are still to come.",
       "downloadButton": "Download",
       "downloadButtonSize": "Download · {{size}}",
+      "keepTitle": "Download {{name}} for offline?",
+      "keepWhat_one": "Recordings for {{count, number}} passage",
+      "keepWhat_other": "Recordings for {{count, number}} passages",
+      "keepReference": "Their reference material comes too. Its size isn't known until it arrives.",
+      "keepRoom": "This device has room for {{room}}.",
+      "keepSizeUnknown": "Their size couldn't be worked out now.",
+      "keepHereAlready": "Their recordings are on this device already.",
+      "keepNoneYet": "None are recorded yet. Recordings come as they are made.",
+      "keepTeammate": "They come from teammates' phones when you meet, or from the internet once you're online.",
+      "keepCancelHelp": "Closes this. Nothing is downloaded.",
+      "progressFiles_one": "{{here, number}} of {{count, number}} file",
+      "progressFiles_other": "{{here, number}} of {{count, number}} files",
+      "progressHelp": "How many of the files this book's passages need are on this device: recordings, study guides and reference audio.",
       "unsentShort": "some recordings not sent yet",
       "referenceMissingShort": "some reference audio can't be downloaded",
       "nothingYet": "Reference material now, recordings as they are made.",
@@ -5230,6 +5243,7 @@
       "withBible": "recorded with the {{bible}} Bible",
       "atMoment": "At {{time}}:",
       "answers": "Answers the {{kind}} feedback from {{from}}",
+      "answersUnheard": "The spoken feedback is not on this device yet.",
       "tied_one": "{{count, number}} key word tied to this version",
       "tied_other": "{{count, number}} key words tied to this version",
       "whatChangedQuestion": "What changed?",
@@ -5369,8 +5383,7 @@
       "kept_one": "{{count, number}} passage on this device",
       "kept_other": "{{count, number}} passages on this device",
       "ready_one": "{{ready}} of {{count, number}} passage ready on this device",
-      "ready_other": "{{ready}} of {{count, number}} passages ready on this device",
-      "moreSettingsSub": "Notifications, account"
+      "ready_other": "{{ready}} of {{count, number}} passages ready on this device"
     },
     "waiting": "Waiting to be divided",
     "parts": {
@@ -6750,8 +6763,9 @@
     "redone": "Redone.",
     "newRecording": "New recording",
     "lockedTitle": "Part of this recording is not on this device yet",
-    "lockedOffline": "It cannot be changed or sent from here until this device is online and has it. To record without it, open {{versions}} on the passage and choose {{newVersion}}.",
-    "lockedNotUploaded": "It has not been uploaded yet from the device it was made on, so it cannot be changed or sent from here. To record without it, open {{versions}} on the passage and choose {{newVersion}}."
+    "lockedOffline": "It cannot be changed or sent from here until this device is online and has it. To record without it, tap {{newVersion}}.",
+    "lockedNotUploaded": "It has not been uploaded yet from the device it was made on, so it cannot be changed or sent from here. It comes here once that device is online. To record without it, tap {{newVersion}}.",
+    "lockedNotUploadedYours": "You recorded it on another device, and it has not been uploaded from there yet. Open LangQuest on that device while it is online, and it comes here by itself. Until then it cannot be changed or sent from here. To record without it, tap {{newVersion}}."
   },
   "reference": {
     "organization": "Organization",
@@ -7932,10 +7946,15 @@
     "dashboardHelp": "Opens LangQuest’s operations dashboard in a new tab, signed in as you."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} recording waiting to upload",
-    "barRecordings_other": "{{count, number}} recordings waiting to upload",
     "barChanges_one": "{{count, number}} change waiting to upload",
     "barChanges_other": "{{count, number}} changes waiting to upload",
+    "barPassages_one": "{{count, number}} passage waiting to upload",
+    "barPassages_other": "{{count, number}} passages waiting to upload",
+    "barBoth_one": "{{passages}} and {{count, number}} other change waiting to upload",
+    "barBoth_other": "{{passages}} and {{count, number}} other changes waiting to upload",
+    "forTeammates_one": "{{words}} ({{count, number}} for teammates)",
+    "forTeammates_other": "{{words}} ({{count, number}} for teammates)",
+    "allForTeammates": "{{words}} (for teammates)",
     "uploading": "Uploading",
     "allUploaded": "All uploaded",
     "barHelp": "Opens what is saved on this device and waiting to upload, and when things went up.",
@@ -7949,9 +7968,7 @@
     "changesWaiting_other": "{{count, number}} changes waiting",
     "otherChanges": "Other changes",
     "recordings_one": "{{count, number}} recording",
-    "recordings_other": "{{count, number}} recordings",
-    "changes_one": "{{count, number}} change",
-    "changes_other": "{{count, number}} changes"
+    "recordings_other": "{{count, number}} recordings"
   },
   "verified": {
     "sealLabel": "Verified organization",
@@ -8163,6 +8180,11 @@
       "offline": "Could not reach LangQuest. Check your connection and try again."
     }
   },
+  "tutorial": {
+    "open": "Watch how",
+    "watch": "Watch on YouTube",
+    "download": "Download the video"
+  },
   "orgExport": {
     "title": "Export all data",
     "sub": "One zip: recordings in folders, a list of every recording, progress sheets and the full record.",
@@ -8185,5 +8207,184 @@
     "someHelp": "Choose which languages to export.",
     "languageHelp": "Include or leave out this language.",
     "downloadHelp": "Downloads the finished zip."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Recording",
+      "definition": "Definition",
+      "properNoun": "Proper noun",
+      "status": "Status",
+      "otherForms": "Other forms",
+      "notes": "Notes on this word",
+      "linkNotes": "Notes on links",
+      "history": "History"
+    },
+    "status": {
+      "preferred": "Preferred",
+      "inUse": "In use",
+      "doNotUse": "Do not use"
+    },
+    "kind": {
+      "text": "Text",
+      "choice": "One choice",
+      "choices": "Several choices",
+      "words": "Linked key words"
+    },
+    "kindSub": {
+      "text": "Words the team types",
+      "choice": "Pick one from a list",
+      "choices": "Pick one or more from a list",
+      "words": "Link to other key words in this language"
+    },
+    "source": {
+      "builtIn": "Built in",
+      "organization": "Added by the organization",
+      "language": "Added for this language"
+    },
+    "notSet": "Not set",
+    "row": {
+      "sub": "{{shown}} of {{all}} shown",
+      "helpOrg": "Opens the fields every language’s key words show. Turn fields on or off, or add a field.",
+      "helpLanguage": "Opens the fields {{language}}’s key words show. Turn fields on or off, or add a field."
+    },
+    "screen": {
+      "subOrg": "Every language",
+      "fields": "Fields",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "notAsOrg": "Not as the organization",
+      "showHelp": "Shows {{name}} on every key word here.",
+      "hideHelp": "Hides {{name}} on every key word here. The values stay.",
+      "editHelp": "Opens {{name}} to change its name or its choices.",
+      "orgNote": "Each language shows these fields. An admin of a language can turn a field off or on for that language only.",
+      "languageNote": "A field the organization added shows in every language. Turn it off here to hide it in this language only."
+    },
+    "add": {
+      "title": "Add a field",
+      "help": "Adds a field that every key word here can hold.",
+      "name": "Name",
+      "namePlaceholder": "For example: Part of speech",
+      "nameHelp": "Type the name the team sees on each key word.",
+      "kind": "Kind of field",
+      "choices": "Choices",
+      "choicePlaceholder": "Choice {{n}}",
+      "choiceHelp": "Type one choice the team can pick.",
+      "addChoice": "Add a choice",
+      "addChoiceHelp": "Adds one more choice to the list.",
+      "removeChoice": "Remove {{choice}}",
+      "removeChoiceHelp": "Removes this choice. Key words that have it keep it in their history.",
+      "saveHelp": "Saves the field. Key words show it at once."
+    },
+    "edit": {
+      "title": "Change {{name}}"
+    },
+    "word": {
+      "title": "Fields",
+      "setHelp": "Opens {{name}} to set it for this key word.",
+      "switchHelp": "Sets {{name}} on or off for this key word.",
+      "saveHelp": "Saves {{name}} for this key word.",
+      "textHelp": "Type {{name}} for this key word.",
+      "choiceHelp": "Picks this choice for this key word. Tap it again to clear it.",
+      "choicesHelp": "Puts this choice on this key word, or takes it off.",
+      "linkHelp": "Links this key word to {{term}}, or takes the link off.",
+      "newForm": "Another form of the word",
+      "newFormHelp": "Type another form of {{term}}, for example a plural.",
+      "addForm": "Add",
+      "addFormHelp": "Adds the form you typed.",
+      "removeForm": "Remove {{form}}",
+      "removeFormHelp": "Removes this form from the key word."
+    },
+    "history": {
+      "title": "Field changes",
+      "cleared": "Cleared",
+      "added": "Added {{item}}",
+      "removed": "Removed {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} is shown.",
+      "hidden": "{{name}} is hidden.",
+      "added": "{{name}} is added.",
+      "saved": "{{name}} is saved."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Words in {{languages}}",
+      "none": "None yet",
+      "help": "Opens the key words that the organization shares, for example an English list and Nepali words. Each language links its own words to them."
+    },
+    "list": {
+      "sub": "Every language",
+      "search": "Find a shared word",
+      "new": "New shared word",
+      "newHelp": "Adds a key word that each language in the organization can link to.",
+      "empty": "No shared key words",
+      "emptySub": "Add the words that the organization works from, for example an English list. Each language then links its own words to them.",
+      "emptySubView": "A person who adds key words for the whole organization adds them.",
+      "openHelp": "Opens this word: its meaning, its links and the notes on them."
+    },
+    "edit": {
+      "title": "Change {{word}}",
+      "newSub": "Every language can link to it",
+      "language": "Language",
+      "languageHelp": "Puts the new word in {{language}}.",
+      "more": "More languages",
+      "moreHelp": "Shows more languages to choose from.",
+      "word": "Word",
+      "wordHelp": "Type the word as the list writes it.",
+      "meaning": "What it means",
+      "meaningHelp": "Type what the word means, so that each team links the correct word.",
+      "saveHelp": "Saves the word. Each language can link to it at once.",
+      "putAway": "Remove from the list",
+      "putAwayHelp": "Removes this word from the list. Its links stay in the history."
+    },
+    "word": {
+      "gone": "This shared word is not here.",
+      "noMeaning": "No meaning written",
+      "editHelp": "Opens this word to change it or its meaning.",
+      "links": "Links",
+      "noLinks": "No links to words in other languages.",
+      "noLinksOwn": "No links to shared words.",
+      "linkShared": "Link to a shared word",
+      "linkSharedHelp": "Links this word to a shared word in another language.",
+      "linkOwnWordHelp": "Links this word to a word that the organization shares, for example a Nepali word.",
+      "inLanguage": "Words in {{language}}",
+      "noneInLanguage": "No {{language}} word is linked to this word.",
+      "linkOwn": "Link a {{language}} word",
+      "linkOwnHelp": "Links one of the {{language}} key words to this word.",
+      "openLinkHelp": "Opens this link: its notes, and Remove link.",
+      "suggested": "Suggested",
+      "through": "through {{words}}",
+      "accept": "Link",
+      "acceptHelp": "Makes the link to {{word}}."
+    },
+    "pick": {
+      "title": "Link {{word}} to",
+      "sub": "Words in other languages",
+      "help": "Links to {{word}}.",
+      "none": "No word to link to."
+    },
+    "link": {
+      "title": "{{a}} and {{b}}",
+      "open": "Open {{word}}",
+      "openHelp": "Opens the shared word: its meaning and its other links.",
+      "noNotes": "No notes on this link.",
+      "sayNote": "Say a note",
+      "orType": "Or type a note",
+      "type": "Type a note",
+      "play": "Play the note",
+      "addNote": "Add note",
+      "addNoteHelp": "Saves the note on this link.",
+      "remove": "Remove link",
+      "removeHelp": "Removes the link between the two words. Its notes stay in the history."
+    },
+    "toast": {
+      "added": "{{word}} is added.",
+      "saved": "{{word}} is saved.",
+      "putAway": "{{word}} is removed from the list.",
+      "linked": "{{a}} and {{b}} are linked.",
+      "unlinked": "The link is removed.",
+      "noted": "The note is saved."
+    }
   }
 }

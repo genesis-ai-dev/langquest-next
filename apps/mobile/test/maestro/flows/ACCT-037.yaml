@@ -21,7 +21,12 @@ tags:
 - tapOn:
     id: "tab-me"
 - extendedWaitUntil:
-    visible: "More settings.*"
+    visible:
+      id: "me-account"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
     timeout: 20000
 - tapOn: "Sign out"
 # No header and no tabs, but its ? (decision 71, every screen explains
@@ -43,7 +48,10 @@ tags:
     visible:
       id: "tab-me"
     timeout: 20000
-- assertVisible: "More settings.*"
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "Sign out"
 - extendedWaitUntil:
     visible: "Sign out\\?"

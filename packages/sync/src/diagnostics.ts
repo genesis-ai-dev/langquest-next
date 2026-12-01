@@ -35,20 +35,19 @@ export const DIAG_SCHEMA = {
    * membership change. `unrenewed`: the sign-in could not be renewed (a
    * rate limit, a 5xx or a captive portal), which once read as offline.
    * On `error`, `code` is the server's SQLSTATE or PostgREST code, or
-   * `http<status>`, and `phase` says where it failed. A request that failed
-   * counts in the network's time too. `storeMs` is the part of `applyMs` that
-   * this stream's calls to the device's storage were under way, and `hidden`
-   * whether the app was out of sight (a tab not shown) at the sync's start,
-   * its end, both or neither (LAN-322: on the web, syncs with nothing to
-   * pull took seconds of the phone's own work).
+   * `http<status>`, and `phase` says where it failed. A request that
+   * failed counts in `pushNetMs` or `pullNetMs` as one that answered does.
+   * `storeMs` (LAN-322): the part of `ms` with at least one of the sync's
+   * calls to the phone's store in flight. `hidden`, from an app that can
+   * tell: whether it was out of sight (a browser tab not shown, a phone's
+   * app not in front) when the sync started, ended, both or neither.
    */
   sync: {
-    n: ['ms', 'pushNetMs', 'pullNetMs', 'applyMs', 'pushed', 'rejected', 'pulled', 'pages', 'pending', 'offlineMs',
-      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more', 'storeMs'],
+    n: ['ms', 'pushNetMs', 'pullNetMs', 'applyMs', 'storeMs', 'pushed', 'rejected', 'pulled', 'pages', 'pending', 'offlineMs',
+      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more'],
     t: {
       outcome: ['ok', 'offline', 'unrenewed', 'refused', 'too_old', 'error'], error: TOKEN, code: TOKEN,
-      phase: ['push', 'pull', 'snapshot', 'checkpoint', 'load', 'store'],
-      hidden: ['no', 'start', 'end', 'both']
+      phase: ['push', 'pull', 'snapshot', 'checkpoint', 'load', 'store'], hidden: ['no', 'start', 'end', 'both']
     }
   },
   /**

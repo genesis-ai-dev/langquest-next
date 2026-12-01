@@ -56,7 +56,7 @@ export const SPLITS: readonly SplitSpec[] = [
   { list: 'roles_home', details: ['role_editor'], empty: emptyPane('user', 'role') },
   { list: 'flows_home', details: ['flow_editor'], empty: emptyPane('flow', 'flow') },
   { list: 'templates_home', details: ['template_editor'], empty: emptyPane('template', 'template') },
-  { list: 'reference_home', details: ['material_editor'], empty: emptyPane('folder', 'reference') },
+  { list: 'reference_home', details: ['material_editor', 'key_word_fields'], empty: emptyPane('folder', 'reference') },
   { list: 'reference_bibles', details: ['reference_source'], empty: emptyPane('book', 'bible') },
   { list: 'reference_guides', details: ['material_editor'], empty: emptyPane('sparkle', 'guide') },
   { list: 'reference_coverage', details: ['passage_reference'], empty: emptyPane('map', 'passage') },

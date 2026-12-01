@@ -18,13 +18,16 @@ import { videosSection } from './sources/videos';
 import { fixesSection } from './sources/fixes';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
+import { roadmapSection } from './sources/roadmap';
 import { claudePlanSection } from './sources/claudePlan';
 import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
 import { expirySection } from './sources/expiry';
-import { opsSections, orgDetail, type OpsSections } from './sources/ops';
+import { opsSections, orgDetail, type OpsSections, type UserReports } from './sources/ops';
+import { reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS } from './pageOps';
 import { releasesSection } from './sources/releases';
+import { timelineSection } from './sources/timeline';
 import { adoptionSection } from './sources/adoption';
 import { pipelineSection } from './sources/pipeline';
 import { capacitySection, storageSection } from './sources/storage';
@@ -74,7 +77,8 @@ const PROVIDERS: Record<string, (env: Env) => Promise<Section>> = {
   container: (env) => containerSection(env),
   videos: (env) => videosSection(env),
   nightly: (env) => nightlySection(env),
-  claudeplan: (env) => claudePlanSection(env)
+  claudeplan: (env) => claudePlanSection(env),
+  roadmap: (env) => roadmapSection(env)
 };
 
 /** The sections read as diag_reader together (db.ts withDiag), with what each says when that connection fails. */
@@ -107,7 +111,7 @@ export interface AttentionItem {
   issues?: string[];
 }
 
-export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<{ checkedAt: string; urgent: number; problems: number; watch: number; items: AttentionItem[]; answered: string[] }> {
+export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<{ checkedAt: string; urgent: number; problems: number; watch: number; items: AttentionItem[]; answered: string[]; reportsOpen: number | null }> {
   const [diag, ops, ...providers] = await Promise.all([
     diagAnswer(env), opsAnswer(env),
     ...Object.entries(PROVIDERS).map(([id, run]) => memo(id, fresh, () => settle(id, () => run(env)), keep).then((s) => [id, s] as const))
@@ -120,13 +124,16 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
   const count = (level: Level) => items.filter((i) => i.level === level).length;
   // The parts that answered: only those can say a line went (a resolved line's end, lines.ts present).
   const answered = all.filter(([, s]) => s.state === 'ok').map(([section]) => section);
-  return { checkedAt: new Date().toISOString(), urgent: count('urgent'), problems: count('problem'), watch: count('watch'), items, answered };
+  // The open problems people sent, the number on the User reports menu line (navCounts.ts).
+  const reports = all.find(([section]) => section === 'userreports')?.[1];
+  const reportsOpen = reports?.state === 'ok' ? ((reports.data as UserReports | undefined)?.reports ?? []).filter(reportOpen).length : null;
+  return { checkedAt: new Date().toISOString(), urgent: count('urgent'), problems: count('problem'), watch: count('watch'), items, answered, reportsOpen };
 }
 
 /** Each card's questions to Claude (migration 20261123233000_ops_card_questions.sql); before it, the page shows the boxes with no talk. */
 const QUESTIONS_SQL = 'select diag.ops_card_questions() as v';
-/** The open resolves of lines (migration 20261124013000_ops_line_resolves.sql); before it, the page hides no line. */
-const RESOLVES_SQL = 'select diag.ops_line_resolves() as v';
+/** Each page's count of lines, a value a day (migration 20261130031000_ops_nav_counts.sql); before it, the menu draws no lines. */
+const NAV_COUNTS_SQL = 'select diag.ops_nav_counts() as v';
 /** Each claimed issue with who claimed it, and Claude's replies to this admin (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). */
 const MINE_SQL = 'select diag.ops_mine($1::uuid) as v';
 
@@ -237,6 +244,14 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       return json({ error: errorText(e) }, 502);
     }
   }
+  // Each page's count of lines on each of the last 8 days, for the menu's small lines (navCounts.ts).
+  if (section === 'navcounts') {
+    try {
+      return json(await withDiag(diagConnection(env), (query) => query<unknown>(NAV_COUNTS_SQL)));
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
   // Who claimed each issue, and Claude's latest replies on the cards this admin talked on: the person is the
   // one this Worker checked, never one the page names.
   if (section === 'mine') {
@@ -301,6 +316,8 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
     if (!numbers) return json({ error: `n is up to ${PRS_MAX} pull request numbers, comma-separated` }, 400);
     return json({ prs: await prInfos(env, numbers) });
   }
+  // The line of merges on the Releases page (sources/timeline.ts): read when that page opens, and not for Needs attention, which it has no line for.
+  if (section === 'timeline') return json(await memo('timeline', fresh, () => settle('timeline', () => timelineSection(env), 25_000), keep));
   const provider = PROVIDERS[section];
   if (provider) return json(await memo(section, fresh, () => settle(section, () => provider(env)), keep));
   return json({ error: 'Not found' }, 404);

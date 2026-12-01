@@ -121,56 +121,68 @@ describe('sync record', () => {
     expect(syncs.map((s) => s.t.outcome)).toEqual(['unrenewed', 'ok']);
     expect(syncs[1]!.n.offlineMs).toBeGreaterThanOrEqual(10 * 60_000);
   });
+});
 
-  it('a request that fails waited on the network, not on the phone', async () => {
-    // Why (LAN-322): a pull that timed out after 10 s with no signal said 0 s of
-    // network and 10 s of the phone's own work, and support looked at the phone.
+describe('where a sync that moved nothing spent its time (LAN-322)', () => {
+  it('a request that fails after waiting counts as the network, not the phone', async () => {
+    // Why: a pull that gave up after 10 s added nothing to the network's time,
+    // so all of it read as the phone's own work (`applyMs`).
     const server = new FakeServer();
     const real = server.transportFor();
-    let waitOnNetwork = () => {};
-    const transport: Transport = { ...real, pull: async () => { waitOnNetwork(); throw new OfflineError('Failed to fetch'); } };
-    const { client, wall, of } = phone(server, { transport });
-    await client.load();
-    waitOnNetwork = () => { wall.t += 10_000; };
-    const r = await client.sync();
-    expect(r.offline).toBe(true);
-    const [rec] = await of('sync');
-    expect(rec!.t.outcome).toBe('offline');
-    expect(rec!.n.pullNetMs).toBeGreaterThanOrEqual(10_000);
-    expect(rec!.n.applyMs).toBeLessThan(1_000);
+    const clock: { wall: { t: number } | null } = { wall: null };
+    const transport: Transport = {
+      ...real,
+      pull: async () => { clock.wall!.t += 10_000; throw new OfflineError('Network request failed'); }
+    };
+    const p = phone(server, { transport });
+    clock.wall = p.wall;
+    await p.client.load();
+    expect((await p.client.sync()).offline).toBe(true);
+    const [r] = await p.of('sync');
+    expect(r!.t.outcome).toBe('offline');
+    expect(r!.n.pullNetMs).toBeGreaterThanOrEqual(10_000);
+    expect(r!.n.applyMs).toBeLessThan(1_000);
   });
 
-  it('says how much of the phone\'s own work waited on storage, and whether the app was out of sight', async () => {
-    // Why (LAN-322): on the web, syncs that pulled nothing took 3 to 20 s of
-    // the phone's own work, and no number said whether storage or the page
-    // being out of sight held them.
+  it('says whether the app was out of sight as the sync started and ended, when the app can tell', async () => {
+    const server = new FakeServer();
+    let asked = 0;
+    const seen = phone(server, { hidden: () => ++asked === 1 });
+    await seen.client.load();
+    await seen.client.sync();
+    expect(asked).toBe(2);
+    expect((await seen.of('sync'))[0]!.t).toEqual({ outcome: 'ok', hidden: 'start' });
+
+    const plain = phone(server, { deviceId: 'dB' });
+    await plain.client.load();
+    await plain.client.sync();
+    expect((await plain.of('sync'))[0]!.t).toEqual({ outcome: 'ok' });
+  });
+
+  it('counts the time a call to the store was in flight, within the work on the phone', async () => {
+    const clock: { wall: { t: number } | null; slow: boolean } = { wall: null, slow: false };
     class SlowStore extends MemoryStore {
-      slow: () => void = () => {};
-      override async cursor(orgId: string, streamId: string): Promise<number> {
-        this.slow();
-        return super.cursor(orgId, streamId);
+      override async pendingPage(...a: Parameters<MemoryStore['pendingPage']>): ReturnType<MemoryStore['pendingPage']> {
+        if (clock.slow) clock.wall!.t += 3_000;
+        return super.pendingPage(...a);
       }
     }
     const server = new FakeServer();
-    const store = new SlowStore();
-    let hidden = true;
-    const { client, wall, of } = phone(server, { hidden: () => hidden }, store);
-    await client.load();
-    store.slow = () => { wall.t += 3_000; hidden = false; };
-    await client.sync();
-    const [rec] = await of('sync');
-    expect(rec!.t).toMatchObject({ outcome: 'ok', hidden: 'start' });
-    expect(rec!.n.storeMs).toBeGreaterThanOrEqual(3_000);
-    expect(rec!.n.storeMs).toBeLessThanOrEqual(rec!.n.applyMs!);
-
-    // A sync that waited on nothing says little of storage, and an app in sight says so.
-    store.slow = () => {};
-    wall.t += 60_000;
-    await client.append('v1.UnitAdded', unit(1));
-    await client.sync();
-    const last = (await of('sync')).at(-1)!;
-    expect(last.t.hidden).toBe('no');
-    expect(last.n.storeMs).toBeLessThan(1_000);
+    const p = phone(server, {}, new SlowStore());
+    clock.wall = p.wall;
+    await p.client.load();
+    await p.client.sync();
+    clock.slow = true;
+    const r = await p.client.sync();
+    expect(r).toMatchObject({ pushed: 0, pulled: 0 });
+    const syncs = await p.of('sync');
+    expect(syncs).toHaveLength(2);
+    const quiet = syncs[1]!.n;
+    expect(quiet.pulled).toBe(0);
+    expect(quiet.storeMs).toBeGreaterThanOrEqual(3_000);
+    expect(quiet.storeMs).toBeLessThanOrEqual(quiet.applyMs!);
+    // The first sync's store calls took next to no time on this clock: each sync counts its own.
+    expect(syncs[0]!.n.storeMs).toBeLessThan(1_000);
   });
 });
 

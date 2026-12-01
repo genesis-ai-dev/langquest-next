@@ -1,4 +1,4 @@
-import { NEARBY_LISTED_KEPT, nearbyDayOf, nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyMeta } from '../src/nearbyKeep';
+import { NEARBY_LIBRARY_KEPT, NEARBY_LIBRARY_KEY_CHARS, NEARBY_LISTED_KEPT, NEARBY_UNITS_KEPT, nearbyDayOf, nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyMeta } from '../src/nearbyKeep';
 
 /**
  * `nearbyMet:<org>` (docs/nearby-sync-plan.md 15.8, decision 230 as amended). Why: it says who
@@ -60,6 +60,20 @@ describe('the days teammates were met on Share nearby', () => {
 });
 
 // The review of 2026-11-24, item 7: a pass lets in `maxUses` people, and this phone is its only user, so it counts them.
+// 2026-11-25: a pair's record also keeps the fingerprint of the files this phone held when the two finished, so a file gained
+// since makes them meet again. A record from before it has none, and still counts.
+describe('the record of a pair that finished', () => {
+  it('keeps the files fingerprint, reads a record without one, and drops one whose fingerprint is not text', async () => {
+    const meta = metaOf();
+    const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'L1' });
+    await keep.recordPeer({ tag: 't1', gen: 1, mine: 'aaaaaaaa', theirs: 'bbbbbbbb', files: '3:abc:def' });
+    expect(await keep.peers()).toEqual([{ tag: 't1', gen: 1, mine: 'aaaaaaaa', theirs: 'bbbbbbbb', files: '3:abc:def' }]);
+    const key = [...meta.rows.keys()].find((k) => k.includes('eers'))!;
+    meta.rows.set(key, JSON.stringify([{ tag: 't1', gen: 1, mine: 'a', theirs: 'b' }, { tag: 't2', gen: 1, mine: 'a', theirs: 'b', files: 7 }]));
+    expect(await keep.peers()).toEqual([{ tag: 't1', gen: 1, mine: 'a', theirs: 'b' }]);
+  });
+});
+
 describe('the people a phone let in under each pass', () => {
   it('counts each person once, stops at the pass\'s count, keeps a few passes, and reads a damaged row as nothing', async () => {
     const meta = metaOf();
@@ -113,5 +127,63 @@ describe('the documents a language\'s earlier lists named (review item 17)', () 
     expect(await keep.listedDocs!()).toEqual([hash(1)]);
     await keep.noteListedDocs!(['not a hash']);
     expect(await keep.listedDocs!()).toEqual([hash(1)]);
+  });
+});
+
+// docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md
+describe('the passages each teammate held whole, as it last said them', () => {
+  it('keeps one list a teammate, per language, the newest in place of the one before, and no more teammates than its bound', async () => {
+    const meta = metaOf();
+    const luke = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    const mark = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'mark' });
+    await luke.noteUnitsHeld!({ key: 'k1', units: ['u1', 'u2', 'u1'], at: 5 });
+    await mark.noteUnitsHeld!({ key: 'k1', units: ['m1'], at: 6 });
+    expect(await luke.unitsHeld!()).toEqual([{ key: 'k1', units: ['u1', 'u2'], at: 5 }]);
+    await luke.noteUnitsHeld!({ key: 'k1', units: ['u3'], at: 7 });
+    expect(await luke.unitsHeld!()).toEqual([{ key: 'k1', units: ['u3'], at: 7 }]);
+    expect(await mark.unitsHeld!()).toEqual([{ key: 'k1', units: ['m1'], at: 6 }]);
+    for (let i = 0; i < NEARBY_UNITS_KEPT + 3; i++) await luke.noteUnitsHeld!({ key: `t${i}`, units: [], at: 10 + i });
+    const kept = await luke.unitsHeld!();
+    expect(kept.length).toBe(NEARBY_UNITS_KEPT);
+    expect(kept.at(-1)?.key).toBe(`t${NEARBY_UNITS_KEPT + 2}`);
+  });
+
+  it('reads a damaged row as nothing, and drops a line that is not a list of ids', async () => {
+    const meta = metaOf();
+    const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    meta.rows.set('nearbyUnits:o1/luke', '{not json');
+    expect(await keep.unitsHeld!()).toEqual([]);
+    meta.rows.set('nearbyUnits:o1/luke', JSON.stringify([{ key: 'k1', units: ['u1'], at: 1 }, { key: 'k2', units: [3], at: 1 }, { key: 'k3', units: [], at: 'then' }]));
+    expect(await keep.unitsHeld!()).toEqual([{ key: 'k1', units: ['u1'], at: 1 }]);
+  });
+});
+
+// docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md
+describe('the library files each teammate held, as it last said them', () => {
+  const key = (n: number) => `${n.toString(16).padStart(16, '0')}${'f'.repeat(48)}`;
+
+  it('keeps the start of each key, one list a teammate per language, the newest in place of the one before, and no more teammates than its bound', async () => {
+    const meta = metaOf();
+    const luke = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    const mark = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'mark' });
+    await luke.noteLibraryHeld!({ key: 'k1', files: [key(2), key(1), key(2)], at: 5 });
+    await mark.noteLibraryHeld!({ key: 'k1', files: [key(3)], at: 6 });
+    expect(await luke.libraryHeld!()).toEqual([{ key: 'k1', files: [key(1).slice(0, NEARBY_LIBRARY_KEY_CHARS), key(2).slice(0, NEARBY_LIBRARY_KEY_CHARS)], at: 5 }]);
+    await luke.noteLibraryHeld!({ key: 'k1', files: [], at: 7 });
+    expect(await luke.libraryHeld!()).toEqual([{ key: 'k1', files: [], at: 7 }]);
+    expect((await mark.libraryHeld!())[0]?.files).toEqual([key(3).slice(0, NEARBY_LIBRARY_KEY_CHARS)]);
+    for (let i = 0; i < NEARBY_LIBRARY_KEPT + 3; i++) await luke.noteLibraryHeld!({ key: `t${i}`, files: [], at: 10 + i });
+    const kept = await luke.libraryHeld!();
+    expect(kept.length).toBe(NEARBY_LIBRARY_KEPT);
+    expect(kept.at(-1)?.key).toBe(`t${NEARBY_LIBRARY_KEPT + 2}`);
+  });
+
+  it('reads a damaged row as nothing, and drops a line that is not a list of keys', async () => {
+    const meta = metaOf();
+    const keep = nearbyKeepOf(meta, { orgId: 'o1', streamId: 'luke' });
+    meta.rows.set('nearbyLibHeld:o1/luke', '{not json');
+    expect(await keep.libraryHeld!()).toEqual([]);
+    meta.rows.set('nearbyLibHeld:o1/luke', JSON.stringify([{ key: 'k1', files: ['ab'], at: 1 }, { key: 'k2', files: [3], at: 1 }, { key: 'k3', files: [], at: 'then' }]));
+    expect(await keep.libraryHeld!()).toEqual([{ key: 'k1', files: ['ab'], at: 1 }]);
   });
 });

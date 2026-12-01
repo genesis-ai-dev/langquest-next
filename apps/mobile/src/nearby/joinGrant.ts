@@ -21,6 +21,8 @@ export interface GrantStores {
    * replaces it (Carl, 2026-11-24).
    */
   keepOpenOrgs?(profileId: string, orgIds: readonly string[]): Promise<void>;
+  /** Turn the Share nearby switch on: a person let in offline starts sharing (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). */
+  switchOn?(): Promise<void>;
   /**
    * Keep passages offline in the grant's language: those the inviter chose for the newcomer to work
    * on, so the join brings their recordings (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
@@ -50,8 +52,12 @@ export async function keepGrant(asked: LocalPerson, grant: CheckedGrant, stores:
   const find = { [`${grant.orgId}/${grant.languageId}`]: { gen: grant.discovery.gen, key: grant.discovery.key, floor: grant.discovery.floor, direct: false } };
   // i18n-ignore: what was missed, for diagnostics
   if (!(await stores.keepFindKeys(next.profileId, JSON.stringify(find)))) stores.missed?.('discovery key');
-  // A phone that joined offline has not heard the server say the organization shares while open: the inviter's phone has.
-  if (grant.features?.includes('nearby_open')) await stores.keepOpenOrgs?.(next.profileId, [grant.orgId]);
+  // A phone that joined offline has not heard the server say the organization has nearby on: the inviter's phone has.
+  // Its switch starts on, where any other phone's starts off (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+  if (grant.features?.includes('nearby')) {
+    await stores.keepOpenOrgs?.(next.profileId, [grant.orgId]);
+    await stores.switchOn?.();
+  }
   // What the inviter chose for them to work on, kept offline before the steps after the copy open the language (2026-11-25).
   if (grant.kept?.length) await stores.keepOffline?.(grant.orgId, grant.languageId, grant.kept);
   // Seeded before the copy, so a copy finished later from another teammate still opens this organization and language.

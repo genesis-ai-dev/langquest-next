@@ -42,6 +42,7 @@ export async function appLanguagePlatform(): Promise<LanguagePlatform> {
       // A long catch-up shares the thread with taps and the meter.
       yieldBetweenPages: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
       diag: diagnostics,
+      // Whether the app was out of sight as a sync started and ended, for its record (LAN-322).
       hidden: outOfSight
     },
     aroundSync: trackSync,
