@@ -1,7 +1,9 @@
+// Nearby sync's words, which a phone loads at start: a book says files come from a teammate's phone in them.
+import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
 import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, letGoWords, noRoomWords, offlineLook, referenceUnits, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
-import { waitingCounts } from '../src/sync/uploadsModel';
+import { waitingHere } from '../src/sync/uploadsModel';
 
 // Indicators say only what this device knows (decisions.md 166): no download offered
 // offline, "On this device" only once counted, "Downloading" only while a file moves.
@@ -91,6 +93,19 @@ describe('offline where Share nearby can run, a teammate brings what is kept', (
     const allChosen = groupOffline(ids, new Map(), new Set(ids));
     expect(groupLook(allChosen, off)).toMatchObject({ title: "Waiting for a teammate's phone · 0 of 3", tone: 'waiting', sub: "A teammate's phone can bring the rest." });
     expect(groupLook(allChosen, { ...off, nearby: false })).toMatchObject({ title: 'Connect to finish downloading · 0 of 3', sub: 'Connect to finish before you travel.' });
+  });
+
+  // 2026-11-30, Carl's offline test: the book said "Waiting for a teammate's phone" while its files were coming, and the
+  // same after they stopped, so nobody could tell which.
+  it('a book whose files are coming from a teammate\'s phone now says so, and only offline where Share nearby runs', () => {
+    const ids = ['GEN.1', 'GEN.2', 'GEN.3'];
+    const allChosen = groupOffline(ids, new Map(), new Set(ids));
+    const off = { offline: true, downloading: false, cost: null, room: null, nearby: true, teammateMoving: true };
+    expect(groupLook(allChosen, off)).toMatchObject({ title: "Coming from a teammate's phone · 0 of 3", tone: 'downloading', sub: "A teammate's phone can bring the rest." });
+    expect(groupLook(allChosen, { ...off, teammateMoving: false })).toMatchObject({ title: "Waiting for a teammate's phone · 0 of 3", tone: 'waiting' });
+    expect(groupLook(allChosen, { ...off, nearby: false })).toMatchObject({ title: 'Connect to finish downloading · 0 of 3' });
+    // Online, the server's download says what it says.
+    expect(groupLook(allChosen, { ...off, offline: false })).toMatchObject({ title: 'Waiting to download · 0 of 3' });
   });
 });
 
@@ -355,9 +370,9 @@ describe('what the device knows of its network', () => {
 
 describe('all uploaded means everywhere', () => {
   it("counts what waits in the organization's other languages too", () => {
-    const none = { uploads: new Map(), pending: 0, orgPending: 0 };
-    expect(waitingCounts(none)).toEqual({ recordings: 0, changes: 0 });
-    expect(waitingCounts(none, [{ files: 2, changes: 5 }])).toEqual({ recordings: 2, changes: 5 });
+    const none = { work: { passages: 0, teammates: 0, other: 0 }, orgWork: 0 };
+    expect(waitingHere(none)).toEqual({ passages: 0, teammates: 0, other: 0 });
+    expect(waitingHere(none, [{ work: { passages: 2, teammates: 0, other: 1 } }])).toEqual({ passages: 2, teammates: 0, other: 1 });
   });
 });
 

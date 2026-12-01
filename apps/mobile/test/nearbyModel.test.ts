@@ -1,7 +1,7 @@
 import { applyOrgEvent, emptyOrgState, type OrgState } from '@langquest-next/core';
 import {
-  ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdByDefault, holdChoiceOf, isKey32, languagesToName,
-  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
+  ASK_EVERY_MS, askReason, certificateAnswerOf, chainsForOrgs, findKeysAfterAnswer, findKeysForOrgs, holdChoiceOf, holdsTeammates, isKey32, languagesToName,
+  MAX_LANGUAGES, membershipMarkOf, NEARBY_ONLINE_GRACE_MS, nearbyOpenOrgsOf, nearbyOrgsOf, notesMetOf, offlineForSharing, openMayRun, openSwitchOf, timingCarriesOn, orgFeaturesOf, parseOpenOrgs, type OpenGate, parseAskRecord, parseCertKeys, parseChains, parseFindKeys, parsePasses, passesFor, passesForOrgs, passesUntil, passFor, passInEffect, revokedSeqsOf,
   type AskFacts, type FindKeys
 } from '../src/nearby/nearbyModel';
 
@@ -231,13 +231,14 @@ describe('a membership as one string', () => {
 });
 
 describe('holding teammates\' recordings', () => {
-  it('holds by default, not on a disguised phone, and a pressed choice stays', () => {
-    expect(holdByDefault(false)).toBe(true);
-    expect(holdByDefault(true)).toBe(false);
-    expect(holdChoiceOf(null, false)).toEqual({ hold: true });
-    expect(holdChoiceOf(undefined, true)).toEqual({ hold: false, reviewWindow: 5 });
-    expect(holdChoiceOf('true', true)).toEqual({ hold: true });
-    expect(holdChoiceOf('false', false, 3)).toEqual({ hold: false, reviewWindow: 3 });
+  // 2026-11-30: no row turns it off any more; the Share nearby switch is that choice, and a phone with a cover holds
+  // what it needs, as decision 227 chose by default for it.
+  it('holds teammates\' recordings unless the phone wears a cover, with nothing to press', () => {
+    expect(holdsTeammates(false)).toBe(true);
+    expect(holdsTeammates(true)).toBe(false);
+    expect(holdChoiceOf(false)).toEqual({ hold: true });
+    expect(holdChoiceOf(true)).toEqual({ hold: false, reviewWindow: 5 });
+    expect(holdChoiceOf(true, 3)).toEqual({ hold: false, reviewWindow: 3 });
   });
 
   // Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6).
@@ -282,6 +283,13 @@ describe('holding teammates\' recordings', () => {
       expect(offlineForSharing({ running: true, session: false, onlineForMs: NEARBY_ONLINE_GRACE_MS })).toBe(false);
       expect(offlineForSharing({ running: true, session: true, onlineForMs: 10 * NEARBY_ONLINE_GRACE_MS })).toBe(true);
       expect(offlineForSharing({ running: false, session: true, onlineForMs: 1 })).toBe(false);
+    });
+
+    // 2026-11-30: a person who flips in and out of LangQuest must not get a fresh meetup, scanning all the time, each time.
+    it('the radio timing carries on from run to run while the switch stays on and the language offline, and starts afresh otherwise', () => {
+      expect(timingCarriesOn({ switchOn: true, offline: true })).toBe(true);
+      expect(timingCarriesOn({ switchOn: false, offline: true })).toBe(false);
+      expect(timingCarriesOn({ switchOn: true, offline: false })).toBe(false);
     });
 
     it('Share nearby notes the day it meets a teammate only with the feature and the switch on, and no cover', () => {

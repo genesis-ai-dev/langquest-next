@@ -4,6 +4,8 @@ import { MAX_KEY_TERM_AUDIO_MS, TG_MATERIAL_ID } from './materials';
 import type { FlowSelection, LanguageState } from './state';
 import { canDeleteVersion, derivePassage, latestDraftBy, type PassageState } from './passage';
 import type { UsedReference } from './references';
+import { languageLinksOf } from './sharedKeyTerms';
+import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, keyTermFieldValues, type KeyTermFieldKind, type KeyTermFieldLanguageSay } from './keyTermFields';
 import { cardVerseEvents, type PartMark } from './verses';
 import { cleanUpOf, mayCleanUp } from './cards';
 import { CUSTOM_FLOW, flowStepId, flowStepPrefix, type DepartureType, type KindDef, type NoteAnchor, type QuestionSpec, type RecordEvents, type ReviewOutcome, type ReviewVia } from './record';
@@ -161,6 +163,22 @@ export interface Commands {
   /** Adjust a term or add a rendering (TERM-5): a why is required; the rendering is optional; ties to the draft when given. */
   adjustKeyTermRendering(c: { commandId: string; termId: string; rendering?: string; context?: string; note: string; blobHash?: string;
     duringTakeId?: string; tieToTakeId?: string }): EventSpec[];
+  /** A word's value for a field that holds one (text, a choice, yes or no); '' clears it. Nothing when it already holds that value. */
+  setKeyTermValue(c: { commandId: string; termId: string; fieldId: string; value: string }): EventSpec[];
+  /** Put one item on a word's field that holds several (choices, linked words, other forms), or take it off. Nothing when it is already so. */
+  setKeyTermItem(c: { commandId: string; termId: string; fieldId: string; item: string; on: boolean }): EventSpec[];
+  /** Link one of the language's words to a shared word of the organization, or take the link off (docs/decisions/2026-11-30-shared-key-words.md). Nothing when it is already so. */
+  linkSharedKeyTerm(c: { commandId: string; termId: string; sharedTermId: string; linked: boolean }): EventSpec[];
+  /** A note on the link between one of the language's words and a shared word: words, a voice note, or both. */
+  noteKeyTermLink(c: { commandId: string; termId: string; sharedTermId: string; text: string; blobHash?: string }): EventSpec[];
+  /** A field the language adds to its own key words, with its first choices (decision 2026-11-30-key-word-fields). */
+  defineKeyTermField(c: { commandId: string; fieldId: string; name: string; kind: KeyTermFieldKind; options?: { optionId: string; label: string }[] }): EventSpec[];
+  /** Rename one of the language's own fields. */
+  renameKeyTermField(c: { commandId: string; fieldId: string; name: string }): EventSpec[];
+  /** Add, rename or take off one choice of the language's own field. */
+  setKeyTermFieldOption(c: { commandId: string; fieldId: string; optionId: string; label: string; removed: boolean }): EventSpec[];
+  /** The language's say on a field: show it, hide it, or follow the organization. */
+  showKeyTermField(c: { commandId: string; fieldId: string; state: KeyTermFieldLanguageSay }): EventSpec[];
   /** A new reference material with its first fields; an empty scope is the whole language. */
   defineMaterial(c: { commandId: string; materialId: string; kind: string; title: string; scope: { unitId?: string; stepId?: string };
     templateRef?: string; fields?: { fieldId: string; text: string }[] }): EventSpec[];
@@ -552,6 +570,78 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
         out.push({ id: next(), type: 'v1.KeyTermLinked', payload: { takeId: c.tieToTakeId, termId: c.termId, adjustmentId } });
       }
       return out;
+    },
+
+    setKeyTermValue(c) {
+      const term = state.keyTerms[c.termId];
+      if (!term?.term) throw new CommandError('That key term is not here.');
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId)) throw new CommandError('That field is not here.');
+      const value = c.value.trim();
+      const now = keyTermFieldValues(term.fieldChanges).values[c.fieldId]?.value ?? '';
+      if (value === now) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermValueSet', payload: { termId: c.termId, fieldId: c.fieldId, value } }];
+    },
+
+    setKeyTermItem(c) {
+      const term = state.keyTerms[c.termId];
+      if (!term?.term) throw new CommandError('That key term is not here.');
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId)) throw new CommandError('That field is not here.');
+      const item = c.item.trim();
+      if (!item) throw new CommandError('Say what to add.');
+      const on = (keyTermFieldValues(term.fieldChanges).items[c.fieldId] ?? []).includes(item);
+      if (on === c.on) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermItemSet', payload: { termId: c.termId, fieldId: c.fieldId, item, on: c.on } }];
+    },
+
+    linkSharedKeyTerm(c) {
+      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (!c.sharedTermId) throw new CommandError('Choose a shared word.');
+      const on = languageLinksOf(state.sharedLinks, c.termId).some((l) => l.termId === c.sharedTermId);
+      if (on === c.linked) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermSharedLinked', payload: { termId: c.termId, sharedTermId: c.sharedTermId, linked: c.linked } }];
+    },
+
+    noteKeyTermLink(c) {
+      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (!c.sharedTermId) throw new CommandError('Choose a shared word.');
+      const text = c.text.trim();
+      if (!text && !c.blobHash) throw new CommandError('Say or type the note.');
+      const next = ids(c.commandId);
+      return [{ id: next(), type: 'v1.KeyTermLinkNoted', payload: { noteId: c.commandId, termId: c.termId, sharedTermId: c.sharedTermId, text, ...(c.blobHash ? { blobHash: c.blobHash } : {}) } }];
+    },
+
+    defineKeyTermField(c) {
+      const name = c.name.trim();
+      if (!name) throw new CommandError('Name the field.');
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId) || RESERVED_KEY_TERM_FIELD_IDS.includes(c.fieldId)) throw new CommandError('That field id cannot be used.');
+      const next = ids(c.commandId);
+      const options = (c.kind === 'choice' || c.kind === 'choices' ? c.options ?? [] : []).filter((o) => o.label.trim());
+      return [
+        { id: next(), type: 'v1.KeyTermFieldDefined', payload: { fieldId: c.fieldId, name, kind: c.kind } },
+        ...options.map((o) => ({ id: next(), type: 'v1.KeyTermFieldOptionSet' as const, payload: { fieldId: c.fieldId, optionId: o.optionId, label: o.label.trim(), removed: false } }))
+      ];
+    },
+
+    renameKeyTermField(c) {
+      const d = state.keyTermFields?.defs[c.fieldId];
+      if (!d || d.kind.value === '') throw new CommandError('That field is not here.');
+      const name = c.name.trim();
+      if (!name) throw new CommandError('Name the field.');
+      if (name === d.name.value) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermFieldDefined', payload: { fieldId: c.fieldId, name, kind: d.kind.value } }];
+    },
+
+    setKeyTermFieldOption(c) {
+      if (!state.keyTermFields?.defs[c.fieldId]?.kind.value) throw new CommandError('That field is not here.');
+      if (!KEY_TERM_FIELD_ID.test(c.optionId)) throw new CommandError('That choice id cannot be used.');
+      const label = c.label.trim();
+      if (!label) throw new CommandError('Name the choice.');
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermFieldOptionSet', payload: { fieldId: c.fieldId, optionId: c.optionId, label, removed: c.removed } }];
+    },
+
+    showKeyTermField(c) {
+      if (!KEY_TERM_FIELD_ID.test(c.fieldId)) throw new CommandError('That field is not here.');
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermFieldShown', payload: { fieldId: c.fieldId, state: c.state } }];
     },
 
     defineMaterial(c) {

@@ -59,6 +59,12 @@ export interface NearbyStudyLinks {
   adopt(url: string, stagingUri: string, size: number): Promise<void>;
   /** Whether any of these addresses a kept passage needs is not here (review P3). */
   neededLacking?(urls: readonly string[]): boolean;
+  /** The addresses kept passages need whose file is not here (2026-12-01): a teammate that said it holds one is worth a session. */
+  neededMissing?(): readonly string[];
+  /** Of these addresses, those not here whose source refused them (403 or 404), and when by this phone's clock (2026-12-01). */
+  refused?(urls: readonly string[]): readonly { url: string; at: number }[];
+  /** A teammate's phone said these addresses' source refused them: no teammate will bring them, so they stop counting as to come (2026-12-01). */
+  noteRefused?(refused: readonly { url: string; at: number }[]): void;
 }
 
 /** What the phone gives once per person and organization. */
@@ -571,7 +577,9 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     return {
       held: async (urls) => links.held(urls),
       lacking: async (urls) => links.lacking(urls),
-      serve: async (url) => links.serve(url)
+      serve: async (url) => links.serve(url),
+      ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
+      ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
     };
   }
 
@@ -666,6 +674,26 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           const own = plan.idx.own.get(unitId);
           return !!own && own.length > 0 && own.every((hash) => present.has(hash));
         }).sort();
+      },
+      // The passages kept here whose own recordings are not all here: a teammate holding them whole is worth a session (2026-11-30).
+      keptLacking: async () => {
+        const units = await port.scope();
+        if (units.size === 0) return [];
+        const plan = await port.plan.plan({ units });
+        const present = this.here();
+        return [...units].filter((unitId) => {
+          const own = plan.idx.own.get(unitId);
+          return !!own && own.length > 0 && !own.every((hash) => present.has(hash));
+        }).sort();
+      },
+      // The library files kept passages need and lack, by hash and by address: a teammate that said it holds one is worth a session (2026-12-01).
+      libraryLacking: async () => {
+        const present = this.here();
+        const byHash = new Set([...(this.platform.guideFilesWanted?.() ?? []), ...(this.platform.sourceAudioWanted?.() ?? [])]);
+        return {
+          files: [...byHash].filter((hash) => !present.has(hash)).sort(),
+          links: [...(this.platform.studyLinks?.neededMissing?.() ?? [])].sort()
+        };
       },
       // The files of the passages the person asked to save now, with what they inherit, as keeping them offline wants them (2026-11-30).
       asked: async () => {

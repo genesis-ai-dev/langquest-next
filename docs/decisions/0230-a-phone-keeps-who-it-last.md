@@ -55,3 +55,15 @@ defeated handing `nearby_open` on in the grant (review of 2026-11-24, item
 8). The join happens on a screen with one tap, never quietly, so a taken
 phone still cannot keep itself in; nothing more is kept than a Share nearby
 meeting keeps.
+
+Amended (2026-11-30, Carl Sauder): until when the phone shares with each
+teammate is shown on Share nearby's Teammates list, not on Sync and offline,
+which has no Teammates fold (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
+
+Amended (2026-11-30, Carl Sauder): a second meeting time is kept.
+`nearbyLast:<org>/<language>` holds, for each teammate, when the last session
+with them finished and when a later try did not, so Share nearby's Teammates
+list can say "Last shared today at 3:10 PM" or "unknown" and flag a try that
+did not finish. It counts sessions on Share nearby and while LangQuest is open.
+It keeps the person and two times, none older than 14 days, nothing under a
+cover, and it goes at any sign-out (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md).

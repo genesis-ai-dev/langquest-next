@@ -84,28 +84,28 @@
     "email:typecheck": "wrangler types -c apps/invite-email/wrangler.jsonc apps/invite-email/worker-configuration.d.ts && tsc -p apps/invite-email"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@dotenvx/dotenvx": "^2.38.2",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@playwright/test": "^1.65.1",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eas-cli": "^27.11.0",
-    "eslint": "10.15.0",
-    "eslint-plugin-boundaries": "7.4.4",
+    "eslint": "10.16.0",
+    "eslint-plugin-boundaries": "7.4.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
-    "fast-check": "^4.10.3",
+    "fast-check": "^4.11.0",
     "postgres": "^3.4.9",
     "supabase": "^2.122.1",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
-    "typescript-eslint": "8.73.0",
+    "typescript-eslint": "8.74.0",
     "vitest": "^5.1.0",
-    "wrangler": "^4.166.0"
+    "wrangler": "^4.169.0"
   },
   "overrides": {
     "eas-cli": {
