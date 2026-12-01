@@ -403,6 +403,9 @@ test('SETUP-019 The languages a new team\'s translators use, right after its nam
   await bibleStep(page);
   // Then what the team will have in its languages, the suggestion ticked (decision 146).
   await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English');
+  // Each kind is one closed row that says what is ticked (decision 146, amended 2026-11-30); it opens to its list.
+  await expectOnScreen(page, 'Study guides', /FIA's study guides in English · 1 of \d+/, 'Key words');
+  await byId(page, 'material-guide').click();
   await expect(page.getByRole('checkbox', { name: /FIA's study guides in English/ }).locator('visible=true').first()).toBeChecked();
   await byId(page, 'header-close').click();
 });

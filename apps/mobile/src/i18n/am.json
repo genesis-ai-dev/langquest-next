@@ -1046,7 +1046,10 @@
         "question": "የ{{language}}ን ቡድን ምን ይረዳዋል?",
         "onHelp": "የ{{language}} ቡድን ይኖረዋል። ለመተው ይንኩ።",
         "offHelp": "ተትቷል። የ{{language}} ቡድን እንዲኖረው ይንኩ።",
-        "nothing": "እስካሁን በ{{languages}} መጽሐፍ ቅዱስም ሆነ የጥናት መመሪያ የለም"
+        "nothing": "እስካሁን በ{{languages}} መጽሐፍ ቅዱስም ሆነ የጥናት መመሪያ የለም",
+        "count": "{{on, number}} ከ{{total, number}}",
+        "named": "{{names}} · {{on, number}} ከ{{total, number}}",
+        "find": "በስም ፈልግ"
       },
       "teamLanguages": "የ{{language}} ተርጓሚዎች የትኞቹን ቋንቋዎች ይጠቀማሉ?",
       "doneHelp": "{{language}}ን ማዘጋጀት ያጠናቅቃል። ተርጓሚዎቹን በኋላ ከገጹ መጋበዝ ይችላሉ።"

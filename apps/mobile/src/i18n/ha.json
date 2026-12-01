@@ -1046,7 +1046,10 @@
         "question": "Me zai taimaki tawagar {{language}}?",
         "onHelp": "Tawagar {{language}} za ta samu. Taɓa don a bar shi.",
         "offHelp": "An bar shi. Taɓa don tawagar {{language}} ta samu.",
-        "nothing": "Babu Littattafai Masu Tsarki ko jagororin nazari cikin {{languages}} tukuna"
+        "nothing": "Babu Littattafai Masu Tsarki ko jagororin nazari cikin {{languages}} tukuna",
+        "count": "{{on, number}} cikin {{total, number}}",
+        "named": "{{names}} · {{on, number}} cikin {{total, number}}",
+        "find": "Nemo da suna"
       },
       "teamLanguages": "Waɗanne harsuna masu fassarar {{language}} suke amfani da su?",
       "doneHelp": "Yana kammala shirya {{language}}. Za ka iya gayyato masu fassararta daga shafinta daga baya."

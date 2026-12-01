@@ -344,7 +344,10 @@ Expected:
   ticked, its own lit and named: "1 of 6 · Language" … "6 of 6 · People".
 - Reference material comes before the review flow. "What will help Charlie
   {run}'s team?" ticks FIA's study guides in English (and a Bible when the
-  library has one).
+  library has one). Each kind (Bibles, Study guides, Key words, Notes for
+  translators) is one closed row that says what is ticked, such as "FIA's
+  study guides in English · 1 of 2"; Show opens its list (decision 146,
+  amended 2026-11-30).
 - "Charlie {run}'s checks" lists Standard Bible Flow's checks under "A
   translator records a version", each opening its own page; the main
   button is "Add Charlie {run}".
@@ -626,8 +629,9 @@ Expected:
 - The app's own language is marked as yours and chosen first when it has
   anything; otherwise English (decision 84).
 - Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
-  guides in English · Change", with FIA's study guides in English ticked
-  (decision 146).
+  guides in English · Change". The closed "Study guides" row says "FIA's
+  study guides in English · 1 of {n}"; opened, that row is ticked (decision
+  146).
 
 ### SETUP-020 New language's invite step shows the translators' code at once
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto

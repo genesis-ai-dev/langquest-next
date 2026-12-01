@@ -123,9 +123,11 @@ export interface NativeSeenPhone {
   connectable: boolean;
   rssi?: number;
   scan: number;
+  /** Its response came as its name: an iPhone's (2026-11-30). Older builds leave it out. */
+  viaName?: boolean;
 }
 
-/** `HeardAdvert` in packages/sync/src/nearbyLink.ts: a teammate's advert with no scan response (an iPhone's). */
+/** `HeardAdvert` in packages/sync/src/nearbyLink.ts: a teammate's advert with no scan response readable (an iPhone's). */
 export interface NativeHeardAdvert {
   peer: string;
   salt: string;

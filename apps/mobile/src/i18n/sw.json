@@ -1046,7 +1046,10 @@
         "question": "Nini kitaisaidia timu ya {{language}}?",
         "onHelp": "Timu ya {{language}} itakuwa nayo. Gusa ili kuiacha nje.",
         "offHelp": "Imeachwa nje. Gusa ili timu ya {{language}} iwe nayo.",
-        "nothing": "Bado hakuna Biblia wala miongozo ya kujifunza kwa {{languages}}"
+        "nothing": "Bado hakuna Biblia wala miongozo ya kujifunza kwa {{languages}}",
+        "count": "{{on, number}} kati ya {{total, number}}",
+        "named": "{{names}} · {{on, number}} kati ya {{total, number}}",
+        "find": "Tafuta kwa jina"
       },
       "teamLanguages": "Watafsiri wa {{language}} wanatumia lugha zipi?",
       "doneHelp": "Inamaliza kuandaa {{language}}. Unaweza kuwaalika watafsiri wake kutoka ukurasa wake baadaye."
