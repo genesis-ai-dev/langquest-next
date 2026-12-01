@@ -49,7 +49,7 @@ waited (decision 166). Neither number was the work the person did. Carl chose
   under a tap aimed a moment before, as decision 166 (amended 2026-11-12)
   keeps "All uploaded" from doing. The bar keeps the tallest height it has
   had on a screen and lets it go as the person moves to another, in the same
-  turn as "All uploaded" goes (`HeightHold`, `useHeldHeight`). Carl asked
+  turn as "All uploaded" goes (`HeightHold`, `useBarMoves`). Carl asked
   whether space could be kept only for the languages that need it; no table
   of languages would be right, since the width, the person's text size and
   the numbers decide whether the words wrap, so the bar measures itself. It

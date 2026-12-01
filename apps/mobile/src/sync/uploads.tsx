@@ -14,8 +14,7 @@ import { t } from '../i18n';
 import { C, radius, space, TINT } from '../ui/theme';
 import { WaveArrow } from './transit';
 import { barState, waitingWords, workCount } from './uploadsModel';
-import { useHeldHeight } from './useHeldHeight';
-import { useJustEmptied } from './useJustEmptied';
+import { useBarMoves } from './useJustEmptied';
 import { useUploadState } from './useUploadState';
 
 /**
@@ -29,10 +28,9 @@ import { useUploadState } from './useUploadState';
  */
 export function UploadBar(props: { ctx: Ctx; screenKey: string; onOpen: (() => void) | null }) {
   const { work, offline, moving } = useUploadState(props.ctx);
-  const justEmptied = useJustEmptied(workCount(work), props.screenKey);
-  // Never a line less under the screen in use: its tallest height holds until the next screen (useHeldHeight.ts).
-  const held = useHeldHeight(props.screenKey);
-  const bar = barState(work, offline, justEmptied);
+  // "All uploaded", and never a line less under the screen in use: both end as one screen gives way to the next (useBarMoves).
+  const held = useBarMoves(workCount(work), props.screenKey);
+  const bar = barState(work, offline, held.done);
   const label = !bar ? '' : bar.kind === 'done' ? t('uploads.allUploaded') : waitingWords(bar.work);
   const state = bar?.kind === 'waiting' ? (bar.offline ? t('account.sync.standing.offline') : moving ? t('uploads.uploading') : '') : '';
   const spot = useHelpSpot(label, t('uploads.barHelp'), props.onOpen ?? undefined);
