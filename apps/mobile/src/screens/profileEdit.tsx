@@ -1,5 +1,6 @@
-// Edit Profile (demo AUTH-7; LAN-304): your name, your email and your
-// password, the one place for all three. A screen of its own module so it
+// Edit Account (demo AUTH-7's Edit Profile; LAN-304): your name, your email and your
+// password, the one place for all three, and deleting the account (store rules,
+// decisions.md 46; decision 71, amended 2026-12-01). A screen of its own module so it
 // loads the first time it is opened, not with Me (src/shell/lazyScreens.tsx,
 // scripts/export-web.mjs): most people never change their account. Its rules
 // are src/account/profileModel.ts.
@@ -16,11 +17,11 @@ import { failureMessage, noteExpected } from '../diagnostics/report';
 import { t } from '../i18n';
 import type { Ctx } from '../shell/ctx';
 import { contractsFor } from '../shell/screenContracts';
-import { Banner, Field, Header, PrimaryBtn, Screen } from '../ui/kit';
+import { Banner, Field, Header, LinkBtn, PrimaryBtn, Screen } from '../ui/kit';
 import { personLook } from '../ui/people';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
-import { space } from '../ui/theme';
+import { C, space } from '../ui/theme';
 import { PersonAvatar } from '../ui/UserChip';
 
 /**
@@ -31,7 +32,8 @@ import { PersonAvatar } from '../ui/UserChip';
  * twice, and one is required with the first email of an account that has
  * none, since helpers' codes stop then
  * (docs/decisions/2026-11-18-edit-profile-holds-email-and-password.md).
- * Someone let in offline has no account yet, so only their name (14.1, 5 "Me").
+ * Someone let in offline has no account yet, so only their name (14.1, 5 "Me"),
+ * and no Delete account: Me's Remove me from this phone takes its place.
  */
 export function ProfileEdit(ctx: Ctx) {
   const names = useDisplayNames(ctx.session.actorId);
@@ -99,7 +101,7 @@ export function ProfileEdit(ctx: Ctx) {
   return (
     <Screen
       header={<Header title={t('account.profile.title')} onBack={ctx.back} />}
-      footer={<PrimaryBtn label={t('account.profile.save')} onPress={() => void save()} disabled={!value.trim() && !problem} busy={busy} />}
+      footer={<PrimaryBtn label={t('common.save')} onPress={() => void save()} disabled={!value.trim() && !problem} busy={busy} />}
     >
       <View style={styles.avatarBlock}>
         <PersonAvatar look={personLook(ctx.session.actorId, value)} size={72} />
@@ -133,12 +135,19 @@ export function ProfileEdit(ctx: Ctx) {
       {pending?.status === 'failed' ? <Banner icon="flag" tone="amber" title={t('account.profile.lastChangeRefused')} body={outboxErrorText(pending.error)} /> : null}
       {pending?.status === 'queued' ? <Banner icon="cloud" title={t('entry.shared.savedOnDevice')} body={t('account.profile.savedBody')} /> : null}
       {error ? <Text style={txt.error} accessibilityRole="alert">{error}</Text> : null}
+      {/* Store rules, decisions.md 46: the deletion page and the Play declarations say Me → your name (Edit Account) → Delete account.
+          Quiet and last, under what people come here for; its own screen asks twice (UI audit, finding 112). */}
+      {account ? (
+        <LinkBtn label={t('account.more.deleteAccount')} help={t('account.profile.deleteHelp')} color={C.muted}
+          onPress={() => ctx.go('delete_account')} style={styles.delete} />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  avatarBlock: { alignItems: 'center', paddingVertical: space.md }
+  avatarBlock: { alignItems: 'center', paddingVertical: space.md },
+  delete: { alignSelf: 'center', marginTop: space.xl }
 });
 
 export const contracts = contractsFor('profile_edit');

@@ -36,7 +36,6 @@ tags:
           timeout: 60000
 - tapOn:
     id: "tab-me"
-- tapOn: "More settings.*"
 - extendedWaitUntil:
     visible: "Notifications.*"
     timeout: 20000
@@ -53,8 +52,7 @@ tags:
     visible: ".*Notifications are off\\. Your inbox still works\\..*"
     timeout: 20000
 - assertNotVisible: ".*Something went wrong.*"
-- tapOn:
-    id: "header-back"
+# Notifications is on Me itself (decision 71, amended 2026-12-01): straight to Work.
 - tapOn:
     id: "tab-work"
 - tapOn: "Updates.*"
