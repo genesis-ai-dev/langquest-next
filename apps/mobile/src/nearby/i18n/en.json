@@ -63,7 +63,6 @@
     "upToDateLine": "This phone is up to date with everyone nearby.",
     "sharingWith": "Sharing with {{name}}",
     "aTeammate": "A teammate",
-    "teammates": "Teammates nearby",
     "state": {
       "here": "Nearby",
       "maybe": "A teammate may be nearby",
@@ -162,6 +161,18 @@
       "statusHelp": "How saving from a teammate's phone is going, and how it ended.",
       "closeHelp": "Clears this line. What was saved stays on this phone."
     },
+    "transfer": {
+      "meetingTitle": "Sharing with {{name}}'s phone",
+      "gettingTitle": "Getting files from {{name}}'s phone",
+      "lastFile": "Last file: {{ago}}",
+      "cutTitle": "Stopped sharing with {{name}}'s phone",
+      "cutSub": "This phone tries again by itself while the two are close.",
+      "cappedTitle": "The rest comes at the next meeting with {{name}}'s phone",
+      "cappedSub": "While LangQuest is open, one meeting brings about 100 MB. Try again brings the rest now.",
+      "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
+      "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
+      "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"
+    },
     "carry": {
       "title": "What this phone holds",
       "everything": "This phone holds everything it knows of.",
@@ -175,17 +186,20 @@
       "holding": "Holding for teammates: {{n}}",
       "today": "This phone has their work up to {{time}} today",
       "sinceOnline": "This phone has their work up to {{when}}",
-      "notSinceOnline": "Nothing new from them since you were last online",
-      "foldToday": "This phone has today's work from every teammate",
-      "foldSince": "Furthest behind: {{name}}, work up to {{when}}",
-      "foldNotSince": "Furthest behind: {{name}}, nothing new since you were last online",
+      "notSinceOnline": "This phone has none of their work from after you were last online",
       "teamTitle": "Teammates",
-      "teamHelp": "How recent the newest work on this phone is from each teammate, counting work passed on by another phone. It is not when you last shared with them: a teammate who has not worked today shows an older time. Share nearby brings it up to date.",
       "quietUntil": "Shares while LangQuest is open until {{day}}",
       "quietSoon": "Open Share nearby together before {{day}} to keep sharing while LangQuest is open",
       "quietLapsed": "Not sharing while LangQuest is open. Open Share nearby together.",
       "onlyHere": "Recordings only on this phone: {{n}}",
       "onlyHereHelp": "Your recordings that no teammate's phone holds, as far as this phone knows. Share nearby with a teammate so they are on two phones."
+    },
+    "last": {
+      "okToday": "Last shared today at {{time}}",
+      "ok": "Last shared {{when}}",
+      "unknown": "Last shared: unknown",
+      "failed": "The last try did not finish ({{when}})",
+      "help": "When this phone last finished sharing with this teammate: unknown when that was more than 14 days ago. Below it, how recent the newest work this phone holds from them is, counting work another phone passed on. Share nearby brings both up to date."
     },
     "history": {
       "nearby": "Came from {{name}}'s phone, not on the server yet",

@@ -3440,9 +3440,6 @@
       "switchOrStart": "{{org}} · o magsimula ng bago",
       "thisDevice": "Ang device na ito",
       "syncRefused": "Hindi ma-sync ng account na ito ang organisasyong ito",
-      "syncPending_one": "{{count, number}} pagbabagong naghihintay na maipadala",
-      "syncPending_other": "{{count, number}} pagbabagong naghihintay na maipadala",
-      "syncPendingMixed": "{{total, number}} naghihintay na maipadala · mga rekording: {{recordings, number}}",
       "syncLive": "Live: dumarating ang mga pagbabago habang nangyayari ang mga ito",
       "syncOffline": "Offline: itinatago ang gawain sa device na ito",
       "syncUpToDate": "Napapanahon",
@@ -7955,10 +7952,15 @@
     "dashboardHelp": "Binubuksan ang dashboard ng operasyon ng LangQuest sa bagong tab, naka-sign in bilang ikaw."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} rekording ang naghihintay na ma-upload",
-    "barRecordings_other": "{{count, number}} rekording ang naghihintay na ma-upload",
     "barChanges_one": "{{count, number}} pagbabago ang naghihintay na ma-upload",
     "barChanges_other": "{{count, number}} pagbabago ang naghihintay na ma-upload",
+    "barPassages_one": "{{count, number}} sipi ang naghihintay na ma-upload",
+    "barPassages_other": "{{count, number}} sipi ang naghihintay na ma-upload",
+    "barBoth_one": "{{passages}} at {{count, number}} iba pang pagbabago ang naghihintay na ma-upload",
+    "barBoth_other": "{{passages}} at {{count, number}} iba pang pagbabago ang naghihintay na ma-upload",
+    "forTeammates_one": "{{words}} ({{count, number}} para sa mga kasamahan)",
+    "forTeammates_other": "{{words}} ({{count, number}} para sa mga kasamahan)",
+    "allForTeammates": "{{words}} (para sa mga kasamahan)",
     "uploading": "Ina-upload",
     "allUploaded": "Na-upload lahat",
     "barHelp": "Binubuksan ang nai-save sa device na ito at naghihintay na ma-upload, at kung kailan na-upload ang mga bagay.",
@@ -7972,9 +7974,7 @@
     "changesWaiting_other": "{{count, number}} pagbabago ang naghihintay",
     "otherChanges": "Iba pang pagbabago",
     "recordings_one": "{{count, number}} rekording",
-    "recordings_other": "{{count, number}} rekording",
-    "changes_one": "{{count, number}} pagbabago",
-    "changes_other": "{{count, number}} pagbabago"
+    "recordings_other": "{{count, number}} rekording"
   },
   "verified": {
     "sealLabel": "Beripikadong organisasyon",
@@ -8185,6 +8185,11 @@
       "badItem": "Pumili ng isa sa sarili mong item na pareho ang uri.",
       "offline": "Hindi maabot ang LangQuest. Tingnan ang iyong koneksiyon at subukan ulit."
     }
+  },
+  "tutorial": {
+    "open": "Panoorin kung paano",
+    "watch": "Panoorin sa YouTube",
+    "download": "I-download ang video"
   },
   "orgExport": {
     "title": "I-export ang lahat ng data",

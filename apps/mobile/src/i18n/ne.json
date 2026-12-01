@@ -3440,9 +3440,6 @@
       "switchOrStart": "{{org}} · वा नयाँ सुरु गर्नुहोस्",
       "thisDevice": "यो यन्त्र",
       "syncRefused": "यो खाताले यो संस्था सिंक गर्न सक्दैन",
-      "syncPending_one": "{{count, number}} परिवर्तन पठाउन पर्खिरहेको",
-      "syncPending_other": "{{count, number}} परिवर्तन पठाउन पर्खिरहेका",
-      "syncPendingMixed": "{{total, number}} पठाउन बाँकी · रेकर्डिङ: {{recordings, number}}",
       "syncLive": "लाइभ: परिवर्तनहरू हुनेबित्तिकै आउँछन्",
       "syncOffline": "अफलाइन: काम यो यन्त्रमा राखिएको छ",
       "syncUpToDate": "अद्यावधिक छ",
@@ -7955,10 +7952,15 @@
     "dashboardHelp": "तपाईंको खाताबाट साइन इन भएर LangQuest को सञ्चालन ड्यासबोर्ड नयाँ ट्याबमा खोल्छ।"
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} रेकर्डिङ अपलोड गर्न पर्खिरहेको",
-    "barRecordings_other": "{{count, number}} रेकर्डिङ अपलोड गर्न पर्खिरहेका",
     "barChanges_one": "{{count, number}} परिवर्तन अपलोड गर्न पर्खिरहेको",
     "barChanges_other": "{{count, number}} परिवर्तन अपलोड गर्न पर्खिरहेका",
+    "barPassages_one": "{{count, number}} खण्ड अपलोड गर्न पर्खिरहेको",
+    "barPassages_other": "{{count, number}} खण्ड अपलोड गर्न पर्खिरहेका",
+    "barBoth_one": "{{passages}} र अरू {{count, number}} परिवर्तन अपलोड गर्न पर्खिरहेका",
+    "barBoth_other": "{{passages}} र अरू {{count, number}} परिवर्तन अपलोड गर्न पर्खिरहेका",
+    "forTeammates_one": "{{words}} ({{count, number}} टोलीका साथीहरूका लागि)",
+    "forTeammates_other": "{{words}} ({{count, number}} टोलीका साथीहरूका लागि)",
+    "allForTeammates": "{{words}} (टोलीका साथीहरूका लागि)",
     "uploading": "अपलोड हुँदैछ",
     "allUploaded": "सबै अपलोड भयो",
     "barHelp": "यो यन्त्रमा सुरक्षित र अपलोड गर्न पर्खिरहेका कुरा, र कहिले के अपलोड भयो भन्ने खोल्छ।",
@@ -7972,9 +7974,7 @@
     "changesWaiting_other": "{{count, number}} परिवर्तन पर्खिरहेका",
     "otherChanges": "अन्य परिवर्तनहरू",
     "recordings_one": "{{count, number}} रेकर्डिङ",
-    "recordings_other": "{{count, number}} रेकर्डिङ",
-    "changes_one": "{{count, number}} परिवर्तन",
-    "changes_other": "{{count, number}} परिवर्तन"
+    "recordings_other": "{{count, number}} रेकर्डिङ"
   },
   "verified": {
     "sealLabel": "प्रमाणित संस्था",
@@ -8185,6 +8185,11 @@
       "badItem": "उही प्रकारको तपाईंकै कुनै वस्तु छान्नुहोस्।",
       "offline": "LangQuest सम्म पुग्न सकिएन। जडान जाँचेर फेरि प्रयास गर्नुहोस्।"
     }
+  },
+  "tutorial": {
+    "open": "कसरी हेर्नुहोस्",
+    "watch": "YouTube मा हेर्नुहोस्",
+    "download": "भिडियो डाउनलोड गर्नुहोस्"
   },
   "orgExport": {
     "title": "सबै डेटा निर्यात गर्नुहोस्",

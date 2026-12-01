@@ -2279,6 +2279,9 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   dueAnyway: boolean; // from the room's own timer, so this stays pure
   docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
+  cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
+  wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30), or a library file kept passages here need (2026-12-01)
+  stale?: boolean; // its advert is from before the last session, which ended settled: own reasons only (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
 ```
 
@@ -2521,6 +2524,39 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   counts as unchanged. What it cannot do: a library version that arrived on one phone from the
   server is not current on another until that phone hears it from the server, since organization
   changes do not travel between phones (14.1); only a starting copy carries them.
+- **A transfer cut partway** (2026-11-30,
+  docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md). When any session ends, the
+  room counts every summary it heard from that teammate before as stale, and `choose` passes over a
+  stale summary before the back-off, `filesChanged` or a want is weighed. Files move under no
+  summary, so a session cut partway was never picked up again in the run, and nor was a teammate
+  that answered `busy`. Now a session cut partway with a teammate whose Hello checked
+  (`cutPartway`: `dropped`, `stalled`, `failed`, or `bye` `stopped` heard), and a `busy` answer,
+  keep that teammate worth a session whatever the summaries say (`PartnerInRange.cutAgain`), after
+  the back-off. A cut session that moved anything (events committed, a file got or served) starts
+  the back-off and the count again; after `cutAgainMax` (3) cut sessions in a row that moved
+  nothing, the pair waits for its summaries as before. A `busy` answer counts no try. Both phones
+  see a cut, so the tags say who connects. `NearbyRoom.ask` clears the asked teammate's back-off,
+  so "Try again" on the Map does not wait out the cut it tries again.
+- **A phone's own reasons** (2026-11-30,
+  docs/decisions/2026-11-30-a-phones-own-reasons-to-meet-stand.md). Under an advert heard before
+  the last session with a teammate, `choose` keeps that teammate (`PartnerInRange.stale`) when the
+  session ended settled, done with its partner line recorded, and `worthBesidesGreeting` then counts
+  only this phone's own reasons: `filesChanged`, `unitsUnknown` and `wantedHeld`, never the
+  summaries, holdings, `dueAnyway` or a greeting. A pair whose last session did not end settled
+  (`NearbyRoom.unsettled`: cut, refused, backups cut, its file bytes used, documents again) is met
+  again only by `cutAgain`, `docsAgain` or an ask, as before, so their bounds hold. `wantedHeld`:
+  the room's facts give, for each teammate, the passages kept here whose own recordings are not all
+  here (`NearbyFileMoves.keptLacking`) that its `units-held` list names (`unitsWanted`, the app's
+  `unitsWantedOf`); any makes it worth a session, past the gap after the last. A session with it
+  that ended done and brought no file keeps a short fingerprint of that want (`fruitless`), and the
+  same want is not met again in the run; a file from it, or a different want, clears it. The want
+  holds library files too (2026-12-01,
+  docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md): the library
+  files kept passages here need and lack (`NearbyFileMoves.libraryLacking`: their guides' files and
+  source chapters by hash, the study files their guides name by address) that a teammate's last
+  `lib-held` named (`nearbyLibHeld`, below), by key (`libraryWanted`, the app's `libraryWantedOf`),
+  after its passages in the same list. What is lacking is worked out each turn, so a file just
+  come draws no other session.
 - **Names in the app's language** (2026-11-24, review item 13). Between phones that say
   `copy-labels`, a member's top-up and a newcomer's copy also ask `labels` for the app's language
   (`takeLabels`): the names other organizations give the followed items the language uses, from
@@ -2588,7 +2624,14 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   holds (`reference.held`), sorted, at most `NEARBY_HOLDINGS_MESSAGE_FILES` a message and
   `NEARBY_HOLDINGS_MAX_FILES` in all. Of the other's it keeps only those its own documents name.
   A file named by hash is said to be held only if it is in the phone's record of where library
-  files came from (`LibraryFileOrigins`, below).
+  files came from (`LibraryFileOrigins`, below). It keeps that list under the teammate's install
+  key too (2026-12-01): `nearbyLibHeld:<org>/<language>` (`NearbyKeep.noteLibraryHeld`), the first
+  `NEARBY_LIBRARY_KEY_CHARS` (16) characters of each key, one list a teammate, the newest in place
+  of the one before, at most `NEARBY_LIBRARY_KEPT` (16) teammates, cleared at sign-out. A passage
+  kept here later that lacks one of them makes that teammate worth a session (5.11, A phone's own
+  reasons). When both Hellos also name `links-refused` (2026-12-01), the first `lib-held` carries
+  `refused`: the keys of the addresses its documents name that their source refused, with when
+  (15.21).
 - **Asking.** After needed and review recordings and before backups, it asks with `file-ask`
   for those it lacks that the other holds, as group `reference` (the native hash check holds),
   then those named by address, as group `link`; a source's chapters last, after backups. Of a
@@ -5316,7 +5359,8 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
   a permission to allow (asked online too), the phone's settings, online, radios to turn on,
   looking, sharing with a teammate, up to date. Allow asks for what is missing there, after the
   line says why (`useNearbySwitch.native.ts`). The quiet room tells the line what it sees through
-  `useQuietRun`, the screen's reducer kept outside any screen.
+  `useQuietRun`, the screen's reducer kept outside any screen; while Share nearby's own room runs,
+  the line says what that room sees instead (`runShownOf`, `nearby/screenRunNow.ts`).
 - **Only offline.** Online nothing starts. A room already running goes on for
   `NEARBY_ONLINE_GRACE_MS` (a minute) after the phone comes online, and while a session is under way
   (`offlineForSharing`), so one bar of signal at a meetup does not cut a session.
@@ -5380,6 +5424,20 @@ added:
   gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
+- **What a book waiting for its files says** (2026-11-30,
+  docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md). The store also follows what
+  the quiet room's sessions do for this phone's files (`TeammateTransfer`, `transferAfter`, fed
+  each session's progress by `nearbySaveProgress`): a session under way is a meeting, with the
+  files it brought and when the last came; one that ended short says how for ten minutes: `cut`
+  (`cutPartway`), `capped` (its 100 MB while LangQuest is open, 2026-11-25) or `noRoom`. A book
+  with kept passages not all here, and no save under way, shows it under its download
+  (`TransferStatus` in `NearbySaveBar`), a session only once it has brought a file or gone on 20
+  seconds without one (`transferShown`), so the quiet room's short meetings do not move the
+  chapters: "Getting files from Sam's phone" with "Last file: 2 min ago", or "Stopped sharing with Sam's phone" (the room tries again by itself), or "The rest comes
+  at the next meeting with Sam's phone". The last two offer Try again: a save of the book's
+  passages still to come from that phone, as above. The book's header says "Coming from a
+  teammate's phone" while a session has brought a file (`groupLook`'s `teammateMoving`, from
+  `useTeammateMoving`, false on the web).
 
 Not built from the plan: rows for a passage a member never filled, and library chapters in the
 list (15.16's decision says why).
@@ -5403,7 +5461,9 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   dot) and attention (pale, an amber dot), each with its spoken name (`NEARBY_BUTTON_WORDS`). Whether
   the radios find comes from whichever room holds them, the quiet one or Share nearby's own
   (`NearbyRoom.radiosOn` and its `radios` event, kept in `nearby/radiosNow.ts`): off while paused at
-  "Up to date", held for audio, resting or stopped. A tap opens a sheet, Experimental beside its title: the switch's card
+  "Up to date", held for audio, resting or stopped. Sharing, too, is whichever room runs (`runShownOf`):
+  Share nearby's own while it runs (`nearby/screenRunNow.ts`), else the quiet one. Before 2026-12-01 it
+  read the quiet room alone, so a phone taking a teammate's files on Share nearby showed no green dot. A tap opens a sheet, Experimental beside its title: the switch's card
   (`shell/NearbySwitchCard.native.tsx`) with its line, or, when it needs something now
   (`switchNeedOf`), one paragraph of its line and why the phone will ask (`nearby.switchNeed.joined`;
   `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
@@ -5415,6 +5475,86 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 - **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
+
+### 15.19 Teammates are one list on Share nearby (2026-11-30)
+
+Sync and offline's Teammates fold (15.4) mostly repeated what Share nearby showed, and Share
+nearby showed teammates twice: "Teammates nearby", for those heard this run, and Ready to carry's
+rows. Carl asked for one view on Share nearby, and for the fold to go
+(`docs/decisions/2026-11-30-teammates-on-share-nearby.md`).
+
+- **One list,** titled Teammates (`teammateRowsOf`, `shareNearbyModel.ts`). Teammates heard
+  this run come first, in the order `teammatesShown` gives them. Every other teammate Ready to
+  carry lists follows, in its order. A person heard under two tags is one row, and "A teammate
+  may be nearby" keeps its Connect.
+- **Each row** shows the teammate's picture and name, and what this phone holds of their work
+  (`teammateSub`). A teammate heard this run has a badge: Nearby (grey), Sharing now (the brand
+  colour) or Up to date (green). "Did not finish. It will try again." is an amber line under the
+  row. Offline, where the phone shares while LangQuest is open, a line says until when
+  (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
+- **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
+- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+  `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
+  does "Teammates nearby", from all 16 catalogs. No new words.
+- **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single
+  "A teammate may be nearby" on an iPhone. `carryWords.test.ts` holds the until-when words.
+
+### 15.20 Each teammate's last session (2026-11-30)
+
+Carl asked that each row of Share nearby's Teammates list (15.19) say when the two phones last
+finished a session, and flag it when the latest try did not finish
+(`docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md`, which amends
+decision 230).
+
+- **The record:** `nearbyLast:<org>/<language>`, one line per teammate, `{ profileId, okAt,
+  failedAt }` (`lastSessionModel.ts`). Each room's `ended` report writes it (`noteLastSession`,
+  `nearbyCarry.native.ts`): Share nearby's (`useNearby.native.ts`, which then reads it again)
+  and the quiet room's (`useNearbyWhileOpen.native.ts`). A finished session sets `okAt` and
+  clears `failedAt`; any other end with a known teammate sets `failedAt`, but not `busy`. Times
+  older than 14 days are forgotten at each read and write, and 64 teammates are kept at most.
+- **Where it goes:** the moment a cover is on (`useNoMetUnderCover`), at any sign-out
+  (`nearbySignOut.ts`), and at "Remove me from this phone" (`removeLocalPerson`). A phone with a
+  cover writes none.
+- **The row:** under the name, "Last shared today at 3:10 PM", "Last shared Nov 28, 3:10 PM" or
+  "Last shared: unknown" (`lastSharedWords`). An amber line follows for a try after that which did
+  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." Then come
+  what this phone holds of their work (`teammateSub`) and the until-when line. The row's help is
+  `nearby.last.help`, and `nearby.carry.teamHelp` is gone. On a phone with a cover, the row says
+  only what it holds.
+- **What the phone holds, said of the phone.** "Nothing new from them since you were last online"
+  claimed what a teammate did, which a phone that has not met them cannot know: beside "Last
+  shared: unknown" it could be false. It now says "This phone has none of their work from after you
+  were last online", in all 16 catalogs.
+- **The view** carries the record as `last`, empty under a cover (`nearbyViewOf`); the web's stub
+  has none. The screen reads the times as the hook trimmed them, so the model stays off the web.
+- **Tests.** `lastSessionModel.test.ts` holds what counts, the 14 days, the order and the cap;
+  `carryWords.test.ts` the words; `nearbyIdentity.test.ts` and `removeLocalPerson.test.ts` that
+  sign-out and removal clear it.
+
+### 15.21 Offline, what no teammate can bring is not waited for (2026-12-01)
+
+The decision is `docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md`.
+A newcomer let in offline asked for all of Matthew, took every library file its inviter's phone
+held, and stayed at "Waiting for a teammate's phone · 0 of 28": each passage waited for its
+reference chapter, which came from Bible Brain, and some for FIA study files their source refuses.
+
+- **Bible Brain offline.** The sources' pass (`pass`, `sources/offline.ts`) calls a Bible Brain
+  chapter not on the phone `unavailable` while the phone is offline (`language.online === false`,
+  not while it records). The passage is ready without it and names it
+  (`offline.referenceUnavailable`); online it is wanted again.
+- **Refusals kept.** `study/studyFiles.ts` keeps each address its source refused and when
+  (`study-files:refused`, newest 4,000), read before anything is fetched, so a phone restarted
+  offline still leaves them out of its counts, and online asks one again only a day after.
+- **Refusals passed on.** `links-refused` (`LINKS_REFUSED_ABILITY`): with `library-files`, the
+  first `lib-held` carries `refused`, `[key, at]` pairs of the addresses this phone's documents
+  name that its source refused (`NearbyStudyLinks.refused`), at most `NEARBY_LINKS_REFUSED_MAX`
+  (2,000), newest first. The other keeps those its own documents name (`noteRefused`,
+  `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
+  the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
+  meet and brings up no link.
+- **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
+  restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
 
 ## 16. Sources
 

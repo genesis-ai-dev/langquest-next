@@ -71,3 +71,7 @@ What was built is docs/nearby-sync-plan.md 15.17.
 Reverse if: people do not find the switch or misread its look, the two-line
 headers cost too much room on phones, or phones fill with teammates'
 recordings their people would rather not hold.
+
+Amended (2026-11-30, Carl Sauder): the Teammates fold does not stay. Sync and
+offline keeps its two rows, and each teammate is a row in Share nearby's one
+Teammates list (docs/decisions/2026-11-30-teammates-on-share-nearby.md).

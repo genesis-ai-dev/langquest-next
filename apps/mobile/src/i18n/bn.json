@@ -3440,9 +3440,6 @@
       "switchOrStart": "{{org}} · অথবা নতুন একটি শুরু করুন",
       "thisDevice": "এই ডিভাইস",
       "syncRefused": "এই অ্যাকাউন্ট এই সংস্থা সিঙ্ক করতে পারে না",
-      "syncPending_one": "{{count, number}}টি পরিবর্তন পাঠানোর অপেক্ষায়",
-      "syncPending_other": "{{count, number}}টি পরিবর্তন পাঠানোর অপেক্ষায়",
-      "syncPendingMixed": "{{total, number}}টি পাঠানোর অপেক্ষায় · রেকর্ডিং: {{recordings, number}}",
       "syncLive": "সরাসরি: পরিবর্তন ঘটার সাথে সাথে আসে",
       "syncOffline": "অফলাইন: কাজ এই ডিভাইসে রাখা থাকে",
       "syncUpToDate": "সব আপডেট আছে",
@@ -7955,10 +7952,15 @@
     "dashboardHelp": "আপনার অ্যাকাউন্টে সাইন ইন অবস্থায় LangQuest-এর অপারেশনস ড্যাশবোর্ড নতুন ট্যাবে খোলে।"
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}}টি রেকর্ডিং আপলোডের অপেক্ষায়",
-    "barRecordings_other": "{{count, number}}টি রেকর্ডিং আপলোডের অপেক্ষায়",
     "barChanges_one": "{{count, number}}টি পরিবর্তন আপলোডের অপেক্ষায়",
     "barChanges_other": "{{count, number}}টি পরিবর্তন আপলোডের অপেক্ষায়",
+    "barPassages_one": "{{count, number}}টি অংশ আপলোডের অপেক্ষায়",
+    "barPassages_other": "{{count, number}}টি অংশ আপলোডের অপেক্ষায়",
+    "barBoth_one": "{{passages}} ও আরও {{count, number}}টি পরিবর্তন আপলোডের অপেক্ষায়",
+    "barBoth_other": "{{passages}} ও আরও {{count, number}}টি পরিবর্তন আপলোডের অপেক্ষায়",
+    "forTeammates_one": "{{words}} ({{count, number}}টি সহকর্মীদের জন্য)",
+    "forTeammates_other": "{{words}} ({{count, number}}টি সহকর্মীদের জন্য)",
+    "allForTeammates": "{{words}} (সহকর্মীদের জন্য)",
     "uploading": "আপলোড হচ্ছে",
     "allUploaded": "সব আপলোড হয়েছে",
     "barHelp": "এই ডিভাইসে যা রাখা আছে ও আপলোডের অপেক্ষায় আছে, আর কখন কী আপলোড হয়েছে তা খোলে।",
@@ -7972,9 +7974,7 @@
     "changesWaiting_other": "{{count, number}}টি পরিবর্তন অপেক্ষায়",
     "otherChanges": "অন্যান্য পরিবর্তন",
     "recordings_one": "{{count, number}}টি রেকর্ডিং",
-    "recordings_other": "{{count, number}}টি রেকর্ডিং",
-    "changes_one": "{{count, number}}টি পরিবর্তন",
-    "changes_other": "{{count, number}}টি পরিবর্তন"
+    "recordings_other": "{{count, number}}টি রেকর্ডিং"
   },
   "verified": {
     "sealLabel": "যাচাই করা সংস্থা",
@@ -8185,6 +8185,11 @@
       "badItem": "একই ধরনের আপনার নিজের একটি আইটেম বেছে নিন।",
       "offline": "LangQuest-এ পৌঁছানো যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।"
     }
+  },
+  "tutorial": {
+    "open": "দেখুন কীভাবে",
+    "watch": "YouTube-এ দেখুন",
+    "download": "ভিডিও ডাউনলোড করুন"
   },
   "orgExport": {
     "title": "সব তথ্য এক্সপোর্ট করুন",

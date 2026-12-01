@@ -3440,9 +3440,6 @@
       "switchOrStart": "{{org}} · or start a new one",
       "thisDevice": "This device",
       "syncRefused": "This account cannot sync this organization",
-      "syncPending_one": "{{count, number}} change waiting to send",
-      "syncPending_other": "{{count, number}} changes waiting to send",
-      "syncPendingMixed": "{{total, number}} waiting to send · recordings: {{recordings, number}}",
       "syncLive": "Live: changes arrive as they happen",
       "syncOffline": "Offline: work is kept on this device",
       "syncUpToDate": "Up to date",
@@ -7955,10 +7952,15 @@
     "dashboardHelp": "Opens LangQuest’s operations dashboard in a new tab, signed in as you."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} recording waiting to upload",
-    "barRecordings_other": "{{count, number}} recordings waiting to upload",
     "barChanges_one": "{{count, number}} change waiting to upload",
     "barChanges_other": "{{count, number}} changes waiting to upload",
+    "barPassages_one": "{{count, number}} passage waiting to upload",
+    "barPassages_other": "{{count, number}} passages waiting to upload",
+    "barBoth_one": "{{passages}} and {{count, number}} other change waiting to upload",
+    "barBoth_other": "{{passages}} and {{count, number}} other changes waiting to upload",
+    "forTeammates_one": "{{words}} ({{count, number}} for teammates)",
+    "forTeammates_other": "{{words}} ({{count, number}} for teammates)",
+    "allForTeammates": "{{words}} (for teammates)",
     "uploading": "Uploading",
     "allUploaded": "All uploaded",
     "barHelp": "Opens what is saved on this device and waiting to upload, and when things went up.",
@@ -7972,9 +7974,7 @@
     "changesWaiting_other": "{{count, number}} changes waiting",
     "otherChanges": "Other changes",
     "recordings_one": "{{count, number}} recording",
-    "recordings_other": "{{count, number}} recordings",
-    "changes_one": "{{count, number}} change",
-    "changes_other": "{{count, number}} changes"
+    "recordings_other": "{{count, number}} recordings"
   },
   "verified": {
     "sealLabel": "Verified organization",
@@ -8185,6 +8185,11 @@
       "badItem": "Choose one of your own items of the same kind.",
       "offline": "Could not reach LangQuest. Check your connection and try again."
     }
+  },
+  "tutorial": {
+    "open": "Watch how",
+    "watch": "Watch on YouTube",
+    "download": "Download the video"
   },
   "orgExport": {
     "title": "Export all data",

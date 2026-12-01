@@ -3339,8 +3339,6 @@
       "switchOrStart": "{{org}} · 或者新建一个",
       "thisDevice": "本设备",
       "syncRefused": "这个账号无法同步这个机构",
-      "syncPending_other": "{{count, number}} 项更改等待发送",
-      "syncPendingMixed": "{{total, number}} 项待发送 · 录音：{{recordings, number}}",
       "syncLive": "实时：更改会随时送达",
       "syncOffline": "离线：工作保存在本设备上",
       "syncUpToDate": "已是最新",
@@ -7616,8 +7614,11 @@
     "dashboardHelp": "在新标签页中打开 LangQuest 的运营仪表板，使用你当前的登录。"
   },
   "uploads": {
-    "barRecordings_other": "{{count, number}} 段录音等待上传",
     "barChanges_other": "{{count, number}} 项更改等待上传",
+    "barPassages_other": "{{count, number}} 个经段等待上传",
+    "barBoth_other": "{{passages}}和 {{count, number}} 项其他更改等待上传",
+    "forTeammates_other": "{{words}}（其中 {{count, number}} 个为队友）",
+    "allForTeammates": "{{words}}（为队友）",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
     "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",
@@ -7628,8 +7629,7 @@
     "recordingsUploaded_other": "已上传 {{uploaded, number}}/{{count, number}} 段录音",
     "changesWaiting_other": "{{count, number}} 项更改等待中",
     "otherChanges": "其他更改",
-    "recordings_other": "{{count, number}} 段录音",
-    "changes_other": "{{count, number}} 项更改"
+    "recordings_other": "{{count, number}} 段录音"
   },
   "verified": {
     "sealLabel": "已认证的组织",
@@ -7830,6 +7830,11 @@
       "badItem": "请选择你自己的同类项。",
       "offline": "无法连接 LangQuest。请检查网络后重试。"
     }
+  },
+  "tutorial": {
+    "open": "观看教程",
+    "watch": "在 YouTube 观看",
+    "download": "下载视频"
   },
   "orgExport": {
     "title": "导出所有数据",

@@ -104,10 +104,12 @@ Steps:
 3. Turn the network back on and wait 30 seconds.
 
 Expected:
-- After step 2, "Sync and offline" has a count badge {n} (the events
-  waiting: 1 for the note), and its sub-line says "{n} change(s) waiting
-  to send" (with a recording: "{total} waiting to send · recordings:
-  {n}").
+- After step 2, "Sync and offline" has a count badge {n} (the work
+  waiting, by passage: 1 for the note), and its sub-line says "{n}
+  passage(s) waiting to upload", in the upload bar's words (a recording on
+  the same passage adds nothing; a change about no passage: "{n}
+  passage(s) and {m} other change(s) waiting to upload", adding up to the
+  badge).
 - "More settings" still says "Notifications, account", with no
   count.
 - After step 3, the badge is gone and the sub-line says how ready the
@@ -273,7 +275,7 @@ Expected:
   app listens to: there it turns when the live channel's heartbeat goes
   unanswered, after up to a minute. With nothing waiting, the row on Me
   still says how ready the device is.
-- Step 3: "{n} change(s) waiting to send", with a count badge {n} on the
+- Step 3: "{n} passage(s) waiting to upload", with a count badge {n} on the
   row.
 - Step 4: back to how ready the device is, with no badge.
 - When the server refuses the account, the row says "This account cannot
@@ -956,6 +958,26 @@ Expected:
 - Step 4: "Sent. Thank you!" The report on the server (`diag.feedback`) has
   the words and a picture: a JPEG of at most 1 MB, no longer than 1600 px on
   either side (`npm run diag -- feedback --picture <id>`).
+
+### ACCT-062 Help mode's play button lists the screen's videos, and help opens again after
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions: My Work has a tutorial video in English (the fixture world
+adds "Use the help", as up on YouTube).
+
+Steps:
+1. On My Work, tap the "?" in the header. Tap the purple play button at the
+   bottom left.
+2. Wait a second.
+3. Tap the sheet's ✕. Tap the "?" again.
+
+Expected:
+- Step 1: the "Watch how" sheet opens and lists "Use the help". Help mode
+  turns off under it (no "Send feedback").
+- Step 2: the sheet stays open. Before the fix (2026-12-01, Android) it
+  closed as it opened, and each "?" after that turned help mode off at once.
+- Step 3: the sheet closes. Help mode turns on and stays on, with "Send
+  feedback" and the play button; the sheet does not open again by itself.
 
 ---
 

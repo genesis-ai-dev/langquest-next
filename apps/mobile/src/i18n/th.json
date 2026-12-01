@@ -3339,8 +3339,6 @@
       "switchOrStart": "{{org}} · หรือเริ่มองค์กรใหม่",
       "thisDevice": "เครื่องนี้",
       "syncRefused": "บัญชีนี้ซิงค์องค์กรนี้ไม่ได้",
-      "syncPending_other": "การเปลี่ยนแปลง {{count, number}} รายการรอส่ง",
-      "syncPendingMixed": "รอส่ง {{total, number}} รายการ · การบันทึก: {{recordings, number}}",
       "syncLive": "ออนไลน์: การเปลี่ยนแปลงมาถึงทันทีที่เกิดขึ้น",
       "syncOffline": "ออฟไลน์: งานเก็บไว้ในเครื่องนี้",
       "syncUpToDate": "เป็นปัจจุบันแล้ว",
@@ -7616,8 +7614,11 @@
     "dashboardHelp": "เปิดแดชบอร์ดการดำเนินงานของ LangQuest ในแท็บใหม่ โดยลงชื่อเข้าใช้ด้วยบัญชีของคุณ"
   },
   "uploads": {
-    "barRecordings_other": "เสียงบันทึก {{count, number}} รายการรออัปโหลด",
     "barChanges_other": "การเปลี่ยนแปลง {{count, number}} รายการรออัปโหลด",
+    "barPassages_other": "{{count, number}} ตอนรออัปโหลด",
+    "barBoth_other": "{{passages}} และการเปลี่ยนแปลงอื่น {{count, number}} รายการรออัปโหลด",
+    "forTeammates_other": "{{words}} (ให้เพื่อนร่วมทีม {{count, number}} ตอน)",
+    "allForTeammates": "{{words}} (ให้เพื่อนร่วมทีม)",
     "uploading": "กำลังอัปโหลด",
     "allUploaded": "อัปโหลดครบแล้ว",
     "barHelp": "เปิดดูสิ่งที่เก็บไว้ในเครื่องนี้ที่รออัปโหลด และเวลาที่อัปโหลดแต่ละรายการ",
@@ -7628,8 +7629,7 @@
     "recordingsUploaded_other": "อัปโหลดแล้ว {{uploaded, number}} จาก {{count, number}} รายการ",
     "changesWaiting_other": "การเปลี่ยนแปลง {{count, number}} รายการรออยู่",
     "otherChanges": "การเปลี่ยนแปลงอื่น",
-    "recordings_other": "เสียงบันทึก {{count, number}} รายการ",
-    "changes_other": "การเปลี่ยนแปลง {{count, number}} รายการ"
+    "recordings_other": "เสียงบันทึก {{count, number}} รายการ"
   },
   "verified": {
     "sealLabel": "องค์กรที่ยืนยันแล้ว",
@@ -7830,6 +7830,11 @@
       "badItem": "เลือกรายการหนึ่งของคุณเองที่เป็นประเภทเดียวกัน",
       "offline": "ติดต่อ LangQuest ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง"
     }
+  },
+  "tutorial": {
+    "open": "ดูวิธีทำ",
+    "watch": "ดูบน YouTube",
+    "download": "ดาวน์โหลดวิดีโอ"
   },
   "orgExport": {
     "title": "ส่งออกข้อมูลทั้งหมด",

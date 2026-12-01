@@ -16,7 +16,7 @@ import {
   back, button, byId, deviceEvents, expect, expectSent, expectToast, field, openAs, openPassage, openSignedOut, primary, screenText, tab, tabsShown, test, text,
   useWorld, waitForApp, type AccountKey
 } from './support';
-import type { UiWorld } from './fixture';
+import { FIXTURE_VIDEO, type UiWorld } from './fixture';
 import { psql } from './pass-helpers';
 
 const world = useWorld();
@@ -151,12 +151,12 @@ test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row, not on More s
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-004 waiting note', { offline: true });
   await openMe(page);
   const sync = row(page, 'Sync and offline');
-  await expect(sync).toContainText('1 change waiting to send');
-  await expect(sync).toContainText(/send1$/);
+  await expect(sync).toContainText('1 passage waiting to upload');
+  await expect(sync).toContainText(/upload1$/);
   // More settings no longer holds Sync, so it carries no count (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
   await expect(row(page, 'More settings')).toContainText(/Notifications, account$/);
   await offline(page, false);
-  await expect(sync).not.toContainText('waiting to send', { timeout: 45_000 });
+  await expect(sync).not.toContainText('waiting to upload', { timeout: 45_000 });
   await expectSent(page, world());
 });
 
@@ -243,11 +243,11 @@ test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how
   await expect(sync).toContainText(ready);
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-011 waiting note', { offline: true });
   await openMe(page);
-  await expect(sync).toContainText('1 change waiting to send');
-  await expect(sync).toContainText(/send1$/);
+  await expect(sync).toContainText('1 passage waiting to upload');
+  await expect(sync).toContainText(/upload1$/);
   await offline(page, false);
   await expect(sync).toContainText(ready, { timeout: 45_000 });
-  await expect(sync).not.toContainText(/send\d$/);
+  await expect(sync).not.toContainText(/upload\d$/);
   await sync.click();
   await expect(heading(page, 'Sync and offline')).toBeVisible();
 });
@@ -787,6 +787,32 @@ test('ACCT-058 Feedback carries a picture of their own', async ({ page }) => {
   expect(jpeg.subarray(0, 3).toString('hex')).toBe('ffd8ff');
   expect(jpeg.length).toBeLessThanOrEqual(1_000_000);
   expect(jpegSize(jpeg)).toEqual({ width: 1600, height: 800 });
+});
+
+test('ACCT-062 Help mode\'s play button lists the screen\'s videos, and help opens again after', async ({ page }) => {
+  await openAs(page, world(), 'TRANS');
+  await expect(tab(page, 'work')).toBeVisible();
+  await byId(page, 'header-help').click();
+  await expect(byId(page, 'help-feedback')).toBeVisible();
+  // 1. The play button opens Watch how, with My Work's video, and help mode is off under it.
+  await byId(page, 'help-video').click();
+  const row = byId(page, `help-video-${FIXTURE_VIDEO.tutorial}`);
+  await expect(row).toBeVisible({ timeout: 10_000 });
+  await expect(row).toContainText(FIXTURE_VIDEO.title);
+  await expect(page.getByText('Watch how', { exact: true }).locator('visible=true')).toBeVisible();
+  await expect(page.getByTestId('help-feedback')).toHaveCount(0);
+  // 2. It stays open: help turning off under it does not close it (2026-12-01, Android).
+  await page.waitForTimeout(1500); // sleep: the fault was the sheet closing a moment after it opened; no signal marks that it did not
+  await expect(row).toBeVisible();
+  // 3. ✕ closes it, and the ? turns help mode on again, with the play button.
+  await byId(page, 'sheet-close').last().click();
+  await expect(page.getByTestId(`help-video-${FIXTURE_VIDEO.tutorial}`)).toHaveCount(0);
+  await byId(page, 'header-help').click();
+  await expect(byId(page, 'help-feedback')).toBeVisible();
+  await expect(byId(page, 'help-video')).toBeVisible();
+  await page.waitForTimeout(1500); // sleep: the fault turned help off again a moment after the ?; no signal marks that it did not
+  await expect(byId(page, 'help-feedback')).toBeVisible();
+  await expect(page.getByTestId(`help-video-${FIXTURE_VIDEO.tutorial}`)).toHaveCount(0);
 });
 
 // ---- Signing out ---------------------------------------------------------------------------------
