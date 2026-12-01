@@ -1,24 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { onMove } from '../shell/nav';
+import { moveStore } from './moveStore';
 import { doneAfterCount, doneAfterMove, type DoneMark } from './uploadsModel';
-
-/** The mark, where a move can end it in the turn the move starts, and React reads it in step with the navigator's own state. */
-function markStore() {
-  let mark: DoneMark = null;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => mark,
-    set(next: DoneMark) {
-      if (next === mark) return;
-      mark = next;
-      for (const listener of listeners) listener();
-    },
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => { listeners.delete(listener); };
-    }
-  };
-}
 
 /**
  * True once `total` (what waits to upload) falls to zero from something, until
@@ -37,7 +20,7 @@ function markStore() {
  * the moves the phone starts (an iPhone's swipe back).
  */
 export function useJustEmptied(total: number, screenKey: string): boolean {
-  const [store] = useState(markStore);
+  const [store] = useState(() => moveStore<DoneMark>(null));
   const done = useSyncExternalStore(store.subscribe, store.get, store.get);
   const was = useRef(total);
   useEffect(() => {

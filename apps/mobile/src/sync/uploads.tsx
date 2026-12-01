@@ -14,6 +14,7 @@ import { t } from '../i18n';
 import { C, radius, space, TINT } from '../ui/theme';
 import { WaveArrow } from './transit';
 import { barState, waitingWords, workCount } from './uploadsModel';
+import { useHeldHeight } from './useHeldHeight';
 import { useJustEmptied } from './useJustEmptied';
 import { useUploadState } from './useUploadState';
 
@@ -29,6 +30,8 @@ import { useUploadState } from './useUploadState';
 export function UploadBar(props: { ctx: Ctx; screenKey: string; onOpen: (() => void) | null }) {
   const { work, offline, moving } = useUploadState(props.ctx);
   const justEmptied = useJustEmptied(workCount(work), props.screenKey);
+  // Never a line less under the screen in use: its tallest height holds until the next screen (useHeldHeight.ts).
+  const held = useHeldHeight(props.screenKey);
   const bar = barState(work, offline, justEmptied);
   const label = !bar ? '' : bar.kind === 'done' ? t('uploads.allUploaded') : waitingWords(bar.work);
   const state = bar?.kind === 'waiting' ? (bar.offline ? t('account.sync.standing.offline') : moving ? t('uploads.uploading') : '') : '';
@@ -46,12 +49,13 @@ export function UploadBar(props: { ctx: Ctx; screenKey: string; onOpen: (() => v
     </>
   );
   const spoken = state ? `${label}, ${state}` : label;
+  const height = held.minHeight > 0 ? { minHeight: held.minHeight } : null;
   if (!props.onOpen) {
-    return <View testID="upload-bar" style={[styles.bar, { backgroundColor: tone.bg }]} accessible accessibilityLabel={spoken}>{body}</View>;
+    return <View testID="upload-bar" style={[styles.bar, height, { backgroundColor: tone.bg }]} onLayout={held.onLayout} accessible accessibilityLabel={spoken}>{body}</View>;
   }
   return (
-    <Pressable testID="upload-bar" onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={spoken}
-      style={({ pressed }) => [styles.bar, { backgroundColor: tone.bg }, pressed && { opacity: 0.7 }]}>
+    <Pressable testID="upload-bar" onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={spoken} onLayout={held.onLayout}
+      style={({ pressed }) => [styles.bar, height, { backgroundColor: tone.bg }, pressed && { opacity: 0.7 }]}>
       {body}
       <HelpBadge spot={spot} />
     </Pressable>

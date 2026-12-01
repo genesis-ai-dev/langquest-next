@@ -93,6 +93,27 @@ export function waitingWords(w: WaitingWork): string {
   return w.teammates === passages ? t('uploads.allForTeammates', { words }) : t('uploads.forTeammates', { words, count: w.teammates });
 }
 
+/**
+ * The upload bar's height, kept at the tallest it has been on this screen until the person moves
+ * to another (docs/decisions/2026-12-01-sync-counts-work-by-passage.md). The screens sit below the
+ * bar, and its words can take a line less as some of what waits goes up ("3 passages and 1 other
+ * change waiting to upload" as the change goes ahead of the recordings), which would move the
+ * screen in use up under a tap aimed a moment before, as "All uploaded" going would (`DoneMark`).
+ * Where the words never wrap it costs nothing. `to` is the move it last let go at: the shell and
+ * the stack's top both say a move, and the hold answers it once.
+ */
+export type HeightHold = { tallest: number; to?: string };
+
+/** The hold once the bar was laid out at `height`: taller is kept, shorter is not. */
+export function holdAfterLayout(h: HeightHold, height: number): HeightHold {
+  return height > h.tallest + 0.5 ? { ...h, tallest: height } : h;
+}
+
+/** The hold once the person moved to the screen `to`: let go, once a move. */
+export function holdAfterMove(h: HeightHold, to: string): HeightHold {
+  return h.to === to ? h : { tallest: 0, to };
+}
+
 /** A device is offline only when the language says so; unknown (null) is not offline. */
 export function isOffline(online: boolean | null): boolean {
   return online === false;

@@ -119,6 +119,22 @@ describe('the bar and the card, as words and rules', () => {
     expect(doneAfterMove(kept, 'home', 1000 + DONE_SHOWN_MS + 900)).toBeNull();
   });
 
+  it('keeps the bar at its tallest on a screen, and lets it go once, at the next move', async () => {
+    const { holdAfterLayout, holdAfterMove } = await import('../src/sync/uploadsModel');
+    let hold = holdAfterLayout({ tallest: 0 }, 50);
+    expect(hold.tallest).toBe(50);
+    // Three lines while the other change waits; two once it went ahead of the recordings: three until the screen changes.
+    hold = holdAfterLayout(hold, 71);
+    expect(holdAfterLayout(hold, 50)).toBe(hold);
+    expect(holdAfterLayout(hold, 71.3)).toBe(hold);
+    const moved = holdAfterMove(hold, 'review');
+    expect(moved).toEqual({ tallest: 0, to: 'review' });
+    // The stack's top says the same move a draw or two later: answered already, the new screen's height stands.
+    const settled = holdAfterLayout(moved, 50);
+    expect(holdAfterMove(settled, 'review')).toBe(settled);
+    expect(holdAfterMove(settled, 'home')).toEqual({ tallest: 0, to: 'home' });
+  });
+
   it('is offline only when told so, not while unknown', async () => {
     const { isOffline } = await import('../src/sync/uploadsModel');
     expect([isOffline(false), isOffline(true), isOffline(null)]).toEqual([true, false, false]);

@@ -43,6 +43,18 @@ waited (decision 166). Neither number was the work the person did. Carl chose
   one without says "Saved on this device", and one row says how many things
   done about no passage wait. Uploaded says the time and the recordings that
   went, never a count of changes.
+- **The bar keeps its height on a screen.** The words can take a line less
+  as some of what waits goes up (the other change before the recordings),
+  and the screens sit below the bar, so the screen in use would move up
+  under a tap aimed a moment before, as decision 166 (amended 2026-11-12)
+  keeps "All uploaded" from doing. The bar keeps the tallest height it has
+  had on a screen and lets it go as the person moves to another, in the same
+  turn as "All uploaded" goes (`HeightHold`, `useHeldHeight`). Carl asked
+  whether space could be kept only for the languages that need it; no table
+  of languages would be right, since the width, the person's text size and
+  the numbers decide whether the words wrap, so the bar measures itself. It
+  costs nothing where they never wrap. It still grows on a screen when more
+  comes to wait, mostly after the person's own tap.
 - **What still counts events.** The sign-out check and the leave guard still
   count events and this person's own recordings (decisions 60, 165 as
   amended), since they must not let any of them be lost, and Details for
