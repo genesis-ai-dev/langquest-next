@@ -24,7 +24,7 @@ describe('the strip', () => {
 
 describe('each fold\'s line', () => {
   it('says what waits to upload, amber only while it cannot go', () => {
-    const waiting = { waiting: true, title: '3 recordings waiting to upload', sub: 'Saved on this device' };
+    const waiting = { waiting: true, title: '3 passages waiting to upload', sub: 'Saved on this device' };
     expect(uploadsLine(waiting, false)).toEqual({ line: joined(waiting.title, waiting.sub), tone: null });
     expect(uploadsLine(waiting, true).tone).toBe('amber');
     expect(uploadsLine({ waiting: false, title: t('uploads.allUploaded'), sub: null }, true)).toEqual({ line: t('uploads.allUploaded'), tone: null });
@@ -105,12 +105,12 @@ describe('which folds open by themselves', () => {
 });
 
 describe('Me\'s row for Sync and offline', () => {
-  const quiet = { refused: null, refusedEvents: 0, pending: 0, recordings: 0, live: true, online: true, lastSync: 'up to date', offline: { kept: 14, ready: 12 } };
+  const quiet = { refused: null, refusedEvents: 0, work: { passages: 0, teammates: 0, other: 0 }, live: true, online: true, lastSync: 'up to date', offline: { kept: 14, ready: 12 } };
   it('says first what needs noticing, then how ready this device is for offline', () => {
-    expect(meSyncLine({ ...quiet, refused: 'NOT_MEMBER', pending: 2 })).toBe(t('account.more.syncRefused'));
-    expect(meSyncLine({ ...quiet, refusedEvents: 2, pending: 3 })).toBe(t('account.sync.refusedCount', { n: 2 }));
-    expect(meSyncLine({ ...quiet, recordings: 2 })).toBe(syncSummary({ ...quiet, recordings: 2 }));
-    expect(meSyncLine({ ...quiet, pending: 5 })).toBe(syncSummary({ ...quiet, pending: 5 }));
+    expect(meSyncLine({ ...quiet, refused: 'NOT_MEMBER', work: { passages: 0, teammates: 0, other: 2 } })).toBe(t('account.more.syncRefused'));
+    expect(meSyncLine({ ...quiet, refusedEvents: 2, work: { passages: 0, teammates: 0, other: 3 } })).toBe(t('account.sync.refusedCount', { n: 2 }));
+    expect(meSyncLine({ ...quiet, work: { passages: 2, teammates: 0, other: 0 } })).toBe(syncSummary({ ...quiet, work: { passages: 2, teammates: 0, other: 0 } }));
+    expect(meSyncLine({ ...quiet, work: { passages: 0, teammates: 0, other: 5 } })).toBe(syncSummary({ ...quiet, work: { passages: 0, teammates: 0, other: 5 } }));
     // Live or offline with nothing waiting: the screen says so; Me says what comes along.
     expect(meSyncLine(quiet)).toBe(offlineCount(quiet.offline));
     expect(meSyncLine({ ...quiet, online: false, live: false })).toBe(offlineCount(quiet.offline));

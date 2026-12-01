@@ -836,8 +836,10 @@ Expected:
   (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md);
   the web, where this test runs, never can.
 - Step 2: the toast ends "Your team gets it when this device is connected."
-  The upload bar says "{n} recordings waiting to upload · Offline", never
-  "Uploading".
+  The upload bar says "{n} passage(s) waiting to upload · Offline", the
+  sync icon's number (the recording and its version are one passage), and
+  never "Uploading". On Sync and offline, Uploads says the same, and P-Q4's row
+  "0 of {n} recording(s) uploaded".
 - Step 3: "Downloads" says "Checks for new work when back online" (or "{n}
   recordings to receive", the files this device already knows it must
   fetch), never "Up to date", and the transfers under Details say
