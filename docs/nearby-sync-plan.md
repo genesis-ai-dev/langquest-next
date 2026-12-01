@@ -5349,7 +5349,8 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
   a permission to allow (asked online too), the phone's settings, online, radios to turn on,
   looking, sharing with a teammate, up to date. Allow asks for what is missing there, after the
   line says why (`useNearbySwitch.native.ts`). The quiet room tells the line what it sees through
-  `useQuietRun`, the screen's reducer kept outside any screen.
+  `useQuietRun`, the screen's reducer kept outside any screen; while Share nearby's own room runs,
+  the line says what that room sees instead (`runShownOf`, `nearby/screenRunNow.ts`).
 - **Only offline.** Online nothing starts. A room already running goes on for
   `NEARBY_ONLINE_GRACE_MS` (a minute) after the phone comes online, and while a session is under way
   (`offlineForSharing`), so one bar of signal at a meetup does not cut a session.
@@ -5450,7 +5451,9 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   dot) and attention (pale, an amber dot), each with its spoken name (`NEARBY_BUTTON_WORDS`). Whether
   the radios find comes from whichever room holds them, the quiet one or Share nearby's own
   (`NearbyRoom.radiosOn` and its `radios` event, kept in `nearby/radiosNow.ts`): off while paused at
-  "Up to date", held for audio, resting or stopped. A tap opens a sheet, Experimental beside its title: the switch's card
+  "Up to date", held for audio, resting or stopped. Sharing, too, is whichever room runs (`runShownOf`):
+  Share nearby's own while it runs (`nearby/screenRunNow.ts`), else the quiet one. Before 2026-12-01 it
+  read the quiet room alone, so a phone taking a teammate's files on Share nearby showed no green dot. A tap opens a sheet, Experimental beside its title: the switch's card
   (`shell/NearbySwitchCard.native.tsx`) with its line, or, when it needs something now
   (`switchNeedOf`), one paragraph of its line and why the phone will ask (`nearby.switchNeed.joined`;
   `SWITCH_PERMISSION_WORDS`, used only while LangQuest is open) and the button in the same card:
