@@ -105,12 +105,34 @@ export interface NearbyRoomTunables {
    * mark made a session worth having, and nothing spaced out sessions with the same partner.
    */
   partnerGapMs: number;
+  /**
+   * Sessions in a row cut partway with one teammate (`cutPartway`) that moved nothing, after which a run no longer picks the
+   * pair again for that alone (2026-11-30): one that moves something starts the count again, so a long transfer on a link
+   * that keeps going goes on while it moves, and a pair whose link never holds does not try for ever.
+   */
+  cutAgainMax: number;
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
   scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, tapAfterMs: 60_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
-  partnerGapMs: 150_000
+  partnerGapMs: 150_000, cutAgainMax: 3
 };
+
+/**
+ * A session cut partway with a teammate whose Hello checked (2026-11-30): the link dropped or went silent, the store failed,
+ * or the teammate stopped. Its work is not finished, and no summary says so, since files move under none.
+ */
+export function cutPartway(report: Pick<NearbySessionReport, 'peer' | 'ended'>): boolean {
+  if (!report.peer) return false;
+  const { ended } = report;
+  return ended.how === 'dropped' || ended.how === 'stalled' || ended.how === 'failed' || (ended.how === 'heard' && ended.reason === 'stopped');
+}
+
+/** Whether a session moved anything either way: events committed, or a file got or served. */
+function movedAnything(report: NearbySessionReport): boolean {
+  const lib = report.libraryFiles;
+  return report.changed || report.files.got + report.files.served > 0 || (lib ? lib.got + lib.served : 0) > 0;
+}
 
 /** `rest`: stopped by its caller to rest (the quiet mode, docs/nearby-sync-plan.md 15.8); `asked`, any other stop it was asked for. */
 export type NearbyRoomStop = 'asked' | 'idle' | 'wait' | 'run' | 'level' | 'no-key' | 'rest';
@@ -295,6 +317,13 @@ export class NearbyRoom {
    */
   private readonly docsWanted = new Set<string>();
   private readonly docsAgainTries = new Map<string, number>();
+  /**
+   * Teammates whose last session here was cut partway (`cutPartway`, 2026-11-30): worth another session after the back-off,
+   * whatever the summaries say, and the summary heard before it is not stale for this. `cutTries` counts the cut sessions in
+   * a row that moved nothing, up to `cutAgainMax`.
+   */
+  private readonly cutWanted = new Set<string>();
+  private readonly cutTries = new Map<string, number>();
   private idleMs = 0;
   private waitMs = 0;
   private lastTick: number | null = null;
@@ -409,6 +438,7 @@ export class NearbyRoom {
     this.echoedTags.clear();
     this.tappedAll = false;
     this.docsAgainTries.clear();
+    this.cutTries.clear();
     // Each start begins with a meetup, and sleep counts from it while nobody is heard; or it carries on from `from`.
     this.recentTags.clear();
     const { cadence } = this.opt;
@@ -481,10 +511,14 @@ export class NearbyRoom {
    * The person asked to save passages from this teammate's phone, on the Map (2026-11-30): it is worth a session at once,
    * whatever the two last finished with, and this phone connects as soon as it is heard and has echoed. With `cadence`,
    * a meetup begins, so a room asleep or paused at "Up to date" scans all the time again. The ask stands until a session
-   * with that teammate ends done or moves a file; null withdraws it.
+   * with that teammate ends done or moves a file; null withdraws it. No back-off holds it: after a session cut partway,
+   * "Try again" on the Map asks, and must not wait out the back-off of the cut it tries again (2026-11-30).
    */
   ask(key: string | null): void {
     this.askedKey = key;
+    if (key !== null) {
+      for (const [scanTag, k] of this.keyOfTag) if (k === key) this.backoff.delete(scanTag.slice(scanTag.indexOf(':') + 1));
+    }
     if (key === null || !this.opt.cadence) return;
     this.meetupUntil = Math.max(this.meetupUntil, this.now + this.opt.cadence.meetupMs);
     this.lastHeardAt = this.now;
@@ -769,7 +803,9 @@ export class NearbyRoom {
       const docsAgain = this.docsWanted.has(tag);
       const askedKey = this.askedKey;
       const asked = askedKey !== null && this.keyOfTag.get(`${scan}:${tag}`) === askedKey;
-      if ((off && off.until > this.now) || (h.stale.has(summary) && !docsAgain && !asked)) continue;
+      // So is one whose last session here was cut partway, once its back-off is over (2026-11-30).
+      const cutAgain = this.cutWanted.has(tag);
+      if ((off && off.until > this.now) || (h.stale.has(summary) && !docsAgain && !asked && !cutAgain)) continue;
       // Heard alone on this phone's own generation, it can check this phone's echo and connects itself; only an iPhone, which it cannot echo, connects to it.
       if (h.alone && scan === 0 && !this.advertAlone()) continue;
       const echoed = h.echoed || h.tapped;
@@ -805,7 +841,7 @@ export class NearbyRoom {
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
-        ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}),
+        ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}),
         // Once a run, and never again to a phone the door refused.
         greet: greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
         // An Android cannot see an iPhone's tag, so the iPhone connects; of two iPhones, the lower salt.
@@ -980,12 +1016,15 @@ export class NearbyRoom {
         } else {
           this.docsWanted.delete(tag);
         }
+        this.cutWanted.delete(tag);
+        this.cutTries.delete(tag);
       } else if ((ended.how === 'said' || ended.how === 'heard') && (ended.reason === 'not-member' || ended.reason === 'identity')) {
         // So a refused newcomer does not keep picking the same teammate.
         this.refused.set(tag, { mine, theirs: theirs ?? this.heard.get(tag)?.seen.summary ?? '' });
+        this.cutWanted.delete(tag);
       } else {
         // `busy`, no answer to an opening, a drop: tried again later.
-        this.backOff(tag);
+        this.endedShort(tag, report);
       }
     }
     const heard = tag === null ? undefined : this.heard.get(tag);
@@ -1089,6 +1128,34 @@ export class NearbyRoom {
     if (this.scanHeld === held) return;
     this.scanHeld = held;
     await this.opt.radio.holdScan(held).catch(() => undefined);
+  }
+
+  /**
+   * A session that ended short of done, and not refused: backed off, and, cut partway with a teammate or turned away
+   * `busy` (2026-11-30), worth another session once the back-off is over. Every summary heard from it before is stale by then, and files move under
+   * none, so without this a transfer cut partway was never picked up again in the run: the Map said "Waiting for a
+   * teammate's phone" with the teammate right there. One that moved something waits only the first back-off, and starts
+   * the count of tries again; `cutAgainMax` cut sessions in a row that moved nothing, and the pair waits for its summaries.
+   */
+  private endedShort(tag: string, report: NearbySessionReport): void {
+    // A teammate already in a session answers `busy` at the opening, before Hello: backed off, and met once it is free,
+    // as the plan always said (5.11), whatever its summary. It counts no try: it is there, and its link works.
+    if (report.ended.how === 'heard' && report.ended.reason === 'busy') {
+      this.backOff(tag);
+      if ((this.cutTries.get(tag) ?? 0) < this.tune.cutAgainMax) this.cutWanted.add(tag);
+      return;
+    }
+    if (!cutPartway(report)) {
+      this.backOff(tag);
+      return;
+    }
+    const moved = movedAnything(report);
+    if (moved) this.backoff.delete(tag);
+    this.backOff(tag);
+    const tries = moved ? 0 : (this.cutTries.get(tag) ?? 0) + 1;
+    this.cutTries.set(tag, tries);
+    if (tries < this.tune.cutAgainMax) this.cutWanted.add(tag);
+    else this.cutWanted.delete(tag);
   }
 
   private backOff(tag: string): void {
