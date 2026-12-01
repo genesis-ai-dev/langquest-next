@@ -9,7 +9,7 @@ export interface SyncStatusSources {
 
 const NOTHING: SyncStatusSources = {
   language: new StatusStore(NO_LANGUAGE_STATUS),
-  org: new StatusStore({ pending: 0 })
+  org: new StatusStore({ pending: 0, work: 0 })
 };
 
 export const SyncStatusContext = createContext<SyncStatusSources>(NOTHING);
@@ -24,5 +24,5 @@ export function useSyncStatus(): SyncStatus {
   const { language, org } = useContext(SyncStatusContext);
   const lang = useSyncExternalStore(language.subscribe, language.get, language.get);
   const orgNow = useSyncExternalStore(org.subscribe, org.get, org.get);
-  return useMemo(() => ({ ...lang, orgPending: orgNow.pending }), [lang, orgNow]);
+  return useMemo(() => ({ ...lang, orgPending: orgNow.pending, orgWork: orgNow.work }), [lang, orgNow]);
 }
