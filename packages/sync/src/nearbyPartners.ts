@@ -53,6 +53,18 @@ export interface PartnerInRange {
    */
   cutAgain?: boolean;
   /**
+   * Passages kept offline here, not held whole here, that the teammate said its phone holds whole (`units-held`,
+   * 2026-11-30): their files are wanted, and it can bring them, which no summary or holdings entry says. Worth a session,
+   * a moment after the last too, once a run for the same want unless one brings a file (`NearbyRoom` keeps the count).
+   */
+  wantedHeld?: boolean;
+  /**
+   * Its advert is one heard before the last session with it ended, which ended settled (2026-11-30): only this phone's
+   * own reasons count (`filesChanged`, `unitsUnknown`, `wantedHeld`), never what the summaries say, since that advert
+   * says how it stood before the session's work.
+   */
+  stale?: boolean;
+  /**
    * This phone keeps no list of the passages the teammate holds whole (`units-held`, 2026-11-30): worth one session, so
    * the Map can say what it could save from that phone, unless the two met a moment ago. The room asks it once a run.
    */
@@ -82,12 +94,16 @@ export function worthBesidesGreeting(me: { summary: string }, p: PartnerInRange)
   if (p.docsAgain === true) return true;
   // The last session was cut partway: its work, files among it, is not finished, and nothing else says so (2026-11-30).
   if (p.cutAgain === true) return true;
+  // Passages kept here that it holds whole: files waiting, as holdings would say of a recording the server lacks (2026-11-30).
+  if (p.wantedHeld === true) return true;
   // Met a moment ago: only files waiting either way bring them together again so soon (review P3).
   if (p.recent === true && !p.hasWhatIWant && !p.wantsWhatIHave) return false;
   // Files gained or lost here since the two finished: the summaries cannot say so, and nor can a finished record (2026-11-25).
   if (p.filesChanged === true) return true;
   // What the teammate holds whole, never said here: once, so the Map knows what it could save from that phone (2026-11-30).
   if (p.unitsUnknown === true) return true;
+  // An advert from before the last session says how the two stood before its work: nothing more counts (2026-11-30).
+  if (p.stale === true) return false;
   // Finished with both summaries as they stand: nothing has changed since, even if the two differ, as they do when one phone has no room.
   if (p.finished && p.finished.mine === me.summary && p.finished.theirs === p.summary) return false;
   // `dueAnyway` overrides only this, because it alone rests on what others claim.

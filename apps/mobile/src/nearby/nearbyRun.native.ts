@@ -14,7 +14,7 @@ import type { NearbyLanguage } from '../sync/useLanguage';
 import type { PhoneRadio } from './nearbyLink.native';
 import { parseFindKeys, type FindKey } from './nearbyModel';
 import { holdsCertificate, nearbyGateFor, phoneCrypto, phoneSignerFor, readChains, readRevoked, ROOT_KEYS } from './nearbyPhone.native';
-import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, swapOf, type RoomMode } from './nearbyRunModel';
+import { certOrgSeqOf, listedKey, namesOf, NEARBY_RADIO_TUNABLES, nearbyOffered, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, swapOf, unitsWantedOf, type RoomMode } from './nearbyRunModel';
 
 /**
  * Share nearby's room for the open language, from the phone's identity pieces
@@ -147,7 +147,17 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
   // The summary as last worked out, and the writes it was worked out after (2026-11-24 review, P1): every 2-second tick
   // signed under the language's lock and read every holdings entry, though nothing had changed between ticks.
   let last: { stamp: string; at: number; summary: string } | null = null;
-  let lists: { at: number; keys: ReadonlySet<string> } | null = null;
+  let lists: { at: number; held: readonly { key: string; units: readonly string[] }[]; keys: ReadonlySet<string> } | null = null;
+  // The passages kept here and not held whole, worked out again once the files here change, or a half minute on (2026-11-30).
+  let lacking: { at: number; files: string | null; units: readonly string[] } | null = null;
+  const listsNow = async () => {
+    const now = Date.now();
+    if (!lists || now - lists.at >= UNITS_KNOWN_FRESH_MS) {
+      const held = await keep.unitsHeld!();
+      lists = { at: now, held, keys: new Set(held.map((u) => u.key)) };
+    }
+    return lists;
+  };
   return {
     ...(notesMetForMs !== undefined ? {
       async greetDue() {
@@ -177,10 +187,18 @@ function factsOf(a: NearbyRoomArgs, keep: ReturnType<typeof nearbyKeepOf>, names
     // Read at most every half minute, not every tick: a pair that just finished is spent for the run already.
     ...(a.language.moves?.unitsHeld && keep.unitsHeld ? {
       async unitsKnown() {
-        const now = Date.now();
-        if (!lists || now - lists.at >= UNITS_KNOWN_FRESH_MS) lists = { at: now, keys: new Set((await keep.unitsHeld!()).map((u) => u.key)) };
-        const { keys } = lists;
+        const { keys } = await listsNow();
         return (key: string) => keys.has(key);
+      }
+    } : {}),
+    // Passages kept here that a teammate said its phone holds whole: worth a session with it, as no summary says (2026-11-30).
+    ...(a.language.moves?.unitsHeld && a.language.moves.keptLacking && keep.unitsHeld ? {
+      async unitsWanted() {
+        const moves = a.language.moves!;
+        const now = Date.now();
+        const files = moves.fingerprint?.() ?? null;
+        if (!lacking || lacking.files !== files || now - lacking.at >= UNITS_KNOWN_FRESH_MS) lacking = { at: now, files, units: await moves.keptLacking!() };
+        return unitsWantedOf((await listsNow()).held, lacking.units);
       }
     } : {})
   };
