@@ -73,17 +73,27 @@ describe('the nearby module logs nothing and puts nothing fixed in the air', () 
     expect(swiftCode).not.toMatch(/\bLogger\b|\bOSLog\b|^\s*import\s+(os|OSLog)\b|FileHandle\.standard(Error|Output)/m);
   });
 
-  it('advertises from Swift only one service UUID worked out from kFind and a salt: no name, data or power', () => {
+  it('advertises from Swift one service UUID from kFind and a salt and, as its name, the masked scan response: no fixed name, data or power', () => {
+    const ble = swiftOf('BleFind.swift');
     const adverts = [...swiftCode.matchAll(/startAdvertising\(([^\n]*)\)/g)].map((m) => m[1]!);
     expect(adverts.length).toBeGreaterThan(0);
-    for (const a of adverts) {
-      expect(a).toMatch(/^\[CBAdvertisementDataServiceUUIDsKey: \[CBUUID\(nsuuid: FindCodec\.uuidOf\(FindCodec\.advertId\([^)]*\)\)\)\]\]$/);
-    }
-    // A name, manufacturer or service data, solicitations and power are only ever read from what was heard.
-    expect(swiftCode).not.toMatch(/(?<!ad\[)CBAdvertisementData(LocalName|ManufacturerData|ServiceData|SolicitedServiceUUIDs|OverflowServiceUUIDs|TxPowerLevel)Key/);
-    // An iPhone sends no scan response: a new payload changes nothing on the air (phase 5).
-    const update = /func update\(payload:[\s\S]*?\n  \}\n/.exec(swiftOf('BleFind.swift'))![0];
-    expect(update).not.toMatch(/startAdvertising|updateValue|stopAdvertising/);
+    for (const a of adverts) expect(a).toMatch(/^(self\.)?advertisement\(key, (s|newSalt)\)$/);
+    // The one advert: the salted service UUID, and as the name the same 16 bytes an Android sends
+    // as its scan response, worked out from kFind, the salt and r, so nothing in it is fixed
+    // (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md).
+    const advert = /func advertisement\(_ key: \[UInt8\], _ salt: \[UInt8\]\) -> \[String: Any\] \{\n    \[\n([\s\S]*?)\n    \]\n  \}\n/.exec(ble)![1]!;
+    expect(advert.split('\n').map((l) => l.trim())).toEqual([
+      'CBAdvertisementDataServiceUUIDsKey: [CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.advertId(key, salt)))],',
+      'CBAdvertisementDataLocalNameKey: FindCodec.nameOf(FindCodec.scanResponse(key, salt, r, payload)),',
+    ]);
+    // Manufacturer or service data, solicitations and power are only ever read from what was heard,
+    // and a name is put on the air only by that advert.
+    expect(swiftCode).not.toMatch(/(?<!ad\[)CBAdvertisementData(ManufacturerData|ServiceData|SolicitedServiceUUIDs|OverflowServiceUUIDs|TxPowerLevel)Key/);
+    expect(swiftCode.match(/(?<!ad\[)CBAdvertisementDataLocalNameKey/g)).toHaveLength(1);
+    // A new r puts a new name on the air under the same salt: update draws no new salt.
+    const update = /func update\(payload:[\s\S]*?\n  \}\n/.exec(ble)![0];
+    expect(update).toMatch(/startAdvertising\(advertisement\(key, s\)\)/);
+    expect(update).not.toMatch(/randomSalt|salt =|updateValue/);
   });
 
   it('names no fixed UUID in Swift, and no app name', () => {

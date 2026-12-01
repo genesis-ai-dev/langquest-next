@@ -5416,6 +5416,28 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
 
+### 15.18 iPhones send their scan response as their name (2026-11-30)
+
+The decision is `docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md`, which
+supersedes decision 256 in part. What changed:
+
+- **On the air.** An iPhone's advert carries, besides its id, a local name: the 16 bytes an Android
+  sends as its second UUID (`r` and the masked tag, summary and echo), in base64url, 22 characters
+  (`FindCodec.nameOf`, `FindCodec.kt` and `Pure/FindCodec.swift`). Each new `r` puts a new name on
+  the air: `BleFind.swift`'s `update` takes the advert off and on again under the same salt, and a
+  start that is a rename is no rotation's (`renaming`).
+- **Heard.** `FindMatcher.hear` takes the record's name apart from its other data: one advert UUID
+  under a key and a name that decodes to a version 4 UUID is a match `viaName`; any other name, or
+  none, leaves the advert alone (section 7, phase 5); a second UUID and a name besides is not this
+  form. Both scanners hand `viaName` up (`SeenPhone.viaName`).
+- **Who connects** (`NearbyRoom`'s `connectsFirstTo`). An Android connects to an iPhone heard by
+  name once its echo names the Android's salt; an iPhone leaves an Android to connect and connects
+  itself after `waitToConnectMs`; two iPhones heard by name, and two Androids, go by tag. An iPhone
+  heard by its advert alone keeps 256's rules and the tap.
+- **Tests.** The room's simulation hears an iPhone by name unless its knob `noName` says the name
+  does not come whole, or a listener's `noNameRead` says it cannot read one; the tests that use
+  `IPHONE` hold the fallback, `NAMED` the name. Both codecs test a name from the shared vectors.
+
 ## 16. Sources
 
 - [Nearby Connections overview](https://developers.google.com/nearby/connections/overview), [strategies](https://developers.google.com/nearby/connections/strategies), [permissions](https://developers.google.com/nearby/connections/android/get-started), [payloads](https://developers.google.com/nearby/connections/android/exchange-data) and [authentication](https://developers.google.com/nearby/connections/android/manage-connections)
