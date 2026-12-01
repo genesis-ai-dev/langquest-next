@@ -556,6 +556,12 @@ diagnostics, under the same Settings switch and 90 days. That is more of "App in
 performance → Diagnostics", already declared collected, optional, not shared, for app
 functionality and analytics, so no Play Console answer changes.
 
+From 2026-12-01 (LAN-322) a `sync` record also says how long one of its calls to the
+phone's own store was in flight (`storeMs`) and, in a fixed word (`no`, `start`, `end`,
+`both`), whether the app was out of sight when the sync started and ended (`hidden`). A
+timing and a fixed word about the app's own state, under the same switch: more of "App info
+and performance → Diagnostics", so no Play Console answer changes.
+
 Not used, on purpose: Google Play's In-App Updates library (Play Core). It
 would tell an Android phone itself when a newer version is live, but Google's own
 data safety section for it (developer.android.com/guide/playcore/in-app-updates,
@@ -655,7 +661,7 @@ this block.
       "load": ["checkpoint", "events", "foldMs", "fromSnapshot", "ms", "readMs", "reason", "staleCheckpointSeq"],
       "open": ["cold", "loadMs", "ms", "pulled", "snapshotMs", "syncs"],
       "snapshot": ["bytes", "chunks", "ms", "outcome", "resumedChunks", "seq", "why"],
-      "sync": ["applyMs", "code", "error", "more", "ms", "offlineMs", "outcome", "pages", "pending", "phase", "pullNetMs", "pulled", "pushNetMs", "pushed", "rejClockAhead", "rejInvalid", "rejNotAllowed", "rejNotListed", "rejNotMember", "rejOther", "rejected", "requeued"],
+      "sync": ["applyMs", "code", "error", "hidden", "more", "ms", "offlineMs", "outcome", "pages", "pending", "phase", "pullNetMs", "pulled", "pushNetMs", "pushed", "rejClockAhead", "rejInvalid", "rejNotAllowed", "rejNotListed", "rejNotMember", "rejOther", "rejected", "requeued", "storeMs"],
       "transfer": ["bytes", "count", "dir", "failAuth", "failBadDigest", "failDisk", "failGone", "failHash", "failHttp4xx", "failHttp5xx", "failNotFound", "failOffline", "failOther", "failTooLarge", "fetchMs", "maxMs", "ms", "signMs", "src", "verifyMs"]
     }
   }

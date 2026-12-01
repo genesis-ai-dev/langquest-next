@@ -416,7 +416,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // about 2.2 KB), the icon and Me's badge now read the other languages' waiting work too, and the upload bar keeps its
 // tallest height on a screen until the next (useBarMoves, with "All uploaded"). The Uploads fold's lists moved to the
 // Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 784 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
+// Raised by 1 KB with where a sync's time goes (2026-12-01, LAN-322), as FIRST_VISIT_BUDGET_BYTES below.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 295 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -631,7 +632,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
 // it in production with the raise above (990 bytes more in the development export): Me, in the first visit's account.tsx, now draws the
 // account card with the role, organization and helper lines, and the running build that Sync and offline's details
 // had (that screen loads when opened, so it shrank outside the first visit). 717 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 181 * 1024;
+// Raised by 1 KB with where a sync's time goes (2026-12-01, LAN-322), by an estimate of about 0.9 KB not yet measured:
+// the sync record's `storeMs` times the client's calls to its store through a view of it (packages/sync/src/syncClient.ts
+// `timedStore`), its `hidden` tag reads whether the tab is shown (src/sync/wake.ts `outOfSight`), and a request that
+// fails counts as network time. Every sync on every phone and browser runs them, so none of it can load later.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 182 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

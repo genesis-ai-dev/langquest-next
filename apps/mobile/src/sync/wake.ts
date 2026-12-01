@@ -16,6 +16,15 @@ function stopOnce(): void {
 }
 
 /**
+ * Is the app out of sight now: a phone's app not in front, or on the web a
+ * tab not shown (react-native-web's AppState follows the page's visibility)?
+ * A sync's diagnostics record says so (`hidden`, LAN-322).
+ */
+export function outOfSight(): boolean {
+  return AppState.currentState !== 'active';
+}
+
+/**
  * Call `fn` when sync has a reason to try again at once (SyncScheduler
  * `wake`): the app is back on screen (on the web, the tab is shown again),
  * or the network is back: a browser's `online` event, or on a phone the

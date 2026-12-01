@@ -154,7 +154,7 @@ export interface LanguageSessionOptions {
   /** Recording and local saves come first: transfers and checkpoints wait while this is true. */
   isDeferred?: () => boolean;
   /** Passed to the SyncClient. `nearby` only from the Android app (`nearbyClient`, docs/nearby-sync-plan.md 5.12). */
-  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'clock' | 'now' | 'nearby' | 'requestLimitMs'>;
+  client?: Pick<SyncClientOptions, 'newId' | 'yieldBetweenPages' | 'diag' | 'hidden' | 'clock' | 'now' | 'nearby' | 'requestLimitMs'>;
   /** Wraps every `client.sync()`, for a test-state probe. */
   aroundSync?: (run: () => Promise<SyncResult>) => Promise<SyncResult>;
   /**
