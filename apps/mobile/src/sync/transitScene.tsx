@@ -32,8 +32,9 @@ const set = (f: Flight, x: number, y: number, s: number, o: number) =>
   Animated.parallel([to(f.x, x, 0), to(f.y, y, 0), to(f.s, s, 0), to(f.o, o, 0)]);
 
 /**
- * The phone and the cloud (decision 166), with how many recordings wait to go
- * up (bottom) and to come down (top). Online, packages leave the phone's belt
+ * The phone and the cloud (decision 166), with how much waits to go up
+ * (bottom: recordings and changes, the sync icon's number) and how many
+ * recordings to come down (top). Online, packages leave the phone's belt
  * for the cloud one at a time while an upload is under way and arrive from it
  * while a download is; offline, the front one rises to the no-signal line and
  * drops back. The lines say the link as the side strip did: solid green while
@@ -94,7 +95,7 @@ export function TransitScene(props: { up: number; down: number; link: StripLink;
   const cloud = live ? onColor.green : C.primary;
   const track = live ? onColor.green : C.border;
   const dash = live ? undefined : '3 5';
-  // On the belt: the recordings waiting, less the one in the air.
+  // On the belt: what waits to go up, less the one in the air.
   const onBelt = Math.min(up, BELT_MAX);
   const belt = Array.from({ length: onBelt }, (_, i) => i).filter((i) => !(goingUp && i === 0));
   const moving = (f: Flight, color: string) => (

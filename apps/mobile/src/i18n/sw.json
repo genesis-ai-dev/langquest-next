@@ -3440,9 +3440,6 @@
       "switchOrStart": "{{org}} · au anzisha jipya",
       "thisDevice": "Kifaa hiki",
       "syncRefused": "Akaunti hii haiwezi kusawazisha shirika hili",
-      "syncPending_one": "Badiliko {{count, number}} linasubiri kutumwa",
-      "syncPending_other": "Mabadiliko {{count, number}} yanasubiri kutumwa",
-      "syncPendingMixed": "{{total, number}} vinasubiri kutumwa · rekodi: {{recordings, number}}",
       "syncLive": "Moja kwa moja: mabadiliko yanafika yanapotokea",
       "syncOffline": "Nje ya mtandao: kazi inahifadhiwa kwenye kifaa hiki",
       "syncUpToDate": "Imesasishwa",
@@ -7955,10 +7952,15 @@
     "dashboardHelp": "Hufungua dashibodi ya uendeshaji ya LangQuest kwenye kichupo kipya, ukiwa umeingia kwa akaunti yako."
   },
   "uploads": {
-    "barRecordings_one": "Rekodi {{count, number}} inasubiri kupakiwa",
-    "barRecordings_other": "Rekodi {{count, number}} zinasubiri kupakiwa",
     "barChanges_one": "Badiliko {{count, number}} linasubiri kupakiwa",
     "barChanges_other": "Mabadiliko {{count, number}} yanasubiri kupakiwa",
+    "barPassages_one": "Kifungu {{count, number}} kinasubiri kupakiwa",
+    "barPassages_other": "Vifungu {{count, number}} vinasubiri kupakiwa",
+    "barBoth_one": "{{passages}} na badiliko lingine {{count, number}} vinasubiri kupakiwa",
+    "barBoth_other": "{{passages}} na mabadiliko mengine {{count, number}} vinasubiri kupakiwa",
+    "forTeammates_one": "{{words}} ({{count, number}} kwa ajili ya wenzako)",
+    "forTeammates_other": "{{words}} ({{count, number}} kwa ajili ya wenzako)",
+    "allForTeammates": "{{words}} (kwa ajili ya wenzako)",
     "uploading": "Inapakia",
     "allUploaded": "Vyote vimepakiwa",
     "barHelp": "Hufungua kilichohifadhiwa kwenye kifaa hiki kikisubiri kupakiwa, na lini vitu vilipakiwa.",
@@ -7972,9 +7974,7 @@
     "changesWaiting_other": "Mabadiliko {{count, number}} yanasubiri",
     "otherChanges": "Mabadiliko mengine",
     "recordings_one": "Rekodi {{count, number}}",
-    "recordings_other": "Rekodi {{count, number}}",
-    "changes_one": "Badiliko {{count, number}}",
-    "changes_other": "Mabadiliko {{count, number}}"
+    "recordings_other": "Rekodi {{count, number}}"
   },
   "verified": {
     "sealLabel": "Shirika lililothibitishwa",

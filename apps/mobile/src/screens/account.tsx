@@ -65,7 +65,8 @@ import { AppIconRow } from '../shell/AppIconRow';
 import { AppLockRow } from '../shell/AppLockRow';
 import { useNotificationsOffered } from '../shell/useNotificationsOffered';
 import { PersonAvatar } from '../ui/UserChip';
-import { iconCounts } from '../sync/syncStanding';
+import { waitingHere, workCount } from '../sync/uploadsModel';
+import { useWaitingElsewhere } from '../sync/useWaitingElsewhere';
 import { LanguageRow } from '../account/uiLanguage';
 import { inSeveral, remoteRowView } from '../account/model';
 import { useDiagnosticsSwitch } from '../account/useDiagnosticsSwitch';
@@ -385,10 +386,10 @@ export function SettingsHome(ctx: Ctx) {
   // organization made offline), as they do before sign-out.
   const p = ctx.language;
   const status = useSyncStatus();
-  // One number for what waits to send, the sync icon's (UI audit, finding 118).
-  const waiting = iconCounts(status).toSend;
-  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, pending: status.pending + status.orgPending,
-    recordings: status.pendingUp + status.holding, lastSync: status.lastSync, offline });
+  // One number for what waits to send, the sync icon's, as people count their work (UI audit, finding 118).
+  const work = waitingHere(status, useWaitingElsewhere(ctx));
+  const waiting = workCount(work);
+  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, work, lastSync: status.lastSync, offline });
   // Offline, this person's recordings no teammate's phone holds come before what waits; a phone only (docs/nearby-sync-plan.md 15.5).
   const onlyHere = useOnlyHereNote(ctx);
   const local = ctx.session.isLocal;

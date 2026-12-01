@@ -2,19 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { iconCounts, standingIcon, syncStanding } from '../src/sync/syncStanding';
 
 describe('the sync icon', () => {
-  it('counts as "to send" the events and recordings waiting to go up, never what is coming down', () => {
-    expect(iconCounts({ pending: 1, orgPending: 0, pendingUp: 0, pendingDown: 25, holding: 0 }).toSend).toBe(1);
-    expect(iconCounts({ pending: 2, orgPending: 3, pendingUp: 4, pendingDown: 0, holding: 0 }).toSend).toBe(9);
-    expect(iconCounts({ pending: 0, orgPending: 0, pendingUp: 0, pendingDown: 0, holding: 0 }).toSend).toBe(0);
+  it('counts as "to send" the work waiting to go up, passages and things done, never what is coming down', () => {
+    expect(iconCounts({ work: { passages: 1, teammates: 0, other: 0 }, orgWork: 0, pendingDown: 25 }).toSend).toBe(1);
+    expect(iconCounts({ work: { passages: 2, teammates: 0, other: 1 }, orgWork: 3, pendingDown: 0 }).toSend).toBe(6);
+    expect(iconCounts({ work: { passages: 0, teammates: 0, other: 0 }, orgWork: 0, pendingDown: 0 }).toSend).toBe(0);
   });
 
-  it('counts teammates\' recordings held here, which this phone would upload (docs/nearby-sync-plan.md 5.8)', () => {
-    expect(iconCounts({ pending: 1, orgPending: 0, pendingUp: 2, pendingDown: 0, holding: 5 })).toEqual({ toSend: 8, inFlight: 8 });
+  it('counts teammates\' passages held here, which this phone would upload, and the other languages\' work, as the upload bar does', () => {
+    expect(iconCounts({ work: { passages: 1, teammates: 2, other: 0 }, orgWork: 0, pendingDown: 0 })).toEqual({ toSend: 3, inFlight: 3 });
+    expect(iconCounts({ work: { passages: 1, teammates: 0, other: 0 }, orgWork: 0, pendingDown: 0 }, [{ work: { passages: 2, teammates: 0, other: 1 } }]).toSend).toBe(4);
   });
 
   it('turns its ring while recordings come down, with nothing to send', () => {
-    expect(iconCounts({ pending: 0, orgPending: 0, pendingUp: 0, pendingDown: 25, holding: 0 })).toEqual({ toSend: 0, inFlight: 25 });
-    expect(iconCounts({ pending: 1, orgPending: 0, pendingUp: 2, pendingDown: 4, holding: 0 })).toEqual({ toSend: 3, inFlight: 7 });
+    expect(iconCounts({ work: { passages: 0, teammates: 0, other: 0 }, orgWork: 0, pendingDown: 25 })).toEqual({ toSend: 0, inFlight: 25 });
+    expect(iconCounts({ work: { passages: 1, teammates: 0, other: 2 }, orgWork: 0, pendingDown: 4 })).toEqual({ toSend: 3, inFlight: 7 });
   });
 
   it('draws each state with a glyph of its own, not by the dot\'s colour alone (UI audit, finding 83)', () => {
