@@ -2285,6 +2285,8 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
   cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
+  wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30)
+  stale?: boolean; // its advert is from before the last session, which ended settled: own reasons only (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
 ```
 
@@ -2540,6 +2542,19 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   nothing, the pair waits for its summaries as before. A `busy` answer counts no try. Both phones
   see a cut, so the tags say who connects. `NearbyRoom.ask` clears the asked teammate's back-off,
   so "Try again" on the Map does not wait out the cut it tries again.
+- **A phone's own reasons** (2026-11-30,
+  docs/decisions/2026-11-30-a-phones-own-reasons-to-meet-stand.md). Under an advert heard before
+  the last session with a teammate, `choose` keeps that teammate (`PartnerInRange.stale`) when the
+  session ended settled, done with its partner line recorded, and `worthBesidesGreeting` then counts
+  only this phone's own reasons: `filesChanged`, `unitsUnknown` and `wantedHeld`, never the
+  summaries, holdings, `dueAnyway` or a greeting. A pair whose last session did not end settled
+  (`NearbyRoom.unsettled`: cut, refused, backups cut, its file bytes used, documents again) is met
+  again only by `cutAgain`, `docsAgain` or an ask, as before, so their bounds hold. `wantedHeld`:
+  the room's facts give, for each teammate, the passages kept here whose own recordings are not all
+  here (`NearbyFileMoves.keptLacking`) that its `units-held` list names (`unitsWanted`, the app's
+  `unitsWantedOf`); any makes it worth a session, past the gap after the last. A session with it
+  that ended done and brought no file keeps a short fingerprint of that want (`fruitless`), and the
+  same want is not met again in the run; a file from it, or a different want, clears it.
 - **Names in the app's language** (2026-11-24, review item 13). Between phones that say
   `copy-labels`, a member's top-up and a newcomer's copy also ask `labels` for the app's language
   (`takeLabels`): the names other organizations give the followed items the language uses, from
