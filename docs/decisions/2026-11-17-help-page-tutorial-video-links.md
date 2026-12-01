@@ -6,3 +6,5 @@ Reason: LAN-244 asks for each screen's tutorial video and download on the help p
 Reverse if: people in languages with few videos ask where the video is; then show the English one, labelled.
 
 Amended (2026-11-30, Caleb Koster): help mode's play button stays lit, as Send feedback does (`HelpLit`). Dimmed with the rest of the screen, it was dark and easy to miss (Caleb, 2026-11-30: "Make this look highlighted like the other buttons").
+
+Amended (2026-12-01, Caleb Koster): the "Watch how" sheet stays open until its own ✕, Back or backdrop closes it. Like every sheet, it turns help mode off as it opens (help explains what shows); while the sheet also needed help mode on to show, it closed as it opened, kept its open state, and turned help off again at each ? (Caleb, 2026-12-01, on Android). A phone build with no app address (the test builds on the local server) asks the Worker it already uses (`EXPO_PUBLIC_API_URL`) for the list, so the phone UI tests (ACCT-062) see the button; in production both addresses are the same Worker.
