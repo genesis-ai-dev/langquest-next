@@ -51,6 +51,15 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [{ ...same, docsAgain: true, listed: true }])).toBeNull();
   });
 
+  // 2026-11-30: a transfer cut partway left summaries and a finished record that say nothing of the files still to come.
+  it('a teammate whose last session was cut partway is worth another, a moment after, with the tags saying who connects, never a listed one', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [same])).toBeNull();
+    expect(choosePartner(me, [{ ...same, cutAgain: true }])).toEqual({ partner: '000000000009', connect: me.tag < '000000000009' });
+    expect(choosePartner(me, [{ ...same, cutAgain: true, recent: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, cutAgain: true, listed: true }])).toBeNull();
+  });
+
   // Review P3: one review mark made a session worth having, and nothing spaced out sessions with the same partner.
   it('a teammate met a moment ago is met again so soon only for files, or for documents still to ask for', () => {
     const changed = peer('000000000009', { hasWhatIWant: false, wantsWhatIHave: false });

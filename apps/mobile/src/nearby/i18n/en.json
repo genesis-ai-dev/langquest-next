@@ -162,6 +162,18 @@
       "statusHelp": "How saving from a teammate's phone is going, and how it ended.",
       "closeHelp": "Clears this line. What was saved stays on this phone."
     },
+    "transfer": {
+      "meetingTitle": "Sharing with {{name}}'s phone",
+      "gettingTitle": "Getting files from {{name}}'s phone",
+      "lastFile": "Last file: {{ago}}",
+      "cutTitle": "Stopped sharing with {{name}}'s phone",
+      "cutSub": "This phone tries again by itself while the two are close.",
+      "cappedTitle": "The rest comes at the next meeting with {{name}}'s phone",
+      "cappedSub": "While LangQuest is open, one meeting brings about 100 MB. Try again brings the rest now.",
+      "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
+      "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
+      "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"
+    },
     "carry": {
       "title": "What this phone holds",
       "everything": "This phone holds everything it knows of.",
