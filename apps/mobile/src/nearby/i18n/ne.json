@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "{{name}}को फोन नजिकै छ तर यी छैनन् · {{total, number}} मध्ये {{here, number}}",
-      "comingFrom": "{{name}}को फोनबाट आउँदैछ · {{total, number}} मध्ये {{here, number}}"
+      "comingFrom": "{{name}}को फोनबाट आउँदैछ · {{total, number}} मध्ये {{here, number}}",
+      "passageComing_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोनबाट आउँदैछ",
+      "passageNear_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोन नजिकै छ तर यी छैनन्",
+      "passageNobody_one": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · यो भएको साथी वा जडानको पर्खाइमा",
+      "passageComing_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोनबाट आउँदैछ",
+      "passageNear_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · {{name}}को फोन नजिकै छ तर यी छैनन्",
+      "passageNobody_other": "यहाँ {{count, number}} मध्ये {{here, number}} फाइल · यो भएको साथी वा जडानको पर्खाइमा",
+      "passageComingNone": "{{name}}को फोनबाट आउँदैछ",
+      "passageNearNone": "{{name}}को फोन नजिकै छ तर यी छैनन्",
+      "passageNobodyNone": "यो भएको साथी वा जडानको पर्खाइमा"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "{{count, number}} फाइल अहिले यो फोनमा आउन सक्दैनन्",
       "cannotSub": "हरेक खण्डले कुन, र किन भन्छ।",
       "rowHelp": "यो पुस्तकको डाउनलोड कस्तो चलिरहेको छ, वा कसरी सकियो। थप हेर्न ट्याप गर्नुहोस्।",
-      "closeHelp": "यो लाइन हटाउँछ। आएका कुरा यो फोनमा रहन्छन्।",
       "oneAtATime": "{{what}} अझै डाउनलोड हुँदैछ। एक पटकमा एउटा पुस्तक।",
       "finished": "{{what}} डाउनलोड सकियो।",
       "finishedCannot_one": "{{what}} डाउनलोड सकियो। {{count, number}} फाइल जडान हुँदा मात्र आउन सक्छ।",

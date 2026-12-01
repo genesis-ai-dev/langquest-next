@@ -494,7 +494,28 @@
     },
     "wait": {
       "near": "هاتف {{name}} قريب لكنه لا يملكها · {{here, number}} من {{total, number}}",
-      "comingFrom": "يصل من هاتف {{name}} · {{here, number}} من {{total, number}}"
+      "comingFrom": "يصل من هاتف {{name}} · {{here, number}} من {{total, number}}",
+      "passageComing_zero": "الملفات هنا: {{here, number}} من {{count, number}} · يصل من هاتف {{name}}",
+      "passageNear_zero": "الملفات هنا: {{here, number}} من {{count, number}} · هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobody_zero": "الملفات هنا: {{here, number}} من {{count, number}} · في انتظار زميل لديه، أو اتصال",
+      "passageComing_one": "الملفات هنا: {{here, number}} من {{count, number}} · يصل من هاتف {{name}}",
+      "passageNear_one": "الملفات هنا: {{here, number}} من {{count, number}} · هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobody_one": "الملفات هنا: {{here, number}} من {{count, number}} · في انتظار زميل لديه، أو اتصال",
+      "passageComing_two": "الملفات هنا: {{here, number}} من {{count, number}} · يصل من هاتف {{name}}",
+      "passageNear_two": "الملفات هنا: {{here, number}} من {{count, number}} · هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobody_two": "الملفات هنا: {{here, number}} من {{count, number}} · في انتظار زميل لديه، أو اتصال",
+      "passageComing_few": "الملفات هنا: {{here, number}} من {{count, number}} · يصل من هاتف {{name}}",
+      "passageNear_few": "الملفات هنا: {{here, number}} من {{count, number}} · هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobody_few": "الملفات هنا: {{here, number}} من {{count, number}} · في انتظار زميل لديه، أو اتصال",
+      "passageComing_many": "الملفات هنا: {{here, number}} من {{count, number}} · يصل من هاتف {{name}}",
+      "passageNear_many": "الملفات هنا: {{here, number}} من {{count, number}} · هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobody_many": "الملفات هنا: {{here, number}} من {{count, number}} · في انتظار زميل لديه، أو اتصال",
+      "passageComing_other": "الملفات هنا: {{here, number}} من {{count, number}} · يصل من هاتف {{name}}",
+      "passageNear_other": "الملفات هنا: {{here, number}} من {{count, number}} · هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobody_other": "الملفات هنا: {{here, number}} من {{count, number}} · في انتظار زميل لديه، أو اتصال",
+      "passageComingNone": "يصل من هاتف {{name}}",
+      "passageNearNone": "هاتف {{name}} قريب لكنه لا يملكها",
+      "passageNobodyNone": "في انتظار زميل لديه، أو اتصال"
     }
   },
   "offline": {
@@ -529,7 +550,6 @@
       "cannot_other": "ملفات لا يمكن أن تصل إلى هذا الهاتف الآن: {{count, number}}",
       "cannotSub": "يقول كل مقطع أيها ولماذا.",
       "rowHelp": "كيف يسير تنزيل هذا الكتاب، أو كيف انتهى. اضغط عليه لترى المزيد.",
-      "closeHelp": "يزيل هذا السطر. ما وصل يبقى على هذا الهاتف.",
       "oneAtATime": "لا يزال {{what}} قيد التنزيل. كتاب واحد في كل مرة.",
       "finished": "انتهى تنزيل {{what}}.",
       "finishedCannot_zero": "انتهى تنزيل {{what}}. ملفات لا يمكن أن تصل إلا مع الاتصال: {{count, number}}.",

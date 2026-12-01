@@ -494,7 +494,19 @@
     },
     "wait": {
       "near": "Le téléphone de {{name}} est à proximité mais ne les a pas · {{here, number}} sur {{total, number}}",
-      "comingFrom": "Arrive du téléphone de {{name}} · {{here, number}} sur {{total, number}}"
+      "comingFrom": "Arrive du téléphone de {{name}} · {{here, number}} sur {{total, number}}",
+      "passageComing_one": "{{here, number}} fichier sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_one": "{{here, number}} fichier sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_one": "{{here, number}} fichier sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComing_many": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_many": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_many": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComing_other": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_other": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_other": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComingNone": "Arrive du téléphone de {{name}}",
+      "passageNearNone": "Le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobodyNone": "En attente d’un coéquipier qui l’a, ou d’une connexion"
     }
   },
   "offline": {
@@ -526,7 +538,6 @@
       "cannot_other": "{{count, number}} fichiers ne peuvent pas arriver sur ce téléphone pour l’instant",
       "cannotSub": "Chaque passage dit lesquels, et pourquoi.",
       "rowHelp": "Où en est le téléchargement de ce livre, ou comment il s’est terminé. Touchez pour en voir plus.",
-      "closeHelp": "Enlève cette ligne. Ce qui est arrivé reste sur ce téléphone.",
       "oneAtATime": "{{what}} est encore en téléchargement. Un livre à la fois.",
       "finished": "Le téléchargement de {{what}} est terminé.",
       "finishedCannot_one": "Le téléchargement de {{what}} est terminé. {{count, number}} fichier ne peut arriver qu’avec une connexion.",

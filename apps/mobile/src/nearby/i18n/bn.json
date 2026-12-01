@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "{{name}}-এর ফোন কাছে আছে কিন্তু এগুলো নেই · {{total, number}}-এর মধ্যে {{here, number}}",
-      "comingFrom": "{{name}}-এর ফোন থেকে আসছে · {{total, number}}-এর মধ্যে {{here, number}}"
+      "comingFrom": "{{name}}-এর ফোন থেকে আসছে · {{total, number}}-এর মধ্যে {{here, number}}",
+      "passageComing_one": "এখানে {{count, number}}টি ফাইলের মধ্যে {{here, number}}টি · {{name}}-এর ফোন থেকে আসছে",
+      "passageNear_one": "এখানে {{count, number}}টি ফাইলের মধ্যে {{here, number}}টি · {{name}}-এর ফোন কাছে আছে কিন্তু এগুলো নেই",
+      "passageNobody_one": "এখানে {{count, number}}টি ফাইলের মধ্যে {{here, number}}টি · যার কাছে আছে এমন সহকর্মী বা সংযোগের অপেক্ষায়",
+      "passageComing_other": "এখানে {{count, number}}টি ফাইলের মধ্যে {{here, number}}টি · {{name}}-এর ফোন থেকে আসছে",
+      "passageNear_other": "এখানে {{count, number}}টি ফাইলের মধ্যে {{here, number}}টি · {{name}}-এর ফোন কাছে আছে কিন্তু এগুলো নেই",
+      "passageNobody_other": "এখানে {{count, number}}টি ফাইলের মধ্যে {{here, number}}টি · যার কাছে আছে এমন সহকর্মী বা সংযোগের অপেক্ষায়",
+      "passageComingNone": "{{name}}-এর ফোন থেকে আসছে",
+      "passageNearNone": "{{name}}-এর ফোন কাছে আছে কিন্তু এগুলো নেই",
+      "passageNobodyNone": "যার কাছে আছে এমন সহকর্মী বা সংযোগের অপেক্ষায়"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "{{count, number}}টি ফাইল এখন এই ফোনে আসতে পারবে না",
       "cannotSub": "প্রতিটি অংশ জানায় কোনগুলো, আর কেন।",
       "rowHelp": "এই বইয়ের ডাউনলোড কেমন চলছে, বা কীভাবে শেষ হলো। আরও দেখতে ট্যাপ করুন।",
-      "closeHelp": "এই লাইনটি সরায়। যা এসেছে তা এই ফোনে থাকে।",
       "oneAtATime": "{{what}} এখনো ডাউনলোড হচ্ছে। একবারে একটি বই।",
       "finished": "{{what}} ডাউনলোড শেষ হয়েছে।",
       "finishedCannot_one": "{{what}} ডাউনলোড শেষ হয়েছে। {{count, number}}টি ফাইল শুধু সংযোগ থাকলেই আসতে পারে।",

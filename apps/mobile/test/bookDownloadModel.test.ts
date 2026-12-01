@@ -1,6 +1,6 @@
 import '../src/nearby/nearbyWords';
 import { DOWNLOAD_SHOWN_MS, downloadPartsOf, downloadStateOf, partsComplete, partsTotal, serverDownloadNow, type ServerDownload } from '../src/sync/bookDownloadModel';
-import { groupLook, groupOffline } from '../src/sync/offlineModel';
+import { groupLook, groupOffline, offlineLook } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 
 // A book's download as one thing to watch, which ends with a result (docs/book-download-plan.md, Carl, 2026-12-01). Why:
@@ -97,5 +97,23 @@ describe("a book's line says why it waits, offline where Share nearby runs", () 
     expect(groupLook(allChosen, { ...off, wait: { t: 'nobody' } })).toMatchObject({ title: 'Waiting for a teammate who has it, or a connection · 0 of 2' });
     // Where the phone gives no reason (the web, a teammate in range who holds them), the line keeps its own words.
     expect(groupLook(allChosen, { ...off, wait: null })).toMatchObject({ title: "Waiting for a teammate's phone · 0 of 2" });
+  });
+});
+
+// Carl, 2026-12-01: a passage's own line says why it waits, as its book's does.
+describe("a passage's line says why it waits, offline where Share nearby runs", () => {
+  const off = { offline: true, downloading: false, nearby: true };
+  const some = kept({ audio: 2, here: 1, studyHere: 0, studyTotal: 1, refHere: 0, refTotal: 0 });
+  const none = kept({ audio: 0, here: 0, studyHere: 0, studyTotal: 0, refHere: 0, refTotal: 0 });
+  it('with the files here of all, or alone while it has none to count', () => {
+    expect(offlineLook(some, { ...off, wait: { t: 'coming', name: 'Sam' } }).label).toBe("1 of 3 files here · coming from Sam's phone");
+    expect(offlineLook(some, { ...off, wait: { t: 'near', name: 'Sam' } }).label).toBe("1 of 3 files here · Sam's phone is nearby but doesn't have these");
+    expect(offlineLook(some, { ...off, wait: { t: 'nobody' } }).label).toBe('1 of 3 files here · waiting for a teammate who has it, or a connection');
+    expect(offlineLook(none, { ...off, wait: { t: 'nobody' } }).label).toBe('Waiting for a teammate who has it, or a connection');
+    expect(offlineLook(none, { ...off, wait: { t: 'coming', name: 'Sam' } }).label).toBe("Coming from Sam's phone");
+    // No reason given (the web, a teammate in range who holds it): the line's own words.
+    expect(offlineLook(some, { ...off, wait: null }).label).toBe("1 of 3 files here · a teammate's phone can bring the rest");
+    // Online the reasons say nothing.
+    expect(offlineLook(some, { ...off, offline: false, wait: { t: 'nobody' } }).label).toBe('Only 1 of 3 files on this device');
   });
 });

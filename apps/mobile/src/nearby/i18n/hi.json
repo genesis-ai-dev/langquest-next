@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "{{name}} का फ़ोन पास है पर उसमें ये नहीं हैं · {{total, number}} में से {{here, number}}",
-      "comingFrom": "{{name}} के फ़ोन से आ रहा है · {{total, number}} में से {{here, number}}"
+      "comingFrom": "{{name}} के फ़ोन से आ रहा है · {{total, number}} में से {{here, number}}",
+      "passageComing_one": "{{count, number}} में से {{here, number}} फ़ाइल यहाँ · {{name}} के फ़ोन से आ रहा है",
+      "passageNear_one": "{{count, number}} में से {{here, number}} फ़ाइल यहाँ · {{name}} का फ़ोन पास है पर उसमें ये नहीं हैं",
+      "passageNobody_one": "{{count, number}} में से {{here, number}} फ़ाइल यहाँ · किसी ऐसे साथी का जिसके पास यह है, या कनेक्शन का इंतज़ार",
+      "passageComing_other": "{{count, number}} में से {{here, number}} फ़ाइलें यहाँ · {{name}} के फ़ोन से आ रहा है",
+      "passageNear_other": "{{count, number}} में से {{here, number}} फ़ाइलें यहाँ · {{name}} का फ़ोन पास है पर उसमें ये नहीं हैं",
+      "passageNobody_other": "{{count, number}} में से {{here, number}} फ़ाइलें यहाँ · किसी ऐसे साथी का जिसके पास यह है, या कनेक्शन का इंतज़ार",
+      "passageComingNone": "{{name}} के फ़ोन से आ रहा है",
+      "passageNearNone": "{{name}} का फ़ोन पास है पर उसमें ये नहीं हैं",
+      "passageNobodyNone": "किसी ऐसे साथी का जिसके पास यह है, या कनेक्शन का इंतज़ार"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "{{count, number}} फ़ाइलें अभी इस फ़ोन पर नहीं आ सकतीं",
       "cannotSub": "हर अंश बताता है कि कौन-सी, और क्यों।",
       "rowHelp": "इस किताब का डाउनलोड कैसा चल रहा है, या कैसे खत्म हुआ। और देखने के लिए टैप करें।",
-      "closeHelp": "यह पंक्ति हटाता है। जो आया वह इस फ़ोन पर रहता है।",
       "oneAtATime": "{{what}} अभी भी डाउनलोड हो रहा है। एक बार में एक किताब।",
       "finished": "{{what}} का डाउनलोड पूरा हो गया।",
       "finishedCannot_one": "{{what}} का डाउनलोड पूरा हो गया। {{count, number}} फ़ाइल सिर्फ़ कनेक्शन होने पर आ सकती है।",

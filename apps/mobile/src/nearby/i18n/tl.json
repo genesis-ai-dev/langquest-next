@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "Malapit ang telepono ni {{name}} pero wala nito · {{here, number}} sa {{total, number}}",
-      "comingFrom": "Dumarating mula sa telepono ni {{name}} · {{here, number}} sa {{total, number}}"
+      "comingFrom": "Dumarating mula sa telepono ni {{name}} · {{here, number}} sa {{total, number}}",
+      "passageComing_one": "{{here, number}} sa {{count, number}} file ang narito · dumarating mula sa telepono ni {{name}}",
+      "passageNear_one": "{{here, number}} sa {{count, number}} file ang narito · malapit ang telepono ni {{name}} pero wala nito",
+      "passageNobody_one": "{{here, number}} sa {{count, number}} file ang narito · hinihintay ang kasamahang mayroon nito, o koneksiyon",
+      "passageComing_other": "{{here, number}} sa {{count, number}} file ang narito · dumarating mula sa telepono ni {{name}}",
+      "passageNear_other": "{{here, number}} sa {{count, number}} file ang narito · malapit ang telepono ni {{name}} pero wala nito",
+      "passageNobody_other": "{{here, number}} sa {{count, number}} file ang narito · hinihintay ang kasamahang mayroon nito, o koneksiyon",
+      "passageComingNone": "Dumarating mula sa telepono ni {{name}}",
+      "passageNearNone": "Malapit ang telepono ni {{name}} pero wala nito",
+      "passageNobodyNone": "Hinihintay ang kasamahang mayroon nito, o koneksiyon"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "Hindi pa makararating sa teleponong ito ang {{count, number}} file",
       "cannotSub": "Sinasabi ng bawat sipi kung alin, at kung bakit.",
       "rowHelp": "Kumusta ang pag-download ng aklat na ito, o kung paano ito natapos. I-tap para makita pa.",
-      "closeHelp": "Inaalis ang linyang ito. Mananatili sa teleponong ito ang dumating.",
       "oneAtATime": "Dina-download pa ang {{what}}. Isang aklat sa bawat pagkakataon.",
       "finished": "Tapos nang ma-download ang {{what}}.",
       "finishedCannot_one": "Tapos nang ma-download ang {{what}}. Makararating lang ang {{count, number}} file kapag may koneksiyon.",

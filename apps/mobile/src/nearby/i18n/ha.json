@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "Wayar {{name}} tana kusa amma ba ta da waɗannan · {{here, number}} cikin {{total, number}}",
-      "comingFrom": "Suna zuwa daga wayar {{name}} · {{here, number}} cikin {{total, number}}"
+      "comingFrom": "Suna zuwa daga wayar {{name}} · {{here, number}} cikin {{total, number}}",
+      "passageComing_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
+      "passageNear_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobody_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
+      "passageComing_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
+      "passageNear_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobody_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
+      "passageComingNone": "Suna zuwa daga wayar {{name}}",
+      "passageNearNone": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobodyNone": "Ana jiran abokin aiki da ke da shi, ko intanet"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "Fayiloli {{count, number}} ba za su iya isowa wannan wayar yanzu ba",
       "cannotSub": "Kowane nassi yana faɗin waɗanne ne, da dalili.",
       "rowHelp": "Yadda saukewar wannan littafi ke tafiya, ko yadda ta ƙare. Taɓa don ganin ƙari.",
-      "closeHelp": "Yana cire wannan layin. Abin da ya iso yana zama a wannan wayar.",
       "oneAtATime": "Har yanzu ana sauke {{what}}. Littafi ɗaya a lokaci guda.",
       "finished": "An gama sauke {{what}}.",
       "finishedCannot_one": "An gama sauke {{what}}. Fayil {{count, number}} zai iya isowa ne kawai idan akwai intanet.",

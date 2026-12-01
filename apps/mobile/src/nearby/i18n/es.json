@@ -494,7 +494,19 @@
     },
     "wait": {
       "near": "El teléfono de {{name}} está cerca pero no los tiene · {{here, number}} de {{total, number}}",
-      "comingFrom": "Llegando del teléfono de {{name}} · {{here, number}} de {{total, number}}"
+      "comingFrom": "Llegando del teléfono de {{name}} · {{here, number}} de {{total, number}}",
+      "passageComing_one": "{{here, number}} de {{count, number}} archivo aquí · llegando del teléfono de {{name}}",
+      "passageNear_one": "{{here, number}} de {{count, number}} archivo aquí · el teléfono de {{name}} está cerca pero no los tiene",
+      "passageNobody_one": "{{here, number}} de {{count, number}} archivo aquí · esperando a un compañero que lo tenga, o una conexión",
+      "passageComing_many": "{{here, number}} de {{count, number}} archivos aquí · llegando del teléfono de {{name}}",
+      "passageNear_many": "{{here, number}} de {{count, number}} archivos aquí · el teléfono de {{name}} está cerca pero no los tiene",
+      "passageNobody_many": "{{here, number}} de {{count, number}} archivos aquí · esperando a un compañero que lo tenga, o una conexión",
+      "passageComing_other": "{{here, number}} de {{count, number}} archivos aquí · llegando del teléfono de {{name}}",
+      "passageNear_other": "{{here, number}} de {{count, number}} archivos aquí · el teléfono de {{name}} está cerca pero no los tiene",
+      "passageNobody_other": "{{here, number}} de {{count, number}} archivos aquí · esperando a un compañero que lo tenga, o una conexión",
+      "passageComingNone": "Llegando del teléfono de {{name}}",
+      "passageNearNone": "El teléfono de {{name}} está cerca pero no los tiene",
+      "passageNobodyNone": "Esperando a un compañero que lo tenga, o una conexión"
     }
   },
   "offline": {
@@ -526,7 +538,6 @@
       "cannot_other": "{{count, number}} archivos no pueden llegar a este teléfono ahora",
       "cannotSub": "Cada pasaje dice cuáles y por qué.",
       "rowHelp": "Cómo va la descarga de este libro, o cómo terminó. Tócalo para ver más.",
-      "closeHelp": "Quita esta línea. Lo que llegó se queda en este teléfono.",
       "oneAtATime": "{{what}} todavía se está descargando. Un libro a la vez.",
       "finished": "{{what}} terminó de descargarse.",
       "finishedCannot_one": "{{what}} terminó de descargarse. {{count, number}} archivo solo puede llegar con conexión.",

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { GhostBtn, Group, MovingBar, PrimaryBtn, ProgressBar, Row, Sheet, SmallBtn } from '../ui/kit';
+import { GhostBtn, Group, MovingBar, PrimaryBtn, ProgressBar, Row, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space, TINT } from '../ui/theme';
@@ -10,8 +10,8 @@ import { partsTotal, type DownloadParts, type DownloadState } from './bookDownlo
 /**
  * A book's download as one thing to watch (docs/book-download-plan.md, Carl, 2026-12-01): a sheet over the Map that
  * says how many of the book's files are here, of which kind, and what to do meanwhile, and ends with a result in large
- * words and one way on. Hide leaves it running; the book's line (`DownloadRow`) says where it stands and opens the sheet
- * again. Stop asks first, since it lets go of what the download kept. The words are its source's: the server's
+ * words and one way on. Hide leaves it running; the book's progress bar, where its Download button was, says where it
+ * stands and opens the sheet again (`GroupProgress`), so no row of its own moves the chapters. Stop asks first, since it lets go of what the download kept. The words are its source's: the server's
  * (sync/useBookDownload.ts) or a teammate's phone's (map/NearbySave.native.tsx).
  */
 export interface DownloadWords {
@@ -121,36 +121,6 @@ function PartsList(props: { parts: DownloadParts }) {
       {parts.cannot > 0 ? (
         <Row testID="download-part-cannot" label={t('offline.bookDownload.cannot', { count: parts.cannot })} sub={t('offline.bookDownload.cannotSub')} last />
       ) : null}
-    </Group>
-  );
-}
-
-/**
- * The download under way, or its result, on the book's line: what the sheet's title says, the count, and a tap that opens
- * the sheet again. Close takes a result away; under way, Stop is in the sheet.
- */
-export function DownloadRow(props: {
-  words: DownloadWords; state: DownloadState; parts: DownloadParts | 'checking'; onOpen: () => void; onClose?: () => void; testID?: string;
-}) {
-  const { state, parts } = props;
-  const color = toneColor(state.tone);
-  const counting = parts === 'checking';
-  const total = counting ? null : partsTotal(parts);
-  const count = total ? t('offline.group.progressFiles', { here: total.here, count: total.total }) : t('offline.summary.checking');
-  const below = state.phase === 'done' ? null : (
-    <View style={{ gap: space.xs }} accessible accessibilityRole="progressbar" accessibilityLabel={count}
-      {...(total ? { accessibilityValue: { min: 0, max: total.total, now: total.here } } : {})}>
-      <Text style={[txt.xs, { fontWeight: '700', color }]}>{count}</Text>
-      {counting || state.phase === 'waiting' ? <MovingBar color={color} /> : <ProgressBar value={total && total.total ? (total.here / total.total) * 100 : 0} color={color} />}
-    </View>
-  );
-  return (
-    <Group>
-      <Row testID={props.testID ?? `download-${state.phase}`} icon="download" iconColor={color} label={props.words.title} sub={props.words.sub ?? undefined}
-        help={t('offline.bookDownload.rowHelp')} below={below} onPress={props.onOpen} last
-        {...(!state.running && props.onClose ? {
-          action: <SmallBtn testID="download-dismiss" icon="close" label={t('common.close')} help={t('offline.bookDownload.closeHelp')} onPress={props.onClose} />
-        } : {})} />
     </Group>
   );
 }

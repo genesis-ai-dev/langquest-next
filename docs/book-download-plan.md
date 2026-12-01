@@ -78,7 +78,7 @@ Every download ends in one of these. The screen says it large, with one button.
 source refused, and offline, Bible Brain audio. The passages count as on this device, and each
 names what it lacks, as a passage's line already does.
 
-Whether the screen was open or hidden, the result also shows once on the book's line, and goes
+Whether the screen was open or hidden, the result also shows once on the book, and goes
 after ten minutes or when closed, as a save's outcome does today.
 
 ## 4. Get when possible
@@ -152,9 +152,11 @@ ends with the same results as a book's (section 3), in the same words.
 - **The store** (`sync/bookDownload.native.ts`): the one server download, which book a teammate's save is saving (one at a
   time: a second download is said in a toast and waits), whether the sheet is open, and the books kept "Get when
   possible". Nothing in it outlives the app.
-- **The sheet and the line** (`sync/DownloadSheet.native.tsx`): the result in large words, the count with its bar, each kind
-  of file, and the buttons; on the book, a line with the same title and count that opens the sheet again. A save's sheet
-  keeps the screen awake while the phones must stay close (`map/NearbySave.native.tsx`).
+- **The sheet** (`sync/DownloadSheet.native.tsx`): the result in large words, the count with its bar, each kind of file,
+  and the buttons. On the book, the progress bar where the Download button was opens it again (`GroupProgress`'s
+  `onPress`), and is there while a download runs. A line of its own, with the sheet's title and count, moved behind the
+  sheet and pushed the chapters down, so it went (Carl, 2026-12-01). A save's sheet keeps the screen awake while the
+  phones must stay close (`map/NearbySave.native.tsx`).
 - **Watching** (`sync/BookDownloadWatch.tsx`, mounted beside the screens, `useBookDownloadWatch`): the server download
   follows the counts, its passages' guides and reference audio, and the connection; a book kept "Get when possible" is
   said once, in a toast, when it finished. Done is every passage ready by its own count, never only the files counted
@@ -164,7 +166,9 @@ ends with the same results as a book's (section 3), in the same words.
   hash). `holdersOf` counts a teammate's `nearbyLibHeld` against them, and a save asks for them first and outside the
   limit (`NearbyFilesPlatform.askedLibrary`, `packages/sync/src/nearbyFiles.ts`).
 - **The line's reasons** (`groupLook`'s `wait`): "Coming from Sam's phone", "Sam's phone is nearby but doesn't have
-  these", "Waiting for a teammate who has it, or a connection".
+  these", "Waiting for a teammate who has it, or a connection". A passage's own line says the same, after its files here
+  of all ("3 of 12 files here · coming from Sam's phone"), or alone while it has none to count (`offlineLook`'s `wait`,
+  `usePassageWait`; Carl, 2026-12-01). Its button keeps its one tap.
 - **Words**: 38 lines in nearby sync's catalog, which only phones load (`offline.bookDownload.*`,
   `offline.group.statusNoTeammate`, `nearby.save.*`, `nearby.wait.*`), in all 16 languages; the save's old offer and
   status lines went.

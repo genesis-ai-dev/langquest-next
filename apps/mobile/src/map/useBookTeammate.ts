@@ -6,8 +6,8 @@ import type { WaitReason } from '../sync/bookDownloadModel';
  * teammate's phone offers a download, and the book's line keeps its own words.
  */
 export function useBookTeammate(_ctx: Ctx, _languageId: string, _unitIds: readonly string[], _what: string): {
-  offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined;
+  offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined; openDownload: (() => void) | null;
 } {
   return NO_TEAMMATE;
 }
-const NO_TEAMMATE = { offer: null, wait: undefined };
+const NO_TEAMMATE = { offer: null, wait: undefined, openDownload: null };

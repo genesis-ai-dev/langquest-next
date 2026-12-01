@@ -494,7 +494,13 @@
     },
     "wait": {
       "near": "{{name}}的手机在附近，但没有这些 · {{here, number}}/{{total, number}}",
-      "comingFrom": "正在从{{name}}的手机传来 · {{here, number}}/{{total, number}}"
+      "comingFrom": "正在从{{name}}的手机传来 · {{here, number}}/{{total, number}}",
+      "passageComing_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在从{{name}}的手机传来",
+      "passageNear_other": "这里有 {{here, number}}/{{count, number}} 个文件 · {{name}}的手机在附近，但没有这些",
+      "passageNobody_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在等待有这些内容的队友或网络连接",
+      "passageComingNone": "正在从{{name}}的手机传来",
+      "passageNearNone": "{{name}}的手机在附近，但没有这些",
+      "passageNobodyNone": "正在等待有这些内容的队友或网络连接"
     }
   },
   "offline": {
@@ -524,7 +530,6 @@
       "cannot_other": "有 {{count, number}} 个文件现在无法传到这部手机",
       "cannotSub": "每个经段都会说明是哪些，以及原因。",
       "rowHelp": "这本书的下载进度，或它是如何结束的。点按查看详情。",
-      "closeHelp": "移除这一行。已收到的内容会留在这部手机上。",
       "oneAtATime": "{{what}}还在下载中。一次只能下载一本书。",
       "finished": "{{what}}已下载完成。",
       "finishedCannot_other": "{{what}}已下载完成。有 {{count, number}} 个文件只有联网时才能获取。",

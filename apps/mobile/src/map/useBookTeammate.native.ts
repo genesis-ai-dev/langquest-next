@@ -3,6 +3,7 @@ import { bookOfferOf, transferMoving } from '../nearby/nearbySaveModel';
 import { useNearbyHolders, useNearbyInRange, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
 import type { WaitReason } from '../sync/bookDownloadModel';
+import { downloadSheetOpen } from '../sync/bookDownload';
 import { isOffline } from '../sync/uploadsModel';
 
 const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ? ctx.name(h.profileId) : t('nearby.save.teammate'));
@@ -13,7 +14,7 @@ const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ?
  * files coming from a teammate's phone now, a teammate in range whose phone has none of them, or nobody in range.
  */
 export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly string[], what: string): {
-  offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined;
+  offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined; openDownload: (() => void) | null;
 } {
   const holders = useNearbyHolders(ctx, languageId);
   const transfer = useNearbyTransfer(ctx, languageId);
@@ -35,6 +36,8 @@ export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly 
       label: t('nearby.save.downloadFrom', { name }), help: t('nearby.save.downloadFromHelp', { name }),
       onPress: () => { void start(offer.holder, what, offer.unitIds, true); }
     } : null,
-    wait
+    wait,
+    // This book's save under way, or its result: the book's progress bar opens its sheet again.
+    openDownload: saving ? () => downloadSheetOpen(true) : null
   };
 }

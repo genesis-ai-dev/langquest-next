@@ -494,7 +494,13 @@
     },
     "wait": {
       "near": "Ponsel {{name}} ada di dekat tetapi tidak memilikinya · {{here, number}} dari {{total, number}}",
-      "comingFrom": "Datang dari ponsel {{name}} · {{here, number}} dari {{total, number}}"
+      "comingFrom": "Datang dari ponsel {{name}} · {{here, number}} dari {{total, number}}",
+      "passageComing_other": "{{here, number}} dari {{count, number}} file ada di sini · datang dari ponsel {{name}}",
+      "passageNear_other": "{{here, number}} dari {{count, number}} file ada di sini · ponsel {{name}} ada di dekat tetapi tidak memilikinya",
+      "passageNobody_other": "{{here, number}} dari {{count, number}} file ada di sini · menunggu rekan tim yang memilikinya, atau koneksi",
+      "passageComingNone": "Datang dari ponsel {{name}}",
+      "passageNearNone": "Ponsel {{name}} ada di dekat tetapi tidak memilikinya",
+      "passageNobodyNone": "Menunggu rekan tim yang memilikinya, atau koneksi"
     }
   },
   "offline": {
@@ -524,7 +530,6 @@
       "cannot_other": "{{count, number}} file tidak bisa sampai ke ponsel ini sekarang",
       "cannotSub": "Setiap perikop menyebutkan yang mana, dan alasannya.",
       "rowHelp": "Bagaimana unduhan buku ini berjalan, atau bagaimana berakhirnya. Ketuk untuk melihat lebih banyak.",
-      "closeHelp": "Menghapus baris ini. Yang sudah datang tetap di ponsel ini.",
       "oneAtATime": "{{what}} masih diunduh. Satu buku dalam satu waktu.",
       "finished": "{{what}} selesai diunduh.",
       "finishedCannot_other": "{{what}} selesai diunduh. {{count, number}} file hanya bisa datang dengan koneksi.",

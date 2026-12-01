@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "Simu ya {{name}} iko karibu lakini haina hizi · {{here, number}} kati ya {{total, number}}",
-      "comingFrom": "Zinakuja kutoka kwenye simu ya {{name}} · {{here, number}} kati ya {{total, number}}"
+      "comingFrom": "Zinakuja kutoka kwenye simu ya {{name}} · {{here, number}} kati ya {{total, number}}",
+      "passageComing_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
+      "passageNear_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
+      "passageNobody_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
+      "passageComing_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
+      "passageNear_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
+      "passageNobody_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
+      "passageComingNone": "Zinakuja kutoka kwenye simu ya {{name}}",
+      "passageNearNone": "Simu ya {{name}} iko karibu lakini haina hizi",
+      "passageNobodyNone": "Inasubiri mwenzako aliye nacho, au muunganisho"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "Faili {{count, number}} haziwezi kufika kwenye simu hii sasa",
       "cannotSub": "Kila kifungu kinasema zipi, na kwa nini.",
       "rowHelp": "Jinsi upakuaji wa kitabu hiki unavyoendelea, au ulivyoishia. Gusa ili kuona zaidi.",
-      "closeHelp": "Inaondoa mstari huu. Kilichofika kinabaki kwenye simu hii.",
       "oneAtATime": "{{what}} bado kinapakuliwa. Kitabu kimoja kwa wakati.",
       "finished": "{{what}} kimemaliza kupakuliwa.",
       "finishedCannot_one": "{{what}} kimemaliza kupakuliwa. Faili {{count, number}} inaweza kufika tu kukiwa na muunganisho.",

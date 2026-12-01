@@ -18,9 +18,11 @@ something can deliver now. He chose, on the plan he was shown
   lacks, the button is "Download from Sam's phone" and opens the sheet at once.
   Otherwise, offline where Share nearby runs, it is "Get when possible": it keeps the
   passages, opens nothing, and the app says once when the book finished.
-- **Hide is always there.** The download goes on in the background, the book's line
-  says where it stands, and a tap on the line opens the sheet again. Stop asks first,
-  since it lets go of what the download kept.
+- **Hide is always there.** The download goes on in the background, the book's
+  progress bar, where its Download button was, says where it stands, and a tap on it
+  opens the sheet again. No line of its own: one with the sheet's words moved behind
+  the sheet and pushed the chapters down (Carl, 2026-12-01). Stop asks first, since it
+  lets go of what the download kept.
 - **Done names what is left.** A download ends done once every file that can come is
   here; files that cannot come now (study files their source refused, Bible Brain audio
   offline, reference audio with no room) are counted apart and each passage names its
@@ -35,7 +37,9 @@ something can deliver now. He chose, on the plan he was shown
   files first and outside the 100 MB limit, as it does recordings.
 - **The book's line says why it waits**, in place of one "Waiting for a teammate's
   phone": coming from Sam's phone now, Sam's phone nearby without these, or nobody in
-  range.
+  range. A passage's own line says the same. A passage's download stays one tap, with
+  no sheet: people choose several passages in a row, one comes in seconds, and its
+  tap already stops keeping it once kept (decision 166).
 
 Considered: a truly blocking screen with no Hide, which traps the person through a
 long download on a weak connection, and a book that can never finish offline; and

@@ -494,7 +494,19 @@
     },
     "wait": {
       "near": "O celular de {{name}} está perto mas não os tem · {{here, number}} de {{total, number}}",
-      "comingFrom": "Chegando do celular de {{name}} · {{here, number}} de {{total, number}}"
+      "comingFrom": "Chegando do celular de {{name}} · {{here, number}} de {{total, number}}",
+      "passageComing_one": "{{here, number}} de {{count, number}} arquivo aqui · chegando do celular de {{name}}",
+      "passageNear_one": "{{here, number}} de {{count, number}} arquivo aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_one": "{{here, number}} de {{count, number}} arquivo aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComing_many": "{{here, number}} de {{count, number}} arquivos aqui · chegando do celular de {{name}}",
+      "passageNear_many": "{{here, number}} de {{count, number}} arquivos aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_many": "{{here, number}} de {{count, number}} arquivos aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComing_other": "{{here, number}} de {{count, number}} arquivos aqui · chegando do celular de {{name}}",
+      "passageNear_other": "{{here, number}} de {{count, number}} arquivos aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_other": "{{here, number}} de {{count, number}} arquivos aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComingNone": "Chegando do celular de {{name}}",
+      "passageNearNone": "O celular de {{name}} está perto mas não os tem",
+      "passageNobodyNone": "Esperando um colega que o tenha, ou uma conexão"
     }
   },
   "offline": {
@@ -526,7 +538,6 @@
       "cannot_other": "{{count, number}} arquivos não podem chegar a este celular agora",
       "cannotSub": "Cada passagem diz quais, e por quê.",
       "rowHelp": "Como está o download deste livro, ou como terminou. Toque para ver mais.",
-      "closeHelp": "Tira esta linha. O que chegou fica neste celular.",
       "oneAtATime": "{{what}} ainda está baixando. Um livro de cada vez.",
       "finished": "{{what}} terminou de baixar.",
       "finishedCannot_one": "{{what}} terminou de baixar. {{count, number}} arquivo só pode chegar com conexão.",

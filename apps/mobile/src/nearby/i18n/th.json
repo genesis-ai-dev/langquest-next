@@ -494,7 +494,13 @@
     },
     "wait": {
       "near": "โทรศัพท์ของ {{name}} อยู่ใกล้ๆ แต่ไม่มีไฟล์เหล่านี้ · {{here, number}} จาก {{total, number}}",
-      "comingFrom": "กำลังมาจากโทรศัพท์ของ {{name}} · {{here, number}} จาก {{total, number}}"
+      "comingFrom": "กำลังมาจากโทรศัพท์ของ {{name}} · {{here, number}} จาก {{total, number}}",
+      "passageComing_other": "มี {{here, number}} จาก {{count, number}} ไฟล์ที่นี่ · กำลังมาจากโทรศัพท์ของ {{name}}",
+      "passageNear_other": "มี {{here, number}} จาก {{count, number}} ไฟล์ที่นี่ · โทรศัพท์ของ {{name}} อยู่ใกล้ๆ แต่ไม่มีไฟล์เหล่านี้",
+      "passageNobody_other": "มี {{here, number}} จาก {{count, number}} ไฟล์ที่นี่ · รอเพื่อนร่วมทีมที่มี หรือการเชื่อมต่อ",
+      "passageComingNone": "กำลังมาจากโทรศัพท์ของ {{name}}",
+      "passageNearNone": "โทรศัพท์ของ {{name}} อยู่ใกล้ๆ แต่ไม่มีไฟล์เหล่านี้",
+      "passageNobodyNone": "รอเพื่อนร่วมทีมที่มี หรือการเชื่อมต่อ"
     }
   },
   "offline": {
@@ -524,7 +530,6 @@
       "cannot_other": "{{count, number}} ไฟล์ยังมาที่โทรศัพท์เครื่องนี้ไม่ได้ในตอนนี้",
       "cannotSub": "แต่ละตอนจะบอกว่าไฟล์ใด และเพราะอะไร",
       "rowHelp": "การดาวน์โหลดหนังสือเล่มนี้เป็นอย่างไร หรือจบลงอย่างไร แตะเพื่อดูเพิ่ม",
-      "closeHelp": "ลบบรรทัดนี้ สิ่งที่มาถึงยังอยู่ในโทรศัพท์เครื่องนี้",
       "oneAtATime": "{{what}} ยังดาวน์โหลดอยู่ ทีละเล่ม",
       "finished": "ดาวน์โหลด {{what}} เสร็จแล้ว",
       "finishedCannot_other": "ดาวน์โหลด {{what}} เสร็จแล้ว {{count, number}} ไฟล์จะมาได้เมื่อเชื่อมต่อเท่านั้น",

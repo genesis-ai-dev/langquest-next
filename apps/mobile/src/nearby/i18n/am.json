@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም · {{here, number}} ከ{{total, number}}",
-      "comingFrom": "ከ{{name}} ስልክ በመምጣት ላይ · {{here, number}} ከ{{total, number}}"
+      "comingFrom": "ከ{{name}} ስልክ በመምጣት ላይ · {{here, number}} ከ{{total, number}}",
+      "passageComing_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ከ{{name}} ስልክ በመምጣት ላይ",
+      "passageNear_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "passageNobody_one": "እዚህ ከ{{count, number}} ፋይል {{here, number}} · ያለውን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ",
+      "passageComing_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · ከ{{name}} ስልክ በመምጣት ላይ",
+      "passageNear_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "passageNobody_other": "እዚህ ከ{{count, number}} ፋይሎች {{here, number}} · ያለውን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ",
+      "passageComingNone": "ከ{{name}} ስልክ በመምጣት ላይ",
+      "passageNearNone": "የ{{name}} ስልክ በአቅራቢያ ነው ግን እነዚህ የሉትም",
+      "passageNobodyNone": "ያለውን የቡድን አጋር ወይም ግንኙነት በመጠበቅ ላይ"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "{{count, number}} ፋይሎች አሁን ወደዚህ ስልክ መምጣት አይችሉም",
       "cannotSub": "እያንዳንዱ ክፍል የትኞቹ እንደሆኑና ለምን እንደሆነ ይናገራል።",
       "rowHelp": "የዚህ መጽሐፍ ማውረድ እንዴት እየሄደ እንዳለ ወይም እንዴት እንዳለቀ። ተጨማሪ ለማየት ይንኩት።",
-      "closeHelp": "ይህን መስመር ያጠፋል። የመጣው በዚህ ስልክ ላይ ይቆያል።",
       "oneAtATime": "{{what}} ገና በማውረድ ላይ ነው። አንድ መጽሐፍ በአንድ ጊዜ።",
       "finished": "{{what}} ማውረዱ አልቋል።",
       "finishedCannot_one": "{{what}} ማውረዱ አልቋል። {{count, number}} ፋይል በግንኙነት ብቻ መምጣት ይችላል።",

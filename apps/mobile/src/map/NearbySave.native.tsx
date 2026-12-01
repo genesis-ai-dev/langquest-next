@@ -10,7 +10,7 @@ import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTrans
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen } from '../sync/bookDownload';
 import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
-import { DownloadRow, DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
+import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
 import { keptOfflineMap } from '../sync/offlineText';
 import { useBookDownloadState } from '../sync/useBookDownload';
@@ -37,7 +37,7 @@ import { C, TINT } from '../ui/theme';
 const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ? ctx.name(h.profileId) : t('nearby.save.teammate'));
 
 /**
- * Over a book's chapters: the save under way from a teammate's phone, or how it ended, as a line that opens its sheet;
+ * Over a book's chapters: the sheet of the save under way from a teammate's phone, or of how it ended;
  * else, while some of its kept passages still wait for files, what the quiet room is doing for them. The offer itself is
  * the book's download button (`useBookTeammate`, docs/book-download-plan.md). Nothing where none of that applies.
  */
@@ -61,15 +61,16 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
 }
 
 /**
- * A save from a teammate's phone as a book's download (docs/book-download-plan.md): its line on the book, which opens its
- * sheet, and the sheet, with how much of each kind of file is here and the result it ended with. Continue, where the
- * teammate went out of range or room ran out, saves the rest from the same phone.
+ * A save from a teammate's phone as a book's download (docs/book-download-plan.md): its sheet, with how much of each kind
+ * of file is here and the result it ended with, which the book's progress bar opens again. Continue, where the teammate
+ * went out of range or room ran out, saves the rest from the same phone.
  */
 function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop: () => void; onDismiss: () => void }) {
   const { ctx, save } = props;
   const counted = keptOfflineMap(ctx);
   const parts = useMemo(() => downloadPartsOf(save.unitIds, counted), [save.unitIds, counted]);
-  const sheet = useBookDownloadState().sheet && save.what === props.book;
+  // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
+  const sheet = useBookDownloadState().sheet;
   const start = useNearbySaveStart(ctx);
   // The sheet stays awake while the phones must stay close.
   useKeepAwake(sheet && (save.phase === 'waiting' || save.phase === 'moving'));
@@ -85,11 +86,8 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
     if (rest.length > 0) void start({ key: save.key, tag: save.tag, profileId: save.profileId }, save.what, rest, true);
   };
   return (
-    <>
-      <DownloadRow words={words} state={state} parts={parts} onOpen={() => downloadSheetOpen(true)} onClose={props.onDismiss} testID={`nearby-save-${save.phase}`} />
-      <DownloadSheet visible={sheet} what={save.what} words={words} state={state} parts={parts} testID="nearby-save-sheet"
-        onHide={() => downloadSheetOpen(false)} onStop={() => { downloadSheetOpen(false); props.onStop(); }} onContinue={again} onDone={done} />
-    </>
+    <DownloadSheet visible={sheet} what={save.what} words={words} state={state} parts={parts} testID={`nearby-save-sheet-${save.phase}`}
+      onHide={() => downloadSheetOpen(false)} onStop={() => { downloadSheetOpen(false); props.onStop(); }} onContinue={again} onDone={done} />
   );
 }
 

@@ -494,7 +494,16 @@
     },
     "wait": {
       "near": "{{name}}'s phone is nearby but doesn't have these · {{here, number}} of {{total, number}}",
-      "comingFrom": "Coming from {{name}}'s phone · {{here, number}} of {{total, number}}"
+      "comingFrom": "Coming from {{name}}'s phone · {{here, number}} of {{total, number}}",
+      "passageComing_one": "{{here, number}} of {{count, number}} files here · coming from {{name}}'s phone",
+      "passageNear_one": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but doesn't have these",
+      "passageNobody_one": "{{here, number}} of {{count, number}} files here · waiting for a teammate who has it, or a connection",
+      "passageComing_other": "{{here, number}} of {{count, number}} files here · coming from {{name}}'s phone",
+      "passageNear_other": "{{here, number}} of {{count, number}} files here · {{name}}'s phone is nearby but doesn't have these",
+      "passageNobody_other": "{{here, number}} of {{count, number}} files here · waiting for a teammate who has it, or a connection",
+      "passageComingNone": "Coming from {{name}}'s phone",
+      "passageNearNone": "{{name}}'s phone is nearby but doesn't have these",
+      "passageNobodyNone": "Waiting for a teammate who has it, or a connection"
     }
   },
   "offline": {
@@ -525,7 +534,6 @@
       "cannot_other": "{{count, number}} files can't come to this phone now",
       "cannotSub": "Each passage says which, and why.",
       "rowHelp": "How this book's download is going, or how it ended. Tap it to see more.",
-      "closeHelp": "Clears this line. What came stays on this phone.",
       "oneAtATime": "{{what}} is still downloading. One book at a time.",
       "finished": "{{what}} finished downloading.",
       "finishedCannot_one": "{{what}} finished downloading. {{count, number}} file can come only with a connection.",
