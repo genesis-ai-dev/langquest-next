@@ -244,6 +244,89 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     });
   });
 
+  // 2026-11-30, after the transfer cut partway: a phone's own reasons to meet a teammate (files gained here, a passage kept
+  // here that the teammate's phone said it holds whole) were weighed only after the rule that passes over a teammate whose
+  // advert was heard before the last session with it, so they counted only when that advert happened to move. A phone
+  // that kept a book while up to date with the teammate who held it never asked for it.
+  describe('a phone\'s own reasons to meet', () => {
+    const WIFI = { arrange: true, room: { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }) } };
+    const endings = (r: TestRoom) => r.events.flatMap((e) => (e.t === 'ended' ? [e.report.ended.how] : []));
+    const sessions = (r: TestRoom) => r.events.filter((e) => e.t === 'session').length;
+
+    it('a file gained here meets a teammate whose advert has not moved since the two finished, once', async () => {
+      const [a, b] = await rooms(2);
+      // Only A has work, so after their session B's advert moves and A's does not: B hears A's advert from before.
+      await unit(a!.phone, 'a1');
+      for (let i = 0; i < 20; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      // B gains a file outside any session.
+      shelf.set(`${b!.phone.who.deviceId}/f00d`, new Uint8Array([1]));
+      b!.phone.files.here.add('f00d');
+      for (let i = 0; i < 60; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(2);
+      expect((await b!.phone.keep.peers())[0]?.files).toBe(b!.phone.files.fingerprint!());
+      // Finished with it: no third.
+      for (let i = 0; i < 120; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(2);
+    });
+
+    /**
+     * A's recordings of u1; B, up to date with A, keeps u1 and knows from A's list that A holds it whole. Neither has any
+     * recording in holdings, as when the server has them, so no summary or holdings entry says B wants anything.
+     */
+    const keptHeldByA = async (o: { bOptions?: Parameters<typeof roomFor>[3]; files?: number } = {}) => {
+      let kept = false;
+      const hashes: string[] = [];
+      const pa = await testPhone(server, make(), people[0]!, shelf);
+      const pb = await testPhone(server, make(), people[1]!, shelf);
+      // What the app works out from the lists teammates said (`units-held`) and the passages kept here not held whole.
+      const unitsWanted = async () => (key: string) => (kept && key === pa.who.key && !hashes.every((h) => pb.files.here.has(h)) ? ['u1'] : []);
+      const a = roomFor(pa, air, time, WIFI);
+      const b = roomFor(pb, air, time, { ...WIFI, ...o.bOptions, room: { ...WIFI.room, facts: { ...roomFacts(pb), unitsWanted } } });
+      for (const r of [a, b]) await r.room.start(time.now());
+      for (let i = 0; i < (o.files ?? 3); i++) hashes.push(await record(pa, shelf, `r${i}`));
+      for (const p of [pa, pb]) p.files.held = async () => [];
+      pb.files.wanted = async () => (kept ? hashes.filter((h) => !pb.files.here.has(h)).map((hash) => ({ hash, format: 'm4a', group: 'needed' as const })) : []);
+      for (let i = 0; i < 40; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+      return { a, b, hashes, keep: () => { kept = true; } };
+    };
+
+    it('a passage kept here that a teammate\'s phone holds whole meets that teammate, and its files come', async () => {
+      const { a, b, hashes, keep } = await keptHeldByA();
+      // Up to date: nothing more, however long.
+      for (let i = 0; i < 60; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+      keep();
+      for (let i = 0; i < 60 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
+      // Then nothing more is wanted from it.
+      const n = air.pipes.length;
+      for (let i = 0; i < 120; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(n);
+    });
+
+    it('a want that brought no file from that teammate is not tried again in the run', async () => {
+      const { a, b, keep } = await keptHeldByA();
+      // A's phone said it held them, but they are gone from it.
+      for (const h of [...a.phone.files.here]) a.phone.files.here.delete(h);
+      keep();
+      for (let i = 0; i < 300; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(2);
+      expect(endings(b)).toEqual(['done', 'done']);
+    });
+
+    it('a want stopped at the 100 MB of a session while LangQuest is open meets as often as before, and no more', async () => {
+      // More files than the sessions a run gives a capped pair can bring, one each past a limit of a byte.
+      const { a, b, hashes, keep } = await keptHeldByA({ bOptions: { session: { fileBytes: 1 } }, files: 6 });
+      keep();
+      for (let i = 0; i < 400; i++) await turn(air, time, [a, b]);
+      // The want's session, then as many as a capped session gets in a run (`docsAgainMax`): the rest waits for the next run.
+      expect(sessions(b)).toBe(1 + 1 + NEARBY_ROOM_DEFAULTS.docsAgainMax);
+      expect(hashes.filter((h) => b.phone.files.here.has(h)).length).toBe(1 + NEARBY_ROOM_DEFAULTS.docsAgainMax);
+    });
+  });
+
   // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: the person asks on the Map to save passages from a
   // teammate's phone, and the two meet at once though they are up to date.
   describe('saving from a teammate\'s phone', () => {
