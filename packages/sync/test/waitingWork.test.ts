@@ -1,6 +1,6 @@
 import { emptyLanguageState, type AnyEvent, type LanguageState } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
-import { addWork, commandsOf, readWork, waitingOrgWork, waitingWork, workOf, workTotal } from '../src/waitingWork';
+import { commandsOf, readWork, sameWork, waitingOrgWork, waitingWork, workOf } from '../src/waitingWork';
 
 let hlc = 0;
 const ev = (id: string, type: string, payload: object): AnyEvent =>
@@ -86,9 +86,8 @@ describe('waiting work kept for other languages\' screens', () => {
     expect(readWork(null)).toBeNull();
   });
 
-  it('adds languages\' work, and totals it', () => {
-    const sum = addWork({ passages: 1, teammates: 0, other: 2 }, { passages: 3, teammates: 1, other: 0 });
-    expect(sum).toEqual({ passages: 4, teammates: 1, other: 2 });
-    expect(workTotal(sum)).toBe(7);
+  it('tells a screen only of a change', () => {
+    expect(sameWork({ passages: 1, teammates: 0, other: 2 }, { passages: 1, teammates: 0, other: 2 })).toBe(true);
+    expect(sameWork({ passages: 1, teammates: 0, other: 2 }, { passages: 1, teammates: 1, other: 2 })).toBe(false);
   });
 });

@@ -15,17 +15,9 @@ export interface WaitingWork {
 
 export const NO_WORK: WaitingWork = { passages: 0, teammates: 0, other: 0 };
 
-/** How much waits in all: the sync icon's number. */
-export const workTotal = (w: WaitingWork): number => w.passages + w.teammates + w.other;
-
 /** The same counts, so a screen is told only of a change. */
 export const sameWork = (a: WaitingWork, b: WaitingWork): boolean =>
   a.passages === b.passages && a.teammates === b.teammates && a.other === b.other;
-
-/** The sum of several languages' work: the open one's and the organization's others. */
-export function addWork(...all: readonly WaitingWork[]): WaitingWork {
-  return all.reduce((s, w) => ({ passages: s.passages + w.passages, teammates: s.teammates + w.teammates, other: s.other + w.other }), NO_WORK);
-}
 
 /**
  * The thing a person did that wrote each event: its command, by event id. An event's id is its

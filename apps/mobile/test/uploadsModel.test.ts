@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addCatalog, showLanguage } from '../src/i18n';
-import { barState, dayKind, sentDays, sentWords, waitingHere, waitingRowWords, waitingRows, waitingWords, workCount } from '../src/sync/uploadsModel';
+import { dayKind, sentDays, sentWords, waitingRowWords, waitingRows } from '../src/sync/uploadListsModel';
+import { barState, waitingHere, waitingWords, workCount } from '../src/sync/uploadsModel';
 
 const uploads = new Map([['u2', { waiting: 2, of: 9 }], ['u1', { waiting: 1, of: 1 }]]);
 
@@ -132,7 +133,7 @@ describe('the bar and the card, as words and rules', () => {
   });
 
   it('summarizes: what waits, whether it is going up, or when the last went', async () => {
-    const { uploadsSummary } = await import('../src/sync/uploadsModel');
+    const { uploadsSummary } = await import('../src/sync/uploadListsModel');
     const now = new Date(2026, 9, 25, 15, 0).getTime();
     const waiting = uploadsSummary({ passages: 2, teammates: 0, other: 1 }, true, 0, now);
     expect(waiting).toMatchObject({ waiting: true, title: '2 passages and 1 other change waiting to upload' });
