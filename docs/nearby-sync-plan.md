@@ -6,7 +6,8 @@ iPhones sharing with Androids and with each other, since 2026-11-17 (pull reques
 decision 256). Joining offline stays Android only; Give the app (section 14.5) joined it on
 2026-11-19 (pull request 527, `docs/decisions/2026-11-18-give-the-app-over-wifi.md`).
 Section 11's real-phone test has no results written in yet. Section 15, sharing while the app
-is open, was drafted on 2026-11-23: its phases 7, 8 and 10 are built (the Teammates fold, the
+is open, was drafted on 2026-11-23: its phases 7, 8 and 10 are built (the Teammates fold, on
+Share nearby since 2026-11-30 (15.19), the
 reminder, the `villageDay` fleet scenario, and the mode itself behind `nearby_open`, decision
 `docs/decisions/2026-11-23-share-while-langquest-is-open.md`), and phase 9 needs real phones
 (15.10). What follows is the plan as it
@@ -1010,9 +1011,10 @@ protocol version.
   work held from them (`batchKeys`' `firstHlc`, the author's clock), which adds no new record
   and counts work relayed by a third phone. Since 2026-11-24 the words say so outright, because
   a bare "Today" read as "we shared today": "This phone has their work up to 3:05 PM today",
-  "This phone has their work up to Dec 4, 3:05 PM", "Nothing new from them since you were last
-  online" (`apps/mobile/src/nearby/carryWords.ts`; "This phone" from 2026-11-25, Carl: the line
-  had no subject and read too terse). No meeting
+  "This phone has their work up to Dec 4, 3:05 PM", "This phone has none of their work from after
+  you were last online" (`apps/mobile/src/nearby/carryWords.ts`; "This phone" from 2026-11-25, Carl: the line
+  had no subject and read too terse; the last one said "Nothing new from them" until 2026-11-30, when Carl
+  saw it claim what a teammate did beside "Last shared: unknown", 15.20). No meeting
   time is kept (section 5.12, The store). So the person leaving for town can see that
   nothing is left behind. When a teammate could not send what was pruned, it says that
   older work will come from the server. If a batch carries a stamp far ahead, it says one
@@ -1773,7 +1775,9 @@ past it) keeps the chain it held, and its discovery keys, while that chain still
 in phase 6, `nearbyPasses:<profileId>`, that person's join passes, replaced whole the same
 way, and `startingCopy:<org>/<stream>`; from 2026-11-24, `nearbyLetIn:<org>/<language>`, the
 ids of the people this phone let in under each of its last 8 passes (14.1, 3, Uses), gone at
-any sign-out like `nearbyPeers`.
+any sign-out like `nearbyPeers`; from 2026-11-30, `nearbyLast:<org>/<language>`, each teammate's
+`profileId` with when the last session with them finished and when a later try did not, none older
+than 14 days (15.20).
 
 The install key is in `secureStorage`, and so is `nearbyFindKeys:<profileId>`, the discovery
 keys of whoever is signed in, one entry per language (Generations, below). At sign-out they
@@ -1781,9 +1785,10 @@ are sealed with that person's session, in the
 same place (`server/lock.ts`), and they come back at sign-in. Everything above is plain
 SQLite, and `nearbyPeers`, `nearbyToday`, the vector and chains
 say who is on the team, so they are not secrets but not harmless either, because a taken
-phone gives them up. So no meeting time is kept, but one: `nearbyMet`, only the day, at most 14
+phone gives them up. So no meeting time is kept, but two: `nearbyMet`, only the day, at most 14
 days old, only where the quiet mode may run, and gone at any sign-out and the moment a cover is on
-(15.8, decision 230 as amended). `nearbyPeers` and `nearbyToday` are cleared
+(15.8, decision 230 as amended); and `nearbyLast`, when the last session with each teammate
+finished and a later try did not, at most 14 days old, with the same limits (15.20). `nearbyPeers` and `nearbyToday` are cleared
 at the end of any completed sync, unless the room is running, and at any sign-out. All that
 costs is partner order and perhaps one extra session. Android's backup rules leave the
 database out today (`configureAndroidBackup`), and a test holds that, so a later rules change
@@ -4750,7 +4755,8 @@ a security review (section 15.10).
 - **What is kept** (decision 230). No meeting time, place or person is kept, here or in
   diagnostics, but one exception taken on 2026-11-24 (15.8): on a phone that may run the mode,
   the day it last met each teammate on Share nearby, for 14 days at most. Section 15.9 asks
-  whether another is worth it.
+  whether another is worth it; a second came on 2026-11-30, when each teammate's last session
+  finished and a later try did not, for 14 days at most (15.20).
 - **The disguise** (decision 171, answer 15). A phone that wears
   a cover still shares only after a press, for ten minutes at most.
 
@@ -4781,6 +4787,9 @@ on Share nearby, Android needs no service or notification, nothing is killed, an
 going off ends it.
 
 ### 15.4 Teammates on Sync and offline
+
+*Moved on 2026-11-30: Sync and offline has no Teammates fold, and each teammate is a row in
+Share nearby's one Teammates list (15.19).*
 
 Ready to carry already works out, for each teammate, whether the newest work this phone holds
 from them is from today, since this phone was last online, or older, and when they made it
@@ -5437,6 +5446,61 @@ supersedes decision 256 in part. What changed:
 - **Tests.** The room's simulation hears an iPhone by name unless its knob `noName` says the name
   does not come whole, or a listener's `noNameRead` says it cannot read one; the tests that use
   `IPHONE` hold the fallback, `NAMED` the name. Both codecs test a name from the shared vectors.
+
+### 15.19 Teammates are one list on Share nearby (2026-11-30)
+
+Sync and offline's Teammates fold (15.4) mostly repeated what Share nearby showed, and Share
+nearby showed teammates twice: "Teammates nearby", for those heard this run, and Ready to carry's
+rows. Carl asked for one view on Share nearby, and for the fold to go
+(`docs/decisions/2026-11-30-teammates-on-share-nearby.md`).
+
+- **One list,** titled Teammates (`teammateRowsOf`, `shareNearbyModel.ts`). Teammates heard
+  this run come first, in the order `teammatesShown` gives them. Every other teammate Ready to
+  carry lists follows, in its order. A person heard under two tags is one row, and "A teammate
+  may be nearby" keeps its Connect.
+- **Each row** shows the teammate's picture and name, and what this phone holds of their work
+  (`teammateSub`). A teammate heard this run has a badge: Nearby (grey), Sharing now (the brand
+  colour) or Up to date (green). "Did not finish. It will try again." is an amber line under the
+  row. Offline, where the phone shares while LangQuest is open, a line says until when
+  (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
+- **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
+- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+  `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
+  does "Teammates nearby", from all 16 catalogs. No new words.
+- **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single
+  "A teammate may be nearby" on an iPhone. `carryWords.test.ts` holds the until-when words.
+
+### 15.20 Each teammate's last session (2026-11-30)
+
+Carl asked that each row of Share nearby's Teammates list (15.19) say when the two phones last
+finished a session, and flag it when the latest try did not finish
+(`docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md`, which amends
+decision 230).
+
+- **The record:** `nearbyLast:<org>/<language>`, one line per teammate, `{ profileId, okAt,
+  failedAt }` (`lastSessionModel.ts`). Each room's `ended` report writes it (`noteLastSession`,
+  `nearbyCarry.native.ts`): Share nearby's (`useNearby.native.ts`, which then reads it again)
+  and the quiet room's (`useNearbyWhileOpen.native.ts`). A finished session sets `okAt` and
+  clears `failedAt`; any other end with a known teammate sets `failedAt`, but not `busy`. Times
+  older than 14 days are forgotten at each read and write, and 64 teammates are kept at most.
+- **Where it goes:** the moment a cover is on (`useNoMetUnderCover`), at any sign-out
+  (`nearbySignOut.ts`), and at "Remove me from this phone" (`removeLocalPerson`). A phone with a
+  cover writes none.
+- **The row:** under the name, "Last shared today at 3:10 PM", "Last shared Nov 28, 3:10 PM" or
+  "Last shared: unknown" (`lastSharedWords`). An amber line follows for a try after that which did
+  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." Then come
+  what this phone holds of their work (`teammateSub`) and the until-when line. The row's help is
+  `nearby.last.help`, and `nearby.carry.teamHelp` is gone. On a phone with a cover, the row says
+  only what it holds.
+- **What the phone holds, said of the phone.** "Nothing new from them since you were last online"
+  claimed what a teammate did, which a phone that has not met them cannot know: beside "Last
+  shared: unknown" it could be false. It now says "This phone has none of their work from after you
+  were last online", in all 16 catalogs.
+- **The view** carries the record as `last`, empty under a cover (`nearbyViewOf`); the web's stub
+  has none. The screen reads the times as the hook trimmed them, so the model stays off the web.
+- **Tests.** `lastSessionModel.test.ts` holds what counts, the 14 days, the order and the cap;
+  `carryWords.test.ts` the words; `nearbyIdentity.test.ts` and `removeLocalPerson.test.ts` that
+  sign-out and removal clear it.
 
 ## 16. Sources
 

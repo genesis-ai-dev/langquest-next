@@ -1,7 +1,7 @@
 import { QUIET_SOON_MS, quietLineOf, quietLinesShown, quietUntilOf, type QuietFacts } from '../src/nearby/quietUntilModel';
 
 /**
- * The Teammates fold's line while LangQuest is open (docs/nearby-sync-plan.md 15.8). Why: a team
+ * A teammate's line on Share nearby while LangQuest is open (docs/nearby-sync-plan.md 15.8). Why: a team
  * out of reach for weeks has to know when to meet on Share nearby before the mode stops taking a
  * teammate, and the date must never be later than the one Hello will hold to.
  */

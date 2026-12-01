@@ -31,6 +31,7 @@ import {
 } from './nearbyRunModel';
 import { useNearbyOffered } from './useNearby.native';
 import { radiosReported } from './radiosNow';
+import { noteLastSession } from './nearbyCarry.native';
 
 /**
  * Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6, phase 10): the room for the open
@@ -53,7 +54,7 @@ import { radiosReported } from './radiosNow';
  * cover went on writes no diagnostics record, which would date it (the security review of
  * 2026-11-23). It draws nothing: what its room sees (who is in range, a session's progress, "Up to
  * date") goes to the switch's line on Work and on Sync and offline (`useQuietRun`, useNearbySwitch),
- * and the Teammates fold says what moved. A wait of a minute or more with the app in front, no room running and no
+ * and Share nearby's Teammates list says what moved. A wait of a minute or more with the app in front, no room running and no
  * screen owning the radios writes one diagnostics record as it ends, naming what held it and why
  * each rest began (`openWaitModel`, 2026-11-25).
  */
@@ -203,14 +204,16 @@ function useOfflineForSharing(offline: boolean): boolean {
 
 /**
  * A phone with a cover keeps no day it met a teammate on Share nearby (`nearbyMet`, decision 230
- * as amended): the mode that reads them never runs under one, and they say who was together and
- * when. They go the moment a cover is on, and at every start while it is.
+ * as amended), nor when it last finished a session with each one (`nearbyLast`, 2026-11-30): they
+ * say who was together and when. They go the moment a cover is on, and at every start while it is.
  */
 export function useNoMetUnderCover(): void {
   const { worn } = useAppCovered();
   useEffect(() => {
     if (!worn) return;
     getStore().then((store) => store.clearMeta('nearbyMet:')).catch((e: unknown) => noteExpected('nearby: met under cover', e));
+    // Nor when it last finished a session with each teammate (`nearbyLast`, 2026-11-30), for the same reason.
+    getStore().then((store) => store.clearMeta('nearbyLast:')).catch((e: unknown) => noteExpected('nearby: last under cover', e));
   }, [worn]);
 }
 
@@ -372,6 +375,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
           const named = [...(e.report.peer?.name ? [{ profileId: e.report.peer.profileId, name: e.report.peer.name }] : []), ...e.report.names];
           void noteChainNames(actorId, named).catch((x: unknown) => noteExpected('nearby: chain name', x));
         }
+        // How the session ended, for the teammate's row on Share nearby (`nearbyLast`, 2026-11-30): a quiet one counts too. Never under a cover.
+        if (e.t === 'ended' && !wornNow()) void noteLastSession(open, orgId, languageId, e.report).catch((x: unknown) => noteExpected('nearby: last session', x));
         // A phone whose chain did not check: nothing more from the air for a while (15.8). A teammate whose window ran out is only passed over.
         if (e.t === 'ended' && turnedAwayUnwelcome(e.report)) rest('unwelcome');
         // A stop of its own (waiting too long, no key): it rests rather than start again at once.

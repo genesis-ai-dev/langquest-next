@@ -17,7 +17,8 @@ import { certificateLimited, nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pre
 import { nearbyFlag, onNearbyFlag } from './nearbyFlag';
 import { nearbyRowShown } from './nearbyRowModel';
 import { nearbyRadio } from './nearbyLink.native';
-import { carryFactsOf, quietFactsOf, type StoredCarryFacts } from './nearbyCarry.native';
+import { carryFactsOf, lastSessionsOf, noteLastSession, quietFactsOf, type StoredCarryFacts } from './nearbyCarry.native';
+import type { LastSession } from './lastSessionModel';
 import { copySourceOf } from './nearbyCopySource';
 import { roomCopyTargetFor } from './nearbyCopyTarget.native';
 import { nearbyLibraryOf } from './nearbyLibrary.native';
@@ -32,8 +33,8 @@ import { nearbyDiagFor, nearbyNamesOf, nearbyOfferedFor, nearbyPiecesFor, nearby
 import {
   NEARBY_OPEN_FRESH_MS, NEARBY_PROGRESS_MS, NEARBY_RUN_START, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, nearbyRunReducer, nearbyViewOf, startWithin, type NearbyHandle, type NearbyWhyNot
 } from './nearbyRunModel';
-import { quietLinesShown, quietUntilOf } from './quietUntilModel';
-import { readyToCarryOf, teammatesOf, type CarryTeammate } from './readyToCarryModel';
+import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './quietUntilModel';
+import { readyToCarryOf } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
 import { radiosReported } from './radiosNow';
 
@@ -90,6 +91,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const holding = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().holding);
   const present = useSyncExternalStore(language.syncStatus.subscribe, () => language.syncStatus.get().present);
   const [stored, setStored] = useState<StoredCarryFacts | null>(null);
+  /** When this phone last finished a session with each teammate (`nearbyLast`, 2026-11-30), read with Ready to carry's facts. */
+  const [last, setLast] = useState<ReadonlyMap<string, LastSession>>(() => new Map());
   /** The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), null until read. */
   const [switchOn, setSwitchShown] = useState<boolean | null>(null);
   const offline = isOffline(language.online);
@@ -106,6 +109,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     const open = nearbyLanguage();
     if (!open) return;
     carryFactsOf(open, orgId, languageId).then(setStored).catch((e: unknown) => noteExpected('nearby: ready to carry', e));
+    lastSessionsOf(open, orgId, languageId).then(setLast).catch((e: unknown) => noteExpected('nearby: last sessions', e));
   }, [nearbyLanguage, orgId, languageId]);
 
   /** What the phone, its permissions and its identity say now: asked on focus and on coming back, never with a prompt. */
@@ -226,7 +230,10 @@ export function useNearby(ctx: Ctx): NearbyHandle {
           const named = [...(e.report.peer?.name ? [{ profileId: e.report.peer.profileId, name: e.report.peer.name }] : []), ...e.report.names];
           void noteChainNames(actorId, named).catch((x: unknown) => noteExpected('nearby: chain name', x));
         }
-        if (e.t === 'ended' || e.t === 'level') readCarry();
+        // How the session ended, for the teammate's row (`nearbyLast`), then the store read again; none under a cover (2026-11-30).
+        if (e.t === 'ended' && !wornRef.current) {
+          void noteLastSession(open, orgId, languageId, e.report).catch((x: unknown) => noteExpected('nearby: last session', x)).finally(readCarry);
+        } else if (e.t === 'ended' || e.t === 'level') readCarry();
         // A copy taken: what is still wanted, read again for the screen.
         if (e.t === 'ended' && e.report.copy) void roomCopyTargetFor({ actorId, orgId, languageId, language: open.client, org: orgClient.current() })
           .then((t) => setCopyNeed(t?.need ?? null)).catch((x: unknown) => noteExpected('nearby: copy need', x));
@@ -326,8 +333,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
 
   const iphone = os === 'ios';
   const view = useMemo(
-    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, offline, carry, copyNeed, copyHeld }),
-    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, offline, carry, copyNeed, copyHeld]
+    () => nearbyViewOf({ offered: offered === true, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, offline, carry, copyNeed, copyHeld, last }),
+    [offered, iphone, tapCoversAll, whyNot, radiosOff, permissions, worn, run, holding, hold, switchOn, offline, carry, copyNeed, copyHeld, last]
   );
   return useMemo(() => ({ view, actions }), [view, actions]);
 }
@@ -366,39 +373,13 @@ export function useNearbyOffered(ctx: Ctx): { offered: boolean; whyNot: NearbyWh
 }
 
 /**
- * Sync and offline's Teammates fold (docs/nearby-sync-plan.md 15.4): each teammate and how recent
- * the newest work held from them is, as Ready to carry says on Share nearby but with no room
- * running. Read from the store when Sync opens and each time it is focused again, so coming back
- * from Share nearby shows what moved; never in `ctx`, so nothing else redraws. Empty until read, and
- * where Share nearby cannot run here (`usable`).
- */
-export function useNearbyTeammates(ctx: Ctx, usable: boolean): CarryTeammate[] {
-  const { language, org } = ctx;
-  const { actorId } = ctx.session;
-  const { orgId, languageId } = language;
-  const [stored, setStored] = useState<{ languageId: string; facts: StoredCarryFacts } | null>(null);
-  const nearbyLanguage = language.nearby;
-  const read = useCallback(() => {
-    const open = usable ? nearbyLanguage() : null;
-    if (!open) return;
-    carryFactsOf(open, orgId, languageId).then((facts) => setStored({ languageId, facts })).catch((e: unknown) => noteExpected('nearby: ready to carry', e));
-  }, [usable, nearbyLanguage, orgId, languageId]);
-  useEffect(read, [read]);
-  useFocus(read);
-  const members = useMemo(() => [...languagePeople(org.state, languageId).keys()], [org.state, languageId]);
-  return useMemo(() => {
-    if (!usable || stored?.languageId !== languageId) return [];
-    return teammatesOf({ ...stored.facts, me: actorId, members, todayStartMs: new Date().setHours(0, 0, 0, 0) });
-  }, [usable, stored, languageId, actorId, members]);
-}
-
-/**
- * The Teammates fold's line while LangQuest is open (docs/nearby-sync-plan.md 15.8): until when
- * this phone shares with each teammate, as far as it knows (`quietUntilOf`). Read with the fold,
- * and again when the switch is pressed; null where the mode does not run here (the feature, the
+ * Share nearby's Teammates list, while LangQuest is open (docs/nearby-sync-plan.md 15.8): until when
+ * this phone shares with each teammate, as far as it knows (`quietUntilOf`), as each one's line
+ * (`quietLineOf`), so the web's Share nearby chunk carries none of the model. Read when the screen
+ * opens or is focused, and again when the switch is pressed; null where the mode does not run here (the feature, the
  * switch, a cover) or while the language is online, where it never runs.
  */
-export function useQuietUntil(ctx: Ctx, usable: boolean): ReadonlyMap<string, number> | null {
+export function useQuietUntil(ctx: Ctx, usable: boolean): ReadonlyMap<string, QuietLine> | null {
   const { language } = ctx;
   const { actorId } = ctx.session;
   const { orgId, languageId } = language;
@@ -419,5 +400,14 @@ export function useQuietUntil(ctx: Ctx, usable: boolean): ReadonlyMap<string, nu
   useEffect(load, [load, switched]);
   useFocus(load);
   const shown = usable && !worn && read?.languageId === languageId && quietLinesShown({ notesMet: read.notesMet, offline });
-  return shown ? read.until : null;
+  return useMemo(() => {
+    if (!shown) return null;
+    const now = Date.now();
+    const lines = new Map<string, QuietLine>();
+    for (const [profileId, untilMs] of read.until) {
+      const line = quietLineOf(untilMs, now);
+      if (line) lines.set(profileId, line);
+    }
+    return lines;
+  }, [shown, read]);
 }

@@ -63,7 +63,6 @@
     "upToDateLine": "Ce téléphone est à jour avec tous ceux qui sont à proximité.",
     "sharingWith": "Partage avec {{name}}",
     "aTeammate": "Un coéquipier",
-    "teammates": "Coéquipiers à proximité",
     "state": {
       "here": "À proximité",
       "maybe": "Un coéquipier est peut-être à proximité",
@@ -175,17 +174,20 @@
       "holding": "Gardés pour les coéquipiers : {{n}}",
       "today": "Ce téléphone a son travail jusqu’à {{time}} aujourd’hui",
       "sinceOnline": "Ce téléphone a son travail jusqu’au {{when}}",
-      "notSinceOnline": "Rien de nouveau de sa part depuis votre dernière connexion",
-      "foldToday": "Ce téléphone a le travail d’aujourd’hui de chaque coéquipier",
-      "foldSince": "Le plus en retard : {{name}}, travail jusqu’au {{when}}",
-      "foldNotSince": "Le plus en retard : {{name}}, rien de nouveau depuis votre dernière connexion",
+      "notSinceOnline": "Ce téléphone n’a aucun travail de sa part depuis votre dernière connexion",
       "teamTitle": "Coéquipiers",
-      "teamHelp": "À quand remonte le travail le plus récent de chaque coéquipier sur ce téléphone, y compris celui transmis par un autre téléphone. Ce n’est pas la dernière fois que vous avez partagé avec lui : un coéquipier qui n’a pas travaillé aujourd’hui affiche une heure plus ancienne. Partager à proximité le met à jour.",
       "quietUntil": "Partage pendant que LangQuest est ouvert jusqu'au {{day}}",
       "quietSoon": "Ouvrez Partager à proximité ensemble avant le {{day}} pour continuer à partager pendant que LangQuest est ouvert",
       "quietLapsed": "Ne partage plus pendant que LangQuest est ouvert. Ouvrez Partager à proximité ensemble.",
       "onlyHere": "Enregistrements qui ne sont que sur ce téléphone : {{n}}",
       "onlyHereHelp": "Vos enregistrements qu'aucun téléphone de coéquipier n'a, pour autant que ce téléphone le sache. Partagez à proximité avec un coéquipier pour qu'ils soient sur deux téléphones."
+    },
+    "last": {
+      "okToday": "Dernier partage aujourd’hui à {{time}}",
+      "ok": "Dernier partage : {{when}}",
+      "unknown": "Dernier partage : inconnu",
+      "failed": "Le dernier essai n’a pas abouti ({{when}})",
+      "help": "Quand ce téléphone a terminé un partage avec ce coéquipier pour la dernière fois ; inconnu si c’était il y a plus de 14 jours. En dessous, à quand remonte le travail le plus récent de ce coéquipier sur ce téléphone, y compris celui transmis par un autre téléphone. Partager à proximité met les deux à jour."
     },
     "history": {
       "nearby": "Venu du téléphone de {{name}}, pas encore sur le serveur",
