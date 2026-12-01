@@ -60,7 +60,8 @@ vi.mock('../src/storage/store', () => ({ getStore: async () => fake.store, holds
 vi.mock('../src/sync/handOver', () => ({ anyHandOvers: async () => false }));
 vi.mock('../src/sync/appLanguage', () => ({ appLanguagePlatform: async () => fake.platform }));
 vi.mock('../src/nearby/nearbyIdentity.native', () => ({
-  keepOpenOrgsFromJoin: async () => undefined, nearbyOpenOrgs: async () => new Set<string>(), nearbyOpenSwitch: async () => fake.switchOn
+  keepOpenOrgsFromJoin: async () => undefined, nearbyOpenOrgs: async () => new Set<string>(), nearbyOpenSwitch: async () => fake.switchOn,
+  pressOpenSwitch: async (on: boolean) => { fake.switchOn = on; }
 }));
 vi.mock('../src/nearby/nearbyPhone.native', () => ({
   keepChains: async () => undefined, nearbyGateFor: async () => ({ people: () => [] }), nearbyMakerFor: async () => undefined, readChains: async () => ({}),
@@ -171,8 +172,10 @@ describe('a newcomer\'s join, as the app builds it', () => {
   });
 
   // Item 8: the join is a meeting on the newcomer's phone too, where it may share while LangQuest is open: by the grant's word.
-  it('the grant answers the copy\'s target and the person\'s own keep, and a meeting\'s length only where the grant says the organization shares while open', async () => {
-    fake.grant = ['nearby', 'nearby_join', 'nearby_open'];
+  // A phone let in offline starts with the Share nearby switch on, unless it wears a cover (2026-11-29).
+  it('the grant answers the copy\'s target and the person\'s own keep, turns the switch on, and a meeting\'s length only where the grant says nearby and no cover', async () => {
+    fake.switchOn = false;
+    fake.grant = ['nearby', 'nearby_join'];
     await join();
     const answered = fake.answered as NearbyJoinGranted;
     expect(answered.target).toMatchObject({ languageId: 'l1', language: { keptOnDisk: true } });
@@ -180,12 +183,15 @@ describe('a newcomer\'s join, as the app builds it', () => {
     expect(typeof answered.target?.language.dropCopy).toBe('function');
     expect(answered.keep).toBeDefined();
     expect(answered.notesMetForMs).toBe(14 * 86_400_000);
-    for (const [features, switchOn, worn] of [[['nearby'], true, false], [['nearby', 'nearby_open'], false, false], [['nearby', 'nearby_open'], true, true]] as const) {
+    expect(fake.switchOn).toBe(true);
+    // A grant that names no nearby, or a phone with a cover, which never shares quietly: no meeting kept, and the switch left off.
+    for (const [features, worn] of [[[], false], [['nearby', 'nearby_join'], true]] as const) {
       fake.store = new MemoryStore();
-      fake.switchOn = switchOn;
+      fake.switchOn = false;
       fake.grant = [...features];
       await join(worn);
-      expect((fake.answered as NearbyJoinGranted).notesMetForMs, JSON.stringify({ features, switchOn, worn })).toBeUndefined();
+      expect((fake.answered as NearbyJoinGranted).notesMetForMs, JSON.stringify({ features, worn })).toBeUndefined();
+      expect(fake.switchOn, JSON.stringify({ features, worn })).toBe(false);
     }
   });
 

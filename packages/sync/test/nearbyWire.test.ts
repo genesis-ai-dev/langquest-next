@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import { type AnyEvent } from '@langquest-next/core';
 import { NEARBY_BATCH_MAX_EVENTS, utf8Encode, type ChainLink } from '@langquest-next/core/nearby';
 import { NEARBY_MESSAGE_MAX } from '../src/nearbyLink';
-import { NEARBY_COPY_PART_MAX_CHARS, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, encodeMessage, parseMessage, utf8Decode, type Message } from '../src/nearby';
+import { NEARBY_COPY_PART_MAX_CHARS, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_UNITS_HELD_MESSAGE, encodeMessage, parseMessage, utf8Decode, type Message } from '../src/nearby';
 
 const KEY = 'iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w';
 const SIG = `${'A'.repeat(85)}A`;
@@ -34,6 +34,9 @@ const EVERY: Message[] = [
   { t: 'holdings', key: KEY, counter: 2, files: [HASH], more: true },
   // 2026-11-24: the library files a phone holds, only between phones that both say library-files.
   { t: 'lib-held', files: [HASH], more: false },
+  // 2026-11-30: the passages a phone holds whole, only between phones that both say units-held.
+  { t: 'units-held', units: ['GEN.1', 'MAT.5'], more: true },
+  { t: 'units-held', units: [], more: false },
   { t: 'holdings', key: KEY, counter: 2, files: [], more: false, sig: SIG, chain: CHAIN },
   { t: 'holdings-end' },
   { t: 'batch', manifest: '{}', sig: SIG, chain: CHAIN, events: [EVENT] },
@@ -79,7 +82,7 @@ describe('nearby messages', () => {
   });
 
   it('holds a message of every type the plan names', () => {
-    expect(new Set(EVERY.map((m) => m.t)).size).toBe(26);
+    expect(new Set(EVERY.map((m) => m.t)).size).toBe(27);
   });
 
   it('a have travels with its maps as JSON objects', () => {
@@ -222,6 +225,18 @@ describe('every list is capped', () => {
     malformed(part(NEARBY_HOLDINGS_MESSAGE_FILES + 1));
     malformed({ ...part(0), files: ['../x.apk'] });
     malformed({ t: 'lib-held', files: [] });
+  });
+
+  // 2026-11-30: a teammate's list is only ids, at most a part's worth, and a phone that sends a list of another kind ends the session.
+  it('passage ids in a units-held message', () => {
+    const part = (n: number) => ({ t: 'units-held', more: true, units: Array.from({ length: n }, (_, i) => `MAT.${i}`) });
+    expect(parse(part(NEARBY_UNITS_HELD_MESSAGE)).kind).toBe('message');
+    malformed(part(NEARBY_UNITS_HELD_MESSAGE + 1));
+    malformed({ ...part(0), units: [''] });
+    malformed({ ...part(0), units: ['x'.repeat(257)] });
+    malformed({ ...part(0), units: [7] });
+    malformed({ t: 'units-held', units: [] });
+    malformed({ t: 'units-held', units: 'MAT.1', more: false });
   });
 
   it('hashes in a holdings message', () => {

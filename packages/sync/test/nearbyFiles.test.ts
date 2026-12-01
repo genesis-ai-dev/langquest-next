@@ -93,7 +93,7 @@ async function until(ok: () => boolean | Promise<boolean>, ms = 3000): Promise<v
   }
 }
 
-async function setUp(over: { origins?: MemoryLibraryFileOrigins; worn?: () => boolean; sourceAudioWanted?: () => ReadonlySet<string>; guideFilesWanted?: () => ReadonlySet<string>; libraryFilesKept?: () => ReadonlySet<string> | null; choice?: HoldChoice | null; org?: OrgState; mayUpload?: boolean; limits?: LanguageSessionOptions['limits']; preset?: NearbyMark[]; upload?: LanguageSessionOptions['upload']; transport?: (t: Transport) => Transport } = {}) {
+async function setUp(over: { asked?: (orgId: string, languageId: string) => ReadonlySet<string>; origins?: MemoryLibraryFileOrigins; worn?: () => boolean; sourceAudioWanted?: () => ReadonlySet<string>; guideFilesWanted?: () => ReadonlySet<string>; libraryFilesKept?: () => ReadonlySet<string> | null; choice?: HoldChoice | null; org?: OrgState; mayUpload?: boolean; limits?: LanguageSessionOptions['limits']; preset?: NearbyMark[]; upload?: LanguageSessionOptions['upload']; transport?: (t: Transport) => Transport } = {}) {
   const server = new FakeServer();
   const marks = new MemoryNearbyMarks();
   const origins = over.origins ?? new MemoryLibraryFileOrigins();
@@ -111,6 +111,7 @@ async function setUp(over: { origins?: MemoryLibraryFileOrigins; worn?: () => bo
     fetchFile: f.fetchFile,
     nearbyFiles: nearbyFiles({ marks, installKey: () => ME_KEY, canReview: () => false, org: () => over.org ?? null, ...(over.worn ? { worn: over.worn } : {}), ...(over.sourceAudioWanted ? { sourceAudioWanted: over.sourceAudioWanted } : {}),
       ...(over.guideFilesWanted ? { guideFilesWanted: over.guideFilesWanted } : {}), ...(over.libraryFilesKept ? { libraryFilesKept: over.libraryFilesKept } : {}),
+      ...(over.asked ? { asked: over.asked } : {}),
       libraryOrigins: over.origins ?? origins }),
     holdChoice: () => choice.now,
     mayUpload: () => over.mayUpload ?? true
@@ -449,6 +450,43 @@ describe('nearby files: "Hold teammates\' recordings" off (Carl\'s answer 14)', 
     expect(moves.holds?.()).toBe(true);
     choice.now = null;
     expect(moves.holds?.()).toBe(false);
+    session.close();
+  });
+});
+
+// docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md
+describe('nearby files: the passages held whole, and those the person asked to save now', () => {
+  it('says the passages whose own recordings are all here, and leaves out one with none here or none recorded', async () => {
+    const { session, moves, land } = await setUp();
+    await session.append('v1.UnitAdded', unit('Luke 4'));
+    expect(await moves.unitsHeld!()).toEqual(['Luke 1']);
+    await land(SAMS, 1 * MB);
+    expect(await moves.unitsHeld!()).toEqual(['Luke 1', 'Luke 2']);
+    session.close();
+  });
+
+  // 2026-11-30: with a teammate's list, what makes that teammate worth a session for a passage kept here.
+  it('says the passages kept here whose own recordings are not all here, and none with all here or none recorded', async () => {
+    const { session, moves, land } = await setUp();
+    // Luke 1 is this person's own work, kept and here.
+    expect(await moves.keptLacking!()).toEqual([]);
+    await session.append('v1.UnitAdded', unit('Luke 4'));
+    await session.keepOffline('Luke 4', true);
+    await session.keepOffline('Luke 2', true);
+    expect(await moves.keptLacking!()).toEqual(['Luke 2']);
+    await land(SAMS, 1 * MB);
+    expect(await moves.keptLacking!()).toEqual([]);
+    session.close();
+  });
+
+  it('the files of the passages asked for in this language, and none for another language or with none asked', async () => {
+    const asked = { now: new Map<string, ReadonlySet<string>>() };
+    const { session, moves } = await setUp({ asked: (orgId, languageId) => asked.now.get(`${orgId}/${languageId}`) ?? new Set() });
+    expect([...await moves.asked!()]).toEqual([]);
+    asked.now.set('org1/mark', new Set(['Luke 3']));
+    expect([...await moves.asked!()]).toEqual([]);
+    asked.now.set('org1/luke', new Set(['Luke 3']));
+    expect([...await moves.asked!()]).toEqual([CYS]);
     session.close();
   });
 });

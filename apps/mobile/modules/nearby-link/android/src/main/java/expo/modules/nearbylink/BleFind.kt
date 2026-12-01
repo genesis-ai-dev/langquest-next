@@ -360,11 +360,11 @@ class BleFind(
     val m = matcher ?: return
     val record = result.scanRecord ?: return
     val uuids = record.serviceUuids?.map { FindCodec.bytesOf(it.uuid) } ?: return
-    val other = record.deviceName != null ||
-      (record.manufacturerSpecificData?.size() ?: 0) > 0 ||
+    // An iPhone's name is its scan response (`FindCodec.nameOf`, 2026-11-30); anything else besides the UUIDs is not this form.
+    val other = (record.manufacturerSpecificData?.size() ?: 0) > 0 ||
       !record.serviceData.isNullOrEmpty() ||
       !record.serviceSolicitationUuids.isNullOrEmpty()
-    when (val h = m.hear(uuids, other)) {
+    when (val h = m.hear(uuids, other, record.deviceName)) {
       is Heard.Match -> {
         val peer = result.device.address
         val saltText = Bytes.b64url(h.salt)
@@ -384,6 +384,7 @@ class BleFind(
             "connectable" to result.isConnectable,
             "rssi" to result.rssi,
             "scan" to h.scan,
+            "viaName" to h.viaName,
           ),
         )
         heardTeammate()

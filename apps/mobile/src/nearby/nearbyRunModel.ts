@@ -1,5 +1,6 @@
 import type { FindKey } from './nearbyModel';
 import type { NearbyUnavailable, PermissionsState, PermissionStep, RadioOff } from './nearbyPermissionsModel';
+import type { LastSession } from './lastSessionModel';
 import type { ReadyToCarry } from './readyToCarryModel';
 
 /**
@@ -53,6 +54,18 @@ export const NEARBY_SESSIONS_KEPT = 20;
 /** While LangQuest is open, at "Up to date": scan this much of every minute, advertising all along (15.6; a starting guess). */
 export const NEARBY_OPEN_SCAN = { onMs: 6_000, everyMs: 60_000 } as const;
 /**
+ * The meetup timing (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md; a starting guess):
+ * this long after the room starts, which it does when the switch is turned on, LangQuest comes
+ * back to the front or the phone goes offline, and after a teammate not heard for a while is
+ * heard, the room scans all the time and never pauses, so phones at a meetup find each other in
+ * seconds.
+ */
+export const NEARBY_MEETUP_MS = 10 * 60_000;
+/** No teammate heard this long: the sleep timing, which scans less still (a starting guess). */
+export const NEARBY_SLEEP_AFTER_MS = 30 * 60_000;
+/** Asleep, at "Up to date": scan this much of every three minutes, advertising all along (a starting guess). */
+export const NEARBY_SLEEP_SCAN = { onMs: 6_000, everyMs: 3 * 60_000 } as const;
+/**
  * While LangQuest is open, after this phone turned away a phone whose chain did not check
  * (`turnedAwayUnwelcome`), after the room stopped by itself (waiting too long, no key) or after a
  * radio error, the radios rest this long before the mode starts again (15.8; a starting guess,
@@ -102,17 +115,40 @@ export interface RoomLimits {
   levelScan?: { onMs: number; everyMs: number };
   /** At "Up to date", the radios off part of the time. */
   levelPause?: { onMs: number; everyMs: number };
+  /** Meetup, steady and sleep: sync's `NearbyCadence`, which then decides the two above. */
+  cadence?: CadenceLike;
 }
+
+/** sync's `NearbyCadence`, by shape. */
+export interface CadenceLike {
+  meetupMs: number;
+  sleepAfterMs: number;
+  steady: { levelScan: { onMs: number; everyMs: number }; levelPause?: { onMs: number; everyMs: number } };
+  sleep: { levelScan: { onMs: number; everyMs: number }; levelPause?: { onMs: number; everyMs: number } };
+}
+
+/**
+ * The switch's room, while LangQuest is open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md):
+ * meetup for ten minutes from each start and from hearing a teammate again, steady after (today's
+ * timing at "Up to date": a six-second scan each minute, the radios off one minute in four), and
+ * asleep after half an hour with nobody heard (a six-second scan every three minutes).
+ */
+export const NEARBY_OPEN_CADENCE: CadenceLike = {
+  meetupMs: NEARBY_MEETUP_MS,
+  sleepAfterMs: NEARBY_SLEEP_AFTER_MS,
+  steady: { levelScan: NEARBY_OPEN_SCAN, levelPause: NEARBY_OPEN_PAUSE },
+  sleep: { levelScan: NEARBY_SLEEP_SCAN, levelPause: NEARBY_OPEN_PAUSE }
+};
 
 /**
  * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). While
  * LangQuest is open there is no idle stop and no run limit, since the screen going off is the
- * limit, no tap, and at "Up to date" the scan goes in bursts and the radios pause
- * (`NEARBY_OPEN_PAUSE`, 15.6, 15.8); a worn phone never runs that way.
+ * limit, no tap, and the radios keep the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`,
+ * 15.6, 15.8); a worn phone never runs that way.
  */
 export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLimits {
   if (mode === 'open') {
-    return { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, levelScan: NEARBY_OPEN_SCAN, levelPause: NEARBY_OPEN_PAUSE };
+    return { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, cadence: NEARBY_OPEN_CADENCE };
   }
   return worn
     ? { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, runLimitMs: NEARBY_RUN_LIMIT_MS, stopWhenLevel: true }
@@ -198,6 +234,19 @@ export function swapOf(holdings: ReadonlyMap<string, { files: readonly string[] 
   return { hasWhatIWant: theirs.files.some((f) => !held.has(f)), wantsWhatIHave: mine.some((f) => !theirsHeld.has(f)) };
 }
 
+/**
+ * Of the passages kept here and not held whole (`NearbyFileMoves.keptLacking`), those each teammate said its phone holds
+ * whole (`nearbyUnits`, 2026-11-30), in the teammate's order: the room's `unitsWanted`, which makes that teammate worth a
+ * session though no summary or holdings entry says this phone wants anything of it.
+ */
+export function unitsWantedOf(lists: readonly { key: string; units: readonly string[] }[], lacking: readonly string[]): (key: string) => readonly string[] {
+  if (lacking.length === 0) return () => NO_UNITS;
+  const want = new Set(lacking);
+  const byKey = new Map(lists.map((l) => [l.key, l.units.filter((u) => want.has(u))]));
+  return (key) => byKey.get(key) ?? NO_UNITS;
+}
+const NO_UNITS: readonly string[] = [];
+
 /** `nearbyNames:<orgId>`, install key to person, as checked chains filled it; anything unreadable reads as nothing. */
 export function namesOf(raw: string | null): Map<string, string> {
   if (!raw) return new Map();
@@ -252,6 +301,8 @@ export type RoomReport =
   | { t: 'session'; tag: string | null; role: 'i' | 'r' }
   | { t: 'ended'; tag: string | null; report: SessionReportLike }
   | { t: 'level' }
+  /** The radios started or stopped finding (`NearbyRoom`'s `radios`), kept in radiosNow.ts. */
+  | { t: 'radios'; on: boolean }
   | { t: 'stopped'; why: RoomStop };
 
 // ---- the run ------------------------------------------------------------------------------
@@ -447,6 +498,9 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
     }
     case 'level':
       return { ...s, level: true };
+    case 'radios':
+      // Whichever room holds the radios says this; the header reads it from radiosNow.ts, not from one run.
+      return s;
     case 'stopped':
       return halted(s, e.why === 'asked' || e.why === 'rest' ? null : e.why, worn);
   }
@@ -531,13 +585,16 @@ export interface NearbyView {
   clockOff: boolean;
   newerAppNeeded: boolean;
   findError: string | null;
-  /** "Hold teammates' recordings", as pressed or by default. */
+  /** Whether this phone holds teammates' recordings: unless it wears a cover (`holdsTeammates`), with no row to change it. */
   hold: boolean;
   /**
-   * "Share while LangQuest is open" (15.6), as pressed or on by default; null where the row is not
-   * shown: the organization does not have `nearby_open`, or the phone wears a cover.
+   * The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): off, the
+   * screen runs nothing and says how to turn it on. Null on a phone that wears a cover, which has no
+   * switch and shares only after a press each time (decision 231), and until read.
    */
-  whileOpen: boolean | null;
+  switchOn: boolean | null;
+  /** The language is offline: the switch shares only then, so online the screen runs nothing. */
+  offline: boolean;
   /** Ready to carry (5.8). */
   carry: ReadyToCarry;
   /**
@@ -551,6 +608,11 @@ export interface NearbyView {
    * version of the app could not read it, so Share nearby warns before suggesting a newer one.
    */
   copyHeld: boolean;
+  /**
+   * When this phone last finished a session with each teammate, and a try after that which did not
+   * finish, by person (`nearbyLast`, 2026-11-30): empty on a phone with a cover, which keeps none.
+   */
+  last: ReadonlyMap<string, LastSession>;
 }
 
 export interface NearbyActions {
@@ -566,8 +628,8 @@ export interface NearbyActions {
   askPermissions(): Promise<void>;
   /** The phone will not prompt again: the app's settings. */
   openSettings(): Promise<void>;
-  setHold(hold: boolean): Promise<void>;
-  setWhileOpen(on: boolean): Promise<void>;
+  /** The Share nearby switch, pressed. */
+  setSwitch(on: boolean): Promise<void>;
 }
 
 export interface NearbyHandle {
@@ -586,12 +648,16 @@ export interface NearbyViewFacts {
   run: NearbyRunState;
   holding: number;
   hold: boolean;
-  /** The switch, where the organization has `nearby_open`; null where it does not, or not yet read. */
-  whileOpen?: boolean | null;
+  /** The switch; null until read. */
+  switchOn?: boolean | null;
+  offline?: boolean;
   carry: ReadyToCarry;
   copyNeed?: 'filling' | 'lost' | 'missing' | null;
   copyHeld?: boolean;
+  last?: ReadonlyMap<string, LastSession>;
 }
+
+const NO_LAST: ReadonlyMap<string, LastSession> = new Map();
 
 export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
   const { run } = f;
@@ -599,7 +665,7 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     offered: f.offered, iphone: f.iphone, tapCoversAll: f.tapCoversAll, whyNot: f.whyNot, radiosOff: f.radiosOff, permissions: f.permissions, worn: f.worn,
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
-    newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, whileOpen: f.worn ? null : f.whileOpen ?? null, carry: f.carry,
-    copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true
+    newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null, offline: f.offline === true, carry: f.carry,
+    copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }

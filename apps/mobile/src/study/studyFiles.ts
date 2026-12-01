@@ -215,11 +215,10 @@ export function refusedBy(e: unknown): boolean {
 }
 
 /**
- * Why a study download failed, as field diagnostics tally it. Study
- * addresses are public and the phone sends no sign-in with them, so an
- * address its source refused (`refusedBy`) is a file that is not there, not
- * a refused sign-in: FIA's store answers 403 for those, which the ops
- * dashboard read as sign-in trouble (LAN-318).
+ * Why a study download failed, for field diagnostics. Study addresses are
+ * public and fetched with no sign-in, so a refusal is a file the source
+ * lacks, never a sign-in refused: tallied as "auth", FIA's 403s put
+ * "Downloads were refused for sign-in" on the ops dashboard (LAN-318).
  */
 export function studyFailure(e: unknown): FailureClass {
   return refusedBy(e) ? 'notFound' : classifyTransferFailure(e);

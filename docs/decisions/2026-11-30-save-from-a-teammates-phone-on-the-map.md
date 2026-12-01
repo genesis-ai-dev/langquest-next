@@ -1,0 +1,61 @@
+# On the Map, a person can save passages from a teammate's phone nearby, at once and with no limit, and phones say which passages they hold whole
+
+Date: 2026-11-30 · By: Carl Sauder · Status: accepted
+
+Reason: extends docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md
+and docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md. Keeping a passage
+offline while offline was already a want any teammate's phone could fill, but only at
+the next quiet session, behind the 100 MB limit, and a phone could not tell which
+teammate held what: holdings name only recordings the server has not confirmed. Carl
+asked that the Map, while in contact with a nearby phone, offer to save the chapters
+and books that phone has and this one lacks, move them in real time, and say how it
+goes and how it ended (2026-11-29). He chose, on the plan he was shown, per book and
+per chapter, and only offline with the switch on, as all sharing is (2026-11-29). What
+was built:
+
+- **Phones say what they hold whole.** After `done` and before `final`, two phones
+  whose Hellos both name `units-held` each send the passages whose own recordings are
+  all on the phone, at least one (`NearbyFileMoves.unitsHeld`), in parts of 2,000 and
+  at most 20,000. Each keeps the other's list under its install key in
+  `nearbyUnits:<org>/<language>`, the newest in place of the one before, for at most
+  64 teammates; a sign-out clears it, as `nearbyPeers`. A phone that names
+  `units-held` and meets one that does not keeps an empty list for it. A known
+  teammate with no list kept is worth one session a run (`unitsUnknown`), so a pair
+  that finished before this build still learns what the other holds.
+- **The Map offers it.** While a teammate the quiet room heard in the last two minutes
+  holds passages of a book that this phone does not hold whole, the book offers "Save
+  from Sam's phone" with how many passages, from the teammate who holds most of them
+  (`bookOfferOf`), and each such chapter's download button becomes one that saves that
+  chapter from that phone (`PassageSaveButton`). Nothing is offered while the language
+  is still filling in, since the phone cannot yet say what a passage's recordings are,
+  and nothing for another language than the one open. Only phones: the web keeps its
+  download buttons.
+- **A tap saves now.** The passages are kept offline, after the same room check as a
+  book's download, and the room is asked to meet that teammate (`NearbyRoom.ask`): the
+  pair is worth a session whatever the two last finished with, this phone connects as
+  soon as the teammate has echoed, and a meetup begins, so a room asleep or paused at
+  "Up to date" scans all the time again. In any session, the asked passages' files go
+  first and do not count toward the 100 MB limit (`NearbyFileMoves.asked`). The ask
+  stands until a session with that teammate ends done or moves a file. One save at a
+  time.
+- **It says how it goes and how it ended.** The book shows "Waiting for Sam's phone",
+  then "Saving Matthew from Sam's phone" with the files here of all its files, and
+  Stop, which ends the ask and that session and lets go of the passages the save kept.
+  It ends "Matthew is on this phone", "Sam's phone did not have all of Matthew",
+  "Sam's phone went out of range" (also after two minutes waiting for a teammate no
+  longer heard), or "No room on this phone", the last three with "The rest comes the
+  next time you meet", since the passages stay kept (`nearbySaveModel.ts`). An
+  outcome goes after ten minutes, or when closed.
+
+Not built, from the plan: passage records for a passage a member's phone never filled
+(the fill itself goes on at the next meeting, and the Map offers nothing until it
+ends), and the library chapters a phone holds in the list (a kept passage's reference
+material already comes on `lib-held`). Neither held the feature back: Carl asked for
+the save of recordings.
+
+What was built is docs/nearby-sync-plan.md 15.16.
+
+Reverse if: the lists cost a session noticeable time or battery, offers point to a
+teammate who no longer holds what it said (lists too stale), people save more than
+their phones can hold because the limit does not apply, or a team wants a teammate's
+phone not to say which passages it holds.

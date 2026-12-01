@@ -37,7 +37,6 @@ export interface IdentityInput {
 }
 
 const askKey = (profileId: string) => `nearbyCertAsked:${profileId}`;
-const HOLD_KEY = 'nearbyHold';
 const openOrgsKey = (profileId: string) => `nearbyOpenOrgs:${profileId}`;
 const OPEN_KEY = 'nearbyOpen';
 
@@ -82,24 +81,22 @@ export function refreshNearbyIdentity(input: IdentityInput): Promise<void> {
   return turn;
 }
 
-/** "Hold teammates' recordings", as pressed or by default, where `openLanguage` reads it (5.6). */
+/** Whether this phone holds teammates' recordings, by its cover alone (`holdChoiceOf`), where `openLanguage` reads it (5.6). Async as it was. */
 export async function refreshHoldChoice(worn: boolean): Promise<void> {
-  keepHoldChoice(holdChoiceOf(await (await getStore()).meta(HOLD_KEY), worn));
-}
-
-/** The row pressed: written as pressed, so it stays whatever the disguise does later, then kept where `openLanguage` reads it. */
-export async function pressHoldChoice(hold: boolean, worn: boolean): Promise<void> {
-  await (await getStore()).setMeta(HOLD_KEY, hold ? 'true' : 'false');
-  await refreshHoldChoice(worn);
+  keepHoldChoice(holdChoiceOf(worn));
 }
 
 /**
- * The organizations where this person's phone shares while LangQuest is open (15.6), as the server
- * last said: kept on the phone, since the mode runs only offline. A turn-off reaches it the next
- * time the phone is online.
+ * The organizations where this person's phone shares while LangQuest is open (15.6), the ones with
+ * `nearby` on as the server last said: kept on the phone, since the mode runs only offline. A
+ * turn-off reaches it the next time the phone is online. A certificate held counts too: until the
+ * server's next answer, the list a phone kept before there was one feature names only the
+ * organizations that had `nearby_open`, and the server takes back an organization's certificates
+ * when it turns `nearby` off there (`refresh`, docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
  */
 export async function nearbyOpenOrgs(actorId: string): Promise<Set<string>> {
-  return parseOpenOrgs(await (await getStore()).meta(openOrgsKey(actorId)));
+  const [kept, chains] = await Promise.all([getStore().then((store) => store.meta(openOrgsKey(actorId))), readChains(actorId)]);
+  return new Set([...parseOpenOrgs(kept), ...Object.keys(chains)]);
 }
 
 /**
@@ -115,7 +112,7 @@ export async function keepOpenOrgsFromJoin(profileId: string, orgIds: readonly s
   heldChanged();
 }
 
-/** "Share while LangQuest is open", as pressed on this phone or on by default. */
+/** The Share nearby switch, as pressed on this phone; off until pressed (`openSwitchOf`). */
 export async function nearbyOpenSwitch(): Promise<boolean> {
   return openSwitchOf(await (await getStore()).meta(OPEN_KEY));
 }
