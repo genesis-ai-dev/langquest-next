@@ -1046,7 +1046,10 @@
         "question": "What will help {{language}}’s team?",
         "onHelp": "{{language}}’s team will have it. Tap to leave it out.",
         "offHelp": "Left out. Tap so {{language}}’s team has it.",
-        "nothing": "No Bibles or study guides in {{languages}} yet"
+        "nothing": "No Bibles or study guides in {{languages}} yet",
+        "count": "{{on, number}} of {{total, number}}",
+        "named": "{{names}} · {{on, number}} of {{total, number}}",
+        "find": "Find by name"
       },
       "teamLanguages": "Which languages do {{language}}'s translators use?",
       "doneHelp": "Finishes setting up {{language}}. You can invite its translators from its page later."
