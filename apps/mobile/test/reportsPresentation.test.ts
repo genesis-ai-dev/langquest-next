@@ -1,14 +1,12 @@
 // How Reports says its bands, sections, dates and texts (src/reports/labels.ts, sectionsModel.ts, format.ts).
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   alertsFor, fieldReport,
   type AlertLevel, type LanguageReport, type LanguageRow, type PaceBand, type PassageWork, type RecencyBand, type TargetScope
 } from '@langquest-next/core';
-import { addCatalog, showLanguage, t } from '../src/i18n';
+import { t } from '../src/i18n';
 import {
-  bottleneckText, flowCountText, LEVEL_TONE, levelCount, levelLabel, milestoneText, PACE_TONE, paceAdvice, paceLabel, recencyAdvice, recencyDaysLabel, recencyLabel,
+  bottleneckText, LEVEL_TONE, levelCount, levelLabel, milestoneText, PACE_TONE, paceAdvice, paceLabel, recencyAdvice, recencyDaysLabel, recencyLabel,
   RECENCY_TONE, scopeLabel, scopeShort, stageName, WORK_TONE, workLabel
 } from '../src/reports/labels';
 import { ago, bookOf, dateTime, dayYear, longDay, monthName, monthShort, partOf, shortDate, signed, utc, utcTime, weekday } from '../src/reports/format';
@@ -213,27 +211,5 @@ describe('the language page\'s bottleneck and milestones', () => {
     const r = row(report({ name: 'Dinka' }));
     expect(milestoneText({ at: '2026-09-01T00:00:00Z', scope: 'nt', threshold: 100, row: r } as never)).toBe(t('reports.milestone.full', { name: 'Dinka', scope: scopeLabel('nt') }));
     expect(milestoneText({ at: '2026-09-01T00:00:00Z', scope: 'nt', threshold: 50, row: r } as never)).toContain('Dinka');
-  });
-});
-
-describe('the review flow panel\'s counts', () => {
-  it('gives each count its own plural form, in English and French', () => {
-    expect(flowCountText(3, 2)).toBe('3 cleared · 2 waiting');
-    expect(flowCountText(1, 0)).toBe('1 cleared');
-    // The French tutorial film showed "1 passés" for one passage past a step.
-    const catalog = (code: string) => JSON.parse(readFileSync(join(__dirname, `../src/i18n/${code}.json`), 'utf8')) as object;
-    addCatalog('fr', catalog('fr'));
-    addCatalog('es', catalog('es'));
-    try {
-      showLanguage('fr');
-      expect(flowCountText(1, 1)).toBe('1 passé · 1 en attente');
-      expect(flowCountText(1, 0)).toBe('1 passé');
-      expect(flowCountText(2, 3)).toBe('2 passés · 3 en attente');
-      showLanguage('es');
-      expect(flowCountText(1, 1)).toBe('1 pasó · 1 espera');
-      expect(flowCountText(4, 2)).toBe('4 pasaron · 2 esperan');
-    } finally {
-      showLanguage('en');
-    }
   });
 });

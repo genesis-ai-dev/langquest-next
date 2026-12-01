@@ -582,7 +582,8 @@ their ids are in `server/youtube.ts`.
   shows "on" once it has them. Each run also brings the home page's rows up
   to date (the other channels, then each playlist: `setHome`, decision 191):
   2 units a channel when nothing changed, 50 for each row put or taken
-  away. A row someone adds by hand in Studio gives way to these.
+  away; the job run counts the rows put or taken away (`home_written`).
+  A row someone adds by hand in Studio gives way to these.
   A look YouTube refuses (`brandingValidationError`, Hausa's on 2026-10-29)
   is tried without its language, then without the channel's own settings
   (its keywords, its country); one still refused shows the field YouTube

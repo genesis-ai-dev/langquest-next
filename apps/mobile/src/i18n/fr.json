@@ -359,7 +359,10 @@
     "let_someone_in": "Faire entrer quelqu’un",
     "join_offline": "Rejoindre sans Internet",
     "get_install_file": "Télécharger le fichier d’installation",
-    "give_app": "Donner l’application"
+    "give_app": "Donner l’application",
+    "key_word_fields": "Champs des mots clés",
+    "shared_key_words": "Mots clés partagés",
+    "shared_key_word": "Mot clé partagé"
   },
   "native": {
     "microphone": "LangQuest enregistre votre voix pour traduire des passages.",
@@ -663,7 +666,9 @@
     },
     "progress": {
       "none": "Pas encore de passages",
-      "line": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
+      "line_one": "{{recorded}} sur {{total}} enregistrés · {{done}} terminé",
+      "line_many": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
+      "line_other": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
       "recorded": "Enregistrés",
       "done": "Terminés",
       "label": "Progression",
@@ -1066,7 +1071,10 @@
         "question": "Qu’est-ce qui aidera l’équipe de {{language}} ?",
         "onHelp": "L’équipe de {{language}} l’aura. Touchez pour le laisser de côté.",
         "offHelp": "Laissé de côté. Touchez pour que l’équipe de {{language}} l’ait.",
-        "nothing": "Pas encore de Bibles ni de guides d’étude en {{languages}}"
+        "nothing": "Pas encore de Bibles ni de guides d’étude en {{languages}}",
+        "count": "{{on, number}} sur {{total, number}}",
+        "named": "{{names}} · {{on, number}} sur {{total, number}}",
+        "find": "Chercher par nom"
       },
       "teamLanguages": "Quelles langues les traducteurs de {{language}} utilisent-ils ?",
       "doneHelp": "Termine la configuration de {{language}}. Vous pourrez inviter ses traducteurs depuis sa page plus tard."
@@ -6464,12 +6472,12 @@
       "noSteps": "Le circuit de cette langue n’a pas d’étapes de révision, donc un passage enregistré est terminé.",
       "sub": "Combien de passages enregistrés ont passé chaque étape, et combien y attendent.",
       "checkpoint": "Point de contrôle",
-      "cleared_one": "{{count, number}} passé",
-      "cleared_many": "{{count, number}} passés",
-      "cleared_other": "{{count, number}} passés",
-      "waiting_one": "{{count, number}} en attente",
-      "waiting_many": "{{count, number}} en attente",
-      "waiting_other": "{{count, number}} en attente",
+      "cleared_one": "{{cleared}} passé",
+      "cleared_many": "{{cleared}} passés",
+      "cleared_other": "{{cleared}} passés",
+      "waiting_one": "{{waiting}} en attente",
+      "waiting_many": "{{waiting}} en attente",
+      "waiting_other": "{{waiting}} en attente",
       "clearedWaiting": "{{cleared}} · {{waiting}}",
       "bar": "{{name}} : {{share}} passés"
     },
@@ -8540,6 +8548,11 @@
       "offline": "Impossible de joindre LangQuest. Vérifiez votre connexion et réessayez."
     }
   },
+  "tutorial": {
+    "open": "Voir comment",
+    "watch": "Regarder sur YouTube",
+    "download": "Télécharger la vidéo"
+  },
   "orgExport": {
     "title": "Exporter toutes les données",
     "sub": "Un zip : enregistrements dans des dossiers, la liste de chaque enregistrement, des feuilles de progression et l'historique complet.",
@@ -8562,5 +8575,184 @@
     "someHelp": "Choisissez les langues à exporter.",
     "languageHelp": "Inclut ou exclut cette langue.",
     "downloadHelp": "Télécharge le zip terminé."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Enregistrement",
+      "definition": "Définition",
+      "properNoun": "Nom propre",
+      "status": "Statut",
+      "otherForms": "Autres formes",
+      "notes": "Notes sur ce mot",
+      "linkNotes": "Notes sur les liens",
+      "history": "Historique"
+    },
+    "status": {
+      "preferred": "Préféré",
+      "inUse": "En usage",
+      "doNotUse": "Ne pas utiliser"
+    },
+    "kind": {
+      "text": "Texte",
+      "choice": "Un choix",
+      "choices": "Plusieurs choix",
+      "words": "Mots clés liés"
+    },
+    "kindSub": {
+      "text": "Des mots que l’équipe tape",
+      "choice": "Choisir un élément d’une liste",
+      "choices": "Choisir un ou plusieurs éléments d’une liste",
+      "words": "Lier à d’autres mots clés de cette langue"
+    },
+    "source": {
+      "builtIn": "Intégré",
+      "organization": "Ajouté par l’organisation",
+      "language": "Ajouté pour cette langue"
+    },
+    "notSet": "Non défini",
+    "row": {
+      "sub": "{{shown}} sur {{all}} affichés",
+      "helpOrg": "Ouvre les champs que montrent les mots clés de chaque langue. Activez ou désactivez des champs, ou ajoutez-en un.",
+      "helpLanguage": "Ouvre les champs que montrent les mots clés de {{language}}. Activez ou désactivez des champs, ou ajoutez-en un."
+    },
+    "screen": {
+      "subOrg": "Toutes les langues",
+      "fields": "Champs",
+      "shown": "Affiché",
+      "hidden": "Masqué",
+      "notAsOrg": "Différent de l’organisation",
+      "showHelp": "Affiche {{name}} sur chaque mot clé ici.",
+      "hideHelp": "Masque {{name}} sur chaque mot clé ici. Les valeurs restent.",
+      "editHelp": "Ouvre {{name}} pour changer son nom ou ses choix.",
+      "orgNote": "Chaque langue affiche ces champs. Un administrateur d’une langue peut activer ou désactiver un champ pour cette langue seulement.",
+      "languageNote": "Un champ ajouté par l’organisation s’affiche dans chaque langue. Désactivez-le ici pour le masquer dans cette langue seulement."
+    },
+    "add": {
+      "title": "Ajouter un champ",
+      "help": "Ajoute un champ que chaque mot clé ici peut avoir.",
+      "name": "Nom",
+      "namePlaceholder": "Par exemple : Nature du mot",
+      "nameHelp": "Tapez le nom que l’équipe voit sur chaque mot clé.",
+      "kind": "Type de champ",
+      "choices": "Choix",
+      "choicePlaceholder": "Choix {{n}}",
+      "choiceHelp": "Tapez un choix que l’équipe peut prendre.",
+      "addChoice": "Ajouter un choix",
+      "addChoiceHelp": "Ajoute un choix de plus à la liste.",
+      "removeChoice": "Retirer {{choice}}",
+      "removeChoiceHelp": "Retire ce choix. Les mots clés qui l’ont le gardent dans leur historique.",
+      "saveHelp": "Enregistre le champ. Les mots clés l’affichent tout de suite."
+    },
+    "edit": {
+      "title": "Modifier {{name}}"
+    },
+    "word": {
+      "title": "Champs",
+      "setHelp": "Ouvre {{name}} pour le définir pour ce mot clé.",
+      "switchHelp": "Active ou désactive {{name}} pour ce mot clé.",
+      "saveHelp": "Enregistre {{name}} pour ce mot clé.",
+      "textHelp": "Tapez {{name}} pour ce mot clé.",
+      "choiceHelp": "Choisit ce choix pour ce mot clé. Touchez-le encore pour l’effacer.",
+      "choicesHelp": "Met ce choix sur ce mot clé, ou le retire.",
+      "linkHelp": "Lie ce mot clé à {{term}}, ou retire le lien.",
+      "newForm": "Une autre forme du mot",
+      "newFormHelp": "Tapez une autre forme de {{term}}, par exemple un pluriel.",
+      "addForm": "Ajouter",
+      "addFormHelp": "Ajoute la forme que vous avez tapée.",
+      "removeForm": "Retirer {{form}}",
+      "removeFormHelp": "Retire cette forme du mot clé."
+    },
+    "history": {
+      "title": "Changements des champs",
+      "cleared": "Effacé",
+      "added": "{{item}} ajouté",
+      "removed": "{{item}} retiré"
+    },
+    "toast": {
+      "shown": "{{name}} est affiché.",
+      "hidden": "{{name}} est masqué.",
+      "added": "{{name}} est ajouté.",
+      "saved": "{{name}} est enregistré."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Mots en {{languages}}",
+      "none": "Aucun pour l’instant",
+      "help": "Ouvre les mots clés que l’organisation partage, par exemple une liste en anglais et des mots en népalais. Chaque langue lie ses propres mots à eux."
+    },
+    "list": {
+      "sub": "Toutes les langues",
+      "search": "Trouver un mot partagé",
+      "new": "Nouveau mot partagé",
+      "newHelp": "Ajoute un mot clé que chaque langue de l’organisation peut lier.",
+      "empty": "Aucun mot clé partagé",
+      "emptySub": "Ajoutez les mots avec lesquels l’organisation travaille, par exemple une liste en anglais. Chaque langue lie ensuite ses propres mots à eux.",
+      "emptySubView": "Une personne qui ajoute des mots clés pour toute l’organisation les ajoute.",
+      "openHelp": "Ouvre ce mot : son sens, ses liens et les notes sur eux."
+    },
+    "edit": {
+      "title": "Changer {{word}}",
+      "newSub": "Toutes les langues peuvent le lier",
+      "language": "Langue",
+      "languageHelp": "Met le nouveau mot en {{language}}.",
+      "more": "Plus de langues",
+      "moreHelp": "Montre plus de langues à choisir.",
+      "word": "Mot",
+      "wordHelp": "Tapez le mot comme la liste l’écrit.",
+      "meaning": "Ce qu’il veut dire",
+      "meaningHelp": "Tapez ce que le mot veut dire, pour que chaque équipe lie le bon mot.",
+      "saveHelp": "Enregistre le mot. Chaque langue peut le lier tout de suite.",
+      "putAway": "Retirer de la liste",
+      "putAwayHelp": "Retire ce mot de la liste. Ses liens restent dans l’historique."
+    },
+    "word": {
+      "gone": "Ce mot partagé n’est pas ici.",
+      "noMeaning": "Aucun sens écrit",
+      "editHelp": "Ouvre ce mot pour le changer ou changer son sens.",
+      "links": "Liens",
+      "noLinks": "Aucun lien avec des mots d’autres langues.",
+      "noLinksOwn": "Aucun lien avec des mots partagés.",
+      "linkShared": "Lier à un mot partagé",
+      "linkSharedHelp": "Lie ce mot à un mot partagé d’une autre langue.",
+      "linkOwnWordHelp": "Lie ce mot à un mot que l’organisation partage, par exemple un mot népalais.",
+      "inLanguage": "Mots en {{language}}",
+      "noneInLanguage": "Aucun mot en {{language}} n’est lié à ce mot.",
+      "linkOwn": "Lier un mot en {{language}}",
+      "linkOwnHelp": "Lie un des mots clés en {{language}} à ce mot.",
+      "openLinkHelp": "Ouvre ce lien : ses notes, et Retirer le lien.",
+      "suggested": "Suggéré",
+      "through": "par {{words}}",
+      "accept": "Lier",
+      "acceptHelp": "Fait le lien avec {{word}}."
+    },
+    "pick": {
+      "title": "Lier {{word}} à",
+      "sub": "Mots dans d’autres langues",
+      "help": "Lie à {{word}}.",
+      "none": "Aucun mot à lier."
+    },
+    "link": {
+      "title": "{{a}} et {{b}}",
+      "open": "Ouvrir {{word}}",
+      "openHelp": "Ouvre le mot partagé : son sens et ses autres liens.",
+      "noNotes": "Aucune note sur ce lien.",
+      "sayNote": "Dites une note",
+      "orType": "Ou tapez une note",
+      "type": "Tapez une note",
+      "play": "Écouter la note",
+      "addNote": "Ajouter la note",
+      "addNoteHelp": "Enregistre la note sur ce lien.",
+      "remove": "Retirer le lien",
+      "removeHelp": "Retire le lien entre les deux mots. Ses notes restent dans l’historique."
+    },
+    "toast": {
+      "added": "{{word}} est ajouté.",
+      "saved": "{{word}} est enregistré.",
+      "putAway": "{{word}} est retiré de la liste.",
+      "linked": "{{a}} et {{b}} sont liés.",
+      "unlinked": "Le lien est retiré.",
+      "noted": "La note est enregistrée."
+    }
   }
 }

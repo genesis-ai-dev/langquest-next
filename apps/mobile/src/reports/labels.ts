@@ -3,7 +3,7 @@ import {
 } from '@langquest-next/core';
 import { localKind } from '../i18n/coreText';
 import { t } from '../i18n';
-import { formatPercent } from '../i18n/format';
+import { formatNumber, formatPercent } from '../i18n/format';
 import type { Tone } from './format';
 
 /**
@@ -136,13 +136,14 @@ export function bottleneckText(r: LanguageReport): string | null {
 }
 
 /**
- * A review step's line in the flow panel: "3 cleared · 2 waiting", or only
- * the cleared count when none wait. Each count takes its own plural form, so
- * French says "1 passé", not "1 passés".
+ * A review step's line in Flow ("3 cleared · 2 waiting"): each count chooses
+ * its own form, so French says "1 passé" and Spanish "1 pasó · 1 espera".
  */
 export function flowCountText(cleared: number, waiting: number): string {
-  const passed = t('reports.flow.cleared', { count: cleared });
-  return waiting > 0 ? t('reports.flow.clearedWaiting', { cleared: passed, waiting: t('reports.flow.waiting', { count: waiting }) }) : passed;
+  const clearedText = t('reports.flow.cleared', { count: cleared, cleared: formatNumber(cleared) });
+  return waiting > 0
+    ? t('reports.flow.clearedWaiting', { cleared: clearedText, waiting: t('reports.flow.waiting', { count: waiting, waiting: formatNumber(waiting) }) })
+    : clearedText;
 }
 
 export function levelLabel(level: AlertLevel): string {

@@ -667,6 +667,17 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           return !!own && own.length > 0 && own.every((hash) => present.has(hash));
         }).sort();
       },
+      // The passages kept here whose own recordings are not all here: a teammate holding them whole is worth a session (2026-11-30).
+      keptLacking: async () => {
+        const units = await port.scope();
+        if (units.size === 0) return [];
+        const plan = await port.plan.plan({ units });
+        const present = this.here();
+        return [...units].filter((unitId) => {
+          const own = plan.idx.own.get(unitId);
+          return !!own && own.length > 0 && !own.every((hash) => present.has(hash));
+        }).sort();
+      },
       // The files of the passages the person asked to save now, with what they inherit, as keeping them offline wants them (2026-11-30).
       asked: async () => {
         const units = this.platform.asked?.(port.o.orgId, port.o.languageId);

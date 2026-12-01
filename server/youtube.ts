@@ -269,15 +269,6 @@ interface Section { id: string; snippet: { type: string; title?: string; positio
 interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
 
 /**
- * What `setHome` did to the channels' home pages, summed over a publish run
- * (its job run's `home_written`, `home_removed`, `home_renumbered`): rows put
- * or made (50 units each), rows taken away (50 each), and rows left alone in
- * their place in the order though YouTube numbered that place differently.
- */
-export interface HomeCounts { written: number; removed: number; renumbered: number }
-export const noHomeCounts = (): HomeCounts => ({ written: 0, removed: 0, renumbered: 0 });
-
-/**
  * The most channels one row of the other channels holds. A channel's home page
  * shows no more than 12 in a row (on 2026-11-03 English's row of 14 showed
  * Burmese and Chinese nowhere).
@@ -297,16 +288,10 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * channel already laid out costs 2 units of the day's 10,000; each row put
  * or taken away costs 50. A playlist with no video yet has no row until it
  * has one. Rows people added by hand in Studio give way to these.
- *
- * A row is in place when it is at its place in YouTube's order with the same
- * kind, channels or playlist, and title, whatever number YouTube gives that
- * place, and whether or not YouTube's answer repeats the title. Until
- * 2026-11-30 the number had to equal the row's index too. The evening publish
- * runs found YouTube's day of units gone after 10 to 40 s with no upload
- * (LAN-295): the time fits every channel's rows put again, about 50 units a
- * row and 120 rows, on each run.
+ * `wrote` is told of each row put or taken away, so the publish job can
+ * count what its home pages cost (LAN-295).
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, counts: HomeCounts = noHomeCounts()): Promise<'made' | 'updated'> {
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, wrote: () => void = () => {}): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
     .sort((a, b) => a.snippet.position - b.snippet.position);
@@ -319,21 +304,17 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
-  // `have` is in YouTube's order, so a row's place is its index there; YouTube's own number for it is not compared.
-  const same = (row: Row, section: Section) =>
-    section.snippet.type === row.type && (row.title === undefined || section.snippet.title === undefined || section.snippet.title === row.title) &&
+  const same = (row: Row, section: Section, position: number) =>
+    section.snippet.type === row.type && section.snippet.position === position && (row.title === undefined || section.snippet.title === row.title) &&
     JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (row && section && same(row, section)) {
-      if (section.snippet.position !== position) counts.renumbered += 1;
-      continue;
-    }
+    if (row && section && same(row, section, position)) continue;
     if (!row) {
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
-      counts.removed += 1;
+      wrote();
       continue;
     }
     const body = {
@@ -342,7 +323,7 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       contentDetails: row.type === 'multipleChannels' ? { channels: row.ids } : { playlists: row.ids }
     };
     await answer(await fetcher(`${API}/channelSections?part=snippet,contentDetails`, { method: section ? 'PUT' : 'POST', headers: json(token), body: JSON.stringify(body) }));
-    counts.written += 1;
+    wrote();
     made ||= !section;
   }
   return made ? 'made' : 'updated';

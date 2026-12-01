@@ -86,6 +86,13 @@ give, the names library items go by in the app's language, and the Bibles other
 organizations share that the team reads. On 2026-11-30 a phone also began to
 say which passages it holds whole, so a teammate's Map can offer to save them
 from it: only passage ids the team already reads. No App Privacy answer changes.
+Also from 2026-11-30, while Share nearby runs, an iPhone's Bluetooth name is 22
+random-looking characters that change every few seconds: the masked tag,
+summary and echo an Android sends in its scan response, which nobody reads
+without the organization's key
+(docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md).
+It is on the air between phones only, never sent to a server or kept, and
+identifies nobody, so no App Privacy answer changes.
 
 From 2026-11-30 Share nearby's room record in field diagnostics also says the
 battery's whole percent as each run started and stopped and whether the phone
@@ -119,14 +126,16 @@ developer can make.
 Share nearby appears only for an organization LangQuest staff have turned
 nearby sync on for, so "LangQuest Sample" must have it on before a build
 with it goes to review (`npm run org-feature -- grant <its organization id>
-nearby --hosted`). The notes add: "Share nearby (Sync → Share nearby) passes
+nearby --hosted`). The notes add: "Share nearby passes
 the team's work between phones with no internet, iPhone to iPhone or iPhone
 to Android. Sign in as the test account on two phones and open the same
 language on both. Turn the internet off on both (airplane mode, then
-Bluetooth and Wi-Fi back on), open Share nearby on both and turn it on: it
+Bluetooth and Wi-Fi back on), tap the Share nearby button at the top of the screen on both and turn it on: it
 shares only while a phone has no internet. On an iPhone, iOS asks for
 Bluetooth first, and for the local network when the phones first connect
-over Wi-Fi; between two iPhones, tap 'A teammate may be nearby' once." A
+over Wi-Fi. Two iPhones find each other with no tap." (Until 2026-11-30 it
+added "between two iPhones, tap 'A teammate may be nearby' once"; an iPhone's
+name now carries what a tap stood in for.) A
 reviewer has one device, so attach a short video of two phones sharing.
 Joining offline (Let someone in) is not on iPhones and is not described.
 Sharing while LangQuest is open (phase 10) is the same switch since
