@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info' };
@@ -41,6 +42,8 @@ Deno.serve(async (request) => {
     if (row.error) throw row.error;
     if (row.data.email !== normalized) return reply({ error: 'This invite already has an email recipient.' },409);
     if (row.data.email_sent_at) return reply({ sent: true });
+    // Play's pre-launch robot, as the store review account, invites addresses it makes up (LAN-354).
+    if (sendsNoEmail(auth.user.id)) return reply({ sent: true });
     // A job run for field diagnostics (diag.jobs `invite_email`): sent or
     // failed and the email service's code, with the organization's id; never
     // the address or the invitation. Never holds up or fails the send.
