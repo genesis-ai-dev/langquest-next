@@ -1046,7 +1046,10 @@
         "question": "Ano ang makatutulong sa pangkat ng {{language}}?",
         "onHelp": "Magkakaroon nito ang pangkat ng {{language}}. I-tap para hindi isama.",
         "offHelp": "Hindi isinama. I-tap para magkaroon nito ang pangkat ng {{language}}.",
-        "nothing": "Wala pang Bibliya o gabay sa pag-aaral sa {{languages}}"
+        "nothing": "Wala pang Bibliya o gabay sa pag-aaral sa {{languages}}",
+        "count": "{{on, number}} sa {{total, number}}",
+        "named": "{{names}} · {{on, number}} sa {{total, number}}",
+        "find": "Hanapin ayon sa pangalan"
       },
       "teamLanguages": "Anong mga wika ang ginagamit ng mga tagasalin ng {{language}}?",
       "doneHelp": "Tinatapos ang pag-set up sa {{language}}. Maaari mong imbitahan ang mga tagasalin nito mula sa pahina nito mamaya."
