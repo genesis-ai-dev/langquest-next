@@ -81,6 +81,12 @@ export interface NearbyFileMoves {
    */
   keptLacking?(): Promise<readonly string[]>;
   /**
+   * The library files this phone's kept passages need and lack (2026-12-01): their guides' files and their source chapters
+   * by hash, and the study files their guides name by address. With a teammate's `lib-held` list (`nearbyLibHeld`), the
+   * room's `libraryWanted`, so a teammate holding them is worth a session. Absent, none.
+   */
+  libraryLacking?(): Promise<{ files: readonly string[]; links: readonly string[] }>;
+  /**
    * The files of the passages the person asked to save from a teammate's phone now, on the Map (2026-11-30): this phone
    * asks for them before any other, and outside the session's limit of file bytes (`fileBytes`). Absent or empty, none.
    */
@@ -572,6 +578,19 @@ export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
 /** Each address's SHA-256, the key `lib-held` names it by, kept once worked out (review P7); at most this many. */
 const LINK_KEYS = new WeakMap<object, Map<string, string>>();
 const LINK_KEYS_KEPT = 50_000;
+
+/** The key `lib-held` names a study file by: its address's SHA-256, worked out once a run (review P7). The room's want uses it too (2026-12-01). */
+export async function libraryLinkKey(sha256: NearbyCrypto['sha256'], url: string): Promise<string> {
+  let keys = LINK_KEYS.get(sha256);
+  if (!keys) LINK_KEYS.set(sha256, (keys = new Map()));
+  let key = keys.get(url);
+  if (key === undefined) {
+    key = bytesToHex(await sha256(utf8Encode(url)));
+    if (keys.size >= LINK_KEYS_KEPT) keys.clear();
+    keys.set(url, key);
+  }
+  return key;
+}
 /** The characters of documents one session takes over the Bluetooth pipe (20 to 70 KB/s), past which the rest waits for the next. */
 export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
 
@@ -2211,7 +2230,9 @@ export class NearbySession {
   /**
    * Step 7's start with `library-files` (2026-11-24): each phone says which library files it holds
    * that its language's documents name, in parts, so neither asks the other in vain. Of theirs it
-   * keeps only those its own documents name: the rest are of no use to it.
+   * keeps only those its own documents name: the rest are of no use to it. It keeps that list under
+   * the teammate's install key too (`nearbyLibHeld`, 2026-12-01): a passage kept here later that
+   * lacks one of them makes that teammate worth a session, as no summary says.
    */
   private async libHeldStep(): Promise<void> {
     const { opt } = this;
@@ -2221,18 +2242,7 @@ export class NearbySession {
       this.libraryFiles = named.files;
       const links = new Map<string, string>();
       if (reference.links) {
-        for (const url of named.links) {
-          // Each address's key once a run, not every session (review P7).
-          let keys = LINK_KEYS.get(this.crypto.sha256);
-          if (!keys) LINK_KEYS.set(this.crypto.sha256, (keys = new Map()));
-          let key = keys.get(url);
-          if (key === undefined) {
-            key = bytesToHex(await this.crypto.sha256(utf8Encode(url)));
-            if (keys.size >= LINK_KEYS_KEPT) keys.clear();
-            keys.set(url, key);
-          }
-          links.set(key, url);
-        }
+        for (const url of named.links) links.set(await libraryLinkKey(this.crypto.sha256, url), url);
       }
       this.libraryLinks = links;
       const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
@@ -2258,6 +2268,9 @@ export class NearbySession {
     };
     await Promise.all([sending(), reading()]);
     said.theirs = this.theirLibrary.size;
+    const key = this.report.peer?.installKey;
+    const note = opt.keep.noteLibraryHeld;
+    if (key && note) await this.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
   }
 
   private async filesStep(): Promise<void> {
