@@ -37,6 +37,7 @@ import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './qu
 import { readyToCarryOf } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
 import { radiosReported } from './radiosNow';
+import { screenRunReported } from './screenRunNow';
 
 /**
  * Share nearby on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.8, 5.11, 5.12, and
@@ -139,6 +140,12 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     });
     return () => sub.remove();
   }, [radio, refresh]);
+
+  // What this room sees, for the header's button and the switch's line while it runs (screenRunNow.ts): a phone taking
+  // a teammate's files here showed no green dot, the header reading the quiet room alone (2026-12-01). The start state as
+  // the screen closes, when the room's last report may never reach this run.
+  useEffect(() => { screenRunReported(run); }, [run]);
+  useEffect(() => () => { screenRunReported(NEARBY_RUN_START); }, []);
 
   // A lock clears the press, and a code typed afterwards does not set it again (Carl's answer 15).
   useEffect(() => { if (covered) dispatch({ t: 'covered', worn }); }, [covered, worn]);

@@ -86,13 +86,26 @@ export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot |
 
 // ---- the Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md) ----
 
-/** What the switch's line reads: the switch, the internet, the phone's permissions and radios read without a prompt (null: not read yet), and what the quiet room sees. */
+/**
+ * What the switch's line reads: the switch, the internet, the phone's permissions and radios read without a prompt
+ * (null: not read yet), and what the room that runs sees (`runShownOf`).
+ */
 export interface SwitchFacts {
   on: boolean;
   offline: boolean;
   permissions: PermissionsState | null;
   radiosOff: readonly RadioOff[] | null;
   run: Pick<NearbyRunState, 'running' | 'current' | 'level' | 'met' | 'teammates'>;
+}
+
+/**
+ * Which room the switch's line and the header's button say: Share nearby's own while it runs, else the quiet one. Only
+ * one holds the radios at a time (`nearbyOwner`), as the radios' state says (radiosNow.ts). Found 2026-12-01: a phone
+ * taking a teammate's files on Share nearby showed no green dot, since the button read the quiet room alone, while
+ * the teammate's phone, sharing quietly, showed one.
+ */
+export function runShownOf<R extends Pick<NearbyRunState, 'running'>>(quiet: R, screen: R): R {
+  return screen.running ? screen : quiet;
 }
 
 /** The switch's line, on Work and on Sync and offline. */
