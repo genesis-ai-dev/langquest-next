@@ -3,8 +3,8 @@
 -- last put on, so it lays the page out again only when those rows change (a
 -- new playlist, a new channel, new words), as `branded` does for the
 -- channel's look. Comparing with what YouTube answered, every run wrote all
--- of each channel's rows again, about 6,000 of YouTube's 10,000 units a day
--- (LAN-295).
+-- of each channel's rows again, and the runs after each night's found
+-- YouTube's 10,000 units of the day already spent (LAN-295).
 alter table ops.youtube_channels add column if not exists home text check (home is null or home ~ '^[0-9a-f]{64}$');
 
 -- The publish job's list of the connected channels, with the look, the trailer and the home page each has.

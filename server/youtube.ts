@@ -295,11 +295,11 @@ const homeRows = (language: ChannelLanguage, lists: Map<string, string>): Row[] 
  * keeps the last one put on the channel (`ops_youtube_home`), so the publish
  * job lays the page out again only when the rows it should have change (a
  * new playlist, a new channel, new words), as it does for the channel's look
- * (`brandOf`). It cannot go by what YouTube answers: in November 2026
- * `setHome` found YouTube's answer different from the rows it had sent on
- * every run, and wrote all of each channel's rows again (about 6,000 of the
- * day's 10,000 units for 16 channels). Each run after the night's then found
- * YouTube's day spent (LAN-295).
+ * (`brandOf`). It cannot go by what YouTube answers: from late November 2026
+ * the first run after each night's, with nothing due, no look to change and
+ * nothing to tidy, spent the rest of the day's 10,000 units in under a
+ * minute, and `setHome` is the only writer on that path; each later run that
+ * day found the day spent (LAN-295).
  */
 export async function homeOf(language: ChannelLanguage, lists: Map<string, string>): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', text.encode(JSON.stringify(homeRows(language, lists)))));
@@ -310,10 +310,10 @@ export async function homeOf(language: ChannelLanguage, lists: Map<string, strin
  * channels lay out theirs: under the trailer, the other LangQuest channels in
  * the fewest even rows of at most CHANNEL_ROW, then a row for each of the channel's playlists in HOME_ORDER,
  * everyone's first. Only the rows that differ from YouTube's answer are put
- * or taken away, 50 units of the day's 10,000 each; the publish job calls it
- * only when `homeOf` changed. A playlist with no video yet has no row until
- * it has one. Rows people added by hand in Studio give way to these.
- * `lists`: the channel's playlists by title, when the caller read them.
+ * or taken away; each costs 50 units of the day's 10,000. A playlist with no
+ * video yet has no row until it has one. Rows people added by hand in Studio
+ * give way to these. `lists` are the channel's playlists when the caller read
+ * them already (the publish job, for `homeOf`); else they are read here.
  */
 export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, lists?: Map<string, string>): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(

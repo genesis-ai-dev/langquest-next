@@ -232,14 +232,14 @@ comparing them with what YouTube answers. It keeps a hash of the rows it last
 put on each channel (`server/youtube.ts` `homeOf`, column
 `ops.youtube_channels.home`), as it keeps the channel's look (decision 184),
 and lays the page out again only when the rows it should have change (a new
-playlist, a channel, the words). Reason: the comparison never found
-YouTube's answer the same as what was sent, so every run wrote all 8 rows
-on all 16 channels again, about 6,000 of the day's 10,000 units. From late
-November to 2026-12-01 the run after each night's ran out of units partway
-through the home pages, and every run after it that day failed at once; on
-2026-12-01 the night's run itself ran out at its last video. What changes: a
-row someone adds or moves by hand in Studio stays until the rows change.
-Rejected: matching YouTube's answer more loosely (which part of it differs
-is not known, so a guess could keep writing every row).
+playlist, a channel, the words). Reason: from 2026-11-27 to 2026-12-01 the
+first run after each night's had nothing due, changed no channel's look and
+tidied nothing, yet spent the rest of YouTube's 10,000 units of the day in
+20 to 40 seconds; the home page's rows are the only thing that run writes.
+Every later run that day failed at once, and on 2026-12-01 the night's run
+itself ran out at its last video. What changes: a row someone adds or moves
+by hand in Studio stays until the rows change. Rejected: matching YouTube's
+answer more loosely (which part of it differs is not known, so a guess could
+keep writing every row).
 Reverse if: a person must keep the home pages exactly as laid out, against
 changes made in Studio.

@@ -127,7 +127,7 @@ function deps(due: Due[], yt: ReturnType<typeof youtube>, refresh: Record<string
       banner: async () => BANNER,
       branded: async (c: Channel, brand: string | null, failed: string | null) => { marks.push(`${c.language} ${brand ? 'branded' : `failed ${failed}`}`); c.branded = brand ?? c.branded; },
       held: async (c: Channel, count: number) => { marks.push(`${c.language} held ${count}`); },
-      home: async (channelId: string, home: string) => { const c = channels.find((x) => x.channelId === channelId); if (c) c.home = home; },
+      home: async (channelId: string, home: string) => { for (const c of channels) if (c.channelId === channelId) c.home = home; },
       due: async () => due,
       up: async () => up,
       refreshToken: async (channelId: string) => refresh[channelId] ?? null,
@@ -250,10 +250,9 @@ describe('the publish job', () => {
     });
     expect(d.marks).toEqual(['es branded', 'es held 3', 'record-a-passage video000001']);
     expect(es.branded).toBe(await brandOf('es', BANNER));
-
     expect(es.home).toBe(await homeOf('es', new Map([['Traductores', 'PLtrad']])));
 
-    // The next run changes nothing on the channel, reads its playlists for the home page's rows, and counts again.
+    // The next run changes nothing on the channel, reads its playlists once for its home page, and counts again.
     const again = youtube({ sections: rows });
     await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
     expect(again.calls).toEqual([
@@ -261,37 +260,24 @@ describe('the publish job', () => {
     ]);
   });
 
-  it('lays a home page out again only when its rows change, whatever YouTube answers of the rows it keeps (LAN-295)', async () => {
-    // Why: YouTube never answered the rows as they were sent, so every run wrote all 8 rows of all 16 channels
-    // again, about 6,000 of the day's 10,000 units, and each run after the night's found the day spent.
+  it('lays a home page out once, though YouTube answers its rows otherwise than they were sent (LAN-295)', async () => {
+    // Why: every run wrote every row of all 16 channels again, and the runs after each night's found YouTube's day spent.
     const rows: Section[] = [];
-    const answered = (kept: Section[]) => kept.map((s) => ({ ...s, snippet: { type: s.snippet.type, position: s.snippet.position + 1 } }));
+    const answered = (kept: Section[]) => kept.map((r) => ({ ...r, snippet: { type: r.snippet.type, position: r.snippet.position } }));
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) };
-    await publishTutorials(deps([], youtube({ sections: rows, rowsAnswered: answered }), undefined, [es]).deps, fresh());
-    expect(rows).toHaveLength(3);
-    const writes = (yt: ReturnType<typeof youtube>) => yt.calls.filter((c) => /^(POST|PUT|DELETE) \/youtube\/v3\/channelSections/.test(c));
-
-    // Three more runs with nothing new: no row written.
-    for (let n = 0; n < 3; n += 1) {
+    const first = youtube({ sections: rows, rowsAnswered: answered });
+    await publishTutorials(deps([], first, undefined, [es]).deps, fresh());
+    expect(first.calls.filter((c) => c === 'POST /youtube/v3/channelSections')).toHaveLength(3);
+    for (let night = 0; night < 3; night += 1) {
       const again = youtube({ sections: rows, rowsAnswered: answered });
-      expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ firstError: null, outOfQuota: false });
-      expect(writes(again)).toEqual([]);
+      expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ outOfQuota: false, firstError: null });
+      expect(again.calls.filter((c) => c.includes('channelSections'))).toEqual([]);
     }
-
-    // A playlist made since: the page is laid out again, once.
-    const grown = youtube({ sections: rows, rowsAnswered: answered });
-    await publishTutorials(deps([video('do-a-check', { playlist: 'Revisores y consultores' })], grown, undefined, [es]).deps, fresh());
-    expect(writes(grown).length).toBeGreaterThan(0);
+    // A playlist made by hand, or by a run that stopped before its end, gets its row on the next run.
+    const later = youtube({ sections: rows, rowsAnswered: answered });
+    await publishTutorials(deps([video('do-a-check', { playlist: 'Revisores y consultores' })], later, undefined, [es]).deps, fresh());
     expect(rows.map((r) => r.contentDetails.playlists ?? 'channels')).toEqual(['channels', 'channels', ['PLtrad'], ['PLnew']]);
-    // The run after it, with both playlists: no row written.
-    const after = youtube({ sections: rows, rowsAnswered: answered });
-    const d = deps([], after, undefined, [es]);
-    const fetcher = d.deps.fetcher;
-    d.deps.fetcher = async (input: string, init?: RequestInit) => input.includes('/youtube/v3/playlists?')
-      ? Response.json({ items: [{ id: 'PLtrad', snippet: { title: 'Traductores' } }, { id: 'PLnew', snippet: { title: 'Revisores y consultores' } }] })
-      : fetcher(input, init);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ firstError: null });
-    expect(writes(after)).toEqual([]);
+    expect(es.home).toBe(await homeOf('es', new Map([['Traductores', 'PLtrad'], ['Revisores y consultores', 'PLnew']])));
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

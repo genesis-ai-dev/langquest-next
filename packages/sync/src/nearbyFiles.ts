@@ -61,6 +61,10 @@ export interface NearbyStudyLinks {
   neededLacking?(urls: readonly string[]): boolean;
   /** The addresses kept passages need whose file is not here (2026-12-01): a teammate that said it holds one is worth a session. */
   neededMissing?(): readonly string[];
+  /** Of these addresses, those not here whose source refused them (403 or 404), and when by this phone's clock (2026-12-01). */
+  refused?(urls: readonly string[]): readonly { url: string; at: number }[];
+  /** A teammate's phone said these addresses' source refused them: no teammate will bring them, so they stop counting as to come (2026-12-01). */
+  noteRefused?(refused: readonly { url: string; at: number }[]): void;
 }
 
 /** What the phone gives once per person and organization. */
@@ -573,7 +577,9 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     return {
       held: async (urls) => links.held(urls),
       lacking: async (urls) => links.lacking(urls),
-      serve: async (url) => links.serve(url)
+      serve: async (url) => links.serve(url),
+      ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
+      ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
     };
   }
 
