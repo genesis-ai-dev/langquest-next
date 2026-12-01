@@ -1069,7 +1069,10 @@
         "question": "Qu’est-ce qui aidera l’équipe de {{language}} ?",
         "onHelp": "L’équipe de {{language}} l’aura. Touchez pour le laisser de côté.",
         "offHelp": "Laissé de côté. Touchez pour que l’équipe de {{language}} l’ait.",
-        "nothing": "Pas encore de Bibles ni de guides d’étude en {{languages}}"
+        "nothing": "Pas encore de Bibles ni de guides d’étude en {{languages}}",
+        "count": "{{on, number}} sur {{total, number}}",
+        "named": "{{names}} · {{on, number}} sur {{total, number}}",
+        "find": "Chercher par nom"
       },
       "teamLanguages": "Quelles langues les traducteurs de {{language}} utilisent-ils ?",
       "doneHelp": "Termine la configuration de {{language}}. Vous pourrez inviter ses traducteurs depuis sa page plus tard."

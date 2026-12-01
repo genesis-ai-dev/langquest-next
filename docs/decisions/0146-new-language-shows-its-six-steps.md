@@ -95,3 +95,16 @@ once. Because the code is made as the page opens, New language counts
 `admin/ready.tsx`), as Get ready's invite question already did; counting
 only invites someone used is a later change if admins find that wrong. No
 new event or migration.
+
+Amended (2026-11-30, Caleb Koster): Reference material shows each kind
+(Bibles, Study guides, Key words, Notes for translators) as one row that
+starts closed and says what is ticked ("FIA's study guides in English · 1 of
+2", "0 of 19"); Show opens its list, and a list of 8 or more has a search
+(`org/MaterialPicker.tsx`, `org/materialPickerModel.ts`). Caleb found that
+the expanded list of Bibles (19 in English from Bible Brain, amended above)
+hid the study guides and key words under it, so an admin had to scroll to
+learn they were there. He chose this from three drawings: short lists first
+with the Bibles last, one kind at a time behind chips, and one row per kind.
+The ticks, the suggestion and what is added are unchanged. Reverse if admins
+leave material unticked that they would have wanted because it is out of
+sight; then open the row of a kind whose suggestion is ticked.

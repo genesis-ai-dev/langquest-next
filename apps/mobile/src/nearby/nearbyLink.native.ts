@@ -96,6 +96,7 @@ function received(value: unknown): Uint8Array | null {
 function seenOf(e: NativeSeenPhone): SeenPhone {
   const seen: SeenPhone = { peer: e.peer, salt: e.salt, r: e.r, tag: e.tag, summary: e.summary, echo: e.echo, connectable: e.connectable, scan: e.scan };
   if (typeof e.rssi === 'number') seen.rssi = e.rssi;
+  if (e.viaName === true) seen.viaName = true;
   return seen;
 }
 

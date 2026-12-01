@@ -4,7 +4,7 @@ import { channelKeysOf } from '../src/nearbyOpening';
 import type { NearbyCapabilities, SeenPhone } from '../src/nearbyLink';
 import { ALONE_TAG, NEARBY_ROOM_DEFAULTS, type NearbyCadence, type NearbyRoomFacts } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
-import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
+import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir, type MemoryRadioKnobs } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
 import { DISCOVERY, FIND, newTime, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
@@ -405,13 +405,58 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(air.pipes[0]?.from).toBe(a!.radio.name);
   });
 
-  // An iPhone's advert goes out with no scan response, so others know it by its salt alone until Hello (docs/nearby-sync-plan.md section 7, phase 5).
+  // An iPhone sends no scan response: its name carries it (docs/decisions/2026-11-30-iphones-send-their-scan-response-as-their-name.md),
+  // so others know it by tag, summary and echo. One whose name does not come whole is known by its salt alone until Hello,
+  // as before (docs/nearby-sync-plan.md section 7, phase 5): the tests that use `IPHONE` hold that fallback.
   describe('iPhones', () => {
-    const IPHONE = { caps: { scanResponse: false } };
+    /** An iPhone whose name does not come whole: heard by its advert alone. */
+    const IPHONE = { caps: { scanResponse: false }, knobs: { noName: true } };
+    /** An iPhone heard by its name, as one is today. */
+    const NAMED = { caps: { scanResponse: false } };
     const maybeOf = (r: TestRoom) => r.events.find((e) => e.t === 'maybe') as { tag: string } | undefined;
     const until = async (all: TestRoom[], done: () => boolean, most = 60) => {
       for (let i = 0; i < most && !done(); i++) await turn(air, time, all);
     };
+
+    // 2026-11-30: an iPhone connecting to an Android 16 KB1004S was made to pair, and the link died; the other way round worked.
+    it('an Android hears an iPhone by its name and connects to it, with no tap, and both end with everything', async () => {
+      const [android, iphone] = await rooms(2, [{}, NAMED]);
+      await unit(android!.phone, 'a1');
+      await unit(iphone!.phone, 'i1');
+      await until([android!, iphone!], () => air.pipes.length > 0, 20);
+      expect(air.pipes[0]?.from).toBe(android!.radio.name);
+      for (let i = 0; i < 6; i++) await turn(air, time, [android!, iphone!]);
+      expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
+      expect((await idsOf(android!.phone.store)).length).toBe(2);
+      expect([...android!.events, ...iphone!.events].some((e) => e.t === 'maybe')).toBe(false);
+      expect(air.pipes.length).toBe(1);
+      expect(air.maskRepeats).toEqual([]);
+    });
+
+    it('two iPhones hear each other by name and meet with no tap, one connecting once', async () => {
+      const [x, y] = await rooms(2, [NAMED, NAMED]);
+      await unit(x!.phone, 'x1');
+      await unit(y!.phone, 'y1');
+      await until([x!, y!], () => air.pipes.length > 0, 20);
+      for (let i = 0; i < 6; i++) await turn(air, time, [x!, y!]);
+      expect(air.pipes.length).toBe(1);
+      expect(await idsOf(x!.phone.store)).toEqual(await idsOf(y!.phone.store));
+      expect((await idsOf(x!.phone.store)).length).toBe(2);
+      expect([...x!.events, ...y!.events].some((e) => e.t === 'maybe')).toBe(false);
+    });
+
+    it('an iPhone leaves an Android to connect, and connects itself after the wait when the Android cannot read its name', async () => {
+      const [android, iphone] = await rooms(2, [{ knobs: { noNameRead: true } }, NAMED]);
+      await unit(android!.phone, 'a1');
+      await unit(iphone!.phone, 'i1');
+      // The Android, hearing it alone, leaves it to connect; the iPhone, echoed, waits first for the Android.
+      for (let i = 0; i < 4; i++) await turn(air, time, [android!, iphone!]);
+      expect(air.pipes).toEqual([]);
+      await until([android!, iphone!], () => air.pipes.length > 0, 40);
+      expect(air.pipes[0]?.from).toBe(iphone!.radio.name);
+      for (let i = 0; i < 6; i++) await turn(air, time, [android!, iphone!]);
+      expect(await idsOf(android!.phone.store)).toEqual(await idsOf(iphone!.phone.store));
+    });
 
     it('an Android echoes an iPhone heard by its advert alone, and the iPhone connects once echoed, with no tap', async () => {
       const [android, iphone] = await rooms(2, [{}, IPHONE]);
@@ -519,7 +564,21 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
   // offered, "Up to date" never stops it (the screen going off does), and level it scans in bursts.
   describe('while LangQuest is open', () => {
     const OPEN = { taps: false, idleLimitMs: Number.POSITIVE_INFINITY, levelScan: { onMs: 6_000, everyMs: 60_000 }, mode: 'open' as const };
-    const IPHONE = { caps: { scanResponse: false } };
+    /** An iPhone whose name does not come whole: heard by its advert alone. */
+    const IPHONE = { caps: { scanResponse: false }, knobs: { noName: true } };
+    /** An iPhone heard by its name, as one is today. */
+    const NAMED = { caps: { scanResponse: false } };
+
+    // 2026-11-30: an iPhone's name carries its scan response, so two iPhones no longer need a tap nobody is there to give.
+    it('two iPhones heard by name meet while LangQuest is open, with nobody to tap', async () => {
+      const [x, y] = await rooms(2, [{ ...NAMED, room: OPEN }, { ...NAMED, room: OPEN }]);
+      await unit(x!.phone, 'x1');
+      for (let i = 0; i < 40 && air.pipes.length === 0; i++) await turn(air, time, [x!, y!]);
+      for (let i = 0; i < 6; i++) await turn(air, time, [x!, y!]);
+      expect(air.pipes.length).toBe(1);
+      expect(await idsOf(x!.phone.store)).toEqual(await idsOf(y!.phone.store));
+      expect([...x!.events, ...y!.events].some((e) => e.t === 'maybe')).toBe(false);
+    });
 
     it('never offers a tap, and a played-back advert neither draws a connection nor keeps it from "Up to date"', async () => {
       const [a, b] = await rooms(2, [{ room: OPEN }, {}]);
@@ -691,8 +750,8 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       for (let i = 0; i < most && going(); i++) await turn(air, time, all);
     };
     /** A phone that only advertises, under a tag of its own and never echoing: a teammate as a room hears it. An iPhone's goes alone. */
-    const beacon = async (name: string, kFind: Uint8Array, tag: number, caps: Partial<NearbyCapabilities> = {}) => {
-      const radio = air.radio(name, caps);
+    const beacon = async (name: string, kFind: Uint8Array, tag: number, caps: Partial<NearbyCapabilities> = {}, knobs: MemoryRadioKnobs = {}) => {
+      const radio = air.radio(name, caps, knobs);
       await radio.startFind({ kFind, scanKeys: [], payload: new Uint8Array(14).fill(tag, 0, 6), r: new Uint8Array(2), tunables: FIND });
       return radio;
     };
@@ -796,12 +855,23 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(a!.room.cadenceStep).toBe('meetup');
     });
 
+    // 2026-11-30: one heard by its name has a tag that stays, and is a teammate like any other: it begins a meetup.
+    it('an iPhone heard by its name ends sleep and begins a meetup, as an Android does', async () => {
+      const [a] = await rooms(1, [{ room: SWITCH }]);
+      const kFind = a!.radio.find!.kFind;
+      await watch([a!], a!, 31 * MIN);
+      expect(a!.room.cadenceStep).toBe('sleep');
+      await beacon('iphone', kFind, 0x1f, { scanResponse: false });
+      await turnsWhile([a!], () => a!.room.cadenceStep === 'sleep');
+      expect(a!.room.cadenceStep).toBe('meetup');
+    });
+
     it('an iPhone heard by its advert alone ends sleep and keeps it from sleep, and begins no meetup', async () => {
       const [a] = await rooms(1, [{ room: SWITCH }]);
       const kFind = a!.radio.find!.kFind;
       await watch([a!], a!, 31 * MIN);
       expect(a!.room.cadenceStep).toBe('sleep');
-      const iphone = await beacon('iphone', kFind, 0x1f, { scanResponse: false });
+      const iphone = await beacon('iphone', kFind, 0x1f, { scanResponse: false }, { noName: true });
       await turnsWhile([a!], () => a!.room.cadenceStep === 'sleep');
       expect(a!.room.cadenceStep).toBe('steady');
       const along = await watch([a!], a!, 40 * MIN);
