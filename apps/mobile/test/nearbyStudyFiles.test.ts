@@ -136,6 +136,17 @@ describe('study files from a teammate\'s phone', () => {
     expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual(['https://fia.bible/a.mp3']);
   });
 
+  // 2026-12-01: a teammate that said it holds one of these is worth a session.
+  it('says the addresses kept passages need whose file is not here', async () => {
+    const { folder, links } = await load();
+    folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']], ['luke2', ['https://fia.bible/a.mp3']]]), false, null, ['luke1', 'luke2']);
+    expect([...links.neededMissing!()].sort()).toEqual(['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']);
+    // A session lists what it lacks before it takes anything.
+    links.lacking(['https://fia.bible/a.mp3']);
+    expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
+    expect(links.neededMissing!()).toEqual(['https://fia.bible/b.jpg']);
+  });
+
   it('takes files no kept passage needs only while the spare room lasts, and none when the phone is short of room', async () => {
     const { folder, links } = await load();
     folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3']]]), false, null, ['luke1']);
