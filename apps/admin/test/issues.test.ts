@@ -40,8 +40,8 @@ const draw = new Function(`
   let fixData = null;
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
-  return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, markStart, issueWaits, data: (d) => { udata = d; } };
-`)() as { adminCard: (a: Row) => string; userIssuesHtml: (d: Row) => string; fixes: (f: unknown) => void; markStart: (key: string, run: string) => void; issueWaits: () => boolean; data: (d: Row | null) => void };
+  return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, markStart, issueWaits, data: (d) => { udata = d; }, issueOpen };
+`)() as { adminCard: (a: Row) => string; userIssuesHtml: (d: Row) => string; fixes: (f: unknown) => void; markStart: (key: string, run: string) => void; issueWaits: () => boolean; data: (d: Row | null) => void; issueOpen: Set<string> };
 
 const issue = (over: Row = {}): Row => ({
   issue: 'LAN-9', issueUrl: 'https://linear.app/t/issue/LAN-9', title: 'A thing fails', verdict: 'filed', state: 'Todo', closedAt: null,
@@ -144,15 +144,42 @@ describe('the cards', () => {
     // Short: Wrong and Next lead; Known only when the watch wrote it.
     for (const label of ['Wrong', 'Next']) expect(html).toContain('<dt>' + label + '</dt>');
     expect(html).not.toContain('<dt>Known</dt>');
-    expect(html).toContain('<p class="imeta">2 people · First seen then · The fix waits on its merge</p>');
+    expect(html).toContain('<span class="imeta">2 people · First seen then · The fix waits on its merge</span>');
     // The steps are behind Details.
     expect(html).toContain('<details class="imore"><summary>Details</summary><div>');
     expect(html).toContain('Step 4 of 5: the fix waits on its merge');
     expect(html).toContain('>Review pull request 7</a>');
     expect(html).toContain('>Open LAN-9 in Linear</a>');
     // The issue on another tab is drawn, hidden.
-    expect(html).toContain('<article class="icard short" data-card="LAN-10" data-tab="nofix" hidden>');
+    expect(html).toContain('<article class="icard short fold" data-card="LAN-10" data-tab="nofix" hidden>');
     expect(html).toContain('Step 3 of 5: no fix yet');
+  });
+
+  it('starts each issue folded to its line: its number, title, the line under the title, its product area and who acts next', () => {
+    draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
+    const fixedBefore = issue({ issue: null, issueUrl: null, title: null, verdict: 'fixed', fixedBy: 3, keys: ['sync:push:http_500'] });
+    const html = draw.userIssuesHtml({ issues: [issue(), fixedBefore], open: 1, closed: 0, fixed: 1, noiseWeek: 0, last: null });
+    // The line is one button that names the card's body; the body is hidden until the admin opens it.
+    expect(html).toContain('<h4 class="ifoldh"><button type="button" class="ifold" data-fold="LAN-9" aria-expanded="false" aria-controls="ifold-LAN-9">' +
+      '<span class="ichev" aria-hidden="true"></span><span class="inum">LAN-9</span><span class="ititle">A thing fails</span>' +
+      '<span class="imeta">2 people · First seen then · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
+      '<div class="ifoldbody" id="ifold-LAN-9" hidden><dl class="three">');
+    // The number, the line under the title and the product area are on the folded line, so the card does not repeat them; Open in Linear is a button in the card.
+    expect(html.split('<article')[1]!.match(/Phones and browsers/g)).toHaveLength(1);
+    expect(html.match(/First seen then/g)).toHaveLength(2);
+    expect(html).not.toContain('class="lin"');
+    // A kind fixed before the watch saw it has no Linear number; its id keeps only safe characters.
+    expect(html).toContain('data-fold="keys:sync:push:http_500" aria-expanded="false" aria-controls="ifold-keys_sync_push_http_500"><span class="ichev" aria-hidden="true"></span><span class="inum">–</span><span class="ititle">sync:push:http_500</span>');
+    expect(html).toContain('<span class="tag iarea">Phones and browsers</span><span class="ipill done">Already fixed</span>');
+
+    // A card the admin opened stays open through the next drawing.
+    draw.issueOpen.add('LAN-9');
+    const opened = draw.userIssuesHtml({ issues: [issue(), fixedBefore], open: 1, closed: 0, fixed: 1, noiseWeek: 0, last: null });
+    draw.issueOpen.clear();
+    expect(opened).toContain('<article class="icard short fold open" data-card="LAN-9" data-tab="you">');
+    expect(opened).toContain('aria-expanded="true" aria-controls="ifold-LAN-9">');
+    expect(opened).toContain('<div class="ifoldbody" id="ifold-LAN-9">');
+    expect(opened).toContain('<div class="ifoldbody" id="ifold-keys_sync_push_http_500" hidden>');
   });
 
   it('leads with Wrong, Known and Next in the words the watch kept, and keeps the rest behind Details', () => {
@@ -373,7 +400,7 @@ describe('the cards', () => {
     draw.fixes({ state: 'ok', data: { prs: open } });
     const html = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record() }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(html).toContain('data-itab="claude" aria-pressed="true">Fixed by Claude<span class="count">1</span>');
-    expect(html).toContain('<article class="icard short" data-card="LAN-9" data-tab="claude" data-claude="1">');
+    expect(html).toContain('<article class="icard short fold" data-card="LAN-9" data-tab="claude" data-claude="1">');
     expect(html).toContain('<h5 class="imh">What Claude did</h5>');
     expect(html).toContain('PR 7 merges without a person when its checks pass.');
     expect(html).toContain('>Open pull request 7</a>');
