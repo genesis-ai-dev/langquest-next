@@ -1,5 +1,6 @@
 import type { FindKey } from './nearbyModel';
 import type { NearbyUnavailable, PermissionsState, PermissionStep, RadioOff } from './nearbyPermissionsModel';
+import type { LastSession } from './lastSessionModel';
 import type { ReadyToCarry } from './readyToCarryModel';
 
 /**
@@ -594,6 +595,11 @@ export interface NearbyView {
    * version of the app could not read it, so Share nearby warns before suggesting a newer one.
    */
   copyHeld: boolean;
+  /**
+   * When this phone last finished a session with each teammate, and a try after that which did not
+   * finish, by person (`nearbyLast`, 2026-11-30): empty on a phone with a cover, which keeps none.
+   */
+  last: ReadonlyMap<string, LastSession>;
 }
 
 export interface NearbyActions {
@@ -635,7 +641,10 @@ export interface NearbyViewFacts {
   carry: ReadyToCarry;
   copyNeed?: 'filling' | 'lost' | 'missing' | null;
   copyHeld?: boolean;
+  last?: ReadonlyMap<string, LastSession>;
 }
+
+const NO_LAST: ReadonlyMap<string, LastSession> = new Map();
 
 export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
   const { run } = f;
@@ -644,6 +653,6 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
     newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null, offline: f.offline === true, carry: f.carry,
-    copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true
+    copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }
