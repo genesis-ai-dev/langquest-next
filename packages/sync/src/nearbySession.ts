@@ -76,6 +76,11 @@ export interface NearbyFileMoves {
    */
   unitsHeld?(): Promise<readonly string[]>;
   /**
+   * The passages kept offline here whose own recordings are not all here, at least one recorded (2026-11-30): with a
+   * teammate's `units-held` list, the room's `unitsWanted`, so a teammate holding them is worth a session.
+   */
+  keptLacking?(): Promise<readonly string[]>;
+  /**
    * The files of the passages the person asked to save from a teammate's phone now, on the Map (2026-11-30): this phone
    * asks for them before any other, and outside the session's limit of file bytes (`fileBytes`). Absent or empty, none.
    */
