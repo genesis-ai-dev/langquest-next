@@ -120,7 +120,11 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
                   <WordPill word={row.left} on={current(row.left)} status={showStatus} onPress={() => open(row.left)} />
                 </View>
                 <View style={[styles.cell, styles.rightCell]}>
-                  {row.right.map((w) => <WordPill key={w.termId} word={w} on={current(w)} status={showStatus} onPress={() => open(w)} />)}
+                  {row.right.map((w) => (
+                    <HelpRow key={w.termId} of="wordColumns.linked">
+                      <WordPill word={w} on={current(w)} status={showStatus} onPress={() => open(w)} />
+                    </HelpRow>
+                  ))}
                   {canLink ? <PlusPill word={row.left.label} language={name(columns[1])} testID={`kw-plus-${row.left.termId}`} onPress={() => setPickFor(row.left.termId)} /> : null}
                 </View>
               </View>

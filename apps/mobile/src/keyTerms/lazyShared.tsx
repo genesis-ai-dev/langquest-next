@@ -7,6 +7,7 @@
 import { Suspense, type ComponentProps } from 'react';
 import { readModule, registerLoader } from '../shell/lazyModules';
 import type * as Parts from './SharedParts';
+import type * as Columns from './WordColumns';
 
 // One chunk for all of them: modules two chunks share would move into the first visit.
 const loadParts = () => import('./SharedParts');
@@ -17,7 +18,7 @@ function LoadedLinks(props: ComponentProps<typeof Parts.WordLinks>) {
   return <Part {...props} />;
 }
 
-function LoadedList(props: ComponentProps<typeof Parts.WordColumnsPage>) {
+function LoadedList(props: ComponentProps<typeof Columns.WordColumnsPage>) {
   const Part = readModule(loadParts).WordColumnsPage;
   return <Part {...props} />;
 }
@@ -31,7 +32,7 @@ export function WordLinks(props: ComponentProps<typeof Parts.WordLinks>) {
   return <Suspense fallback={null}><LoadedLinks {...props} /></Suspense>;
 }
 
-export function SharedWordsPage(props: ComponentProps<typeof Parts.WordColumnsPage>) {
+export function SharedWordsPage(props: ComponentProps<typeof Columns.WordColumnsPage>) {
   return <Suspense fallback={null}><LoadedList {...props} /></Suspense>;
 }
 

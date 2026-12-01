@@ -106,7 +106,12 @@ export function SharedWordPage(props: { ctx: Ctx }) {
         </>
       ) : null}
 
-      {editing ? <SharedWordSheet ctx={ctx} word={word} words={words} onClose={() => setEditing(false)} /> : null}
+      {editing ? <SharedWordSheet ctx={ctx} word={word} words={words} onClose={() => setEditing(false)} putAway={async () => {
+        const done = await inOrg(ctx, 'put away shared key word', () => ctx.org.append('v1.OrgKeyTermArchived', { termId: word.termId, archived: true }), // i18n-ignore: log label
+          t('sharedWords.toast.putAway', { word: word.term }));
+        if (done) ctx.back();
+        return done;
+      }} /> : null}
       {picking === 'shared' ? (
         <PickShared words={linkChoices(words, { except: [termId, ...links.map((l) => l.termId)], notLanguage: word.language, query: '' })}
           title={t('sharedWords.pick.title', { word: word.term })} onClose={() => setPicking(null)}

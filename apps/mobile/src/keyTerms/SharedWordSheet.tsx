@@ -15,7 +15,8 @@ import { inOrg } from './sharedWrites';
 
 /** A new shared word (its language, the word, what it means), or a change to one: the word and what it means, or put it away. */
 export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; words: readonly SharedKeyTerm[]; onClose: () => void;
-  /** A new word's language, chosen first (the list's column). */ language?: string }) {
+  /** A new word's language, chosen first (the list's column). */ language?: string;
+  /** Remove from the list, on a word's own page: it writes and says so, true when it did. */ putAway?: () => Promise<boolean> }) {
   const { ctx, word } = props;
   const org = ctx.org.state;
   // The languages in use, the teams' and the reader's first; More languages shows the app's own languages too.
@@ -38,12 +39,11 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
     if (done) props.onClose();
   }
   async function putAway() {
-    if (!word || busy) return;
+    if (!props.putAway || busy) return;
     setBusy(true);
-    const done = await inOrg(ctx, 'put away shared key word', () => ctx.org.append('v1.OrgKeyTermArchived', { termId: word.termId, archived: true }), // i18n-ignore: log label
-      t('sharedWords.toast.putAway', { word: word.term }));
+    const done = await props.putAway();
     setBusy(false);
-    if (done) { props.onClose(); ctx.back(); }
+    if (done) props.onClose();
   }
   return (
     <Sheet visible title={word ? t('sharedWords.edit.title', { word: word.term }) : t('sharedWords.list.new')} sub={word ? languageLabel(word.language) : t('sharedWords.edit.newSub')}
@@ -60,7 +60,7 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
       )}
       <Field testID="shared-term" value={term} onChangeText={setTerm} placeholder={t('sharedWords.edit.word')} help={t('sharedWords.edit.wordHelp')} />
       <Field testID="shared-gloss" value={gloss} onChangeText={setGloss} placeholder={t('sharedWords.edit.meaning')} help={t('sharedWords.edit.meaningHelp')} multiline autoCapitalize="sentences" />
-      {word ? <GhostBtn label={t('sharedWords.edit.putAway')} icon="trash" tone="red" help={t('sharedWords.edit.putAwayHelp')} onPress={() => void putAway()} /> : null}
+      {word && props.putAway ? <GhostBtn label={t('sharedWords.edit.putAway')} icon="trash" tone="red" help={t('sharedWords.edit.putAwayHelp')} onPress={() => void putAway()} /> : null}
     </Sheet>
   );
 }
