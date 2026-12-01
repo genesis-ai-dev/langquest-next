@@ -1,7 +1,9 @@
-import { cutPartway, nearbyKeepOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
+import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
+import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
 import {
-  askedUnitsOf, holdersOf, inRangeNow, saveAfter, saveAsks, saveNow, transferAfter, transferNow, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
+  askedLibraryOf, askedUnitsOf, holdersOf, inRangeNow, saveAfter, saveAsks, saveNow, transferAfter, transferNow, type NearbyHolder, type NearbyInRange, type NearbySave,
+  type TeammateTransfer
 } from './nearbySaveModel';
 
 /**
@@ -31,6 +33,10 @@ export interface NearbySaveState {
   heard: ReadonlyMap<string, NearbyInRange>;
   /** Each teammate's passages held whole, as it last said them. */
   lists: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Each teammate's library files, by the start of each key, as it last said them (`nearbyLibHeld`, 2026-12-01). */
+  libLists: ReadonlyMap<string, ReadonlySet<string>>;
+  /** What each kept passage lacks of the library, by key (`nearbyLibraryNeeds.native.ts`), as last worked out. */
+  libLacking: ReadonlyMap<string, readonly string[]>;
   /** The passages this phone holds whole; null until known. */
   heldHere: ReadonlySet<string> | null;
   save: NearbySave | null;
@@ -40,7 +46,7 @@ export interface NearbySaveState {
   transferWhere: string | null;
 }
 
-const START: NearbySaveState = { where: null, heard: new Map(), lists: new Map(), heldHere: null, save: null, transfer: null, transferWhere: null };
+const START: NearbySaveState = { where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libLacking: new Map(), heldHere: null, save: null, transfer: null, transferWhere: null };
 let state: NearbySaveState = START;
 let room: NearbySaveRoom | null = null;
 const listeners = new Set<() => void>();
@@ -53,6 +59,9 @@ function set(next: NearbySaveState): void {
   state = next;
   // The room's ask follows the save: held while it waits or moves, withdrawn once it ends.
   if (before && saveAsks(before) && !(next.save && saveAsks(next.save) && next.save.key === before.key)) room?.ask(null);
+  // One download at a time, whether from the server or a teammate's phone (docs/book-download-plan.md).
+  const s = next.save;
+  teammateDownloadIs(s && saveAsks(s) ? { orgId: s.orgId, languageId: s.languageId, what: s.what } : null);
   watch();
   for (const hear of listeners) hear();
 }
@@ -84,7 +93,7 @@ export function nearbyHolders(now: number): ReadonlyMap<string, NearbyHolder> {
   const c = holdersCache;
   if (c && c.from === state && now - c.at < 15_000) return c.holders;
   const saving = state.save && saveAsks(state.save) ? new Set(state.save.unitIds) : new Set<string>();
-  const holders = holdersOf(state.lists, inRangeNow(state.heard, now), state.heldHere, saving);
+  const holders = holdersOf(state.lists, inRangeNow(state.heard, now), state.heldHere, saving, { lists: state.libLists, lacking: state.libLacking, prefix: nearbyLibraryKeyOf });
   holdersCache = { from: state, at: now, holders };
   return holders;
 }
@@ -94,12 +103,39 @@ export function askedUnitsFor(orgId: string, languageId: string): ReadonlySet<st
   return askedUnitsOf(state.save, orgId, languageId);
 }
 
+/** The library files the save under way asks for, by key (`NearbyFilesPlatform.askedLibrary`, 2026-12-01). */
+export function askedLibraryFor(orgId: string, languageId: string): ReadonlySet<string> {
+  const units = askedUnitsOf(state.save, orgId, languageId);
+  return units.size === 0 ? NO_KEYS : askedLibraryOf([...units], state.libLacking);
+}
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** What each kept passage lacks of the library, worked out again (`useLibraryNeedsWatch`): the offers follow it. */
+export function nearbyLibraryNeedsAre(next: ReadonlyMap<string, readonly string[]>): void {
+  if (sameNeeds(state.libLacking, next)) return;
+  set({ ...state, libLacking: next });
+}
+
+function sameNeeds(a: ReadonlyMap<string, readonly string[]>, b: ReadonlyMap<string, readonly string[]>): boolean {
+  if (a.size !== b.size) return false;
+  for (const [unitId, keys] of a) {
+    const other = b.get(unitId);
+    if (!other || other.length !== keys.length || keys.some((k, i) => k !== other[i])) return false;
+  }
+  return true;
+}
+
 async function readFacts(open: NearbyLanguage, orgId: string, languageId: string): Promise<void> {
   const where = `${orgId}/${languageId}`;
   const keep = nearbyKeepOf(open.client, { orgId, streamId: languageId });
-  const [kept, held] = await Promise.all([keep.unitsHeld?.() ?? Promise.resolve([]), open.moves?.unitsHeld?.() ?? Promise.resolve(null)]);
+  const [kept, held, library] = await Promise.all([
+    keep.unitsHeld?.() ?? Promise.resolve([]), open.moves?.unitsHeld?.() ?? Promise.resolve(null), keep.libraryHeld?.() ?? Promise.resolve([])
+  ]);
   if (state.where !== where) return;
-  set({ ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), heldHere: held ? new Set(held) : null });
+  set({
+    ...state, lists: new Map(kept.map((u) => [u.key, new Set(u.units)])), libLists: new Map(library.map((l) => [l.key, new Set(l.files)])),
+    heldHere: held ? new Set(held) : null
+  });
 }
 
 /**
@@ -110,7 +146,7 @@ async function readFacts(open: NearbyLanguage, orgId: string, languageId: string
 export function nearbySaveRoomStarted(r: NearbySaveRoom, open: NearbyLanguage, orgId: string, languageId: string): Promise<void> {
   room = r;
   const where = `${orgId}/${languageId}`;
-  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), heldHere: null }) });
+  set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), heldHere: null }) });
   const { save } = state;
   if (save && saveAsks(save) && `${save.orgId}/${save.languageId}` === where) r.ask(save.key);
   return readFacts(open, orgId, languageId);
@@ -123,7 +159,7 @@ export function nearbySaveRoomStopped(): void {
   const save = state.save ? saveAfter(state.save, { t: 'stopped' }, now, false) : null;
   // How the last session ended stays a while, for the language it was in; a session under way ends with the room.
   const transfer = transferAfter(state.transfer, { t: 'stopped' }, now);
-  set({ ...START, save, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
+  set({ ...START, save, libLacking: state.libLacking, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
 }
 
 /**

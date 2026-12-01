@@ -140,26 +140,23 @@
     },
     "save": {
       "teammate": "wani abokin aiki",
-      "offerTitle": "Ajiye daga wayar {{name}}",
-      "offerSub": "Nassosin {{what}} da wannan waya ba ta da su: {{count, number}}",
-      "help": "Wayar wani abokin aiki da ke kusa tana da naɗe-naɗen da wannan waya ba ta da su. Idan ka taɓa Ajiye, za su zo wannan waya yanzu, ba tare da intanet ba, yayin da wayoyin biyu ke kusa da juna.",
       "passage": "Ajiye {{what}} daga wayar {{name}}",
       "passageHelp": "Wayar {{name}} da ke kusa tana da waɗannan naɗe-naɗe. Taɓa don ajiye su a wannan waya yanzu.",
       "waitingTitle": "Ana jiran wayar {{name}}",
-      "waitingSub": "Ka bar wayoyin biyu kusa da juna, kuma ka bar Raba da na kusa a kunne.",
       "movingTitle": "Ana ajiye {{what}} daga wayar {{name}}",
       "movingSub": "Ka bar wayoyin biyu kusa da juna har sai ya gama.",
       "doneTitle": "{{what}} yana cikin wannan waya",
       "doneSub": "An ajiye daga wayar {{name}}.",
       "partialTitle": "Wayar {{name}} ba ta da {{what}} duka ba",
       "goneTitle": "Wayar {{name}} ta yi nisa",
-      "rest": "Sauran za su zo idan kun sake haɗuwa.",
       "noRoomTitle": "Babu wuri a wannan waya",
       "noRoomSub": "Ka samar da wuri, sannan ka sake ajiyewa.",
-      "stop": "Tsaya",
-      "stopHelp": "Yana dakatar da ajiyewa, kuma yana sakin nassosin da ya riƙe. Abin da ya riga ya iso yana nan.",
-      "statusHelp": "Yadda ajiyewa daga wayar wani abokin aiki ke tafiya, da yadda ya ƙare.",
-      "closeHelp": "Yana cire wannan layi. Abin da aka ajiye yana nan a wannan waya."
+      "downloadFrom": "Sauke daga wayar {{name}}",
+      "downloadFromHelp": "Wayar {{name}} da ke kusa tana da fayilolin da wannan littafin ba shi da su. Wannan yana kawo su wannan wayar yanzu, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
+      "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
+      "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
+      "goneSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Kawo wayoyin kusa, sannan ka taɓa Ci gaba.",
+      "noRoomCountSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Ka ba da wuri, sannan ka taɓa Ci gaba."
     },
     "transfer": {
       "meetingTitle": "Ana rabawa da wayar {{name}}",
@@ -494,6 +491,58 @@
       },
       "wayHelp": "Yana zaɓar wannan hanyar don aika fayil ɗin girkawa. Matakanta da maɓallinta suna bayyana a ƙasa.",
       "wifiLine": "Wannan waya tana ƙirƙirar hanyar sadarwar Wi-Fi ta kanta. Sabuwar wayar tana karanta lambobi biyu da kyamararta: ɗaya don haɗawa da hanyar sadarwar, ɗaya don sauke LangQuest."
+    },
+    "wait": {
+      "near": "Wayar {{name}} tana kusa amma ba ta da waɗannan · {{here, number}} cikin {{total, number}}",
+      "comingFrom": "Suna zuwa daga wayar {{name}} · {{here, number}} cikin {{total, number}}",
+      "passageComing_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
+      "passageNear_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobody_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
+      "passageComing_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
+      "passageNear_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobody_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
+      "passageComingNone": "Suna zuwa daga wayar {{name}}",
+      "passageNearNone": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobodyNone": "Ana jiran abokin aiki da ke da shi, ko intanet"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Ana sauke {{what}}",
+      "droppedTitle": "Haɗin intanet ya katse",
+      "droppedSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Zai ci gaba idan kun sake haɗuwa.",
+      "doneTitle": "{{what}} yana kan wannan wayar",
+      "hide": "Ɓoye",
+      "hideHelp": "Yana rufe wannan. Saukewar tana ci gaba, kuma layin littafin yana nuna inda ta kai.",
+      "stop": "Tsaya",
+      "stopHelp": "Yana dakatar da saukewar kuma ya daina ajiye nassosin da ta ajiye. Abin da ya riga ya iso yana zama a wannan wayar.",
+      "stopTitle": "A daina sauke {{what}}?",
+      "stopBody": "Abin da ya riga ya iso yana zama a wannan wayar.",
+      "stopConfirm": "Daina saukewa",
+      "keepGoing": "Ci gaba da saukewa",
+      "keepGoingHelp": "Yana komawa ba tare da dakatar da saukewar ba.",
+      "continue": "Ci gaba",
+      "continueHelp": "Yana ci gaba da fayilolin da har yanzu ba su iso ba.",
+      "doneHelp": "Yana rufe wannan. Abin da ya iso yana zama a wannan wayar.",
+      "parts": {
+        "recordings": "Rikodi",
+        "study": "Hotuna da sautin nazari",
+        "reference": "Sautin bincike",
+        "count": "{{here, number}} cikin {{total, number}}"
+      },
+      "cannot_one": "Fayil {{count, number}} ba zai iya isowa wannan wayar yanzu ba",
+      "cannot_other": "Fayiloli {{count, number}} ba za su iya isowa wannan wayar yanzu ba",
+      "cannotSub": "Kowane nassi yana faɗin waɗanne ne, da dalili.",
+      "rowHelp": "Yadda saukewar wannan littafi ke tafiya, ko yadda ta ƙare. Taɓa don ganin ƙari.",
+      "oneAtATime": "Har yanzu ana sauke {{what}}. Littafi ɗaya a lokaci guda.",
+      "finished": "An gama sauke {{what}}.",
+      "finishedCannot_one": "An gama sauke {{what}}. Fayil {{count, number}} zai iya isowa ne kawai idan akwai intanet.",
+      "finishedCannot_other": "An gama sauke {{what}}. Fayiloli {{count, number}} za su iya isowa ne kawai idan akwai intanet.",
+      "getWhenPossible": "Samo idan ya yiwu",
+      "getWhenPossibleHelp": "Yana ajiye wannan littafin a wannan wayar. Fayilolinsa suna zuwa daga wayar abokin aiki da ke da su, ko idan kun haɗu da intanet, kuma za a gaya muku idan ya gama."
+    },
+    "group": {
+      "statusNoTeammate": "Ana jiran abokin aiki da ke da shi, ko intanet · {{here, number}} cikin {{total, number}}"
     }
   }
 }
