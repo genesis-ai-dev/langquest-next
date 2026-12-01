@@ -60,6 +60,12 @@ repository), an **Organization Admin** of the sample organization
 "LangQuest Sample" with the Dinka language. "Sign in details provide full
 access to all features": **ticked** (Organization Admin; no paid content).
 
+Google Play's pre-launch robot signs in with it on every new build and taps
+every button, so the server sends no reset link or invite email for it and
+answers as if it did (LAN-354,
+`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`). A new
+review account goes in `supabase/functions/_shared/storeReview.ts`.
+
 Share nearby (Android, labelled experimental) appears only for an
 organization that LangQuest staff have turned nearby sync on for, so
 "LangQuest Sample" must have it on before a build with it goes to review
