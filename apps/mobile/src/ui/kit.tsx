@@ -379,12 +379,13 @@ function Crumb(props: { label: string; onPress: () => void }) {
  */
 export function Card(props: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; current?: boolean;
   lead?: boolean;
-  /** What help mode says tapping it does. */ help?: string }) {
+  /** What help mode says tapping it does. */ help?: string;
+  /** For the UI tests and the tutorials: a stable handle for the card. */ testID?: string }) {
   const spot = useHelpSpot(props.accessibilityLabel ?? '', props.help, props.onPress);
   const marked = (props.current || props.lead) && styles.cardCurrent;
   if (props.onPress) {
     return (
-      <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.accessibilityLabel}
+      <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.accessibilityLabel}
         // aria-selected is not allowed on a button: a current card says aria-current, which a screen reader says as "current".
         {...a11yState(props.current ? { selected: true } : undefined, 'button', 'current')}
         style={({ pressed }) => [styles.card, props.style, marked, pressed && styles.pressed]}>
@@ -393,7 +394,7 @@ export function Card(props: { children: ReactNode; onPress?: () => void; style?:
       </Pressable>
     );
   }
-  return <View style={[styles.card, props.style, marked]}>{props.children}</View>;
+  return <View {...(props.testID ? { testID: props.testID } : {})} style={[styles.card, props.style, marked]}>{props.children}</View>;
 }
 
 /** A group of rows on one white card. */

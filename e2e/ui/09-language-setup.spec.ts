@@ -84,7 +84,6 @@ test('SETUP-003 Rename the organization', async ({ page }) => {
   const trans = await deviceFor(page.context().browser()!, w, 'TRANS');
   await syncNow(trans.page);
   await tab(trans.page, 'me').click();
-  await text(trans.page, 'More settings').click();
   await expect.poll(async () => { await syncNow(trans.page); return screenText(trans.page); }, { timeout: 30_000 }).toContain(renamed);
   await trans.context.close();
 
