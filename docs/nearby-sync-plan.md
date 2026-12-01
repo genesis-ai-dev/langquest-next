@@ -2629,7 +2629,9 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   `NEARBY_LIBRARY_KEY_CHARS` (16) characters of each key, one list a teammate, the newest in place
   of the one before, at most `NEARBY_LIBRARY_KEPT` (16) teammates, cleared at sign-out. A passage
   kept here later that lacks one of them makes that teammate worth a session (5.11, A phone's own
-  reasons).
+  reasons). When both Hellos also name `links-refused` (2026-12-01), the first `lib-held` carries
+  `refused`: the keys of the addresses its documents name that their source refused, with when
+  (15.21).
 - **Asking.** After needed and review recordings and before backups, it asks with `file-ask`
   for those it lacks that the other holds, as group `reference` (the native hash check holds),
   then those named by address, as group `link`; a source's chapters last, after backups. Of a
@@ -5465,6 +5467,86 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
 - **Holding teammates' recordings** follows the cover (`holdsTeammates`, `holdChoiceOf(worn)`): no
   row, and a `nearbyHold` pressed before is not read. A phone with a cover still shares from Share
   nearby after a press (decision 231) and holds what it needs.
+
+### 15.19 Teammates are one list on Share nearby (2026-11-30)
+
+Sync and offline's Teammates fold (15.4) mostly repeated what Share nearby showed, and Share
+nearby showed teammates twice: "Teammates nearby", for those heard this run, and Ready to carry's
+rows. Carl asked for one view on Share nearby, and for the fold to go
+(`docs/decisions/2026-11-30-teammates-on-share-nearby.md`).
+
+- **One list,** titled Teammates (`teammateRowsOf`, `shareNearbyModel.ts`). Teammates heard
+  this run come first, in the order `teammatesShown` gives them. Every other teammate Ready to
+  carry lists follows, in its order. A person heard under two tags is one row, and "A teammate
+  may be nearby" keeps its Connect.
+- **Each row** shows the teammate's picture and name, and what this phone holds of their work
+  (`teammateSub`). A teammate heard this run has a badge: Nearby (grey), Sharing now (the brand
+  colour) or Up to date (green). "Did not finish. It will try again." is an amber line under the
+  row. Offline, where the phone shares while LangQuest is open, a line says until when
+  (`quietWords`, `useQuietUntil`, which has a plain stub on the web), amber from three days before.
+- **Ready to carry** keeps its card, with no teammate rows. What was shared is unchanged.
+- **Sync and offline** keeps Share nearby's row and Give LangQuest to a new person.
+  `useNearbyTeammates`, `teammatesFoldLine`, `FOLD_WORDS` and the fold's three lines go, and so
+  does "Teammates nearby", from all 16 catalogs. No new words.
+- **Tests.** `shareNearbyModel.test.ts` holds the list's order, one row per person and the single
+  "A teammate may be nearby" on an iPhone. `carryWords.test.ts` holds the until-when words.
+
+### 15.20 Each teammate's last session (2026-11-30)
+
+Carl asked that each row of Share nearby's Teammates list (15.19) say when the two phones last
+finished a session, and flag it when the latest try did not finish
+(`docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md`, which amends
+decision 230).
+
+- **The record:** `nearbyLast:<org>/<language>`, one line per teammate, `{ profileId, okAt,
+  failedAt }` (`lastSessionModel.ts`). Each room's `ended` report writes it (`noteLastSession`,
+  `nearbyCarry.native.ts`): Share nearby's (`useNearby.native.ts`, which then reads it again)
+  and the quiet room's (`useNearbyWhileOpen.native.ts`). A finished session sets `okAt` and
+  clears `failedAt`; any other end with a known teammate sets `failedAt`, but not `busy`. Times
+  older than 14 days are forgotten at each read and write, and 64 teammates are kept at most.
+- **Where it goes:** the moment a cover is on (`useNoMetUnderCover`), at any sign-out
+  (`nearbySignOut.ts`), and at "Remove me from this phone" (`removeLocalPerson`). A phone with a
+  cover writes none.
+- **The row:** under the name, "Last shared today at 3:10 PM", "Last shared Nov 28, 3:10 PM" or
+  "Last shared: unknown" (`lastSharedWords`). An amber line follows for a try after that which did
+  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." Then come
+  what this phone holds of their work (`teammateSub`) and the until-when line. The row's help is
+  `nearby.last.help`, and `nearby.carry.teamHelp` is gone. On a phone with a cover, the row says
+  only what it holds.
+- **What the phone holds, said of the phone.** "Nothing new from them since you were last online"
+  claimed what a teammate did, which a phone that has not met them cannot know: beside "Last
+  shared: unknown" it could be false. It now says "This phone has none of their work from after you
+  were last online", in all 16 catalogs.
+- **The view** carries the record as `last`, empty under a cover (`nearbyViewOf`); the web's stub
+  has none. The screen reads the times as the hook trimmed them, so the model stays off the web.
+- **Tests.** `lastSessionModel.test.ts` holds what counts, the 14 days, the order and the cap;
+  `carryWords.test.ts` the words; `nearbyIdentity.test.ts` and `removeLocalPerson.test.ts` that
+  sign-out and removal clear it.
+
+### 15.21 Offline, what no teammate can bring is not waited for (2026-12-01)
+
+The decision is `docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md`.
+A newcomer let in offline asked for all of Matthew, took every library file its inviter's phone
+held, and stayed at "Waiting for a teammate's phone · 0 of 28": each passage waited for its
+reference chapter, which came from Bible Brain, and some for FIA study files their source refuses.
+
+- **Bible Brain offline.** The sources' pass (`pass`, `sources/offline.ts`) calls a Bible Brain
+  chapter not on the phone `unavailable` while the phone is offline (`language.online === false`,
+  not while it records). The passage is ready without it and names it
+  (`offline.referenceUnavailable`); online it is wanted again.
+- **Refusals kept.** `study/studyFiles.ts` keeps each address its source refused and when
+  (`study-files:refused`, newest 4,000), read before anything is fetched, so a phone restarted
+  offline still leaves them out of its counts, and online asks one again only a day after.
+- **Refusals passed on.** `links-refused` (`LINKS_REFUSED_ABILITY`): with `library-files`, the
+  first `lib-held` carries `refused`, `[key, at]` pairs of the addresses this phone's documents
+  name that its source refused (`NearbyStudyLinks.refused`), at most `NEARBY_LINKS_REFUSED_MAX`
+  (2,000), newest first. The other keeps those its own documents name (`noteRefused`,
+  `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
+  the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
+  meet and brings up no link.
+- **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
+  restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
 
 ## 16. Sources
 

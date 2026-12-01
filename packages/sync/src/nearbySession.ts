@@ -8,7 +8,7 @@ import { nearbyDayOf, nearbyFirstDayWithin, type NearbyKeep } from './nearbyKeep
 import { CopyRefused, docsLackingOf, docsListOf, libraryFilesNamed, LibraryDocsSender, StartingCopySender, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy, type CopyAsker, type CopyNoReason, type CopyProgress, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyCopySource, type NearbyLibrary, type NearbyListedDocs, type StartingCopyTaken, type StartingCopyTarget } from './nearbyCopy';
 import type { HostDetails, HostOptions, NearbyCrypto, NearbyLink, NearbyRadio } from './nearbyLink';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOf, type NearbySessionKeys } from './nearbyOpening';
-import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, parseMessage, type Message } from './nearbyWire';
+import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, parseMessage, type Message } from './nearbyWire';
 import { OfflineError, passIdOfChain } from './types';
 
 /**
@@ -122,6 +122,10 @@ export interface NearbyFileMoves {
       /** Of these addresses, the ones whose file is not here: those a kept passage needs first. */
       lacking(urls: readonly string[]): Promise<string[]>;
       serve(url: string): Promise<{ uri: string; size: number } | null>;
+      /** Of these addresses, those not here whose source refused them, and when by this phone's clock (2026-12-01). */
+      refused?(urls: readonly string[]): Promise<readonly { url: string; at: number }[]>;
+      /** A teammate's phone said these addresses' source refused them: no teammate will bring them (2026-12-01). */
+      noteRefused?(refused: readonly { url: string; at: number }[]): Promise<void>;
     };
   };
 }
@@ -608,6 +612,12 @@ export const NEARBY_OPEN_FILE_BYTES = 100 * 1024 * 1024;
  * those it lacks (2026-11-24). Only when both phones name it, and only on a link that moves files.
  */
 export const LIBRARY_FILES_ABILITY = 'library-files';
+/**
+ * With `library-files`, this phone says on its first `lib-held` which addresses its documents name that their source
+ * refused, and takes a teammate's word for the same (2026-12-01): a newcomer let in offline never asked the source, and
+ * waited for those files on every passage. Only when both phones name it.
+ */
+export const LINKS_REFUSED_ABILITY = 'links-refused';
 /**
  * After `done` and before `final`, each phone says which passages it holds whole (`units-held`, 2026-11-30), and keeps the
  * other's list under its install key, for the Map. Only when both phones name it; a phone that names it and meets one that
@@ -1136,7 +1146,7 @@ export class NearbySession {
       ...(opt.copy?.shared || (opt.library?.shared && !join) ? [COPY_SHARED_ABILITY] : []),
       ...(opt.library && !join ? [DOCS_AFTER_EVENTS_ABILITY] : []),
       ...(opt.files && opt.arrange && !join ? [FILES_WHEN_WANTED_ABILITY] : []),
-      ...(libraryFiles ? [LIBRARY_FILES_ABILITY] : []),
+      ...(libraryFiles ? [LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY] : []),
       ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
       ...(exchange ? [JOIN_EXCHANGE_ABILITY] : [])
     ];
@@ -2249,13 +2259,27 @@ export class NearbySession {
       const keysHere = [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key);
       return [...await reference.held([...named.files.keys()]), ...keysHere].sort();
     });
+    // The addresses its documents name that their source refused, newest first, for a teammate that can take them (2026-12-01).
+    const refusals = this.myCan.includes(LINKS_REFUSED_ABILITY) && !!this.theirHello?.can.includes(LINKS_REFUSED_ABILITY);
+    const myRefused = refusals && opt.files!.reference!.links?.refused && this.libraryLinks?.size
+      ? await this.local(async () => {
+        const keyOf = new Map([...this.libraryLinks!].map(([key, url]) => [url, key]));
+        const said = await opt.files!.reference!.links!.refused!([...keyOf.keys()]);
+        return said.flatMap(({ url, at }): [string, number][] => { const key = keyOf.get(url); return key ? [[key, Math.max(0, Math.floor(at))]] : []; })
+          .sort((a, b) => b[1] - a[1]).slice(0, NEARBY_LINKS_REFUSED_MAX);
+      })
+      : [];
     const said = { held: mine.length, theirs: 0, got: 0, served: 0, short: 0 };
     this.report.libraryFiles = said;
     const sending = async () => {
       for (let i = 0; i === 0 || i < mine.length; i += NEARBY_HOLDINGS_MESSAGE_FILES) {
-        await this.send({ t: 'lib-held', files: mine.slice(i, i + NEARBY_HOLDINGS_MESSAGE_FILES), more: i + NEARBY_HOLDINGS_MESSAGE_FILES < mine.length });
+        await this.send({
+          t: 'lib-held', files: mine.slice(i, i + NEARBY_HOLDINGS_MESSAGE_FILES), more: i + NEARBY_HOLDINGS_MESSAGE_FILES < mine.length,
+          ...(i === 0 && myRefused.length > 0 ? { refused: myRefused } : {})
+        });
       }
     };
+    const theirRefused: { url: string; at: number }[] = [];
     const reading = async () => {
       let heard = 0;
       for (;;) {
@@ -2263,10 +2287,17 @@ export class NearbySession {
         heard += m.files.length;
         if (heard > NEARBY_HOLDINGS_MAX_FILES) throw new SayBye('protocol', 'too many library files');
         for (const h of m.files) if (this.libraryFiles?.has(h) || this.libraryLinks?.has(h)) this.theirLibrary.add(h);
+        // Only addresses this phone's own documents name, and only from a teammate that said it would send them.
+        if (refusals && m.refused) for (const [key, at] of m.refused) {
+          const url = this.libraryLinks?.get(key);
+          if (url) theirRefused.push({ url, at });
+        }
         if (!m.more) return;
       }
     };
     await Promise.all([sending(), reading()]);
+    const noteRefused = opt.files!.reference!.links?.noteRefused;
+    if (theirRefused.length > 0 && noteRefused) await this.local(() => noteRefused(theirRefused));
     said.theirs = this.theirLibrary.size;
     const key = this.report.peer?.installKey;
     const note = opt.keep.noteLibraryHeld;
