@@ -30,6 +30,7 @@ import {
   type NearbyRunAction, type NearbyRunState
 } from './nearbyRunModel';
 import { useNearbyOffered } from './useNearby.native';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { radiosReported } from './radiosNow';
 import { noteLastSession } from './nearbyCarry.native';
 
@@ -255,6 +256,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     radio.facts().then((f) => { if (live) setFacts(f); }).catch((e: unknown) => noteExpected('nearby: capabilities', e));
     return () => { live = false; };
   }, [radio, actorId, active, screenOpen, held]);
+  // A radio turned on from Android's quick settings leaves the app in front: read again while one is off (2026-12-01).
+  useRadiosRecheck(radio, facts, os, active && !screenOpen, setFacts);
 
   // A rest ends by itself.
   const [now, setNow] = useState(() => Date.now());
