@@ -362,6 +362,13 @@ type HostKind = 'wifi-direct' | 'hotspot' | 'awdl';
 export interface MemoryRadioKnobs {
   /** An Android on older native code: an advert heard alone, with no scan response, goes nowhere (phase 5). */
   noAdvertAlone?: boolean;
+  /**
+   * An iPhone whose name does not carry its scan response whole (cut short, or older code): listeners hear its advert
+   * alone, as before names carried responses (2026-11-30).
+   */
+  noName?: boolean;
+  /** A phone that cannot read an iPhone's name (older native code): it hears an iPhone by its advert alone. */
+  noNameRead?: boolean;
   /** `host` rejects for these kinds. */
   hostFails?: HostKind[];
   /** `join` never brings the link up for these kinds, so only the deadline moves on. */
@@ -468,9 +475,13 @@ export function memoryNearbyAir(o: { time: MemoryLinkClock; files?: MemoryFiles;
   const hear = (listener: MemoryRadioState, advert: MemoryAdvert) => {
     if (!listener.find || listener.scanHeld || listener.radio.name === advert.peer) return;
     const scan = listener.find.scanKeys.findIndex((k) => sameKey(k, advert.kFind));
-    // An iPhone's advert goes out with no scan response (phase 5): a listener matches it by the advert alone.
-    const alone = radios.get(advert.peer)?.caps.scanResponse === false;
-    if (scan >= 0 && alone) {
+    // An iPhone sends no scan response: its name carries it (2026-11-30), heard whole and marked `viaName`, or, a name
+    // not come whole, a listener matches it by the advert alone (phase 5).
+    const advertiser = radios.get(advert.peer);
+    const alone = advertiser?.caps.scanResponse === false;
+    if (scan >= 0 && alone && !advertiser?.knobs.noName && !listener.knobs.noNameRead) {
+      for (const h of listener.found) h({ ...seenOf(advert, scan), viaName: true });
+    } else if (scan >= 0 && alone) {
       if (!listener.knobs.noAdvertAlone) for (const h of listener.advert) h({ peer: advert.peer, salt: advert.salt, connectable: true, rssi: -50, scan });
     } else if (scan >= 0) for (const h of listener.found) h(seenOf(advert, scan));
     else for (const h of listener.formSalt) h(advert.salt, -50);

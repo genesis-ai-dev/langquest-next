@@ -3,8 +3,8 @@ import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { fits, noRoomWords } from '../sync/offlineModel';
 import { keptOfflineMap } from '../sync/offlineText';
-import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, onNearbySave, type NearbySaveState } from './nearbySave.native';
-import { saveComplete, saveProgressOf, type NearbyHolder, type NearbySave } from './nearbySaveModel';
+import { nearbyHolders, nearbySaveDismiss, nearbySaveStart, nearbySaveState, nearbySaveStop, nearbySaveTick, nearbyTransferFor, onNearbySave, type NearbySaveState } from './nearbySave.native';
+import { saveComplete, saveProgressOf, type NearbyHolder, type NearbySave, type TeammateTransfer } from './nearbySaveModel';
 
 /**
  * The Map's side of saving from a teammate's phone
@@ -79,4 +79,13 @@ export function useNearbySaveView(ctx: Ctx, languageId: string, unitIds: readonl
     if (added.length > 0) void keepOffline(added, false).catch((e: unknown) => noteExpected('nearby save: stop', e));
   }, [keepOffline]);
   return { save: touches ? save : null, progress, stop, dismiss: nearbySaveDismiss };
+}
+
+/**
+ * What the quiet room's sessions are doing for this phone's files in this language (2026-11-30): the session under way
+ * with a teammate and when its last file came, or how the last ended short of done. Null for another language.
+ */
+export function useNearbyTransfer(ctx: Ctx, languageId: string): TeammateTransfer | null {
+  useSaveState();
+  return languageId === ctx.language.languageId ? nearbyTransferFor(ctx.language.orgId, languageId) : null;
 }

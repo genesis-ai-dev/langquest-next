@@ -1,101 +1,90 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { page } from '../src/page';
 import { SESSION_LOGIC } from '../src/pageSession';
 
-interface Saved { access_token: string; refresh_token: string; expires_at: number }
+interface Session { access_token: string; refresh_token: string; expires_at: number }
+interface Answer { status: number; body: unknown }
 type Token = () => Promise<string | null>;
-
-const logic = new Function(`${SESSION_LOGIC}; return { tokenSource, renewalEnds, RENEWAL_FAILED };`)() as {
-  tokenSource: (deps: {
-    session: () => Saved | null;
-    borrowed: () => string | null;
-    renew: (refresh: string) => Promise<{ access_token: string }>;
-    forget: () => void;
-    now: () => number;
+const logic = new Function(`${SESSION_LOGIC}; return { sessionTokens, renewalRefused };`)() as {
+  sessionTokens: (o: {
+    read: () => Session | null; borrowed: () => string | null; keep: (s: Session) => void; drop: () => void;
+    now: () => number; post: (refreshToken: string) => Promise<Answer>;
   }) => Token;
-  renewalEnds: (status: unknown) => boolean;
-  RENEWAL_FAILED: string;
+  renewalRefused: (status: number) => boolean;
 };
 
 const NOW = 1_800_000_000_000;
-const expired: Saved = { access_token: 'old', refresh_token: 'r1', expires_at: NOW / 1000 - 10 };
 
-/** A tab whose saved session `saved` has, and a renewal the test settles itself. */
-function tab(saved: Saved | null) {
-  let settle: { ok: (s: { access_token: string }) => void; fail: (e: unknown) => void } | null = null;
-  const renew = vi.fn(() => new Promise<{ access_token: string }>((ok, fail) => { settle = { ok, fail }; }));
-  const forget = vi.fn();
-  const token = logic.tokenSource({ session: () => saved, borrowed: () => null, renew, forget, now: () => NOW });
-  return { token, renew, forget, settle: () => settle! };
+/** A tab whose session runs out in `leftMs`, and a renewal that answers `answer` once `release` is called. */
+function tab(leftMs: number, answer: () => Promise<Answer>) {
+  let stored: Session | null = { access_token: 'old-access', refresh_token: 'old-refresh', expires_at: (NOW + leftMs) / 1000 };
+  const posts: string[] = [];
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const token = logic.sessionTokens({
+    read: () => stored, borrowed: () => null, now: () => NOW,
+    keep: (s) => { stored = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at }; },
+    drop: () => { stored = null; },
+    post: async (refreshToken) => { posts.push(refreshToken); await gate; return answer(); }
+  });
+  return { token, posts, release, stored: () => stored };
 }
 
-/** A failed answer as page.ts's auth() throws it: with the answer's status, or none for a lost network. */
-const failure = (status?: number) => Object.assign(new Error('failed'), status === undefined ? {} : { status });
+const renewed: () => Promise<Answer> = async () => ({ status: 200, body: { access_token: 'new-access', refresh_token: 'new-refresh', expires_at: (NOW + 3_600_000) / 1000 } });
 
-describe("the ops dashboard's sign-in (LAN-351)", () => {
-  it('sends one renewal for all the reads a load starts at once, and gives each the new token', async () => {
-    const t = tab(expired);
-    const reads = Array.from({ length: 24 }, () => t.token());
-    expect(t.renew).toHaveBeenCalledTimes(1);
-    expect(t.renew).toHaveBeenCalledWith('r1');
-    t.settle().ok({ access_token: 'new' });
-    expect(await Promise.all(reads)).toEqual(Array(24).fill('new'));
+describe('the dashboard keeps its sign-in live', () => {
+  it('renews once when twenty reads ask at the same time, and gives each of them the new token', async () => {
+    const t = tab(30_000, renewed);
+    const asks = Array.from({ length: 20 }, () => t.token());
+    t.release();
+    expect(await Promise.all(asks)).toEqual(Array(20).fill('new-access'));
+    expect(t.posts).toEqual(['old-refresh']);
+    expect(t.stored()?.refresh_token).toBe('new-refresh');
   });
 
-  it('renews again on a later read once the first renewal is done', async () => {
-    const t = tab(expired);
-    const first = t.token();
-    t.settle().ok({ access_token: 'new' });
-    await first;
-    void t.token();
-    expect(t.renew).toHaveBeenCalledTimes(2);
+  it('asks Auth nothing while the token has more than a minute left', async () => {
+    const t = tab(120_000, renewed);
+    expect(await t.token()).toBe('old-access');
+    expect(t.posts).toEqual([]);
   });
 
-  it('keeps the sign-in when the network drops the renewal, and the reads fail with a message', async () => {
-    const t = tab(expired);
-    const reads = [t.token(), t.token(), t.token()];
-    t.settle().fail(failure());
-    const said = (await Promise.allSettled(reads)).map((r) => (r.status === 'rejected' ? (r.reason as Error).message : r.value));
-    expect(said).toEqual(Array(3).fill(logic.RENEWAL_FAILED));
-    expect(t.renew).toHaveBeenCalledTimes(1);
-    expect(t.forget).not.toHaveBeenCalled();
-  });
-
-  it('keeps the sign-in on a server error, a timeout or a rate limit', async () => {
-    for (const status of [500, 503, 408, 429]) {
-      const t = tab(expired);
-      const read = t.token();
-      t.settle().fail(failure(status));
-      await expect(read).rejects.toThrow(logic.RENEWAL_FAILED);
-      expect(t.forget).not.toHaveBeenCalled();
+  it('keeps the sign-in when a renewal gets no answer or a server error, and uses the token while it lasts', async () => {
+    for (const answer of [() => Promise.reject(new TypeError('Failed to fetch')), async () => ({ status: 500, body: { error_code: 'unexpected_failure' } }), async () => ({ status: 429, body: {} })]) {
+      const t = tab(30_000, answer);
+      const asks = [t.token(), t.token()];
+      t.release();
+      expect(await Promise.all(asks)).toEqual(['old-access', 'old-access']);
+      expect(t.posts).toHaveLength(1);
+      expect(t.stored()?.refresh_token).toBe('old-refresh');
     }
   });
 
-  it("ends the sign-in only on Supabase Auth's own refusal", async () => {
-    const t = tab(expired);
-    const reads = [t.token(), t.token()];
-    t.settle().fail(failure(400));
-    expect(await Promise.all(reads)).toEqual([null, null]);
-    expect(t.forget).toHaveBeenCalledTimes(1);
+  it('keeps the sign-in when the token ran out and the renewal failed, so the next load renews again', async () => {
+    const t = tab(-5_000, async () => ({ status: 500, body: {} }));
+    const ask = t.token();
+    t.release();
+    await expect(ask).rejects.toThrow(/renew/);
+    expect(t.stored()?.refresh_token).toBe('old-refresh');
+    expect(t.posts).toHaveLength(1);
+    const again = t.token();
+    await expect(again).rejects.toThrow(/renew/);
+    expect(t.posts).toHaveLength(2);
   });
 
-  it('uses a token that is still good without renewing, and the borrowed one with no session', async () => {
-    const t = tab({ access_token: 'live', refresh_token: 'r1', expires_at: NOW / 1000 + 3600 });
-    expect(await t.token()).toBe('live');
-    expect(t.renew).not.toHaveBeenCalled();
-    const none = logic.tokenSource({ session: () => null, borrowed: () => 'app', renew: vi.fn(), forget: vi.fn(), now: () => NOW });
-    expect(await none()).toBe('app');
+  it('ends the sign-in only when Auth refuses the refresh token', async () => {
+    const t = tab(30_000, async () => ({ status: 400, body: { error_code: 'refresh_token_not_found' } }));
+    const ask = t.token();
+    t.release();
+    expect(await ask).toBeNull();
+    expect(t.stored()).toBeNull();
+    expect([400, 401, 403].map(logic.renewalRefused)).toEqual([true, true, true]);
+    expect([408, 429, 500, 502, 503].map(logic.renewalRefused)).toEqual([false, false, false, false, false]);
   });
 
-  it('tells a refusal from an answer that is not one', () => {
-    expect([400, 401, 403, 404].map(logic.renewalEnds)).toEqual([true, true, true, true]);
-    expect([undefined, 200, 408, 429, 500, 502].map(logic.renewalEnds)).toEqual([false, false, false, false, false, false]);
-  });
-
-  it('is what the page uses', async () => {
-    const html = await page({ supabaseUrl: 'https://x.supabase.co', anonKey: 'k' }, 'n').text();
-    expect(html).toContain(SESSION_LOGIC);
-    expect(html).toContain('const token = tokenSource(');
-    expect(html).toContain('err.status = res.status;');
+  it('is the token every read of the page uses', async () => {
+    const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'anon' }, 'n').text();
+    expect(html).toContain('function sessionTokens(o)');
+    expect(html).toContain('const token = sessionTokens({');
+    expect(html).not.toContain("auth('refresh_token'");
   });
 });

@@ -4,8 +4,9 @@ import Foundation
  * Find's bytes (docs/nearby-sync-plan.md 5.12, "Find"), as `FindCodec.kt` makes them: the advert,
  * the masked scan response and the GATT UUIDs, all version 4 UUIDs in canonical byte order, worked
  * out from `kFind` and the salt. Pure. `kFind` is one of the two kinds of key native ever holds;
- * nothing here keeps it past its caller, logs it or sends it. An iPhone sends only the advert
- * (section 7, phase 5), but reads Androids' scan responses and serves the same GATT service.
+ * nothing here keeps it past its caller, logs it or sends it. An iPhone sends the advert with its scan
+ * response as its name (`nameOf`, 2026-11-30), reads Androids' scan responses and iPhones' names, and
+ * serves the same GATT service.
  */
 enum FindCodec {
   static let saltBytes = 6
@@ -48,6 +49,25 @@ enum FindCodec {
     let echo: [UInt8]
   }
 
+  /** The length of a scan response written as a name: 16 bytes in base64url with no padding. */
+  static let nameChars = 22
+
+  /**
+   * The scan response as this iPhone's Bluetooth name (2026-11-30): an app on an iPhone can put only service UUIDs and
+   * a local name on the air, so it sends the response the Kotlin puts in a second UUID as that UUID's 16 bytes in
+   * base64url in its name. Nothing in it means anything without `kFind`; a new one goes out with each new `r`.
+   */
+  static func nameOf(_ response: [UInt8]) -> String {
+    precondition(response.count == uuidBytes, "a UUID is 16 bytes")
+    return Bytes.b64url(response)
+  }
+
+  /** The response a name carries: 22 base64url characters for a version 4 UUID's bytes; nil for any other name. */
+  static func responseOf(name: String) -> [UInt8]? {
+    guard name.count == nameChars, let b = Bytes.unb64url(name), b.count == uuidBytes, isV4(b) else { return nil }
+    return b
+  }
+
   /** The bits `v4` overwrote read as cleared, as the sender cleared them. */
   static func unmask(_ kFind: [UInt8], _ salt: [UInt8], _ response: [UInt8]) -> Unmasked {
     precondition(response.count == uuidBytes, "a UUID is 16 bytes")
@@ -75,8 +95,11 @@ enum FindCodec {
 
 /** What the scanner hands up for one scan record. */
 enum Heard {
-  /** A teammate under `scanKeys[scan]`, unmasked. */
-  case match(scan: Int, salt: [UInt8], response: FindCodec.Unmasked)
+  /**
+   * A teammate under `scanKeys[scan]`, unmasked. `viaName`: its response came as its name (an iPhone's, 2026-11-30),
+   * not as a second UUID.
+   */
+  case match(scan: Int, salt: [UInt8], response: FindCodec.Unmasked, viaName: Bool)
   /** An advert of this form that no key matched: its salt and nothing else. */
   case formSalt(salt: [UInt8])
   /**
@@ -91,8 +114,9 @@ enum Heard {
  * Matches scan records against every key in `scanKeys`, newest first (5.12, "Generations"), with
  * a cache per salt so a phone heard ten times a second costs one HMAC per key once, as
  * `FindMatcher` in `FindCodec.kt` does. Pure: the scanner gives it the record's service UUIDs, in
- * the record's order, and whether the record held anything else (a name, manufacturer or service
- * data), which no advert of this form does.
+ * the record's order, its name, and whether the record held anything else (manufacturer or service
+ * data), which no advert of this form does. Only an iPhone's advert carries a name, its scan response
+ * (`FindCodec.nameOf`).
  */
 final class FindMatcher {
   private var keys: [[UInt8]]
@@ -139,19 +163,26 @@ final class FindMatcher {
   }
 
   /**
-   * A teammate when one UUID is an advert under a key and the other its scan response; a
-   * teammate's advert alone when it matches a key with no scan response (an iPhone's, phase 5);
-   * the salt alone when the record has this form and no key matches; nil otherwise.
+   * A teammate when one UUID is an advert under a key and the other its scan response, or the one
+   * UUID an advert under a key and the name its response (an iPhone's, 2026-11-30); a teammate's
+   * advert alone when it matches a key with no response readable (an iPhone's name cut short, or an
+   * Android's response not come yet); the salt alone when the record has this form and no key
+   * matches; nil otherwise.
    */
-  func hear(_ uuids: [[UInt8]], otherData: Bool) -> Heard? {
+  func hear(_ uuids: [[UInt8]], otherData: Bool, name: String? = nil) -> Heard? {
     if otherData || uuids.isEmpty || uuids.count > 2 || !uuids.allSatisfy(FindCodec.isV4) { return nil }
+    // A response in a second UUID and a name besides: no phone sends both.
+    if name != nil && uuids.count == 2 { return nil }
     for (i, id) in uuids.enumerated() {
       let scan = scanOf(id)
       if scan < 0 { continue }
       let salt = Array(id[0..<FindCodec.saltBytes])
-      if uuids.count < 2 { return .advert(scan: scan, salt: salt) }
+      if uuids.count < 2 {
+        guard let name, let named = FindCodec.responseOf(name: name), let key = keyAt(scan) else { return .advert(scan: scan, salt: salt) }
+        return .match(scan: scan, salt: salt, response: FindCodec.unmask(key, salt, named), viaName: true)
+      }
       guard let key = keyAt(scan) else { return nil }
-      return .match(scan: scan, salt: salt, response: FindCodec.unmask(key, salt, uuids[1 - i]))
+      return .match(scan: scan, salt: salt, response: FindCodec.unmask(key, salt, uuids[1 - i]), viaName: false)
     }
     return .formSalt(salt: Array(uuids[0][0..<FindCodec.saltBytes]))
   }

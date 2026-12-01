@@ -28,7 +28,6 @@ import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
 import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
-import { SESSION_LOGIC } from './pageSession';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
@@ -36,6 +35,7 @@ import { MINE_CSS, MINE_HTML, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { SESSION_LOGIC } from './pageSession';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { KINDS } from './alertKinds';
@@ -358,12 +358,7 @@ async function auth(grant, body) {
     method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify(body)
   });
   const s = await res.json().catch(() => ({}));
-  if (!res.ok || !s.access_token) {
-    const err = new Error(s.error_description || s.msg || 'Sign-in failed (' + res.status + ')');
-    // A renewal reads it: only Supabase Auth's own refusal ends the sign-in (pageSession.ts).
-    err.status = res.status;
-    throw err;
-  }
+  if (!res.ok || !s.access_token) throw new Error(s.error_description || s.msg || 'Sign-in failed (' + res.status + ')');
   keep(s);
   return s;
 }
@@ -377,12 +372,21 @@ function borrowed() {
   } catch { return null; }
 }
 
+// ---- one renewal of the sign-in at a time (pageSession.ts) ----
 ${SESSION_LOGIC}
-/** A live access token, with one renewal for all the reads a load starts at once (pageSession.ts). */
-const token = tokenSource({
-  session, borrowed, now: () => Date.now(),
-  renew: (refresh) => auth('refresh_token', { refresh_token: refresh }),
-  forget: () => sessionStorage.removeItem(KEY)
+/**
+ * A live access token: this tab's own, renewed with its refresh token when it is about to run out
+ * (once, however many reads ask at the same time), else the app's while it lasts.
+ */
+const token = sessionTokens({
+  read: session, borrowed, keep, now: () => Date.now(),
+  drop: () => sessionStorage.removeItem(KEY),
+  post: async (refreshToken) => {
+    const res = await fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  }
 });
 
 async function api(path) {

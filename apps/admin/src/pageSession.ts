@@ -1,48 +1,55 @@
 /**
- * The ops dashboard's own sign-in, kept live (LAN-351). A tab keeps its
- * session in sessionStorage and renews it with its refresh token when it is
- * about to run out. Two rules:
+ * The dashboard's own sign-in, kept live: the access token every read sends.
  *
- * - One renewal for the whole page. A load starts some twenty reads at once,
- *   and each asks for a token: when every one renewed by itself, one person
- *   sent twenty-four renewals of the same refresh token in one second, and
- *   when the network dropped them, Supabase Auth logged each as a server
- *   error.
- * - Only Supabase Auth's own refusal (a 4xx that is not a timeout or a rate
- *   limit) ends the sign-in. A lost network or a 5xx leaves it saved, and the
- *   read fails with a message; the next load renews again. Before, any failed
- *   renewal deleted the session and asked the person to sign in again.
+ * A page load starts some twenty reads at once, and each one asks for a
+ * token. When the token is about to run out, they all found it so in the
+ * same moment, and each renewed it with the same refresh token: about two
+ * dozen renewals in one millisecond, one account, once an hour (LAN-351).
+ * And when any renewal failed, even for a lost connection or a server
+ * error, the page forgot the sign-in and asked for the password and the
+ * authenticator code again. Now one renewal runs at a time and every read
+ * waits for it, and only Supabase Auth's own refusal of the refresh token
+ * ends the sign-in. A renewal that got no answer keeps the sign-in: the
+ * token is used while it lasts, and the next load renews again.
  *
- * Plain JavaScript inside page.ts's script; page.ts makes `token` with
- * tokenSource. Tested in apps/admin/test/session.test.ts.
+ * Plain JavaScript run inside page.ts's script; apps/admin/test/session.test.ts
+ * runs it with new Function.
  */
 export const SESSION_LOGIC = String.raw`
-/** Whether Supabase Auth's answer to a renewal ends the sign-in: its own refusal, not a timeout, a rate limit, a 5xx or a lost network (no status). */
-function renewalEnds(status) {
-  return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
-}
-/** The message of a read whose renewal did not get through; the session stays saved. */
-const RENEWAL_FAILED = 'Could not renew the sign-in. Try again in a moment.';
+/** Supabase Auth refused the refresh token itself: a 4xx that is not a timeout or a rate limit. */
+function renewalRefused(status) { return status >= 400 && status < 500 && status !== 408 && status !== 429; }
+
 /**
- * The page's live access token: the tab's own, renewed when it is about to run out, else the app's while it lasts.
- * deps: session() and borrowed() read the saved ones; renew(refreshToken) asks Supabase Auth, rejecting with the
- * answer's status when there is one; forget() deletes the tab's session; now() is the clock.
+ * token(): a live access token, null when there is no sign-in (or Auth ended it),
+ * or an error when the token ran out and could not be renewed just now.
+ * o.read() the tab's session or null; o.borrowed() the app's verified token or null;
+ * o.post(refreshToken) the renewal's answer as { status, body }, rejecting with no network;
+ * o.keep(session) and o.drop() write the tab's session; o.now() the time in ms.
  */
-function tokenSource(deps) {
-  let renewing = null;
-  async function renewNow(s) {
-    try { return (await deps.renew(s.refresh_token)).access_token; }
-    catch (err) {
-      if (renewalEnds(err && err.status)) { deps.forget(); return null; }
-      throw new Error(RENEWAL_FAILED);
+function sessionTokens(o) {
+  let running = null;
+  async function renew(s) {
+    let res = null;
+    try { res = await o.post(s.refresh_token); } catch { res = null; }
+    if (res && res.status >= 200 && res.status < 300 && res.body && res.body.access_token) {
+      o.keep(res.body);
+      return res.body.access_token;
     }
+    if (res && renewalRefused(res.status)) {
+      // A sign-in made meanwhile in this tab is not the one Auth refused.
+      const now = o.read();
+      if (now && now.refresh_token === s.refresh_token) o.drop();
+      return null;
+    }
+    if ((s.expires_at || 0) * 1000 > o.now()) return s.access_token;
+    throw new Error('Could not renew the sign-in just now. The next refresh tries again.');
   }
-  return async function token() {
-    const s = deps.session();
-    if (!s) return deps.borrowed();
-    if ((s.expires_at || 0) * 1000 > deps.now() + 60000) return s.access_token;
-    if (!renewing) renewing = renewNow(s).finally(() => { renewing = null; });
-    return renewing;
+  return function token() {
+    const s = o.read();
+    if (!s) return Promise.resolve(o.borrowed());
+    if ((s.expires_at || 0) * 1000 > o.now() + 60000) return Promise.resolve(s.access_token);
+    if (!running) running = renew(s).finally(() => { running = null; });
+    return running;
   };
 }
 `;

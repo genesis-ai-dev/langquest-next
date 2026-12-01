@@ -140,6 +140,19 @@ export function buildStep11Fixture(): AnyEvent[] {
   emit('dB', 't1', 'v1.KeyTermAdjusted', { termId: 'kt-logos', adjustmentId: 'adj1', note: 'Standardized on Wët Nhialic.', duringTakeId: 'take2' });
   emit('dB', 't1', 'v1.KeyTermLinked', { takeId: 'take2', termId: 'kt-logos', note: 'Used the divine sense.', adjustmentId: 'adj1' });
   emit('dA', 'lead', 'v1.KeyTermDefined', { termId: 'kt-sarx', term: 'flesh (sarx)', gloss: 'Body, or sinful nature', unitScope: ['romans'] });
+  // The language's own key-word field, its say on a built-in one, and a word's values (keyTermFields.ts).
+  emit('dA', 'lead', 'v1.KeyTermFieldDefined', { fieldId: 'f-pos', name: 'Part of speech', kind: 'choice' });
+  emit('dA', 'lead', 'v1.KeyTermFieldOptionSet', { fieldId: 'f-pos', optionId: 'o-noun', label: 'Noun', removed: false });
+  emit('dA', 'lead', 'v1.KeyTermFieldOptionSet', { fieldId: 'f-pos', optionId: 'o-verb', label: 'Verb', removed: false });
+  emit('dA', 'lead', 'v1.KeyTermFieldShown', { fieldId: 'otherForms', state: 'hidden' });
+  emit('dB', 't1', 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'status', value: 'preferred' });
+  emit('dB', 't1', 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'f-pos', value: 'o-noun' });
+  emit('dB', 't1', 'v1.KeyTermItemSet', { termId: 'kt-logos', fieldId: 'otherForms', item: 'Wëtic', on: true });
+  // A word linked to two of the organization's shared words, and notes on a link (sharedKeyTerms.ts).
+  emit('dB', 't1', 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'eng-word', linked: true });
+  emit('dA', 'lead', 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'npi-shabda', linked: true });
+  emit('dB', 't1', 'v1.KeyTermLinkNoted', { noteId: 'ln-1', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'Closer to message' });
+  emit('dA', 'lead', 'v1.KeyTermLinkNoted', { noteId: 'ln-2', termId: 'kt-logos', sharedTermId: 'npi-shabda', text: '', blobHash: 'c'.repeat(64) });
 
   return events;
 }
@@ -288,6 +301,18 @@ export function buildRecordFixture(): AnyEvent[] {
   raw('tie-u', 't1', 'dG', `${tie}dB`, 'v1.TakeSubmitted', { takeId: 'take1', questionSetIds: ['q-luke1'] });
   raw('tie-v', 't1', 'dB', `${tie}dB`, 'v1.MaterialDefined', { materialId: 'notes-luke', kind: 'tg', title: 'Luke notes', scope: { unitId: 'luke' } });
   raw('tie-w', 'lead', 'dA', `${tie}dB`, 'v1.MaterialDefined', { materialId: 'notes-luke', kind: 'tg', title: 'Notes on Luke', scope: { unitId: 'luke' } });
+  // A word's field set twice at one clock, an item taken off, and a field defined again with another kind (the first kind stands).
+  raw('tie-x', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'status', value: 'inUse' });
+  raw('tie-y', 't1', 'dB', `${tie}dA`, 'v1.KeyTermValueSet', { termId: 'kt-logos', fieldId: 'status', value: 'doNotUse' });
+  raw('tie-z', 't1', 'dB', `${tie}dB`, 'v1.KeyTermItemSet', { termId: 'kt-logos', fieldId: 'otherForms', item: 'Wëtic', on: false });
+  raw('tie-za', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermFieldDefined', { fieldId: 'f-pos', name: 'Word class', kind: 'text' });
+  raw('tie-zb', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermFieldShown', { fieldId: 'otherForms', state: 'inherit' });
+  raw('tie-zc', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermFieldOptionSet', { fieldId: 'f-pos', optionId: 'o-verb', label: 'Verb', removed: true });
+  // A link set on and off at one clock, and one note id written twice at one clock.
+  raw('tie-zd', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'eng-word', linked: false });
+  raw('tie-ze', 't1', 'dB', `${tie}dA`, 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'eng-word', linked: true });
+  raw('tie-zf', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermLinkNoted', { noteId: 'ln-tie', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'one' });
+  raw('tie-zg', 't1', 'dB', `${tie}dB`, 'v1.KeyTermLinkNoted', { noteId: 'ln-tie', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'two' });
   return events;
 }
 
@@ -344,6 +369,21 @@ export function buildOrgFixture(): AnyEvent[] {
   emit('v1.ReferenceRecommended', { itemId: 'langquest.source.bsb', recommended: true });
   raw('rec-a', 'dB', '001800000960500:000000:dB', 'v1.ReferenceRecommended', { itemId: 'langquest.source.esv', recommended: true });
   raw('rec-b', 'dC', '001800000960500:000000:dB', 'v1.ReferenceRecommended', { itemId: 'langquest.source.esv', recommended: false });
+  // The organization's key-word fields: one of its own with choices, and its say on two (keyTermFields.ts).
+  emit('v1.OrgKeyTermFieldDefined', { fieldId: 'f-domain', name: 'Domain', kind: 'choices' });
+  emit('v1.OrgKeyTermFieldOptionSet', { fieldId: 'f-domain', optionId: 'o-god', label: 'God', removed: false });
+  emit('v1.OrgKeyTermFieldShown', { fieldId: 'status', shown: false });
+  raw('kf-a', 'dB', '001800000960550:000000:dB', 'v1.OrgKeyTermFieldShown', { fieldId: 'f-domain', shown: true });
+  raw('kf-b', 'dC', '001800000960550:000000:dB', 'v1.OrgKeyTermFieldShown', { fieldId: 'f-domain', shown: false });
+  raw('kf-c', 'dC', '001800000960550:000000:dB', 'v1.OrgKeyTermFieldDefined', { fieldId: 'f-domain', name: 'Domains', kind: 'text' });
+  // Shared words, a link between them set twice at one clock, a word renamed at that clock, and a note (sharedKeyTerms.ts).
+  emit('v1.OrgKeyTermDefined', { termId: 'eng-word', language: 'eng', term: 'word', gloss: 'Logos' });
+  emit('v1.OrgKeyTermDefined', { termId: 'npi-shabda', language: 'npi', term: 'वचन', gloss: '' });
+  raw('sk-a', 'dB', '001800000960560:000000:dB', 'v1.OrgKeyTermLinked', { termId: 'eng-word', otherTermId: 'npi-shabda', linked: true });
+  raw('sk-b', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermLinked', { termId: 'npi-shabda', otherTermId: 'eng-word', linked: false });
+  raw('sk-c', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermDefined', { termId: 'eng-word', language: 'npi', term: 'Word', gloss: 'The Word' });
+  raw('sk-d', 'dB', '001800000960560:000000:dB', 'v1.OrgKeyTermArchived', { termId: 'npi-shabda', archived: false });
+  emit('v1.OrgKeyTermLinkNoted', { noteId: 'on-1', termId: 'eng-word', otherTermId: 'npi-shabda', text: 'Used in John 1' });
   // An invite issued twice and a join request decided twice, each at one
   // clock: who and what decide, never arrival.
   raw('inv-a', 'dB', '001800000960600:000000:dB', 'v1.InviteIssued', { inviteId: 'inv2', roleId: 'translator', scope: { level: 'language', languageId: 'L1' }, expiresAt: '2030-01-01T00:00:00Z' });

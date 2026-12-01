@@ -50,10 +50,11 @@ entered their code is let in at once: the page reads the app's session
 (read only; renewing it here would spend the app's refresh token). Anyone
 else signs in on the page with email and password, then enters the 6-digit
 code from their authenticator. That session is kept in the browser tab only
-(`sessionStorage`); closing the tab signs out. The page renews it once for
-all the reads a load starts at once, and only Supabase Auth's own refusal
-ends it: a renewal the network drops leaves it saved, and the reads say so
-(`pageSession.ts`, LAN-351). A Global Viewer with no
+(`sessionStorage`); closing the tab signs out. The page renews it once,
+however many of its reads ask at the same time, and only Supabase Auth's
+refusal of the refresh token ends it: a renewal that gets no answer or a
+server error keeps the sign-in, and the next load tries again
+(`pageSession.ts`). A Global Viewer with no
 authenticator yet is told to set one up in the app (Me, then Global Viewer);
 anyone else is told only that the page is for Global Viewers.
 

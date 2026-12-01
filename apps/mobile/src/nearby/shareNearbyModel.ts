@@ -2,7 +2,7 @@ import { joinRows } from './carriedApkModel';
 import type { LetInWhyNot } from './letInModel';
 import type { NearbyPermission, PermissionReason, PermissionStep, PermissionsState, RadioOff } from './nearbyPermissionsModel';
 import type { NearbyRunState, NearbySessionLine, NearbyStop, NearbyTeammate, NearbyView, NearbyWhyNot, TeammateState } from './nearbyRunModel';
-import type { CarrySeen } from './readyToCarryModel';
+import type { CarrySeen, CarryTeammate } from './readyToCarryModel';
 
 /**
  * What Share nearby shows first, from `NearbyView` (docs/nearby-sync-plan.md 5.8, section 8):
@@ -67,22 +67,20 @@ export const WHY_NOT_WORDS = {
 
 /**
  * The line of the row that opens Share nearby on Sync (docs/nearby-sync-plan.md 5.8): why it
- * cannot run while it cannot. Otherwise what the screen holds, where the Share nearby switch row
- * stands above it: who is nearby and what came across, and a new person only on the terms that
- * show Let someone in on Share nearby (`joinRows`: joining on for this organization and a pass to
- * let people in), so nobody is told of a job the screen will not offer them. On a phone that wears
- * a cover, which has no switch (decision 231), its jobs as before: sharing work with teammates,
- * and bringing in a new person. Help mode names the jobs either way. Getting the install file is
- * on Ready for offline's list, not here (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
+ * cannot run while it cannot. With a switch, the row says what the switch in every header is doing
+ * (`switchWords`, 2026-11-30); on a phone that wears a cover, which has no switch (decision 231),
+ * its jobs: sharing work with teammates, and bringing in a new person only on the terms that show
+ * Let someone in on Share nearby (`joinRows`), so nobody is told of a job the screen will not offer
+ * them. Help mode names the jobs either way. Getting the install file is on Ready for offline's
+ * list, not here (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
  */
-export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot | null, hasSwitch = false): {
-  sub: (typeof WHY_NOT_WORDS)[NearbyWhyNot] | 'nearby.rowSub' | 'nearby.rowSubJoin' | 'nearby.screenRowSub' | 'nearby.screenRowSubJoin';
+export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot | null): {
+  sub: (typeof WHY_NOT_WORDS)[NearbyWhyNot] | 'nearby.rowSub' | 'nearby.rowSubJoin';
   help: 'nearby.rowHelp' | 'nearby.rowHelpJoin';
 } {
   if (whyNot !== null) return { sub: WHY_NOT_WORDS[whyNot], help: 'nearby.rowHelp' };
   const join = joinRows(letIn, null).letIn !== null;
   const help = join ? 'nearby.rowHelpJoin' : 'nearby.rowHelp';
-  if (hasSwitch) return { sub: join ? 'nearby.screenRowSubJoin' : 'nearby.screenRowSub', help };
   return { sub: join ? 'nearby.rowSubJoin' : 'nearby.rowSub', help };
 }
 
@@ -147,12 +145,74 @@ export interface NearbySwitchHandle {
   step: PermissionStep;
   /** An iPhone: its own words for its settings. */
   iphone: boolean;
+  /** The radios are finding now, whichever room holds them (radiosNow.ts), for the header button's look. */
+  radiosOn: boolean;
   set(on: boolean): Promise<void>;
   /** The phone's question, for what is missing. */
   allow(): Promise<void>;
   /** The phone will not ask again: the app's settings. */
   openSettings(): Promise<void>;
 }
+
+/**
+ * The Share nearby button in every header (docs/decisions/2026-11-30-share-nearby-in-every-header.md): what it shows of
+ * the switch at a glance. Purple says it works now or soon; grey that it does not. `off`; `cannot`, the organization has
+ * `nearby` but this phone cannot share here (`nearbyButtonOf`), drawn as off; `waiting`, on with internet,
+ * when nothing runs, grey with a slash and the internet's mark; `resting`, on and offline with the radios off between their runs
+ * (`radiosOn`), pale; `on`, the radios finding, filled; `sharing` with a teammate now; `attention`, on with a permission
+ * or a radio missing, which the sheet it opens says and fixes.
+ */
+export type NearbyButtonLook = 'off' | 'cannot' | 'waiting' | 'resting' | 'on' | 'sharing' | 'attention';
+
+export function nearbyButtonLookOf(on: boolean, line: SwitchLine, radiosOn: boolean): NearbyButtonLook {
+  if (!on) return 'off';
+  switch (line.t) {
+    case 'sharing': return 'sharing';
+    case 'online': return 'waiting';
+    case 'permission': case 'settings': case 'radios': return 'attention';
+    default: return radiosOn ? 'on' : 'resting';
+  }
+}
+
+/**
+ * What the header's Share nearby button shows (useNearbyButton): the switch where this phone can share in the open
+ * language, or why it cannot where the organization has `nearby`, so the button never just goes
+ * (docs/decisions/2026-11-30-share-nearby-in-every-header.md). Nothing under a cover (decision 231), before what the
+ * phone keeps is read or while it checks the phone (so it never flashes a state it is not in), or where the
+ * organization has no `nearby`.
+ */
+export type NearbyButtonState = { t: 'switch'; handle: NearbySwitchHandle } | { t: 'cannot'; why: NearbyButtonWhy };
+
+/** Why the phone cannot share here: Share nearby's own reasons, or `not-here-yet`, a language it has no key for yet. */
+export type NearbyButtonWhy = Exclude<NearbyWhyNot, 'loading'> | 'not-here-yet';
+
+export const NEARBY_BUTTON_WHY_WORDS = {
+  'not-in-build': 'nearby.why.notInBuild',
+  'android-too-old': 'nearby.why.androidTooOld',
+  'no-bluetooth-le': 'nearby.why.noBluetoothLe',
+  'no-wifi-direct': 'nearby.why.noWifiDirect',
+  'no-key': 'nearby.why.noKey',
+  'no-certificate': 'nearby.why.noCertificate',
+  limited: 'nearby.why.limited',
+  'read-only': 'nearby.why.readOnly',
+  'not-here-yet': 'nearby.why.notHereYet'
+} as const satisfies Record<NearbyButtonWhy, string>;
+
+export function nearbyButtonOf(s: {
+  handle: NearbySwitchHandle | null; known: boolean; orgOn: boolean; worn: boolean; radio: boolean; offered: boolean; whyNot: NearbyWhyNot | null;
+}): NearbyButtonState | null {
+  if (s.handle) return { t: 'switch', handle: s.handle };
+  if (s.worn || !s.known || !s.orgOn || s.whyNot === 'loading') return null;
+  if (s.whyNot) return { t: 'cannot', why: s.whyNot };
+  if (!s.radio) return { t: 'cannot', why: 'not-in-build' };
+  return { t: 'cannot', why: 'not-here-yet' };
+}
+
+/** The button's spoken name by catalog key, one for each look. */
+export const NEARBY_BUTTON_WORDS = {
+  off: 'nearby.button.off', cannot: 'nearby.button.cannot', waiting: 'nearby.button.waiting', resting: 'nearby.button.resting', on: 'nearby.button.on',
+  sharing: 'nearby.button.sharing', attention: 'nearby.button.attention'
+} as const satisfies Record<NearbyButtonLook, string>;
 
 /** The switch's line by catalog key. `level` with one teammate and `sharing` take a name. */
 export const SWITCH_WORDS = {
@@ -177,6 +237,33 @@ export const PERMISSION_WORDS = {
   'nearby-devices': 'nearby.permission.nearbyDevices',
   precise: 'nearby.permission.precise',
   bluetooth: 'nearby.permission.bluetooth',
+  settings: 'nearby.permission.settings'
+} as const satisfies Record<PermissionReason, string>;
+
+/**
+ * What the switch needs of the person now, which the header's sheet shows straight under the switch with its button
+ * (docs/decisions/2026-11-30-share-nearby-in-every-header.md): a permission the phone will still ask for, its settings
+ * where it will not ask again, or radios to turn on. Null when it needs nothing.
+ */
+export type SwitchNeed = 'permission' | 'settings' | 'radios';
+
+export function switchNeedOf(line: SwitchLine, step: PermissionStep): SwitchNeed | null {
+  if (line.t === 'permission' && step.t === 'explain') return 'permission';
+  if (line.t === 'settings') return 'settings';
+  if (line.t === 'radios') return 'radios';
+  return null;
+}
+
+/**
+ * Why the phone will ask, above Give permission under the switch. The switch shares while LangQuest is open, so where
+ * Share nearby's own words say "while this screen is open" (PERMISSION_WORDS, right on that screen) these say so.
+ */
+export const SWITCH_PERMISSION_WORDS = {
+  location: 'nearby.switchNeed.location',
+  'nearby-and-location': 'nearby.permission.nearbyAndLocation',
+  'nearby-devices': 'nearby.switchNeed.nearbyDevices',
+  precise: 'nearby.permission.precise',
+  bluetooth: 'nearby.switchNeed.bluetooth',
   settings: 'nearby.permission.settings'
 } as const satisfies Record<PermissionReason, string>;
 
@@ -232,13 +319,6 @@ export const SEEN_WORDS = {
   'not-since-online': 'nearby.carry.notSinceOnline'
 } as const satisfies Record<CarrySeen, string>;
 
-/** The Teammates fold's closed line: every teammate's work from today, or the one furthest behind. */
-export const FOLD_WORDS = {
-  today: 'nearby.carry.foldToday',
-  'since-online': 'nearby.carry.foldSince',
-  'not-since-online': 'nearby.carry.foldNotSince'
-} as const satisfies Record<CarrySeen, string>;
-
 /** How a session ended, when it did not end well; null for `done`. */
 export function endedWords(how: string) {
   switch (how) {
@@ -273,4 +353,38 @@ export function teammatesShown(teammates: readonly NearbyTeammate[], tapCoversAl
   if (!tapCoversAll) return shown;
   const firstMaybe = shown.findIndex((m) => m.state === 'maybe');
   return shown.filter((m, i) => m.state !== 'maybe' || i === firstMaybe);
+}
+
+/**
+ * One row of Share nearby's Teammates list: a teammate heard this run, with how it stands with
+ * them (`state`), and what this phone holds of their work (`held`, Ready to carry's line), or one of
+ * the two alone. "A teammate may be nearby" has no person and no `held`.
+ */
+export interface TeammateRow {
+  key: string;
+  profileId: string | null;
+  /** The tag Connect taps, for a teammate heard this run. */
+  tag: string | null;
+  state: TeammateState | null;
+  held: CarryTeammate | null;
+}
+
+/**
+ * Share nearby's one list of teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md):
+ * those heard this run first, as `teammatesShown` has them, then every other teammate Ready to
+ * carry lists, in its order. A person heard under two tags is one row.
+ */
+export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly CarryTeammate[], tapCoversAll = false): TeammateRow[] {
+  const heldOf = new Map(held.map((m) => [m.profileId, m]));
+  const rows: TeammateRow[] = [];
+  const named = new Set<string>();
+  for (const m of teammatesShown(heard, tapCoversAll)) {
+    if (m.profileId !== null) {
+      if (named.has(m.profileId)) continue;
+      named.add(m.profileId);
+    }
+    rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state: m.state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null });
+  }
+  for (const m of held) if (!named.has(m.profileId)) rows.push({ key: m.profileId, profileId: m.profileId, tag: null, state: null, held: m });
+  return rows;
 }

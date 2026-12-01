@@ -64,13 +64,14 @@ Share nearby (Android, labelled experimental) appears only for an
 organization that LangQuest staff have turned nearby sync on for, so
 "LangQuest Sample" must have it on before a build with it goes to review
 (`npm run org-feature -- grant <its organization id> nearby --hosted`), and
-the instructions add: "Share nearby (Sync → Share nearby) passes the team's
-work between two Android phones with no internet. Sign in as the test
-account on two Android 10 or later phones and open the same language on
-both. Turn the internet off on both (airplane mode, then Bluetooth and Wi-Fi
-back on), open Share nearby on both (Sync → Share nearby) and turn it on;
-Android asks for Nearby devices (or, on Android 10 to 12, location) first.
-It shares only while a phone has no internet." Without the flag the reviewer cannot
+the instructions add: "Share nearby passes the team's work between two
+Android phones with no internet. Sign in as the test account on two Android
+10 or later phones and open the same language on both. Turn the internet off
+on both (airplane mode, then Bluetooth and Wi-Fi back on), tap the Share
+nearby button at the top of the screen on both and turn it on; Android asks
+for Nearby devices (or, on Android 10 to 12, location) first. It shares only
+while a phone has no internet." (Since 2026-11-30 the switch is a button in
+every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md.) Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
 as before; it adds no permission. It has its own grant again since
@@ -144,9 +145,9 @@ share, off until the person turns it on, and every sharing runs only offline)
 already read that work from our server, so it is the same data reaching the
 same people another way: a transfer the users start and expect, not a third
 party, so it is not sharing in Play's terms, and every type it carries is
-already declared collected (the server gets it too). "Hold teammates'
-recordings" changes how much a phone keeps, not who may read it, so it
-changes no answer. **Processed ephemerally: No** for every type.
+already declared collected (the server gets it too). Whether a phone holds
+teammates' recordings (on unless it wears a cover; a row until 2026-11-30)
+changes how much it keeps, not who may read it, so it changes no answer. **Processed ephemerally: No** for every type.
 
 | Category | Data type | Collected | Shared | Required or optional | Purposes |
 | --- | --- | --- | --- | --- | --- |
@@ -379,18 +380,24 @@ team's unsent work between the two phones, with no internet.
   because on Android 10 to 12L the prompt names location although none is read or kept.
   From phase 10 the radios may also run while LangQuest is open and in front, offline; since
   2026-11-29 that is what the Share nearby switch turns on (off until the person turns it on),
-  and the switch's row on Work and Sync says why before Allow brings Android's prompt. The
+  and the switch says why before Android's prompt: on Work and Sync until 2026-11-30, then in
+  the sheet the header's Share nearby button opens, where the switch's card says it is used only
+  while LangQuest is open, above Give permission, which brings the prompt. The
   quiet room itself asks for nothing, runs only once these were granted, and stops when the
   screen goes off, so it needs no `FOREGROUND_SERVICE` either.
   None of these needs a Play Console declaration form (only background location does), but
   they show in the release's permission list.
 - **What stays on the phone.** Teammates' events and recordings, until the server confirms
-  them (a backup goes as soon as it does, on every phone), with "Hold teammates' recordings"
-  deciding how many of the recordings a phone keeps; holdings, the batch vector, the names in
+  them (a backup goes as soon as it does, on every phone), with whether it wears a cover
+  deciding how many of the recordings a phone keeps (a row until 2026-11-30); holdings, the batch vector, the names in
   certificates it checked, and the partners it last finished with, with no time, place or
   meeting record; from 2026-11-24, on a phone that may share while LangQuest is open, the day
   it last met each teammate on Share nearby, never older than two weeks, gone at sign-out and
-  under a disguise (decision 230 as amended); from 2026-11-24 also, on a phone that let people
+  under a disguise (decision 230 as amended); from 2026-11-30, when it last finished a session
+  with each teammate and a later try that did not, never older than two weeks, gone at sign-out
+  and under a disguise, which Share nearby shows on each teammate's row and which never leaves
+  the phone, so no Data safety answer changes
+  (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md); from 2026-11-24 also, on a phone that let people
   in, the ids of those it let in under each of its last few passes, so it stops at a pass's
   count, gone at sign-out, and the hashes of library documents this build cannot read, until the app updates.
   From 2026-11-24 also (review items 13, 17 and 18): the confirmed work of its language that its
