@@ -17,6 +17,9 @@ const CONTENT_CODES: Record<UiLanguage, readonly string[]> = {
 
 export { sameCodes, sameLanguage };
 
+/** The app's own languages as material writes them ("eng", "npi"), to choose a language from. */
+export const APP_CONTENT_LANGUAGES: readonly string[] = Object.values(CONTENT_CODES).map((codes) => codes[0]!);
+
 /** The language the app is showing, as material writes it ("fra"). */
 export function readerLanguage(ui: UiLanguage = currentLanguage()): string {
   return CONTENT_CODES[ui]?.[0] ?? 'eng';

@@ -529,6 +529,20 @@ Expected:
 - None of the rows is TRANS's own act.
 - Back returns to My Work.
 
+### NAV-034 The bell on Me opens the Inbox, and Back returns to Me
+Roles: TRANS · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. Tap the Me tab and read its header.
+2. Tap the bell.
+3. Tap Back.
+
+Expected:
+- Me's header has the bell, with its count, as My Work's does: someone with
+  a My Work has no Inbox tab (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+- The Inbox opens with a Back arrow and "Me" lit; Back returns to Me.
+- Added (2026-11-30).
+
 ### NAV-031 An update opens its passage and is marked read
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -854,6 +868,26 @@ Expected:
   In.
 
 ## Sync chip
+
+### NAV-096 The sync icon is in every header and opens Sync and offline
+Roles: TRANS · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. Open the Map and Me tabs and read each header.
+2. On Me, tap the sync icon; read Sync and offline's header; tap Back.
+3. On the Map, tap the sync icon; tap Back.
+
+Expected:
+- Every header has the sync icon (the cloud, with its ring and count), not
+  My Work's alone, and on a phone where Share nearby's switch exists, the
+  Share nearby button beside it (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+- It opens Sync and offline from wherever it is; that screen's header has
+  it too, and Back returns to where it was opened.
+- On a phone, a screen with Back whose header buttons leave the title too
+  little room shows the title on its own line under them. The Share nearby
+  button, its sheet and that layout are checked on a phone; the web has no
+  Share nearby.
+- Added (2026-11-30).
 
 ### NAV-095 The sync chip on My Work
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto

@@ -23,7 +23,8 @@ import { groupByRead, outboxErrorText, ownName, remoteTitle, roleWords, updateTe
 import { deriveKinds, kindOf } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { edgeFor } from '../shell/flow';
-import { edgeAllowed } from '../shell/session';
+import { edgeAllowed, homeScreenFor } from '../shell/session';
+import { Bell } from '../work/home';
 import { updateTarget } from '../work/homeModel';
 import { t } from '../i18n';
 import { formatAgo, formatDayTime, formatNumber, formatShortDate } from '../i18n/format';
@@ -268,8 +269,8 @@ export function InboxHome(ctx: Ctx) {
 
   const canAssign = ctx.session.can('assign_work');
   return (
-    // Reached from My Work's bell (no Inbox tab there): Back returns to it.
-    <Screen header={<Header title={t('account.inbox.title')} {...(ctx.params['from'] === 'my_work' ? { onBack: ctx.back } : {})} />}>
+    // Reached from the bell on My Work or Me (no Inbox tab there): Back returns to it.
+    <Screen header={<Header title={t('account.inbox.title')} {...(ctx.params['from'] === 'my_work' || ctx.params['from'] === 'settings_home' ? { onBack: ctx.back } : {})} />}>
       {accountActions.length ? (
         <>
           <SectionLabel label={t('account.inbox.savedChanges')} />
@@ -393,8 +394,12 @@ export function SettingsHome(ctx: Ctx) {
   const local = ctx.session.isLocal;
   // Joined has a session but first contact is still open: the card stays, and Sign out does not come yet.
   const finishing = firstContactOpen(useLocalPerson(), ctx.session.actorId);
+  // The bell, as on My Work, for someone with a My Work, whose Inbox has no tab (2026-11-30).
+  const bellEdge = edgeFor('settings_home', 'inbox_home');
+  const bell = homeScreenFor(ctx.session) === 'my_work' && !ctx.session.readOnly && bellEdge && edgeAllowed(bellEdge, ctx.session)
+    ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'settings_home' })} /> : null;
   return (
-    <Screen header={<Header title={t('account.me.title')} />}>
+    <Screen header={<Header title={t('account.me.title')} {...(bell ? { action: bell } : {})} />}>
       {local || finishing ? <LocalPersonCard ctx={ctx} name={name} /> : null}
       <Group>
         <Row icon="user" label={name} sub={t('account.me.nameSub')} help={t('account.me.nameHelp')} onPress={() => ctx.go('profile_edit')} />

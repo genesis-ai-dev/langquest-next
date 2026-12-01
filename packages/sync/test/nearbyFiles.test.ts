@@ -3,7 +3,7 @@ import { revocationText, type ChainLink, type HoldChoice, type HoldingEntry, typ
 import { LanguageSession, type LanguageSessionOptions, type LocalFiles } from '../src/languageSession';
 import { MemoryStore } from '../src/memoryStore';
 import { nearbyClient } from '../src/nearbyClient';
-import { LIBRARY_SPARE_BYTES, nearbyFiles, type NearbyFetchFile } from '../src/nearbyFiles';
+import { LIBRARY_SPARE_BYTES, nearbyFiles, type NearbyFetchFile, type NearbyStudyLinks } from '../src/nearbyFiles';
 import { nearbyKeepOf } from '../src/nearbyKeep';
 import { MemoryLibraryFileOrigins } from '../src/libraryFileOrigins';
 import { MemoryNearbyMarks } from '../src/nearbyMarks';
@@ -93,7 +93,7 @@ async function until(ok: () => boolean | Promise<boolean>, ms = 3000): Promise<v
   }
 }
 
-async function setUp(over: { origins?: MemoryLibraryFileOrigins; worn?: () => boolean; sourceAudioWanted?: () => ReadonlySet<string>; guideFilesWanted?: () => ReadonlySet<string>; libraryFilesKept?: () => ReadonlySet<string> | null; choice?: HoldChoice | null; org?: OrgState; mayUpload?: boolean; limits?: LanguageSessionOptions['limits']; preset?: NearbyMark[]; upload?: LanguageSessionOptions['upload']; transport?: (t: Transport) => Transport } = {}) {
+async function setUp(over: { asked?: (orgId: string, languageId: string) => ReadonlySet<string>; studyLinks?: NearbyStudyLinks; origins?: MemoryLibraryFileOrigins; worn?: () => boolean; sourceAudioWanted?: () => ReadonlySet<string>; guideFilesWanted?: () => ReadonlySet<string>; libraryFilesKept?: () => ReadonlySet<string> | null; choice?: HoldChoice | null; org?: OrgState; mayUpload?: boolean; limits?: LanguageSessionOptions['limits']; preset?: NearbyMark[]; upload?: LanguageSessionOptions['upload']; transport?: (t: Transport) => Transport } = {}) {
   const server = new FakeServer();
   const marks = new MemoryNearbyMarks();
   const origins = over.origins ?? new MemoryLibraryFileOrigins();
@@ -111,6 +111,7 @@ async function setUp(over: { origins?: MemoryLibraryFileOrigins; worn?: () => bo
     fetchFile: f.fetchFile,
     nearbyFiles: nearbyFiles({ marks, installKey: () => ME_KEY, canReview: () => false, org: () => over.org ?? null, ...(over.worn ? { worn: over.worn } : {}), ...(over.sourceAudioWanted ? { sourceAudioWanted: over.sourceAudioWanted } : {}),
       ...(over.guideFilesWanted ? { guideFilesWanted: over.guideFilesWanted } : {}), ...(over.libraryFilesKept ? { libraryFilesKept: over.libraryFilesKept } : {}),
+      ...(over.asked ? { asked: over.asked } : {}), ...(over.studyLinks ? { studyLinks: over.studyLinks } : {}),
       libraryOrigins: over.origins ?? origins }),
     holdChoice: () => choice.now,
     mayUpload: () => over.mayUpload ?? true
@@ -453,6 +454,43 @@ describe('nearby files: "Hold teammates\' recordings" off (Carl\'s answer 14)', 
   });
 });
 
+// docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md
+describe('nearby files: the passages held whole, and those the person asked to save now', () => {
+  it('says the passages whose own recordings are all here, and leaves out one with none here or none recorded', async () => {
+    const { session, moves, land } = await setUp();
+    await session.append('v1.UnitAdded', unit('Luke 4'));
+    expect(await moves.unitsHeld!()).toEqual(['Luke 1']);
+    await land(SAMS, 1 * MB);
+    expect(await moves.unitsHeld!()).toEqual(['Luke 1', 'Luke 2']);
+    session.close();
+  });
+
+  // 2026-11-30: with a teammate's list, what makes that teammate worth a session for a passage kept here.
+  it('says the passages kept here whose own recordings are not all here, and none with all here or none recorded', async () => {
+    const { session, moves, land } = await setUp();
+    // Luke 1 is this person's own work, kept and here.
+    expect(await moves.keptLacking!()).toEqual([]);
+    await session.append('v1.UnitAdded', unit('Luke 4'));
+    await session.keepOffline('Luke 4', true);
+    await session.keepOffline('Luke 2', true);
+    expect(await moves.keptLacking!()).toEqual(['Luke 2']);
+    await land(SAMS, 1 * MB);
+    expect(await moves.keptLacking!()).toEqual([]);
+    session.close();
+  });
+
+  it('the files of the passages asked for in this language, and none for another language or with none asked', async () => {
+    const asked = { now: new Map<string, ReadonlySet<string>>() };
+    const { session, moves } = await setUp({ asked: (orgId, languageId) => asked.now.get(`${orgId}/${languageId}`) ?? new Set() });
+    expect([...await moves.asked!()]).toEqual([]);
+    asked.now.set('org1/mark', new Set(['Luke 3']));
+    expect([...await moves.asked!()]).toEqual([]);
+    asked.now.set('org1/luke', new Set(['Luke 3']));
+    expect([...await moves.asked!()]).toEqual([CYS]);
+    session.close();
+  });
+});
+
 describe('nearby files: serving and the third worker (5.6)', () => {
   it('serves only a file this language names and this phone holds', async () => {
     const { session, moves } = await setUp();
@@ -565,6 +603,21 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     expect(moves.reference!.lacking(files)).toEqual([files[1], files[0]]);
     worn.now = true;
     expect(moves.reference!.lacking(files)).toEqual([files[1]]);
+    session.close();
+  });
+
+  // 2026-12-01: with a teammate's list of library files (`nearbyLibHeld`), what makes that teammate worth a session. A book
+  // let go offline lost its study files and was kept again; the teammate that held them was never met.
+  it('says the library files kept passages need and lack, by hash, and the study files by address', async () => {
+    const study = { missing: ['https://fia.bible/b.mp3', 'https://fia.bible/a.jpg'] };
+    const { session, moves, files } = await setUp({
+      guideFilesWanted: () => new Set([H('7'), H('6')]), sourceAudioWanted: () => new Set([H('5')]),
+      studyLinks: { held: () => [], lacking: () => [], serve: () => null, stage: () => null, adopt: async () => {}, neededMissing: () => study.missing }
+    });
+    expect(await moves.libraryLacking!()).toEqual({ files: [H('5'), H('6'), H('7')], links: ['https://fia.bible/a.jpg', 'https://fia.bible/b.mp3'] });
+    files.put(H('6'), MB);
+    study.missing = [];
+    expect(await moves.libraryLacking!()).toEqual({ files: [H('5'), H('7')], links: [] });
     session.close();
   });
 

@@ -2,7 +2,7 @@ import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
-  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
+  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, libraryWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
   NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
@@ -168,6 +168,12 @@ describe('teammates and what came across', () => {
     // Those the teammate held that waited for room are said too (2026-11-24 review, item 22).
     expect(sessionLineOf('t1', report({ libraryFiles: { got: 1, short: 4 } })).guideFilesShort).toBe(4);
     expect(sessionLineOf('t1', report()).guideFilesShort).toBe(0);
+  });
+
+  // 2026-11-30: whichever room holds the radios says when they start and stop; the header reads it (radiosNow.ts).
+  it('a radios report changes nothing in the run', () => {
+    const on = run({ t: 'started' });
+    expect(nearbyRunReducer(on, { t: 'room', report: { t: 'radios', on: true }, worn })).toBe(on);
   });
 
   it('says "Up to date" only once this run heard someone: level with nobody heard is still looking (5.11)', () => {
@@ -336,10 +342,18 @@ describe('an iPhone (section 7, phase 5)', () => {
 
 // Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6).
 describe('the room while LangQuest is open', () => {
-  it('has no idle stop, no run limit and no tap, scans in bursts and pauses the radios at "Up to date", and keeps the wait backstop', () => {
+  it('has no idle stop, no run limit and no tap, keeps the meetup, steady and sleep timing, and keeps the wait backstop', () => {
     expect(roomLimitsFor(false, 'open')).toEqual({
-      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, levelScan: NEARBY_OPEN_SCAN, levelPause: NEARBY_OPEN_PAUSE
+      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, cadence: NEARBY_OPEN_CADENCE
     });
+    // 2026-11-29: ten minutes of meetup from each start and from hearing a teammate again; steady is the timing before
+    // it at "Up to date"; asleep after half an hour with nobody heard, a burst every three minutes, the same pause.
+    expect(NEARBY_OPEN_CADENCE).toEqual({
+      meetupMs: 10 * 60_000, sleepAfterMs: 30 * 60_000,
+      steady: { levelScan: NEARBY_OPEN_SCAN, levelPause: NEARBY_OPEN_PAUSE },
+      sleep: { levelScan: { onMs: 6_000, everyMs: 3 * 60_000 }, levelPause: NEARBY_OPEN_PAUSE }
+    });
+    expect(NEARBY_OPEN_CADENCE.sleep.levelScan.everyMs).toBeGreaterThan(NEARBY_OPEN_CADENCE.steady.levelScan.everyMs);
     expect(NEARBY_OPEN_SCAN.onMs).toBeLessThan(NEARBY_OPEN_SCAN.everyMs);
     // Carl, 2026-11-24: three minutes on the air of every four at "Up to date", the share the old 30-minute run and
     // 10-minute rest gave, with a burst at the start of each on-time; a rest of a minute; a window of two weeks.
@@ -384,14 +398,48 @@ describe('the room while LangQuest is open', () => {
     }
   });
 
-  it('shows its switch only where the organization has it, and never on a worn phone', () => {
+  // The one switch (2026-11-29): a phone that wears a cover has none, and waits for a press each time (decision 231).
+  it('shows the Share nearby switch once read, never on a worn phone, and whether the phone is offline', () => {
     const facts = {
       offered: true, iphone: false, tapCoversAll: false, whyNot: null, radiosOff: [], permissions: { state: 'granted' as const, step: { t: 'ready' as const } },
       worn: false, run: NEARBY_RUN_START, holding: 0, hold: true, carry: NOTHING_TO_CARRY
     };
-    expect(nearbyViewOf(facts).whileOpen).toBeNull();
-    expect(nearbyViewOf({ ...facts, whileOpen: true }).whileOpen).toBe(true);
-    expect(nearbyViewOf({ ...facts, whileOpen: false }).whileOpen).toBe(false);
-    expect(nearbyViewOf({ ...facts, worn: true, whileOpen: true }).whileOpen).toBeNull();
+    expect(nearbyViewOf(facts).switchOn).toBeNull();
+    expect(nearbyViewOf(facts).offline).toBe(false);
+    expect(nearbyViewOf({ ...facts, switchOn: true, offline: true })).toMatchObject({ switchOn: true, offline: true });
+    expect(nearbyViewOf({ ...facts, switchOn: false }).switchOn).toBe(false);
+    expect(nearbyViewOf({ ...facts, worn: true, switchOn: true }).switchOn).toBeNull();
+  });
+});
+
+// 2026-11-30: a passage kept here that a teammate said its phone holds whole makes that teammate worth a session.
+describe('what this phone wants of each teammate\'s phone', () => {
+  const lists = [{ key: 'sam', units: ['MAT.1', 'MAT.2', 'MAT.3'] }, { key: 'ana', units: ['MAT.3'] }];
+  it('the passages kept here and not held whole that each said it holds, in its order, and none of anyone else', () => {
+    const wanted = unitsWantedOf(lists, ['MAT.3', 'MAT.1', 'LUK.1']);
+    expect(wanted('sam')).toEqual(['MAT.1', 'MAT.3']);
+    expect(wanted('ana')).toEqual(['MAT.3']);
+    expect(wanted('cy')).toEqual([]);
+  });
+
+  it('nothing at all while every passage kept here is held whole', () => {
+    expect(unitsWantedOf(lists, [])('sam')).toEqual([]);
+  });
+});
+
+// docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md: a library file a kept passage here lacks,
+// that a teammate said its phone holds, makes that teammate worth a session.
+describe('the library files this phone wants of each teammate\'s phone', () => {
+  const short = (k: string) => k.slice(0, 4);
+  const lists = [{ key: 'sam', files: ['aaaa', 'bbbb', 'cccc'] }, { key: 'ana', files: ['cccc'] }];
+  it('the files kept passages here lack that each said it holds, by the start of each key, and none of anyone else', () => {
+    const wanted = libraryWantedOf(lists, ['cccc1111', 'aaaa2222', 'dddd3333'], short);
+    expect(wanted('sam')).toEqual(['cccc1111', 'aaaa2222']);
+    expect(wanted('ana')).toEqual(['cccc1111']);
+    expect(wanted('cy')).toEqual([]);
+  });
+
+  it('nothing at all while kept passages lack no library file', () => {
+    expect(libraryWantedOf(lists, [], short)('sam')).toEqual([]);
   });
 });

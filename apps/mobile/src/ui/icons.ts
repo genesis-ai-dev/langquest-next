@@ -9,6 +9,7 @@ export type { LucideIcon } from 'lucide-react-native';
 export { default as ArrowDown } from 'lucide-react-native/icons/arrow-down';
 export { default as ArrowLeft } from 'lucide-react-native/icons/arrow-left';
 export { default as ArrowLeftRight } from 'lucide-react-native/icons/arrow-left-right';
+export { default as ArrowRightLeft } from 'lucide-react-native/icons/arrow-right-left';
 export { default as ArrowRight } from 'lucide-react-native/icons/arrow-right';
 export { default as ArrowUp } from 'lucide-react-native/icons/arrow-up';
 export { default as Ban } from 'lucide-react-native/icons/ban';

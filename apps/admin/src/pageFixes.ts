@@ -206,8 +206,6 @@ let fixData = null;
 function userIssuesData() { return results.userissues && results.userissues.state === 'ok' ? results.userissues.data : null; }
 const fixPrList = () => (fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : []);
 function fixOf(a) { return lineFix(a, KINDS, userIssuesData(), fixPrList(), Date.now()); }
-/** A line that says the page could not ask a provider (alertKinds.ts AlertKind.unread): it has no Linear issue and no fix. */
-function unreadLine(a) { return !!(a && a.key && KINDS[a.key] && KINDS[a.key].unread); }
 /** Every line on the page now, each with its part. */
 function pageLines() { return PARTS.flatMap((p) => ((results[p] && results[p].alerts) || []).map((a) => Object.assign({ part: p }, a))); }
 /** The User issues part as the live check says it now (withLiveLines), and which issues were back when it was last drawn. */
@@ -269,7 +267,7 @@ const onPhones = (f) => f.phones ? ' on phones that update' : '';
 /** A line's state in one row: what to read first is the picture and its few words. */
 function fixHtml(a, compact) {
   // "Could not read" is about the page's own call; "user issues open" counts Linear issues itself.
-  if (!a || !a.key || unreadLine(a) || a.key === 'user-issues-open' || a.key === 'user-issues-waiting') return '';
+  if (!a || !a.key || a.key === 'unreadable' || a.key === 'user-issues-open' || a.key === 'user-issues-waiting') return '';
   const f = fixOf(a);
   // A line with several issues lists each issue's own fix under its first row (not when compact).
   const each = f.each && !compact

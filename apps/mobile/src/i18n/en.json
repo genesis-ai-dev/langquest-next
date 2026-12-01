@@ -357,7 +357,10 @@
     "let_someone_in": "Let someone in",
     "join_offline": "Join without internet",
     "get_install_file": "Download the install file",
-    "give_app": "Give the app"
+    "give_app": "Give the app",
+    "key_word_fields": "Key word fields",
+    "shared_key_words": "Shared key words",
+    "shared_key_word": "Shared key word"
   },
   "native": {
     "microphone": "LangQuest records your voice to translate passages.",
@@ -1043,7 +1046,10 @@
         "question": "What will help {{language}}’s team?",
         "onHelp": "{{language}}’s team will have it. Tap to leave it out.",
         "offHelp": "Left out. Tap so {{language}}’s team has it.",
-        "nothing": "No Bibles or study guides in {{languages}} yet"
+        "nothing": "No Bibles or study guides in {{languages}} yet",
+        "count": "{{on, number}} of {{total, number}}",
+        "named": "{{names}} · {{on, number}} of {{total, number}}",
+        "find": "Find by name"
       },
       "teamLanguages": "Which languages do {{language}}'s translators use?",
       "doneHelp": "Finishes setting up {{language}}. You can invite its translators from its page later."
@@ -8180,6 +8186,11 @@
       "offline": "Could not reach LangQuest. Check your connection and try again."
     }
   },
+  "tutorial": {
+    "open": "Watch how",
+    "watch": "Watch on YouTube",
+    "download": "Download the video"
+  },
   "orgExport": {
     "title": "Export all data",
     "sub": "One zip: recordings in folders, a list of every recording, progress sheets and the full record.",
@@ -8202,5 +8213,184 @@
     "someHelp": "Choose which languages to export.",
     "languageHelp": "Include or leave out this language.",
     "downloadHelp": "Downloads the finished zip."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Recording",
+      "definition": "Definition",
+      "properNoun": "Proper noun",
+      "status": "Status",
+      "otherForms": "Other forms",
+      "notes": "Notes on this word",
+      "linkNotes": "Notes on links",
+      "history": "History"
+    },
+    "status": {
+      "preferred": "Preferred",
+      "inUse": "In use",
+      "doNotUse": "Do not use"
+    },
+    "kind": {
+      "text": "Text",
+      "choice": "One choice",
+      "choices": "Several choices",
+      "words": "Linked key words"
+    },
+    "kindSub": {
+      "text": "Words the team types",
+      "choice": "Pick one from a list",
+      "choices": "Pick one or more from a list",
+      "words": "Link to other key words in this language"
+    },
+    "source": {
+      "builtIn": "Built in",
+      "organization": "Added by the organization",
+      "language": "Added for this language"
+    },
+    "notSet": "Not set",
+    "row": {
+      "sub": "{{shown}} of {{all}} shown",
+      "helpOrg": "Opens the fields every language’s key words show. Turn fields on or off, or add a field.",
+      "helpLanguage": "Opens the fields {{language}}’s key words show. Turn fields on or off, or add a field."
+    },
+    "screen": {
+      "subOrg": "Every language",
+      "fields": "Fields",
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "notAsOrg": "Not as the organization",
+      "showHelp": "Shows {{name}} on every key word here.",
+      "hideHelp": "Hides {{name}} on every key word here. The values stay.",
+      "editHelp": "Opens {{name}} to change its name or its choices.",
+      "orgNote": "Each language shows these fields. An admin of a language can turn a field off or on for that language only.",
+      "languageNote": "A field the organization added shows in every language. Turn it off here to hide it in this language only."
+    },
+    "add": {
+      "title": "Add a field",
+      "help": "Adds a field that every key word here can hold.",
+      "name": "Name",
+      "namePlaceholder": "For example: Part of speech",
+      "nameHelp": "Type the name the team sees on each key word.",
+      "kind": "Kind of field",
+      "choices": "Choices",
+      "choicePlaceholder": "Choice {{n}}",
+      "choiceHelp": "Type one choice the team can pick.",
+      "addChoice": "Add a choice",
+      "addChoiceHelp": "Adds one more choice to the list.",
+      "removeChoice": "Remove {{choice}}",
+      "removeChoiceHelp": "Removes this choice. Key words that have it keep it in their history.",
+      "saveHelp": "Saves the field. Key words show it at once."
+    },
+    "edit": {
+      "title": "Change {{name}}"
+    },
+    "word": {
+      "title": "Fields",
+      "setHelp": "Opens {{name}} to set it for this key word.",
+      "switchHelp": "Sets {{name}} on or off for this key word.",
+      "saveHelp": "Saves {{name}} for this key word.",
+      "textHelp": "Type {{name}} for this key word.",
+      "choiceHelp": "Picks this choice for this key word. Tap it again to clear it.",
+      "choicesHelp": "Puts this choice on this key word, or takes it off.",
+      "linkHelp": "Links this key word to {{term}}, or takes the link off.",
+      "newForm": "Another form of the word",
+      "newFormHelp": "Type another form of {{term}}, for example a plural.",
+      "addForm": "Add",
+      "addFormHelp": "Adds the form you typed.",
+      "removeForm": "Remove {{form}}",
+      "removeFormHelp": "Removes this form from the key word."
+    },
+    "history": {
+      "title": "Field changes",
+      "cleared": "Cleared",
+      "added": "Added {{item}}",
+      "removed": "Removed {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} is shown.",
+      "hidden": "{{name}} is hidden.",
+      "added": "{{name}} is added.",
+      "saved": "{{name}} is saved."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Words in {{languages}}",
+      "none": "None yet",
+      "help": "Opens the key words that the organization shares, for example an English list and Nepali words. Each language links its own words to them."
+    },
+    "list": {
+      "sub": "Every language",
+      "search": "Find a shared word",
+      "new": "New shared word",
+      "newHelp": "Adds a key word that each language in the organization can link to.",
+      "empty": "No shared key words",
+      "emptySub": "Add the words that the organization works from, for example an English list. Each language then links its own words to them.",
+      "emptySubView": "A person who adds key words for the whole organization adds them.",
+      "openHelp": "Opens this word: its meaning, its links and the notes on them."
+    },
+    "edit": {
+      "title": "Change {{word}}",
+      "newSub": "Every language can link to it",
+      "language": "Language",
+      "languageHelp": "Puts the new word in {{language}}.",
+      "more": "More languages",
+      "moreHelp": "Shows more languages to choose from.",
+      "word": "Word",
+      "wordHelp": "Type the word as the list writes it.",
+      "meaning": "What it means",
+      "meaningHelp": "Type what the word means, so that each team links the correct word.",
+      "saveHelp": "Saves the word. Each language can link to it at once.",
+      "putAway": "Remove from the list",
+      "putAwayHelp": "Removes this word from the list. Its links stay in the history."
+    },
+    "word": {
+      "gone": "This shared word is not here.",
+      "noMeaning": "No meaning written",
+      "editHelp": "Opens this word to change it or its meaning.",
+      "links": "Links",
+      "noLinks": "No links to words in other languages.",
+      "noLinksOwn": "No links to shared words.",
+      "linkShared": "Link to a shared word",
+      "linkSharedHelp": "Links this word to a shared word in another language.",
+      "linkOwnWordHelp": "Links this word to a word that the organization shares, for example a Nepali word.",
+      "inLanguage": "Words in {{language}}",
+      "noneInLanguage": "No {{language}} word is linked to this word.",
+      "linkOwn": "Link a {{language}} word",
+      "linkOwnHelp": "Links one of the {{language}} key words to this word.",
+      "openLinkHelp": "Opens this link: its notes, and Remove link.",
+      "suggested": "Suggested",
+      "through": "through {{words}}",
+      "accept": "Link",
+      "acceptHelp": "Makes the link to {{word}}."
+    },
+    "pick": {
+      "title": "Link {{word}} to",
+      "sub": "Words in other languages",
+      "help": "Links to {{word}}.",
+      "none": "No word to link to."
+    },
+    "link": {
+      "title": "{{a}} and {{b}}",
+      "open": "Open {{word}}",
+      "openHelp": "Opens the shared word: its meaning and its other links.",
+      "noNotes": "No notes on this link.",
+      "sayNote": "Say a note",
+      "orType": "Or type a note",
+      "type": "Type a note",
+      "play": "Play the note",
+      "addNote": "Add note",
+      "addNoteHelp": "Saves the note on this link.",
+      "remove": "Remove link",
+      "removeHelp": "Removes the link between the two words. Its notes stay in the history."
+    },
+    "toast": {
+      "added": "{{word}} is added.",
+      "saved": "{{word}} is saved.",
+      "putAway": "{{word}} is removed from the list.",
+      "linked": "{{a}} and {{b}} are linked.",
+      "unlinked": "The link is removed.",
+      "noted": "The note is saved."
+    }
   }
 }

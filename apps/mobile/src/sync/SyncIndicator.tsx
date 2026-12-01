@@ -20,9 +20,12 @@ import { useSignInBlocked } from './useSignInBlocked';
 import { useSyncStatus } from './useSyncStatus';
 import { syncStanding, standingIcon, standingTitle, type SyncStanding, previewCount, previewListeners, iconCounts } from './syncStanding';
 
-const SIZE = 40;
-const R = 17;
-const CIRC = 2 * Math.PI * R;
+// A round button the size of the header's others (the bell, ?, Back): 48 across, with their 1-point grey outline at
+// its edge. The laps run just inside it, so the thickest (3.5) is not cut off.
+const SIZE = 48;
+const R = SIZE / 2 - 0.5;
+const LAP_R = SIZE / 2 - 3.5 / 2;
+const CIRC = 2 * Math.PI * LAP_R;
 /** Lighter to heavier: each lap a deeper colour and a thicker stroke. */
 const LAPS = [
   { color: C.soft, width: 2.5, opacity: 0.6 },
@@ -62,17 +65,20 @@ export function SyncIndicator(props: { language: Ctx['language']; org: Ctx['org'
       style={({ pressed }) => [styles.tap, pressed && { opacity: 0.6 }]}>
       <View style={styles.box}>
         <Svg width={SIZE} height={SIZE} style={StyleSheet.absoluteFill}>
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={C.border} strokeWidth={2} fill="none" />
+          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={C.border} strokeWidth={1} fill={C.card} />
           {LAPS.slice(0, ring.lap).map((l, i) => (
-            <Circle key={i} cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={l.color} strokeOpacity={l.opacity * ringOpacity(ring)}
+            <Circle key={i} cx={SIZE / 2} cy={SIZE / 2} r={LAP_R} stroke={l.color} strokeOpacity={l.opacity * ringOpacity(ring)}
               strokeWidth={l.width} fill="none" />
           ))}
-          <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={ring.phase === 'idle' ? 'transparent' : lap.color}
+          <Circle cx={SIZE / 2} cy={SIZE / 2} r={LAP_R} stroke={ring.phase === 'idle' ? 'transparent' : lap.color}
             strokeOpacity={lap.opacity * ringOpacity(ring)} strokeWidth={lap.width} strokeLinecap="round" fill="none"
             strokeDasharray={`${CIRC} ${CIRC}`} strokeDashoffset={CIRC * (1 - ring.shown)}
             transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} />
         </Svg>
-        <Ico name={standingIcon(standing)} size={20} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : C.primary} />
+        {/* Offline, the slashed cloud is grey, as the Share nearby button is when it does not share. In a View: on the web a
+            placed box (the circle above, absoluteFill) is drawn over a box that is not placed, whatever their order, and its
+            white fill hid the cloud; a View is placed (position relative), so the cloud is drawn after the circle again. */}
+        <View><Ico name={standingIcon(standing)} size={24} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : standing === 'offline' ? C.muted : C.primary} /></View>
         <View style={[styles.dot, { backgroundColor: color }]} />
         {shownCount > 0 ? (
           <View style={styles.count}><Text style={styles.countText} maxFontSizeMultiplier={1.5}>{shownCount > 99 ? '99+' : formatNumber(shownCount)}</Text></View>
@@ -130,7 +136,9 @@ function useRing(pending: number): RingState {
 const styles = StyleSheet.create({
   tap: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   box: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', top: 3, right: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: C.white },
+  // Its centre on the button's edge at the top right, as the bell's and Share nearby's: 48/2 × (1 − 1/√2) ≈ 7 from each
+  // side, less half the dot.
+  dot: { position: 'absolute', top: 2, right: 2, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: C.white },
   count: { position: 'absolute', bottom: -6, right: -8, minWidth: 20, minHeight: 20, paddingHorizontal: 4, borderRadius: 10,
     backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: C.white },
   countText: { color: C.white, fontSize: T.xs, fontWeight: '700', fontVariant: ['tabular-nums'] }

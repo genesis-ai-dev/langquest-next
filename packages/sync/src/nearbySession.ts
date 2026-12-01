@@ -8,7 +8,7 @@ import { nearbyDayOf, nearbyFirstDayWithin, type NearbyKeep } from './nearbyKeep
 import { CopyRefused, docsLackingOf, docsListOf, libraryFilesNamed, LibraryDocsSender, StartingCopySender, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy, type CopyAsker, type CopyNoReason, type CopyProgress, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyCopySource, type NearbyLibrary, type NearbyListedDocs, type StartingCopyTaken, type StartingCopyTarget } from './nearbyCopy';
 import type { HostDetails, HostOptions, NearbyCrypto, NearbyLink, NearbyRadio } from './nearbyLink';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOf, type NearbySessionKeys } from './nearbyOpening';
-import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, parseMessage, type Message } from './nearbyWire';
+import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, parseMessage, type Message } from './nearbyWire';
 import { OfflineError, passIdOfChain } from './types';
 
 /**
@@ -70,6 +70,27 @@ export interface NearbyFileMoves {
   shed?(holdings: Holdings): Promise<void>;
   /** Whether this phone's "Hold teammates' recordings" row is on, signed into its own entry. Absent means off, which lets no teammate shed a file for its sake. */
   holds?(): boolean;
+  /**
+   * The passages whose every recording this phone holds, at least one (`units-held`, 2026-11-30): what a teammate's Map
+   * may offer to save from this phone. Absent, this phone neither says its own nor keeps a teammate's.
+   */
+  unitsHeld?(): Promise<readonly string[]>;
+  /**
+   * The passages kept offline here whose own recordings are not all here, at least one recorded (2026-11-30): with a
+   * teammate's `units-held` list, the room's `unitsWanted`, so a teammate holding them is worth a session.
+   */
+  keptLacking?(): Promise<readonly string[]>;
+  /**
+   * The library files this phone's kept passages need and lack (2026-12-01): their guides' files and their source chapters
+   * by hash, and the study files their guides name by address. With a teammate's `lib-held` list (`nearbyLibHeld`), the
+   * room's `libraryWanted`, so a teammate holding them is worth a session. Absent, none.
+   */
+  libraryLacking?(): Promise<{ files: readonly string[]; links: readonly string[] }>;
+  /**
+   * The files of the passages the person asked to save from a teammate's phone now, on the Map (2026-11-30): this phone
+   * asks for them before any other, and outside the session's limit of file bytes (`fileBytes`). Absent or empty, none.
+   */
+  asked?(): Promise<ReadonlySet<string>>;
   /** Moves the files through the language session's nearby worker (`nearbyFiles`); absent, the session fetches them one by one itself. */
   /** `short`: library files and files named by address that waited for want of room (a library file never makes room). */
   take?(job: NearbyFetchJob): Promise<{ noRoom: boolean; short?: number }>;
@@ -155,6 +176,9 @@ export interface NearbySessionTunables {
   /** On a QR link, from Hello to the grant: the ask and the inviter's tap. */
   joinTapMs: number;
 }
+
+/** No file asked for by the person (`NearbyFileMoves.asked`). */
+const NONE_ASKED: ReadonlySet<string> = new Set();
 
 /** The parts one holdings entry takes at most, and one more. */
 const HOLDINGS_PARTS_MAX = Math.ceil(NEARBY_HOLDINGS_MAX_FILES / NEARBY_HOLDINGS_MESSAGE_FILES) + 1;
@@ -483,6 +507,8 @@ export interface NearbySessionReport {
   /** With `library-files` on both sides: library files this phone said it holds, how many of theirs it could use, and how many it got and served. */
   /** `short`: library files and files named by address the other held that waited for want of room on this phone. */
   libraryFiles: { held: number; theirs: number; got: number; served: number; short: number } | null;
+  /** Between phones that both said `units-held` (2026-11-30): how many passages held whole this phone said, and heard. */
+  unitsHeld?: { said: number; heard: number };
   /**
    * The documents this phone lacks were worked out again once the events were in, and they named one no ask before them
    * covered, or a top-up or copy stopped at a bound (2026-11-24, review item 15): the pair is not recorded as finished,
@@ -552,6 +578,19 @@ export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
 /** Each address's SHA-256, the key `lib-held` names it by, kept once worked out (review P7); at most this many. */
 const LINK_KEYS = new WeakMap<object, Map<string, string>>();
 const LINK_KEYS_KEPT = 50_000;
+
+/** The key `lib-held` names a study file by: its address's SHA-256, worked out once a run (review P7). The room's want uses it too (2026-12-01). */
+export async function libraryLinkKey(sha256: NearbyCrypto['sha256'], url: string): Promise<string> {
+  let keys = LINK_KEYS.get(sha256);
+  if (!keys) LINK_KEYS.set(sha256, (keys = new Map()));
+  let key = keys.get(url);
+  if (key === undefined) {
+    key = bytesToHex(await sha256(utf8Encode(url)));
+    if (keys.size >= LINK_KEYS_KEPT) keys.clear();
+    keys.set(url, key);
+  }
+  return key;
+}
 /** The characters of documents one session takes over the Bluetooth pipe (20 to 70 KB/s), past which the rest waits for the next. */
 export const NEARBY_TOP_UP_PIPE_CHARS = 256 * 1024;
 
@@ -569,6 +608,12 @@ export const NEARBY_OPEN_FILE_BYTES = 100 * 1024 * 1024;
  * those it lacks (2026-11-24). Only when both phones name it, and only on a link that moves files.
  */
 export const LIBRARY_FILES_ABILITY = 'library-files';
+/**
+ * After `done` and before `final`, each phone says which passages it holds whole (`units-held`, 2026-11-30), and keeps the
+ * other's list under its install key, for the Map. Only when both phones name it; a phone that names it and meets one that
+ * does not keeps an empty list for it, so the room does not meet it again only to ask.
+ */
+export const UNITS_HELD_ABILITY = 'units-held';
 /**
  * On a QR link (2026-11-24, review item 2): after a whole starting copy the newcomer sends `have`,
  * and the two phones run the ordinary steps on the same link (have, holdings, events, files when
@@ -686,6 +731,8 @@ export class NearbySession {
   private moving = 0;
   /** File bytes this session has moved, both ways, against `fileBytes`. */
   private fileBytesMoved = 0;
+  /** The files the person asked to save from this teammate now (`NearbyFileMoves.asked`): first, and outside `fileBytes`. */
+  private askedFiles: ReadonlySet<string> = NONE_ASKED;
   /**
    * The inviter of a join both Hellos say goes on after the copy, once the copy's state is all
    * given: the newcomer keeps its documents and opens its own language before its `have`, which the
@@ -1090,6 +1137,7 @@ export class NearbySession {
       ...(opt.library && !join ? [DOCS_AFTER_EVENTS_ABILITY] : []),
       ...(opt.files && opt.arrange && !join ? [FILES_WHEN_WANTED_ABILITY] : []),
       ...(libraryFiles ? [LIBRARY_FILES_ABILITY] : []),
+      ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
       ...(exchange ? [JOIN_EXCHANGE_ABILITY] : [])
     ];
   }
@@ -2182,7 +2230,9 @@ export class NearbySession {
   /**
    * Step 7's start with `library-files` (2026-11-24): each phone says which library files it holds
    * that its language's documents name, in parts, so neither asks the other in vain. Of theirs it
-   * keeps only those its own documents name: the rest are of no use to it.
+   * keeps only those its own documents name: the rest are of no use to it. It keeps that list under
+   * the teammate's install key too (`nearbyLibHeld`, 2026-12-01): a passage kept here later that
+   * lacks one of them makes that teammate worth a session, as no summary says.
    */
   private async libHeldStep(): Promise<void> {
     const { opt } = this;
@@ -2192,18 +2242,7 @@ export class NearbySession {
       this.libraryFiles = named.files;
       const links = new Map<string, string>();
       if (reference.links) {
-        for (const url of named.links) {
-          // Each address's key once a run, not every session (review P7).
-          let keys = LINK_KEYS.get(this.crypto.sha256);
-          if (!keys) LINK_KEYS.set(this.crypto.sha256, (keys = new Map()));
-          let key = keys.get(url);
-          if (key === undefined) {
-            key = bytesToHex(await this.crypto.sha256(utf8Encode(url)));
-            if (keys.size >= LINK_KEYS_KEPT) keys.clear();
-            keys.set(url, key);
-          }
-          links.set(key, url);
-        }
+        for (const url of named.links) links.set(await libraryLinkKey(this.crypto.sha256, url), url);
       }
       this.libraryLinks = links;
       const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
@@ -2229,6 +2268,9 @@ export class NearbySession {
     };
     await Promise.all([sending(), reading()]);
     said.theirs = this.theirLibrary.size;
+    const key = this.report.peer?.installKey;
+    const note = opt.keep.noteLibraryHeld;
+    if (key && note) await this.local(() => note({ key, files: [...this.theirLibrary], at: opt.time.now() }));
   }
 
   private async filesStep(): Promise<void> {
@@ -2310,6 +2352,9 @@ export class NearbySession {
   private async askFiles(): Promise<void> {
     const { opt, tune, report } = this;
     const recordings = await opt.files!.wanted(this.holdings);
+    // What the person asked to save from a teammate's phone now goes first, and outside the limit (2026-11-30).
+    const asked = (await opt.files!.asked?.()) ?? NONE_ASKED;
+    this.askedFiles = asked;
     // Library files after what this person needs and reviews, before backups (Carl, 2026-11-24: small files first), and only those the other said it holds.
     const reference = opt.files!.reference;
     const library = this.libraryFiles && reference
@@ -2327,10 +2372,11 @@ export class NearbySession {
       : [];
     // A source's chapter audio last, after backups (Carl, 2026-11-24): large, and the phone can play it from the web meanwhile.
     const sourceAudio = new Set([...(this.libraryFiles?.values() ?? [])].filter((f) => f.kind === 'source').map((f) => f.hash));
-    const wanted = [
+    const inOrder = [
       ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
       ...recordings.filter((f) => f.group === 'backup'), ...library.filter((f) => sourceAudio.has(f.hash))
     ];
+    const wanted = asked.size === 0 ? inOrder : [...inOrder.filter((f) => asked.has(f.hash)), ...inOrder.filter((f) => !asked.has(f.hash))];
     const theirs = new Set(this.holdings.get(report.peer!.installKey)?.files ?? []);
     let backupsFrom: number | null = null;
     if (opt.files!.take) {
@@ -2340,7 +2386,7 @@ export class NearbySession {
         fetch: (file, stage) => this.fetchOne(file, stage),
         linkUp: () => !this.over && !this.stopped && !this.stalled,
         stop: (file) => {
-          if (this.overFileBytes()) return true;
+          if (!asked.has(file.hash) && this.overFileBytes()) return true;
           if (file.group !== 'backup') return false;
           backupsFrom ??= opt.time.now();
           if (!opt.otherWaiting?.() || opt.time.now() - backupsFrom < tune.backupLimitMs) return false;
@@ -2354,7 +2400,7 @@ export class NearbySession {
       return;
     }
     for (const file of wanted) {
-      if (this.overFileBytes()) break;
+      if (!asked.has(file.hash) && this.overFileBytes()) break;
       if (file.group === 'backup') {
         // Holdings say whether this partner has one, so a wanted list of thousands does not cost thousands of `no`s.
         if (!theirs.has(file.hash)) continue;
@@ -2379,6 +2425,39 @@ export class NearbySession {
     await this.send({ t: 'files-done' });
   }
 
+  /**
+   * After `done` (2026-11-30): each phone says the passages it holds whole, in parts, and keeps the other's under its install
+   * key, in place of the list before. A teammate that does not name `units-held` is kept with none.
+   */
+  private async unitsHeldStep(): Promise<void> {
+    const { opt, report } = this;
+    const key = report.peer?.installKey;
+    const note = opt.keep.noteUnitsHeld;
+    if (!this.myCan.includes(UNITS_HELD_ABILITY) || !key || !note) return;
+    if (!this.theirHello?.can.includes(UNITS_HELD_ABILITY)) {
+      await this.local(() => note({ key, units: [], at: opt.time.now() }));
+      return;
+    }
+    const mine = (await this.local(async () => [...(await opt.files!.unitsHeld!())])).slice(0, NEARBY_UNITS_HELD_MAX);
+    const sending = async () => {
+      for (let i = 0; i === 0 || i < mine.length; i += NEARBY_UNITS_HELD_MESSAGE) {
+        await this.send({ t: 'units-held', units: mine.slice(i, i + NEARBY_UNITS_HELD_MESSAGE), more: i + NEARBY_UNITS_HELD_MESSAGE < mine.length });
+      }
+    };
+    const theirs: string[] = [];
+    const reading = async () => {
+      for (;;) {
+        const m = await this.expect('units-held');
+        theirs.push(...m.units);
+        if (theirs.length > NEARBY_UNITS_HELD_MAX) throw new SayBye('protocol', 'too many passages held');
+        if (!m.more) return;
+      }
+    };
+    await Promise.all([sending(), reading()]);
+    report.unitsHeld = { said: mine.length, heard: theirs.length };
+    await this.local(() => note({ key, units: theirs, at: opt.time.now() }));
+  }
+
   /** This session has moved its limit of file bytes (`fileBytes`): it asks for no more, and says so. Never before a first file. */
   private overFileBytes(): boolean {
     const limit = this.opt.fileBytes;
@@ -2401,8 +2480,8 @@ export class NearbySession {
         await this.link.cancelFile(transferId).catch(() => undefined);
         return;
       }
-      // What crossed the radio counts against the session's limit, kept or not.
-      this.fileBytesMoved += outcome.size;
+      // What crossed the radio counts against the session's limit, kept or not, unless the person asked for it (2026-11-30).
+      if (!this.askedFiles.has(file.hash)) this.fileBytesMoved += outcome.size;
       // Native wrote and hashed it. A teammate's wrong bytes never get this file's name. A file named by its
       // address has no hash to hold it to: it comes on the teammate's word, and is fetched again once online.
       if (file.group !== 'link' && outcome.sha256 !== file.hash) {
@@ -2444,6 +2523,7 @@ export class NearbySession {
     };
     await Promise.all([sending(), this.readUntil('done', reader)]);
     await this.mergeHeard(heard);
+    await this.unitsHeldStep();
     const mine = await this.summaryNow();
     const [, final] = await Promise.all([this.send({ t: 'final', summary: mine }), this.expect('final')]);
     report.finals = { mine, theirs: final.summary };
