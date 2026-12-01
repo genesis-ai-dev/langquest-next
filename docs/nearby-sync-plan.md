@@ -2279,6 +2279,7 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   dueAnyway: boolean; // from the room's own timer, so this stays pure
   docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
+  cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
 ```
 
@@ -2521,6 +2522,19 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   counts as unchanged. What it cannot do: a library version that arrived on one phone from the
   server is not current on another until that phone hears it from the server, since organization
   changes do not travel between phones (14.1); only a starting copy carries them.
+- **A transfer cut partway** (2026-11-30,
+  docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md). When any session ends, the
+  room counts every summary it heard from that teammate before as stale, and `choose` passes over a
+  stale summary before the back-off, `filesChanged` or a want is weighed. Files move under no
+  summary, so a session cut partway was never picked up again in the run, and nor was a teammate
+  that answered `busy`. Now a session cut partway with a teammate whose Hello checked
+  (`cutPartway`: `dropped`, `stalled`, `failed`, or `bye` `stopped` heard), and a `busy` answer,
+  keep that teammate worth a session whatever the summaries say (`PartnerInRange.cutAgain`), after
+  the back-off. A cut session that moved anything (events committed, a file got or served) starts
+  the back-off and the count again; after `cutAgainMax` (3) cut sessions in a row that moved
+  nothing, the pair waits for its summaries as before. A `busy` answer counts no try. Both phones
+  see a cut, so the tags say who connects. `NearbyRoom.ask` clears the asked teammate's back-off,
+  so "Try again" on the Map does not wait out the cut it tries again.
 - **Names in the app's language** (2026-11-24, review item 13). Between phones that say
   `copy-labels`, a member's top-up and a newcomer's copy also ask `labels` for the app's language
   (`takeLabels`): the names other organizations give the followed items the language uses, from
@@ -5372,6 +5386,20 @@ added:
   gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
+- **What a book waiting for its files says** (2026-11-30,
+  docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md). The store also follows what
+  the quiet room's sessions do for this phone's files (`TeammateTransfer`, `transferAfter`, fed
+  each session's progress by `nearbySaveProgress`): a session under way is a meeting, with the
+  files it brought and when the last came; one that ended short says how for ten minutes: `cut`
+  (`cutPartway`), `capped` (its 100 MB while LangQuest is open, 2026-11-25) or `noRoom`. A book
+  with kept passages not all here, and no save under way, shows it under its download
+  (`TransferStatus` in `NearbySaveBar`), a session only once it has brought a file or gone on 20
+  seconds without one (`transferShown`), so the quiet room's short meetings do not move the
+  chapters: "Getting files from Sam's phone" with "Last file: 2 min ago", or "Stopped sharing with Sam's phone" (the room tries again by itself), or "The rest comes
+  at the next meeting with Sam's phone". The last two offer Try again: a save of the book's
+  passages still to come from that phone, as above. The book's header says "Coming from a
+  teammate's phone" while a session has brought a file (`groupLook`'s `teammateMoving`, from
+  `useTeammateMoving`, false on the web).
 
 Not built from the plan: rows for a passage a member never filled, and library chapters in the
 list (15.16's decision says why).

@@ -162,6 +162,18 @@
       "statusHelp": "Cómo va el guardado desde el teléfono de un compañero, y cómo terminó.",
       "closeHelp": "Quita esta línea. Lo que se guardó se queda en este teléfono."
     },
+    "transfer": {
+      "meetingTitle": "Compartiendo con el teléfono de {{name}}",
+      "gettingTitle": "Recibiendo archivos del teléfono de {{name}}",
+      "lastFile": "Último archivo: {{ago}}",
+      "cutTitle": "Se dejó de compartir con el teléfono de {{name}}",
+      "cutSub": "Este teléfono vuelve a intentarlo solo mientras los dos estén cerca.",
+      "cappedTitle": "El resto llegará en el próximo encuentro con el teléfono de {{name}}",
+      "cappedSub": "Con LangQuest abierto, cada encuentro trae unos 100 MB. Intentar de nuevo trae el resto ahora.",
+      "help": "Si los archivos de este libro están llegando ahora desde el teléfono de un compañero cercano y cuándo llegó el último, o por qué se detuvieron.",
+      "retryHelp": "Pide ahora al teléfono de {{name}} el resto de este libro, sin límite, mientras los dos teléfonos sigan cerca.",
+      "coming": "Llegando del teléfono de un compañero · {{here, number}} de {{total, number}}"
+    },
     "carry": {
       "title": "Lo que tiene este teléfono",
       "everything": "Este teléfono tiene todo lo que conoce.",
