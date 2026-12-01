@@ -476,7 +476,6 @@ test('AUTH-026 A new person joins by pasting a one-person invite @p0', async ({ 
   await button(page, 'Get started').click();
   await expectTabs(page, ['work', 'map', 'me']);
   await tab(page, 'me').click();
-  await text(page, 'More settings').click();
   await expect(text(page, 'No email yet')).toBeVisible();
   expect(await screenText(page)).not.toMatch(/@people\.langquest\.org/);
 });
@@ -658,7 +657,6 @@ test('AUTH-061 Someone in an organization joins another by its code, with their 
   await button(page, 'Get started').click({ timeout: 60_000 });
   await expectTabs(page, ['work', 'map', 'me']);
   await tab(page, 'me').click();
-  await text(page, 'More settings').click();
   await text(page, 'Switch Organization').click();
   await expect(button(page, /^Find your organization/)).toBeVisible();
   await button(page, /^Scan their code/).click();
@@ -1026,7 +1024,6 @@ test('AUTH-049 A looked-after person signs in on a new device with a helper\'s c
   await expectTabs(page, ['work', 'map', 'me']);
   await expectToast(page, `Signed in with ${coord}'s help`);
   await tab(page, 'me').click();
-  await text(page, 'More settings').click();
   await expect(text(page, new RegExp(`^Signed in on this device with ${coord}'s help · `))).toBeVisible();
 });
 
@@ -1115,11 +1112,11 @@ test('AUTH-060 "How LangQuest works" from Me', async ({ page }) => {
   await expect(text(page, 'What is LangQuest?')).toBeVisible();
   await expect(text(page, '1 of 3')).toBeVisible();
   await back(page).click();
-  await expect(text(page, 'More settings')).toBeVisible();
+  await expect(byId(page, 'me-account')).toBeVisible();
   await text(page, 'How LangQuest works').click();
   await button(page, 'Next').click();
   await button(page, 'Next').click();
   await button(page, 'Done').click();
-  await expect(text(page, 'More settings')).toBeVisible();
+  await expect(byId(page, 'me-account')).toBeVisible();
   await expect(byId(page, 'tab-me')).toBeVisible();
 });

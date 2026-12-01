@@ -35,7 +35,7 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 08 | [08-study-and-reference.md](08-study-and-reference.md) | The study, key words, Bibles beside a passage, reference for one passage | `STUDY` | 36 |
 | 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 72 |
 | 10 | [10-people-and-roles.md](10-people-and-roles.md) | Members, invites, join requests, editing members, roles, review teams, the limits on granting | `PEOPLE` | 48 |
-| 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, More settings, profile, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
+| 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
 | 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 34 |
 | 13 | [13-moderation.md](13-moderation.md) | Reporting, blocking, hidden content, removal, reports in the Inbox | `MOD` | 24 |
 | 14 | [14-reports.md](14-reports.md) | The Reports section on wide windows | `RPT` | 22 |
@@ -260,8 +260,8 @@ local persona accounts (`src/dev.ts`) may stand in where noted.
 | GUEST | Signed out | none | none |
 | NEW | A new address for each run, `ui-<run>-<n>@example.org` | Made by the test that needs it | none |
 
-Accounts made during a run are deleted at the end, from Me → More settings
-→ Delete account.
+Accounts made during a run are deleted at the end, from Me → the account
+card (Edit Account) → Delete account.
 
 ## Roles at a glance
 
@@ -532,7 +532,7 @@ Which files exercise each role's jobs:
 | --- | --- |
 | GUEST | AUTH, NOORG (Explore), WEB, A11Y |
 | NOORG | NOORG, AUTH (joining), ACCT (Delete account), JRN-005 |
-| NEW | AUTH (creating an account, joining), ACCT (an email and a password on Edit Profile), JRN-001, JRN-005, JRN-007 |
+| NEW | AUTH (creating an account, joining), ACCT (an email and a password on Edit Account), JRN-001, JRN-005, JRN-007 |
 | TRANS | NAV, MAP, PASS, REC, REV (answering feedback), STUDY, SYNC, MOD, JRN-002, JRN-011, JRN-012, JRN-013 |
 | KEPT | AUTH (sign-in codes), ACCT (password, sign out), PEOPLE (helping someone sign in), JRN-014 |
 | REV | NAV, PASS, REV, STUDY, MOD, JRN-003, JRN-011 |
