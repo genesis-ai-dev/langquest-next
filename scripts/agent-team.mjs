@@ -273,7 +273,7 @@ export function gate({ mode = 'ask', verdict, changes = [], checks = {}, vet = n
   if (!app) return wait('app', 'The job has no token of LangQuest\'s GitHub App, which opens a pull request that merges.');
   // A developer's own word: the draft fix they read merges as it is. The paths a draft fix may never
   // change were refused before this, and guardrails still hold the merge.
-  if (approved) return { merge: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
+  if (approved) return { merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' };
   // A developer works on it: Claude's change is a suggestion for them, never a merge of its own.
   if (claimed) return wait('claimed', CLAIMED_WHY);
   const asked = askFirst || verdict.askFirst === true;
@@ -313,11 +313,30 @@ export function reviewNeeded(input) {
 /** The hidden line that marks a pull request of the team that merges without a person. */
 export const MERGE_MARK = '<!-- agent-team: merges without a person -->';
 
+/**
+ * The hidden line, right after MERGE_MARK, that marks one a developer said to merge on the ops dashboard
+ * ("merge it" on the issue's card). A claim on its issue does not stop it (claimStops).
+ */
+export const APPROVED_MARK = '<!-- agent-team: a developer said to merge it -->';
+
 /** The first lines of the pull request's body: what happens to it, and why. */
 export function decisionLines(decision) {
   return decision.merge
-    ? [MERGE_MARK, `**This pull request merges without a person when its checks pass** (docs/agent-team.md). ${decision.why}`, '', 'To stop it, make it a draft or close it.']
+    ? [MERGE_MARK, ...(decision.approved ? [APPROVED_MARK] : []), `**This pull request merges without a person when its checks pass** (docs/agent-team.md). ${decision.why}`, '', 'To stop it, make it a draft or close it.']
     : [`**It waits for a developer.** ${decision.why}`];
+}
+
+/**
+ * Whether a claim on its issue stops a pull request of the team that merges (the job `follow`): it does,
+ * unless a developer said to merge it. Then it merges by a person's word, not on its own
+ * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). The mark counts only as the
+ * body's second line, where decisionLines writes it: Claude's words come further down, and an agent's
+ * word alone decides nothing.
+ */
+export function claimStops(body, claimed) {
+  if (claimed !== true) return false;
+  const [first, second] = String(body ?? '').split(/\r?\n/, 2).map((line) => line.trim());
+  return !(first === MERGE_MARK && second === APPROVED_MARK);
 }
 
 /** Claude tries this many times to get a pull request of the team into main; then it waits for a developer. */
@@ -547,7 +566,7 @@ function autoMergeAs(pr, token) {
 
 /** The body of a pull request that now waits for a developer: the merge line and its mark out, the reason in. */
 export function waitingBody(body, why) {
-  return String(body ?? '').replace(MERGE_MARK, '').replace(/\*\*This pull request merges without a person[^\n]*\n\nTo stop it[^\n]*/, `**It waits for a developer.** ${why}`);
+  return String(body ?? '').replace(APPROVED_MARK, '').replace(MERGE_MARK, '').replace(/\*\*This pull request merges without a person[^\n]*\n\nTo stop it[^\n]*/, `**It waits for a developer.** ${why}`);
 }
 
 /** A pull request of the team made a draft that waits for a developer, with labels and body. False when GitHub refused. */
@@ -582,9 +601,10 @@ async function follow() {
     const full = await github('GET', `/pulls/${listed.number}`);
     const p = full.status === 200 ? full.json : listed;
     // A developer claimed the issue after the fix was opened: it stops merging by itself and waits for them.
+    // One a developer said to merge goes on: the claim never undoes their own "merge it" (claimStops).
     // An answer that does not come leaves the pull request as it is until the next run.
     const notes = await call('GET', undefined, `?notes=${issue}`).catch(() => null);
-    if (notes?.claimed === true) {
+    if (claimStops(p.body, notes?.claimed)) {
       const why = CLAIMED_WHY;
       if (!(await toWaiting(p, why))) {
         console.log(`::warning::PR ${p.number}: GitHub did not make it a draft`);
