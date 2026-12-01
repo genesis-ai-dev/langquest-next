@@ -214,3 +214,16 @@ export function radiosOffOf(facts: PhoneFacts | null, os: NearbyOs = 'android'):
   if (os === 'android' && facts.sdk <= 30 && !facts.locationOn) off.push('location');
   return off;
 }
+
+/** How often the radios are read again while one is off (`radiosRecheckEvery`): a read starts no radio and asks nothing. */
+export const RADIOS_RECHECK_MS = 3_000;
+
+/**
+ * How often to read the radios again, or null for no reading: only while the app is in front and a radio the person
+ * must turn on is off. Android's quick settings turn Wi-Fi or Bluetooth on over the app without taking it from the
+ * front, so no screen focus and no return to the front says it; a read made once kept "Wi-Fi is off" on the switch's
+ * line and held the quiet room after Wi-Fi was on (2026-12-01).
+ */
+export function radiosRecheckEvery(facts: PhoneFacts | null, os: NearbyOs, inFront: boolean): number | null {
+  return inFront && radiosOffOf(facts, os).length > 0 ? RADIOS_RECHECK_MS : null;
+}
