@@ -393,7 +393,11 @@ team's unsent work between the two phones, with no internet.
   certificates it checked, and the partners it last finished with, with no time, place or
   meeting record; from 2026-11-24, on a phone that may share while LangQuest is open, the day
   it last met each teammate on Share nearby, never older than two weeks, gone at sign-out and
-  under a disguise (decision 230 as amended); from 2026-11-24 also, on a phone that let people
+  under a disguise (decision 230 as amended); from 2026-11-30, when it last finished a session
+  with each teammate and a later try that did not, never older than two weeks, gone at sign-out
+  and under a disguise, which Share nearby shows on each teammate's row and which never leaves
+  the phone, so no Data safety answer changes
+  (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md); from 2026-11-24 also, on a phone that let people
   in, the ids of those it let in under each of its last few passes, so it stops at a pass's
   count, gone at sign-out, and the hashes of library documents this build cannot read, until the app updates.
   From 2026-11-24 also (review items 13, 17 and 18): the confirmed work of its language that its

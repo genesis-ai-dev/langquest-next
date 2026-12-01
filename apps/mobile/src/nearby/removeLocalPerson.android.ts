@@ -19,6 +19,7 @@ export async function removeLocalPerson(profileId: string): Promise<void> {
   await keepFindKeys(profileId, null);
   await (await getStore()).clearMeta('nearbyPeers:');
   await (await getStore()).clearMeta('nearbyMet:');
+  await (await getStore()).clearMeta('nearbyLast:');
   await forgetAllChains();
   await forgetInstallKey();
   await forgetLocalPerson(profileId);
