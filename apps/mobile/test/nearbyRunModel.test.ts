@@ -2,7 +2,7 @@ import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
-  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
+  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, libraryWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
   NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
@@ -424,5 +424,22 @@ describe('what this phone wants of each teammate\'s phone', () => {
 
   it('nothing at all while every passage kept here is held whole', () => {
     expect(unitsWantedOf(lists, [])('sam')).toEqual([]);
+  });
+});
+
+// docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md: a library file a kept passage here lacks,
+// that a teammate said its phone holds, makes that teammate worth a session.
+describe('the library files this phone wants of each teammate\'s phone', () => {
+  const short = (k: string) => k.slice(0, 4);
+  const lists = [{ key: 'sam', files: ['aaaa', 'bbbb', 'cccc'] }, { key: 'ana', files: ['cccc'] }];
+  it('the files kept passages here lack that each said it holds, by the start of each key, and none of anyone else', () => {
+    const wanted = libraryWantedOf(lists, ['cccc1111', 'aaaa2222', 'dddd3333'], short);
+    expect(wanted('sam')).toEqual(['cccc1111', 'aaaa2222']);
+    expect(wanted('ana')).toEqual(['cccc1111']);
+    expect(wanted('cy')).toEqual([]);
+  });
+
+  it('nothing at all while kept passages lack no library file', () => {
+    expect(libraryWantedOf(lists, [], short)('sam')).toEqual([]);
   });
 });

@@ -9,10 +9,11 @@
 // there study media stay on the web and the offline card says so.
 //
 // A file no kept passage needs, in any language on this phone, is cleared
-// when the device is short of the room it keeps for recording, or when such
-// files come to more than `STUDY_SPARE_BYTES`, oldest first; a file a kept
-// passage needs never is (decision
-// 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md).
+// when the device is short of the room it keeps for recording, or, online,
+// when such files come to more than `STUDY_SPARE_BYTES`, oldest first; a file
+// a kept passage needs never is (decision
+// 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md, as
+// amended 2026-12-01).
 // Each language's last whole wish list is kept on the phone, so one
 // language's clearing never takes another's files; a file from before this
 // build kept those lists is never cleared, since a language not opened since
@@ -43,11 +44,11 @@ const CONCURRENCY = 2;
 const TIMEOUT_MS = 2 * 60 * 1000;
 /**
  * Files no kept passage needs are kept up to this much, so a passage let go
- * and kept again soon finds them here; past it, or when the device is short
- * of room, the oldest go. What kept passages need does not count against it
- * and is never cleared. A quarter of reference audio's 1 GB: these are
+ * and kept again soon finds them here; past it, online, or when the device is
+ * short of room, the oldest go. What kept passages need does not count against
+ * it and is never cleared. A quarter of reference audio's 1 GB: these are
  * low-resolution pictures and short step audio, and they come back with a
- * connection.
+ * connection, which is why only a phone that has one clears past it.
  */
 const STUDY_SPARE_BYTES = 256 * 1024 * 1024;
 /** Each language's last whole wish list, by file name: `study-files:wants:<org>/<language>`. */
@@ -280,7 +281,11 @@ async function rememberWants(language: { orgId: string; streamId: string }): Pro
  * Clear what no kept passage needs (`studyEvictions`), in any language on
  * this phone: what this language wants now, and every language's last
  * whole list. Not at all while this language's list is not whole, or when a
- * saved list cannot be read, since a file it names might be taken.
+ * saved list cannot be read, since a file it names might be taken. Offline,
+ * only when the device is short of room for recording, never for the spare
+ * room: a book let go and kept again offline found its files gone, and none
+ * could come back but from a teammate (decision 2026-11-23 as amended
+ * 2026-12-01). The first sweep online clears what is past the spare room.
  */
 async function sweep(): Promise<void> {
   if (!DIR || !whole) return;
@@ -303,7 +308,7 @@ async function sweep(): Promise<void> {
     let free: number | null = null;
     try { free = Paths.availableDiskSpace; } catch { /* the room is not known: only the spare room bounds them */ }
     const gone = studyEvictions(files, needed, {
-      spareBytes: STUDY_SPARE_BYTES, shortBytes: free === null ? 0 : RECORDING_RESERVE_BYTES - free, since: await keptListsSince()
+      spareBytes: online ? STUDY_SPARE_BYTES : Number.POSITIVE_INFINITY, shortBytes: free === null ? 0 : RECORDING_RESERVE_BYTES - free, since: await keptListsSince()
     });
     for (const name of gone) {
       try { new File(DIR, name).delete(); present.delete(name); } catch { /* the next sweep */ }
