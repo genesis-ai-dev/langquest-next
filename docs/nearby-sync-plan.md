@@ -2634,7 +2634,9 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   `NEARBY_LIBRARY_KEY_CHARS` (16) characters of each key, one list a teammate, the newest in place
   of the one before, at most `NEARBY_LIBRARY_KEPT` (16) teammates, cleared at sign-out. A passage
   kept here later that lacks one of them makes that teammate worth a session (5.11, A phone's own
-  reasons).
+  reasons). When both Hellos also name `links-refused` (2026-12-01), the first `lib-held` carries
+  `refused`: the keys of the addresses its documents name that their source refused, with when
+  (15.21).
 - **Asking.** After needed and review recordings and before backups, it asks with `file-ask`
   for those it lacks that the other holds, as group `reference` (the native hash check holds),
   then those named by address, as group `link`; a source's chapters last, after backups. Of a
@@ -5559,6 +5561,31 @@ decision 230).
 - **Tests.** `lastSessionModel.test.ts` holds what counts, the 14 days, the order and the cap;
   `carryWords.test.ts` the words; `nearbyIdentity.test.ts` and `removeLocalPerson.test.ts` that
   sign-out and removal clear it.
+
+### 15.21 Offline, what no teammate can bring is not waited for (2026-12-01)
+
+The decision is `docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md`.
+A newcomer let in offline asked for all of Matthew, took every library file its inviter's phone
+held, and stayed at "Waiting for a teammate's phone · 0 of 28": each passage waited for its
+reference chapter, which came from Bible Brain, and some for FIA study files their source refuses.
+
+- **Bible Brain offline.** The sources' pass (`pass`, `sources/offline.ts`) calls a Bible Brain
+  chapter not on the phone `unavailable` while the phone is offline (`language.online === false`,
+  not while it records). The passage is ready without it and names it
+  (`offline.referenceUnavailable`); online it is wanted again.
+- **Refusals kept.** `study/studyFiles.ts` keeps each address its source refused and when
+  (`study-files:refused`, newest 4,000), read before anything is fetched, so a phone restarted
+  offline still leaves them out of its counts, and online asks one again only a day after.
+- **Refusals passed on.** `links-refused` (`LINKS_REFUSED_ABILITY`): with `library-files`, the
+  first `lib-held` carries `refused`, `[key, at]` pairs of the addresses this phone's documents
+  name that its source refused (`NearbyStudyLinks.refused`), at most `NEARBY_LINKS_REFUSED_MAX`
+  (2,000), newest first. The other keeps those its own documents name (`noteRefused`,
+  `noteStudyRefused`) with the teammate's time, never later than its clock. An older phone ignores
+  the field. A refused address is not in `neededMissing` or `neededLacking`, so it is no reason to
+  meet and brings up no link.
+- **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
+  restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
+  (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
 
 ## 16. Sources
 
