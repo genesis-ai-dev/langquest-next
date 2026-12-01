@@ -316,7 +316,7 @@
     "key_term_detail": "Mahalagang Salita",
     "inbox_home": "Inbox",
     "settings_home": "Ako",
-    "profile_edit": "I-edit ang Profile",
+    "profile_edit": "I-edit ang Account",
     "org_switcher": "Lumipat ng Org",
     "sign_out_confirm": "Mag-sign Out",
     "org_home": "Home ng Org",
@@ -347,7 +347,6 @@
     "guide_editor": "Sumulat ng Gabay",
     "bible_explore": "Iba Pang Bibliya",
     "get_ready": "Maghanda",
-    "settings_more": "Iba pang setting",
     "check_editor": "Pagsusuri",
     "cluster_home": "Kumpol",
     "global_viewer": "Pandaigdigang Tagatingin",
@@ -3385,15 +3384,12 @@
     },
     "me": {
       "title": "Ako",
-      "nameSub": "Pangalan, email at password",
       "tour": "Paano gumagana ang LangQuest",
       "tourSub": "Makinig sa isang maikling paglilibot",
-      "more": "Iba pang setting",
       "signOut": "Mag-sign out",
       "signOutHelp": "Iniiwan ang account na ito sa device na ito. Itinatago ang gawaing hindi pa naipapadala hanggang maipadala ito.",
-      "nameHelp": "Binubuksan ang iyong profile, para palitan ang iyong pangalan, email o password.",
       "tourHelp": "Nagbubukas ng tatlong maiikling card tungkol sa layunin ng LangQuest.",
-      "moreHelp": "Binubuksan ang mga setting ng iyong notification at account.",
+      "accountHelp": "Binubuksan ang I-edit ang Account, para palitan ang iyong pangalan, email o password, o burahin ang iyong account.",
       "local": {
         "title": "{{name}}, sumali ka nang walang internet",
         "letInBy": "Pinapasok ka ni {{name}} mula sa telepono niya.",
@@ -3451,7 +3447,6 @@
       "blockedCount_one": "{{count, number}} tao",
       "blockedCount_other": "{{count, number}} tao",
       "deleteAccount": "Burahin ang account",
-      "deleteSub": "Ang iyong account at ang iyong pangalan, magpakailanman",
       "removeMe": "Alisin ako sa teleponong ito",
       "removeMeSub": "Sa halip na mag-sign out: kakalimutan ka ng teleponong ito",
       "removeMeHelp": "Magtatanong muna. Pagkatapos ay kakalimutan ka ng teleponong ito at babalik sa Sign In.",
@@ -3478,8 +3473,7 @@
       "blockAgainHelp": "Itinatagong muli ang idinadagdag nila, para sa iyo lang."
     },
     "profile": {
-      "title": "I-edit ang Profile",
-      "save": "I-save ang Profile",
+      "title": "I-edit ang Account",
       "nameLabel": "Buong Pangalan",
       "shortPassword": "Pumili ng password na may 6 o higit pang character.",
       "passwordNeedsConnection": "Kailangan ng koneksiyon para magtakda ng password.",
@@ -3505,7 +3499,8 @@
       "emailNeedsConnection": "Kailangan ng koneksiyon para palitan ang iyong email.",
       "emailTaken": "May ibang account na gumagamit ng email na ito.",
       "emailFailed": "Hindi ma-save ang email. Subukang muli.",
-      "savedWithEmail": "Na-save. Mula ngayon, magsa-sign in ka gamit ang {{email}}."
+      "savedWithEmail": "Na-save. Mula ngayon, magsa-sign in ka gamit ang {{email}}.",
+      "deleteHelp": "Ipinapakita kung ano ang mabubura kapag binura ang iyong account at kung ano ang itatabi ng iyong organisasyon. Nagtatanong muna bago magbura ng anuman."
     },
     "orgs": {
       "stale": "Hindi ma-refresh. Magagamit pa rin ang mga naka-save na organisasyon.",
@@ -3534,7 +3529,7 @@
       "blocked": "Ipapadala pa: {{things}}. Mag-sign out kapag naka-sync na ang mga ito para hindi maiwan dito.",
       "blockedOffline": "Ipapadala pa: {{things}}. Offline ang device na ito. Mag-sign out kapag naka-sync na ang mga ito para hindi maiwan dito.",
       "refused": "Hindi ma-sync ng account na ito ang organisasyong ito: tinanggihan ito ng server. Ligtas ang pag-sign out; mananatili sa device na ito ang anumang nakapila.",
-      "setPasswordFirst": "Para makabalik nang walang tulong, idagdag muna ang iyong email o isang password sa I-edit ang Profile.",
+      "setPasswordFirst": "Para makabalik nang walang tulong, idagdag muna ang iyong email o isang password sa I-edit ang Account.",
       "forgets": "Makapagsa-sign in ka muli anumang oras. Kakalimutan ng browser na ito ang lahat ng itinago nito para sa iyo, kaya walang makikita ang susunod na tao rito.",
       "anytime": "Makapagsa-sign in ka muli anumang oras.",
       "offlineBackIn": "Offline ang device na ito, kaya kailangang maghintay ng koneksiyon ang muling pag-sign in.",
@@ -5388,8 +5383,7 @@
       "kept_one": "{{count, number}} sipi sa device na ito",
       "kept_other": "{{count, number}} sipi sa device na ito",
       "ready_one": "{{ready}} sa {{count, number}} sipi ang handa sa device na ito",
-      "ready_other": "{{ready}} sa {{count, number}} sipi ang handa sa device na ito",
-      "moreSettingsSub": "Mga notification, account"
+      "ready_other": "{{ready}} sa {{count, number}} sipi ang handa sa device na ito"
     },
     "waiting": "Naghihintay na mahati",
     "parts": {

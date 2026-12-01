@@ -30,7 +30,7 @@ export function newPasswordBody(code: string, password: string, lost: boolean): 
   return lost ? { code, password, lost: true } : { code, password };
 }
 
-/** More settings' lost-phone row: only for an account with an email of its own, since what it does is email the link. */
+/** Me's lost-phone row: only for an account with an email of its own, since what it does is email the link. */
 export function lostPhoneRowShown(s: { isManaged: boolean; email: string | null }): boolean {
   return !s.isManaged && !!s.email?.includes('@');
 }

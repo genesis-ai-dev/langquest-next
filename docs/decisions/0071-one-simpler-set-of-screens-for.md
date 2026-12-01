@@ -285,3 +285,29 @@ the bin, the divider, reference chips not chosen, the Bible pane while
 recording) are quiet (`HelpQuiet` in `helpBadge.tsx`): dim and unnumbered,
 and a tap on one still explains it, as rows that do not speak for their list
 do. The recording screen numbers 7 parts (REC-059).
+
+Amended (2026-12-01, Carl Sauder): More settings is gone, and Me holds every
+setting itself. Carl found that More settings listed things that could just
+as well be on Me. That ends "Me stays uncluttered" above (2026-10-08 and
+2026-10-14). On one screen, two cards were
+about the account: Me's name row and More settings' profile card. They are
+now one card at the top, with the picture, name, email (or "No email yet")
+and role and organization, and for a looked-after account who can help them
+sign in on a new device. It opens Edit Profile, renamed Edit Account. Then
+come, in the order Carl chose: How LangQuest works, Sync and offline,
+Language, and Notifications on a phone; Switch Organization, now for everyone
+with an account, since it also starts a new one ("‹org› (active)" for someone
+in several, "‹org› · or start a new one" for someone in one); This device
+(App icon on Android, Lock the app on a phone, Send diagnostics, and Blocked
+people once someone is blocked); A phone of mine was lost or taken; Sign out;
+and last, the running build, moved from the foot of Sync and offline's
+details. Delete account moved to the foot of Edit Account, as a quiet grey
+link under the name, email and password. Carl chose that over a link under
+Sign out on Me, or a row beside it. Its screen still asks twice, and Cancel
+returns to Edit Account. Store rules (decisions.md 46) still
+hold: the deletion page, the privacy page and the Play declarations now say
+Me → your name (Edit Account) → Delete account. Edit Account's button is
+Save. Someone let in offline still has Remove me from this phone in place of
+Sign out, and no Delete account. `settings_more` and its edges left
+`flow.ts`. `profile_edit → delete_account` replaced `settings_home →
+delete_account`.
