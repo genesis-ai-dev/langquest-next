@@ -656,7 +656,7 @@
     },
     "progress": {
       "none": "Belum ada perikop",
-      "line_other": "{{recorded}} dari {{total}} direkam · {{done}} selesai",
+      "line": "{{recorded}} dari {{total}} direkam · {{done}} selesai",
       "recorded": "Direkam",
       "done": "Selesai",
       "label": "Perkembangan",
@@ -5946,9 +5946,8 @@
       "noSteps": "Alur bahasa ini tidak punya tahap pemeriksaan, jadi perikop yang sudah direkam dianggap selesai.",
       "sub": "Berapa banyak perikop terekam yang sudah melewati setiap tahap, dan berapa yang menunggu di tahap itu.",
       "checkpoint": "Titik periksa",
-      "cleared_other": "{{cleared}} lewat",
-      "waiting_other": "{{waiting}} menunggu",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} lewat",
+      "clearedWaiting": "{{cleared}} lewat · {{waiting}} menunggu",
       "bar": "{{name}}: {{share}} lewat"
     },
     "settings": {

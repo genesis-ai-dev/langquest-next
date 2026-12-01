@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "अझै कुनै खण्ड छैन",
-      "line_one": "{{total}} मध्ये {{recorded}} रेकर्ड भएको · {{done}} सकियो",
-      "line_other": "{{total}} मध्ये {{recorded}} रेकर्ड भएको · {{done}} सकियो",
+      "line": "{{total}} मध्ये {{recorded}} रेकर्ड भएको · {{done}} सकियो",
       "recorded": "रेकर्ड भएको",
       "done": "सकियो",
       "label": "प्रगति",
@@ -6209,11 +6208,8 @@
       "noSteps": "यो भाषाको क्रममा कुनै जाँच चरण छैन, त्यसैले रेकर्ड भएको खण्ड सकिएको मानिन्छ।",
       "sub": "कति रेकर्ड भएका खण्डहरूले हरेक चरण पार गरे, र कति त्यहाँ पर्खिरहेका छन्।",
       "checkpoint": "जाँच बिन्दु",
-      "cleared_one": "{{cleared}} पार भए",
-      "cleared_other": "{{cleared}} पार भए",
-      "waiting_one": "{{waiting}} पर्खिरहेका",
-      "waiting_other": "{{waiting}} पर्खिरहेका",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} पार भए",
+      "clearedWaiting": "{{cleared}} पार भए · {{waiting}} पर्खिरहेका",
       "bar": "{{name}}: {{share}} पार भए"
     },
     "settings": {

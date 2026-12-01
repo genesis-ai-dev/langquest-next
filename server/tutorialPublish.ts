@@ -9,8 +9,7 @@
  * run: `branded` and `brand_failed` (channels brought up to date first),
  * `held` (comments held for review, on all channels),
  * `due`, `published`, `replaced`, `failed` and `incomplete`, `tidied` (playlist
- * places and old versions put right, tutorialPublisher.ts `tidyChannel`), `home_written` (rows put
- * on or taken off the channels' home pages, youtube.ts `setHome`, 50 units each), `channels_full`
+ * places and old versions put right, tutorialPublisher.ts `tidyChannel`), `channels_full`
  * (channels at their own day's limit), `partial` when any failed or
  * YouTube's day ran out, for the project or a channel. Each channel's banner is read from the
  * web app (API_URL) too. The log prints counts, never
@@ -42,7 +41,7 @@ process.once('SIGTERM', () => {
   console.error('SIGTERM: finishing the upload in hand');
 });
 // Counted as it goes, so a run cut short still reports what it did.
-const report: PublishReport = { branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, homeWritten: 0, outOfQuota: false, channelsFull: 0, firstError: null };
+const report: PublishReport = { branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null };
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await service.rpc(name, args);
@@ -65,6 +64,7 @@ try {
     },
     branded: (channel, brand, failed) => rpc<void>('ops_youtube_branded', { p_channel: channel.channelId, p_branded: brand, p_failed: failed }),
     held: (channel, count) => rpc<void>('ops_youtube_held', { p_channel: channel.channelId, p_count: count }),
+    home: (channelId, home) => rpc<void>('ops_youtube_home', { p_channel: channelId, p_home: home }),
     refreshToken: (channelId) => rpc<string | null>('ops_youtube_refresh', { p_channel: channelId }),
     file: async (video) => {
       const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/api/tutorials/${video.language}/${video.tutorial}/${video.sha256}.mp4`);
@@ -83,7 +83,7 @@ const errorClass = error !== undefined ? errorClassOf(error) : report.firstError
 await record({
   job: 'tutorial_publish', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && report.published === 0 ? 'error' : error !== undefined || stopping || report.failed > 0 || report.incomplete > 0 || report.brandFailed > 0 || report.outOfQuota || report.channelsFull > 0 ? 'partial' : 'ok',
-  n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied, home_written: report.homeWritten, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull },
+  n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull },
   ...(errorClass ? { errorClass } : {})
 });
 console.log(`channels: ${report.branded} brought up to date, ${report.brandFailed} failed, ${report.tidied} playlist places and old versions put right, ${report.held} comments held for review`);

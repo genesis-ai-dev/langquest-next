@@ -579,11 +579,13 @@ their ids are in `server/youtube.ts`.
   `server/youtube.ts` says (`WORDS`, and the banners in
   `apps/mobile/public/youtube`, made by `npx tsx e2e/tutorials/banners.ts`)
   gets them, about 150 of the day's 10,000 units each. The channels table
-  shows "on" once it has them. Each run also brings the home page's rows up
-  to date (the other channels, then each playlist: `setHome`, decision 191):
-  2 units a channel when nothing changed, 50 for each row put or taken
-  away; the job run counts the rows put or taken away (`home_written`).
-  A row someone adds by hand in Studio gives way to these.
+  shows "on" once it has them. Each run also lays out the home page's rows
+  (the other channels, then each playlist: `setHome`, decision 191) when
+  they differ from the ones it last put on (`homeOf`, kept as
+  `ops.youtube_channels.home`): 1 unit a channel when nothing changed, 50
+  for each row put or taken away. A row someone adds by hand in Studio
+  gives way to these the next time the rows change; to lay a channel's page
+  out again at once, set its `home` to null.
   A look YouTube refuses (`brandingValidationError`, Hausa's on 2026-10-29)
   is tried without its language, then without the channel's own settings
   (its keywords, its country); one still refused shows the field YouTube

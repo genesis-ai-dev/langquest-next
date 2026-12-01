@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "Wala pang mga sipi",
-      "line_one": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
-      "line_other": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
       "recorded": "Na-record",
       "done": "Tapos na",
       "label": "Pag-usad",
@@ -6209,11 +6208,8 @@
       "noSteps": "Walang hakbang ng pagrepaso ang daloy ng wikang ito, kaya tapos na ang siping na-record.",
       "sub": "Ilan sa mga na-record na sipi ang nakalampas sa bawat hakbang, at ilan ang naghihintay rito.",
       "checkpoint": "Checkpoint",
-      "cleared_one": "{{cleared}} ang nakalampas",
-      "cleared_other": "{{cleared}} ang nakalampas",
-      "waiting_one": "{{waiting}} ang naghihintay",
-      "waiting_other": "{{waiting}} ang naghihintay",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} ang nakalampas",
+      "clearedWaiting": "{{cleared}} ang nakalampas · {{waiting}} ang naghihintay",
       "bar": "{{name}}: {{share}} ang nakalampas"
     },
     "settings": {

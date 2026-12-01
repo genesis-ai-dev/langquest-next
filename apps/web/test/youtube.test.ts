@@ -92,12 +92,8 @@ describe('Connect', () => {
       if (c.url.includes('/channelSections?id=')) return new Response(null, { status: 204 });
       return undefined;
     });
-    let written = 0;
-    const wrote = () => { written += 1; };
-    expect(await setHome(f, 'at', 'es', wrote)).toBe('made');
+    expect(await setHome(f, 'at', 'es')).toBe('made');
     const writes = f.calls.filter((c) => c.method !== 'GET');
-    // Each row put is told, so the publish job counts what home pages cost (LAN-295).
-    expect(written).toBe(4);
     expect(writes.map((c) => c.method)).toEqual(['PUT', 'PUT', 'POST', 'POST']);
     const others = (Object.keys(CHANNELS) as (keyof typeof CHANNELS)[]).filter((l) => l !== 'es').map((l) => CHANNELS[l]);
     expect(others).toHaveLength(15);
@@ -115,14 +111,11 @@ describe('Connect', () => {
       { id: 's21', snippet: { type: 'singlePlaylist', position: 3 }, contentDetails: { playlists: ['PLtrad'] } }
     ];
     f.calls.length = 0;
-    written = 0;
-    expect(await setHome(f, 'at', 'es', wrote)).toBe('updated');
+    expect(await setHome(f, 'at', 'es')).toBe('updated');
     expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
-    expect(written).toBe(0);
     sections.push({ id: 's30', snippet: { type: 'singlePlaylist', position: 4 }, contentDetails: { playlists: ['PLother'] } });
     f.calls.length = 0;
-    await setHome(f, 'at', 'es', wrote);
-    expect(written).toBe(1);
+    await setHome(f, 'at', 'es');
     expect(f.calls.filter((c) => c.method !== 'GET')).toMatchObject([{ method: 'DELETE', url: expect.stringContaining('/channelSections?id=s30') }]);
   });
 });

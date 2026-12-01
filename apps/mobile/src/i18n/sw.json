@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "Bado hakuna vifungu",
-      "line_one": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
-      "line_other": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
+      "line": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
       "recorded": "Vimerekodiwa",
       "done": "Vimekamilika",
       "label": "Maendeleo",
@@ -6209,11 +6208,8 @@
       "noSteps": "Mtiririko wa lugha hii hauna hatua za ukaguzi, kwa hiyo kifungu kilichorekodiwa kimekamilika.",
       "sub": "Vifungu vingapi vilivyorekodiwa vimepita kila hatua, na vingapi vinasubiri hapo.",
       "checkpoint": "Kituo cha ukaguzi",
-      "cleared_one": "{{cleared}} vimepita",
-      "cleared_other": "{{cleared}} vimepita",
-      "waiting_one": "{{waiting}} vinasubiri",
-      "waiting_other": "{{waiting}} vinasubiri",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} vimepita",
+      "clearedWaiting": "{{cleared}} vimepita · {{waiting}} vinasubiri",
       "bar": "{{name}}: {{share}} vimepita"
     },
     "settings": {

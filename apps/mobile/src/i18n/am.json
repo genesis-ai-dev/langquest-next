@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "እስካሁን ክፍሎች የሉም",
-      "line_one": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
-      "line_other": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
+      "line": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
       "recorded": "ተቀርጿል",
       "done": "ተከናውኗል",
       "label": "እድገት",
@@ -6209,11 +6208,8 @@
       "noSteps": "የዚህ ቋንቋ ሂደት የግምገማ ደረጃዎች የሉትም፤ ስለዚህ የተቀረጸ ክፍል ተከናውኗል።",
       "sub": "ምን ያህል የተቀረጹ ክፍሎች እያንዳንዱን ደረጃ እንዳለፉና ምን ያህሉ በእሱ ላይ እንደሚጠብቁ።",
       "checkpoint": "ኬላ",
-      "cleared_one": "{{cleared}} አልፈዋል",
-      "cleared_other": "{{cleared}} አልፈዋል",
-      "waiting_one": "{{waiting}} በመጠበቅ ላይ",
-      "waiting_other": "{{waiting}} በመጠበቅ ላይ",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} አልፈዋል",
+      "clearedWaiting": "{{cleared}} አልፈዋል · {{waiting}} በመጠበቅ ላይ",
       "bar": "{{name}}፦ {{share}} አልፈዋል"
     },
     "settings": {

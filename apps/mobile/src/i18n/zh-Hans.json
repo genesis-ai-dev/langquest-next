@@ -656,7 +656,7 @@
     },
     "progress": {
       "none": "还没有经段",
-      "line_other": "已录音 {{recorded}}/{{total}} · 已完成 {{done}}",
+      "line": "已录音 {{recorded}}/{{total}} · 已完成 {{done}}",
       "recorded": "已录音",
       "done": "已完成",
       "label": "进展",
@@ -5946,9 +5946,8 @@
       "noSteps": "这个语言的流程没有审核步骤，所以经段录好就算完成。",
       "sub": "每一步有多少已录音的经段已经通过，有多少在等待。",
       "checkpoint": "检查点",
-      "cleared_other": "已通过 {{cleared}}",
-      "waiting_other": "等待中 {{waiting}}",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "已通过 {{cleared}}",
+      "clearedWaiting": "已通过 {{cleared}} · 等待中 {{waiting}}",
       "bar": "{{name}}：已通过 {{share}}"
     },
     "settings": {

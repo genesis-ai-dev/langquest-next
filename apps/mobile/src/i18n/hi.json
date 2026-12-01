@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "अभी कोई अंश नहीं",
-      "line_one": "{{total}} में से {{recorded}} रिकॉर्ड हुए · {{done}} पूरे",
-      "line_other": "{{total}} में से {{recorded}} रिकॉर्ड हुए · {{done}} पूरे",
+      "line": "{{total}} में से {{recorded}} रिकॉर्ड हुए · {{done}} पूरे",
       "recorded": "रिकॉर्ड हुए",
       "done": "पूरे",
       "label": "प्रगति",
@@ -6209,11 +6208,8 @@
       "noSteps": "इस भाषा के क्रम में कोई समीक्षा चरण नहीं है, इसलिए रिकॉर्ड हुआ अंश पूरा माना जाता है।",
       "sub": "कितने रिकॉर्ड हुए अंश हर चरण पार कर चुके हैं, और कितने उस पर इंतज़ार कर रहे हैं।",
       "checkpoint": "चेकपॉइंट",
-      "cleared_one": "{{cleared}} पार हुए",
-      "cleared_other": "{{cleared}} पार हुए",
-      "waiting_one": "{{waiting}} इंतज़ार में",
-      "waiting_other": "{{waiting}} इंतज़ार में",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} पार हुए",
+      "clearedWaiting": "{{cleared}} पार हुए · {{waiting}} इंतज़ार में",
       "bar": "{{name}}: {{share}} पार हुए"
     },
     "settings": {

@@ -656,7 +656,7 @@
     },
     "progress": {
       "none": "ยังไม่มีตอน",
-      "line_other": "อัดแล้ว {{recorded}} จาก {{total}} · เสร็จ {{done}}",
+      "line": "อัดแล้ว {{recorded}} จาก {{total}} · เสร็จ {{done}}",
       "recorded": "อัดแล้ว",
       "done": "เสร็จแล้ว",
       "label": "ความคืบหน้า",
@@ -5946,9 +5946,8 @@
       "noSteps": "ลำดับการตรวจของภาษานี้ไม่มีขั้นตอนการตรวจ ตอนที่อัดแล้วจึงเสร็จ",
       "sub": "ตอนที่อัดแล้วผ่านแต่ละขั้นไปกี่ตอน และรออยู่ที่ขั้นนั้นกี่ตอน",
       "checkpoint": "จุดตรวจ",
-      "cleared_other": "ผ่านแล้ว {{cleared}}",
-      "waiting_other": "รอ {{waiting}}",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "ผ่านแล้ว {{cleared}}",
+      "clearedWaiting": "ผ่านแล้ว {{cleared}} · รอ {{waiting}}",
       "bar": "{{name}}: ผ่านแล้ว {{share}}"
     },
     "settings": {

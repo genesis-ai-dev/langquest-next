@@ -4,7 +4,7 @@ import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, homeWritten: 0, outOfQuota: false, channelsFull: 0, firstError: null });
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
@@ -18,11 +18,12 @@ type Section = { id: string; snippet: { type: string; position: number; title?: 
  * take for a channel; `fieldRefused`: a setting of the channel's it will not take back, by its name;
  * `sections`: the rows on the channel's home page, kept from one run to the next; `entries`: the videos in
  * each playlist, in order, by its id; `shown`: the videos anyone can find (public), the rest unlisted;
- * `playlistLanguageRefused`: YouTube makes a playlist only without a language.
+ * `playlistLanguageRefused`: YouTube makes a playlist only without a language; `rowsAnswered`: how
+ * YouTube answers the rows it keeps, when not as they were sent.
  */
 function youtube(options: {
   uploads?: number; perChannel?: number; tokenRefused?: string; channel?: string; brandRefused?: string; fieldRefused?: string; sections?: Section[];
-  entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean;
+  entries?: Record<string, string[]>; shown?: string[]; playlistLanguageRefused?: boolean; rowsAnswered?: (rows: Section[]) => Section[];
 } = {}) {
   const sections = options.sections ?? [];
   const lists = [{ id: 'PLtrad', snippet: { title: 'Traductores' } }];
@@ -65,7 +66,7 @@ function youtube(options: {
       return Response.json({});
     }
     if (path === '/youtube/v3/channelSections') {
-      if (method === 'GET') return Response.json({ items: sections });
+      if (method === 'GET') return Response.json({ items: options.rowsAnswered ? options.rowsAnswered(sections) : sections });
       const body = JSON.parse(String(init?.body)) as Section;
       if (method === 'POST') sections.push({ ...body, id: `row${sections.length}` });
       else sections.splice(sections.findIndex((s) => s.id === body.id), 1, body);
@@ -126,6 +127,7 @@ function deps(due: Due[], yt: ReturnType<typeof youtube>, refresh: Record<string
       banner: async () => BANNER,
       branded: async (c: Channel, brand: string | null, failed: string | null) => { marks.push(`${c.language} ${brand ? 'branded' : `failed ${failed}`}`); c.branded = brand ?? c.branded; },
       held: async (c: Channel, count: number) => { marks.push(`${c.language} held ${count}`); },
+      home: async (channelId: string, home: string) => { const c = channels.find((x) => x.channelId === channelId); if (c) c.home = home; },
       due: async () => due,
       up: async () => up,
       refreshToken: async (channelId: string) => refresh[channelId] ?? null,
@@ -232,11 +234,10 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    // The three home page rows it put are counted, for the job run (LAN-295).
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, homeWritten: 3 });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1 });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
-      'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
+      'GET /youtube/v3/playlists', 'GET /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
     ]);
     // The other 15 channels in two rows of 8 and 7, then its one playlist so far (decisions.md 191).
     expect(rows.map((r) => [r.snippet.type, r.snippet.position, r.contentDetails.playlists ?? r.contentDetails.channels!.length])).toEqual([
@@ -250,12 +251,34 @@ describe('the publish job', () => {
     expect(d.marks).toEqual(['es branded', 'es held 3', 'record-a-passage video000001']);
     expect(es.branded).toBe(await brandOf('es', BANNER));
 
-    // The next run changes nothing on the channel, and counts again.
+    // The next run changes nothing on the channel, and counts again: its home page costs one read of its playlists.
     const again = youtube({ sections: rows });
-    expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ homeWritten: 0 });
+    await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
     expect(again.calls).toEqual([
-      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
+      'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
+  });
+
+  it('lays a home page out again only when its rows change, whatever YouTube answers of the rows it keeps', async () => {
+    // Why: from November 2026 each run wrote every row on all 16 home pages again (50 units each,
+    // about 6,000 of the day's 10,000), and each run after the night's found YouTube's day spent.
+    const rows: Section[] = [];
+    const shifted = (kept: Section[]) => kept.map((r) => ({ ...r, snippet: { ...r.snippet, position: r.snippet.position + 1 } }));
+    const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) };
+    const first = youtube({ sections: rows, rowsAnswered: shifted });
+    await publishTutorials(deps([], first, undefined, [es]).deps, fresh());
+    expect(first.calls.filter((c) => c.endsWith('/channelSections') && !c.startsWith('GET'))).toHaveLength(3);
+    expect(es.home).toMatch(/^[0-9a-f]{64}$/);
+
+    const again = youtube({ sections: rows, rowsAnswered: shifted });
+    expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ outOfQuota: false, firstError: null });
+    expect(again.calls.filter((c) => c.endsWith('/channelSections'))).toEqual([]);
+
+    // A playlist made since (by hand, or by a run that could not finish) gets its row on the next run.
+    const grown = youtube({ sections: rows, rowsAnswered: shifted });
+    const d = deps([video('do-a-check', { playlist: 'Revisores y consultores' })], grown, undefined, [es]);
+    await publishTutorials(d.deps, fresh());
+    expect(rows.map((r) => r.contentDetails.playlists ?? 'channels')).toEqual(['channels', 'channels', ['PLtrad'], ['PLnew']]);
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

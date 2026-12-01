@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "এখনও কোনো অংশ নেই",
-      "line_one": "{{total}}-এর মধ্যে {{recorded}}টি রেকর্ড হয়েছে · {{done}}টি শেষ",
-      "line_other": "{{total}}-এর মধ্যে {{recorded}}টি রেকর্ড হয়েছে · {{done}}টি শেষ",
+      "line": "{{total}}-এর মধ্যে {{recorded}}টি রেকর্ড হয়েছে · {{done}}টি শেষ",
       "recorded": "রেকর্ড হয়েছে",
       "done": "হয়ে গেছে",
       "label": "অগ্রগতি",
@@ -6209,11 +6208,8 @@
       "noSteps": "এই ভাষার পদ্ধতিতে কোনো পর্যালোচনার ধাপ নেই, তাই রেকর্ড হওয়া অংশ শেষ ধরা হয়।",
       "sub": "রেকর্ড হওয়া কতগুলো অংশ প্রতিটি ধাপ পার হয়েছে, আর কতগুলো সেখানে অপেক্ষায়।",
       "checkpoint": "চেকপয়েন্ট",
-      "cleared_one": "{{cleared}}টি পার হয়েছে",
-      "cleared_other": "{{cleared}}টি পার হয়েছে",
-      "waiting_one": "{{waiting}}টি অপেক্ষায়",
-      "waiting_other": "{{waiting}}টি অপেক্ষায়",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}}টি পার হয়েছে",
+      "clearedWaiting": "{{cleared}}টি পার হয়েছে · {{waiting}}টি অপেক্ষায়",
       "bar": "{{name}}: {{share}} পার হয়েছে"
     },
     "settings": {

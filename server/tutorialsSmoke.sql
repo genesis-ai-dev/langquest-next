@@ -182,6 +182,11 @@ do $$ declare v jsonb := public.ops_youtube_channels(); begin
   perform public.ops_youtube_held('UC8Ry8oFIPWzDygngMwvkBLQ', 3);
   v := public.ops_youtube_channels();
   assert v->0->>'branded' = repeat('f', 64) and v->1->'branded' = 'null'::jsonb, 'English has its look, Spanish not yet: %', v;
+  -- The home page's rows last put on (migration *_youtube_channel_home.sql), so a run lays it out only when they change.
+  assert v->0->'home' = 'null'::jsonb, 'no home page laid out yet: %', v;
+  perform public.ops_youtube_home('UC8Ry8oFIPWzDygngMwvkBLQ', repeat('e', 64));
+  v := public.ops_youtube_channels();
+  assert v->0->>'home' = repeat('e', 64) and v->1->'home' = 'null'::jsonb, 'English has its home page, Spanish not yet: %', v;
 end $$;
 reset role;
 set local role diag_reader;
@@ -195,6 +200,11 @@ do $$ begin
   begin
     perform public.ops_youtube_branded('UC8Ry8oFIPWzDygngMwvkBLQ', repeat('0', 64), null);
     raise exception 'authenticated marked a channel branded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.ops_youtube_home('UC8Ry8oFIPWzDygngMwvkBLQ', repeat('0', 64));
+    raise exception 'authenticated marked a home page laid out';
   exception when insufficient_privilege then null;
   end;
 end $$;

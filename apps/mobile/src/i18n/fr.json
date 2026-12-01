@@ -666,9 +666,7 @@
     },
     "progress": {
       "none": "Pas encore de passages",
-      "line_one": "{{recorded}} sur {{total}} enregistrés · {{done}} terminé",
-      "line_many": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
-      "line_other": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
+      "line": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
       "recorded": "Enregistrés",
       "done": "Terminés",
       "label": "Progression",
@@ -6472,13 +6470,8 @@
       "noSteps": "Le circuit de cette langue n’a pas d’étapes de révision, donc un passage enregistré est terminé.",
       "sub": "Combien de passages enregistrés ont passé chaque étape, et combien y attendent.",
       "checkpoint": "Point de contrôle",
-      "cleared_one": "{{cleared}} passé",
-      "cleared_many": "{{cleared}} passés",
-      "cleared_other": "{{cleared}} passés",
-      "waiting_one": "{{waiting}} en attente",
-      "waiting_many": "{{waiting}} en attente",
-      "waiting_other": "{{waiting}} en attente",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} passés",
+      "clearedWaiting": "{{cleared}} passés · {{waiting}} en attente",
       "bar": "{{name}} : {{share}} passés"
     },
     "settings": {

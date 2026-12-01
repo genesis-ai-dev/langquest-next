@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "No passages yet",
-      "line_one": "{{recorded}} of {{total}} recorded · {{done}} done",
-      "line_other": "{{recorded}} of {{total}} recorded · {{done}} done",
+      "line": "{{recorded}} of {{total}} recorded · {{done}} done",
       "recorded": "Recorded",
       "done": "Done",
       "label": "Progress",
@@ -6209,11 +6208,8 @@
       "noSteps": "This language's flow has no review steps, so a recorded passage is done.",
       "sub": "How many recorded passages have cleared each step, and how many wait at it.",
       "checkpoint": "Checkpoint",
-      "cleared_one": "{{cleared}} cleared",
-      "cleared_other": "{{cleared}} cleared",
-      "waiting_one": "{{waiting}} waiting",
-      "waiting_other": "{{waiting}} waiting",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} cleared",
+      "clearedWaiting": "{{cleared}} cleared · {{waiting}} waiting",
       "bar": "{{name}}: {{share}} cleared"
     },
     "settings": {

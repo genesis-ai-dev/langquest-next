@@ -661,8 +661,7 @@
     },
     "progress": {
       "none": "Babu nassosi tukuna",
-      "line_one": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
-      "line_other": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
+      "line": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
       "recorded": "An naɗa",
       "done": "An gama",
       "label": "Ci gaba",
@@ -6209,11 +6208,8 @@
       "noSteps": "Tsarin wannan harshe ba shi da matakan bita, don haka nassin da aka naɗa ya kammala.",
       "sub": "Nassosin da aka naɗa nawa ne suka wuce kowane mataki, da nawa ke jira a wurinsa.",
       "checkpoint": "Shingen dubawa",
-      "cleared_one": "{{cleared}} sun wuce",
-      "cleared_other": "{{cleared}} sun wuce",
-      "waiting_one": "{{waiting}} suna jira",
-      "waiting_other": "{{waiting}} suna jira",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} sun wuce",
+      "clearedWaiting": "{{cleared}} sun wuce · {{waiting}} suna jira",
       "bar": "{{name}}: {{share}} sun wuce"
     },
     "settings": {

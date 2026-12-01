@@ -666,9 +666,7 @@
     },
     "progress": {
       "none": "Ainda não há passagens",
-      "line_one": "{{recorded}} de {{total}} gravadas · {{done}} pronta",
-      "line_many": "{{recorded}} de {{total}} gravadas · {{done}} prontas",
-      "line_other": "{{recorded}} de {{total}} gravadas · {{done}} prontas",
+      "line": "{{recorded}} de {{total}} gravadas · {{done}} prontas",
       "recorded": "Gravadas",
       "done": "Prontas",
       "label": "Progresso",
@@ -6472,13 +6470,8 @@
       "noSteps": "O fluxo deste idioma não tem etapas de revisão, então uma passagem gravada já está pronta.",
       "sub": "Quantas passagens gravadas passaram por cada etapa, e quantas esperam nela.",
       "checkpoint": "Ponto de controle",
-      "cleared_one": "{{cleared}} passou",
-      "cleared_many": "{{cleared}} passaram",
-      "cleared_other": "{{cleared}} passaram",
-      "waiting_one": "{{waiting}} esperando",
-      "waiting_many": "{{waiting}} esperando",
-      "waiting_other": "{{waiting}} esperando",
-      "clearedWaiting": "{{cleared}} · {{waiting}}",
+      "cleared": "{{cleared}} passaram",
+      "clearedWaiting": "{{cleared}} passaram · {{waiting}} esperando",
       "bar": "{{name}}: {{share}} passaram"
     },
     "settings": {
