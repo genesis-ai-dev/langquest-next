@@ -1023,7 +1023,10 @@
         "question": "什么能帮助{{language}}的团队？",
         "onHelp": "{{language}}的团队会有它。点按可以去掉。",
         "offHelp": "已去掉。点按让{{language}}的团队有它。",
-        "nothing": "还没有{{languages}}的圣经或学习指南"
+        "nothing": "还没有{{languages}}的圣经或学习指南",
+        "count": "{{on, number}}/{{total, number}}",
+        "named": "{{names}} · {{on, number}}/{{total, number}}",
+        "find": "按名称查找"
       },
       "teamLanguages": "{{language}}的译者使用哪些语言？",
       "doneHelp": "完成{{language}}的设置。之后可以从它的页面邀请译者。"
