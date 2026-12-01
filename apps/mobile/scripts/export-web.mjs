@@ -409,7 +409,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // "Last shared" and amber lines and their words (`lastSharedWords`, `lastFailedWords`), in the nearby chunk the web
 // never opens, and the view's empty record in the web's stub. The record's model stays in the phone's hook
 // (nearbyCarry.native.ts). With PR 780 merged in, 802 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 290 * 1024;
+// Raised by 3 KB with the sync icon, the upload bar and Sync's Uploads fold counting the work people did, by passage
+// (Carl, 2026-12-01, docs/decisions/2026-12-01-sync-counts-work-by-passage.md), 2,676 bytes past it, measured with main
+// at 52e2adf5 (the dependency updates of PRs 755 and 756 in): the rule that turns waiting events and files into passages
+// and things done runs in the sync session every phone and browser opens (packages/sync/src/waitingWork.ts, about
+// 2.2 KB), and the icon and Me's badge now read the other languages' waiting work too. The Uploads fold's lists moved
+// to the Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 396 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 293 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
