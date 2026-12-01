@@ -234,6 +234,19 @@ export function swapOf(holdings: ReadonlyMap<string, { files: readonly string[] 
   return { hasWhatIWant: theirs.files.some((f) => !held.has(f)), wantsWhatIHave: mine.some((f) => !theirsHeld.has(f)) };
 }
 
+/**
+ * Of the passages kept here and not held whole (`NearbyFileMoves.keptLacking`), those each teammate said its phone holds
+ * whole (`nearbyUnits`, 2026-11-30), in the teammate's order: the room's `unitsWanted`, which makes that teammate worth a
+ * session though no summary or holdings entry says this phone wants anything of it.
+ */
+export function unitsWantedOf(lists: readonly { key: string; units: readonly string[] }[], lacking: readonly string[]): (key: string) => readonly string[] {
+  if (lacking.length === 0) return () => NO_UNITS;
+  const want = new Set(lacking);
+  const byKey = new Map(lists.map((l) => [l.key, l.units.filter((u) => want.has(u))]));
+  return (key) => byKey.get(key) ?? NO_UNITS;
+}
+const NO_UNITS: readonly string[] = [];
+
 /** `nearbyNames:<orgId>`, install key to person, as checked chains filled it; anything unreadable reads as nothing. */
 export function namesOf(raw: string | null): Map<string, string> {
   if (!raw) return new Map();
