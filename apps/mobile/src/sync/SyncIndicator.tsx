@@ -75,8 +75,10 @@ export function SyncIndicator(props: { language: Ctx['language']; org: Ctx['org'
             strokeDasharray={`${CIRC} ${CIRC}`} strokeDashoffset={CIRC * (1 - ring.shown)}
             transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} />
         </Svg>
-        {/* Offline, the slashed cloud is grey, as the Share nearby button is when it does not share. */}
-        <Ico name={standingIcon(standing)} size={24} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : standing === 'offline' ? C.muted : C.primary} />
+        {/* Offline, the slashed cloud is grey, as the Share nearby button is when it does not share. In a View: on the web a
+            placed box (the circle above, absoluteFill) is drawn over a box that is not placed, whatever their order, and its
+            white fill hid the cloud; a View is placed (position relative), so the cloud is drawn after the circle again. */}
+        <View><Ico name={standingIcon(standing)} size={24} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : standing === 'offline' ? C.muted : C.primary} /></View>
         <View style={[styles.dot, { backgroundColor: color }]} />
         {shownCount > 0 ? (
           <View style={styles.count}><Text style={styles.countText} maxFontSizeMultiplier={1.5}>{shownCount > 99 ? '99+' : formatNumber(shownCount)}</Text></View>
