@@ -230,6 +230,21 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     if (error) console.error(`ops_tutorial_list ${language}:`, error.message);
     return videosPage(language, error ? null : pageVideos(data));
   }
+  // The videos the help page can link, in the app's language (LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md): the same list as /videos, as JSON, with each screen's videos.
+  if (url.pathname === '/api/tutorial-links' && request.method === 'GET') {
+    const [{ pageVideos }, { pageLanguage }, { SCREEN_TUTORIALS }] = await Promise.all([import('./videosPage'), import('./i18n/pages'), import('./tutorialScreens')]);
+    const language = pageLanguage(request);
+    const { data, error } = await serviceClient(env).rpc('ops_tutorial_list', { p_language: language });
+    if (error) {
+      console.error(`ops_tutorial_list ${language}:`, error.message);
+      return Response.json({ language, videos: [], screens: {} }, { status: 503, headers: { 'cache-control': 'no-store' } });
+    }
+    // Only the language asked for: a language with no approved catalog is answered in English, and its people get no English video (docs/decisions/2026-11-17-help-page-tutorial-video-links.md).
+    const exact = url.searchParams.get('lang') === language;
+    const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
+    // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
+    return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
+  }
   // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
   if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
     const [{ handleRoadmap }, { pageLanguage }] = await Promise.all([import('./roadmap'), import('./i18n/pages')]);
