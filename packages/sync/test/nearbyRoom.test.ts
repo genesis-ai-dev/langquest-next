@@ -7,7 +7,7 @@ import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
 import type { EventStore } from '../src/types';
 import { LANG, ORG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { DISCOVERY, FIND, newTime, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
+import { DISCOVERY, FIND, newTime, record, roomFacts, roomFor, testPhone, turn, unit, type TestRoom } from './nearbyKit';
 
 /**
  * The room's loop (docs/nearby-sync-plan.md 5.8, 5.11, 5.12), on memory radios and simulated
@@ -122,6 +122,126 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     // And then no third.
     for (let i = 0; i < 60; i++) await turn(air, time, [a!, b!]);
     expect(air.pipes.length).toBe(2);
+  });
+
+  // 2026-11-30, Carl's offline test of Share nearby: a phone kept a book while offline, its files began to come from a
+  // teammate's phone, and the link went partway. Every summary heard from the teammate before the cut was stale, and a
+  // file moving changes no summary, so the room never picked the pair again: the Map said "Waiting for a teammate's
+  // phone" for ever, with the teammate right there. A cut session is worth another, after the back-off, until it moves
+  // nothing a few times running.
+  describe('a transfer cut partway', () => {
+    const WIFI = { arrange: true, room: { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }) } };
+
+    /** A's three recordings, which B (once it keeps their passage) needs; neither phone has any in holdings, as when the server has them. */
+    const keptFromA = async () => {
+      const [a, b] = await rooms(2, [WIFI, WIFI]);
+      const hashes: string[] = [];
+      for (let i = 0; i < 3; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
+      for (const r of [a!, b!]) r.phone.files.held = async () => [];
+      let wants = false;
+      b!.phone.files.wanted = async () => (wants ? hashes.filter((h) => !b!.phone.files.here.has(h)).map((hash) => ({ hash, format: 'm4a', group: 'needed' as const })) : []);
+      // Up to date first: one session, with no file wanted.
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      expect(b!.phone.files.here.size).toBe(0);
+      // B keeps the passage now, and A gains a file outside any session, which brings the two together again.
+      wants = true;
+      shelf.set(`${a!.phone.who.deviceId}/f00d`, new Uint8Array([1]));
+      a!.phone.files.here.add('f00d');
+      return { a: a!, b: b!, hashes };
+    };
+
+    const endings = (r: TestRoom) => r.events.flatMap((e) => (e.t === 'ended' ? [e.report.ended.how] : []));
+
+    it('a link that drops after the first file is picked up again, and the rest come', async () => {
+      const { a, b, hashes } = await keptFromA();
+      // The link goes as soon as the first file has landed.
+      const landed = b.phone.files.landed.bind(b.phone.files);
+      let cut = false;
+      b.phone.files.landed = async (file, staging, size) => {
+        await landed(file, staging, size);
+        if (!cut) {
+          cut = true;
+          air.links.at(-1)!.pair.drop();
+        }
+      };
+      for (let i = 0; i < 40 && !cut; i++) await turn(air, time, [a, b]);
+      expect(cut).toBe(true);
+      for (let i = 0; i < 20 && !endings(b).includes('dropped'); i++) await turn(air, time, [a, b]);
+      expect(endings(b)).toContain('dropped');
+      expect(hashes.filter((h) => b.phone.files.here.has(h)).length).toBe(1);
+      // Neither summary moved, and the two meet again after the back-off; the rest come.
+      for (let i = 0; i < 60 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
+      expect(endings(b).at(-1)).toBe('done');
+      // Then up to date: no more sessions.
+      const sessions = air.pipes.length;
+      for (let i = 0; i < 60; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(sessions);
+    });
+
+    it('a pair whose link goes before anything moves tries a few times, backed off, then waits for its summaries', async () => {
+      const { a, b } = await keptFromA();
+      // Each time B asks for a file the link goes, before a byte of it moves.
+      const stage = b.phone.files.fetchFile.bind(b.phone.files);
+      b.phone.files.fetchFile = async (file) => {
+        air.links.at(-1)?.pair.drop();
+        return stage(file);
+      };
+      for (let i = 0; i < 300; i++) await turn(air, time, [a, b]);
+      const cut = endings(b).filter((how) => how === 'dropped');
+      expect(cut.length).toBe(NEARBY_ROOM_DEFAULTS.cutAgainMax);
+      expect(b.phone.files.here.size).toBe(0);
+      // The session that made them level, and the cut ones: none since, though B still wants the files.
+      expect(b.events.filter((e) => e.t === 'session').length).toBe(1 + NEARBY_ROOM_DEFAULTS.cutAgainMax);
+    });
+
+    // Carl's test had three phones: a teammate already in a session answers `busy`, and the plan says it is tried again
+    // later, but its summary was stale by then, so the want waited for the next run.
+    it('a teammate that answered busy is asked again once the back-off is over, and the files come', async () => {
+      let busy = false;
+      const [a, b] = await rooms(2, [{ ...WIFI, busy: () => busy }, WIFI]);
+      const hashes: string[] = [];
+      for (let i = 0; i < 3; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
+      for (const r of [a!, b!]) r.phone.files.held = async () => [];
+      let wants = false;
+      b!.phone.files.wanted = async () => (wants ? hashes.filter((h) => !b!.phone.files.here.has(h)).map((hash) => ({ hash, format: 'm4a', group: 'needed' as const })) : []);
+      // Work of B's own, so each hears the other's summary move after their first session.
+      await unit(b!.phone, 'b1');
+      for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+      expect(air.pipes.length).toBe(1);
+      // B keeps the passage and gains a file of its own, which makes A worth a session to B alone: A has no reason to meet B.
+      wants = true;
+      busy = true;
+      shelf.set(`${b!.phone.who.deviceId}/f00d`, new Uint8Array([1]));
+      b!.phone.files.here.add('f00d');
+      for (let i = 0; i < 40 && !endings(b!).some((how) => how === 'heard'); i++) await turn(air, time, [a!, b!]);
+      expect(b!.events.flatMap((e) => (e.t === 'ended' ? [e.report.ended] : [])).at(-1)).toEqual({ how: 'heard', reason: 'busy' });
+      busy = false;
+      for (let i = 0; i < 60 && !hashes.every((h) => b!.phone.files.here.has(h)); i++) await turn(air, time, [a!, b!]);
+      expect(hashes.every((h) => b!.phone.files.here.has(h))).toBe(true);
+    });
+
+    it('"Try again" on the Map meets the teammate at once, past the back-off of the cut it tries again', async () => {
+      const { a, b, hashes } = await keptFromA();
+      const stage = b.phone.files.fetchFile.bind(b.phone.files);
+      let cutting = true;
+      b.phone.files.fetchFile = async (file) => {
+        if (cutting) air.links.at(-1)?.pair.drop();
+        return stage(file);
+      };
+      for (let i = 0; i < 40 && !endings(b).includes('dropped'); i++) await turn(air, time, [a, b]);
+      expect(endings(b)).toEqual(['done', 'dropped']);
+      // Backed off a while from the cut: a moment later, no session yet.
+      cutting = false;
+      await turn(air, time, [a, b]);
+      expect(b.events.filter((e) => e.t === 'session').length).toBe(2);
+      b.room.ask(a.phone.who.key);
+      for (let i = 0; i < 3; i++) await turn(air, time, [a, b]);
+      expect(b.events.filter((e) => e.t === 'session').length).toBe(3);
+      for (let i = 0; i < 20 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
+    });
   });
 
   // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: the person asks on the Map to save passages from a

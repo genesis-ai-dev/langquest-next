@@ -162,6 +162,18 @@
       "statusHelp": "Jinsi kuhifadhi kutoka kwenye simu ya mwenzako kunavyoendelea, na jinsi kulivyoisha.",
       "closeHelp": "Huondoa mstari huu. Kilichohifadhiwa kinabaki kwenye simu hii."
     },
+    "transfer": {
+      "meetingTitle": "Inashiriki na simu ya {{name}}",
+      "gettingTitle": "Inapokea faili kutoka kwenye simu ya {{name}}",
+      "lastFile": "Faili ya mwisho: {{ago}}",
+      "cutTitle": "Imeacha kushiriki na simu ya {{name}}",
+      "cutSub": "Simu hii inajaribu tena yenyewe simu hizi mbili zikiwa karibu.",
+      "cappedTitle": "Zilizobaki zitakuja mtakapokutana tena na simu ya {{name}}",
+      "cappedSub": "LangQuest ikiwa wazi, kila mkutano huleta karibu 100 MB. Jaribu tena huleta zilizobaki sasa.",
+      "help": "Kama faili za kitabu hiki zinakuja sasa kutoka kwenye simu ya mwenzako aliye karibu na lini ya mwisho ilikuja, au kwa nini zilisimama.",
+      "retryHelp": "Inaomba simu ya {{name}} sehemu iliyobaki ya kitabu hiki sasa, bila kikomo, simu hizi mbili zikiwa karibu.",
+      "coming": "Inakuja kutoka kwenye simu ya mwenzako · {{here, number}} kati ya {{total, number}}"
+    },
     "carry": {
       "title": "Kilichomo kwenye simu hii",
       "everything": "Simu hii ina kila kitu inachokijua.",
