@@ -15,7 +15,7 @@ import { getStore } from '../storage/store';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
-import { nearbySaveHeard, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
+import { nearbySaveHeard, nearbySaveProgress, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
 import { offlineForSharing, openMayRun, timingCarriesOn, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
 import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type OpenRest } from './openWaitModel';
 import { nearbyOwner } from './nearbyOwner';
@@ -383,8 +383,11 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       room = nearbyRoomOf({
         radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn: false, mode: 'open', report,
         progress: (r) => {
+          if (!room || holding.current?.room !== room) return;
+          // Each file that comes, for the Map's line on a book still waiting for its files (2026-11-30): it changes only when one does.
+          nearbySaveProgress(r);
           const at = Date.now();
-          if (at - lastProgress < NEARBY_PROGRESS_MS || !room || holding.current?.room !== room) return;
+          if (at - lastProgress < NEARBY_PROGRESS_MS) return;
           lastProgress = at;
           quietDid({ t: 'progress', report: r });
         },

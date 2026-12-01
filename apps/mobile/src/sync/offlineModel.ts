@@ -143,11 +143,16 @@ export interface GroupLook {
  * since a tap asks again. `filling`: a first download is still bringing the
  * language in (decisions.md 147), so the device does not know every passage's
  * files and could not tell whether they fit: the button is dimmed until it
- * ends, and a tap says why.
+ * ends, and a tap says why. `teammateMoving`: offline where Share nearby runs, a session with a
+ * teammate's phone is bringing files now, so passages waiting for them say they are coming, not
+ * that they wait (2026-11-30: the book said "Waiting" while its files came, and after they stopped).
  */
 export function groupLook(
   g: GroupOffline,
-  o: { offline: boolean; downloading: boolean; cost: { bytes: number; files?: number; here?: number } | null; room: number | null; sizing?: boolean; filling?: boolean; nearby?: boolean }
+  o: {
+    offline: boolean; downloading: boolean; cost: { bytes: number; files?: number; here?: number } | null; room: number | null; sizing?: boolean; filling?: boolean; nearby?: boolean;
+    teammateMoving?: boolean;
+  }
 ): GroupLook {
   const none = { note: null, size: null, blocked: null };
   // Offline where Share nearby can run, keeping is a want a teammate's phone fills: offered as online, under the same room
@@ -165,6 +170,8 @@ export function groupLook(
   const counted = { here: g.ready, total: g.count };
   const { title: here, tone } = waiting > 0
     ? o.downloading && !o.offline ? { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
+      // Only a phone says it, so its words are nearby sync's, which the web does not carry.
+      : fromTeammate && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
       : fromTeammate ? { title: t('offline.group.statusTeammate', counted), tone: 'waiting' as const }
       : o.offline ? { title: t('offline.group.statusConnect', counted), tone: 'waiting' as const }
       : { title: t('offline.group.statusWaiting', counted), tone: 'waiting' as const }
