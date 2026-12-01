@@ -392,11 +392,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // the link picker and the sheet with notes on a link, in their own chunk that loads when a word or the screen opens
 // (src/keyTerms/SharedParts.tsx, about 18 KB); the rows the reference screens add in the config chunk; and the first
 // visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 2,508 bytes are left.
-// Raised by 1 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
-// LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 749 bytes past it in production: the button, the sheet
+// Raised by 3 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 2,591 bytes past it in production with main at PR 771: the button, the sheet
 // that lists the videos, the hook that asks the Worker for them and their words in every catalog. The button is in
-// help mode on every screen, so none of it can load later. 275 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 285 * 1024;
+// help mode on every screen, so none of it can load later. 481 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 287 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -602,7 +602,7 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 285 * 1024;
 // when they open (src/keyTerms/SharedParts.tsx through lazyShared.tsx). 2,062 bytes are left.
 // Raised by 2 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
 // LAN-244, the same decision as TOTAL_BUDGET_BYTES above), 1,277 bytes past it in production: help mode is on every
-// first screen. 771 bytes are left.
+// first screen. 648 bytes are left.
 const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 179 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
