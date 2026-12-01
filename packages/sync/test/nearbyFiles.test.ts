@@ -93,7 +93,7 @@ async function until(ok: () => boolean | Promise<boolean>, ms = 3000): Promise<v
   }
 }
 
-async function setUp(over: { asked?: (orgId: string, languageId: string) => ReadonlySet<string>; studyLinks?: NearbyStudyLinks; origins?: MemoryLibraryFileOrigins; worn?: () => boolean; sourceAudioWanted?: () => ReadonlySet<string>; guideFilesWanted?: () => ReadonlySet<string>; libraryFilesKept?: () => ReadonlySet<string> | null; choice?: HoldChoice | null; org?: OrgState; mayUpload?: boolean; limits?: LanguageSessionOptions['limits']; preset?: NearbyMark[]; upload?: LanguageSessionOptions['upload']; transport?: (t: Transport) => Transport } = {}) {
+async function setUp(over: { asked?: (orgId: string, languageId: string) => ReadonlySet<string>; askedLibrary?: (orgId: string, languageId: string) => ReadonlySet<string>; studyLinks?: NearbyStudyLinks; origins?: MemoryLibraryFileOrigins; worn?: () => boolean; sourceAudioWanted?: () => ReadonlySet<string>; guideFilesWanted?: () => ReadonlySet<string>; libraryFilesKept?: () => ReadonlySet<string> | null; choice?: HoldChoice | null; org?: OrgState; mayUpload?: boolean; limits?: LanguageSessionOptions['limits']; preset?: NearbyMark[]; upload?: LanguageSessionOptions['upload']; transport?: (t: Transport) => Transport } = {}) {
   const server = new FakeServer();
   const marks = new MemoryNearbyMarks();
   const origins = over.origins ?? new MemoryLibraryFileOrigins();
@@ -111,7 +111,7 @@ async function setUp(over: { asked?: (orgId: string, languageId: string) => Read
     fetchFile: f.fetchFile,
     nearbyFiles: nearbyFiles({ marks, installKey: () => ME_KEY, canReview: () => false, org: () => over.org ?? null, ...(over.worn ? { worn: over.worn } : {}), ...(over.sourceAudioWanted ? { sourceAudioWanted: over.sourceAudioWanted } : {}),
       ...(over.guideFilesWanted ? { guideFilesWanted: over.guideFilesWanted } : {}), ...(over.libraryFilesKept ? { libraryFilesKept: over.libraryFilesKept } : {}),
-      ...(over.asked ? { asked: over.asked } : {}), ...(over.studyLinks ? { studyLinks: over.studyLinks } : {}),
+      ...(over.asked ? { asked: over.asked } : {}), ...(over.askedLibrary ? { askedLibrary: over.askedLibrary } : {}), ...(over.studyLinks ? { studyLinks: over.studyLinks } : {}),
       libraryOrigins: over.origins ?? origins }),
     holdChoice: () => choice.now,
     mayUpload: () => over.mayUpload ?? true
@@ -487,6 +487,19 @@ describe('nearby files: the passages held whole, and those the person asked to s
     expect([...await moves.asked!()]).toEqual([]);
     asked.now.set('org1/luke', new Set(['Luke 3']));
     expect([...await moves.asked!()]).toEqual([CYS]);
+    session.close();
+  });
+
+  // docs/book-download-plan.md (2026-12-01): a book saved from a teammate's phone brings its study files and reference
+  // audio first and outside the limit too, so a newcomer whose recordings had all come is not left waiting for the rest.
+  it('with the library files those passages lack, by key, even where no recording is asked', async () => {
+    const lib = { now: new Set<string>() };
+    const asked = { now: new Set<string>() };
+    const { session, moves } = await setUp({ asked: () => asked.now, askedLibrary: () => lib.now });
+    lib.now = new Set([H('a'), H('b')]);
+    expect([...await moves.asked!()].sort()).toEqual([H('a'), H('b')]);
+    asked.now = new Set(['Luke 3']);
+    expect([...await moves.asked!()].sort()).toEqual([CYS, H('a'), H('b')].sort());
     session.close();
   });
 });
