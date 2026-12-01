@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { originsOf, originWords } from '../src/nearby/nearbyHistoryModel';
-import { nearbyViewOf, NEARBY_RUN_START, type NearbyRunState, type NearbyView, type TeammateState } from '../src/nearby/nearbyRunModel';
+import { nearbyRunReducer, nearbyViewOf, NEARBY_RUN_START, type NearbyRunAction, type NearbyRunState, type NearbyView, type TeammateState } from '../src/nearby/nearbyRunModel';
 import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
   connectHelp, endedWords, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  runShownOf, SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -293,6 +293,32 @@ describe('the Share nearby button in every header', () => {
     expect(nearbyButtonLookOf(true, { t: 'online' }, true)).toBe('waiting');
     for (const line of [{ t: 'permission' }, { t: 'settings' }, { t: 'radios', off: ['bluetooth'] }] as const) expect(nearbyButtonLookOf(true, line, false), line.t).toBe('attention');
     for (const key of Object.values(NEARBY_BUTTON_WORDS)) expect(has(en, key), key).toBe(true);
+  });
+
+  // Carl, 2026-12-01: a phone taking a teammate's files on Share nearby showed no green dot, while the teammate's phone,
+  // sharing quietly, did. The button read the quiet room alone; it reads whichever room runs.
+  it('shows sharing, with its green dot, while Share nearby\'s own room shares, not the quiet room alone', () => {
+    const facts = { on: true, offline: true, permissions: 'granted' as const, radiosOff: [] };
+    const screen = ([
+      { t: 'started' },
+      { t: 'room', worn: false, report: { t: 'teammates', seen: [{ tag: 's', key: 'k', older: false }] }, names: new Map([['k', 'sam']]) },
+      { t: 'room', worn: false, report: { t: 'session', tag: 's', role: 'i' } }
+    ] satisfies NearbyRunAction[]).reduce(nearbyRunReducer, NEARBY_RUN_START);
+    // Share nearby holds the radios, so the quiet room is not running.
+    const line = switchLineOf({ ...facts, run: runShownOf(NEARBY_RUN_START, screen) });
+    expect(line).toEqual({ t: 'sharing', with: 'sam' });
+    expect(nearbyButtonLookOf(true, line, true)).toBe('sharing');
+    // Before this, the quiet room's start state: on, no dot.
+    expect(nearbyButtonLookOf(true, switchLineOf({ ...facts, run: NEARBY_RUN_START }), true)).toBe('on');
+  });
+
+  it('says the quiet room while Share nearby\'s own room does not run', () => {
+    const quiet = { ...NEARBY_RUN_START, running: true };
+    expect(runShownOf(quiet, NEARBY_RUN_START)).toBe(quiet);
+    const screen = { ...NEARBY_RUN_START, running: true };
+    expect(runShownOf(NEARBY_RUN_START, screen)).toBe(screen);
+    // A screen room that stopped (left, or behind another screen) gives the header back to the quiet room.
+    expect(runShownOf(quiet, nearbyRunReducer(screen, { t: 'room', worn: false, report: { t: 'stopped', why: 'asked' } }))).toBe(quiet);
   });
 
   // Carl, 2026-11-30: it went with no word where this phone could not share the open language; now it says why.
