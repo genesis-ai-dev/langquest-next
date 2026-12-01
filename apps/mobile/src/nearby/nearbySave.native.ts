@@ -1,6 +1,8 @@
-import { nearbyKeepOf, type NearbyRoomEvent } from '@langquest-next/sync/nearby';
+import { cutPartway, nearbyKeepOf, type NearbyRoomEvent, type NearbySessionReport } from '@langquest-next/sync/nearby';
 import type { NearbyLanguage } from '../sync/useLanguage';
-import { askedUnitsOf, holdersOf, inRangeNow, saveAfter, saveAsks, saveNow, type NearbyHolder, type NearbyInRange, type NearbySave } from './nearbySaveModel';
+import {
+  askedUnitsOf, holdersOf, inRangeNow, saveAfter, saveAsks, saveNow, transferAfter, transferNow, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
+} from './nearbySaveModel';
 
 /**
  * Saving passages from a teammate's phone on the Map
@@ -12,7 +14,8 @@ import { askedUnitsOf, holdersOf, inRangeNow, saveAfter, saveAsks, saveNow, type
  * time: its passages are what `NearbyFilesPlatform.asked` gives a session, first and outside the
  * 100 MB limit, and its teammate is the room's ask. Nothing here outlives the app: a save cut by a
  * restart has kept its passages offline, which bring their files at the next meeting as any kept
- * passage's do.
+ * passage's do. And what the room's sessions are doing for this phone's files (`transfer`), so a
+ * book still waiting for them says whether they are coming now, or how they stopped (2026-11-30).
  */
 
 /** What the room can be asked: meet this teammate now, or no longer. */
@@ -31,9 +34,13 @@ export interface NearbySaveState {
   /** The passages this phone holds whole; null until known. */
   heldHere: ReadonlySet<string> | null;
   save: NearbySave | null;
+  /** The session under way with a teammate, or how the last ended short of done (`transferAfter`), in `transferWhere`'s language. */
+  transfer: TeammateTransfer | null;
+  /** `<org>/<language>` of the room whose session `transfer` is: it outlives the room's stop, as an outcome is shown a while. */
+  transferWhere: string | null;
 }
 
-const START: NearbySaveState = { where: null, heard: new Map(), lists: new Map(), heldHere: null, save: null };
+const START: NearbySaveState = { where: null, heard: new Map(), lists: new Map(), heldHere: null, save: null, transfer: null, transferWhere: null };
 let state: NearbySaveState = START;
 let room: NearbySaveRoom | null = null;
 const listeners = new Set<() => void>();
@@ -50,9 +57,12 @@ function set(next: NearbySaveState): void {
   for (const hear of listeners) hear();
 }
 
-/** Every 15 seconds while anything can change with time alone: a teammate leaving range, a save waiting or showing its outcome. */
+/**
+ * Every 15 seconds while anything can change with time alone: a teammate leaving range, a save waiting or showing its outcome,
+ * how a transfer ended going.
+ */
 function watch(): void {
-  const busy = state.heard.size > 0 || state.save !== null;
+  const busy = state.heard.size > 0 || state.save !== null || state.transfer !== null;
   if (busy && !ticker) ticker = setInterval(() => nearbySaveTick(Date.now(), false), 15_000);
   if (!busy && ticker) {
     clearInterval(ticker);
@@ -109,8 +119,11 @@ export function nearbySaveRoomStarted(r: NearbySaveRoom, open: NearbyLanguage, o
 /** The quiet room stopped: nobody is heard, and nothing is offered, until it runs again. A save under way waits for it. */
 export function nearbySaveRoomStopped(): void {
   room = null;
-  const save = state.save ? saveAfter(state.save, { t: 'stopped' }, Date.now(), false) : null;
-  set({ ...START, save });
+  const now = Date.now();
+  const save = state.save ? saveAfter(state.save, { t: 'stopped' }, now, false) : null;
+  // How the last session ended stays a while, for the language it was in; a session under way ends with the room.
+  const transfer = transferAfter(state.transfer, { t: 'stopped' }, now);
+  set({ ...START, save, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
 }
 
 /**
@@ -125,24 +138,46 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     set({ ...state, heard });
     return DONE;
   }
-  if (e.t === 'session' && state.save) {
-    set({ ...state, save: saveAfter(state.save, { t: 'session', tag: e.tag }, now, false) });
+  if (e.t === 'session') {
+    // Who it is with, where the tag is one heard: a responder learns who only as the session ends.
+    const key = e.tag === null ? null : [...state.heard].find(([, h]) => h.tag === e.tag)?.[0] ?? null;
+    const transfer = transferAfter(state.transfer, { t: 'session', tag: e.tag, key, profileId: key ? state.heard.get(key)?.profileId ?? null : null }, now);
+    set({ ...state, transfer, transferWhere: state.where, ...(state.save ? { save: saveAfter(state.save, { t: 'session', tag: e.tag }, now, false) } : {}) });
     return DONE;
   }
   if (e.t === 'ended') {
-    const peer = e.report.peer;
+    const { report } = e;
+    const peer = report.peer;
     const heard = new Map(state.heard);
     if (peer?.installKey && peer.tag) heard.set(peer.installKey, { tag: peer.tag, profileId: peer.profileId ?? heard.get(peer.installKey)?.profileId ?? null, at: now });
     const save = state.save
-      ? saveAfter(state.save, { t: 'ended', key: peer?.installKey ?? null, how: e.report.ended.how, filesGot: e.report.files.got, noRoom: e.report.files.noRoom }, now, false)
+      ? saveAfter(state.save, { t: 'ended', key: peer?.installKey ?? null, how: report.ended.how, filesGot: report.files.got, noRoom: report.files.noRoom }, now, false)
       : null;
-    set({ ...state, heard, save });
+    const transfer = transferAfter(state.transfer, {
+      t: 'ended', tag: peer?.tag || e.tag, key: peer?.installKey ?? null, profileId: peer?.profileId ?? null, got: filesGot(report),
+      cut: cutPartway(report), capped: report.files.capped, noRoom: report.files.noRoom
+    }, now);
+    set({ ...state, heard, save, transfer, transferWhere: state.where });
     return readFacts(open, orgId, languageId);
   }
   return DONE;
 }
 
 const DONE = Promise.resolve();
+
+/** Files this phone got in a session: recordings and library files. */
+const filesGot = (report: Readonly<NearbySessionReport>): number => report.files.got + (report.libraryFiles?.got ?? 0);
+
+/** A session's progress, as the room reports it: a file that came is the transfer moving, and when. */
+export function nearbySaveProgress(report: Readonly<NearbySessionReport>): void {
+  const transfer = transferAfter(state.transfer, { t: 'progress', got: filesGot(report) }, Date.now());
+  if (transfer !== state.transfer) set({ ...state, transfer });
+}
+
+/** The session under way with a teammate, or how the last ended short of done, where the running room is in this language. */
+export function nearbyTransferFor(orgId: string, languageId: string): TeammateTransfer | null {
+  return state.transferWhere === `${orgId}/${languageId}` ? state.transfer : null;
+}
 
 /**
  * Save these passages from this teammate's phone: the save under way, and the room asked to meet them at once. The
@@ -179,6 +214,7 @@ export function nearbySaveTick(now: number, complete: boolean): void {
   const { save } = state;
   const next = save ? saveNow(save, now, complete, state.heard.get(save.key)?.at ?? null) : null;
   const heard = inRangeNow(state.heard, now);
-  if (next === save && heard.size === state.heard.size) return;
-  set({ ...state, save: next, heard: heard.size === state.heard.size ? state.heard : heard });
+  const transfer = transferNow(state.transfer, now);
+  if (next === save && heard.size === state.heard.size && transfer === state.transfer) return;
+  set({ ...state, save: next, heard: heard.size === state.heard.size ? state.heard : heard, transfer });
 }
