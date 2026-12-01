@@ -52,6 +52,29 @@ export interface NearbyUnitsHeld {
   at: number;
 }
 
+/**
+ * One line of `nearbyLibHeld:<org>/<language>` (2026-12-01): the library files a teammate's phone said it held in a
+ * session's step 7 (`lib-held`), of those this phone's documents named, and when by this phone's clock. Each is the
+ * start of the key `lib-held` names it by (`nearbyLibraryKeyOf`): a library file's hash, or an address's SHA-256 for a
+ * study file named by address. A passage kept here that lacks one makes that teammate worth a session
+ * (docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md).
+ */
+export interface NearbyLibraryHeld {
+  key: string;
+  files: string[];
+  at: number;
+}
+
+/**
+ * The characters of a `lib-held` key a phone keeps (`nearbyLibHeld`): 64 bits, about a sixth of each key's room. Two
+ * files sharing them would only make a session that brings nothing, which the room then does not repeat.
+ */
+export const NEARBY_LIBRARY_KEY_CHARS = 16;
+
+export function nearbyLibraryKeyOf(key: string): string {
+  return key.slice(0, NEARBY_LIBRARY_KEY_CHARS);
+}
+
 const DAY_MS = 86_400_000;
 
 /** The day `ms` falls in, as `nearbyMet` counts it. */
@@ -112,10 +135,24 @@ export interface NearbyKeep {
   unitsHeld?(): Promise<readonly NearbyUnitsHeld[]>;
   /** Keeps a teammate's list in place of the one before, at most `NEARBY_UNITS_KEPT` teammates. */
   noteUnitsHeld?(record: NearbyUnitsHeld): Promise<void>;
+  /**
+   * `nearbyLibHeld:<org>/<language>` (2026-12-01): the library files each teammate's phone said it held, as it last said
+   * them, most recent last. It says who was met and what their phone holds, so the app clears it at any sign-out, as
+   * `nearbyUnits`.
+   */
+  libraryHeld?(): Promise<readonly NearbyLibraryHeld[]>;
+  /** Keeps a teammate's list, by the start of each key, in place of the one before, at most `NEARBY_LIBRARY_KEPT` teammates. */
+  noteLibraryHeld?(record: NearbyLibraryHeld): Promise<void>;
 }
 
 /** Teammates whose lists of passages a phone keeps (`unitsHeld`): far above a team. The one heard from longest ago goes first. */
 export const NEARBY_UNITS_KEPT = 64;
+
+/**
+ * Teammates whose lists of library files a phone keeps (`libraryHeld`): a team in range, with room. Each list may name
+ * thousands of a language's guide files, so fewer are kept than lists of passages. The one heard from longest ago goes first.
+ */
+export const NEARBY_LIBRARY_KEPT = 16;
 
 /** Documents of a language's earlier lists a phone keeps naming (`listedDocs`): far above the versions a team moves through between trips to town. */
 export const NEARBY_LISTED_KEPT = 2_000;
@@ -156,6 +193,11 @@ const isUnitsHeld = (u: unknown): u is NearbyUnitsHeld => {
   return typeof r === 'object' && r !== null && typeof r.key === 'string' && Number.isSafeInteger(r.at) && Array.isArray(r.units) && r.units.every((x) => typeof x === 'string');
 };
 
+const isLibraryHeld = (u: unknown): u is NearbyLibraryHeld => {
+  const r = u as Partial<NearbyLibraryHeld> | null;
+  return typeof r === 'object' && r !== null && typeof r.key === 'string' && Number.isSafeInteger(r.at) && Array.isArray(r.files) && r.files.every((x) => typeof x === 'string');
+};
+
 const isPeer = (p: unknown): p is NearbyPeerRecord => {
   const r = p as Partial<NearbyPeerRecord> | null;
   return typeof r === 'object' && r !== null && typeof r.tag === 'string' && typeof r.gen === 'number' && typeof r.mine === 'string' && typeof r.theirs === 'string' &&
@@ -173,9 +215,14 @@ export function nearbyKeepOf(meta: NearbyMeta, at: { orgId: string; streamId: st
   const letInKey = `nearbyLetIn:${where}`;
   const listedKey = `nearbyListed:${where}`;
   const unitsKey = `nearbyUnits:${where}`;
+  const libraryKey = `nearbyLibHeld:${where}`;
   const allUnits = async (): Promise<NearbyUnitsHeld[]> => {
     const raw = parsed(await meta.nearbyMeta(unitsKey));
     return Array.isArray(raw) ? raw.filter(isUnitsHeld) : [];
+  };
+  const allLibrary = async (): Promise<NearbyLibraryHeld[]> => {
+    const raw = parsed(await meta.nearbyMeta(libraryKey));
+    return Array.isArray(raw) ? raw.filter(isLibraryHeld) : [];
   };
   const listed = async (): Promise<string[]> => {
     const raw = parsed(await meta.nearbyMeta(listedKey));
@@ -266,6 +313,12 @@ export function nearbyKeepOf(meta: NearbyMeta, at: { orgId: string; streamId: st
       const rest = (await allUnits()).filter((u) => u.key !== record.key);
       const line: NearbyUnitsHeld = { key: record.key, units: [...new Set(record.units)], at: record.at };
       await meta.writeNearbyMeta({ [unitsKey]: JSON.stringify([...rest, line].slice(-NEARBY_UNITS_KEPT)) });
+    },
+    libraryHeld: allLibrary,
+    async noteLibraryHeld(record) {
+      const rest = (await allLibrary()).filter((u) => u.key !== record.key);
+      const line: NearbyLibraryHeld = { key: record.key, files: [...new Set(record.files.map(nearbyLibraryKeyOf))].sort(), at: record.at };
+      await meta.writeNearbyMeta({ [libraryKey]: JSON.stringify([...rest, line].slice(-NEARBY_LIBRARY_KEPT)) });
     },
     async noteLetIn(passId, profileId, max) {
       const all = await letInAll();

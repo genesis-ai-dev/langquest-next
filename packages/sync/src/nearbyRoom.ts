@@ -54,6 +54,13 @@ export interface NearbyRoomFacts {
    * so: worth a session (`PartnerInRange.wantedHeld`). Left out, none.
    */
   unitsWanted?(): Promise<(key: string) => readonly string[]>;
+  /**
+   * Read once a turn (2026-12-01): the library files kept passages here need and lack (study files, team guides' files,
+   * source chapters) that a teammate said its phone holds (`lib-held`), by key. Wanted as passages held whole are, with them
+   * (`PartnerInRange.wantedHeld`): a phone that let a book go offline, and so lost its study files, kept it again and
+   * never met the teammate that held them. Left out, none.
+   */
+  libraryWanted?(): Promise<(key: string) => readonly string[]>;
 }
 
 /** What the room needs to build a session; the caller adds the store, the files and the crypto. */
@@ -134,8 +141,9 @@ export function cutPartway(report: Pick<NearbySessionReport, 'peer' | 'ended'>):
   return ended.how === 'dropped' || ended.how === 'stalled' || ended.how === 'failed' || (ended.how === 'heard' && ended.reason === 'stopped');
 }
 
-/** A short fingerprint of a want's passages, the same for the same list: how many, the first and the last. */
+/** A short fingerprint of a want's passages and library files, the same for the same list: how many, the first and the last. */
 const wantPrint = (units: readonly string[]): string => `${units.length}:${units[0] ?? ''}:${units.at(-1) ?? ''}`;
+const NO_WANTS = (): readonly string[] => [];
 
 /** Whether a session moved anything either way: events committed, or a file got or served. */
 function movedAnything(report: NearbySessionReport): boolean {
@@ -341,8 +349,9 @@ export class NearbyRoom {
    */
   private readonly unsettled = new Set<string>();
   /**
-   * Passages kept here that a teammate holds whole (`unitsWanted`), as they stood when a session with it brought no file,
-   * by a short fingerprint: the same want is not met again in the run, a new one is (2026-11-30).
+   * Passages kept here that a teammate holds whole (`unitsWanted`) and library files they need that it holds
+   * (`libraryWanted`, 2026-12-01), as they stood when a session with it brought no file, by a short fingerprint: the same
+   * want is not met again in the run, a new one is (2026-11-30).
    */
   private readonly fruitless = new Map<string, string>();
   private idleMs = 0;
@@ -815,7 +824,7 @@ export class NearbyRoom {
     await this.learnKeys();
     const greetDue = await this.opt.facts.greetDue?.() ?? null;
     const unitsKnown = await this.opt.facts.unitsKnown?.() ?? null;
-    const unitsWanted = await this.opt.facts.unitsWanted?.() ?? null;
+    const wantedOf = await this.wants();
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
     for (const h of this.heard.values()) {
@@ -865,8 +874,9 @@ export class NearbyRoom {
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
       // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
       const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
-      // Passages kept here that it holds whole: wanted, unless the same want brought no file from it this run (2026-11-30).
-      const wanted = unitsWanted !== null && key !== null ? unitsWanted(key) : [];
+      // Passages kept here that it holds whole, and library files they need that it holds: wanted, unless the same want
+      // brought no file from it this run (2026-11-30, 2026-12-01).
+      const wanted = key !== null ? wantedOf(key) : [];
       const wantedHeld = wanted.length > 0 && this.fruitless.get(tag) !== wantPrint(wanted);
       inRange.push({
         tag, key, summary, position: position >= 0 ? position : null,
@@ -1177,8 +1187,20 @@ export class NearbyRoom {
     }
     const key = report.peer?.installKey;
     if (!key || report.ended.how !== 'done') return;
-    const wanted = (await this.opt.facts.unitsWanted?.().catch(() => null))?.(key) ?? [];
+    const wanted = (await this.wants().catch(() => null))?.(key) ?? [];
     if (wanted.length > 0) this.fruitless.set(tag, wantPrint(wanted));
+  }
+
+  /** What this phone wants of each teammate that no summary says: passages it holds whole, then library files it holds. */
+  private async wants(): Promise<(key: string) => readonly string[]> {
+    const [units, library] = await Promise.all([this.opt.facts.unitsWanted?.() ?? null, this.opt.facts.libraryWanted?.() ?? null]);
+    if (!library) return units ?? NO_WANTS;
+    if (!units) return library;
+    return (key) => {
+      const a = units(key);
+      const b = library(key);
+      return b.length === 0 ? a : a.length === 0 ? b : [...a, ...b];
+    };
   }
 
   /**
