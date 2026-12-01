@@ -117,6 +117,37 @@ The privacy policy (`https://next.langquest.org/privacy`, from
 is sent, that it can be turned off, and the 90 and 180 day retention. Change
 it with any change to what is recorded or how long it is kept.
 
+### Who hit it: a person, our own accounts, or a store's robot
+
+Not every record or failed job is a person in the field. Before a
+diagnosis says "a person", "one translator" or "someone cannot", find the
+account and the phone, and rule these out (LAN-354, 2026-12-01: nine refused
+reset emails read as "one person has no way back" were Google Play's robot):
+
+- **Our own accounts.** `ops.watch_ignored` lists the store review account
+  and Claude's production test account. A record delivered by one of them,
+  or a job run that matches one of their phones in time, is not a person.
+- **Google Play's pre-launch robot.** On every new Android build, Play signs
+  in as the store review account on a few test phones and taps every
+  button for about 10 minutes. In `diag.installs` that is a new install of
+  the review account's profile per build, on `sdk_gphone64_arm64` emulators
+  and `OnePlus8Pro` phones, first seen within an hour or two of the build.
+  It asks for reset links, sends invites to addresses it makes up and opens
+  every screen; since PR 803 the server sends it no email
+  (`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`).
+- **The team's own phones and builds.** Development builds and other
+  channels than `production` (`diag.installs.context`) are a developer.
+
+A server job run that acts for one account names it in
+`diag.job_runs.profile_id`: the reset, invite and code emails (since
+2026-12-01, `docs/decisions/2026-12-01-job-runs-name-the-account.md`).
+`diag.jobs`, which the watch and the ops dashboard read, leaves out the runs
+of the accounts in `ops.watch_ignored`. Other runs hold no account and no
+install: compare a run's time with the installs active then (the review
+account's installs from `first_seen` to `last_seen` plus a few minutes, for
+example). Say what you matched, and say "a person" only when no own account,
+robot or developer explains every run.
+
 ## Delivery
 
 - Records wait in their own SQLite file (`langquest-diagnostics.db`), so a
