@@ -128,7 +128,10 @@ export function FeedbackHost(props: { ctx: Ctx; screen: string; signedIn: boolea
         ) : null}
       </View>
       {videos.length > 0 ? (
-        <Sheet visible={videoOpen && showing} title={t('tutorial.open')} onClose={() => setVideoOpen(false)}>
+        // Only its own ✕, Back or backdrop closes it. Not help mode: the sheet opening over the screen turns help
+        // off (helpMode.tsx), and a sheet that closed with help would close as it opened, keep its "open" and
+        // turn help off again at each ? (Android, 2026-12-01).
+        <Sheet visible={videoOpen} title={t('tutorial.open')} onClose={() => setVideoOpen(false)}>
           {/* Every video that shows this screen, the one with the most of it first: a tap watches it on YouTube, the disc downloads it. */}
           <Group>
             {videos.map((v, i) => (
