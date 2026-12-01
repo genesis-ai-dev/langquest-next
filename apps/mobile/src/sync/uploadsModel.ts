@@ -1,29 +1,29 @@
 // What waits to upload and what went up, said by passage (decisions.md 166):
 // the upload bar over every screen and the Sync screen read these. Pure.
-import { eventPassage, passageInMemory, type AnyEvent, type LanguageState } from '@langquest-next/core';
-import type { PassageUploads, SentEntry } from '@langquest-next/sync';
+import type { PassageUploads, SentEntry, WaitingWork } from '@langquest-next/sync';
 import { t } from '../i18n';
 import { formatDayTime, formatTime } from '../i18n/format';
 
-/** What the upload bar counts: recordings waiting (audio files), and changes waiting (events, this language's and the organization's). */
-export interface WaitingCounts {
-  recordings: number;
-  changes: number;
+/**
+ * What waits to upload on this device, as people count their work
+ * (docs/decisions/2026-12-01-sync-counts-work-by-passage.md): the open language's passages and
+ * things done (`work`, waitingWork.ts in the sync package), the organization's things done, and
+ * the organization's other languages', whose work waits on this device until each is next open.
+ * The sync icon, the upload bar, Sync's Uploads fold and Me's line all count this.
+ */
+export function waitingHere(s: { work: WaitingWork; orgWork: number }, elsewhere: readonly { work: WaitingWork }[] = []): WaitingWork {
+  let { passages, teammates, other } = s.work;
+  other += s.orgWork;
+  for (const e of elsewhere) { passages += e.work.passages; teammates += e.work.teammates; other += e.work.other; }
+  return { passages, teammates, other };
 }
 
-export function waitingCounts(s: { uploads: ReadonlyMap<string, PassageUploads>; pending: number; orgPending: number },
-  elsewhere: readonly { changes: number; files: number }[] = []): WaitingCounts {
-  let recordings = 0;
-  for (const u of s.uploads.values()) recordings += u.waiting;
-  let changes = s.pending + s.orgPending;
-  // The organization's other languages too: their work waits on this device until each is next open.
-  for (const e of elsewhere) { recordings += e.files; changes += e.changes; }
-  return { recordings, changes };
-}
+/** How much waits in all: the sync icon's number. */
+export const workCount = (w: WaitingWork): number => w.passages + w.teammates + w.other;
 
 /** What the bar shows: something waiting, everything just went up, or nothing. */
 export type BarState =
-  | { kind: 'waiting'; counts: WaitingCounts; offline: boolean }
+  | { kind: 'waiting'; work: WaitingWork; offline: boolean }
   | { kind: 'done' }
   | null;
 
@@ -31,37 +31,29 @@ export type BarState =
  * Waiting while anything is; "all uploaded" once the last of it went up,
  * until the screen changes (`justEmptied`, `DoneMark`); otherwise nothing.
  */
-export function barState(counts: WaitingCounts, offline: boolean, justEmptied: boolean): BarState {
-  if (counts.recordings + counts.changes > 0) return { kind: 'waiting', counts, offline };
+export function barState(work: WaitingWork, offline: boolean, justEmptied: boolean): BarState {
+  if (workCount(work) > 0) return { kind: 'waiting', work, offline };
   return justEmptied ? { kind: 'done' } : null;
 }
 
-/** One passage on the Sync screen's "Waiting to upload": its recordings (with how many went up already) and its changes. */
+/** One passage on the Sync screen's "Waiting to upload", with its recordings and how many went up already; or the things done about no passage. */
 export interface WaitingRow {
-  /** Null for changes about no passage: the language's settings, the organization, the person. */
+  /** Null for things done about no passage: the language's settings, the organization. */
   unitId: string | null;
   recordings: PassageUploads | null;
+  /** Things done about no passage, on the row with no passage. */
   changes: number;
 }
 
 /**
- * The passages with something waiting, in the language's order, and one
- * row for changes about no passage last. `changeUnits` is the passage of
- * each change waiting (null when about none), `order` a passage's place.
+ * The passages with work waiting (`units`, as waitingWork counts them, and every passage with a
+ * recording waiting), in the language's order, then one row for the `other` things done about
+ * no passage. `order` is a passage's place.
  */
-export function waitingRows(uploads: ReadonlyMap<string, PassageUploads>, changeUnits: readonly (string | null)[], order: (unitId: string) => string): WaitingRow[] {
-  const rows = new Map<string | null, WaitingRow>();
-  const row = (unitId: string | null) => {
-    let r = rows.get(unitId);
-    if (!r) { r = { unitId, recordings: null, changes: 0 }; rows.set(unitId, r); }
-    return r;
-  };
-  for (const [unitId, u] of uploads) row(unitId).recordings = u;
-  for (const unitId of changeUnits) row(unitId).changes += 1;
-  const placed = [...rows.values()].filter((r): r is WaitingRow & { unitId: string } => r.unitId !== null)
+export function waitingRows(uploads: ReadonlyMap<string, PassageUploads>, units: Iterable<string>, other: number, order: (unitId: string) => string): WaitingRow[] {
+  const placed = [...new Set([...units, ...uploads.keys()])].map((unitId) => ({ unitId, recordings: uploads.get(unitId) ?? null, changes: 0 }))
     .sort((a, b) => (order(a.unitId) < order(b.unitId) ? -1 : order(a.unitId) > order(b.unitId) ? 1 : 0));
-  const other = rows.get(null);
-  return other ? [...placed, other] : placed;
+  return other > 0 ? [...placed, { unitId: null, recordings: null, changes: other }] : placed;
 }
 
 /** A day of the Sync screen's "Uploaded": its start (local midnight) and what went up that day, newest first. */
@@ -89,16 +81,6 @@ export function dayKind(start: number, now: number): 'today' | 'yesterday' | 'da
   const today = startOfDay(now);
   if (start === today) return 'today';
   return start === startOfDay(today - 1) ? 'yesterday' : 'date';
-}
-
-/** The passage each change waiting is about, as far as memory says; null when it is about none (the organization's are `orgEvents`). */
-export function changeUnits(state: LanguageState | null, languageEvents: readonly { event: AnyEvent }[], orgEvents: number): (string | null)[] {
-  const units = languageEvents.map((l) => {
-    const of = eventPassage(l.event);
-    return of === 'settings' || !state ? null : passageInMemory(state, of);
-  });
-  for (let i = 0; i < orgEvents; i++) units.push(null);
-  return units;
 }
 
 /** The least time "All uploaded" stays on the bar once the last thing went up; it goes at the next move to another screen. */
@@ -144,34 +126,37 @@ export function doneAfterMove(done: DoneMark, to: string, now: number): DoneMark
 }
 
 /**
- * What waits, as the bar, Sync's Uploads fold and Me's sync line say it: "3 recordings waiting to
- * upload", "6 changes waiting to upload", or "1 recording and 6 changes waiting to upload" when
- * both wait, so the words add up to the sync icon's number (iconCounts). A review, a note or a
- * status is a change with no file, and recording a part makes several changes besides its file.
+ * What waits, as the bar, Sync's Uploads fold and Me's sync line say it, adding up to the sync
+ * icon's number: "3 passages waiting to upload", "2 changes waiting to upload" for things done
+ * about no passage, or both, "3 passages and 1 other change waiting to upload". Passages held
+ * here for teammates are among the passages, and said after: "(1 for teammates)", or "(for
+ * teammates)" when every passage waiting is theirs.
  */
-export function waitingWords(c: WaitingCounts): string {
-  if (c.recordings > 0 && c.changes > 0) return t('uploads.barBoth', { count: c.changes, recordings: t('uploads.recordings', { count: c.recordings }) });
-  return c.recordings > 0 ? t('uploads.barRecordings', { count: c.recordings }) : t('uploads.barChanges', { count: c.changes });
+export function waitingWords(w: WaitingWork): string {
+  const passages = w.passages + w.teammates;
+  const words = passages > 0 && w.other > 0 ? t('uploads.barBoth', { count: w.other, passages: t('reports.counts.passages', { count: passages }) })
+    : passages > 0 ? t('uploads.barPassages', { count: passages })
+    : t('uploads.barChanges', { count: w.other });
+  if (w.teammates === 0) return words;
+  return w.teammates === passages ? t('uploads.allForTeammates', { words }) : t('uploads.forTeammates', { words, count: w.teammates });
 }
 
-/** A passage's line in "Waiting to upload": "0 of 1 recording uploaded", its changes waiting, or both, as the bar names both. */
+/** A row's line in "Waiting to upload": "0 of 1 recording uploaded", saved on this device, or the things done about no passage. */
 export function waitingRowWords(r: WaitingRow): string {
-  const changes = r.changes > 0 ? t('uploads.changesWaiting', { count: r.changes }) : null;
-  if (!r.recordings) return changes ?? '';
-  const recordings = t('uploads.recordingsUploaded', { uploaded: r.recordings.of - r.recordings.waiting, count: r.recordings.of });
-  return changes ? t('account.sync.fold.join', { a: recordings, b: changes }) : recordings;
+  if (r.unitId === null) return t('uploads.changesWaiting', { count: r.changes });
+  if (r.recordings) return t('uploads.recordingsUploaded', { uploaded: r.recordings.of - r.recordings.waiting, count: r.recordings.of });
+  return t('uploads.savedHere');
 }
 
-/** One line of "Uploaded": the time and what went. */
+/** One line of "Uploaded": the time, and the recordings that went; the row already names the passage, or "Other changes". */
 export function sentWords(e: SentEntry): string {
-  const what = e.files > 0 ? t('uploads.recordings', { count: e.files }) : t('uploads.changes', { count: e.changes });
-  return `${formatTime(e.at)} · ${what}`;
+  return e.files > 0 ? `${formatTime(e.at)} · ${t('uploads.recordings', { count: e.files })}` : formatTime(e.at);
 }
 
 /** The Sync screen card's two lines: how much waits (or "All uploaded"), and whether it is going up or when the last went. */
-export function uploadsSummary(counts: WaitingCounts, movingUp: boolean, last: number, now: number): { waiting: boolean; title: string; sub: string | null } {
-  const waiting = counts.recordings + counts.changes > 0;
-  const title = waiting ? waitingWords(counts) : t('uploads.allUploaded');
+export function uploadsSummary(work: WaitingWork, movingUp: boolean, last: number, now: number): { waiting: boolean; title: string; sub: string | null } {
+  const waiting = workCount(work) > 0;
+  const title = waiting ? waitingWords(work) : t('uploads.allUploaded');
   const sub = waiting ? (movingUp ? t('uploads.uploading') : t('uploads.savedHere'))
     : last ? t('uploads.lastUpload', { when: dayKind(startOfDay(last), now) === 'today' ? formatTime(last) : formatDayTime(last) }) : null;
   return { waiting, title, sub };

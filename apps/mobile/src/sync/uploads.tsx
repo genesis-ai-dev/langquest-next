@@ -1,9 +1,10 @@
 // What waits on this device to upload and what went up, by passage (decisions.md
 // 166): the bar over every screen while anything waits, and Sync's Uploads fold
-// with its "Waiting to upload" and "Uploaded" lists. The words count
-// recordings and changes, never the event names a sync speaks in.
-import { unitTitle } from '@langquest-next/core';
-import type { SentEntry } from '@langquest-next/sync';
+// with its "Waiting to upload" and "Uploaded" lists. The words count passages and
+// things done, as people count their work, never the events and files a sync
+// moves (docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
+import { unitTitle, type AnyEvent } from '@langquest-next/core';
+import { workOf, type SentEntry } from '@langquest-next/sync';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -18,7 +19,7 @@ import { C, radius, space, TINT } from '../ui/theme';
 import { PackageBoxes, WaveArrow } from './transit';
 import { useSyncStatus } from './useSyncStatus';
 import { useWaitingElsewhere } from './useWaitingElsewhere';
-import { barState, dayKind, isOffline, sentDays, sentWords, uploadsSummary, waitingRowWords, waitingRows, waitingWords } from './uploadsModel';
+import { barState, dayKind, isOffline, sentDays, sentWords, uploadsSummary, waitingRowWords, waitingRows, waitingWords, workCount } from './uploadsModel';
 import { useJustEmptied } from './useJustEmptied';
 import { useUploadState } from './useUploadState';
 
@@ -32,10 +33,10 @@ import { useUploadState } from './useUploadState';
  * `onOpen` is null where leaving is not wanted (the recorder).
  */
 export function UploadBar(props: { ctx: Ctx; screenKey: string; onOpen: (() => void) | null }) {
-  const { counts, offline, moving } = useUploadState(props.ctx);
-  const justEmptied = useJustEmptied(counts.recordings + counts.changes, props.screenKey);
-  const bar = barState(counts, offline, justEmptied);
-  const label = !bar ? '' : bar.kind === 'done' ? t('uploads.allUploaded') : waitingWords(bar.counts);
+  const { work, offline, moving } = useUploadState(props.ctx);
+  const justEmptied = useJustEmptied(workCount(work), props.screenKey);
+  const bar = barState(work, offline, justEmptied);
+  const label = !bar ? '' : bar.kind === 'done' ? t('uploads.allUploaded') : waitingWords(bar.work);
   const state = bar?.kind === 'waiting' ? (bar.offline ? t('account.sync.standing.offline') : moving ? t('uploads.uploading') : '') : '';
   const spot = useHelpSpot(label, t('uploads.barHelp'), props.onOpen ?? undefined);
   if (!bar) return null;
@@ -63,13 +64,19 @@ export function UploadBar(props: { ctx: Ctx; screenKey: string; onOpen: (() => v
   );
 }
 
-/** "Waiting to upload": each passage with something waiting, "7 of 9 recordings uploaded", then changes about no passage. */
-export function WaitingList(props: { ctx: Ctx; changes: readonly (string | null)[] }) {
+/**
+ * "Waiting to upload": each passage with work waiting, "7 of 9 recordings uploaded" or saved on
+ * this device, then the things done about no passage, counted as the bar counts them. `events`
+ * are this person's own in the language, not yet accepted.
+ */
+export function WaitingList(props: { ctx: Ctx; events: readonly AnyEvent[] }) {
   const { ctx } = props;
   const status = useSyncStatus();
   const elsewhere = useWaitingElsewhere(ctx);
   const state = ctx.language.state;
-  const rows = waitingRows(status.uploads, props.changes, (id) => state?.units[id]?.order ?? id);
+  const files = [...status.uploads.keys()].map((unitId) => ({ unitId, mine: true }));
+  const units = workOf(state, props.events, files).own;
+  const rows = waitingRows(status.uploads, units, status.work.other + status.orgWork, (id) => state?.units[id]?.order ?? id);
   if (rows.length === 0 && elsewhere.length === 0) return null;
   const languageId = ctx.language.languageId;
   return (
@@ -91,7 +98,7 @@ export function WaitingList(props: { ctx: Ctx; changes: readonly (string | null)
         {/* Other languages: what waits there goes when each is next open. */}
         {elsewhere.map((e, i) => (
           <Row key={e.languageId} testID={`waiting-language-${e.languageId}`} icon="globe" iconColor={C.primary} label={e.name}
-            sub={waitingWords({ recordings: e.files, changes: e.changes })} last={i === elsewhere.length - 1} />
+            sub={waitingWords(e.work)} last={i === elsewhere.length - 1} />
         ))}
       </Group>
     </>

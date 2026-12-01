@@ -146,27 +146,10 @@ Amended (2026-11-20, Carl Sauder): the reversal named above came: people who wil
 
 Amended (2026-11-27, Caleb Koster): the packages scene is back upright on Sync and offline's status card (`TransitScene`), with the belt and both counts; the side strip is gone (docs/decisions/2026-11-27-the-packages-scene-is-back.md).
 
-Amended (2026-12-01, Carl Sauder): the bar names recordings and changes
-both when both wait ("1 recording and 6 changes waiting to upload"), where
-it named changes only when no recording waited. Carl, testing Share nearby
-offline on two Android phones: after one recording, the recording phone's
-bar said "1 recording waiting to upload" under a sync icon reading 7, and
-the teammate's phone, holding a copy, said the same under an icon reading 1.
-The icon counts changes as well (decision 165), and must: a review, a note
-or a status is a change with no file. So wherever what waits is said, its
-words add up to the icon's number (`waitingWords`, sync/uploadsModel.ts):
-the bar and its spoken label, the Uploads fold's line, Me's Sync and
-offline line (which said "7 waiting to send · recordings: 1", and "waiting
-to send" for changes alone, and now says the bar's words), a passage's row
-in Waiting to upload ("0 of 1 recording uploaded · 6 changes waiting",
-where it left its changes out while a recording waited), and the up count
-under the phone in the packages scene (which counted recordings alone while
-any waited). Recording and publishing one part makes several changes, so
-someone who made one recording reads changes they did not knowingly make.
-Counting a passage's changes as part of its waiting recordings, in the icon
-too, would read simpler; it is left open because it changes what the icon
-counts. On a narrow phone in a long language the bar's words now take a
-third line while both wait, and the bar loses it as the changes go up
-ahead of the recordings. Reverse if: people ask what the changes are, or
-read the second count as something wrong (then the changes a waiting
-recording made count as part of it, in the icon as well).
+Amended (2026-12-01, Carl Sauder): the bar no longer says recordings and
+changes. It counts the work people did, by passage, with the sync icon's
+number: "1 passage waiting to upload", "3 passages and 1 other change
+waiting to upload", and how many of the passages are teammates' held here.
+Sync's Uploads fold, its Waiting to upload rows and the packages scene's
+count say the same
+(docs/decisions/2026-12-01-sync-counts-work-by-passage.md).

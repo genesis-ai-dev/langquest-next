@@ -7614,9 +7614,11 @@
     "dashboardHelp": "သင့်အကောင့်ဖြင့် LangQuest ၏ လုပ်ငန်းဆောင်ရွက်မှု ဒက်ရှ်ဘုတ်ကို တဘ်အသစ်တွင် ဖွင့်သည်။"
   },
   "uploads": {
-    "barRecordings_other": "အသံသွင်းချက် {{count, number}} ခု အပ်လုဒ်လုပ်ရန် စောင့်နေသည်",
     "barChanges_other": "ပြောင်းလဲချက် {{count, number}} ခု အပ်လုဒ်လုပ်ရန် စောင့်နေသည်",
-    "barBoth_other": "{{recordings}} နှင့် ပြောင်းလဲချက် {{count, number}} ခု အပ်လုဒ်လုပ်ရန် စောင့်နေသည်",
+    "barPassages_other": "ကျမ်းပိုဒ် {{count, number}} ခု အပ်လုဒ်လုပ်ရန် စောင့်နေသည်",
+    "barBoth_other": "{{passages}} နှင့် အခြားပြောင်းလဲချက် {{count, number}} ခု အပ်လုဒ်လုပ်ရန် စောင့်နေသည်",
+    "forTeammates_other": "{{words}} (အဖွဲ့ဖော်များအတွက် {{count, number}} ခု)",
+    "allForTeammates": "{{words}} (အဖွဲ့ဖော်များအတွက်)",
     "uploading": "အပ်လုဒ်လုပ်နေသည်",
     "allUploaded": "အားလုံး အပ်လုဒ်လုပ်ပြီး",
     "barHelp": "ဤစက်ပေါ်တွင် သိမ်းထားပြီး အပ်လုဒ်လုပ်ရန် စောင့်နေသည်များနှင့် မည်သည့်အချိန်တွင် အပ်လုဒ်လုပ်ခဲ့သည်ကို ဖွင့်ပြသည်။",
@@ -7627,8 +7629,7 @@
     "recordingsUploaded_other": "အသံသွင်းချက် {{count, number}} ခုအနက် {{uploaded, number}} ခု အပ်လုဒ်လုပ်ပြီး",
     "changesWaiting_other": "ပြောင်းလဲချက် {{count, number}} ခု စောင့်နေသည်",
     "otherChanges": "အခြား ပြောင်းလဲချက်များ",
-    "recordings_other": "အသံသွင်းချက် {{count, number}} ခု",
-    "changes_other": "ပြောင်းလဲချက် {{count, number}} ခု"
+    "recordings_other": "အသံသွင်းချက် {{count, number}} ခု"
   },
   "verified": {
     "sealLabel": "အတည်ပြုထားသော အဖွဲ့အစည်း",

@@ -8290,15 +8290,19 @@
     "dashboardHelp": "Ouvre le tableau de bord des opérations de LangQuest dans un nouvel onglet, avec votre session."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} enregistrement en attente d’envoi",
-    "barRecordings_many": "{{count, number}} enregistrements en attente d’envoi",
-    "barRecordings_other": "{{count, number}} enregistrements en attente d’envoi",
     "barChanges_one": "{{count, number}} modification en attente d’envoi",
     "barChanges_many": "{{count, number}} modifications en attente d’envoi",
     "barChanges_other": "{{count, number}} modifications en attente d’envoi",
-    "barBoth_one": "{{recordings}} et {{count, number}} modification en attente d’envoi",
-    "barBoth_many": "{{recordings}} et {{count, number}} modifications en attente d’envoi",
-    "barBoth_other": "{{recordings}} et {{count, number}} modifications en attente d’envoi",
+    "barPassages_one": "{{count, number}} passage en attente d’envoi",
+    "barPassages_many": "{{count, number}} passages en attente d’envoi",
+    "barPassages_other": "{{count, number}} passages en attente d’envoi",
+    "barBoth_one": "{{passages}} et {{count, number}} autre modification en attente d’envoi",
+    "barBoth_many": "{{passages}} et {{count, number}} autres modifications en attente d’envoi",
+    "barBoth_other": "{{passages}} et {{count, number}} autres modifications en attente d’envoi",
+    "forTeammates_one": "{{words}} ({{count, number}} pour les coéquipiers)",
+    "forTeammates_many": "{{words}} ({{count, number}} pour les coéquipiers)",
+    "forTeammates_other": "{{words}} ({{count, number}} pour les coéquipiers)",
+    "allForTeammates": "{{words}} (pour les coéquipiers)",
     "uploading": "Envoi en cours",
     "allUploaded": "Tout est envoyé",
     "barHelp": "Ouvre ce qui est gardé sur cet appareil en attente d’envoi, et quand chaque chose a été envoyée.",
@@ -8315,10 +8319,7 @@
     "otherChanges": "Autres modifications",
     "recordings_one": "{{count, number}} enregistrement",
     "recordings_many": "{{count, number}} enregistrements",
-    "recordings_other": "{{count, number}} enregistrements",
-    "changes_one": "{{count, number}} modification",
-    "changes_many": "{{count, number}} modifications",
-    "changes_other": "{{count, number}} modifications"
+    "recordings_other": "{{count, number}} enregistrements"
   },
   "verified": {
     "sealLabel": "Organisation vérifiée",

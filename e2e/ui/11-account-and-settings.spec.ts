@@ -151,7 +151,7 @@ test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row, not on More s
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-004 waiting note', { offline: true });
   await openMe(page);
   const sync = row(page, 'Sync and offline');
-  await expect(sync).toContainText('1 change waiting to upload');
+  await expect(sync).toContainText('1 passage waiting to upload');
   await expect(sync).toContainText(/upload1$/);
   // More settings no longer holds Sync, so it carries no count (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
   await expect(row(page, 'More settings')).toContainText(/Notifications, account$/);
@@ -243,7 +243,7 @@ test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how
   await expect(sync).toContainText(ready);
   await addNoteUI(page, world(), 'P-SUBMITTED', 'ACCT-011 waiting note', { offline: true });
   await openMe(page);
-  await expect(sync).toContainText('1 change waiting to upload');
+  await expect(sync).toContainText('1 passage waiting to upload');
   await expect(sync).toContainText(/upload1$/);
   await offline(page, false);
   await expect(sync).toContainText(ready, { timeout: 45_000 });

@@ -8290,15 +8290,19 @@
     "dashboardHelp": "Abre o painel de operações do LangQuest em uma nova aba, com a sua sessão."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} gravação esperando envio",
-    "barRecordings_many": "{{count, number}} de gravações esperando envio",
-    "barRecordings_other": "{{count, number}} gravações esperando envio",
     "barChanges_one": "{{count, number}} mudança esperando envio",
     "barChanges_many": "{{count, number}} de mudanças esperando envio",
     "barChanges_other": "{{count, number}} mudanças esperando envio",
-    "barBoth_one": "{{recordings}} e {{count, number}} mudança esperando envio",
-    "barBoth_many": "{{recordings}} e {{count, number}} de mudanças esperando envio",
-    "barBoth_other": "{{recordings}} e {{count, number}} mudanças esperando envio",
+    "barPassages_one": "{{count, number}} passagem esperando envio",
+    "barPassages_many": "{{count, number}} de passagens esperando envio",
+    "barPassages_other": "{{count, number}} passagens esperando envio",
+    "barBoth_one": "{{passages}} e mais {{count, number}} mudança esperando envio",
+    "barBoth_many": "{{passages}} e mais {{count, number}} de mudanças esperando envio",
+    "barBoth_other": "{{passages}} e mais {{count, number}} mudanças esperando envio",
+    "forTeammates_one": "{{words}} ({{count, number}} para colegas)",
+    "forTeammates_many": "{{words}} ({{count, number}} para colegas)",
+    "forTeammates_other": "{{words}} ({{count, number}} para colegas)",
+    "allForTeammates": "{{words}} (para colegas)",
     "uploading": "Enviando",
     "allUploaded": "Tudo enviado",
     "barHelp": "Abre o que está guardado neste aparelho esperando envio, e quando cada coisa foi enviada.",
@@ -8315,10 +8319,7 @@
     "otherChanges": "Outras mudanças",
     "recordings_one": "{{count, number}} gravação",
     "recordings_many": "{{count, number}} de gravações",
-    "recordings_other": "{{count, number}} gravações",
-    "changes_one": "{{count, number}} mudança",
-    "changes_many": "{{count, number}} de mudanças",
-    "changes_other": "{{count, number}} mudanças"
+    "recordings_other": "{{count, number}} gravações"
   },
   "verified": {
     "sealLabel": "Organização verificada",

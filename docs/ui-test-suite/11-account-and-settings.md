@@ -104,10 +104,11 @@ Steps:
 3. Turn the network back on and wait 30 seconds.
 
 Expected:
-- After step 2, "Sync and offline" has a count badge {n} (the events
-  waiting: 1 for the note), and its sub-line says "{n} change(s) waiting
-  to upload", in the upload bar's words (with a recording: "{r}
-  recording(s) and {n} change(s) waiting to upload", adding up to the
+- After step 2, "Sync and offline" has a count badge {n} (the work
+  waiting, by passage: 1 for the note), and its sub-line says "{n}
+  passage(s) waiting to upload", in the upload bar's words (a recording on
+  the same passage adds nothing; a change about no passage: "{n}
+  passage(s) and {m} other change(s) waiting to upload", adding up to the
   badge).
 - "More settings" still says "Notifications, account", with no
   count.
@@ -274,7 +275,7 @@ Expected:
   app listens to: there it turns when the live channel's heartbeat goes
   unanswered, after up to a minute. With nothing waiting, the row on Me
   still says how ready the device is.
-- Step 3: "{n} change(s) waiting to upload", with a count badge {n} on the
+- Step 3: "{n} passage(s) waiting to upload", with a count badge {n} on the
   row.
 - Step 4: back to how ready the device is, with no badge.
 - When the server refuses the account, the row says "This account cannot

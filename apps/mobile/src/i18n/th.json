@@ -7614,9 +7614,11 @@
     "dashboardHelp": "เปิดแดชบอร์ดการดำเนินงานของ LangQuest ในแท็บใหม่ โดยลงชื่อเข้าใช้ด้วยบัญชีของคุณ"
   },
   "uploads": {
-    "barRecordings_other": "เสียงบันทึก {{count, number}} รายการรออัปโหลด",
     "barChanges_other": "การเปลี่ยนแปลง {{count, number}} รายการรออัปโหลด",
-    "barBoth_other": "{{recordings}} และการเปลี่ยนแปลง {{count, number}} รายการรออัปโหลด",
+    "barPassages_other": "{{count, number}} ตอนรออัปโหลด",
+    "barBoth_other": "{{passages}} และการเปลี่ยนแปลงอื่น {{count, number}} รายการรออัปโหลด",
+    "forTeammates_other": "{{words}} (ให้เพื่อนร่วมทีม {{count, number}} ตอน)",
+    "allForTeammates": "{{words}} (ให้เพื่อนร่วมทีม)",
     "uploading": "กำลังอัปโหลด",
     "allUploaded": "อัปโหลดครบแล้ว",
     "barHelp": "เปิดดูสิ่งที่เก็บไว้ในเครื่องนี้ที่รออัปโหลด และเวลาที่อัปโหลดแต่ละรายการ",
@@ -7627,8 +7629,7 @@
     "recordingsUploaded_other": "อัปโหลดแล้ว {{uploaded, number}} จาก {{count, number}} รายการ",
     "changesWaiting_other": "การเปลี่ยนแปลง {{count, number}} รายการรออยู่",
     "otherChanges": "การเปลี่ยนแปลงอื่น",
-    "recordings_other": "เสียงบันทึก {{count, number}} รายการ",
-    "changes_other": "การเปลี่ยนแปลง {{count, number}} รายการ"
+    "recordings_other": "เสียงบันทึก {{count, number}} รายการ"
   },
   "verified": {
     "sealLabel": "องค์กรที่ยืนยันแล้ว",
