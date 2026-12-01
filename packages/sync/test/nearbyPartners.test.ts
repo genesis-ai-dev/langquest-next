@@ -60,6 +60,24 @@ describe('choosePartner', () => {
     expect(choosePartner(me, [{ ...same, cutAgain: true, listed: true }])).toBeNull();
   });
 
+  // 2026-11-30: a passage kept here that a teammate holds whole is a want no summary or holdings entry says.
+  it('a teammate holding passages kept here is worth a session, even a moment after the last, never a listed one', () => {
+    const same = peer('000000000009', { summary: me.summary, hasWhatIWant: false, wantsWhatIHave: false, finished: { mine: me.summary, theirs: me.summary } });
+    expect(choosePartner(me, [{ ...same, wantedHeld: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, wantedHeld: true, recent: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...same, wantedHeld: true, listed: true }])).toBeNull();
+  });
+
+  // 2026-11-30: an advert from before the last session says how the two stood before its work; this phone's own reasons do not.
+  it('under an advert from before the last session, only this phone\'s own reasons count', () => {
+    const before = peer('000000000009', { summary: 'dddddddd', hasWhatIWant: true, wantsWhatIHave: true, finished: { mine: me.summary, theirs: me.summary }, dueAnyway: true, stale: true });
+    // Its summary differs from the finished one and holdings say files wait: none of that counts.
+    expect(choosePartner(me, [before])).toBeNull();
+    expect(choosePartner(me, [{ ...before, filesChanged: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...before, unitsUnknown: true }])?.partner).toBe('000000000009');
+    expect(choosePartner(me, [{ ...before, wantedHeld: true }])?.partner).toBe('000000000009');
+  });
+
   // Review P3: one review mark made a session worth having, and nothing spaced out sessions with the same partner.
   it('a teammate met a moment ago is met again so soon only for files, or for documents still to ask for', () => {
     const changed = peer('000000000009', { hasWhatIWant: false, wantsWhatIHave: false });
