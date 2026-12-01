@@ -465,6 +465,20 @@ describe('nearby files: the passages held whole, and those the person asked to s
     session.close();
   });
 
+  // 2026-11-30: with a teammate's list, what makes that teammate worth a session for a passage kept here.
+  it('says the passages kept here whose own recordings are not all here, and none with all here or none recorded', async () => {
+    const { session, moves, land } = await setUp();
+    // Luke 1 is this person's own work, kept and here.
+    expect(await moves.keptLacking!()).toEqual([]);
+    await session.append('v1.UnitAdded', unit('Luke 4'));
+    await session.keepOffline('Luke 4', true);
+    await session.keepOffline('Luke 2', true);
+    expect(await moves.keptLacking!()).toEqual(['Luke 2']);
+    await land(SAMS, 1 * MB);
+    expect(await moves.keptLacking!()).toEqual([]);
+    session.close();
+  });
+
   it('the files of the passages asked for in this language, and none for another language or with none asked', async () => {
     const asked = { now: new Map<string, ReadonlySet<string>>() };
     const { session, moves } = await setUp({ asked: (orgId, languageId) => asked.now.get(`${orgId}/${languageId}`) ?? new Set() });

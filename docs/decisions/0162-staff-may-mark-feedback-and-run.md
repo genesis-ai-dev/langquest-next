@@ -85,16 +85,3 @@ which a person posts on YouTube themselves (decision 186, amended
 recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
-
-Amended (2026-11-30, the agent team for LAN-315): the warning about quiet
-installs came back with 38, and 34 of them were one account's copies of the
-app on one phone, installed again and again, each copy a new install id and
-most heard from for under an hour. An update keeps the id; only a reinstall,
-cleared data or a new phone makes a new one. So the device that "still
-reports" must now have been heard from before the quiet install was last
-heard from: it ran at the same time, and the quiet one stopped while it went
-on. An install whose only reporting successors began after it went quiet was
-replaced, which says nothing about diagnostics or delivery, and it leaves the
-list and the count (`20261130180000_quiet_installs_replaced.sql`). The mark
-stays for what this leaves, such as test phones beside a person's own. A
-developer confirms this amendment when the change is reviewed.

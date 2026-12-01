@@ -42,7 +42,7 @@ export function NextLink(props: { title: string; icon: IconName; onPress: () => 
   );
 }
 
-/** Two (or more) pills sharing the width, one lit: New Testament, Old Testament. */
+/** Two (or more) pills sharing the width, one lit: Old Testament, New Testament. */
 export function Pills<K extends string>(props: { items: { id: K; label: string }[]; on: K; onPick: (id: K) => void }) {
   return (
     <View style={styles.pills}>

@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Uji coba",
-    "intro": "Berfungsi tanpa internet.",
     "withTeammates": "Dengan rekan tim",
     "withTeammatesLine": "Ponsel yang sudah memiliki LangQuest saling memperbarui.",
     "newPerson": "Orang baru",
@@ -14,7 +13,9 @@
     "rowHelpJoin": "Membuka Berbagi di sekitar, tempat ponsel yang berdekatan saling berbagi pekerjaan tanpa internet, dan tempat Anda memberikan aplikasi kepada orang baru serta mengizinkan mereka bergabung dengan tim.",
     "screenRow": "Buka Berbagi di sekitar",
     "screenRowSub": "Siapa yang di sekitar, dan apa yang sudah dibagikan",
-    "screenRowSubJoin": "Siapa yang di sekitar, apa yang sudah dibagikan, dan orang baru",
+    "giveRow": "Berikan LangQuest kepada orang baru",
+    "giveRowSub": "Pasang LangQuest di ponsel mereka, lalu izinkan mereka masuk, tanpa internet",
+    "giveRowHelp": "Membuka Berikan aplikasi, yang mengirim LangQuest ke ponsel orang baru lewat Wi-Fi ponsel ini sendiri, lalu mengizinkan mereka bergabung dengan tim Anda.",
     "why": {
       "loading": "Memeriksa ponsel ini…",
       "notInBuild": "Versi aplikasi ini tidak bisa berbagi di sekitar. Perbarui dari toko aplikasi.",
@@ -23,6 +24,7 @@
       "noWifiDirect": "Ponsel ini tidak punya Wi-Fi Direct, yang diperlukan Berbagi di sekitar.",
       "noKey": "Ponsel ini belum siap berbagi. Sambungkan ke internet sekali, lalu kembali ke sini.",
       "noCertificate": "Untuk berbagi di sekitar, ponsel ini harus tersambung ke internet sekali saat organisasi Anda menyalakan Berbagi di sekitar.",
+      "notHereYet": "Ponsel ini bisa berbagi bahasa ini di sekitar setelah tersambung ke internet saat bahasa ini terbuka.",
       "limited": "Akun ini sudah menyiapkan terlalu banyak ponsel baru hari ini. Berbagi di sekitar akan berfungsi di ponsel ini mulai besok.",
       "readOnly": "Akun yang hanya melihat organisasi tidak bisa berbagi di sekitar."
     },
@@ -61,7 +63,6 @@
     "upToDateLine": "Ponsel ini sudah terbaru dengan semua orang di sekitar.",
     "sharingWith": "Berbagi dengan {{name}}",
     "aTeammate": "Seorang rekan tim",
-    "teammates": "Rekan tim di sekitar",
     "state": {
       "here": "Di sekitar",
       "maybe": "Mungkin ada rekan tim di sekitar",
@@ -102,14 +103,12 @@
     "tooOld": "Aplikasi ini terlalu lama untuk berbagi. Perbarui dari toko aplikasi.",
     "farAhead": "Ponsel {{name}} memakai tanggal yang jauh di masa depan. Pekerjaannya menunggu sampai tiba di server.",
     "olderFromServer": "Pekerjaan yang lebih lama akan datang dari server.",
-    "hold": "Simpan rekaman rekan tim",
-    "holdHelp": "Jika aktif, ponsel ini menyimpan rekaman rekan tim sampai server menerimanya. Jika mati, hanya rekaman yang Anda perlukan yang disimpan.",
     "switch": {
       "help": "Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda saat ponsel ini tidak ada internet. Ini berbagi selama LangQuest terbuka dan berhenti saat layar mati. Jika ada internet, ini tidak melakukan apa-apa. Pada menit-menit pertama, ini sering mencari rekan tim, lalu lebih jarang, untuk menghemat baterai. Beberapa rekaman mungkin menunggu sampai Anda membuka Berbagi di sekitar bersama. Jika tanpa internet lebih dari dua minggu, buka Berbagi di sekitar bersama setidaknya setiap dua minggu agar tetap berjalan.",
       "off": "Mati. Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda.",
       "offOnline": "Mati. Hanya berbagi saat ponsel ini tidak ada internet.",
-      "permission": "Aktif, tetapi ponsel ini harus mengizinkannya dulu.",
-      "settings": "Aktif, tetapi ponsel ini memblokirnya. Izinkan di pengaturan ponsel.",
+      "permission": "Aktif, tetapi belum bisa berbagi. Berikan izin sekarang.",
+      "settings": "Aktif, tetapi belum bisa berbagi. Izinkan di pengaturan ponsel sekarang.",
       "online": "Aktif. Hanya berbagi saat ponsel ini tidak ada internet.",
       "radios": "Aktif, tetapi ada yang harus dinyalakan.",
       "looking": "Aktif. Mencari rekan tim di sekitar.",
@@ -120,6 +119,24 @@
       "offLine": "Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda saat ponsel ini tidak ada internet.",
       "onlineTitle": "Ponsel ini terhubung ke internet",
       "onlineLine": "Pekerjaan Anda sekarang lewat internet. Berbagi di sekitar mulai saat ponsel ini tidak ada internet."
+    },
+    "button": {
+      "off": "Berbagi di sekitar: mati",
+      "cannot": "Berbagi di sekitar: tidak bisa berbagi di sini sekarang",
+      "on": "Berbagi di sekitar: aktif",
+      "sharing": "Berbagi di sekitar: sedang berbagi dengan seorang rekan tim",
+      "waiting": "Berbagi di sekitar: aktif, menunggu sampai tidak ada internet",
+      "resting": "Berbagi di sekitar: aktif, lebih jarang mencari untuk menghemat baterai",
+      "attention": "Berbagi di sekitar: aktif, perlu perhatian Anda",
+      "help": "Menunjukkan apakah Berbagi di sekitar aktif. Ketuk untuk menyalakan atau mematikannya, atau untuk membuka Berbagi di sekitar.",
+      "openHelp": "Membuka Berbagi di sekitar: siapa yang di sekitar, apa yang sudah dibagikan, dan Sambungkan."
+    },
+    "switchNeed": {
+      "location": "Android menyebut pencarian ponsel di sekitar sebagai “lokasi”. LangQuest tidak mencatat di mana Anda berada. Izin ini hanya dipakai untuk menemukan ponsel rekan tim selama LangQuest terbuka.",
+      "nearbyDevices": "Android akan meminta izin agar LangQuest bisa menemukan dan tersambung ke perangkat di sekitar. Izin ini hanya dipakai selama LangQuest terbuka.",
+      "bluetooth": "iPhone Anda akan meminta izin agar LangQuest bisa memakai Bluetooth untuk menemukan ponsel rekan tim. Izin ini hanya dipakai selama LangQuest terbuka. Saat ponsel tersambung, iPhone juga bisa meminta izin untuk menemukan perangkat di jaringan lokal Anda dan untuk bergabung ke Wi-Fi rekan tim. Izinkan juga, agar rekaman bisa berpindah.",
+      "allow": "Berikan izin",
+      "joined": "{{line}} {{why}}"
     },
     "save": {
       "teammate": "seorang rekan tim",
@@ -144,6 +161,18 @@
       "statusHelp": "Bagaimana penyimpanan dari ponsel rekan tim berjalan, dan bagaimana akhirnya.",
       "closeHelp": "Menutup baris ini. Yang sudah disimpan tetap ada di ponsel ini."
     },
+    "transfer": {
+      "meetingTitle": "Berbagi dengan ponsel {{name}}",
+      "gettingTitle": "Menerima file dari ponsel {{name}}",
+      "lastFile": "File terakhir: {{ago}}",
+      "cutTitle": "Berhenti berbagi dengan ponsel {{name}}",
+      "cutSub": "Ponsel ini mencoba lagi sendiri selama keduanya berdekatan.",
+      "cappedTitle": "Sisanya datang pada pertemuan berikutnya dengan ponsel {{name}}",
+      "cappedSub": "Saat LangQuest terbuka, setiap pertemuan membawa sekitar 100 MB. Coba lagi membawa sisanya sekarang.",
+      "help": "Apakah file buku ini sedang datang dari ponsel rekan tim di dekat Anda dan kapan file terakhir datang, atau mengapa berhenti.",
+      "retryHelp": "Meminta sisa buku ini dari ponsel {{name}} sekarang, tanpa batas, selama kedua ponsel tetap berdekatan.",
+      "coming": "Datang dari ponsel rekan tim · {{here, number}} dari {{total, number}}"
+    },
     "carry": {
       "title": "Yang disimpan ponsel ini",
       "everything": "Ponsel ini menyimpan semua yang diketahuinya.",
@@ -157,17 +186,20 @@
       "holding": "Disimpan untuk rekan tim: {{n}}",
       "today": "Ponsel ini punya pekerjaan mereka sampai {{time}} hari ini",
       "sinceOnline": "Ponsel ini punya pekerjaan mereka sampai {{when}}",
-      "notSinceOnline": "Belum ada yang baru dari mereka sejak terakhir Anda online",
-      "foldToday": "Ponsel ini punya pekerjaan hari ini dari setiap rekan tim",
-      "foldSince": "Paling tertinggal: {{name}}, pekerjaan sampai {{when}}",
-      "foldNotSince": "Paling tertinggal: {{name}}, belum ada yang baru sejak terakhir Anda online",
+      "notSinceOnline": "Ponsel ini belum punya pekerjaan mereka sejak terakhir Anda online",
       "teamTitle": "Rekan tim",
-      "teamHelp": "Seberapa baru pekerjaan terbaru dari setiap rekan tim di ponsel ini, termasuk pekerjaan yang diteruskan oleh ponsel lain. Ini bukan terakhir kali Anda berbagi dengan mereka: rekan yang belum bekerja hari ini menunjukkan waktu yang lebih lama. Berbagi di sekitar memperbaruinya.",
       "quietUntil": "Berbagi saat LangQuest terbuka hingga {{day}}",
       "quietSoon": "Buka Berbagi di sekitar bersama sebelum {{day}} agar tetap berbagi saat LangQuest terbuka",
       "quietLapsed": "Tidak lagi berbagi saat LangQuest terbuka. Buka Berbagi di sekitar bersama.",
       "onlyHere": "Rekaman yang hanya ada di ponsel ini: {{n}}",
       "onlyHereHelp": "Rekaman Anda yang tidak ada di ponsel rekan tim mana pun, sejauh yang diketahui ponsel ini. Berbagi di sekitar dengan rekan tim agar ada di dua ponsel."
+    },
+    "last": {
+      "okToday": "Terakhir dibagikan hari ini pukul {{time}}",
+      "ok": "Terakhir dibagikan {{when}}",
+      "unknown": "Terakhir dibagikan: tidak diketahui",
+      "failed": "Percobaan terakhir belum selesai ({{when}})",
+      "help": "Kapan ponsel ini terakhir selesai berbagi dengan rekan ini; tidak diketahui jika lebih dari 14 hari lalu. Di bawahnya, seberapa baru pekerjaan terbaru mereka di ponsel ini, termasuk pekerjaan yang diteruskan oleh ponsel lain. Berbagi di sekitar memperbarui keduanya."
     },
     "history": {
       "nearby": "Datang dari ponsel {{name}}, belum ada di server",

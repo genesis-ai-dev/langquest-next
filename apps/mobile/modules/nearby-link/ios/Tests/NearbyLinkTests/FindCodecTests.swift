@@ -33,9 +33,10 @@ final class FindCodecTests: XCTestCase {
     let response = find.bytes("response")
     let unmasked = find.obj("unmasked")
     for order in [[id, response], [response, id]] {
-      guard case let .match(s, heardSalt, r) = FindMatcher(keys).hear(order, otherData: false) else {
+      guard case let .match(s, heardSalt, r, viaName) = FindMatcher(keys).hear(order, otherData: false) else {
         return XCTFail("a match")
       }
+      XCTAssertFalse(viaName)
       XCTAssertEqual(scan, s)
       XCTAssertEqual(salt, heardSalt)
       XCTAssertEqual(unmasked.str("r"), Bytes.hex(r.r))
@@ -47,6 +48,33 @@ final class FindCodecTests: XCTestCase {
     guard case let .advert(s, heardSalt) = FindMatcher(keys).hear([id], otherData: false) else { return XCTFail("an advert alone") }
     XCTAssertEqual(scan, s)
     XCTAssertEqual(salt, heardSalt)
+  }
+
+  // 2026-11-30: an iPhone cannot send a scan response, so it sends the same 16 bytes as its name.
+  func testAnIPhonesNameCarriesItsScanResponseAndReadsAsAMatch() {
+    let scan = find.int("responseKey")
+    let id = find.objs("adverts")[scan].bytes("id")
+    let response = find.bytes("response")
+    let unmasked = find.obj("unmasked")
+    let name = FindCodec.nameOf(response)
+    XCTAssertEqual(FindCodec.nameChars, name.count)
+    XCTAssertEqual(response, FindCodec.responseOf(name: name))
+    guard case let .match(s, heardSalt, r, viaName) = FindMatcher(keys).hear([id], otherData: false, name: name) else {
+      return XCTFail("a match by name")
+    }
+    XCTAssertTrue(viaName)
+    XCTAssertEqual(scan, s)
+    XCTAssertEqual(salt, heardSalt)
+    XCTAssertEqual(unmasked.str("r"), Bytes.hex(r.r))
+    XCTAssertEqual(unmasked.str("tag"), Bytes.hex(r.tag))
+    XCTAssertEqual(unmasked.str("summary"), Bytes.hex(r.summary))
+    XCTAssertEqual(unmasked.str("echo"), Bytes.hex(r.echo))
+    // A name cut short, or any other name: the advert alone, as before names carried responses.
+    for other in [String(name.prefix(10)), "Carl's iPhone", Bytes.b64url([UInt8](repeating: 0, count: 16))] {
+      guard case .advert = FindMatcher(keys).hear([id], otherData: false, name: other) else { return XCTFail("an advert alone") }
+    }
+    // A response in a second UUID and a name besides: no phone sends both.
+    XCTAssertNil(FindMatcher(keys).hear([id, response], otherData: false, name: name))
   }
 
   func testTheScanResponseIsMadeAsTheVectorsSay() {
