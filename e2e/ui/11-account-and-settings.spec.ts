@@ -1,5 +1,5 @@
-// docs/ui-test-suite/11-account-and-settings.md (ACCT) on the web: Me, More
-// settings, Edit Profile, Switch Organization, the app's language, help
+// docs/ui-test-suite/11-account-and-settings.md (ACCT) on the web: Me (every
+// setting, since More settings was folded in), Edit Account, Switch Organization, the app's language, help
 // mode, signing out of a browser, and deleting an account. Phone-only tests
 // are Maestro flows (apps/mobile/test/maestro/flows/ACCT-*.yaml); ACCT-021
 // changes KEPT for good, so it has its own world
@@ -30,8 +30,11 @@ const heading = (page: Page, name: string | RegExp) => page.getByRole('heading',
 /** A sheet's ✕ (the last Close on screen: the sheet is drawn over the screen). */
 const closeSheet = (page: Page) => button(page, 'Close');
 
-const ME_ROWS = ['Name, email and password', 'Sync and offline', 'How LangQuest works',
-  'Listen to a short tour', 'Language', 'English', 'More settings', 'Notifications, account', 'Sign out'];
+/** Me, top to bottom, on the web (no notifications) for an account with its own email (decision 71, amended 2026-12-01). */
+const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English',
+  'Switch Organization', 'Send diagnostics', 'A phone of mine was lost or taken', 'Sign out'];
+/** The running build, last on Me: a browser has the update line alone. */
+const BUILD = /^(update [0-9a-f]{7}|update unknown|no update)/;
 
 /** Each of `words` appears in `whole`, in this order. */
 function expectInOrder(whole: string, words: string[]) {
@@ -62,10 +65,11 @@ async function openMe(page: Page) {
   await expect(heading(page, 'Me')).toBeVisible();
 }
 
-async function openMore(page: Page) {
+/** Me's account card opens Edit Account. */
+async function openAccount(page: Page) {
   await openMe(page);
-  await row(page, 'More settings').click();
-  await expect(heading(page, 'More settings')).toBeVisible();
+  await byId(page, 'me-account').click();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
 }
 
 async function openBell(page: Page) {
@@ -91,7 +95,7 @@ async function ownBrowser(browser: Browser, w: UiWorld, key: AccountKey, member 
 // ---- Me ------------------------------------------------------------------------------------------
 
 for (const who of ['TRANS', 'VIEW', 'ADMIN'] as const) {
-  test(`ACCT-001 ${who} Me shows its rows and Sign out`, async ({ browser }) => {
+  test(`ACCT-001 ${who} Me shows its rows, Sign out and the running build`, async ({ browser }) => {
     const { context, page } = await quietDevice(browser, world(), who);
     await openMe(page);
     await expect(row(page, world().accounts[who].name)).toBeVisible();
@@ -99,9 +103,12 @@ for (const who of ['TRANS', 'VIEW', 'ADMIN'] as const) {
     const all = await screenText(page);
     expectInOrder(all, [world().accounts[who].name, ...ME_ROWS]);
     expect(all).toMatch(/Sync and offline (Checking this device…|No passages kept on this device yet|\d+ passages? on this device|\d+ of \d+ passages? ready on this device)/);
-    // No count on More settings: its sub-line runs straight into Sign out.
-    expect(all).toContain('Notifications, account Sign out');
+    // Deleting the account is on Edit Account, not on Me.
+    expect(all).not.toContain('Delete account');
     await expect(button(page, 'Sign out')).toBeVisible();
+    // The running build is last, under Sign out (moved from Sync and offline's details).
+    await expect(byId(page, 'running-build')).toHaveText(BUILD);
+    expect(all.slice(all.lastIndexOf('Sign out'))).toMatch(/^Sign out (update [0-9a-f]{7}|update unknown|no update)/);
     // "Me" is lit: its label is the brand colour, the other tabs' are not.
     const colour = (id: 'me' | 'map') => tab(page, id).locator('div[dir="auto"]').last().evaluate((e) => getComputedStyle(e).color);
     expect(await colour('me')).not.toBe(await colour('map'));
@@ -124,7 +131,7 @@ test('ACCT-003 Each row on Me opens its screen, and Back returns', async ({ page
     await back(page).click();
     await backToMe();
   };
-  await opens(world().accounts.TRANS.name, 'Edit Profile');
+  await opens(world().accounts.TRANS.name, 'Edit Account');
   // Titled by the row that opened it (UI audit, finding 120).
   await opens('Sync and offline', 'Sync and offline');
   await row(page, 'How LangQuest works').click();
@@ -137,14 +144,14 @@ test('ACCT-003 Each row on Me opens its screen, and Back returns', async ({ page
   await expect(heading(page, 'Me')).toBeVisible();
   await closeSheet(page).click();
   await expect(text(page, 'Choose the language LangQuest speaks to you in.')).toHaveCount(0);
-  await opens('More settings', 'More settings');
+  await opens('Switch Organization', 'Switch Organization');
   await button(page, 'Sign out').click();
   await expect(text(page, 'Sign out?')).toBeVisible();
   await button(page, 'Cancel').click();
   await backToMe();
 });
 
-test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row, not on More settings', async ({ page }) => {
+test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row', async ({ page }) => {
   await openAs(page, world(), 'TRANS');
   await languageLoaded(page);
   await offline(page, true);
@@ -153,33 +160,30 @@ test('ACCT-004 Waiting work shows on Me\'s "Sync and offline" row, not on More s
   const sync = row(page, 'Sync and offline');
   await expect(sync).toContainText('1 passage waiting to upload');
   await expect(sync).toContainText(/upload1$/);
-  // More settings no longer holds Sync, so it carries no count (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
-  await expect(row(page, 'More settings')).toContainText(/Notifications, account$/);
   await offline(page, false);
   await expect(sync).not.toContainText('waiting to upload', { timeout: 45_000 });
   await expectSent(page, world());
 });
 
-// ---- More settings -------------------------------------------------------------------------------
+// ---- Me's account card and settings --------------------------------------------------------------
 
 for (const who of ['TRANS', 'VIEW', 'LADMIN'] as const) {
-  test(`ACCT-005 ${who} The profile card names the account, its role and the organization`, async ({ browser }) => {
+  test(`ACCT-005 ${who} The account card names the account, its role and the organization`, async ({ browser }) => {
     const roles = { TRANS: 'Translator', VIEW: 'Viewer', LADMIN: 'Language Lead' } as const;
     const { context, page } = await quietDevice(browser, world(), who);
-    await openMore(page);
-    await expect(byId(page, 'header-back')).toBeVisible();
+    await openMe(page);
     const a = world().accounts[who];
-    await expect(text(page, a.name)).toBeVisible();
-    await expect(text(page, a.email)).toBeVisible();
-    await expect(text(page, `${roles[who]} · ${world().orgName}`)).toBeVisible();
+    const card = byId(page, 'me-account');
+    await expect(card).toContainText(a.name);
+    await expect(card).toContainText(a.email);
+    await expect(card).toContainText(`${roles[who]} · ${world().orgName}`);
     const all = await screenText(page);
-    expectInOrder(all.toLowerCase(), [a.name.toLowerCase(), 'switch organization', 'this device', 'send diagnostics', 'delete account',
-      'your account and your name, for good']);
+    expectInOrder(all.toLowerCase(), [a.name.toLowerCase(), 'switch organization', 'this device', 'send diagnostics', 'sign out']);
     // The web has no push (WEB-021); these accounts have email; nobody is blocked yet.
     expect(all).not.toContain('Notifications');
     expect(all).not.toContain('Set a password');
     expect(all).not.toContain('Blocked people');
-    await expect(tab(page, 'me')).toBeHidden();
+    await expect(tab(page, 'me')).toBeVisible();
     await context.close();
   });
 }
@@ -191,33 +195,28 @@ test('ACCT-006 A looked-after account sees how to get back in', async ({ page })
     if (localStorage.getItem(`signed-in-with-help:${id}`) === null) localStorage.setItem(`signed-in-with-help:${id}`, JSON.stringify({ helper: name, at: Date.now() }));
   }, [kept.id, world().accounts.COORD.name] as const);
   await openAs(page, world(), 'KEPT');
-  await openMore(page);
+  await openMe(page);
   await expect(text(page, 'No email yet')).toBeVisible();
   expect(await screenText(page)).not.toContain(kept.email);
   await expect(text(page, `Translator · ${world().orgName}`)).toBeVisible();
   await expect(text(page, `New device? ${world().accounts.ADMIN.name} or an admin can help you sign in.`)).toBeVisible();
   await expect(text(page, new RegExp(`^Signed in on this device with ${esc(world().accounts.COORD.name)}'s help · `))).toBeVisible();
-  // A password and an email are added on Edit Profile, from Me's name row; More settings has no row for them (LAN-304).
+  // A password and an email are added on Edit Account, from Me's account card; Me has no row for them (LAN-304).
   expect(await screenText(page)).not.toContain('Set a password');
 });
 
-test('ACCT-010 Switch Organization says which organization is active, on Me for someone in several', async ({ browser }) => {
-  // ADMIN is in two organizations: the row is on Me, under the name, and not again under More settings
-  // (decision 71, amended 2026-10-14).
+test('ACCT-010 Switch Organization is on Me for everyone, and says which organization is active', async ({ browser }) => {
+  // On Me for everyone, under Language (decision 71, amended 2026-10-14 and 2026-12-01).
+  // ADMIN is in two organizations: it names the active one.
   const a = await quietDevice(browser, world(), 'ADMIN');
   await openMe(a.page);
   await expect(row(a.page, 'Switch Organization')).toContainText(`${world().orgName} (active)`);
-  expectInOrder(await screenText(a.page), [world().accounts.ADMIN.name, 'Switch Organization', 'Sync and offline']);
-  await row(a.page, 'More settings').click();
-  await expect(heading(a.page, 'More settings')).toBeVisible();
-  await expect(row(a.page, 'Switch Organization')).toHaveCount(0);
+  await expect(row(a.page, 'Switch Organization')).toHaveCount(1);
+  expectInOrder(await screenText(a.page), [world().accounts.ADMIN.name, 'Sync and offline', 'Language', 'Switch Organization', 'Send diagnostics']);
   await a.context.close();
-  // TRANS is in one: More settings keeps it, where it also starts a new one.
+  // TRANS is in one: it offers to start a new one.
   const t = await quietDevice(browser, world(), 'TRANS');
   await openMe(t.page);
-  await expect(row(t.page, 'Sync and offline')).toBeVisible();
-  await expect(row(t.page, 'Switch Organization')).toHaveCount(0);
-  await row(t.page, 'More settings').click();
   await expect(row(t.page, 'Switch Organization')).toContainText(`${world().orgName} · or start a new one`);
   await t.context.close();
 });
@@ -230,10 +229,8 @@ test('ACCT-011 The Sync and offline row on Me says what needs noticing, else how
   const sync = row(page, 'Sync and offline');
   const ready = /(Checking this device…|No passages kept on this device yet|\d+ passages? on this device|\d+ of \d+ passages? ready on this device)$/;
   await expect(sync).toContainText(ready);
-  // More settings no longer has a Sync row (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
-  await openMore(page);
-  await expect(row(page, 'Sync')).toHaveCount(0);
-  await back(page).click();
+  // One Sync row, on Me (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
+  await expect(row(page, 'Sync')).toHaveCount(1);
   await offline(page, true);
   // A browser has no network signal the app listens to: it notices when the live channel's heartbeat goes unanswered.
   // Offline with nothing waiting, Me still says how ready the device is; the screen says Offline.
@@ -256,7 +253,7 @@ test('ACCT-013 Blocked people appears only once someone is blocked', async ({ pa
   const w = world();
   await noteAs(w, 'TREV', 'P-SUBMITTED', 'ACCT-013 note by Trevor');
   await openAs(page, w, 'REV');
-  await openMore(page);
+  await openMe(page);
   expect(await screenText(page)).not.toContain('Blocked people');
   // Block TRANS from the flag on Version 1 (MOD-008).
   await goPassage(page, w, 'P-SUBMITTED');
@@ -264,7 +261,7 @@ test('ACCT-013 Blocked people appears only once someone is blocked', async ({ pa
   await button(page, `Report or block ${w.accounts.TRANS.name}`).click();
   await row(page, `Block ${w.accounts.TRANS.name}`).click();
   await expectToast(page, `Blocked ${w.accounts.TRANS.name}.`);
-  await openMore(page);
+  await openMe(page);
   await expect(row(page, 'Blocked people')).toContainText('1 person');
   expectInOrder(await screenText(page), ['Send diagnostics', 'Blocked people', '1 person']);
   // Block TREV from the note TREV made, in the passage's history.
@@ -272,7 +269,7 @@ test('ACCT-013 Blocked people appears only once someone is blocked', async ({ pa
   await openHistory(page);
   await button(page, `Report or block ${w.accounts.TREV.name}`).click();
   await row(page, `Block ${w.accounts.TREV.name}`).click();
-  await openMore(page);
+  await openMe(page);
   await expect(row(page, 'Blocked people')).toContainText('2 people');
   await row(page, 'Blocked people').click();
   await expect(text(page, "What they add is hidden for you. They aren't told.")).toBeVisible();
@@ -287,7 +284,7 @@ test('ACCT-013 Blocked people appears only once someone is blocked', async ({ pa
   await expectAccountSent(page, w.accounts.REV.id);
 });
 
-// ---- Edit Profile --------------------------------------------------------------------------------
+// ---- Edit Account --------------------------------------------------------------------------------
 
 test('ACCT-015 Change your name', async ({ page, browser }) => {
   const w = world();
@@ -296,10 +293,12 @@ test('ACCT-015 Change your name', async ({ page, browser }) => {
     await openAs(page, w, 'TRANS');
     await openMe(page);
     await row(page, name).click();
-    await expect(heading(page, 'Edit Profile')).toBeVisible();
+    await expect(heading(page, 'Edit Account')).toBeVisible();
     await expect(field(page, 'Full Name')).toHaveValue(name);
     await expect(field(page, 'Email')).toHaveValue(w.accounts.TRANS.email);
-    await expect(primary(page)).toHaveAccessibleName('Save Profile');
+    await expect(primary(page)).toHaveAccessibleName('Save');
+    // Deleting the account is here, quiet and last (decision 71, amended 2026-12-01).
+    await expect(button(page, 'Delete account')).toBeVisible();
     // An account with an email changes its password here too, and nowhere else (LAN-304).
     await expect(field(page, 'New password (optional)')).toHaveValue('');
     await expect(text(page, `You sign in with ${w.accounts.TRANS.email} and this password.`)).toBeVisible();
@@ -308,8 +307,7 @@ test('ACCT-015 Change your name', async ({ page, browser }) => {
     await expectToast(page, 'Profile saved. It syncs when you are connected.');
     await expect(heading(page, 'Me')).toBeVisible();
     await expect(row(page, `${name} Test`)).toBeVisible();
-    await row(page, 'More settings').click();
-    await expect(text(page, `${name} Test`)).toBeVisible();
+    await expect(byId(page, 'me-account')).toContainText(`${name} Test`);
     await expectAccountSent(page, w.accounts.TRANS.id);
     // Device 2 (COORD): Version 1 of P-SUBMITTED is by the new name.
     const coord = await quietDevice(browser, w, 'COORD');
@@ -385,7 +383,7 @@ test('ACCT-018 A name the server refuses says why', async ({ page }) => {
     await expect.poll(async () => (await page.evaluate((id) => localStorage.getItem(`account-outbox:${id}`) ?? '', w.accounts.TRANS.id)), { timeout: 30_000 })
       .toContain('"failed"');
     await openMe(page);
-    await row(page, 'More settings').waitFor();
+    await byId(page, 'me-account').waitFor();
     await button(page, new RegExp(`^${long}|^${esc(w.accounts.TRANS.name)}`)).click();
     await expect(text(page, 'Your last change was not accepted')).toBeVisible();
     await expect(text(page, 'Use a name between 1 and 100 characters.')).toBeVisible();
@@ -403,7 +401,7 @@ test('ACCT-019 A looked-after account\'s password must be 6 or more characters',
   await openAs(page, world(), 'KEPT');
   await openMe(page);
   await row(page, kept.name).click();
-  await expect(heading(page, 'Edit Profile')).toBeVisible();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
   // No email yet: the field starts empty, never with the made-up address, and says what adding one changes (LAN-304).
   await expect(field(page, 'Email')).toHaveValue('');
   await expect(field(page, 'Email')).toHaveAttribute('placeholder', 'No email yet');
@@ -415,7 +413,7 @@ test('ACCT-019 A looked-after account\'s password must be 6 or more characters',
   await expect(text(page, `You sign in with ${kept.signInName} and this password. Write the name down.`)).toBeVisible();
   await primary(page).click();
   await expect(text(page, 'Choose a password of 6 or more characters.')).toBeVisible();
-  await expect(heading(page, 'Edit Profile')).toBeVisible();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
 });
 
 test('ACCT-020 Setting a password needs a connection, and an email needs a password', async ({ page }) => {
@@ -432,7 +430,7 @@ test('ACCT-020 Setting a password needs a connection, and an email needs a passw
   await field(page, 'Confirm password').fill('kept-pass-1');
   await primary(page).click();
   await expect(text(page, 'Setting a password needs a connection.')).toBeVisible();
-  await expect(heading(page, 'Edit Profile')).toBeVisible();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
   // A new name with it is kept on the device, and the error says so (UI audit, finding 117).
   const name = world().accounts.KEPT.name;
   await field(page, 'Full Name').fill(`${name} Two`);
@@ -444,13 +442,12 @@ test('ACCT-020 Setting a password needs a connection, and an email needs a passw
   await expect(field(page, 'Password')).toBeVisible();
   await primary(page).click();
   await expect(text(page, "Choose a password too: with an email, a helper's code no longer signs you in.").last()).toBeVisible();
-  await expect(heading(page, 'Edit Profile')).toBeVisible();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
   await field(page, 'Email').fill('');
   await field(page, 'Full Name').fill(name);
   await primary(page).click();
   await expect(heading(page, 'Me')).toBeVisible();
   await expect(row(page, name)).toBeVisible();
-  await row(page, 'More settings').click();
   await expect(text(page, 'No email yet')).toBeVisible();
 });
 
@@ -471,9 +468,8 @@ test('ACCT-022 Switching organization changes the role and the tabs @p0', async 
   await expect.poll(() => tabsShown(page)).toEqual(['work', 'map', 'me']);
   const home = await screenText(page);
   expect(home).not.toContain('Alpha');
-  await openMore(page);
-  await expect(text(page, `Translator · ${w.org2Name}`)).toBeVisible();
-  await back(page).click();
+  await openMe(page);
+  await expect(byId(page, 'me-account')).toContainText(`Translator · ${w.org2Name}`);
   await expect(row(page, 'Switch Organization')).toContainText(`${w.org2Name} (active)`);
   await row(page, 'Switch Organization').click();
   await button(page, w.orgName).click();
@@ -506,7 +502,7 @@ test('ACCT-023 The organization list works offline', async ({ page }) => {
 test('ACCT-024 Tapping the active organization opens it again', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'TRANS');
-  await openMore(page);
+  await openMe(page);
   await row(page, 'Switch Organization').click();
   await expect(button(page, `${w.orgName}, active`)).toBeVisible();
   await expect(page.getByRole('button', { name: w.org2Name })).toHaveCount(0);
@@ -520,7 +516,7 @@ test('ACCT-024 Tapping the active organization opens it again', async ({ page })
 
 test('ACCT-025 New organization opens Create Organization', async ({ page }) => {
   await openAs(page, world(), 'TRANS');
-  await openMore(page);
+  await openMe(page);
   await row(page, 'Switch Organization').click();
   await button(page, 'New organization').click();
   await expect(heading(page, 'Create Organization')).toBeVisible();
@@ -648,7 +644,7 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
   await waitForApp(page);
   await tab(page, 'me').click();
   const all = await screenText(page);
-  expect(all).toContain('More settings');
+  expect(all).toContain('Switch Organization');
   expect(all).not.toMatch(/account\.me\.|\{\{/);
   await expectNoCrash(page);
   await page.unroute(french);
@@ -678,8 +674,8 @@ test('ACCT-034 The ? explains each part of the screen', async ({ page }) => {
   await openMe(page);
   await byId(page, 'header-help').click();
   await expect(byId(page, 'header-help')).toHaveAccessibleName('Turn help off');
-  await row(page, 'More settings').click();
-  const tip = button(page, /^More settings\. Opens your notifications and account settings\./);
+  await byId(page, 'me-account').click();
+  const tip = button(page, new RegExp(`^${esc(world().accounts.TRANS.name)}, .+\\. Opens Edit Account, to change your name, email or password, or delete your account\\.`));
   await expect(tip).toBeVisible();
   await expect(heading(page, 'Me')).toBeVisible();
   await tip.click();
@@ -690,8 +686,8 @@ test('ACCT-034 The ? explains each part of the screen', async ({ page }) => {
   await expect(heading(page, 'Me')).toBeVisible();
   await byId(page, 'header-help').click();
   await expect(byId(page, 'header-help')).toHaveAccessibleName('Help: explain this screen');
-  await row(page, 'More settings').click();
-  await expect(heading(page, 'More settings')).toBeVisible();
+  await byId(page, 'me-account').click();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
   // The main button says what happens when it is tapped, not only its name (decision 71, amended 2026-10-14).
   await goPassage(page, world(), 'P-SUBMITTED');
   await byId(page, 'header-help').click();
@@ -856,7 +852,7 @@ test('ACCT-041 A looked-after account is warned before signing out', async ({ pa
   await openMe(page);
   await button(page, 'Sign out').click();
   await expect(text(page, 'Sign out?')).toBeVisible();
-  await expect(text(page, `To sign back in, you'll need a code from ${world().accounts.ADMIN.name} or an admin. To sign back in without help, add your email or a password in Edit Profile first.`))
+  await expect(text(page, `To sign back in, you'll need a code from ${world().accounts.ADMIN.name} or an admin. To sign back in without help, add your email or a password in Edit Account first.`))
     .toBeVisible();
   await expect(primary(page)).toBeEnabled();
 });
@@ -871,9 +867,10 @@ async function newOneWorld() {
 }
 test.afterAll(async () => { if (newOne) await deleteNew(newOne.who); });
 
+/** Me, the account card, then Edit Account's Delete account (decision 71, amended 2026-12-01). */
 async function openDelete(page: Page) {
-  await openMore(page);
-  await row(page, 'Delete account').click();
+  await openAccount(page);
+  await button(page, 'Delete account').click();
   await expect(heading(page, 'Delete Account')).toBeVisible();
 }
 
@@ -907,7 +904,7 @@ test('ACCT-044 The Delete Account screen says what goes and what stays @p0', asy
   await button(page, 'Cancel').click();
   await expect(text(page, /^Delete .+’s account\?$/)).toBeHidden();
   await primary(page).click();
-  await expect(heading(page, 'More settings')).toBeVisible();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
 });
 
 test('ACCT-045 Deleting needs a connection @p0', async ({ page }) => {
@@ -938,7 +935,8 @@ test('ACCT-046 Deleting waits for work to send @p0', async ({ page }) => {
   await offline(page, false);
   await expectSent(page, w, 'A', 45_000);
   await back(page).click();
-  await row(page, 'Delete account').click();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
+  await button(page, 'Delete account').click();
   await expect(text(page, 'Send your work first')).toBeHidden();
   await expect(deleteButton(page)).toBeEnabled();
 });

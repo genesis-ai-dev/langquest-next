@@ -3,10 +3,12 @@
 # away). Run it on the Sync screen, which always opens with Details closed.
 appId: com.frontierrnd.langquestnext
 ---
+# Centred: just under the footer's Sync now it counts as in sight, and the tap lands on Sync now.
 - scrollUntilVisible:
     element:
       id: "sync-details"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "sync-details"
 - scrollUntilVisible:

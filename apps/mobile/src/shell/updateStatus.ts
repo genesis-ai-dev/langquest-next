@@ -54,7 +54,7 @@ export function updateFailure(u: UpdateSignals): Error | null {
 }
 
 /**
- * The running build, for the Sync screen: the store build and the update on
+ * The running build, at the foot of Me: the store build and the update on
  * top of it, each with its date.
  *   store build 2026.1030.1319 (48) · Oct 30, 1:19 PM
  *   update 4f2a1c9 · Nov 12, 4:05 PM

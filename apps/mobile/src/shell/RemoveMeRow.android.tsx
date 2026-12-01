@@ -1,4 +1,4 @@
-// More settings › Remove me from this phone (docs/nearby-sync-plan.md 14.1, 5 "Me"): someone let
+// Me › Remove me from this phone (docs/nearby-sync-plan.md 14.1, 5 "Me"): someone let
 // in offline has no Sign out and no Delete account until first contact, so this takes their
 // place. It asks first, naming the work not yet sent from this phone, then forgets the person,
 // the install key and the nearby records it signed (removeLocalPerson.android.ts), and the app
