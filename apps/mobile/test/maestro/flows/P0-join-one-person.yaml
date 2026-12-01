@@ -97,8 +97,8 @@ tags:
     id: "tab-me"
 - assertNotVisible:
     id: "tab-manage"
-# No email: Me → More settings says so.
+# No email: Me's account card says so.
 - tapOn:
     id: "tab-me"
-- tapOn: "More settings.*"
-- assertVisible: "No email yet"
+# The card is one element on an iPhone, its words in one label.
+- assertVisible: ".*No email yet.*"

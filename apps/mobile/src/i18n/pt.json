@@ -318,7 +318,7 @@
     "key_term_detail": "Palavra-chave",
     "inbox_home": "Caixa de entrada",
     "settings_home": "Eu",
-    "profile_edit": "Editar perfil",
+    "profile_edit": "Editar conta",
     "org_switcher": "Trocar de organização",
     "sign_out_confirm": "Sair",
     "org_home": "Início da organização",
@@ -349,7 +349,6 @@
     "guide_editor": "Escrever um guia",
     "bible_explore": "Mais Bíblias",
     "get_ready": "Preparar",
-    "settings_more": "Mais configurações",
     "check_editor": "Verificação",
     "cluster_home": "Grupo",
     "global_viewer": "Observador global",
@@ -3486,15 +3485,12 @@
     },
     "me": {
       "title": "Eu",
-      "nameSub": "Nome, e-mail e senha",
       "tour": "Como o LangQuest funciona",
       "tourSub": "Ouça uma apresentação curta",
-      "more": "Mais configurações",
       "signOut": "Sair",
       "signOutHelp": "Sai desta conta neste aparelho. O trabalho ainda não enviado fica guardado até ser enviado.",
-      "nameHelp": "Abre seu perfil, para mudar seu nome, e-mail ou senha.",
       "tourHelp": "Abre três cartões curtos sobre para que serve o LangQuest.",
-      "moreHelp": "Abre as configurações de notificações e conta.",
+      "accountHelp": "Abre Editar conta, para mudar seu nome, e-mail ou senha, ou excluir sua conta.",
       "local": {
         "title": "{{name}}, você entrou sem internet",
         "letInBy": "{{name}} deixou você entrar pelo celular.",
@@ -3553,7 +3549,6 @@
       "blockedCount_many": "{{count, number}} de pessoas",
       "blockedCount_other": "{{count, number}} pessoas",
       "deleteAccount": "Excluir conta",
-      "deleteSub": "A sua conta e o seu nome, para sempre",
       "removeMe": "Me remover deste celular",
       "removeMeSub": "Em vez de sair: este celular esquece você",
       "removeMeHelp": "Pergunta antes. Depois este celular esquece você e volta para Entrar.",
@@ -3580,8 +3575,7 @@
       "blockAgainHelp": "Esconde de novo o que a pessoa adiciona, só para você."
     },
     "profile": {
-      "title": "Editar perfil",
-      "save": "Salvar perfil",
+      "title": "Editar conta",
       "nameLabel": "Nome completo",
       "shortPassword": "Escolha uma senha com 6 caracteres ou mais.",
       "passwordNeedsConnection": "Para criar uma senha, é preciso ter conexão.",
@@ -3607,7 +3601,8 @@
       "emailNeedsConnection": "Para mudar seu e-mail, é preciso ter conexão.",
       "emailTaken": "Outra conta já usa este e-mail.",
       "emailFailed": "Não foi possível salvar o e-mail. Tente de novo.",
-      "savedWithEmail": "Salvo. A partir de agora você entra com {{email}}."
+      "savedWithEmail": "Salvo. A partir de agora você entra com {{email}}.",
+      "deleteHelp": "Mostra o que a exclusão da sua conta apaga e o que sua organização mantém. Pergunta antes de apagar qualquer coisa."
     },
     "orgs": {
       "stale": "Não foi possível atualizar. As organizações salvas continuam disponíveis.",
@@ -3640,7 +3635,7 @@
       "blocked": "Ainda falta enviar: {{things}}. Saia depois que tudo for sincronizado, para que nada fique preso aqui.",
       "blockedOffline": "Ainda falta enviar: {{things}}. Este aparelho está sem internet. Saia depois que tudo for sincronizado, para que nada fique preso aqui.",
       "refused": "Esta conta não pode sincronizar esta organização: o servidor recusou. Pode sair com segurança; o que está na fila continua neste aparelho.",
-      "setPasswordFirst": "Para entrar de novo sem ajuda, primeiro adicione seu e-mail ou uma senha em Editar perfil.",
+      "setPasswordFirst": "Para entrar de novo sem ajuda, primeiro adicione seu e-mail ou uma senha em Editar conta.",
       "forgets": "Você pode entrar de novo quando quiser. Este navegador esquece tudo o que guardou para você, então a próxima pessoa aqui não vê nada disso.",
       "anytime": "Você pode entrar de novo quando quiser.",
       "offlineBackIn": "Este aparelho está sem internet, então para entrar de novo será preciso esperar uma conexão.",
@@ -5569,8 +5564,7 @@
       "kept_other": "{{count, number}} passagens neste aparelho",
       "ready_one": "{{ready}} de {{count, number}} passagem pronta neste aparelho",
       "ready_many": "{{ready}} de {{count, number}} de passagens prontas neste aparelho",
-      "ready_other": "{{ready}} de {{count, number}} passagens prontas neste aparelho",
-      "moreSettingsSub": "Notificações, conta"
+      "ready_other": "{{ready}} de {{count, number}} passagens prontas neste aparelho"
     },
     "waiting": "Esperando ser dividido",
     "parts": {
