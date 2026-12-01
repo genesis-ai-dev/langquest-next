@@ -1,10 +1,7 @@
 // The organization's shared key words and the links to them
 // (docs/decisions/2026-11-30-shared-key-words.md), in one module that loads
 // when first needed (lazyShared.tsx), so the web app's first visit does not
-// carry it (decision 123):
-// - SharedWordsPage: the Shared key words screen. Every shared word, one
-//   section per language (the English list, the Nepali words), found by what
-//   is typed; whoever fills in key words for the whole organization adds one.
+// carry it (decision 123). The list of them is WordColumns.tsx.
 // - SharedWordPage: one shared word. Its meaning, its links to shared words
 //   in other languages and those a chain suggests, and, with a language
 //   open, that language's words linked to it.
@@ -18,8 +15,8 @@
 // and why.
 import { randomUUID } from 'expo-crypto';
 import {
-  commands, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, languageInfo, languageWordsLinkedTo, linkNotesOf, newCommandId, privilegesFor,
-  sharedKeyTerm, sharedKeyTerms, type EventSpec, type KeyTermView, type SharedKeyTerm
+  commands, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, languageWordsLinkedTo, linkNotesOf, newCommandId,
+  sharedKeyTerm, sharedKeyTerms, type KeyTermView, type SharedKeyTerm
 } from '@langquest-next/core';
 import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -27,25 +24,21 @@ import type { Ctx } from '../shell/ctx';
 import { AudioClip } from '../audio/audioClip';
 import { VoiceNote } from '../audio/voiceNote';
 import { languageLabel } from '../admin/adminModel';
-import { failureMessage } from '../diagnostics/report';
 import { t } from '../i18n';
-import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
 import { indexesFor } from '../sync/indexes';
 import { when } from '../passage/passageView';
-import { Card, Chip, ChipWrap, EmptyState, Field, GhostBtn, Group, Header, PrimaryBtn, Row, Screen, SearchField, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
-import { useOpenDetail } from '../ui/useLayout';
+import { Card, EmptyState, Field, GhostBtn, Group, Header, PrimaryBtn, Row, Screen, SearchField, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
-import { linkChoices, sharedLanguageChoices, sharedSections, sharedWordLinks, wordLinks, type LinkRow, type SuggestionRow } from './sharedModel';
+import { linkChoices, sharedWordLinks, wordLinks, type LinkRow, type SuggestionRow } from './sharedModel';
+import { SharedWordSheet } from './SharedWordSheet';
+import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
+
+// The list in two columns loads with these parts, in the same chunk (lazyShared.tsx).
+export { WordColumnsPage } from './WordColumns';
 
 const STEP = 25;
-const compare = (a: string, b: string) => a.localeCompare(b);
-
-/** May this person change the organization's shared words: fill_reference at org scope, in a session that may change things. */
-function mayEditShared(ctx: Ctx): boolean {
-  return !!ctx.org.state && privilegesFor(ctx.org.state, ctx.session.actorId).has('fill_reference') && ctx.session.canChange('fill_reference');
-}
 
 /** The language a shared word is in, as people read it ("English"), with its meaning after it. */
 const wordSub = (w: Pick<SharedKeyTerm, 'language' | 'gloss'>) => (w.gloss ? `${languageLabel(w.language)} · ${w.gloss}` : languageLabel(w.language));
@@ -58,93 +51,6 @@ function Capped<T>(props: { items: readonly T[]; render: (item: T, last: boolean
       <Group>{shown.map((item, i) => props.render(item, i === shown.length - 1))}</Group>
       <ShowMore remaining={props.items.length - n} step={STEP} onMore={() => setN(n + STEP)} />
     </>
-  );
-}
-
-// ─── Shared key words ─────────────────────────────────────────────────────
-
-export function SharedWordsPage(props: { ctx: Ctx }) {
-  const { ctx } = props;
-  const org = ctx.org.state;
-  const words = useMemo(() => sharedKeyTerms(org?.sharedKeyTerms), [org]);
-  const [q, setQ] = useState('');
-  const [adding, setAdding] = useState(false);
-  const canEdit = mayEditShared(ctx);
-  const beside = useOpenDetail();
-  const first = sharedLanguageChoices(words, ['eng']);
-  const sections = sharedSections(words, q, first, compare);
-  const params: Record<string, string> = ctx.params['languageId'] ? { languageId: ctx.params['languageId'] } : {};
-  return (
-    <Screen header={<Header title={t('screens.shared_key_words')} sub={t('sharedWords.list.sub')} onBack={ctx.back} />}
-      footer={canEdit ? <PrimaryBtn label={t('sharedWords.list.new')} icon="plus" help={t('sharedWords.list.newHelp')} onPress={() => setAdding(true)} /> : undefined}>
-      {words.length ? <SearchField value={q} onChangeText={setQ} placeholder={t('sharedWords.list.search')} /> : null}
-      {words.length === 0 ? (
-        <EmptyState icon="globe" title={t('sharedWords.list.empty')} sub={canEdit ? t('sharedWords.list.emptySub') : t('sharedWords.list.emptySubView')} />
-      ) : sections.length === 0 ? (
-        <Card><Text style={txt.smMuted}>{t('common.nothingMatches', { query: q.trim() })}</Text></Card>
-      ) : sections.map((s) => ( // help-each: each section is another language's words
-        <View key={s.language} style={{ gap: space.sm }}>
-          <SectionLabel label={languageLabel(s.language)} />
-          <Capped items={s.words} render={(w, last) => (
-            <Row key={w.termId} testID={`shared-${w.termId}`} icon="key" label={w.term} sub={w.gloss || undefined} highlight={q.trim() || undefined} last={last}
-              help={t('sharedWords.list.openHelp')} current={beside?.screen === 'shared_key_word' && beside.params['termId'] === w.termId}
-              onPress={() => ctx.go('shared_key_word', { termId: w.termId, ...params })} />
-          )} />
-        </View>
-      ))}
-      {adding ? <SharedWordSheet ctx={ctx} word={null} words={words} onClose={() => setAdding(false)} /> : null}
-    </Screen>
-  );
-}
-
-/** A new shared word (its language, the word, what it means), or a change to one: the word and what it means, or put it away. */
-function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; words: readonly SharedKeyTerm[]; onClose: () => void }) {
-  const { ctx, word } = props;
-  const org = ctx.org.state;
-  // The languages in use, the teams' and the reader's first; More languages shows the app's own languages too.
-  const [more, setMore] = useState(false);
-  const choices = useMemo(() => sharedLanguageChoices(props.words, [
-    'eng', readerLanguage(), ...ctx.languages.map((l) => languageInfo(org, l.languageId)?.sourceCode), ...(more ? APP_CONTENT_LANGUAGES : [])
-  ]), [props.words, ctx.languages, org, more]);
-  const [language, setLanguage] = useState(word?.language ?? choices[0] ?? 'eng');
-  const [term, setTerm] = useState(word?.term ?? '');
-  const [gloss, setGloss] = useState(word?.gloss ?? '');
-  const [busy, setBusy] = useState(false);
-  const ready = !!term.trim() && (!word || term.trim() !== word.term || gloss.trim() !== word.gloss);
-  async function save() {
-    if (!ready || busy) return;
-    setBusy(true);
-    const termId = word?.termId ?? `sk-${randomUUID()}`;
-    const done = await inOrg(ctx, 'save shared key word', () => ctx.org.append('v1.OrgKeyTermDefined', { termId, language: word?.language ?? language, term: term.trim(), gloss: gloss.trim() }), // i18n-ignore: log label
-      word ? t('sharedWords.toast.saved', { word: term.trim() }) : t('sharedWords.toast.added', { word: term.trim() }));
-    setBusy(false);
-    if (done) props.onClose();
-  }
-  async function putAway() {
-    if (!word || busy) return;
-    setBusy(true);
-    const done = await inOrg(ctx, 'put away shared key word', () => ctx.org.append('v1.OrgKeyTermArchived', { termId: word.termId, archived: true }), // i18n-ignore: log label
-      t('sharedWords.toast.putAway', { word: word.term }));
-    setBusy(false);
-    if (done) { props.onClose(); ctx.back(); }
-  }
-  return (
-    <Sheet visible title={word ? t('sharedWords.edit.title', { word: word.term }) : t('sharedWords.list.new')} sub={word ? languageLabel(word.language) : t('sharedWords.edit.newSub')}
-      onClose={props.onClose} footer={<PrimaryBtn label={t('common.save')} help={t('sharedWords.edit.saveHelp')} onPress={() => void save()} disabled={!ready} busy={busy} />}>
-      {word ? null : (
-        <>
-          <SectionLabel label={t('sharedWords.edit.language')} />
-          <ChipWrap>
-            {/* help-each: each chip is another language */}
-            {choices.map((code) => <Chip key={code} label={languageLabel(code)} on={language === code} help={t('sharedWords.edit.languageHelp', { language: languageLabel(code) })} onPress={() => setLanguage(code)} />)}
-            {more ? null : <Chip label={t('sharedWords.edit.more')} icon="plus" on={false} help={t('sharedWords.edit.moreHelp')} onPress={() => setMore(true)} />}
-          </ChipWrap>
-        </>
-      )}
-      <Field testID="shared-term" value={term} onChangeText={setTerm} placeholder={t('sharedWords.edit.word')} help={t('sharedWords.edit.wordHelp')} />
-      <Field testID="shared-gloss" value={gloss} onChangeText={setGloss} placeholder={t('sharedWords.edit.meaning')} help={t('sharedWords.edit.meaningHelp')} multiline autoCapitalize="sentences" />
-      {word ? <GhostBtn label={t('sharedWords.edit.putAway')} icon="trash" tone="red" help={t('sharedWords.edit.putAwayHelp')} onPress={() => void putAway()} /> : null}
-    </Sheet>
   );
 }
 
@@ -375,44 +281,4 @@ function LinkSheet(props: { ctx: Ctx; a: string; b: string; own: boolean; onClos
       {canEdit ? <GhostBtn label={t('sharedWords.link.remove')} icon="trash" tone="red" help={t('sharedWords.link.removeHelp')} onPress={() => void remove()} /> : null}
     </Sheet>
   );
-}
-
-// ─── The writes ───────────────────────────────────────────────────────────
-
-/** Link the open language's word to a shared word, or take the link off. */
-function linkOwn(ctx: Ctx, termId: string, shared: SharedKeyTerm | null, linked: boolean): Promise<boolean> {
-  const own = ctx.language.state?.keyTerms[termId]?.term ?? '';
-  return inLanguage(ctx, 'link key word', () => commands(ctx.language.state!, indexesFor(ctx.language.state!)).linkSharedKeyTerm({ // i18n-ignore: log label
-    commandId: newCommandId(ctx.session.actorId, randomUUID()), termId, sharedTermId: shared?.termId ?? '', linked
-  }), linked ? t('sharedWords.toast.linked', { a: own, b: shared?.term ?? '' }) : t('sharedWords.toast.unlinked'));
-}
-
-async function inLanguage(ctx: Ctx, where: string, build: () => EventSpec[], message: string): Promise<boolean> {
-  let specs: EventSpec[];
-  try {
-    if (!ctx.language.state) throw new Error('no language open'); // i18n-ignore: a fault, not a refusal
-    specs = build();
-  } catch (e) {
-    ctx.toast(failureMessage(where, e), 'problem');
-    return false;
-  }
-  if (specs.length === 0) return true;
-  try {
-    await ctx.act(specs, message);
-    return true;
-  } catch {
-    // ctx.act has already said "Not saved" and why.
-    return false;
-  }
-}
-
-async function inOrg(ctx: Ctx, where: string, write: () => Promise<void>, message: string): Promise<boolean> {
-  try {
-    await write();
-  } catch (e) {
-    ctx.toast(t('common.notSaved', { reason: failureMessage(where, e) }), 'problem');
-    return false;
-  }
-  ctx.toast(message);
-  return true;
 }

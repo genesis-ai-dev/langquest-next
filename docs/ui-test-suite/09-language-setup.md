@@ -2063,23 +2063,27 @@ Preconditions (in addition to the global ones):
   "ruach {run}" to both.
 
 Steps:
-1. Org home → Setup → Reference material → "Shared key words".
-2. "New shared word". Keep "English". Type "spirit {run}" and the meaning
+1. Org home → Setup → Reference material → "Shared key words". The screen
+   is "Key Words", "Organization list".
+2. "New". Keep "English". Type "spirit {run}" and the meaning
    "The Spirit of God". Tap "Save".
-3. "New shared word". Tap "More languages", then "Nepali". Type
-   "आत्मा {run}". Tap "Save".
-4. Tap "आत्मा {run}". Tap "Link to a shared word". Tap "spirit {run}".
-5. Alpha's Reference material → Alpha's own words ("… with a Alpha word") →
+3. "New". Tap "More languages", then "Nepali". Type "आत्मा {run}". Tap
+   "Save".
+4. In the two columns (English, Nepali), tap + on the row of
+   "spirit {run}". Tap "आत्मा {run}". Close the picker.
+5. Tap the pill "आत्मा {run}" in that row.
+6. Alpha's Reference material → Alpha's own words ("… with a Alpha word") →
    "ruach {run}". Tap "Link to a shared word". Tap "आत्मा {run}".
-6. On the suggested "spirit {run}", tap "Link".
-7. Tap the link to "आत्मा {run}". Type the note "Closer to breath {run}". Tap
+7. On the suggested "spirit {run}", tap "Link".
+8. Tap the link to "आत्मा {run}". Type the note "Closer to breath {run}". Tap
    "Add note".
 
 Expected:
-- Toasts "spirit {run} is added." and "आत्मा {run} is added."; the list has an
-  English and a Nepali section.
-- Toast "आत्मा {run} and spirit {run} are linked."; "spirit {run}" shows under
-  Links.
+- Toasts "spirit {run} is added." and "आत्मा {run} is added."; the list has
+  an English and a Nepali column.
+- Toast "spirit {run} and आत्मा {run} are linked."; the row of
+  "spirit {run}" shows "आत्मा {run}" and still shows +.
+- The page of "आत्मा {run}" shows "spirit {run}" under Links.
 - On "ruach {run}": toast "ruach {run} and आत्मा {run} are linked.", and
   "spirit {run}" shows as "Suggested", "through आत्मा {run}" (a chain never
   makes a link).

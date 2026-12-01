@@ -4673,6 +4673,10 @@
       "manage": {
         "title": "Pick something to manage",
         "sub": "A language, members or setup opens here."
+      },
+      "keyWord": {
+        "title": "Pick a word",
+        "sub": "Its meaning and its links open here."
       }
     },
     "license": {
@@ -8312,14 +8316,8 @@
       "help": "Opens the key words that the organization shares, for example an English list and Nepali words. Each language links its own words to them."
     },
     "list": {
-      "sub": "Every language",
       "search": "Find a shared word",
-      "new": "New shared word",
-      "newHelp": "Adds a key word that each language in the organization can link to.",
-      "empty": "No shared key words",
-      "emptySub": "Add the words that the organization works from, for example an English list. Each language then links its own words to them.",
-      "emptySubView": "A person who adds key words for the whole organization adds them.",
-      "openHelp": "Opens this word: its meaning, its links and the notes on them."
+      "new": "New shared word"
     },
     "edit": {
       "title": "Change {{word}}",
@@ -8384,5 +8382,35 @@
       "unlinked": "The link is removed.",
       "noted": "The note is saved."
     }
+  },
+  "wordColumns": {
+    "orgList": "Organization list",
+    "new": "New",
+    "newHelp": "Adds a key word in {{language}}. Each language in the organization can link to it.",
+    "swap": "Swap the columns",
+    "swapHelp": "Puts the left language on the right, and the right language on the left.",
+    "leftTitle": "Left column",
+    "rightTitle": "Right column",
+    "leftHelp": "Chooses the language of the left column.",
+    "rightHelp": "Chooses the language of the right column.",
+    "languageHelp": "Shows the {{language}} words in this column.",
+    "search": "Search key words",
+    "all": "All",
+    "allHelp": "Shows every word of the left column.",
+    "noLink": "No link",
+    "noLinkHelp": "Shows only the words that have no linked {{language}} word.",
+    "empty": "No key words in {{language}}",
+    "allLinked": "Each word has a link.",
+    "openHelp": "Opens this word: its meaning, its links and the notes on them.",
+    "plus": "Link a {{language}} word to {{word}}",
+    "plusHelp": "Links a {{language}} word to this word, or adds a new one.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Find a word",
+    "findOrAdd": "Find or add a word",
+    "linkHelp": "Links this word to {{word}}.",
+    "unlinkHelp": "Removes the link to {{word}}.",
+    "add": "Add \"{{word}}\"",
+    "addHelp": "Adds the word in {{language}} and links it to {{word}}.",
+    "noWords": "No {{language}} words yet."
   }
 }

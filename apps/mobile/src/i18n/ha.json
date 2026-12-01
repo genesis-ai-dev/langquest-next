@@ -4673,6 +4673,10 @@
       "manage": {
         "title": "Zaɓi abin da za a gudanar",
         "sub": "Harshe, membobi ko tsari zai buɗe a nan."
+      },
+      "keyWord": {
+        "title": "Zaɓi kalma",
+        "sub": "Ma'anarta da haɗinta suna buɗewa a nan."
       }
     },
     "license": {
@@ -8312,14 +8316,8 @@
       "help": "Yana buɗe muhimman kalmomin da ƙungiyar take rabawa, misali jerin Turanci da kalmomin Nepali. Kowane harshe yana haɗa nasa kalmomin da su."
     },
     "list": {
-      "sub": "Kowane harshe",
       "search": "Nemi kalma ta tare",
-      "new": "Sabuwar kalma ta tare",
-      "newHelp": "Yana ƙara muhimmiyar kalma da kowane harshe a ƙungiyar zai iya haɗawa da ita.",
-      "empty": "Babu muhimman kalmomi na tare",
-      "emptySub": "Ƙara kalmomin da ƙungiyar take aiki da su, misali jerin Turanci. Sa'an nan kowane harshe yana haɗa nasa kalmomin da su.",
-      "emptySubView": "Mutumin da yake ƙara muhimman kalmomi domin ƙungiyar duka yana ƙara su.",
-      "openHelp": "Yana buɗe wannan kalmar: ma'anarta, mahaɗanta da bayani kan su."
+      "new": "Sabuwar kalma ta tare"
     },
     "edit": {
       "title": "Canza {{word}}",
@@ -8384,5 +8382,35 @@
       "unlinked": "An cire mahaɗin.",
       "noted": "An ajiye bayanin."
     }
+  },
+  "wordColumns": {
+    "orgList": "Jerin ƙungiya",
+    "new": "Sabo",
+    "newHelp": "Yana ƙara babbar kalma a {{language}}. Kowane harshe a ƙungiyar zai iya haɗa da ita.",
+    "swap": "Musanya ginshiƙai",
+    "swapHelp": "Yana sa harshen hagu a dama, harshen dama kuma a hagu.",
+    "leftTitle": "Ginshiƙin hagu",
+    "rightTitle": "Ginshiƙin dama",
+    "leftHelp": "Yana zaɓar harshen ginshiƙin hagu.",
+    "rightHelp": "Yana zaɓar harshen ginshiƙin dama.",
+    "languageHelp": "Yana nuna kalmomin {{language}} a wannan ginshiƙi.",
+    "search": "Nemi manyan kalmomi",
+    "all": "Duka",
+    "allHelp": "Yana nuna kowace kalma ta ginshiƙin hagu.",
+    "noLink": "Babu haɗi",
+    "noLinkHelp": "Yana nuna kalmomin da ba su da kalmar {{language}} da aka haɗa kawai.",
+    "empty": "Babu manyan kalmomi a {{language}}",
+    "allLinked": "Kowace kalma tana da haɗi.",
+    "openHelp": "Yana buɗe wannan kalma: ma'anarta, haɗinta da bayanai a kansu.",
+    "plus": "Haɗa kalmar {{language}} da {{word}}",
+    "plusHelp": "Yana haɗa kalmar {{language}} da wannan kalma, ko yana ƙara sabuwa.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Nemi kalma",
+    "findOrAdd": "Nemi ko ƙara kalma",
+    "linkHelp": "Yana haɗa wannan kalma da {{word}}.",
+    "unlinkHelp": "Yana cire haɗin da {{word}}.",
+    "add": "Ƙara \"{{word}}\"",
+    "addHelp": "Yana ƙara kalmar a {{language}} kuma yana haɗa ta da {{word}}.",
+    "noWords": "Babu kalmomin {{language}} tukuna."
   }
 }

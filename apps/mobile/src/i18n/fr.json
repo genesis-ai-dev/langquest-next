@@ -4822,6 +4822,10 @@
       "manage": {
         "title": "Choisissez quoi gérer",
         "sub": "Une langue, les membres ou la configuration s’ouvre ici."
+      },
+      "keyWord": {
+        "title": "Choisissez un mot",
+        "sub": "Son sens et ses liens s’ouvrent ici."
       }
     },
     "license": {
@@ -8667,14 +8671,8 @@
       "help": "Ouvre les mots clés que l’organisation partage, par exemple une liste en anglais et des mots en népalais. Chaque langue lie ses propres mots à eux."
     },
     "list": {
-      "sub": "Toutes les langues",
       "search": "Trouver un mot partagé",
-      "new": "Nouveau mot partagé",
-      "newHelp": "Ajoute un mot clé que chaque langue de l’organisation peut lier.",
-      "empty": "Aucun mot clé partagé",
-      "emptySub": "Ajoutez les mots avec lesquels l’organisation travaille, par exemple une liste en anglais. Chaque langue lie ensuite ses propres mots à eux.",
-      "emptySubView": "Une personne qui ajoute des mots clés pour toute l’organisation les ajoute.",
-      "openHelp": "Ouvre ce mot : son sens, ses liens et les notes sur eux."
+      "new": "Nouveau mot partagé"
     },
     "edit": {
       "title": "Changer {{word}}",
@@ -8739,5 +8737,35 @@
       "unlinked": "Le lien est retiré.",
       "noted": "La note est enregistrée."
     }
+  },
+  "wordColumns": {
+    "orgList": "Liste de l’organisation",
+    "new": "Nouveau",
+    "newHelp": "Ajoute un mot clé en {{language}}. Chaque langue de l’organisation peut s’y lier.",
+    "swap": "Inverser les colonnes",
+    "swapHelp": "Met la langue de gauche à droite et la langue de droite à gauche.",
+    "leftTitle": "Colonne de gauche",
+    "rightTitle": "Colonne de droite",
+    "leftHelp": "Choisit la langue de la colonne de gauche.",
+    "rightHelp": "Choisit la langue de la colonne de droite.",
+    "languageHelp": "Affiche les mots en {{language}} dans cette colonne.",
+    "search": "Rechercher des mots clés",
+    "all": "Tous",
+    "allHelp": "Affiche chaque mot de la colonne de gauche.",
+    "noLink": "Sans lien",
+    "noLinkHelp": "Affiche seulement les mots qui n’ont pas de mot en {{language}} lié.",
+    "empty": "Aucun mot clé en {{language}}",
+    "allLinked": "Chaque mot a un lien.",
+    "openHelp": "Ouvre ce mot : son sens, ses liens et leurs notes.",
+    "plus": "Lier un mot en {{language}} à {{word}}",
+    "plusHelp": "Lie un mot en {{language}} à ce mot, ou en ajoute un nouveau.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Trouver un mot",
+    "findOrAdd": "Trouver ou ajouter un mot",
+    "linkHelp": "Lie ce mot à {{word}}.",
+    "unlinkHelp": "Retire le lien avec {{word}}.",
+    "add": "Ajouter « {{word}} »",
+    "addHelp": "Ajoute le mot en {{language}} et le lie à {{word}}.",
+    "noWords": "Pas encore de mots en {{language}}."
   }
 }
