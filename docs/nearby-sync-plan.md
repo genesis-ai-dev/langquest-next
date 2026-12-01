@@ -2285,7 +2285,7 @@ function choosePartner(me: { tag: string; summary: string }, inRange: {
   docsAgain?: boolean; // its last session here ended docsAgain (14.1, review item 15)
   filesChanged?: boolean; // the files this phone holds changed since the two finished (2026-11-25)
   cutAgain?: boolean; // its last session here was cut partway, or it answered busy (2026-11-30)
-  wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30)
+  wantedHeld?: boolean; // it holds whole a passage kept here that is not whole here (2026-11-30), or a library file kept passages here need (2026-12-01)
   stale?: boolean; // its advert is from before the last session, which ended settled: own reasons only (2026-11-30)
 }[]): { partner: string; connect: boolean } | null;
 ```
@@ -2554,7 +2554,14 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   here (`NearbyFileMoves.keptLacking`) that its `units-held` list names (`unitsWanted`, the app's
   `unitsWantedOf`); any makes it worth a session, past the gap after the last. A session with it
   that ended done and brought no file keeps a short fingerprint of that want (`fruitless`), and the
-  same want is not met again in the run; a file from it, or a different want, clears it.
+  same want is not met again in the run; a file from it, or a different want, clears it. The want
+  holds library files too (2026-12-01,
+  docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md): the library
+  files kept passages here need and lack (`NearbyFileMoves.libraryLacking`: their guides' files and
+  source chapters by hash, the study files their guides name by address) that a teammate's last
+  `lib-held` named (`nearbyLibHeld`, below), by key (`libraryWanted`, the app's `libraryWantedOf`),
+  after its passages in the same list. What is lacking is worked out each turn, so a file just
+  come draws no other session.
 - **Names in the app's language** (2026-11-24, review item 13). Between phones that say
   `copy-labels`, a member's top-up and a newcomer's copy also ask `labels` for the app's language
   (`takeLabels`): the names other organizations give the followed items the language uses, from
@@ -2622,7 +2629,12 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   holds (`reference.held`), sorted, at most `NEARBY_HOLDINGS_MESSAGE_FILES` a message and
   `NEARBY_HOLDINGS_MAX_FILES` in all. Of the other's it keeps only those its own documents name.
   A file named by hash is said to be held only if it is in the phone's record of where library
-  files came from (`LibraryFileOrigins`, below).
+  files came from (`LibraryFileOrigins`, below). It keeps that list under the teammate's install
+  key too (2026-12-01): `nearbyLibHeld:<org>/<language>` (`NearbyKeep.noteLibraryHeld`), the first
+  `NEARBY_LIBRARY_KEY_CHARS` (16) characters of each key, one list a teammate, the newest in place
+  of the one before, at most `NEARBY_LIBRARY_KEPT` (16) teammates, cleared at sign-out. A passage
+  kept here later that lacks one of them makes that teammate worth a session (5.11, A phone's own
+  reasons).
 - **Asking.** After needed and review recordings and before backups, it asks with `file-ask`
   for those it lacks that the other holds, as group `reference` (the native hash check holds),
   then those named by address, as group `link`; a source's chapters last, after backups. Of a

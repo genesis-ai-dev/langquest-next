@@ -168,6 +168,34 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     session.close();
   });
 
+  it('counts what waits as people count their work: a passage for a recording and its events, one for laying out passages (docs/decisions/2026-12-01-sync-counts-work-by-passage.md)', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const { files, store, open } = phone({ upload: async () => { await gate; } });
+    const session = await open();
+    files.put('h1', 10);
+    await session.run([{ id: 'by:akol:lay:0', type: 'v1.UnitAdded', payload: unit('Luke 1') }]);
+    await session.run([
+      { id: 'by:akol:rec:0', type: 'v1.RecordingAdded', payload: { recordingId: 'r1', unitId: 'Luke 1', kind: 'target', cards: [{ hash: 'h1', durationMs: 1000, format: 'm4a' }] } },
+      { id: 'by:akol:rec:1', type: 'v1.TakeComposed', payload: { takeId: 'take:by:akol:rec', unitId: 'Luke 1', cardHashes: ['h1'], parentTakeId: null } }
+    ]);
+    await until(() => session.status.pending === 3);
+    await until(() => session.status.work.other === 1);
+    expect(session.status.work).toEqual({ passages: 1, teammates: 0, other: 1 });
+    let saved: string | null = null;
+    await until(() => { void store.meta('work-waiting:org1/luke').then((v) => { saved = v ?? null; }); return saved === JSON.stringify(session.status.work); });
+    // The changes go up first; the passage waits on its recording, listed for upload, until that goes too.
+    session.start();
+    session.triggerUpload();
+    await until(() => session.status.uploading.has('Luke 1'));
+    await until(() => session.status.pending === 0);
+    await until(() => session.status.work.other === 0);
+    expect(session.status.work).toEqual({ passages: 1, teammates: 0, other: 0 });
+    release();
+    await until(() => session.status.work.passages === 0);
+    session.close();
+  });
+
   it('says each time the server answers a sync, and not when it does not (decisions.md 166)', async () => {
     let now = 5_000;
     let ids = 0;

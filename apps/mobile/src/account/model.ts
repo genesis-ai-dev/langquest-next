@@ -3,6 +3,8 @@
 import type { LocalEvent } from '@langquest-next/sync';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import type { WaitingWork } from '@langquest-next/sync';
+import { waitingWords, workCount } from '../sync/uploadsModel';
 
 /**
  * The last sync, from useLanguage's `lastSync` (a diagnostic token, not
@@ -32,18 +34,16 @@ export function speed(bytesPerSecond: number): string {
 }
 
 /**
- * The sync line under Settings: refused, recordings or changes waiting to
- * send, offline, live, or how the last sync went. Offline outranks live:
- * the live channel can take a minute to notice the network went
- * (decisions.md 166), and nothing waiting may be hidden behind "Live".
+ * The sync line under Settings: refused, work waiting to send, offline,
+ * live, or how the last sync went. Offline outranks live: the live channel
+ * can take a minute to notice the network went (decisions.md 166), and
+ * nothing waiting may be hidden behind "Live".
  */
-export function syncSummary(p: { refused: string | null; pending: number; recordings?: number; live: boolean; online: boolean | null; lastSync: string }): string {
-  const recordings = p.recordings ?? 0;
-  // The same total the sync icon and the badges show (iconCounts), with the recordings in it named (UI audit, finding 118).
+export function syncSummary(p: { refused: string | null; work: WaitingWork; live: boolean; online: boolean | null; lastSync: string }): string {
+  // The same total the sync icon and the badges show (iconCounts), in the upload bar's words: passages and things done
+  // (UI audit, finding 118; docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
   return p.refused ? t('account.more.syncRefused')
-    : recordings > 0 && p.pending > 0 ? t('account.more.syncPendingMixed', { total: p.pending + recordings, recordings })
-    : recordings > 0 ? t('uploads.barRecordings', { count: recordings })
-    : p.pending > 0 ? t('account.more.syncPending', { count: p.pending })
+    : workCount(p.work) > 0 ? waitingWords(p.work)
     : p.online === false ? t('account.more.syncOffline')
     : p.live ? t('account.more.syncLive')
     : lastSyncText(p.lastSync);

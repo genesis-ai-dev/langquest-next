@@ -84,9 +84,7 @@ An alert says only what someone could act on. A merge that changes nothing
 the web app is built from, notifications for people with no push token
 (they stay in the Inbox), RPCs only the server's jobs call, an average over
 fewer than 20 calls, the v2 import's backdated events, browsers going
-quiet, a reinstalled phone's old install (a newer install of the same
-account, system and model started after it was last heard from), an account
-marked not an issue under Silent phones, and an overage
+quiet, an account marked not an issue under Silent phones, and an overage
 costing under $5 this month raise none; each figure still shows in its section. The same list is JSON at
 `/ops/api/attention`, with a count per level. Each section collapses to its
 title and status (OK, urgent, problems, to watch, not connected, could not
