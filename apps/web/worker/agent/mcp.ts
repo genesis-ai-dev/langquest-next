@@ -1,6 +1,8 @@
 import type { OrgStub } from './http';
 import type { Answer } from './org';
-import { canRead, canReadValues, SCOPE_TEXT, type Grant } from './tokens';
+import { canRead, canReadSettings, canReadValues, SCOPE_TEXT, type Grant } from './tokens';
+import { ADMIN_OPS, opAllowed, PATH_PARAMS, pathParams } from './adminOps';
+import { adminSchemas } from './adminSchemas';
 import {
   API_STATUSES, isRefusal, PASSAGE_INCLUDES, PASSAGES_PAGE, PASSAGES_PAGE_MAX, parseExternalValue, parsePassageQuery, parseRelease, parseReview, type ExternalValueFilter
 } from './view';
@@ -55,7 +57,7 @@ const TOOLS: Tool[] = [
     name: 'list_languages',
     description: 'The languages this token can open, and what it can do in each.',
     inputSchema: obj({}),
-    allowed: (g) => canRead(g),
+    allowed: (g) => canRead(g) || canReadSettings(g),
     run: (_a, g, org) => org.read(g, { op: 'languages' })
   },
   {
@@ -162,6 +164,56 @@ const TOOLS: Tool[] = [
   }
 ];
 
+/** A schema with every `$ref` replaced by what it names: a tool's input schema stands alone. */
+function inlined(schema: unknown, all: Record<string, unknown>): unknown {
+  if (Array.isArray(schema)) return schema.map((x) => inlined(x, all));
+  if (!schema || typeof schema !== 'object') return schema;
+  const target = (schema as { $ref?: unknown }).$ref;
+  if (typeof target === 'string') return inlined(all[target.slice(target.lastIndexOf('/') + 1)], all);
+  return Object.fromEntries(Object.entries(schema).map(([k, v]) => [k, inlined(v, all)]));
+}
+
+/** Where an id comes from, said with the tool that gives it and not the HTTP route. */
+const fromTool = (description: string) =>
+  description.replace('GET /languages', 'list_languages').replace('GET /library', 'list_library').replace('GET /clusters', 'list_clusters');
+
+/**
+ * The admin controls as tools, one for each row of adminOps.ts: the address's
+ * parameters and the query's by name, the request body as `body`, and for a
+ * change `idempotencyKey`. A token sees only the tools its scopes allow.
+ */
+function adminTools(): Tool[] {
+  const all = adminSchemas();
+  return ADMIN_OPS.map((op): Tool => {
+    const params = pathParams(op.path);
+    const query = Object.keys(op.query ?? {});
+    return {
+      name: op.tool,
+      description: [op.summary, op.description].filter(Boolean).join(' '),
+      inputSchema: obj({
+        ...Object.fromEntries(params.map((p) => [p, s(fromTool(PATH_PARAMS[p] ?? ''))])),
+        ...(op.query ?? {}),
+        ...(op.body ? { body: inlined(all[op.body], all) } : {}),
+        ...(op.write ? { idempotencyKey: s('A key you choose for this change, such as a UUID. The same call sent again with the same key writes nothing twice.') } : {})
+      }, [...params, ...(op.body ? ['body'] : [])]),
+      allowed: (g) => opAllowed(op, g),
+      run: (a, g, org) => {
+        const missing = params.find((p) => typeof a[p] !== 'string' || a[p] === '');
+        if (missing) return Promise.resolve(bad(`${missing} is required.`));
+        return org.admin(g, {
+          op: op.id,
+          params: Object.fromEntries(params.map((p) => [p, str(a[p])])),
+          query: Object.fromEntries(query.filter((q) => a[q] !== undefined && a[q] !== null).map((q) => [q, String(a[q])])),
+          body: op.body ? a['body'] ?? null : null,
+          idempotencyKey: typeof a['idempotencyKey'] === 'string' ? a['idempotencyKey'] : null
+        });
+      }
+    };
+  });
+}
+
+TOOLS.push(...adminTools());
+
 const reply = (id: Rpc['id'], result: unknown) => ({ jsonrpc: '2.0', id: id ?? null, result });
 const error = (id: Rpc['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
@@ -183,7 +235,7 @@ async function one(m: Rpc, grant: Grant, org: OrgStub, label: Labeler): Promise<
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'langquest', version: '1.0.0' },
-        instructions: 'LangQuest holds oral Bible translations: languages, passages recorded as audio, and their reviews. Start with list_languages, then list_passages; get_passage gives playable audio links. Writes are recorded as the person who made this token and are visible to their team.'
+        instructions: 'LangQuest holds oral Bible translations: languages, passages recorded as audio, and their reviews. Start with list_languages, then list_passages; get_passage gives playable audio links. Writes are recorded as the person who made this token and are visible to their team. With a manage: scope the token also changes settings, the library and key words, as an admin does in the app: read get_language_settings or list_library first, then change one thing at a time.'
       });
     }
     case 'ping':

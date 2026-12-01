@@ -1,7 +1,10 @@
 import { EXTERNAL_KEY_MAX, KIND_STATE_LABEL } from '@langquest-next/core';
 import { LINK_DAYS, LINK_MAX_DAYS } from './links';
 import { UPLOADS_PER_HOUR, WRITES_PER_HOUR } from './org';
-import { SCOPE_TEXT, SCOPES, TOKEN_PREFIX } from './tokens';
+import { ADMIN_TOKEN_DAYS, ADMIN_TOKEN_MAX_DAYS, SCOPE_TEXT, SCOPES, TOKEN_PREFIX } from './tokens';
+import { DOCUMENTS_PER_HOUR, EVENTS_PER_APPEND } from './admin';
+import { ADMIN_OPS, PATH_PARAMS, pathParams } from './adminOps';
+import { adminSchemas } from './adminSchemas';
 import {
   CHANGES_PAGE, CHANGES_PAGE_MAX, DELIVERIES_KEPT, DELIVERY_TIMEOUT_MS, SECRET_PREFIX, UNIT_IDS_PER_DELIVERY, WEBHOOK_EVENTS, WEBHOOKS_PER_TOKEN
 } from './webhooks';
@@ -108,7 +111,9 @@ function schemas(): Record<string, Schema> {
       languageId: text(), name: text(), code: text(), country: nullable(text()),
       can: obj({
         read: nullable(text('all with read, published with read:published alone.', { enum: ['all', 'published'] })),
-        review: bool(), release: bool(), externalValues: obj({ read: bool(), write: bool() })
+        review: bool(), release: bool(), externalValues: obj({ read: bool(), write: bool() }),
+        manage: obj({ languages: bool(), templates: bool(), flows: bool(), reference: bool(), keyWords: bool() }, [],
+          'What it can change of the language\'s settings: it holds the manage: scope, and its person can make that change in the app.')
       }, [], 'What this token can do here, given its scopes and its person\'s privileges today.')
     }),
     Me: obj({ token: ref('Token'), org: obj({ id: text(), name: text() }, [], 'The organization the token belongs to.'), languages: list(ref('Language')) }),
@@ -458,6 +463,39 @@ const WEBHOOK_TEXT: Record<(typeof WEBHOOK_EVENTS)[number], string> = {
 };
 
 /** The document, with the address it is served from. */
+/** The tag on every admin control: settings, the library and key words (adminOps.ts). */
+export const ADMIN_TAG = 'Admin';
+
+const IDEMPOTENCY_KEY = {
+  name: 'Idempotency-Key', in: 'header', schema: text(undefined, { maxLength: 200 }),
+  description: 'A key you choose for this change, such as a UUID. The same request sent again with the same key writes nothing twice, so a request that timed out is safe to send again. Without one, every request is a new change.'
+};
+
+/** The admin controls, each made from its row in adminOps.ts, so the route, this document and the MCP tool cannot differ. */
+function adminPaths(): Record<string, Record<string, Schema>> {
+  const out: Record<string, Record<string, Schema>> = {};
+  for (const op of ADMIN_OPS) {
+    (out[op.path] ??= {})[op.method.toLowerCase()] = {
+      security: [{ token: [] }], operationId: op.id, tags: [ADMIN_TAG], summary: op.summary, ...(op.description ? { description: op.description } : {}),
+      parameters: [
+        ...pathParams(op.path).map((name) => ({ name, in: 'path', required: true, schema: text(), description: PATH_PARAMS[name] })),
+        ...Object.entries(op.query ?? {}).map(([name, schema]) => ({ name, in: 'query', schema })),
+        ...(op.write ? [IDEMPOTENCY_KEY] : [])
+      ],
+      ...(op.body ? { requestBody: body(ref(op.body)) } : {}),
+      responses: { 200: json(ref(op.result), op.write ? 'What it is now, whether anything changed, and how many events were written.' : 'What LangQuest holds.'), ...ERRORS }
+    };
+  }
+  return out;
+}
+
+/** Every route: the admin controls share some addresses with the rest (POST /languages beside GET /languages). */
+function allPaths(): Record<string, Schema> {
+  const out: Record<string, Schema> = paths();
+  for (const [path, item] of Object.entries(adminPaths())) out[path] = { ...(out[path] as Schema | undefined), ...item };
+  return out;
+}
+
 export function openApi(origin: string): Schema {
   return {
     openapi: '3.1.0',
@@ -473,9 +511,17 @@ export function openApi(origin: string): Schema {
       securitySchemes: {
         token: { type: 'http', scheme: 'bearer', description: `An access token, which starts with ${TOKEN_PREFIX}. Make one at /connect, or ask with the device flow. It can never do more than its person can do today.` }
       },
-      schemas: schemas()
+      schemas: { ...adminSchemas(), ...schemas() }
     },
-    paths: paths(),
+    tags: [{
+      name: ADMIN_TAG,
+      description: 'Settings, the library and key words: what an admin changes in the app. A read needs the read scope or any manage: scope. A change needs the manage: scope of its area, '
+        + 'and its person must be able to make that change in the app today (403 scope, reach or privilege otherwise). A change that is already so writes nothing (changed: false). '
+        + `A token with a manage: scope ends: after ${ADMIN_TOKEN_DAYS} days when no end is named, ${ADMIN_TOKEN_MAX_DAYS} at most. `
+        + `A token makes at most ${WRITES_PER_HOUR} changes and stores at most ${DOCUMENTS_PER_HOUR} library documents an hour (429 rate_limited). `
+        + `A change of more than ${EVENTS_PER_APPEND} events is written in parts (502 or 4xx partly_written says how to finish it).`
+    }],
+    paths: allPaths(),
     webhooks: Object.fromEntries(WEBHOOK_EVENTS.map((e) => [e, {
       post: {
         operationId: `on.${e}`, summary: WEBHOOK_TEXT[e],

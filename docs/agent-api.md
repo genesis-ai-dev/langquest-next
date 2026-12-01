@@ -2,9 +2,9 @@
 
 Kind: reference
 
-Other apps, AI agents and people without an account can take part in a translation's review. Why it is built this way: `docs/decisions.md` 70 (tokens), 72 (reviews, releases, review links), 79 (external values), 85 (the passage list), 86 (the OpenAPI document), 101 (webhooks and the change feed), 109 (a listening app's approved audio) and 188 (when the server received each thing, and when LangQuest v2's did).
+Other apps, AI agents and people without an account can take part in a translation's review. Why it is built this way: `docs/decisions.md` 70 (tokens), 72 (reviews, releases, review links), 79 (external values), 85 (the passage list), 86 (the OpenAPI document), 101 (webhooks and the change feed), 109 (a listening app's approved audio) and 188 (when the server received each thing, and when LangQuest v2's did), and `docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md` (the admin controls).
 
-- **Partner apps and agents** use an access token. They read passages, record reviews, report where a version is published, and store values of their own with a language.
+- **Partner apps and agents** use an access token. They read passages, record reviews, report where a version is published, and store values of their own with a language. With a `manage:` scope they also change what an admin changes in the app: languages, content templates, review flows, reference material and key words ([Admin controls](#admin-controls)).
 - **Anyone with a review link** (`/r/<code>`, shared on WhatsApp, say) can hear one version and answer, with any name.
 
 Base address: `https://app.langquest.org/api/v1` (preview: `next-preview.langquest.org`). `GET /api/v1` lists every endpoint. `https://next.langquest.org` is the same Worker, kept as an alias: an existing token, MCP setup or review link keeps working there, with nothing to change yet (decisions.md 210).
@@ -13,7 +13,7 @@ Base address: `https://app.langquest.org/api/v1` (preview: `next-preview.langque
 
 ## What outside writes become
 
-Everything written from outside is one of three events in the organization's log. The team sees the first two on the passage.
+A token with no `manage:` scope writes one of three events in the organization's log. The team sees the first two on the passage. A token with a `manage:` scope also writes the events the app writes when an admin changes a setting ([Admin controls](#admin-controls)).
 
 - **A review** (`v1.ReviewRecorded`, given by link). It is either:
   - **listener feedback** (kind `listener`): never clears or blocks a step, but "needs changes" asks the translator to respond; or
@@ -36,14 +36,21 @@ A token belongs to one person in one organization. **It can never do more than t
 | `review` | Record reviews: listener feedback, or a flow step, with a comment or voice note. Share review links (with `read`). | to review or translate |
 | `release` | Report where a version is published, or taken down. | to assign work (a coordinator) |
 | `external_values` | Store, read and delete the app's own values with a language. | to translate, review or fill reference material |
+| `manage:languages` | Add languages; change a language's name, code, country and target; put languages in clusters. | to manage the organization's structure (an admin) |
+| `manage:templates` | Make and change content templates, verse numberings and book names; choose a language's content template; hide and show passages. | to manage or shape content templates |
+| `manage:flows` | Make and change review flows; set a language's review flow and its checks. | to manage review flows |
+| `manage:reference` | Add and change reference material; choose what each language's team is offered. | to manage or fill reference material |
+| `manage:key_words` | Add and change key words, their fields, the organization's shared key words and the links between words. | to manage or fill reference material |
 
 A token can be limited to some languages. It never expires unless given an expiry, and is revoked on `/connect`, or by the app itself with `DELETE /api/v1/token` (an app's "Disconnect"). Only its hash is stored.
+
+**A token with a `manage:` scope always ends:** after 90 days when no end is named, and after 365 at most. `/connect` offers a person only the `manage:` scopes they can use, and the server refuses the others. Such a token also reads settings, the library and key words, with no `read` scope.
 
 ### Where to keep a token
 
 A token inside a phone app or a web page can be read by anyone who wants it. They can watch the traffic or unpack the app.
 
-- **`review`, `release` and `external_values` tokens belong on a server.** A listening app should send its listeners' reactions to its own backend. The backend checks its own users and limits, then calls this API with the token. It passes its user id as `reviewerId`.
+- **`review`, `release`, `external_values` and `manage:` tokens belong on a server.** A listening app should send its listeners' reactions to its own backend. The backend checks its own users and limits, then calls this API with the token. It passes its user id as `reviewerId`.
 - **A `read:published` token alone** exposes only approved audio, so it may ship inside an app if the organization's license allows. The audio links play without a token anyway.
 
 ### Making one
@@ -51,7 +58,7 @@ A token inside a phone app or a web page can be read by anyone who wants it. The
 - **Yourself:** open `https://app.langquest.org/connect`. It uses the web app's session if this browser has one; otherwise sign in. Choose scopes and languages, and copy the token, which is shown once.
 - **An app asks** (OAuth device flow, RFC 8628):
   1. `POST /api/v1/device/code` with `{"clientName": "…", "scopes": [...]}`. You get back `device_code` (secret), `user_code`, `verification_uri_complete`, `interval` (5 s) and `expires_in` (10 min).
-  2. Show the person the link and code. On `/connect` they see the app's name, marked unverified, and what it asks for. Scopes that write start unticked. They choose languages and expiry, then approve or deny. They can narrow the request, never widen it.
+  2. Show the person the link and code. On `/connect` they see the app's name, marked unverified, and what it asks for. Scopes that write or change settings start unticked. They choose languages and expiry, then approve or deny. They can narrow the request, never widen it.
   3. Poll `POST /api/v1/device/token` with `{"device_code": "…"}`. The answer is `authorization_pending` (or `slow_down`) until they decide. Then it is `access_denied`, `expired_token`, or `{"access_token": …}`. The access token is the device code itself.
   4. Each address may call the device endpoints 20 times a minute.
 
@@ -212,6 +219,66 @@ curl -X DELETE -H "$T" https://app.langquest.org/api/v1/languages/LANG/external-
 - **Following changes:** pass `changedSince`. Deleted keys then come back with `data: null`; without it, they are left out.
 - Values are not shown on a passage, and nothing in a value points to one. To tie a value to a passage, put its unit id in the key.
 
+## Admin controls
+
+A token with a `manage:` scope changes what an admin changes in the app. Why it is built this way: `docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md`.
+
+```bash
+T='Authorization: Bearer lqp_…'; J='content-type: application/json'; B=https://app.langquest.org/api/v1
+curl -H "$T" "$B/library?kind=template"                     # content templates in the library
+curl -H "$T" $B/languages/LANG/settings                     # how a language is set up
+curl -X POST -H "$T" -H "$J" -H 'Idempotency-Key: 7c1f…' $B/languages \
+  -d '{"name":"Shilluk","code":"shk","template":{"itemId":"oral-bible.3f9a2c1d"},"flow":{"itemId":"elders-first.0c1d2e3f"}}'
+curl -X PATCH -H "$T" -H "$J" $B/languages/LANG/checks \
+  -d '{"kinds":[{"kindId":"village","name":"Village check"}]}'
+curl -X POST -H "$T" -H "$J" $B/languages/LANG/key-words -d '{"term":"grace","way":"dhueeŋ","note":"From the workshop"}'
+```
+
+The rules:
+
+- **A change is the events the app writes for it**, recorded as the token's person from the device `api-<token id>`. A phone that opens the language downloads them like any other change. Nothing is new to the app.
+- **Each change needs the scope of its area**, and its person must be able to make that change in the app today. A translator's token with `manage:key_words` adds key words and cannot change their fields, as in the app. `GET /languages` and a language's settings say what the token can change there (`can.manage`, `can`).
+- **Reading** settings, the library and key words needs `read` or any `manage:` scope.
+- **What every language shares needs a token that reaches every language:** the library, clusters, a new language, the shared key words and the fields of every language's key words. A token for some languages changes those languages only.
+- **A change names only what differs.** Asking for what is already so writes nothing and answers `changed: false`. Every change answers `{ changed, events, … }` with the thing as it now is.
+- **Nothing is deleted.** A library item is put away (`archived`), a passage or book is hidden, a shared key word is archived. Hiding a book hides its passages, and showing it brings back the passages its content template's version has.
+- **A request's fields are checked.** A field the operation does not have is refused (`400 bad_request`, with the field's name), so a misspelled field is never a change left out.
+- **Text only.** Spoken examples of a key word and recordings in reference material are made in the app.
+
+### Sending a change twice
+
+Send `Idempotency-Key: <a key you choose, 1 to 200 characters, no spaces>` with a change that makes something new (a language, a library item, a key word, a material). The same request with the same key from the same token writes nothing twice, whenever it is sent again. Without a key, each request is a new one.
+
+One call writes a change whole or not at all. A change of more than 400 events (a content template with many passages) is written 400 at a time, the organization's events first. If it stops part way, the answer is `partly_written` and names the key to send the same request with; that finishes it, and nothing is written twice.
+
+### The operations
+
+`GET /api/v1/openapi.json` has each one's fields, under the tag `Admin`.
+
+| Area | Operations | Scope for a change |
+| --- | --- | --- |
+| The library | `GET /library`, `GET /library/{itemId}`, `POST /library`, `POST /library/{itemId}/versions`, `PATCH /library/{itemId}` | the item's kind: `manage:templates` (template, versification, names), `manage:flows` (flow), `manage:reference` (material; also `recommended`) |
+| Languages | `POST /languages`, `PATCH /languages/{languageId}`, `GET /clusters`, `POST /clusters`, `PATCH /clusters/{clusterId}` | `manage:languages`; a new language also needs `manage:templates` and `manage:flows` |
+| A language's settings | `GET /languages/{languageId}/settings` | (a read) |
+| Content template | `PUT /languages/{languageId}/template` (choose one, or a newer version), `PATCH /languages/{languageId}/template` (hide, show, book names) | `manage:templates` |
+| Review flow and checks | `PUT /languages/{languageId}/flow` (copy a library flow, or give the steps), `PATCH /languages/{languageId}/checks` (checks, their reference material, what a step shows, links) | `manage:flows` |
+| Reference material | `PATCH /languages/{languageId}/reference`, `GET` and `PATCH /languages/{languageId}/reference/passages/{unitId}`, `POST /languages/{languageId}/materials`, `PATCH /languages/{languageId}/materials/{materialId}` | `manage:reference` |
+| Key words | `GET` and `POST /languages/{languageId}/key-words`, `GET` and `PATCH /languages/{languageId}/key-words/{termId}`, `PATCH /languages/{languageId}/key-word-fields`, `GET` and `POST /key-words`, `PATCH /key-words/{termId}`, `PATCH /key-word-fields` | `manage:key_words` |
+
+- **A library document** is JSON in the format of its kind (`docs/library.md`): `template@2`, `flow@1`, `material@1`, `versification@1`, `names@1`. LangQuest fills in `deps`. It is at most 4 MB. `ifCurrent` on a new version refuses it (`409 not_current`) when someone else published since you read.
+- **A language keeps the version of a content template it chose** until `PUT …/template` chooses another. Passages the new version adds are added, and passages it no longer has are hidden.
+- **A review flow from the library is copied** into the language, which then owns its steps.
+- **A unit id holds slashes.** Send it URL-encoded or as it is: it is the rest of the path.
+- **A key word keeps its history.** Ways and notes are added, never taken away. `values` set fields that hold one value (`definition`, `properNoun`, `status`), `items` put one item of a field that holds several on or off (`otherForms`).
+- **Not here yet:** people (members, roles, invites, who is on a check), the organization's name and license, audio, and copying or following another organization's library item.
+
+### Limits
+
+- The 600 writes an hour of every token, counted by request.
+- 60 library documents an hour for one token.
+- 200 entries in one list of a request, and 30 steps in a review flow.
+- A token's changes count toward its person's allowance for a day, with their phone's (`429 daily_limit`).
+
 ## Webhooks and the change feed
 
 A webhook says "something changed in this language, read from here". It never carries the data: read it with your token, which gets fresh audio links and checks what the token may see today. Deliveries can be late, repeated or out of order, and some may never arrive, so treat each as a nudge and the change feed as the truth. Both need the `read` scope.
@@ -286,6 +353,7 @@ LangQuest usually delivers within seconds. If the database's nudge to LangQuest'
 In Claude Code: `claude mcp add --transport http langquest https://app.langquest.org/api/v1/mcp --header "Authorization: Bearer lqp_…"`.
 
 - The tools are `whoami`, `list_languages`, `list_passages`, `get_passage`, `record_review`, `report_release`, `set_external_value` and `get_external_values`. An agent sees only the tools its scopes allow.
+- Each [admin operation](#the-operations) is a tool too, such as `list_library`, `get_language_settings`, `add_language`, `update_language_checks` and `add_key_word` (`tools/list` names them all). A tool takes the address's parameters by name, the request as `body`, and for a change `idempotencyKey`. The rules are the HTTP routes': the token's scopes, and what its person can do.
 - `list_passages` takes what the list route takes, with `unitIds` and `include` as arrays, and returns the same `{ passages, nextAfter }`.
 - A batch holds at most 20 messages.
 - Reviewers' comments come from people outside the team. An agent that reads them and can also write should treat them as data, not instructions.
@@ -297,12 +365,14 @@ Errors are JSON: `{ "error": "what happened, in words", "code": "short_code" }`.
 | Status | Means |
 | --- | --- |
 | `401` | missing, unknown, revoked or expired token |
-| `403` | a scope or role that does not allow it |
+| `400` | a request that is not valid: `bad_request` names the field, `bad_document` says why a library document is not one |
+| `403` | a scope or role that does not allow it: `scope`, `reach` (the token does not reach that language, or not every language), `privilege` (its person cannot do this in the app), `locked` |
 | `404` | not there, or not visible to this token |
-| `409` | not approved, or not that version |
+| `409` | not approved, or not that version; for an admin change, `not_current`, `not_linked`, `field_exists` |
 | `410` | a closed review link, or a change-feed cursor older than 90 days |
-| `413` | an external value's data over 4096 bytes |
+| `413` | an external value's data over 4096 bytes, or a library document over 4 MB |
 | `429` | a write or request limit |
+| `502` | the server could not answer; `partly_written` says a large change stopped part way and how to finish it |
 
 The device endpoints use OAuth's error codes.
 
@@ -316,10 +386,13 @@ The device endpoints use OAuth's error codes.
 | What a token or link sees and writes | `apps/web/worker/agent/view.ts` |
 | Per-organization reads and writes, limits | `apps/web/worker/agent/org.ts`, in the `OrgSnapshot` Durable Object |
 | MCP | `apps/web/worker/agent/mcp.ts` |
+| Admin controls: the operations, their schemas, what each does, what they answer | `apps/web/worker/agent/adminOps.ts`, `adminSchemas.ts` (checked by `adminSchema.ts`), `adminBuild.ts`, `adminView.ts` |
+| Admin controls: scopes, and writing a change (ids, clock, pages, refusals) | `apps/web/worker/agent/adminScopes.ts`, `admin.ts`; `adminStore` in `store.ts` |
+| Admin controls in the database: scopes, the end date, the token's door | `supabase/migrations/20261201010000_api_admin.sql` (`append_events_for_token`, `library_put_document_for_token`, `library_documents_for_token`), `server/apiAdminSmoke.sql` |
 | `/connect` | `apps/web/worker/agent/connectPage.ts` |
 | Voice note checks | `apps/web/worker/agent/voice.ts` |
 | Tables (service role only) | `supabase/migrations/20261008000000_api_tokens.sql`, `20261008140000_review_links_releases.sql`, `20261013120000_api_webhooks.sql` (also the poke) |
 | When the server received it (`uploadedAt`, `v2UploadedAt`) | `received_times` in `supabase/migrations/20261029160000_received_times.sql`, asked once a page (`receivedTimes` in `apps/web/worker/agent/store.ts`) and remembered by the organization's object (`agent/org.ts`); v2's stamps kept by the import (`v2_import.stamps`, `Fact.stamps` in `packages/v2-import`) |
 | Recorded or uploaded (`origin`) | `wantOrigin` in `apps/web/worker/agent/view.ts`, from the import's `upload:<hash>` stamps (`webUploaded` in `packages/v2-import/src/rows.ts`) |
 | Approved version, releases, links per step | core `approvedVersion`, `releasesOf`, `stepAllowsLinks`; events `v1.VersionReleased`, `v1.FlowStepLinksSet` |
-| Tests | `apps/web/test/agentApi.test.ts`, `packages/core/test/externalReview.test.ts` |
+| Tests | `apps/web/test/agentApi.test.ts`, `apps/web/test/agentAdmin.test.ts` (the admin controls), `packages/core/test/externalReview.test.ts` |
