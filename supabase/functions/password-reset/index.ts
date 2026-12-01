@@ -1,4 +1,5 @@
 import { headers, reply, serviceClient, sha256Hex, signInAs } from '../_shared/session.ts';
+import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 /**
  * Forgot password (docs/invites-and-accounts.md flow G, decisions.md 200).
@@ -61,6 +62,11 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
   }
   if (row.outcome === 'none') {
     await askV2(address);
+    return reply({ sent: true });
+  }
+  if (sendsNoEmail(row.profile_id)) {
+    // Play's pre-launch robot, as the store review account: its mailbox bounces (LAN-354).
+    await service.rpc('password_reset_drop', { p_code_hash: hash });
     return reply({ sent: true });
   }
 
