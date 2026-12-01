@@ -162,6 +162,18 @@
       "statusHelp": "Como estão chegando as gravações do celular de um colega, e como terminou.",
       "closeHelp": "Tira esta linha da tela. O que foi salvo continua neste celular."
     },
+    "transfer": {
+      "meetingTitle": "Compartilhando com o celular de {{name}}",
+      "gettingTitle": "Recebendo arquivos do celular de {{name}}",
+      "lastFile": "Último arquivo: {{ago}}",
+      "cutTitle": "O compartilhamento com o celular de {{name}} parou",
+      "cutSub": "Este celular tenta de novo sozinho enquanto os dois estiverem perto.",
+      "cappedTitle": "O resto vem no próximo encontro com o celular de {{name}}",
+      "cappedSub": "Com o LangQuest aberto, cada encontro traz cerca de 100 MB. Tentar de novo traz o resto agora.",
+      "help": "Se os arquivos deste livro estão chegando agora do celular de um colega por perto e quando chegou o último, ou por que pararam.",
+      "retryHelp": "Pede agora ao celular de {{name}} o resto deste livro, sem limite, enquanto os dois celulares ficarem perto.",
+      "coming": "Chegando do celular de um colega · {{here, number}} de {{total, number}}"
+    },
     "carry": {
       "title": "O que este celular tem",
       "everything": "Este celular tem tudo o que conhece.",

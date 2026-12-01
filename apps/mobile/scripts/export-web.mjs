@@ -396,7 +396,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 2,591 bytes past it in production with main at PR 771: the button, the sheet
 // that lists the videos, the hook that asks the Worker for them and their words in every catalog. The button is in
 // help mode on every screen, so none of it can load later. 481 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 287 * 1024;
+// Raised by 1 KB with what a book waiting for its files from a teammate's phone says (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md), 626 bytes past it with main at PR 773: its
+// words in English in the nearby chunk, which the web never opens, and the header's check in the shared download hook.
+// A first visit carries none of the words. 398 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 288 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
