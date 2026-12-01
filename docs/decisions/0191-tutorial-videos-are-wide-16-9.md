@@ -234,13 +234,12 @@ put on each channel (`server/youtube.ts` `homeOf`, column
 and lays the page out again only when the rows it should have change (a new
 playlist, a channel, the words). Reason: the comparison never found
 YouTube's answer the same as what was sent, so every run wrote all 8 rows
-on all 16 channels again, about 6,000 of the day's 10,000 units. From
-2026-11-28 to 2026-11-30 the run after each night's failed at noon in
-California, partway through the home pages, and went further on the days
-the night had used fewer units. Every run after it that day failed at once,
-and on 2026-12-01 the night's run itself ran out at its last video. What
-changes: a row someone adds or moves by hand in Studio stays until the rows
-change. Rejected: matching YouTube's answer more loosely (which part of it
-differs is not known, so a guess could keep writing every row).
+on all 16 channels again, about 6,000 of the day's 10,000 units. From late
+November to 2026-12-01 the run after each night's ran out of units partway
+through the home pages, and every run after it that day failed at once; on
+2026-12-01 the night's run itself ran out at its last video. What changes: a
+row someone adds or moves by hand in Studio stays until the rows change.
+Rejected: matching YouTube's answer more loosely (which part of it differs
+is not known, so a guess could keep writing every row).
 Reverse if: a person must keep the home pages exactly as laid out, against
 changes made in Studio.

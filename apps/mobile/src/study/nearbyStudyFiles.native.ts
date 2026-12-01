@@ -138,6 +138,8 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     const needed = neededNow();
     return urls.some((u) => needed.has(u) && here(u) === undefined);
   },
+  // A teammate that said it holds one of these is worth a session (2026-12-01).
+  neededMissing: () => (studyFolder.dir() ? [...neededNow()].filter((u) => here(u) === undefined) : []),
   serve: (url) => {
     const uri = here(url);
     return uri ? { uri, size: new File(uri).size ?? 0 } : null;

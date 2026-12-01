@@ -16,7 +16,8 @@ import {
  * yet look as it should (its description, language and banner: youtube.ts
  * `brandChannel`) is brought up to date, its home page gets a row for each
  * playlist it has and one of the other channels (`setHome`, decisions.md
- * 191) when those rows changed since they were last put on (`homeOf`), and the comments YouTube holds for review on each are counted for
+ * 191) when those rows changed since they were last put on (`homeOf`, so a
+ * page already laid out costs one read), and the comments YouTube holds for review on each are counted for
  * the dashboard. A channel that got a new playlist during the run gets its
  * row at the end of the same run (decisions.md 192). Each channel's
  * playlists are put in order too (`tidyChannel`): what an upload left undone,
@@ -161,20 +162,20 @@ interface Run {
   full: Set<string>;
   /** The channels that got a playlist this run, whose home pages want its row. */
   newPlaylists: Map<string, ChannelLanguage>;
-  /** Per channel: the home page's rows last put on it (youtube.ts `homeOf`). */
+  /** Per channel: the home page's rows last put on it (youtube.ts `homeOf`), as the database said or this run put them. */
   homes: Map<string, string | null>;
 }
 
 /**
- * A channel's home page laid out again (`setHome`) only when the rows it
- * should have are not the ones last put on it, then remembered. A page
- * already laid out costs one unit, a read of its playlists; laid out by what
- * YouTube answered, it cost about 400 a run (all 8 rows written again).
+ * A channel's home page laid out (youtube.ts `setHome`) only when the rows it
+ * should have differ from the ones last put on it, then those recorded: a
+ * page already laid out costs one read of the channel's playlists, not two
+ * reads and a write of each row (LAN-295).
  */
 async function layOutHome(deps: PublisherDeps, run: Run, token: string, channelId: string, language: ChannelLanguage): Promise<void> {
   const lists = await playlistsOf(deps.fetcher, token);
   const home = await homeOf(language, lists);
-  if (home === run.homes.get(channelId)) return;
+  if (run.homes.get(channelId) === home) return;
   await setHome(deps.fetcher, token, language, lists);
   await deps.home(channelId, home);
   run.homes.set(channelId, home);
@@ -214,9 +215,10 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
   } catch (e) {
     report.firstError ??= failureCode(e);
   }
-  for (const channel of await deps.channels()) {
+  const channels = await deps.channels();
+  for (const channel of channels) run.homes.set(channel.channelId, channel.home ?? null);
+  for (const channel of channels) {
     if (deps.stopping() || report.outOfQuota) return;
-    run.homes.set(channel.channelId, channel.home ?? null);
     let token: string;
     try {
       token = await tokenFor(deps, run, channel.channelId);
@@ -272,7 +274,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
  * other channels had a video outside its playlist. A channel already in
  * order costs a unit for its playlists, one for each playlist's entries and
  * one for each 50 older versions; each thing put right costs 50. The
- * playlist it makes gets its home page row from `setHome`, which comes next.
+ * playlist it makes gets its home page row from `layOutHome`, which comes next.
  */
 async function tidyChannel(deps: PublisherDeps, token: string, channel: Channel, mine: Up[], report: PublishReport): Promise<void> {
   if (!mine.length) return;

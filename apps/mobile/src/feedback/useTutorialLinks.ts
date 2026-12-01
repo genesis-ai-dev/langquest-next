@@ -15,6 +15,12 @@ function thisBuild(): AppBuildInfo {
 /** The videos asked for once for each language, while the app runs. */
 const asked = new Map<string, Promise<TutorialList | null>>();
 
+/**
+ * The Worker the videos come from: the app's own address, or on a phone build that has none (a test build on the
+ * local server) the Worker it already talks to. Both are the same Worker in production. A browser always has the first.
+ */
+const ORIGIN = Platform.OS === 'web' ? APP_URL : APP_URL ?? (process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || null);
+
 /** One video for the screen: its title and its download and watch links. */
 export interface ScreenVideo { tutorial: string; title: string; download: string; watch: string | null }
 
@@ -29,11 +35,11 @@ export function useTutorialLinks(screen: string): ScreenVideo[] {
   useEffect(() => {
     let live = true;
     let p = asked.get(language);
-    if (!p) { p = tutorialVideos(APP_URL, language); asked.set(language, p); }
+    if (!p) { p = tutorialVideos(ORIGIN, language); asked.set(language, p); }
     void p.then((v) => { if (!v) asked.delete(language); if (live) setList(v); });
     return () => { live = false; };
   }, [language]);
-  if (!list || !APP_URL) return [];
-  const origin = APP_URL;
+  if (!list || !ORIGIN) return [];
+  const origin = ORIGIN;
   return pickTutorialLinks(list.screens[screen] ?? [], list.videos, thisBuild()).map((l) => ({ tutorial: l.tutorial, title: l.title, ...tutorialLinkUrls(origin, language, l) }));
 }
