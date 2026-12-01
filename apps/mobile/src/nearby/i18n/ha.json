@@ -63,7 +63,6 @@
     "upToDateLine": "Wannan waya ta yi daidai da duk wanda ke kusa.",
     "sharingWith": "Ana rabawa da {{name}}",
     "aTeammate": "Wani abokin aiki",
-    "teammates": "Abokan aiki na kusa",
     "state": {
       "here": "A kusa",
       "maybe": "Wataƙila wani abokin aiki yana kusa",
@@ -187,17 +186,20 @@
       "holding": "Ana riƙewa don abokan aiki: {{n}}",
       "today": "Wannan waya na da aikinsu har zuwa {{time}} yau",
       "sinceOnline": "Wannan waya na da aikinsu har zuwa {{when}}",
-      "notSinceOnline": "Babu sabon abu daga gare su tun lokacin da ka haɗa da intanet na ƙarshe",
-      "foldToday": "Wannan waya na da aikin yau na kowane abokin aiki",
-      "foldSince": "Wanda ya fi baya: {{name}}, aiki har zuwa {{when}}",
-      "foldNotSince": "Wanda ya fi baya: {{name}}, babu sabon abu tun lokacin da ka haɗa da intanet na ƙarshe",
+      "notSinceOnline": "Wannan waya ba ta da aikinsu tun lokacin da ka haɗa da intanet na ƙarshe",
       "teamTitle": "Abokan aiki",
-      "teamHelp": "Yaushe ne sabon aikin kowane abokin aiki a wannan waya, har da aikin da wata waya ta kawo. Ba lokacin da kuka raba tare na ƙarshe ba ne: abokin aikin da bai yi aiki yau ba yana nuna lokaci na baya. Raba da na kusa yana sabunta shi.",
       "quietUntil": "Tana raba yayin da LangQuest ke buɗe har zuwa {{day}}",
       "quietSoon": "Ku buɗe Raba da na kusa tare kafin {{day}} don ci gaba da raba yayin da LangQuest ke buɗe",
       "quietLapsed": "Ba ta raba yayin da LangQuest ke buɗe yanzu. Ku buɗe Raba da na kusa tare.",
       "onlyHere": "Naɗe-naɗen da ke wannan waya kawai: {{n}}",
       "onlyHereHelp": "Naɗe-naɗenka da babu wayar abokin aiki da ke riƙe da su, iyakar sanin wannan waya. Raba da na kusa tare da abokin aiki don su kasance a waya biyu."
+    },
+    "last": {
+      "okToday": "An raba na ƙarshe yau da {{time}}",
+      "ok": "An raba na ƙarshe {{when}}",
+      "unknown": "Raba na ƙarshe: ba a sani ba",
+      "failed": "Gwajin ƙarshe bai gama ba ({{when}})",
+      "help": "Lokacin da wannan waya ta gama raba da wannan abokin aiki na ƙarshe; ba a sani ba idan ya wuce kwanaki 14. A ƙasa, yaushe ne sabon aikinsu a wannan waya, har da aikin da wata waya ta kawo. Raba da na kusa yana sabunta su duka biyu."
     },
     "history": {
       "nearby": "Ya zo daga wayar {{name}}, bai iso sabar ba tukuna",
