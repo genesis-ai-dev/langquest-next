@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Experimental",
-    "intro": "Works without internet.",
     "withTeammates": "With teammates",
     "withTeammatesLine": "Phones that already have LangQuest bring each other up to date.",
     "newPerson": "A new person",
@@ -14,7 +13,9 @@
     "rowHelpJoin": "Opens Share nearby, where phones near each other share work without internet, and where you give a new person the app and let them join the team.",
     "screenRow": "Open Share nearby",
     "screenRowSub": "Who is nearby, and what came across",
-    "screenRowSubJoin": "Who is nearby, what came across, and a new person",
+    "giveRow": "Give LangQuest to a new person",
+    "giveRowSub": "Put LangQuest on their phone, then let them in, without internet",
+    "giveRowHelp": "Opens Give the app, which sends LangQuest to a new person's phone over this phone's own Wi-Fi, then lets them join your team.",
     "why": {
       "loading": "Checking this phone…",
       "notInBuild": "This version of the app cannot share nearby. Update it from the store.",
@@ -23,6 +24,7 @@
       "noWifiDirect": "This phone has no Wi-Fi Direct, which Share nearby needs.",
       "noKey": "This phone is not ready to share yet. Connect to the internet once, then come back.",
       "noCertificate": "To share nearby, this phone must connect to the internet once while your organization has Share nearby turned on.",
+      "notHereYet": "This phone can share this language nearby once it has connected to the internet with the language open.",
       "limited": "This account set up too many new phones today. Share nearby works on this phone from tomorrow.",
       "readOnly": "Accounts that only view organizations do not share nearby."
     },
@@ -61,7 +63,6 @@
     "upToDateLine": "This phone is up to date with everyone nearby.",
     "sharingWith": "Sharing with {{name}}",
     "aTeammate": "A teammate",
-    "teammates": "Teammates nearby",
     "state": {
       "here": "Nearby",
       "maybe": "A teammate may be nearby",
@@ -102,14 +103,12 @@
     "tooOld": "This app is too old to share. Update it from the store.",
     "farAhead": "{{name}}'s phone has a date far in the future. Their work waits until it reaches the server.",
     "olderFromServer": "Older work will come from the server.",
-    "hold": "Hold teammates' recordings",
-    "holdHelp": "On, this phone keeps teammates' recordings until the server has them. Off, it keeps only the ones you need.",
     "switch": {
       "help": "Turn on to share work with teammates' phones near you while this phone has no internet. It shares while LangQuest is open and stops when the screen goes off. With internet it does nothing. For the first minutes it looks for teammates often, then less, to save the battery. Some recordings may wait until you open Share nearby together. Without internet for longer than two weeks, open Share nearby together at least every two weeks to keep it going.",
       "off": "Off. Turn it on to share work with teammates' phones near you.",
       "offOnline": "Off. It shares only while this phone has no internet.",
-      "permission": "On, but this phone must allow it first.",
-      "settings": "On, but this phone blocks it. Allow it in the phone's settings.",
+      "permission": "On, but it cannot share yet. Give permission now.",
+      "settings": "On, but it cannot share yet. Allow it in the phone's settings now.",
       "online": "On. It shares only while this phone has no internet.",
       "radios": "On, but something must be turned on.",
       "looking": "On. Looking for teammates nearby.",
@@ -120,6 +119,24 @@
       "offLine": "Turn it on to share work with teammates' phones near you while this phone has no internet.",
       "onlineTitle": "This phone has internet",
       "onlineLine": "Your work goes through the internet now. Share nearby starts when this phone has none."
+    },
+    "button": {
+      "off": "Share nearby: off",
+      "cannot": "Share nearby: cannot share here now",
+      "on": "Share nearby: on",
+      "sharing": "Share nearby: sharing with a teammate",
+      "waiting": "Share nearby: on, waiting until there is no internet",
+      "resting": "Share nearby: on, resting to save the battery",
+      "attention": "Share nearby: on, needs your attention",
+      "help": "Shows whether Share nearby is on. Tap it to turn it on or off, or to open Share nearby.",
+      "openHelp": "Opens Share nearby: who is nearby, what came across, and Connect."
+    },
+    "switchNeed": {
+      "location": "Android calls finding nearby phones \"location\". LangQuest does not record where you are. It uses this only to find teammates' phones while LangQuest is open.",
+      "nearbyDevices": "Android will ask to let LangQuest find and connect to nearby devices. It uses this only while LangQuest is open.",
+      "bluetooth": "Your iPhone will ask to let LangQuest use Bluetooth to find teammates' phones. It uses this only while LangQuest is open. When the phones connect, it may also ask to find devices on your local network and to join a teammate's Wi-Fi. Allow those too, so recordings can come across.",
+      "allow": "Give permission",
+      "joined": "{{line}} {{why}}"
     },
     "save": {
       "teammate": "a teammate",
@@ -144,6 +161,18 @@
       "statusHelp": "How saving from a teammate's phone is going, and how it ended.",
       "closeHelp": "Clears this line. What was saved stays on this phone."
     },
+    "transfer": {
+      "meetingTitle": "Sharing with {{name}}'s phone",
+      "gettingTitle": "Getting files from {{name}}'s phone",
+      "lastFile": "Last file: {{ago}}",
+      "cutTitle": "Stopped sharing with {{name}}'s phone",
+      "cutSub": "This phone tries again by itself while the two are close.",
+      "cappedTitle": "The rest comes at the next meeting with {{name}}'s phone",
+      "cappedSub": "While LangQuest is open, one meeting brings about 100 MB. Try again brings the rest now.",
+      "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
+      "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
+      "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"
+    },
     "carry": {
       "title": "What this phone holds",
       "everything": "This phone holds everything it knows of.",
@@ -157,17 +186,20 @@
       "holding": "Holding for teammates: {{n}}",
       "today": "This phone has their work up to {{time}} today",
       "sinceOnline": "This phone has their work up to {{when}}",
-      "notSinceOnline": "Nothing new from them since you were last online",
-      "foldToday": "This phone has today's work from every teammate",
-      "foldSince": "Furthest behind: {{name}}, work up to {{when}}",
-      "foldNotSince": "Furthest behind: {{name}}, nothing new since you were last online",
+      "notSinceOnline": "This phone has none of their work from after you were last online",
       "teamTitle": "Teammates",
-      "teamHelp": "How recent the newest work on this phone is from each teammate, counting work passed on by another phone. It is not when you last shared with them: a teammate who has not worked today shows an older time. Share nearby brings it up to date.",
       "quietUntil": "Shares while LangQuest is open until {{day}}",
       "quietSoon": "Open Share nearby together before {{day}} to keep sharing while LangQuest is open",
       "quietLapsed": "Not sharing while LangQuest is open. Open Share nearby together.",
       "onlyHere": "Recordings only on this phone: {{n}}",
       "onlyHereHelp": "Your recordings that no teammate's phone holds, as far as this phone knows. Share nearby with a teammate so they are on two phones."
+    },
+    "last": {
+      "okToday": "Last shared today at {{time}}",
+      "ok": "Last shared {{when}}",
+      "unknown": "Last shared: unknown",
+      "failed": "The last try did not finish ({{when}})",
+      "help": "When this phone last finished sharing with this teammate: unknown when that was more than 14 days ago. Below it, how recent the newest work this phone holds from them is, counting work another phone passed on. Share nearby brings both up to date."
     },
     "history": {
       "nearby": "Came from {{name}}'s phone, not on the server yet",
@@ -304,7 +336,12 @@
       "readyShort": "Install file ready",
       "done": "Ready. You can take it offline.",
       "newer": "A newer install file is ready. Download it while you have internet, then choose it.",
-      "newerShort": "Install file for a new person: a newer one is ready"
+      "newerShort": "Install file for a new person: a newer one is ready",
+      "newerTitle": "A newer install file is ready",
+      "newerNow": "Download it while you have internet, then choose it. It may have important fixes for the new person.",
+      "newerLater": "Download it the next time you have internet. It may have important fixes for the new person.",
+      "stillWorks": "The file you have still works if you cannot get the newer one.",
+      "stillWorksBuilt": "The file you have, built on {{date}}, still works if you cannot get the newer one."
     },
     "join": {
       "intro": "Join your team from a teammate's phone, without internet. Your account is made the first time your phone reaches the internet.",

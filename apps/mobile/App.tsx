@@ -75,6 +75,8 @@ import { useAccountSync, useDisplayNames, useProfileName } from './src/account/u
 import { useGlobalViewer, useGlobalViewerNames } from './src/account/useGlobalViewer';
 import { GlobalViewerLink } from './src/account/GlobalViewerLink';
 import { HeaderExtraContext } from './src/ui/headerExtra';
+import { HeaderNearby } from './src/shell/HeaderNearby';
+import { SyncIndicator } from './src/sync/SyncIndicator';
 import { useBlocks } from './src/moderation/useModeration';
 import { PeopleContext } from './src/ui/usePerson';
 import { titleFor } from './src/web/webPaths';
@@ -83,6 +85,7 @@ import { useOrg, type OrgHandle } from './src/sync/useOrg';
 import { useLibraryFollow, useTranslatorReview } from './src/library/useLibraryFollow';
 import { useSourceOffline } from './src/sources/useSourceOffline';
 import { useLanguage } from './src/sync/useLanguage';
+import { useOsNetwork } from './src/sync/useOsNetwork';
 import { useHandOvers } from './src/sync/useHandOvers';
 import { LostFilesAlert } from './src/sync/lostFiles';
 import { hasWelcome, isFromV2 } from './src/account/welcomeBack';
@@ -141,7 +144,8 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   guest_review: Review.GuestReview, add_record: Review.AddRecord, review_capture: Review.ReviewCapture,
   study_guide: Study.StudyGuide, study_step: Study.StudyStep, guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
   workspace: Translate.Workspace, back_translation: Translate.BackTranslation,
-  key_terms: lazyScreen(loadConfig, 'KeyTerms'), key_term_detail: lazyScreen(loadConfig, 'KeyTermDetail'),
+  key_terms: lazyScreen(loadConfig, 'KeyTerms'), key_term_detail: lazyScreen(loadConfig, 'KeyTermDetail'), key_word_fields: lazyScreen(loadConfig, 'KeyWordFields'),
+  shared_key_words: lazyScreen(loadConfig, 'SharedKeyWords'), shared_key_word: lazyScreen(loadConfig, 'SharedKeyWord'),
   inbox_home: Account.InboxHome, settings_home: Account.SettingsHome, profile_edit: lazyScreen(loadProfileEdit, 'ProfileEdit'),
   org_switcher: Account.OrgSwitcher, sign_out_confirm: Account.SignOutConfirm, delete_account: Account.DeleteAccount, sync_status: lazyScreen(loadSync, 'SyncStatus'),
   org_home: lazyScreen(loadOrg, 'OrgHome'), cluster_home: lazyScreen(loadOrg, 'ClusterHome'), language_home: lazyScreen(loadOrg, 'LanguageHome'),
@@ -458,8 +462,8 @@ function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean
   arrival: Arrival | null; }) {
   // A local person's membership is their chain's until the fold has any entry for them (docs/nearby-sync-plan.md 14.1, 5).
   const org = useChainMembership(useOrg(props.orgId, props.actorId), props.orgId, props.local);
-  // Help audio waits for this organization's first sync (src/helpMode/useKeepHelpAudio.ts).
-  useKeepHelpAudio(org.settled);
+  // Help audio waits for this organization's first sync, and Wi-Fi or a cable (src/helpMode/useKeepHelpAudio.ts).
+  useKeepHelpAudio(org.settled, useOsNetwork().type);
   // So is fetching the screens that load when opened, on the web (src/shell/lazyScreens.tsx).
   usePrefetchLazyScreens(org.settled);
   const known = org.state !== null && (org.state.org !== null || org.settled);
@@ -615,9 +619,17 @@ function OrgWork(props: Who & {
   }, [navPush]);
   // The bar says what waits to upload: Sync and offline opens with Uploads open (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
   const openSync = useCallback(() => openChrome('sync_status', { open: 'uploads' }), [openChrome]);
-  const headerExtra = useMemo(() => (!showLink ? null : (
-    <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} />
-  )), [showLink, viewingName, openChrome]);
+  // Every header also has the sync status and then the Share nearby button, on a phone where the switch exists, which
+  // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
+  // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+  const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
+    <>
+      {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
+      {statusShown ? <SyncIndicator language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
+      {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
+    </>
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);

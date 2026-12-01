@@ -474,15 +474,20 @@ export type HoldChoice = { hold: true } | { hold: false; reviewWindow: number };
 /** Open-for-review passages a phone with the row off takes, as a starting guess (5.6). */
 export const REVIEW_WINDOW = 5;
 
-/** With nothing pressed, a phone holds teammates' recordings, unless it wears a disguise (Carl's answer 14). */
-export function holdByDefault(worn: boolean): boolean {
+/**
+ * Whether this phone holds teammates' recordings: always, unless it wears a cover
+ * (docs/decisions/2026-11-30-share-nearby-in-every-header.md). There is no row to turn it off: the Share nearby switch
+ * is that choice, since a phone that shares holds its teammates' work. A phone with a cover still shares after a press
+ * (decision 231) and holds what it needs, as decision 227 chose by default for it. A `nearbyHold` pressed before is no
+ * longer read (decision 227, superseded in part).
+ */
+export function holdsTeammates(worn: boolean): boolean {
   return !worn;
 }
 
-/** `nearbyHold` as pressed, or the default: a pressed choice stays, whatever the disguise does later. */
-export function holdChoiceOf(pressed: string | null | undefined, worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
-  const hold = pressed === 'true' ? true : pressed === 'false' ? false : holdByDefault(worn);
-  return hold ? { hold: true } : { hold: false, reviewWindow };
+/** What a language's nearby files hold by (`holdsTeammates`): under a cover, its needed files and a few passages open for review, no backups. */
+export function holdChoiceOf(worn: boolean, reviewWindow = REVIEW_WINDOW): HoldChoice {
+  return holdsTeammates(worn) ? { hold: true } : { hold: false, reviewWindow };
 }
 
 // ---- whether the radios may run (docs/nearby-sync-plan.md 5.8) ----------------------------
@@ -558,6 +563,19 @@ export function openMayRun(g: OpenGate): boolean {
  * new starts: the switch shares only while the phone has no internet.
  */
 export const NEARBY_ONLINE_GRACE_MS = 60_000;
+
+/**
+ * Whether the quiet room's radio timing carries on from one run to the next (2026-11-30,
+ * docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md as amended): while the switch stays on
+ * and the language offline, a run stopped because LangQuest went to the background, the screen
+ * locked, a screen took the radios or a rest began leaves its timing for the next, so a person who
+ * flips in and out of the app does not scan all the time each time they come back. The switch
+ * turned off, or the language online (by its own reading, not the minute's grace), drops it, so
+ * turning the switch on or losing the internet begins a meetup.
+ */
+export function timingCarriesOn(f: { switchOn: boolean; offline: boolean }): boolean {
+  return f.switchOn && f.offline;
+}
 
 /**
  * Whether the quiet room's gate reads the language as offline (`OpenGate.offline`): while it is,
