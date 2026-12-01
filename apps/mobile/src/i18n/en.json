@@ -316,7 +316,7 @@
     "key_term_detail": "Key Word",
     "inbox_home": "Inbox",
     "settings_home": "Me",
-    "profile_edit": "Edit Profile",
+    "profile_edit": "Edit Account",
     "org_switcher": "Switch Org",
     "sign_out_confirm": "Sign Out",
     "org_home": "Org Home",
@@ -347,7 +347,6 @@
     "guide_editor": "Write a Guide",
     "bible_explore": "More Bibles",
     "get_ready": "Get ready",
-    "settings_more": "More settings",
     "check_editor": "Check",
     "cluster_home": "Cluster",
     "global_viewer": "Global Viewer",
@@ -3385,15 +3384,12 @@
     },
     "me": {
       "title": "Me",
-      "nameSub": "Name, email and password",
       "tour": "How LangQuest works",
       "tourSub": "Listen to a short tour",
-      "more": "More settings",
       "signOut": "Sign out",
       "signOutHelp": "Leaves this account on this device. Work not yet sent is kept until it is.",
-      "nameHelp": "Opens your profile, to change your name, email or password.",
       "tourHelp": "Opens three short cards on what LangQuest is for.",
-      "moreHelp": "Opens your notifications and account settings.",
+      "accountHelp": "Opens Edit Account, to change your name, email or password, or delete your account.",
       "local": {
         "title": "{{name}}, you joined without internet",
         "letInBy": "{{name}} let you in from their phone.",
@@ -3451,7 +3447,6 @@
       "blockedCount_one": "{{count, number}} person",
       "blockedCount_other": "{{count, number}} people",
       "deleteAccount": "Delete account",
-      "deleteSub": "Your account and your name, for good",
       "removeMe": "Remove me from this phone",
       "removeMeSub": "Instead of signing out: this phone forgets you",
       "removeMeHelp": "Asks first. Then this phone forgets you and goes back to Sign In.",
@@ -3478,8 +3473,7 @@
       "blockAgainHelp": "Hides what they add again, for you only."
     },
     "profile": {
-      "title": "Edit Profile",
-      "save": "Save Profile",
+      "title": "Edit Account",
       "nameLabel": "Full Name",
       "shortPassword": "Choose a password of 6 or more characters.",
       "passwordNeedsConnection": "Setting a password needs a connection.",
@@ -3505,7 +3499,8 @@
       "emailNeedsConnection": "Changing your email needs a connection.",
       "emailTaken": "Another account already uses this email.",
       "emailFailed": "The email could not be saved. Try again.",
-      "savedWithEmail": "Saved. You sign in with {{email}} from now on."
+      "savedWithEmail": "Saved. You sign in with {{email}} from now on.",
+      "deleteHelp": "Shows what deleting your account removes and what your organization keeps. It asks before deleting anything."
     },
     "orgs": {
       "stale": "Unable to refresh. Saved organizations remain available.",
@@ -3534,7 +3529,7 @@
       "blocked": "Still to send: {{things}}. Sign out once they have synced so they are not stranded here.",
       "blockedOffline": "Still to send: {{things}}. This device is offline. Sign out once they have synced so they are not stranded here.",
       "refused": "This account cannot sync this organization: the server refused it. Signing out is safe; anything queued stays on this device.",
-      "setPasswordFirst": "To sign back in without help, add your email or a password in Edit Profile first.",
+      "setPasswordFirst": "To sign back in without help, add your email or a password in Edit Account first.",
       "forgets": "You can sign back in anytime. This browser forgets everything it kept for you, so the next person here sees none of it.",
       "anytime": "You can sign back in anytime.",
       "offlineBackIn": "This device is offline, so signing back in will have to wait for a connection.",
@@ -5388,8 +5383,7 @@
       "kept_one": "{{count, number}} passage on this device",
       "kept_other": "{{count, number}} passages on this device",
       "ready_one": "{{ready}} of {{count, number}} passage ready on this device",
-      "ready_other": "{{ready}} of {{count, number}} passages ready on this device",
-      "moreSettingsSub": "Notifications, account"
+      "ready_other": "{{ready}} of {{count, number}} passages ready on this device"
     },
     "waiting": "Waiting to be divided",
     "parts": {

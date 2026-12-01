@@ -20,8 +20,6 @@ describe('UX flow coverage', () => {
       'bible_explore',
       // Microphone setup and getting a language ready (decision 71).
       'get_ready',
-      // Me keeps five rows; the rest of Settings is under More settings (decision 71).
-      'settings_more',
       // One of a language's checks, with its people, questions and helps (decision 91).
       'check_editor',
       // A cluster of languages: a name on some of them (decision 108).
