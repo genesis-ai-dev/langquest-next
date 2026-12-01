@@ -32,12 +32,13 @@ import { useCarriedApk } from '../nearby/useCarriedApk';
 import { useLetIn, useLetInOffered } from '../nearby/useLetIn';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { teammateSub } from '../nearby/carryWords';
-import { useNearby } from '../nearby/useNearby';
-import type { NearbyActions, NearbySessionLine, NearbyTeammate, NearbyView } from '../nearby/nearbyRunModel';
+import { lastFailedWords, lastSharedWords, quietWords, teammateSub } from '../nearby/carryWords';
+import type { QuietLine } from '../nearby/quietUntilModel';
+import { useNearby, useQuietUntil } from '../nearby/useNearby';
+import type { NearbyActions, NearbySessionLine, NearbyView, TeammateState } from '../nearby/nearbyRunModel';
 import type { ReadyToCarry } from '../nearby/readyToCarryModel';
 import {
-  connectHelp, endedWords, linesShown, PERMISSION_WORDS, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS,
+  connectHelp, endedWords, linesShown, PERMISSION_WORDS, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
   type NearbyStage
 } from '../nearby/shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
@@ -62,6 +63,8 @@ export function ShareNearby(ctx: Ctx) {
   const who = (profileId: string | null) => (profileId ? ctx.name(profileId) : t('nearby.aTeammate'));
   const main = mainAction(stage, view, actions);
   const apk = useCarriedApk();
+  // Until when this phone shares with each teammate while LangQuest is open, offline where that runs (15.8).
+  const quiet = useQuietUntil(ctx, view.whyNot === null);
   return (
     <Screen header={<Header title={t('screens.share_nearby')} onBack={ctx.back} />}
       footer={main ? <PrimaryBtn label={main.label} icon={main.icon} help={main.help} onPress={main.onPress} /> : undefined}>
@@ -75,7 +78,7 @@ export function ShareNearby(ctx: Ctx) {
       ) : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
       <Warnings ctx={ctx} view={view} />
-      <Teammates view={view} actions={actions} who={who} look={look} />
+      <Teammates view={view} actions={actions} who={who} look={look} quiet={quiet} />
       <CameAcross sessions={view.sessions} who={who} />
       {view.whyNot === null ? <CarryCard carry={view.carry} holding={view.holding} who={who} /> : null}
       <JoinRows ctx={ctx} needed={apk.needed} apkOld={apk.stale && ctx.language.online === true} apkNewer={apk.behind && ctx.language.online === true}
@@ -268,22 +271,63 @@ function Warnings(props: { ctx: Ctx; view: NearbyView }) {
   );
 }
 
-function Teammates(props: { view: NearbyView; actions: NearbyActions; who: (p: string | null) => string; look: ReturnType<typeof usePerson> }) {
-  const shown = teammatesShown(props.view.teammates, props.view.tapCoversAll);
-  if (shown.length === 0) return null;
+/**
+ * Teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md): one list of every teammate,
+ * where Sync and offline had a fold of its own and Ready to carry its own rows. Those heard this
+ * run come first, with how it stands with them on a badge ("Sharing now", "Up to date"). Every row
+ * says when this phone last finished sharing with them, or "unknown" with nothing in 14 days, and an
+ * amber line when a later try did not finish (`nearbyLast`,
+ * docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md); under it, what
+ * this phone holds of their work (`teammateSub`) and, offline where this phone shares while
+ * LangQuest is open, until when (15.8). A phone with a cover keeps no sessions, so its rows say
+ * only what it holds. "A teammate may be nearby" keeps its Connect.
+ */
+function Teammates(props: { view: NearbyView; actions: NearbyActions; who: (p: string | null) => string; look: ReturnType<typeof usePerson>; quiet: ReadonlyMap<string, QuietLine> | null }) {
+  const { view, actions, quiet } = props;
+  const rows = teammateRowsOf(view.teammates, view.whyNot === null ? view.carry.teammates : [], view.tapCoversAll);
+  if (rows.length === 0) return null;
+  const today = new Date().setHours(0, 0, 0, 0);
   return (
     <>
-      <SectionLabel label={t('nearby.teammates')} />
+      <SectionLabel label={t('nearby.carry.teamTitle')} />
       <Group>
-        {shown.map((m: NearbyTeammate, i) => {
-          const name = props.who(m.profileId);
-          const state = t(TEAMMATE_WORDS[m.state]);
+        {rows.map((r, i) => {
+          const isLast = i === rows.length - 1;
+          const avatar = <PersonAvatar look={r.profileId ? props.look(r.profileId) : personLook(r.tag ?? r.key)} size={40} />;
+          if (r.state === 'maybe') {
+            const tag = r.tag;
+            const words = t(TEAMMATE_WORDS.maybe);
+            return (
+              <HelpRow key={r.key} of="nearby.teammate">
+                <Row label={words} accessibilityLabel={words} leading={avatar} last={isLast}
+                  right={<SmallBtn label={t('nearby.connect')} help={t(connectHelp(view))} onPress={() => { if (tag !== null) actions.tap(tag); }} />} />
+              </HelpRow>
+            );
+          }
+          const name = props.who(r.profileId);
+          const held = r.held ? teammateSub(r.held) : undefined;
+          // When this phone last finished a session with them, read with none older than 14 days (`lastSessionsOf`); a phone
+          // with a cover keeps none, and says nothing of it.
+          const kept = r.profileId ? view.last.get(r.profileId) : undefined;
+          const last = r.profileId && !view.worn ? { okAt: kept?.okAt ?? null, failedAt: kept?.failedAt ?? null } : null;
+          // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead.
+          const badge = r.state && r.state !== 'missed' ? STATE_BADGE[r.state] : null;
+          const failed = r.state === 'missed' ? t(TEAMMATE_WORDS.missed) : last?.failedAt != null ? lastFailedWords(last.failedAt, today) : null;
+          const quietLine = quiet && r.profileId ? quiet.get(r.profileId) : undefined;
+          const sub = last ? lastSharedWords(last.okAt, today) : held;
+          const lines = [
+            ...(failed ? [{ text: failed, warn: true }] : []),
+            ...(last && held ? [{ text: held, warn: false }] : []),
+            ...(quietLine ? [{ text: quietWords(quietLine), warn: quietLine.t !== 'until' }] : [])
+          ];
           return (
-            <HelpRow key={m.tag} of="nearby.teammate">
-              <Row label={m.state === 'maybe' ? state : name} sub={m.state === 'maybe' ? undefined : state} last={i === shown.length - 1}
-                accessibilityLabel={m.state === 'maybe' ? state : `${name}, ${state}`}
-                leading={<PersonAvatar look={m.profileId ? props.look(m.profileId) : personLook(m.tag)} size={40} />}
-                right={m.state === 'maybe' ? <SmallBtn label={t('nearby.connect')} help={t(connectHelp(props.view))} onPress={() => props.actions.tap(m.tag)} /> : undefined} />
+            <HelpRow key={r.key} of="nearby.teammate">
+              <Row label={name} {...(sub ? { sub } : {})} {...(last ? { help: t('nearby.last.help') } : {})} leading={avatar} last={isLast}
+                {...(badge ? { badge: t(TEAMMATE_WORDS[badge.state]), badgeTone: badge.tone } : {})}
+                accessibilityLabel={[name, badge ? t(TEAMMATE_WORDS[badge.state]) : null, sub ?? null, ...lines.map((l) => l.text)].filter((w): w is string => w !== null).join(', ')}
+                {...(lines.length > 0 ? {
+                  below: lines.map((l) => <Text key={l.text} style={l.warn ? [txt.sm, { color: TINT.amberText }] : txt.smMuted}>{l.text}</Text>)
+                } : {})} />
             </HelpRow>
           );
         })}
@@ -291,6 +335,13 @@ function Teammates(props: { view: NearbyView; actions: NearbyActions; who: (p: s
     </>
   );
 }
+
+/** A teammate heard this run, on a badge: green once up to date, the brand colour while sharing. */
+const STATE_BADGE = {
+  here: { state: 'here', tone: 'default' },
+  exchanging: { state: 'exchanging', tone: 'brand' },
+  done: { state: 'done', tone: 'green' }
+} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
 
 /**
  * Changes and recordings each way, as label and number, so no language needs a plural for them;
@@ -335,7 +386,7 @@ function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: st
   );
 }
 
-/** Ready to carry (5.8): whether this phone holds everything it knows of, what is missing and why, and each teammate. */
+/** Ready to carry (5.8): whether this phone holds everything it knows of, and what is missing and why. Each teammate is in Teammates above. */
 function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: string | null) => string }) {
   const { carry, who } = props;
   const lines: { key: string; text: string; tone?: string }[] = [];
@@ -352,7 +403,6 @@ function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: strin
   if (carry.noRoom) lines.push({ key: 'noRoom', text: t('nearby.carry.noRoom'), tone: TINT.amberText });
   if (carry.pulledUnshared) lines.push({ key: 'pulled', text: t('nearby.carry.pulled') });
   if (carry.olderFromServer) lines.push({ key: 'older', text: t('nearby.olderFromServer') });
-  const team = carry.teammates;
   return (
     <>
       <SectionLabel label={t('nearby.carry.title')} />
@@ -366,15 +416,6 @@ function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: strin
         {lines.map((l) => <Text key={l.key} style={[txt.sm, l.tone ? { color: l.tone } : null]}>{l.text}</Text>)}
         {props.holding > 0 ? <Text style={txt.smMuted}>{t('nearby.carry.holding', { n: props.holding })}</Text> : null}
       </Card>
-      {team.length > 0 ? (
-        <Group>
-          {team.map((m, i) => (
-            <HelpRow key={m.profileId} of="nearby.carryTeammate">
-              <Row label={who(m.profileId)} last={i === team.length - 1} sub={teammateSub(m)} />
-            </HelpRow>
-          ))}
-        </Group>
-      ) : null}
     </>
   );
 }

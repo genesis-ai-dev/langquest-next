@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { originsOf, originWords } from '../src/nearby/nearbyHistoryModel';
-import { nearbyViewOf, NEARBY_RUN_START, type NearbyRunState, type NearbyView } from '../src/nearby/nearbyRunModel';
-import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
+import { nearbyViewOf, NEARBY_RUN_START, type NearbyRunState, type NearbyView, type TeammateState } from '../src/nearby/nearbyRunModel';
+import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, FOLD_WORDS, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  connectHelp, endedWords, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -175,8 +175,10 @@ describe('Share nearby\'s states', () => {
       ...['done', 'dropped', 'stalled', 'no-answer', 'silent', 'heard', 'said', 'failed', 'odd'].map(endedWords).filter((k) => k !== null)
     ];
     expect(keys.filter((k) => !has(en, k))).toEqual([]);
-    // Sync and offline's Teammates fold and Me's reminder (docs/nearby-sync-plan.md 15.4, 15.5).
-    expect([...Object.values(FOLD_WORDS), ...['teamTitle', 'teamHelp', 'onlyHere', 'onlyHereHelp'].map((k) => `nearby.carry.${k}`)].filter((k) => !has(en, k))).toEqual([]);
+    // Share nearby's Teammates list (2026-11-30) and Me's reminder on Sync and offline (docs/nearby-sync-plan.md 15.5).
+    expect(['teamTitle', 'onlyHere', 'onlyHereHelp', 'quietUntil', 'quietSoon', 'quietLapsed'].map((k) => `nearby.carry.${k}`).filter((k) => !has(en, k))).toEqual([]);
+    // Each teammate's last session (2026-11-30).
+    expect(['okToday', 'ok', 'unknown', 'failed', 'help'].map((k) => `nearby.last.${k}`).filter((k) => !has(en, k))).toEqual([]);
     // The Share nearby switch's stages (2026-11-29).
     expect(['switch.offTitle', 'switch.offLine', 'switch.onlineTitle', 'switch.onlineLine', 'switch.turnOn'].filter((k) => !has(en, `nearby.${k}`))).toEqual([]);
     expect([STOP_WORDS.run, STOP_WORDS.level, STOP_WORDS.left]).toEqual([null, null, null]);
@@ -230,6 +232,33 @@ describe('Share nearby on an iPhone (section 7, phase 5)', () => {
     expect(teammatesShown(teammates).map((m) => m.tag)).toEqual(['@salt1', 't1', '@salt2', 't3']);
     expect(connectHelp(view(iphone))).toBe('nearby.connectHelpAll');
     expect(connectHelp(view())).toBe('nearby.connectHelp');
+  });
+});
+
+describe("Share nearby's one list of teammates (2026-11-30)", () => {
+  const heard = (tag: string, profileId: string | null, state: TeammateState) => ({ tag, key: null, profileId, older: false, state });
+  const held = (profileId: string, seen: CarrySeen = 'today') => ({ profileId, seen, newestMs: seen === 'not-since-online' ? null : 5 });
+
+  it('puts teammates heard this run first, each with what this phone holds of their work, then every other teammate', () => {
+    const rows = teammateRowsOf([heard('t1', 'sam', 'exchanging'), heard('@s', null, 'maybe')], [held('ana'), held('sam'), held('joe', 'not-since-online')]);
+    expect(rows.map((r) => [r.key, r.state, r.held?.profileId ?? null, r.tag])).toEqual([
+      ['sam', 'exchanging', 'sam', 't1'],
+      ['@@s', 'maybe', null, '@s'],
+      ['ana', null, 'ana', null],
+      ['joe', null, 'joe', null]
+    ]);
+  });
+
+  it('shows a person heard under two tags once, and nobody where no one is heard or held', () => {
+    expect(teammateRowsOf([heard('t1', 'sam', 'done'), heard('t2', 'sam', 'here')], [held('sam')]).map((r) => [r.key, r.state])).toEqual([['sam', 'done']]);
+    expect(teammateRowsOf([], [])).toEqual([]);
+    // A teammate heard but not on this language's list still has a row, with nothing held.
+    expect(teammateRowsOf([heard('t1', 'eve', 'here')], []).map((r) => [r.key, r.held])).toEqual([['eve', null]]);
+  });
+
+  it('keeps one "A teammate may be nearby" where one tap covers them all, and drops a nameless session that did not finish', () => {
+    const rows = teammateRowsOf([heard('@a', null, 'maybe'), heard('@b', null, 'maybe'), heard('x', null, 'missed')], [held('ana')], true);
+    expect(rows.map((r) => r.key)).toEqual(['@@a', 'ana']);
   });
 });
 

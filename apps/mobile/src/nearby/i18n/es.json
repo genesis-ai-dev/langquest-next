@@ -63,7 +63,6 @@
     "upToDateLine": "Este teléfono está al día con todos los que están cerca.",
     "sharingWith": "Compartiendo con {{name}}",
     "aTeammate": "Un compañero",
-    "teammates": "Compañeros cercanos",
     "state": {
       "here": "Cerca",
       "maybe": "Puede que haya un compañero cerca",
@@ -187,17 +186,20 @@
       "holding": "Guardadas para compañeros: {{n}}",
       "today": "Este teléfono tiene su trabajo hasta las {{time}} de hoy",
       "sinceOnline": "Este teléfono tiene su trabajo hasta el {{when}}",
-      "notSinceOnline": "Nada nuevo de esta persona desde la última vez que tuviste conexión",
-      "foldToday": "Este teléfono tiene el trabajo de hoy de cada compañero",
-      "foldSince": "Más atrasado: {{name}}, trabajo hasta el {{when}}",
-      "foldNotSince": "Más atrasado: {{name}}, nada nuevo desde la última vez que tuviste conexión",
+      "notSinceOnline": "Este teléfono no tiene trabajo de esta persona desde la última vez que tuviste conexión",
       "teamTitle": "Compañeros",
-      "teamHelp": "Qué tan reciente es el trabajo más nuevo de cada compañero en este teléfono, contando el trabajo que pasó otro teléfono. No es la última vez que compartiste con esa persona: un compañero que no ha trabajado hoy muestra una hora anterior. Compartir cerca lo pone al día.",
       "quietUntil": "Comparte mientras LangQuest está abierto hasta el {{day}}",
       "quietSoon": "Abran Compartir cerca juntos antes del {{day}} para seguir compartiendo mientras LangQuest está abierto",
       "quietLapsed": "Ya no comparte mientras LangQuest está abierto. Abran Compartir cerca juntos.",
       "onlyHere": "Grabaciones que solo están en este teléfono: {{n}}",
       "onlyHereHelp": "Tus grabaciones que ningún teléfono de tus compañeros tiene, hasta donde sabe este teléfono. Comparte cerca con un compañero para que estén en dos teléfonos."
+    },
+    "last": {
+      "okToday": "Compartido por última vez hoy a las {{time}}",
+      "ok": "Compartido por última vez el {{when}}",
+      "unknown": "Compartido por última vez: desconocido",
+      "failed": "El último intento no terminó ({{when}})",
+      "help": "Cuándo este teléfono terminó de compartir por última vez con este compañero; desconocido si fue hace más de 14 días. Debajo, qué tan reciente es el trabajo más nuevo de esa persona en este teléfono, contando el trabajo que pasó otro teléfono. Compartir cerca pone ambos al día."
     },
     "history": {
       "nearby": "Llegó del teléfono de {{name}}, aún no está en el servidor",

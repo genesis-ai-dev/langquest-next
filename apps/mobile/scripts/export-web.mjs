@@ -400,7 +400,16 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md), 626 bytes past it with main at PR 773: its
 // words in English in the nearby chunk, which the web never opens, and the header's check in the shared download hook.
 // A first visit carries none of the words. 398 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 288 * 1024;
+// Raised by 1 KB, measured before PR 780 merged, with Share nearby's one Teammates list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-teammates-on-share-nearby.md), 261 bytes past it: the list that joins the teammates heard
+// and Ready to carry's rows (`teammateRowsOf`), their badges and the until-when line's words, in the nearby chunk the
+// web never opens. The until-when model stays in the phone's hook (useNearby.native.ts). 763 bytes are left.
+// Raised by 1 KB with each teammate's last session on that list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md), 154 bytes past it: the row's
+// "Last shared" and amber lines and their words (`lastSharedWords`, `lastFailedWords`), in the nearby chunk the web
+// never opens, and the view's empty record in the web's stub. The record's model stays in the phone's hook
+// (nearbyCarry.native.ts). With PR 780 merged in, 802 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 290 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
