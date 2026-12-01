@@ -392,13 +392,17 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // the link picker and the sheet with notes on a link, in their own chunk that loads when a word or the screen opens
 // (src/keyTerms/SharedParts.tsx, about 18 KB); the rows the reference screens add in the config chunk; and the first
 // visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 2,508 bytes are left.
+// Raised by 3 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 2,591 bytes past it in production with main at PR 771: the button, the sheet
+// that lists the videos, the hook that asks the Worker for them and their words in every catalog. The button is in
+// help mode on every screen, so none of it can load later. 481 bytes are left.
 // Raised by 16 KB with Key Words in two columns (Caleb Koster, 2026-12-01,
-// docs/decisions/2026-12-01-key-words-in-two-columns.md), 15,246 bytes past it in the production export: the list with
-// a language on each side, its rows of pills, + and its picker, in the same chunk as the shared key words that loads when
-// the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own moved the
-// modules the two share into the first visit). Its English words are in the catalog every visit carries (about 1 KB;
-// 876 bytes of the first visit's budget are left). 1,138 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 300 * 1024;
+// docs/decisions/2026-12-01-key-words-in-two-columns.md), 15,650 bytes past it in production with main at PR 765: the
+// list with a language on each side, its rows of pills, + and its picker, in the same chunk as the shared key words that
+// loads when the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own
+// moved the modules the two share into the first visit), and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below,
+// says what). 734 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 303 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -602,7 +606,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 300 * 1024;
 // must know the six new events (packages/core/src/sharedKeyTerms.ts with their commands, checks and reducer cases,
 // about 8 KB), and their English words are in the catalog that every visit carries (about 3.9 KB). The screens load
 // when they open (src/keyTerms/SharedParts.tsx through lazyShared.tsx). 2,062 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 177 * 1024;
+// Raised by 2 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, the same decision as TOTAL_BUDGET_BYTES above), 1,277 bytes past it in production: help mode is on every
+// first screen. 648 bytes are left.
+// Raised by 1 KB with Key Words in two columns (Caleb Koster, 2026-12-01,
+// docs/decisions/2026-12-01-key-words-in-two-columns.md), 551 bytes past it in production: the list's English words are
+// in the catalog that every visit carries (about 1 KB); the list itself loads when it opens. 473 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 180 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
