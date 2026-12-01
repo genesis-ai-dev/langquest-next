@@ -50,6 +50,12 @@ export interface NearbyRoomFacts {
    * every teammate counts as known.
    */
   unitsKnown?(): Promise<(key: string) => boolean>;
+  /**
+   * Read once a turn (2026-11-30): the passages kept offline here, not held whole here, that a teammate said its phone holds
+   * whole (`units-held`). Their files are wanted, and that phone can bring them, though no summary or holdings entry says
+   * so: worth a session (`PartnerInRange.wantedHeld`). Left out, none.
+   */
+  unitsWanted?(): Promise<(key: string) => readonly string[]>;
 }
 
 /** What the room needs to build a session; the caller adds the store, the files and the crypto. */
@@ -129,6 +135,9 @@ export function cutPartway(report: Pick<NearbySessionReport, 'peer' | 'ended'>):
   const { ended } = report;
   return ended.how === 'dropped' || ended.how === 'stalled' || ended.how === 'failed' || (ended.how === 'heard' && ended.reason === 'stopped');
 }
+
+/** A short fingerprint of a want's passages, the same for the same list: how many, the first and the last. */
+const wantPrint = (units: readonly string[]): string => `${units.length}:${units[0] ?? ''}:${units.at(-1) ?? ''}`;
 
 /** Whether a session moved anything either way: events committed, or a file got or served. */
 function movedAnything(report: NearbySessionReport): boolean {
@@ -332,6 +341,18 @@ export class NearbyRoom {
    */
   private readonly cutWanted = new Set<string>();
   private readonly cutTries = new Map<string, number>();
+  /**
+   * Teammates whose last session here did not end settled: short of done, refused, or done with no partner line recorded
+   * (backups cut, the session's file bytes used, documents again). Heard under an advert from before that session, only
+   * the room's own bounded ways meet them again (`docsAgain`, `cutAgain`, an ask), never this phone's own reasons
+   * (2026-11-30), so the limits those ways keep hold.
+   */
+  private readonly unsettled = new Set<string>();
+  /**
+   * Passages kept here that a teammate holds whole (`unitsWanted`), as they stood when a session with it brought no file,
+   * by a short fingerprint: the same want is not met again in the run, a new one is (2026-11-30).
+   */
+  private readonly fruitless = new Map<string, string>();
   private idleMs = 0;
   private waitMs = 0;
   private lastTick: number | null = null;
@@ -450,6 +471,7 @@ export class NearbyRoom {
     this.tappedAll = false;
     this.docsAgainTries.clear();
     this.cutTries.clear();
+    this.fruitless.clear();
     // Each start begins with a meetup, and sleep counts from it while nobody is heard; or it carries on from `from`.
     this.recentTags.clear();
     const { cadence } = this.opt;
@@ -486,6 +508,7 @@ export class NearbyRoom {
   /** Look again, after a stop: only this, reopening the screen, or on a disguised phone a press, starts the radios again. */
   async lookAgain(now: number): Promise<void> {
     this.heard.clear();
+    this.unsettled.clear();
     this.formSalts = [];
     this.backoff.clear();
     this.everMet = false;
@@ -803,6 +826,7 @@ export class NearbyRoom {
     await this.learnKeys();
     const greetDue = await this.opt.facts.greetDue?.() ?? null;
     const unitsKnown = await this.opt.facts.unitsKnown?.() ?? null;
+    const unitsWanted = await this.opt.facts.unitsWanted?.() ?? null;
     const filesNow = this.opt.facts.filesFingerprint?.() ?? null;
     const inRange: PartnerInRange[] = [];
     for (const h of this.heard.values()) {
@@ -816,7 +840,11 @@ export class NearbyRoom {
       const asked = askedKey !== null && this.keyOfTag.get(`${scan}:${tag}`) === askedKey;
       // So is one whose last session here was cut partway, once its back-off is over (2026-11-30).
       const cutAgain = this.cutWanted.has(tag);
-      if ((off && off.until > this.now) || (h.stale.has(summary) && !docsAgain && !asked && !cutAgain)) continue;
+      // Under an advert from before the last session with it, only this phone's own reasons count: files gained here, a
+      // teammate's list never said, passages kept here that it holds whole. They say nothing of that advert, so they
+      // stand, once that session ended settled; one that did not is met again only the bounded ways above (2026-11-30).
+      const stale = h.stale.has(summary) && !docsAgain && !asked && !cutAgain;
+      if ((off && off.until > this.now) || (stale && this.unsettled.has(tag))) continue;
       // Heard alone on this phone's own generation, it can check this phone's echo and connects itself; only an iPhone, which it cannot echo, connects to it.
       if (h.alone && scan === 0 && !this.advertAlone()) continue;
       const echoed = h.echoed || h.tapped;
@@ -848,13 +876,17 @@ export class NearbyRoom {
       const recent = last !== undefined && this.now - last < this.tune.partnerGapMs;
       // A known teammate whose passages held whole were never said here: once a run, as a due meeting is (2026-11-30).
       const unitsUnknown = unitsKnown !== null && key !== null && !this.dueSpent.has(tag) && !unitsKnown(key);
+      // Passages kept here that it holds whole: wanted, unless the same want brought no file from it this run (2026-11-30).
+      const wanted = unitsWanted !== null && key !== null ? unitsWanted(key) : [];
+      const wantedHeld = wanted.length > 0 && this.fruitless.get(tag) !== wantPrint(wanted);
       inRange.push({
         tag, key, summary, position: position >= 0 ? position : null,
         finished: this.refused.get(tag) ?? (record ? { mine: record.mine, theirs: record.theirs } : null),
         ...this.opt.facts.swap(key), echoed, older: scan > 0, listed: this.opt.facts.listed(key), dueAnyway, ...(docsAgain ? { docsAgain } : {}), ...(filesChanged ? { filesChanged } : {}), ...(recent ? { recent } : {}),
-        ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}),
-        // Once a run, and never again to a phone the door refused.
-        greet: greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
+        ...(asked ? { asked } : {}), ...(unitsUnknown ? { unitsUnknown } : {}), ...(cutAgain ? { cutAgain } : {}), ...(wantedHeld ? { wantedHeld } : {}),
+        ...(stale ? { stale } : {}),
+        // Once a run, and never again to a phone the door refused; not on an advert from before the last session.
+        greet: !stale && greetDue !== null && !this.dueSpent.has(tag) && !this.refused.has(tag) && greetDue(key),
         // An Android cannot see an iPhone's tag, so the iPhone connects; of two iPhones, the lower salt.
         ...(this.advertAlone() ? { connectsFirst: h.alone ? (this.salts.current ?? '') < h.seen.salt : true } : {})
       });
@@ -998,6 +1030,7 @@ export class NearbyRoom {
     }
     const { ended } = report;
     this.tally.sessions += 1;
+    if (tag !== null) await this.noteSettled(tag, report);
     if (ended.how === 'done') this.tally.done += 1;
     if (ended.how === 'no-answer') this.tally.noAnswer += 1;
     const ms = Math.max(0, this.now - (this.began.get(session) ?? this.now));
@@ -1142,6 +1175,25 @@ export class NearbyRoom {
   }
 
   /**
+   * Whether the pair's session ended settled, as the session records a partner line (`doneStep`), and whether a want of
+   * passages the teammate holds whole brought nothing from it (`fruitless`).
+   */
+  private async noteSettled(tag: string, report: NearbySessionReport): Promise<void> {
+    const settled = report.ended.how === 'done' && !report.files.cutBackups && !report.files.capped && !report.docsAgain && report.peer?.tag !== '';
+    if (settled) this.unsettled.delete(tag);
+    else this.unsettled.add(tag);
+    const got = report.files.got + (report.libraryFiles?.got ?? 0);
+    if (got > 0) {
+      this.fruitless.delete(tag);
+      return;
+    }
+    const key = report.peer?.installKey;
+    if (!key || report.ended.how !== 'done') return;
+    const wanted = (await this.opt.facts.unitsWanted?.().catch(() => null))?.(key) ?? [];
+    if (wanted.length > 0) this.fruitless.set(tag, wantPrint(wanted));
+  }
+
+  /**
    * A session that ended short of done, and not refused: backed off, and, cut partway with a teammate or turned away
    * `busy` (2026-11-30), worth another session once the back-off is over. Every summary heard from it before is stale by then, and files move under
    * none, so without this a transfer cut partway was never picked up again in the run: the Map said "Waiting for a
@@ -1184,6 +1236,7 @@ export class NearbyRoom {
     if (!await this.gensFromKeys()) return this.halt('no-key');
     if (!this.running) return;
     this.heard.clear();
+    this.unsettled.clear();
     await this.startFind();
   }
 

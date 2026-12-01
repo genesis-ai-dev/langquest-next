@@ -2,7 +2,7 @@ import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
-  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
+  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
   NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
@@ -409,5 +409,20 @@ describe('the room while LangQuest is open', () => {
     expect(nearbyViewOf({ ...facts, switchOn: true, offline: true })).toMatchObject({ switchOn: true, offline: true });
     expect(nearbyViewOf({ ...facts, switchOn: false }).switchOn).toBe(false);
     expect(nearbyViewOf({ ...facts, worn: true, switchOn: true }).switchOn).toBeNull();
+  });
+});
+
+// 2026-11-30: a passage kept here that a teammate said its phone holds whole makes that teammate worth a session.
+describe('what this phone wants of each teammate\'s phone', () => {
+  const lists = [{ key: 'sam', units: ['MAT.1', 'MAT.2', 'MAT.3'] }, { key: 'ana', units: ['MAT.3'] }];
+  it('the passages kept here and not held whole that each said it holds, in its order, and none of anyone else', () => {
+    const wanted = unitsWantedOf(lists, ['MAT.3', 'MAT.1', 'LUK.1']);
+    expect(wanted('sam')).toEqual(['MAT.1', 'MAT.3']);
+    expect(wanted('ana')).toEqual(['MAT.3']);
+    expect(wanted('cy')).toEqual([]);
+  });
+
+  it('nothing at all while every passage kept here is held whole', () => {
+    expect(unitsWantedOf(lists, [])('sam')).toEqual([]);
   });
 });
