@@ -117,7 +117,7 @@ async function walk(browser: Browser, w: UiWorld): Promise<ScreenAudit[]> {
     await audit(page, 'Ask someone (P-S)', 'TRANS');
     await home(page);
     await tab(page, 'me').click();
-    await expect(text(page, 'More settings')).toBeVisible();
+    await expect(text(page, 'Switch Organization')).toBeVisible();
     await audit(page, 'Me', 'TRANS');
     await context.close();
   }
