@@ -12,6 +12,7 @@ import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNear
 import { afterPrompt, missingPermissions, permissionsStateOf, permissionStepOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
 import { nearbyButtonOf, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
 import { useFocus, useNearbyOffered } from './useNearby.native';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { useQuietRun } from './useNearbyWhileOpen.native';
 
 /**
@@ -80,6 +81,9 @@ function useSwitchState(ctx: Ctx) {
 
   const { os, sdk } = phoneSystem();
   const on = kept?.on === true;
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while the
+  // line can say a radio is off (on and offline), read again until it is on (2026-12-01).
+  useRadiosRecheck(usable ? radio : null, facts, os, on && offline && !worn, setFacts);
   const set = useCallback(async (next: boolean) => {
     setKept((k) => (k ? { ...k, on: next } : k));
     await pressOpenSwitch(next);
