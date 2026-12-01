@@ -162,6 +162,18 @@
       "statusHelp": "从队友的手机上保存进行得怎样，以及最后结果如何。",
       "closeHelp": "清除这一行。已保存的内容仍留在这部手机上。"
     },
+    "transfer": {
+      "meetingTitle": "正在与{{name}}的手机共享",
+      "gettingTitle": "正在从{{name}}的手机接收文件",
+      "lastFile": "最后一个文件：{{ago}}",
+      "cutTitle": "已停止与{{name}}的手机共享",
+      "cutSub": "两部手机靠近时，这部手机会自动重试。",
+      "cappedTitle": "其余的会在下次与{{name}}的手机见面时传来",
+      "cappedSub": "LangQuest 打开时，每次见面约传 100 MB。点“重试”可立即传来其余部分。",
+      "help": "这本书的文件现在是否正从附近队友的手机传来、最后一个何时到达，或者为何停止。",
+      "retryHelp": "现在向{{name}}的手机索取这本书的其余部分，不限大小，只要两部手机保持靠近。",
+      "coming": "正从队友的手机传来 · {{here, number}}/{{total, number}}"
+    },
     "carry": {
       "title": "这部手机上有什么",
       "everything": "这部手机保存了它所知道的全部内容。",
