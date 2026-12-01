@@ -63,7 +63,6 @@
     "upToDateLine": "Ponsel ini sudah terbaru dengan semua orang di sekitar.",
     "sharingWith": "Berbagi dengan {{name}}",
     "aTeammate": "Seorang rekan tim",
-    "teammates": "Rekan tim di sekitar",
     "state": {
       "here": "Di sekitar",
       "maybe": "Mungkin ada rekan tim di sekitar",
@@ -162,6 +161,18 @@
       "statusHelp": "Bagaimana penyimpanan dari ponsel rekan tim berjalan, dan bagaimana akhirnya.",
       "closeHelp": "Menutup baris ini. Yang sudah disimpan tetap ada di ponsel ini."
     },
+    "transfer": {
+      "meetingTitle": "Berbagi dengan ponsel {{name}}",
+      "gettingTitle": "Menerima file dari ponsel {{name}}",
+      "lastFile": "File terakhir: {{ago}}",
+      "cutTitle": "Berhenti berbagi dengan ponsel {{name}}",
+      "cutSub": "Ponsel ini mencoba lagi sendiri selama keduanya berdekatan.",
+      "cappedTitle": "Sisanya datang pada pertemuan berikutnya dengan ponsel {{name}}",
+      "cappedSub": "Saat LangQuest terbuka, setiap pertemuan membawa sekitar 100 MB. Coba lagi membawa sisanya sekarang.",
+      "help": "Apakah file buku ini sedang datang dari ponsel rekan tim di dekat Anda dan kapan file terakhir datang, atau mengapa berhenti.",
+      "retryHelp": "Meminta sisa buku ini dari ponsel {{name}} sekarang, tanpa batas, selama kedua ponsel tetap berdekatan.",
+      "coming": "Datang dari ponsel rekan tim · {{here, number}} dari {{total, number}}"
+    },
     "carry": {
       "title": "Yang disimpan ponsel ini",
       "everything": "Ponsel ini menyimpan semua yang diketahuinya.",
@@ -175,17 +186,20 @@
       "holding": "Disimpan untuk rekan tim: {{n}}",
       "today": "Ponsel ini punya pekerjaan mereka sampai {{time}} hari ini",
       "sinceOnline": "Ponsel ini punya pekerjaan mereka sampai {{when}}",
-      "notSinceOnline": "Belum ada yang baru dari mereka sejak terakhir Anda online",
-      "foldToday": "Ponsel ini punya pekerjaan hari ini dari setiap rekan tim",
-      "foldSince": "Paling tertinggal: {{name}}, pekerjaan sampai {{when}}",
-      "foldNotSince": "Paling tertinggal: {{name}}, belum ada yang baru sejak terakhir Anda online",
+      "notSinceOnline": "Ponsel ini belum punya pekerjaan mereka sejak terakhir Anda online",
       "teamTitle": "Rekan tim",
-      "teamHelp": "Seberapa baru pekerjaan terbaru dari setiap rekan tim di ponsel ini, termasuk pekerjaan yang diteruskan oleh ponsel lain. Ini bukan terakhir kali Anda berbagi dengan mereka: rekan yang belum bekerja hari ini menunjukkan waktu yang lebih lama. Berbagi di sekitar memperbaruinya.",
       "quietUntil": "Berbagi saat LangQuest terbuka hingga {{day}}",
       "quietSoon": "Buka Berbagi di sekitar bersama sebelum {{day}} agar tetap berbagi saat LangQuest terbuka",
       "quietLapsed": "Tidak lagi berbagi saat LangQuest terbuka. Buka Berbagi di sekitar bersama.",
       "onlyHere": "Rekaman yang hanya ada di ponsel ini: {{n}}",
       "onlyHereHelp": "Rekaman Anda yang tidak ada di ponsel rekan tim mana pun, sejauh yang diketahui ponsel ini. Berbagi di sekitar dengan rekan tim agar ada di dua ponsel."
+    },
+    "last": {
+      "okToday": "Terakhir dibagikan hari ini pukul {{time}}",
+      "ok": "Terakhir dibagikan {{when}}",
+      "unknown": "Terakhir dibagikan: tidak diketahui",
+      "failed": "Percobaan terakhir belum selesai ({{when}})",
+      "help": "Kapan ponsel ini terakhir selesai berbagi dengan rekan ini; tidak diketahui jika lebih dari 14 hari lalu. Di bawahnya, seberapa baru pekerjaan terbaru mereka di ponsel ini, termasuk pekerjaan yang diteruskan oleh ponsel lain. Berbagi di sekitar memperbarui keduanya."
     },
     "history": {
       "nearby": "Datang dari ponsel {{name}}, belum ada di server",

@@ -89,3 +89,8 @@ nearby, saying what the switch in every header is doing, and Give LangQuest to
 a new person, which opens Give the app. The sync status that opens this screen
 is in every header, not My Work's alone
 (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+
+Amended (2026-11-30, Carl Sauder): the Teammates fold is gone from this screen.
+Each teammate is a row in Share nearby's one Teammates list, with what this
+phone holds of their work and, offline, until when it shares with them while
+LangQuest is open (docs/decisions/2026-11-30-teammates-on-share-nearby.md).

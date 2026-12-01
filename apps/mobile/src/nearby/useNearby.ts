@@ -1,5 +1,6 @@
 import type { Ctx } from '../shell/ctx';
 import type { NearbyHandle, NearbyWhyNot } from './nearbyRunModel';
+import type { QuietLine } from './quietUntilModel';
 
 /**
  * Share nearby's hook (docs/nearby-sync-plan.md 5.8). Only a phone shares nearby
@@ -16,7 +17,7 @@ const NOT_HERE: NearbyHandle = {
     running: false, stopped: null, level: false, teammates: [], sessions: [], current: null, holding: 0, farAhead: [], clockOff: false,
     newerAppNeeded: false, findError: null, hold: true, switchOn: null, offline: false,
     carry: { everything: true, missing: 0, coming: 0, elsewhere: [], noRoom: false, notAllRecordings: false, pulledUnshared: false, olderFromServer: false, farAhead: [], teammates: [] },
-    copyNeed: null, copyHeld: false
+    copyNeed: null, copyHeld: false, last: new Map()
   },
   actions: { press: NOTHING, lookAgain: NOTHING, tap: NOTHING, warned: NOTHING, askPermissions: NOTHING_LATER, openSettings: NOTHING_LATER, setSwitch: NOTHING_LATER }
 };
@@ -30,4 +31,9 @@ export function useNearby(_ctx: Ctx): NearbyHandle {
 /** For the Sync screen's row: whether to show Share nearby, and why it is disabled. Never here. */
 export function useNearbyOffered(_ctx: Ctx): { offered: boolean; whyNot: NearbyWhyNot | null } {
   return NOT_OFFERED;
+}
+
+/** Until when this phone shares with each teammate while LangQuest is open (docs/nearby-sync-plan.md 15.8). Never here. */
+export function useQuietUntil(_ctx: Ctx, _usable: boolean): ReadonlyMap<string, QuietLine> | null {
+  return null;
 }

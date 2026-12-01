@@ -387,7 +387,29 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // in their own chunk that loads when a word or the screen opens (src/keyTerms/FieldParts.tsx, about 19 KB); the rows
 // and switches the reference screens add in the config chunk; and the first visit's growth (FIRST_VISIT_BUDGET_BYTES,
 // below, says what). 1,249 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 252 * 1024;
+// Raised by 32 KB with shared key words and their links (Caleb Koster, 2026-11-30,
+// docs/decisions/2026-11-30-shared-key-words.md), 30,259 bytes past it: the Shared key words screens, a word's links,
+// the link picker and the sheet with notes on a link, in their own chunk that loads when a word or the screen opens
+// (src/keyTerms/SharedParts.tsx, about 18 KB); the rows the reference screens add in the config chunk; and the first
+// visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 2,508 bytes are left.
+// Raised by 3 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 2,591 bytes past it in production with main at PR 771: the button, the sheet
+// that lists the videos, the hook that asks the Worker for them and their words in every catalog. The button is in
+// help mode on every screen, so none of it can load later. 481 bytes are left.
+// Raised by 1 KB with what a book waiting for its files from a teammate's phone says (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md), 626 bytes past it with main at PR 773: its
+// words in English in the nearby chunk, which the web never opens, and the header's check in the shared download hook.
+// A first visit carries none of the words. 398 bytes are left.
+// Raised by 1 KB, measured before PR 780 merged, with Share nearby's one Teammates list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-teammates-on-share-nearby.md), 261 bytes past it: the list that joins the teammates heard
+// and Ready to carry's rows (`teammateRowsOf`), their badges and the until-when line's words, in the nearby chunk the
+// web never opens. The until-when model stays in the phone's hook (useNearby.native.ts). 763 bytes are left.
+// Raised by 1 KB with each teammate's last session on that list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md), 154 bytes past it: the row's
+// "Last shared" and amber lines and their words (`lastSharedWords`, `lastFailedWords`), in the nearby chunk the web
+// never opens, and the view's empty record in the web's stub. The record's model stays in the phone's hook
+// (nearbyCarry.native.ts). With PR 780 merged in, 802 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 290 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -586,7 +608,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 252 * 1024;
 // with their commands, checks and reducer cases, about 9.6 KB), and their English words are in the catalog that every
 // visit carries (about 3.2 KB). The Key word fields screen and a word's fields load when they open
 // (src/keyTerms/FieldParts.tsx through lazyFields.tsx). 1,504 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 165 * 1024;
+// Raised by 12 KB with shared key words and their links (Caleb Koster, 2026-11-30,
+// docs/decisions/2026-11-30-shared-key-words.md), 10,226 bytes past it: the fold that every phone and browser runs
+// must know the six new events (packages/core/src/sharedKeyTerms.ts with their commands, checks and reducer cases,
+// about 8 KB), and their English words are in the catalog that every visit carries (about 3.9 KB). The screens load
+// when they open (src/keyTerms/SharedParts.tsx through lazyShared.tsx). 2,062 bytes are left.
+// Raised by 2 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
+// LAN-244, the same decision as TOTAL_BUDGET_BYTES above), 1,277 bytes past it in production: help mode is on every
+// first screen. 648 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 179 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

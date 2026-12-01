@@ -3,6 +3,7 @@ import type { Card } from './events';
 import type { Hlc } from './hlc';
 import { emptyRecordState, type RecordState } from './record';
 import type { KeyTermFieldChange, LanguageKeyTermFields } from './keyTermFields';
+import type { LanguageSharedLinks } from './sharedKeyTerms';
 
 /**
  * Projected state of one language's stream. Plain JSON so it can be
@@ -200,6 +201,8 @@ export interface LanguageState extends RecordState, ReferenceState {
   keyTerms: Record<string, KeyTerm>;
   /** The language's own key-word fields and its say on which show (keyTermFields.ts); absent until one is set. */
   keyTermFields?: LanguageKeyTermFields;
+  /** Links from the language's words to the organization's shared words, and notes on them (sharedKeyTerms.ts); absent until the first. */
+  sharedLinks?: LanguageSharedLinks;
   /** takeId -> termId -> link */
   keyTermLinks: Record<string, Record<string, { note?: string; adjustmentId?: string; actorId: string; hlc: Hlc }>>;
 }

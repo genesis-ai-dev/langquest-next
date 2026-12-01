@@ -169,8 +169,9 @@ export class AgentOrg {
   async read(grant: Grant, q: AgentQuery): Promise<Answer<LanguageView[] | LanguageView['can'] | { passages: PassageListItem[]; nextAfter: string | null } | PassageDetail | ExternalValueOut | ReturnType<typeof externalValuesFor>>> {
     if (q.op === 'languages') return yes(languagesFor(grant, await this.folder.orgOnly()));
     if (q.op === 'can') {
-      // What a token may do lives in the organization stream alone. Opening the language for it made each poll of the
-      // change feed read the language back from the object's storage, and download it whole after a new reducer (LAN-297).
+      // The organization stream alone says what a token may do in a language. The change feed asks this on each poll,
+      // and opening the language for it read the language back from disk each time, or from the server whole after a
+      // reducer change: seconds a poll for many big languages (2026-11-30).
       const can = languageAccess(grant, await this.folder.orgOnly(), q.languageId);
       return can ? yes(can) : no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
     }
