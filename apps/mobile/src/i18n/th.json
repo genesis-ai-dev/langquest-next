@@ -3339,8 +3339,6 @@
       "switchOrStart": "{{org}} · หรือเริ่มองค์กรใหม่",
       "thisDevice": "เครื่องนี้",
       "syncRefused": "บัญชีนี้ซิงค์องค์กรนี้ไม่ได้",
-      "syncPending_other": "การเปลี่ยนแปลง {{count, number}} รายการรอส่ง",
-      "syncPendingMixed": "รอส่ง {{total, number}} รายการ · การบันทึก: {{recordings, number}}",
       "syncLive": "ออนไลน์: การเปลี่ยนแปลงมาถึงทันทีที่เกิดขึ้น",
       "syncOffline": "ออฟไลน์: งานเก็บไว้ในเครื่องนี้",
       "syncUpToDate": "เป็นปัจจุบันแล้ว",
@@ -7618,6 +7616,7 @@
   "uploads": {
     "barRecordings_other": "เสียงบันทึก {{count, number}} รายการรออัปโหลด",
     "barChanges_other": "การเปลี่ยนแปลง {{count, number}} รายการรออัปโหลด",
+    "barBoth_other": "{{recordings}} และการเปลี่ยนแปลง {{count, number}} รายการรออัปโหลด",
     "uploading": "กำลังอัปโหลด",
     "allUploaded": "อัปโหลดครบแล้ว",
     "barHelp": "เปิดดูสิ่งที่เก็บไว้ในเครื่องนี้ที่รออัปโหลด และเวลาที่อัปโหลดแต่ละรายการ",

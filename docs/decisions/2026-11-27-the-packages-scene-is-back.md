@@ -30,3 +30,9 @@ decision 166.
 Reverse if: the taller card pushes the folds below the fold on small phones
 so that people miss Uploads or Refused, or the scene reads as decoration
 rather than status on 2 GB phones.
+
+Amended (2026-12-01, Carl Sauder): the up count under the phone, and the
+packages on its belt, are everything waiting to go up, recordings and
+changes, the sync icon's number, where they counted recordings alone while
+any waited; the upload bar and the Uploads fold say the same
+(decision 166, amended the same day).

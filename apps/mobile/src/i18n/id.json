@@ -3339,8 +3339,6 @@
       "switchOrStart": "{{org}} · atau mulai yang baru",
       "thisDevice": "Perangkat ini",
       "syncRefused": "Akun ini tidak dapat menyinkronkan organisasi ini",
-      "syncPending_other": "{{count, number}} perubahan menunggu dikirim",
-      "syncPendingMixed": "{{total, number}} menunggu dikirim · rekaman: {{recordings, number}}",
       "syncLive": "Langsung: perubahan masuk saat terjadi",
       "syncOffline": "Offline: pekerjaan disimpan di perangkat ini",
       "syncUpToDate": "Sudah terbaru",
@@ -7618,6 +7616,7 @@
   "uploads": {
     "barRecordings_other": "{{count, number}} rekaman menunggu diunggah",
     "barChanges_other": "{{count, number}} perubahan menunggu diunggah",
+    "barBoth_other": "{{recordings}} dan {{count, number}} perubahan menunggu diunggah",
     "uploading": "Mengunggah",
     "allUploaded": "Semua sudah diunggah",
     "barHelp": "Membuka apa yang tersimpan di perangkat ini dan menunggu diunggah, serta kapan semuanya diunggah.",

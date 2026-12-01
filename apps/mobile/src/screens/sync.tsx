@@ -85,7 +85,8 @@ export function SyncStatus(ctx: Ctx) {
       )}>
       {/* The last try failing to reach the server outranks the live channel, which can take a minute to notice a lost network. */}
       <Card>
-        <TransitScene up={counts.recordings > 0 ? counts.recordings : counts.changes} down={sync.pendingDown} link={stripLink(standing)}
+        {/* Up is everything waiting, recordings and changes, as the bar, the Uploads fold and the sync icon count it. */}
+        <TransitScene up={counts.recordings + counts.changes} down={sync.pendingDown} link={stripLink(standing)}
           movingUp={movingUp} movingDown={!offline && sync.downloading.size > 0} />
         <View style={styles.profile} accessible accessibilityLabel={standingTitle(standing)}>
           <View style={[styles.liveDot, { backgroundColor: STANDING_COLOR[standing] }]} />

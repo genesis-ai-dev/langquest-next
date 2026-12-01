@@ -1,4 +1,7 @@
-import { barState, dayKind, sentDays, waitingCounts, waitingRows } from '../src/sync/uploadsModel';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { addCatalog, showLanguage } from '../src/i18n';
+import { barState, dayKind, sentDays, waitingCounts, waitingRowWords, waitingRows, waitingWords } from '../src/sync/uploadsModel';
 
 const uploads = new Map([['u2', { waiting: 2, of: 9 }], ['u1', { waiting: 1, of: 1 }]]);
 
@@ -11,6 +14,32 @@ describe('what waits to upload', () => {
     expect(barState({ recordings: 0, changes: 2 }, true, false)).toEqual({ kind: 'waiting', counts: { recordings: 0, changes: 2 }, offline: true });
     expect(barState({ recordings: 0, changes: 0 }, false, true)).toEqual({ kind: 'done' });
     expect(barState({ recordings: 0, changes: 0 }, false, false)).toBeNull();
+  });
+
+  it('names recordings and changes both when both wait, so the words add up to the sync icon\'s number', () => {
+    expect(waitingWords({ recordings: 1, changes: 0 })).toBe('1 recording waiting to upload');
+    expect(waitingWords({ recordings: 0, changes: 6 })).toBe('6 changes waiting to upload');
+    // The field case: one recording made offline, and the six changes recording and publishing it made (icon: 7).
+    expect(waitingWords({ recordings: 1, changes: 6 })).toBe('1 recording and 6 changes waiting to upload');
+    expect(waitingWords({ recordings: 3, changes: 1 })).toBe('3 recordings and 1 change waiting to upload');
+    expect(waitingWords({ recordings: 1200, changes: 2 })).toBe('1,200 recordings and 2 changes waiting to upload');
+  });
+
+  it('says both in another language with each count in its own plural form', () => {
+    addCatalog('ar', JSON.parse(readFileSync(join(__dirname, '../src/i18n/ar.json'), 'utf8')) as Record<string, unknown>);
+    showLanguage('ar');
+    try {
+      // Arabic's dual for the changes, and its own form for the recording.
+      expect(waitingWords({ recordings: 1, changes: 2 })).toBe('تسجيل واحد وتغييران بانتظار الرفع');
+    } finally {
+      showLanguage('en');
+    }
+  });
+
+  it('gives a passage\'s row its recordings and its changes, both when both wait', () => {
+    expect(waitingRowWords({ unitId: 'u1', recordings: { waiting: 1, of: 1 }, changes: 6 })).toBe('0 of 1 recording uploaded · 6 changes waiting');
+    expect(waitingRowWords({ unitId: 'u1', recordings: { waiting: 2, of: 9 }, changes: 0 })).toBe('7 of 9 recordings uploaded');
+    expect(waitingRowWords({ unitId: null, recordings: null, changes: 1 })).toBe('1 change waiting');
   });
 
   it('lists passages in the language order, with changes about no passage last', () => {

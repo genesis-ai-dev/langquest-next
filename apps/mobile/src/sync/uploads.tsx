@@ -18,7 +18,7 @@ import { C, radius, space, TINT } from '../ui/theme';
 import { PackageBoxes, WaveArrow } from './transit';
 import { useSyncStatus } from './useSyncStatus';
 import { useWaitingElsewhere } from './useWaitingElsewhere';
-import { barState, dayKind, isOffline, sentDays, sentWords, uploadsSummary, waitingRows, waitingWords } from './uploadsModel';
+import { barState, dayKind, isOffline, sentDays, sentWords, uploadsSummary, waitingRowWords, waitingRows, waitingWords } from './uploadsModel';
 import { useJustEmptied } from './useJustEmptied';
 import { useUploadState } from './useUploadState';
 
@@ -79,8 +79,8 @@ export function WaitingList(props: { ctx: Ctx; changes: readonly (string | null)
         {rows.map((r, i) => {
           const title = r.unitId && state?.units[r.unitId] ? unitTitle(state, r.unitId) : t('uploads.otherChanges');
           const uploaded = r.recordings ? r.recordings.of - r.recordings.waiting : 0;
-          // Recording one part makes several changes; with its recordings waiting, they are what the passage is waiting on.
-          const sub = r.recordings ? t('uploads.recordingsUploaded', { uploaded, count: r.recordings.of }) : t('uploads.changesWaiting', { count: r.changes });
+          // Its recordings and its changes, both when both wait, as the bar and the sync icon count them.
+          const sub = waitingRowWords(r);
           const open = r.unitId && languageId && state?.units[r.unitId] ? () => ctx.openPassage(r.unitId!, languageId) : undefined;
           return (
             <Row key={r.unitId ?? 'other'} testID={`waiting-${r.unitId ?? 'other'}`} icon="upload" iconColor={C.primary} label={title} sub={sub}

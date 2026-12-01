@@ -836,7 +836,8 @@ Expected:
   (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md);
   the web, where this test runs, never can.
 - Step 2: the toast ends "Your team gets it when this device is connected."
-  The upload bar says "{n} recordings waiting to upload · Offline", never
+  The upload bar says "{r} recording(s) and {n} change(s) waiting to
+  upload · Offline", adding up to the sync icon's number, never
   "Uploading".
 - Step 3: "Downloads" says "Checks for new work when back online" (or "{n}
   recordings to receive", the files this device already knows it must

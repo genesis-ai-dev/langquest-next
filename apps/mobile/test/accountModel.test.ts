@@ -2,16 +2,18 @@ import type { LocalEvent } from '@langquest-next/sync';
 import { lastSyncText, refusedHere, remoteRowView, speed, syncSummary, unsentWork } from '../src/account/model';
 import { t } from '../src/i18n';
 import { formatNumber } from '../src/i18n/format';
+import { waitingWords } from '../src/sync/uploadsModel';
 
 describe('the account screens\' words for sync', () => {
   const quiet = { refused: null, pending: 0, live: false, online: true, lastSync: 'up to date' };
   it('says the most pressing thing first: refused, waiting, offline, live, then the last sync', () => {
     expect(syncSummary({ ...quiet, refused: 'NOT_MEMBER', pending: 3, live: true })).toBe(t('account.more.syncRefused'));
-    expect(syncSummary({ ...quiet, pending: 3, live: true })).toBe(t('account.more.syncPending', { count: 3 }));
+    expect(syncSummary({ ...quiet, pending: 3, live: true })).toBe('3 changes waiting to upload');
     // Recordings waiting are never hidden behind "Live" or "Up to date" (decisions.md 166).
-    expect(syncSummary({ ...quiet, recordings: 2, live: true })).toBe(t('uploads.barRecordings', { count: 2 }));
-    // The same total as the sync icon and the badges, with the recordings in it named (UI audit, finding 118).
-    expect(syncSummary({ ...quiet, pending: 5, recordings: 2, live: true })).toBe('7 waiting to send · recordings: 2');
+    expect(syncSummary({ ...quiet, recordings: 2, live: true })).toBe('2 recordings waiting to upload');
+    // The same total as the sync icon and the badges, in the upload bar's words: both named (UI audit, finding 118).
+    expect(syncSummary({ ...quiet, pending: 5, recordings: 2, live: true })).toBe('2 recordings and 5 changes waiting to upload');
+    expect(syncSummary({ ...quiet, pending: 5, recordings: 2, live: true })).toBe(waitingWords({ recordings: 2, changes: 5 }));
     // The live channel can lag the network: offline is said first.
     expect(syncSummary({ ...quiet, live: true, online: false })).toBe(t('account.more.syncOffline'));
     expect(syncSummary({ ...quiet, live: true })).toBe(t('account.more.syncLive'));

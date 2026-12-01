@@ -3339,8 +3339,6 @@
       "switchOrStart": "{{org}} · 或者新建一个",
       "thisDevice": "本设备",
       "syncRefused": "这个账号无法同步这个机构",
-      "syncPending_other": "{{count, number}} 项更改等待发送",
-      "syncPendingMixed": "{{total, number}} 项待发送 · 录音：{{recordings, number}}",
       "syncLive": "实时：更改会随时送达",
       "syncOffline": "离线：工作保存在本设备上",
       "syncUpToDate": "已是最新",
@@ -7618,6 +7616,7 @@
   "uploads": {
     "barRecordings_other": "{{count, number}} 段录音等待上传",
     "barChanges_other": "{{count, number}} 项更改等待上传",
+    "barBoth_other": "{{recordings}}和 {{count, number}} 项更改等待上传",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
     "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",

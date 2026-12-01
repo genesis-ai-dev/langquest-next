@@ -3,6 +3,7 @@
 import type { LocalEvent } from '@langquest-next/sync';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
+import { waitingWords } from '../sync/uploadsModel';
 
 /**
  * The last sync, from useLanguage's `lastSync` (a diagnostic token, not
@@ -39,11 +40,10 @@ export function speed(bytesPerSecond: number): string {
  */
 export function syncSummary(p: { refused: string | null; pending: number; recordings?: number; live: boolean; online: boolean | null; lastSync: string }): string {
   const recordings = p.recordings ?? 0;
-  // The same total the sync icon and the badges show (iconCounts), with the recordings in it named (UI audit, finding 118).
+  // The same total the sync icon and the badges show (iconCounts), in the upload bar's words: recordings and changes,
+  // both named when both wait (UI audit, finding 118).
   return p.refused ? t('account.more.syncRefused')
-    : recordings > 0 && p.pending > 0 ? t('account.more.syncPendingMixed', { total: p.pending + recordings, recordings })
-    : recordings > 0 ? t('uploads.barRecordings', { count: recordings })
-    : p.pending > 0 ? t('account.more.syncPending', { count: p.pending })
+    : recordings + p.pending > 0 ? waitingWords({ recordings, changes: p.pending })
     : p.online === false ? t('account.more.syncOffline')
     : p.live ? t('account.more.syncLive')
     : lastSyncText(p.lastSync);

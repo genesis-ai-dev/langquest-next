@@ -143,9 +143,23 @@ export function doneAfterMove(done: DoneMark, to: string, now: number): DoneMark
   return now - done.at >= DONE_SHOWN_MS ? null : { at: done.at, to };
 }
 
-/** "3 recordings waiting to upload", or the changes when no recording waits. */
+/**
+ * What waits, as the bar, Sync's Uploads fold and Me's sync line say it: "3 recordings waiting to
+ * upload", "6 changes waiting to upload", or "1 recording and 6 changes waiting to upload" when
+ * both wait, so the words add up to the sync icon's number (iconCounts). A review, a note or a
+ * status is a change with no file, and recording a part makes several changes besides its file.
+ */
 export function waitingWords(c: WaitingCounts): string {
+  if (c.recordings > 0 && c.changes > 0) return t('uploads.barBoth', { count: c.changes, recordings: t('uploads.recordings', { count: c.recordings }) });
   return c.recordings > 0 ? t('uploads.barRecordings', { count: c.recordings }) : t('uploads.barChanges', { count: c.changes });
+}
+
+/** A passage's line in "Waiting to upload": "0 of 1 recording uploaded", its changes waiting, or both, as the bar names both. */
+export function waitingRowWords(r: WaitingRow): string {
+  const changes = r.changes > 0 ? t('uploads.changesWaiting', { count: r.changes }) : null;
+  if (!r.recordings) return changes ?? '';
+  const recordings = t('uploads.recordingsUploaded', { uploaded: r.recordings.of - r.recordings.waiting, count: r.recordings.of });
+  return changes ? t('account.sync.fold.join', { a: recordings, b: changes }) : recordings;
 }
 
 /** One line of "Uploaded": the time and what went. */
