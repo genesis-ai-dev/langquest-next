@@ -408,6 +408,39 @@ describe('study files a phone clears (decision 2026-11-23-study-files-are-cleare
     expect(f.hasStudyFile(A)).toBe(true);
   });
 
+  // 2026-12-01, Carl's offline test: a book let go offline lost 51 of its study files to the spare room, was kept again,
+  // and only a teammate's phone could bring them back. Offline the spare room clears nothing; the first sweep online does.
+  it('offline, keeps a let-go passage\'s files past the room spared for them, and clears them once online', async () => {
+    const f = await import('../src/study/studyFiles');
+    f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), true, alpha, ['luke1', 'luke2'], true);
+    await flush();
+    for (const name of disk.keys()) sizes.set(name, 300 * MB);
+    f.setStudyWanted(new Map([['luke1', [A]]]), false, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(true);
+    // Kept again, still offline: here, so nothing waits for a teammate's phone.
+    f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), false, alpha, ['luke1', 'luke2'], true);
+    await flush();
+    expect(f.studyCounts('luke2')).toMatchObject({ here: 1, total: 1 });
+    f.setStudyWanted(new Map([['luke1', [A]]]), false, alpha, ['luke1'], true);
+    await flush();
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(false);
+    expect(f.hasStudyFile(A)).toBe(true);
+  });
+
+  it('offline, still clears a let-go passage\'s files when the device is short of room for recording', async () => {
+    const f = await import('../src/study/studyFiles');
+    f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), true, alpha, ['luke1', 'luke2'], true);
+    await flush();
+    room.free = 100 * MB;
+    f.setStudyWanted(new Map([['luke1', [A]]]), false, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(false);
+    expect(f.hasStudyFile(A)).toBe(true);
+  });
+
   it('keeps a file another language on this phone still needs, by that language\'s saved list', async () => {
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map([['luke2', [B]]]), true, beta, ['luke2'], true);
