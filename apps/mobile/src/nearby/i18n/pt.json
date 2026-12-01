@@ -140,26 +140,23 @@
     },
     "save": {
       "teammate": "um colega",
-      "offerTitle": "Salvar do celular de {{name}}",
-      "offerSub": "Passagens de {{what}} que faltam neste celular: {{count, number}}",
-      "help": "O celular de um colega por perto tem gravações que faltam neste celular. Salvar traz essas gravações para este celular agora, sem internet, enquanto os dois celulares estiverem perto.",
       "passage": "Salvar {{what}} do celular de {{name}}",
       "passageHelp": "O celular de {{name}}, aqui perto, tem estas gravações. Toque para salvá-las neste celular agora.",
       "waitingTitle": "Esperando o celular de {{name}}",
-      "waitingSub": "Mantenha os dois celulares perto, com o Compartilhar por perto ligado.",
       "movingTitle": "Salvando {{what}} do celular de {{name}}",
       "movingSub": "Mantenha os dois celulares perto até terminar.",
       "doneTitle": "{{what}} está neste celular",
       "doneSub": "Recebido do celular de {{name}}.",
       "partialTitle": "O celular de {{name}} não tinha tudo de {{what}}",
       "goneTitle": "O celular de {{name}} ficou fora de alcance",
-      "rest": "O resto vem na próxima vez que vocês se encontrarem.",
       "noRoomTitle": "Não há espaço neste celular",
       "noRoomSub": "Libere espaço e depois salve de novo.",
-      "stop": "Parar",
-      "stopHelp": "Para de salvar e deixa de guardar as passagens que estava guardando. O que já chegou fica neste celular.",
-      "statusHelp": "Como estão chegando as gravações do celular de um colega, e como terminou.",
-      "closeHelp": "Tira esta linha da tela. O que foi salvo continua neste celular."
+      "downloadFrom": "Baixar do celular de {{name}}",
+      "downloadFromHelp": "O celular de {{name}}, por perto, tem arquivos que faltam a este livro. Isto os traz para este celular agora, sem internet, enquanto os dois celulares ficarem perto.",
+      "keepClose": "Mantenha os dois celulares perto, com o LangQuest aberto.",
+      "partialSub": "{{here, number}} de {{total, number}} arquivos aqui. O resto vem de outro colega ou pela internet.",
+      "goneSub": "{{here, number}} de {{total, number}} arquivos aqui. Aproxime os celulares e toque em Continuar.",
+      "noRoomCountSub": "{{here, number}} de {{total, number}} arquivos aqui. Libere espaço e toque em Continuar."
     },
     "transfer": {
       "meetingTitle": "Compartilhando com o celular de {{name}}",
@@ -494,6 +491,63 @@
       },
       "wayHelp": "Escolhe este jeito de enviar o arquivo de instalação. Os passos e o botão dele aparecem abaixo.",
       "wifiLine": "Este celular cria a própria rede Wi-Fi. O celular novo lê dois códigos com a câmera: um para se conectar à rede, outro para baixar o LangQuest."
+    },
+    "wait": {
+      "near": "O celular de {{name}} está perto mas não os tem · {{here, number}} de {{total, number}}",
+      "comingFrom": "Chegando do celular de {{name}} · {{here, number}} de {{total, number}}",
+      "passageComing_one": "{{here, number}} de {{count, number}} arquivo aqui · chegando do celular de {{name}}",
+      "passageNear_one": "{{here, number}} de {{count, number}} arquivo aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_one": "{{here, number}} de {{count, number}} arquivo aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComing_many": "{{here, number}} de {{count, number}} arquivos aqui · chegando do celular de {{name}}",
+      "passageNear_many": "{{here, number}} de {{count, number}} arquivos aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_many": "{{here, number}} de {{count, number}} arquivos aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComing_other": "{{here, number}} de {{count, number}} arquivos aqui · chegando do celular de {{name}}",
+      "passageNear_other": "{{here, number}} de {{count, number}} arquivos aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_other": "{{here, number}} de {{count, number}} arquivos aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComingNone": "Chegando do celular de {{name}}",
+      "passageNearNone": "O celular de {{name}} está perto mas não os tem",
+      "passageNobodyNone": "Esperando um colega que o tenha, ou uma conexão"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Baixando {{what}}",
+      "droppedTitle": "A conexão caiu",
+      "droppedSub": "{{here, number}} de {{total, number}} arquivos aqui. Continua quando você estiver conectado.",
+      "doneTitle": "{{what}} está neste celular",
+      "hide": "Ocultar",
+      "hideHelp": "Fecha isto. O download continua, e a linha do livro diz como está.",
+      "stop": "Parar",
+      "stopHelp": "Para o download e deixa de manter as passagens que ele manteve. O que já chegou fica neste celular.",
+      "stopTitle": "Parar de baixar {{what}}?",
+      "stopBody": "O que já chegou fica neste celular.",
+      "stopConfirm": "Parar de baixar",
+      "keepGoing": "Continuar baixando",
+      "keepGoingHelp": "Volta sem parar o download.",
+      "continue": "Continuar",
+      "continueHelp": "Continua com os arquivos que ainda faltam.",
+      "doneHelp": "Fecha isto. O que chegou fica neste celular.",
+      "parts": {
+        "recordings": "Gravações",
+        "study": "Imagens e áudio de estudo",
+        "reference": "Áudio de referência",
+        "count": "{{here, number}} de {{total, number}}"
+      },
+      "cannot_one": "{{count, number}} arquivo não pode chegar a este celular agora",
+      "cannot_many": "{{count, number}} arquivos não podem chegar a este celular agora",
+      "cannot_other": "{{count, number}} arquivos não podem chegar a este celular agora",
+      "cannotSub": "Cada passagem diz quais, e por quê.",
+      "rowHelp": "Como está o download deste livro, ou como terminou. Toque para ver mais.",
+      "oneAtATime": "{{what}} ainda está baixando. Um livro de cada vez.",
+      "finished": "{{what}} terminou de baixar.",
+      "finishedCannot_one": "{{what}} terminou de baixar. {{count, number}} arquivo só pode chegar com conexão.",
+      "finishedCannot_many": "{{what}} terminou de baixar. {{count, number}} arquivos só podem chegar com conexão.",
+      "finishedCannot_other": "{{what}} terminou de baixar. {{count, number}} arquivos só podem chegar com conexão.",
+      "getWhenPossible": "Obter quando possível",
+      "getWhenPossibleHelp": "Mantém este livro neste celular. Os arquivos vêm do celular de um colega que os tenha, ou quando você estiver conectado, e você é avisado quando terminar."
+    },
+    "group": {
+      "statusNoTeammate": "Esperando um colega que o tenha, ou uma conexão · {{here, number}} de {{total, number}}"
     }
   }
 }
