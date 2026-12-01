@@ -623,7 +623,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
 // Raised by 2 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
 // LAN-244, the same decision as TOTAL_BUDGET_BYTES above), 1,277 bytes past it in production: help mode is on every
 // first screen. 648 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 179 * 1024;
+// Raised by 1 KB with study files' refusals kept across restarts (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md), 333 bytes past it:
+// src/study/studyFiles.ts is shared with the web, which keeps no study files, and reading and writing the kept list
+// is its own state. What only nearby uses went to nearbyStudyFiles.native.ts. 691 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 180 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
