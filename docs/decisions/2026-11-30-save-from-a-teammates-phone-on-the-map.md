@@ -59,3 +59,5 @@ Reverse if: the lists cost a session noticeable time or battery, offers point to
 teammate who no longer holds what it said (lists too stale), people save more than
 their phones can hold because the limit does not apply, or a team wants a teammate's
 phone not to say which passages it holds.
+
+Amended (2026-12-01, Carl Sauder): the save is the book's download button, "Download from Sam's phone", with the download sheet and its results; a teammate's offer counts the study files and reference audio its phone holds, and a save asks for them outside the limit too (docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md).
