@@ -161,6 +161,18 @@
       "statusHelp": "Kung kumusta ang pag-save mula sa telepono ng isang kasamahan, at kung paano ito natapos.",
       "closeHelp": "Inaalis ang linyang ito. Mananatili sa teleponong ito ang na-save."
     },
+    "transfer": {
+      "meetingTitle": "Nakikibahagi sa telepono ni {{name}}",
+      "gettingTitle": "Tumatanggap ng mga file mula sa telepono ni {{name}}",
+      "lastFile": "Huling file: {{ago}}",
+      "cutTitle": "Huminto ang pagbabahagi sa telepono ni {{name}}",
+      "cutSub": "Kusang susubok muli ang teleponong ito habang magkalapit ang dalawa.",
+      "cappedTitle": "Darating ang iba pa sa susunod na pagkikita sa telepono ni {{name}}",
+      "cappedSub": "Habang bukas ang LangQuest, mga 100 MB ang dala ng bawat pagkikita. Dinadala ng Subukang muli ang iba pa ngayon.",
+      "help": "Kung dumarating ngayon ang mga file ng aklat na ito mula sa telepono ng isang kasamahang malapit at kailan dumating ang huli, o kung bakit huminto.",
+      "retryHelp": "Hinihingi ngayon sa telepono ni {{name}} ang natitira sa aklat na ito, walang limitasyon, habang magkalapit ang dalawang telepono.",
+      "coming": "Dumarating mula sa telepono ng isang kasamahan · {{here, number}} sa {{total, number}}"
+    },
     "carry": {
       "title": "Ang hawak ng teleponong ito",
       "everything": "Hawak ng teleponong ito ang lahat ng alam nito.",

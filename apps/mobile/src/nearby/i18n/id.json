@@ -161,6 +161,18 @@
       "statusHelp": "Bagaimana penyimpanan dari ponsel rekan tim berjalan, dan bagaimana akhirnya.",
       "closeHelp": "Menutup baris ini. Yang sudah disimpan tetap ada di ponsel ini."
     },
+    "transfer": {
+      "meetingTitle": "Berbagi dengan ponsel {{name}}",
+      "gettingTitle": "Menerima file dari ponsel {{name}}",
+      "lastFile": "File terakhir: {{ago}}",
+      "cutTitle": "Berhenti berbagi dengan ponsel {{name}}",
+      "cutSub": "Ponsel ini mencoba lagi sendiri selama keduanya berdekatan.",
+      "cappedTitle": "Sisanya datang pada pertemuan berikutnya dengan ponsel {{name}}",
+      "cappedSub": "Saat LangQuest terbuka, setiap pertemuan membawa sekitar 100 MB. Coba lagi membawa sisanya sekarang.",
+      "help": "Apakah file buku ini sedang datang dari ponsel rekan tim di dekat Anda dan kapan file terakhir datang, atau mengapa berhenti.",
+      "retryHelp": "Meminta sisa buku ini dari ponsel {{name}} sekarang, tanpa batas, selama kedua ponsel tetap berdekatan.",
+      "coming": "Datang dari ponsel rekan tim · {{here, number}} dari {{total, number}}"
+    },
     "carry": {
       "title": "Yang disimpan ponsel ini",
       "everything": "Ponsel ini menyimpan semua yang diketahuinya.",

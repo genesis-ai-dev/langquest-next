@@ -161,6 +161,18 @@
       "statusHelp": "Où en est la sauvegarde depuis le téléphone d’un coéquipier, et comment elle s’est terminée.",
       "closeHelp": "Efface cette ligne. Ce qui a été sauvegardé reste sur ce téléphone."
     },
+    "transfer": {
+      "meetingTitle": "Partage avec le téléphone de {{name}}",
+      "gettingTitle": "Réception des fichiers depuis le téléphone de {{name}}",
+      "lastFile": "Dernier fichier : {{ago}}",
+      "cutTitle": "Partage interrompu avec le téléphone de {{name}}",
+      "cutSub": "Ce téléphone réessaie de lui-même tant que les deux sont proches.",
+      "cappedTitle": "Le reste viendra à la prochaine rencontre avec le téléphone de {{name}}",
+      "cappedSub": "Quand LangQuest est ouvert, chaque rencontre apporte environ 100 Mo. Réessayer apporte le reste maintenant.",
+      "help": "Indique si les fichiers de ce livre arrivent maintenant du téléphone d’un coéquipier à proximité, quand le dernier est arrivé, ou pourquoi ils se sont arrêtés.",
+      "retryHelp": "Demande maintenant au téléphone de {{name}} le reste de ce livre, sans limite, tant que les deux téléphones restent proches.",
+      "coming": "Arrive du téléphone d’un coéquipier · {{here, number}} sur {{total, number}}"
+    },
     "carry": {
       "title": "Ce que ce téléphone contient",
       "everything": "Ce téléphone a tout ce qu’il connaît.",
