@@ -1,6 +1,6 @@
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, saveComplete, saveNow,
+  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, saveComplete, saveNow,
   saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer, type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
@@ -22,6 +22,25 @@ describe('who in range holds what this phone lacks', () => {
     const holders = holdersOf(lists, inRange, new Set(['MAT.1']), new Set(['MAT.4']));
     expect(Object.fromEntries([...holders].map(([u, h]) => [u, h.key]))).toEqual({ 'MAT.2': 'sam', 'MAT.3': 'ana' });
     expect(holders.get('MAT.2')).toEqual({ key: 'sam', tag: 't-sam', profileId: 'p-sam' });
+  });
+
+  // docs/book-download-plan.md (2026-12-01): a newcomer whose recordings had all come, and whose study files and reference
+  // audio had not, was offered nothing by a teammate whose phone held them, and its book only waited.
+  it('a kept passage lacking library files a teammate in range holds is theirs to bring, by the start of each key', () => {
+    const prefix = (k: string) => k.slice(0, 4);
+    const library = {
+      lists: new Map([['sam', new Set(['aaaa', 'cccc'])], ['ana', new Set(['bbbb'])]]),
+      lacking: new Map([['MAT.1', ['aaaa1111']], ['MAT.2', ['bbbb2222', 'dddd']], ['MAT.3', ['eeee']], ['MAT.4', ['cccc3333']]]),
+      prefix
+    };
+    const inRange = inRangeNow(heard([['sam', 't-sam', NOW - 10], ['ana', 't-ana', NOW - 1000]]), NOW);
+    // MAT.1 is held whole here: its recordings need no teammate, its library files do.
+    const holders = holdersOf(new Map(), inRange, new Set(['MAT.1']), new Set(['MAT.4']), library);
+    expect(Object.fromEntries([...holders].map(([u, h]) => [u, h.key]))).toEqual({ 'MAT.1': 'sam', 'MAT.2': 'ana' });
+    // A teammate holding its recordings comes first; library files only fill what no recordings list does.
+    const both = holdersOf(new Map([['ana', new Set(['MAT.1'])]]), inRange, new Set(), new Set(), library);
+    expect(both.get('MAT.1')?.key).toBe('ana');
+    expect(askedLibraryOf(['MAT.1', 'MAT.2', 'MAT.9'], library.lacking)).toEqual(new Set(['aaaa1111', 'bbbb2222', 'dddd']));
   });
 
   it('offers nothing until this phone knows what it holds itself', () => {

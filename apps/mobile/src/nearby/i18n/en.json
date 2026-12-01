@@ -140,26 +140,23 @@
     },
     "save": {
       "teammate": "a teammate",
-      "offerTitle": "Save from {{name}}'s phone",
-      "offerSub": "Passages of {{what}} that this phone lacks: {{count, number}}",
-      "help": "A teammate's phone nearby holds recordings that this phone lacks. Save brings them to this phone now, without internet, while the two phones stay close.",
       "passage": "Save {{what}} from {{name}}'s phone",
       "passageHelp": "{{name}}'s phone, nearby, has these recordings. Tap to save them to this phone now.",
       "waitingTitle": "Waiting for {{name}}'s phone",
-      "waitingSub": "Keep the two phones close, with Share nearby on.",
       "movingTitle": "Saving {{what}} from {{name}}'s phone",
       "movingSub": "Keep the two phones close until it is done.",
       "doneTitle": "{{what}} is on this phone",
       "doneSub": "Saved from {{name}}'s phone.",
       "partialTitle": "{{name}}'s phone did not have all of {{what}}",
       "goneTitle": "{{name}}'s phone went out of range",
-      "rest": "The rest comes the next time you meet.",
       "noRoomTitle": "No room on this phone",
       "noRoomSub": "Free some space, then save again.",
-      "stop": "Stop",
-      "stopHelp": "Stops saving and lets go of the passages it kept. What came already stays.",
-      "statusHelp": "How saving from a teammate's phone is going, and how it ended.",
-      "closeHelp": "Clears this line. What was saved stays on this phone."
+      "downloadFrom": "Download from {{name}}'s phone",
+      "downloadFromHelp": "{{name}}'s phone, nearby, has files this book lacks. This brings them to this phone now, without internet, while the two phones stay close.",
+      "keepClose": "Keep both phones close, with LangQuest open.",
+      "partialSub": "{{here, number}} of {{total, number}} files here. The rest comes from another teammate or online.",
+      "goneSub": "{{here, number}} of {{total, number}} files here. Bring the phones together, then Continue.",
+      "noRoomCountSub": "{{here, number}} of {{total, number}} files here. Free some space, then Continue."
     },
     "transfer": {
       "meetingTitle": "Sharing with {{name}}'s phone",
@@ -494,6 +491,50 @@
       },
       "wayHelp": "Chooses this way to send the install file. Its steps and its button show below.",
       "wifiLine": "This phone makes its own Wi-Fi network. The new phone scans two codes with its camera: one to join the network, one to download LangQuest."
+    },
+    "wait": {
+      "near": "{{name}}'s phone is nearby but doesn't have these · {{here, number}} of {{total, number}}",
+      "comingFrom": "Coming from {{name}}'s phone · {{here, number}} of {{total, number}}"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Downloading {{what}}",
+      "droppedTitle": "The connection dropped",
+      "droppedSub": "{{here, number}} of {{total, number}} files here. It goes on when you are connected.",
+      "doneTitle": "{{what}} is on this phone",
+      "hide": "Hide",
+      "hideHelp": "Closes this. The download goes on, and the book's line says where it stands.",
+      "stop": "Stop",
+      "stopHelp": "Stops the download and lets go of the passages it kept. What came already stays on this phone.",
+      "stopTitle": "Stop downloading {{what}}?",
+      "stopBody": "What came already stays on this phone.",
+      "stopConfirm": "Stop downloading",
+      "keepGoing": "Keep downloading",
+      "keepGoingHelp": "Goes back without stopping the download.",
+      "continue": "Continue",
+      "continueHelp": "Goes on with the files still missing.",
+      "doneHelp": "Closes this. What came stays on this phone.",
+      "parts": {
+        "recordings": "Recordings",
+        "study": "Study pictures and audio",
+        "reference": "Reference audio",
+        "count": "{{here, number}} of {{total, number}}"
+      },
+      "cannot_one": "{{count, number}} file can't come to this phone now",
+      "cannot_other": "{{count, number}} files can't come to this phone now",
+      "cannotSub": "Each passage says which, and why.",
+      "rowHelp": "How this book's download is going, or how it ended. Tap it to see more.",
+      "closeHelp": "Clears this line. What came stays on this phone.",
+      "oneAtATime": "{{what}} is still downloading. One book at a time.",
+      "finished": "{{what}} finished downloading.",
+      "finishedCannot_one": "{{what}} finished downloading. {{count, number}} file can come only with a connection.",
+      "finishedCannot_other": "{{what}} finished downloading. {{count, number}} files can come only with a connection.",
+      "getWhenPossible": "Get when possible",
+      "getWhenPossibleHelp": "Keeps this book on this phone. Its files come from a teammate's phone that has them, or once you are connected, and you are told when it has finished."
+    },
+    "group": {
+      "statusNoTeammate": "Waiting for a teammate who has it, or a connection · {{here, number}} of {{total, number}}"
     }
   }
 }

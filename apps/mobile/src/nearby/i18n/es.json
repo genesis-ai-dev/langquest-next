@@ -140,26 +140,23 @@
     },
     "save": {
       "teammate": "un compañero",
-      "offerTitle": "Guardar desde el teléfono de {{name}}",
-      "offerSub": "Pasajes de {{what}} que faltan en este teléfono: {{count, number}}",
-      "help": "El teléfono de un compañero cercano tiene grabaciones que faltan en este teléfono. Toca Guardar para traerlas a este teléfono ahora, sin internet, mientras los dos teléfonos sigan cerca.",
       "passage": "Guardar {{what}} desde el teléfono de {{name}}",
       "passageHelp": "El teléfono de {{name}}, que está cerca, tiene estas grabaciones. Toca para guardarlas en este teléfono ahora.",
       "waitingTitle": "Esperando el teléfono de {{name}}",
-      "waitingSub": "Mantén los dos teléfonos cerca, con Compartir cerca activado.",
       "movingTitle": "Guardando {{what}} desde el teléfono de {{name}}",
       "movingSub": "Mantén los dos teléfonos cerca hasta que termine.",
       "doneTitle": "{{what}} está en este teléfono",
       "doneSub": "Guardado desde el teléfono de {{name}}.",
       "partialTitle": "El teléfono de {{name}} no tenía {{what}} completo",
       "goneTitle": "El teléfono de {{name}} quedó fuera de alcance",
-      "rest": "El resto llegará la próxima vez que se encuentren.",
       "noRoomTitle": "No hay espacio en este teléfono",
       "noRoomSub": "Libera espacio y vuelve a guardar.",
-      "stop": "Detener",
-      "stopHelp": "Deja de guardar y ya no conserva los pasajes que había guardado. Lo que ya llegó se queda.",
-      "statusHelp": "Cómo va el guardado desde el teléfono de un compañero, y cómo terminó.",
-      "closeHelp": "Quita esta línea. Lo que se guardó se queda en este teléfono."
+      "downloadFrom": "Descargar del teléfono de {{name}}",
+      "downloadFromHelp": "El teléfono de {{name}}, cerca, tiene archivos que le faltan a este libro. Esto los trae a este teléfono ahora, sin internet, mientras los dos teléfonos sigan cerca.",
+      "keepClose": "Mantén los dos teléfonos cerca, con LangQuest abierto.",
+      "partialSub": "{{here, number}} de {{total, number}} archivos aquí. El resto llegará de otro compañero o por internet.",
+      "goneSub": "{{here, number}} de {{total, number}} archivos aquí. Acerca los teléfonos y luego toca Continuar.",
+      "noRoomCountSub": "{{here, number}} de {{total, number}} archivos aquí. Libera espacio y luego toca Continuar."
     },
     "transfer": {
       "meetingTitle": "Compartiendo con el teléfono de {{name}}",
@@ -494,6 +491,52 @@
       },
       "wayHelp": "Elige esta forma de enviar el archivo de instalación. Sus pasos y su botón aparecen abajo.",
       "wifiLine": "Este teléfono crea su propia red Wi-Fi. El teléfono nuevo escanea dos códigos con su cámara: uno para conectarse a la red y otro para descargar LangQuest."
+    },
+    "wait": {
+      "near": "El teléfono de {{name}} está cerca pero no los tiene · {{here, number}} de {{total, number}}",
+      "comingFrom": "Llegando del teléfono de {{name}} · {{here, number}} de {{total, number}}"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Descargando {{what}}",
+      "droppedTitle": "Se perdió la conexión",
+      "droppedSub": "{{here, number}} de {{total, number}} archivos aquí. Seguirá cuando tengas conexión.",
+      "doneTitle": "{{what}} está en este teléfono",
+      "hide": "Ocultar",
+      "hideHelp": "Cierra esto. La descarga sigue, y la línea del libro dice cómo va.",
+      "stop": "Detener",
+      "stopHelp": "Detiene la descarga y deja de guardar los pasajes que guardó. Lo que ya llegó se queda en este teléfono.",
+      "stopTitle": "¿Detener la descarga de {{what}}?",
+      "stopBody": "Lo que ya llegó se queda en este teléfono.",
+      "stopConfirm": "Detener la descarga",
+      "keepGoing": "Seguir descargando",
+      "keepGoingHelp": "Vuelve sin detener la descarga.",
+      "continue": "Continuar",
+      "continueHelp": "Sigue con los archivos que aún faltan.",
+      "doneHelp": "Cierra esto. Lo que llegó se queda en este teléfono.",
+      "parts": {
+        "recordings": "Grabaciones",
+        "study": "Imágenes y audio de estudio",
+        "reference": "Audio de referencia",
+        "count": "{{here, number}} de {{total, number}}"
+      },
+      "cannot_one": "{{count, number}} archivo no puede llegar a este teléfono ahora",
+      "cannot_many": "{{count, number}} archivos no pueden llegar a este teléfono ahora",
+      "cannot_other": "{{count, number}} archivos no pueden llegar a este teléfono ahora",
+      "cannotSub": "Cada pasaje dice cuáles y por qué.",
+      "rowHelp": "Cómo va la descarga de este libro, o cómo terminó. Tócalo para ver más.",
+      "closeHelp": "Quita esta línea. Lo que llegó se queda en este teléfono.",
+      "oneAtATime": "{{what}} todavía se está descargando. Un libro a la vez.",
+      "finished": "{{what}} terminó de descargarse.",
+      "finishedCannot_one": "{{what}} terminó de descargarse. {{count, number}} archivo solo puede llegar con conexión.",
+      "finishedCannot_many": "{{what}} terminó de descargarse. {{count, number}} archivos solo pueden llegar con conexión.",
+      "finishedCannot_other": "{{what}} terminó de descargarse. {{count, number}} archivos solo pueden llegar con conexión.",
+      "getWhenPossible": "Obtener cuando se pueda",
+      "getWhenPossibleHelp": "Guarda este libro en este teléfono. Sus archivos llegan del teléfono de un compañero que los tenga, o cuando tengas conexión, y se te avisa cuando termine."
+    },
+    "group": {
+      "statusNoTeammate": "Esperando a un compañero que lo tenga, o una conexión · {{here, number}} de {{total, number}}"
     }
   }
 }

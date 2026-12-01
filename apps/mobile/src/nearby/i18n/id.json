@@ -140,26 +140,23 @@
     },
     "save": {
       "teammate": "seorang rekan tim",
-      "offerTitle": "Simpan dari ponsel {{name}}",
-      "offerSub": "Perikop {{what}} yang belum ada di ponsel ini: {{count, number}}",
-      "help": "Ponsel rekan tim di sekitar punya rekaman yang belum ada di ponsel ini. Ketuk Simpan untuk membawanya ke ponsel ini sekarang, tanpa internet, selama kedua ponsel tetap berdekatan.",
       "passage": "Simpan {{what}} dari ponsel {{name}}",
       "passageHelp": "Ponsel {{name}} di sekitar punya rekaman ini. Ketuk untuk menyimpannya ke ponsel ini sekarang.",
       "waitingTitle": "Menunggu ponsel {{name}}",
-      "waitingSub": "Jaga kedua ponsel tetap berdekatan, dengan Berbagi di sekitar menyala.",
       "movingTitle": "Menyimpan {{what}} dari ponsel {{name}}",
       "movingSub": "Jaga kedua ponsel tetap berdekatan sampai selesai.",
       "doneTitle": "{{what}} sudah ada di ponsel ini",
       "doneSub": "Disimpan dari ponsel {{name}}.",
       "partialTitle": "Ponsel {{name}} tidak punya seluruh {{what}}",
       "goneTitle": "Ponsel {{name}} keluar dari jangkauan",
-      "rest": "Sisanya akan datang saat Anda bertemu lagi.",
       "noRoomTitle": "Tidak ada ruang di ponsel ini",
       "noRoomSub": "Kosongkan sedikit ruang, lalu simpan lagi.",
-      "stop": "Berhenti",
-      "stopHelp": "Menghentikan penyimpanan dan melepaskan perikop yang ditahannya. Yang sudah datang tetap ada.",
-      "statusHelp": "Bagaimana penyimpanan dari ponsel rekan tim berjalan, dan bagaimana akhirnya.",
-      "closeHelp": "Menutup baris ini. Yang sudah disimpan tetap ada di ponsel ini."
+      "downloadFrom": "Unduh dari ponsel {{name}}",
+      "downloadFromHelp": "Ponsel {{name}}, di dekat Anda, punya file yang kurang di buku ini. Ini membawanya ke ponsel ini sekarang, tanpa internet, selama kedua ponsel tetap berdekatan.",
+      "keepClose": "Jaga kedua ponsel tetap berdekatan, dengan LangQuest terbuka.",
+      "partialSub": "{{here, number}} dari {{total, number}} file ada di sini. Sisanya datang dari rekan tim lain atau secara online.",
+      "goneSub": "{{here, number}} dari {{total, number}} file ada di sini. Dekatkan kedua ponsel, lalu ketuk Lanjutkan.",
+      "noRoomCountSub": "{{here, number}} dari {{total, number}} file ada di sini. Kosongkan ruang, lalu ketuk Lanjutkan."
     },
     "transfer": {
       "meetingTitle": "Berbagi dengan ponsel {{name}}",
@@ -494,6 +491,48 @@
       },
       "wayHelp": "Memilih cara ini untuk mengirim file instalasi. Langkah dan tombolnya muncul di bawah.",
       "wifiLine": "Ponsel ini membuat jaringan Wi-Fi sendiri. Ponsel baru memindai dua kode dengan kameranya: satu untuk terhubung ke jaringan itu, satu untuk mengunduh LangQuest."
+    },
+    "wait": {
+      "near": "Ponsel {{name}} ada di dekat tetapi tidak memilikinya · {{here, number}} dari {{total, number}}",
+      "comingFrom": "Datang dari ponsel {{name}} · {{here, number}} dari {{total, number}}"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Mengunduh {{what}}",
+      "droppedTitle": "Koneksi terputus",
+      "droppedSub": "{{here, number}} dari {{total, number}} file ada di sini. Lanjut saat Anda terhubung.",
+      "doneTitle": "{{what}} ada di ponsel ini",
+      "hide": "Sembunyikan",
+      "hideHelp": "Menutup ini. Unduhan tetap berjalan, dan baris buku menunjukkan sampai mana.",
+      "stop": "Hentikan",
+      "stopHelp": "Menghentikan unduhan dan berhenti menyimpan perikop yang disimpannya. Yang sudah datang tetap di ponsel ini.",
+      "stopTitle": "Hentikan unduhan {{what}}?",
+      "stopBody": "Yang sudah datang tetap di ponsel ini.",
+      "stopConfirm": "Hentikan unduhan",
+      "keepGoing": "Lanjutkan mengunduh",
+      "keepGoingHelp": "Kembali tanpa menghentikan unduhan.",
+      "continue": "Lanjutkan",
+      "continueHelp": "Melanjutkan dengan file yang masih kurang.",
+      "doneHelp": "Menutup ini. Yang sudah datang tetap di ponsel ini.",
+      "parts": {
+        "recordings": "Rekaman",
+        "study": "Gambar dan audio belajar",
+        "reference": "Audio referensi",
+        "count": "{{here, number}} dari {{total, number}}"
+      },
+      "cannot_other": "{{count, number}} file tidak bisa sampai ke ponsel ini sekarang",
+      "cannotSub": "Setiap perikop menyebutkan yang mana, dan alasannya.",
+      "rowHelp": "Bagaimana unduhan buku ini berjalan, atau bagaimana berakhirnya. Ketuk untuk melihat lebih banyak.",
+      "closeHelp": "Menghapus baris ini. Yang sudah datang tetap di ponsel ini.",
+      "oneAtATime": "{{what}} masih diunduh. Satu buku dalam satu waktu.",
+      "finished": "{{what}} selesai diunduh.",
+      "finishedCannot_other": "{{what}} selesai diunduh. {{count, number}} file hanya bisa datang dengan koneksi.",
+      "getWhenPossible": "Ambil bila memungkinkan",
+      "getWhenPossibleHelp": "Menyimpan buku ini di ponsel ini. File-filenya datang dari ponsel rekan tim yang memilikinya, atau saat Anda terhubung, dan Anda diberi tahu saat selesai."
+    },
+    "group": {
+      "statusNoTeammate": "Menunggu rekan tim yang memilikinya, atau koneksi · {{here, number}} dari {{total, number}}"
     }
   }
 }

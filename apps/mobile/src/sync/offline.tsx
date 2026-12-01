@@ -30,6 +30,8 @@ import { a11yState } from '../ui/a11yModel';
 import { useLayout } from '../ui/useLayout';
 import { useComing, useGroupOffline, type GroupOffer } from './useGroupOffline';
 import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
+import { DownloadRow, DownloadSheet } from './DownloadSheet';
+import { useServerDownload } from './useBookDownload';
 
 /**
  * Where one passage stands, from what this device has counted and nothing
@@ -284,8 +286,14 @@ export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID
  * has been on this screen, so the chapters under it never move under a thumb
  * (LAN-253 for the banner). Nothing for a book with no passages.
  */
-export function GroupOfflineBar(props: { group: GroupOffer; name: string; testID?: string }) {
-  const { look, onPress, remove, progress } = props.group;
+export function GroupOfflineBar(props: {
+  ctx: Ctx; group: GroupOffer; name: string; testID?: string;
+  /** Offline, a teammate in range whose phone holds what this book lacks: the download comes from it (map/NearbySave.native.tsx). */
+  teammate?: { label: string; help: string; onPress: () => void } | null;
+}) {
+  const { look, onPress, remove, progress, via } = props.group;
+  // The download from the server under way for this book, or its result: its line and its sheet (docs/book-download-plan.md).
+  const server = useServerDownload(props.ctx, props.name);
   const [removing, setRemoving] = useState(false);
   // What the sheet says stays while it slides away, so it does not empty first.
   const [keeping, setKeeping] = useState<{ ask: KeepAsk; open: boolean } | null>(null);
@@ -300,21 +308,37 @@ export function GroupOfflineBar(props: { group: GroupOffer; name: string; testID
     pending.current = true;
     void props.group.ask(props.name).then((a) => { if (a) setKeeping({ ask: a, open: true }); }).finally(() => { pending.current = false; });
   };
-  const download = (look.tap === 'keep' || look.blocked !== null) && onPress ? (look.tap === 'keep' ? ask : onPress) : null;
+  // Offline with nobody to deliver it now: kept, and it comes when a teammate who has it is near, or online (Carl, 2026-12-01).
+  const later = via === 'later' && look.blocked === null;
+  const download = (look.tap === 'keep' || look.blocked !== null) && onPress ? (later ? () => props.group.getWhenPossible(props.name) : look.tap === 'keep' ? ask : onPress) : null;
   // "Download", never "Download the rest": the header says how much is here, and beside "Stop keeping" the longer words
   // did not fit a phone's row, so it wrapped and the passages moved (Carl, 2026-11-23).
-  const label = look.size ? t('offline.group.downloadButtonSize', { size: look.size }) : t('offline.group.downloadButton');
+  const label = later ? t('offline.bookDownload.getWhenPossible')
+    : look.size ? t('offline.group.downloadButtonSize', { size: look.size }) : t('offline.group.downloadButton');
+  const teammate = props.teammate;
   return (
-    <View testID={testID} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > tallest) setTallest(h); }}
-      style={[styles.groupActions, { minHeight: tallest }]}>
-      {download ? (
-        <SmallBtn testID={`${testID}-download`} icon="download" onPress={download} dimmed={look.blocked !== null}
-          help={look.blocked ?? look.help} label={label} />
-      ) : progress ? <GroupProgress progress={progress} tone={look.tone} testID={`${testID}-progress`} /> : null}
-      {remove ? <SmallBtn testID={`${testID}-remove`} label={t('offline.group.removeConfirm')} icon="close" help={t('offline.group.letGoHelp')} onPress={() => setRemoving(true)} /> : null}
-      {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={removing} onClose={() => setRemoving(false)} onRemove={remove.run} /> : null}
-      <KeepSheet ask={keeping?.ask ?? null} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })} onKeep={props.group.keep} />
-    </View>
+    <>
+      <View testID={testID} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > tallest) setTallest(h); }}
+        style={[styles.groupActions, { minHeight: tallest }]}>
+        {server ? null
+          : teammate ? <SmallBtn testID={`${testID}-teammate`} tone="primary" icon="people" onPress={teammate.onPress} help={teammate.help} label={teammate.label} />
+          : download ? (
+            <SmallBtn testID={`${testID}-download`} icon="download" onPress={download} dimmed={look.blocked !== null}
+              help={later ? t('offline.bookDownload.getWhenPossibleHelp') : look.blocked ?? look.help} label={label} />
+          ) : progress ? <GroupProgress progress={progress} tone={look.tone} testID={`${testID}-progress`} /> : null}
+        {remove ? <SmallBtn testID={`${testID}-remove`} label={t('offline.group.removeConfirm')} icon="close" help={t('offline.group.letGoHelp')} onPress={() => setRemoving(true)} /> : null}
+        {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={removing} onClose={() => setRemoving(false)} onRemove={remove.run} /> : null}
+        <KeepSheet ask={keeping?.ask ?? null} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
+          onKeep={() => props.group.startDownload(props.name)} />
+      </View>
+      {server ? (
+        <>
+          <DownloadRow words={server.words} state={server.state} parts={server.parts} onOpen={server.open} onClose={server.dismiss} testID={`${testID}-server-${server.state.phase}`} />
+          <DownloadSheet visible={server.sheet} what={props.name} words={server.words} state={server.state} parts={server.parts}
+            onHide={server.hide} onStop={server.stop} onDone={server.dismiss} testID={`${testID}-sheet`} />
+        </>
+      ) : null}
+    </>
   );
 }
 

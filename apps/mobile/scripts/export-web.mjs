@@ -416,7 +416,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // about 2.2 KB), the icon and Me's badge now read the other languages' waiting work too, and the upload bar keeps its
 // tallest height on a screen until the next (useBarMoves, with "All uploaded"). The Uploads fold's lists moved to the
 // Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 784 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
+// Raised by 6 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 5,386 bytes past it: its words, in
+// 16 languages, are in nearby sync's catalog, which the web loads only with Share nearby's screens but whose chunks count
+// here; the first visit carries none of them. 758 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 300 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -627,7 +631,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
 // docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md), 333 bytes past it:
 // src/study/studyFiles.ts is shared with the web, which keeps no study files, and reading and writing the kept list
 // is its own state. What only nearby uses went to nearbyStudyFiles.native.ts. 691 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 180 * 1024;
+// Raised by 3 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 2,688 bytes past it: the book's bar
+// and its hook choose the button by where the files would come from, and the line's reasons are in the group's words,
+// which the web shares. The sheet, its store, its words and the watching are a phone's only (`.native` files and the
+// nearby catalog), which took it from 14 KB over to this. 384 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 183 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -1,6 +1,7 @@
 // What a passage's download button and line say, from what this device knows (decisions.md 166). Pure.
 import { t } from '../i18n';
 import { formatBytes, formatNumber } from '../i18n/format';
+import type { WaitReason } from './bookDownloadModel';
 import type { KeptOffline } from './offlineText';
 
 /**
@@ -152,6 +153,8 @@ export function groupLook(
   o: {
     offline: boolean; downloading: boolean; cost: { bytes: number; files?: number; here?: number } | null; room: number | null; sizing?: boolean; filling?: boolean; nearby?: boolean;
     teammateMoving?: boolean;
+    /** Offline where Share nearby runs, why kept passages still wait (docs/book-download-plan.md, section 4); a phone says it. */
+    wait?: WaitReason | null;
   }
 ): GroupLook {
   const none = { note: null, size: null, blocked: null };
@@ -171,7 +174,11 @@ export function groupLook(
   const { title: here, tone } = waiting > 0
     ? o.downloading && !o.offline ? { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
       // Only a phone says it, so its words are nearby sync's, which the web does not carry.
-      : fromTeammate && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
+      : fromTeammate && o.wait?.t === 'coming' ? { title: t('nearby.wait.comingFrom', { ...counted, name: o.wait.name }), tone: 'downloading' as const }
+      : fromTeammate && !o.wait && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
+      // Why it waits, so "Waiting for a teammate's phone" no longer stands for every case (Carl, 2026-12-01).
+      : fromTeammate && o.wait?.t === 'near' ? { title: t('nearby.wait.near', { ...counted, name: o.wait.name }), tone: 'waiting' as const }
+      : fromTeammate && o.wait?.t === 'nobody' ? { title: t('offline.group.statusNoTeammate', counted), tone: 'waiting' as const }
       : fromTeammate ? { title: t('offline.group.statusTeammate', counted), tone: 'waiting' as const }
       : o.offline ? { title: t('offline.group.statusConnect', counted), tone: 'waiting' as const }
       : { title: t('offline.group.statusWaiting', counted), tone: 'waiting' as const }

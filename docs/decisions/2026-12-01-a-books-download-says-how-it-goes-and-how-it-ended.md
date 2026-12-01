@@ -1,0 +1,54 @@
+# A book's download opens a sheet that says how it goes and how it ended, only when something can deliver it now
+
+Date: 2026-12-01 · By: Carl Sauder · Status: accepted
+
+Reason: testing offline on 2026-12-01, a newcomer let in offline tapped Download on
+Matthew and read "Waiting for a teammate's phone · 0 of 28" for good. Nothing said
+whether anything was moving, what could never come, or whether the download had
+worked. Carl asked whether a download should be a blocking operation that shows its
+progress and its result before the person goes on. He saw the dilemma himself: a
+screen that holds until a result makes success and failure plain, but leaves no room
+for a download that only finishes "eventually", so it should be offered only when
+something can deliver now. He chose, on the plan he was shown
+(docs/book-download-plan.md):
+
+- **A sheet only when something can deliver now.** Online, the book's button is
+  "Download · 240 MB", which asks with the size sheet as before and then opens the
+  download sheet. Offline, with a teammate in range whose phone holds files the book
+  lacks, the button is "Download from Sam's phone" and opens the sheet at once.
+  Otherwise, offline where Share nearby runs, it is "Get when possible": it keeps the
+  passages, opens nothing, and the app says once when the book finished.
+- **Hide is always there.** The download goes on in the background, the book's line
+  says where it stands, and a tap on the line opens the sheet again. Stop asks first,
+  since it lets go of what the download kept.
+- **Done names what is left.** A download ends done once every file that can come is
+  here; files that cannot come now (study files their source refused, Bible Brain audio
+  offline, reference audio with no room) are counted apart and each passage names its
+  own, as docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md
+  has it. Every other end says what happened and what the person can do: part from a
+  teammate, out of range (Continue), connection dropped, no room (Continue).
+- **A sheet over the Map**, not a full screen; **server downloads** get it too; the
+  notice for "Get when possible" is **in the app only**; **one download at a time**.
+- **"Held" counts the library.** A teammate's offer counts the study files and
+  reference audio its phone said it holds (`nearbyLibHeld`), not only recordings, so a
+  newcomer whose recordings had all come is offered the rest. A save asks for those
+  files first and outside the 100 MB limit, as it does recordings.
+- **The book's line says why it waits**, in place of one "Waiting for a teammate's
+  phone": coming from Sam's phone now, Sam's phone nearby without these, or nobody in
+  range.
+
+Considered: a truly blocking screen with no Hide, which traps the person through a
+long download on a weak connection, and a book that can never finish offline; and
+clearer lines with no sheet, which leaves the end of a download as easy to miss as
+before.
+
+This amends docs/decisions/2026-11-20-a-book-has-its-own-download-button.md (as amended
+2026-11-25: the size sheet is now followed by the download sheet, and offline the
+button says where the files would come from) and
+docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md (the save is the
+book's download button and its sheet, and counts library files). What was built is
+docs/book-download-plan.md, section 9.
+
+Reverse if: people open the sheet and wait on it where they used to go on working (the
+sheet then opens only for a teammate's phone), or "Get when possible" reads as a
+promise that the book will arrive by a certain time.
