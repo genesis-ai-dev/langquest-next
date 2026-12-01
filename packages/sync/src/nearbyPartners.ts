@@ -54,8 +54,9 @@ export interface PartnerInRange {
   cutAgain?: boolean;
   /**
    * Passages kept offline here, not held whole here, that the teammate said its phone holds whole (`units-held`,
-   * 2026-11-30): their files are wanted, and it can bring them, which no summary or holdings entry says. Worth a session,
-   * a moment after the last too, once a run for the same want unless one brings a file (`NearbyRoom` keeps the count).
+   * 2026-11-30), or library files kept passages here need that it said it holds (`lib-held`, 2026-12-01): their files
+   * are wanted, and it can bring them, which no summary or holdings entry says. Worth a session, a moment after the last
+   * too, once a run for the same want unless one brings a file (`NearbyRoom` keeps the count).
    */
   wantedHeld?: boolean;
   /**
@@ -94,7 +95,7 @@ export function worthBesidesGreeting(me: { summary: string }, p: PartnerInRange)
   if (p.docsAgain === true) return true;
   // The last session was cut partway: its work, files among it, is not finished, and nothing else says so (2026-11-30).
   if (p.cutAgain === true) return true;
-  // Passages kept here that it holds whole: files waiting, as holdings would say of a recording the server lacks (2026-11-30).
+  // Passages kept here that it holds whole, or their library files: files waiting, as holdings would say of a recording the server lacks (2026-11-30).
   if (p.wantedHeld === true) return true;
   // Met a moment ago: only files waiting either way bring them together again so soon (review P3).
   if (p.recent === true && !p.hasWhatIWant && !p.wantsWhatIHave) return false;

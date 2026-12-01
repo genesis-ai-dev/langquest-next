@@ -247,6 +247,23 @@ export function unitsWantedOf(lists: readonly { key: string; units: readonly str
 }
 const NO_UNITS: readonly string[] = [];
 
+/**
+ * Of the library files kept passages here need and lack, by their `lib-held` key (`NearbyFileMoves.libraryLacking`), those
+ * each teammate said its phone holds (`nearbyLibHeld`, kept by the start of each key, 2026-12-01): the room's
+ * `libraryWanted`, which makes that teammate worth a session. A book let go offline lost its study files, was kept again,
+ * and its teammate, up to date and holding them, was never met.
+ */
+export function libraryWantedOf(
+  lists: readonly { key: string; files: readonly string[] }[], lacking: readonly string[], short: (key: string) => string
+): (key: string) => readonly string[] {
+  if (lacking.length === 0) return () => NO_UNITS;
+  const byKey = new Map(lists.map((l) => {
+    const held = new Set(l.files);
+    return [l.key, lacking.filter((k) => held.has(short(k)))] as const;
+  }));
+  return (key) => byKey.get(key) ?? NO_UNITS;
+}
+
 /** `nearbyNames:<orgId>`, install key to person, as checked chains filled it; anything unreadable reads as nothing. */
 export function namesOf(raw: string | null): Map<string, string> {
   if (!raw) return new Map();

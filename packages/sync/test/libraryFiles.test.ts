@@ -1,6 +1,7 @@
 import { canonicalJson, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
 import { bytesToHex, nearbyDocHeadOf, utf8Encode } from '@langquest-next/core/nearby';
 import type { NearbyDocs, NearbyLibrary } from '../src/nearbyCopy';
+import { nearbyLibraryKeyOf } from '../src/nearbyKeep';
 import { LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySession';
 import { parseMessage } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -256,6 +257,10 @@ describe.each(STORES)('FIA\'s files named by address, on the %s store', (_name, 
     const said = pair.sent.a.frames.map((f) => parseMessage(f)).find((m) => m.kind === 'message' && m.message.t === 'lib-held');
     expect(said?.kind === 'message' && said.message.t === 'lib-held' && said.message.files).toEqual([key]);
     expect(pair.sent.a.frames.some((f) => new TextDecoder().decode(f).includes('fia.bible'))).toBe(false);
+    // Each keeps what the other said it held, under its install key, by the start of each key (2026-12-01): B, which
+    // lacked the file, kept A's word that A holds it, and A kept B's word that B held none.
+    expect(await b.keep.libraryHeld!()).toEqual([{ key: ana.key, files: [nearbyLibraryKeyOf(key)], at: expect.any(Number) as number }]);
+    expect((await a.keep.libraryHeld!())[0]).toMatchObject({ key: sam.key, files: [] });
   });
 
   it('a phone that keeps no study folder lists no address and is asked for none', async () => {
