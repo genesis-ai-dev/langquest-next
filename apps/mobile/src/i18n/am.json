@@ -3440,9 +3440,6 @@
       "switchOrStart": "{{org}} · ወይም አዲስ ይጀምሩ",
       "thisDevice": "ይህ መሣሪያ",
       "syncRefused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም",
-      "syncPending_one": "{{count, number}} ለውጥ ለመላክ በመጠበቅ ላይ",
-      "syncPending_other": "{{count, number}} ለውጦች ለመላክ በመጠበቅ ላይ",
-      "syncPendingMixed": "{{total, number}} ለመላክ በመጠባበቅ ላይ · ቅጂዎች፦ {{recordings, number}}",
       "syncLive": "በቀጥታ፦ ለውጦች ሲከሰቱ ይደርሳሉ",
       "syncOffline": "ከመስመር ውጭ፦ ሥራ በዚህ መሣሪያ ላይ ይቀመጣል",
       "syncUpToDate": "ወቅታዊ ነው",
@@ -7955,10 +7952,15 @@
     "dashboardHelp": "የLangQuest የአሠራር ዳሽቦርድን በአዲስ ትር በእርስዎ መለያ ይከፍታል።"
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} ቀረጻ ለመስቀል በመጠበቅ ላይ",
-    "barRecordings_other": "{{count, number}} ቀረጻዎች ለመስቀል በመጠበቅ ላይ",
     "barChanges_one": "{{count, number}} ለውጥ ለመስቀል በመጠበቅ ላይ",
     "barChanges_other": "{{count, number}} ለውጦች ለመስቀል በመጠበቅ ላይ",
+    "barPassages_one": "{{count, number}} ክፍል ለመስቀል በመጠበቅ ላይ",
+    "barPassages_other": "{{count, number}} ክፍሎች ለመስቀል በመጠበቅ ላይ",
+    "barBoth_one": "{{passages}} እና {{count, number}} ሌላ ለውጥ ለመስቀል በመጠበቅ ላይ",
+    "barBoth_other": "{{passages}} እና {{count, number}} ሌሎች ለውጦች ለመስቀል በመጠበቅ ላይ",
+    "forTeammates_one": "{{words}} ({{count, number}} ለቡድን አጋሮች)",
+    "forTeammates_other": "{{words}} ({{count, number}} ለቡድን አጋሮች)",
+    "allForTeammates": "{{words}} (ለቡድን አጋሮች)",
     "uploading": "በመስቀል ላይ",
     "allUploaded": "ሁሉም ተሰቅሏል",
     "barHelp": "በዚህ መሣሪያ ላይ የተቀመጠውንና ለመስቀል የሚጠብቀውን፣ እንዲሁም ነገሮች መቼ እንደተሰቀሉ ይከፍታል።",
@@ -7972,9 +7974,7 @@
     "changesWaiting_other": "{{count, number}} ለውጦች በመጠበቅ ላይ",
     "otherChanges": "ሌሎች ለውጦች",
     "recordings_one": "{{count, number}} ቀረጻ",
-    "recordings_other": "{{count, number}} ቀረጻዎች",
-    "changes_one": "{{count, number}} ለውጥ",
-    "changes_other": "{{count, number}} ለውጦች"
+    "recordings_other": "{{count, number}} ቀረጻዎች"
   },
   "verified": {
     "sealLabel": "የተረጋገጠ ድርጅት",
