@@ -3339,8 +3339,6 @@
       "switchOrStart": "{{org}} · atau mulai yang baru",
       "thisDevice": "Perangkat ini",
       "syncRefused": "Akun ini tidak dapat menyinkronkan organisasi ini",
-      "syncPending_other": "{{count, number}} perubahan menunggu dikirim",
-      "syncPendingMixed": "{{total, number}} menunggu dikirim · rekaman: {{recordings, number}}",
       "syncLive": "Langsung: perubahan masuk saat terjadi",
       "syncOffline": "Offline: pekerjaan disimpan di perangkat ini",
       "syncUpToDate": "Sudah terbaru",
@@ -7616,8 +7614,11 @@
     "dashboardHelp": "Membuka dasbor operasional LangQuest di tab baru, dengan akun Anda."
   },
   "uploads": {
-    "barRecordings_other": "{{count, number}} rekaman menunggu diunggah",
     "barChanges_other": "{{count, number}} perubahan menunggu diunggah",
+    "barPassages_other": "{{count, number}} perikop menunggu diunggah",
+    "barBoth_other": "{{passages}} dan {{count, number}} perubahan lain menunggu diunggah",
+    "forTeammates_other": "{{words}} ({{count, number}} untuk rekan tim)",
+    "allForTeammates": "{{words}} (untuk rekan tim)",
     "uploading": "Mengunggah",
     "allUploaded": "Semua sudah diunggah",
     "barHelp": "Membuka apa yang tersimpan di perangkat ini dan menunggu diunggah, serta kapan semuanya diunggah.",
@@ -7628,8 +7629,7 @@
     "recordingsUploaded_other": "{{uploaded, number}} dari {{count, number}} rekaman diunggah",
     "changesWaiting_other": "{{count, number}} perubahan menunggu",
     "otherChanges": "Perubahan lain",
-    "recordings_other": "{{count, number}} rekaman",
-    "changes_other": "{{count, number}} perubahan"
+    "recordings_other": "{{count, number}} rekaman"
   },
   "verified": {
     "sealLabel": "Organisasi terverifikasi",

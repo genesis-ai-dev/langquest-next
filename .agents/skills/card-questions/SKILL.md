@@ -56,7 +56,11 @@ that break it.
    command or a read to run: do it. When agent_reader cannot read a thing
    (a name, an email, a phone number, a picture), give the ids you found and say
    that a developer's cloud thread can read the rest.
-4. When the answer needs public facts (a price, a plan's limits, a
+4. Before the answer says "a person" or "someone", find which account and
+   phone it is. The store review account (and Google Play's robot that signs
+   in with it on every Android build), Claude's test account and developers'
+   builds are not people in the field (`docs/diagnostics.md`, "Who hit it").
+5. When the answer needs public facts (a price, a plan's limits, a
    provider's choices), do not guess and do not answer from memory. Put what
    to look up in `web` (below). A second step, with the web, finishes the
    answer from your draft.

@@ -9,16 +9,16 @@
 // there study media stay on the web and the offline card says so.
 //
 // A file no kept passage needs, in any language on this phone, is cleared
-// when the device is short of the room it keeps for recording, or when such
-// files come to more than `STUDY_SPARE_BYTES`, oldest first; a file a kept
-// passage needs never is (decision
-// 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md).
+// when the device is short of the room it keeps for recording, or, online,
+// when such files come to more than `STUDY_SPARE_BYTES`, oldest first; a file
+// a kept passage needs never is (decision
+// 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md, as
+// amended 2026-12-01).
 // Each language's last whole wish list is kept on the phone, so one
 // language's clearing never takes another's files; a file from before this
 // build kept those lists is never cleared, since a language not opened since
 // may need it and nothing on the phone says.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { classifyTransferFailure, type FailureClass } from '@langquest-next/sync';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
@@ -44,11 +44,11 @@ const CONCURRENCY = 2;
 const TIMEOUT_MS = 2 * 60 * 1000;
 /**
  * Files no kept passage needs are kept up to this much, so a passage let go
- * and kept again soon finds them here; past it, or when the device is short
- * of room, the oldest go. What kept passages need does not count against it
- * and is never cleared. A quarter of reference audio's 1 GB: these are
+ * and kept again soon finds them here; past it, online, or when the device is
+ * short of room, the oldest go. What kept passages need does not count against
+ * it and is never cleared. A quarter of reference audio's 1 GB: these are
  * low-resolution pictures and short step audio, and they come back with a
- * connection.
+ * connection, which is why only a phone that has one clears past it.
  */
 const STUDY_SPARE_BYTES = 256 * 1024 * 1024;
 /** Each language's last whole wish list, by file name: `study-files:wants:<org>/<language>`. */
@@ -215,13 +215,16 @@ export function refusedBy(e: unknown): boolean {
 }
 
 /**
- * Why a study download failed, for field diagnostics. Study addresses are
- * public and fetched with no sign-in, so a refusal is a file the source
- * lacks, never a sign-in refused: tallied as "auth", FIA's 403s put
- * "Downloads were refused for sign-in" on the ops dashboard (LAN-318).
+ * A file its source refused (`refusedBy`), worded as not found. The download
+ * sends no sign-in, so the 403 FIA's public file store answers for a file it
+ * lacks is not a refused sign-in. Field diagnostics read the status in the
+ * message (`classifyTransferFailure`): worded as the store's 403, every such
+ * file was counted as a refused sign-in, and the ops dashboard's "refused for
+ * sign-in" line was study files only (LAN-318). Its name stays `Error`, as the
+ * expected tally has it.
  */
-export function studyFailure(e: unknown): FailureClass {
-  return refusedBy(e) ? 'notFound' : classifyTransferFailure(e);
+class NotAtSource extends Error {
+  constructor() { super('Download failed (404): not at its source'); }
 }
 
 export function studyWanted(): ReadonlyMap<string, string[]> {
@@ -291,7 +294,11 @@ async function rememberWants(language: { orgId: string; streamId: string }): Pro
  * Clear what no kept passage needs (`studyEvictions`), in any language on
  * this phone: what this language wants now, and every language's last
  * whole list. Not at all while this language's list is not whole, or when a
- * saved list cannot be read, since a file it names might be taken.
+ * saved list cannot be read, since a file it names might be taken. Offline,
+ * only when the device is short of room for recording, never for the spare
+ * room: a book let go and kept again offline found its files gone, and none
+ * could come back but from a teammate (decision 2026-11-23 as amended
+ * 2026-12-01). The first sweep online clears what is past the spare room.
  */
 async function sweep(): Promise<void> {
   if (!DIR || !whole) return;
@@ -314,7 +321,7 @@ async function sweep(): Promise<void> {
     let free: number | null = null;
     try { free = Paths.availableDiskSpace; } catch { /* the room is not known: only the spare room bounds them */ }
     const gone = studyEvictions(files, needed, {
-      spareBytes: STUDY_SPARE_BYTES, shortBytes: free === null ? 0 : RECORDING_RESERVE_BYTES - free, since: await keptListsSince()
+      spareBytes: online ? STUDY_SPARE_BYTES : Number.POSITIVE_INFINITY, shortBytes: free === null ? 0 : RECORDING_RESERVE_BYTES - free, since: await keptListsSince()
     });
     for (const name of gone) {
       try { new File(DIR, name).delete(); present.delete(name); } catch { /* the next sweep */ }
@@ -387,7 +394,7 @@ async function fetchOne(url: string): Promise<void> {
   const download = async () => {
     if (staged.exists) staged.delete();
     await Promise.race([
-      File.downloadFileAsync(url, staged),
+      File.downloadFileAsync(url, staged).catch((e: unknown) => { throw refusedBy(e) ? new NotAtSource() : e; }),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), TIMEOUT_MS); })
     ]);
     const dest = new File(DIR, name);
@@ -397,7 +404,7 @@ async function fetchOne(url: string): Promise<void> {
   };
   const where = tallyAs;
   try {
-    const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download, studyFailure) : download());
+    const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
     present.set(name, uri);
     failedAt.delete(url);
     refusedAt.delete(url);
@@ -405,8 +412,9 @@ async function fetchOne(url: string): Promise<void> {
   } catch (e) {
     // Offline or a dead link: expected in the field. Tried again after RETRY_MS; one its source
     // refused, after REFUSED_RETRY_MS, and it stops counting as a file to come (`studyCounts`).
-    noteExpected('study file download', e, refusedBy(e) ? 'refused' : undefined);
-    if (refusedBy(e)) {
+    const refused = e instanceof NotAtSource;
+    noteExpected('study file download', e, refused ? 'refused' : undefined);
+    if (refused) {
       const first = !refusedAt.has(url);
       refusedAt.set(url, Date.now());
       failedAt.delete(url);
