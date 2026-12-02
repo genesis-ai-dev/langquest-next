@@ -1,7 +1,8 @@
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, saveComplete, saveNow,
-  saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer, type TransferRoomEvent
+  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  saveAskDue, saveComplete, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
+  type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
 /**
@@ -73,12 +74,55 @@ describe('how much of a save is here', () => {
     expect(saveProgressOf(['MAT.1'], new Map([['MAT.1', kept({ reason: null })]]))).toBe('checking');
     expect(saveComplete('checking')).toBe(false);
   });
+
+  // Carl's offline test of 2026-12-02: a newcomer saved Matthew from the carrier's phone, its 38 recordings came, and the
+  // save said it was done; a moment later the phone had looked up Matthew's guides, and the book read 2 of 28 on this
+  // device, 300 to 400 study files short. Why: a passage whose guide or reference audio is not worked out counts none of
+  // their files, so a save must not call itself done until each of its passages is worked out, as the book does.
+  it('is still checking while a passage\'s study guide is not looked up or its reference audio not worked out', () => {
+    const recorded = kept({ audio: 2, here: 2, refHere: 0, refTotal: 0 });
+    expect(saveComplete(saveProgressOf(['MAT.2'], new Map([['MAT.2', recorded]])))).toBe(true);
+    expect(saveProgressOf(['MAT.2'], new Map([['MAT.2', { ...recorded, studyUnknown: true }]]))).toBe('checking');
+    expect(saveProgressOf(['MAT.2'], new Map([['MAT.2', { ...recorded, refUnknown: true }]]))).toBe('checking');
+  });
 });
 
 const save = (over: Partial<NearbySave> = {}): NearbySave => ({
-  orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW, ...over
+  orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW,
+  since: NOW, asked: NOW, ...over
 });
-const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean }> = {}) => ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, ...over });
+const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean; sinceAsk: boolean }> = {}) =>
+  ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, sinceAsk: true, ...over });
+
+// Carl's offline test of 2026-12-02: the save met the carrier's phone at once, before this phone had looked up the guides
+// of the passages it had just kept, so its session asked for their recordings alone, and it ended "done" with 300 to 400
+// study files the carrier held never asked for. Why: a session asks for what the save names when it begins, so the room
+// is asked only once each passage is worked out, and a session that began before the ask does not decide how it ends.
+describe('a save asks a teammate only once this phone knows what its passages need', () => {
+  const holding = save({ asked: null });
+
+  it('holds its ask until every passage is worked out, or for at most a while', () => {
+    expect(saveAskDue(holding, new Set(['MAT.1']), NOW + 1_000)).toBe(false);
+    expect(saveAskDue(holding, new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(true);
+    // A passage this phone cannot work out offline does not hold the rest back for good.
+    expect(saveAskDue(holding, new Set(), NOW + NEARBY_SAVE_SETTLE_MS - 1)).toBe(false);
+    expect(saveAskDue(holding, new Set(), NOW + NEARBY_SAVE_SETTLE_MS)).toBe(true);
+  });
+
+  it('asks once, and never for a save that ended', () => {
+    expect(saveAskDue(save({ asked: NOW }), new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(false);
+    expect(saveAskDue(save({ asked: null, phase: 'moving' }), new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(true);
+    expect(saveAskDue(save({ asked: null, phase: 'partial' }), new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(false);
+  });
+
+  it('a session that began before the ask waits on for one that asks for everything, unless every file came or room ran out', () => {
+    const moving = save({ phase: 'moving' });
+    expect(saveAfter(moving, ended({ sinceAsk: false }), NOW + 5, false)).toMatchObject({ phase: 'waiting', at: NOW + 5 });
+    expect(saveAfter(moving, ended({ sinceAsk: false, how: 'dropped' }), NOW, false).phase).toBe('waiting');
+    expect(saveAfter(moving, ended({ sinceAsk: false }), NOW, true).phase).toBe('done');
+    expect(saveAfter(moving, ended({ sinceAsk: false, noRoom: true }), NOW, false).phase).toBe('noRoom');
+  });
+});
 
 describe('a save, as the room\'s sessions go', () => {
   it('moves once a session with the teammate begins, or one with a phone not named yet', () => {

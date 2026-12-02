@@ -59,6 +59,12 @@ export interface NearbyFileMoves {
   /** Its hash matched: rename it and mark it. */
   landed(file: WantedFile, stagingUri: string, size: number): Promise<void>;
   discard(stagingUri: string): Promise<void>;
+  /**
+   * This phone's radio refused a library file (`reference` or `link`) as bigger than the `maxBytes` `fetchFile` gave
+   * (2026-12-02). True when that was the room left for it, which then takes no more this session: the file waits, as one
+   * `fetchFile` found no room for does. False when it is over the most any file may be. Absent, it is a failed file.
+   */
+  tooBig?(file: WantedFile): Promise<boolean>;
   /** Unconfirmed files this phone holds, for its own holdings entry. */
   held(): Promise<readonly string[]>;
   /**
@@ -2534,9 +2540,12 @@ export class NearbySession {
       report.changed = true;
     } catch (err) {
       if (isDrop(err) || err instanceof SayBye || err instanceof HeardBye) throw err;
-      report.files.failed += 1;
       this.gaveUp.add(transferId);
       await opt.files!.discard(stage.stagingUri).catch(() => undefined);
+      // A library file bigger than the room left for it waits for room, as one `fetchFile` found none for does.
+      const library = file.group === 'reference' || file.group === 'link';
+      if (library && report.libraryFiles && nearbyCodeOf(err) === 'FILE_TOO_BIG' && await opt.files!.tooBig?.(file).catch(() => false)) report.libraryFiles.short += 1;
+      else report.files.failed += 1;
     } finally {
       this.moving -= 1;
       this.fileNos.delete(transferId);

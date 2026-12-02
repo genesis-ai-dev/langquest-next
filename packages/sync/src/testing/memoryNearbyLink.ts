@@ -150,6 +150,13 @@ export interface MemoryNearbyPair {
 
 type Frame = { bytes: Uint8Array; key: string };
 
+/** A file refused with the code a phone's radio gives (`nearbyCodeOf` reads it, 2026-12-02). */
+class MemoryFileError extends Error {
+  constructor(readonly code: 'FILE_TOO_BIG' | 'FILE_REFUSED') {
+    super(code);
+  }
+}
+
 /** One direction. */
 class Direction {
   frames: Frame[] = [];
@@ -219,10 +226,10 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
       }
       const moved = o.alterFile ? o.alterFile(bytes) : bytes;
       if (moved.length > t.receive.maxBytes) {
-        t.receive.reject(new Error('too big'));
+        t.receive.reject(new MemoryFileError('FILE_TOO_BIG'));
         const { send } = t;
         if (o.refusalHeardAfterMs === undefined) send.resolve();
-        else o.time.setTimeout(() => send.reject(new Error('the other side refused it: too big')), o.refusalHeardAfterMs);
+        else o.time.setTimeout(() => send.reject(new MemoryFileError('FILE_REFUSED')), o.refusalHeardAfterMs);
         return;
       }
       files.set(t.receive.stagingUri, new Uint8Array(moved));

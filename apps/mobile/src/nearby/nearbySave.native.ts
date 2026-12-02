@@ -2,8 +2,8 @@ import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyRoomEvent, typ
 import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
 import {
-  askedLibraryOf, askedUnitsOf, holdersOf, inRangeNow, saveAfter, saveAsks, saveNow, transferAfter, transferNow, type NearbyHolder, type NearbyInRange, type NearbySave,
-  type TeammateTransfer
+  askedLibraryOf, askedUnitsOf, holdersOf, inRangeNow, NEARBY_SAVE_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, transferAfter, transferNow, type NearbyHolder,
+  type NearbyInRange, type NearbySave, type TeammateTransfer
 } from './nearbySaveModel';
 
 /**
@@ -18,6 +18,9 @@ import {
  * restart has kept its passages offline, which bring their files at the next meeting as any kept
  * passage's do. And what the room's sessions are doing for this phone's files (`transfer`), so a
  * book still waiting for them says whether they are coming now, or how they stopped (2026-11-30).
+ * A save asks the room only once this phone has worked out what its passages need, or after
+ * `NEARBY_SAVE_SETTLE_MS` (`saveAskDue`, Carl, 2026-12-02), since a session asks for what the save
+ * names when it begins.
  */
 
 /** What the room can be asked: meet this teammate now, or no longer. */
@@ -37,6 +40,8 @@ export interface NearbySaveState {
   libLists: ReadonlyMap<string, ReadonlySet<string>>;
   /** What each kept passage lacks of the library, by key (`nearbyLibraryNeeds.native.ts`), as last worked out. */
   libLacking: ReadonlyMap<string, readonly string[]>;
+  /** The kept passages whose guide was looked up and reference audio worked out when `libLacking` was: it is whole for these. */
+  libWorkedOut: ReadonlySet<string>;
   /** The passages this phone holds whole; null until known. */
   heldHere: ReadonlySet<string> | null;
   save: NearbySave | null;
@@ -46,9 +51,15 @@ export interface NearbySaveState {
   transferWhere: string | null;
 }
 
-const START: NearbySaveState = { where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libLacking: new Map(), heldHere: null, save: null, transfer: null, transferWhere: null };
+const START: NearbySaveState = {
+  where: null, heard: new Map(), lists: new Map(), libLists: new Map(), libLacking: new Map(), libWorkedOut: new Set(), heldHere: null, save: null, transfer: null, transferWhere: null
+};
 let state: NearbySaveState = START;
 let room: NearbySaveRoom | null = null;
+/** When the session under way began, so its end says whether it began after the save asked the room. */
+let sessionBegan: number | null = null;
+/** Asks the room for a save held past `NEARBY_SAVE_SETTLE_MS`, whatever else happens meanwhile. */
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 let holdersCache: { from: NearbySaveState; at: number; holders: Map<string, NearbyHolder> } | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
@@ -110,10 +121,25 @@ export function askedLibraryFor(orgId: string, languageId: string): ReadonlySet<
 }
 const NO_KEYS: ReadonlySet<string> = new Set();
 
-/** What each kept passage lacks of the library, worked out again (`useLibraryNeedsWatch`): the offers follow it. */
-export function nearbyLibraryNeedsAre(next: ReadonlyMap<string, readonly string[]>): void {
-  if (sameNeeds(state.libLacking, next)) return;
-  set({ ...state, libLacking: next });
+/**
+ * What each kept passage lacks of the library, worked out again (`useLibraryNeedsWatch`), and the passages it is whole for:
+ * the offers follow it, and a save holding its ask asks once its passages are all worked out.
+ */
+export function nearbyLibraryNeedsAre(next: ReadonlyMap<string, readonly string[]>, workedOut: ReadonlySet<string>): void {
+  if (!sameNeeds(state.libLacking, next) || !sameSet(state.libWorkedOut, workedOut)) set({ ...state, libLacking: next, libWorkedOut: workedOut });
+  askWhenDue(Date.now());
+}
+
+function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  return a.size === b.size && [...a].every((x) => b.has(x));
+}
+
+/** The save's ask goes to the room once it is due (`saveAskDue`), once. */
+function askWhenDue(now: number): void {
+  const { save } = state;
+  if (!save || !saveAskDue(save, state.libWorkedOut, now)) return;
+  set({ ...state, save: { ...save, asked: now } });
+  room?.ask(save.key);
 }
 
 function sameNeeds(a: ReadonlyMap<string, readonly string[]>, b: ReadonlyMap<string, readonly string[]>): boolean {
@@ -148,18 +174,20 @@ export function nearbySaveRoomStarted(r: NearbySaveRoom, open: NearbyLanguage, o
   const where = `${orgId}/${languageId}`;
   set({ ...state, where, ...(state.where === where ? {} : { heard: new Map(), lists: new Map(), libLists: new Map(), heldHere: null }) });
   const { save } = state;
-  if (save && saveAsks(save) && `${save.orgId}/${save.languageId}` === where) r.ask(save.key);
+  if (save && saveAsks(save) && save.asked !== null && `${save.orgId}/${save.languageId}` === where) r.ask(save.key);
+  else askWhenDue(Date.now());
   return readFacts(open, orgId, languageId);
 }
 
 /** The quiet room stopped: nobody is heard, and nothing is offered, until it runs again. A save under way waits for it. */
 export function nearbySaveRoomStopped(): void {
   room = null;
+  sessionBegan = null;
   const now = Date.now();
   const save = state.save ? saveAfter(state.save, { t: 'stopped' }, now, false) : null;
   // How the last session ended stays a while, for the language it was in; a session under way ends with the room.
   const transfer = transferAfter(state.transfer, { t: 'stopped' }, now);
-  set({ ...START, save, libLacking: state.libLacking, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
+  set({ ...START, save, libLacking: state.libLacking, libWorkedOut: state.libWorkedOut, ...(transfer ? { transfer, transferWhere: state.transferWhere } : {}) });
 }
 
 /**
@@ -175,6 +203,7 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     return DONE;
   }
   if (e.t === 'session') {
+    sessionBegan = now;
     // Who it is with, where the tag is one heard: a responder learns who only as the session ends.
     const key = e.tag === null ? null : [...state.heard].find(([, h]) => h.tag === e.tag)?.[0] ?? null;
     const transfer = transferAfter(state.transfer, { t: 'session', tag: e.tag, key, profileId: key ? state.heard.get(key)?.profileId ?? null : null }, now);
@@ -186,17 +215,22 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     const peer = report.peer;
     const heard = new Map(state.heard);
     if (peer?.installKey && peer.tag) heard.set(peer.installKey, { tag: peer.tag, profileId: peer.profileId ?? heard.get(peer.installKey)?.profileId ?? null, at: now });
+    const asked = state.save?.asked ?? null;
+    const sinceAsk = asked !== null && sessionBegan !== null && sessionBegan >= asked;
+    sessionBegan = null;
+    const key = peer?.installKey ?? null;
     const save = state.save
-      ? saveAfter(state.save, { t: 'ended', key: peer?.installKey ?? null, how: report.ended.how, noRoom: report.files.noRoom }, now, false)
+      ? saveAfter(state.save, { t: 'ended', key, how: report.ended.how, noRoom: report.files.noRoom, sinceAsk }, now, false)
       : null;
     const transfer = transferAfter(state.transfer, {
       t: 'ended', tag: peer?.tag || e.tag, key: peer?.installKey ?? null, profileId: peer?.profileId ?? null, got: filesGot(report),
       cut: cutPartway(report), capped: report.files.capped, noRoom: report.files.noRoom
     }, now);
     set({ ...state, heard, save, transfer, transferWhere: state.where });
-    // The room let the ask go once a recording moved (`NearbyRoom.ask`). A session ended short of done leaves the save
-    // standing, so the room is asked again, past the back-off of the cut, as "Try again" would (2026-12-02).
-    if (save && saveAsks(save) && peer?.installKey === save.key && report.ended.how !== 'done' && report.files.got > 0) room?.ask(save.key);
+    // The room lets its ask go once a session with that teammate ends done or moves a recording (`NearbyRoom.ask`). A save
+    // still standing after one (cut short, or begun before the save asked) asks again, past the back-off of the cut, as
+    // "Try again" would (2026-12-02).
+    if (save && saveAsks(save) && save.asked !== null && key === save.key && (report.ended.how === 'done' || report.files.got > 0)) room?.ask(save.key);
     return readFacts(open, orgId, languageId);
   }
   return DONE;
@@ -224,17 +258,25 @@ export function nearbyTransferFor(orgId: string, languageId: string): TeammateTr
  */
 export function nearbySaveStart(o: { orgId: string; languageId: string; holder: NearbyHolder; what: string; unitIds: readonly string[]; added: readonly string[] }): void {
   const { holder } = o;
+  const now = Date.now();
   set({
     ...state,
-    save: { orgId: o.orgId, languageId: o.languageId, key: holder.key, tag: holder.tag, profileId: holder.profileId, what: o.what, unitIds: [...o.unitIds], added: [...o.added], phase: 'waiting', at: Date.now() }
+    save: {
+      orgId: o.orgId, languageId: o.languageId, key: holder.key, tag: holder.tag, profileId: holder.profileId, what: o.what, unitIds: [...o.unitIds], added: [...o.added],
+      phase: 'waiting', at: now, since: now, asked: null
+    }
   });
-  room?.ask(holder.key);
+  if (settleTimer) clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => { settleTimer = null; askWhenDue(Date.now()); }, NEARBY_SAVE_SETTLE_MS);
+  askWhenDue(now);
 }
 
 /** Stop: the ask goes, and a session with that teammate ends. Answers the passages the save kept, which the caller lets go. */
 export function nearbySaveStop(): readonly string[] {
   const { save } = state;
   if (!save) return [];
+  if (settleTimer) clearTimeout(settleTimer);
+  settleTimer = null;
   room?.letGo(save.key);
   set({ ...state, save: null });
   return saveAsks(save) ? save.added : [];
@@ -254,6 +296,8 @@ export function nearbySaveTick(now: number, complete: boolean): void {
   const next = save ? saveNow(save, now, complete, state.heard.get(save.key)?.at ?? null) : null;
   const heard = inRangeNow(state.heard, now);
   const transfer = transferNow(state.transfer, now);
-  if (next === save && heard.size === state.heard.size && transfer === state.transfer) return;
-  set({ ...state, save: next, heard: heard.size === state.heard.size ? state.heard : heard, transfer });
+  if (next !== save || heard.size !== state.heard.size || transfer !== state.transfer) {
+    set({ ...state, save: next, heard: heard.size === state.heard.size ? state.heard : heard, transfer });
+  }
+  askWhenDue(now);
 }
