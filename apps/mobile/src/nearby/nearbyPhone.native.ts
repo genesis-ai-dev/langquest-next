@@ -13,7 +13,7 @@ import { nobleSha256, nobleVerify, phoneCryptoOf } from './nearbyCryptoModel';
 import { parseCertKeys, parseChains, parsePasses, passesFor, type HeldChains, type HeldPass, type SignedText } from './nearbyModel';
 import type { NearbyFilesOptions } from './nearbyPhone';
 import { wornNow } from '../shell/appCovered';
-import { askedUnitsFor } from './nearbySave.native';
+import { askedLibraryFor, askedUnitsFor } from './nearbySave.native';
 
 /**
  * Nearby sync's pieces on an Android phone or an iPhone (docs/nearby-sync-plan.md 5.5, 5.12): the Worker's
@@ -267,7 +267,9 @@ export async function nearbyFilesFor(orgId: string, actorId: string, languageId:
       // Only files known to have come from the library are passed on (security review, 2026-11-24).
       ...(origins ? { libraryOrigins: origins } : {}),
       // What the person asked on the Map to save from a teammate's phone now: first, and outside the limit (2026-11-30).
-      asked: askedUnitsFor
+      asked: askedUnitsFor,
+      // And their study files and reference audio, as a book's download from a teammate's phone brings them (2026-12-01).
+      askedLibrary: askedLibraryFor
     }),
     holdChoice: currentHoldChoice,
     // Not known yet: as today, everything here may go up.

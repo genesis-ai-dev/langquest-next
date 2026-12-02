@@ -169,31 +169,30 @@ export class AgentOrg {
 
   async read(grant: Grant, q: AgentQuery): Promise<Answer<LanguageView[] | LanguageView['can'] | { passages: PassageListItem[]; nextAfter: string | null } | PassageDetail | ExternalValueOut | ReturnType<typeof externalValuesFor>>> {
     if (q.op === 'languages') return yes(languagesFor(grant, await this.folder.orgOnly()));
-    if (q.op === 'can') {
-      // What a token may do is the organization stream's alone. The change feed asks on every poll: opening the language
-      // for it made a poll wait while a new reducer started the language over, seconds for a large one (LAN-297).
-      const can = languageAccess(grant, await this.folder.orgOnly(), q.languageId);
-      return can ? yes(can) : no(NO_LANGUAGE);
-    }
+    // What a token may do is the organization stream's alone, so it is answered, and a token refused, before the language
+    // is opened. The change feed asks 'can' on every poll: opening the language for it made a poll wait while a new reducer
+    // started the language over, seconds for a large one (LAN-297). A read the token may not make is refused as cheaply.
     const began = this.now();
-    const held = await this.language(q.languageId);
+    const can = languageAccess(grant, await this.folder.orgOnly(), q.languageId);
+    if (!can) return no(NO_LANGUAGE);
+    if (q.op === 'can') return yes(can);
+    const values = q.op === 'externalValues' || q.op === 'externalValue';
+    if (values && !can.externalValues.read) return no({ status: 403, code: 'scope', error: 'Reading external values needs the read or external_values scope.' });
+    if (!values && !can.read) return no({ status: 403, code: 'scope', error: 'This token was not given a read scope.' });
+    const records = await this.deps.records(q.languageId, false);
     const caughtUp = this.now();
-    const can = held ? languageAccess(grant, held.org, q.languageId) : null;
-    if (!held || !can) return no(NO_LANGUAGE);
-    if (q.op === 'externalValues' || q.op === 'externalValue') {
-      if (!can.externalValues.read) return no({ status: 403, code: 'scope', error: 'Reading external values needs the read or external_values scope.' });
-      if (q.op === 'externalValues') return yes(externalValuesFor(held.records.shared, q.filter));
-      const one = externalValueFor(held.records.shared, q.key);
+    if (q.op === 'externalValues') return yes(externalValuesFor(records.shared, q.filter));
+    if (q.op === 'externalValue') {
+      const one = externalValueFor(records.shared, q.key);
       return isRefusal(one) ? no(one) : yes(one);
     }
-    if (!can.read) return no({ status: 403, code: 'scope', error: 'This token was not given a read scope.' });
     const cost: ReceiptCost = { keys: 0, asked: 0, ms: 0 };
     if (q.op === 'passages') {
-      const page = await passagesFor(grant, grant.orgId, q.languageId, held.records, q.query, this.deps.sign, this.receivedIn(q.languageId, cost));
+      const page = await passagesFor(grant, grant.orgId, q.languageId, records, q.query, this.deps.sign, this.receivedIn(q.languageId, cost));
       this.logSlow('passages', began, caughtUp, cost, isRefusal(page) ? 0 : page.passages.length, q.query.include);
       return isRefusal(page) ? no(page) : yes(page);
     }
-    const detail = await passageFor(grant, grant.orgId, q.languageId, held.records, q.unitId, this.deps.sign, this.receivedIn(q.languageId, cost));
+    const detail = await passageFor(grant, grant.orgId, q.languageId, records, q.unitId, this.deps.sign, this.receivedIn(q.languageId, cost));
     this.logSlow('passage', began, caughtUp, cost, isRefusal(detail) ? 0 : 1, []);
     return isRefusal(detail) ? no(detail) : yes(detail);
   }

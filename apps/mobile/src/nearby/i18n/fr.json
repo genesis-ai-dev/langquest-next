@@ -140,26 +140,23 @@
     },
     "save": {
       "teammate": "votre coéquipier",
-      "offerTitle": "Sauvegarder depuis le téléphone de {{name}}",
-      "offerSub": "Passages dans {{what}} que ce téléphone n’a pas : {{count, number}}",
-      "help": "Le téléphone d’un coéquipier à proximité a des enregistrements que ce téléphone n’a pas. Touchez Sauvegarder pour les copier sur ce téléphone maintenant, sans Internet, tant que les deux téléphones restent proches.",
       "passage": "Sauvegarder {{what}} depuis le téléphone de {{name}}",
       "passageHelp": "Le téléphone de {{name}}, à proximité, a ces enregistrements. Touchez pour les sauvegarder sur ce téléphone maintenant.",
       "waitingTitle": "En attente du téléphone de {{name}}",
-      "waitingSub": "Gardez les deux téléphones proches, avec Partager à proximité activé.",
       "movingTitle": "{{what}} : sauvegarde en cours depuis le téléphone de {{name}}",
       "movingSub": "Gardez les deux téléphones proches jusqu’à la fin.",
       "doneTitle": "{{what}} est sur ce téléphone",
       "doneSub": "Sauvegardé depuis le téléphone de {{name}}.",
       "partialTitle": "Le téléphone de {{name}} n’avait pas {{what}} en entier",
       "goneTitle": "Le téléphone de {{name}} est hors de portée",
-      "rest": "Le reste viendra la prochaine fois que vous vous retrouverez.",
       "noRoomTitle": "Pas assez de place sur ce téléphone",
       "noRoomSub": "Libérez de l’espace, puis sauvegardez à nouveau.",
-      "stop": "Arrêter",
-      "stopHelp": "Arrête la sauvegarde et ne garde plus les passages qu’elle avait gardés. Ce qui est déjà arrivé reste.",
-      "statusHelp": "Où en est la sauvegarde depuis le téléphone d’un coéquipier, et comment elle s’est terminée.",
-      "closeHelp": "Efface cette ligne. Ce qui a été sauvegardé reste sur ce téléphone."
+      "downloadFrom": "Télécharger depuis le téléphone de {{name}}",
+      "downloadFromHelp": "Le téléphone de {{name}}, à proximité, a des fichiers qui manquent à ce livre. Cela les apporte sur ce téléphone maintenant, sans internet, tant que les deux téléphones restent proches.",
+      "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
+      "partialSub": "{{here, number}} fichiers sur {{total, number}} ici. Le reste viendra d’un autre coéquipier ou par internet.",
+      "goneSub": "{{here, number}} fichiers sur {{total, number}} ici. Rapprochez les téléphones, puis touchez Continuer.",
+      "noRoomCountSub": "{{here, number}} fichiers sur {{total, number}} ici. Libérez de l’espace, puis touchez Continuer."
     },
     "transfer": {
       "meetingTitle": "Partage avec le téléphone de {{name}}",
@@ -494,6 +491,63 @@
       },
       "wayHelp": "Choisit cette façon d’envoyer le fichier d’installation. Ses étapes et son bouton s’affichent en dessous.",
       "wifiLine": "Ce téléphone crée son propre réseau Wi-Fi. Le nouveau téléphone scanne deux codes avec son appareil photo : un pour se connecter au réseau, un pour télécharger LangQuest."
+    },
+    "wait": {
+      "near": "Le téléphone de {{name}} est à proximité mais ne les a pas · {{here, number}} sur {{total, number}}",
+      "comingFrom": "Arrive du téléphone de {{name}} · {{here, number}} sur {{total, number}}",
+      "passageComing_one": "{{here, number}} fichier sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_one": "{{here, number}} fichier sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_one": "{{here, number}} fichier sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComing_many": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_many": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_many": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComing_other": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_other": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_other": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComingNone": "Arrive du téléphone de {{name}}",
+      "passageNearNone": "Le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobodyNone": "En attente d’un coéquipier qui l’a, ou d’une connexion"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Téléchargement de {{what}}",
+      "droppedTitle": "La connexion a été perdue",
+      "droppedSub": "{{here, number}} fichiers sur {{total, number}} ici. Le téléchargement reprendra quand vous serez connecté.",
+      "doneTitle": "{{what}} est sur ce téléphone",
+      "hide": "Masquer",
+      "hideHelp": "Ferme ceci. Le téléchargement continue, et la ligne du livre dit où il en est.",
+      "stop": "Arrêter",
+      "stopHelp": "Arrête le téléchargement et ne garde plus les passages qu’il avait gardés. Ce qui est déjà arrivé reste sur ce téléphone.",
+      "stopTitle": "Arrêter le téléchargement de {{what}} ?",
+      "stopBody": "Ce qui est déjà arrivé reste sur ce téléphone.",
+      "stopConfirm": "Arrêter le téléchargement",
+      "keepGoing": "Continuer le téléchargement",
+      "keepGoingHelp": "Revient sans arrêter le téléchargement.",
+      "continue": "Continuer",
+      "continueHelp": "Reprend avec les fichiers qui manquent encore.",
+      "doneHelp": "Ferme ceci. Ce qui est arrivé reste sur ce téléphone.",
+      "parts": {
+        "recordings": "Enregistrements",
+        "study": "Images et audio d’étude",
+        "reference": "Audio de référence",
+        "count": "{{here, number}} sur {{total, number}}"
+      },
+      "cannot_one": "{{count, number}} fichier ne peut pas arriver sur ce téléphone pour l’instant",
+      "cannot_many": "{{count, number}} fichiers ne peuvent pas arriver sur ce téléphone pour l’instant",
+      "cannot_other": "{{count, number}} fichiers ne peuvent pas arriver sur ce téléphone pour l’instant",
+      "cannotSub": "Chaque passage dit lesquels, et pourquoi.",
+      "rowHelp": "Où en est le téléchargement de ce livre, ou comment il s’est terminé. Touchez pour en voir plus.",
+      "oneAtATime": "{{what}} est encore en téléchargement. Un livre à la fois.",
+      "finished": "Le téléchargement de {{what}} est terminé.",
+      "finishedCannot_one": "Le téléchargement de {{what}} est terminé. {{count, number}} fichier ne peut arriver qu’avec une connexion.",
+      "finishedCannot_many": "Le téléchargement de {{what}} est terminé. {{count, number}} fichiers ne peuvent arriver qu’avec une connexion.",
+      "finishedCannot_other": "Le téléchargement de {{what}} est terminé. {{count, number}} fichiers ne peuvent arriver qu’avec une connexion.",
+      "getWhenPossible": "Obtenir dès que possible",
+      "getWhenPossibleHelp": "Garde ce livre sur ce téléphone. Ses fichiers viennent du téléphone d’un coéquipier qui les a, ou dès que vous êtes connecté, et vous êtes averti quand c’est terminé."
+    },
+    "group": {
+      "statusNoTeammate": "En attente d’un coéquipier qui l’a, ou d’une connexion · {{here, number}} sur {{total, number}}"
     }
   }
 }

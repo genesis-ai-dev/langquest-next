@@ -416,7 +416,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // about 2.2 KB), the icon and Me's badge now read the other languages' waiting work too, and the upload bar keeps its
 // tallest height on a screen until the next (useBarMoves, with "All uploaded"). The Uploads fold's lists moved to the
 // Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 784 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
+// Raised by 6 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 5,386 bytes past it: its words, in
+// 16 languages, are in nearby sync's catalog, which the web loads only with Share nearby's screens but whose chunks count
+// here; the first visit carries none of them. 1,639 bytes are left, measured with main at 12c0a4c5.
+// Raised by 1 KB with a passage's line saying why it waits (Carl, 2026-12-01, the same decision), 247 bytes past it: nine
+// lines in nearby sync's catalog in 16 languages, and the first visit's share above. 777 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 301 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -631,7 +637,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 294 * 1024;
 // it in production with the raise above (990 bytes more in the development export): Me, in the first visit's account.tsx, now draws the
 // account card with the role, organization and helper lines, and the running build that Sync and offline's details
 // had (that screen loads when opened, so it shrank outside the first visit). 717 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 181 * 1024;
+// Raised by 3 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 2,688 bytes past it: the book's bar
+// and its hook choose the button by where the files would come from, and the line's reasons are in the group's words,
+// which the web shares. The sheet, its store, its words and the watching are a phone's only (`.native` files and the
+// nearby catalog), which took it from 14 KB over to this. With the raise above, 418 bytes are left.
+// Raised by 1 KB with a passage's line saying why it waits, as its book's does, and the book's progress bar opening the
+// download sheet again (Carl, 2026-12-01, the same decision), 635 bytes past it: `offlineLook`, which the web shares,
+// chooses the words. 389 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 185 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
