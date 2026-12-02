@@ -429,13 +429,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
 // passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
 // amended 2026-12-02), under 1 KB past it: three lines in each of the 16 catalogs, and the first visit's share above.
-// Raised by 8 KB with Key Words in two columns (Caleb Koster, 2026-12-01,
-// docs/decisions/2026-12-01-key-words-in-two-columns.md), 6,869 bytes past it in production with main at 487b3e89: the
+// Raised by 10 KB with Key Words in two columns (Caleb Koster, 2026-12-01,
+// docs/decisions/2026-12-01-key-words-in-two-columns.md), 8,801 bytes past it in production with main at 30162c6f: the
 // list with a language on each side, its rows of pills, + and its picker, in the same chunk as the shared key words that
 // loads when the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own
 // moved the modules the two share into the first visit). Its English words are in the catalog every visit carries
-// (about 1 KB), within the first visit's budget. 1,323 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 311 * 1024;
+// (about 1 KB), within the first visit's budget. 1,439 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 313 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
