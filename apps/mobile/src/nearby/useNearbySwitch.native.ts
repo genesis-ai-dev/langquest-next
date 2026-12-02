@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
 import { noteExpected } from '../diagnostics/report';
@@ -8,10 +8,12 @@ import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
 import { onRadios, radiosOnNow } from './radiosNow';
+import { onScreenRun, screenRunNow } from './screenRunNow';
 import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings, phoneSystem } from './nearbyPermissions';
 import { afterPrompt, missingPermissions, permissionsStateOf, permissionStepOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
-import { nearbyButtonOf, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
+import { nearbyButtonOf, runShownOf, sameNearbyButton, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
 import { useFocus, useNearbyOffered } from './useNearby.native';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { useQuietRun } from './useNearbyWhileOpen.native';
 
 /**
@@ -35,20 +37,29 @@ export function useNearbySwitch(ctx: Ctx): NearbySwitchHandle | null {
  * organization has `nearby` as this phone keeps it (offline too), the switch where it can share here, and otherwise why
  * it cannot (`nearbyButtonOf`), so the button never just goes. Nothing on a phone that wears a cover (decision 231),
  * and nothing until what the phone keeps is read, so it never flashes a state it is not in.
+ *
+ * Read once for every header (App.tsx), not by each screen's header: one read afresh with each screen showed the
+ * button a moment after the header, and the title moved onto its own line under it as the screen opened
+ * (2026-12-02). `again` changes with the screen on top, which reads it again, as each header did on coming back to
+ * its screen. The same object while nothing it shows changes (`sameNearbyButton`), so drawing the app again does
+ * not draw every header again.
  */
-export function useNearbyButton(ctx: Ctx): NearbyButtonState | null {
-  const s = useSwitchState(ctx);
-  return nearbyButtonOf(s);
+export function useNearbyButton(ctx: Ctx, again?: unknown): NearbyButtonState | null {
+  const next = nearbyButtonOf(useSwitchState(ctx, again));
+  const shown = useRef(next);
+  if (!sameNearbyButton(shown.current, next)) shown.current = next;
+  return shown.current;
 }
 
-function useSwitchState(ctx: Ctx) {
+function useSwitchState(ctx: Ctx, again?: unknown) {
   const radio = nearbyRadio();
   const { actorId, readOnly } = ctx.session;
   const { orgId } = ctx.language;
   const { worn } = useAppCovered();
   const { offered, whyNot } = useNearbyOffered(ctx);
   const offline = isOffline(ctx.language.online);
-  const run = useQuietRun();
+  // The room that runs: Share nearby's own while its screen shares, else the quiet one (`runShownOf`).
+  const run = runShownOf(useQuietRun(), useSyncExternalStore(onScreenRun, screenRunNow));
   // Filled or pale on the header's button: whichever room holds the radios says it (radiosNow.ts).
   const radiosOn = useSyncExternalStore(onRadios, radiosOnNow);
   const usable = !!radio && !readOnly && !worn && offered && whyNot === null;
@@ -69,7 +80,7 @@ function useSwitchState(ctx: Ctx) {
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
   }, [radio, usable, actorId, worn]);
-  useEffect(read, [read, heard, offline]);
+  useEffect(read, [read, heard, offline, again]);
   useFocus(read);
   // Back from the phone's settings, where the person may have allowed or turned something on. Not back from Android's own
   // question, which takes the app to the background: Allow reads its answer itself, and a check made under it may be stale.
@@ -80,6 +91,9 @@ function useSwitchState(ctx: Ctx) {
 
   const { os, sdk } = phoneSystem();
   const on = kept?.on === true;
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while the
+  // line can say a radio is off (on and offline), read again until it is on (2026-12-01).
+  useRadiosRecheck(usable ? radio : null, facts, os, on && offline && !worn, setFacts);
   const set = useCallback(async (next: boolean) => {
     setKept((k) => (k ? { ...k, on: next } : k));
     await pressOpenSwitch(next);

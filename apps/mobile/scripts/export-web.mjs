@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { headersFor } from './webHeaders.mjs';
+import { mergeWords } from './mergeWords.cjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -75,13 +76,14 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
 // sync's words (src/nearby/i18n) join each file, since the web bundles only
 // their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
+// Joined section by section (mergeWords.cjs): both hold words under "offline".
 const catalogs = path.join(app, 'src/i18n');
 const nearbyWords = path.join(app, 'src/nearby/i18n');
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
   const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) Object.assign(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
   fs.writeFileSync(path.join(dist, 'i18n', name), JSON.stringify(words));
 }
 
@@ -396,7 +398,44 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md), 2,591 bytes past it in production with main at PR 771: the button, the sheet
 // that lists the videos, the hook that asks the Worker for them and their words in every catalog. The button is in
 // help mode on every screen, so none of it can load later. 481 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 287 * 1024;
+// Raised by 1 KB with what a book waiting for its files from a teammate's phone says (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-share-cut-partway-is-picked-up-again.md), 626 bytes past it with main at PR 773: its
+// words in English in the nearby chunk, which the web never opens, and the header's check in the shared download hook.
+// A first visit carries none of the words. 398 bytes are left.
+// Raised by 1 KB, measured before PR 780 merged, with Share nearby's one Teammates list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-teammates-on-share-nearby.md), 261 bytes past it: the list that joins the teammates heard
+// and Ready to carry's rows (`teammateRowsOf`), their badges and the until-when line's words, in the nearby chunk the
+// web never opens. The until-when model stays in the phone's hook (useNearby.native.ts). 763 bytes are left.
+// Raised by 1 KB with each teammate's last session on that list (Carl, 2026-11-30,
+// docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md), 154 bytes past it: the row's
+// "Last shared" and amber lines and their words (`lastSharedWords`, `lastFailedWords`), in the nearby chunk the web
+// never opens, and the view's empty record in the web's stub. The record's model stays in the phone's hook
+// (nearbyCarry.native.ts). With PR 780 merged in, 802 bytes are left.
+// Raised by 4 KB with the sync icon, the upload bar and Sync's Uploads fold counting the work people did, by passage
+// (Carl, 2026-12-01, docs/decisions/2026-12-01-sync-counts-work-by-passage.md), 3,312 bytes past it, measured with main
+// at 8a87ea05 (the dependency updates of PRs 755, 756 and 795 in): the rule that turns waiting events and files into
+// passages and things done runs in the sync session every phone and browser opens (packages/sync/src/waitingWork.ts,
+// about 2.2 KB), the icon and Me's badge now read the other languages' waiting work too, and the upload bar keeps its
+// tallest height on a screen until the next (useBarMoves, with "All uploaded"). The Uploads fold's lists moved to the
+// Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 784 bytes are left.
+// Raised by 6 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 5,386 bytes past it: its words, in
+// 16 languages, are in nearby sync's catalog, which the web loads only with Share nearby's screens but whose chunks count
+// here; the first visit carries none of them. 1,639 bytes are left, measured with main at 12c0a4c5.
+// Raised by 1 KB with a passage's line saying why it waits (Carl, 2026-12-01, the same decision), 247 bytes past it: nine
+// lines in nearby sync's catalog in 16 languages, and the first visit's share above. 777 bytes are left.
+// Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk the invite's and the blue check code's line for it.
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: three lines in each of the 16 catalogs, and the first visit's share above.
+// Raised by 10 KB with Key Words in two columns (Caleb Koster, 2026-12-01,
+// docs/decisions/2026-12-01-key-words-in-two-columns.md), 8,801 bytes past it in production with main at 30162c6f: the
+// list with a language on each side, its rows of pills, + and its picker, in the same chunk as the shared key words that
+// loads when the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own
+// moved the modules the two share into the first visit). Its English words are in the catalog every visit carries
+// (about 1 KB), within the first visit's budget. 1,439 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 313 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -603,7 +642,31 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 287 * 1024;
 // Raised by 2 KB with help mode's play button and its list of each screen's tutorial videos (Caleb Koster, 2026-11-30,
 // LAN-244, the same decision as TOTAL_BUDGET_BYTES above), 1,277 bytes past it in production: help mode is on every
 // first screen. 648 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 179 * 1024;
+// Raised by 1 KB with study files' refusals kept across restarts (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md), 333 bytes past it:
+// src/study/studyFiles.ts is shared with the web, which keeps no study files, and reading and writing the kept list
+// is its own state. What only nearby uses went to nearbyStudyFiles.native.ts. 691 bytes are left.
+// Raised by 1 KB with More settings folded into Me (Carl, 2026-12-01, decision 71 amended 2026-12-01), 307 bytes past
+// it in production with the raise above (990 bytes more in the development export): Me, in the first visit's account.tsx, now draws the
+// account card with the role, organization and helper lines, and the running build that Sync and offline's details
+// had (that screen loads when opened, so it shrank outside the first visit). 717 bytes are left.
+// Raised by 3 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 2,688 bytes past it: the book's bar
+// and its hook choose the button by where the files would come from, and the line's reasons are in the group's words,
+// which the web shares. The sheet, its store, its words and the watching are a phone's only (`.native` files and the
+// nearby catalog), which took it from 14 KB over to this. With the raise above, 418 bytes are left.
+// Raised by 1 KB with a passage's line saying why it waits, as its book's does, and the book's progress bar opening the
+// download sheet again (Carl, 2026-12-01, the same decision), 635 bytes past it: `offlineLook`, which the web shares,
+// chooses the words. 389 bytes are left.
+// Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02), under 512 bytes past it with
+// main at 1799edea: three English lines that say the address cannot get email (Forgot password, the invite, the blue
+// check code), in the catalog every visit carries, and Forgot password's case for them. The new words were already cut
+// short once; a first visit must carry English, and the Forgot password screen is a first screen.
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
+// first visit's English catalog.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 187 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -77,7 +77,7 @@ function schemas(): Record<string, Schema> {
     approvedVersion: nullable(obj({ n: int(), takeId: text() }, [], 'The newest version every step approved; what a listening app should play.')),
     releases: list(ref('Release'), 'Where a version is live, one entry per channel.'),
     listenerFeedback: obj({ looksGood: int(), needsChanges: int() }, [], 'Listener feedback on version.'),
-    updatedAt: nullable(time('The newest version, review or release; pass it back as changedSince.'))
+    updatedAt: nullable(time('The newest version, review, answer to a review or release; pass it back as changedSince.'))
   };
   const includes: Record<(typeof PASSAGE_INCLUDES)[number], Schema> = {
     audio: list(ref('AudioCard'), 'version\'s cards in playing order; empty when there is none.'),
@@ -87,7 +87,8 @@ function schemas(): Record<string, Schema> {
     versions: list(obj({ n: int(), takeId: text(), submittedAt: time('By the phone\'s clock.'), uploadedAt: nullable(time(UPLOADED)), v2UploadedAt: nullable(time(`${V2_UPLOADED} For a version, when v2 had all of it: the newest time on its parts.`)), origin: text(`${ORIGIN} A version is mixed when it holds parts of both.`, { enum: ['app_recording', 'web_upload', 'mixed'] }) }), 'Every version, oldest first. Needs read.'),
     approvedAudio: list(ref('AudioCard'), 'approvedVersion\'s cards in playing order, so a listening app keeps playing what it published while a newer version is in review; empty when nothing is approved. Needs read.')
   };
-  const passage = (optional: string[], description: string) => obj({ ...summary, ...includes }, optional, description);
+  const takeAudio = list(ref('AudioCard'), 'Only when the request names a takeId: that version\'s cards in playing order, so an app can play any version, such as the one that answered its review (answer.takeId). Needs read.');
+  const passage = (optional: string[], description: string, extra: Record<string, Schema> = {}) => obj({ ...summary, ...includes, ...extra }, optional, description);
 
   return {
     Error: obj({ error: text('What happened, in words.'), code: text('A short code, such as scope, no_language or rate_limited.') }),
@@ -173,13 +174,22 @@ function schemas(): Record<string, Schema> {
       origin: text(ORIGIN, { enum: ['app_recording', 'web_upload'] })
     }),
     Review: obj({
+      reviewId: text('The review\'s own id: what POST …/reviews answered as reviewId.'),
       kindId: text('listener, or a kind in the language\'s flow.'), kind: text('The kind\'s name, such as "Peer Review".'),
       outcome: text(undefined, { enum: ['looks_good', 'needs_changes', 'recorded'] }), via: text(undefined, { enum: ['app', 'link', 'logged'] }),
       versionN: int(), at: time('By the reviewer\'s clock: their phone\'s, or LangQuest\'s for one given by link or through this API.'), uploadedAt: nullable(time(UPLOADED)),
       v2UploadedAt: nullable(time(`${V2_UPLOADED} For a review, the newest of its votes.`)),
       comment: text(), givenBy: text(),
-      voiceNotes: list(obj({ url: text(), expiresAt: time(), durationMs: int(), atMs: int('Where in the version it is about.'), uploadedAt: nullable(time(FILE_UPLOADED)) }, ['atMs']))
-    }, ['comment', 'givenBy', 'voiceNotes']),
+      voiceNotes: list(obj({ url: text(), expiresAt: time(), durationMs: int(), atMs: int('Where in the version it is about.'), uploadedAt: nullable(time(FILE_UPLOADED)) }, ['atMs'])),
+      answer: ref('ReviewAnswer')
+    }, ['comment', 'givenBy', 'voiceNotes', 'answer']),
+    ReviewAnswer: obj({
+      decision: text('revised: a version published after the review answered it. kept: the translator kept the version as it is.', { enum: ['revised', 'kept'] }),
+      versionN: int('revised only: the version that answered it.'), takeId: text('revised only: the version that answered it. Get its audio with GET …/passages/{unitId}?takeId=.'),
+      at: time('When it was answered, by the translator\'s phone\'s clock.'),
+      note: text('What the translator said: what changed, or why it was kept.'),
+      voiceNote: obj({ url: text(), expiresAt: time(), uploadedAt: nullable(time(FILE_UPLOADED)) }, [], 'What the translator said, recorded.')
+    }, ['versionN', 'takeId', 'note', 'voiceNote'], 'With read, on needs_changes: how the translator answered it. Absent while nobody has. Only a version published after the review answers it.'),
     Step: obj({
       name: text('Such as "Peer Review + Back Translation".'), complete: bool(), checkpoint: bool(),
       kinds: list(obj({
@@ -194,7 +204,7 @@ function schemas(): Record<string, Schema> {
       uploadedAt: nullable(time(UPLOADED))
     }, ['kindId', 'kind', 'team', 'note']),
     PassageListItem: passage([...PASSAGE_INCLUDES], 'A passage\'s summary, with the fields include named.'),
-    PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio'], 'Everything the token may see of one passage; steps, requests, versions and approvedAudio need read.'),
+    PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio', 'takeAudio'], 'Everything the token may see of one passage; steps, requests, versions, approvedAudio and takeAudio need read.', { takeAudio }),
     PassagePage: obj({
       passages: list(ref('PassageListItem')),
       nextAfter: nullable(text('Pass it as after for the next page; null when nothing more matches.'))
@@ -222,9 +232,9 @@ function schemas(): Record<string, Schema> {
       url: text('An https link to it there.', { pattern: '^https://\\S{1,2000}$' })
     }, ['takeId', 'url']),
     WriteResult: obj({
-      eventId: text(), duplicate: bool('True when this was already recorded, so nothing new was.'),
+      eventId: text(), reviewId: text('A review only: its id, as reviewId in the passage\'s reviews.'), duplicate: bool('True when this was already recorded, so nothing new was.'),
       passage: nullable(ref('PassageDetail'))
-    }),
+    }, ['reviewId']),
     ExternalValue: obj({
       key: text(),
       data: nullable({ type: 'object', description: 'Null when the key was deleted (listed only with changedSince).' }),
@@ -303,7 +313,8 @@ function paths(): Record<string, Schema> {
     },
     '/languages/{languageId}/passages/{unitId}': {
       get: {
-        ...auth, operationId: 'getPassage', parameters: [LANGUAGE_ID, UNIT_ID],
+        ...auth, operationId: 'getPassage',
+        parameters: [LANGUAGE_ID, UNIT_ID, { name: 'takeId', in: 'query', schema: text(undefined, { maxLength: 200 }), description: 'Adds takeAudio: this version\'s cards, such as the version a review\'s answer names. Needs read; 404 no_version when it is not a version of the passage.' }],
         summary: 'Everything this token may see of one passage: the list with every include, for one unit.',
         responses: { 200: json(ref('PassageDetail'), 'The passage.'), ...ERRORS }
       }

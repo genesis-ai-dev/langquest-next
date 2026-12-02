@@ -268,7 +268,11 @@ async function tokenRoute(request: Request, parts: string[], url: URL, auth: { g
   const action = parts.length > 4 && (last === 'reviews' || last === 'releases') ? last : undefined;
   const unitId = parts.slice(3, action ? -1 : undefined).join('/');
   if (!unitId) return fail(404, 'not_found', 'Not found.');
-  if (get && !action) return answer(await org.read(grant, { op: 'passage', languageId, unitId }));
+  if (get && !action) {
+    const takeId = url.searchParams.get('takeId');
+    if (takeId !== null && (!takeId || takeId.length > 200)) return fail(400, 'bad_request', 'takeId must be a version id.');
+    return answer(await org.read(grant, { op: 'passage', languageId, unitId, ...(takeId ? { takeId } : {}) }));
+  }
   if (request.method !== 'POST' || !action) return fail(405, 'method', 'Use GET for a passage, POST for its reviews or releases.');
   const b = await body(request);
   if (!b) return fail(400, 'bad_request', 'Send a JSON object.');

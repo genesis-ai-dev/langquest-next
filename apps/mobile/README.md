@@ -33,7 +33,7 @@ Expo 58 app, run as a development build (the native recorder module does not loa
    - `config.tsx`: roles, reference, key terms, review flows.
      `content.tsx`: content templates and dividing a book.
    - `account.tsx`: inbox, Me and settings, org switcher, sign out.
-     `profileEdit.tsx`: Edit Profile (name, email and password).
+     `profileEdit.tsx`: Edit Account (name, email and password, and Delete account).
    - `getReady.tsx`: Get ‹language› ready. `checks.tsx`: a language's checks.
    - App-only, not in the demo: `sync.tsx` (Sync and offline),
      `reference.tsx` (reference material by level), `sources.tsx` (More

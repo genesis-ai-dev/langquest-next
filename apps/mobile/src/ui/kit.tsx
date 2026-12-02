@@ -228,9 +228,15 @@ export function Header(props: {
   // button, before the screen's own button and the ?. In a split, the list pane leaves them to the open screen's header,
   // as it does the ?.
   const extraNode = useContext(HeaderExtraContext);
-  const [extraWidth, setExtraWidth] = useState(0);
+  // They are the same in every header: a new screen's header starts from the width the last one on a phone measured,
+  // so it is drawn from its first frame in the shape it keeps, not moved once measured (2026-12-02).
+  const [extraWidth, setExtraWidth] = useState(() => (centred ? extraWidthSeen : 0));
+  const onExtraLayout = (width: number) => {
+    if (centred) extraWidthSeen = width;
+    setExtraWidth(width);
+  };
   const extra = extraNode && !(layout.role === 'list' && openBeside)
-    ? <View style={[styles.headerExtra, { gap: centred ? space.sm : space.md }]} onLayout={(e) => setExtraWidth(e.nativeEvent.layout.width)}>{extraNode}</View> : null;
+    ? <View style={[styles.headerExtra, { gap: centred ? space.sm : space.md }]} onLayout={(e) => onExtraLayout(e.nativeEvent.layout.width)}>{extraNode}</View> : null;
   // While help is on, Back explains itself like every other part; the ? is the way out.
   const back = useHelpSpot(props.close ? t('common.close') : t('common.back'), props.backHelp ?? (props.close ? t('help.details.close') : t('help.details.back')), props.onBack);
   const crumbs = props.crumbs && props.crumbs.length > 0 && wide ? (
@@ -244,7 +250,8 @@ export function Header(props: {
       ))}
     </ScrollView>
   ) : null;
-  const [actionWidth, setActionWidth] = useState(0);
+  // The screen's own button is at least one round button wide until it is measured.
+  const [actionWidth, setActionWidth] = useState(() => (props.action ? target.min : 0));
   const action = props.action ? <View onLayout={(e) => setActionWidth(e.nativeEvent.layout.width)}>{props.action}</View> : null;
   const backBtn = (
     <Pressable testID={props.close ? 'header-close' : 'header-back'} onPress={back.onPress} accessibilityRole="button" accessibilityLabel={props.close ? t('common.close') : t('common.back')}
@@ -264,7 +271,8 @@ export function Header(props: {
   // A worded button, or several buttons, beside the title would leave the title a sliver:
   // the title takes its own line under the buttons (decisions.md 139). The header's own buttons count with the screen's
   // (2026-11-30): with the Share nearby button and the sync status, most task screens on a phone have several.
-  if (centred && (worded(props.action) || actionWidth + extraWidth > WIDE_ACTION)) {
+  // What is not drawn takes no room, whatever it measured before.
+  if (centred && (worded(props.action) || (action ? actionWidth : 0) + (extra ? extraWidth : 0) > WIDE_ACTION)) {
     return (
       <View style={styles.headerCentredTall}>
         <View style={styles.headerTop}>
@@ -316,6 +324,9 @@ export const HELP_FOOT_ROOM = 52 + space.sm * 2;
 
 /** Wider than one round button and its gap: two buttons, or a mark and a button. */
 const WIDE_ACTION = 64;
+
+/** The width the app's own header buttons (`HeaderExtraContext`) last measured in a phone's header, for the next header's first frame. */
+let extraWidthSeen = 0;
 
 /** Whether a header's action carries words (a worded button or a badge), alone or among others. */
 function worded(node: ReactNode): boolean {
@@ -379,12 +390,13 @@ function Crumb(props: { label: string; onPress: () => void }) {
  */
 export function Card(props: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; accessibilityLabel?: string; current?: boolean;
   lead?: boolean;
-  /** What help mode says tapping it does. */ help?: string }) {
+  /** What help mode says tapping it does. */ help?: string;
+  /** For the UI tests and the tutorials: a stable handle for the card. */ testID?: string }) {
   const spot = useHelpSpot(props.accessibilityLabel ?? '', props.help, props.onPress);
   const marked = (props.current || props.lead) && styles.cardCurrent;
   if (props.onPress) {
     return (
-      <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.accessibilityLabel}
+      <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.accessibilityLabel}
         // aria-selected is not allowed on a button: a current card says aria-current, which a screen reader says as "current".
         {...a11yState(props.current ? { selected: true } : undefined, 'button', 'current')}
         style={({ pressed }) => [styles.card, props.style, marked, pressed && styles.pressed]}>
@@ -393,7 +405,7 @@ export function Card(props: { children: ReactNode; onPress?: () => void; style?:
       </Pressable>
     );
   }
-  return <View style={[styles.card, props.style, marked]}>{props.children}</View>;
+  return <View {...(props.testID ? { testID: props.testID } : {})} style={[styles.card, props.style, marked]}>{props.children}</View>;
 }
 
 /** A group of rows on one white card. */

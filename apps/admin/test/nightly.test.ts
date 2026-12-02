@@ -81,7 +81,7 @@ describe('the Nightly tests part', () => {
   it('calls failed tests a watch, with their issues, linked to the first', () => {
     const failed = { ...suite, passed: 680, failed: true, issues: [{ id: 'LAN-260', url: 'https://linear.app/t/issue/LAN-260' }, { id: 'LAN-261', url: null }] };
     expect(nightlyAlerts({ repo: 'o/r', runs: [run({ suites: [failed] })] }, NOW))
-      .toEqual([{ level: 'watch', key: 'nightly-failed', subject: 'Web UI suite', issues: ['LAN-260', 'LAN-261'], recheck: WORKFLOW_RECHECK['guardrails.yml'], text: 'Nightly Web UI suite: 2 of 682 failed (LAN-260, LAN-261).', link: 'https://linear.app/t/issue/LAN-260' }]);
+      .toEqual([{ level: 'watch', key: 'nightly-failed', subject: 'Web UI suite', issues: ['LAN-260', 'LAN-261'], recheck: WORKFLOW_RECHECK['guardrails.yml'], count: 2, text: 'Nightly Web UI suite: 2 of 682 failed (LAN-260, LAN-261).', link: 'https://linear.app/t/issue/LAN-260' }]);
   });
 
   it('calls a suite that broke, or a nightly that stopped running, a problem', () => {

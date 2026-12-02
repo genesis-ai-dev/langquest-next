@@ -1,4 +1,6 @@
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { headers, reply, serviceClient, sha256Hex, signInAs } from '../_shared/session.ts';
+import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 /**
  * Forgot password (docs/invites-and-accounts.md flow G, decisions.md 200).
@@ -63,14 +65,21 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
     await askV2(address);
     return reply({ sent: true });
   }
+  if (sendsNoEmail(row.profile_id)) {
+    // Play's pre-launch robot, as the store review account: its mailbox bounces (LAN-354).
+    await service.rpc('password_reset_drop', { p_code_hash: hash });
+    return reply({ sent: true });
+  }
 
   // A run for field diagnostics (diag.jobs `password_reset_email`): sent or
-  // failed and the email service's code; never the address or the code.
+  // failed, the email service's code and the account's profile id (so the
+  // robot's and test accounts' runs are told apart, LAN-354); never the
+  // address or the code.
   const started = Date.now();
   const record = (outcome: 'ok' | 'error', n: Record<string, number>, errorClass: string | null = null) => {
     service.rpc('diag_job_ingest', {
       p_job: 'password_reset_email', p_started_at: new Date(started).toISOString(), p_ms: Date.now() - started,
-      p_outcome: outcome, p_n: n, p_error_class: errorClass
+      p_outcome: outcome, p_n: n, p_error_class: errorClass, p_profile: row.profile_id
     }).then(() => {}, () => {});
   };
   let failure: string | null = null;
@@ -94,6 +103,11 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
     // A code nobody was sent never works.
     await service.rpc('password_reset_drop', { p_code_hash: hash });
     record('error', { failed: 1 }, failure);
+    // The email service refuses this address itself (it bounced or complained
+    // before): a retry is refused too, so the app says so instead of "retry".
+    if (refusesRecipient(failure)) {
+      return reply({ error: 'Email to this address cannot be delivered. Retrying will not help.', code: 'email_refused' }, 502);
+    }
     return reply({ error: 'The email could not be sent. Please retry.', code: 'unavailable' }, 502);
   }
   record('ok', { sent: 1 });

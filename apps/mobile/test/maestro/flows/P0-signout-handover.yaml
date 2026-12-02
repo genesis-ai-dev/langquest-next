@@ -98,6 +98,11 @@ tags:
 - runFlow: ../common/close-map-keyboard.yaml
 - tapOn:
     id: "tab-me"
+# Sign out is at the foot of Me, under every setting (decision 71, amended 2026-12-01).
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+    timeout: 20000
 - tapOn: "Sign out"
 - assertVisible: "Sign out\\?"
 - runFlow:

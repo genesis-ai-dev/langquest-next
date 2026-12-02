@@ -61,10 +61,14 @@ reference material review and design" (2026-10-05).
   `v1.KeyTermItemSet`); History lists every change.
 - **Shared key words belong to the organization, and each language links
   its own words to them** (`docs/decisions/2026-11-30-shared-key-words.md`,
-  `sharedKeyTerms.ts`). Reference material → Shared key words lists them, a
-  section per language (the English list first), and whoever fills in key
-  words for the whole organization adds one (`v1.OrgKeyTermDefined`) or
-  takes it out of the list. A shared word's page shows its meaning, its links
+  `sharedKeyTerms.ts`). Reference material → Shared key words opens Key
+  Words in two columns (`docs/decisions/2026-12-01-key-words-in-two-columns.md`):
+  a language on each side (a shared language, or, from a language's helps
+  page, its own words), Swap, Search, All and No link, one row for each word
+  on the left with the linked words of the right as pills, and + on every
+  row to link a word, accept a suggestion or add a new word. Whoever fills
+  in key words for the whole organization adds a shared word with New
+  (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A shared word's page shows its meaning, its links
   to shared words in other languages (`v1.OrgKeyTermLinked`) and, with a
   language open, that language's words linked to it. A language's word's
   page has Links: its links to shared words (`v1.KeyTermSharedLinked`), the

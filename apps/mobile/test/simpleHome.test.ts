@@ -1,7 +1,7 @@
 import { foldOrg, SEED_ROLES, type AnyEvent } from '@langquest-next/core';
 import { chapterStage, chapterTone, type PassageFacts } from '../src/reference/canon';
 import { needsConnection, openableLanguages } from '../src/map/mapModel';
-import { EDGES } from '../src/shell/flow';
+import { EDGES, SCREEN_IDS } from '../src/shell/flow';
 import { edgeAllowed, tabsFor } from '../src/shell/session';
 import { nextSub, readiness, readySteps, updateTarget, waitingWhat, waitingWho, workEmpty, workIcon, workSub, workTarget, workWhat } from '../src/work/homeModel';
 import { offlineCount } from '../src/account/meModel';
@@ -103,33 +103,28 @@ describe('the simple tabs (decision 71)', () => {
     expect(tabsFor(roleSession('translator')).find((t) => t.id === 'me')?.screen).toBe('settings_home');
   });
 
-  it('keeps everything Settings had one tap under Me', () => {
-    // Why: Me shows five rows; More settings holds the rest (switching
-    // organization, diagnostics, deleting the account), so nothing is lost. Sync and
-    // offline is one row on Me, the only one: More settings no longer opens it too
-    // (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). Edit Profile, with the
-    // email and password, opens from Me's name row alone (LAN-304).
+  it('keeps every setting on Me itself, and deleting the account on Edit Account', () => {
+    // Why: More settings held rows that belonged on Me, one tap away for no
+    // reason; folded in, Me is the one place (decision 71, amended 2026-12-01).
+    // Deleting the account sits with the name, email and password on Edit
+    // Account, which Me's account card opens (store rules, decisions.md 46).
     const s = roleSession('translator');
-    for (const to of ['settings_more', 'profile_edit', 'sync_status', 'vision', 'sign_out_confirm'] as const) {
+    expect(SCREEN_IDS as readonly string[]).not.toContain('settings_more');
+    for (const to of ['profile_edit', 'sync_status', 'vision', 'org_switcher', 'sign_out_confirm'] as const) {
       expect(EDGES.some((e) => e.from === 'settings_home' && e.to === to && edgeAllowed(e, s)), to).toBe(true);
     }
-    expect(EDGES.some((e) => e.from === 'settings_more' && e.to === 'profile_edit')).toBe(false);
-    for (const to of ['org_switcher', 'delete_account'] as const) {
-      expect(EDGES.some((e) => e.from === 'settings_more' && e.to === to && edgeAllowed(e, s)), to).toBe(true);
-    }
-    expect(EDGES.some((e) => e.from === 'settings_more' && e.to === 'sync_status')).toBe(false);
+    expect(EDGES.some((e) => e.from === 'profile_edit' && e.to === 'delete_account' && edgeAllowed(e, s))).toBe(true);
+    expect(EDGES.some((e) => e.from === 'settings_home' && e.to === 'delete_account')).toBe(false);
   });
 
-  it('lets someone in several organizations switch from Me, not only under More settings', () => {
+  it('lets everyone switch organization from Me, where it also starts a new one', () => {
     // Why: Caleb and a partner found Switch Organization hard to find under
-    // Me › More settings (decision 71, amended 2026-10-14).
+    // Me › More settings (decision 71, amended 2026-10-14); now it is on Me for everyone.
     for (const role of ['translator', 'reviewer', 'coordinator'] as const) {
       const s = roleSession(role);
-      for (const from of ['settings_home', 'settings_more'] as const) {
-        expect(EDGES.some((e) => e.from === from && e.to === 'org_switcher' && edgeAllowed(e, s)), `${role} from ${from}`).toBe(true);
-      }
+      expect(EDGES.some((e) => e.from === 'settings_home' && e.to === 'org_switcher' && edgeAllowed(e, s)), role).toBe(true);
     }
-    // Known to be in several: Me offers it. Unknown or one: More settings keeps it, to start a new one.
+    // Known to be in several, or not known yet: the row says which is active. Known to be in one: it offers a new one.
     expect(inSeveral([{ org_id: 'a' }, { org_id: 'b' }])).toBe(true);
     expect(inSeveral([{ org_id: 'a' }])).toBe(false);
     expect(inSeveral([])).toBe(false);

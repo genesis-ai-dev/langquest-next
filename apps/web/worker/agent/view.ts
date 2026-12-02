@@ -55,7 +55,7 @@ export interface PassageSummary {
   releases: { channel: string; versionN: number; takeId: string; url?: string; at: string; uploadedAt: string | null }[];
   /** Listener feedback on `version`. */
   listenerFeedback: { looksGood: number; needsChanges: number };
-  /** The newest thing that happened to the passage's versions or reviews. */
+  /** The newest thing that happened to the passage's versions or reviews, or a version kept as the answer to a review. */
   updatedAt: string | null;
 }
 
@@ -82,7 +82,19 @@ export interface AudioCard {
   origin: Origin;
 }
 
+/**
+ * How the translator answered a `needs_changes` review: a version published
+ * after it (`revised`), or the version kept as it is, with a reason
+ * (`kept`). Only a version published after the review answers it
+ * (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+ */
+export type ReviewAnswer =
+  | { decision: 'revised'; versionN: number; takeId: string; at: string; note?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } }
+  | { decision: 'kept'; at: string; note?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } };
+
 export interface ReviewOut {
+  /** The review's own id: what POST …/reviews answered as `reviewId`. */
+  reviewId: string;
   kindId: string;
   kind: string;
   outcome: 'looks_good' | 'needs_changes' | 'recorded';
@@ -98,6 +110,8 @@ export interface ReviewOut {
   givenBy?: string;
   /** Voice notes, each with where in the version it is about (`atMs`) when the reviewer said, and when the server stored its file. */
   voiceNotes?: { url: string; expiresAt: string; durationMs: number; atMs?: number; uploadedAt: string | null }[];
+  /** With `read`, on `needs_changes`: how the translator answered it. Absent while nobody has. */
+  answer?: ReviewAnswer;
 }
 
 export interface PassageDetail extends PassageSummary {
@@ -124,6 +138,11 @@ export interface PassageDetail extends PassageSummary {
    * published while a newer recording is in review. Empty when nothing is approved.
    */
   approvedAudio?: AudioCard[];
+  /**
+   * With `read`, when the request names a `takeId`: that version's cards, so
+   * an app can play any version, such as the one that answered its review.
+   */
+  takeAudio?: AudioCard[];
 }
 
 /** What a list may add to each passage, named as one passage's own fields. */
@@ -312,6 +331,8 @@ function summarize(grant: Grant, state: LanguageState, s: PassageState): Passage
   const releases = releasesOf(state, s);
   let newest: string | null = s.latest?.hlc ?? null;
   for (const r of s.reviews) if (!newest || r.hlc > newest) newest = r.hlc;
+  // Keeping a version despite feedback answers that review, so a reading app following changes hears it too.
+  for (const d of s.departures) if (d.type === 'keep' && !d.undone && (!newest || d.hlc > newest)) newest = d.hlc;
   // A take-down leaves no release behind, so every report on any version counts as a change.
   for (const v of s.versions) for (const reg of Object.values(state.releases?.[v.takeId] ?? {})) if (!newest || reg.hlc > newest) newest = reg.hlc;
   return {
@@ -433,7 +454,7 @@ export async function passagesFor(
 
 /** One passage with everything the token may see; the list with every include, for one unit. */
 export async function passageFor(
-  grant: Grant, orgId: string, languageId: string, records: LanguageRecords, unitId: string, sign: Signer, received: Receipts
+  grant: Grant, orgId: string, languageId: string, records: LanguageRecords, unitId: string, sign: Signer, received: Receipts, takeId?: string
 ): Promise<PassageDetail | Refusal> {
   if (positionIn(records.passages, unitId) < 0) return refuse(404, 'no_passage', 'There is no passage with that id in this language.');
   const state = await records.view([unitId]);
@@ -441,16 +462,20 @@ export async function passageFor(
   if (!idx.passages.includes(unitId)) return refuse(404, 'no_passage', 'There is no passage with that id in this language.');
   const s = derivePassage(state, unitId, idx);
   if (!visible(grant, s)) return refuse(404, 'no_passage', 'There is no approved passage with that id in this language.');
+  // Any version but the approved one is the team's, as `versions` is.
+  if (takeId !== undefined && !canRead(grant, true)) return refuse(403, 'scope', 'takeId needs the read scope; read:published hears only the approved version.');
+  const taken = takeId === undefined ? undefined : s.versions.find((v) => v.takeId === takeId);
+  if (takeId !== undefined && !taken) return refuse(404, 'no_version', 'That takeId is not a version of this passage.');
   const include = new Set<PassageInclude>(canRead(grant, true) ? PASSAGE_INCLUDES : PASSAGE_INCLUDES.filter((i) => !TEAM_ONLY.includes(i)));
   const arrivals = new Arrivals();
-  const out = (await passageOut(grant, orgId, languageId, state, s, summarize(grant, state, s), include, sign, arrivals)) as PassageDetail;
+  const out = (await passageOut(grant, orgId, languageId, state, s, summarize(grant, state, s), include, sign, arrivals, taken)) as PassageDetail;
   await arrivals.stamp(received);
   return out;
 }
 
 async function passageOut(
   grant: Grant, orgId: string, languageId: string, state: LanguageState, s: PassageState, sum: PassageSummary,
-  include: ReadonlySet<PassageInclude>, sign: Signer, arrivals: Arrivals
+  include: ReadonlySet<PassageInclude>, sign: Signer, arrivals: Arrivals, taken?: Version
 ): Promise<PassageListItem> {
   const out: PassageListItem = { ...sum };
   const v = heard(grant, s);
@@ -485,12 +510,13 @@ async function passageOut(
   };
   if (include.has('audio')) out.audio = await audioOf(v);
   if (include.has('approvedAudio')) out.approvedAudio = await audioOf(approvedVersion(s));
+  if (taken) (out as PassageDetail).takeAudio = await audioOf(taken);
   if (include.has('reviews')) {
     const all = canRead(grant, true);
     out.reviews = [];
     for (const r of s.reviews) {
       if (!all && (r.kindId !== LISTENER_KIND || r.takeId !== v?.takeId)) continue;
-      const review: ReviewOut = { kindId: r.kindId, kind: kindOf(state, r.kindId).name, outcome: r.outcome, via: r.via, versionN: r.versionN, at: iso(r.hlc), uploadedAt: null, v2UploadedAt: null };
+      const review: ReviewOut = { reviewId: r.id, kindId: r.kindId, kind: kindOf(state, r.kindId).name, outcome: r.outcome, via: r.via, versionN: r.versionN, at: iso(r.hlc), uploadedAt: null, v2UploadedAt: null };
       arrivals.want(`review:${r.id}`, review);
       if (byImport(r.hlc)) arrivals.on(`v2:review:${r.id}`, (at) => { review.v2UploadedAt = at; });
       if (r.comment !== undefined) review.comment = r.comment;
@@ -506,6 +532,17 @@ async function passageOut(
         for (const n of notes) {
           review.voiceNotes.push({ ...(await link(n.hash, n.format ?? 'wav')), durationMs: n.durationMs, ...(n.atMs !== undefined ? { atMs: n.atMs } : {}), uploadedAt: fileUploadedAt(state, n.hash) });
         }
+      }
+      // How it was answered is the team's work, as older versions are: read:published sees only listener feedback on its own version anyway.
+      const a = all ? r.response : undefined;
+      if (a) {
+        const answered = a.decision === 'revised' ? s.versions.find((x) => x.takeId === a.revisedTakeId) : undefined;
+        const extra = {
+          ...(a.note !== undefined ? { note: a.note } : {}),
+          ...(a.blobHash ? { voiceNote: { ...(await link(a.blobHash, state.audioFormats[a.blobHash]?.value ?? 'm4a')), uploadedAt: fileUploadedAt(state, a.blobHash) } } : {})
+        };
+        if (answered) review.answer = { decision: 'revised', versionN: answered.n, takeId: answered.takeId, at: iso(a.hlc), ...extra };
+        else if (a.decision === 'kept') review.answer = { decision: 'kept', at: iso(a.hlc), ...extra };
       }
       out.reviews.push(review);
     }

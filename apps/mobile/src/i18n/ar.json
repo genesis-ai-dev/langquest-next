@@ -324,7 +324,7 @@
     "key_term_detail": "كلمة رئيسية",
     "inbox_home": "صندوق الوارد",
     "settings_home": "أنا",
-    "profile_edit": "تعديل الملف الشخصي",
+    "profile_edit": "تعديل الحساب",
     "org_switcher": "تبديل المنظمة",
     "sign_out_confirm": "تسجيل الخروج",
     "org_home": "صفحة المنظمة",
@@ -355,7 +355,6 @@
     "guide_editor": "اكتب دليلًا",
     "bible_explore": "ترجمات أخرى للكتاب المقدس",
     "get_ready": "استعد",
-    "settings_more": "إعدادات أخرى",
     "check_editor": "الفحص",
     "cluster_home": "مجموعة",
     "global_viewer": "المُشاهِد العام",
@@ -950,6 +949,7 @@
       "emailFailed": "تعذّر توصيل البريد. الرمز والرابط ما زالا يعملان. حاول مرة أخرى.",
       "emailUnavailable": "لم يعد من الممكن إرسال هذه الدعوة. اصنع دعوة جديدة.",
       "emailRetry": "تعذّر إرسال الدعوة. حاول مرة أخرى.",
+      "emailRefused": "لا يمكن إيصال البريد إلى هذا العنوان. تحقق منه، أو شارك الرمز أو الرابط.",
       "byEmailHelp": "يرسل الدعوة إلى عنوان بريده الإلكتروني بدلًا من عرض رمز.",
       "byNameHelp": "يصنع رمزًا عليه اسم، لشخص واحد أو لمجموعة."
     },
@@ -3643,7 +3643,8 @@
       "sentBody": "إذا كان لـ {{email}} حساب في LangQuest، فهناك رابط في الطريق لاختيار كلمة مرور جديدة.",
       "failed": "تعذّر إرسال الرابط. حاول مرة أخرى.",
       "noEmailTitle": "ليس لهذا الحساب بريد إلكتروني",
-      "noEmailBody": "يمكن لشخص من فريقك أن يعرض لك رمزًا لتسجّل الدخول."
+      "noEmailBody": "يمكن لشخص من فريقك أن يعرض لك رمزًا لتسجّل الدخول.",
+      "refused": "لا يمكن إيصال البريد إلى هذا العنوان. اطلب من فريقك رمزًا لتسجّل الدخول."
     },
     "newPassword": {
       "title": "كلمة مرور جديدة",
@@ -3789,15 +3790,12 @@
     },
     "me": {
       "title": "أنا",
-      "nameSub": "الاسم والبريد الإلكتروني وكلمة المرور",
       "tour": "كيف يعمل LangQuest",
       "tourSub": "استمع إلى جولة قصيرة",
-      "more": "إعدادات أخرى",
       "signOut": "تسجيل الخروج",
       "signOutHelp": "يُخرج هذا الحساب من هذا الجهاز. العمل الذي لم يُرسل بعد يُحفظ حتى يُرسل.",
-      "nameHelp": "يفتح ملفك الشخصي لتغيير اسمك أو بريدك الإلكتروني أو كلمة المرور.",
       "tourHelp": "يفتح ثلاث بطاقات قصيرة عن الغرض من LangQuest.",
-      "moreHelp": "يفتح إعدادات الإشعارات والحساب.",
+      "accountHelp": "يفتح «تعديل الحساب» لتغيير اسمك أو بريدك الإلكتروني أو كلمة المرور، أو لحذف حسابك.",
       "local": {
         "title": "{{name}}، لقد انضممت بدون إنترنت",
         "letInBy": "أدخلك {{name}} من هاتفه.",
@@ -3844,13 +3842,6 @@
       "switchOrStart": "{{org}} · أو ابدأ منظمة جديدة",
       "thisDevice": "هذا الجهاز",
       "syncRefused": "هذا الحساب لا يستطيع مزامنة هذه المنظمة",
-      "syncPending_zero": "{{count, number}} تغيير بانتظار الإرسال",
-      "syncPending_one": "تغيير واحد بانتظار الإرسال",
-      "syncPending_two": "تغييران بانتظار الإرسال",
-      "syncPending_few": "{{count, number}} تغييرات بانتظار الإرسال",
-      "syncPending_many": "{{count, number}} تغييرًا بانتظار الإرسال",
-      "syncPending_other": "{{count, number}} تغيير بانتظار الإرسال",
-      "syncPendingMixed": "{{total, number}} بانتظار الإرسال · التسجيلات: {{recordings, number}}",
       "syncLive": "مباشر: التغييرات تصل عند حدوثها",
       "syncOffline": "بدون اتصال: العمل محفوظ على هذا الجهاز",
       "syncUpToDate": "مُحدَّث",
@@ -3866,7 +3857,6 @@
       "blockedCount_many": "{{count, number}} شخصًا",
       "blockedCount_other": "{{count, number}} شخص",
       "deleteAccount": "حذف الحساب",
-      "deleteSub": "حسابك واسمك، نهائيًا",
       "removeMe": "أزلني من هذا الهاتف",
       "removeMeSub": "بدلًا من تسجيل الخروج: ينساك هذا الهاتف",
       "removeMeHelp": "يسأل أولًا. ثم ينساك هذا الهاتف ويعود إلى تسجيل الدخول.",
@@ -3893,8 +3883,7 @@
       "blockAgainHelp": "يخفي ما يضيفونه مرة أخرى، عنك أنت فقط."
     },
     "profile": {
-      "title": "تعديل الملف الشخصي",
-      "save": "حفظ الملف الشخصي",
+      "title": "تعديل الحساب",
       "nameLabel": "الاسم الكامل",
       "shortPassword": "اختر كلمة مرور من 6 أحرف أو أكثر.",
       "passwordNeedsConnection": "تعيين كلمة مرور يحتاج إلى اتصال.",
@@ -3920,7 +3909,8 @@
       "emailNeedsConnection": "تغيير بريدك الإلكتروني يحتاج إلى اتصال.",
       "emailTaken": "حساب آخر يستخدم هذا البريد الإلكتروني من قبل.",
       "emailFailed": "تعذّر حفظ البريد الإلكتروني. حاول مرة أخرى.",
-      "savedWithEmail": "تم الحفظ. من الآن تسجّل الدخول بـ {{email}}."
+      "savedWithEmail": "تم الحفظ. من الآن تسجّل الدخول بـ {{email}}.",
+      "deleteHelp": "يعرض ما يحذفه حذف حسابك وما تحتفظ به منظمتك. ويسأل قبل أن يحذف أي شيء."
     },
     "orgs": {
       "stale": "تعذّر التحديث. المنظمات المحفوظة ما زالت متاحة.",
@@ -3965,7 +3955,7 @@
       "blocked": "ما زال للإرسال: {{things}}. سجّل الخروج بعد مزامنتها حتى لا تبقى عالقة هنا.",
       "blockedOffline": "ما زال للإرسال: {{things}}. هذا الجهاز غير متصل. سجّل الخروج بعد مزامنتها حتى لا تبقى عالقة هنا.",
       "refused": "هذا الحساب لا يستطيع مزامنة هذه المنظمة: رفضه الخادم. تسجيل الخروج آمن؛ كل ما ينتظر الإرسال يبقى على هذا الجهاز.",
-      "setPasswordFirst": "لتسجيل الدخول من جديد دون مساعدة، أضف بريدك الإلكتروني أو كلمة مرور في «تعديل الملف الشخصي» أولًا.",
+      "setPasswordFirst": "لتسجيل الدخول من جديد دون مساعدة، أضف بريدك الإلكتروني أو كلمة مرور في «تعديل الحساب» أولًا.",
       "forgets": "يمكنك تسجيل الدخول من جديد في أي وقت. هذا المتصفح ينسى كل ما حفظه لك، فلا يرى الشخص التالي هنا أي شيء منه.",
       "anytime": "يمكنك تسجيل الدخول من جديد في أي وقت.",
       "offlineBackIn": "هذا الجهاز غير متصل، لذا سينتظر تسجيل الدخول من جديد حتى يتوفر اتصال.",
@@ -5272,6 +5262,10 @@
       "manage": {
         "title": "اختر ما تريد إدارته",
         "sub": "تُفتح لغة أو الأعضاء أو الإعداد هنا."
+      },
+      "keyWord": {
+        "title": "اختر كلمة",
+        "sub": "يُفتح معناها وروابطها هنا."
       }
     },
     "license": {
@@ -5515,6 +5509,7 @@
       "unsent": "بعض التسجيلات لم تُرسل بعد من الجهاز الذي صنعها.",
       "referenceMissing": "لا يمكن تنزيل بعض الصوت المرجعي الآن. يعمل مع الاتصال.",
       "stillToCome": "بعض الملفات لم تصل بعد.",
+      "cardTitle": "التخزين للعمل بدون اتصال",
       "downloadButton": "تنزيل",
       "downloadButtonSize": "تنزيل · {{size}}",
       "keepTitle": "هل تنزّل {{name}} للعمل بدون اتصال؟",
@@ -5543,6 +5538,8 @@
       "nothingYet": "المواد المرجعية الآن، والتسجيلات عند تسجيلها.",
       "statusNone": "ليس على هذا الجهاز",
       "statusWaiting": "في انتظار التنزيل · {{here, number}} من {{total, number}}",
+      "statusWaitingOwn": "مقاطعك في انتظار التنزيل · {{here, number}} من {{total, number}}",
+      "downloadingOwn": "جارٍ تنزيل مقاطعك · {{here, number}} من {{total, number}}",
       "statusConnect": "اتصل لإكمال التنزيل · {{here, number}} من {{total, number}}",
       "statusTeammate": "في انتظار هاتف زميل · {{here, number}} من {{total, number}}",
       "statusSome_few": "على هذا الجهاز: {{ready}} من {{count, number}}",
@@ -6119,8 +6116,7 @@
       "ready_two": "المقاطع الجاهزة على هذا الجهاز: {{ready}} من {{count, number}}",
       "ready_few": "المقاطع الجاهزة على هذا الجهاز: {{ready}} من {{count, number}}",
       "ready_many": "المقاطع الجاهزة على هذا الجهاز: {{ready}} من {{count, number}}",
-      "ready_other": "المقاطع الجاهزة على هذا الجهاز: {{ready}} من {{count, number}}",
-      "moreSettingsSub": "الإشعارات، الحساب"
+      "ready_other": "المقاطع الجاهزة على هذا الجهاز: {{ready}} من {{count, number}}"
     },
     "waiting": "ينتظر التقسيم",
     "parts": {
@@ -9311,18 +9307,31 @@
     "dashboardHelp": "تفتح لوحة عمليات LangQuest في علامة تبويب جديدة، مسجّلًا الدخول باسمك."
   },
   "uploads": {
-    "barRecordings_zero": "{{count, number}} تسجيل بانتظار الرفع",
-    "barRecordings_one": "تسجيل واحد بانتظار الرفع",
-    "barRecordings_two": "تسجيلان بانتظار الرفع",
-    "barRecordings_few": "{{count, number}} تسجيلات بانتظار الرفع",
-    "barRecordings_many": "{{count, number}} تسجيلًا بانتظار الرفع",
-    "barRecordings_other": "{{count, number}} تسجيل بانتظار الرفع",
     "barChanges_zero": "{{count, number}} تغيير بانتظار الرفع",
     "barChanges_one": "تغيير واحد بانتظار الرفع",
     "barChanges_two": "تغييران بانتظار الرفع",
     "barChanges_few": "{{count, number}} تغييرات بانتظار الرفع",
     "barChanges_many": "{{count, number}} تغييرًا بانتظار الرفع",
     "barChanges_other": "{{count, number}} تغيير بانتظار الرفع",
+    "barPassages_zero": "{{count, number}} مقطع بانتظار الرفع",
+    "barPassages_one": "مقطع واحد بانتظار الرفع",
+    "barPassages_two": "مقطعان بانتظار الرفع",
+    "barPassages_few": "{{count, number}} مقاطع بانتظار الرفع",
+    "barPassages_many": "{{count, number}} مقطعًا بانتظار الرفع",
+    "barPassages_other": "{{count, number}} مقطع بانتظار الرفع",
+    "barBoth_zero": "{{passages}} و{{count, number}} تغيير آخر بانتظار الرفع",
+    "barBoth_one": "{{passages}} وتغيير آخر بانتظار الرفع",
+    "barBoth_two": "{{passages}} وتغييران آخران بانتظار الرفع",
+    "barBoth_few": "{{passages}} و{{count, number}} تغييرات أخرى بانتظار الرفع",
+    "barBoth_many": "{{passages}} و{{count, number}} تغييرًا آخر بانتظار الرفع",
+    "barBoth_other": "{{passages}} و{{count, number}} تغيير آخر بانتظار الرفع",
+    "forTeammates_zero": "{{words}} ({{count, number}} للزملاء)",
+    "forTeammates_one": "{{words}} (واحد للزملاء)",
+    "forTeammates_two": "{{words}} (اثنان للزملاء)",
+    "forTeammates_few": "{{words}} ({{count, number}} للزملاء)",
+    "forTeammates_many": "{{words}} ({{count, number}} للزملاء)",
+    "forTeammates_other": "{{words}} ({{count, number}} للزملاء)",
+    "allForTeammates": "{{words}} (للزملاء)",
     "uploading": "جارٍ الرفع",
     "allUploaded": "تم رفع كل شيء",
     "barHelp": "يفتح ما هو محفوظ على هذا الجهاز وينتظر الرفع، ومتى رُفعت الأشياء.",
@@ -9348,13 +9357,7 @@
     "recordings_two": "تسجيلان",
     "recordings_few": "{{count, number}} تسجيلات",
     "recordings_many": "{{count, number}} تسجيلًا",
-    "recordings_other": "{{count, number}} تسجيل",
-    "changes_zero": "{{count, number}} تغيير",
-    "changes_one": "تغيير واحد",
-    "changes_two": "تغييران",
-    "changes_few": "{{count, number}} تغييرات",
-    "changes_many": "{{count, number}} تغييرًا",
-    "changes_other": "{{count, number}} تغيير"
+    "recordings_other": "{{count, number}} تسجيل"
   },
   "verified": {
     "sealLabel": "مؤسسة موثّقة",
@@ -9373,7 +9376,8 @@
       "tooMany": "رموز كثيرة جدًا لهذا اليوم. حاول غدًا.",
       "noEmail": "لا تستطيع LangQuest إرسال البريد الآن. حاول لاحقًا.",
       "offline": "أنت غير متصل. اتصل بالإنترنت وحاول مرة أخرى.",
-      "sendFailed": "لم تُرسل الرسالة. حاول مرة أخرى."
+      "sendFailed": "لم تُرسل الرسالة. حاول مرة أخرى.",
+      "emailRefused": "لا يمكن إيصال البريد إلى هذا العنوان. تحقق منه، أو استخدم عنوانًا آخر."
     },
     "code": {
       "wrong": "هذا الرمز غير صحيح. راجع البريد وحاول مرة أخرى.",
@@ -9740,14 +9744,8 @@
       "help": "يفتح الكلمات الرئيسية التي تشاركها المنظمة، مثل قائمة بالإنجليزية وكلمات بالنيبالية. تربط كل لغة كلماتها بها."
     },
     "list": {
-      "sub": "كل اللغات",
       "search": "ابحث عن كلمة مشتركة",
-      "new": "كلمة مشتركة جديدة",
-      "newHelp": "يضيف كلمة رئيسية يمكن لكل لغة في المنظمة أن تربط بها.",
-      "empty": "لا توجد كلمات رئيسية مشتركة",
-      "emptySub": "أضف الكلمات التي تعمل بها المنظمة، مثل قائمة بالإنجليزية. ثم تربط كل لغة كلماتها بها.",
-      "emptySubView": "يضيفها شخص يضيف الكلمات الرئيسية للمنظمة كلها.",
-      "openHelp": "يفتح هذه الكلمة: معناها وروابطها والملاحظات عليها."
+      "new": "كلمة مشتركة جديدة"
     },
     "edit": {
       "title": "غيّر {{word}}",
@@ -9812,5 +9810,35 @@
       "unlinked": "أُزيل الرابط.",
       "noted": "حُفظت الملاحظة."
     }
+  },
+  "wordColumns": {
+    "orgList": "قائمة المنظمة",
+    "new": "جديد",
+    "newHelp": "يضيف كلمة مفتاحية بلغة {{language}}. يمكن لكل لغة في المنظمة أن ترتبط بها.",
+    "swap": "تبديل العمودين",
+    "swapHelp": "يضع لغة اليسار في اليمين، ولغة اليمين في اليسار.",
+    "leftTitle": "العمود الأيسر",
+    "rightTitle": "العمود الأيمن",
+    "leftHelp": "يختار لغة العمود الأيسر.",
+    "rightHelp": "يختار لغة العمود الأيمن.",
+    "languageHelp": "يعرض كلمات {{language}} في هذا العمود.",
+    "search": "البحث في الكلمات المفتاحية",
+    "all": "الكل",
+    "allHelp": "يعرض كل كلمة في العمود الأيسر.",
+    "noLink": "بلا رابط",
+    "noLinkHelp": "يعرض فقط الكلمات التي ليس لها كلمة {{language}} مرتبطة.",
+    "empty": "لا توجد كلمات مفتاحية بلغة {{language}}",
+    "allLinked": "لكل كلمة رابط.",
+    "openHelp": "يفتح هذه الكلمة: معناها وروابطها والملاحظات عليها.",
+    "plus": "ربط كلمة {{language}} بـ {{word}}",
+    "plusHelp": "يربط كلمة {{language}} بهذه الكلمة، أو يضيف كلمة جديدة.",
+    "pickSub": "{{left}} ← {{right}}",
+    "find": "ابحث عن كلمة",
+    "findOrAdd": "ابحث عن كلمة أو أضفها",
+    "linkHelp": "يربط هذه الكلمة بـ {{word}}.",
+    "unlinkHelp": "يزيل الرابط مع {{word}}.",
+    "add": "إضافة «{{word}}»",
+    "addHelp": "يضيف الكلمة بلغة {{language}} ويربطها بـ {{word}}.",
+    "noWords": "لا توجد كلمات {{language}} بعد."
   }
 }

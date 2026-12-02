@@ -314,7 +314,7 @@
     "key_term_detail": "Kata Kunci",
     "inbox_home": "Kotak Masuk",
     "settings_home": "Saya",
-    "profile_edit": "Ubah Profil",
+    "profile_edit": "Ubah Akun",
     "org_switcher": "Ganti Organisasi",
     "sign_out_confirm": "Keluar",
     "org_home": "Beranda Organisasi",
@@ -345,7 +345,6 @@
     "guide_editor": "Tulis Panduan",
     "bible_explore": "Alkitab Lain",
     "get_ready": "Bersiap",
-    "settings_more": "Pengaturan lain",
     "check_editor": "Pemeriksaan",
     "cluster_home": "Rumpun",
     "global_viewer": "Pengamat Global",
@@ -860,6 +859,7 @@
       "emailFailed": "Email tidak dapat terkirim. Kode dan tautan tetap berlaku. Coba lagi.",
       "emailUnavailable": "Undangan ini tidak dapat dikirim lagi. Buat yang baru.",
       "emailRetry": "Undangan tidak dapat dikirim. Coba lagi.",
+      "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau bagikan kode atau tautan.",
       "byEmailHelp": "Mengirim undangan ke alamat email mereka, bukan menunjukkan kode.",
       "byNameHelp": "Membuat kode yang mencantumkan nama, untuk satu orang atau satu kelompok."
     },
@@ -3138,7 +3138,8 @@
       "sentBody": "Jika {{email}} punya akun LangQuest, tautan untuk memilih kata sandi baru sedang dikirim.",
       "failed": "Tidak dapat mengirim tautan. Coba lagi.",
       "noEmailTitle": "Akun ini tidak punya email",
-      "noEmailBody": "Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk."
+      "noEmailBody": "Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk.",
+      "refused": "Email tidak dapat dikirim ke alamat ini. Minta kode kepada tim Anda untuk masuk."
     },
     "newPassword": {
       "title": "Kata Sandi Baru",
@@ -3284,15 +3285,12 @@
     },
     "me": {
       "title": "Saya",
-      "nameSub": "Nama, email, dan kata sandi",
       "tour": "Cara kerja LangQuest",
       "tourSub": "Dengarkan tur singkat",
-      "more": "Pengaturan lain",
       "signOut": "Keluar",
       "signOutHelp": "Keluar dari akun ini di perangkat ini. Pekerjaan yang belum terkirim tetap disimpan sampai terkirim.",
-      "nameHelp": "Membuka profil Anda, untuk mengubah nama, email, atau kata sandi.",
       "tourHelp": "Membuka tiga kartu singkat tentang kegunaan LangQuest.",
-      "moreHelp": "Membuka pengaturan notifikasi dan akun Anda.",
+      "accountHelp": "Membuka Ubah Akun, untuk mengubah nama, email, atau kata sandi, atau menghapus akun Anda.",
       "local": {
         "title": "{{name}}, Anda bergabung tanpa internet",
         "letInBy": "{{name}} mengizinkan Anda masuk dari ponselnya.",
@@ -3339,8 +3337,6 @@
       "switchOrStart": "{{org}} · atau mulai yang baru",
       "thisDevice": "Perangkat ini",
       "syncRefused": "Akun ini tidak dapat menyinkronkan organisasi ini",
-      "syncPending_other": "{{count, number}} perubahan menunggu dikirim",
-      "syncPendingMixed": "{{total, number}} menunggu dikirim · rekaman: {{recordings, number}}",
       "syncLive": "Langsung: perubahan masuk saat terjadi",
       "syncOffline": "Offline: pekerjaan disimpan di perangkat ini",
       "syncUpToDate": "Sudah terbaru",
@@ -3351,7 +3347,6 @@
       "blocked": "Orang yang diblokir",
       "blockedCount_other": "{{count, number}} orang",
       "deleteAccount": "Hapus akun",
-      "deleteSub": "Akun dan nama Anda, untuk selamanya",
       "removeMe": "Hapus saya dari ponsel ini",
       "removeMeSub": "Sebagai ganti keluar: ponsel ini melupakan Anda",
       "removeMeHelp": "Bertanya dulu. Lalu ponsel ini melupakan Anda dan kembali ke Masuk.",
@@ -3378,8 +3373,7 @@
       "blockAgainHelp": "Menyembunyikan lagi apa yang mereka tambahkan, hanya untuk Anda."
     },
     "profile": {
-      "title": "Ubah Profil",
-      "save": "Simpan Profil",
+      "title": "Ubah Akun",
       "nameLabel": "Nama Lengkap",
       "shortPassword": "Pilih kata sandi 6 karakter atau lebih.",
       "passwordNeedsConnection": "Membuat kata sandi memerlukan koneksi.",
@@ -3405,7 +3399,8 @@
       "emailNeedsConnection": "Mengubah email memerlukan koneksi.",
       "emailTaken": "Email ini sudah dipakai akun lain.",
       "emailFailed": "Email tidak dapat disimpan. Coba lagi.",
-      "savedWithEmail": "Tersimpan. Mulai sekarang Anda masuk dengan {{email}}."
+      "savedWithEmail": "Tersimpan. Mulai sekarang Anda masuk dengan {{email}}.",
+      "deleteHelp": "Menunjukkan apa yang terhapus jika akun Anda dihapus dan apa yang disimpan organisasi Anda. Bertanya dulu sebelum menghapus apa pun."
     },
     "orgs": {
       "stale": "Tidak dapat memperbarui. Organisasi yang tersimpan tetap tersedia.",
@@ -3430,7 +3425,7 @@
       "blocked": "Masih perlu dikirim: {{things}}. Keluarlah setelah semuanya tersinkron agar tidak tertinggal di sini.",
       "blockedOffline": "Masih perlu dikirim: {{things}}. Perangkat ini sedang offline. Keluarlah setelah semuanya tersinkron agar tidak tertinggal di sini.",
       "refused": "Akun ini tidak dapat menyinkronkan organisasi ini: server menolaknya. Keluar tetap aman; semua yang mengantre tetap di perangkat ini.",
-      "setPasswordFirst": "Agar bisa masuk lagi tanpa bantuan, tambahkan dulu email Anda atau kata sandi di Ubah Profil.",
+      "setPasswordFirst": "Agar bisa masuk lagi tanpa bantuan, tambahkan dulu email Anda atau kata sandi di Ubah Akun.",
       "forgets": "Anda dapat masuk kembali kapan saja. Browser ini akan melupakan semua yang disimpannya untuk Anda, jadi orang berikutnya di sini tidak melihat apa pun.",
       "anytime": "Anda dapat masuk kembali kapan saja.",
       "offlineBackIn": "Perangkat ini sedang offline, jadi untuk masuk kembali Anda harus menunggu ada koneksi.",
@@ -4527,6 +4522,10 @@
       "manage": {
         "title": "Pilih yang akan dikelola",
         "sub": "Bahasa, anggota, atau pengaturan terbuka di sini."
+      },
+      "keyWord": {
+        "title": "Pilih kata",
+        "sub": "Arti dan tautannya terbuka di sini."
       }
     },
     "license": {
@@ -4710,6 +4709,7 @@
       "unsent": "Sebagian rekaman belum dikirim dari perangkat yang membuatnya.",
       "referenceMissing": "Sebagian audio referensi tidak bisa diunduh sekarang. Bisa diputar dengan koneksi.",
       "stillToCome": "Beberapa file masih akan datang.",
+      "cardTitle": "Penyimpanan offline",
       "downloadButton": "Unduh",
       "downloadButtonSize": "Unduh · {{size}}",
       "keepTitle": "Unduh {{name}} untuk offline?",
@@ -4728,6 +4728,8 @@
       "nothingYet": "Bahan referensi sekarang, rekaman saat dibuat.",
       "statusNone": "Tidak ada di perangkat ini",
       "statusWaiting": "Menunggu untuk diunduh · {{here, number}} dari {{total, number}}",
+      "statusWaitingOwn": "Perikop Anda menunggu untuk diunduh · {{here, number}} dari {{total, number}}",
+      "downloadingOwn": "Mengunduh perikop Anda · {{here, number}} dari {{total, number}}",
       "statusConnect": "Sambungkan untuk menyelesaikan unduhan · {{here, number}} dari {{total, number}}",
       "statusTeammate": "Menunggu ponsel rekan tim · {{here, number}} dari {{total, number}}",
       "statusSome_other": "{{ready}} dari {{count, number}} di perangkat ini",
@@ -5209,8 +5211,7 @@
       "checking": "Memeriksa perangkat ini…",
       "noneKept": "Belum ada perikop yang disimpan di perangkat ini",
       "kept_other": "{{count, number}} perikop di perangkat ini",
-      "ready_other": "{{ready}} dari {{count, number}} perikop siap di perangkat ini",
-      "moreSettingsSub": "Notifikasi, akun"
+      "ready_other": "{{ready}} dari {{count, number}} perikop siap di perangkat ini"
     },
     "waiting": "Menunggu dibagi",
     "parts": {
@@ -7616,8 +7617,11 @@
     "dashboardHelp": "Membuka dasbor operasional LangQuest di tab baru, dengan akun Anda."
   },
   "uploads": {
-    "barRecordings_other": "{{count, number}} rekaman menunggu diunggah",
     "barChanges_other": "{{count, number}} perubahan menunggu diunggah",
+    "barPassages_other": "{{count, number}} perikop menunggu diunggah",
+    "barBoth_other": "{{passages}} dan {{count, number}} perubahan lain menunggu diunggah",
+    "forTeammates_other": "{{words}} ({{count, number}} untuk rekan tim)",
+    "allForTeammates": "{{words}} (untuk rekan tim)",
     "uploading": "Mengunggah",
     "allUploaded": "Semua sudah diunggah",
     "barHelp": "Membuka apa yang tersimpan di perangkat ini dan menunggu diunggah, serta kapan semuanya diunggah.",
@@ -7628,8 +7632,7 @@
     "recordingsUploaded_other": "{{uploaded, number}} dari {{count, number}} rekaman diunggah",
     "changesWaiting_other": "{{count, number}} perubahan menunggu",
     "otherChanges": "Perubahan lain",
-    "recordings_other": "{{count, number}} rekaman",
-    "changes_other": "{{count, number}} perubahan"
+    "recordings_other": "{{count, number}} rekaman"
   },
   "verified": {
     "sealLabel": "Organisasi terverifikasi",
@@ -7648,7 +7651,8 @@
       "tooMany": "Terlalu banyak kode hari ini. Coba lagi besok.",
       "noEmail": "LangQuest belum bisa mengirim email sekarang. Coba lagi nanti.",
       "offline": "Anda sedang offline. Sambungkan ke internet dan coba lagi.",
-      "sendFailed": "Email tidak terkirim. Coba lagi."
+      "sendFailed": "Email tidak terkirim. Coba lagi.",
+      "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau gunakan yang lain."
     },
     "code": {
       "wrong": "Kode itu tidak benar. Periksa email dan coba lagi.",
@@ -7965,14 +7969,8 @@
       "help": "Membuka kata kunci yang dibagikan organisasi, misalnya daftar bahasa Inggris dan kata bahasa Nepal. Setiap bahasa menautkan katanya sendiri ke kata itu."
     },
     "list": {
-      "sub": "Semua bahasa",
       "search": "Cari kata bersama",
-      "new": "Kata bersama baru",
-      "newHelp": "Menambah kata kunci yang dapat ditautkan oleh setiap bahasa di organisasi.",
-      "empty": "Belum ada kata kunci bersama",
-      "emptySub": "Tambahkan kata yang dipakai organisasi, misalnya daftar bahasa Inggris. Lalu setiap bahasa menautkan katanya sendiri ke kata itu.",
-      "emptySubView": "Orang yang menambah kata kunci untuk seluruh organisasi menambahkannya.",
-      "openHelp": "Membuka kata ini: artinya, tautannya, dan catatan tentang tautan itu."
+      "new": "Kata bersama baru"
     },
     "edit": {
       "title": "Ubah {{word}}",
@@ -8037,5 +8035,35 @@
       "unlinked": "Tautan sudah dihapus.",
       "noted": "Catatan sudah disimpan."
     }
+  },
+  "wordColumns": {
+    "orgList": "Daftar organisasi",
+    "new": "Baru",
+    "newHelp": "Menambahkan kata kunci dalam {{language}}. Setiap bahasa di organisasi dapat menautkannya.",
+    "swap": "Tukar kolom",
+    "swapHelp": "Memindahkan bahasa kiri ke kanan, dan bahasa kanan ke kiri.",
+    "leftTitle": "Kolom kiri",
+    "rightTitle": "Kolom kanan",
+    "leftHelp": "Memilih bahasa kolom kiri.",
+    "rightHelp": "Memilih bahasa kolom kanan.",
+    "languageHelp": "Menampilkan kata {{language}} di kolom ini.",
+    "search": "Cari kata kunci",
+    "all": "Semua",
+    "allHelp": "Menampilkan setiap kata di kolom kiri.",
+    "noLink": "Tanpa tautan",
+    "noLinkHelp": "Menampilkan hanya kata yang tidak punya kata {{language}} yang tertaut.",
+    "empty": "Tidak ada kata kunci dalam {{language}}",
+    "allLinked": "Setiap kata punya tautan.",
+    "openHelp": "Membuka kata ini: artinya, tautannya, dan catatannya.",
+    "plus": "Tautkan kata {{language}} ke {{word}}",
+    "plusHelp": "Menautkan kata {{language}} ke kata ini, atau menambahkan yang baru.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Cari kata",
+    "findOrAdd": "Cari atau tambah kata",
+    "linkHelp": "Menautkan kata ini ke {{word}}.",
+    "unlinkHelp": "Menghapus tautan ke {{word}}.",
+    "add": "Tambah \"{{word}}\"",
+    "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
+    "noWords": "Belum ada kata {{language}}."
   }
 }

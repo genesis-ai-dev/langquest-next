@@ -314,7 +314,7 @@
     "key_term_detail": "关键词",
     "inbox_home": "收件箱",
     "settings_home": "我",
-    "profile_edit": "编辑个人资料",
+    "profile_edit": "编辑账号",
     "org_switcher": "切换机构",
     "sign_out_confirm": "退出登录",
     "org_home": "机构主页",
@@ -345,7 +345,6 @@
     "guide_editor": "编写指南",
     "bible_explore": "更多圣经",
     "get_ready": "准备工作",
-    "settings_more": "更多设置",
     "check_editor": "检查",
     "cluster_home": "语言群",
     "global_viewer": "全局查看者",
@@ -860,6 +859,7 @@
       "emailFailed": "邮件无法送达。邀请码和链接仍然有效。请重试。",
       "emailUnavailable": "这个邀请已经不能再发送了。请新建一个。",
       "emailRetry": "邀请无法发送。请重试。",
+      "emailRefused": "无法向这个地址投递邮件。请检查地址，或分享邀请码或链接。",
       "byEmailHelp": "把邀请发到对方的邮箱，而不是出示邀请码。",
       "byNameHelp": "生成一个带名字的邀请码，给一个人或一组人用。"
     },
@@ -3138,7 +3138,8 @@
       "sentBody": "如果 {{email}} 有 LangQuest 账号，设置新密码的链接正在发送中。",
       "failed": "无法发送链接。请重试。",
       "noEmailTitle": "这个账号没有邮箱",
-      "noEmailBody": "你团队里的人可以给你看一个登录码，让你登录。"
+      "noEmailBody": "你团队里的人可以给你看一个登录码，让你登录。",
+      "refused": "无法向这个地址投递邮件。请向你的团队要一个登录码来登录。"
     },
     "newPassword": {
       "title": "新密码",
@@ -3284,15 +3285,12 @@
     },
     "me": {
       "title": "我",
-      "nameSub": "名字、邮箱和密码",
       "tour": "LangQuest 是怎么运作的",
       "tourSub": "听一段简短的介绍",
-      "more": "更多设置",
       "signOut": "退出登录",
       "signOutHelp": "在本设备上退出这个账号。还没发送的工作会保留到发送完成为止。",
-      "nameHelp": "打开你的个人资料，修改名字、邮箱或密码。",
       "tourHelp": "打开三张简短的卡片，介绍 LangQuest 的用途。",
-      "moreHelp": "打开通知和账号设置。",
+      "accountHelp": "打开“编辑账号”，修改名字、邮箱或密码，或删除你的账号。",
       "local": {
         "title": "{{name}}，你是不用互联网加入的",
         "letInBy": "{{name}}从他的手机让你加入了。",
@@ -3339,8 +3337,6 @@
       "switchOrStart": "{{org}} · 或者新建一个",
       "thisDevice": "本设备",
       "syncRefused": "这个账号无法同步这个机构",
-      "syncPending_other": "{{count, number}} 项更改等待发送",
-      "syncPendingMixed": "{{total, number}} 项待发送 · 录音：{{recordings, number}}",
       "syncLive": "实时：更改会随时送达",
       "syncOffline": "离线：工作保存在本设备上",
       "syncUpToDate": "已是最新",
@@ -3351,7 +3347,6 @@
       "blocked": "已屏蔽的人",
       "blockedCount_other": "{{count, number}} 人",
       "deleteAccount": "删除账号",
-      "deleteSub": "永久删除你的账号和名字",
       "removeMe": "把我从这部手机移除",
       "removeMeSub": "代替退出登录：这部手机会忘记你",
       "removeMeHelp": "会先询问。然后这部手机会忘记你，并回到登录。",
@@ -3378,8 +3373,7 @@
       "blockAgainHelp": "再次隐藏对方添加的内容，只对你隐藏。"
     },
     "profile": {
-      "title": "编辑个人资料",
-      "save": "保存个人资料",
+      "title": "编辑账号",
       "nameLabel": "全名",
       "shortPassword": "请设置至少 6 个字符的密码。",
       "passwordNeedsConnection": "设置密码需要联网。",
@@ -3405,7 +3399,8 @@
       "emailNeedsConnection": "更改邮箱需要联网。",
       "emailTaken": "另一个账号已经在用这个邮箱。",
       "emailFailed": "无法保存邮箱。请重试。",
-      "savedWithEmail": "已保存。从现在起你用 {{email}} 登录。"
+      "savedWithEmail": "已保存。从现在起你用 {{email}} 登录。",
+      "deleteHelp": "显示删除账号会删掉什么，以及你的机构会保留什么。删除任何内容前都会先问你。"
     },
     "orgs": {
       "stale": "无法刷新。已保存的机构仍然可以使用。",
@@ -3430,7 +3425,7 @@
       "blocked": "还要发送：{{things}}。请等它们同步完成后再退出登录，以免滞留在这里。",
       "blockedOffline": "还要发送：{{things}}。本设备处于离线状态。请等它们同步完成后再退出登录，以免滞留在这里。",
       "refused": "这个账号无法同步这个机构：服务器拒绝了。退出登录是安全的；排队等待的内容会留在本设备上。",
-      "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑个人资料”中添加邮箱或密码。",
+      "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑账号”中添加邮箱或密码。",
       "forgets": "你随时可以重新登录。这个浏览器会清除为你保存的所有内容，下一个使用的人什么都看不到。",
       "anytime": "你随时可以重新登录。",
       "offlineBackIn": "本设备处于离线状态，需要等到有网络连接后才能重新登录。",
@@ -4527,6 +4522,10 @@
       "manage": {
         "title": "选择要管理的内容",
         "sub": "语言、成员或设置会在这里打开。"
+      },
+      "keyWord": {
+        "title": "选择一个词",
+        "sub": "它的意思和链接在这里打开。"
       }
     },
     "license": {
@@ -4710,6 +4709,7 @@
       "unsent": "有些录音还没有从录制它们的设备上发送出来。",
       "referenceMissing": "部分参考音频现在无法下载，联网后可以播放。",
       "stillToCome": "还有一些文件尚未下载。",
+      "cardTitle": "离线存储",
       "downloadButton": "下载",
       "downloadButtonSize": "下载 · {{size}}",
       "keepTitle": "下载{{name}}以便离线使用吗？",
@@ -4728,6 +4728,8 @@
       "nothingYet": "参考资料现在下载，录音做好后就会到来。",
       "statusNone": "不在本设备上",
       "statusWaiting": "等待下载 · {{here, number}}/{{total, number}}",
+      "statusWaitingOwn": "你的经段等待下载 · {{here, number}}/{{total, number}}",
+      "downloadingOwn": "正在下载你的经段 · {{here, number}}/{{total, number}}",
       "statusConnect": "请联网以完成下载 · {{here, number}}/{{total, number}}",
       "statusTeammate": "正在等队友的手机 · {{here, number}}/{{total, number}}",
       "statusSome_other": "{{ready}}/{{count, number}} 在本设备上",
@@ -5209,8 +5211,7 @@
       "checking": "正在检查本设备……",
       "noneKept": "本设备上还没有保存经段",
       "kept_other": "本设备上有 {{count, number}} 个经段",
-      "ready_other": "{{count, number}} 个经段中有 {{ready}} 个已在本设备上就绪",
-      "moreSettingsSub": "通知、账号"
+      "ready_other": "{{count, number}} 个经段中有 {{ready}} 个已在本设备上就绪"
     },
     "waiting": "等待划分",
     "parts": {
@@ -7616,8 +7617,11 @@
     "dashboardHelp": "在新标签页中打开 LangQuest 的运营仪表板，使用你当前的登录。"
   },
   "uploads": {
-    "barRecordings_other": "{{count, number}} 段录音等待上传",
     "barChanges_other": "{{count, number}} 项更改等待上传",
+    "barPassages_other": "{{count, number}} 个经段等待上传",
+    "barBoth_other": "{{passages}}和 {{count, number}} 项其他更改等待上传",
+    "forTeammates_other": "{{words}}（其中 {{count, number}} 个为队友）",
+    "allForTeammates": "{{words}}（为队友）",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
     "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",
@@ -7628,8 +7632,7 @@
     "recordingsUploaded_other": "已上传 {{uploaded, number}}/{{count, number}} 段录音",
     "changesWaiting_other": "{{count, number}} 项更改等待中",
     "otherChanges": "其他更改",
-    "recordings_other": "{{count, number}} 段录音",
-    "changes_other": "{{count, number}} 项更改"
+    "recordings_other": "{{count, number}} 段录音"
   },
   "verified": {
     "sealLabel": "已认证的组织",
@@ -7648,7 +7651,8 @@
       "tooMany": "今天的验证码太多了。请明天再试。",
       "noEmail": "LangQuest 现在无法发送邮件。请稍后再试。",
       "offline": "你现在离线。请连接网络后再试。",
-      "sendFailed": "邮件没有发出去。请再试一次。"
+      "sendFailed": "邮件没有发出去。请再试一次。",
+      "emailRefused": "无法向这个地址投递邮件。请检查地址，或使用另一个地址。"
     },
     "code": {
       "wrong": "验证码不对。请查看邮件后再试。",
@@ -7965,14 +7969,8 @@
       "help": "打开组织共享的关键词，例如英语词表和尼泊尔语词。每种语言把自己的词关联到这些词。"
     },
     "list": {
-      "sub": "所有语言",
       "search": "查找共享词",
-      "new": "新的共享词",
-      "newHelp": "添加一个关键词，组织中的每种语言都可以关联到它。",
-      "empty": "没有共享关键词",
-      "emptySub": "添加组织使用的词，例如英语词表。然后每种语言把自己的词关联到这些词。",
-      "emptySubView": "由为整个组织添加关键词的人添加。",
-      "openHelp": "打开这个词：它的意思、它的关联和关联的备注。"
+      "new": "新的共享词"
     },
     "edit": {
       "title": "修改{{word}}",
@@ -8037,5 +8035,35 @@
       "unlinked": "关联已移除。",
       "noted": "备注已保存。"
     }
+  },
+  "wordColumns": {
+    "orgList": "组织的列表",
+    "new": "新建",
+    "newHelp": "添加一个{{language}}关键词。组织中的每种语言都可以链接到它。",
+    "swap": "交换两列",
+    "swapHelp": "把左边的语言放到右边，把右边的语言放到左边。",
+    "leftTitle": "左列",
+    "rightTitle": "右列",
+    "leftHelp": "选择左列的语言。",
+    "rightHelp": "选择右列的语言。",
+    "languageHelp": "在这一列显示{{language}}词语。",
+    "search": "搜索关键词",
+    "all": "全部",
+    "allHelp": "显示左列的每个词。",
+    "noLink": "无链接",
+    "noLinkHelp": "只显示没有链接{{language}}词语的词。",
+    "empty": "没有{{language}}关键词",
+    "allLinked": "每个词都有链接。",
+    "openHelp": "打开这个词：它的意思、链接和链接上的备注。",
+    "plus": "把一个{{language}}词语链接到 {{word}}",
+    "plusHelp": "把一个{{language}}词语链接到这个词，或添加一个新词。",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "查找词语",
+    "findOrAdd": "查找或添加词语",
+    "linkHelp": "把这个词链接到 {{word}}。",
+    "unlinkHelp": "移除与 {{word}} 的链接。",
+    "add": "添加“{{word}}”",
+    "addHelp": "用{{language}}添加这个词，并链接到 {{word}}。",
+    "noWords": "还没有{{language}}词语。"
   }
 }

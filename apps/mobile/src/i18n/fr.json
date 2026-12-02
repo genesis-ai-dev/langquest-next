@@ -318,7 +318,7 @@
     "key_term_detail": "Mot clé",
     "inbox_home": "Boîte de réception",
     "settings_home": "Moi",
-    "profile_edit": "Modifier le profil",
+    "profile_edit": "Modifier le compte",
     "org_switcher": "Changer d’organisation",
     "sign_out_confirm": "Déconnexion",
     "org_home": "Accueil de l’organisation",
@@ -349,7 +349,6 @@
     "guide_editor": "Écrire un guide",
     "bible_explore": "Autres Bibles",
     "get_ready": "Se préparer",
-    "settings_more": "Autres réglages",
     "check_editor": "Vérification",
     "cluster_home": "Groupe",
     "global_viewer": "Observateur global",
@@ -896,6 +895,7 @@
       "emailFailed": "L’e-mail n’a pas pu être livré. Le code et le lien fonctionnent toujours. Réessayez.",
       "emailUnavailable": "Cette invitation ne peut plus être envoyée. Créez-en une nouvelle.",
       "emailRetry": "L’invitation n’a pas pu être envoyée. Réessayez.",
+      "emailRefused": "Les e-mails ne peuvent pas être remis à cette adresse. Vérifiez-la, ou partagez le code ou le lien.",
       "byEmailHelp": "Envoie l’invitation à son adresse e-mail au lieu de montrer un code.",
       "byNameHelp": "Crée un code avec un nom dessus, pour une personne ou un groupe."
     },
@@ -3340,7 +3340,8 @@
       "sentBody": "Si {{email}} a un compte LangQuest, un lien pour choisir un nouveau mot de passe est en route.",
       "failed": "Impossible d’envoyer le lien. Réessayez.",
       "noEmailTitle": "Ce compte n’a pas d’e-mail",
-      "noEmailBody": "Quelqu’un de votre équipe peut vous montrer un code pour vous connecter."
+      "noEmailBody": "Quelqu’un de votre équipe peut vous montrer un code pour vous connecter.",
+      "refused": "Les e-mails ne peuvent pas être remis à cette adresse. Demandez à votre équipe un code pour vous connecter."
     },
     "newPassword": {
       "title": "Nouveau mot de passe",
@@ -3486,15 +3487,12 @@
     },
     "me": {
       "title": "Moi",
-      "nameSub": "Nom, e-mail et mot de passe",
       "tour": "Comment fonctionne LangQuest",
       "tourSub": "Écoutez une courte présentation",
-      "more": "Autres réglages",
       "signOut": "Se déconnecter",
       "signOutHelp": "Quitte ce compte sur cet appareil. Le travail pas encore envoyé est gardé jusqu’à ce qu’il le soit.",
-      "nameHelp": "Ouvre votre profil, pour changer votre nom, votre e-mail ou votre mot de passe.",
       "tourHelp": "Ouvre trois courtes fiches sur ce à quoi sert LangQuest.",
-      "moreHelp": "Ouvre les réglages des notifications et du compte.",
+      "accountHelp": "Ouvre Modifier le compte, pour changer votre nom, votre e-mail ou votre mot de passe, ou supprimer votre compte.",
       "local": {
         "title": "{{name}}, vous avez rejoint sans Internet",
         "letInBy": "{{name}} vous a fait entrer depuis son téléphone.",
@@ -3541,10 +3539,6 @@
       "switchOrStart": "{{org}} · ou en créer une nouvelle",
       "thisDevice": "Cet appareil",
       "syncRefused": "Ce compte ne peut pas synchroniser cette organisation",
-      "syncPending_one": "{{count, number}} modification en attente d’envoi",
-      "syncPending_many": "{{count, number}} modifications en attente d’envoi",
-      "syncPending_other": "{{count, number}} modifications en attente d’envoi",
-      "syncPendingMixed": "{{total, number}} en attente d’envoi · enregistrements : {{recordings, number}}",
       "syncLive": "En direct : les modifications arrivent au fur et à mesure",
       "syncOffline": "Hors ligne : le travail est gardé sur cet appareil",
       "syncUpToDate": "À jour",
@@ -3557,7 +3551,6 @@
       "blockedCount_many": "{{count, number}} personnes",
       "blockedCount_other": "{{count, number}} personnes",
       "deleteAccount": "Supprimer le compte",
-      "deleteSub": "Votre compte et votre nom, définitivement",
       "removeMe": "Me retirer de ce téléphone",
       "removeMeSub": "Au lieu de se déconnecter : ce téléphone vous oublie",
       "removeMeHelp": "Demande d’abord. Puis ce téléphone vous oublie et revient à Se connecter.",
@@ -3584,8 +3577,7 @@
       "blockAgainHelp": "Cache à nouveau ce que cette personne ajoute, pour vous seulement."
     },
     "profile": {
-      "title": "Modifier le profil",
-      "save": "Sauvegarder le profil",
+      "title": "Modifier le compte",
       "nameLabel": "Nom complet",
       "shortPassword": "Choisissez un mot de passe de 6 caractères ou plus.",
       "passwordNeedsConnection": "Pour définir un mot de passe, il faut une connexion.",
@@ -3611,7 +3603,8 @@
       "emailNeedsConnection": "Changer votre e-mail demande une connexion.",
       "emailTaken": "Un autre compte utilise déjà cet e-mail.",
       "emailFailed": "L’e-mail n’a pas pu être sauvegardé. Réessayez.",
-      "savedWithEmail": "Sauvegardé. Vous vous connectez désormais avec {{email}}."
+      "savedWithEmail": "Sauvegardé. Vous vous connectez désormais avec {{email}}.",
+      "deleteHelp": "Montre ce que la suppression de votre compte efface et ce que votre organisation garde. Il demande avant de supprimer quoi que ce soit."
     },
     "orgs": {
       "stale": "Impossible d’actualiser. Les organisations gardées restent disponibles.",
@@ -3644,7 +3637,7 @@
       "blocked": "Reste à envoyer : {{things}}. Déconnectez-vous une fois la synchronisation faite, pour que rien ne reste bloqué ici.",
       "blockedOffline": "Reste à envoyer : {{things}}. Cet appareil est hors ligne. Déconnectez-vous une fois la synchronisation faite, pour que rien ne reste bloqué ici.",
       "refused": "Ce compte ne peut pas synchroniser cette organisation : le serveur l’a refusé. Vous pouvez vous déconnecter sans risque ; tout ce qui est en attente reste sur cet appareil.",
-      "setPasswordFirst": "Pour vous reconnecter sans aide, ajoutez d’abord votre e-mail ou un mot de passe dans Modifier le profil.",
+      "setPasswordFirst": "Pour vous reconnecter sans aide, ajoutez d’abord votre e-mail ou un mot de passe dans Modifier le compte.",
       "forgets": "Vous pouvez vous reconnecter à tout moment. Ce navigateur oublie tout ce qu’il gardait pour vous, donc la personne suivante n’en verra rien.",
       "anytime": "Vous pouvez vous reconnecter à tout moment.",
       "offlineBackIn": "Cet appareil est hors ligne, donc pour vous reconnecter il faudra attendre d'avoir une connexion.",
@@ -4825,6 +4818,10 @@
       "manage": {
         "title": "Choisissez quoi gérer",
         "sub": "Une langue, les membres ou la configuration s’ouvre ici."
+      },
+      "keyWord": {
+        "title": "Choisissez un mot",
+        "sub": "Son sens et ses liens s’ouvrent ici."
       }
     },
     "license": {
@@ -5032,6 +5029,7 @@
       "unsent": "Certains enregistrements n’ont pas encore été envoyés par l’appareil qui les a faits.",
       "referenceMissing": "Une partie de l’audio de référence ne peut pas être téléchargée pour l’instant. Elle s’écoute avec une connexion.",
       "stillToCome": "Certains fichiers doivent encore arriver.",
+      "cardTitle": "Stockage hors-ligne",
       "downloadButton": "Télécharger",
       "downloadButtonSize": "Télécharger · {{size}}",
       "keepTitle": "Télécharger {{name}} pour le hors-ligne ?",
@@ -5054,6 +5052,8 @@
       "nothingYet": "Les documents de référence maintenant, les enregistrements à mesure qu’ils sont faits.",
       "statusNone": "Pas sur cet appareil",
       "statusWaiting": "En attente de téléchargement · {{here, number}} sur {{total, number}}",
+      "statusWaitingOwn": "En attente du téléchargement de vos passages · {{here, number}} sur {{total, number}}",
+      "downloadingOwn": "Téléchargement de vos passages · {{here, number}} sur {{total, number}}",
       "statusConnect": "Connectez-vous pour terminer le téléchargement · {{here, number}} sur {{total, number}}",
       "statusTeammate": "En attente du téléphone d’un coéquipier · {{here, number}} sur {{total, number}}",
       "statusSome_many": "{{ready}} sur {{count, number}} sur cet appareil",
@@ -5573,8 +5573,7 @@
       "kept_other": "{{count, number}} passages sur cet appareil",
       "ready_one": "{{ready}} passage sur {{count, number}} prêt sur cet appareil",
       "ready_many": "{{ready}} passages sur {{count, number}} prêts sur cet appareil",
-      "ready_other": "{{ready}} passages sur {{count, number}} prêts sur cet appareil",
-      "moreSettingsSub": "Notifications, compte"
+      "ready_other": "{{ready}} passages sur {{count, number}} prêts sur cet appareil"
     },
     "waiting": "En attente de découpage",
     "parts": {
@@ -8294,12 +8293,19 @@
     "dashboardHelp": "Ouvre le tableau de bord des opérations de LangQuest dans un nouvel onglet, avec votre session."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} enregistrement en attente d’envoi",
-    "barRecordings_many": "{{count, number}} enregistrements en attente d’envoi",
-    "barRecordings_other": "{{count, number}} enregistrements en attente d’envoi",
     "barChanges_one": "{{count, number}} modification en attente d’envoi",
     "barChanges_many": "{{count, number}} modifications en attente d’envoi",
     "barChanges_other": "{{count, number}} modifications en attente d’envoi",
+    "barPassages_one": "{{count, number}} passage en attente d’envoi",
+    "barPassages_many": "{{count, number}} passages en attente d’envoi",
+    "barPassages_other": "{{count, number}} passages en attente d’envoi",
+    "barBoth_one": "{{passages}} et {{count, number}} autre modification en attente d’envoi",
+    "barBoth_many": "{{passages}} et {{count, number}} autres modifications en attente d’envoi",
+    "barBoth_other": "{{passages}} et {{count, number}} autres modifications en attente d’envoi",
+    "forTeammates_one": "{{words}} ({{count, number}} pour les coéquipiers)",
+    "forTeammates_many": "{{words}} ({{count, number}} pour les coéquipiers)",
+    "forTeammates_other": "{{words}} ({{count, number}} pour les coéquipiers)",
+    "allForTeammates": "{{words}} (pour les coéquipiers)",
     "uploading": "Envoi en cours",
     "allUploaded": "Tout est envoyé",
     "barHelp": "Ouvre ce qui est gardé sur cet appareil en attente d’envoi, et quand chaque chose a été envoyée.",
@@ -8316,10 +8322,7 @@
     "otherChanges": "Autres modifications",
     "recordings_one": "{{count, number}} enregistrement",
     "recordings_many": "{{count, number}} enregistrements",
-    "recordings_other": "{{count, number}} enregistrements",
-    "changes_one": "{{count, number}} modification",
-    "changes_many": "{{count, number}} modifications",
-    "changes_other": "{{count, number}} modifications"
+    "recordings_other": "{{count, number}} enregistrements"
   },
   "verified": {
     "sealLabel": "Organisation vérifiée",
@@ -8338,7 +8341,8 @@
       "tooMany": "Trop de codes pour aujourd’hui. Réessayez demain.",
       "noEmail": "LangQuest ne peut pas envoyer d’e-mail pour le moment. Réessayez plus tard.",
       "offline": "Vous êtes hors ligne. Connectez-vous à Internet et réessayez.",
-      "sendFailed": "L’e-mail n’est pas parti. Réessayez."
+      "sendFailed": "L’e-mail n’est pas parti. Réessayez.",
+      "emailRefused": "Les e-mails ne peuvent pas être remis à cette adresse. Vérifiez-la, ou utilisez-en une autre."
     },
     "code": {
       "wrong": "Ce code n’est pas bon. Vérifiez l’e-mail et réessayez.",
@@ -8675,14 +8679,8 @@
       "help": "Ouvre les mots clés que l’organisation partage, par exemple une liste en anglais et des mots en népalais. Chaque langue lie ses propres mots à eux."
     },
     "list": {
-      "sub": "Toutes les langues",
       "search": "Trouver un mot partagé",
-      "new": "Nouveau mot partagé",
-      "newHelp": "Ajoute un mot clé que chaque langue de l’organisation peut lier.",
-      "empty": "Aucun mot clé partagé",
-      "emptySub": "Ajoutez les mots avec lesquels l’organisation travaille, par exemple une liste en anglais. Chaque langue lie ensuite ses propres mots à eux.",
-      "emptySubView": "Une personne qui ajoute des mots clés pour toute l’organisation les ajoute.",
-      "openHelp": "Ouvre ce mot : son sens, ses liens et les notes sur eux."
+      "new": "Nouveau mot partagé"
     },
     "edit": {
       "title": "Changer {{word}}",
@@ -8747,5 +8745,35 @@
       "unlinked": "Le lien est retiré.",
       "noted": "La note est enregistrée."
     }
+  },
+  "wordColumns": {
+    "orgList": "Liste de l’organisation",
+    "new": "Nouveau",
+    "newHelp": "Ajoute un mot clé en {{language}}. Chaque langue de l’organisation peut s’y lier.",
+    "swap": "Inverser les colonnes",
+    "swapHelp": "Met la langue de gauche à droite et la langue de droite à gauche.",
+    "leftTitle": "Colonne de gauche",
+    "rightTitle": "Colonne de droite",
+    "leftHelp": "Choisit la langue de la colonne de gauche.",
+    "rightHelp": "Choisit la langue de la colonne de droite.",
+    "languageHelp": "Affiche les mots en {{language}} dans cette colonne.",
+    "search": "Rechercher des mots clés",
+    "all": "Tous",
+    "allHelp": "Affiche chaque mot de la colonne de gauche.",
+    "noLink": "Sans lien",
+    "noLinkHelp": "Affiche seulement les mots qui n’ont pas de mot en {{language}} lié.",
+    "empty": "Aucun mot clé en {{language}}",
+    "allLinked": "Chaque mot a un lien.",
+    "openHelp": "Ouvre ce mot : son sens, ses liens et leurs notes.",
+    "plus": "Lier un mot en {{language}} à {{word}}",
+    "plusHelp": "Lie un mot en {{language}} à ce mot, ou en ajoute un nouveau.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Trouver un mot",
+    "findOrAdd": "Trouver ou ajouter un mot",
+    "linkHelp": "Lie ce mot à {{word}}.",
+    "unlinkHelp": "Retire le lien avec {{word}}.",
+    "add": "Ajouter « {{word}} »",
+    "addHelp": "Ajoute le mot en {{language}} et le lie à {{word}}.",
+    "noWords": "Pas encore de mots en {{language}}."
   }
 }
