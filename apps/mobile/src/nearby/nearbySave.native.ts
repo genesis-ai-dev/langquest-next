@@ -2,8 +2,8 @@ import { cutPartway, nearbyKeepOf, nearbyLibraryKeyOf, type NearbyRoomEvent, typ
 import { teammateDownloadIs } from '../sync/bookDownload';
 import type { NearbyLanguage } from '../sync/useLanguage';
 import {
-  askedLibraryOf, askedUnitsOf, holdersOf, inRangeNow, NEARBY_SAVE_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, transferAfter, transferNow, type NearbyHolder,
-  type NearbyInRange, type NearbySave, type TeammateTransfer
+  askedLibraryOf, askedUnitsOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_SAVE_SETTLE_MS, saveAfter, saveAskDue, saveAsks, saveNow, transferAfter,
+  transferNow, type NearbyHolder, type NearbyInRange, type NearbySave, type TeammateTransfer
 } from './nearbySaveModel';
 
 /**
@@ -259,11 +259,13 @@ export function nearbyTransferFor(orgId: string, languageId: string): TeammateTr
 export function nearbySaveStart(o: { orgId: string; languageId: string; holder: NearbyHolder; what: string; unitIds: readonly string[]; added: readonly string[] }): void {
   const { holder } = o;
   const now = Date.now();
+  // Tapped while a session with that teammate moves files: it is moving now, and no 'session' will say so (2026-12-02).
+  const meeting = state.transferWhere === `${o.orgId}/${o.languageId}` && meetingWith(state.transfer, holder);
   set({
     ...state,
     save: {
       orgId: o.orgId, languageId: o.languageId, key: holder.key, tag: holder.tag, profileId: holder.profileId, what: o.what, unitIds: [...o.unitIds], added: [...o.added],
-      phase: 'waiting', at: now, since: now, asked: null
+      phase: meeting ? 'moving' : 'waiting', at: now, since: now, asked: null
     }
   });
   if (settleTimer) clearTimeout(settleTimer);
@@ -293,11 +295,12 @@ export function nearbySaveDismiss(): void {
  */
 export function nearbySaveTick(now: number, complete: boolean): void {
   const { save } = state;
-  const next = save ? saveNow(save, now, complete, state.heard.get(save.key)?.at ?? null) : null;
-  const heard = inRangeNow(state.heard, now);
+  // The teammate of a session under way is heard now, though the room's list goes quiet while it runs.
+  const during = heardWithSession(state.heard, state.transfer, now);
+  const next = save ? saveNow(save, now, complete, during.get(save.key)?.at ?? null) : null;
+  const pruned = inRangeNow(during, now);
+  const heard = pruned.size === during.size ? during : pruned;
   const transfer = transferNow(state.transfer, now);
-  if (next !== save || heard.size !== state.heard.size || transfer !== state.transfer) {
-    set({ ...state, save: next, heard: heard.size === state.heard.size ? state.heard : heard, transfer });
-  }
+  if (next !== save || heard !== state.heard || transfer !== state.transfer) set({ ...state, save: next, heard, transfer });
   askWhenDue(now);
 }
