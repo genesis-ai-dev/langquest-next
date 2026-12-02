@@ -1,4 +1,5 @@
 import { StudyPrefetch } from './src/study/StudyPrefetch';
+import { BookDownloadWatch } from './src/sync/BookDownloadWatch';
 import { HelpModeProvider } from './src/helpMode/helpMode';
 import { useKeepHelpAudio } from './src/helpMode/useKeepHelpAudio';
 import { usePrefetchLazyScreens } from './src/shell/usePrefetchLazyScreens';
@@ -702,6 +703,8 @@ function OrgWork(props: Who & {
           <FooterReportContext.Provider value={reportFooter}>
           <CtxContext.Provider value={ctx}>
             <StudyPrefetch ctx={ctx} />
+            {/* A book's download follows its files and the connection on every screen, and says once when one kept for later finished. */}
+            <BookDownloadWatch ctx={ctx} />
             {/* Sharing with teammates nearby while LangQuest is open and offline, on a phone only (docs/nearby-sync-plan.md 15.6). */}
             <NearbyWhileOpen ctx={ctx} />
             {/* Its own box, so the native stack ends where the tab bar begins

@@ -113,6 +113,12 @@ export interface NearbyFilesPlatform {
    * files go first in a session with any teammate, outside its limit of file bytes. Absent or empty, none.
    */
   asked?(orgId: string, languageId: string): ReadonlySet<string>;
+  /**
+   * The library files those passages lack, by the key a session names each by (a file's hash, an address's SHA-256):
+   * first too, and outside the limit, so a book saved from a teammate's phone brings its study files and reference audio
+   * with its recordings (docs/book-download-plan.md, 2026-12-01). Absent or empty, none.
+   */
+  askedLibrary?(orgId: string, languageId: string): ReadonlySet<string>;
 }
 
 /**
@@ -698,8 +704,9 @@ class LanguageNearbyFiles implements NearbyFilesPart {
       // The files of the passages the person asked to save now, with what they inherit, as keeping them offline wants them (2026-11-30).
       asked: async () => {
         const units = this.platform.asked?.(port.o.orgId, port.o.languageId);
-        if (!units || units.size === 0) return new Set<string>();
-        return forScope(await port.plan.plan({ units }), new Set(units)).needed;
+        const library = this.platform.askedLibrary?.(port.o.orgId, port.o.languageId) ?? new Set<string>();
+        if (!units || units.size === 0) return new Set(library);
+        return new Set([...forScope(await port.plan.plan({ units }), new Set(units)).needed, ...library]);
       },
       holds: () => this.choice()?.hold === true,
       shed: (holdings) => this.shed(holdings),
