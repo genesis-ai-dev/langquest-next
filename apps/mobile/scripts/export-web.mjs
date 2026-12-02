@@ -426,7 +426,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines in nearby sync's catalog in 16 languages, and the first visit's share above. 777 bytes are left.
 // Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk the invite's and the blue check code's line for it.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 302 * 1024;
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: three lines in each of the 16 catalogs, and the first visit's share above.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 303 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -653,7 +656,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 302 * 1024;
 // main at 1799edea: three English lines that say the address cannot get email (Forgot password, the invite, the blue
 // check code), in the catalog every visit carries, and Forgot password's case for them. The new words were already cut
 // short once; a first visit must carry English, and the Forgot password screen is a first screen.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 186 * 1024;
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
+// first visit's English catalog.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 187 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
