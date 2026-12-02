@@ -4680,8 +4680,10 @@ codes, one after the other, as Let someone in shows two pictures.
      name typed, but it can grant nothing without an inviter's chain to the root keys, so the
      finder opens one link a run and none behind a cover (review, 2026-11-20).
    - **Fallbacks.** The page's fourth step: open LangQuest, and if it does not find the
-     teammate's phone, come back and tap Join (`/join`, which opens the app with the link). And
-     the code on the carrier's screen.
+     teammate's phone, come back and tap Join (`/join`, which opens the app with the link). A
+     Join tapped before the carrier shows the code comes back to the page at a note (`/#wait`,
+     shown by CSS `:target`) saying to wait for Let them in and Show the code, then tap Join
+     again, where it was a bare "Not found" (2026-12-02). And the code on the carrier's screen.
    - **What it costs.** Anyone on the group, which needs code 1, can read the join link, as
      anyone could photograph the code before. The inviter's one tap with the two pictures still
      decides (14.1, 3).

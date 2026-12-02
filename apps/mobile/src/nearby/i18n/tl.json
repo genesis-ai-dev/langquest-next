@@ -480,7 +480,8 @@
         "stepAllow": "Payagan ang pag-install mula sa source na ito, kung magtanong ang telepono.",
         "stepInstall": "I-tap ang I-install.",
         "stepJoin": "Buksan ang LangQuest. Kusa nitong mahahanap ang telepono ng kasamahan mo. Kung hindi, bumalik sa page na ito at i-tap ang Sumali.",
-        "join": "Sumali"
+        "join": "Sumali",
+        "wait": "Hindi pa handa ang telepono ng kasamahan mo na papasukin ka. Hilingin sa kanya na i-tap ang Papasukin siya, piliin ang tungkulin mo, at i-tap ang Ipakita ang code. Pagkatapos, i-tap ulit ang Sumali."
       },
       "ways": "Pumili ng isang paraan ng pagpapadala",
       "way": {

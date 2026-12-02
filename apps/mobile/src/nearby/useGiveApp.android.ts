@@ -160,7 +160,8 @@ export function useGiveApp(letIn: LetInWhyNot | null): GiveAppHandle {
         stepAllow: t('nearby.give.page.stepAllow'),
         stepInstall: t('nearby.give.page.stepInstall'),
         stepJoin: t('nearby.give.page.stepJoin'),
-        join: t('nearby.give.page.join')
+        join: t('nearby.give.page.join'),
+        wait: t('nearby.give.page.wait')
       }, kept.name);
       startedAt.current = Date.now();
       moved.current = { sent: 0, at: 0 };

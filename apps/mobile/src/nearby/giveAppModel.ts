@@ -234,6 +234,8 @@ export interface PageWords {
   stepJoin: string;
   /** The Join link's word, for when LangQuest does not find this phone by itself. */
   join: string;
+  /** Shown only after a Join tapped before the carrier shows the code: what to wait for, then Join again. */
+  wait: string;
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -254,7 +256,10 @@ const PICTURES = [
  * The page the new phone opens (code 2): what this is, the size, one Download button for the kept
  * file, and four pictures of what follows, the last with a Join link to the server's own `/join`
  * for when LangQuest does not find this phone by itself; native answers it with the app's join
- * link once the carrier taps Let them in, and 404 before. No script, no outside resource: it is
+ * link once the carrier shows the code. Before that native sends the browser back to this page at
+ * `#wait`, and the note there, hidden until it is the address's target (CSS `:target`, no
+ * script), says to wait for the carrier to let them in and tap Join again: a Join tapped too early
+ * was a bare "Not found" (2026-12-02). No script, no outside resource: it is
  * opened with no internet, on whatever browser the phone has. It names nothing of the team. A
  * refresh in its head starts the download by itself a second after it opens (not script, so the
  * server's strict Content-Security-Policy allows it), and the button stays for a browser that does
@@ -266,8 +271,8 @@ const PICTURES = [
 export function pageHtml(words: PageWords, fileName: string): string {
   const w = Object.fromEntries(Object.entries(words).map(([k, v]) => [k, escapeHtml(v)])) as unknown as PageWords;
   const href = `/${encodeURIComponent(fileName)}`;
-  // i18n-ignore: markup around the catalog's words
-  const join = `<a class="join" href="/join">${w.join}</a>`;
+  // i18n-ignore: markup around the catalog's words; native's `/join` sends to `/#wait` (InstallFileServer.WAIT) while there is no link
+  const join = `<strong id="wait">${w.wait}</strong><a class="join" href="/join">${w.join}</a>`;
   const steps = [w.stepOpen, w.stepAllow, w.stepInstall, w.stepJoin]
     .map((text, i) => `<li>${PICTURES[i]}<span>${text}${i === 0 ? `<small>${w.stepFind}</small>` : ''}${i === 3 ? join : ''}</span></li>`).join('');
   // i18n-ignore: the page's markup; its words come from `words`, out of the catalog
@@ -278,7 +283,9 @@ export function pageHtml(words: PageWords, fileName: string): string {
     + 'a.go{display:block;text-align:center;background:#5B3FD9;color:#fff;font-size:20px;font-weight:700;padding:18px;border-radius:14px;text-decoration:none}'
     + 'ol{list-style:none;padding:0;margin:28px 0 0}li{display:flex;align-items:center;gap:14px;margin:0 0 16px;font-size:17px}small{display:block;margin-top:6px;font-size:15px;color:#5B5675}svg{flex:none}'
     // i18n-ignore: the Join link's style, a second button smaller than Download
-    + 'a.join{display:block;width:max-content;margin-top:10px;padding:14px 28px;border:2px solid #5B3FD9;border-radius:12px;color:#5B3FD9;font-weight:700;text-decoration:none}</style></head>'
+    + 'a.join{display:block;width:max-content;margin-top:10px;padding:14px 28px;border:2px solid #5B3FD9;border-radius:12px;color:#5B3FD9;font-weight:700;text-decoration:none}'
+    // i18n-ignore: the note a too-early Join comes back to, hidden until the address names it; scrolled to with its step above it
+    + '#wait{display:none;margin-top:10px;padding:12px 14px;border-radius:12px;background:#FEF3C7;color:#78350F;font-weight:700;scroll-margin-top:96px}#wait:target{display:block}</style></head>'
     // i18n-ignore: markup around the catalog's words
     + `<body><h1>${w.title}</h1><p>${w.size}</p><a class="go" href="${href}" download="${escapeHtml(fileName)}">${w.download}</a><ol>${steps}</ol></body></html>`;
 }

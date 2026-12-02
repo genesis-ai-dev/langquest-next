@@ -480,7 +480,8 @@
         "stepAllow": "Izinkan pemasangan dari sumber ini, jika ponsel meminta.",
         "stepInstall": "Ketuk Instal.",
         "stepJoin": "Buka LangQuest. LangQuest menemukan ponsel rekan tim Anda dengan sendirinya. Jika tidak, kembali ke halaman ini dan ketuk Gabung.",
-        "join": "Gabung"
+        "join": "Gabung",
+        "wait": "Ponsel rekan tim Anda belum siap mengizinkan Anda masuk. Minta mereka mengetuk Izinkan mereka masuk, memilih peran Anda, lalu mengetuk Tunjukkan kode. Setelah itu, ketuk Gabung lagi."
       },
       "ways": "Pilih satu cara untuk mengirimnya",
       "way": {
