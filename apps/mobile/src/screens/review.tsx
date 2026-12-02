@@ -189,7 +189,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   // A wide window names the passage in the crumbs above the title, so the title is the kind.
   const wide = useLayout().kind !== 'phone';
 
-  const version = v ? versionFor(v.p, takeId) : undefined;
+  const vp = v?.p;
+  const requestParam = ctx.params['requestId'];
+  const request = useMemo(() => vp ? requestFor(vp, kindId, actorId, { ...(requestParam ? { requestId: requestParam } : {}), mineOnly: logged }) : undefined,
+    [vp, kindId, actorId, requestParam, logged]);
+  // A check asked about one version hears that version, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+  const version = v ? versionFor(v.p, takeId ?? request?.takeId) : undefined;
   // A version that cannot be heard on this device is not checked from here (LAN-317,
   // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md): Listen says why and holds the way
   // forward, and a draft left at a question or at Decide opens on Listen until the recording plays here.
@@ -227,10 +232,6 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     setDraft(JSON.parse(kept) as ReviewDraft | null);
   }, [kept, setDraft]);
   const vState = v?.state;
-  const vp = v?.p;
-  const requestParam = ctx.params['requestId'];
-  const request = useMemo(() => vp ? requestFor(vp, kindId, actorId, { ...(requestParam ? { requestId: requestParam } : {}), mineOnly: logged }) : undefined,
-    [vp, kindId, actorId, requestParam, logged]);
   const questions = useMemo(() => vState ? questionsForKind(vState, kindId, request) : [], [vState, kindId, request]);
   const guide = useStudyGuide(ctx, v?.unitId);
   // What the check shows (decisions.md 130): Background has only that, and is not there when it shows nothing.
@@ -856,7 +857,7 @@ export function GuestReview(ctx: Ctx) {
   }
 
   const kind: KindDef = v.kind(kindId);
-  const version = v.p.latest;
+  const version = (request?.takeId ? v.p.versions.find((x) => x.takeId === request.takeId) : undefined) ?? v.p.latest;
   const mine = request?.by === ctx.session.actorId;
   const guest = request?.guest?.name ?? t('review.guest.friend');
   const headline = mine ? t('review.guest.youAsked', { guest, title: v.title })
