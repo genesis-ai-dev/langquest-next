@@ -16,7 +16,7 @@ export type AgentQuery =
   | { op: 'languages' }
   | { op: 'can'; languageId: string }
   | { op: 'passages'; languageId: string; query: PassageListQuery }
-  | { op: 'passage'; languageId: string; unitId: string }
+  | { op: 'passage'; languageId: string; unitId: string; takeId?: string }
   | { op: 'externalValues'; languageId: string; filter: ExternalValueFilter }
   | { op: 'externalValue'; languageId: string; key: string };
 
@@ -192,7 +192,7 @@ export class AgentOrg {
       this.logSlow('passages', began, caughtUp, cost, isRefusal(page) ? 0 : page.passages.length, q.query.include);
       return isRefusal(page) ? no(page) : yes(page);
     }
-    const detail = await passageFor(grant, grant.orgId, q.languageId, records, q.unitId, this.deps.sign, this.receivedIn(q.languageId, cost));
+    const detail = await passageFor(grant, grant.orgId, q.languageId, records, q.unitId, this.deps.sign, this.receivedIn(q.languageId, cost), q.takeId);
     this.logSlow('passage', began, caughtUp, cost, isRefusal(detail) ? 0 : 1, []);
     return isRefusal(detail) ? no(detail) : yes(detail);
   }
@@ -206,7 +206,7 @@ export class AgentOrg {
       + `answer ${total - language - cost.ms} ms; ${passages} passages${include.length ? `, include ${include.join(',')}` : ''}`);
   }
 
-  async write(grant: Grant, w: AgentWrite): Promise<Answer<{ eventId: string; duplicate: boolean; passage: PassageDetail | null } | ExternalValueOut | { key: string; deleted: true }>> {
+  async write(grant: Grant, w: AgentWrite): Promise<Answer<{ eventId: string; reviewId?: string; duplicate: boolean; passage: PassageDetail | null } | ExternalValueOut | { key: string; deleted: true }>> {
     const held = await this.language(w.languageId, true);
     if (!held) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
     if (w.op === 'externalValue') return this.storeValue(grant, held, w);
@@ -226,7 +226,9 @@ export class AgentOrg {
         return null;
       })
       : null;
-    return yes({ eventId: event.id, duplicate: appended.data, passage: passage && !isRefusal(passage) ? passage : null });
+    // A review's own id is what its reviewId in the passage's reviews says, so an app can find its review and how it was answered.
+    const reviewId = event.type === 'v1.ReviewRecorded' ? (event.payload as { reviewId: string }).reviewId : undefined;
+    return yes({ eventId: event.id, ...(reviewId ? { reviewId } : {}), duplicate: appended.data, passage: passage && !isRefusal(passage) ? passage : null });
   }
 
   /** Store a value, or delete its key with null, and answer with what the fold now holds (decisions.md 79). */

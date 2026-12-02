@@ -541,7 +541,10 @@ export function derivePassage(state: LanguageState, unitId: string, idx?: Indexe
     .map((r) => {
       if (r.outcome !== 'needs_changes') return r;
       const kept = departures.find((d) => d.type === 'keep' && d.reviewId === r.id && !d.undone);
-      const revised = versions.find((v) => v.n > r.versionN);
+      // Only a version published after the review answers it: one already
+      // out when the review was given could not have heard it, so that
+      // feedback waits for the next one (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+      const revised = versions.find((v) => v.n > r.versionN && v.hlc > r.hlc);
       const keptResponse: ResponseView | undefined = kept && {
         decision: 'kept', by: kept.by, hlc: kept.hlc, note: kept.reason, departureId: kept.id,
         ...(kept.reasonBlobHash ? { blobHash: kept.reasonBlobHash } : {})
