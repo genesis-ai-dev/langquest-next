@@ -480,7 +480,8 @@
         "stepAllow": "Ka yarda a girka daga wannan wuri, idan wayar ta tambaya.",
         "stepInstall": "Taɓa Girka.",
         "stepJoin": "Buɗe LangQuest. Zai sami wayar abokin aikinka da kansa. Idan bai samu ba, koma wannan shafin ka taɓa Shiga.",
-        "join": "Shiga"
+        "join": "Shiga",
+        "wait": "Wayar abokin aikinka ba ta shirya ta shigar da kai ba tukuna. Ka roƙe shi ya taɓa Shigar da shi, ya zaɓi matsayinka, sannan ya taɓa Nuna lambar. Sa'an nan ka sake taɓa Shiga."
       },
       "ways": "Zaɓi hanya ɗaya ta aika shi",
       "way": {

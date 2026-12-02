@@ -480,7 +480,8 @@
         "stepAllow": "Allow installs from this source, if the phone asks.",
         "stepInstall": "Tap Install.",
         "stepJoin": "Open LangQuest. It finds your teammate's phone by itself. If it does not, come back to this page and tap Join.",
-        "join": "Join"
+        "join": "Join",
+        "wait": "Your teammate's phone is not ready to let you in yet. Ask them to tap Let them in, choose your role and tap Show the code. Then tap Join again."
       },
       "ways": "Choose one way to send it",
       "way": {
