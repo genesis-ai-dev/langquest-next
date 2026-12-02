@@ -895,6 +895,7 @@
       "emailFailed": "L’e-mail n’a pas pu être livré. Le code et le lien fonctionnent toujours. Réessayez.",
       "emailUnavailable": "Cette invitation ne peut plus être envoyée. Créez-en une nouvelle.",
       "emailRetry": "L’invitation n’a pas pu être envoyée. Réessayez.",
+      "emailRefused": "Les e-mails ne peuvent pas être remis à cette adresse. Vérifiez-la, ou partagez le code ou le lien.",
       "byEmailHelp": "Envoie l’invitation à son adresse e-mail au lieu de montrer un code.",
       "byNameHelp": "Crée un code avec un nom dessus, pour une personne ou un groupe."
     },
@@ -3339,7 +3340,8 @@
       "sentBody": "Si {{email}} a un compte LangQuest, un lien pour choisir un nouveau mot de passe est en route.",
       "failed": "Impossible d’envoyer le lien. Réessayez.",
       "noEmailTitle": "Ce compte n’a pas d’e-mail",
-      "noEmailBody": "Quelqu’un de votre équipe peut vous montrer un code pour vous connecter."
+      "noEmailBody": "Quelqu’un de votre équipe peut vous montrer un code pour vous connecter.",
+      "refused": "Les e-mails ne peuvent pas être remis à cette adresse. Demandez à votre équipe un code pour vous connecter."
     },
     "newPassword": {
       "title": "Nouveau mot de passe",
@@ -8332,7 +8334,8 @@
       "tooMany": "Trop de codes pour aujourd’hui. Réessayez demain.",
       "noEmail": "LangQuest ne peut pas envoyer d’e-mail pour le moment. Réessayez plus tard.",
       "offline": "Vous êtes hors ligne. Connectez-vous à Internet et réessayez.",
-      "sendFailed": "L’e-mail n’est pas parti. Réessayez."
+      "sendFailed": "L’e-mail n’est pas parti. Réessayez.",
+      "emailRefused": "Les e-mails ne peuvent pas être remis à cette adresse. Vérifiez-la, ou utilisez-en une autre."
     },
     "code": {
       "wrong": "Ce code n’est pas bon. Vérifiez l’e-mail et réessayez.",

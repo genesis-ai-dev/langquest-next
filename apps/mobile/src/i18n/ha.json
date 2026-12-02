@@ -877,6 +877,7 @@
       "emailFailed": "An kasa isar da imel ɗin. Lambar da mahaɗin har yanzu suna aiki. Ku sake gwadawa.",
       "emailUnavailable": "Ba za a iya aika wannan gayyata yanzu ba. Ku yi sabuwa.",
       "emailRetry": "An kasa aika gayyatar. Ku sake gwadawa.",
+      "emailRefused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku duba shi, ko ku raba lambar ko mahaɗin.",
       "byEmailHelp": "Yana aika gayyatar zuwa adireshin imel ɗinsu maimakon nuna lamba.",
       "byNameHelp": "Yana yin lamba mai suna a kanta, don mutum ɗaya ko rukuni."
     },
@@ -3238,7 +3239,8 @@
       "sentBody": "Idan {{email}} yana da asusun LangQuest, mahaɗi don zaɓar sabuwar kalmar sirri yana kan hanya.",
       "failed": "An kasa aika mahaɗin. Ku sake gwadawa.",
       "noEmailTitle": "Wannan asusu ba shi da imel",
-      "noEmailBody": "Wani a tawagarku zai iya nuna muku lambar shiga."
+      "noEmailBody": "Wani a tawagarku zai iya nuna muku lambar shiga.",
+      "refused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku nemi lambar shiga daga tawagarku."
     },
     "newPassword": {
       "title": "Sabuwar Kalmar Sirri",
@@ -7987,7 +7989,8 @@
       "tooMany": "Lambobi sun yi yawa a yau. Ku sake gwadawa gobe.",
       "noEmail": "LangQuest ba za ta iya aika imel yanzu ba. Ku sake gwadawa daga baya.",
       "offline": "Ba ku da intanet. Ku haɗa da intanet ku sake gwadawa.",
-      "sendFailed": "Imel ɗin bai tafi ba. Ku sake gwadawa."
+      "sendFailed": "Imel ɗin bai tafi ba. Ku sake gwadawa.",
+      "emailRefused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku duba shi, ko ku yi amfani da wani."
     },
     "code": {
       "wrong": "Wannan lambar ba daidai ba ce. Ku duba imel ɗin ku sake gwadawa.",
