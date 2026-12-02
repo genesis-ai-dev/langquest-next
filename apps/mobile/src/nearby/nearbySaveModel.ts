@@ -71,12 +71,26 @@ export function inRangeNow(heard: ReadonlyMap<string, NearbyInRange>, now: numbe
 }
 
 /**
+ * What a passage kept here lacks of the library (`nearbyLibraryNeeds.native.ts`), and each teammate's word for what its
+ * phone holds (`nearbyLibHeld`, by the start of each key, `prefix`), for an offer that counts study files and reference
+ * audio as well as recordings (docs/book-download-plan.md, 2026-12-01).
+ */
+export interface LibraryHoldings {
+  lists: ReadonlyMap<string, ReadonlySet<string>>;
+  lacking: ReadonlyMap<string, readonly string[]>;
+  prefix: (key: string) => string;
+}
+
+/**
  * Which teammate in range holds each passage this phone lacks: of the lists kept (`nearbyUnits`), only teammates in
  * range, and only passages not held whole here (`heldHere`) and not part of a save under way. The teammate heard most
- * lately first, when two hold one.
+ * lately first, when two hold one. Then, with `library`, a kept passage whose recordings may all be here but whose study
+ * files or reference audio are not, where a teammate in range said its phone holds one of them: a newcomer whose
+ * recordings had all come was offered nothing, and its book only waited (Carl, 2026-12-01).
  */
 export function holdersOf(
-  lists: ReadonlyMap<string, ReadonlySet<string>>, inRange: ReadonlyMap<string, NearbyInRange>, heldHere: ReadonlySet<string> | null, saving: ReadonlySet<string>
+  lists: ReadonlyMap<string, ReadonlySet<string>>, inRange: ReadonlyMap<string, NearbyInRange>, heldHere: ReadonlySet<string> | null, saving: ReadonlySet<string>,
+  library: LibraryHoldings | null = null
 ): Map<string, NearbyHolder> {
   const out = new Map<string, NearbyHolder>();
   // Until this phone knows what it holds, it offers nothing: it could offer what is already here.
@@ -90,7 +104,21 @@ export function holdersOf(
       out.set(unitId, { key, tag: h.tag, profileId: h.profileId });
     }
   }
+  if (!library) return out;
+  for (const [key, h] of byLatest) {
+    const held = library.lists.get(key);
+    if (!held || held.size === 0) continue;
+    for (const [unitId, keys] of library.lacking) {
+      if (saving.has(unitId) || out.has(unitId)) continue;
+      if (keys.some((k) => held.has(library.prefix(k)))) out.set(unitId, { key, tag: h.tag, profileId: h.profileId });
+    }
+  }
   return out;
+}
+
+/** What a save asks a session for of the library, first and outside its limit: the lacking keys of its passages. */
+export function askedLibraryOf(unitIds: readonly string[], lacking: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> {
+  return new Set(unitIds.flatMap((u) => lacking.get(u) ?? []));
 }
 
 /** A book's offer: the teammate holding the most of its passages this phone lacks, and those passages, in the book's order. */
@@ -287,12 +315,16 @@ export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyo
   }
 }
 
-/** The catalog keys of a save's line, by phase: a title and a line under it, with `{{name}}` and `{{what}}`. The count of files goes under them. */
-export const SAVE_WORDS = {
-  waiting: { title: 'nearby.save.waitingTitle', sub: 'nearby.save.waitingSub' },
-  moving: { title: 'nearby.save.movingTitle', sub: 'nearby.save.movingSub' },
+/**
+ * A save's words as a book's download (docs/book-download-plan.md, Carl, 2026-12-01): a title and a line under it, by
+ * phase, with `{{name}}`, `{{what}}`, and `{{here}}` and `{{total}}`, the files here of all. Under way, what to do
+ * meanwhile; ended, what is left and how it comes, so the line under a result says what the person can do.
+ */
+export const SAVE_DOWNLOAD_WORDS = {
+  waiting: { title: 'nearby.save.waitingTitle', sub: 'nearby.save.keepClose' },
+  moving: { title: 'nearby.save.movingTitle', sub: 'nearby.save.keepClose' },
   done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneSub' },
-  partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.rest' },
-  gone: { title: 'nearby.save.goneTitle', sub: 'nearby.save.rest' },
-  noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomSub' }
+  partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.partialSub' },
+  gone: { title: 'nearby.save.goneTitle', sub: 'nearby.save.goneSub' },
+  noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomCountSub' }
 } as const satisfies Record<NearbySavePhase, { title: string; sub: string }>;

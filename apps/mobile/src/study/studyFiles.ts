@@ -58,8 +58,20 @@ const SINCE_KEY = 'study-files:since';
 
 const present = new Map<string, string>();
 const failedAt = new Map<string, number>();
-/** Addresses their source refused, and when (`refusedBy`): not here, and no wait will bring them. */
+/**
+ * Addresses their source refused, and when (`refusedBy`): not here, and no wait will bring them. Kept on the phone
+ * (`REFUSED_KEY`), so one restarted offline still knows them, and told to teammates' phones over nearby, so one that
+ * never asked the source stops waiting for them too (2026-12-01).
+ */
 const refusedAt = new Map<string, number>();
+/** The refusals kept between runs: `[address, when]`, newest first. */
+const REFUSED_KEY = 'study-files:refused';
+/** The most refusals kept: far above what one language's guides name. */
+const REFUSED_KEPT = 4000;
+/** The kept refusals have been read (or could not be): until then nothing is fetched, so none is asked for again at a start. */
+let refusedKnown = false;
+let refusedRead: Promise<void> | null = null;
+let refusedSaving: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
 let revision = 0;
 /**
@@ -151,6 +163,42 @@ function load(): void {
     present.set(entry.name, entry.uri);
   }
 }
+
+/** Read the refusals kept from before this run, once. Never rejects: a list that cannot be read is taken as none. */
+function readRefused(): Promise<void> {
+  refusedRead ??= (async () => {
+    try {
+      const raw = await AsyncStorage.getItem(REFUSED_KEY);
+      load();
+      let grew = false;
+      for (const entry of JSON.parse(raw ?? '[]') as unknown[]) {
+        if (!Array.isArray(entry)) continue;
+        const [url, at] = entry as unknown[];
+        if (typeof url !== 'string' || typeof at !== 'number' || present.has(nameOf(url))) continue;
+        if ((refusedAt.get(url) ?? -Infinity) >= at) continue;
+        refusedAt.set(url, at);
+        grew = true;
+      }
+      if (grew) changed();
+    } catch (e) {
+      noteExpected('study files: refusals', e);
+    } finally {
+      refusedKnown = true;
+    }
+  })();
+  return refusedRead;
+}
+
+/** Write the refusals down, once the kept ones are read, so none of them is lost. */
+function saveRefused(): void {
+  refusedSaving = refusedSaving.then(async () => {
+    await readRefused();
+    const list = [...refusedAt].sort((a, b) => b[1] - a[1]).slice(0, REFUSED_KEPT);
+    await AsyncStorage.setItem(REFUSED_KEY, JSON.stringify(list));
+  }).catch((e: unknown) => noteExpected('study files: refusals', e));
+}
+
+if (DIR) void readRefused();
 
 /** The local file for a study address when it is on this phone, else the address itself. */
 export function studyUri(url: string): string;
@@ -335,6 +383,8 @@ function sameWishes(a: ReadonlyMap<string, readonly string[]>, b: ReadonlyMap<st
 
 function enqueue(): void {
   if (!DIR || !online) return;
+  // The refusals kept from before this run first, so a refused address is not asked again at every start.
+  if (!refusedKnown) { void readRefused().then(enqueue); return; }
   load();
   const now = Date.now();
   const all = new Set([...wanted.values()].flat());
@@ -394,7 +444,7 @@ async function fetchOne(url: string): Promise<void> {
     const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
     present.set(name, uri);
     failedAt.delete(url);
-    refusedAt.delete(url);
+    if (refusedAt.delete(url)) saveRefused();
     changed();
   } catch (e) {
     // Offline or a dead link: expected in the field. Tried again after RETRY_MS; one its source
@@ -404,6 +454,7 @@ async function fetchOne(url: string): Promise<void> {
       const first = !refusedAt.has(url);
       refusedAt.set(url, Date.now());
       failedAt.delete(url);
+      saveRefused();
       if (first) changed();
     } else failedAt.set(url, Date.now());
     try { if (staged.exists) staged.delete(); } catch { /* next launch */ }
@@ -420,6 +471,8 @@ async function fetchOne(url: string): Promise<void> {
  */
 export const studyFolder = {
   dir: () => { load(); return DIR; }, nameOf, present, changed, wanted: () => wanted, online: () => online, spare: STUDY_SPARE_BYTES,
+  /** Addresses their source refused, and when; and those that failed otherwise. For a teammate's word (nearbyStudyFiles.native.ts). */
+  refused: refusedAt, failed: failedAt, saveRefused,
   /** Does the wish list name every file this language's kept passages need (`setStudyWanted`'s `complete`)? */
   whole: () => whole
 };

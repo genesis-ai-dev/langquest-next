@@ -59,12 +59,12 @@ Every account has somebody who can get it back in.
 
 | | Own email | Looked after |
 | --- | --- | --- |
-| Signs in with | email and password | nothing: the phone stays signed in (a sign-in name and an optional password, set on Edit Profile, for another device) |
+| Signs in with | email and password | nothing: the phone stays signed in (a sign-in name and an optional password, set on Edit Account, for another device) |
 | Made by | Create Account | joining with an invite, as a new person, with no password (59) |
 | Gets back in through | Forgot password: a link sent to their email (flow G) | a sign-in key from anyone with their own email who can invite them where they are, shown as a QR (59) |
 | May invite others | when their role holds Invite | when their role holds Invite (decisions.md 67) |
 | May help others sign in | when their role holds Invite where that person is | no |
-| Becomes the other kind | n/a | by adding their own email on Edit Profile (flow H) |
+| Becomes the other kind | n/a | by adding their own email on Edit Account (flow H) |
 
 A third way in makes a looked-after account too: **joining offline**
 (flow I, docs/nearby-sync-plan.md section 14). Its id is not the server's
@@ -267,8 +267,10 @@ address has an account; an address unknown here is passed to LangQuest v2,
 which sends its own reset email (decisions.md 200). A sign-in name has no
 email: Forgot password says so and offers Scan a code, for F. On New
 password, "A phone of mine was lost or taken", off unless turned on, also
-revokes the person's nearby keys, and More settings has a row of that name
-that only emails this link (docs/nearby-sync-plan.md section 6).
+revokes the person's nearby keys, and Me has a row of that name that only
+emails this link (docs/nearby-sync-plan.md section 6). The store
+review account gets no link and no invite email, though the answer says sent
+(`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`).
 
 **I. Joining offline** (Android, an organization with `nearby_join` on;
 docs/nearby-sync-plan.md section 14). On a phone with nobody on it, the
@@ -297,8 +299,8 @@ and passes on by Quick Share, SD card or USB, named by versions alone, which
 Let someone in names so the carrier can compare (docs/nearby-sync-plan.md
 14.4, decisions.md 246). The app never downloads or installs it.
 
-**H. Adding or changing your email, and your password.** Me → your name
-→ Edit Profile, the one place for both (LAN-304,
+**H. Adding or changing your email, and your password.** Me → your
+account card → Edit Account, the one place for both (LAN-304,
 docs/decisions/2026-11-18-edit-profile-holds-email-and-password.md). Type
 an email and Save: the `change-email` function makes it the account's
 address at once, with nothing sent to prove it, as Create Account sends
@@ -352,7 +354,7 @@ lock (168) is found by the new address.
 - **Only email-verified users can invite.** Looked-after accounts cannot
   invite now. Sign-up does not prove an address (confirmation is off and
   Auth has no mail server), and since LAN-304 neither does adding or
-  changing one on Edit Profile, so "verified" cannot mean anything; Carl
+  changing one on Edit Account, so "verified" cannot mean anything; Carl
   chose (2026-11-18) that changing an email is no stricter than signing up
   with one.
 - **Signed out: new account first, existing account second.** Flow A and B.
@@ -373,7 +375,7 @@ Built in this branch:
 - Sign in by sign-in name.
 
 Built later: G, Forgot password (decisions.md 200); H, an email and a
-password on Edit Profile, without proving the address (LAN-304).
+password on Edit Account, without proving the address (LAN-304).
 
 Not planned: proving an address, and "only proven addresses may invite"
 with it (section 7).

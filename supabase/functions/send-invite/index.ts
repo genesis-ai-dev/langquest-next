@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info' };
@@ -41,14 +42,16 @@ Deno.serve(async (request) => {
     if (row.error) throw row.error;
     if (row.data.email !== normalized) return reply({ error: 'This invite already has an email recipient.' },409);
     if (row.data.email_sent_at) return reply({ sent: true });
+    // Play's pre-launch robot, as the store review account, invites addresses it makes up (LAN-354).
+    if (sendsNoEmail(auth.user.id)) return reply({ sent: true });
     // A job run for field diagnostics (diag.jobs `invite_email`): sent or
-    // failed and the email service's code, with the organization's id; never
-    // the address or the invitation. Never holds up or fails the send.
+    // failed and the email service's code, with the organization's id and the
+    // inviter's profile id (LAN-354); never the address or the invitation. Never holds up or fails the send.
     const started = Date.now();
     const record = (outcome: 'ok' | 'error', n: Record<string, number>, errorClass: string | null = null) => {
       service.rpc('diag_job_ingest', {
         p_job: 'invite_email', p_started_at: new Date(started).toISOString(), p_ms: Date.now() - started,
-        p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: invite.org_id
+        p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: invite.org_id, p_profile: auth.user.id
       }).then(() => {}, () => {});
     };
     const response = await fetch(relayUrl, {

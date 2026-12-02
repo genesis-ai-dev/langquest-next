@@ -8,10 +8,12 @@ import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
 import { onRadios, radiosOnNow } from './radiosNow';
+import { onScreenRun, screenRunNow } from './screenRunNow';
 import { askingForNearby, askNearbyPermissions, checkNearbyPermissions, openNearbySettings, phoneSystem } from './nearbyPermissions';
 import { afterPrompt, missingPermissions, permissionsStateOf, permissionStepOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
-import { nearbyButtonOf, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
+import { nearbyButtonOf, runShownOf, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
 import { useFocus, useNearbyOffered } from './useNearby.native';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { useQuietRun } from './useNearbyWhileOpen.native';
 
 /**
@@ -48,7 +50,8 @@ function useSwitchState(ctx: Ctx) {
   const { worn } = useAppCovered();
   const { offered, whyNot } = useNearbyOffered(ctx);
   const offline = isOffline(ctx.language.online);
-  const run = useQuietRun();
+  // The room that runs: Share nearby's own while its screen shares, else the quiet one (`runShownOf`).
+  const run = runShownOf(useQuietRun(), useSyncExternalStore(onScreenRun, screenRunNow));
   // Filled or pale on the header's button: whichever room holds the radios says it (radiosNow.ts).
   const radiosOn = useSyncExternalStore(onRadios, radiosOnNow);
   const usable = !!radio && !readOnly && !worn && offered && whyNot === null;
@@ -80,6 +83,9 @@ function useSwitchState(ctx: Ctx) {
 
   const { os, sdk } = phoneSystem();
   const on = kept?.on === true;
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while the
+  // line can say a radio is off (on and offline), read again until it is on (2026-12-01).
+  useRadiosRecheck(usable ? radio : null, facts, os, on && offline && !worn, setFacts);
   const set = useCallback(async (next: boolean) => {
     setKept((k) => (k ? { ...k, on: next } : k));
     await pressOpenSwitch(next);

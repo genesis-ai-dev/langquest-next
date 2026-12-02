@@ -1,4 +1,5 @@
 import { StudyPrefetch } from './src/study/StudyPrefetch';
+import { BookDownloadWatch } from './src/sync/BookDownloadWatch';
 import { HelpModeProvider } from './src/helpMode/helpMode';
 import { useKeepHelpAudio } from './src/helpMode/useKeepHelpAudio';
 import { usePrefetchLazyScreens } from './src/shell/usePrefetchLazyScreens';
@@ -160,7 +161,6 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   reference_coverage: lazyScreen(loadReference, 'ReferenceCoverage'), passage_reference: lazyScreen(loadReference, 'PassageReference'),
   bible_explore: lazyScreen(loadSources, 'BibleExplore'),
   get_ready: Ready.GetReady,
-  settings_more: Account.SettingsMore,
   global_viewer: lazyScreen(loadGlobalViewer, 'GlobalViewer'),
   share_nearby: lazyScreen(loadNearby, 'ShareNearby'),
   let_someone_in: lazyScreen(loadNearby, 'LetSomeoneIn'),
@@ -703,6 +703,8 @@ function OrgWork(props: Who & {
           <FooterReportContext.Provider value={reportFooter}>
           <CtxContext.Provider value={ctx}>
             <StudyPrefetch ctx={ctx} />
+            {/* A book's download follows its files and the connection on every screen, and says once when one kept for later finished. */}
+            <BookDownloadWatch ctx={ctx} />
             {/* Sharing with teammates nearby while LangQuest is open and offline, on a phone only (docs/nearby-sync-plan.md 15.6). */}
             <NearbyWhileOpen ctx={ctx} />
             {/* Its own box, so the native stack ends where the tab bar begins

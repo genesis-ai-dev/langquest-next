@@ -1,6 +1,7 @@
 // What a passage's download button and line say, from what this device knows (decisions.md 166). Pure.
 import { t } from '../i18n';
 import { formatBytes, formatNumber } from '../i18n/format';
+import type { WaitReason } from './bookDownloadModel';
 import type { KeptOffline } from './offlineText';
 
 /**
@@ -15,7 +16,21 @@ import type { KeptOffline } from './offlineText';
  */
 export type OfflineLook = { kind: 'checking' | 'none' | 'noConnection' | 'downloading' | 'partial' | 'ready'; label: string };
 
-export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; downloading: boolean; nearby?: boolean }): OfflineLook {
+/**
+ * Why a passage kept offline still waits, in its own line's words (docs/book-download-plan.md, section 4, Carl,
+ * 2026-12-01): as a book's line says it, with the passage's files here of all, or alone while it has none to count.
+ * Null where the phone gives no reason, and the line keeps its own words.
+ */
+function passageWaitWords(wait: WaitReason | null | undefined, counts: { here: number; count: number } | null): string | null {
+  if (!wait) return null;
+  switch (wait.t) {
+    case 'coming': return counts ? t('nearby.wait.passageComing', { ...counts, name: wait.name }) : t('nearby.wait.passageComingNone', { name: wait.name });
+    case 'near': return counts ? t('nearby.wait.passageNear', { ...counts, name: wait.name }) : t('nearby.wait.passageNearNone', { name: wait.name });
+    case 'nobody': return counts ? t('nearby.wait.passageNobody', counts) : t('nearby.wait.passageNobodyNone');
+  }
+}
+
+export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; downloading: boolean; nearby?: boolean; wait?: WaitReason | null }): OfflineLook {
   if (u === 'checking') return { kind: 'checking', label: t('offline.summary.checking') };
   const fromTeammate = o.offline && o.nearby === true;
   if (!u.reason) {
@@ -32,9 +47,10 @@ export function offlineLook(u: KeptOffline | 'checking', o: { offline: boolean; 
   const here = u.here + u.studyHere + u.refHere;
   const total = u.audio + u.studyTotal + u.refTotal;
   // Kept, but its rows have not reached this device yet (decisions.md 147); offline where nearby runs, a teammate brings them.
-  if (total === 0) return { kind: 'partial', label: fromTeammate ? t('offline.passage.waitingTeammate') : t('offline.notHere.title') };
+  if (total === 0) return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, null) ?? t('offline.passage.waitingTeammate') : t('offline.notHere.title') };
   if (o.downloading && !o.offline) return { kind: 'downloading', label: t('offline.passage.downloadingCount', { here, total }) };
-  return { kind: 'partial', label: fromTeammate ? t('offline.passage.teammateBringsRest', { here, count: total }) : t('offline.passage.onlySomeHere', { here, count: total }) };
+  const counts = { here, count: total };
+  return { kind: 'partial', label: fromTeammate ? passageWaitWords(o.wait, counts) ?? t('offline.passage.teammateBringsRest', counts) : t('offline.passage.onlySomeHere', counts) };
 }
 
 /**
@@ -152,6 +168,8 @@ export function groupLook(
   o: {
     offline: boolean; downloading: boolean; cost: { bytes: number; files?: number; here?: number } | null; room: number | null; sizing?: boolean; filling?: boolean; nearby?: boolean;
     teammateMoving?: boolean;
+    /** Offline where Share nearby runs, why kept passages still wait (docs/book-download-plan.md, section 4); a phone says it. */
+    wait?: WaitReason | null;
   }
 ): GroupLook {
   const none = { note: null, size: null, blocked: null };
@@ -171,7 +189,11 @@ export function groupLook(
   const { title: here, tone } = waiting > 0
     ? o.downloading && !o.offline ? { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
       // Only a phone says it, so its words are nearby sync's, which the web does not carry.
-      : fromTeammate && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
+      : fromTeammate && o.wait?.t === 'coming' ? { title: t('nearby.wait.comingFrom', { ...counted, name: o.wait.name }), tone: 'downloading' as const }
+      : fromTeammate && !o.wait && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
+      // Why it waits, so "Waiting for a teammate's phone" no longer stands for every case (Carl, 2026-12-01).
+      : fromTeammate && o.wait?.t === 'near' ? { title: t('nearby.wait.near', { ...counted, name: o.wait.name }), tone: 'waiting' as const }
+      : fromTeammate && o.wait?.t === 'nobody' ? { title: t('offline.group.statusNoTeammate', counted), tone: 'waiting' as const }
       : fromTeammate ? { title: t('offline.group.statusTeammate', counted), tone: 'waiting' as const }
       : o.offline ? { title: t('offline.group.statusConnect', counted), tone: 'waiting' as const }
       : { title: t('offline.group.statusWaiting', counted), tone: 'waiting' as const }

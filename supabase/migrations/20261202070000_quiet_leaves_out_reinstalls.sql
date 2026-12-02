@@ -1,16 +1,17 @@
--- A quiet install that a later install of the same kind of device replaced is a reinstall, not a
--- quiet phone (LAN-315). Uninstalling the app or clearing its data gives the phone a new install id
--- (packages/sync/src/device.ts keeps it in the phone's database), so the old id goes quiet while the
--- same phone reports under the new one. The warning counted those as "diagnostics off, or delivery
--- broken": on 2026-12-01 183 of the 185 quiet installs it saw had such a successor, and 34 of the 35 it
--- counted were one account's reinstalls of the same phone, minutes apart on one build.
+-- Quiet installs leave out reinstalls (LAN-315). The warning "Phones went quiet" counts an
+-- install quiet when nothing came from it for 3 days while another install of the same
+-- account still reports, and reads that as diagnostics off or delivery broken. Decision 162
+-- (amended 2026-11-05) already says why most of them are not: a reinstall leaves its old
+-- install quiet. On 2026-12-02 all 34 installs behind the warning were one team member's test
+-- phones and emulators, each build installed afresh, and 33 of them had a newer install of the
+-- same account on the same kind of device, first heard from after the old one went quiet.
 --
--- Replaced: the same account has another install on the same system and model (an iPhone reports no
--- model, so there the system alone) that it first heard from after this one was last heard from. Two
--- devices of one kind in use at once overlap, so neither replaces the other and both still count.
--- The newest install of each device is never replaced, so a phone whose diagnostics stop still counts.
--- Everything else is 20261114070000_quiet_accounts_ok.sql, unchanged (decisions.md 162, amended 2026-11-05).
-
+-- Such an install is replaced, not silent: the same account on the same system and model
+-- (the system alone where there is no model) started again and reports. It leaves the count.
+-- A second device of the same account that was already there when this one went quiet, a
+-- different model, or a browser does not replace it, so a phone that stops sending while the
+-- person's other phone or browser goes on still counts. The marks (ops.quiet_accounts_ok) stay
+-- as they were.
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with quiet as (
@@ -20,10 +21,11 @@ language sql stable security definer set search_path = '' as $$
       and coalesce(i.context->>'os', '') <> 'web'
       and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
+      -- Reinstalled: a newer install of the same account on the same kind of device.
       and not exists (select 1 from diag.installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
+                      and n.first_seen >= i.last_seen
                       and coalesce(n.context->>'os', '') = coalesce(i.context->>'os', '')
-                      and coalesce(n.context->>'model', '') = coalesce(i.context->>'model', '')
-                      and n.first_seen >= i.last_seen)
+                      and coalesce(n.context->>'model', '') = coalesce(i.context->>'model', ''))
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (
