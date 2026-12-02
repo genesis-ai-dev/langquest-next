@@ -123,6 +123,26 @@ export function refusalOf(detail: string | undefined): NearbyDiagRefusal {
  * starting copy whole once its passages were filled whose link went during the names or documents
  * after, `copyDocsCut` (0 or 1); and `copyNo` `moved`, a teammate whose checkpoint moved while this
  * phone took its copy, or whose rows and state came from two checkpoints, so another finishes it.
+ *
+ * From 2026-11-25 (why sharing while LangQuest is open waited): `wait`, `mode` `open`, when the
+ * mode was wanted, the app in front and nothing else owning the radios, yet no room ran for a
+ * minute or more (the app's `openWaitModel`). `waitMs` is how long, uncapped since the mode never
+ * runs under a cover; `heldFeatureMs`, `heldSwitchMs`, `heldAllowMs`, `heldRadiosMs`,
+ * `heldOfferedMs`, `heldAudioMs`, `heldRestMs` and `heldReadyMs` how long each gate input held it
+ * (never the app lock, which is no wait: time behind it would say the person uses it), and `startingMs` how long the gate stood open with no room yet; `restPieces`,
+ * `restStart`, `restRadio`, `restUnwelcome` and `restStopped` the rests that began for each cause;
+ * and `why` (`no-key`, `no-certificate`) when the room's pieces were missing. A wait a cover ended
+ * writes nothing.
+ *
+ * Also from 2026-11-25 (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md): a
+ * session that stopped asking for files at its limit while LangQuest is open says `filesCapped` 1,
+ * and a quiet room sums them, so the field shows how often the limit leaves files for the next meeting.
+ *
+ * From 2026-11-30 (docs/decisions/2026-11-30-share-nearby-records-the-battery.md): a room record from a
+ * phone that can say its battery has `batteryStart` and `batteryEnd`, the percent at the run's start and
+ * end, and `plugged` `yes` when it was on power at either; on battery at both, `batteryUsed`, the
+ * percent it fell, and `batterySec`, the seconds it ran, so the sums of many runs say percent an hour
+ * (`withBatteryOf`).
  */
 export const NEARBY_DIAG_COPY_NO = ['versions', 'not-filled', 'not-allowed', 'not-here', 'malformed', 'moved'] as const;
 
@@ -133,9 +153,12 @@ export const NEARBY_DIAG_SCHEMA = {
       'noRoom', 'cutBackups', 'older', 'clockOff', 'newerApp', 'openMin', 'scanMin', 'pauseMin', 'syncMin', 'viaDirect', 'greets', 'maxMeetMs',
       'docsKept', 'docsRefused', 'docsMissing', 'docsCapped', 'libHeld', 'libTheirs', 'libGot', 'libServed',
       'granted', 'exchanged', 'copyWhole', 'copyFilled', 'copyDocsKept', 'copyDocsMissing', 'copyDocsRefused', 'copyParts', 'copyNos',
-      'exchangeOlder', 'exchangeNoPieces', 'exchangeLeft', 'docsUnreadable', 'copyDocsUnreadable', 'copyDocsCut'],
+      'exchangeOlder', 'exchangeNoPieces', 'exchangeLeft', 'docsUnreadable', 'copyDocsUnreadable', 'copyDocsCut',
+      'waitMs', 'heldFeatureMs', 'heldSwitchMs', 'heldAllowMs', 'heldRadiosMs', 'heldOfferedMs', 'heldAudioMs', 'heldRestMs', 'heldReadyMs',
+      'startingMs', 'restPieces', 'restStart', 'restRadio', 'restUnwelcome', 'restStopped', 'filesCapped',
+      'batteryStart', 'batteryEnd', 'batteryUsed', 'batterySec'],
     t: {
-      event: ['room', 'session', 'find', 'blocked', 'deliver'],
+      event: ['room', 'session', 'find', 'blocked', 'deliver', 'wait'],
       mode: ['screen', 'open', 'join'],
       stop: ['asked', 'idle', 'wait', 'run', 'level', 'no-key', 'rest'],
       role: ['i', 'r'],
@@ -149,7 +172,8 @@ export const NEARBY_DIAG_SCHEMA = {
       adv: YES_NO,
       direct: YES_NO,
       hotspot: YES_NO,
-      copyNo: NEARBY_DIAG_COPY_NO
+      copyNo: NEARBY_DIAG_COPY_NO,
+      plugged: YES_NO
     }
   }
 } as const satisfies Record<string, DiagSpec>;
@@ -220,7 +244,7 @@ export function sessionDiagOf(report: NearbySessionReport, ms: number, mode?: Ne
     n: {
       ms, fallbacks: report.fallbacks, events: got.events, sent: sent.events, refused: got.refused, overBudget: got.overBudget,
       files: files.got, served: files.served, fileFails: files.failed, keyRefused: report.handedKeyRefused, farAhead: report.farAhead.length,
-      noRoom: flag(files.noRoom), cutBackups: flag(files.cutBackups), older: flag(report.older), clockOff: flag(report.clockOff),
+      noRoom: flag(files.noRoom), cutBackups: flag(files.cutBackups), older: flag(report.older), clockOff: flag(report.clockOff), ...(files.capped ? { filesCapped: 1 } : {}),
       newerApp: flag(report.newerAppNeeded),
       ...(topUp ? { docsKept: topUp.kept, docsRefused: topUp.refused, docsMissing: topUp.missing, docsCapped: flag(topUp.capped), docsUnreadable: topUp.unreadable ?? 0 } : {}),
       ...(lib ? { libHeld: lib.held, libTheirs: lib.theirs, libGot: lib.got, libServed: lib.served } : {}),
@@ -275,6 +299,8 @@ export interface NearbySyncedTally {
   docsCapped: number;
   /** Documents that came whole but in a format this build cannot read (review item 28). */
   docsUnreadable: number;
+  /** Sessions that stopped asking for files at their limit (2026-11-25). */
+  filesCapped: number;
   /** Library files got and served. */
   libGot: number;
   libServed: number;
@@ -282,7 +308,7 @@ export interface NearbySyncedTally {
 }
 
 export const emptySyncedTally = (): NearbySyncedTally => ({
-  events: 0, sent: 0, files: 0, served: 0, fileFails: 0, fallbacks: 0, viaDirect: 0, docsKept: 0, docsRefused: 0, docsMissing: 0, docsCapped: 0, docsUnreadable: 0, libGot: 0, libServed: 0,
+  events: 0, sent: 0, files: 0, served: 0, fileFails: 0, fallbacks: 0, viaDirect: 0, docsKept: 0, docsRefused: 0, docsMissing: 0, docsCapped: 0, docsUnreadable: 0, filesCapped: 0, libGot: 0, libServed: 0,
   ms: 0
 });
 
@@ -293,6 +319,7 @@ export function addSynced(sum: NearbySyncedTally, report: NearbySessionReport, m
   sum.files += report.files.got;
   sum.served += report.files.served;
   sum.fileFails += report.files.failed;
+  sum.filesCapped += flag(report.files.capped);
   sum.fallbacks += report.fallbacks;
   if (report.linkKind === 'wifi-direct') sum.viaDirect += 1;
   if (report.topUp) {
@@ -356,6 +383,30 @@ export function roomDiagOf(tally: NearbyRoomTally, stop: string, ms: number, cap
     t,
     n: { ms: capped(ms), ...counts, ...(levelMs !== null ? { levelMs: capped(levelMs) } : {}), ...(maxMeetMs !== null ? { maxMeetMs: capped(maxMeetMs) } : {}), ...open }
   };
+}
+
+/** The phone's battery as the app reads it: `level` from 0 to 1, and whether it is on power (charging, full, or plugged in and held). */
+export interface NearbyBattery {
+  level: number;
+  plugged: boolean;
+}
+
+/** The longest `batterySec` says: a day, as `openMin`. */
+export const NEARBY_BATTERY_SEC_CAP = 24 * 60 * 60;
+
+/**
+ * A room record with the battery at the run's start and end (2026-11-30): `batteryStart` and `batteryEnd` in whole
+ * percent, and `plugged` `yes` when the phone was on power at either. On battery at both, `batteryUsed`, the percent it
+ * fell, never below 0, and `batterySec`, the seconds it ran: summed over many runs they say what sharing costs an hour,
+ * which one run's whole percents cannot. Unknown at either end (the app cannot read it, a simulator), the record as it was.
+ */
+export function withBatteryOf(input: NearbyDiagInput, start: NearbyBattery | null, end: NearbyBattery | null, ms: number): NearbyDiagInput {
+  const known = (b: NearbyBattery | null): b is NearbyBattery => b !== null && Number.isFinite(b.level) && b.level >= 0 && b.level <= 1;
+  if (!known(start) || !known(end)) return input;
+  const percent = (b: NearbyBattery) => Math.round(b.level * 100);
+  const plugged = start.plugged || end.plugged;
+  const used: Record<string, number> = plugged ? {} : { batteryUsed: Math.max(0, percent(start) - percent(end)), batterySec: Math.min(NEARBY_BATTERY_SEC_CAP, Math.round(Math.max(0, ms) / 1000)) };
+  return { t: { ...input.t, plugged: plugged ? 'yes' : 'no' }, n: { ...input.n, batteryStart: percent(start), batteryEnd: percent(end), ...used } };
 }
 
 /** One sync's delivery of teammates' work: counts, and why it stopped early. Names no author, key or event. */

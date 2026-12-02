@@ -300,6 +300,8 @@ let range = savedRange();
 /** '' the Overview, '#g/<section>' a section, '#g/<section>/<card id>' a section opened at one card (pageCards.ts), '#all' every section. */
 function view() { return viewOf(location.hash, SECTIONS); }
 function route() {
+  // A new page shows its lists in their own order, from its top (pageHold.ts).
+  holdRoute();
   const v = view();
   $('start').hidden = v.name !== 'start';
   $('attention').hidden = v.name !== 'all';
@@ -324,6 +326,8 @@ function route() {
   if (v.name === 'group') { for (const p of partsWithNumbers(v.id)) sumHistory(p); renderHist(v.id); window.scrollTo(0, 0); wantCard = v.card || null; if (!wantCard) markedCard = null; focusCard(); }
   else markedCard = null;
   if (v.name !== 'group') closeDetail();
+  // The line of merges on top of the Releases page (pageReleaseLineDraw.ts).
+  rlineRoute(v);
 }
 window.addEventListener('hashchange', route);
 

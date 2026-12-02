@@ -61,6 +61,10 @@ describe('the passage path (decision 71)', () => {
     // Back translation is two rows, make it and check it, and neither is a peer review (LAN-234).
     expect(team.map((t) => t.part)).toEqual([undefined, 'make', 'check', undefined, undefined, undefined]);
     expect(team[4]!.checkpoint).toBe(true);
+    // "Check it" is on the consultant's step and kind, as the consultant check's own row is, yet each row is
+    // named once in the list: React warned of two children with the same key (2026-12-01).
+    expect(team[2]).toMatchObject({ stepId: team[4]!.stepId, kindId: 'consultant' });
+    expect(new Set(team.map((t) => t.key)).size).toBe(team.length);
   });
 
   it('a study guide with steps comes first, and stays lit until it is done or someone records', () => {
@@ -133,6 +137,26 @@ describe('the passage path (decision 71)', () => {
     expect(team[1]).toMatchObject({ kindId: 'bt', state: 'setAside', status: 'set aside' });
     expect(team[2]).toMatchObject({ kindId: 'community', state: 'todo', status: 'next' });
     expect(team[3]).toMatchObject({ status: 'after the community check' });
+  });
+
+  it('the back translation is checked only by a check given after it was made (LAN-352)', () => {
+    const l = language();
+    l.record('akol', 'h1');
+    const takeId = derivePassage(l.state(), 'luk15').latest!.takeId;
+    // The consultant check passes before anyone made the back translation (the report: peer and consultant done).
+    l.run('lead', (c) => c.recordReview({ commandId: 'c1', takeIds: [takeId], kindId: 'consultant', outcome: 'looks_good', via: 'app' }));
+    let team = teamSteps(l.input('akol'));
+    expect(team[1]).toMatchObject({ kindId: 'bt', part: 'make', state: 'todo' });
+    expect(team[2]).toMatchObject({ part: 'check', state: 'todo', status: 'after it is made' });
+    // Made after that check: the earlier check never heard it, so it waits for the consultant check.
+    l.run('ayen', (c) => c.produceContent({ commandId: 'b1', fromTakeId: takeId, kindId: 'bt', cards: [{ hash: 'bt1', durationMs: 60_000, format: 'wav' }] }));
+    team = teamSteps(l.input('akol'));
+    expect(team[1]).toMatchObject({ part: 'make', state: 'done' });
+    expect(team[2]).toMatchObject({ part: 'check', state: 'todo', status: 'in the consultant check' });
+    // A consultant check given after it was made checks it.
+    l.run('lead', (c) => c.recordReview({ commandId: 'c2', takeIds: [takeId], kindId: 'consultant', outcome: 'looks_good', via: 'app' }));
+    team = teamSteps(l.input('akol'));
+    expect(team[2]).toMatchObject({ part: 'check', state: 'done', status: 'checked' });
   });
 
   it('says "Published just now", not "Published Just now"', () => {

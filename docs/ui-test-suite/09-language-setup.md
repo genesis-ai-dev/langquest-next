@@ -344,7 +344,10 @@ Expected:
   ticked, its own lit and named: "1 of 6 · Language" … "6 of 6 · People".
 - Reference material comes before the review flow. "What will help Charlie
   {run}'s team?" ticks FIA's study guides in English (and a Bible when the
-  library has one).
+  library has one). Each kind (Bibles, Study guides, Key words, Notes for
+  translators) is one closed row that says what is ticked, such as "FIA's
+  study guides in English · 1 of 2"; Show opens its list (decision 146,
+  amended 2026-11-30).
 - "Charlie {run}'s checks" lists Standard Bible Flow's checks under "A
   translator records a version", each opening its own page; the main
   button is "Add Charlie {run}".
@@ -626,8 +629,9 @@ Expected:
 - The app's own language is marked as yours and chosen first when it has
   anything; otherwise English (decision 84).
 - Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
-  guides in English · Change", with FIA's study guides in English ticked
-  (decision 146).
+  guides in English · Change". The closed "Study guides" row says "FIA's
+  study guides in English · 1 of {n}"; opened, that row is ticked (decision
+  146).
 
 ### SETUP-020 New language's invite step shows the translators' code at once
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -2021,6 +2025,75 @@ Expected:
   Questions (Checks → the check → the question → "Remove question").
 
 Changed (2026-10-16, decision 134): no toast offers Undo; no lasting way back yet: each copied question is removed on the check's page.
+
+### SETUP-081 Key word fields: hide one in a language, add one, set it on a word
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+What a key word holds besides its words (docs/decisions/2026-11-30-key-word-fields.md).
+
+Preconditions (in addition to the global ones):
+- TRANS adds the key word "heaven {run}" to Alpha.
+- Resets: adds a field to Alpha's key words, and sets it on "heaven {run}".
+
+Steps:
+1. Alpha's Reference material → "Key word fields" (under Key words,
+   below Alpha's own words).
+2. Turn "Status" off, then on again.
+3. "Add a field". Name it "Part of speech {run}". Pick "One choice". Type
+   the choices "Noun" and "Verb". Tap "Save".
+4. Back → Alpha's own words ("… with a Alpha word") → "heaven {run}". Tap
+   "Part of speech {run}". Tap "Noun".
+
+Expected:
+- The list shows Recording, Definition, Proper noun, Status, Other forms,
+  Notes on this word and History, each with a switch.
+- Status off: toast "Status is hidden.", and "Not as the organization" on
+  its row. On again: toast "Status is shown.", and the badge goes (Alpha
+  follows the organization again).
+- Toast "Part of speech {run} is added.", and its row says "One choice ·
+  Added for this language".
+- On "heaven {run}", the field's row says "Not set"; after "Noun", toast "Part of
+  speech {run} is saved." and the row says "Noun". Everything is sent.
+
+### SETUP-082 Shared key words: add two, link them, link a word of Alpha's, note on the link
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+The organization's shared key words, and a language's links to them
+(docs/decisions/2026-11-30-shared-key-words.md).
+
+Preconditions (in addition to the global ones):
+- TRANS adds the key word "ruach {run}" to Alpha.
+- Resets: adds two shared words to the organization, links them, and links
+  "ruach {run}" to both.
+
+Steps:
+1. Org home → Setup → Reference material → "Shared key words". The screen
+   is "Key Words", "Organization list".
+2. "New". Keep "English". Type "spirit {run}" and the meaning
+   "The Spirit of God". Tap "Save".
+3. "New". Tap "More languages", then "Nepali". Type "आत्मा {run}". Tap
+   "Save".
+4. In the two columns (English, Nepali), tap + on the row of
+   "spirit {run}". Tap "आत्मा {run}". Close the picker.
+5. Tap the pill "आत्मा {run}" in that row.
+6. Alpha's Reference material → Alpha's own words ("… with a Alpha word") →
+   "ruach {run}". Tap "Link to a shared word". Tap "आत्मा {run}".
+7. On the suggested "spirit {run}", tap "Link".
+8. Tap the link to "आत्मा {run}". Type the note "Closer to breath {run}". Tap
+   "Add note".
+
+Expected:
+- Toasts "spirit {run} is added." and "आत्मा {run} is added."; the list has
+  an English and a Nepali column.
+- Toast "spirit {run} and आत्मा {run} are linked."; the row of
+  "spirit {run}" shows "आत्मा {run}" and still shows +.
+- The page of "आत्मा {run}" shows "spirit {run}" under Links.
+- On "ruach {run}": toast "ruach {run} and आत्मा {run} are linked.", and
+  "spirit {run}" shows as "Suggested", "through आत्मा {run}" (a chain never
+  makes a link).
+- After "Link": toast "ruach {run} and spirit {run} are linked."
+- The note shows on the link with toast "The note is saved.". Everything is
+  sent, and nothing is refused.
 
 ---
 

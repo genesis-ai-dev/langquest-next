@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { LayoutChangeEvent } from 'react-native';
 import { onMove } from '../shell/nav';
-import { doneAfterCount, doneAfterMove, type DoneMark } from './uploadsModel';
+import { doneAfterCount, doneAfterMove, holdAfterLayout, holdAfterMove, type DoneMark, type HeightHold } from './uploadsModel';
 
-/** The mark, where a move can end it in the turn the move starts, and React reads it in step with the navigator's own state. */
-function markStore() {
-  let mark: DoneMark = null;
+/** A value a move can change in the turn the move starts, which React reads in step with the navigator's own state. */
+function moveStore<T>(initial: T) {
+  let mark = initial;
   const listeners = new Set<() => void>();
   return {
     get: () => mark,
-    set(next: DoneMark) {
+    set(next: T) {
       if (next === mark) return;
       mark = next;
       for (const listener of listeners) listener();
@@ -37,20 +38,38 @@ function markStore() {
  * the moves the phone starts (an iPhone's swipe back).
  */
 export function useJustEmptied(total: number, screenKey: string): boolean {
-  const [store] = useState(markStore);
-  const done = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return useBarMoves(total, screenKey).done;
+}
+
+/**
+ * The upload bar's two things a move ends, in the same turn (useJustEmptied above): "All uploaded"
+ * (`done`), and the bar's least height, the tallest it has been on this screen (uploadsModel.ts
+ * `HeightHold`). Give the bar `onLayout`, and `minHeight` when it is above zero.
+ */
+export function useBarMoves(total: number, screenKey: string): { done: boolean; minHeight: number; onLayout: (e: LayoutChangeEvent) => void } {
+  const [bar] = useState(() => {
+    const store = moveStore<{ mark: DoneMark; hold: HeightHold }>({ mark: null, hold: { tallest: 0 } });
+    const put = (mark: DoneMark, hold: HeightHold) => {
+      const now = store.get();
+      if (mark !== now.mark || hold !== now.hold) store.set({ mark, hold });
+    };
+    const moved = (to: string) => put(doneAfterMove(store.get().mark, to, Date.now()), holdAfterMove(store.get().hold, to));
+    const onLayout = (e: LayoutChangeEvent) => put(store.get().mark, holdAfterLayout(store.get().hold, e.nativeEvent.layout.height));
+    return { store, put, moved, onLayout };
+  });
+  const now = useSyncExternalStore(bar.store.subscribe, bar.store.get, bar.store.get);
   const was = useRef(total);
   useEffect(() => {
     const before = was.current;
     was.current = total;
-    store.set(doneAfterCount(store.get(), before, total, Date.now()));
-  }, [total, store]);
-  useEffect(() => onMove((to) => store.set(doneAfterMove(store.get(), to, Date.now()))), [store]);
+    bar.put(doneAfterCount(bar.store.get().mark, before, total, Date.now()), bar.store.get().hold);
+  }, [total, bar]);
+  useEffect(() => onMove(bar.moved), [bar]);
   const on = useRef(screenKey);
   useEffect(() => {
     if (on.current === screenKey) return;
     on.current = screenKey;
-    store.set(doneAfterMove(store.get(), screenKey, Date.now()));
-  }, [screenKey, store]);
-  return done !== null;
+    bar.moved(screenKey);
+  }, [screenKey, bar]);
+  return { done: now.mark !== null, minHeight: now.hold.tallest, onLayout: bar.onLayout };
 }

@@ -3,6 +3,7 @@ import { base64urlEncode, bytesToHex, summaryOf, summaryText, type Holdings, typ
 import { nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyKeep } from '../src/nearbyKeep';
 import type { NearbyLink } from '../src/nearbyLink';
 import { channelKeysOf } from '../src/nearbyOpening';
+import { filesFingerprint } from '../src/nearbyPartners';
 import { NearbySession, type NearbyFileMoves, type NearbyRole, type NearbySessionOptions, type NearbySessionReport } from '../src/nearbySession';
 import type { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -51,7 +52,8 @@ export function testFiles(name: string, client: SyncClient, shelf: MemoryFiles):
     },
     async held() {
       return [...held];
-    }
+    },
+    fingerprint: () => filesFingerprint(held)
   };
   return files;
 }
@@ -133,6 +135,7 @@ export function roomFacts(p: TestPhone): NearbyRoomFacts & { holdings: Holdings 
       return summaryOf(summaryText(Math.max(cursor, claimedSeq), vector, facts.holdings, (await p.keep.revoked())?.list.seq ?? 0), fakeSha256);
     },
     peers: () => p.keep.peers(),
+    filesFingerprint: () => p.files.fingerprint?.() ?? null,
     async knownKeys() {
       const { vector } = await p.client.nearbyHave();
       return [...new Set([...vector.keys(), ...facts.holdings.keys()])];
@@ -162,6 +165,10 @@ export function roomFor(
     caps?: Partial<NearbyCapabilities>; knobs?: MemoryRadioKnobs; keys?: NearbyRoomKeys & { direct?: boolean; certOrgSeq?: number }; room?: Partial<NearbyRoomOptions>; orgSeqHere?: number; notesMetForMs?: number;
     /** More for every session the room opens: a copy to give or to take, say. */
     session?: Partial<NearbySessionOptions>;
+    /** Sessions bring up the Wi-Fi the room's `radios` allow, as the app's do, so files move between rooms. */
+    arrange?: boolean;
+    /** While this says so, the room answers a teammate's opening `busy`, as one already in a session does. */
+    busy?: () => boolean;
   } = {}
 ): TestRoom {
   const radio = air.radio(p.who.deviceId, o.caps, o.knobs);
@@ -186,8 +193,10 @@ export function roomFor(
       };
       return sessionFor(p, args.role, args.link, time, {
         opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
-        older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}), ...(args.onOpened ? { onOpened: args.onOpened } : {}),
-        otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}), ...o.session
+        older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
+        ...(args.onOpened ? { onOpened: o.busy ? () => !o.busy!() && args.onOpened!() : args.onOpened } : {}),
+        otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
+        ...(o.arrange ? { arrange: { radio, radios: args.radios } } : {}), ...o.session
       });
     },
     ...o.room

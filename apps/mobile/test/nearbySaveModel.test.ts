@@ -1,0 +1,219 @@
+import type { KeptOffline } from '../src/sync/offlineText';
+import {
+  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, saveComplete, saveNow,
+  saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer, type TransferRoomEvent
+} from '../src/nearby/nearbySaveModel';
+
+/**
+ * Saving passages from a teammate's phone on the Map
+ * (docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md). Why: the Map must offer
+ * only what a teammate in range holds and this phone lacks, from the one who holds most of it, and
+ * a save must end in words that say what happened, so a person knows whether to stay close.
+ */
+
+const NOW = 1_000_000;
+const heard = (entries: [string, string, number][]) => new Map(entries.map(([key, tag, at]) => [key, { tag, profileId: `p-${key}`, at }]));
+
+describe('who in range holds what this phone lacks', () => {
+  it('only teammates heard lately, only passages not held whole here and not being saved, the one heard last first', () => {
+    const lists = new Map([['sam', new Set(['MAT.1', 'MAT.2', 'MAT.3'])], ['ana', new Set(['MAT.3', 'MAT.4'])], ['cy', new Set(['MAT.5'])]]);
+    const inRange = inRangeNow(heard([['sam', 't-sam', NOW - 1000], ['ana', 't-ana', NOW - 10], ['cy', 't-cy', NOW - NEARBY_IN_RANGE_MS]]), NOW);
+    expect([...inRange.keys()].sort()).toEqual(['ana', 'sam']);
+    const holders = holdersOf(lists, inRange, new Set(['MAT.1']), new Set(['MAT.4']));
+    expect(Object.fromEntries([...holders].map(([u, h]) => [u, h.key]))).toEqual({ 'MAT.2': 'sam', 'MAT.3': 'ana' });
+    expect(holders.get('MAT.2')).toEqual({ key: 'sam', tag: 't-sam', profileId: 'p-sam' });
+  });
+
+  // docs/book-download-plan.md (2026-12-01): a newcomer whose recordings had all come, and whose study files and reference
+  // audio had not, was offered nothing by a teammate whose phone held them, and its book only waited.
+  it('a kept passage lacking library files a teammate in range holds is theirs to bring, by the start of each key', () => {
+    const prefix = (k: string) => k.slice(0, 4);
+    const library = {
+      lists: new Map([['sam', new Set(['aaaa', 'cccc'])], ['ana', new Set(['bbbb'])]]),
+      lacking: new Map([['MAT.1', ['aaaa1111']], ['MAT.2', ['bbbb2222', 'dddd']], ['MAT.3', ['eeee']], ['MAT.4', ['cccc3333']]]),
+      prefix
+    };
+    const inRange = inRangeNow(heard([['sam', 't-sam', NOW - 10], ['ana', 't-ana', NOW - 1000]]), NOW);
+    // MAT.1 is held whole here: its recordings need no teammate, its library files do.
+    const holders = holdersOf(new Map(), inRange, new Set(['MAT.1']), new Set(['MAT.4']), library);
+    expect(Object.fromEntries([...holders].map(([u, h]) => [u, h.key]))).toEqual({ 'MAT.1': 'sam', 'MAT.2': 'ana' });
+    // A teammate holding its recordings comes first; library files only fill what no recordings list does.
+    const both = holdersOf(new Map([['ana', new Set(['MAT.1'])]]), inRange, new Set(), new Set(), library);
+    expect(both.get('MAT.1')?.key).toBe('ana');
+    expect(askedLibraryOf(['MAT.1', 'MAT.2', 'MAT.9'], library.lacking)).toEqual(new Set(['aaaa1111', 'bbbb2222', 'dddd']));
+  });
+
+  it('offers nothing until this phone knows what it holds itself', () => {
+    const lists = new Map([['sam', new Set(['MAT.1'])]]);
+    expect(holdersOf(lists, heard([['sam', 't', NOW]]), null, new Set()).size).toBe(0);
+  });
+
+  it('a book offers the teammate who holds most of what it lacks, with those passages in the book\'s order', () => {
+    const holders = new Map([
+      ['MAT.3', { key: 'sam', tag: 't1', profileId: null }], ['MAT.1', { key: 'sam', tag: 't1', profileId: null }], ['MAT.2', { key: 'ana', tag: 't2', profileId: null }]
+    ]);
+    expect(bookOfferOf(['MAT.1', 'MAT.2', 'MAT.3', 'MAT.4'], holders)).toEqual({ holder: { key: 'sam', tag: 't1', profileId: null }, unitIds: ['MAT.1', 'MAT.3'] });
+    expect(bookOfferOf(['LUK.1'], holders)).toBeNull();
+  });
+});
+
+const kept = (over: Partial<KeptOffline>): KeptOffline => ({
+  reason: 'chosen', audio: 4, here: 1, toFetch: 0, bytesToFetch: 0, notSent: 3, ready: false, studyHere: 0, studyTotal: 0, studyUnknown: false, refHere: 1, refTotal: 2, refUnknown: false, ...over
+});
+
+describe('how much of a save is here', () => {
+  it('counts every recording, sent to the server or not, with study files and reference audio', () => {
+    const counted = new Map([['MAT.1', kept({})], ['MAT.2', kept({ audio: 2, here: 2, refHere: 0, refTotal: 0 })]]);
+    expect(saveProgressOf(['MAT.1', 'MAT.2'], counted)).toEqual({ here: 4, total: 8 });
+    expect(saveComplete(saveProgressOf(['MAT.2'], counted))).toBe(true);
+  });
+
+  it('is still checking while a passage just kept is not counted', () => {
+    expect(saveProgressOf(['MAT.1'], new Map())).toBe('checking');
+    expect(saveProgressOf(['MAT.1'], new Map([['MAT.1', kept({ reason: null })]]))).toBe('checking');
+    expect(saveComplete('checking')).toBe(false);
+  });
+});
+
+const save = (over: Partial<NearbySave> = {}): NearbySave => ({
+  orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW, ...over
+});
+const ended = (over: Partial<{ key: string | null; how: string; filesGot: number; noRoom: boolean }> = {}) => ({ t: 'ended' as const, key: 'sam', how: 'done', filesGot: 3, noRoom: false, ...over });
+
+describe('a save, as the room\'s sessions go', () => {
+  it('moves once a session with the teammate begins, or one with a phone not named yet', () => {
+    expect(saveAfter(save(), { t: 'session', tag: 't-sam' }, NOW + 5, false)).toMatchObject({ phase: 'moving', at: NOW + 5 });
+    expect(saveAfter(save(), { t: 'session', tag: null }, NOW + 5, false).phase).toBe('moving');
+    expect(saveAfter(save(), { t: 'session', tag: 't-ana' }, NOW + 5, false).phase).toBe('waiting');
+  });
+
+  it('ends done when every file is here, short of room, short of files after a whole session, or gone mid-way', () => {
+    const moving = save({ phase: 'moving' });
+    expect(saveAfter(moving, ended(), NOW, true).phase).toBe('done');
+    expect(saveAfter(moving, ended({ noRoom: true }), NOW, false).phase).toBe('noRoom');
+    expect(saveAfter(moving, ended(), NOW, false).phase).toBe('partial');
+    expect(saveAfter(moving, ended({ how: 'dropped' }), NOW, false).phase).toBe('gone');
+  });
+
+  it('waits on, for the room to try again, after a session with nothing moved, another teammate\'s, or the room stopping', () => {
+    const moving = save({ phase: 'moving' });
+    expect(saveAfter(moving, ended({ how: 'said', filesGot: 0 }), NOW, false).phase).toBe('waiting');
+    expect(saveAfter(moving, ended({ key: 'ana' }), NOW, false).phase).toBe('waiting');
+    expect(saveAfter(moving, { t: 'stopped' }, NOW, false).phase).toBe('waiting');
+  });
+
+  it('an ended save hears nothing more', () => {
+    const done = save({ phase: 'done' });
+    expect(saveAfter(done, { t: 'session', tag: 't-sam' }, NOW, false)).toBe(done);
+  });
+});
+
+describe('a save, as time passes', () => {
+  it('is done once every file is here, whatever brought them, and after counts that caught up with a partial one', () => {
+    expect(saveNow(save(), NOW + 1, true, null)?.phase).toBe('done');
+    expect(saveNow(save({ phase: 'partial' }), NOW + 1, true, null)?.phase).toBe('done');
+  });
+
+  it('waiting, it ends gone once the teammate has not been heard for a while since the ask', () => {
+    const waiting = save();
+    expect(saveNow(waiting, NOW + NEARBY_SAVE_WAIT_MS - 1, false, null)).toBe(waiting);
+    expect(saveNow(waiting, NOW + NEARBY_SAVE_WAIT_MS, false, null)?.phase).toBe('gone');
+    // Heard a minute ago: it waits on.
+    expect(saveNow(waiting, NOW + NEARBY_SAVE_WAIT_MS, false, NOW + 60_000)).toBe(waiting);
+    // Moving, it never times out by itself: the session ends it.
+    const moving = save({ phase: 'moving' });
+    expect(saveNow(moving, NOW + 10 * NEARBY_SAVE_WAIT_MS, false, null)).toBe(moving);
+  });
+
+  it('an outcome goes by itself once shown long enough', () => {
+    expect(saveNow(save({ phase: 'gone' }), NOW + NEARBY_SAVE_SHOWN_MS - 1, false, null)?.phase).toBe('gone');
+    expect(saveNow(save({ phase: 'gone' }), NOW + NEARBY_SAVE_SHOWN_MS, false, null)).toBeNull();
+  });
+});
+
+describe('what a save asks of a session', () => {
+  it('its passages in its own language while it waits or moves, and nothing once it ended', () => {
+    expect([...askedUnitsOf(save(), 'o1', 'L1')]).toEqual(['MAT.1', 'MAT.2']);
+    expect([...askedUnitsOf(save({ phase: 'moving' }), 'o1', 'L1')]).toEqual(['MAT.1', 'MAT.2']);
+    expect(askedUnitsOf(save(), 'o1', 'L2').size).toBe(0);
+    expect(askedUnitsOf(save({ phase: 'done' }), 'o1', 'L1').size).toBe(0);
+    expect(askedUnitsOf(null, 'o1', 'L1').size).toBe(0);
+  });
+});
+
+// 2026-11-30, Carl's offline test of Share nearby: a book kept while offline said "Waiting for a teammate's phone" whether
+// its files were coming that moment or had stopped long before, and nothing on the screen could start them again. Why:
+// the book must say whether files are moving now, from whom and when the last came, and how a session that stopped
+// short ended, with "Try again" where a try can help.
+describe('what the quiet room is doing for this phone\'s files', () => {
+  const session: TransferRoomEvent = { t: 'session', tag: 't-sam', key: 'sam', profileId: 'p-sam' };
+  const ended = (over: Partial<Extract<TransferRoomEvent, { t: 'ended' }>> = {}): TransferRoomEvent =>
+    ({ t: 'ended', tag: 't-sam', key: 'sam', profileId: 'p-sam', got: 0, cut: false, capped: false, noRoom: false, ...over });
+  const run = (events: TransferRoomEvent[], step = 1000) => events.reduce<TeammateTransfer | null>((t, e, i) => transferAfter(t, e, NOW + i * step), null);
+
+  it('a session under way is a meeting, getting files once one has come, with when the last came', () => {
+    const meeting = run([session]);
+    expect(meeting).toEqual({ phase: 'meeting', key: 'sam', tag: 't-sam', profileId: 'p-sam', got: 0, lastFileAt: null, at: NOW });
+    expect(transferMoving(meeting)).toBe(false);
+    expect(transferWords(meeting!)).toEqual({ title: 'nearby.transfer.meetingTitle', sub: 'nearby.save.movingSub', retry: false });
+    const getting = run([session, { t: 'progress', got: 0 }, { t: 'progress', got: 2 }, { t: 'progress', got: 2 }]);
+    expect(getting).toMatchObject({ phase: 'meeting', got: 2, lastFileAt: NOW + 2000 });
+    expect(transferMoving(getting)).toBe(true);
+    expect(transferWords(getting!)).toEqual({ title: 'nearby.transfer.gettingTitle', sub: 'nearby.transfer.lastFile', retry: false });
+  });
+
+  it('a session cut partway says so, and offers to try again with that teammate', () => {
+    const cut = run([session, { t: 'progress', got: 3 }, ended({ got: 3, cut: true })]);
+    expect(cut).toEqual({ phase: 'cut', key: 'sam', tag: 't-sam', profileId: 'p-sam', got: 3, lastFileAt: NOW + 1000, at: NOW + 2000 });
+    expect(transferWords(cut!)).toEqual({ title: 'nearby.transfer.cutTitle', sub: 'nearby.transfer.cutSub', retry: true });
+    // A responder learns who only at the end.
+    expect(run([{ t: 'session', tag: null, key: null, profileId: null }, ended({ cut: true })])).toMatchObject({ phase: 'cut', key: 'sam', profileId: 'p-sam' });
+    // A teammate not known cannot be asked again.
+    expect(transferWords({ ...cut!, key: null }).retry).toBe(false);
+  });
+
+  it('a session that used its share while LangQuest is open says the rest waits, and offers to bring it now', () => {
+    const capped = run([session, ended({ got: 40, capped: true })]);
+    expect(capped).toMatchObject({ phase: 'capped', got: 40, lastFileAt: NOW + 1000 });
+    expect(transferWords(capped!)).toEqual({ title: 'nearby.transfer.cappedTitle', sub: 'nearby.transfer.cappedSub', retry: true });
+  });
+
+  it('no room says so before anything else, and offers no try, which would not change it', () => {
+    const full = run([session, ended({ noRoom: true, cut: true, capped: true })]);
+    expect(full?.phase).toBe('noRoom');
+    expect(transferWords(full!).retry).toBe(false);
+  });
+
+  it('a session that ended done says nothing: the book\'s counts say what came', () => {
+    expect(run([session, { t: 'progress', got: 5 }, ended({ got: 5 })])).toBeNull();
+  });
+
+  it('the next session takes over from how the last ended, and the room stopping ends a meeting but not an outcome', () => {
+    expect(run([session, ended({ cut: true }), session])?.phase).toBe('meeting');
+    expect(run([session, { t: 'stopped' }])).toBeNull();
+    expect(run([session, ended({ cut: true }), { t: 'stopped' }])?.phase).toBe('cut');
+  });
+
+  it('an outcome goes by itself once shown long enough; a meeting stays', () => {
+    const cut = run([session, ended({ cut: true })])!;
+    expect(transferNow(cut, cut.at + NEARBY_SAVE_SHOWN_MS - 1)).toBe(cut);
+    expect(transferNow(cut, cut.at + NEARBY_SAVE_SHOWN_MS)).toBeNull();
+    const meeting = run([session])!;
+    expect(transferNow(meeting, NOW + 10 * NEARBY_SAVE_SHOWN_MS)).toBe(meeting);
+    expect(transferNow(null, NOW)).toBeNull();
+  });
+
+  it('a session that has brought no file shows only once it has gone on a while; one that has, and an outcome, at once', () => {
+    const meeting = run([session])!;
+    expect(transferShown(meeting, NOW + NEARBY_TRANSFER_QUIET_MS - 1)).toBe(false);
+    expect(transferShown(meeting, NOW + NEARBY_TRANSFER_QUIET_MS)).toBe(true);
+    expect(transferShown(run([session, { t: 'progress', got: 1 }]), NOW + 1000)).toBe(true);
+    expect(transferShown(run([session, ended({ cut: true })]), NOW + 1000)).toBe(true);
+    expect(transferShown(null, NOW)).toBe(false);
+  });
+
+  it('a book waits for its kept passages that are not all here', () => {
+    const counted = new Map([['MAT.1', kept({})], ['MAT.2', kept({ ready: true })], ['MAT.3', kept({ reason: null })]]);
+    expect(stillComing(['MAT.1', 'MAT.2', 'MAT.3', 'MAT.4'], counted)).toEqual(['MAT.1']);
+  });
+});

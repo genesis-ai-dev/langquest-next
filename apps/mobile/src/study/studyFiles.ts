@@ -9,10 +9,11 @@
 // there study media stay on the web and the offline card says so.
 //
 // A file no kept passage needs, in any language on this phone, is cleared
-// when the device is short of the room it keeps for recording, or when such
-// files come to more than `STUDY_SPARE_BYTES`, oldest first; a file a kept
-// passage needs never is (decision
-// 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md).
+// when the device is short of the room it keeps for recording, or, online,
+// when such files come to more than `STUDY_SPARE_BYTES`, oldest first; a file
+// a kept passage needs never is (decision
+// 2026-11-23-study-files-are-cleared-when-no-kept-passage-needs-them.md, as
+// amended 2026-12-01).
 // Each language's last whole wish list is kept on the phone, so one
 // language's clearing never takes another's files; a file from before this
 // build kept those lists is never cleared, since a language not opened since
@@ -43,11 +44,11 @@ const CONCURRENCY = 2;
 const TIMEOUT_MS = 2 * 60 * 1000;
 /**
  * Files no kept passage needs are kept up to this much, so a passage let go
- * and kept again soon finds them here; past it, or when the device is short
- * of room, the oldest go. What kept passages need does not count against it
- * and is never cleared. A quarter of reference audio's 1 GB: these are
+ * and kept again soon finds them here; past it, online, or when the device is
+ * short of room, the oldest go. What kept passages need does not count against
+ * it and is never cleared. A quarter of reference audio's 1 GB: these are
  * low-resolution pictures and short step audio, and they come back with a
- * connection.
+ * connection, which is why only a phone that has one clears past it.
  */
 const STUDY_SPARE_BYTES = 256 * 1024 * 1024;
 /** Each language's last whole wish list, by file name: `study-files:wants:<org>/<language>`. */
@@ -57,8 +58,20 @@ const SINCE_KEY = 'study-files:since';
 
 const present = new Map<string, string>();
 const failedAt = new Map<string, number>();
-/** Addresses their source refused, and when (`refusedBy`): not here, and no wait will bring them. */
+/**
+ * Addresses their source refused, and when (`refusedBy`): not here, and no wait will bring them. Kept on the phone
+ * (`REFUSED_KEY`), so one restarted offline still knows them, and told to teammates' phones over nearby, so one that
+ * never asked the source stops waiting for them too (2026-12-01).
+ */
 const refusedAt = new Map<string, number>();
+/** The refusals kept between runs: `[address, when]`, newest first. */
+const REFUSED_KEY = 'study-files:refused';
+/** The most refusals kept: far above what one language's guides name. */
+const REFUSED_KEPT = 4000;
+/** The kept refusals have been read (or could not be): until then nothing is fetched, so none is asked for again at a start. */
+let refusedKnown = false;
+let refusedRead: Promise<void> | null = null;
+let refusedSaving: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
 let revision = 0;
 /**
@@ -150,6 +163,42 @@ function load(): void {
     present.set(entry.name, entry.uri);
   }
 }
+
+/** Read the refusals kept from before this run, once. Never rejects: a list that cannot be read is taken as none. */
+function readRefused(): Promise<void> {
+  refusedRead ??= (async () => {
+    try {
+      const raw = await AsyncStorage.getItem(REFUSED_KEY);
+      load();
+      let grew = false;
+      for (const entry of JSON.parse(raw ?? '[]') as unknown[]) {
+        if (!Array.isArray(entry)) continue;
+        const [url, at] = entry as unknown[];
+        if (typeof url !== 'string' || typeof at !== 'number' || present.has(nameOf(url))) continue;
+        if ((refusedAt.get(url) ?? -Infinity) >= at) continue;
+        refusedAt.set(url, at);
+        grew = true;
+      }
+      if (grew) changed();
+    } catch (e) {
+      noteExpected('study files: refusals', e);
+    } finally {
+      refusedKnown = true;
+    }
+  })();
+  return refusedRead;
+}
+
+/** Write the refusals down, once the kept ones are read, so none of them is lost. */
+function saveRefused(): void {
+  refusedSaving = refusedSaving.then(async () => {
+    await readRefused();
+    const list = [...refusedAt].sort((a, b) => b[1] - a[1]).slice(0, REFUSED_KEPT);
+    await AsyncStorage.setItem(REFUSED_KEY, JSON.stringify(list));
+  }).catch((e: unknown) => noteExpected('study files: refusals', e));
+}
+
+if (DIR) void readRefused();
 
 /** The local file for a study address when it is on this phone, else the address itself. */
 export function studyUri(url: string): string;
@@ -280,7 +329,11 @@ async function rememberWants(language: { orgId: string; streamId: string }): Pro
  * Clear what no kept passage needs (`studyEvictions`), in any language on
  * this phone: what this language wants now, and every language's last
  * whole list. Not at all while this language's list is not whole, or when a
- * saved list cannot be read, since a file it names might be taken.
+ * saved list cannot be read, since a file it names might be taken. Offline,
+ * only when the device is short of room for recording, never for the spare
+ * room: a book let go and kept again offline found its files gone, and none
+ * could come back but from a teammate (decision 2026-11-23 as amended
+ * 2026-12-01). The first sweep online clears what is past the spare room.
  */
 async function sweep(): Promise<void> {
   if (!DIR || !whole) return;
@@ -303,7 +356,7 @@ async function sweep(): Promise<void> {
     let free: number | null = null;
     try { free = Paths.availableDiskSpace; } catch { /* the room is not known: only the spare room bounds them */ }
     const gone = studyEvictions(files, needed, {
-      spareBytes: STUDY_SPARE_BYTES, shortBytes: free === null ? 0 : RECORDING_RESERVE_BYTES - free, since: await keptListsSince()
+      spareBytes: online ? STUDY_SPARE_BYTES : Number.POSITIVE_INFINITY, shortBytes: free === null ? 0 : RECORDING_RESERVE_BYTES - free, since: await keptListsSince()
     });
     for (const name of gone) {
       try { new File(DIR, name).delete(); present.delete(name); } catch { /* the next sweep */ }
@@ -330,6 +383,8 @@ function sameWishes(a: ReadonlyMap<string, readonly string[]>, b: ReadonlyMap<st
 
 function enqueue(): void {
   if (!DIR || !online) return;
+  // The refusals kept from before this run first, so a refused address is not asked again at every start.
+  if (!refusedKnown) { void readRefused().then(enqueue); return; }
   load();
   const now = Date.now();
   const all = new Set([...wanted.values()].flat());
@@ -389,7 +444,7 @@ async function fetchOne(url: string): Promise<void> {
     const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
     present.set(name, uri);
     failedAt.delete(url);
-    refusedAt.delete(url);
+    if (refusedAt.delete(url)) saveRefused();
     changed();
   } catch (e) {
     // Offline or a dead link: expected in the field. Tried again after RETRY_MS; one its source
@@ -399,6 +454,7 @@ async function fetchOne(url: string): Promise<void> {
       const first = !refusedAt.has(url);
       refusedAt.set(url, Date.now());
       failedAt.delete(url);
+      saveRefused();
       if (first) changed();
     } else failedAt.set(url, Date.now());
     try { if (staged.exists) staged.delete(); } catch { /* next launch */ }
@@ -415,6 +471,8 @@ async function fetchOne(url: string): Promise<void> {
  */
 export const studyFolder = {
   dir: () => { load(); return DIR; }, nameOf, present, changed, wanted: () => wanted, online: () => online, spare: STUDY_SPARE_BYTES,
+  /** Addresses their source refused, and when; and those that failed otherwise. For a teammate's word (nearbyStudyFiles.native.ts). */
+  refused: refusedAt, failed: failedAt, saveRefused,
   /** Does the wish list name every file this language's kept passages need (`setStudyWanted`'s `complete`)? */
   whole: () => whole
 };

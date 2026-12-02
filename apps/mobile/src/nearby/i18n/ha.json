@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Na gwaji",
-    "intro": "Yana aiki ba tare da intanet ba.",
     "withTeammates": "Tare da abokan aiki",
     "withTeammatesLine": "Wayoyin da tuni suke da LangQuest suna sabunta juna.",
     "newPerson": "Sabon mutum",
@@ -12,6 +11,11 @@
     "rowSubJoin": "Raba aiki da abokan aiki, ko shigar da sabon mutum, ba tare da intanet ba",
     "rowHelp": "Yana buɗe Raba da na kusa, inda wayoyin da ke kusa da juna suke raba aiki ba tare da intanet ba.",
     "rowHelpJoin": "Yana buɗe Raba da na kusa, inda wayoyin da ke kusa da juna suke raba aiki ba tare da intanet ba, kuma inda kake ba sabon mutum manhajar ka bar shi ya shiga tawagar.",
+    "screenRow": "Buɗe Raba da na kusa",
+    "screenRowSub": "Wa ke kusa, da abin da aka raba",
+    "giveRow": "Ba sabon mutum LangQuest",
+    "giveRowSub": "Ka sa LangQuest a wayarsa, sannan ka shigar da shi, ba tare da intanet ba",
+    "giveRowHelp": "Yana buɗe Ba da manhajar, inda wannan waya ke aika LangQuest zuwa wayar sabon mutum ta hanyar Wi-Fi ta kanta, sannan ta bar shi ya shiga tawagarka.",
     "why": {
       "loading": "Ana duba wannan waya…",
       "notInBuild": "Wannan sigar manhajar ba za ta iya rabawa da na kusa ba. Sabunta ta daga shago.",
@@ -20,6 +24,7 @@
       "noWifiDirect": "Wannan waya ba ta da Wi-Fi Direct, wanda Raba da na kusa ke buƙata.",
       "noKey": "Wannan waya ba ta shirya rabawa ba tukuna. Ka haɗa da intanet sau ɗaya, sannan ka dawo.",
       "noCertificate": "Don rabawa da na kusa, dole wannan waya ta haɗa da intanet sau ɗaya yayin da ƙungiyarka ta kunna Raba da na kusa.",
+      "notHereYet": "Wannan waya za ta iya raba wannan harshe da na kusa bayan ta haɗa da intanet yayin da harshen yake a buɗe.",
       "limited": "Wannan asusu ya saita sababbin wayoyi da yawa fiye da kima a yau. Raba da na kusa zai yi aiki a wannan waya daga gobe.",
       "readOnly": "Asusun da ke kallon ƙungiyoyi kawai ba sa rabawa da na kusa."
     },
@@ -53,12 +58,11 @@
     "lookAgainHelp": "Yana sake kunna Bluetooth da Wi-Fi don nemo abokan aiki na kusa.",
     "findError": "Bluetooth ya daina aiki ({{code}}). Kashe Bluetooth sannan ka sake kunna shi.",
     "starting": "Ana farawa…",
-    "looking": "Ana neman abokan aiki. Ka bar wannan shafin a buɗe, kuma ka ce su ma su buɗe Raba da na kusa.",
+    "looking": "Ana neman abokan aiki. Ka ce su ma su kunna Raba da na kusa.",
     "upToDate": "Komai sabo ne",
     "upToDateLine": "Wannan waya ta yi daidai da duk wanda ke kusa.",
     "sharingWith": "Ana rabawa da {{name}}",
     "aTeammate": "Wani abokin aiki",
-    "teammates": "Abokan aiki na kusa",
     "state": {
       "here": "A kusa",
       "maybe": "Wataƙila wani abokin aiki yana kusa",
@@ -99,11 +103,73 @@
     "tooOld": "Wannan manhaja ta tsufa da yawa don rabawa. Sabunta ta daga shago.",
     "farAhead": "Wayar {{name}} tana da kwanan wata mai nisa a nan gaba. Aikinsu zai jira har sai ya iso sabar.",
     "olderFromServer": "Tsohon aiki zai zo daga sabar.",
-    "hold": "Riƙe naɗe-naɗen abokan aiki",
-    "holdHelp": "Idan a kunne, wannan waya tana riƙe naɗe-naɗen abokan aiki har sai sabar ta samu su. Idan a kashe, tana riƙe waɗanda kake buƙata kawai.",
-    "whileOpen": "Raba yayin da LangQuest ke buɗe",
-    "whileOpenHelp": "Idan ba ka da intanet, wayarka tana raba wa abokan aiki da ke kusa yayin da LangQuest ke buɗe, kuma tana tsayawa idan allon ya kashe. Naɗe-naɗe na iya jiran Raba da na kusa. Idan ba ku da intanet fiye da makonni biyu, ku buɗe Raba da na kusa tare aƙalla duk bayan makonni biyu don ya ci gaba.",
-    "whileOpenNow": "Ana raba wa abokan aiki da ke kusa yayin da LangQuest ke buɗe",
+    "switch": {
+      "help": "Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai yayin da wannan waya ba ta da intanet. Yana raba yayin da LangQuest ke buɗe, kuma yana tsayawa idan allon ya kashe. Idan akwai intanet, ba ya yin komai. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Wasu naɗe-naɗe na iya jira har sai kun buɗe Raba da na kusa tare. Idan ba ku da intanet fiye da makonni biyu, ku buɗe Raba da na kusa tare aƙalla duk bayan makonni biyu don ya ci gaba.",
+      "off": "A kashe. Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai.",
+      "offOnline": "A kashe. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
+      "permission": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini yanzu.",
+      "settings": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini a saitunan wayar yanzu.",
+      "online": "A kunne. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
+      "radios": "A kunne, amma dole a kunna wani abu.",
+      "looking": "A kunne. Ana neman abokan aiki na kusa.",
+      "on": "A kunne. Yana raba wa abokan aiki na kusa yayin da LangQuest ke buɗe.",
+      "upToDateWith": "Ta yi daidai da {{name}}",
+      "turnOn": "Kunna Raba da na kusa",
+      "offTitle": "Raba da na kusa yana a kashe",
+      "offLine": "Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai yayin da wannan waya ba ta da intanet.",
+      "onlineTitle": "Wannan waya tana da intanet",
+      "onlineLine": "Yanzu aikinka yana bi ta intanet. Raba da na kusa yana farawa idan wannan waya ba ta da intanet."
+    },
+    "button": {
+      "off": "Raba da na kusa: a kashe",
+      "cannot": "Raba da na kusa: ba zai iya rabawa a nan yanzu ba",
+      "on": "Raba da na kusa: a kunne",
+      "sharing": "Raba da na kusa: ana rabawa da wani abokin aiki",
+      "waiting": "Raba da na kusa: a kunne, yana jira har sai babu intanet",
+      "resting": "Raba da na kusa: a kunne, yana nema lokaci-lokaci don adana batir",
+      "attention": "Raba da na kusa: a kunne, yana buƙatar kulawarka",
+      "help": "Yana nuna ko Raba da na kusa yana a kunne. Taɓa shi don kunna shi ko kashe shi, ko don buɗe Raba da na kusa.",
+      "openHelp": "Yana buɗe Raba da na kusa: wa ke kusa, abin da aka raba, da Haɗa."
+    },
+    "switchNeed": {
+      "location": "Android tana kiran neman wayoyin da ke kusa \"wuri\". LangQuest ba ya rubuta inda kake. Yana amfani da wannan ne kawai don nemo wayoyin abokan aiki yayin da LangQuest ke buɗe.",
+      "nearbyDevices": "Android za ta nemi ka bar LangQuest ya nemo kuma ya haɗa da na'urorin da ke kusa. Yana amfani da wannan ne kawai yayin da LangQuest ke buɗe.",
+      "bluetooth": "iPhone ɗinka za ta nemi ka bar LangQuest ya yi amfani da Bluetooth don nemo wayoyin abokan aiki. Yana amfani da wannan ne kawai yayin da LangQuest ke buɗe. Idan wayoyin suka haɗu, za ta iya kuma neman izinin nemo na'urori a cibiyar sadarwarka ta gida da kuma shiga Wi-Fi na abokin aiki. Ka ba da izinin waɗannan ma, don naɗe-naɗe su iya wucewa.",
+      "allow": "Ba da izini",
+      "joined": "{{line}} {{why}}"
+    },
+    "save": {
+      "teammate": "wani abokin aiki",
+      "passage": "Ajiye {{what}} daga wayar {{name}}",
+      "passageHelp": "Wayar {{name}} da ke kusa tana da waɗannan naɗe-naɗe. Taɓa don ajiye su a wannan waya yanzu.",
+      "waitingTitle": "Ana jiran wayar {{name}}",
+      "movingTitle": "Ana ajiye {{what}} daga wayar {{name}}",
+      "movingSub": "Ka bar wayoyin biyu kusa da juna har sai ya gama.",
+      "doneTitle": "{{what}} yana cikin wannan waya",
+      "doneSub": "An ajiye daga wayar {{name}}.",
+      "partialTitle": "Wayar {{name}} ba ta da {{what}} duka ba",
+      "goneTitle": "Wayar {{name}} ta yi nisa",
+      "noRoomTitle": "Babu wuri a wannan waya",
+      "noRoomSub": "Ka samar da wuri, sannan ka sake ajiyewa.",
+      "downloadFrom": "Sauke daga wayar {{name}}",
+      "downloadFromHelp": "Wayar {{name}} da ke kusa tana da fayilolin da wannan littafin ba shi da su. Wannan yana kawo su wannan wayar yanzu, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
+      "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
+      "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
+      "goneSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Kawo wayoyin kusa, sannan ka taɓa Ci gaba.",
+      "noRoomCountSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Ka ba da wuri, sannan ka taɓa Ci gaba."
+    },
+    "transfer": {
+      "meetingTitle": "Ana rabawa da wayar {{name}}",
+      "gettingTitle": "Ana karɓar fayiloli daga wayar {{name}}",
+      "lastFile": "Fayil na ƙarshe: {{ago}}",
+      "cutTitle": "An daina rabawa da wayar {{name}}",
+      "cutSub": "Wannan wayar za ta sake gwadawa da kanta muddin wayoyin biyu suna kusa.",
+      "cappedTitle": "Sauran za su zo a haɗuwa ta gaba da wayar {{name}}",
+      "cappedSub": "Idan LangQuest a buɗe yake, kowace haɗuwa tana kawo kusan 100 MB. Sake gwadawa yana kawo sauran yanzu.",
+      "help": "Ko fayilolin wannan littafi suna zuwa yanzu daga wayar wani abokin aiki da ke kusa da kuma lokacin da na ƙarshe ya zo, ko dalilin da suka tsaya.",
+      "retryHelp": "Yana roƙon wayar {{name}} sauran wannan littafi yanzu, ba tare da iyaka ba, muddin wayoyin biyu suna kusa.",
+      "coming": "Yana zuwa daga wayar abokin aiki · {{here, number}} cikin {{total, number}}"
+    },
     "carry": {
       "title": "Abin da wannan waya ke ɗauke da shi",
       "everything": "Wannan waya tana riƙe da duk abin da ta sani.",
@@ -115,19 +181,22 @@
       "notAll": "Wannan waya za ta iya ɗaukar aikin ƙungiyar, amma ba duk naɗe-naɗensu ba.",
       "pulled": "Canje-canjen da wannan waya ta samu daga sabar za a iya raba su ne kawai bayan ta sake samun intanet.",
       "holding": "Ana riƙewa don abokan aiki: {{n}}",
-      "today": "Akwai aikinsu har zuwa {{time}} yau",
-      "sinceOnline": "Akwai aikinsu har zuwa {{when}}",
-      "notSinceOnline": "Babu sabon abu daga gare su tun lokacin da ka haɗa da intanet na ƙarshe",
-      "foldToday": "Akwai aikin yau na kowane abokin aiki",
-      "foldSince": "Wanda ya fi baya: {{name}}, aiki har zuwa {{when}}",
-      "foldNotSince": "Wanda ya fi baya: {{name}}, babu sabon abu tun lokacin da ka haɗa da intanet na ƙarshe",
+      "today": "Wannan waya na da aikinsu har zuwa {{time}} yau",
+      "sinceOnline": "Wannan waya na da aikinsu har zuwa {{when}}",
+      "notSinceOnline": "Wannan waya ba ta da aikinsu tun lokacin da ka haɗa da intanet na ƙarshe",
       "teamTitle": "Abokan aiki",
-      "teamHelp": "Yaushe ne sabon aikin kowane abokin aiki a wannan waya, har da aikin da wata waya ta kawo. Ba lokacin da kuka raba tare na ƙarshe ba ne: abokin aikin da bai yi aiki yau ba yana nuna lokaci na baya. Raba da na kusa yana sabunta shi.",
       "quietUntil": "Tana raba yayin da LangQuest ke buɗe har zuwa {{day}}",
       "quietSoon": "Ku buɗe Raba da na kusa tare kafin {{day}} don ci gaba da raba yayin da LangQuest ke buɗe",
       "quietLapsed": "Ba ta raba yayin da LangQuest ke buɗe yanzu. Ku buɗe Raba da na kusa tare.",
       "onlyHere": "Naɗe-naɗen da ke wannan waya kawai: {{n}}",
       "onlyHereHelp": "Naɗe-naɗenka da babu wayar abokin aiki da ke riƙe da su, iyakar sanin wannan waya. Raba da na kusa tare da abokin aiki don su kasance a waya biyu."
+    },
+    "last": {
+      "okToday": "An raba na ƙarshe yau da {{time}}",
+      "ok": "An raba na ƙarshe {{when}}",
+      "unknown": "Raba na ƙarshe: ba a sani ba",
+      "failed": "Gwajin ƙarshe bai gama ba ({{when}})",
+      "help": "Lokacin da wannan waya ta gama raba da wannan abokin aiki na ƙarshe; ba a sani ba idan ya wuce kwanaki 14. A ƙasa, yaushe ne sabon aikinsu a wannan waya, har da aikin da wata waya ta kawo. Raba da na kusa yana sabunta su duka biyu."
     },
     "history": {
       "nearby": "Ya zo daga wayar {{name}}, bai iso sabar ba tukuna",
@@ -161,6 +230,13 @@
       "role": "Matsayinsa",
       "roleHelp": "Matsayin da sabon mutumin zai samu. Mai kula zai iya canja shi bayan ya sami intanet.",
       "asRole": "Zai shiga a matsayin {{role}}. Mai kula zai iya canja shi bayan ya sami intanet.",
+      "workTitle": "Zai yi aiki a kan",
+      "workNone": "Ba a zaɓi komai ba",
+      "workSub": "Na zaɓi. Naɗe-naɗen da ke wannan waya za su tafi tare da shi.",
+      "workHelp": "Zaɓi littafin da sabon mutumin zai yi aiki a kai. Za a ajiye nassoshinsa a wayarsa, kuma naɗe-naɗensa da ke wannan waya za su je masa tare da kwafin farko.",
+      "workSheet": "A kan me zai yi aiki?",
+      "workNothing": "Babu komai yanzu",
+      "workRecorded": "An naɗa: {{recorded, number}} cikin {{total, number}}",
       "show": "Nuna lambar",
       "newCode": "Sabuwar lamba",
       "showHelp": "Yana yin lamba don sabuwar wayar ta karanta. Tana aiki na minti biyu, don waya ɗaya. Idan wannan wayar tana ba da manhajar ta Wi-Fi ɗinta, tana aiki na minti 15, kuma sabuwar wayar za ta same ta da kanta.",
@@ -177,6 +253,7 @@
       "no": "A'a",
       "noHelp": "Ba ya aika masa komai, kuma yana yanke haɗin.",
       "copying": "Ana aika wa {{name}} kwafin farko… Sassan da aka aika: {{n, number}}",
+      "copyRest": "{{name}} ya samu kwafin farko. Ana aika sabon aiki, da hotuna da sautukan jagorori…",
       "done": "{{name}} ya shiga",
       "doneLine": "Zai iya aiki yanzu. Za a buɗe asusunsa idan wayarsa, ko ta abokin aikin da ke ɗauke da aikinsa, ta sami intanet.",
       "guideFiles": "Hotuna da sautukan jagorori za su iso masa daga baya, a karon farko da ya yi amfani da Raba da na kusa tare da abokin aiki ta Wi-Fi.",
@@ -256,7 +333,12 @@
       "readyShort": "Fayil ɗin girkawa ya shirya",
       "done": "A shirye yake. Za ka iya tafiya da shi inda babu intanet.",
       "newer": "Sabon fayil ɗin girkawa ya shirya. Ka sauke shi yayin da kake da intanet, sannan ka zaɓe shi.",
-      "newerShort": "Fayil ɗin girkawa don sabon mutum: sabon fayil ya shirya"
+      "newerShort": "Fayil ɗin girkawa don sabon mutum: sabon fayil ya shirya",
+      "newerTitle": "Sabon fayil ɗin girkawa ya shirya",
+      "newerNow": "Ka sauke shi yayin da kake da intanet, sannan ka zaɓe shi. Yana iya ƙunsar muhimman gyare-gyare don sabon mutum.",
+      "newerLater": "Ka sauke shi a lokaci na gaba da kake da intanet. Yana iya ƙunsar muhimman gyare-gyare don sabon mutum.",
+      "stillWorks": "Fayil ɗin da kake da shi har yanzu yana aiki idan ba ka iya samun sabon ba.",
+      "stillWorksBuilt": "Fayil ɗin da kake da shi, wanda aka yi a ranar {{date}}, har yanzu yana aiki idan ba ka iya samun sabon ba."
     },
     "join": {
       "intro": "Ka shiga tawagarka daga wayar abokin aiki, ba tare da intanet ba. Za a buɗe asusunka a karon farko da wayarka ta sami intanet.",
@@ -398,7 +480,8 @@
         "stepAllow": "Ka yarda a girka daga wannan wuri, idan wayar ta tambaya.",
         "stepInstall": "Taɓa Girka.",
         "stepJoin": "Buɗe LangQuest. Zai sami wayar abokin aikinka da kansa. Idan bai samu ba, koma wannan shafin ka taɓa Shiga.",
-        "join": "Shiga"
+        "join": "Shiga",
+        "wait": "Wayar abokin aikinka ba ta shirya ta shigar da kai ba tukuna. Ka roƙe shi ya taɓa Shigar da shi, ya zaɓi matsayinka, sannan ya taɓa Nuna lambar. Sa'an nan ka sake taɓa Shiga."
       },
       "ways": "Zaɓi hanya ɗaya ta aika shi",
       "way": {
@@ -409,6 +492,58 @@
       },
       "wayHelp": "Yana zaɓar wannan hanyar don aika fayil ɗin girkawa. Matakanta da maɓallinta suna bayyana a ƙasa.",
       "wifiLine": "Wannan waya tana ƙirƙirar hanyar sadarwar Wi-Fi ta kanta. Sabuwar wayar tana karanta lambobi biyu da kyamararta: ɗaya don haɗawa da hanyar sadarwar, ɗaya don sauke LangQuest."
+    },
+    "wait": {
+      "near": "Wayar {{name}} tana kusa amma ba ta da waɗannan · {{here, number}} cikin {{total, number}}",
+      "comingFrom": "Suna zuwa daga wayar {{name}} · {{here, number}} cikin {{total, number}}",
+      "passageComing_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
+      "passageNear_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobody_one": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
+      "passageComing_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · suna zuwa daga wayar {{name}}",
+      "passageNear_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobody_other": "Fayiloli {{here, number}} cikin {{count, number}} suna nan · ana jiran abokin aiki da ke da shi, ko intanet",
+      "passageComingNone": "Suna zuwa daga wayar {{name}}",
+      "passageNearNone": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
+      "passageNobodyNone": "Ana jiran abokin aiki da ke da shi, ko intanet"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Ana sauke {{what}}",
+      "droppedTitle": "Haɗin intanet ya katse",
+      "droppedSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Zai ci gaba idan kun sake haɗuwa.",
+      "doneTitle": "{{what}} yana kan wannan wayar",
+      "hide": "Ɓoye",
+      "hideHelp": "Yana rufe wannan. Saukewar tana ci gaba, kuma layin littafin yana nuna inda ta kai.",
+      "stop": "Tsaya",
+      "stopHelp": "Yana dakatar da saukewar kuma ya daina ajiye nassosin da ta ajiye. Abin da ya riga ya iso yana zama a wannan wayar.",
+      "stopTitle": "A daina sauke {{what}}?",
+      "stopBody": "Abin da ya riga ya iso yana zama a wannan wayar.",
+      "stopConfirm": "Daina saukewa",
+      "keepGoing": "Ci gaba da saukewa",
+      "keepGoingHelp": "Yana komawa ba tare da dakatar da saukewar ba.",
+      "continue": "Ci gaba",
+      "continueHelp": "Yana ci gaba da fayilolin da har yanzu ba su iso ba.",
+      "doneHelp": "Yana rufe wannan. Abin da ya iso yana zama a wannan wayar.",
+      "parts": {
+        "recordings": "Rikodi",
+        "study": "Hotuna da sautin nazari",
+        "reference": "Sautin bincike",
+        "count": "{{here, number}} cikin {{total, number}}"
+      },
+      "cannot_one": "Fayil {{count, number}} ba zai iya isowa wannan wayar yanzu ba",
+      "cannot_other": "Fayiloli {{count, number}} ba za su iya isowa wannan wayar yanzu ba",
+      "cannotSub": "Kowane nassi yana faɗin waɗanne ne, da dalili.",
+      "rowHelp": "Yadda saukewar wannan littafi ke tafiya, ko yadda ta ƙare. Taɓa don ganin ƙari.",
+      "oneAtATime": "Har yanzu ana sauke {{what}}. Littafi ɗaya a lokaci guda.",
+      "finished": "An gama sauke {{what}}.",
+      "finishedCannot_one": "An gama sauke {{what}}. Fayil {{count, number}} zai iya isowa ne kawai idan akwai intanet.",
+      "finishedCannot_other": "An gama sauke {{what}}. Fayiloli {{count, number}} za su iya isowa ne kawai idan akwai intanet.",
+      "getWhenPossible": "Samo idan ya yiwu",
+      "getWhenPossibleHelp": "Yana ajiye wannan littafin a wannan wayar. Fayilolinsa suna zuwa daga wayar abokin aiki da ke da su, ko idan kun haɗu da intanet, kuma za a gaya muku idan ya gama."
+    },
+    "group": {
+      "statusNoTeammate": "Ana jiran abokin aiki da ke da shi, ko intanet · {{here, number}} cikin {{total, number}}"
     }
   }
 }

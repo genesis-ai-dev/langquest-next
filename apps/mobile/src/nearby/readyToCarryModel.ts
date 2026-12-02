@@ -5,8 +5,8 @@ import { decodeHlc } from '@langquest-next/core';
  * everything it knows of, or how much is missing and why, and each teammate with how recent the
  * newest work held from them is. Pure, so every rule is tested without radios; the facts come from
  * the language's store (nearbyCarry.native.ts) and the room's run, and the words are the screen's.
- * Sync and offline's Teammates fold shows the same teammates with no room running (`teammatesOf`,
- * 15.4), and Me's row the recordings no teammate's phone holds (`onlyOnThisPhone`, 15.5).
+ * Share nearby's Teammates list shows each teammate's line (`teammatesOf`, 15.4, 2026-11-30), and
+ * Me's row on Sync and offline the recordings no teammate's phone holds (`onlyOnThisPhone`, 15.5).
  *
  * Teammates come from the vector, the holdings and the language's members, never from who met
  * whom, since no phone can know about work on a phone it has not met since. The newest work held
@@ -112,8 +112,8 @@ export type TeammateFacts = Pick<CarryFacts, 'me' | 'members' | 'names' | 'vecto
 
 /**
  * Each teammate and how recent the newest work held from them is, today first and the least recent
- * last. Ready to carry lists them on Share nearby, and Sync and offline's Teammates fold with no
- * room running (docs/nearby-sync-plan.md 15.4).
+ * last. Share nearby's Teammates list shows them (docs/nearby-sync-plan.md 15.4,
+ * docs/decisions/2026-11-30-teammates-on-share-nearby.md).
  */
 export function teammatesOf(f: TeammateFacts): CarryTeammate[] {
   const people = new Set<string>(f.members);
@@ -144,25 +144,6 @@ export function onlyOnThisPhone(unsent: readonly string[], holdings: ReadonlyMap
   const held = new Set<string>();
   for (const [key, entry] of holdings) if (key !== myKey) for (const file of entry.files) held.add(file);
   return new Set(unsent.filter((hash) => !held.has(hash))).size;
-}
-
-/**
- * Sync and offline's Teammates fold, folded (15.4): the least recent teammate and how recent the
- * newest work held from them is, or everyone (`who` null) when that is today for all of them. Null
- * with no teammate, and then the fold is not shown. Only a phone loads this file, so the web's
- * Share nearby chunk carries none of it.
- */
-/** The fold's closed line: nobody named when every teammate's newest work here is from today, else the least recent, with when. */
-export interface TeammatesFoldLine {
-  who: string | null;
-  seen: CarrySeen;
-  newestMs: number | null;
-}
-
-export function teammatesFoldLine(team: readonly CarryTeammate[]): TeammatesFoldLine | null {
-  const last = team[team.length - 1];
-  if (!last) return null;
-  return { who: last.seen === 'today' ? null : last.profileId, seen: last.seen, newestMs: last.newestMs };
 }
 
 /**

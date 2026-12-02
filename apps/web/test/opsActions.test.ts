@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
-const { act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
+const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
 
@@ -14,6 +15,7 @@ const SUGGESTION = '33333333-3333-4333-8333-333333333333';
 const CODE = '44444444-4444-4444-8444-444444444444';
 const ANSWERED = '55555555-5555-4555-8555-555555555555';
 const QUIET = '66666666-6666-4666-8666-666666666666';
+const ITEM = '77777777-7777-4777-8777-777777777777';
 const NOW = Date.parse('2026-10-28T09:00:00Z');
 const CLIENT = { clientId: 'client.apps.googleusercontent.com', clientSecret: 'client-secret' };
 const REDIRECT = 'https://next.langquest.org/ops/api/youtube/callback';
@@ -39,6 +41,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     closeIssue: async (issue, as) => { done.push(`close ${issue} ${as}`); return as === 'completed' ? 'Live' : 'Canceled'; },
     issueStates: async (issues) => { done.push(`states ${issues.join(',')}`); return issues.map((issue) => ({ issue, state: 'Live', closed: true, closedAt: '2026-10-28T08:00:00Z', fixedBy: 700 })); },
     keepIssueStates: async (states) => { done.push(`keep ${states.map((x) => x.issue + ':' + x.state).join(',')}`); return states.length; },
+    issueInfo: async (issues) => { done.push(`info ${issues.join(',')}`); return issues.map((issue) => ({ issue, title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: 'Live', closed: true })); },
     claimIssue: async (issue, claim, by) => {
       done.push(`${claim ? 'claim' : 'release'} ${issue} by ${by}`);
       return issue === 'LAN-500' ? (claim ? 'taken' : 'not_yours') : claim ? 'claimed' : 'released';
@@ -59,6 +62,11 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
       done.push(`fix ${id} by ${by}${askFirst ? ' ask first' : ''}`);
       return id === CODE ? { result: 'asked', kind: 'code', issue: null } : id === SUGGESTION ? { result: 'asked', kind: 'instruction', issue: 'LAN-171' }
         : id === ANSWERED ? { result: 'already', kind: 'code', issue: 'LAN-170' } : { result: 'not_found' };
+    },
+    saveRoadmapItem: async (item, by) => { done.push(`roadmap ${item.id ?? 'new'} ${item.state} ${'picture' in item ? (item.picture === null ? 'no picture' : 'picture') : 'same picture'} by ${by}`); return item.id === ANSWERED ? null : item.id ?? ITEM; },
+    decideRoadmapSuggestion: async (id, decision, item, by) => {
+      done.push(`suggestion ${id} ${decision} ${item ?? '-'} by ${by}`);
+      return id === ANSWERED ? 'not_found' : decision === 'hide' ? 'hidden' : item ?? ITEM;
     },
     now: () => NOW,
     ...over
@@ -596,6 +604,18 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
   });
 });
 
+describe('the names a tap is logged under', () => {
+  it('are the names server/opsActionsSmoke.sql logs on the database, where the log\'s check must allow each one', () => {
+    // A name the check does not allow refused every Close on an issue's card with "It did not work (Error)".
+    const smoke = readFileSync(new URL('../../../server/opsActionsSmoke.sql', import.meta.url), 'utf8');
+    const list = /foreach a in array array\[([^\]]*)\]/.exec(smoke)?.[1];
+    expect(list, 'opsActionsSmoke.sql logs every name in one foreach').toBeTruthy();
+    const logged = [...list!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect([...logged].sort()).toEqual([...ACTION_NAMES].sort());
+    expect(new Set(ACTION_NAMES).size).toBe(ACTION_NAMES.length);
+  });
+});
+
 describe('an issue closed from its card, and its state in Linear at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
   it('takes an issue and done or no fix needed, and at most 100 issues to read', () => {
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' });
@@ -632,5 +652,71 @@ describe('an issue closed from its card, and its state in Linear at once (docs/d
     expect(await act(same, 'aal2', { kind: 'issue-states', issues: ['LAN-327'] })).toEqual({ ok: true, result: 'changed:0' });
     expect(same.rows).toEqual([]);
     expect(await act(deps({ issueStates: async () => null }), 'aal2', { kind: 'issue-states', issues: ['LAN-327'] })).toEqual({ ok: true, result: 'not_set_up' });
+  });
+});
+
+describe('the issues the Releases page\'s line of merges names (docs/decisions/2026-11-26-release-timeline-on-the-releases-page.md)', () => {
+  it('takes 1 to 100 issue ids, each once', () => {
+    expect(parseAction({ kind: 'issue-info', issues: ['LAN-298', 'LAN-298', 'LAN-339'] })).toEqual({ kind: 'issue-info', issues: ['LAN-298', 'LAN-339'] });
+    for (const bad of [{ kind: 'issue-info', issues: [] }, { kind: 'issue-info', issues: ['LAN-1)'] }, { kind: 'issue-info' },
+      { kind: 'issue-info', issues: Array.from({ length: 101 }, (_, i) => 'LAN-' + (i + 1)) }]) {
+      expect(parseAction(bad), JSON.stringify(bad)).toBeNull();
+    }
+  });
+
+  it('answers each issue\'s title, report time and state, logs nothing but a refusal, and says when Linear is not set up', async () => {
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'issue-info', issues: ['LAN-298'] })).toEqual({
+      ok: true, result: 'read:1', issues: [{ issue: 'LAN-298', title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: 'Live', closed: true }]
+    });
+    expect(d.done).toEqual(['info LAN-298']);
+    expect(d.rows).toEqual([]);
+    expect(await act(deps({ issueInfo: async () => null }), 'aal2', { kind: 'issue-info', issues: ['LAN-298'] })).toEqual({ ok: true, result: 'not_set_up', issues: [] });
+    const refused = deps();
+    expect(await act(refused, 'aal1', { kind: 'issue-info', issues: ['LAN-298'] })).toMatchObject({ ok: false, status: 403 });
+    expect(refused.rows).toEqual([{ profileId: VIEWER, action: 'issue_info', target: '1 issues', result: 'refused' }]);
+  });
+
+  it('makes and changes roadmap items, with every field checked (docs/roadmap.md)', async () => {
+    const item = { kind: 'roadmap-item', id: null, state: 'considering', title: ' Clean background noise ', body: 'Remove wind.', issue: 'lan-12' };
+    expect(parseAction(item)).toEqual({ kind: 'roadmap-item', id: null, state: 'considering', title: 'Clean background noise', body: 'Remove wind.', issue: 'LAN-12' });
+    const pic = 'data:image/webp;base64,UklGRg==';
+    expect(parseAction({ ...item, id: ITEM.toUpperCase(), picture: pic })).toMatchObject({ id: ITEM, picture: pic });
+    expect(parseAction({ ...item, picture: null })).toMatchObject({ picture: null });
+    expect(parseAction(item)).not.toHaveProperty('picture');
+    for (const bad of [{ ...item, state: 'later' }, { ...item, title: ' ' }, { ...item, title: 'x'.repeat(121) }, { ...item, body: 'x'.repeat(2001) },
+      { ...item, issue: 'LAN 12' }, { ...item, id: 'x' }, { ...item, picture: 'data:image/svg+xml;base64,PHN2Zz4=' }, { ...item, picture: 'data:image/webp;base64,' + 'A'.repeat(200_000) }]) {
+      expect(parseAction(bad)).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', item)).toEqual({ ok: true, result: ITEM });
+    expect(await act(d, 'aal2', { ...item, id: ITEM, state: 'done', picture: null })).toEqual({ ok: true, result: ITEM });
+    expect(await act(d, 'aal2', { ...item, id: ANSWERED })).toMatchObject({ ok: false, status: 404 });
+    expect(d.done).toEqual([`roadmap new considering same picture by ${VIEWER}`, `roadmap ${ITEM} done no picture by ${VIEWER}`, `roadmap ${ANSWERED} considering same picture by ${VIEWER}`]);
+    expect(d.rows).toEqual([
+      { profileId: VIEWER, action: 'roadmap_item', target: 'new item', result: 'ok', detail: 'made:considering' },
+      { profileId: VIEWER, action: 'roadmap_item', target: ITEM, result: 'ok', detail: 'saved:done' },
+      { profileId: VIEWER, action: 'roadmap_item', target: ANSWERED, result: 'refused', detail: 'not_found' }
+    ]);
+  });
+
+  it('makes a roadmap suggestion an item, adds it to one or hides it; only a Global Viewer may', async () => {
+    expect(parseAction({ kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'add', item: ITEM })).toEqual({ kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'add', item: ITEM });
+    expect(parseAction({ kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'hide', item: ITEM })).toEqual({ kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'hide', item: null });
+    for (const bad of [{ kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'add' }, { kind: 'roadmap-suggestion', id: 'x', decision: 'new' }, { kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'keep' }]) {
+      expect(parseAction(bad)).toBeNull();
+    }
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'new' })).toEqual({ ok: true, result: ITEM });
+    expect(await act(d, 'aal2', { kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'hide' })).toEqual({ ok: true, result: 'hidden' });
+    expect(await act(d, 'aal2', { kind: 'roadmap-suggestion', id: ANSWERED, decision: 'add', item: ITEM })).toMatchObject({ ok: false, status: 404 });
+    expect(d.rows).toEqual([
+      { profileId: VIEWER, action: 'roadmap_suggestion', target: SUGGESTION, result: 'ok', detail: 'new' },
+      { profileId: VIEWER, action: 'roadmap_suggestion', target: SUGGESTION, result: 'ok', detail: 'hide' },
+      { profileId: VIEWER, action: 'roadmap_suggestion', target: ANSWERED, result: 'refused', detail: 'not_found' }
+    ]);
+    const refused = deps();
+    expect(await act(refused, 'aal1', { kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'hide' })).toMatchObject({ ok: false, status: 403 });
+    expect(refused.done).toEqual([]);
   });
 });

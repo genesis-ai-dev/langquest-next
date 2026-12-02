@@ -64,6 +64,28 @@ export interface NearbyRoom {
   ms?: number; levelMs?: number; heard?: number; echoed?: number; alone?: number; maybe?: number; taps?: number; maxUnmatched?: number;
   pipeFails?: number; strangers?: number; busy?: number; noAnswer?: number; sessions?: number; done?: number; greets?: number; maxMeetMs?: number;
   openMin?: number; scanMin?: number; pauseMin?: number; syncMin?: number;
+  /** The battery at the run's start and end, and on battery at both what it used over how long (2026-11-30); `plugged` yes or no. */
+  batteryStart?: number; batteryEnd?: number; batteryUsed?: number; batterySec?: number; plugged?: string | null;
+}
+
+/** What rooms on battery at both ends used, and for how long (2026-11-30): rooms of both kinds total these. */
+export type NearbyBatteryField = 'batteryUsed' | 'batterySec';
+
+/** Below this long on battery, summed, a percent an hour is mostly a reading's rounding: none is said. */
+export const BATTERY_RATE_MIN_SEC = 10 * 60;
+
+/**
+ * What sharing cost the battery, from rooms on battery at both ends (2026-11-30,
+ * docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the percent used over the time on battery, and once
+ * that time is long enough, the percent an hour, to one place. Null with no time on battery.
+ */
+export function batteryWords(t: Partial<Record<NearbyBatteryField, number>> | null | undefined): string | null {
+  const sec = t?.batterySec ?? 0;
+  if (sec <= 0) return null;
+  const used = t?.batteryUsed ?? 0;
+  const min = Math.round(sec / 60);
+  const rate = sec >= BATTERY_RATE_MIN_SEC ? `, about ${(Math.round((used / sec) * 36_000) / 10).toFixed(1)}% an hour` : '';
+  return `${used}% of the battery over ${min} min on battery${rate}`;
 }
 
 /** Library documents a session took from a teammate, and library files it got and served (2026-11-24): sessions and quiet rooms both total these. */
@@ -76,15 +98,35 @@ export type NearbyLibraryField = 'docsKept' | 'docsRefused' | 'docsMissing' | 'd
 export type NearbyCopyField = 'granted' | 'exchanged' | 'copyWhole' | 'copyFilled' | 'copyDocsKept' | 'copyDocsMissing' | 'copyDocsRefused' | 'copyParts' | 'copyNos'
   | 'exchangeOlder' | 'exchangeNoPieces' | 'exchangeLeft' | 'copyDocsCut' | 'copyDocsUnreadable';
 
+/**
+ * What held sharing while LangQuest was open over a minute with the app in front (2026-11-25, the app's `openWaitModel`): each
+ * gate input's field, in the words a report says it in.
+ */
+export const OPEN_WAIT_HELD = {
+  heldFeatureMs: 'the organization\'s setting not on this phone', heldSwitchMs: 'the switch off', heldAllowMs: 'permission not allowed',
+  heldRadiosMs: 'a radio off', heldOfferedMs: 'Share nearby not offered', heldAudioMs: 'audio playing or recording',
+  heldRestMs: 'resting', heldReadyMs: 'the language still opening', startingMs: 'starting'
+} as const;
+
+/** Why a rest began during such a wait, by its field. */
+export const OPEN_WAIT_RESTS = {
+  restPieces: 'the room\'s certificate or key missing', restStart: 'a start that failed or ran out of time', restRadio: 'a radio error',
+  restUnwelcome: 'a phone turned away', restStopped: 'the room stopping by itself'
+} as const;
+
+export type OpenWaitField = keyof typeof OPEN_WAIT_HELD | keyof typeof OPEN_WAIT_RESTS;
+
 /** What an install's Share nearby recorded over the window (`diag.install_summary`'s `nearby`). Counts and codes, never who. */
 export interface NearbySummary {
   rooms?: NearbyRoom[] | null;
-  roomTotals?: Partial<Record<'ms' | 'heard' | 'echoed' | 'alone' | 'maybe' | 'taps' | 'pipeFails' | 'strangers' | 'busy' | 'noAnswer' | 'sessions' | 'done', number>> | null;
+  roomTotals?: Partial<Record<'ms' | 'heard' | 'echoed' | 'alone' | 'maybe' | 'taps' | 'pipeFails' | 'strangers' | 'busy' | 'noAnswer' | 'sessions' | 'done' | NearbyBatteryField, number>> | null;
   sessionTotals?: Partial<Record<'count' | 'ms' | 'fallbacks' | 'events' | 'sent' | 'files' | 'served' | 'fileFails' | 'refused' | 'overBudget'
     | 'keyRefused' | 'farAhead' | 'noRoom' | 'cutBackups' | 'older' | 'clockOff' | 'newerApp' | NearbyLibraryField | 'libHeld' | 'libTheirs' | NearbyCopyField, number>> | null;
   /** Rooms while LangQuest was open (15.8): their totals, how many, and how many met anyone. Their finished sessions are summed here, not in `ends`. */
   openTotals?: Partial<Record<'count' | 'met' | 'openMin' | 'scanMin' | 'pauseMin' | 'syncMin' | 'heard' | 'sessions' | 'done' | 'events' | 'sent' | 'files' | 'served'
-    | 'fileFails' | 'fallbacks' | 'viaDirect' | 'maxMeetMs' | NearbyLibraryField, number>> | null;
+    | 'fileFails' | 'fallbacks' | 'viaDirect' | 'maxMeetMs' | 'filesCapped' | NearbyLibraryField | NearbyBatteryField, number>> | null;
+  /** Waits of a minute or more while LangQuest was open (2026-11-25): how many, the longest, what held them and why rests began, summed; `why` counts missing pieces' reasons. */
+  openWaits?: Partial<Record<'count' | 'waitMs' | 'maxWaitMs' | OpenWaitField, number>> & { why?: Record<string, number> | null } | null;
   /** `end` or `end:bye`. */
   ends?: Record<string, number> | null;
   /** `mode:refusal`: why this phone turned phones away (window, revoked, org, expired, pass-expired, other). */
@@ -267,6 +309,8 @@ export function nearbySignals(x: NearbySummary | null | undefined): { level: Sig
   if (unechoed.length) add('watch', `Teammates were heard but never echoed this phone in ${unechoed.length} room${unechoed.length === 1 ? '' : 's'} (${unechoed.reduce((s, r) => s + (r.maybe ?? 0), 0)} taps offered, ${unechoed.reduce((s, r) => s + (r.taps ?? 0), 0)} taken): one-way hearing, or the other phone cannot advertise.`);
   const t = x.roomTotals ?? {};
   if (t.pipeFails) add('watch', `${t.pipeFails} Bluetooth connection${t.pipeFails === 1 ? '' : 's'} to a teammate would not open${Object.keys(x.codes ?? {}).some((k) => k.startsWith('room:')) ? ` (${Object.entries(x.codes ?? {}).filter(([k]) => k.startsWith('room:')).map(([k, n]) => `${k.slice(5)} ×${n}`).join(', ')})` : ''}.`);
+  const screenBattery = batteryWords(t);
+  if (screenBattery) add('info', `On Share nearby, sharing used ${screenBattery}.`);
   if (t.strangers) add('info', `${t.strangers} connection${t.strangers === 1 ? '' : 's'} never passed the opening: strangers, a played-back advert, or a teammate on a discovery key this phone does not hold.`);
   const finds = Object.entries(x.codes ?? {}).filter(([k]) => k.startsWith('find:'));
   if (finds.length) add('problem', `Find failed on the phone: ${finds.map(([k, n]) => `${k.slice(5)} ×${n}`).join(', ')}.`);
@@ -291,6 +335,21 @@ export function nearbySignals(x: NearbySummary | null | undefined): { level: Sig
   const o = x.openTotals;
   if (o?.count) {
     add('info', `Shared while LangQuest was open ${times(o.count)} for ${o.openMin ?? 0} min (radios off ${o.pauseMin ?? 0}, scanning ${o.scanMin ?? 0}, syncing ${o.syncMin ?? 0}); met a teammate in ${o.met ?? 0}, ${o.done ?? 0} sessions finished, ${o.events ?? 0} events and ${o.files ?? 0} recordings in.`);
+    // What it cost the battery, on runs that stayed on battery (2026-11-30).
+    const battery = batteryWords(o);
+    if (battery) add('info', `While LangQuest was open, sharing used ${battery}.`);
+    // The limit of about 100 MB a session while open (2026-11-25): how often it left files for the next meeting.
+    if (o.filesCapped) add('info', `While LangQuest was open ${o.filesCapped} session${o.filesCapped === 1 ? '' : 's'} stopped at their limit of about 100 MB of files, leaving the rest for the next meeting.`);
+  }
+  // What held it with the app in front, the longest first, and why rests began (2026-11-25).
+  const w = x.openWaits;
+  if (w?.count) {
+    const held = (Object.keys(OPEN_WAIT_HELD) as (keyof typeof OPEN_WAIT_HELD)[]).filter((k) => (w[k] ?? 0) > 0)
+      .sort((a, b) => (w[b] ?? 0) - (w[a] ?? 0)).map((k) => `${OPEN_WAIT_HELD[k]} ${secs(w[k]!)}`);
+    const why = Object.keys(w.why ?? {});
+    const rests = (Object.keys(OPEN_WAIT_RESTS) as (keyof typeof OPEN_WAIT_RESTS)[]).filter((k) => (w[k] ?? 0) > 0)
+      .map((k) => `${OPEN_WAIT_RESTS[k]} ${times(w[k]!)}${k === 'restPieces' && why.length ? ` (${why.join(', ')})` : ''}`);
+    add('watch', `Sharing while LangQuest was open waited over a minute ${times(w.count)} with the app in front (longest ${secs(w.maxWaitMs ?? 0)}): held by ${held.join(', ') || 'nothing recorded'}${rests.length ? `; rests began for: ${rests.join(', ')}` : ''}.`);
   }
   for (const [k, n] of Object.entries(x.refusals ?? {})) {
     const [mode, why] = k.split(':');
@@ -397,6 +456,10 @@ export function signals(health: LanguageHealth | null, members: Member[], summar
       if (g.op === 'ended') add('problem', install, `Signed out by the server${code} ${times}, last ${g.lastAt}, with ${g.last?.pending ?? 0} events not yet sent.`);
       else if (g.op === 'renew' && g.outcome !== 'ok') add('watch', install, `The sign-in could not be renewed (${g.outcome}${g.last?.status ? ` ${g.last.status}` : ''}) ${times}.`);
       else if ((g.op === 'redeem' || g.op === 'join') && !['ok', 'offline', 'needs_name'].includes(g.outcome)) add('problem', install, `Joining by invite ended "${g.outcome}"${code} ${times}${g.last?.attempt ? ` (attempt ${g.last.attempt})` : ''}.`);
+      // A person let in offline reaching the server (2026-11-25): when each step went through, or why it was refused.
+      else if (g.op === 'first_contact' && g.outcome === 'ok') add('info', install, `First contact (${g.action ?? '?'}) went through at ${g.lastAt}${g.last?.attempt ? `, on turn ${g.last.attempt}` : ''}.`);
+      else if (g.op === 'first_contact' && g.code === 'needs_code') add('watch', install, `First contact found this account's key sign-in over ${times}: a helper's code signs the person in, and their work stays on the phone meanwhile.`);
+      else if (g.op === 'first_contact') add('problem', install, `First contact for a person let in offline was refused ("${g.outcome}") ${times}: their work stays on the phone, and an ordinary invite lets the same id in.`);
       else if (g.op === 'org_list' && g.outcome !== 'ok') add('problem', install, `The list of the person's organizations could not be fetched${code} ${times}: a new phone cannot open their organization.`);
       else if (g.op === 'route' && g.outcome !== 'home') add(g.outcome === 'org_unknown' ? 'problem' : 'info', install, `After signing in the app went to "${g.outcome}" ${times}.`);
       else if (g.op === 'route' && (g.maxMs ?? 0) > 60_000) add('watch', install, `Getting from sign-in to the home screen took up to ${secs(g.maxMs ?? 0)}.`);

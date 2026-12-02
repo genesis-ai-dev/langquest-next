@@ -6,7 +6,7 @@ import { containerAlerts, containerSection } from '../src/sources/container';
 import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
-  FLEET_SQL, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
+  FLEET_SQL, currentFixes, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
   tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
   type Tutorials, type UserIssues
 } from '../src/sources/ops';
@@ -135,6 +135,9 @@ describe('the app Worker and support', () => {
     // A partner paging through every language waits seconds a page by design (2026-11-17); a page that fails still warns.
     expect(workerAlerts(routeRows({ agent_list_2xx: 100, agent_list_lt1s: 40, agent_list_lt10s: 50, agent_list_over10s: 10 }))).toEqual([]);
     expect(workerAlerts(routeRows({ agent_list_2xx: 90, agent_list_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
+    // The team's workflows wait for this dashboard's whole answer (LAN-328); a door that fails still warns.
+    expect(workerAlerts(routeRows({ jobs_2xx: 100, jobs_lt1s: 40, jobs_lt10s: 50, jobs_over10s: 10 }))).toEqual([]);
+    expect(workerAlerts(routeRows({ jobs_2xx: 90, jobs_5xx: 10 })).map((a) => a.level)).toEqual(['problem']);
     // The API's quick calls still warn when slow.
     expect(workerAlerts(routeRows({ agent_api_2xx: 100, agent_api_lt1s: 90, agent_api_lt10s: 10 })).map((a) => a.level)).toEqual(['watch']);
   });
@@ -149,7 +152,7 @@ describe('the app Worker and support', () => {
   it('says when organizations wait for a blue check (decisions.md 173), and not for decided ones', () => {
     const s = { reports: { open: 0, oldestAt: null, staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [] };
     const row = (status: 'waiting' | 'granted' | 'declined') => ({ id: 'r', orgId: 'o', orgName: 'Org', domain: 'org.example', emailDomain: 'org.example', status, createdAt: hoursAgo(3), confirmedAt: hoursAgo(3), decidedAt: null, verified: false });
-    expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
+    expect(supportAlerts({ ...s, verifications: [row('waiting'), row('waiting'), row('granted')] }, NOW)).toEqual([{ level: 'watch', key: 'blue-check-waiting', count: 2, text: '2 organizations waiting for a blue check (Support, Blue check requests).' }]);
     expect(supportAlerts({ ...s, verifications: [row('declined')] }, NOW)).toEqual([]);
     expect(supportAlerts({ ...s, verifications: null }, NOW)).toEqual([]);
   });
@@ -463,14 +466,14 @@ describe('tutorial videos (decisions.md 180)', () => {
     expect(t.channels.find((c) => c.language === 'es')).toMatchObject({ branded: true, held: 2 });
     expect(tutorialAlerts(t, NOW)).toEqual([
       { level: 'problem', key: 'youtube-refused', text: 'YouTube refused the fr channel: connect again (Tutorial videos).' },
-      { level: 'watch', key: 'comments-held', text: '3 comments held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).' }
+      { level: 'watch', key: 'comments-held', count: 3, text: '3 comments held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).' }
     ]);
   });
 
   it('asks for a Publish, a Connect again, or a look, each when it is due', () => {
     const t = (w: Tutorials['waiting']): Tutorials => ({ channels: [], waiting: w });
     expect(tutorialAlerts(t([]), NOW)).toEqual([]);
-    expect(tutorialAlerts(t([waiting(), waiting({ language: 'fr' })]), NOW)).toEqual([{ level: 'watch', key: 'videos-ready', text: '2 tutorial videos ready to publish (Tutorial videos).' }]);
+    expect(tutorialAlerts(t([waiting(), waiting({ language: 'fr' })]), NOW)).toEqual([{ level: 'watch', key: 'videos-ready', count: 2, text: '2 tutorial videos ready to publish (Tutorial videos).' }]);
     expect(tutorialAlerts(t([waiting({ chosenAt: hoursAgo(2), failed: 'youtube_invalid_grant' })]), NOW)).toEqual([
       { level: 'problem', key: 'youtube-refused', text: 'YouTube refused the es channel: connect again (Tutorial videos).' }
     ]);
@@ -497,8 +500,8 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(feedbackAlerts(feedback({ waiting: 12 }))).toEqual([]);
     expect(feedbackAlerts(feedback({ open: 1 }))).toEqual([{ level: 'watch', key: 'suggestions-wait', text: '1 suggestion for the tutorial videos waits for a yes or no (Tutorial videos).' }]);
     expect(feedbackAlerts(feedback({ open: 4, unfiled: 2 }))).toEqual([
-      { level: 'watch', key: 'suggestions-wait', text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
-      { level: 'watch', key: 'changes-not-filed', text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
+      { level: 'watch', key: 'suggestions-wait', count: 4, text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
+      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
     ]);
   });
 
@@ -543,7 +546,7 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(userIssueAlerts(issues({ closed: 3, fixed: 1, last: { at: hoursAgo(1), outcome: 'ok', n: { looked: 2 } } }))).toEqual([]);
     expect(userIssueAlerts(issues({ open: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-open', text: '1 user issue open in Linear (User issues).' }]);
     expect(userIssueAlerts(issues({ open: 3, last: { at: hoursAgo(1), outcome: 'error', n: null } }))).toEqual([
-      { level: 'watch', key: 'user-issues-open', text: '3 user issues open in Linear (User issues).' },
+      { level: 'watch', key: 'user-issues-open', count: 3, text: '3 user issues open in Linear (User issues).' },
       { level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' }
     ]);
   });
@@ -551,7 +554,7 @@ describe('the watch for user issues (decisions.md 202)', () => {
   it('says how many problems wait past the 20 the watch looks at each run', () => {
     expect(userIssueAlerts(issues({ waiting: 0 }))).toEqual([]);
     expect(userIssueAlerts(issues({ waiting: 1 }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', text: '1 problem the watch found waits for a later run: it looks at 20 each run (User issues).' }]);
-    expect(userIssueAlerts(issues({ waiting: '7' as unknown as number }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', text: '7 problems the watch found wait for a later run: it looks at 20 each run (User issues).' }]);
+    expect(userIssueAlerts(issues({ waiting: '7' as unknown as number }))).toEqual([{ level: 'watch', key: 'user-issues-waiting', count: 7, text: '7 problems the watch found wait for a later run: it looks at 20 each run (User issues).' }]);
   });
 
   it('reads diag.ops_user_issues into its section, with the pull request that fixed each', async () => {
@@ -574,6 +577,18 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(s.userissues).toMatchObject({ state: 'ok', data: { fixes } });
     const before = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })]]));
     expect((before.userissues.data as { fixes?: unknown }).fixes).toBeUndefined();
+  });
+
+  // docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md 5: what Claude said before the problem came back is history.
+  it('keeps only the fix records newer than their issue\'s last opening in Linear', async () => {
+    const rec = (at: string) => ({ decision: 'merge' as const, reason: null, why: null, pr: 640, verdict: 'fix', model: null, effort: null, summary: 'The build passes.', cause: null, proof: null, review: null, twins: null, runUrl: null, at, pictures: [] });
+    const step = (at: string, kind: string) => ({ at, kind, detail: {}, pr: null, run: null });
+    const fixes = { 'LAN-312': rec(hoursAgo(50)), 'LAN-220': rec(hoursAgo(2)), 'LAN-221': rec(hoursAgo(50)) };
+    const steps = { 'LAN-312': [step(hoursAgo(1), 'reopened'), step(hoursAgo(60), 'reopened')], 'LAN-220': [step(hoursAgo(3), 'reopened')], 'LAN-221': [step(hoursAgo(1), 'filed')] };
+    expect(Object.keys(currentFixes(fixes, steps)).sort()).toEqual(['LAN-220', 'LAN-221']);
+    expect(currentFixes(fixes, {})).toEqual(fixes);
+    const s = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })], ['ops_user_issue_fixes', fixes], ['ops_user_issue_steps', steps]]));
+    expect(Object.keys((s.userissues.data as UserIssues).fixes ?? {}).sort()).toEqual(['LAN-220', 'LAN-221']);
   });
 });
 

@@ -31,6 +31,7 @@ const page = new Function(`
   const userIssuesData = () => udata;
   // A claim on the issue (pageMine.ts) has tests of its own (mine.test.ts): none here.
   const claimTag = () => "", claimButton = () => "", closeButton = () => "";
+  const mineClaims = () => null;
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   ${ISSUE_LOGIC}

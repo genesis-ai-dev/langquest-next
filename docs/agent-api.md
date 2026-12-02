@@ -74,10 +74,12 @@ curl -H "$T" https://app.langquest.org/api/v1/languages/LANG/passages/UNIT     #
   - **Filters:** `status`, `changedSince`, and `unitIds` for particular passages. Repeat `unitIds` once per id, since an id may hold a comma. Ids that do not exist, or that the token cannot see, are left out.
   - **`include`** adds fields of one passage (below) to every passage on the page, comma-separated: `audio`, `reviews`, `steps`, `requests`, `versions`, `approvedAudio`. Links are signed only for the page. `steps`, `requests`, `versions` and `approvedAudio` need `read`; with `read:published` alone they are refused (`403`, `scope`).
 - **`reference`** is the verses the passage holds, read from its unit id so you need not parse `GEN.1.1-2.3~org`: `{ book, chapter, verse, endChapter, endVerse }`, in the template's own numbering. A whole chapter has null verses, a whole book null chapters too. It is null for a unit someone made by hand.
-- **Following changes:** pass the newest `updatedAt` you have seen as `changedSince`. Versions, reviews and releases all count as changes. The server catches up with the log at least once a minute. `changedSince` never sees a passage leave the list or change its label, and it compares the phones' own clocks, so work from a phone that was offline can arrive older than what you have seen. The change feed (below) is in the order LangQuest received things and catches both.
+- **Following changes:** pass the newest `updatedAt` you have seen as `changedSince`. Versions, reviews, releases and a version kept as the answer to a review all count as changes. The server catches up with the log at least once a minute. `changedSince` never sees a passage leave the list or change its label, and it compares the phones' own clocks, so work from a phone that was offline can arrive older than what you have seen. The change feed (below) is in the order LangQuest received things and catches both.
 - **One passage** has everything the token may see of it: the list's fields, `audio` and `reviews`, plus `steps`, `requests` and `versions` with `read`. It is the list with every include, for one unit.
   - `audio` is `version`'s cards in playing order. Each has a `url` that plays without a token for ten minutes, with Range support.
   - `approvedAudio` (with `read`) is `approvedVersion`'s cards, so an app keeps playing the version it published while a newer one is in review. It is empty when nothing is approved.
+  - `takeAudio` (with `read`) is the cards of any version you name: `GET …/passages/UNIT?takeId=TAKE`. Use it to play the version that answered your review (below), or any older one. A `takeId` that is not a version of the passage answers `404 no_version`; with `read:published` alone it is refused (`403`, `scope`).
+  - Each review has its `reviewId`, the same id `POST …/reviews` answered with. With `read`, a `needs_changes` review has an `answer` once the translator answers it (below).
   - Each step lists its `kinds`: `kindId` (what a review of it sends), `name`, `state`, and `apiReviewCounts`, whether a review through this API completes it. It does on an ordinary step that takes links, never on a checkpoint.
   - `requests` are the ones not done yet: `requestId`, `what` (`review` or `record`), `kindId` and `kind`, `forYou` (to the token's person, or a team they are in), `team`, `note` and `askedAt`.
 
@@ -139,6 +141,22 @@ curl -X POST -H "$T" -H 'content-type: application/json' \
   1. `PUT …/languages/LANG/voice-notes` for each, with the audio as the body and a `Content-Length`. It must be AAC in MP4 (`.m4a`) or WAV, up to 20 MB, and counts as an upload. It returns `{ "voiceNote": { hash, format, durationMs } }`. Attach it within six hours: audio the server stored earlier, or audio already in the language, is refused.
   2. Send them as `"voiceNotes": [{ …voiceNote, "durationMs": 4200, "atMs": 41500 }]`. `atMs` is where in the version the note is about, in whole milliseconds from the start; leave it out for the whole version.
 - Reading a passage, each review's `voiceNotes` come back in order, each with a playable `url`, `durationMs` and `atMs` if it has one.
+- The answer has the review's `reviewId`, as `reviewId` in the passage's `reviews`, beside `eventId`, `duplicate` and the `passage`.
+
+### Following your review stage, round by round
+
+A partner app that is a step of the flow (Every Bible's reading app, say) says yes or no to each version. Its app counts its own reviewers and sends one answer per round (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+
+1. `POST …/reviews` with your step's `kindId` and `needs_changes`, and keep the `reviewId` it answers with.
+2. Follow the passage (`changedSince`, the change feed or a webhook).
+3. Find your review by `reviewId`. Its `answer` says what the translator did:
+   - `{"decision": "revised", "versionN": 2, "takeId": "…", "at": "…", "note": "Slowed down verse 3."}`: version 2 answers your review.
+   - `{"decision": "kept", "at": "…", "note": "That is how the elders tell it."}`: the translator kept the version as it is, and says why.
+   - A `voiceNote` (`url`, `expiresAt`, `uploadedAt`) when the translator said it out loud. No `answer` yet means nobody has answered.
+4. Get the new version's audio with `GET …/passages/UNIT?takeId=<answer.takeId>` (`takeAudio`).
+5. Review that version (`takeId` in the review) as the next round.
+
+Only a version **published after** your review answers it. A version already out when you sent your review did not hear it, so your review waits for the next one. A revised answer does not approve anything: your step stays open until you say yes to a version (decisions.md 96).
 
 ### Releases
 

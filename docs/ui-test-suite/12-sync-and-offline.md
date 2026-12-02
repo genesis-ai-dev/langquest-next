@@ -14,7 +14,7 @@ display name.
 The screen (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
 - It is titled "Sync and offline". It opens from Me's "Sync and offline"
   row, the header's sync icon, the upload bar, and Sign out's "See what is
-  waiting". "Sync" below is short for it. More settings has no Sync row.
+  waiting". "Sync" below is short for it. Me has no other Sync row.
 - First a status card: a strip with this phone on the left and the cloud
   on the right, then the status word ("Live", "Connected", "Offline", "Not
   syncing"…) and its sentence. "Sync now" is the footer button.
@@ -24,8 +24,9 @@ The screen (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
   phone may share), and "Details".
 - "Details" holds the tiles ("waiting to upload", "refused by the server",
   "latest confirmed", "local checkpoint"), the "Audio uploading" and "Audio
-  downloading" cards, the "Waiting · {n}" list and the build line. A step
-  that reads any of these opens "Details" first.
+  downloading" cards and the "Waiting · {n}" list. A step that reads any
+  of these opens "Details" first. The running build is not here: it is the
+  last thing on Me (ACCT-001).
 - Only "Refused by the server" and the fold a link asks for arrive open.
   Nothing is remembered between visits.
 
@@ -71,7 +72,8 @@ Expected:
 - Two cards, "Audio uploading" and "Audio downloading", each with a green
   "Up to date" badge.
 - No "Waiting · {n}" list.
-- "{n} events on this device" and the build line (SYNC-004).
+- "{n} events on this device" (SYNC-004), and no build line (it is on Me,
+  ACCT-001).
 - Step 3: "Always on this device" and "Needs a connection" (details in
   SYNC-017).
 - A footer button "Sync now".
@@ -123,24 +125,18 @@ Expected:
 - Step 3: the rows go, "waiting to upload" returns to 0, "latest confirmed"
   rises, and the section disappears.
 
-### SYNC-004 The event count and the build line
+### SYNC-004 The event count
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Manual
 
 Preconditions: None.
 
 Steps:
-1. Open "Sync and offline", tap "Details" and scroll to the end.
+1. Open "Sync and offline" and tap "Details".
 
 Expected:
 - "{n} events on this device", with {n} above 0.
-- The build line says which build is running:
-  - A store or preview build with no update applied: "store build" and its
-    date and time.
-  - A build running an update: "update {first 7 characters of the update
-    id}" and the update's date and time.
-  - Otherwise: "update unknown".
-- It matches the build noted in the run sheet (G1). The line can be
-  selected and copied.
+- No build line under "Details". The running build is the last thing on Me
+  now, and ACCT-001 checks it (decision 71, amended 2026-12-01).
 
 ### SYNC-005 Sync now
 Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
@@ -830,10 +826,16 @@ Steps:
 Expected:
 - Step 1: the line reads "Download needs a connection" and does nothing when
   tapped: no download offered, no toast, no "Kept on this device"
-  (decision 166).
+  (decision 166). On a phone where Share nearby can run, keeping it is
+  offered offline instead: the line reads "A teammate's phone can bring it",
+  and once kept, "Waiting for a teammate's phone"
+  (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md);
+  the web, where this test runs, never can.
 - Step 2: the toast ends "Your team gets it when this device is connected."
-  The upload bar says "{n} recordings waiting to upload · Offline", never
-  "Uploading".
+  The upload bar says "{n} passage(s) waiting to upload · Offline", the
+  sync icon's number (the recording and its version are one passage), and
+  never "Uploading". On Sync and offline, Uploads says the same, and P-Q4's row
+  "0 of {n} recording(s) uploaded".
 - Step 3: "Downloads" says "Checks for new work when back online" (or "{n}
   recordings to receive", the files this device already knows it must
   fetch), never "Up to date", and the transfers under Details say

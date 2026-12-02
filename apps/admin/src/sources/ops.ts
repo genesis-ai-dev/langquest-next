@@ -1,7 +1,7 @@
 import { REDUCER_VERSION } from '@langquest-next/core';
 import { SNAPSHOT_SCHEDULE } from '@langquest-next/sync/server';
 import { isMissing, type Query } from '../db';
-import { failed, ok, off, type Alert, type Section } from '../section';
+import { failed, many, ok, off, type Alert, type Section } from '../section';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
 import type { FeedbackInput, Suggestion } from '../../../../server/tutorialFeedback';
 
@@ -226,13 +226,22 @@ export function safetyAlerts(s: Safety): Alert[] {
  * Counts and codes, organizations by name, never a language, a person or who met whom (decision
  * 235, as amended 2026-11-24).
  */
+/**
+ * What rooms cost the battery (2026-11-30, docs/decisions/2026-11-30-share-nearby-records-the-battery.md): the percent
+ * used and the seconds run by rooms on battery at both ends, and how many rooms were on battery or on power at either.
+ * Absent from a database before the migration that sums them.
+ */
+export interface NearbyBattery {
+  batteryUsed: number; batterySec: number; onBattery: number; plugged: number;
+}
+
 export interface Nearby {
   installs: number;
-  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number };
+  screen: { rooms: number; installs: number; heardAny: number; met: number; sessions: number; done: number; greets: number } & Partial<NearbyBattery>;
   open: {
     runs: number; installs: number; met: number; sessions: number; done: number; openMin: number; pauseMin: number; scanMin: number; syncMin: number;
     events: number; files: number; viaDirect: number;
-  };
+  } & Partial<NearbyBattery>;
   /** Sessions that did not finish, by `end` or `end:bye`. */
   unfinished: Record<string, number>;
   /** Why this phone turned a phone away: window, revoked, org, expired, pass-expired, other. */
@@ -292,7 +301,7 @@ export const EVENTS_BY_DAY_SQL = `select coalesce(jsonb_agg(to_jsonb(x) order by
 export function peopleAlerts(p: People): Alert[] {
   const out: Alert[] = [];
   const hours = p.joining.oldestRequestAt ? (Date.now() - Date.parse(p.joining.oldestRequestAt)) / 3_600_000 : 0;
-  if (p.joining.pendingRequests > 0 && hours >= 72) out.push({ level: 'watch', key: 'join-requests-waiting', text: `${plural(p.joining.pendingRequests, 'join request')} waiting, the oldest for ${Math.round(hours / 24)} days.` });
+  if (p.joining.pendingRequests > 0 && hours >= 72) out.push({ level: 'watch', key: 'join-requests-waiting', ...many(p.joining.pendingRequests), text: `${plural(p.joining.pendingRequests, 'join request')} waiting, the oldest for ${Math.round(hours / 24)} days.` });
   return out;
 }
 
@@ -334,7 +343,7 @@ export interface Integrations {
 /** The app Worker's request tally over a day (apps/web/worker/requestTally.ts), summed by diag.totals. */
 export const TOTALS_SQL = `select coalesce(diag.totals(array_agg(n)), '{}'::jsonb) as v from diag.job_runs where job = $1 and started_at > now() - interval '1 day'`;
 
-export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'ops', 'other'] as const;
+export const ROUTES = ['reports', 'blobs_get', 'blobs_put', 'blob_access', 'r2_put', 'record_blob', 'agent_api', 'agent_list', 'mcp', 'device', 'links', 'nearby', 'tutorials', 'webhook', 'jobs', 'ops', 'other'] as const;
 
 export interface RouteRow { route: string; requests: number; s4xx: number; s5xx: number; s429: number; lt100ms: number; lt1s: number; lt10s: number; over10s: number }
 
@@ -354,8 +363,10 @@ export function routeRows(totals: Record<string, number>): RouteRow[] {
  * `agent_list`, a page of a language's passages: a partner paging through every language of its
  * organization makes the organization's Durable Object open each language from its own storage,
  * 2 to 19 s a page in the nightly bulk read of 2026-11-17 (making it faster: LAN-292).
+ * `jobs`, the doors only the team's GitHub workflows use: the watch's read waits for this dashboard's whole
+ * answer, as `ops` does, 7 to 20 s since 2026-11-17 (LAN-328). Its time shows as the `user_issue_watch` job run.
  */
-export const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list']);
+export const SLOW_BY_DESIGN: ReadonlySet<string> = new Set(['agent_list', 'jobs']);
 
 export function workerAlerts(rows: RouteRow[]): Alert[] {
   const out: Alert[] = [];
@@ -424,7 +435,7 @@ export function pushAlerts(p: Push): Alert[] {
 export function integrationAlerts(i: Integrations): Alert[] {
   const out: Alert[] = [];
   const disabled = i.webhooks.disabled.reduce((s, d) => s + d.n, 0);
-  if (disabled > 0) out.push({ level: 'watch', key: 'webhooks-off', text: `${plural(disabled, 'webhook')} switched off (${i.webhooks.disabled.map((d) => `${d.reason ?? 'no reason'} ${d.n}`).join(', ')}).` });
+  if (disabled > 0) out.push({ level: 'watch', key: 'webhooks-off', ...many(disabled), text: `${plural(disabled, 'webhook')} switched off (${i.webhooks.disabled.map((d) => `${d.reason ?? 'no reason'} ${d.n}`).join(', ')}).` });
   if (num(i.dispatch.failed) >= 10) out.push({ level: 'watch', key: 'webhook-failures', text: `Webhook deliveries failed ${num(i.dispatch.failed)} times in the last day.` });
   return out;
 }
@@ -458,11 +469,11 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   const hours = s.reports.oldestAt ? (now - Date.parse(s.reports.oldestAt)) / 3_600_000 : 0;
   const waiting = (s.verifications ?? []).filter((v) => v.status === 'waiting').length;
-  if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
+  if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', ...many(waiting), text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {
-    out.push({ level: 'watch', key: 'staff-only-reports', text: `${plural(s.reports.staffOnly, 'open report')} only LangQuest staff can act on (about someone who moderates).` });
+    out.push({ level: 'watch', key: 'staff-only-reports', ...many(s.reports.staffOnly), text: `${plural(s.reports.staffOnly, 'open report')} only LangQuest staff can act on (about someone who moderates).` });
   }
   return out;
 }
@@ -541,18 +552,18 @@ export const PUBLISH_DUE_HOURS = 30;
 export function tutorialAlerts(t: Tutorials, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   const ready = t.waiting.filter((w) => !w.chosenAt).length;
-  if (ready) out.push({ level: 'watch', key: 'videos-ready', text: `${plural(ready, 'tutorial video')} ready to publish (Tutorial videos).` });
+  if (ready) out.push({ level: 'watch', key: 'videos-ready', ...many(ready), text: `${plural(ready, 'tutorial video')} ready to publish (Tutorial videos).` });
   const reconnect = [...new Set([
     ...t.waiting.filter((w) => w.chosenAt && w.failed && RECONNECT.test(w.failed)).map((w) => w.language),
     ...t.channels.filter((c) => c.brandFailed && RECONNECT.test(c.brandFailed)).map((c) => c.language)
   ])];
-  if (reconnect.length) out.push({ level: 'problem', key: 'youtube-refused', text: `YouTube refused the ${reconnect.join(', ')} ${reconnect.length === 1 ? 'channel' : 'channels'}: connect again (Tutorial videos).` });
+  if (reconnect.length) out.push({ level: 'problem', key: 'youtube-refused', ...many(reconnect.length), text: `YouTube refused the ${reconnect.join(', ')} ${reconnect.length === 1 ? 'channel' : 'channels'}: connect again (Tutorial videos).` });
   const due = PUBLISH_DUE_HOURS * 3_600_000;
   const moving = new Set(t.channels.filter((c) => c.latestAt && now - Date.parse(c.latestAt) <= due).map((c) => c.language as string));
   const stuck = t.waiting.filter((w) => w.chosenAt && !(w.failed && RECONNECT.test(w.failed)) && now - Date.parse(w.chosenAt) > due && !moving.has(w.language)).length;
   const held = t.channels.reduce((n, c) => n + (c.held ?? 0), 0);
-  if (held) out.push({ level: 'watch', key: 'comments-held', text: `${plural(held, 'comment')} held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).` });
-  if (stuck) out.push({ level: 'problem', key: 'videos-stuck', text: `${plural(stuck, 'tutorial video')} chosen more than ${PUBLISH_DUE_HOURS} hours ago ${stuck === 1 ? 'is' : 'are'} still not on YouTube (Tutorial videos).` });
+  if (held) out.push({ level: 'watch', key: 'comments-held', ...many(held), text: `${plural(held, 'comment')} held for review on YouTube: approve or remove in YouTube Studio (Tutorial videos).` });
+  if (stuck) out.push({ level: 'problem', key: 'videos-stuck', ...many(stuck), text: `${plural(stuck, 'tutorial video')} chosen more than ${PUBLISH_DUE_HOURS} hours ago ${stuck === 1 ? 'is' : 'are'} still not on YouTube (Tutorial videos).` });
   return out;
 }
 
@@ -583,8 +594,8 @@ export function feedbackOf(row: Feedback): Feedback {
 
 export function feedbackAlerts(f: Feedback): Alert[] {
   const out: Alert[] = [];
-  if (f.open) out.push({ level: 'watch', key: 'suggestions-wait', text: `${plural(f.open, 'suggestion')} for the tutorial videos ${f.open === 1 ? 'waits' : 'wait'} for a yes or no (Tutorial videos).` });
-  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', text: `${plural(f.unfiled, 'accepted code change')} not in Linear yet (Tutorial videos).` });
+  if (f.open) out.push({ level: 'watch', key: 'suggestions-wait', ...many(f.open), text: `${plural(f.open, 'suggestion')} for the tutorial videos ${f.open === 1 ? 'waits' : 'wait'} for a yes or no (Tutorial videos).` });
+  if (f.unfiled) out.push({ level: 'watch', key: 'changes-not-filed', ...many(f.unfiled), text: `${plural(f.unfiled, 'accepted code change')} not in Linear yet (Tutorial videos).` });
   return out;
 }
 
@@ -642,6 +653,17 @@ export interface UserIssueNote {
 export interface UserIssueOrdered { issue: string; from: 'plan' | 'research' | 'untried' | 'again'; /** A person sent it from help mode: it goes first (migration 20261124061500_user_reports.sql). */ sent?: boolean; priority: number; people: number; kinds: number; places: number; times: number; firstAt: string | null }
 
 export interface UserIssuePlan { next: string; steps: string | null; nextAt: string; tries: number; at: string }
+
+/**
+ * Each issue's fix record only when it is about the issue as it is now: a record written before the issue last
+ * opened again in Linear (its newest step `reopened`) is about the problem before it came back, so the card does
+ * not show it as what Claude says now; the card's Steps keep it
+ * (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
+ */
+export function currentFixes(fixes: Record<string, UserIssueFix>, steps: Record<string, IssueStep[]>): Record<string, UserIssueFix> {
+  const reopenedAt = (issue: string) => Math.max(-Infinity, ...(steps[issue] ?? []).filter((s) => s.kind === 'reopened').map((s) => Date.parse(s.at)).filter(Number.isFinite));
+  return Object.fromEntries(Object.entries(fixes).filter(([issue, f]) => !(Date.parse(f.at) < reopenedAt(issue))));
+}
 
 /** Each fix record with its issue's plan, when the record waits because the cause is not proven yet, or for the plan's timing. */
 export function withPlans(fixes: Record<string, UserIssueFix>, plans: Record<string, UserIssuePlan>): Record<string, UserIssueFix> {
@@ -713,9 +735,9 @@ export function researchWaiting(r: Research): ResearchItem[] {
 export function researchAlerts(r: Research): Alert[] {
   const out: Alert[] = [];
   const holes = r.items.filter((i) => i.decision === 'recommend' && i.kind === 'vulnerability' && (i.severity === 'critical' || i.severity === 'high') && !(i.issue && r.fixes?.[i.issue]?.decision === 'merge'));
-  if (holes.length) out.push({ level: 'problem', key: 'research-security-hole', text: `${plural(holes.length, 'serious security hole')} in the packages ${holes.length === 1 ? 'waits' : 'wait'} for a fix (Research).` });
+  if (holes.length) out.push({ level: 'problem', key: 'research-security-hole', ...many(holes.length), text: `${plural(holes.length, 'serious security hole')} in the packages ${holes.length === 1 ? 'waits' : 'wait'} for a fix (Research).` });
   const waiting = researchWaiting(r).length;
-  if (waiting) out.push({ level: 'watch', key: 'research-waits', text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
+  if (waiting) out.push({ level: 'watch', key: 'research-waits', ...many(waiting), text: `${plural(waiting, 'research item')} ${waiting === 1 ? 'waits' : 'wait'} for a developer (Research).` });
   const newest = r.reports?.[0];
   // The run is each day at 13:23 UTC: two days with no new report means it stopped. Before its first report there
   // is nothing to say (a failed run is the workflow's own line).
@@ -772,8 +794,8 @@ export function userIssuesOf(row: UserIssues): UserIssues {
 
 export function userIssueAlerts(u: UserIssues): Alert[] {
   const out: Alert[] = [];
-  if (u.open) out.push({ level: 'watch', key: 'user-issues-open', text: `${plural(u.open, 'user issue')} open in Linear (User issues).` });
-  if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
+  if (u.open) out.push({ level: 'watch', key: 'user-issues-open', ...many(u.open), text: `${plural(u.open, 'user issue')} open in Linear (User issues).` });
+  if (num(u.waiting) > 0) out.push({ level: 'watch', key: 'user-issues-waiting', ...many(num(u.waiting)), text: `${plural(num(u.waiting), 'problem')} the watch found ${num(u.waiting) === 1 ? 'waits' : 'wait'} for a later run: it looks at 20 each run (User issues).` });
   if (u.last && u.last.outcome !== 'ok') out.push({ level: 'problem', key: 'user-issue-watch-failed', text: 'The watch for user issues failed to look at or file what it found (User issues).' });
   return out;
 }
@@ -919,7 +941,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     userissues: build([userissues], USER_ISSUES_MIGRATION, () => {
       // Before its migration the cards show without the box, and without the agent team's record.
-      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: withPlans(userfixes.value, plans.ok ? plans.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}) };
+      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: currentFixes(withPlans(userfixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}) };
       return ok(u, userIssueAlerts(u));
     }),
     // No line of its own: each open report is a user issue already, and the User issues part has the lines (alertKinds.ts).

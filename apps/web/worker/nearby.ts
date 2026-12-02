@@ -17,7 +17,8 @@ import { hexBytes, type NearbySigner } from './nearbyKeys';
  * of the languages named that this person may read, each organization's
  * signed revocation list, and, where `nearby_join` is on too, a join pass for
  * each language named where they hold Invite (14.1, Carl's answers 8, 11, 17,
- * 18), signed with core's `joinPassBody` and `signJoinPass` over the roles
+ * 18; docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md),
+ * signed with core's `joinPassBody` and `signJoinPass` over the roles
  * core's `passRoles` keeps, the same functions phones use, and nothing written;
  * in a window's last 30 days the next window's pass as well (`passWindowTimes`).
  * `{ revoked: true }` for a revoked key.

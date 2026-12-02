@@ -13,6 +13,8 @@ describe('a video\'s look', () => {
   it('leaves out saving and uploading, and reads a passage kept or not alike, in the film\'s language', () => {
     // Why: two dry runs on 2026-10-28, after Clean up, differed in these and nothing else (do-a-check, hear-move-delete-parts).
     expect(steadyLine('- text: 2 changes waiting to upload')).toBeNull();
+    expect(steadyLine('- text: 3 passages and 1 other change waiting to upload (1 for teammates)')).toBeNull();
+    expect(steadyLine('- text: 1 passage waiting to upload (for teammates)')).toBeNull();
     expect(steadyLine('- button "All uploaded":')).toBeNull();
     expect(steadyLine('- img "Saved":')).toBeNull();
     expect(steadyLine('- text: Todo subido', 'es')).toBeNull();

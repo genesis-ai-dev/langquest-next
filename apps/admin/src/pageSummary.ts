@@ -150,10 +150,10 @@ const HEALTH_SAID = { normal: 'Normal', high: 'Higher than usual', low: 'Lower t
 /**
  * Where a line belongs on a summary: 'need' (it needs a person: Act now or
  * Fix soon), 'decide' (a choice a person makes, at Watch), 'way' (its fix is
- * merged and waits for the check that clears it) or 'watch'.
+ * merged, or Linear closed its issue, and it waits for the check that clears it) or 'watch'.
  */
 function lineBucket(level, fixState) {
-  if (fixState === 'merged') return 'way';
+  if (fixState === 'merged' || fixState === 'closing') return 'way';
   if (level === 'urgent' || level === 'problem') return 'need';
   return fixState === 'person' ? 'decide' : 'watch';
 }
@@ -294,24 +294,27 @@ function groupLines(g) {
   return out.sort((x, y) => rank(x) - rank(y));
 }
 
-/** How many of a section's lines are in each bucket, and what its parts answered: what verdictOf reads. */
+/**
+ * How many issues a section's lines hold in each bucket (a line as its lineCount, pageShell.ts, so the
+ * page and the menu say the same number), and what its parts answered: what verdictOf reads.
+ */
 function groupCounts(g, lines) {
   const c = { need: 0, decide: 0, way: 0, watch: 0, unread: 0, loading: 0, off: 0, parts: g.parts.length };
-  for (const l of lines) { if (l.a.key === 'unreadable') c.unread++; else c[l.bucket]++; }
+  for (const l of lines) { if (l.a.key === 'unreadable') c.unread++; else c[l.bucket] += lineCount(l.a); }
   for (const p of g.parts) { const s = results[p]; if (!s) c.loading++; else if (s.state === 'off') c.off++; }
   return c;
 }
 
-/** A line's steps in small: Found, In Linear, Fix written, Merged, Gone; a fix that did not work says Still here. */
+/** A line's steps in small: Found, In Linear, Fix written, Merged, Gone; a fix that did not work says Still here, a problem back after its close Shows again. */
 function miniSteps(f) {
   if (!f) return '';
   const way = lineWay(f, false, false);
   if (!way.at) return '';
-  const stuck = f.state === 'stuck';
+  const stuck = f.state === 'stuck' || f.state === 'back';
   return '<ol class="msteps" aria-label="' + esc('Step ' + way.at + ' of ' + way.steps.length) + '">' + way.steps.map((st, i) => {
     const cls = i + 1 < way.at ? 'done' : i + 1 === way.at ? (stuck ? 'fail' : 'now') : '';
     // The step it waits at is not done yet: it says Next, so a dot never says a step is done when it is not.
-    return '<li' + (cls ? ' class="' + cls + '"' : '') + '><i></i>' + esc(stuck && i + 1 === way.at ? 'Still here' : (cls === 'now' ? 'Next: ' : '') + st[0]) + '</li>';
+    return '<li' + (cls ? ' class="' + cls + '"' : '') + '><i></i>' + esc(stuck && i + 1 === way.at ? (f.state === 'back' ? 'Shows again' : 'Still here') : (cls === 'now' ? 'Next: ' : '') + st[0]) + '</li>';
   }).join('') + '</ol>';
 }
 
@@ -381,14 +384,14 @@ function drawSummaryNow() {
   else if (tileKeys.length) parts.push('<div class="stiles">' + tileKeys.map(([p, m]) => sumHist[p] && sumHist[p].error ? '<div class="stile"><span class="lb">' + esc(METRIC[p][m].label) + '</span><span class="v none">Could not read</span></div>' : skel('tiles')).join('') + '</div>');
   // The problems that need a person, and the choices: each as its card, as on the page before.
   const need = lines.filter((l) => l.bucket === 'need' || l.bucket === 'decide');
-  if (need.length) parts.push(block('Needs you', need.length, 'need', '<div class="icards lcards">' + need.map((l) => lineCard(l.a, g.id)).join('') + '</div>'));
+  if (need.length) parts.push(block('Needs you', c.need + c.decide, 'need', '<div class="icards lcards">' + need.map((l) => lineCard(l.a, g.id)).join('') + '</div>'));
   // Until a part answers, its cards' place shimmers, so the page is never empty while it loads (pageLoading.ts).
   else if (c.loading) parts.push(skel('cards'));
   if (PAGE_BLOCKS[g.id]) { const own = PAGE_BLOCKS[g.id](g); if (own) parts.push(own); }
   const way = lines.filter((l) => l.bucket === 'way');
-  if (way.length) parts.push(block('On its way', way.length, 'way', way.map((l) => lineRow(l, g, 'way')).join('')));
+  if (way.length) parts.push(block('On its way', c.way, 'way', way.map((l) => lineRow(l, g, 'way')).join('')));
   const watch = lines.filter((l) => l.bucket === 'watch');
-  if (watch.length) parts.push(block('Watching', watch.length, 'watch', watch.map((l) => lineRow(l, g, 'watch')).join('')));
+  if (watch.length) parts.push(block('Watching', c.watch, 'watch', watch.map((l) => lineRow(l, g, 'watch')).join('')));
   // Every number of the last 14 days as a row; those that stayed at zero as chips.
   const shownTiles = new Set(tileKeys.map(([p, m]) => p + '.' + m));
   const rows = [], quiet = [];
@@ -426,6 +429,7 @@ function openChart(key) {
   const go = () => {
     const chart = document.querySelector('#charts-' + part + ' .chart[data-metric="' + metric + '"]') || $('charts-' + part);
     if (!chart) return false;
+    holdFree();
     chart.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     chart.classList.add('hit');
     setTimeout(() => chart.classList.remove('hit'), 2600);

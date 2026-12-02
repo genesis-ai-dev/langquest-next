@@ -5,7 +5,8 @@ import {
 } from '@langquest-next/core/nearby';
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
-import { arrangePlan, mayHandOn, type NearbySessionReport } from '../src/nearbySession';
+import { arrangePlan, mayHandOn, NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySession';
+import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOf } from '../src/nearbyOpening';
 import { parseMessage, encodeMessage, type Message } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -65,7 +66,8 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     expect(ra.peer).toMatchObject({ profileId: 'sam', installKey: sam.key, tag: findTagOf(sam.crypto, keys.kFind, sam.key) });
     expect(ra.changed).toBe(true);
     // Each records the pair in `nearbyPeers`, under the tag from Hello's chain.
-    expect(await a.keep.peers()).toEqual([{ tag: ra.peer!.tag, gen: 0, mine: ra.finals!.mine, theirs: ra.finals!.theirs }]);
+    // With the files this phone held as the two finished (2026-11-25).
+    expect(await a.keep.peers()).toEqual([{ tag: ra.peer!.tag, gen: 0, mine: ra.finals!.mine, theirs: ra.finals!.theirs, files: a.files.fingerprint!() }]);
     // Signing came first: the rows went as batches, so their numbers count on the other side.
     expect(isCounted((await b.client.nearbyHave()).vector, ana.key, 1)).toBe(true);
     // A teammate's rows are nearby, never pending: only the author pushes.
@@ -660,6 +662,87 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(rb.files.cutBackups).toBe(true);
       expect(rb.files.got).toBeLessThan(3);
       expect(await b.keep.peers()).toEqual([]);
+    });
+  });
+
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: while LangQuest is open a session moves about 100 MB of
+  // files with one teammate, most wanted first, and leaves the rest for the next meeting; Share nearby and a join have no limit.
+  describe('a limit on file bytes, while LangQuest is open', () => {
+    it('moves at least one file, stops asking once past the limit, says so, and does not record the pair as finished', async () => {
+      const [a, b] = await two();
+      for (let i = 0; i < 3; i++) await record(a, shelf, `r${i}`);
+      const [, rb] = await run(a, b, pairOf(), {}, { fileBytes: 1 });
+      expect(rb.files.got).toBe(1);
+      expect(rb.files.capped).toBe(true);
+      expect(rb.ended.how).toBe('done');
+      expect(await b.keep.peers()).toEqual([]);
+    });
+
+    it('moves everything wanted with no limit, as Share nearby and a join do', async () => {
+      const [a, b] = await two();
+      for (let i = 0; i < 3; i++) await record(a, shelf, `r${i}`);
+      const [, rb] = await run(a, b, pairOf());
+      expect(rb.files.got).toBe(3);
+      expect(rb.files.capped).toBe(false);
+    });
+
+    it('the limit is about 100 MB', () => {
+      expect(NEARBY_OPEN_FILE_BYTES).toBe(100 * 1024 * 1024);
+    });
+
+    // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: what the person asked to save now comes first, and
+    // the limit does not hold it back.
+    it('files the person asked to save come first and outside the limit, and the rest stop at it', async () => {
+      const [a, b] = await two();
+      const hashes = [];
+      for (let i = 0; i < 3; i++) hashes.push(await record(a, shelf, `r${i}`));
+      const last = hashes[2]!;
+      b.files.asked = async () => new Set([last]);
+      const [, rb] = await run(a, b, pairOf(), {}, { fileBytes: 1 });
+      expect(b.files.here.has(last)).toBe(true);
+      // The asked file, then one more that went past the limit.
+      expect(rb.files.got).toBe(2);
+      expect(rb.files.capped).toBe(true);
+    });
+  });
+
+  // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: after done, each phone says which passages it holds
+  // whole, and keeps the other's, so its Map can offer to save them from that phone.
+  describe('the passages each phone holds whole', () => {
+    it('both say theirs after done, and each keeps the other\'s under its install key', async () => {
+      const [a, b] = await two();
+      a.files.unitsHeld = async () => ['u1', 'u2'];
+      b.files.unitsHeld = async () => ['u3'];
+      const [ra, rb] = await run(a, b, pairOf());
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(ra.unitsHeld).toEqual({ said: 2, heard: 1 });
+      expect(rb.unitsHeld).toEqual({ said: 1, heard: 2 });
+      expect((await b.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: rb.peer!.installKey, units: ['u1', 'u2'] }]);
+      expect((await a.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: ra.peer!.installKey, units: ['u3'] }]);
+    });
+
+    it('in parts, and a teammate\'s new list takes the place of the one before', async () => {
+      const [a, b] = await two();
+      const many = Array.from({ length: NEARBY_UNITS_HELD_MESSAGE + 5 }, (_, i) => `u${i}`);
+      a.files.unitsHeld = async () => many;
+      b.files.unitsHeld = async () => [];
+      await run(a, b, pairOf());
+      expect((await b.keep.unitsHeld!())[0]!.units).toEqual(many);
+      a.files.unitsHeld = async () => ['u9'];
+      await unit(a, 'later');
+      await run(a, b, pairOf());
+      const kept = await b.keep.unitsHeld!();
+      expect(kept.map((u) => u.units)).toEqual([['u9']]);
+    });
+
+    it('a phone that says it meets one that does not, and keeps none for it, so the room does not meet it again only to ask', async () => {
+      const [a, b] = await two();
+      b.files.unitsHeld = async () => ['u3'];
+      const [ra, rb] = await run(a, b, pairOf());
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.unitsHeld).toBeUndefined();
+      expect((await b.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: rb.peer!.installKey, units: [] }]);
+      expect(await a.keep.unitsHeld!()).toEqual([]);
     });
   });
 

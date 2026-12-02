@@ -11,24 +11,28 @@
 // in the field that none of it came along.
 import { languageName, offlineByUnit, unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { Card, GhostBtn, Header, HelpInfo, Ico, PrimaryBtn, ProgressBar, Screen, Sheet, SmallBtn, type IconName } from '../ui/kit';
+import { Card, GhostBtn, Header, HelpInfo, Ico, MovingBar, PrimaryBtn, ProgressBar, Screen, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { isOffline } from './uploadsModel';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
-import { C, onColor, radius, space, TINT } from '../ui/theme';
+import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
 import { keptOfflineMap, sentences, type KeptOffline } from './offlineText';
-import { fillBanner, groupSpoken, offlineLook, type FillSeen, type GroupLook, type OfflineLook } from './offlineModel';
+import { fillBanner, groupSpoken, keepShownAfter, offlineLook, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
 import { WaveArrow } from './transit';
 import { a11yState } from '../ui/a11yModel';
 import { useLayout } from '../ui/useLayout';
 import { useComing, useGroupOffline, type GroupOffer } from './useGroupOffline';
+import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
+import { usePassageWait } from '../nearby/usePassageWait';
+import { DownloadSheet } from './DownloadSheet';
+import { useServerDownload } from './useBookDownload';
 
 /**
  * Where one passage stands, from what this device has counted and nothing
@@ -58,10 +62,12 @@ function reasonText(reason: NonNullable<UnitOffline['reason']>): string {
 }
 
 /** What tapping the download button does: keep a passage, stop keeping one chosen, or say why it is kept. */
-function useKeepToggle(ctx: Ctx, unitId: string, u: KeptOffline | 'checking', offline: boolean): { onPress: (() => void) | undefined; help: string } {
+function useKeepToggle(ctx: Ctx, unitId: string, u: KeptOffline | 'checking', offline: boolean, nearby: boolean): { onPress: (() => void) | undefined; help: string } {
   if (u === 'checking') return { help: t('offline.checkingHelp'), onPress: undefined };
   if (!u.reason) {
-    // Offline nothing can come down: no download is offered (decisions.md 166).
+    // Offline nothing can come down from the server (decisions.md 166). Where Share nearby can run, keeping it is a want a
+    // teammate's phone fills, so it is offered (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
+    if (offline && nearby) return { help: t('offline.keepFromTeammateHelp'), onPress: () => { void ctx.language.blobs.keepOffline(unitId, true); } };
     if (offline) return { help: t('offline.needsConnectionHelp'), onPress: undefined };
     // No toast: the button itself says what happens, as it happens.
     return { help: t('offline.keepHelp'), onPress: () => { void ctx.language.blobs.keepOffline(unitId, true); } };
@@ -99,18 +105,22 @@ function DownloadDisc(props: { look: { kind: OfflineLook['kind'] | GroupLook['ki
 /**
  * A passage's download button, on its row of a list and its chapter's
  * tile (decisions.md 166): what the tiny cloud mark used to say, as a
- * button that keeps the passage on this device.
+ * button that keeps the passage on this device. `fill`: the button is the
+ * whole of what holds it, the disc in its middle (a chapter tile's strip,
+ * map/mapParts.tsx `ChapterTileView`), shaded while pressed.
  */
-export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: string; size?: number }) {
+export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: string; size?: number; fill?: boolean }) {
   const { ctx, unitId } = props;
   const u = useOffline(ctx, unitId);
   const offline = isOffline(ctx.language.online);
-  const look = offlineLook(u, { offline, downloading: useComing()(unitId) });
-  const keep = useKeepToggle(ctx, unitId, u, offline);
+  const nearby = useNearbyCanRun();
+  const look = offlineLook(u, { offline, downloading: useComing()(unitId), nearby });
+  const keep = useKeepToggle(ctx, unitId, u, offline, nearby);
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   return (
     <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} disabled={!keep.onPress && !spot.id} accessibilityRole="button" accessibilityLabel={look.label}
-      {...a11yState({ disabled: !keep.onPress }, 'button')} hitSlop={4} style={({ pressed }) => [styles.discTap, pressed && { opacity: 0.6 }]}>
+      {...a11yState({ disabled: !keep.onPress }, 'button')} {...(props.fill ? {} : { hitSlop: 4 })}
+      style={({ pressed }) => (props.fill ? [styles.discFill, pressed && { backgroundColor: pressedShade }] : [styles.discTap, pressed && { opacity: 0.6 }])}>
       <DownloadDisc look={look} {...(props.size ? { size: props.size } : {})} />
       <HelpBadge spot={spot} />
     </Pressable>
@@ -131,8 +141,11 @@ export function PassageOfflineBar(props: { ctx: Ctx; unitId: string }) {
   const { ctx, unitId } = props;
   const u = useOffline(ctx, unitId);
   const offline = isOffline(ctx.language.online);
-  const look = offlineLook(u, { offline, downloading: useComing()(unitId) });
-  const keep = useKeepToggle(ctx, unitId, u, offline);
+  const nearby = useNearbyCanRun();
+  // Offline, why it still waits, as the book's line says it (docs/book-download-plan.md).
+  const wait = usePassageWait(ctx, unitId);
+  const look = offlineLook(u, { offline, downloading: useComing()(unitId), nearby, wait });
+  const keep = useKeepToggle(ctx, unitId, u, offline, nearby);
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   const tone = toneOf(look.kind);
   return (
@@ -185,6 +198,73 @@ function RemoveSheet(props: { name: string; stay: number; visible: boolean; onCl
 }
 
 /**
+ * Before a book's passages download: how much data its recordings are, said
+ * large, what else comes, and the room there is, with Download and Cancel
+ * (Carl, 2026-11-25). The size is asked again at the tap, as before, so it
+ * is the size now.
+ */
+function KeepSheet(props: { ask: KeepAsk | null; visible: boolean; onClose: () => void; onKeep: () => void }) {
+  const ask = props.ask;
+  return (
+    <Sheet visible={props.visible} title={ask?.title ?? ''} onClose={props.onClose}
+      footer={ask ? (
+        <View style={{ gap: space.sm }}>
+          <PrimaryBtn label={ask.confirm} icon="download" onPress={() => { props.onClose(); props.onKeep(); }} help={ask.help} />
+          <GhostBtn label={t('common.cancel')} onPress={props.onClose} full help={t('offline.group.keepCancelHelp')} />
+        </View>
+      ) : undefined}>
+      {ask ? (
+        <>
+          <View testID="keep-size" accessible accessibilityLabel={ask.size ? t('shell.a11y.labelDetail', { label: ask.size, detail: ask.what }) : ask.what}>
+            {ask.size ? <Text style={styles.keepSize}>{ask.size}</Text> : null}
+            <Text style={[txt.body, { fontWeight: '700' }]}>{ask.what}</Text>
+          </View>
+          {ask.lines.map((line) => <Text key={line} style={txt.body}>{line}</Text>)}
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+/**
+ * Where the Download button was, once a book's download is asked for: how
+ * many of the files its passages need are on this device, in words and as a
+ * bar (Carl, 2026-11-25). The header still says how many passages. Amber
+ * while nothing is coming down, as the header is.
+ */
+function GroupProgress(props: { progress: { here: number; total: number } | 'checking'; tone: GroupLook['tone']; testID: string; onPress?: (() => void) | null }) {
+  const { progress } = props;
+  // From the tap until the passages just kept are counted: a bar that moves, so the tap is seen to have done something.
+  const counting = progress === 'checking';
+  const words = counting ? t('offline.summary.checking') : t('offline.group.progressFiles', { here: progress.here, count: progress.total });
+  const color = props.tone === 'waiting' && !counting ? TINT.amberText : C.primary;
+  const body = (
+    <>
+      <Text style={[txt.xs, { fontWeight: '700', color }]}>{words}</Text>
+      {counting ? <MovingBar color={color} /> : <ProgressBar value={(progress.here / progress.total) * 100} color={color} />}
+    </>
+  );
+  const value = counting ? {} : { accessibilityValue: { min: 0, max: progress.total, now: progress.here } };
+  // With a download its sheet follows, a tap opens the sheet again: the bar stands for it on the book (docs/book-download-plan.md).
+  // Help mode's label stays put as the count moves, so its numbering does not churn with every file.
+  const spot = useHelpSpot(t('offline.downloading'), t('offline.bookDownload.rowHelp'), props.onPress ?? undefined);
+  if (props.onPress) {
+    return (
+      <Pressable testID={props.testID} onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={words} accessibilityHint={t('offline.bookDownload.rowHelp')}
+        {...value} style={({ pressed }) => [styles.progress, { gap: space.xs }, pressed && { opacity: 0.6 }]}>
+        {body}
+        <HelpBadge spot={spot} />
+      </Pressable>
+    );
+  }
+  return (
+    <HelpInfo label={t('offline.downloading')} detail={t('offline.group.progressHelp')} style={styles.progress}>
+      <View testID={props.testID} accessible accessibilityRole="progressbar" accessibilityLabel={words} {...value} style={{ gap: space.xs }}>{body}</View>
+    </HelpInfo>
+  );
+}
+
+/**
  * A book's header line under how many of its passages are recorded: where
  * they stand on this device, and what they still lack there (a recording not
  * sent yet, reference audio that cannot come). The book's counts are in one
@@ -212,8 +292,13 @@ export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID
 /**
  * Over a book's passages, its download buttons and no words (Carl,
  * 2026-11-23: the line over them said little the header and the buttons did
- * not): "Download", with the size of the recordings to come once it is
- * known, downloads the passages not kept yet for offline (LAN-316); "Stop
+ * not) but the title of their card, "Offline storage", so someone always
+ * online can see they need none of it (Carl, 2026-12-02): "Download", with
+ * the size of the recordings to come once it is known, asks first in a
+ * sheet that says how much data will come, and its Download there
+ * downloads the passages not kept yet for offline (LAN-316; Carl,
+ * 2026-11-25). Once asked for, how many of their files are here takes
+ * the Download button's place, in words and as a bar, until all are; "Stop
  * keeping", once some passage the person chose is kept, lets them go after
  * asking (it deletes nothing at the tap: their files go when the device
  * needs room). Where the passages stand, and what they lack, is in the
@@ -223,26 +308,77 @@ export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID
  * has been on this screen, so the chapters under it never move under a thumb
  * (LAN-253 for the banner). Nothing for a book with no passages.
  */
-export function GroupOfflineBar(props: { group: GroupOffer; name: string; testID?: string }) {
-  const { look, onPress, remove } = props.group;
-  const [asking, setAsking] = useState(false);
+export function GroupOfflineBar(props: {
+  ctx: Ctx; group: GroupOffer; name: string; testID?: string;
+  /** Offline, a teammate in range whose phone holds what this book lacks: the download comes from it (map/NearbySave.native.tsx). */
+  teammate?: { label: string; help: string; onPress: () => void } | null;
+  /** A save from a teammate's phone under way for this book: the progress bar opens its sheet again. */
+  openDownload?: (() => void) | null;
+}) {
+  const { look, onPress, remove, progress, via } = props.group;
+  // The download from the server under way for this book, or its result: its line and its sheet (docs/book-download-plan.md).
+  const server = useServerDownload(props.ctx, props.name);
+  const [removing, setRemoving] = useState(false);
+  // What the sheet says stays while it slides away, so it does not empty first.
+  const [keeping, setKeeping] = useState<KeepShown>(null);
+  // One sheet for one tap: where the size is not known before the tap it is asked first, which takes a moment.
+  const pending = useRef(false);
+  // The latest tap's: an answer to an earlier one never changes the sheet.
+  const asking = useRef(0);
   const [tallest, setTallest] = useState(0);
   if (props.group.count === 0) return null;
   const testID = props.testID ?? 'group-offline';
-  const download = (look.tap === 'keep' || look.blocked !== null) && onPress;
+  // A download that can run asks first; one that cannot says why at the tap, as before. The sheet opens at once from the
+  // size the button shows, and says the size and room asked again when they come (Carl, 2026-12-02: while his own passages
+  // came down the tap took seconds to answer).
+  const ask = () => {
+    if (pending.current) return;
+    const asked = props.group.ask(props.name);
+    if (!asked) return;
+    const id = ++asking.current;
+    const atOnce = asked.now !== null;
+    if (asked.now) setKeeping({ ask: asked.now, open: true });
+    else pending.current = true;
+    void asked.fresh.then((fresh) => { if (asking.current === id) setKeeping((shown) => keepShownAfter(shown, atOnce, fresh)); })
+      .finally(() => { if (!atOnce) pending.current = false; });
+  };
+  // Offline with nobody to deliver it now: kept, and it comes when a teammate who has it is near, or online (Carl, 2026-12-01).
+  const later = via === 'later' && look.blocked === null;
+  const download = (look.tap === 'keep' || look.blocked !== null) && onPress ? (later ? () => props.group.getWhenPossible(props.name) : look.tap === 'keep' ? ask : onPress) : null;
   // "Download", never "Download the rest": the header says how much is here, and beside "Stop keeping" the longer words
   // did not fit a phone's row, so it wrapped and the passages moved (Carl, 2026-11-23).
-  const label = look.size ? t('offline.group.downloadButtonSize', { size: look.size }) : t('offline.group.downloadButton');
+  const label = later ? t('offline.bookDownload.getWhenPossible')
+    : look.size ? t('offline.group.downloadButtonSize', { size: look.size }) : t('offline.group.downloadButton');
+  const teammate = props.teammate;
+  // While it runs the bar is always there to open the sheet again, counting before there is anything to count.
+  const lead = server ? (progress || server.state.running ? <GroupProgress progress={progress ?? 'checking'} tone={look.tone} testID={`${testID}-progress`} onPress={server.open} /> : null)
+    : teammate ? <SmallBtn testID={`${testID}-teammate`} tone="primary" icon="people" onPress={teammate.onPress} help={teammate.help} label={teammate.label} />
+    : download ? (
+      <SmallBtn testID={`${testID}-download`} icon="download" onPress={download} dimmed={look.blocked !== null}
+        help={later ? t('offline.bookDownload.getWhenPossibleHelp') : look.blocked ?? look.help} label={label} />
+    ) : progress ? <GroupProgress progress={progress} tone={look.tone} testID={`${testID}-progress`} onPress={props.openDownload ?? null} /> : null;
   return (
-    <View testID={testID} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > tallest) setTallest(h); }}
-      style={[styles.groupActions, { minHeight: tallest }]}>
-      {download ? (
-        <SmallBtn testID={`${testID}-download`} icon="download" onPress={onPress} dimmed={look.blocked !== null}
-          help={look.blocked ?? look.help} label={label} />
+    <>
+      {/* On a card titled "Offline storage", so someone who is always online can see they need none of it (Carl,
+          2026-12-02). Once it has shown it stays, as the row keeps its height, so the passages do not move. */}
+      {lead || remove || tallest > 0 ? (
+        <Card style={styles.groupCard}>
+          <Text style={[txt.label, styles.groupCardTitle]}>{t('offline.group.cardTitle')}</Text>
+          <View testID={testID} onLayout={(e) => { const h = e.nativeEvent.layout.height; if (h > tallest) setTallest(h); }}
+            style={[styles.groupActions, { minHeight: tallest }]}>
+            {lead}
+            {remove ? <SmallBtn testID={`${testID}-remove`} label={t('offline.group.removeConfirm')} icon="close" help={t('offline.group.letGoHelp')} onPress={() => setRemoving(true)} /> : null}
+          </View>
+        </Card>
       ) : null}
-      {remove ? <SmallBtn testID={`${testID}-remove`} label={t('offline.group.removeConfirm')} icon="close" help={t('offline.group.letGoHelp')} onPress={() => setAsking(true)} /> : null}
-      {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={asking} onClose={() => setAsking(false)} onRemove={remove.run} /> : null}
-    </View>
+      {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={removing} onClose={() => setRemoving(false)} onRemove={remove.run} /> : null}
+      <KeepSheet ask={keeping?.ask ?? null} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
+        onKeep={() => props.group.startDownload(props.name)} />
+      {server ? (
+        <DownloadSheet visible={server.sheet} what={props.name} words={server.words} state={server.state} parts={server.parts}
+          onHide={server.hide} onStop={server.stop} onDone={server.dismiss} testID={`${testID}-sheet`} />
+      ) : null}
+    </>
   );
 }
 
@@ -380,9 +516,20 @@ const styles = StyleSheet.create({
   tile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, backgroundColor: C.card },
   discTap: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  discFill: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.xs,
     borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   /** Under the words: Download and Remove side by side, the line's full width so both fit on a phone. */
   groupActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  /**
+   * Around a book's download buttons. Narrow at the sides, so "Download · 240 MB" and "Stop keeping" still share a row
+   * on a phone as wide as an iPhone 17, as they did with no card (Carl, 2026-11-23).
+   */
+  groupCard: { paddingHorizontal: space.sm, paddingVertical: space.md, gap: space.sm },
+  groupCardTitle: { paddingHorizontal: space.xs },
+  /** In the Download button's place, as tall as it, beside Stop keeping. */
+  progress: { flexGrow: 1, flexBasis: 160, minHeight: 48, justifyContent: 'center' },
+  /** How much data a download brings, said large in the sheet that asks first. */
+  keepSize: { fontSize: T.display, lineHeight: 38, fontWeight: '800', color: C.dark },
   keyLine: { flexDirection: 'row', alignItems: 'center', gap: space.md }
 });

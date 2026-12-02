@@ -5,7 +5,7 @@ import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 
 interface Way { tab: string; pill: string; level: string; at: number; pr: { number: number } | null; claude?: boolean }
 type Row = Record<string, unknown>;
-const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issueWay, issueTabs, videoWay, noteSaid, fixFor, fixSaid, planSaid, FIX_REASON, ISSUE_STEPS, VIDEO_STEPS };`)() as {
+const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issueWay, issueTabs, claimedWay, videoWay, noteSaid, fixFor, fixSaid, planSaid, FIX_REASON, ISSUE_STEPS, VIDEO_STEPS };`)() as {
   saidHtml: (text: string) => string;
   issueSource: (keys: string[]) => string;
   issueWay: (r: Row, prs: Row[] | null, notes?: Row[] | null, fix?: Row | null) => Way;
@@ -14,7 +14,8 @@ const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issu
   planSaid: (plan: Row, now?: number) => { next: string; when: string; steps: string } | null;
   FIX_REASON: Record<string, string>;
   noteSaid: (n: Row) => string;
-  issueTabs: (ways: { tab: string; claude?: boolean }[], chosen: string | null) => { count: Record<string, number>; tab: string };
+  issueTabs: (ways: { tab: string; claude?: boolean; mine?: boolean }[], chosen: string | null) => { count: Record<string, number>; tab: string };
+  claimedWay: (way: { tab: string }, issue: string | null, claims: Record<string, { mine: boolean }> | null) => { tab: string; mine?: boolean };
   videoWay: (a: Row) => { at: number };
   ISSUE_STEPS: [string, string][]; VIDEO_STEPS: [string, string][];
 };
@@ -33,15 +34,17 @@ const draw = new Function(`
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
   let VIDEOS = null, results = {}, udata = null;
   const userIssuesData = () => udata;
-  // A claim on the issue (pageMine.ts) has tests of its own (mine.test.ts): none here.
+  // A claim on the issue (pageMine.ts) has tests of its own (mine.test.ts): only the claims the tab Claimed by you reads.
   const claimTag = () => "", claimButton = () => "", closeButton = () => "";
+  let claims = null;
+  const mineClaims = () => claims;
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   let fixData = null;
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
-  return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, markStart, issueWaits, data: (d) => { udata = d; } };
-`)() as { adminCard: (a: Row) => string; userIssuesHtml: (d: Row) => string; fixes: (f: unknown) => void; markStart: (key: string, run: string) => void; issueWaits: () => boolean; data: (d: Row | null) => void };
+  return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, claims: (c) => { claims = c; }, markStart, issueWaits, data: (d) => { udata = d; }, issueOpen };
+`)() as { adminCard: (a: Row) => string; userIssuesHtml: (d: Row) => string; fixes: (f: unknown) => void; claims: (c: Record<string, { mine: boolean }> | null) => void; markStart: (key: string, run: string) => void; issueWaits: () => boolean; data: (d: Row | null) => void; issueOpen: Set<string> };
 
 const issue = (over: Row = {}): Row => ({
   issue: 'LAN-9', issueUrl: 'https://linear.app/t/issue/LAN-9', title: 'A thing fails', verdict: 'filed', state: 'Todo', closedAt: null,
@@ -98,16 +101,38 @@ describe('where a user issue is', () => {
     expect(logic.issueWay(closed, [])).toMatchObject({ tab: 'closed', pill: 'Closed', level: 'done', at: logic.ISSUE_STEPS.length + 1, pr: { number: 5 } });
     expect(logic.issueWay({ ...closed, state: 'Duplicate', fixedBy: null }, [])).toMatchObject({ tab: 'closed', pill: 'Duplicate', at: 0, pr: null });
     expect(logic.issueWay({ ...closed, state: 'Canceled' }, [])).toMatchObject({ pill: 'Canceled', at: 0 });
+    // Closed in Linear, but its line shows on the page past its check (pageFixes.ts withLiveLines): no fix yet, and Claude looks again
+    // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
+    expect(logic.issueWay({ ...closed, fixedBy: null, back: true }, [])).toEqual({ tab: 'nofix', pill: 'Claude looks again', level: 'claude', at: 3, pr: null, back: true });
     expect(logic.issueWay(issue({ issue: null, issueUrl: null, verdict: 'fixed', fixedBy: 4, fixedAt: '2026-11-09T00:00:00Z' }), [])).toMatchObject({ tab: 'closed', pill: 'Already fixed', at: 0, pr: { number: 4 } });
   });
 
   it('opens the first tab that holds an issue, and keeps a chosen tab while it holds one', () => {
     const ways = [{ tab: 'nofix' }, { tab: 'nofix' }, { tab: 'closed' }];
-    expect(logic.issueTabs(ways, null)).toEqual({ count: { you: 0, nofix: 2, open: 0, claude: 0, merged: 0, closed: 1, all: 3 }, tab: 'nofix' });
+    expect(logic.issueTabs(ways, null)).toEqual({ count: { you: 0, mine: 0, nofix: 2, open: 0, claude: 0, merged: 0, closed: 1, all: 3 }, tab: 'nofix' });
     expect(logic.issueTabs(ways, 'closed').tab).toBe('closed');
     expect(logic.issueTabs(ways, 'all').tab).toBe('all');
     expect(logic.issueTabs(ways, 'you').tab).toBe('nofix');
     expect(logic.issueTabs([], null).tab).toBe('all');
+  });
+
+  it('holds each open issue the admin claimed on Claimed by you, and never opens on it by itself', () => {
+    const claims = { 'LAN-9': { mine: true }, 'LAN-10': { mine: false } };
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-9', claims)).toEqual({ tab: 'nofix', mine: true });
+    expect(logic.claimedWay({ tab: 'merged' }, 'LAN-9', claims)).toEqual({ tab: 'merged', mine: true });
+    // Closed, another admin's claim, no claim, no Linear issue, or the claims not read yet: not on the tab.
+    expect(logic.claimedWay({ tab: 'closed' }, 'LAN-9', claims)).toEqual({ tab: 'closed' });
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-10', claims)).toEqual({ tab: 'nofix' });
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-11', claims)).toEqual({ tab: 'nofix' });
+    expect(logic.claimedWay({ tab: 'closed' }, null, claims)).toEqual({ tab: 'closed' });
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-9', null)).toEqual({ tab: 'nofix' });
+
+    const ways = [{ tab: 'nofix', mine: true }, { tab: 'you', mine: true }, { tab: 'nofix' }];
+    expect(logic.issueTabs(ways, null)).toEqual({ count: { you: 1, mine: 2, nofix: 2, open: 0, claude: 0, merged: 0, closed: 0, all: 3 }, tab: 'you' });
+    expect(logic.issueTabs(ways, 'mine').tab).toBe('mine');
+    // With nothing waiting on the admin, the page opens on No fix yet, not on the admin's claims.
+    expect(logic.issueTabs([{ tab: 'nofix', mine: true }], null).tab).toBe('nofix');
+    expect(logic.issueTabs([{ tab: 'nofix' }], 'mine').tab).toBe('nofix');
   });
 });
 
@@ -141,15 +166,42 @@ describe('the cards', () => {
     // Short: Wrong and Next lead; Known only when the watch wrote it.
     for (const label of ['Wrong', 'Next']) expect(html).toContain('<dt>' + label + '</dt>');
     expect(html).not.toContain('<dt>Known</dt>');
-    expect(html).toContain('<p class="imeta">2 people · First seen then · The fix waits on its merge</p>');
+    expect(html).toContain('<span class="imeta">2 people · First seen then · The fix waits on its merge</span>');
     // The steps are behind Details.
     expect(html).toContain('<details class="imore"><summary>Details</summary><div>');
     expect(html).toContain('Step 4 of 5: the fix waits on its merge');
     expect(html).toContain('>Review pull request 7</a>');
     expect(html).toContain('>Open LAN-9 in Linear</a>');
     // The issue on another tab is drawn, hidden.
-    expect(html).toContain('<article class="icard short" data-card="LAN-10" data-tab="nofix" hidden>');
+    expect(html).toContain('<article class="icard short fold" data-card="LAN-10" data-tab="nofix" hidden>');
     expect(html).toContain('Step 3 of 5: no fix yet');
+  });
+
+  it('starts each issue folded to its line: its number, title, the line under the title, its product area and who acts next', () => {
+    draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
+    const fixedBefore = issue({ issue: null, issueUrl: null, title: null, verdict: 'fixed', fixedBy: 3, keys: ['sync:push:http_500'] });
+    const html = draw.userIssuesHtml({ issues: [issue(), fixedBefore], open: 1, closed: 0, fixed: 1, noiseWeek: 0, last: null });
+    // The line is one button that names the card's body; the body is hidden until the admin opens it.
+    expect(html).toContain('<h4 class="ifoldh"><button type="button" class="ifold" data-fold="LAN-9" aria-expanded="false" aria-controls="ifold-LAN-9">' +
+      '<span class="ichev" aria-hidden="true"></span><span class="inum">LAN-9</span><span class="ititle">A thing fails</span>' +
+      '<span class="imeta">2 people · First seen then · The fix waits on its merge</span><span class="tag iarea">Phones and browsers</span><span class="ipill you">Waits on you</span></button></h4>' +
+      '<div class="ifoldbody" id="ifold-LAN-9" hidden><dl class="three">');
+    // The number, the line under the title and the product area are on the folded line, so the card does not repeat them; Open in Linear is a button in the card.
+    expect(html.split('<article')[1]!.match(/Phones and browsers/g)).toHaveLength(1);
+    expect(html.match(/First seen then/g)).toHaveLength(2);
+    expect(html).not.toContain('class="lin"');
+    // A kind fixed before the watch saw it has no Linear number; its id keeps only safe characters.
+    expect(html).toContain('data-fold="keys:sync:push:http_500" aria-expanded="false" aria-controls="ifold-keys_sync_push_http_500"><span class="ichev" aria-hidden="true"></span><span class="inum">–</span><span class="ititle">sync:push:http_500</span>');
+    expect(html).toContain('<span class="tag iarea">Phones and browsers</span><span class="ipill done">Already fixed</span>');
+
+    // A card the admin opened stays open through the next drawing.
+    draw.issueOpen.add('LAN-9');
+    const opened = draw.userIssuesHtml({ issues: [issue(), fixedBefore], open: 1, closed: 0, fixed: 1, noiseWeek: 0, last: null });
+    draw.issueOpen.clear();
+    expect(opened).toContain('<article class="icard short fold open" data-card="LAN-9" data-tab="you">');
+    expect(opened).toContain('aria-expanded="true" aria-controls="ifold-LAN-9">');
+    expect(opened).toContain('<div class="ifoldbody" id="ifold-LAN-9">');
+    expect(opened).toContain('<div class="ifoldbody" id="ifold-keys_sync_push_http_500" hidden>');
   });
 
   it('leads with Wrong, Known and Next in the words the watch kept, and keeps the rest behind Details', () => {
@@ -174,6 +226,23 @@ describe('the cards', () => {
     expect(html).toContain('data-itab="open" aria-pressed="true">Open<span class="count">1</span>');
     expect(html).not.toContain('No pull request names');
     expect(html).not.toContain('<span class="ipill ">No fix yet');
+  });
+
+  it('shows Claimed by you once the claims are read, with each open issue the admin claimed marked for it', () => {
+    draw.fixes({ state: 'ok', data: { prs: [] } });
+    const d = { issues: [issue(), issue({ issue: 'LAN-10', issueUrl: 'https://linear.app/t/issue/LAN-10' })], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null };
+    // Before the claims are read the tab would say 0, so it is not there.
+    draw.claims(null);
+    expect(draw.userIssuesHtml(d)).not.toContain('data-itab="mine"');
+    expect(draw.userIssuesHtml(d)).not.toContain('data-inone');
+    draw.claims({ 'LAN-9': { mine: true }, 'LAN-10': { mine: false } });
+    const html = draw.userIssuesHtml(d);
+    draw.claims(null);
+    expect(html).toContain('<button type="button" data-itab="mine" aria-pressed="false">Claimed by you<span class="count">1</span></button>');
+    expect(html).toContain('data-card="LAN-9" data-tab="nofix" data-mine="1">');
+    expect(html).toContain('data-card="LAN-10" data-tab="nofix">');
+    // The words for the tab with no claim, hidden until the admin taps it.
+    expect(html).toContain('<p class="muted" data-inone hidden>You have claimed no open issue.');
   });
 
   it('draws a video question with what an admin said, where Claude is with it, and the box to say more', () => {
@@ -268,7 +337,7 @@ describe('the cards', () => {
     expect(html).toContain('<a class="button" href="#tutorials">Open</a>');
   });
 
-  it('draws the talk and the box on an open user issue, and no box on a closed one', () => {
+  it('draws the talk and the box on an open user issue, and on a closed one, which sending opens again', () => {
     const note = (over: Row = {}): Row => ({ at: '2026-11-18T01:00:00Z', text: 'Wait for the passage <first>.', state: 'waiting', answeredAt: null, result: null, answer: null, pr: null, runUrl: null, ...over });
     const closed = issue({ issue: 'LAN-5', issueUrl: 'https://linear.app/t/issue/LAN-5', state: 'Live', closedAt: '2026-11-12T00:00:00Z', verdict: 'fixed' });
     draw.fixes({ state: 'ok', data: { prs: [pr(7, 'open', ['LAN-9'])] } });
@@ -288,9 +357,11 @@ describe('the cards', () => {
     // An instruction that waits: Claude acts next, in the tab the issue is in.
     expect(open).toContain('data-tab="you"');
     expect(open).toContain('<span class="ipill claude">Claude acts next</span>');
-    // A closed issue keeps what was said and takes no more.
+    // A closed issue keeps what was said, and takes more: sending opens it again in Linear
+    // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
     expect(done).toContain('The cause is the cache.');
-    expect(done).not.toContain('data-uinote');
+    expect(done).toContain('data-uinote="LAN-5"');
+    expect(done).toContain('Sending it opens LAN-5 again in Linear.');
     // Before the database keeps instructions, a card has no box.
     expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('class="tell"');
     draw.fixes(null);
@@ -351,7 +422,7 @@ describe('the cards', () => {
     expect(logic.issueWay(issue(), [], null, null)).toMatchObject({ tab: 'nofix' });
     // The tab Fixed by Claude holds them in whatever state the issue is.
     expect(logic.issueTabs([{ tab: 'claude', claude: true }, { tab: 'merged', claude: true }, { tab: 'merged' }, { tab: 'closed', claude: true }], 'claude'))
-      .toEqual({ count: { you: 0, nofix: 0, open: 0, claude: 3, merged: 2, closed: 1, all: 4 }, tab: 'claude' });
+      .toEqual({ count: { you: 0, mine: 0, nofix: 0, open: 0, claude: 3, merged: 2, closed: 1, all: 4 }, tab: 'claude' });
 
     expect(logic.fixSaid(record(), false)).toEqual({ decision: ['This fix merges without a person when its checks pass.', ''], manager: 'sonnet, medium effort',
       reasons: [['Change', 'Chapters sort by <number>.'], ['Cause', 'listModel.ts line 42 sorts labels as text.'], ['Test', 'The new case fails on main.'], ['Reviewer', 'The change does what it says.']] });
@@ -368,7 +439,7 @@ describe('the cards', () => {
     draw.fixes({ state: 'ok', data: { prs: open } });
     const html = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record() }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(html).toContain('data-itab="claude" aria-pressed="true">Fixed by Claude<span class="count">1</span>');
-    expect(html).toContain('<article class="icard short" data-card="LAN-9" data-tab="claude" data-claude="1">');
+    expect(html).toContain('<article class="icard short fold" data-card="LAN-9" data-tab="claude" data-claude="1">');
     expect(html).toContain('<h5 class="imh">What Claude did</h5>');
     expect(html).toContain('PR 7 merges without a person when its checks pass.');
     expect(html).toContain('>Open pull request 7</a>');
@@ -417,7 +488,7 @@ describe('the cards', () => {
   it('are in the page, which still has no style attribute', async () => {
     const html = await page({ supabaseUrl: 'https://abc.supabase.co', anonKey: 'k' }, 'n').text();
     expect(html).toContain('function issueCard(c)');
-    expect(html).toContain('userissues(d) { return userIssuesHtml(d); }');
+    expect(html).toContain('userissues(d) { return userIssuesHtml(liveIssues(d)); }');
     expect(html).not.toMatch(/<[a-z][^>]*\sstyle=/);
   });
 });

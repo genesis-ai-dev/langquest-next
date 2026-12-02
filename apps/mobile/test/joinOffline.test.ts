@@ -84,17 +84,37 @@ describe('the grant and the copy', () => {
 
   // Carl, 2026-11-24: a phone that joined offline never heard the server say the organization shares while
   // LangQuest is open, so it never did, and the two phones never met by themselves. The inviter's word stands in.
-  it('takes the organization as sharing while open from the inviter\'s grant, before the seeds, and nothing when the grant does not say so', async () => {
+  // 2026-11-29: one feature, `nearby`, and the switch starts on for a phone let in offline.
+  it('takes the organization as sharing while open from the inviter\'s grant and turns the switch on, before the seeds, and nothing when the grant does not say nearby', async () => {
     const open: [string, readonly string[]][] = [];
     const t = stores();
-    const s = { ...t.s, keepOpenOrgs: async (id: string, orgs: readonly string[]) => { t.log.push('open'); open.push([id, orgs]); } };
-    await keepGrant(asked, { ...grant, features: ['nearby', 'nearby_join', 'nearby_open'] }, s);
-    expect(t.log).toEqual(['record', 'chain', 'key', 'open', 'seed']);
+    const s = {
+      ...t.s, keepOpenOrgs: async (id: string, orgs: readonly string[]) => { t.log.push('open'); open.push([id, orgs]); },
+      switchOn: async () => { t.log.push('switch'); }
+    };
+    await keepGrant(asked, { ...grant, features: ['nearby', 'nearby_join'] }, s);
+    expect(t.log).toEqual(['record', 'chain', 'key', 'open', 'switch', 'seed']);
     expect(open).toEqual([[asked.profileId, ['org-1']]]);
-    for (const features of [undefined, [], ['nearby', 'nearby_join']]) {
+    for (const features of [undefined, [], ['nearby_join']]) {
       const u = stores();
-      await keepGrant(asked, { ...grant, ...(features ? { features } : {}) }, { ...u.s, keepOpenOrgs: async () => { u.log.push('open'); } });
+      await keepGrant(asked, { ...grant, ...(features ? { features } : {}) }, { ...u.s, keepOpenOrgs: async () => { u.log.push('open'); }, switchOn: async () => { u.log.push('switch'); } });
       expect(u.log, JSON.stringify(features)).toEqual(['record', 'chain', 'key', 'seed']);
+    }
+  });
+
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: the passages the inviter chose are kept offline in
+  // the grant's language, before the seeds and the copy, so the join's steps after the copy bring their recordings.
+  it('keeps the passages the inviter chose offline, in the grant\'s language, before the seeds, and nothing when none were chosen', async () => {
+    const kept: [string, string, readonly string[]][] = [];
+    const t = stores();
+    const s = { ...t.s, keepOffline: async (orgId: string, languageId: string, ids: readonly string[]) => { t.log.push('kept'); kept.push([orgId, languageId, ids]); } };
+    await keepGrant(asked, { ...grant, kept: ['u1', 'u2'] }, s);
+    expect(t.log).toEqual(['record', 'chain', 'key', 'kept', 'seed']);
+    expect(kept).toEqual([[grant.orgId, grant.languageId, ['u1', 'u2']]]);
+    for (const none of [undefined, []]) {
+      const u = stores();
+      await keepGrant(asked, { ...grant, ...(none ? { kept: none } : {}) }, { ...u.s, keepOffline: async () => { u.log.push('kept'); } });
+      expect(u.log).toEqual(['record', 'chain', 'key', 'seed']);
     }
   });
 

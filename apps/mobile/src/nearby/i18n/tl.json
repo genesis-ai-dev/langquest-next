@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Sinusubukan pa",
-    "intro": "Gumagana nang walang internet.",
     "withTeammates": "Kasama ang mga kasamahan",
     "withTeammatesLine": "Nagpapanahon sa isa't isa ang mga teleponong may LangQuest na.",
     "newPerson": "Isang bagong tao",
@@ -12,6 +11,11 @@
     "rowSubJoin": "Ibahagi ang gawain sa mga kasamahan, o magpapasok ng bagong tao, nang walang internet",
     "rowHelp": "Binubuksan ang Ibahagi sa malapit, kung saan nagbabahagi ng gawain ang mga teleponong magkakalapit nang walang internet.",
     "rowHelpJoin": "Binubuksan ang Ibahagi sa malapit, kung saan nagbabahagi ng gawain ang mga teleponong magkakalapit nang walang internet, at kung saan mo binibigyan ng app ang isang bagong tao at pinasasali siya sa pangkat.",
+    "screenRow": "Buksan ang Ibahagi sa malapit",
+    "screenRowSub": "Sino ang malapit, at ang naibahagi",
+    "giveRow": "Ibigay ang LangQuest sa isang bagong tao",
+    "giveRowSub": "Ilagay ang LangQuest sa telepono niya, saka siya papasukin, nang walang internet",
+    "giveRowHelp": "Binubuksan ang Ibigay ang app, na nagpapadala ng LangQuest sa telepono ng bagong tao sa sariling Wi-Fi ng teleponong ito, saka siya pinasasali sa pangkat mo.",
     "why": {
       "loading": "Sinusuri ang teleponong ito…",
       "notInBuild": "Hindi makapagbahagi sa malapit ang bersiyong ito ng app. I-update ito mula sa store.",
@@ -20,6 +24,7 @@
       "noWifiDirect": "Walang Wi-Fi Direct ang teleponong ito, na kailangan ng Ibahagi sa malapit.",
       "noKey": "Hindi pa handang magbahagi ang teleponong ito. Kumonekta sa internet nang isang beses, saka bumalik.",
       "noCertificate": "Para makapagbahagi sa malapit, kailangang kumonekta sa internet nang isang beses ang teleponong ito habang naka-on ang Ibahagi sa malapit sa iyong organisasyon.",
+      "notHereYet": "Makapagbabahagi ang teleponong ito ng wikang ito sa malapit kapag nakakonekta na ito sa internet habang bukas ang wika.",
       "limited": "Masyadong marami nang bagong telepono ang na-set up ng account na ito ngayong araw. Gagana ang Ibahagi sa malapit sa teleponong ito simula bukas.",
       "readOnly": "Hindi nakapagbabahagi sa malapit ang mga account na tumitingin lang sa mga organisasyon."
     },
@@ -53,12 +58,11 @@
     "lookAgainHelp": "Ini-on muli ang Bluetooth at Wi-Fi para mahanap ang mga kasamahang malapit.",
     "findError": "Huminto sa paggana ang Bluetooth ({{code}}). I-off ang Bluetooth at i-on ulit.",
     "starting": "Nagsisimula…",
-    "looking": "Naghahanap ng mga kasamahan. Panatilihing bukas ang screen na ito, at sabihan silang buksan din ang Ibahagi sa malapit.",
+    "looking": "Naghahanap ng mga kasamahan. Sabihan silang i-on din ang Ibahagi sa malapit.",
     "upToDate": "Napapanahon",
     "upToDateLine": "Napapanahon ang teleponong ito kasabay ng lahat ng nasa malapit.",
     "sharingWith": "Nagbabahagi kay {{name}}",
     "aTeammate": "Isang kasamahan",
-    "teammates": "Mga kasamahang malapit",
     "state": {
       "here": "Malapit",
       "maybe": "Maaaring may kasamahang malapit",
@@ -99,11 +103,73 @@
     "tooOld": "Masyadong luma ang app na ito para makapagbahagi. I-update ito mula sa store.",
     "farAhead": "Malayo sa hinaharap ang petsa sa telepono ni {{name}}. Maghihintay ang kanilang gawa hanggang makarating ito sa server.",
     "olderFromServer": "Manggagaling sa server ang mas lumang gawa.",
-    "hold": "Itago ang mga rekording ng mga kasamahan",
-    "holdHelp": "Kapag naka-on, itinatago ng teleponong ito ang mga rekording ng mga kasamahan hanggang makuha ito ng server. Kapag naka-off, ang mga kailangan mo lang ang itinatago nito.",
-    "whileOpen": "Magbahagi habang bukas ang LangQuest",
-    "whileOpenHelp": "Kapag wala kang internet, nagbabahagi ang telepono mo sa mga kasamahang malapit habang bukas ang LangQuest, at humihinto kapag namatay ang screen. Maaaring maghintay ang mga rekording sa Ibahagi sa malapit. Kapag walang internet nang higit sa dalawang linggo, buksan nang magkasama ang Ibahagi sa malapit kahit tuwing dalawang linggo para magpatuloy ito.",
-    "whileOpenNow": "Nagbabahagi sa mga kasamahang malapit habang bukas ang LangQuest",
+    "switch": {
+      "help": "I-on para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo habang walang internet ang teleponong ito. Nagbabahagi ito habang bukas ang LangQuest at humihinto kapag namatay ang screen. Kapag may internet, wala itong ginagawa. Sa mga unang minuto, madalas itong naghahanap ng mga kasamahan, saka mas madalang, para makatipid sa baterya. Maaaring maghintay ang ilang rekording hanggang buksan ninyo nang magkasama ang Ibahagi sa malapit. Kapag walang internet nang higit sa dalawang linggo, buksan nang magkasama ang Ibahagi sa malapit kahit tuwing dalawang linggo para magpatuloy ito.",
+      "off": "Naka-off. I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo.",
+      "offOnline": "Naka-off. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
+      "permission": "Naka-on, pero hindi pa ito makapagbahagi. Magbigay ng pahintulot ngayon.",
+      "settings": "Naka-on, pero hindi pa ito makapagbahagi. Payagan ito sa settings ng telepono ngayon.",
+      "online": "Naka-on. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
+      "radios": "Naka-on, pero may kailangang i-on.",
+      "looking": "Naka-on. Naghahanap ng mga kasamahang malapit.",
+      "on": "Naka-on. Nagbabahagi sa mga kasamahang malapit habang bukas ang LangQuest.",
+      "upToDateWith": "Napapanahon kasabay ni {{name}}",
+      "turnOn": "I-on ang Ibahagi sa malapit",
+      "offTitle": "Naka-off ang Ibahagi sa malapit",
+      "offLine": "I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo habang walang internet ang teleponong ito.",
+      "onlineTitle": "May internet ang teleponong ito",
+      "onlineLine": "Dumadaan na sa internet ang gawain mo ngayon. Magsisimula ang Ibahagi sa malapit kapag wala nang internet ang teleponong ito."
+    },
+    "button": {
+      "off": "Ibahagi sa malapit: naka-off",
+      "cannot": "Ibahagi sa malapit: hindi makapagbahagi rito ngayon",
+      "on": "Ibahagi sa malapit: naka-on",
+      "sharing": "Ibahagi sa malapit: nagbabahagi sa isang kasamahan",
+      "waiting": "Ibahagi sa malapit: naka-on, naghihintay hanggang mawalan ng internet",
+      "resting": "Ibahagi sa malapit: naka-on, mas madalang na naghahanap para makatipid sa baterya",
+      "attention": "Ibahagi sa malapit: naka-on, kailangan mo itong tingnan",
+      "help": "Ipinapakita kung naka-on ang Ibahagi sa malapit. I-tap ito para i-on o i-off, o para buksan ang Ibahagi sa malapit.",
+      "openHelp": "Binubuksan ang Ibahagi sa malapit: sino ang malapit, ang naibahagi, at ang Kumonekta."
+    },
+    "switchNeed": {
+      "location": "Tinatawag ng Android na “lokasyon” ang paghahanap ng mga teleponong malapit. Hindi itinatala ng LangQuest kung nasaan ka. Ginagamit lang nito ito para mahanap ang telepono ng mga kasamahan habang bukas ang LangQuest.",
+      "nearbyDevices": "Hihilingin ng Android na payagan ang LangQuest na maghanap at kumonekta sa mga device sa malapit. Ginagamit lang ito habang bukas ang LangQuest.",
+      "bluetooth": "Hihilingin ng iyong iPhone na payagan ang LangQuest na gumamit ng Bluetooth para hanapin ang telepono ng mga kasamahan. Ginagamit lang ito habang bukas ang LangQuest. Kapag nagkonekta ang mga telepono, maaari rin itong humingi ng pahintulot na maghanap ng mga device sa iyong local network at sumali sa Wi-Fi ng isang kasamahan. Payagan din ang mga iyon, para makalipat ang mga rekording.",
+      "allow": "Magbigay ng pahintulot",
+      "joined": "{{line}} {{why}}"
+    },
+    "save": {
+      "teammate": "isang kasamahan",
+      "passage": "I-save ang {{what}} mula sa telepono ni {{name}}",
+      "passageHelp": "Nasa malapit ang telepono ni {{name}} at hawak nito ang mga rekording na ito. I-tap para i-save ang mga ito sa teleponong ito ngayon.",
+      "waitingTitle": "Hinihintay ang telepono ni {{name}}",
+      "movingTitle": "Sine-save ang {{what}} mula sa telepono ni {{name}}",
+      "movingSub": "Panatilihing magkalapit ang dalawang telepono hanggang matapos ito.",
+      "doneTitle": "Nasa teleponong ito na ang {{what}}",
+      "doneSub": "Na-save mula sa telepono ni {{name}}.",
+      "partialTitle": "Hindi kumpleto ang {{what}} sa telepono ni {{name}}",
+      "goneTitle": "Masyado nang malayo ang telepono ni {{name}}",
+      "noRoomTitle": "Wala nang espasyo sa teleponong ito",
+      "noRoomSub": "Magbakante ng espasyo, saka i-save ulit.",
+      "downloadFrom": "I-download mula sa telepono ni {{name}}",
+      "downloadFromHelp": "May mga file ang telepono ni {{name}}, na malapit, na wala sa aklat na ito. Dinadala nito ang mga iyon sa teleponong ito ngayon, nang walang internet, habang magkalapit ang dalawang telepono.",
+      "keepClose": "Panatilihing magkalapit ang dalawang telepono, nakabukas ang LangQuest.",
+      "partialSub": "{{here, number}} sa {{total, number}} file ang narito. Darating ang iba mula sa ibang kasamahan o online.",
+      "goneSub": "{{here, number}} sa {{total, number}} file ang narito. Paglapitin ang mga telepono, saka i-tap ang Ituloy.",
+      "noRoomCountSub": "{{here, number}} sa {{total, number}} file ang narito. Magbakante ng puwang, saka i-tap ang Ituloy."
+    },
+    "transfer": {
+      "meetingTitle": "Nakikibahagi sa telepono ni {{name}}",
+      "gettingTitle": "Tumatanggap ng mga file mula sa telepono ni {{name}}",
+      "lastFile": "Huling file: {{ago}}",
+      "cutTitle": "Huminto ang pagbabahagi sa telepono ni {{name}}",
+      "cutSub": "Kusang susubok muli ang teleponong ito habang magkalapit ang dalawa.",
+      "cappedTitle": "Darating ang iba pa sa susunod na pagkikita sa telepono ni {{name}}",
+      "cappedSub": "Habang bukas ang LangQuest, mga 100 MB ang dala ng bawat pagkikita. Dinadala ng Subukang muli ang iba pa ngayon.",
+      "help": "Kung dumarating ngayon ang mga file ng aklat na ito mula sa telepono ng isang kasamahang malapit at kailan dumating ang huli, o kung bakit huminto.",
+      "retryHelp": "Hinihingi ngayon sa telepono ni {{name}} ang natitira sa aklat na ito, walang limitasyon, habang magkalapit ang dalawang telepono.",
+      "coming": "Dumarating mula sa telepono ng isang kasamahan · {{here, number}} sa {{total, number}}"
+    },
     "carry": {
       "title": "Ang hawak ng teleponong ito",
       "everything": "Hawak ng teleponong ito ang lahat ng alam nito.",
@@ -115,19 +181,22 @@
       "notAll": "Kayang dalhin ng teleponong ito ang gawa ng pangkat, pero hindi ang lahat ng kanilang rekording.",
       "pulled": "Ang mga pagbabagong nakuha ng teleponong ito mula sa server ay maibabahagi lang pagkatapos nitong muling kumonekta sa internet.",
       "holding": "Itinatago para sa mga kasamahan: {{n}}",
-      "today": "May gawa nila hanggang {{time}} ngayong araw",
-      "sinceOnline": "May gawa nila hanggang {{when}}",
-      "notSinceOnline": "Walang bago mula sa kanila mula noong huli kang online",
-      "foldToday": "May gawa ngayong araw ng bawat kasamahan",
-      "foldSince": "Pinakanahuhuli: {{name}}, gawa hanggang {{when}}",
-      "foldNotSince": "Pinakanahuhuli: {{name}}, walang bago mula noong huli kang online",
+      "today": "May gawa nila ang teleponong ito hanggang {{time}} ngayong araw",
+      "sinceOnline": "May gawa nila ang teleponong ito hanggang {{when}}",
+      "notSinceOnline": "Walang gawa nila ang teleponong ito mula noong huli kang online",
       "teamTitle": "Mga kasamahan",
-      "teamHelp": "Gaano kabago ang pinakabagong gawa ng bawat kasamahan sa teleponong ito, kasama ang gawang ipinasa ng ibang telepono. Hindi ito ang huling beses na nagbahagi kayo: ang kasamahang hindi pa gumagawa ngayong araw ay nagpapakita ng mas lumang oras. Pinapanapanahon ito ng Ibahagi sa malapit.",
       "quietUntil": "Nagbabahagi habang bukas ang LangQuest hanggang {{day}}",
       "quietSoon": "Buksan nang magkasama ang Ibahagi sa malapit bago ang {{day}} para patuloy na makapagbahagi habang bukas ang LangQuest",
       "quietLapsed": "Hindi na nagbabahagi habang bukas ang LangQuest. Buksan nang magkasama ang Ibahagi sa malapit.",
       "onlyHere": "Mga rekording na nasa teleponong ito lang: {{n}}",
       "onlyHereHelp": "Ang mga rekording mo na wala sa telepono ng sinumang kasamahan, sa abot ng alam ng teleponong ito. Ibahagi sa malapit sa isang kasamahan para nasa dalawang telepono ang mga ito."
+    },
+    "last": {
+      "okToday": "Huling naibahagi ngayong araw nang {{time}}",
+      "ok": "Huling naibahagi {{when}}",
+      "unknown": "Huling naibahagi: hindi alam",
+      "failed": "Hindi natapos ang huling subok ({{when}})",
+      "help": "Kailan huling natapos ng teleponong ito ang pagbabahagi sa kasamahang ito; hindi alam kung mahigit 14 na araw na ang nakalipas. Sa ilalim nito, gaano kabago ang pinakabagong gawa nila sa teleponong ito, kasama ang gawang ipinasa ng ibang telepono. Pinapanapanahon ng Ibahagi sa malapit ang dalawa."
     },
     "history": {
       "nearby": "Galing sa telepono ni {{name}}, wala pa sa server",
@@ -161,6 +230,13 @@
       "role": "Ang tungkulin niya",
       "roleHelp": "Ang tungkuling makukuha ng bagong tao. Mapapalitan ito ng isang admin kapag nakakonekta na siya sa internet.",
       "asRole": "Sasali siya bilang {{role}}. Mapapalitan ito ng isang admin kapag nakakonekta na siya sa internet.",
+      "workTitle": "Gagawin niya",
+      "workNone": "Walang napili",
+      "workSub": "Opsyonal. Sasama sa kaniya ang mga rekording na nasa teleponong ito.",
+      "workHelp": "Pumili ng aklat na gagawin ng bagong tao. Itatago ang mga sipi nito sa telepono niya, at darating sa kaniya kasama ng panimulang kopya ang mga rekording nito na nasa teleponong ito.",
+      "workSheet": "Ano ang gagawin niya?",
+      "workNothing": "Wala muna",
+      "workRecorded": "Na-record: {{recorded, number}} sa {{total, number}}",
       "show": "Ipakita ang code",
       "newCode": "Bagong code",
       "showHelp": "Gumagawa ng code na ii-scan ng bagong telepono. Gumagana ito nang dalawang minuto, para sa isang telepono. Kung nagbibigay pa ang teleponong ito ng app sa sarili nitong Wi-Fi, gumagana ito nang 15 minuto, at kusa itong mahahanap ng bagong telepono.",
@@ -177,6 +253,7 @@
       "no": "Hindi",
       "noHelp": "Walang ipinapadala sa kanila at tinatapos ang koneksiyon.",
       "copying": "Pinapadalhan si {{name}} ng panimulang kopya… Mga bahaging naipadala: {{n, number}}",
+      "copyRest": "Nasa kay {{name}} na ang panimulang kopya. Ipinapadala ang pinakabagong gawa, at ang mga larawan at audio ng mga gabay…",
       "done": "Nakapasok na si {{name}}",
       "doneLine": "Makakapagtrabaho na sila. Gagawin ang account nila kapag nakakonekta sa internet ang telepono nila, o ang telepono ng isang kasamahang may dala ng gawa nila.",
       "guideFiles": "Darating sa kanila mamaya ang mga larawan at audio ng mga gabay, sa unang beses na gamitin nila ang Ibahagi sa malapit kasama ang isang kasamahan gamit ang Wi-Fi.",
@@ -256,7 +333,12 @@
       "readyShort": "Handa na ang install file",
       "done": "Handa na. Puwede mo na itong dalhin kahit walang internet.",
       "newer": "May mas bagong install file na. I-download ito habang may internet ka, saka piliin ito.",
-      "newerShort": "Install file para sa bagong tao: may mas bago na"
+      "newerShort": "Install file para sa bagong tao: may mas bago na",
+      "newerTitle": "May mas bagong install file na",
+      "newerNow": "I-download ito habang may internet ka, saka piliin ito. Maaaring may mahahalagang pag-aayos ito para sa bagong tao.",
+      "newerLater": "I-download ito sa susunod na may internet ka. Maaaring may mahahalagang pag-aayos ito para sa bagong tao.",
+      "stillWorks": "Gumagana pa rin ang file na mayroon ka kung hindi mo makuha ang mas bago.",
+      "stillWorksBuilt": "Gumagana pa rin ang file na mayroon ka, na ginawa noong {{date}}, kung hindi mo makuha ang mas bago."
     },
     "join": {
       "intro": "Sumali sa pangkat mo mula sa telepono ng isang kasamahan, nang walang internet. Gagawin ang account mo sa unang beses na makakonekta sa internet ang telepono mo.",
@@ -398,7 +480,8 @@
         "stepAllow": "Payagan ang pag-install mula sa source na ito, kung magtanong ang telepono.",
         "stepInstall": "I-tap ang I-install.",
         "stepJoin": "Buksan ang LangQuest. Kusa nitong mahahanap ang telepono ng kasamahan mo. Kung hindi, bumalik sa page na ito at i-tap ang Sumali.",
-        "join": "Sumali"
+        "join": "Sumali",
+        "wait": "Hindi pa handa ang telepono ng kasamahan mo na papasukin ka. Hilingin sa kanya na i-tap ang Papasukin siya, piliin ang tungkulin mo, at i-tap ang Ipakita ang code. Pagkatapos, i-tap ulit ang Sumali."
       },
       "ways": "Pumili ng isang paraan ng pagpapadala",
       "way": {
@@ -409,6 +492,58 @@
       },
       "wayHelp": "Pinipili ang paraang ito ng pagpapadala ng install file. Makikita sa ibaba ang mga hakbang at ang button nito.",
       "wifiLine": "Gumagawa ang teleponong ito ng sarili nitong Wi-Fi network. Dalawang code ang ini-scan ng bagong telepono gamit ang camera nito: isa para kumonekta sa network, isa para i-download ang LangQuest."
+    },
+    "wait": {
+      "near": "Malapit ang telepono ni {{name}} pero wala nito · {{here, number}} sa {{total, number}}",
+      "comingFrom": "Dumarating mula sa telepono ni {{name}} · {{here, number}} sa {{total, number}}",
+      "passageComing_one": "{{here, number}} sa {{count, number}} file ang narito · dumarating mula sa telepono ni {{name}}",
+      "passageNear_one": "{{here, number}} sa {{count, number}} file ang narito · malapit ang telepono ni {{name}} pero wala nito",
+      "passageNobody_one": "{{here, number}} sa {{count, number}} file ang narito · hinihintay ang kasamahang mayroon nito, o koneksiyon",
+      "passageComing_other": "{{here, number}} sa {{count, number}} file ang narito · dumarating mula sa telepono ni {{name}}",
+      "passageNear_other": "{{here, number}} sa {{count, number}} file ang narito · malapit ang telepono ni {{name}} pero wala nito",
+      "passageNobody_other": "{{here, number}} sa {{count, number}} file ang narito · hinihintay ang kasamahang mayroon nito, o koneksiyon",
+      "passageComingNone": "Dumarating mula sa telepono ni {{name}}",
+      "passageNearNone": "Malapit ang telepono ni {{name}} pero wala nito",
+      "passageNobodyNone": "Hinihintay ang kasamahang mayroon nito, o koneksiyon"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Dina-download ang {{what}}",
+      "droppedTitle": "Naputol ang koneksiyon",
+      "droppedSub": "{{here, number}} sa {{total, number}} file ang narito. Magpapatuloy ito kapag nakakonekta ka.",
+      "doneTitle": "Nasa teleponong ito ang {{what}}",
+      "hide": "Itago",
+      "hideHelp": "Isinasara ito. Tuloy ang pag-download, at sinasabi ng linya ng aklat kung nasaan na ito.",
+      "stop": "Itigil",
+      "stopHelp": "Itinitigil ang pag-download at hindi na itinatago ang mga siping itinago nito. Mananatili sa teleponong ito ang dumating na.",
+      "stopTitle": "Itigil ang pag-download ng {{what}}?",
+      "stopBody": "Mananatili sa teleponong ito ang dumating na.",
+      "stopConfirm": "Itigil ang pag-download",
+      "keepGoing": "Ituloy ang pag-download",
+      "keepGoingHelp": "Bumabalik nang hindi itinitigil ang pag-download.",
+      "continue": "Ituloy",
+      "continueHelp": "Itinutuloy ang mga file na kulang pa.",
+      "doneHelp": "Isinasara ito. Mananatili sa teleponong ito ang dumating.",
+      "parts": {
+        "recordings": "Mga recording",
+        "study": "Mga larawan at audio ng pag-aaral",
+        "reference": "Audio ng sanggunian",
+        "count": "{{here, number}} sa {{total, number}}"
+      },
+      "cannot_one": "Hindi pa makararating sa teleponong ito ang {{count, number}} file",
+      "cannot_other": "Hindi pa makararating sa teleponong ito ang {{count, number}} file",
+      "cannotSub": "Sinasabi ng bawat sipi kung alin, at kung bakit.",
+      "rowHelp": "Kumusta ang pag-download ng aklat na ito, o kung paano ito natapos. I-tap para makita pa.",
+      "oneAtATime": "Dina-download pa ang {{what}}. Isang aklat sa bawat pagkakataon.",
+      "finished": "Tapos nang ma-download ang {{what}}.",
+      "finishedCannot_one": "Tapos nang ma-download ang {{what}}. Makararating lang ang {{count, number}} file kapag may koneksiyon.",
+      "finishedCannot_other": "Tapos nang ma-download ang {{what}}. Makararating lang ang {{count, number}} file kapag may koneksiyon.",
+      "getWhenPossible": "Kunin kapag puwede",
+      "getWhenPossibleHelp": "Itinatago ang aklat na ito sa teleponong ito. Darating ang mga file nito mula sa telepono ng kasamahang mayroon nito, o kapag nakakonekta ka, at sasabihan ka kapag tapos na."
+    },
+    "group": {
+      "statusNoTeammate": "Hinihintay ang kasamahang mayroon nito, o koneksiyon · {{here, number}} sa {{total, number}}"
     }
   }
 }

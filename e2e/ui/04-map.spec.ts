@@ -73,8 +73,9 @@ const DOWNLOAD_ALL = /^Download( · .+)?$/;
 /**
  * Where Luke's passages stand on this device, in its header under how many are recorded: none, some or all, or on the
  * way; all of them, with what they lack (the web UI tests' Bible Brain is out of reach, so reference audio can't come).
+ * Before any is chosen, the passages kept as the person's work are counted apart while they come (Carl, 2026-12-02).
  */
-const BOOK_STATUS = /^(Checking this device…|Not on this device|\d+ of 97 on this device|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/;
+const BOOK_STATUS = /^(Checking this device…|Not on this device|\d+ of 97 on this device|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97|(Downloading|Waiting to download) your passages · \d+ of \d+)$/;
 const closeSheet = (page: Page) => page.getByRole('button', { name: 'Close' }).locator('visible=true').first().click({ position: { x: 10, y: 10 } });
 
 // ---- All languages -------------------------------------------------------------------------
@@ -502,6 +503,8 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
   await expect(byId(page, 'book-offline-download')).toHaveAttribute('aria-label', DOWNLOAD_ALL);
   // No words over the passages: the header says where they stand, the button what it does (Carl, 2026-11-23).
   for (const gone of ['Recordings and reference material', 'Working out the size…']) await expect(text(page, gone)).toHaveCount(0);
+  // Only the title of the buttons' card, so someone always online can see they need none of it (Carl, 2026-12-02).
+  await expect(text(page, /^Offline storage$/i)).toBeVisible();
   // VIEW keeps nothing: the header says so in words, not "0 of 97 passages ready" under "9 of 97 passages" (Carl, 2026-11-23).
   await expect(status).toHaveText('Not on this device');
   // What each download button's mark means is under Filter, every mark named; no link takes a row over the passages.
@@ -537,9 +540,24 @@ test('MAP-036 A whole book downloads for offline with one button', async ({ brow
     expect(Math.min(...heights), seen).toBe(heights[0]);
     expect(Math.max(...heights), seen).toBe(heights[0]);
   }
-  // The rest, with the button at the line's end: every passage is kept, and no row offers a download any more.
+  // The rest, with the button at the line's end. It asks first, saying how much data the recordings of the 96 passages
+  // not kept yet are and what else comes, and Cancel downloads nothing (Carl, 2026-11-25).
   await byId(page, 'book-offline-download').click();
+  await expect(text(page, 'Download Luke for offline?')).toBeVisible();
+  await expect(byId(page, 'keep-size')).toHaveAttribute('aria-label', /^(.+\. )?Recordings for 96 passages$/);
+  await expect(text(page, "Their reference material comes too. Its size isn't known until it arrives.")).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(text(page, 'Download Luke for offline?')).toHaveCount(0);
+  await expect(byId(page, 'book-offline-download')).toHaveAttribute('aria-label', DOWNLOAD_ALL);
+  await byId(page, 'book-offline-download').click();
+  await expect(primary(page)).toHaveAttribute('aria-label', DOWNLOAD_ALL);
+  await primary(page).click();
+  // Every passage is kept, and no row offers a download any more.
   await expect(byId(page, 'book-offline-download')).toHaveCount(0);
+  // Where the button was, how many of the files the passages need are here, until all are; the header counts passages.
+  const progress = byId(page, 'book-offline-progress');
+  await expect.poll(async () => ((await progress.count()) ? await progress.getAttribute('aria-label') : await status.textContent()))
+    .toMatch(/^(Checking this device…|\d+ of [\d,]+ files?|On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
   // Kept: coming down, waiting its turn, or here; never "Not on this device" as if nothing had been asked (Carl, 2026-11-23).
   await expect(status).toHaveText(/^(On this device( · .+)?|(Downloading for offline|Waiting to download) · \d+ of 97)$/);
   await wholeBook(page);

@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "试验功能",
-    "intro": "不需要互联网。",
     "withTeammates": "与队友",
     "withTeammatesLine": "已经装有 LangQuest 的手机会互相更新到最新。",
     "newPerson": "新成员",
@@ -12,6 +11,11 @@
     "rowSubJoin": "不用互联网，与队友分享工作，或者让新成员加入",
     "rowHelp": "打开“附近共享”，相互靠近的手机可以不用互联网分享工作。",
     "rowHelpJoin": "打开“附近共享”，相互靠近的手机可以不用互联网分享工作，你也可以在那里把应用给新成员，让他们加入团队。",
+    "screenRow": "打开“附近共享”",
+    "screenRowSub": "谁在附近，以及共享了什么",
+    "giveRow": "把 LangQuest 给新成员",
+    "giveRowSub": "不用互联网，把 LangQuest 装到他们的手机上，再让他们加入",
+    "giveRowHelp": "打开“发送应用”，通过这部手机自己的 Wi-Fi 把 LangQuest 发送到新成员的手机，然后让他们加入你的团队。",
     "why": {
       "loading": "正在检查这部手机…",
       "notInBuild": "这个版本的应用无法使用附近共享。请到应用商店更新。",
@@ -20,6 +24,7 @@
       "noWifiDirect": "这部手机没有“附近共享”所需的 Wi-Fi Direct。",
       "noKey": "这部手机还不能共享。请先连接一次互联网，然后再回来。",
       "noCertificate": "要使用附近共享，这部手机必须在你的机构开启“附近共享”期间连接一次互联网。",
+      "notHereYet": "这部手机在打开这个语言的情况下连上互联网后，就能在附近共享这个语言。",
       "limited": "这个账号今天设置的新手机太多了。从明天起，这部手机就能使用“附近共享”。",
       "readOnly": "只能查看机构的账号不能使用附近共享。"
     },
@@ -53,12 +58,11 @@
     "lookAgainHelp": "重新打开 Bluetooth 和 Wi-Fi，查找附近的队友。",
     "findError": "Bluetooth 停止工作了（{{code}}）。请关闭 Bluetooth 再重新打开。",
     "starting": "正在启动…",
-    "looking": "正在查找队友。请保持此页面打开，并请他们也打开“附近共享”。",
+    "looking": "正在查找队友。请他们也开启“附近共享”。",
     "upToDate": "已是最新",
     "upToDateLine": "这部手机和附近的每个人一样，已是最新。",
     "sharingWith": "正在与{{name}}共享",
     "aTeammate": "一位队友",
-    "teammates": "附近的队友",
     "state": {
       "here": "在附近",
       "maybe": "可能有队友在附近",
@@ -99,11 +103,73 @@
     "tooOld": "这个应用版本太旧，无法共享。请到应用商店更新。",
     "farAhead": "{{name}}的手机日期设在很远的未来。他们的工作要等传到服务器后才会过来。",
     "olderFromServer": "较早的工作会从服务器获取。",
-    "hold": "保存队友的录音",
-    "holdHelp": "开启时，这部手机会保存队友的录音，直到服务器收到为止。关闭时，只保存你需要的录音。",
-    "whileOpen": "LangQuest 打开时共享",
-    "whileOpenHelp": "没有网络时，LangQuest 打开期间你的手机会与附近的队友共享，屏幕熄灭时停止。录音可能要等到附近共享时才传。如果超过两周没有网络，请至少每两周一起打开一次附近共享，以便继续共享。",
-    "whileOpenNow": "LangQuest 打开期间正在与附近的队友共享",
+    "switch": {
+      "help": "开启后，这部手机没有互联网时，会与你附近队友的手机分享工作。LangQuest 打开时共享，屏幕熄灭时停止。有互联网时，它什么也不做。最初几分钟它会经常查找队友，之后为了省电会少查找一些。有些录音可能要等到你们一起打开“附近共享”才传。如果超过两周没有互联网，请至少每两周一起打开一次“附近共享”，以便继续共享。",
+      "off": "已关闭。开启后可与你附近队友的手机分享工作。",
+      "offOnline": "已关闭。只在这部手机没有互联网时共享。",
+      "permission": "已开启，但还不能共享。请立即授予权限。",
+      "settings": "已开启，但还不能共享。请立即在手机设置中允许。",
+      "online": "已开启。只在这部手机没有互联网时共享。",
+      "radios": "已开启，但有些功能需要打开。",
+      "looking": "已开启。正在查找附近的队友。",
+      "on": "已开启。LangQuest 打开时与附近的队友共享。",
+      "upToDateWith": "和{{name}}一样，已是最新",
+      "turnOn": "开启“附近共享”",
+      "offTitle": "“附近共享”已关闭",
+      "offLine": "开启后，这部手机没有互联网时，可与你附近队友的手机分享工作。",
+      "onlineTitle": "这部手机有互联网",
+      "onlineLine": "你的工作现在通过互联网传送。这部手机没有互联网时，“附近共享”才会开始。"
+    },
+    "button": {
+      "off": "附近共享：已关闭",
+      "cannot": "附近共享：现在无法在这里共享",
+      "on": "附近共享：已开启",
+      "sharing": "附近共享：正在与一位队友共享",
+      "waiting": "附近共享：已开启，等没有互联网时才开始",
+      "resting": "附近共享：已开启，为了省电减少查找",
+      "attention": "附近共享：已开启，需要你处理",
+      "help": "显示“附近共享”是否开启。点一下可以开启或关闭，或者打开“附近共享”。",
+      "openHelp": "打开“附近共享”：谁在附近、共享了什么，以及“连接”。"
+    },
+    "switchNeed": {
+      "location": "Android 把查找附近的手机称为“位置信息”。LangQuest 不会记录你在哪里。它只在 LangQuest 打开时用来查找队友的手机。",
+      "nearbyDevices": "Android 会请你允许 LangQuest 查找并连接附近的设备。只在 LangQuest 打开时使用。",
+      "bluetooth": "你的 iPhone 会请你允许 LangQuest 使用 Bluetooth 查找队友的手机。只在 LangQuest 打开时使用。手机连接时，它可能还会请你允许查找本地网络上的设备，以及加入队友的 Wi-Fi。也请允许这些，录音才能传过去。",
+      "allow": "授予权限",
+      "joined": "{{line}}{{why}}"
+    },
+    "save": {
+      "teammate": "一位队友",
+      "passage": "从{{name}}的手机上保存{{what}}",
+      "passageHelp": "{{name}}的手机就在附近，上面有这些录音。点一下，立即把它们保存到这部手机上。",
+      "waitingTitle": "正在等{{name}}的手机",
+      "movingTitle": "正在从{{name}}的手机上保存{{what}}",
+      "movingSub": "让两部手机保持靠近，直到完成。",
+      "doneTitle": "{{what}}已在这部手机上",
+      "doneSub": "已从{{name}}的手机上保存。",
+      "partialTitle": "{{name}}的手机上没有完整的{{what}}",
+      "goneTitle": "{{name}}的手机离得太远了",
+      "noRoomTitle": "这部手机没有空间了",
+      "noRoomSub": "请腾出一些空间，然后再保存一次。",
+      "downloadFrom": "从{{name}}的手机下载",
+      "downloadFromHelp": "附近{{name}}的手机上有这本书缺少的文件。只要两部手机保持靠近，就会立即把它们传到这部手机上，无需联网。",
+      "keepClose": "让两部手机保持靠近，并保持 LangQuest 打开。",
+      "partialSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。",
+      "goneSub": "已有 {{here, number}}/{{total, number}} 个文件。让手机靠近，然后点按“继续”。",
+      "noRoomCountSub": "已有 {{here, number}}/{{total, number}} 个文件。腾出一些空间，然后点按“继续”。"
+    },
+    "transfer": {
+      "meetingTitle": "正在与{{name}}的手机共享",
+      "gettingTitle": "正在从{{name}}的手机接收文件",
+      "lastFile": "最后一个文件：{{ago}}",
+      "cutTitle": "已停止与{{name}}的手机共享",
+      "cutSub": "两部手机靠近时，这部手机会自动重试。",
+      "cappedTitle": "其余的会在下次与{{name}}的手机见面时传来",
+      "cappedSub": "LangQuest 打开时，每次见面约传 100 MB。点“重试”可立即传来其余部分。",
+      "help": "这本书的文件现在是否正从附近队友的手机传来、最后一个何时到达，或者为何停止。",
+      "retryHelp": "现在向{{name}}的手机索取这本书的其余部分，不限大小，只要两部手机保持靠近。",
+      "coming": "正从队友的手机传来 · {{here, number}}/{{total, number}}"
+    },
     "carry": {
       "title": "这部手机上有什么",
       "everything": "这部手机保存了它所知道的全部内容。",
@@ -115,19 +181,22 @@
       "notAll": "这部手机可以带上团队的工作，但带不了所有录音。",
       "pulled": "这部手机从服务器获得的更改，要等它下次连上互联网后才能共享。",
       "holding": "为队友保存：{{n}}",
-      "today": "有他们截至今天 {{time}} 的工作",
-      "sinceOnline": "有他们截至 {{when}} 的工作",
-      "notSinceOnline": "自你上次联网以来，没有他们的新工作",
-      "foldToday": "有每位队友今天的工作",
-      "foldSince": "最落后：{{name}}，工作截至 {{when}}",
-      "foldNotSince": "最落后：{{name}}，自你上次联网以来没有新工作",
+      "today": "这部手机有他们截至今天 {{time}} 的工作",
+      "sinceOnline": "这部手机有他们截至 {{when}} 的工作",
+      "notSinceOnline": "自你上次联网以来，这部手机没有他们的工作",
       "teamTitle": "队友",
-      "teamHelp": "这部手机上每位队友最新的工作有多新，包括别的手机转来的工作。这不是你们上次共享的时间：今天还没工作的队友会显示较早的时间。附近共享会让它保持最新。",
       "quietUntil": "LangQuest 打开时共享至 {{day}}",
       "quietSoon": "请在 {{day}} 前一起打开附近共享，以便在 LangQuest 打开时继续共享",
       "quietLapsed": "LangQuest 打开时已不再共享。请一起打开附近共享。",
       "onlyHere": "只在这部手机上的录音：{{n}}",
       "onlyHereHelp": "据这部手机所知，没有任何队友的手机保存了你的这些录音。和队友进行附近共享，让它们保存在两部手机上。"
+    },
+    "last": {
+      "okToday": "上次共享：今天 {{time}}",
+      "ok": "上次共享：{{when}}",
+      "unknown": "上次共享：未知",
+      "failed": "上次尝试没有完成（{{when}}）",
+      "help": "这部手机上次与这位队友完成共享的时间；超过 14 天则显示未知。下面是这部手机上这位队友最新的工作有多新，包括别的手机转来的工作。附近共享会让两者保持最新。"
     },
     "history": {
       "nearby": "来自{{name}}的手机，还没有传到服务器",
@@ -161,6 +230,13 @@
       "role": "他的角色",
       "roleHelp": "新成员得到的角色。他连上互联网后，管理员可以更改。",
       "asRole": "他以{{role}}的角色加入。他连上互联网后，管理员可以更改。",
+      "workTitle": "他将负责",
+      "workNone": "未选择",
+      "workSub": "可选。这部手机上保存的录音会一起带给他。",
+      "workHelp": "选择新成员将负责的书卷。它的经段会保存在他的手机上，这部手机上保存的录音会随初始副本一起给他。",
+      "workSheet": "他将负责什么？",
+      "workNothing": "暂时不选",
+      "workRecorded": "已录：{{recorded, number}}/{{total, number}}",
       "show": "显示码",
       "newCode": "新码",
       "showHelp": "生成一个码给新手机扫描。两分钟内有效，只限一部手机。如果这部手机还在用自己的 Wi-Fi 给出应用，它 15 分钟内有效，新手机会自己找到它。",
@@ -177,6 +253,7 @@
       "no": "不",
       "noHelp": "什么都不发送，并结束连接。",
       "copying": "正在给{{name}}发送初始副本… 已发送部分：{{n, number}}",
+      "copyRest": "{{name}}已收到初始副本。正在发送最新的工作，以及指南的图片和音频…",
       "done": "{{name}}已加入",
       "doneLine": "他们现在可以工作了。当他们的手机，或带着他们工作的队友手机连上互联网时，会为他们创建账号。",
       "guideFiles": "指南的图片和音频稍后才会到达：他们第一次通过 Wi-Fi 与队友使用“附近共享”时就会收到。",
@@ -256,7 +333,12 @@
       "readyShort": "安装文件已准备好",
       "done": "已准备好。断网时也能用。",
       "newer": "有新的安装文件了。请趁有互联网时下载，然后选择这个文件。",
-      "newerShort": "给新成员的安装文件：有新的了"
+      "newerShort": "给新成员的安装文件：有新的了",
+      "newerTitle": "有新的安装文件了",
+      "newerNow": "请趁有互联网时下载，然后选择这个文件。新文件可能有重要的修复，对新成员有帮助。",
+      "newerLater": "请在下次有互联网时下载。新文件可能有重要的修复，对新成员有帮助。",
+      "stillWorks": "如果拿不到新文件，你手上的文件仍然可以用。",
+      "stillWorksBuilt": "如果拿不到新文件，你手上 {{date}} 生成的文件仍然可以用。"
     },
     "join": {
       "intro": "不用互联网，从队友的手机加入你的团队。你的手机第一次连上互联网时，会为你创建账号。",
@@ -398,7 +480,8 @@
         "stepAllow": "如果手机询问，请允许从这个来源安装。",
         "stepInstall": "点“安装”。",
         "stepJoin": "打开 LangQuest。它会自动找到队友的手机。如果没有找到，回到这个页面，点“加入”。",
-        "join": "加入"
+        "join": "加入",
+        "wait": "队友的手机还没准备好让你加入。请对方点“让对方加入”，选择你的角色，再点“显示码”。然后再点一次“加入”。"
       },
       "ways": "选择一种发送方式",
       "way": {
@@ -409,6 +492,53 @@
       },
       "wayHelp": "选择用这种方式发送安装文件。它的步骤和按钮显示在下方。",
       "wifiLine": "这部手机会建立自己的 Wi-Fi 网络。新手机用相机扫两个码：一个用来连接这个网络，一个用来下载 LangQuest。"
+    },
+    "wait": {
+      "near": "{{name}}的手机在附近，但没有这些 · {{here, number}}/{{total, number}}",
+      "comingFrom": "正在从{{name}}的手机传来 · {{here, number}}/{{total, number}}",
+      "passageComing_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在从{{name}}的手机传来",
+      "passageNear_other": "这里有 {{here, number}}/{{count, number}} 个文件 · {{name}}的手机在附近，但没有这些",
+      "passageNobody_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在等待有这些内容的队友或网络连接",
+      "passageComingNone": "正在从{{name}}的手机传来",
+      "passageNearNone": "{{name}}的手机在附近，但没有这些",
+      "passageNobodyNone": "正在等待有这些内容的队友或网络连接"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "正在下载{{what}}",
+      "droppedTitle": "连接已断开",
+      "droppedSub": "已有 {{here, number}}/{{total, number}} 个文件。联网后会继续。",
+      "doneTitle": "{{what}}已在这部手机上",
+      "hide": "隐藏",
+      "hideHelp": "关闭此页。下载会继续，书的那一行会显示进度。",
+      "stop": "停止",
+      "stopHelp": "停止下载，并不再保留这次下载保留的经段。已收到的内容会留在这部手机上。",
+      "stopTitle": "停止下载{{what}}？",
+      "stopBody": "已收到的内容会留在这部手机上。",
+      "stopConfirm": "停止下载",
+      "keepGoing": "继续下载",
+      "keepGoingHelp": "返回，不停止下载。",
+      "continue": "继续",
+      "continueHelp": "继续获取仍缺少的文件。",
+      "doneHelp": "关闭此页。已收到的内容会留在这部手机上。",
+      "parts": {
+        "recordings": "录音",
+        "study": "学习图片和音频",
+        "reference": "参考音频",
+        "count": "{{here, number}}/{{total, number}}"
+      },
+      "cannot_other": "有 {{count, number}} 个文件现在无法传到这部手机",
+      "cannotSub": "每个经段都会说明是哪些，以及原因。",
+      "rowHelp": "这本书的下载进度，或它是如何结束的。点按查看详情。",
+      "oneAtATime": "{{what}}还在下载中。一次只能下载一本书。",
+      "finished": "{{what}}已下载完成。",
+      "finishedCannot_other": "{{what}}已下载完成。有 {{count, number}} 个文件只有联网时才能获取。",
+      "getWhenPossible": "有机会时获取",
+      "getWhenPossibleHelp": "把这本书保留在这部手机上。它的文件会从有这些文件的队友手机传来，或在联网时下载，完成后会通知你。"
+    },
+    "group": {
+      "statusNoTeammate": "正在等待有这些内容的队友或网络连接 · {{here, number}}/{{total, number}}"
     }
   }
 }
