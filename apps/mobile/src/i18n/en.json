@@ -4394,7 +4394,9 @@
       "editVersionHelp": "Starts a new draft from this version. The version itself stays as it is.",
       "partHelp": "Plays this part alone.",
       "deleteVersionHelp": "Deletes this version for everyone. Checks already made of it stay on the record but no longer count.",
-      "doneHelp": "Opens this draft's last look, to finish it and send it to its next check."
+      "doneHelp": "Opens this draft's last look, to finish it and send it to its next check.",
+      "askForReview": "Ask for review",
+      "askForReviewHelp": "Sends this version to a check. The next check for this version is picked; you can pick another."
     },
     "partNotes": {
       "title": "Notes on {{part}}",

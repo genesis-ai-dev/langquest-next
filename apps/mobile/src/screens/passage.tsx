@@ -47,6 +47,7 @@ import {
   hasWords, keepInput, keepPageInput, noteInput, overrideInput, skipInput, undoneText
 } from '../passage/recordInputsModel';
 import { VersionsPage } from '../passage/versions';
+import { AskVersionPage } from '../passage/askVersion';
 import { deleteVersion } from '../passage/deleteVersion';
 import { deletesAny } from '../passage/versionsModel';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
@@ -261,7 +262,9 @@ export function PassageRecord(ctx: Ctx) {
     if (link?.kind === 'version') goRef.current('version_detail', { ...at, takeId: link.id });
     else if (link?.kind === 'review') goRef.current('review_detail', { ...at, reviewId: link.id });
   }, [reportedParam, !!v]); // eslint-disable-line react-hooks/exhaustive-deps -- once per arrival with the param; v is new on every draw
-  useHardwareBack(page !== 'path', () => setPage('path'));
+  // The version Ask for review was tapped on (docs/decisions/2026-12-02-ask-for-review-on-any-version.md): the ask page is about it.
+  const [askTakeId, setAskTakeId] = useState<string | null>(null);
+  useHardwareBack(page !== 'path', () => { if (page === 'ask' && askTakeId) { setAskTakeId(null); setPage('versions'); } else setPage('path'); });
   const [historyShown, setHistoryShown] = useState(HISTORY_STEP);
   // Which of the checks that happen next the ask page sends (decision 91): the first, unless another is picked.
   const [askKindId, setAskKindId] = useState<string | null>(null);
@@ -327,12 +330,12 @@ export function PassageRecord(ctx: Ctx) {
     setTimeout(fn, SHEET_GAP_MS);
   };
   /** One tap: the kind goes to whoever usually does it, with Undo (ADR-029). */
-  const sendTo = (kindId: string, questions: QuestionSpec[] = []) => {
+  const sendTo = (kindId: string, questions: QuestionSpec[] = [], takeId?: string) => {
     const target = targets[kindId];
-    if (!target) return go('ask_someone', { what: 'review', kindId });
+    if (!target) return go('ask_someone', { what: 'review', kindId, ...(takeId ? { takeId } : {}) });
     setOpenStepId(null);
     const label = sendTargetLabel(target, ctx.name);
-    void perform(ctx, (c) => c.ask({ ...sendToInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId, kindId, target }), ...(questions.length ? { questions } : {}) }),
+    void perform(ctx, (c) => c.ask({ ...sendToInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId, kindId, target }), ...(questions.length ? { questions } : {}), ...(takeId ? { takeId } : {}) }),
       sentText(target, label, ctx.language.online === false));
   };
   /** Carry out a move the record's models decided (recordModel.ts `RecordMove`). */
@@ -475,6 +478,20 @@ export function PassageRecord(ctx: Ctx) {
     );
   }
 
+  // ---- Ask for review on one version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md) ----
+  const askVersion = page === 'ask' && askTakeId ? p.versions.find((x) => x.takeId === askTakeId) : undefined;
+  if (askVersion) {
+    const back = () => { setAskTakeId(null); setPage('versions'); };
+    return (
+      <>
+        <AskVersionPage ctx={ctx} v={v} version={askVersion} targets={targets} onClose={back}
+          send={(kindId, questions) => { back(); sendTo(kindId, questions, askVersion.takeId); }}
+          someoneElse={(kindId) => { back(); go('ask_someone', { what: 'review', kindId, takeId: askVersion.takeId }); }} />
+        {sheets}
+      </>
+    );
+  }
+
   // ---- Ask for a check (demo a-ask; decision 91: each check with its people). Done asks in its own tap (decision 127). ----
   if (page === 'ask') {
     const close = () => setPage('path');
@@ -588,7 +605,8 @@ export function PassageRecord(ctx: Ctx) {
     return (
       <>
         <VersionsPage ctx={ctx} v={v} canRecord={can.record} go={go} onBack={() => setPage('path')} history={history} pick={picking}
-          {...(nextKind && can.ask ? { ask: { label: askForLabel(nextKind.kindId, kinds, p), onPress: () => setPage('ask') } } : {})} />
+          {...(can.ask && p.flow.steps.length > 0 ? { onAsk: (takeId: string) => { setAskTakeId(takeId); setPage('ask'); } } : {})}
+          mayAsk={(by) => by === me || asker} />
         {sheets}
       </>
     );
@@ -1319,7 +1337,9 @@ export function AskSomeone(ctx: Ctx) {
   const send = async () => {
     if (!ready) return;
     setBusy(true);
-    const ok = await perform(ctx, (c) => c.ask(askInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, what, model, picks, channel, note, noteHash, questions })),
+    // From a version's Ask for review: the check hears that version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+    const takeId = what === 'review' ? ctx.params['takeId'] : undefined;
+    const ok = await perform(ctx, (c) => c.ask({ ...askInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, what, model, picks, channel, note, noteHash, questions }), ...(takeId ? { takeId } : {}) }),
     askDoneText(model, ctx.language.online === false));
     setBusy(false);
     if (ok) ctx.go('passage_record', { unitId: v.unitId, languageId: v.languageId, asked: String(Date.now()) });
