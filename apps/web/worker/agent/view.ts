@@ -4,6 +4,7 @@ import {
   type AnyEvent, type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, sha256Hex, type Grant } from './tokens';
+import { canManage } from './adminView';
 import { inSlices, positionIn, type LanguageRecords } from '../languageRecords';
 
 /**
@@ -20,7 +21,11 @@ export interface LanguageView {
   code: string;
   country: string | null;
   /** What this token can do here, given its scopes and the person's privileges today. */
-  can: { read: 'all' | 'published' | null; review: boolean; release: boolean; externalValues: { read: boolean; write: boolean } };
+  can: {
+    read: 'all' | 'published' | null; review: boolean; release: boolean; externalValues: { read: boolean; write: boolean };
+    /** What it can change of the language's settings: it holds the `manage:` scope, and its person a privilege the scope needs (adminView.ts). */
+    manage: ReturnType<typeof canManage>;
+  };
 }
 
 export interface PassageSummary {
@@ -283,7 +288,8 @@ function abilities(grant: Grant, org: OrgState, languageId: string): LanguageVie
     // Recorded like a check logged from outside the app: review or translate (core privilegeFor, via link).
     review: (privs.has('review') || privs.has('translate')) && grant.scopes.includes('review'),
     release: privs.has('assign_work') && grant.scopes.includes('release'),
-    externalValues: { read: canReadValues(grant), write: mayStoreValues(privs) && grant.scopes.includes('external_values') }
+    externalValues: { read: canReadValues(grant), write: mayStoreValues(privs) && grant.scopes.includes('external_values') },
+    manage: canManage(grant, org, languageId)
   };
 }
 
