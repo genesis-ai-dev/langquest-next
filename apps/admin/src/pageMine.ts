@@ -106,6 +106,8 @@ async function loadMine() {
   drawMine();
   if (JSON.stringify(MINE.claims) !== claims) redrawSends();
 }
+/** The claims on each issue, by Linear issue, or null before the first read: User issues' tab Claimed by you (pageIssues.ts). */
+function mineClaims() { return MINE && MINE.claims ? MINE.claims : null; }
 const panelOpen = () => !$('mine-panel').hidden;
 function drawMine() {
   const n = panelOpen() ? 0 : repliesNew(MINE);

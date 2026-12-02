@@ -176,7 +176,7 @@ export function PassagePath(props: {
         <View style={styles.team}>
           <Text style={[txt.label, { marginBottom: space.xs }]}>{t('passage.path.thenTheTeam')}</Text>
           {props.team.map((step) => (
-            <HelpRow key={`${step.stepId}:${step.kindId}`} of="path.teamCheck">
+            <HelpRow key={step.key} of="path.teamCheck">
               <TeamRow ctx={props.ctx} step={step} people={props.peopleOf ? props.peopleOf(step.kindId) : null}
                 {...(props.onTeamStep(step) ? { onPress: props.onTeamStep(step)! } : {})} />
             </HelpRow>
