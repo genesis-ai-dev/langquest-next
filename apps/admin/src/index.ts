@@ -24,7 +24,7 @@ import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
 import { expirySection } from './sources/expiry';
 import { opsSections, orgDetail, type OpsSections, type UserReports } from './sources/ops';
-import { reportOpen, RESOLVES_SQL } from './navCounts';
+import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
@@ -109,6 +109,8 @@ export interface AttentionItem {
   watchKey: string;
   /** Linear issues the line already names (a nightly failure's). */
   issues?: string[];
+  /** How many issues the line is about, when more than one (section.ts Alert count). */
+  count?: number;
 }
 
 export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<{ checkedAt: string; urgent: number; problems: number; watch: number; items: AttentionItem[]; answered: string[]; reportsOpen: number | null }> {
@@ -118,7 +120,7 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
   ]);
   const all: (readonly [string, Section])[] = [...Object.entries(diag), ...Object.entries(ops), ...(providers as (readonly [string, Section])[])];
   const items = all.flatMap(([section, s]) => [
-    ...s.alerts.map((a): AttentionItem => ({ level: a.level, text: a.text, ...(a.link ? { link: a.link } : {}), section, key: a.key, id: alertId(a), watchKey: watchKeyOf(a), ...(a.issues?.length ? { issues: a.issues } : {}) })),
+    ...s.alerts.map((a): AttentionItem => ({ level: a.level, text: a.text, ...(a.link ? { link: a.link } : {}), section, key: a.key, id: alertId(a), watchKey: watchKeyOf(a), ...(a.issues?.length ? { issues: a.issues } : {}), ...(lineCount(a) > 1 ? { count: lineCount(a) } : {}) })),
     ...(s.state === 'error' ? [{ level: 'watch' as const, text: `Could not read: ${s.error ?? 'unknown'}`, section, key: 'unreadable', id: alertId({ key: 'unreadable', subject: section }), watchKey: watchKeyOf({ key: 'unreadable', subject: section }) }] : [])
   ]).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
   const count = (level: Level) => items.filter((i) => i.level === level).length;

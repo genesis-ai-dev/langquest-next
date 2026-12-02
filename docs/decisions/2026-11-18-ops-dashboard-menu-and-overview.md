@@ -76,3 +76,16 @@ day's value in `ops.nav_counts` (migration
 page does, without resolved lines (`apps/admin/src/navCounts.ts`, kept equal
 to the page's rules by `apps/admin/test/navCounts.test.ts`). The line shows
 only while the count is above zero.
+
+Amended (2026-12-02, Caleb Koster): a menu line's number counts issues, not
+lines. One line can name many issues ("20 user issues open in Linear"), and
+the menu showed it as 1 while the page listed 20. A line now carries `count`
+when it names several issues an admin looks at one by one (open user issues,
+failed nightly tests, suggestions, videos, comments, requests, reports,
+reviews, webhooks, v2 projects, research items; `apps/admin/src/section.ts`
+Alert `count`). A line about the size of one problem (installs, events,
+times, languages behind) still counts 1. The menu, the page's Needs you, On
+its way and Watching numbers and its sentence, and the count the watch keeps
+in `ops.nav_counts` all add the same `lineCount`. The small line leaves out
+days before 2026-12-02, because they kept lines, so it draws no rise that
+did not happen.

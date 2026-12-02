@@ -1,5 +1,5 @@
 import { jsonSecret, signJwt } from '../jwt';
-import { getJson, ok, off, type Alert, type Section } from '../section';
+import { getJson, many, ok, off, type Alert, type Section } from '../section';
 
 /**
  * The iOS app in App Store Connect: each recent App Store version and where
@@ -48,7 +48,7 @@ export function appStoreAlerts(a: AppStore): Alert[] {
     out.push({ level: 'problem', key: 'app-build-invalid', text: `App Store: the latest build ${build.version ?? ''}${build.build ? ` (${build.build})` : ''} is ${build.state.toLowerCase()} after processing.` });
   }
   if (a.testflightCrashes && a.testflightCrashes.week > 0) out.push({ level: 'watch', key: 'testflight-crashes', text: `TestFlight: testers sent ${a.testflightCrashes.week} crash report${a.testflightCrashes.week === 1 ? '' : 's'} in the last 7 days.` });
-  if (a.reviews && a.reviews.lowWeek > 0) out.push({ level: 'watch', key: 'app-store-low-reviews', text: `App Store: ${a.reviews.lowWeek} one- or two-star review${a.reviews.lowWeek === 1 ? '' : 's'} in the last 7 days.` });
+  if (a.reviews && a.reviews.lowWeek > 0) out.push({ level: 'watch', key: 'app-store-low-reviews', ...many(a.reviews.lowWeek), text: `App Store: ${a.reviews.lowWeek} one- or two-star review${a.reviews.lowWeek === 1 ? '' : 's'} in the last 7 days.` });
   return out;
 }
 
