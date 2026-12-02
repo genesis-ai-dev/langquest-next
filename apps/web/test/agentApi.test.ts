@@ -1242,19 +1242,18 @@ describe('webhooks and the change feed (decisions.md 101)', () => {
     expect(paged.body).toMatchObject({ more: true, cursor: paged.body.changes[1].cursor });
   });
 
-  it('answers a poll of a language whose log has not moved without opening the language', async () => {
-    const { log, call, token, recordsAsked } = setup();
+  it('answers a poll from the organization stream, without opening the language (LAN-297)', async () => {
+    // A new reducer starts every kept language over: a poll that opened a large one waited seconds, and the object ran out of CPU.
+    const { call, token, recordsAsked } = setup();
     const t = await token('rev', { scopes: ['read'] });
     const start = await call('GET', '/api/v1/languages/din/changes', t);
-    const quiet = await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}`, t);
-    expect(quiet.body).toMatchObject({ changes: [], more: false });
-    // Who may read it is the organization's to say: polling a quiet language never reads it back (2026-11-30).
+    recordsAsked.length = 0;
+    expect((await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}`, t)).body.changes).toEqual([]);
     expect(recordsAsked).toEqual([]);
-    // A language with nothing the token may see is still refused.
-    expect((await call('GET', '/api/v1/languages/nope/changes', t)).status).toBe(404);
-    recorded(log, 'din', 'd4');
-    const moved = await call('GET', `/api/v1/languages/din/changes?after=${quiet.body.cursor}`, t);
-    expect(moved.body.changes.length).toBeGreaterThan(0);
+    const published = await token('rev', { scopes: ['read:published'] });
+    expect((await call('GET', '/api/v1/languages/din/changes', published)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nope/changes', t))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
   });
 
   it('needs read, and says when a cursor is older than the changes kept', async () => {

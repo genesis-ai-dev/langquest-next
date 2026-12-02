@@ -160,7 +160,6 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   reference_coverage: lazyScreen(loadReference, 'ReferenceCoverage'), passage_reference: lazyScreen(loadReference, 'PassageReference'),
   bible_explore: lazyScreen(loadSources, 'BibleExplore'),
   get_ready: Ready.GetReady,
-  settings_more: Account.SettingsMore,
   global_viewer: lazyScreen(loadGlobalViewer, 'GlobalViewer'),
   share_nearby: lazyScreen(loadNearby, 'ShareNearby'),
   let_someone_in: lazyScreen(loadNearby, 'LetSomeoneIn'),
@@ -626,7 +625,7 @@ function OrgWork(props: Who & {
   const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
     <>
       {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
-      {statusShown ? <SyncIndicator language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
+      {statusShown ? <SyncIndicator ctx={ctx} language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
       {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
     </>
   )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);

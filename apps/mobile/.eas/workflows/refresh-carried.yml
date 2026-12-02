@@ -15,8 +15,16 @@
 # EAS runs scheduled workflows on the default branch only, so the build guard
 # (scripts/store-build-guard.mjs) is given refs/heads/main for a scheduled run,
 # and a run started by hand keeps its own ref, which the guard refuses unless
-# it is main's. The version people see is the time the check ran, as a merge's
-# build takes its merge time (app.config.js).
+# it is main's. To start one by hand, check out main's newest commit with
+# nothing changed or untracked (git status clean), and from apps/mobile:
+#   npx eas-cli workflow:run .eas/workflows/refresh-carried.yml \
+#     --git-branch main --git-commit-hash <full hash of origin/main>
+# That uploads the checkout as main's, and the run's ref is refs/heads/main
+# (run 01a232df, 2026-12-01). With `--ref main` (or `--ref refs/heads/main`)
+# the ref is a commit's hash, which the guard refuses, and that commit may be
+# an older main than GitHub's (runs 01a23282 and 01a232b5 got 0528bdee).
+# The version people see is the time the check ran, as a merge's build takes
+# its merge time (app.config.js).
 name: Refresh the carried build
 
 on:

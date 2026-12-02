@@ -100,6 +100,31 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.studyCounts('mat13')).toEqual({ here: 3, total: 3, refused: 0 });
   });
 
+  // 2026-12-01: refusals were known only while the app was open, so a phone restarted offline counted them as files to
+  // come again, and a newcomer let in offline, which never asked the source, waited for them on a teammate's phone.
+  it('a refusal is kept across a restart: offline it still does not count, and online it is not asked again for a day', async () => {
+    vi.useFakeTimers();
+    net.refused.set('https://x/gone.mp3', 403);
+    const want = new Map([['mat13', ['https://x/a.mp3', 'https://x/gone.mp3']]]);
+    const first = await import('../src/study/studyFiles');
+    first.setStudyWanted(want, true, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(first.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 1 });
+    // The app starts again, offline.
+    vi.resetModules();
+    const again = await import('../src/study/studyFiles');
+    again.setStudyWanted(new Map(want), false, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(again.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 1 });
+    // And online within the day it is not asked again at the start.
+    vi.resetModules();
+    net.fetched = [];
+    const online = await import('../src/study/studyFiles');
+    online.setStudyWanted(new Map(want), true, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(net.fetched).toEqual([]);
+  });
+
   it('a failure that says nothing about the file is tried again in minutes, and still counts as to come', async () => {
     vi.useFakeTimers();
     const f = await import('../src/study/studyFiles');
@@ -403,6 +428,39 @@ describe('study files a phone clears (decision 2026-11-23-study-files-are-cleare
     for (const name of disk.keys()) sizes.set(name, 300 * MB);
     f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], false);
     f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(false);
+    expect(f.hasStudyFile(A)).toBe(true);
+  });
+
+  // 2026-12-01, Carl's offline test: a book let go offline lost 51 of its study files to the spare room, was kept again,
+  // and only a teammate's phone could bring them back. Offline the spare room clears nothing; the first sweep online does.
+  it('offline, keeps a let-go passage\'s files past the room spared for them, and clears them once online', async () => {
+    const f = await import('../src/study/studyFiles');
+    f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), true, alpha, ['luke1', 'luke2'], true);
+    await flush();
+    for (const name of disk.keys()) sizes.set(name, 300 * MB);
+    f.setStudyWanted(new Map([['luke1', [A]]]), false, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(true);
+    // Kept again, still offline: here, so nothing waits for a teammate's phone.
+    f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), false, alpha, ['luke1', 'luke2'], true);
+    await flush();
+    expect(f.studyCounts('luke2')).toMatchObject({ here: 1, total: 1 });
+    f.setStudyWanted(new Map([['luke1', [A]]]), false, alpha, ['luke1'], true);
+    await flush();
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(false);
+    expect(f.hasStudyFile(A)).toBe(true);
+  });
+
+  it('offline, still clears a let-go passage\'s files when the device is short of room for recording', async () => {
+    const f = await import('../src/study/studyFiles');
+    f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), true, alpha, ['luke1', 'luke2'], true);
+    await flush();
+    room.free = 100 * MB;
+    f.setStudyWanted(new Map([['luke1', [A]]]), false, alpha, ['luke1'], true);
     await flush();
     expect(f.hasStudyFile(B)).toBe(false);
     expect(f.hasStudyFile(A)).toBe(true);

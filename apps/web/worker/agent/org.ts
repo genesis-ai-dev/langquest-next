@@ -73,6 +73,7 @@ interface ReceiptCost { keys: number; asked: number; ms: number }
 
 const no = (r: Refusal): Answer<never> => ({ ok: false, ...r });
 const yes = <T>(data: T): Answer<T> => ({ ok: true, data });
+const NO_LANGUAGE: Refusal = { status: 404, code: 'no_language', error: 'This token cannot open that language.' };
 
 /**
  * The access-token API's side of an organization's Durable Object: it
@@ -169,17 +170,16 @@ export class AgentOrg {
   async read(grant: Grant, q: AgentQuery): Promise<Answer<LanguageView[] | LanguageView['can'] | { passages: PassageListItem[]; nextAfter: string | null } | PassageDetail | ExternalValueOut | ReturnType<typeof externalValuesFor>>> {
     if (q.op === 'languages') return yes(languagesFor(grant, await this.folder.orgOnly()));
     if (q.op === 'can') {
-      // The organization stream alone says what a token may do in a language. The change feed asks this on each poll,
-      // and opening the language for it read the language back from disk each time, or from the server whole after a
-      // reducer change: seconds a poll for many big languages (2026-11-30).
+      // What a token may do is the organization stream's alone. The change feed asks on every poll: opening the language
+      // for it made a poll wait while a new reducer started the language over, seconds for a large one (LAN-297).
       const can = languageAccess(grant, await this.folder.orgOnly(), q.languageId);
-      return can ? yes(can) : no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
+      return can ? yes(can) : no(NO_LANGUAGE);
     }
     const began = this.now();
     const held = await this.language(q.languageId);
     const caughtUp = this.now();
     const can = held ? languageAccess(grant, held.org, q.languageId) : null;
-    if (!held || !can) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
+    if (!held || !can) return no(NO_LANGUAGE);
     if (q.op === 'externalValues' || q.op === 'externalValue') {
       if (!can.externalValues.read) return no({ status: 403, code: 'scope', error: 'Reading external values needs the read or external_values scope.' });
       if (q.op === 'externalValues') return yes(externalValuesFor(held.records.shared, q.filter));

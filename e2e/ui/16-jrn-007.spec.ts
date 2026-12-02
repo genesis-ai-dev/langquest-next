@@ -129,13 +129,11 @@ test('JRN-007 An organization admin starts from nothing @p0', async ({ page }) =
   // Step 9: Switch Organization lists only Journey Org.
   await backToTabs(page);
   await tab(page, 'me').click();
-  await button(page, /^More settings/).click();
   await button(page, /^Switch Organization/).click();
   await expect(button(page, `${orgName}, active`)).toBeVisible();
   expect(await page.getByRole('button', { name: /^(UI Test Org|UI Second Org)/ }).count()).toBe(0);
 
   // Every write accepted: Sync and offline, from Me.
-  await back(page).click();
   await back(page).click();
   await button(page, /^Sync and offline/).click();
   await openSyncDetails(page);

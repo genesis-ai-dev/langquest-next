@@ -18,6 +18,7 @@ import { formatNumber } from '../i18n/format';
 import { Text } from '../ui/text';
 import { useSignInBlocked } from './useSignInBlocked';
 import { useSyncStatus } from './useSyncStatus';
+import { useWaitingElsewhere } from './useWaitingElsewhere';
 import { syncStanding, standingIcon, standingTitle, type SyncStanding, previewCount, previewListeners, iconCounts } from './syncStanding';
 
 // A round button the size of the header's others (the bell, ?, Back): 48 across, with their 1-point grey outline at
@@ -41,12 +42,14 @@ function standingHelp(s: SyncStanding): string {
     : s === 'checking' ? t('help.sync.checking') : s === 'tooOld' ? t('help.sync.tooOld') : t('help.sync.refused');
 }
 
-export function SyncIndicator(props: { language: Ctx['language']; org: Ctx['org']; onPress: () => void }) {
+export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; org: Ctx['org']; onPress: () => void }) {
   const { language: project, org } = props;
   const preview = usePreview();
   const status = useSyncStatus();
-  // The number and the name count what goes up; the ring turns for recordings coming down as well (iconCounts).
-  const counts = preview === null ? iconCounts(status) : { toSend: preview, inFlight: preview };
+  // The organization's other languages' work waits here too: the number is the upload bar's (decisions.md 166).
+  const elsewhere = useWaitingElsewhere(props.ctx);
+  // The number and the name count the work that goes up; the ring turns for recordings coming down as well (iconCounts).
+  const counts = preview === null ? iconCounts(status, elsewhere) : { toSend: preview, inFlight: preview };
   const pending = counts.toSend;
   const receiving = counts.inFlight > pending;
   const ring = useRing(counts.inFlight);

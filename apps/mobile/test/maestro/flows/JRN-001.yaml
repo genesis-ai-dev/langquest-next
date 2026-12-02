@@ -104,10 +104,7 @@ tags:
     id: "tab-manage"
 - tapOn:
     id: "tab-me"
-- tapOn: "More settings.*"
-- assertVisible: "No email yet"
-- tapOn:
-    id: "header-back"
+- assertVisible: ".*No email yet.*"
 # Steps 10-12: P-NEW from the Map; the Record step row (it leads with Study: FIA has a guide).
 - tapOn:
     id: "tab-map"

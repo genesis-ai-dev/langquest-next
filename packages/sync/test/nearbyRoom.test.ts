@@ -316,6 +316,39 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       expect(endings(b)).toEqual(['done', 'done']);
     });
 
+    // 2026-12-01, Carl's offline test: a book let go offline lost 51 study files to the room the phone keeps for files no
+    // kept passage needs, was kept again, and waited for the teammate's phone that held them, up to date with it, with
+    // nothing to make them meet. A recording on the teammate's phone did, and the files came.
+    it('a library file a kept passage lacks, that a teammate said its phone holds, meets that teammate, once for the same want', async () => {
+      const want = { now: [] as string[] };
+      const pa = await testPhone(server, make(), people[0]!, shelf);
+      const pb = await testPhone(server, make(), people[1]!, shelf);
+      // What the app works out from the library files teammates said they hold (`lib-held`) and those kept passages lack.
+      const libraryWanted = async () => (key: string) => (key === pa.who.key ? want.now : []);
+      const a = roomFor(pa, air, time, WIFI);
+      const b = roomFor(pb, air, time, { ...WIFI, room: { ...WIFI.room, facts: { ...roomFacts(pb), libraryWanted } } });
+      for (const r of [a, b]) await r.room.start(time.now());
+      await record(pa, shelf, 'r0');
+      for (let i = 0; i < 30; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+      // Up to date: nothing more. The rooms stop by themselves after five idle minutes, so each wait here is short.
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+      want.now = ['f1', 'f2'];
+      for (let i = 0; i < 20 && air.pipes.length < 2; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(2);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a, b]);
+      expect(endings(b)).toEqual(['done', 'done']);
+      // These phones move no library file, so the session brought none: the same want is not met again in the run.
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(2);
+      // Another book kept is another want.
+      want.now = ['f1', 'f2', 'f3'];
+      for (let i = 0; i < 20 && air.pipes.length < 3; i++) await turn(air, time, [a, b]);
+      expect(b.events.some((e) => e.t === 'stopped')).toBe(false);
+      expect(air.pipes.length).toBe(3);
+    });
+
     it('a want stopped at the 100 MB of a session while LangQuest is open meets as often as before, and no more', async () => {
       // More files than the sessions a run gives a capped pair can bring, one each past a limit of a byte.
       const { a, b, hashes, keep } = await keptHeldByA({ bOptions: { session: { fileBytes: 1 } }, files: 6 });
