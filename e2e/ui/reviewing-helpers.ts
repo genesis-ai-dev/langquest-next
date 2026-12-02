@@ -258,7 +258,14 @@ export async function openLabel(page: Page, label: string): Promise<void> {
   const search = visible(page.getByRole('searchbox')).or(visible(page.getByPlaceholder(/Search|Find/))).first();
   if (!(await search.isVisible().catch(() => false)) && await lang.isVisible().catch(() => false)) await lang.click();
   await search.fill(label);
-  await visible(page.getByText(label, { exact: true })).first().click();
+  // The search filters a beat behind the field, and under load the list can move between finding the row and the
+  // tap landing: a tap that opened nothing is made again on the row where it is now, as support.ts openPassage
+  // does (REV-003 stayed on the Map with the search filled, nightly run 43668350417; LAN-277).
+  const heading = visible(page.getByRole('heading', { name: label, exact: true })).first();
+  await expect(async () => {
+    if (!(await heading.isVisible())) await visible(page.getByText(label, { exact: true })).first().click({ timeout: 5_000 });
+    await expect(heading).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(visible(page.getByRole('button', { name: 'Versions and history' })).first()).toBeVisible();
   await languageArrived(page);
 }

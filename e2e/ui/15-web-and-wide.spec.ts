@@ -255,6 +255,8 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'TRANS');
   await expect(tab(page, 'work')).toBeVisible({ timeout: 60_000 });
+  // The bar comes and goes a render after the move (shell/useNav.ts mirrors the navigator a render behind), so each
+  // look waits for it: one look right after a tap read the screen before (LAN-348).
   const tabsOn = async () => (await tabsShown(page)).length > 0;
   const check = async (width: number) => {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
@@ -262,10 +264,10 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     await toTab(page, 'work');
     await expect.poll(() => tabsShown(page)).toEqual(phone ? ['work', 'map', 'me'] : ['work', 'map', 'reports', 'me']);
     await openRecord(page, w, 'P-NEEDS');
-    expect(await tabsOn(), `record at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `record at ${width}` }).toBe(!phone);
     await text(page, 'Versions and history').click();
     await button(page, 'Open Version 1').click();
-    expect(await tabsOn(), `version at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `version at ${width}` }).toBe(!phone);
     if (!phone) await expect(tab(page, 'map')).toHaveAttribute('aria-selected', 'true');
     await toTab(page, 'me');
     await text(page, 'More settings').click();
@@ -284,12 +286,12 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     await toTab(page, 'me');
     await button(page, 'Sign out').click();
     await expect(text(page, 'Sign out?')).toBeVisible();
-    expect(await tabsOn(), `sign out at ${width}`).toBe(false);
+    await expect.poll(tabsOn, { message: `sign out at ${width}` }).toBe(false);
     await button(page, 'Cancel').click();
     await openRecord(page, w, 'P-NEW');
     await page.getByRole('button', { name: /^(Record|\d+\. Record\.)/ }).locator('visible=true').first().click();
     await expect(text(page, /^Recording Version \d+/)).toBeVisible();
-    expect(await tabsOn(), `recording at ${width}`).toBe(false);
+    await expect.poll(tabsOn, { message: `recording at ${width}` }).toBe(false);
     await byId(page, 'header-close').click();
   };
   await check(390);

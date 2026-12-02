@@ -142,28 +142,47 @@ if (platform === 'ios') for (const dev of devices) {
 // the phone's traffic to the Supabase and Worker ports (iptables, in the
 // emulator) when it is in airplane mode and lets it through when it is not.
 // Metro's port stays open.
+//
+// It checks rather than trusts: while airplane mode is on, every look makes
+// sure each rule is there (iptables -C) and puts back one that is not. As
+// airplane mode comes on, Android's netd rewrites its own rules and holds
+// iptables' lock, so a rule put in then can fail (-w waits for the lock); a
+// rule that once failed was never tried again, and the phone sent a note made
+// "offline" (P0-signout-handover, Android nightly 2026-11-30, LAN-349). A look
+// that cannot read airplane mode changes nothing, and none of it can stop the
+// watcher.
 const OFFLINE_PORTS = ['54421', '8787'];
+const offlineRule = (p) => ['OUTPUT', '-p', 'tcp', '-d', '127.0.0.1', '--dport', p, '-j', 'REJECT', '--reject-with', 'tcp-reset'];
 if (platform === 'android') for (const device of devices) {
   const script = `
     const { spawnSync } = require('node:child_process');
     const dev = ${JSON.stringify(device)}, ports = ${JSON.stringify(OFFLINE_PORTS)};
+    const rules = ${JSON.stringify(Object.fromEntries(OFFLINE_PORTS.map((p) => [p, offlineRule(p)])))};
     let cut = false;
-    const adb = (...a) => spawnSync('adb', ['-s', dev, ...a], { encoding: 'utf8' });
-    const rule = (p) => ['OUTPUT', '-p', 'tcp', '-d', '127.0.0.1', '--dport', p, '-j', 'REJECT', '--reject-with', 'tcp-reset'];
-    const cutOff = () => { for (const p of ports) adb('shell', 'iptables', '-I', ...rule(p)); };
-    const restore = () => { for (const p of ports) adb('shell', 'iptables', '-D', ...rule(p)); };
-    setInterval(() => {
-      const on = adb('shell', 'settings', 'get', 'global', 'airplane_mode_on').stdout.trim() === '1';
-      if (on && !cut) { cutOff(); cut = true; }
-      if (!on && cut) { restore(); cut = false; }
-    }, 400);
+    const adb = (...a) => {
+      const r = spawnSync('adb', ['-s', dev, ...a], { encoding: 'utf8', timeout: 10000 });
+      return { ok: r.status === 0, out: (r.stdout ?? '').trim() };
+    };
+    const iptables = (op, p) => adb('shell', 'iptables', '-w', op, ...rules[p]).ok;
+    const look = () => {
+      const mode = adb('shell', 'settings', 'get', 'global', 'airplane_mode_on');
+      if (!mode.ok || !['0', '1', 'null'].includes(mode.out)) return;
+      if (mode.out === '1') {
+        for (const p of ports) if (!iptables('-C', p)) iptables('-I', p);
+        cut = true;
+      } else if (cut) {
+        for (const p of ports) for (let i = 0; i < 3 && iptables('-C', p); i++) iptables('-D', p);
+        cut = false;
+      }
+    };
+    setInterval(() => { try { look(); } catch {} }, 400);
   `;
   const watcher = spawn(process.execPath, ['-e', script], { stdio: 'ignore' });
   process.on('exit', () => {
     watcher.kill();
     // Leave nothing rejected behind (a rule may be there once or not at all).
     for (const p of OFFLINE_PORTS) {
-      for (let i = 0; i < 3; i++) spawnSync('adb', ['-s', device, 'shell', 'iptables', '-D', 'OUTPUT', '-p', 'tcp', '-d', '127.0.0.1', '--dport', p, '-j', 'REJECT', '--reject-with', 'tcp-reset'], { stdio: 'ignore' });
+      for (let i = 0; i < 3; i++) spawnSync('adb', ['-s', device, 'shell', 'iptables', '-w', '-D', ...offlineRule(p)], { stdio: 'ignore' });
     }
   });
 }
