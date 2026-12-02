@@ -3,7 +3,7 @@ import {
   canonicalJson, FIA_PERICOPES, foldOrg, libraryItemView, referencedDocs, templateUnits, validateEvent,
   type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
-import { buildLibrary, onlyItems, seedEvents, SEED_ORG } from './library-seed';
+import { buildLibrary, fiaInputsMissing, onlyItems, seedEvents, SEED_ORG } from './library-seed';
 
 const build = buildLibrary();
 const doc = (hash: string) => build.documents.find((d) => d.hash === hash)!.body;
@@ -156,6 +156,20 @@ describe('LangQuest library seed', { timeout: 60_000 }, () => {
     expect(eng.terms!.every((w) => w.links?.some((l) => 'ref' in l && l.ref === 'GEN 2:4-25'))).toBe(true);
     // Russian has word names but no meanings yet, so there is no Russian list.
     expect(build.items.some((i) => i.itemId === 'langquest.fia-words.rus')).toBe(false);
+  });
+
+  it("will not publish FIA's guides or key words to a hosted project from the one-passage sample", () => {
+    const both = fiaInputsMissing(build.items, { fiaDirs: [] });
+    expect(both).toMatch(/^langquest\.fia\.eng and \d+ more would be built from library\/fia alone .*give --fia-dir/);
+    expect(both).toMatch(/langquest\.fia-words\.\w+ (and \d+ more )?would be built from library\/fia\/terms\.sample\.json/);
+    expect(both).toContain('--only');
+    const words = fiaInputsMissing(build.items, { fiaDirs: ['../fia/output/pericopes-2026-12'] });
+    expect(words).not.toContain('--fia-dir');
+    expect(words).toContain('--fia-terms');
+    expect(fiaInputsMissing(onlyItems(build, ['langquest.fia.eng']).items, { fiaDirs: [] })).toMatch(/^langquest\.fia\.eng would be built/);
+    expect(fiaInputsMissing(build.items, { fiaDirs: ['../fia/output/pericopes-2026-12'], fiaTerms: 'terms.json' })).toBeNull();
+    // Publishing other items leaves FIA's alone, with nothing to give.
+    expect(fiaInputsMissing(onlyItems(build, ['langquest.flow.spoken_oral', 'langquest.versification.eng']).items, { fiaDirs: [] })).toBeNull();
   });
 
   it('publishes through valid events whose ids do not depend on when it runs', () => {

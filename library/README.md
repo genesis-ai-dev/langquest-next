@@ -113,6 +113,20 @@ last seeded:
 npm run library:seed -- --only langquest.flow.spoken_oral --dry-run
 ```
 
+`--check-files` asks for every file the guides and key-word lists name
+(step audio, pictures, maps, key-word recordings) before anything is
+published, and needs the network even with `--dry-run`. FIA deletes a
+step's recording when it publishes a newer version of it, so an address
+that loaded when the guides were fetched can answer 403 by the time they are
+published. If any file does not load, the seed prints how many, by answer,
+kind and language, writes every one with the guides that name it to
+`$TMPDIR/langquest-seed-files-<time>.tsv`, and publishes nothing. Run it
+again without `--check-files` to publish anyway.
+
+```sh
+npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --check-files
+```
+
 The sources need the network (even with `--dry-run`) and Faith Comes By
 Hearing's key in the environment; without the key only `bsb-fs` is built.
 Load the key inside the command so it is never shown, and never put it in a
@@ -134,6 +148,15 @@ the chapter's MP3 is left out.
 Seeding a hosted project needs its service role key and the owner's
 go-ahead. The script refuses a non-local `SUPABASE_URL` unless it is given
 `--hosted`; never put the key in a file here.
+
+With `--hosted` (and `--dry-run --hosted`), the seed will not publish
+FIA's guide collections (`langquest.fia.<language>`) without `--fia-dir`,
+or its key-word lists (`langquest.fia-words.<language>`) without
+`--fia-terms`. Without them they are built from the one passage in
+`library/fia` (Genesis 2:4–25) and published as the next version of
+collections that hold every passage, and the server moves every
+organization that follows them with automatic updates to that one passage.
+To publish other items, name them with `--only`.
 
 Publish `bsb-fs` with the hashes from `bsb-audio.json` to a hosted project
 only once phones run a build that moves a chapter downloaded by its address

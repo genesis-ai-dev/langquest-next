@@ -5,6 +5,7 @@
  *   npm run library:seed -- [--fia-dir <dir>]... [--fia-terms <file>] [--hosted]
  *   npm run library:seed -- --sources [--timings <dir>] [--bsb-text <file>] [--bsb-audio <file>]
  *   npm run library:seed -- --only <itemId>... [--dry-run | --hosted]
+ *   npm run library:seed -- ... --check-files
  *
  * The official LangQuest organization (`langquest`) hosts the starters:
  * the six standard versifications, Bible and FIA templates, the standard
@@ -24,6 +25,12 @@
  * `library/bsb-audio.json` (or `--bsb-audio`; `npm run library:bsb-audio`
  * writes it). It needs the network, even with `--dry-run`.
  *
+ * `--check-files` asks for every file the guides and key-word lists name
+ * before anything is published (`scripts/seed-files.ts`), and stops if any
+ * does not load. With `--hosted`, FIA's guides and key words are published
+ * only from FIA's full material (`--fia-dir`, `--fia-terms`), never from the
+ * one-passage sample in `library/fia` (`fiaInputsMissing`).
+ *
  * Publishing goes through the service-role RPCs `library_seed_document`
  * (dependencies first) and `library_seed_events`, at SUPABASE_URL (local by
  * default, its key from `supabase status`) with SUPABASE_SERVICE_ROLE_KEY. A
@@ -31,7 +38,8 @@
  * and the owner's go-ahead (library/README.md).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
@@ -43,6 +51,7 @@ import {
 } from '@langquest-next/core';
 import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc } from './fia-adapter';
 import { FIA_WORDS_ABOUT, fiaKeyWordList, fiaTermLanguages } from './fia-terms';
+import { checkFiles, filesReport, namedFiles } from './seed-files';
 import { sourcesFor } from './sources-seed';
 
 export const SEED_ORG = { id: 'langquest', name: 'LangQuest' } as const;
@@ -158,6 +167,25 @@ export function onlyItems(build: SeedBuild, itemIds: string[]): SeedBuild {
   };
   for (const it of items) need(it.docHash);
   return { documents: build.documents.filter((d) => needed.has(d.hash)), items };
+}
+
+/**
+ * Why a hosted run may not publish these items, or null. Without `--fia-dir` the FIA guides are
+ * built from the one passage in `library/fia` (Genesis 2:4-25), and without `--fia-terms` FIA's key
+ * words from its sample: either would be published as the next version of a collection that holds
+ * every passage, and the server would move each organization that follows it with automatic updates
+ * to that one passage.
+ */
+export function fiaInputsMissing(items: readonly { itemId: string }[], given: { fiaDirs: readonly string[]; fiaTerms?: string | undefined }): string | null {
+  const guides = items.filter((i) => i.itemId.startsWith('langquest.fia.')).map((i) => i.itemId);
+  const words = items.filter((i) => i.itemId.startsWith('langquest.fia-words.')).map((i) => i.itemId);
+  const named = (ids: string[]) => (ids.length > 1 ? `${ids[0]} and ${ids.length - 1} more` : ids[0]);
+  const reasons = [
+    ...(guides.length && !given.fiaDirs.length ? [`${named(guides)} would be built from library/fia alone (one passage, Genesis 2:4-25); give --fia-dir with FIA's full download`] : []),
+    ...(words.length && !given.fiaTerms ? [`${named(words)} would be built from library/fia/terms.sample.json (Genesis 2:4-25's words); give --fia-terms with get_terms.py's file`] : [])
+  ];
+  if (!reasons.length) return null;
+  return `${reasons.join('; ')}. Organizations that follow them would be moved to that one passage. Or name only the items you mean to publish with --only.`;
 }
 
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
@@ -558,8 +586,10 @@ function summary(build: SeedBuild, events: AnyEvent[]): string {
 
 async function main(argv: string[]) {
   const values = (name: string) => argv.flatMap((a, i) => (a === `--${name}` && argv[i + 1] !== undefined ? [argv[i + 1]!] : []));
+  const fiaDirs = values('fia-dir');
+  const fiaTerms = values('fia-terms')[0];
   // The demo's example guides go to a hosted project only with --with-examples.
-  const all = buildLibrary({ fiaDirs: values('fia-dir'), ...(values('fia-terms')[0] ? { fiaTerms: values('fia-terms')[0]! } : {}), examples: !argv.includes('--hosted') || argv.includes('--with-examples') });
+  const all = buildLibrary({ fiaDirs, ...(fiaTerms ? { fiaTerms } : {}), examples: !argv.includes('--hosted') || argv.includes('--with-examples') });
   if (argv.includes('--sources')) {
     const versifications = all.items.filter((it) => it.kind === 'versification').map((it) => {
       const body = all.documents.find((d) => d.hash === it.docHash)!.body as VersificationDoc;
@@ -574,8 +604,21 @@ async function main(argv: string[]) {
   }
   const only = values('only');
   const build = only.length ? onlyItems(all, only) : all;
+  const missing = argv.includes('--hosted') ? fiaInputsMissing(build.items, { fiaDirs, fiaTerms }) : null;
+  if (missing) throw new Error(missing);
   const events = seedEvents(build, Date.now());
   console.log(summary(build, events));
+  if (argv.includes('--check-files')) {
+    const named = namedFiles(build.documents);
+    console.log(`asking for the ${named.size} files the guides and key-word lists name…`);
+    const report = filesReport(named, await checkFiles([...named.keys()]));
+    console.log(report.text);
+    if (report.failed.length) {
+      const list = join(tmpdir(), `langquest-seed-files-${Date.now()}.tsv`);
+      writeFileSync(list, report.tsv);
+      throw new Error(`${report.failed.length} of ${report.total} files did not load (every one is in ${list}); nothing was published. Run again without --check-files to publish anyway.`);
+    }
+  }
   if (argv.includes('--dry-run')) return;
 
   const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
