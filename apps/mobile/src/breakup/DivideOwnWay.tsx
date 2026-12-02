@@ -46,6 +46,8 @@ import { useWays } from './useBreakup';
 import { useBookText } from './useBookText';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { a11yState } from '../ui/a11yModel';
+import { MoreBelow } from '../ui/MoreBelow';
+import { useMoreBelow } from '../ui/useMoreBelow';
 
 /** A dashed line where at least this many of the 20 Bibles start a section. */
 const SUGGEST = 10;
@@ -215,6 +217,7 @@ export function DivideOwnWay(props: {
     </>
   );
 
+  const more = useMoreBelow();
   return (
     <Screen fixed footer={footer} header={<Header title={bookName} sub={t('breakup.own.headerSub', { count: sections.length })} onBack={props.onClose}
       action={(
@@ -230,7 +233,7 @@ export function DivideOwnWay(props: {
           onPress={() => setPanel(panel === 'helps' ? null : 'helps')} />
         <Pill down label={t('breakup.own.chapterChip', { n: formatNumber(inView) })} detail={t('breakup.own.chapterPillHelp')} onPress={() => setPanel('jump')} />
       </View>
-      <FlatList
+      <FlatList {...more.scrollProps}
         ref={list}
         data={chapters}
         keyExtractor={(c) => String(c)}
@@ -266,6 +269,7 @@ export function DivideOwnWay(props: {
           </HelpRow>
         )}
       />
+      <MoreBelow show={more.show} />
 
       <Sheet visible={panel === 'bible'} title={t('breakup.own.bibleTitle', { book: bookName })} sub={t('breakup.own.bibleSub')} onClose={() => setPanel(null)}>
         {text.options.length ? (
