@@ -4522,6 +4522,10 @@
       "manage": {
         "title": "Pilih yang akan dikelola",
         "sub": "Bahasa, anggota, atau pengaturan terbuka di sini."
+      },
+      "keyWord": {
+        "title": "Pilih kata",
+        "sub": "Arti dan tautannya terbuka di sini."
       }
     },
     "license": {
@@ -7965,14 +7969,8 @@
       "help": "Membuka kata kunci yang dibagikan organisasi, misalnya daftar bahasa Inggris dan kata bahasa Nepal. Setiap bahasa menautkan katanya sendiri ke kata itu."
     },
     "list": {
-      "sub": "Semua bahasa",
       "search": "Cari kata bersama",
-      "new": "Kata bersama baru",
-      "newHelp": "Menambah kata kunci yang dapat ditautkan oleh setiap bahasa di organisasi.",
-      "empty": "Belum ada kata kunci bersama",
-      "emptySub": "Tambahkan kata yang dipakai organisasi, misalnya daftar bahasa Inggris. Lalu setiap bahasa menautkan katanya sendiri ke kata itu.",
-      "emptySubView": "Orang yang menambah kata kunci untuk seluruh organisasi menambahkannya.",
-      "openHelp": "Membuka kata ini: artinya, tautannya, dan catatan tentang tautan itu."
+      "new": "Kata bersama baru"
     },
     "edit": {
       "title": "Ubah {{word}}",
@@ -8037,5 +8035,35 @@
       "unlinked": "Tautan sudah dihapus.",
       "noted": "Catatan sudah disimpan."
     }
+  },
+  "wordColumns": {
+    "orgList": "Daftar organisasi",
+    "new": "Baru",
+    "newHelp": "Menambahkan kata kunci dalam {{language}}. Setiap bahasa di organisasi dapat menautkannya.",
+    "swap": "Tukar kolom",
+    "swapHelp": "Memindahkan bahasa kiri ke kanan, dan bahasa kanan ke kiri.",
+    "leftTitle": "Kolom kiri",
+    "rightTitle": "Kolom kanan",
+    "leftHelp": "Memilih bahasa kolom kiri.",
+    "rightHelp": "Memilih bahasa kolom kanan.",
+    "languageHelp": "Menampilkan kata {{language}} di kolom ini.",
+    "search": "Cari kata kunci",
+    "all": "Semua",
+    "allHelp": "Menampilkan setiap kata di kolom kiri.",
+    "noLink": "Tanpa tautan",
+    "noLinkHelp": "Menampilkan hanya kata yang tidak punya kata {{language}} yang tertaut.",
+    "empty": "Tidak ada kata kunci dalam {{language}}",
+    "allLinked": "Setiap kata punya tautan.",
+    "openHelp": "Membuka kata ini: artinya, tautannya, dan catatannya.",
+    "plus": "Tautkan kata {{language}} ke {{word}}",
+    "plusHelp": "Menautkan kata {{language}} ke kata ini, atau menambahkan yang baru.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Cari kata",
+    "findOrAdd": "Cari atau tambah kata",
+    "linkHelp": "Menautkan kata ini ke {{word}}.",
+    "unlinkHelp": "Menghapus tautan ke {{word}}.",
+    "add": "Tambah \"{{word}}\"",
+    "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
+    "noWords": "Belum ada kata {{language}}."
   }
 }

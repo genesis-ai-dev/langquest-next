@@ -4522,6 +4522,10 @@
       "manage": {
         "title": "选择要管理的内容",
         "sub": "语言、成员或设置会在这里打开。"
+      },
+      "keyWord": {
+        "title": "选择一个词",
+        "sub": "它的意思和链接在这里打开。"
       }
     },
     "license": {
@@ -7965,14 +7969,8 @@
       "help": "打开组织共享的关键词，例如英语词表和尼泊尔语词。每种语言把自己的词关联到这些词。"
     },
     "list": {
-      "sub": "所有语言",
       "search": "查找共享词",
-      "new": "新的共享词",
-      "newHelp": "添加一个关键词，组织中的每种语言都可以关联到它。",
-      "empty": "没有共享关键词",
-      "emptySub": "添加组织使用的词，例如英语词表。然后每种语言把自己的词关联到这些词。",
-      "emptySubView": "由为整个组织添加关键词的人添加。",
-      "openHelp": "打开这个词：它的意思、它的关联和关联的备注。"
+      "new": "新的共享词"
     },
     "edit": {
       "title": "修改{{word}}",
@@ -8037,5 +8035,35 @@
       "unlinked": "关联已移除。",
       "noted": "备注已保存。"
     }
+  },
+  "wordColumns": {
+    "orgList": "组织的列表",
+    "new": "新建",
+    "newHelp": "添加一个{{language}}关键词。组织中的每种语言都可以链接到它。",
+    "swap": "交换两列",
+    "swapHelp": "把左边的语言放到右边，把右边的语言放到左边。",
+    "leftTitle": "左列",
+    "rightTitle": "右列",
+    "leftHelp": "选择左列的语言。",
+    "rightHelp": "选择右列的语言。",
+    "languageHelp": "在这一列显示{{language}}词语。",
+    "search": "搜索关键词",
+    "all": "全部",
+    "allHelp": "显示左列的每个词。",
+    "noLink": "无链接",
+    "noLinkHelp": "只显示没有链接{{language}}词语的词。",
+    "empty": "没有{{language}}关键词",
+    "allLinked": "每个词都有链接。",
+    "openHelp": "打开这个词：它的意思、链接和链接上的备注。",
+    "plus": "把一个{{language}}词语链接到 {{word}}",
+    "plusHelp": "把一个{{language}}词语链接到这个词，或添加一个新词。",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "查找词语",
+    "findOrAdd": "查找或添加词语",
+    "linkHelp": "把这个词链接到 {{word}}。",
+    "unlinkHelp": "移除与 {{word}} 的链接。",
+    "add": "添加“{{word}}”",
+    "addHelp": "用{{language}}添加这个词，并链接到 {{word}}。",
+    "noWords": "还没有{{language}}词语。"
   }
 }

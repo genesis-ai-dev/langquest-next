@@ -4670,6 +4670,10 @@
       "manage": {
         "title": "Chagua cha kusimamia",
         "sub": "Lugha, wanachama au maandalizi yanafunguka hapa."
+      },
+      "keyWord": {
+        "title": "Chagua neno",
+        "sub": "Maana yake na viungo vyake hufunguka hapa."
       }
     },
     "license": {
@@ -8320,14 +8324,8 @@
       "help": "Hufungua maneno muhimu ambayo shirika linashiriki, kwa mfano orodha ya Kiingereza na maneno ya Kinepali. Kila lugha huunganisha maneno yake na hayo."
     },
     "list": {
-      "sub": "Lugha zote",
       "search": "Tafuta neno la pamoja",
-      "new": "Neno jipya la pamoja",
-      "newHelp": "Huongeza neno muhimu ambalo kila lugha ya shirika inaweza kuunganisha.",
-      "empty": "Hakuna maneno muhimu ya pamoja",
-      "emptySub": "Ongeza maneno ambayo shirika linatumia, kwa mfano orodha ya Kiingereza. Kisha kila lugha huunganisha maneno yake na hayo.",
-      "emptySubView": "Mtu anayeongeza maneno muhimu kwa shirika lote huyaongeza.",
-      "openHelp": "Hufungua neno hili: maana yake, viungo vyake na maelezo kuhusu viungo hivyo."
+      "new": "Neno jipya la pamoja"
     },
     "edit": {
       "title": "Badilisha {{word}}",
@@ -8392,5 +8390,35 @@
       "unlinked": "Kiungo kimeondolewa.",
       "noted": "Maelezo yamehifadhiwa."
     }
+  },
+  "wordColumns": {
+    "orgList": "Orodha ya shirika",
+    "new": "Mpya",
+    "newHelp": "Inaongeza neno kuu kwa {{language}}. Kila lugha katika shirika inaweza kuliunganisha.",
+    "swap": "Badilisha safu",
+    "swapHelp": "Inaweka lugha ya kushoto upande wa kulia, na lugha ya kulia upande wa kushoto.",
+    "leftTitle": "Safu ya kushoto",
+    "rightTitle": "Safu ya kulia",
+    "leftHelp": "Inachagua lugha ya safu ya kushoto.",
+    "rightHelp": "Inachagua lugha ya safu ya kulia.",
+    "languageHelp": "Inaonyesha maneno ya {{language}} katika safu hii.",
+    "search": "Tafuta maneno makuu",
+    "all": "Yote",
+    "allHelp": "Inaonyesha kila neno la safu ya kushoto.",
+    "noLink": "Hakuna kiungo",
+    "noLinkHelp": "Inaonyesha maneno tu yasiyo na neno la {{language}} lililounganishwa.",
+    "empty": "Hakuna maneno makuu kwa {{language}}",
+    "allLinked": "Kila neno lina kiungo.",
+    "openHelp": "Inafungua neno hili: maana yake, viungo vyake na maelezo yake.",
+    "plus": "Unganisha neno la {{language}} na {{word}}",
+    "plusHelp": "Inaunganisha neno la {{language}} na neno hili, au inaongeza jipya.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Tafuta neno",
+    "findOrAdd": "Tafuta au ongeza neno",
+    "linkHelp": "Inaunganisha neno hili na {{word}}.",
+    "unlinkHelp": "Inaondoa kiungo na {{word}}.",
+    "add": "Ongeza \"{{word}}\"",
+    "addHelp": "Inaongeza neno kwa {{language}} na kuliunganisha na {{word}}.",
+    "noWords": "Bado hakuna maneno ya {{language}}."
   }
 }

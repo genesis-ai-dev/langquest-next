@@ -4670,6 +4670,10 @@
       "manage": {
         "title": "Pumili ng pamamahalaan",
         "sub": "Bubukas dito ang isang wika, mga miyembro o setup."
+      },
+      "keyWord": {
+        "title": "Pumili ng salita",
+        "sub": "Dito bubukas ang kahulugan at mga link nito."
       }
     },
     "license": {
@@ -8320,14 +8324,8 @@
       "help": "Binubuksan ang mga susing salita na ibinabahagi ng organisasyon, halimbawa isang listahan sa Ingles at mga salita sa Nepali. Iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito."
     },
     "list": {
-      "sub": "Lahat ng wika",
       "search": "Maghanap ng pinagsasaluhang salita",
-      "new": "Bagong pinagsasaluhang salita",
-      "newHelp": "Nagdadagdag ng susing salita na maiuugnay ng bawat wika sa organisasyon.",
-      "empty": "Walang pinagsasaluhang susing salita",
-      "emptySub": "Idagdag ang mga salitang ginagamit ng organisasyon, halimbawa isang listahan sa Ingles. Pagkatapos, iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito.",
-      "emptySubView": "Idinadagdag ito ng taong nagdadagdag ng mga susing salita para sa buong organisasyon.",
-      "openHelp": "Binubuksan ang salitang ito: ang kahulugan, ang mga ugnay, at ang mga tala sa mga ito."
+      "new": "Bagong pinagsasaluhang salita"
     },
     "edit": {
       "title": "Baguhin ang {{word}}",
@@ -8392,5 +8390,35 @@
       "unlinked": "Naalis ang ugnay.",
       "noted": "Na-save ang tala."
     }
+  },
+  "wordColumns": {
+    "orgList": "Listahan ng organisasyon",
+    "new": "Bago",
+    "newHelp": "Nagdadagdag ng susing salita sa {{language}}. Maaaring mag-link dito ang bawat wika sa organisasyon.",
+    "swap": "Pagpalitin ang mga column",
+    "swapHelp": "Inilalagay ang wika sa kaliwa sa kanan, at ang wika sa kanan sa kaliwa.",
+    "leftTitle": "Kaliwang column",
+    "rightTitle": "Kanang column",
+    "leftHelp": "Pinipili ang wika ng kaliwang column.",
+    "rightHelp": "Pinipili ang wika ng kanang column.",
+    "languageHelp": "Ipinapakita ang mga salitang {{language}} sa column na ito.",
+    "search": "Maghanap ng susing salita",
+    "all": "Lahat",
+    "allHelp": "Ipinapakita ang bawat salita sa kaliwang column.",
+    "noLink": "Walang link",
+    "noLinkHelp": "Ipinapakita lamang ang mga salitang walang naka-link na salitang {{language}}.",
+    "empty": "Walang susing salita sa {{language}}",
+    "allLinked": "May link ang bawat salita.",
+    "openHelp": "Binubuksan ang salitang ito: ang kahulugan, mga link at mga tala nito.",
+    "plus": "I-link ang isang salitang {{language}} sa {{word}}",
+    "plusHelp": "Nili-link ang isang salitang {{language}} sa salitang ito, o nagdadagdag ng bago.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Maghanap ng salita",
+    "findOrAdd": "Maghanap o magdagdag ng salita",
+    "linkHelp": "Nili-link ang salitang ito sa {{word}}.",
+    "unlinkHelp": "Inaalis ang link sa {{word}}.",
+    "add": "Idagdag ang \"{{word}}\"",
+    "addHelp": "Idinadagdag ang salita sa {{language}} at nili-link ito sa {{word}}.",
+    "noWords": "Wala pang salitang {{language}}."
   }
 }
