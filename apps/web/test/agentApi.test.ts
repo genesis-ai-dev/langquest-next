@@ -769,6 +769,60 @@ describe('writing', () => {
     expect(d2.body.reviews.at(-1)).toMatchObject({ kind: 'Listener', comment: 'Too fast', via: 'link' });
   });
 
+  it('lets a reading app follow its review stage round by round: which version answered it, and that version\'s audio', async () => {
+    // Why: Every Bible's reading app says yes or no for its review stage, and must find and play
+    // the version made in answer to its no (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+    const { call, token, log } = setup();
+    const t = await token('tr', { scopes: ['read', 'review'] });
+    const path = '/api/v1/languages/din/passages/d2';
+    const no = await call('POST', `${path}/reviews`, t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'every-bible', comment: 'Verse 3 is hard to follow' });
+    expect(no.body.reviewId).toEqual(expect.any(String));
+    const asked = no.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === no.body.reviewId);
+    expect(asked).toMatchObject({ outcome: 'needs_changes', versionN: 1 });
+    expect(asked.answer).toBeUndefined();
+    // The translator records version 2 after hearing it, and says what changed.
+    const later = (n: number) => encodeHlc(T0 + 20_000_000 + n * 1000, 0, 'd');
+    const cards = [card('v2a'), card('v2b', 3000)];
+    const push = (n: number, type: string, payload: unknown) => log.push({ id: `late-${n}`, type, orgId: ORG, streamId: 'din', actorId: 'tr', deviceId: 'd', hlc: later(n), payload } as AnyEvent);
+    push(1, 'v1.RecordingAdded', { recordingId: 'rec-d2-v2', unitId: 'd2', kind: 'target', cards });
+    push(2, 'v1.TakeComposed', { takeId: 'take-d2-v2', unitId: 'd2', cardHashes: cards.map((c) => c.hash), parentTakeId: 'take-d2' });
+    push(3, 'v1.TakeSubmitted', { takeId: 'take-d2-v2' });
+    push(4, 'v1.ResponseRecorded', { takeId: 'take-d2-v2', respondsToTakeId: 'take-d2', note: 'Slowed down verse 3.' });
+    const d2 = await call('GET', path, t);
+    expect(d2.body.reviews.find((r: { reviewId: string }) => r.reviewId === no.body.reviewId).answer).toEqual({
+      decision: 'revised', versionN: 2, takeId: 'take-d2-v2', at: new Date(T0 + 20_003_000).toISOString(), note: 'Slowed down verse 3.'
+    });
+    expect(d2.body.takeAudio).toBeUndefined();
+    // The reading app fetches the answering version's audio by its takeId, whatever version the passage is on.
+    const heard = await call('GET', `${path}?takeId=take-d2-v2`, t);
+    expect(heard.body.takeAudio.map((a: { hash: string; url: string }) => [a.hash, a.url.includes(a.hash)])).toEqual(cards.map((c) => [c.hash, true]));
+    expect((await call('GET', `${path}?takeId=take-d2`, t)).body.takeAudio.map((a: { hash: string }) => a.hash)).toEqual([card('d2a').hash, card('d2b').hash]);
+    expect((await call('GET', `${path}?takeId=nope`, t)).body.code).toBe('no_version');
+    // Round 2: no to version 2, and the translator keeps it with a reason.
+    const no2 = await call('POST', `${path}/reviews`, t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'every-bible', submissionId: 'round-2' });
+    expect(no2.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === no2.body.reviewId)).toMatchObject({ versionN: 2 });
+    log.push({ id: 'late-keep', type: 'v1.DepartureRecorded', orgId: ORG, streamId: 'din', actorId: 'tr', deviceId: 'd', hlc: encodeHlc(T0 + 30_000_000, 0, 'd'),
+      payload: { departureId: 'keep-1', unitId: 'd2', type: 'keep', reviewId: no2.body.reviewId, reason: 'That is how the elders tell it.' } } as AnyEvent);
+    const kept = (await call('GET', path, t)).body;
+    expect(kept.reviews.find((r: { reviewId: string }) => r.reviewId === no2.body.reviewId).answer)
+      .toEqual({ decision: 'kept', at: new Date(T0 + 30_000_000).toISOString(), note: 'That is how the elders tell it.' });
+    // An app that follows changedSince hears the answer.
+    expect(kept.updatedAt).toBe(new Date(T0 + 30_000_000).toISOString());
+    // Any version but the approved one is the team's: read:published may not name one.
+    const listen = await token('rev', { scopes: ['read:published'] });
+    expect((await call('GET', '/api/v1/languages/din/passages/d1?takeId=take-d1', listen)).body.code).toBe('scope');
+  });
+
+  it('does not take a version already out when a review was given as its answer', async () => {
+    const { call, token, log } = setup();
+    // Version 2 of d2 is out before anyone reviews version 1.
+    recorded(log, 'din', 'd2', { take: 'take-d2-v2' });
+    const t = await token('tr', { scopes: ['read', 'review'] });
+    const late = await call('POST', '/api/v1/languages/din/passages/d2/reviews', t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'eb', takeId: 'take-d2' });
+    expect(late.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === late.body.reviewId)).toMatchObject({ versionN: 1 });
+    expect(late.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === late.body.reviewId).answer).toBeUndefined();
+  });
+
   it('refuses writes the scopes or the person do not allow', async () => {
     const { call, token } = setup();
     const readOnly = await token('rev', { scopes: ['read:published'] });
@@ -1240,6 +1294,35 @@ describe('webhooks and the change feed (decisions.md 101)', () => {
     expect(again.body.changes).toEqual([]);
     const paged = await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}&limit=2`, t);
     expect(paged.body).toMatchObject({ more: true, cursor: paged.body.changes[1].cursor });
+  });
+
+  it('answers a poll from the organization stream, without opening the language (LAN-297)', async () => {
+    // A new reducer starts every kept language over: a poll that opened a large one waited seconds, and the object ran out of CPU.
+    const { call, token, recordsAsked } = setup();
+    const t = await token('rev', { scopes: ['read'] });
+    const start = await call('GET', '/api/v1/languages/din/changes', t);
+    recordsAsked.length = 0;
+    expect((await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}`, t)).body.changes).toEqual([]);
+    expect(recordsAsked).toEqual([]);
+    const published = await token('rev', { scopes: ['read:published'] });
+    expect((await call('GET', '/api/v1/languages/din/changes', published)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nope/changes', t))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
+  });
+
+  it('refuses a read the token may not make without opening the language (LAN-297)', async () => {
+    const { call, token, recordsAsked } = setup();
+    const valuesOnly = await token('tr', { scopes: ['external_values'] });
+    const listener = await token('rev', { scopes: ['read:published'] });
+    const dinkaOnly = await token('rev', { scopes: ['read'], languageIds: ['din'] });
+    expect((await call('GET', '/api/v1/languages/din/passages', valuesOnly)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/din/passages/d1', valuesOnly)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/din/external-values', listener)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nus/passages', dinkaOnly))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
+    // A read it may make still opens the language, once.
+    expect((await call('GET', '/api/v1/languages/din/external-values', valuesOnly)).status).toBe(200);
+    expect(recordsAsked).toEqual([{ id: 'din', fresh: false }]);
   });
 
   it('needs read, and says when a cursor is older than the changes kept', async () => {

@@ -316,7 +316,7 @@
     "key_term_detail": "ቁልፍ ቃል",
     "inbox_home": "ገቢ ሳጥን",
     "settings_home": "እኔ",
-    "profile_edit": "መገለጫ ያርትዑ",
+    "profile_edit": "መለያ ያርትዑ",
     "org_switcher": "ድርጅት ይቀይሩ",
     "sign_out_confirm": "ይውጡ",
     "org_home": "የድርጅቱ መነሻ",
@@ -347,7 +347,6 @@
     "guide_editor": "መመሪያ ይጻፉ",
     "bible_explore": "ተጨማሪ መጽሐፍ ቅዱሶች",
     "get_ready": "ይዘጋጁ",
-    "settings_more": "ተጨማሪ ቅንብሮች",
     "check_editor": "ፍተሻ",
     "cluster_home": "ቡድን",
     "global_viewer": "ዓለም አቀፍ ተመልካች",
@@ -878,6 +877,7 @@
       "emailFailed": "ኢሜይሉ ሊደርስ አልቻለም። ኮዱና ሊንኩ አሁንም ይሠራሉ። እንደገና ይሞክሩ።",
       "emailUnavailable": "ይህ ግብዣ ከአሁን በኋላ መላክ አይችልም። አዲስ ይሥሩ።",
       "emailRetry": "ግብዣው መላክ አልቻለም። እንደገና ይሞክሩ።",
+      "emailRefused": "ወደዚህ አድራሻ ኢሜይል ማድረስ አይቻልም። አድራሻውን ያረጋግጡ፣ ወይም ኮዱን ወይም ሊንኩን ያጋሩ።",
       "byEmailHelp": "ኮድ ከማሳየት ይልቅ ግብዣውን ወደ ኢሜይል አድራሻቸው ይልካል።",
       "byNameHelp": "ለአንድ ሰው ወይም ለቡድን ስም ያለበት ኮድ ይሠራል።"
     },
@@ -3239,7 +3239,8 @@
       "sentBody": "{{email}} የLangQuest መለያ ካለው፣ አዲስ የይለፍ ቃል ለመምረጥ የሚያስችል ሊንክ በመንገድ ላይ ነው።",
       "failed": "ሊንኩን መላክ አልተቻለም። እንደገና ይሞክሩ።",
       "noEmailTitle": "ይህ መለያ ኢሜይል የለውም",
-      "noEmailBody": "ከቡድንዎ አንድ ሰው የመግቢያ ኮድ ሊያሳይዎት ይችላል።"
+      "noEmailBody": "ከቡድንዎ አንድ ሰው የመግቢያ ኮድ ሊያሳይዎት ይችላል።",
+      "refused": "ወደዚህ አድራሻ ኢሜይል ማድረስ አይቻልም። የመግቢያ ኮድ ከቡድንዎ ይጠይቁ።"
     },
     "newPassword": {
       "title": "አዲስ የይለፍ ቃል",
@@ -3385,15 +3386,12 @@
     },
     "me": {
       "title": "እኔ",
-      "nameSub": "ስም፣ ኢሜይልና የይለፍ ቃል",
       "tour": "LangQuest እንዴት እንደሚሠራ",
       "tourSub": "አጭር ጉብኝት ያዳምጡ",
-      "more": "ተጨማሪ ቅንብሮች",
       "signOut": "ይውጡ",
       "signOutHelp": "በዚህ መሣሪያ ላይ ከዚህ መለያ ይወጣል። ገና ያልተላከ ሥራ እስኪላክ ድረስ ይቀመጣል።",
-      "nameHelp": "ቡድንዎ የሚያየውን ስም፣ ኢሜይልዎን ወይም የይለፍ ቃልዎን ለመቀየር መገለጫዎን ይከፍታል።",
       "tourHelp": "LangQuest ለምን እንደሆነ የሚያሳዩ ሦስት አጭር ካርዶችን ይከፍታል።",
-      "moreHelp": "ማሳወቂያዎችንና የመለያ ቅንብሮችን ይከፍታል።",
+      "accountHelp": "«መለያ ያርትዑ»ን ይከፍታል፤ ስምዎን፣ ኢሜይልዎን ወይም የይለፍ ቃልዎን ለመቀየር ወይም መለያዎን ለመሰረዝ።",
       "local": {
         "title": "{{name}}፣ ያለ በይነመረብ ተቀላቅለዋል",
         "letInBy": "{{name}} ከስልካቸው አስገብተውዎታል።",
@@ -3440,9 +3438,6 @@
       "switchOrStart": "{{org}} · ወይም አዲስ ይጀምሩ",
       "thisDevice": "ይህ መሣሪያ",
       "syncRefused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም",
-      "syncPending_one": "{{count, number}} ለውጥ ለመላክ በመጠበቅ ላይ",
-      "syncPending_other": "{{count, number}} ለውጦች ለመላክ በመጠበቅ ላይ",
-      "syncPendingMixed": "{{total, number}} ለመላክ በመጠባበቅ ላይ · ቅጂዎች፦ {{recordings, number}}",
       "syncLive": "በቀጥታ፦ ለውጦች ሲከሰቱ ይደርሳሉ",
       "syncOffline": "ከመስመር ውጭ፦ ሥራ በዚህ መሣሪያ ላይ ይቀመጣል",
       "syncUpToDate": "ወቅታዊ ነው",
@@ -3454,7 +3449,6 @@
       "blockedCount_one": "{{count, number}} ሰው",
       "blockedCount_other": "{{count, number}} ሰዎች",
       "deleteAccount": "መለያ ይሰርዙ",
-      "deleteSub": "መለያዎና ስምዎ፣ ለዘለቄታው",
       "removeMe": "ከዚህ ስልክ ያስወግዱኝ",
       "removeMeSub": "ከመውጣት ይልቅ፦ ይህ ስልክ እርስዎን ይረሳል",
       "removeMeHelp": "መጀመሪያ ይጠይቃል። ከዚያ ይህ ስልክ እርስዎን ረስቶ ወደ መግቢያ ይመለሳል።",
@@ -3481,8 +3475,7 @@
       "blockAgainHelp": "የሚያክሉትን እንደገና ይደብቃል፣ ለእርስዎ ብቻ።"
     },
     "profile": {
-      "title": "መገለጫ ያርትዑ",
-      "save": "መገለጫውን ያስቀምጡ",
+      "title": "መለያ ያርትዑ",
       "nameLabel": "ሙሉ ስም",
       "shortPassword": "6 ወይም ከዚያ በላይ ፊደላት ያለው የይለፍ ቃል ይምረጡ።",
       "passwordNeedsConnection": "የይለፍ ቃል ማዘጋጀት ግንኙነት ይፈልጋል።",
@@ -3508,7 +3501,8 @@
       "emailNeedsConnection": "ኢሜይልዎን መቀየር ግንኙነት ይፈልጋል።",
       "emailTaken": "ሌላ መለያ አስቀድሞ ይህን ኢሜይል ይጠቀማል።",
       "emailFailed": "ኢሜይሉን ማስቀመጥ አልተቻለም። እንደገና ይሞክሩ።",
-      "savedWithEmail": "ተቀምጧል። ከአሁን ጀምሮ የሚገቡት በ{{email}} ነው።"
+      "savedWithEmail": "ተቀምጧል። ከአሁን ጀምሮ የሚገቡት በ{{email}} ነው።",
+      "deleteHelp": "መለያዎን መሰረዝ ምን እንደሚያስወግድና ድርጅትዎ ምን እንደሚያስቀምጥ ያሳያል። ማንኛውንም ነገር ከመሰረዙ በፊት ይጠይቃል።"
     },
     "orgs": {
       "stale": "ማደስ አልተቻለም። የተቀመጡት ድርጅቶች አሁንም ይገኛሉ።",
@@ -3537,7 +3531,7 @@
       "blocked": "ገና የሚላክ፦ {{things}}። እዚህ ተጣብቀው እንዳይቀሩ ከተመሳሰሉ በኋላ ይውጡ።",
       "blockedOffline": "ገና የሚላክ፦ {{things}}። ይህ መሣሪያ ከመስመር ውጭ ነው። እዚህ ተጣብቀው እንዳይቀሩ ከተመሳሰሉ በኋላ ይውጡ።",
       "refused": "ይህ መለያ ይህን ድርጅት ማመሳሰል አይችልም፦ አገልጋዩ እምቢ ብሏል። መውጣት ችግር የለውም፤ በወረፋ ያለ ማንኛውም ነገር በዚህ መሣሪያ ላይ ይቆያል።",
-      "setPasswordFirst": "ያለ እገዛ ተመልሰው ለመግባት፣ መጀመሪያ በ«መገለጫ ያርትዑ» ውስጥ ኢሜይልዎን ወይም የይለፍ ቃል ያክሉ።",
+      "setPasswordFirst": "ያለ እገዛ ተመልሰው ለመግባት፣ መጀመሪያ በ«መለያ ያርትዑ» ውስጥ ኢሜይልዎን ወይም የይለፍ ቃል ያክሉ።",
       "forgets": "በማንኛውም ጊዜ ተመልሰው መግባት ይችላሉ። ይህ አሳሽ ለእርስዎ የያዘውን ሁሉ ይረሳል፣ ስለዚህ ቀጣዩ ሰው ምንም አያይም።",
       "anytime": "በማንኛውም ጊዜ ተመልሰው መግባት ይችላሉ።",
       "offlineBackIn": "ይህ መሣሪያ ከመስመር ውጭ ነው፤ ስለዚህ ተመልሰው ለመግባት ግንኙነት እስኪገኝ መጠበቅ ይኖርብዎታል።",
@@ -4875,6 +4869,7 @@
       "unsent": "አንዳንድ ቀረጻዎች ከሠሯቸው መሣሪያዎች ገና አልተላኩም።",
       "referenceMissing": "አንዳንድ የማጣቀሻ ድምፅ አሁን ሊወርድ አይችልም። በግንኙነት ይጫወታል።",
       "stillToCome": "አንዳንድ ፋይሎች ገና ይመጣሉ።",
+      "cardTitle": "ከመስመር ውጭ ማከማቻ",
       "downloadButton": "አውርድ",
       "downloadButtonSize": "አውርድ · {{size}}",
       "keepTitle": "{{name}} ከመስመር ውጭ ለመጠቀም ይውረድ?",
@@ -4895,6 +4890,8 @@
       "nothingYet": "የማጣቀሻ ጽሑፎች አሁን፣ ቀረጻዎች ሲሠሩ።",
       "statusNone": "በዚህ መሣሪያ ላይ የለም",
       "statusWaiting": "ለማውረድ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
+      "statusWaitingOwn": "የእርስዎን ክፍሎች ለማውረድ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
+      "downloadingOwn": "የእርስዎን ክፍሎች በማውረድ ላይ · {{here, number}} ከ{{total, number}}",
       "statusConnect": "ማውረዱን ለመጨረስ ይገናኙ · {{here, number}} ከ{{total, number}}",
       "statusTeammate": "የቡድን አጋር ስልክ በመጠበቅ ላይ · {{here, number}} ከ{{total, number}}",
       "statusSome_one": "ከ{{count, number}} ክፍል {{ready}} በዚህ መሣሪያ ላይ",
@@ -5395,8 +5392,7 @@
       "kept_one": "በዚህ መሣሪያ ላይ {{count, number}} ክፍል",
       "kept_other": "በዚህ መሣሪያ ላይ {{count, number}} ክፍሎች",
       "ready_one": "ከ{{count, number}} ክፍል {{ready}} በዚህ መሣሪያ ላይ ዝግጁ ነው",
-      "ready_other": "ከ{{count, number}} ክፍሎች {{ready}} በዚህ መሣሪያ ላይ ዝግጁ ናቸው",
-      "moreSettingsSub": "ማሳወቂያዎች፣ መለያ"
+      "ready_other": "ከ{{count, number}} ክፍሎች {{ready}} በዚህ መሣሪያ ላይ ዝግጁ ናቸው"
     },
     "waiting": "እስኪከፋፈል በመጠበቅ ላይ",
     "parts": {
@@ -7959,10 +7955,15 @@
     "dashboardHelp": "የLangQuest የአሠራር ዳሽቦርድን በአዲስ ትር በእርስዎ መለያ ይከፍታል።"
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} ቀረጻ ለመስቀል በመጠበቅ ላይ",
-    "barRecordings_other": "{{count, number}} ቀረጻዎች ለመስቀል በመጠበቅ ላይ",
     "barChanges_one": "{{count, number}} ለውጥ ለመስቀል በመጠበቅ ላይ",
     "barChanges_other": "{{count, number}} ለውጦች ለመስቀል በመጠበቅ ላይ",
+    "barPassages_one": "{{count, number}} ክፍል ለመስቀል በመጠበቅ ላይ",
+    "barPassages_other": "{{count, number}} ክፍሎች ለመስቀል በመጠበቅ ላይ",
+    "barBoth_one": "{{passages}} እና {{count, number}} ሌላ ለውጥ ለመስቀል በመጠበቅ ላይ",
+    "barBoth_other": "{{passages}} እና {{count, number}} ሌሎች ለውጦች ለመስቀል በመጠበቅ ላይ",
+    "forTeammates_one": "{{words}} ({{count, number}} ለቡድን አጋሮች)",
+    "forTeammates_other": "{{words}} ({{count, number}} ለቡድን አጋሮች)",
+    "allForTeammates": "{{words}} (ለቡድን አጋሮች)",
     "uploading": "በመስቀል ላይ",
     "allUploaded": "ሁሉም ተሰቅሏል",
     "barHelp": "በዚህ መሣሪያ ላይ የተቀመጠውንና ለመስቀል የሚጠብቀውን፣ እንዲሁም ነገሮች መቼ እንደተሰቀሉ ይከፍታል።",
@@ -7976,9 +7977,7 @@
     "changesWaiting_other": "{{count, number}} ለውጦች በመጠበቅ ላይ",
     "otherChanges": "ሌሎች ለውጦች",
     "recordings_one": "{{count, number}} ቀረጻ",
-    "recordings_other": "{{count, number}} ቀረጻዎች",
-    "changes_one": "{{count, number}} ለውጥ",
-    "changes_other": "{{count, number}} ለውጦች"
+    "recordings_other": "{{count, number}} ቀረጻዎች"
   },
   "verified": {
     "sealLabel": "የተረጋገጠ ድርጅት",
@@ -7997,7 +7996,8 @@
       "tooMany": "ለዛሬ በጣም ብዙ ኮዶች። ነገ እንደገና ይሞክሩ።",
       "noEmail": "LangQuest አሁን ኢሜይል መላክ አይችልም። በኋላ እንደገና ይሞክሩ።",
       "offline": "ከመስመር ውጭ ነዎት። ከኢንተርኔት ጋር ይገናኙና እንደገና ይሞክሩ።",
-      "sendFailed": "ኢሜይሉ አልተላከም። እንደገና ይሞክሩ።"
+      "sendFailed": "ኢሜይሉ አልተላከም። እንደገና ይሞክሩ።",
+      "emailRefused": "ወደዚህ አድራሻ ኢሜይል ማድረስ አይቻልም። አድራሻውን ያረጋግጡ፣ ወይም ሌላ ይጠቀሙ።"
     },
     "code": {
       "wrong": "ያ ኮድ ትክክል አይደለም። ኢሜይሉን አይተው እንደገና ይሞክሩ።",

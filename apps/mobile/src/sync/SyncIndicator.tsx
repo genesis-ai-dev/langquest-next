@@ -18,6 +18,7 @@ import { formatNumber } from '../i18n/format';
 import { Text } from '../ui/text';
 import { useSignInBlocked } from './useSignInBlocked';
 import { useSyncStatus } from './useSyncStatus';
+import { useWaitingElsewhere } from './useWaitingElsewhere';
 import { syncStanding, standingIcon, standingTitle, type SyncStanding, previewCount, previewListeners, iconCounts } from './syncStanding';
 
 // A round button the size of the header's others (the bell, ?, Back): 48 across, with their 1-point grey outline at
@@ -41,12 +42,14 @@ function standingHelp(s: SyncStanding): string {
     : s === 'checking' ? t('help.sync.checking') : s === 'tooOld' ? t('help.sync.tooOld') : t('help.sync.refused');
 }
 
-export function SyncIndicator(props: { language: Ctx['language']; org: Ctx['org']; onPress: () => void }) {
+export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; org: Ctx['org']; onPress: () => void }) {
   const { language: project, org } = props;
   const preview = usePreview();
   const status = useSyncStatus();
-  // The number and the name count what goes up; the ring turns for recordings coming down as well (iconCounts).
-  const counts = preview === null ? iconCounts(status) : { toSend: preview, inFlight: preview };
+  // The organization's other languages' work waits here too: the number is the upload bar's (decisions.md 166).
+  const elsewhere = useWaitingElsewhere(props.ctx);
+  // The number and the name count the work that goes up; the ring turns for recordings coming down as well (iconCounts).
+  const counts = preview === null ? iconCounts(status, elsewhere) : { toSend: preview, inFlight: preview };
   const pending = counts.toSend;
   const receiving = counts.inFlight > pending;
   const ring = useRing(counts.inFlight);
@@ -75,8 +78,10 @@ export function SyncIndicator(props: { language: Ctx['language']; org: Ctx['org'
             strokeDasharray={`${CIRC} ${CIRC}`} strokeDashoffset={CIRC * (1 - ring.shown)}
             transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`} />
         </Svg>
-        {/* Offline, the slashed cloud is grey, as the Share nearby button is when it does not share. */}
-        <Ico name={standingIcon(standing)} size={24} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : standing === 'offline' ? C.muted : C.primary} />
+        {/* Offline, the slashed cloud is grey, as the Share nearby button is when it does not share. In a View: on the web a
+            placed box (the circle above, absoluteFill) is drawn over a box that is not placed, whatever their order, and its
+            white fill hid the cloud; a View is placed (position relative), so the cloud is drawn after the circle again. */}
+        <View><Ico name={standingIcon(standing)} size={24} color={standing === 'refused' ? C.red : standing === 'tooOld' ? TINT.amberText : standing === 'offline' ? C.muted : C.primary} /></View>
         <View style={[styles.dot, { backgroundColor: color }]} />
         {shownCount > 0 ? (
           <View style={styles.count}><Text style={styles.countText} maxFontSizeMultiplier={1.5}>{shownCount > 99 ? '99+' : formatNumber(shownCount)}</Text></View>

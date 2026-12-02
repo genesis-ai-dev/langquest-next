@@ -198,6 +198,8 @@ export function resetErrorText(code: string, fallback: string): string {
   switch (code) {
     case 'offline': return t('common.notConnected');
     case 'expired': return t('entry.newPassword.expired');
+    // The email service refuses the address itself, so sending again cannot work.
+    case 'email_refused': return t('entry.forgot.refused');
     case 'unavailable': return fallback;
     default: return authErrorText({ code }, fallback);
   }
@@ -229,7 +231,7 @@ export function outboxErrorText(error: string | undefined, fallback: string = t(
 }
 
 /**
- * Your own name on Me and More settings (ACCT-015, ACCT-017): a name still
+ * Your own name on Me and Edit Account (ACCT-015, ACCT-017): a name still
  * waiting to send first, so a change shows at once offline; then the
  * server's; then the part of the email before "@"; then `fallback` ("You").
  * A change the server turned down is not your name.

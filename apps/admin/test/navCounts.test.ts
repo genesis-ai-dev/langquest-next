@@ -56,6 +56,11 @@ describe("each page's count of lines, as the watch keeps it", () => {
     const menu = page.navState(GROUPS, shown, ['urgent', 'problem', 'watch']);
     for (const g of GROUPS) if (g.parts.length) expect(stored[g.id], g.id).toBe(menu[g.id]?.count ?? 0);
     expect(stored.jobs).toBe(1);
+    // A line that names several issues counts each of them, on the page and in the stored count alike.
+    const many = { userissues: { state: 'ok', alerts: [{ level: 'watch', key: 'user-issues-open', count: 20, text: '20 user issues open' }] } };
+    const manyItems = [{ section: 'userissues', key: 'user-issues-open', id: 'user-issues-open', level: 'watch', count: 20 }];
+    expect(navCounts(manyItems, [], null, NOW).userissues).toBe(20);
+    expect(page.navState(GROUPS, many, ['urgent', 'problem', 'watch']).userissues!.count).toBe(20);
     expect(navCounts(items, [], 3, NOW).userreports).toBe(3);
     expect(stored.lookup).toBeUndefined();
   });

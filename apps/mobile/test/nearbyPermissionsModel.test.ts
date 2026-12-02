@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   afterPrompt, missingPermissions, NEARBY_MIN_SDK, nearbyPermissionsFor, permissionReasonOf, permissionsStateOf, permissionStepOf, radiosOffOf,
-  unavailableReasonOf, type PermissionAnswers, type PhoneFacts
+  RADIOS_RECHECK_MS, radiosRecheckEvery, unavailableReasonOf, type PermissionAnswers, type PhoneFacts
 } from '../src/nearby/nearbyPermissionsModel';
 
 /**
@@ -120,6 +120,28 @@ describe('whether the phone can share at all', () => {
     expect(radiosOffOf({ ...ok, bluetoothOn: false, wifiOn: false })).toEqual(['bluetooth', 'wifi']);
     expect(radiosOffOf({ ...ok, sdk: 30 })).toEqual(['location']);
     expect(radiosOffOf({ ...ok, sdk: 31 })).toEqual([]);
+  });
+
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so no focus or return to the front reads the
+  // radios again: a read made once kept "Wi-Fi is off" and held the quiet room after Wi-Fi was on (2026-12-01).
+  it('reads the radios again while one is off and the app is in front, and not otherwise', () => {
+    expect(radiosRecheckEvery({ ...ok, wifiOn: false }, 'android', true)).toBe(RADIOS_RECHECK_MS);
+    expect(radiosRecheckEvery({ ...ok, bluetoothOn: false }, 'android', true)).toBe(RADIOS_RECHECK_MS);
+    expect(radiosRecheckEvery({ ...ok, sdk: 30 }, 'android', true)).toBe(RADIOS_RECHECK_MS);
+    expect(RADIOS_RECHECK_MS).toBeLessThanOrEqual(5_000);
+    // All on, not read yet, or the app not in front: nothing to wait for.
+    expect(radiosRecheckEvery(ok, 'android', true)).toBeNull();
+    expect(radiosRecheckEvery(null, 'android', true)).toBeNull();
+    expect(radiosRecheckEvery({ ...ok, wifiOn: false }, 'android', false)).toBeNull();
+    // An iPhone that has not allowed Bluetooth cannot say it is off: the permission comes first, not a read.
+    expect(radiosRecheckEvery({ ...ok, bluetoothOn: false, granted: false }, 'ios', true)).toBeNull();
+  });
+
+  it('reads the radios again in both hooks that show or use them', () => {
+    // The switch's line (useNearbySwitch) and the quiet room's gate (useNearbyWhileOpen) each kept a read made once.
+    for (const file of ['useNearbySwitch.native.ts', 'useNearbyWhileOpen.native.ts']) {
+      expect(readFileSync(join(import.meta.dirname, '../src/nearby', file), 'utf8')).toMatch(/useRadiosRecheck\(/);
+    }
   });
 });
 

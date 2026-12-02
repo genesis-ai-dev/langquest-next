@@ -81,10 +81,10 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'get_passage',
-    description: 'One passage: its latest version\'s audio (links that play for ten minutes, in order), its reviews and, with the read scope, its steps (each kind\'s kindId, and whether a review through this API counts there), the requests not done yet (forYou marks the ones asked of this token\'s person) and its versions. Times such as submittedAt are the phone\'s clock; uploadedAt is when LangQuest\'s server received it, and on an audio file when the file was stored (null while it is still on the phone); v2UploadedAt, for work brought over from LangQuest v2, is when v2\'s server received it. origin says whether audio was recorded in an app (app_recording) or uploaded to LangQuest v2\'s website as a file (web_upload); a version holding both is mixed. For several passages, or only some of this, use list_passages with unitIds and include.',
-    inputSchema: obj({ languageId: LANGUAGE, unitId: UNIT }, ['languageId', 'unitId']),
+    description: 'One passage: its latest version\'s audio (links that play for ten minutes, in order), its reviews and, with the read scope, its steps (each kind\'s kindId, and whether a review through this API counts there), the requests not done yet (forYou marks the ones asked of this token\'s person) and its versions. Each review has its reviewId and, with the read scope, its answer: revised (the version published after it that answered it, with versionN and takeId) or kept (with the translator\'s reason). Pass takeId to get that version\'s audio as takeAudio. Times such as submittedAt are the phone\'s clock; uploadedAt is when LangQuest\'s server received it, and on an audio file when the file was stored (null while it is still on the phone); v2UploadedAt, for work brought over from LangQuest v2, is when v2\'s server received it. origin says whether audio was recorded in an app (app_recording) or uploaded to LangQuest v2\'s website as a file (web_upload); a version holding both is mixed. For several passages, or only some of this, use list_passages with unitIds and include.',
+    inputSchema: obj({ languageId: LANGUAGE, unitId: UNIT, takeId: s('Adds takeAudio, the audio of this version, such as the one a review\'s answer names (answer.takeId). Needs the read scope.') }, ['languageId', 'unitId']),
     allowed: (g) => canRead(g),
-    run: (a, g, org) => org.read(g, { op: 'passage', languageId: str(a['languageId']), unitId: str(a['unitId']) })
+    run: (a, g, org) => org.read(g, { op: 'passage', languageId: str(a['languageId']), unitId: str(a['unitId']), ...(typeof a['takeId'] === 'string' && a['takeId'] ? { takeId: a['takeId'] } : {}) })
   },
   {
     name: 'record_review',

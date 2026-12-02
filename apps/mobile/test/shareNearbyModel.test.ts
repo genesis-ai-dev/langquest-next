@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { originsOf, originWords } from '../src/nearby/nearbyHistoryModel';
-import { nearbyViewOf, NEARBY_RUN_START, type NearbyRunState, type NearbyView } from '../src/nearby/nearbyRunModel';
-import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
+import { nearbyRunReducer, nearbyViewOf, NEARBY_RUN_START, type NearbyRunAction, type NearbyRunState, type NearbyView, type TeammateState } from '../src/nearby/nearbyRunModel';
+import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, FOLD_WORDS, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  connectHelp, endedWords, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  runShownOf, SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -175,8 +175,10 @@ describe('Share nearby\'s states', () => {
       ...['done', 'dropped', 'stalled', 'no-answer', 'silent', 'heard', 'said', 'failed', 'odd'].map(endedWords).filter((k) => k !== null)
     ];
     expect(keys.filter((k) => !has(en, k))).toEqual([]);
-    // Sync and offline's Teammates fold and Me's reminder (docs/nearby-sync-plan.md 15.4, 15.5).
-    expect([...Object.values(FOLD_WORDS), ...['teamTitle', 'teamHelp', 'onlyHere', 'onlyHereHelp'].map((k) => `nearby.carry.${k}`)].filter((k) => !has(en, k))).toEqual([]);
+    // Share nearby's Teammates list (2026-11-30) and Me's reminder on Sync and offline (docs/nearby-sync-plan.md 15.5).
+    expect(['teamTitle', 'onlyHere', 'onlyHereHelp', 'quietUntil', 'quietSoon', 'quietLapsed'].map((k) => `nearby.carry.${k}`).filter((k) => !has(en, k))).toEqual([]);
+    // Each teammate's last session (2026-11-30).
+    expect(['okToday', 'ok', 'unknown', 'failed', 'help'].map((k) => `nearby.last.${k}`).filter((k) => !has(en, k))).toEqual([]);
     // The Share nearby switch's stages (2026-11-29).
     expect(['switch.offTitle', 'switch.offLine', 'switch.onlineTitle', 'switch.onlineLine', 'switch.turnOn'].filter((k) => !has(en, `nearby.${k}`))).toEqual([]);
     expect([STOP_WORDS.run, STOP_WORDS.level, STOP_WORDS.left]).toEqual([null, null, null]);
@@ -233,6 +235,33 @@ describe('Share nearby on an iPhone (section 7, phase 5)', () => {
   });
 });
 
+describe("Share nearby's one list of teammates (2026-11-30)", () => {
+  const heard = (tag: string, profileId: string | null, state: TeammateState) => ({ tag, key: null, profileId, older: false, state });
+  const held = (profileId: string, seen: CarrySeen = 'today') => ({ profileId, seen, newestMs: seen === 'not-since-online' ? null : 5 });
+
+  it('puts teammates heard this run first, each with what this phone holds of their work, then every other teammate', () => {
+    const rows = teammateRowsOf([heard('t1', 'sam', 'exchanging'), heard('@s', null, 'maybe')], [held('ana'), held('sam'), held('joe', 'not-since-online')]);
+    expect(rows.map((r) => [r.key, r.state, r.held?.profileId ?? null, r.tag])).toEqual([
+      ['sam', 'exchanging', 'sam', 't1'],
+      ['@@s', 'maybe', null, '@s'],
+      ['ana', null, 'ana', null],
+      ['joe', null, 'joe', null]
+    ]);
+  });
+
+  it('shows a person heard under two tags once, and nobody where no one is heard or held', () => {
+    expect(teammateRowsOf([heard('t1', 'sam', 'done'), heard('t2', 'sam', 'here')], [held('sam')]).map((r) => [r.key, r.state])).toEqual([['sam', 'done']]);
+    expect(teammateRowsOf([], [])).toEqual([]);
+    // A teammate heard but not on this language's list still has a row, with nothing held.
+    expect(teammateRowsOf([heard('t1', 'eve', 'here')], []).map((r) => [r.key, r.held])).toEqual([['eve', null]]);
+  });
+
+  it('keeps one "A teammate may be nearby" where one tap covers them all, and drops a nameless session that did not finish', () => {
+    const rows = teammateRowsOf([heard('@a', null, 'maybe'), heard('@b', null, 'maybe'), heard('x', null, 'missed')], [held('ana')], true);
+    expect(rows.map((r) => r.key)).toEqual(['@@a', 'ana']);
+  });
+});
+
 describe('the History line for a row still nearby', () => {
   const row = (status: string, via: unknown) => ({ event: { id: 'e', actorId: 'sam', hlc: 'h1' }, status, via }) as never;
 
@@ -264,6 +293,32 @@ describe('the Share nearby button in every header', () => {
     expect(nearbyButtonLookOf(true, { t: 'online' }, true)).toBe('waiting');
     for (const line of [{ t: 'permission' }, { t: 'settings' }, { t: 'radios', off: ['bluetooth'] }] as const) expect(nearbyButtonLookOf(true, line, false), line.t).toBe('attention');
     for (const key of Object.values(NEARBY_BUTTON_WORDS)) expect(has(en, key), key).toBe(true);
+  });
+
+  // Carl, 2026-12-01: a phone taking a teammate's files on Share nearby showed no green dot, while the teammate's phone,
+  // sharing quietly, did. The button read the quiet room alone; it reads whichever room runs.
+  it('shows sharing, with its green dot, while Share nearby\'s own room shares, not the quiet room alone', () => {
+    const facts = { on: true, offline: true, permissions: 'granted' as const, radiosOff: [] };
+    const screen = ([
+      { t: 'started' },
+      { t: 'room', worn: false, report: { t: 'teammates', seen: [{ tag: 's', key: 'k', older: false }] }, names: new Map([['k', 'sam']]) },
+      { t: 'room', worn: false, report: { t: 'session', tag: 's', role: 'i' } }
+    ] satisfies NearbyRunAction[]).reduce(nearbyRunReducer, NEARBY_RUN_START);
+    // Share nearby holds the radios, so the quiet room is not running.
+    const line = switchLineOf({ ...facts, run: runShownOf(NEARBY_RUN_START, screen) });
+    expect(line).toEqual({ t: 'sharing', with: 'sam' });
+    expect(nearbyButtonLookOf(true, line, true)).toBe('sharing');
+    // Before this, the quiet room's start state: on, no dot.
+    expect(nearbyButtonLookOf(true, switchLineOf({ ...facts, run: NEARBY_RUN_START }), true)).toBe('on');
+  });
+
+  it('says the quiet room while Share nearby\'s own room does not run', () => {
+    const quiet = { ...NEARBY_RUN_START, running: true };
+    expect(runShownOf(quiet, NEARBY_RUN_START)).toBe(quiet);
+    const screen = { ...NEARBY_RUN_START, running: true };
+    expect(runShownOf(NEARBY_RUN_START, screen)).toBe(screen);
+    // A screen room that stopped (left, or behind another screen) gives the header back to the quiet room.
+    expect(runShownOf(quiet, nearbyRunReducer(screen, { t: 'room', worn: false, report: { t: 'stopped', why: 'asked' } }))).toBe(quiet);
   });
 
   // Carl, 2026-11-30: it went with no word where this phone could not share the open language; now it says why.

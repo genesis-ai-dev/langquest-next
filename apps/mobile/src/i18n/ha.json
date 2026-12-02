@@ -316,7 +316,7 @@
     "key_term_detail": "Muhimmiyar Kalma",
     "inbox_home": "Saƙonni",
     "settings_home": "Ni",
-    "profile_edit": "Gyara Bayanan Kai",
+    "profile_edit": "Gyara Asusu",
     "org_switcher": "Sauya Ƙungiya",
     "sign_out_confirm": "Fita",
     "org_home": "Shafin Ƙungiya",
@@ -347,7 +347,6 @@
     "guide_editor": "Rubuta Jagora",
     "bible_explore": "Ƙarin Littattafai Masu Tsarki",
     "get_ready": "Ku shirya",
-    "settings_more": "Ƙarin saituna",
     "check_editor": "Dubawa",
     "cluster_home": "Rukuni",
     "global_viewer": "Mai Kallo na Duniya",
@@ -878,6 +877,7 @@
       "emailFailed": "An kasa isar da imel ɗin. Lambar da mahaɗin har yanzu suna aiki. Ku sake gwadawa.",
       "emailUnavailable": "Ba za a iya aika wannan gayyata yanzu ba. Ku yi sabuwa.",
       "emailRetry": "An kasa aika gayyatar. Ku sake gwadawa.",
+      "emailRefused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku duba shi, ko ku raba lambar ko mahaɗin.",
       "byEmailHelp": "Yana aika gayyatar zuwa adireshin imel ɗinsu maimakon nuna lamba.",
       "byNameHelp": "Yana yin lamba mai suna a kanta, don mutum ɗaya ko rukuni."
     },
@@ -3239,7 +3239,8 @@
       "sentBody": "Idan {{email}} yana da asusun LangQuest, mahaɗi don zaɓar sabuwar kalmar sirri yana kan hanya.",
       "failed": "An kasa aika mahaɗin. Ku sake gwadawa.",
       "noEmailTitle": "Wannan asusu ba shi da imel",
-      "noEmailBody": "Wani a tawagarku zai iya nuna muku lambar shiga."
+      "noEmailBody": "Wani a tawagarku zai iya nuna muku lambar shiga.",
+      "refused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku nemi lambar shiga daga tawagarku."
     },
     "newPassword": {
       "title": "Sabuwar Kalmar Sirri",
@@ -3385,15 +3386,12 @@
     },
     "me": {
       "title": "Ni",
-      "nameSub": "Suna, imel da kalmar sirri",
       "tour": "Yadda LangQuest yake aiki",
       "tourSub": "Saurari gajeren bayani",
-      "more": "Ƙarin saituna",
       "signOut": "Fita",
       "signOutHelp": "Yana fita daga wannan asusu a wannan na'ura. Ana riƙe aikin da ba a aika ba har sai an aika shi.",
-      "nameHelp": "Yana buɗe bayanan kanku, don canza sunanku, imel ɗinku ko kalmar sirrinku.",
       "tourHelp": "Yana buɗe gajerun katuna uku game da amfanin LangQuest.",
-      "moreHelp": "Yana buɗe saitunan sanarwa da asusunku.",
+      "accountHelp": "Yana buɗe Gyara Asusu, don canza sunanku, imel ɗinku ko kalmar sirrinku, ko goge asusunku.",
       "local": {
         "title": "{{name}}, kun shiga ba tare da intanet ba",
         "letInBy": "{{name}} ya shigar da ku daga wayarsa.",
@@ -3440,9 +3438,6 @@
       "switchOrStart": "{{org}} · ko ku kafa sabuwa",
       "thisDevice": "Wannan na'ura",
       "syncRefused": "Wannan asusu ba zai iya daidaita wannan ƙungiya ba",
-      "syncPending_one": "Canji {{count, number}} yana jiran a aika",
-      "syncPending_other": "Canje-canje {{count, number}} suna jiran a aika",
-      "syncPendingMixed": "{{total, number}} na jiran aikawa · rikodi: {{recordings, number}}",
       "syncLive": "Kai tsaye: canje-canje suna isowa yayin da suke faruwa",
       "syncOffline": "Babu intanet: ana riƙe aiki a wannan na'ura",
       "syncUpToDate": "Komai sabo ne",
@@ -3454,7 +3449,6 @@
       "blockedCount_one": "Mutum {{count, number}}",
       "blockedCount_other": "Mutane {{count, number}}",
       "deleteAccount": "Goge asusu",
-      "deleteSub": "Asusunku da sunanku, har abada",
       "removeMe": "Cire ni daga wannan wayar",
       "removeMeSub": "A maimakon fita: wannan wayar za ta manta da ku",
       "removeMeHelp": "Tana tambaya da farko. Sannan wannan wayar ta manta da ku ta koma Shiga.",
@@ -3481,8 +3475,7 @@
       "blockAgainHelp": "Yana sake ɓoye abin da suke ƙarawa, a gare ku kaɗai."
     },
     "profile": {
-      "title": "Gyara Bayanan Kai",
-      "save": "Ajiye Bayanan Kai",
+      "title": "Gyara Asusu",
       "nameLabel": "Cikakken Suna",
       "shortPassword": "Ku zaɓi kalmar sirri mai haruffa 6 ko fiye.",
       "passwordNeedsConnection": "Sa kalmar sirri yana buƙatar haɗi.",
@@ -3508,7 +3501,8 @@
       "emailNeedsConnection": "Canza imel ɗinku yana buƙatar haɗi.",
       "emailTaken": "Wani asusu yana amfani da wannan imel tuni.",
       "emailFailed": "An kasa ajiye imel ɗin. Ku sake gwadawa.",
-      "savedWithEmail": "An ajiye. Daga yanzu kuna shiga da {{email}}."
+      "savedWithEmail": "An ajiye. Daga yanzu kuna shiga da {{email}}.",
+      "deleteHelp": "Yana nuna abin da goge asusunku ke cirewa da abin da ƙungiyarku ke ajiyewa. Yana tambaya kafin ya goge komai."
     },
     "orgs": {
       "stale": "An kasa sabuntawa. Ƙungiyoyin da aka ajiye suna nan.",
@@ -3537,7 +3531,7 @@
       "blocked": "Saura a aika: {{things}}. Ku fita bayan an daidaita su don kada su maƙale a nan.",
       "blockedOffline": "Saura a aika: {{things}}. Wannan na'ura ba ta da intanet. Ku fita bayan an daidaita su don kada su maƙale a nan.",
       "refused": "Wannan asusu ba zai iya daidaita wannan ƙungiya ba: sabar ta ƙi. Fita ba shi da haɗari; duk abin da ke jira zai zauna a wannan na'ura.",
-      "setPasswordFirst": "Don sake shiga ba tare da taimako ba, ku fara ƙara imel ɗinku ko kalmar sirri a Gyara Bayanan Kai.",
+      "setPasswordFirst": "Don sake shiga ba tare da taimako ba, ku fara ƙara imel ɗinku ko kalmar sirri a Gyara Asusu.",
       "forgets": "Kuna iya sake shiga kowane lokaci. Wannan burauza za ta manta duk abin da ta riƙe muku, don mutum na gaba a nan kada ya ga komai.",
       "anytime": "Kuna iya sake shiga kowane lokaci.",
       "offlineBackIn": "Wannan na'ura ba ta da intanet, don haka sake shiga sai an samu intanet.",
@@ -4875,6 +4869,7 @@
       "unsent": "Wasu naɗe-naɗe ba su aiku ba tukuna daga na'urar da ta yi su.",
       "referenceMissing": "Ba za a iya sauke wani sautin bincike yanzu ba. Ana iya saurarensa idan akwai intanet.",
       "stillToCome": "Wasu fayiloli ba su iso ba tukuna.",
+      "cardTitle": "Ajiya don amfani ba intanet",
       "downloadButton": "Sauke",
       "downloadButtonSize": "Sauke · {{size}}",
       "keepTitle": "A sauke {{name}} don amfani ba intanet?",
@@ -4895,6 +4890,8 @@
       "nothingYet": "Kayan bincike yanzu, naɗe-naɗe yayin da ake yin su.",
       "statusNone": "Ba a wannan na'ura ba",
       "statusWaiting": "Ana jiran saukewa · {{here, number}} cikin {{total, number}}",
+      "statusWaitingOwn": "Ana jiran saukar nassosinku · {{here, number}} cikin {{total, number}}",
+      "downloadingOwn": "Ana saukar nassosinku · {{here, number}} cikin {{total, number}}",
       "statusConnect": "Ku haɗa intanet don kammala saukewa · {{here, number}} cikin {{total, number}}",
       "statusTeammate": "Ana jiran wayar abokin aiki · {{here, number}} cikin {{total, number}}",
       "statusSome_one": "{{ready}} cikin {{count, number}} a wannan na'ura",
@@ -5395,8 +5392,7 @@
       "kept_one": "Nassi {{count, number}} a wannan na'ura",
       "kept_other": "Nassosi {{count, number}} a wannan na'ura",
       "ready_one": "Nassi {{ready}} cikin {{count, number}} ya shirya a wannan na'ura",
-      "ready_other": "Nassosi {{ready}} cikin {{count, number}} sun shirya a wannan na'ura",
-      "moreSettingsSub": "Sanarwa, asusu"
+      "ready_other": "Nassosi {{ready}} cikin {{count, number}} sun shirya a wannan na'ura"
     },
     "waiting": "Yana jiran a raba shi",
     "parts": {
@@ -7959,10 +7955,15 @@
     "dashboardHelp": "Yana buɗe allon ayyukan LangQuest a sabon shafi, da asusunka."
   },
   "uploads": {
-    "barRecordings_one": "Naɗi {{count, number}} yana jiran ɗorawa",
-    "barRecordings_other": "Naɗe-naɗe {{count, number}} suna jiran ɗorawa",
     "barChanges_one": "Canji {{count, number}} yana jiran ɗorawa",
     "barChanges_other": "Canje-canje {{count, number}} suna jiran ɗorawa",
+    "barPassages_one": "Nassi {{count, number}} yana jiran ɗorawa",
+    "barPassages_other": "Nassosi {{count, number}} suna jiran ɗorawa",
+    "barBoth_one": "{{passages}} da ƙarin canji {{count, number}} suna jiran ɗorawa",
+    "barBoth_other": "{{passages}} da ƙarin canje-canje {{count, number}} suna jiran ɗorawa",
+    "forTeammates_one": "{{words}} ({{count, number}} don abokan aiki)",
+    "forTeammates_other": "{{words}} ({{count, number}} don abokan aiki)",
+    "allForTeammates": "{{words}} (don abokan aiki)",
     "uploading": "Ana ɗorawa",
     "allUploaded": "An ɗora komai",
     "barHelp": "Yana buɗe abin da aka adana a wannan na'ura yana jiran ɗorawa, da lokacin da aka ɗora abubuwa.",
@@ -7976,9 +7977,7 @@
     "changesWaiting_other": "Canje-canje {{count, number}} suna jira",
     "otherChanges": "Wasu canje-canje",
     "recordings_one": "Naɗi {{count, number}}",
-    "recordings_other": "Naɗe-naɗe {{count, number}}",
-    "changes_one": "Canji {{count, number}}",
-    "changes_other": "Canje-canje {{count, number}}"
+    "recordings_other": "Naɗe-naɗe {{count, number}}"
   },
   "verified": {
     "sealLabel": "Ƙungiyar da aka tabbatar",
@@ -7997,7 +7996,8 @@
       "tooMany": "Lambobi sun yi yawa a yau. Ku sake gwadawa gobe.",
       "noEmail": "LangQuest ba za ta iya aika imel yanzu ba. Ku sake gwadawa daga baya.",
       "offline": "Ba ku da intanet. Ku haɗa da intanet ku sake gwadawa.",
-      "sendFailed": "Imel ɗin bai tafi ba. Ku sake gwadawa."
+      "sendFailed": "Imel ɗin bai tafi ba. Ku sake gwadawa.",
+      "emailRefused": "Ba za a iya isar da imel zuwa wannan adireshin ba. Ku duba shi, ko ku yi amfani da wani."
     },
     "code": {
       "wrong": "Wannan lambar ba daidai ba ce. Ku duba imel ɗin ku sake gwadawa.",

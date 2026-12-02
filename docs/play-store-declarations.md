@@ -50,7 +50,7 @@ and in Play Console.
 | Field | Answer |
 | --- | --- |
 | Privacy policy | https://next.langquest.org/privacy (`apps/mobile/public/privacy.html`, served with the web app) |
-| Account deletion | https://next.langquest.org/delete-account (`apps/mobile/public/delete-account.html`); in the app, on a phone or the web: Me → More settings → Delete account (decisions.md 46; Settings became Me, decision 71) |
+| Account deletion | https://next.langquest.org/delete-account (`apps/mobile/public/delete-account.html`); in the app, on a phone or the web: Me → your name (Edit Account) → Delete account (decisions.md 46; Settings became Me, decision 71, and More settings was folded into Me, decision 71 amended 2026-12-01) |
 
 ## App access
 
@@ -59,6 +59,12 @@ All or some functionality is restricted. Instructions: a test account,
 repository), an **Organization Admin** of the sample organization
 "LangQuest Sample" with the Dinka language. "Sign in details provide full
 access to all features": **ticked** (Organization Admin; no paid content).
+
+Google Play's pre-launch robot signs in with it on every new build and taps
+every button, so the server sends no reset link or invite email for it and
+answers as if it did (LAN-354,
+`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`). A new
+review account goes in `supabase/functions/_shared/storeReview.ts`.
 
 Share nearby (Android, labelled experimental) appears only for an
 organization that LangQuest staff have turned nearby sync on for, so
@@ -206,7 +212,7 @@ the phone and never stored or sent; an email or sign-in name is kept only as
 a hash salted per phone. Nothing new leaves the phone, so no data type
 changes, and account creation and sign-in methods are unchanged.
 
-The app lock (decisions.md 253), a switch in More settings that is off until
+The app lock (decisions.md 253), a switch on Me that is off until
 the person turns it on, asks for that same pattern each time the app opens or
 is come back to. The pattern is checked on the phone against the sign-out
 lock above; the app keeps only which people on the phone turned it on (their
@@ -295,7 +301,7 @@ learns which version is live from Apple's public lookup and Google Play's
 public app page, which send no user data. Nothing is collected or sent, and no Play Console answer
 changes.
 
-A phone's disguise (decisions.md 171): under Me → More settings → App icon,
+A phone's disguise (decisions.md 171): under Me → App icon,
 someone may give the app one of ten icons, five calculators and five
 notepads, and a code of 4 to 12 digits. From then on the app opens on a
 working calculator or notepad, and the code typed there opens LangQuest.
@@ -393,7 +399,11 @@ team's unsent work between the two phones, with no internet.
   certificates it checked, and the partners it last finished with, with no time, place or
   meeting record; from 2026-11-24, on a phone that may share while LangQuest is open, the day
   it last met each teammate on Share nearby, never older than two weeks, gone at sign-out and
-  under a disguise (decision 230 as amended); from 2026-11-24 also, on a phone that let people
+  under a disguise (decision 230 as amended); from 2026-11-30, when it last finished a session
+  with each teammate and a later try that did not, never older than two weeks, gone at sign-out
+  and under a disguise, which Share nearby shows on each teammate's row and which never leaves
+  the phone, so no Data safety answer changes
+  (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md); from 2026-11-24 also, on a phone that let people
   in, the ids of those it let in under each of its last few passes, so it stops at a pass's
   count, gone at sign-out, and the hashes of library documents this build cannot read, until the app updates.
   From 2026-11-24 also (review items 13, 17 and 18): the confirmed work of its language that its
@@ -467,7 +477,7 @@ member taps once after both compare two pictures.
   (`deleted_profile_ids`), so no copy of a newcomer's invitation can bring the account back; the
   id names nobody once the account is gone, and nothing else is kept. Someone with no account yet
   has nothing on our server to delete: their data is only on phones. "Remove me from this
-  phone", under More settings in place of Sign out and Delete account, erases them from it: the
+  phone", on Me in place of Sign out and Delete account, erases them from it: the
   person, the install key, the chains and passes it signed, their discovery keys and who was
   nearby. Work they made stays in the phone's copy of the team's work, as anyone's does, and is
   never sent from it as them. Uninstalling the app or clearing its storage erases everything.

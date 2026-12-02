@@ -441,7 +441,8 @@ function issueCounts() {
   const d = okData(results, 'userissues');
   if (!d) return null;
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
-  const ways = (d.issues || []).map((r) => issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null));
+  const claims = mineClaims();
+  const ways = (d.issues || []).map((r) => claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims));
   return { d, count: issueTabs(ways, null).count };
 }
 PAGE_BLOCKS.userissues = () => {

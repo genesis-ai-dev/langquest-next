@@ -5,6 +5,7 @@
 // invite-email Worker sends it. The app then confirms it with
 // org_verification_confirm, as the person.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { reply, headers, serviceClient } from '../_shared/session.ts';
 
 /** What the database answers instead of a code, and the status the app gets for it. */
@@ -38,7 +39,7 @@ Deno.serve(async (request) => {
   const record = (outcome: 'ok' | 'error', n: Record<string, number>, errorClass: string | null = null) => {
     service.rpc('diag_job_ingest', {
       p_job: 'verification_email', p_started_at: new Date(started).toISOString(), p_ms: Date.now() - started,
-      p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: orgId
+      p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: orgId, p_profile: auth.user.id
     }).then(() => {}, () => {});
   };
   try {
@@ -57,6 +58,8 @@ Deno.serve(async (request) => {
     if (!response.ok) {
       const code = await response.json().then((b: { code?: unknown }) => typeof b?.code === 'string' ? b.code : null, () => null);
       record('error', { failed: 1 }, code ?? `http${response.status}`);
+      // The email service refuses this address itself: another code to it is refused too (LAN-353).
+      if (refusesRecipient(code)) return reply({ error: 'Email to this address cannot be delivered', reason: 'email_refused' }, 502);
       return reply({ error: 'Email delivery failed', reason: 'send_failed' }, 502);
     }
     record('ok', { sent: 1 });

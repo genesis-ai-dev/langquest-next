@@ -49,7 +49,14 @@ async function bibleStep(page: Page, opts: { way?: string | RegExp; scope?: stri
   // "FIA passages" is LangQuest's (it comes with FIA's study guides); "FIA passages (English)" is the one Alpha follows.
   await text(page, opts.way ?? 'FIA passages').click();
   // The step starts on Whole Bible (LAN-232); these tests follow the New Testament unless they say otherwise.
-  await text(page, opts.scope ?? 'New Testament').click();
+  // The part's pills are the way's: they show for the suggested way, go while the way picked loads, and come back.
+  // A tap on them just as they went was lost, and SETUP-010 made a Whole Bible language (PR run 46772305501,
+  // LAN-320), so the pill is tapped until it says it is on.
+  const part = page.getByRole('button', { name: opts.scope ?? 'New Testament', exact: true }).locator('visible=true').first();
+  await expect(async () => {
+    if ((await part.getAttribute('aria-pressed', { timeout: 5_000 })) !== 'true') await part.click({ timeout: 5_000 });
+    await expect(part).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   for (const b of opts.books ?? []) await text(page, b).click();
   await primary(page).click();
 }

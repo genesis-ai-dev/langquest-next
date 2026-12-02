@@ -42,3 +42,9 @@ without it.
 Reverse if: admins open Details on most cards to decide what to do, or the
 Known line is empty on most new issues (then the watch cannot say it, and the
 line is noise).
+
+Amended (2026-12-01, Carl Sauder): on the User issues page the short card
+starts folded (its number, its title with the line under it, its product
+area and who acts next) and opens on a tap
+(`docs/decisions/2026-12-01-user-issue-cards-start-folded.md`). Opened, it is
+the card this decision describes.

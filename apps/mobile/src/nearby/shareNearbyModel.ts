@@ -2,7 +2,7 @@ import { joinRows } from './carriedApkModel';
 import type { LetInWhyNot } from './letInModel';
 import type { NearbyPermission, PermissionReason, PermissionStep, PermissionsState, RadioOff } from './nearbyPermissionsModel';
 import type { NearbyRunState, NearbySessionLine, NearbyStop, NearbyTeammate, NearbyView, NearbyWhyNot, TeammateState } from './nearbyRunModel';
-import type { CarrySeen } from './readyToCarryModel';
+import type { CarrySeen, CarryTeammate } from './readyToCarryModel';
 
 /**
  * What Share nearby shows first, from `NearbyView` (docs/nearby-sync-plan.md 5.8, section 8):
@@ -86,13 +86,26 @@ export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot |
 
 // ---- the Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md) ----
 
-/** What the switch's line reads: the switch, the internet, the phone's permissions and radios read without a prompt (null: not read yet), and what the quiet room sees. */
+/**
+ * What the switch's line reads: the switch, the internet, the phone's permissions and radios read without a prompt
+ * (null: not read yet), and what the room that runs sees (`runShownOf`).
+ */
 export interface SwitchFacts {
   on: boolean;
   offline: boolean;
   permissions: PermissionsState | null;
   radiosOff: readonly RadioOff[] | null;
   run: Pick<NearbyRunState, 'running' | 'current' | 'level' | 'met' | 'teammates'>;
+}
+
+/**
+ * Which room the switch's line and the header's button say: Share nearby's own while it runs, else the quiet one. Only
+ * one holds the radios at a time (`nearbyOwner`), as the radios' state says (radiosNow.ts). Found 2026-12-01: a phone
+ * taking a teammate's files on Share nearby showed no green dot, since the button read the quiet room alone, while
+ * the teammate's phone, sharing quietly, showed one.
+ */
+export function runShownOf<R extends Pick<NearbyRunState, 'running'>>(quiet: R, screen: R): R {
+  return screen.running ? screen : quiet;
 }
 
 /** The switch's line, on Work and on Sync and offline. */
@@ -319,13 +332,6 @@ export const SEEN_WORDS = {
   'not-since-online': 'nearby.carry.notSinceOnline'
 } as const satisfies Record<CarrySeen, string>;
 
-/** The Teammates fold's closed line: every teammate's work from today, or the one furthest behind. */
-export const FOLD_WORDS = {
-  today: 'nearby.carry.foldToday',
-  'since-online': 'nearby.carry.foldSince',
-  'not-since-online': 'nearby.carry.foldNotSince'
-} as const satisfies Record<CarrySeen, string>;
-
 /** How a session ended, when it did not end well; null for `done`. */
 export function endedWords(how: string) {
   switch (how) {
@@ -360,4 +366,38 @@ export function teammatesShown(teammates: readonly NearbyTeammate[], tapCoversAl
   if (!tapCoversAll) return shown;
   const firstMaybe = shown.findIndex((m) => m.state === 'maybe');
   return shown.filter((m, i) => m.state !== 'maybe' || i === firstMaybe);
+}
+
+/**
+ * One row of Share nearby's Teammates list: a teammate heard this run, with how it stands with
+ * them (`state`), and what this phone holds of their work (`held`, Ready to carry's line), or one of
+ * the two alone. "A teammate may be nearby" has no person and no `held`.
+ */
+export interface TeammateRow {
+  key: string;
+  profileId: string | null;
+  /** The tag Connect taps, for a teammate heard this run. */
+  tag: string | null;
+  state: TeammateState | null;
+  held: CarryTeammate | null;
+}
+
+/**
+ * Share nearby's one list of teammates (docs/decisions/2026-11-30-teammates-on-share-nearby.md):
+ * those heard this run first, as `teammatesShown` has them, then every other teammate Ready to
+ * carry lists, in its order. A person heard under two tags is one row.
+ */
+export function teammateRowsOf(heard: readonly NearbyTeammate[], held: readonly CarryTeammate[], tapCoversAll = false): TeammateRow[] {
+  const heldOf = new Map(held.map((m) => [m.profileId, m]));
+  const rows: TeammateRow[] = [];
+  const named = new Set<string>();
+  for (const m of teammatesShown(heard, tapCoversAll)) {
+    if (m.profileId !== null) {
+      if (named.has(m.profileId)) continue;
+      named.add(m.profileId);
+    }
+    rows.push({ key: m.profileId ?? `@${m.tag}`, profileId: m.profileId, tag: m.tag, state: m.state, held: m.profileId ? heldOf.get(m.profileId) ?? null : null });
+  }
+  for (const m of held) if (!named.has(m.profileId)) rows.push({ key: m.profileId, profileId: m.profileId, tag: null, state: null, held: m });
+  return rows;
 }

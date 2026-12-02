@@ -1,6 +1,6 @@
 # 165. The sync icon's number counts only what this device has to send; its ring also turns while others' recordings download
 
-Date: 2026-10-23 · By: Carl Sauder · Status: accepted
+Date: 2026-10-23 · By: Carl Sauder · Status: partly superseded by 2026-12-01-sync-counts-work-by-passage
 
 Reason: the header's sync icon (d5515aae) counted events, uploads and
 downloads in one number, and named it "N to send". A phone with one note

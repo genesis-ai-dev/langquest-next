@@ -27,7 +27,7 @@ async function wholeBible(page: Page): Promise<void> {
   while (!(await work.isVisible())) await button(page, 'Back').click();
   await work.click();
   // Every passage of the new template is uploaded before filming, so the banner says so.
-  await page.getByText(/changes? waiting to upload/).locator('visible=true').first().waitFor({ state: 'hidden', timeout: 180_000 });
+  await page.getByText(/waiting to upload/).locator('visible=true').first().waitFor({ state: 'hidden', timeout: 180_000 });
 }
 
 export const divideBooksIntoPassages: Tutorial = {

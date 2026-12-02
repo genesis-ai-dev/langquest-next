@@ -3,7 +3,7 @@ import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
 import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
-import type { LanguageSession, LanguageStatus, SyncClient, SyncInspection } from '@langquest-next/sync';
+import { NO_WORK, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
 import {
   CommandError, emptyLanguageState, languageLines, updatesFor as coreUpdatesFor, type BlobRef, type EventPayloads, type EventSpec, type EventType,
   type LanguageState, type LostFilesView, type OfflineSummary, type PassageLines, type UnitOffline, type Update
@@ -154,7 +154,7 @@ const NOTHING_YET: LanguageStatus = {
   revision: 0, pending: 0, refusedEvents: 0, lastSync: 'never', online: null, tooOld: false,
   refused: null, pulled: false, live: false, pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0,
   present: new Set(), keptUnits: new Set(), keptOffline: null, offlineSummary: null, scope: new Set(), lines: NO_LINES, fill: null,
-  uploads: new Map(), sent: [], uploading: new Set(), downloading: new Set()
+  uploads: new Map(), sent: [], uploading: new Set(), downloading: new Set(), work: NO_WORK
 };
 
 /**
@@ -218,7 +218,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
       syncStatus.set({
         pending: now.pending, lastSync: now.lastSync, pendingUp: now.pendingUp, pendingDown: now.pendingDown, holding: now.holding,
         peakUp: now.peakUp, peakDown: now.peakDown, present: now.present, uploads: now.uploads, sent: now.sent,
-        uploading: now.uploading, downloading: now.downloading
+        uploading: now.uploading, downloading: now.downloading, work: now.work
       });
     };
     // Another language opened (docs/decisions.md 37): nothing from the last

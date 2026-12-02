@@ -40,7 +40,7 @@ export interface OrgHandle {
   client: () => SyncClient<OrgState> | null;
 }
 
-const NOTHING_YET: OrgStatus = { pending: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
+const NOTHING_YET: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
 
 /**
  * The organization stream on this device (decision 63): roles,
@@ -54,7 +54,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   const sessionRef = useRef<OrgSession | null>(null);
   const [state, setState] = useState<OrgState | null>(null);
   const [status, setStatus] = useState<OrgStatus>(NOTHING_YET);
-  const syncStatus = useMemo<OrgStatusStore>(() => new StatusStore({ pending: 0 }), []);
+  const syncStatus = useMemo<OrgStatusStore>(() => new StatusStore({ pending: 0, work: 0 }), []);
 
   // Back on screen or back online: sync now rather than at the end of a backoff.
   useEffect(() => onWake(() => sessionRef.current?.wake()), []);
@@ -65,7 +65,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
     if (!orgId) {
       setState(emptyOrgState());
       setStatus({ ...NOTHING_YET, settled: true });
-      syncStatus.set({ pending: 0 });
+      syncStatus.set({ pending: 0, work: 0 });
       return;
     }
     let cancelled = false;
@@ -91,7 +91,7 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
         if (what === 'state') setState({ ...session.state });
         const now = session.status;
         setStatus((prev) => (prev.live === now.live && prev.pulled === now.pulled && prev.settled === now.settled && prev.membershipEpoch === now.membershipEpoch ? prev : now));
-        syncStatus.set({ pending: now.pending });
+        syncStatus.set({ pending: now.pending, work: now.work });
       });
       session.start();
     })();

@@ -95,6 +95,32 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 .tell textarea { grid-area: t; min-height: 52px; background: var(--card); font-size: 14px; border-radius: 12px; resize: vertical; }
 .tell small { grid-area: s; font-size: 12px; color: var(--muted); } .tell button { grid-area: b; min-height: 52px; padding: 0 18px; border-radius: 12px; }
 .iside .tell, .iside details .tell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "b"; } .iside .tell button { justify-self: start; min-height: 44px; }
+/* A user issue's card folded to its line (foldCard): its title with the line under it, so about 20 fit on a screen; the line opens it. */
+.icard.fold { padding: 0; gap: 0; margin: 3px 0; border-radius: 10px; box-shadow: none; }
+.icard.fold.open { margin: 12px 0; border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 4px 16px rgb(0 0 0 / .03); }
+.icard.fold[data-held]::before { margin: 8px 16px 0; }
+.icard h4.ifoldh { margin: 0; font-size: inherit; font-weight: inherit; letter-spacing: 0; }
+.ifold { display: grid; grid-template-columns: 10px 5.4em minmax(0, 1fr) auto minmax(9.5em, auto); grid-template-areas: "c n t a p" "c n m a p"; gap: 0 14px; align-items: center; width: 100%; min-height: 40px; padding: 3px 16px; border: 0; border-radius: inherit; background: none; color: var(--ink); font-weight: 400; text-align: start; }
+.fold.open .ifold { border-radius: 16px 16px 0 0; }
+.ifold:hover { background: var(--soft); }
+.ifold:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.ichev { grid-area: c; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+.fold.open .ichev { transform: rotate(45deg); }
+.inum { grid-area: n; font-size: 13px; font-weight: 600; color: var(--ink2); font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap; }
+.ititle { grid-area: t; align-self: end; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ifold .imeta { grid-area: m; align-self: start; min-width: 0; margin: 0; font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fold.open .ititle, .fold.open .ifold .imeta { white-space: normal; overflow-wrap: anywhere; }
+.ifold .ipill { grid-area: p; justify-self: start; padding: 2px 10px; }
+.ifold .tag.iarea { grid-area: a; margin: 0; padding: 2px 10px; background: var(--soft); color: var(--ink2); white-space: nowrap; }
+.ifoldbody { display: grid; gap: 16px; padding: 6px 22px 20px; }
+.ifoldbody[hidden] { display: none; }
+.ifoldtop .itags { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .ichev { transition: none; } }
+@container (max-width: 640px) {
+  .ifold { grid-template-columns: 10px minmax(0, 1fr) auto auto; grid-template-areas: "c n a p" ". t t t" ". m m m"; gap: 2px 8px; padding: 8px 14px; }
+  .ititle, .ifold .imeta { white-space: normal; }
+  .ifoldbody { padding: 6px 14px 16px; }
+}
 @container (max-width: 760px) {
   .igrid { grid-template-columns: minmax(0, 1fr); }
   .idiagram { grid-auto-flow: row; gap: 22px; }
@@ -307,15 +333,32 @@ function saidHtml(text) {
   return out.join('');
 }
 
-/** The tabs of the User issues page, in order; Open shows only while the pull requests are not read. */
-const ISSUE_TABS = [['you', 'Waits on you'], ['nofix', 'No fix yet'], ['open', 'Open'], ['claude', 'Fixed by Claude'], ['merged', 'Merged'], ['closed', 'Closed'], ['all', 'All']];
-/** Whether a card shows on a tab. Fixed by Claude holds each fix that merges, or merged, without a person, in whatever state its issue is. */
-const onTab = (way, tab) => tab === 'all' || way.tab === tab || (tab === 'claude' && !!way.claude);
-/** How many issues each tab holds, and the tab to open: the one chosen while it holds an issue, else the first that does. */
+/**
+ * The tabs of the User issues page, in order; Open shows only while the pull requests are not read, and Claimed by
+ * you once the claims are (pageMine.ts).
+ */
+const ISSUE_TABS = [['you', 'Waits on you'], ['mine', 'Claimed by you'], ['nofix', 'No fix yet'], ['open', 'Open'], ['claude', 'Fixed by Claude'], ['merged', 'Merged'], ['closed', 'Closed'], ['all', 'All']];
+/**
+ * Whether a card shows on a tab. Fixed by Claude holds each fix that merges, or merged, without a person, in whatever
+ * state its issue is; Claimed by you each open issue the admin claimed, in whatever tab it is.
+ */
+const onTab = (way, tab) => tab === 'all' || way.tab === tab || (tab === 'claude' && !!way.claude) || (tab === 'mine' && !!way.mine);
+/**
+ * The way of an issue (issueWay) with mine set when the admin claimed it and it is open: on any tab but Closed.
+ * claims are pageMine.ts's MINE.claims, by Linear issue, or null before they are read.
+ */
+function claimedWay(way, issue, claims) {
+  const c = issue && claims ? claims[issue] : null;
+  return c && c.mine && way.tab !== 'closed' ? { ...way, mine: true } : way;
+}
+/**
+ * How many issues each tab holds, and the tab to open: the one chosen while it holds an issue, else the first that
+ * does. Claimed by you is a filter the admin chooses: the page never opens on it by itself.
+ */
 function issueTabs(ways, chosen) {
   const count = {};
   for (const t of ISSUE_TABS) count[t[0]] = ways.filter((w) => onTab(w, t[0])).length;
-  const tab = chosen && count[chosen] ? chosen : (ISSUE_TABS.find((t) => count[t[0]]) || ['all'])[0];
+  const tab = chosen && count[chosen] ? chosen : (ISSUE_TABS.find((t) => t[0] !== 'mine' && count[t[0]]) || ['all'])[0];
   return { count, tab };
 }
 
@@ -380,7 +423,7 @@ function issueCard(c) {
   const kv = (ls) => ls.length ? '<dl class="kv">' + ls.map((l) => '<div><dt>' + esc(KV_SAID[l[0]] || l[0]) + '</dt><dd>' + l[1] + '</dd></div>').join('') + '</dl>' : '';
   const main = lines.filter((l) => !KV_SIDE.includes(l[0])), side = lines.filter((l) => KV_SIDE.includes(l[0]));
   const right = kv(side) + (c.side || '');
-  return '<article class="icard' + (c.pics ? ' pics' : '') + (c.cls ? ' ' + esc(c.cls) : '') + '"' + (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.hidden ? ' hidden' : '') : '') + '>' +
+  return '<article class="icard' + (c.pics ? ' pics' : '') + (c.cls ? ' ' + esc(c.cls) : '') + '"' + (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '') + '>' +
     '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
     (c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '') + '</header>' +
     (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') +
@@ -398,12 +441,31 @@ function issueCard(c) {
 function shortCard(c) {
   const lines = (c.short.lines || []).filter((l) => l[1]);
   const more = c.short.more || '';
-  return '<article class="icard short' + (c.cls ? ' ' + esc(c.cls) : '') + '"' + (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.hidden ? ' hidden' : '') : '') + '>' +
-    '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
-    (c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '') + '</header>' +
-    (lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '') +
+  const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
+  const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
+  const body = (lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '') +
     (c.short.bar || more ? '<div class="ibar">' + (c.short.bar || '') + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
-    (c.talk ? '<div class="italk"><h5>Talk with Claude</h5>' + c.talk + '</div>' : '') + (c.record || '') + '</article>';
+    (c.talk ? '<div class="italk"><h5>Talk with Claude</h5>' + c.talk + '</div>' : '') + (c.record || '');
+  if (c.fold) return foldCard(c, attrs, pill, body);
+  return '<article class="icard short' + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
+    '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
+    pill + '</header>' + body + '</article>';
+}
+/**
+ * A user issue's short card folded to its line (docs/decisions/2026-12-01-user-issue-cards-start-folded.md): its
+ * Linear number, title, product area and who acts next, with the card's line under the title (the people, when it
+ * was first seen and the step in words), as one button that opens the card under it. The card opens with its other
+ * tags, then the short card's lines, buttons and talk. c.fold is { open, num, area }: num is the Linear number (none
+ * for a kind fixed before the watch saw it), area where the watch found it (issueSource).
+ */
+function foldCard(c, attrs, pill, body) {
+  const f = c.fold, id = 'ifold-' + String(c.card || '').replace(/[^A-Za-z0-9_-]/g, '_');
+  const top = c.tags ? '<div class="ifoldtop"><p class="itags">' + c.tags + '</p></div>' : '';
+  return '<article class="icard short fold' + (f.open ? ' open' : '') + (c.cls ? ' ' + esc(c.cls) : '') + '"' + attrs + '>' +
+    '<h4 class="ifoldh"><button type="button" class="ifold" data-fold="' + esc(c.card) + '" aria-expanded="' + !!f.open + '" aria-controls="' + id + '">' +
+    '<span class="ichev" aria-hidden="true"></span><span class="inum">' + (f.num ? esc(f.num) : '–') + '</span><span class="ititle">' + esc(c.title) + '</span>' +
+    (c.meta ? '<span class="imeta">' + c.meta + '</span>' : '') + (f.area ? '<span class="tag iarea">' + esc(f.area) + '</span>' : '') + pill + '</button></h4>' +
+    '<div class="ifoldbody" id="' + id + '"' + (f.open ? '' : ' hidden') + '>' + top + body + '</div></article>';
 }
 /** Where an issue is, in the words of its step (ISSUE_STEPS): "No fix yet", or "" while there is nothing to say. */
 function stepWords(steps, at) {
@@ -416,6 +478,17 @@ const outLink = (href, words, cls) => '<a' + (cls ? ' class="' + cls + '"' : '')
 
 // ---- the User issues page: tabs with counts, one card for each issue ----
 let issueTab = null;
+/** The issues whose card the admin opened (each card starts folded to one line); kept while the page is open, through each redraw. */
+const issueOpen = new Set();
+/** Opens or folds an issue's card in place, and keeps that for the next redraw. */
+function foldSet(card, open) {
+  const b = card && card.querySelector('[data-fold]'), body = b && document.getElementById(b.getAttribute('aria-controls'));
+  if (!body) return;
+  if (open) issueOpen.add(b.dataset.fold); else issueOpen.delete(b.dataset.fold);
+  b.setAttribute('aria-expanded', String(open));
+  body.hidden = !open;
+  card.classList.toggle('open', open);
+}
 /** The agent team's record on a card: what was decided, Claude's reasons, and the manager with its run. */
 function fixLine(fix, way) {
   if (!fix) return '';
@@ -471,9 +544,13 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const pics = fixPictures(record, r.issue, !!fixFor(record, way.pr), r.issue && diagrams ? diagrams[r.issue] : null);
   const fix = fixLine(fixFor(record, way.pr), way);
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
+  const card = r.issue || 'keys:' + ((r.keys || [])[0] || '');
   return issueCard({
-    card: r.issue || 'keys:' + ((r.keys || [])[0] || ''), tab: way.tab, claude: way.claude, hidden: !onTab(way, tab),
-    tags: (r.issue ? (safeLink(r.issueUrl) ? outLink(r.issueUrl, esc(r.issue), 'lin') : '<b>' + esc(r.issue) + '</b>') : '') + (source ? '<span class="tag">' + esc(source) + '</span>' : '') + claimTag(r.issue),
+    card, tab: way.tab, claude: way.claude, mine: way.mine, hidden: !onTab(way, tab),
+    // Folded to its line until the admin opens it: the number, title, the line under the title, the product area and who acts next.
+    // The claim stays in the card's tags; Open in Linear is a button in the card.
+    fold: { open: issueOpen.has(card), num: r.issue || '', area: source },
+    tags: claimTag(r.issue),
     title: r.title || (r.keys || [])[0] || 'A problem with no name',
     meta: seen,
     pill: [way.pill, way.level],
@@ -540,15 +617,18 @@ const researchPointer = () => '<p class="iresearch muted">What the research team
 function userIssuesHtml(raw) {
   const d = { ...raw, notes: notesWithSends(raw.notes, SENDS) };
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
-  const rows = (d.issues || []).map((r) => ({ r, way: issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null) }));
+  const claims = mineClaims();
+  const rows = (d.issues || []).map((r) => ({ r, way: claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims) }));
   const t = issueTabs(rows.map((x) => x.way), issueTab);
   const stats = '<div class="stats">' + stat(num(d.open), 'open in Linear', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed in Linear', '', '90 days') +
     stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
   return stats + '<div class="issues"><div class="itabs" role="group" aria-label="Issues by state">' +
-    ISSUE_TABS.filter((x) => x[0] !== 'open' || t.count.open).map((x) =>
+    ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
       '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
+    // Claimed by you with no claim: the page never opens on it (issueTabs), so it says so only when the admin taps it.
+    (claims ? '<p class="muted" data-inone hidden>You have claimed no open issue. Tap Claim on an issue\'s card, and it shows here.</p>' : '') +
     '<div class="icards">' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + researchPointer();
 }
 document.addEventListener('click', (e) => {
@@ -558,7 +638,14 @@ document.addEventListener('click', (e) => {
   issueTab = b.dataset.itab;
   holdLetGo(box);
   for (const x of box.querySelectorAll('[data-itab]')) x.setAttribute('aria-pressed', String(x === b));
-  for (const c of box.querySelectorAll('.icard[data-tab]')) c.hidden = !onTab({ tab: c.dataset.tab, claude: c.dataset.claude }, issueTab);
+  for (const c of box.querySelectorAll('.icard[data-tab]')) c.hidden = !onTab({ tab: c.dataset.tab, claude: c.dataset.claude, mine: c.dataset.mine }, issueTab);
+  const none = box.querySelector('[data-inone]');
+  if (none) none.hidden = issueTab !== 'mine' || !!box.querySelector('.icard[data-mine]');
+});
+// The line of a folded card opens it, and folds it again.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-fold]');
+  if (b) foldSet(b.closest('.icard'), b.getAttribute('aria-expanded') !== 'true');
 });
 // Copy on a block of code in Claude's answer: the command, as Claude wrote it.
 document.addEventListener('click', (e) => {
