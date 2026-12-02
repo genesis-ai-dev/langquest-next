@@ -49,6 +49,7 @@ const OPTIONAL: Partial<Record<string, string[]>> = {
   'v1.KeyTermAudioRenderingAdded': ['duringTakeId'],
   'v1.KeyTermAdjusted': ['blobHash', 'duringTakeId'],
   'v1.KeyTermLinked': ['note', 'adjustmentId'],
+  'v1.KeyTermLinkNoted': ['blobHash'],
   'v1.Redacted': ['reason'],
   'v1.BlobInvalidated': ['reason']
 };

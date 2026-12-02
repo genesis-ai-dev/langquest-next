@@ -1,5 +1,5 @@
 // docs/ui-test-suite/11-account-and-settings.md, ACCT-059 to ACCT-061: an
-// email and a password on Edit Profile, the one place for both (LAN-304,
+// email and a password on Edit Account, the one place for both (LAN-304,
 // docs/decisions/2026-11-18-edit-profile-holds-email-and-password.md). Each
 // test changes its account's address or password for good, so each makes an
 // account of its own and deletes it at the end.
@@ -16,11 +16,11 @@ const row = (page: Page, label: string) => button(page, new RegExp(`^${esc(label
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true }).locator('visible=true').first();
 const toast = (page: Page) => page.getByTestId('toast').locator('visible=true').last();
 
-/** Me, then the name row: Edit Profile. */
+/** Me, then the account card: Edit Account. */
 async function openProfile(page: Page, who: NewAccount): Promise<void> {
   await tab(page, 'me').click();
   await row(page, who.name).click();
-  await expect(heading(page, 'Edit Profile')).toBeVisible();
+  await expect(heading(page, 'Edit Account')).toBeVisible();
 }
 
 /** Can this address and password sign in? Asked of the server, apart from the page's session. */
@@ -60,8 +60,7 @@ test('ACCT-059 A looked-after account adds its email and a password, and signs i
     await primary(page).click();
     await expect(toast(page)).toContainText(`Saved. You sign in with ${address} and this password.`, { timeout: 30_000 });
     await expect(heading(page, 'Me')).toBeVisible();
-    // More settings shows the address at once, and no longer how a helper gets them back in.
-    await row(page, 'More settings').click();
+    // Me's account card shows the address at once, and no longer how a helper gets them back in.
     await expect(text(page, address)).toBeVisible();
     expect(await screenText(page)).not.toMatch(/No email yet|New device\?|Set a password/);
     // The server: the address is the account's, with nothing sent to prove it, and the steward row has gone.
@@ -84,7 +83,7 @@ test('ACCT-060 Someone with an email changes it; another account\'s address is r
     await field(page, 'Email').fill(w.accounts.TRANS.email);
     await primary(page).click();
     await expect(text(page, 'Another account already uses this email.')).toBeVisible({ timeout: 30_000 });
-    await expect(heading(page, 'Edit Profile')).toBeVisible();
+    await expect(heading(page, 'Edit Account')).toBeVisible();
     await field(page, 'Email').fill('not-an-address');
     await primary(page).click();
     await expect(text(page, 'Check the email address.')).toBeVisible();
@@ -97,7 +96,6 @@ test('ACCT-060 Someone with an email changes it; another account\'s address is r
     await primary(page).click();
     await expect(toast(page)).toContainText(`Saved. You sign in with ${address} from now on.`, { timeout: 30_000 });
     await expect(heading(page, 'Me')).toBeVisible();
-    await row(page, 'More settings').click();
     await expect(text(page, address)).toBeVisible();
     expect((await service().auth.admin.getUserById(who.id)).data.user?.email).toBe(address);
     expect(await signsIn(address, who.password)).toBe(true);
@@ -106,7 +104,7 @@ test('ACCT-060 Someone with an email changes it; another account\'s address is r
   }
 });
 
-test('ACCT-061 Someone with an email changes their password on Edit Profile', async ({ page }) => {
+test('ACCT-061 Someone with an email changes their password on Edit Account', async ({ page }) => {
   const { world: w, who } = await newAccount(world(), 61, 'translator');
   const password = 'new-pass-61';
   try {

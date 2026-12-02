@@ -2,7 +2,7 @@
 // counts that tick, the last result, the files here. It is not React state of
 // the hook that opens the stream, so a tick redraws only the screens that show
 // it (useSyncStatus.ts) and not every mounted screen through `ctx`.
-import type { PassageUploads, SentEntry } from '@langquest-next/sync';
+import { NO_WORK, type PassageUploads, type SentEntry, type WaitingWork } from '@langquest-next/sync';
 
 /** What changes during a sync or a transfer, for the language that is open. */
 export interface LanguageSyncStatus {
@@ -25,11 +25,15 @@ export interface LanguageSyncStatus {
   /** Passages with a file going up or coming down this moment: "Uploading" and moving downloads are said only then. */
   uploading: ReadonlySet<string>;
   downloading: ReadonlySet<string>;
+  /** What waits to upload as people count their work, by passage (waitingWork.ts): what the icon, the bar and Uploads count. */
+  work: WaitingWork;
 }
 
 /** What the screens see: the open language's, and the organization's events not yet sent. */
 export interface SyncStatus extends LanguageSyncStatus {
   orgPending: number;
+  /** The organization's waiting changes as things done, one each. */
+  orgWork: number;
 }
 
 const NO_FILES: ReadonlySet<string> = new Set();
@@ -37,7 +41,7 @@ const NO_UPLOADS: ReadonlyMap<string, PassageUploads> = new Map();
 
 export const NO_LANGUAGE_STATUS: LanguageSyncStatus = {
   pending: 0, lastSync: 'never', pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0, present: NO_FILES, uploads: NO_UPLOADS, sent: [],
-  uploading: NO_FILES, downloading: NO_FILES
+  uploading: NO_FILES, downloading: NO_FILES, work: NO_WORK
 };
 
 /** One value that changes, and who wants to hear when it does. */
@@ -70,4 +74,4 @@ export class StatusStore<T extends object> {
 }
 
 export type LanguageStatusStore = StatusStore<LanguageSyncStatus>;
-export type OrgStatusStore = StatusStore<{ pending: number }>;
+export type OrgStatusStore = StatusStore<{ pending: number; work: number }>;

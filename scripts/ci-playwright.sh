@@ -8,9 +8,13 @@
 #   bash scripts/ci-playwright.sh <cache-dir> <browser>...
 #
 # When the cache was restored (PLAYWRIGHT_CACHE_HIT=true), the cached .deb
-# files are installed with dpkg and the browsers come from the cache, with no
-# network at all, not even apt-get update; the browsers must then start, or
-# the network install below runs. Packages that are not
+# files are installed with apt and the browsers come from the cache, with no
+# apt-get update; the browsers must then start, or the network install below
+# runs. apt installs the cached files all or none: a runner that lacks a
+# package the cache's runner already had (2026-11-30: libjson-glib, a newer
+# libasound2-data) is left as it was, not half installed, so the network
+# install can still run there. dpkg -i had left such a runner broken, and
+# every apt-get after it refused. Packages that are not
 # cached come from Ubuntu's own servers first, then Azure's mirror. apt retries, gives up on a
 # stalled server after 20 seconds, and keeps what it downloads. Each try of
 # the install may take 4 minutes; a slow one is stopped and tried again,
@@ -54,7 +58,9 @@ browsers_start() {
 # browsers start. Anything wrong falls through to the full install below.
 if [ "${PLAYWRIGHT_CACHE_HIT:-}" = true ] && compgen -G "$debs/*.deb" > /dev/null; then
   echo "Installing $(ls "$debs"/*.deb | wc -l) cached packages without the network."
-  if sudo dpkg -i "$debs"/*.deb > "$RUNNER_TEMP/dpkg.log" 2>&1 && npx playwright install "$@" && browsers_start "$@"; then
+  # All or none, removing nothing: a missing dependency stops it before any package changes.
+  if sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --allow-downgrades --no-remove "$debs"/*.deb > "$RUNNER_TEMP/dpkg.log" 2>&1 \
+    && npx playwright install "$@" && browsers_start "$@"; then
     echo "Browsers installed from the cache."
     exit 0
   fi

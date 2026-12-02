@@ -36,6 +36,18 @@ people using the app their work.
 - **Never copy who someone is.** No name, email, phone number or account
   from what a person wrote goes into a title, summary or comment. Say "one
   person on Android" instead. The watch never hands you who sent anything.
+- **Find who hit it before you say "a person".** Tie every failure to an
+  account and a phone: the installs in the kind, or, for a server job, the
+  runs' `profile_id` in `diag.job_runs` (email jobs) or the installs active
+  at each run's time. Rule out our own accounts
+  (`ops.watch_ignored`: the store review account, Claude's test account),
+  Google Play's pre-launch robot (a new install of the review account per
+  Android build, on `sdk_gphone64_arm64` and `OnePlus8Pro`, about 10
+  minutes) and developers' builds (`docs/diagnostics.md`, "Who hit it").
+  Failures from these are noise, or a fix that keeps them out of the
+  records, never a person's problem and never a decision for a developer.
+  LAN-354 read nine of the robot's refused reset emails as "one person has
+  no way back".
 - **Say what you checked.** The cause names the file and line you read, the
   commit you looked at (`git log`, `git show`), or says plainly that it is a
   guess. Never invent a cause to fill the field.
@@ -776,7 +788,10 @@ When `.user-issues/issue.json` has `claimed: true`, a developer of the team
 claimed the issue on the ops dashboard and works on it. You assist them: do
 the work as always, and write `summary` and `why` for that developer, as a
 suggestion they read. Your pull request waits for them; the gate holds it
-(reason `claimed`), whatever your verdict.
+(reason `claimed`), whatever your verdict. The one exception is the
+developer's own word: when an instruction says to merge the draft fix as it
+is, write `"verdict": "approved"` as "When an admin sent an instruction"
+says, and it merges.
 
 ### When an admin sent an instruction
 

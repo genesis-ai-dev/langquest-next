@@ -71,12 +71,26 @@ export function inRangeNow(heard: ReadonlyMap<string, NearbyInRange>, now: numbe
 }
 
 /**
+ * What a passage kept here lacks of the library (`nearbyLibraryNeeds.native.ts`), and each teammate's word for what its
+ * phone holds (`nearbyLibHeld`, by the start of each key, `prefix`), for an offer that counts study files and reference
+ * audio as well as recordings (docs/book-download-plan.md, 2026-12-01).
+ */
+export interface LibraryHoldings {
+  lists: ReadonlyMap<string, ReadonlySet<string>>;
+  lacking: ReadonlyMap<string, readonly string[]>;
+  prefix: (key: string) => string;
+}
+
+/**
  * Which teammate in range holds each passage this phone lacks: of the lists kept (`nearbyUnits`), only teammates in
  * range, and only passages not held whole here (`heldHere`) and not part of a save under way. The teammate heard most
- * lately first, when two hold one.
+ * lately first, when two hold one. Then, with `library`, a kept passage whose recordings may all be here but whose study
+ * files or reference audio are not, where a teammate in range said its phone holds one of them: a newcomer whose
+ * recordings had all come was offered nothing, and its book only waited (Carl, 2026-12-01).
  */
 export function holdersOf(
-  lists: ReadonlyMap<string, ReadonlySet<string>>, inRange: ReadonlyMap<string, NearbyInRange>, heldHere: ReadonlySet<string> | null, saving: ReadonlySet<string>
+  lists: ReadonlyMap<string, ReadonlySet<string>>, inRange: ReadonlyMap<string, NearbyInRange>, heldHere: ReadonlySet<string> | null, saving: ReadonlySet<string>,
+  library: LibraryHoldings | null = null
 ): Map<string, NearbyHolder> {
   const out = new Map<string, NearbyHolder>();
   // Until this phone knows what it holds, it offers nothing: it could offer what is already here.
@@ -90,7 +104,21 @@ export function holdersOf(
       out.set(unitId, { key, tag: h.tag, profileId: h.profileId });
     }
   }
+  if (!library) return out;
+  for (const [key, h] of byLatest) {
+    const held = library.lists.get(key);
+    if (!held || held.size === 0) continue;
+    for (const [unitId, keys] of library.lacking) {
+      if (saving.has(unitId) || out.has(unitId)) continue;
+      if (keys.some((k) => held.has(library.prefix(k)))) out.set(unitId, { key, tag: h.tag, profileId: h.profileId });
+    }
+  }
   return out;
+}
+
+/** What a save asks a session for of the library, first and outside its limit: the lacking keys of its passages. */
+export function askedLibraryOf(unitIds: readonly string[], lacking: ReadonlyMap<string, readonly string[]>): ReadonlySet<string> {
+  return new Set(unitIds.flatMap((u) => lacking.get(u) ?? []));
 }
 
 /** A book's offer: the teammate holding the most of its passages this phone lacks, and those passages, in the book's order. */
@@ -173,12 +201,130 @@ export function askedUnitsOf(save: NearbySave | null, orgId: string, languageId:
 }
 const NONE: ReadonlySet<string> = new Set();
 
-/** The catalog keys of a save's line, by phase: a title and a line under it, with `{{name}}` and `{{what}}`. The count of files goes under them. */
-export const SAVE_WORDS = {
-  waiting: { title: 'nearby.save.waitingTitle', sub: 'nearby.save.waitingSub' },
-  moving: { title: 'nearby.save.movingTitle', sub: 'nearby.save.movingSub' },
-  done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneSub' },
-  partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.rest' },
-  gone: { title: 'nearby.save.goneTitle', sub: 'nearby.save.rest' },
+/**
+ * What the quiet room's sessions are doing for this phone's files, for a book whose kept passages still wait for them
+ * (2026-11-30, Carl's offline test of Share nearby): the book said "Waiting for a teammate's phone" whether files were
+ * coming that moment or had stopped long before, and nothing restarted them. A session with a teammate is `meeting`,
+ * with how many files it brought and when the last came, so a link gone quiet shows as a last file minutes ago. One
+ * that ended short of done says how, for a while: `cut` (the link went, or the teammate stopped; the room tries again
+ * by itself), `capped` (the session's share while LangQuest is open was used, and the rest waits for the next
+ * meeting), `noRoom`. A session that ended done says nothing here: the book's own counts say what came.
+ */
+export type TransferPhase = 'meeting' | 'cut' | 'capped' | 'noRoom';
+
+export interface TeammateTransfer {
+  phase: TransferPhase;
+  /** The teammate, as far as known: a responder learns who only as the session ends. */
+  key: string | null;
+  tag: string | null;
+  profileId: string | null;
+  /** Files this phone got in the session: recordings and library files. */
+  got: number;
+  /** When the last of them came; null before the first. */
+  lastFileAt: number | null;
+  /** When the phase began. */
+  at: number;
+}
+
+/** What the room says, as far as the transfer reads it. `cut`: the session was cut partway (sync's `cutPartway`). */
+export type TransferRoomEvent =
+  | { t: 'session'; tag: string | null; key: string | null; profileId: string | null }
+  | { t: 'progress'; got: number }
+  | { t: 'ended'; tag: string | null; key: string | null; profileId: string | null; got: number; cut: boolean; capped: boolean; noRoom: boolean }
+  | { t: 'stopped' };
+
+/** A room's event, for what its sessions are doing for this phone's files. */
+export function transferAfter(t: TeammateTransfer | null, e: TransferRoomEvent, now: number): TeammateTransfer | null {
+  switch (e.t) {
+    case 'session':
+      return { phase: 'meeting', key: e.key, tag: e.tag, profileId: e.profileId, got: 0, lastFileAt: null, at: now };
+    case 'progress':
+      return t?.phase === 'meeting' && e.got > t.got ? { ...t, got: e.got, lastFileAt: now } : t;
+    case 'ended': {
+      const meeting = t?.phase === 'meeting' ? t : null;
+      const phase: TransferPhase | null = e.noRoom ? 'noRoom' : e.cut ? 'cut' : e.capped ? 'capped' : null;
+      if (!phase) return null;
+      const got = Math.max(e.got, meeting?.got ?? 0);
+      return {
+        phase, key: e.key ?? meeting?.key ?? null, tag: e.tag ?? meeting?.tag ?? null, profileId: e.profileId ?? meeting?.profileId ?? null,
+        got, lastFileAt: got > (meeting?.got ?? 0) ? now : meeting?.lastFileAt ?? null, at: now
+      };
+    }
+    case 'stopped':
+      // The room stopped: no session goes on, and nobody is heard to say more of it.
+      return t?.phase === 'meeting' ? null : t;
+  }
+}
+
+/** As time passes: how a session ended is said for `NEARBY_SAVE_SHOWN_MS`, then goes. A session under way stays. */
+export function transferNow(t: TeammateTransfer | null, now: number): TeammateTransfer | null {
+  return t && t.phase !== 'meeting' && now - t.at >= NEARBY_SAVE_SHOWN_MS ? null : t;
+}
+
+/** Files are coming from a teammate's phone now: a session under way has brought at least one. */
+export const transferMoving = (t: TeammateTransfer | null): boolean => t?.phase === 'meeting' && t.got > 0;
+
+/** How long a session that has brought no file goes before a book says it is under way. */
+export const NEARBY_TRANSFER_QUIET_MS = 20_000;
+
+/**
+ * Whether a book shows the transfer now. A session that has brought no file shows only once it has gone on
+ * `NEARBY_TRANSFER_QUIET_MS`, a first file slow or stuck: the quiet room meets teammates every few minutes, mostly for
+ * seconds and no file, and a line that came and went with each moved the chapters under a thumb (LAN-253's rule).
+ */
+export function transferShown(t: TeammateTransfer | null, now: number): t is TeammateTransfer {
+  return !!t && (t.phase !== 'meeting' || t.got > 0 || now - t.at >= NEARBY_TRANSFER_QUIET_MS);
+}
+
+/**
+ * The passages of these that are kept and not all here: what the book still waits for, and what "Try again" asks a
+ * teammate's phone for.
+ */
+export function stillComing(unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>): string[] {
+  return unitIds.filter((unitId) => {
+    const u = counted.get(unitId);
+    return !!u?.reason && !u.ready;
+  });
+}
+
+/** The catalog keys of the transfer's line, by what it says: a title and a line under it, with `{{name}}`, and `{{ago}}` for the last file. */
+export const TRANSFER_WORDS = {
+  meeting: { title: 'nearby.transfer.meetingTitle', sub: 'nearby.save.movingSub' },
+  getting: { title: 'nearby.transfer.gettingTitle', sub: 'nearby.transfer.lastFile' },
+  cut: { title: 'nearby.transfer.cutTitle', sub: 'nearby.transfer.cutSub' },
+  capped: { title: 'nearby.transfer.cappedTitle', sub: 'nearby.transfer.cappedSub' },
   noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomSub' }
+} as const;
+
+/**
+ * What the transfer's line says (`TRANSFER_WORDS`), and whether it offers "Try again": a save from that teammate's phone
+ * (`useNearbySaveStart`), which the room meets at once, past its back-off, and whose files have no limit. Not with no
+ * room, which a try would not change, nor while a session is under way, nor for a teammate not known.
+ */
+export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyof typeof TRANSFER_WORDS] & { retry: boolean } {
+  const retry = t.key !== null;
+  switch (t.phase) {
+    case 'meeting':
+      return { ...(t.got > 0 ? TRANSFER_WORDS.getting : TRANSFER_WORDS.meeting), retry: false };
+    case 'cut':
+      return { ...TRANSFER_WORDS.cut, retry };
+    case 'capped':
+      return { ...TRANSFER_WORDS.capped, retry };
+    case 'noRoom':
+      return { ...TRANSFER_WORDS.noRoom, retry: false };
+  }
+}
+
+/**
+ * A save's words as a book's download (docs/book-download-plan.md, Carl, 2026-12-01): a title and a line under it, by
+ * phase, with `{{name}}`, `{{what}}`, and `{{here}}` and `{{total}}`, the files here of all. Under way, what to do
+ * meanwhile; ended, what is left and how it comes, so the line under a result says what the person can do.
+ */
+export const SAVE_DOWNLOAD_WORDS = {
+  waiting: { title: 'nearby.save.waitingTitle', sub: 'nearby.save.keepClose' },
+  moving: { title: 'nearby.save.movingTitle', sub: 'nearby.save.keepClose' },
+  done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneSub' },
+  partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.partialSub' },
+  gone: { title: 'nearby.save.goneTitle', sub: 'nearby.save.goneSub' },
+  noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomCountSub' }
 } as const satisfies Record<NearbySavePhase, { title: string; sub: string }>;

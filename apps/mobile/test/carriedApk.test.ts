@@ -2,7 +2,7 @@ import { carriedApkName, carriedFileName, CARRIED_APK_PATH } from '@langquest-ne
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { apkCheck, apkGet, apkShown, apkStale, apkStep, cannotGive, installFileItem, installFileRow, joinRows, KEPT_BEHIND_MS, keptBehind, letInVersionsWords } from '../src/nearby/carriedApkModel';
-import { apkOffer, checkFailed } from '../src/nearby/installFileOfferModel';
+import { apkHeldLook, apkOffer, checkFailed } from '../src/nearby/installFileOfferModel';
 import { CARRIED_APK_KEPT_UNDER_KEY, keptFromOlderBuild, keptOutdated } from '../src/nearby/keptBuildModel';
 import { carriedApkAddress } from '../src/server/carriedApkModel';
 
@@ -126,6 +126,18 @@ describe('what Download the install file offers', () => {
     expect(offer()).toBeNull();
     expect(offer({ get: 'offline' })).toBeNull();
     expect(offer({ get: null })).toBeNull();
+  });
+
+  // Carl, 2026-11-30: an older file opened from the browser showed a green "Ready" beside a plain line about a newer
+  // one, which read as nothing to do. The file still works, but the newer one may hold fixes the new person needs.
+  it('shows a file in hand green only while nothing newer is known, and amber with a newer one, now or the next time online', () => {
+    const look = (over: Partial<Parameters<typeof apkHeldLook>[0]> = {}) => apkHeldLook({ step: 'done', behind: false, get: 'ready', ...over });
+    expect(look()).toBe('ready');
+    expect(look({ get: 'offline' })).toBe('ready');
+    expect(look({ behind: true })).toBe('newer');
+    expect(look({ behind: true, get: 'offline' })).toBe('newerLater');
+    expect(look({ behind: true, get: null })).toBe('newerLater');
+    for (const step of [null, 'get', 'choose'] as const) expect(look({ step, behind: true })).toBeNull();
   });
 
   it('offers the newer file as the main way while one is known and it can be downloaded', () => {

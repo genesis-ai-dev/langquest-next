@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Majaribio",
-    "intro": "Inafanya kazi bila intaneti.",
     "withTeammates": "Na wenzako wa timu",
     "withTeammatesLine": "Simu ambazo tayari zina LangQuest zinasasishana.",
     "newPerson": "Mtu mpya",
@@ -14,7 +13,9 @@
     "rowHelpJoin": "Hufungua Shiriki karibu, ambapo simu zilizo karibu hushiriki kazi bila intaneti, na ambapo unampa mtu mpya programu na kumruhusu ajiunge na timu.",
     "screenRow": "Fungua Shiriki karibu",
     "screenRowSub": "Nani yuko karibu, na kilichoshirikiwa",
-    "screenRowSubJoin": "Nani yuko karibu, kilichoshirikiwa, na mtu mpya",
+    "giveRow": "Mpe mtu mpya LangQuest",
+    "giveRowSub": "Weka LangQuest kwenye simu yake, kisha umruhusu aingie, bila intaneti",
+    "giveRowHelp": "Hufungua Mpe mtu programu, ambapo simu hii hutuma LangQuest kwenye simu ya mtu mpya kupitia Wi-Fi yake yenyewe, kisha humruhusu ajiunge na timu yako.",
     "why": {
       "loading": "Inakagua simu hii…",
       "notInBuild": "Toleo hili la programu haliwezi kushiriki karibu. Lisasishe kutoka dukani.",
@@ -23,6 +24,7 @@
       "noWifiDirect": "Simu hii haina Wi-Fi Direct, ambayo Shiriki karibu inahitaji.",
       "noKey": "Simu hii bado haiko tayari kushiriki. Unganisha kwenye intaneti mara moja, kisha urudi.",
       "noCertificate": "Ili kushiriki karibu, simu hii lazima iunganishwe kwenye intaneti mara moja wakati shirika lako limewasha Shiriki karibu.",
+      "notHereYet": "Simu hii itaweza kushiriki lugha hii karibu baada ya kuunganishwa kwenye intaneti lugha ikiwa imefunguliwa.",
       "limited": "Akaunti hii imetumiwa kwenye simu mpya nyingi mno leo. Shiriki karibu itafanya kazi kwenye simu hii kuanzia kesho.",
       "readOnly": "Akaunti zinazotazama mashirika tu hazishiriki karibu."
     },
@@ -61,7 +63,6 @@
     "upToDateLine": "Simu hii imesasishwa na kila mtu aliye karibu.",
     "sharingWith": "Inashiriki na {{name}}",
     "aTeammate": "Mwenzako wa timu",
-    "teammates": "Wenzako wa timu walio karibu",
     "state": {
       "here": "Karibu",
       "maybe": "Huenda mwenzako yuko karibu",
@@ -102,14 +103,12 @@
     "tooOld": "Programu hii ni ya zamani mno kushiriki. Isasishe kutoka dukani.",
     "farAhead": "Simu ya {{name}} ina tarehe ya mbali sana mbeleni. Kazi yake inasubiri hadi ifike kwenye seva.",
     "olderFromServer": "Kazi ya zamani zaidi itakuja kutoka kwenye seva.",
-    "hold": "Hifadhi rekodi za wenzako",
-    "holdHelp": "Ikiwashwa, simu hii huhifadhi rekodi za wenzako hadi seva iwe nazo. Ikizimwa, huhifadhi zile unazohitaji tu.",
     "switch": {
       "help": "Washa ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe wakati simu hii haina intaneti. Hushiriki LangQuest ikiwa wazi, na husimama skrini inapozimika. Kukiwa na intaneti, haifanyi chochote. Katika dakika za kwanza hutafuta wenzako mara nyingi, kisha mara chache, ili kuokoa betri. Baadhi ya rekodi zinaweza kusubiri hadi mfungue Shiriki karibu pamoja. Mkikaa bila intaneti zaidi ya wiki mbili, fungueni Shiriki karibu pamoja angalau kila wiki mbili ili iendelee.",
       "off": "Imezimwa. Iwashe ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe.",
       "offOnline": "Imezimwa. Hushiriki tu wakati simu hii haina intaneti.",
-      "permission": "Imewashwa, lakini kwanza simu hii lazima iruhusu.",
-      "settings": "Imewashwa, lakini simu hii inaizuia. Iruhusu kwenye mipangilio ya simu.",
+      "permission": "Imewashwa, lakini bado haiwezi kushiriki. Toa ruhusa sasa.",
+      "settings": "Imewashwa, lakini bado haiwezi kushiriki. Iruhusu kwenye mipangilio ya simu sasa.",
       "online": "Imewashwa. Hushiriki tu wakati simu hii haina intaneti.",
       "radios": "Imewashwa, lakini kuna kitu lazima kiwashwe.",
       "looking": "Imewashwa. Inatafuta wenzako wa timu walio karibu.",
@@ -121,28 +120,55 @@
       "onlineTitle": "Simu hii ina intaneti",
       "onlineLine": "Kazi yako sasa inapita kwenye intaneti. Shiriki karibu huanza simu hii ikikosa intaneti."
     },
+    "button": {
+      "off": "Shiriki karibu: imezimwa",
+      "cannot": "Shiriki karibu: haiwezi kushiriki hapa sasa",
+      "on": "Shiriki karibu: imewashwa",
+      "sharing": "Shiriki karibu: inashiriki na mwenzako wa timu",
+      "waiting": "Shiriki karibu: imewashwa, inasubiri hadi kusiwe na intaneti",
+      "resting": "Shiriki karibu: imewashwa, inatafuta mara chache ili kuokoa betri",
+      "attention": "Shiriki karibu: imewashwa, inahitaji uishughulikie",
+      "help": "Huonyesha kama Shiriki karibu imewashwa. Gusa ili kuiwasha au kuizima, au kufungua Shiriki karibu.",
+      "openHelp": "Hufungua Shiriki karibu: nani yuko karibu, kilichoshirikiwa, na Unganisha."
+    },
+    "switchNeed": {
+      "location": "Android huita kutafuta simu zilizo karibu \"mahali\". LangQuest hairekodi ulipo. Inatumia hii tu kutafuta simu za wenzako wa timu LangQuest ikiwa wazi.",
+      "nearbyDevices": "Android itaomba kuruhusu LangQuest itafute na iunganishe na vifaa vilivyo karibu. Inatumia hii tu LangQuest ikiwa wazi.",
+      "bluetooth": "iPhone yako itaomba kuruhusu LangQuest itumie Bluetooth kutafuta simu za wenzako wa timu. Inatumia hii tu LangQuest ikiwa wazi. Simu zikiunganishwa, inaweza pia kuomba kutafuta vifaa kwenye mtandao wako wa karibu na kujiunga na Wi-Fi ya mwenzako. Ruhusu hivyo pia, ili rekodi ziweze kupita.",
+      "allow": "Toa ruhusa",
+      "joined": "{{line}} {{why}}"
+    },
     "save": {
       "teammate": "mwenzako",
-      "offerTitle": "Hifadhi kutoka kwenye simu ya {{name}}",
-      "offerSub": "Vifungu vya {{what}} ambavyo simu hii haina: {{count, number}}",
-      "help": "Simu ya mwenzako iliyo karibu ina rekodi ambazo simu hii haina. Hifadhi huzileta kwenye simu hii sasa, bila intaneti, simu hizo mbili zikiwa karibu.",
       "passage": "Hifadhi {{what}} kutoka kwenye simu ya {{name}}",
       "passageHelp": "Simu ya {{name}} iliyo karibu ina rekodi hizi. Gusa ili uzihifadhi kwenye simu hii sasa.",
       "waitingTitle": "Inasubiri simu ya {{name}}",
-      "waitingSub": "Weka simu hizo mbili karibu, Shiriki karibu ikiwa imewashwa.",
       "movingTitle": "Inahifadhi {{what}} kutoka kwenye simu ya {{name}}",
       "movingSub": "Weka simu hizo mbili karibu hadi ikamilike.",
       "doneTitle": "Simu hii sasa ina {{what}}",
       "doneSub": "Imehifadhiwa kutoka kwenye simu ya {{name}}.",
       "partialTitle": "Simu ya {{name}} haikuwa na sehemu zote za {{what}}",
       "goneTitle": "Simu ya {{name}} imekwenda mbali mno",
-      "rest": "Zilizobaki zitakuja mtakapokutana tena.",
       "noRoomTitle": "Hakuna nafasi kwenye simu hii",
       "noRoomSub": "Ondoa vitu ili kupata nafasi, kisha hifadhi tena.",
-      "stop": "Simamisha",
-      "stopHelp": "Husimamisha kuhifadhi, na huacha kushikilia vifungu ilivyokuwa ikivihifadhi. Kilichokwisha kufika kinabaki.",
-      "statusHelp": "Jinsi kuhifadhi kutoka kwenye simu ya mwenzako kunavyoendelea, na jinsi kulivyoisha.",
-      "closeHelp": "Huondoa mstari huu. Kilichohifadhiwa kinabaki kwenye simu hii."
+      "downloadFrom": "Pakua kutoka kwenye simu ya {{name}}",
+      "downloadFromHelp": "Simu ya {{name}}, iliyo karibu, ina faili ambazo kitabu hiki hakina. Hii inazileta kwenye simu hii sasa, bila intaneti, simu hizo mbili zikiwa karibu.",
+      "keepClose": "Weka simu zote mbili karibu, LangQuest ikiwa wazi.",
+      "partialSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
+      "goneSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Leta simu karibu, kisha gusa Endelea.",
+      "noRoomCountSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Pata nafasi kwanza, kisha gusa Endelea."
+    },
+    "transfer": {
+      "meetingTitle": "Inashiriki na simu ya {{name}}",
+      "gettingTitle": "Inapokea faili kutoka kwenye simu ya {{name}}",
+      "lastFile": "Faili ya mwisho: {{ago}}",
+      "cutTitle": "Imeacha kushiriki na simu ya {{name}}",
+      "cutSub": "Simu hii inajaribu tena yenyewe simu hizi mbili zikiwa karibu.",
+      "cappedTitle": "Zilizobaki zitakuja mtakapokutana tena na simu ya {{name}}",
+      "cappedSub": "LangQuest ikiwa wazi, kila mkutano huleta karibu 100 MB. Jaribu tena huleta zilizobaki sasa.",
+      "help": "Kama faili za kitabu hiki zinakuja sasa kutoka kwenye simu ya mwenzako aliye karibu na lini ya mwisho ilikuja, au kwa nini zilisimama.",
+      "retryHelp": "Inaomba simu ya {{name}} sehemu iliyobaki ya kitabu hiki sasa, bila kikomo, simu hizi mbili zikiwa karibu.",
+      "coming": "Inakuja kutoka kwenye simu ya mwenzako · {{here, number}} kati ya {{total, number}}"
     },
     "carry": {
       "title": "Kilichomo kwenye simu hii",
@@ -157,17 +183,20 @@
       "holding": "Inahifadhi kwa ajili ya wenzako: {{n}}",
       "today": "Simu hii ina kazi yao hadi {{time}} leo",
       "sinceOnline": "Simu hii ina kazi yao hadi {{when}}",
-      "notSinceOnline": "Hakuna jipya kutoka kwao tangu ulipokuwa mtandaoni mara ya mwisho",
-      "foldToday": "Simu hii ina kazi ya leo ya kila mwenzako",
-      "foldSince": "Aliye nyuma zaidi: {{name}}, kazi hadi {{when}}",
-      "foldNotSince": "Aliye nyuma zaidi: {{name}}, hakuna jipya tangu ulipokuwa mtandaoni mara ya mwisho",
+      "notSinceOnline": "Simu hii haina kazi yao tangu ulipokuwa mtandaoni mara ya mwisho",
       "teamTitle": "Wenzako",
-      "teamHelp": "Kazi mpya zaidi ya kila mwenzako kwenye simu hii ni ya lini, ikijumuisha kazi iliyoletwa na simu nyingine. Si mara ya mwisho mlishiriki pamoja: mwenzako ambaye hajafanya kazi leo anaonyesha muda wa zamani zaidi. Shiriki karibu huisasisha.",
       "quietUntil": "Hushiriki LangQuest ikiwa wazi hadi {{day}}",
       "quietSoon": "Fungueni Shiriki karibu pamoja kabla ya {{day}} ili kuendelea kushiriki LangQuest ikiwa wazi",
       "quietLapsed": "Haishiriki tena LangQuest ikiwa wazi. Fungueni Shiriki karibu pamoja.",
       "onlyHere": "Rekodi zilizo kwenye simu hii tu: {{n}}",
       "onlyHereHelp": "Rekodi zako ambazo hakuna simu ya mwenzako iliyo nazo, kwa kadiri simu hii inavyojua. Shiriki karibu na mwenzako ili ziwe kwenye simu mbili."
+    },
+    "last": {
+      "okToday": "Ilishirikiwa mara ya mwisho leo saa {{time}}",
+      "ok": "Ilishirikiwa mara ya mwisho {{when}}",
+      "unknown": "Kushiriki mara ya mwisho: haijulikani",
+      "failed": "Jaribio la mwisho halikumaliza ({{when}})",
+      "help": "Lini simu hii ilimaliza kushiriki na mwenzako huyu mara ya mwisho; haijulikani ikiwa ni zaidi ya siku 14 zilizopita. Chini yake, kazi mpya zaidi yao kwenye simu hii ni ya lini, ikijumuisha kazi iliyoletwa na simu nyingine. Shiriki karibu husasisha vyote viwili."
     },
     "history": {
       "nearby": "Imetoka kwenye simu ya {{name}}, bado haiko kwenye seva",
@@ -304,7 +333,12 @@
       "readyShort": "Faili ya kusakinisha iko tayari",
       "done": "Iko tayari. Unaweza kwenda nayo mahali pasipo intaneti.",
       "newer": "Faili mpya zaidi ya kusakinisha iko tayari. Ipakue ukiwa bado na intaneti, kisha uichague.",
-      "newerShort": "Faili ya kusakinisha kwa mtu mpya: faili mpya zaidi iko tayari"
+      "newerShort": "Faili ya kusakinisha kwa mtu mpya: faili mpya zaidi iko tayari",
+      "newerTitle": "Faili mpya zaidi ya kusakinisha iko tayari",
+      "newerNow": "Ipakue ukiwa bado na intaneti, kisha uichague. Inaweza kuwa na marekebisho muhimu kwa mtu mpya.",
+      "newerLater": "Ipakue wakati ujao utakapokuwa na intaneti. Inaweza kuwa na marekebisho muhimu kwa mtu mpya.",
+      "stillWorks": "Faili uliyo nayo bado inafanya kazi ikiwa huwezi kupata ile mpya zaidi.",
+      "stillWorksBuilt": "Faili uliyo nayo, iliyotengenezwa {{date}}, bado inafanya kazi ikiwa huwezi kupata ile mpya zaidi."
     },
     "join": {
       "intro": "Jiunge na timu yako kupitia simu ya mwenzako wa timu, bila intaneti. Akaunti yako inatengenezwa mara ya kwanza simu yako itakapofika kwenye intaneti.",
@@ -457,6 +491,58 @@
       },
       "wayHelp": "Huchagua njia hii ya kutuma faili ya kusakinisha. Hatua zake na kitufe chake huonekana hapa chini.",
       "wifiLine": "Simu hii hutengeneza mtandao wake yenyewe wa Wi-Fi. Simu mpya husoma misimbo miwili kwa kamera yake: mmoja wa kuunganisha kwenye mtandao huo, mwingine wa kupakua LangQuest."
+    },
+    "wait": {
+      "near": "Simu ya {{name}} iko karibu lakini haina hizi · {{here, number}} kati ya {{total, number}}",
+      "comingFrom": "Zinakuja kutoka kwenye simu ya {{name}} · {{here, number}} kati ya {{total, number}}",
+      "passageComing_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
+      "passageNear_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
+      "passageNobody_one": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
+      "passageComing_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · zinakuja kutoka kwenye simu ya {{name}}",
+      "passageNear_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · simu ya {{name}} iko karibu lakini haina hizi",
+      "passageNobody_other": "Faili {{here, number}} kati ya {{count, number}} ziko hapa · inasubiri mwenzako aliye nacho, au muunganisho",
+      "passageComingNone": "Zinakuja kutoka kwenye simu ya {{name}}",
+      "passageNearNone": "Simu ya {{name}} iko karibu lakini haina hizi",
+      "passageNobodyNone": "Inasubiri mwenzako aliye nacho, au muunganisho"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Inapakua {{what}}",
+      "droppedTitle": "Muunganisho umekatika",
+      "droppedSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Itaendelea utakapounganishwa.",
+      "doneTitle": "{{what}} iko kwenye simu hii",
+      "hide": "Ficha",
+      "hideHelp": "Inafunga hii. Upakuaji unaendelea, na mstari wa kitabu unaonyesha ulipofikia.",
+      "stop": "Simamisha",
+      "stopHelp": "Inasimamisha upakuaji na kuacha kuhifadhi vifungu ilivyohifadhi. Kilichokwisha kufika kinabaki kwenye simu hii.",
+      "stopTitle": "Simamisha upakuaji wa {{what}}?",
+      "stopBody": "Kilichokwisha kufika kinabaki kwenye simu hii.",
+      "stopConfirm": "Simamisha upakuaji",
+      "keepGoing": "Endelea kupakua",
+      "keepGoingHelp": "Inarudi bila kusimamisha upakuaji.",
+      "continue": "Endelea",
+      "continueHelp": "Inaendelea na faili ambazo bado hazipo.",
+      "doneHelp": "Inafunga hii. Kilichofika kinabaki kwenye simu hii.",
+      "parts": {
+        "recordings": "Rekodi",
+        "study": "Picha na sauti za kujifunza",
+        "reference": "Sauti ya marejeo",
+        "count": "{{here, number}} kati ya {{total, number}}"
+      },
+      "cannot_one": "Faili {{count, number}} haiwezi kufika kwenye simu hii sasa",
+      "cannot_other": "Faili {{count, number}} haziwezi kufika kwenye simu hii sasa",
+      "cannotSub": "Kila kifungu kinasema zipi, na kwa nini.",
+      "rowHelp": "Jinsi upakuaji wa kitabu hiki unavyoendelea, au ulivyoishia. Gusa ili kuona zaidi.",
+      "oneAtATime": "{{what}} bado kinapakuliwa. Kitabu kimoja kwa wakati.",
+      "finished": "{{what}} kimemaliza kupakuliwa.",
+      "finishedCannot_one": "{{what}} kimemaliza kupakuliwa. Faili {{count, number}} inaweza kufika tu kukiwa na muunganisho.",
+      "finishedCannot_other": "{{what}} kimemaliza kupakuliwa. Faili {{count, number}} zinaweza kufika tu kukiwa na muunganisho.",
+      "getWhenPossible": "Pata inapowezekana",
+      "getWhenPossibleHelp": "Inahifadhi kitabu hiki kwenye simu hii. Faili zake zinakuja kutoka kwenye simu ya mwenzako aliye nazo, au utakapounganishwa, na utaambiwa kikimaliza."
+    },
+    "group": {
+      "statusNoTeammate": "Inasubiri mwenzako aliye nacho, au muunganisho · {{here, number}} kati ya {{total, number}}"
     }
   }
 }

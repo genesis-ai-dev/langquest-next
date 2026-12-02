@@ -79,6 +79,12 @@ export function guideFileCounts(unitId: string): { here: number; total: number }
 }
 countStoredStudyFiles(guideFileCounts);
 
+/** A kept passage's guide files by hash that are not on this phone: what a teammate's phone holding them could bring (2026-12-01). */
+export function guideFilesLacking(unitId: string): string[] {
+  const files = wanted.get(unitId) ?? [];
+  return files.filter((f) => !store?.has(f.hash)).map((f) => f.hash);
+}
+
 /** Every kept passage's guide files by hash: a teammate's phone is asked for these first, and a covered phone for these alone. */
 export function guideFilesWanted(): ReadonlySet<string> {
   return new Set([...wanted.values()].flat().map((f) => f.hash));

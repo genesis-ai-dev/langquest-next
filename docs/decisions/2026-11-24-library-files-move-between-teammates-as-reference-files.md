@@ -134,3 +134,5 @@ FIA files a kept passage needs is found too small for a whole book kept
 offline (then it grows), or spare library files are found deleted while a
 language not opened since this build needs them (then each language's list
 is kept from the first run, as the study folder's is).
+
+Amended (2026-12-01, Carl Sauder): with the library files it holds, a phone now says which addresses its documents name that their source refused, and the other takes its word for them (`links-refused`, docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md), so a phone that never asked the source stops waiting for files no teammate can bring.
