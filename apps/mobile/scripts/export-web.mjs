@@ -674,7 +674,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 321 * 1024;
 // passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
 // amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
 // first visit's English catalog.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 187 * 1024;
+// Raised by 3 KB with Ask for review on every version (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 2 KB past it in production with main at 1e46bbf2:
+// core's versionChecks and the request that names a version (core loads with every visit), and the two English
+// lines of the Versions page's button in the catalog every visit carries.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 190 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
