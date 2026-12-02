@@ -57,6 +57,11 @@ export interface NearbyStudyLinks {
   stage(url: string): { stagingUri: string; maxBytes: number; minFreeBytes: number } | null;
   /** It came: take it under its address, to be fetched again once online. */
   adopt(url: string, stagingUri: string, size: number): Promise<void>;
+  /**
+   * The radio refused one as bigger than `stage`'s `maxBytes` (2026-12-02). True when that was the room left, which then
+   * takes no more until a session works it out again (`lacking`); false when it is over the most a teammate's file may be.
+   */
+  tooBig?(url: string): boolean;
   /** Whether any of these addresses a kept passage needs is not here (review P3). */
   neededLacking?(urls: readonly string[]): boolean;
   /** The addresses kept passages need whose file is not here (2026-12-01): a teammate that said it holds one is worth a session. */
@@ -664,6 +669,16 @@ class LanguageNearbyFiles implements NearbyFilesPart {
         this.changed();
       },
       discard: (stagingUri) => fetchFile.discard(stagingUri),
+      // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after, each one an ask.
+      tooBig: async (file) => {
+        if (file.group === 'link') return file.url ? this.platform.studyLinks?.tooBig?.(file.url) ?? false : false;
+        if (file.group !== 'reference' || this.libraryNeeded(file.hash)) return false;
+        // Only when the room left, not the most any file may be, was what it went over.
+        const left = await this.librarySpareLeft();
+        if (left === null || left >= MAX_FILE_BYTES) return false;
+        this.spareLeft = 0;
+        return true;
+      },
       held: async () => {
         const present = [...this.here()];
         const plan = await port.plan.plan({ hashes: present });
