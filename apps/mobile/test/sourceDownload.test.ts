@@ -18,7 +18,9 @@ const fake = vi.hoisted(() => {
     /** Library documents the server sends, and those this phone holds; `away`: the server cannot be asked. */
     docs: new Map<string, unknown>(),
     held: new Map<string, unknown>(),
-    away: false
+    away: false,
+    /** The Bible Brain service this build names, or null where it names none. */
+    bibleBrain: null as object | null
   };
   return state;
 });
@@ -69,7 +71,7 @@ vi.mock('../src/diagnostics/diagnostics', () => ({
 }));
 vi.mock('../src/recording/recorderState', () => ({ isRecording: () => false }));
 vi.mock('../src/sources/bibleBrain', () => ({ BibleError: class extends Error {} }));
-vi.mock('../src/sources/store', () => ({ bibleBrain: null }));
+vi.mock('../src/sources/store', () => ({ get bibleBrain() { return fake.bibleBrain; } }));
 vi.mock('../src/reports/reportsServer', () => ({ reportsServer: { baseUrl: '', token: async () => 'tok' } }));
 
 interface FakeStore {
@@ -110,6 +112,7 @@ beforeEach(() => {
   fake.docs.clear();
   fake.held.clear();
   fake.away = false;
+  fake.bibleBrain = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -366,6 +369,30 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.away = true;
     await o.pass(language(store, false) as never, org as never, session as never);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 1, total: 1, full: 0, unavailable: 1 });
+  });
+
+  // 2026-12-01: a newcomer let in offline, its reference Bible the World English Bible, whose audio comes from Bible
+  // Brain, waited on every passage of Matthew for chapters no teammate's phone may hand on. Offline such a chapter
+  // cannot come at all: it is named, and the passage is ready without it. Online it comes as before.
+  it('offline, a Bible Brain chapter not here cannot come: named, not counted; online it is a file to come again', async () => {
+    const web: SourceDoc = {
+      ...sourceDoc, name: 'World English Bible', abbreviation: 'WEB', books: [],
+      provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET' }, audio: { OT: 'ENGWEBO2DA' } } as never
+    };
+    fake.docs.set(H('1'), web);
+    fake.held.set(H('1'), web);
+    fake.bibleBrain = {};
+    fake.away = true;
+    const o = await offline();
+    const r = await import('../src/sources/referenceCounts');
+    await o.pass(language(fakeStore(), false) as never, org as never, session as never);
+    expect(r.referenceKnown(BOTH)).toBe(true);
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
+    // Online, or before the phone knows, it is a file to come again.
+    fake.away = false;
+    const r2 = await import('../src/sources/referenceCounts');
+    await o.pass(language(fakeStore(), null) as never, org as never, session as never).catch(() => false);
+    expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
   });
 
   it('a phone that opens offline knows at once what was last worked out, and what of it is here', async () => {

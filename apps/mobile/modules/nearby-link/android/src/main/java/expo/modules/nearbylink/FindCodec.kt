@@ -42,6 +42,26 @@ object FindCodec {
 
   class Unmasked(val r: ByteArray, val tag: ByteArray, val summary: ByteArray, val echo: ByteArray)
 
+  /** The length of a scan response written as a name: 16 bytes in base64url with no padding. */
+  const val NAME_CHARS = 22
+
+  /**
+   * The scan response as an iPhone's Bluetooth name (2026-11-30): an app on an iPhone can put only service UUIDs and a
+   * local name on the air, so it sends the response an Android puts in a second UUID as that UUID's 16 bytes in
+   * base64url in its name. Nothing in it means anything without `kFind`; a new one goes out with each new `r`.
+   */
+  fun nameOf(response: ByteArray): String {
+    require(response.size == UUID_BYTES) { "a UUID is 16 bytes" }
+    return Bytes.b64url(response)
+  }
+
+  /** The response a name carries: 22 base64url characters for a version 4 UUID's bytes; null for any other name. */
+  fun responseOf(name: String): ByteArray? {
+    if (name.length != NAME_CHARS) return null
+    val b = Bytes.unb64url(name) ?: return null
+    return if (b.size == UUID_BYTES && isV4(b)) b else null
+  }
+
   /** The bits `v4` overwrote read as cleared, as the sender cleared them. */
   fun unmask(kFind: ByteArray, salt: ByteArray, response: ByteArray): Unmasked {
     require(response.size == UUID_BYTES) { "a UUID is 16 bytes" }
@@ -69,8 +89,11 @@ object FindCodec {
 
 /** What the scanner hands up for one scan record. */
 sealed class Heard {
-  /** A teammate under `scanKeys[scan]`, unmasked. */
-  class Match(val scan: Int, val salt: ByteArray, val response: FindCodec.Unmasked) : Heard()
+  /**
+   * A teammate under `scanKeys[scan]`, unmasked. `viaName`: its response came as its name (an iPhone's, 2026-11-30),
+   * not as a second UUID.
+   */
+  class Match(val scan: Int, val salt: ByteArray, val response: FindCodec.Unmasked, val viaName: Boolean = false) : Heard()
 
   /** An advert of this form that no key matched: its salt and nothing else. */
   class FormSalt(val salt: ByteArray) : Heard()
@@ -86,9 +109,9 @@ sealed class Heard {
 /**
  * Matches scan records against every key in `scanKeys`, newest first (5.12, "Generations"), with
  * a cache per salt so a phone heard ten times a second costs one HMAC per key once. Pure: the
- * scanner gives it the record's 128-bit service UUIDs, in the record's order, and whether the
- * record held anything else (a name, manufacturer or service data), which no advert of this form
- * does.
+ * scanner gives it the record's 128-bit service UUIDs, in the record's order, its name, and whether
+ * the record held anything else (manufacturer or service data), which no advert of this form does.
+ * Only an iPhone's advert carries a name, its scan response (`FindCodec.nameOf`).
  */
 class FindMatcher(scanKeys: List<ByteArray>, private val cacheSize: Int = 256) {
   private val keys = scanKeys.map { it.copyOf() }
@@ -120,17 +143,24 @@ class FindMatcher(scanKeys: List<ByteArray>, private val cacheSize: Int = 256) {
   }
 
   /**
-   * A teammate when one UUID is an advert under a key and the other its scan response; a
-   * teammate's advert alone when it matches a key with no scan response (an iPhone's, phase 5);
-   * the salt alone when the record has this form and no key matches; null otherwise.
+   * A teammate when one UUID is an advert under a key and the other its scan response, or the one
+   * UUID an advert under a key and the name its response (an iPhone's, 2026-11-30); a teammate's
+   * advert alone when it matches a key with no response readable (an iPhone's name cut short, or an
+   * Android's response not come yet); the salt alone when the record has this form and no key
+   * matches; null otherwise.
    */
-  fun hear(uuids: List<ByteArray>, otherData: Boolean): Heard? {
+  fun hear(uuids: List<ByteArray>, otherData: Boolean, name: String? = null): Heard? {
     if (otherData || uuids.isEmpty() || uuids.size > 2 || !uuids.all { FindCodec.isV4(it) }) return null
+    // A response in a second UUID and a name besides: no phone sends both.
+    if (name != null && uuids.size == 2) return null
     for ((i, id) in uuids.withIndex()) {
       val scan = scanOf(id)
       if (scan < 0) continue
       val salt = id.copyOfRange(0, FindCodec.SALT_BYTES)
-      if (uuids.size < 2) return Heard.Advert(scan, salt)
+      if (uuids.size < 2) {
+        val named = name?.let { FindCodec.responseOf(it) } ?: return Heard.Advert(scan, salt)
+        return Heard.Match(scan, salt, FindCodec.unmask(keys[scan], salt, named), viaName = true)
+      }
       return Heard.Match(scan, salt, FindCodec.unmask(keys[scan], salt, uuids[1 - i]))
     }
     return Heard.FormSalt(uuids[0].copyOfRange(0, FindCodec.SALT_BYTES))

@@ -40,6 +40,8 @@ import { useVerseNumbering } from '../breakup/useBreakup';
 import { ChangedMark } from '../breakup/earlier';
 import { useEarlierSections } from '../breakup/useEarlierSections';
 import { BookBar, BookColumn, ChapterTileView, FullKey, NextLink, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
+import { NearbySaveBar, PassageSaveButton } from '../map/NearbySave';
+import { useBookTeammate } from '../map/useBookTeammate';
 import { HelpRow } from '../helpMode/helpBadge';
 import { chapterColumns } from '../ui/layout';
 import type { ClusterFilter } from '../clusters/model';
@@ -138,7 +140,8 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
       )}
       // Its download button at the end, beside the step marks (decisions.md 166).
       right={marks && <StepMarks steps={e.s.steps.map((st) => ({ kinds: st.kinds, checkpoint: st.step.checkpoint }))} size={14} />}
-      action={<DownloadButton ctx={ctx} unitId={e.unitId} testID={`download-${e.unitId}`} />} />
+      // Or, offline with a teammate in range who holds it, the button that saves it from their phone (2026-11-30).
+      action={<PassageSaveButton ctx={ctx} languageId={ctx.params['languageId'] ?? ctx.languageId} unitId={e.unitId} what={title} testID={`download-${e.unitId}`} />} />
   );
 }
 
@@ -479,7 +482,7 @@ export function MapHome(ctx: Ctx) {
   // The search runs on the query a beat behind the field, so typing never waits on a long language's passages.
   const searched = useDeferredValue(query);
   const found = useMemo(() => mapSearch(searched, books, entries), [searched, books, entries]);
-  // New Testament first (demo Map), then Old.
+  // Old Testament first (Bible order), then New.
   const shelf = useMemo(() => mapShelf(books, filter, testament), [books, filter, testament]);
 
   const language = languageId ? languageName(ctx.org.state, languageId) : t('map.home.title');
@@ -652,7 +655,7 @@ export function MapHome(ctx: Ctx) {
  * device) stays in its spoken label and under Filter's key; a kept chapter
  * keeps its mark at the corner.
  */
-function Tile(props: { ctx: Ctx; c: ChapterTile; testID?: string; onPress: () => void; current?: boolean; offline: Map<string, KeptOffline>; changed?: boolean }) {
+function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: string; testID?: string; onPress: () => void; current?: boolean; offline: Map<string, KeptOffline>; changed?: boolean }) {
   const { c } = props;
   const parts = c.list.length;
   // Its passage, kept or not (decisions.md 61): a chapter's tile is its one passage here (chaptersAreWhole).
@@ -664,7 +667,7 @@ function Tile(props: { ctx: Ctx; c: ChapterTile; testID?: string; onPress: () =>
     <ChapterTileView {...(props.testID ? { testID: props.testID } : {})} n={c.n} stage={chapterStage(c.tone)} dim={!c.matches} current={!!props.current} disabled={parts === 0} label={label} onPress={props.onPress}
       help={help}
       corner={props.changed ? <ChangedMark /> : undefined}
-      below={only ? <DownloadButton ctx={props.ctx} unitId={only.unitId} testID={`download-${only.unitId}`} size={40} /> : undefined} />
+      below={only ? <PassageSaveButton ctx={props.ctx} languageId={props.languageId} unitId={only.unitId} what={props.what} testID={`download-${only.unitId}`} size={40} /> : undefined} />
   );
 }
 
@@ -686,14 +689,16 @@ export function BookMap(ctx: Ctx) {
   const entries = useMemo(() => (state ? bookEntries(languageEntries(state, ctx.language.lines), bookId) : []), [state, ctx.language.lines, bookId]);
   // Every passage of the book, whatever the filter shows: what its download button keeps (LAN-316).
   const unitIds = useMemo(() => entries.map((e) => e.unitId), [entries]);
-  // Where the book's passages stand on this device, said in the header, and its download over the passages: one count.
-  const bookGroup = useBookOffline(ctx, unitIds);
   const counts = useMemo(() => countFilters(entries.map((e) => e.s)), [entries]);
   const kinds = useMemo(() => (state ? deriveKinds(state) : []), [state]);
   const chapters = useMemo(() => (book ? chapterTiles(book, entries, forYou, filter) : []), [book, entries, forYou, filter]);
 
   const language = languageId ? languageName(ctx.org.state, languageId) : '';
   const title = (book && state ? bookNameOf(state, usfmOf(book.id)) : undefined) ?? book?.name ?? t('map.other');
+  // Offline, a teammate in range whose phone holds what the book lacks, and why its kept passages wait (docs/book-download-plan.md).
+  const teammate = useBookTeammate(ctx, languageId ?? '', unitIds, title);
+  // Where the book's passages stand on this device, said in the header, and its download over the passages: one count.
+  const bookGroup = useBookOffline(ctx, unitIds, teammate.wait);
   const recordedCount = entries.filter((e) => e.s.recorded).length;
   const crumbs = [{ label: language || t('map.home.title'), onPress: () => ctx.go('map_home', languageId ? { languageId } : undefined) }, { label: title }];
   // Breaking up publishes the language's template in the organization's library, so the link shows only to
@@ -759,7 +764,13 @@ export function BookMap(ctx: Ctx) {
 
   // Over the book's passages: what downloading them brings, and the button that does it (decisions.md 166, LAN-316).
   // What each passage's mark means is under Filter: a link here took a row over the chapters on every book (Carl, 2026-11-23).
-  const bookOffline = <GroupOfflineBar group={bookGroup} name={title} testID="book-offline" />;
+  // And, offline with a teammate in range who holds passages this phone lacks, saving them from that phone (2026-11-30).
+  const bookOffline = (
+    <>
+      <GroupOfflineBar ctx={ctx} group={bookGroup} name={title} teammate={teammate.offer} openDownload={teammate.openDownload} testID="book-offline" />
+      {languageId ? <NearbySaveBar ctx={ctx} languageId={languageId} unitIds={unitIds} what={title} /> : null}
+    </>
+  );
 
   // Passages that sit in no book have no chapters to lay out: a list, 25 at a time.
   if (!book) {
@@ -823,7 +834,7 @@ export function BookMap(ctx: Ctx) {
           <View key={r} style={{ flexDirection: 'row', gap: space.sm }}>
             {row.map((c) => (
               <HelpRow key={c.n} of="map.chapter">
-                <Tile ctx={ctx} testID={`row-${bookId}-${c.n}`} c={c} offline={offline} changed={c.list.some((e) => earlier.over.has(e.unitId))} current={beside?.screen === 'passage_record' && c.list.some((e) => e.unitId === beside.params['unitId'])} onPress={() => {
+                <Tile ctx={ctx} testID={`row-${bookId}-${c.n}`} c={c} languageId={languageId} what={t('map.book.chapterTitle', { book: title, n: fmt(c.n) })} offline={offline} changed={c.list.some((e) => earlier.over.has(e.unitId))} current={beside?.screen === 'passage_record' && c.list.some((e) => e.unitId === beside.params['unitId'])} onPress={() => {
                   // Outside the filter, a tap shows its passages first rather than opening one unasked (UI audit, finding 125).
                   if (c.list.length === 1 && c.matches) open(c.list[0]!);
                   else if (c.list.length > 0) setOpenChapter(c.n);

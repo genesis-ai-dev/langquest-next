@@ -66,6 +66,17 @@ describe('the Worker request tally', () => {
     expect(routeClass('POST', '/api/nearby/certificate')).toBe('nearby');
     expect(routeClass('HEAD', '/api/tutorials/es/record-a-passage/x.mp4')).toBe('tutorials');
     expect(routeClass('PUT', '/api/tutorials/es/record-a-passage/x.mp4')).toBe('tutorials');
+    // The team's own workflows' doors wait for the ops dashboard's whole answer: apart from people's requests (LAN-328).
+    expect(routeClass('GET', '/api/user-issues')).toBe('jobs');
+    expect(routeClass('POST', '/api/user-issues')).toBe('jobs');
+    expect(routeClass('GET', '/api/card-questions')).toBe('jobs');
+    expect(routeClass('GET', '/api/tutorial-review')).toBe('jobs');
+    expect(routeClass('GET', '/api/tutorial-review/fixes')).toBe('jobs');
+    expect(routeClass('PUT', '/api/tutorial-review/pictures/a.png')).toBe('jobs');
+    expect(routeClass('POST', '/api/tutorial-filmed')).toBe('jobs');
+    // Anyone reads a review's pictures, and a path that only begins like a door is not one.
+    expect(routeClass('GET', '/api/tutorial-pictures/a.png')).toBe('other');
+    expect(routeClass('GET', '/api/user-issues-x')).toBe('other');
     expect(routeClass('GET', '/r/abc')).toBe('other');
     expect(routeClass('GET', '/v/es/record-a-passage')).toBe('other');
     expect(routeClass('GET', '/ops-dashboard')).toBe('ops');
@@ -102,6 +113,20 @@ describe('the Worker request tally', () => {
     tally.add('blobs_get', 200, 12);
     now += 61_000;
     expect(tally.take()).toMatchObject({ startedAt: 1_761_480_000_000, ms: 61_000 });
+  });
+
+  it('counts the slowest step of a slow reports request, apart from the keys the dashboard splits (LAN-319)', () => {
+    let now = 0;
+    const tally = new RequestTally(() => now);
+    tally.addSlowStep('reports', 'object');
+    tally.add('reports', 200, 1_500);
+    tally.addSlowStep('reports', 'object');
+    tally.addSlowStep('reports', 'auth');
+    now = 61_000;
+    const n = tally.take()!.n;
+    expect(n).toEqual({ reports_slow_object: 2, reports_slow_auth: 1, reports_2xx: 1, reports_lt10s: 1 });
+    // diag.ops_route_of and diag_daily take a key's route by these endings; a step's key has none, so it adds no route.
+    expect(Object.keys(n).filter((k) => /_slow_/.test(k)).every((k) => !/_(2xx|3xx|4xx|5xx|429|lt100ms|lt1s|lt10s|over10s)$/.test(k))).toBe(true);
   });
 
   it('counts a refusal under its route too, and each request in one duration bucket', () => {

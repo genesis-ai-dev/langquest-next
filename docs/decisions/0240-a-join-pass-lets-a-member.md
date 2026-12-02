@@ -86,3 +86,12 @@ through this phone, so it goes at any sign-out with `nearbyPeers` and
 `nearbyMet`: a pass's count starts again only if the same person signs in
 again on this phone while the pass still holds, and the server still refuses
 past the count at first contact.
+
+Amended (2026-11-29, Carl Sauder): a pass needs only `nearby` on now
+(`_org_joins_on`); `nearby_join` is no longer a feature of its own
+(docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+
+Amended (2026-11-30, Carl Sauder): a pass needs both `nearby` and
+`nearby_join` on again, and staff grant `nearby_join` by name, never with
+`nearby`; revoking `nearby` revokes it too
+(docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md).

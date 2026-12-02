@@ -24,8 +24,10 @@ import { RESOLVE_CSS, RESOLVE_LOGIC, RESOLVE_SCRIPT } from './pageResolve';
 import { ISSUE_CSS, ISSUE_LOGIC, ISSUE_SCRIPT } from './pageIssues';
 import { REPORT_CSS, REPORT_LOGIC, REPORT_SCRIPT } from './pageReports';
 import { RESEARCH_CSS, RESEARCH_LOGIC, RESEARCH_SCRIPT } from './pageResearch';
+import { ROADMAP_CSS, ROADMAP_LOGIC, ROADMAP_SCRIPT } from './pageRoadmap';
 import { RESEARCH_TEAM } from './researchTeam';
 import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
+import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
@@ -33,6 +35,8 @@ import { MINE_CSS, MINE_HTML, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from './pageReleaseLine';
+import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 import { SQLSTATE } from './sources/supabase';
@@ -231,7 +235,9 @@ ${RESOLVE_CSS}
 ${ISSUE_CSS}
 ${REPORT_CSS}
 ${RESEARCH_CSS}
+${ROADMAP_CSS}
 ${CARD_CSS}
+${HOLD_CSS}
 ${SUMMARY_CSS}
 ${BLOCKS_CSS}
 ${WIDTH_CSS}
@@ -246,6 +252,7 @@ ${STEPS_CSS}
 ${ASK_CSS}
 ${MINE_CSS}
 ${LOADING_CSS}
+${RLINE_CSS}
 </style>
 </head>
 <body>
@@ -284,6 +291,7 @@ ${START_HTML}
       <ul id="attention-list"></ul>
     </section>
     <section class="card wide" id="org" hidden></section>
+${RLINE_HTML}
     <div id="sum"></div>
     <div class="grid" id="grid"></div>
   </div>
@@ -594,7 +602,10 @@ function redraw(el, html) {
   const sideways = [...el.querySelectorAll('*')].filter((x) => x.scrollLeft > 0).map((x) => [fieldKey(x), x.scrollLeft]);
   const a = document.activeElement, focus = a && a !== el && el.contains(a) ? keyed([...el.querySelectorAll(a.tagName)], fieldKey).find(([, x]) => x === a) : null;
   const sel = focus && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
+  // The card the person reads keeps its list's order and its place on the screen (pageHold.ts).
+  const seen = holdBefore(el);
   el.innerHTML = html;
+  holdAfter(el, seen);
   drawnHtml.set(el, html);
   for (const [k, d] of keyed([...el.querySelectorAll('details')], summary)) if (opened.has(k)) d.open = opened.get(k);
   for (const [k, f] of keyed([...el.querySelectorAll('textarea, input, select')], fieldKey)) {
@@ -608,6 +619,8 @@ function redraw(el, html) {
   }
   return true;
 }
+${HOLD_LOGIC}
+${HOLD_SCRIPT}
 
 function show(id, s) {
   // A part drawn again from what the page holds keeps its own answer; the page draws it without its resolved lines (pageResolve.ts).
@@ -622,6 +635,8 @@ function show(id, s) {
   const el = $('pill-' + g.id); el.className = 'pill ' + cls; el.textContent = text;
   drawBody(g);
   if (id === 'userissues') redrawLineCards();
+  // A line that came in shows a closed issue's problem again, or no more: User issues says so too (pageFixes.ts liveIssues).
+  else if (backChanged()) drawBody(groupOf('userissues'));
   // The open issues' states in Linear, at most each 2 minutes (pageMine.ts syncIssueStates).
   if (id === 'userissues' && s && s.state === 'ok') syncIssueStates();
   // A report's card shows its issue's step from the User issues part's answer (pageReports.ts).
@@ -1119,6 +1134,8 @@ ${REPORT_SCRIPT}
 const RESEARCH_TEAM = ${JSON.stringify(RESEARCH_TEAM)};
 ${RESEARCH_LOGIC}
 ${RESEARCH_SCRIPT}
+${ROADMAP_LOGIC}
+${ROADMAP_SCRIPT}
 // ---- each line as a card on its section's page, and the way from the Overview to it (pageCards.ts) ----
 ${CARD_LOGIC}
 ${CARD_SCRIPT}
@@ -1147,6 +1164,9 @@ ${HOVER_LOGIC}
 ${HOVER_SCRIPT}
 // ---- what a box shows while it loads, and when its answer fails (pageLoading.ts) ----
 ${LOADING_SCRIPT}
+// ---- the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts) ----
+${RLINE_LOGIC}
+${RLINE_SCRIPT}
 
 let loading = false, loadAgain = false;
 /**
@@ -1177,12 +1197,17 @@ async function load(fresh) {
     api('/ops/api/glance').then((d) => { glanceData = d; renderStart(); }).catch(() => {}),
     loadQuestions(),
     loadResolves(),
+    // Each page's counts of the last days, for the menu's small lines: without them the menu shows its numbers.
+    loadNavHist(),
+    // The line of merges, only while the Releases page shows (pageReleaseLineDraw.ts).
+    rlineLoad(fresh),
     // The pull requests that name a line's Linear issue: without them each line still shows its issue.
     // The User issues page says each issue's pull request, so it is drawn again with them.
     api('/ops/api/fixes' + q).then((d) => { fixData = d; if (results.userissues) show('userissues', results.userissues); else { renderStart(); attention(); } })
       .catch((err) => { fixData = { state: 'error', error: err.message }; if (results.userissues) show('userissues', results.userissues); else renderStart(); })
   ];
   await Promise.all(jobs);
+  rlineRedraw();
   $('checked').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   $('refresh').disabled = false;
   loading = false;

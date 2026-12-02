@@ -178,27 +178,27 @@ describe('a language\'s books', () => {
     expect(outlineSections([a, b, c]).map(([name, list]) => [name, list.map((e) => e.unitId)])).toEqual([['Lesson folder', ['a', 'c']], ['Stories', ['b']]]);
   });
 
-  it('splits the shelf by testament, New first, and honours a pick only if the language has it', () => {
+  it('splits the shelf by testament, Old first as in the Bible, and honours a pick only if the language has it', () => {
     const books = summarizeBooks([entry('p1', 'luk', [1]), entry('p2', 'gen', [1]), entry('p3', null, [])], 'all', new Set());
     const shelf = mapShelf(books, 'all', null);
-    expect(shelf.testaments).toEqual(['nt', 'ot']);
-    expect(shelf.shownTestament).toBe('nt');
-    expect(shelf.visible.map((b) => b.key)).toEqual(['luk']);
+    expect(shelf.testaments).toEqual(['ot', 'nt']);
+    expect(shelf.shownTestament).toBe('ot');
+    expect(shelf.visible.map((b) => b.key)).toEqual(['gen']);
     expect(shelf.other?.key).toBe(OTHER);
-    expect(mapShelf(books, 'all', 'ot').visible.map((b) => b.key)).toEqual(['gen']);
+    expect(mapShelf(books, 'all', 'nt').visible.map((b) => b.key)).toEqual(['luk']);
     const ntOnly = summarizeBooks([entry('p1', 'luk', [1])], 'all', new Set());
     expect(mapShelf(ntOnly, 'all', 'ot').shownTestament).toBe('nt');
     expect(mapShelf([], 'all', null)).toMatchObject({ testaments: [], shownTestament: undefined, visible: [], other: undefined });
   });
 
   it('with a filter on, opens on the testament that holds the matches, and counts them on each (UI audit, finding 121)', () => {
-    const books = summarizeBooks([entry('p1', 'luk', [1]), entry('p2', 'gen', [1], recorded([true, true], { done: true }))], 'done', new Set());
+    const books = summarizeBooks([entry('p1', 'gen', [1]), entry('p2', 'luk', [1], recorded([true, true], { done: true }))], 'done', new Set());
     const shelf = mapShelf(books, 'done', null);
-    expect(shelf.shownTestament).toBe('ot');
-    expect(shelf.visible.map((b) => b.key)).toEqual(['gen']);
-    expect(shelf.counts).toEqual({ nt: 0, ot: 1 });
+    expect(shelf.shownTestament).toBe('nt');
+    expect(shelf.visible.map((b) => b.key)).toEqual(['luk']);
+    expect(shelf.counts).toEqual({ nt: 1, ot: 0 });
     // Picked by hand, it stays picked, and its pill says 0.
-    expect(mapShelf(books, 'done', 'nt')).toMatchObject({ shownTestament: 'nt', visible: [] });
+    expect(mapShelf(books, 'done', 'ot')).toMatchObject({ shownTestament: 'ot', visible: [] });
     expect(mapShelf(books, 'all', null).counts).toBeNull();
   });
 

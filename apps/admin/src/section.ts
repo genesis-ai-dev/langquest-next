@@ -88,12 +88,18 @@ export async function settle(name: string, run: () => Promise<Section>, ms = 20_
   }
 }
 
+/** A provider's answer that was not 2xx, with its status, so a source can tell a server error from a refusal. */
+export class HttpError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) { super(message); this.name = 'HttpError'; this.status = status; }
+}
+
 /** A JSON answer from a provider's API, or an error naming the endpoint and status (never the token). */
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) {
     const hint = response.status === 401 || response.status === 403 ? ' (the token is refused or lacks a permission)' : '';
-    throw new Error(`${what}: HTTP ${response.status}${hint}`);
+    throw new HttpError(`${what}: HTTP ${response.status}${hint}`, response.status);
   }
   return (await response.json()) as T;
 }

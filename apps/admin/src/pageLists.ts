@@ -51,7 +51,9 @@ function listRows(part, d) {
   }
   if (part === 'nearby') {
     // An organization with nearby sync on, or whose phones reported it this week (sources/ops.ts Nearby).
-    const turnedOn = (o) => [o.nearby ? 'nearby' : '', o.join ? 'joining offline' : '', o.open ? 'sharing while open' : ''].filter(Boolean).join(', ') || 'off';
+    // nearby covers sharing while open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), and joining offline is
+    // set apart (docs/decisions/2026-11-30-joining-offline-is-set-apart-again.md): the view's old open flag is not shown.
+    const turnedOn = (o) => [o.nearby ? 'nearby' : '', o.join ? (o.nearby ? 'joining offline' : 'joining offline (waits for nearby)') : ''].filter(Boolean).join(', ') || 'off';
     const items = (d.orgs || []).map((o) => ({
       s: o.revoked ? 'fail' : o.met ? 'ok' : o.installs ? 'part' : 'none', name: o.name || String(o.orgId).slice(0, 8), at: o.lastAt,
       fields: fieldsOf([['Organization', o.name || o.orgId], ['Turned on', turnedOn(o)], ['Phones', o.installs], ['Times Share nearby ran', o.rooms],
@@ -444,7 +446,14 @@ export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'dat
 export const FOLDED_CONTROLS = ['data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
   'data-mark', 'data-vzoom', 'data-vfit', 'data-vclose', 'data-voice', 'data-goto', 'data-range', 'data-key', 'data-lookup', 'data-h', 'data-s', 'data-t', 'data-l',
   'data-kind', 'data-ver', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
-  'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go'];
+  'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
+  // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
+  'data-fold',
+  // The line of merges on the Releases page (pageReleaseLineDraw.ts): filters, zoom and the change to look at.
+  'data-rl-a', 'data-rl-all', 'data-rl-clear', 'data-rl-g', 'data-rl-ga', 'data-rl-go', 'data-rl-goto', 'data-rl-h', 'data-rl-i', 'data-rl-k', 'data-rl-on', 'data-rl-s', 'data-rl-v',
+  'data-rl-za', 'data-rl-zb', 'data-rl-zoom',
+  // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
+  'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json'];
 /** Whether a part's body holds a queue control (above). */
 export const QUEUE_SOURCE = String.raw`\s(?:` + QUEUE_CONTROLS.join('|') + String.raw`)(?=[\s=>])`;
 

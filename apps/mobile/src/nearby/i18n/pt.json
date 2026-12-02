@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Experimental",
-    "intro": "Funciona sem internet.",
     "withTeammates": "Com colegas de equipe",
     "withTeammatesLine": "Celulares que já têm o LangQuest se atualizam entre si.",
     "newPerson": "Uma pessoa nova",
@@ -12,6 +11,11 @@
     "rowSubJoin": "Compartilhe o trabalho com os colegas de equipe, ou deixe uma pessoa nova entrar, sem internet",
     "rowHelp": "Abre Compartilhar por perto, onde celulares próximos compartilham o trabalho sem internet.",
     "rowHelpJoin": "Abre Compartilhar por perto, onde celulares próximos compartilham o trabalho sem internet, e onde você dá o app a uma pessoa nova e a deixa entrar na equipe.",
+    "screenRow": "Abrir Compartilhar por perto",
+    "screenRowSub": "Quem está por perto e o que foi compartilhado",
+    "giveRow": "Dar o LangQuest a uma pessoa nova",
+    "giveRowSub": "Coloque o LangQuest no celular dela e depois deixe-a entrar, sem internet",
+    "giveRowHelp": "Abre Dar o app, que envia o LangQuest para o celular de uma pessoa nova pelo próprio Wi-Fi deste celular e depois a deixa entrar na sua equipe.",
     "why": {
       "loading": "Verificando este celular…",
       "notInBuild": "Esta versão do app não consegue compartilhar por perto. Atualize pela loja.",
@@ -20,6 +24,7 @@
       "noWifiDirect": "Este celular não tem Wi-Fi Direct, e o Compartilhar por perto precisa dele.",
       "noKey": "Este celular ainda não está pronto para compartilhar. Conecte-se à internet uma vez e depois volte.",
       "noCertificate": "Para compartilhar por perto, este celular precisa se conectar à internet uma vez enquanto a sua organização estiver com o Compartilhar por perto ligado.",
+      "notHereYet": "Este celular vai poder compartilhar este idioma por perto depois de se conectar à internet com o idioma aberto.",
       "limited": "Esta conta configurou celulares novos demais hoje. O Compartilhar por perto vai funcionar neste celular a partir de amanhã.",
       "readOnly": "Contas que só visualizam organizações não compartilham por perto."
     },
@@ -53,12 +58,11 @@
     "lookAgainHelp": "Liga o Bluetooth e o Wi-Fi de novo para encontrar colegas por perto.",
     "findError": "O Bluetooth parou de funcionar ({{code}}). Desligue e ligue o Bluetooth de novo.",
     "starting": "Iniciando…",
-    "looking": "Procurando colegas. Deixe esta tela aberta e peça para eles abrirem o Compartilhar por perto também.",
+    "looking": "Procurando colegas. Peça para eles ligarem o Compartilhar por perto também.",
     "upToDate": "Atualizado",
     "upToDateLine": "Este celular está atualizado com todos por perto.",
     "sharingWith": "Compartilhando com {{name}}",
     "aTeammate": "Um colega",
-    "teammates": "Colegas por perto",
     "state": {
       "here": "Por perto",
       "maybe": "Pode haver um colega por perto",
@@ -99,13 +103,73 @@
     "tooOld": "Este app é antigo demais para compartilhar. Atualize pela loja.",
     "farAhead": "O celular de {{name}} está com uma data muito no futuro. O trabalho dessa pessoa espera até chegar ao servidor.",
     "olderFromServer": "O trabalho mais antigo virá do servidor.",
-    "hold": "Guardar gravações dos colegas",
-    "holdHelp": "Ligado: este celular guarda as gravações dos colegas até o servidor recebê-las. Desligado: guarda só as de que você precisa.",
-    "whileOpen": "Compartilhar enquanto o LangQuest está aberto",
-    "whileOpenHelp": "Quando você está sem internet, seu celular compartilha com os colegas por perto enquanto o LangQuest está aberto, e para quando a tela se apaga. As gravações podem esperar o Compartilhar por perto. Sem internet por mais de duas semanas, abram o Compartilhar por perto juntos pelo menos a cada duas semanas para continuar.",
-    "whileOpenNow": "Compartilhando com colegas por perto enquanto o LangQuest está aberto",
-    "whileOpenOn": "Ativado: compartilha com colegas por perto enquanto o LangQuest está aberto sem internet",
-    "whileOpenNeeds": "Ativado, mas este celular precisa que algo seja permitido ou ligado. Abra Compartilhar por perto para ver o quê.",
+    "switch": {
+      "help": "Ligue para compartilhar o trabalho com os celulares dos colegas por perto enquanto este celular está sem internet. Ele compartilha enquanto o LangQuest está aberto e para quando a tela se apaga. Com internet, ele não faz nada. Nos primeiros minutos, ele procura colegas com frequência, depois menos, para poupar a bateria. Algumas gravações podem esperar até vocês abrirem o Compartilhar por perto juntos. Sem internet por mais de duas semanas, abram o Compartilhar por perto juntos pelo menos a cada duas semanas para continuar.",
+      "off": "Desligado. Ligue para compartilhar o trabalho com os celulares dos colegas por perto.",
+      "offOnline": "Desligado. Ele só compartilha enquanto este celular está sem internet.",
+      "permission": "Ligado, mas ainda não consegue compartilhar. Dê permissão agora.",
+      "settings": "Ligado, mas ainda não consegue compartilhar. Permita nas configurações do celular agora.",
+      "online": "Ligado. Ele só compartilha enquanto este celular está sem internet.",
+      "radios": "Ligado, mas é preciso ligar algo.",
+      "looking": "Ligado. Procurando colegas por perto.",
+      "on": "Ligado. Compartilha com colegas por perto enquanto o LangQuest está aberto.",
+      "upToDateWith": "Atualizado com {{name}}",
+      "turnOn": "Ligar o Compartilhar por perto",
+      "offTitle": "O Compartilhar por perto está desligado",
+      "offLine": "Ligue para compartilhar o trabalho com os celulares dos colegas por perto enquanto este celular está sem internet.",
+      "onlineTitle": "Este celular tem internet",
+      "onlineLine": "Agora seu trabalho vai pela internet. O Compartilhar por perto começa quando este celular ficar sem internet."
+    },
+    "button": {
+      "off": "Compartilhar por perto: desligado",
+      "cannot": "Compartilhar por perto: não consegue compartilhar aqui agora",
+      "on": "Compartilhar por perto: ligado",
+      "sharing": "Compartilhar por perto: compartilhando com um colega",
+      "waiting": "Compartilhar por perto: ligado, esperando até ficar sem internet",
+      "resting": "Compartilhar por perto: ligado, procurando com menos frequência para poupar a bateria",
+      "attention": "Compartilhar por perto: ligado, precisa da sua atenção",
+      "help": "Mostra se o Compartilhar por perto está ligado. Toque para ligar ou desligar, ou para abrir o Compartilhar por perto.",
+      "openHelp": "Abre Compartilhar por perto: quem está por perto, o que foi compartilhado e Conectar."
+    },
+    "switchNeed": {
+      "location": "O Android chama de \"localização\" encontrar celulares próximos. O LangQuest não registra onde você está. Ele usa isso só para encontrar os celulares dos colegas enquanto o LangQuest está aberto.",
+      "nearbyDevices": "O Android vai pedir para deixar o LangQuest encontrar dispositivos por perto e se conectar a eles. Ele usa isso só enquanto o LangQuest está aberto.",
+      "bluetooth": "O iPhone vai pedir para deixar o LangQuest usar o Bluetooth para encontrar os celulares dos colegas. Ele usa isso só enquanto o LangQuest está aberto. Quando os celulares se conectarem, ele também pode pedir para encontrar dispositivos na sua rede local e para entrar no Wi-Fi de um colega. Permita isso também, para que as gravações possam passar.",
+      "allow": "Dar permissão",
+      "joined": "{{line}} {{why}}"
+    },
+    "save": {
+      "teammate": "um colega",
+      "passage": "Salvar {{what}} do celular de {{name}}",
+      "passageHelp": "O celular de {{name}}, aqui perto, tem estas gravações. Toque para salvá-las neste celular agora.",
+      "waitingTitle": "Esperando o celular de {{name}}",
+      "movingTitle": "Salvando {{what}} do celular de {{name}}",
+      "movingSub": "Mantenha os dois celulares perto até terminar.",
+      "doneTitle": "{{what}} está neste celular",
+      "doneSub": "Recebido do celular de {{name}}.",
+      "partialTitle": "O celular de {{name}} não tinha tudo de {{what}}",
+      "goneTitle": "O celular de {{name}} ficou fora de alcance",
+      "noRoomTitle": "Não há espaço neste celular",
+      "noRoomSub": "Libere espaço e depois salve de novo.",
+      "downloadFrom": "Baixar do celular de {{name}}",
+      "downloadFromHelp": "O celular de {{name}}, por perto, tem arquivos que faltam a este livro. Isto os traz para este celular agora, sem internet, enquanto os dois celulares ficarem perto.",
+      "keepClose": "Mantenha os dois celulares perto, com o LangQuest aberto.",
+      "partialSub": "{{here, number}} de {{total, number}} arquivos aqui. O resto vem de outro colega ou pela internet.",
+      "goneSub": "{{here, number}} de {{total, number}} arquivos aqui. Aproxime os celulares e toque em Continuar.",
+      "noRoomCountSub": "{{here, number}} de {{total, number}} arquivos aqui. Libere espaço e toque em Continuar."
+    },
+    "transfer": {
+      "meetingTitle": "Compartilhando com o celular de {{name}}",
+      "gettingTitle": "Recebendo arquivos do celular de {{name}}",
+      "lastFile": "Último arquivo: {{ago}}",
+      "cutTitle": "O compartilhamento com o celular de {{name}} parou",
+      "cutSub": "Este celular tenta de novo sozinho enquanto os dois estiverem perto.",
+      "cappedTitle": "O resto vem no próximo encontro com o celular de {{name}}",
+      "cappedSub": "Com o LangQuest aberto, cada encontro traz cerca de 100 MB. Tentar de novo traz o resto agora.",
+      "help": "Se os arquivos deste livro estão chegando agora do celular de um colega por perto e quando chegou o último, ou por que pararam.",
+      "retryHelp": "Pede agora ao celular de {{name}} o resto deste livro, sem limite, enquanto os dois celulares ficarem perto.",
+      "coming": "Chegando do celular de um colega · {{here, number}} de {{total, number}}"
+    },
     "carry": {
       "title": "O que este celular tem",
       "everything": "Este celular tem tudo o que conhece.",
@@ -119,17 +183,20 @@
       "holding": "Guardando para colegas: {{n}}",
       "today": "Este celular tem o trabalho dessa pessoa até {{time}} de hoje",
       "sinceOnline": "Este celular tem o trabalho dessa pessoa até {{when}}",
-      "notSinceOnline": "Nada novo dessa pessoa desde a última vez que você teve internet",
-      "foldToday": "Este celular tem o trabalho de hoje de cada colega",
-      "foldSince": "Mais atrasado: {{name}}, trabalho até {{when}}",
-      "foldNotSince": "Mais atrasado: {{name}}, nada novo desde a última vez que você teve internet",
+      "notSinceOnline": "Este celular não tem trabalho dessa pessoa desde a última vez que você teve internet",
       "teamTitle": "Colegas",
-      "teamHelp": "Quão recente é o trabalho mais novo de cada colega neste celular, contando o trabalho passado por outro celular. Não é a última vez que você compartilhou com essa pessoa: um colega que não trabalhou hoje mostra um horário mais antigo. Compartilhar por perto o atualiza.",
       "quietUntil": "Compartilha enquanto o LangQuest está aberto até {{day}}",
       "quietSoon": "Abram o Compartilhar por perto juntos antes de {{day}} para continuar compartilhando enquanto o LangQuest está aberto",
       "quietLapsed": "Não está compartilhando enquanto o LangQuest está aberto. Abram o Compartilhar por perto juntos.",
       "onlyHere": "Gravações que só este celular tem: {{n}}",
       "onlyHereHelp": "Suas gravações que nenhum celular de colega tem, até onde este celular sabe. Compartilhe por perto com um colega para que fiquem em dois celulares."
+    },
+    "last": {
+      "okToday": "Compartilhado pela última vez hoje às {{time}}",
+      "ok": "Compartilhado pela última vez em {{when}}",
+      "unknown": "Último compartilhamento: desconhecido",
+      "failed": "A última tentativa não terminou ({{when}})",
+      "help": "Quando este celular terminou de compartilhar com este colega pela última vez; desconhecido se foi há mais de 14 dias. Abaixo, quão recente é o trabalho mais novo dessa pessoa neste celular, contando o trabalho passado por outro celular. Compartilhar por perto atualiza os dois."
     },
     "history": {
       "nearby": "Veio do celular de {{name}}, ainda não está no servidor",
@@ -266,7 +333,12 @@
       "readyShort": "Arquivo de instalação pronto",
       "done": "Pronto. Você pode levá-lo para onde não há internet.",
       "newer": "Um arquivo de instalação mais novo está pronto. Baixe-o enquanto tem internet e depois escolha-o.",
-      "newerShort": "Arquivo de instalação para uma pessoa nova: um mais novo está pronto"
+      "newerShort": "Arquivo de instalação para uma pessoa nova: um mais novo está pronto",
+      "newerTitle": "Um arquivo de instalação mais novo está pronto",
+      "newerNow": "Baixe-o enquanto tem internet e depois escolha-o. Ele pode ter correções importantes para a pessoa nova.",
+      "newerLater": "Baixe-o da próxima vez que tiver internet. Ele pode ter correções importantes para a pessoa nova.",
+      "stillWorks": "O arquivo que você tem ainda funciona se você não conseguir o mais novo.",
+      "stillWorksBuilt": "O arquivo que você tem, de {{date}}, ainda funciona se você não conseguir o mais novo."
     },
     "join": {
       "intro": "Entre na sua equipe pelo celular de um colega, sem internet. A sua conta é criada na primeira vez que o seu celular se conectar à internet.",
@@ -419,6 +491,63 @@
       },
       "wayHelp": "Escolhe este jeito de enviar o arquivo de instalação. Os passos e o botão dele aparecem abaixo.",
       "wifiLine": "Este celular cria a própria rede Wi-Fi. O celular novo lê dois códigos com a câmera: um para se conectar à rede, outro para baixar o LangQuest."
+    },
+    "wait": {
+      "near": "O celular de {{name}} está perto mas não os tem · {{here, number}} de {{total, number}}",
+      "comingFrom": "Chegando do celular de {{name}} · {{here, number}} de {{total, number}}",
+      "passageComing_one": "{{here, number}} de {{count, number}} arquivo aqui · chegando do celular de {{name}}",
+      "passageNear_one": "{{here, number}} de {{count, number}} arquivo aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_one": "{{here, number}} de {{count, number}} arquivo aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComing_many": "{{here, number}} de {{count, number}} arquivos aqui · chegando do celular de {{name}}",
+      "passageNear_many": "{{here, number}} de {{count, number}} arquivos aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_many": "{{here, number}} de {{count, number}} arquivos aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComing_other": "{{here, number}} de {{count, number}} arquivos aqui · chegando do celular de {{name}}",
+      "passageNear_other": "{{here, number}} de {{count, number}} arquivos aqui · o celular de {{name}} está perto mas não os tem",
+      "passageNobody_other": "{{here, number}} de {{count, number}} arquivos aqui · esperando um colega que o tenha, ou uma conexão",
+      "passageComingNone": "Chegando do celular de {{name}}",
+      "passageNearNone": "O celular de {{name}} está perto mas não os tem",
+      "passageNobodyNone": "Esperando um colega que o tenha, ou uma conexão"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Baixando {{what}}",
+      "droppedTitle": "A conexão caiu",
+      "droppedSub": "{{here, number}} de {{total, number}} arquivos aqui. Continua quando você estiver conectado.",
+      "doneTitle": "{{what}} está neste celular",
+      "hide": "Ocultar",
+      "hideHelp": "Fecha isto. O download continua, e a linha do livro diz como está.",
+      "stop": "Parar",
+      "stopHelp": "Para o download e deixa de manter as passagens que ele manteve. O que já chegou fica neste celular.",
+      "stopTitle": "Parar de baixar {{what}}?",
+      "stopBody": "O que já chegou fica neste celular.",
+      "stopConfirm": "Parar de baixar",
+      "keepGoing": "Continuar baixando",
+      "keepGoingHelp": "Volta sem parar o download.",
+      "continue": "Continuar",
+      "continueHelp": "Continua com os arquivos que ainda faltam.",
+      "doneHelp": "Fecha isto. O que chegou fica neste celular.",
+      "parts": {
+        "recordings": "Gravações",
+        "study": "Imagens e áudio de estudo",
+        "reference": "Áudio de referência",
+        "count": "{{here, number}} de {{total, number}}"
+      },
+      "cannot_one": "{{count, number}} arquivo não pode chegar a este celular agora",
+      "cannot_many": "{{count, number}} arquivos não podem chegar a este celular agora",
+      "cannot_other": "{{count, number}} arquivos não podem chegar a este celular agora",
+      "cannotSub": "Cada passagem diz quais, e por quê.",
+      "rowHelp": "Como está o download deste livro, ou como terminou. Toque para ver mais.",
+      "oneAtATime": "{{what}} ainda está baixando. Um livro de cada vez.",
+      "finished": "{{what}} terminou de baixar.",
+      "finishedCannot_one": "{{what}} terminou de baixar. {{count, number}} arquivo só pode chegar com conexão.",
+      "finishedCannot_many": "{{what}} terminou de baixar. {{count, number}} arquivos só podem chegar com conexão.",
+      "finishedCannot_other": "{{what}} terminou de baixar. {{count, number}} arquivos só podem chegar com conexão.",
+      "getWhenPossible": "Obter quando possível",
+      "getWhenPossibleHelp": "Mantém este livro neste celular. Os arquivos vêm do celular de um colega que os tenha, ou quando você estiver conectado, e você é avisado quando terminar."
+    },
+    "group": {
+      "statusNoTeammate": "Esperando um colega que o tenha, ou uma conexão · {{here, number}} de {{total, number}}"
     }
   }
 }

@@ -1,6 +1,8 @@
 // Where this phone stands with the server, as the sync indicator says it (sync/SyncIndicator.tsx).
 import type { Ctx } from '../shell/ctx';
+import type { WaitingWork } from '@langquest-next/sync';
 import { t } from '../i18n';
+import { waitingHere, workCount } from './uploadsModel';
 
 export type SyncStanding = 'live' | 'checking' | 'offline' | 'refused' | 'tooOld' | 'signIn';
 
@@ -54,14 +56,17 @@ export function previewSyncRing() {
 }
 
 /**
- * What the sync icon counts. Its number and name say what this device holds for the server
- * (events, language and organization, and recordings not yet uploaded, a teammate's held here
- * among them, since this phone would upload them: docs/nearby-sync-plan.md 5.8; the sign-out
- * check counts only the person's own, `pendingUp`); its ring turns for
- * anything in flight, recordings still coming down too, so a phone that is still receiving
- * never looks done. The Sync screen splits the two ("To send", "To receive").
+ * What the sync icon counts. Its number and name say what this device holds for the server as
+ * people count their work (docs/decisions/2026-12-01-sync-counts-work-by-passage.md): passages
+ * with work waiting, a teammate's held here among them, since this phone would upload them
+ * (docs/nearby-sync-plan.md 5.8), and things done about no passage, the language's and the
+ * organization's, one each, and the organization's other languages' waiting here; the upload
+ * bar says the same (waitingHere). The sign-out check still counts
+ * events and the person's own recordings (`useUnsent`). Its ring turns for anything in flight,
+ * recordings still coming down too, so a phone that is still receiving never looks done. The
+ * Sync screen splits the two ("To send", "To receive").
  */
-export function iconCounts(s: { pending: number; orgPending: number; pendingUp: number; pendingDown: number; holding: number }): { toSend: number; inFlight: number } {
-  const toSend = s.pending + s.orgPending + s.pendingUp + s.holding;
+export function iconCounts(s: { work: WaitingWork; orgWork: number; pendingDown: number }, elsewhere: readonly { work: WaitingWork }[] = []): { toSend: number; inFlight: number } {
+  const toSend = workCount(waitingHere(s, elsewhere));
   return { toSend, inFlight: toSend + s.pendingDown };
 }

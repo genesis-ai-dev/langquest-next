@@ -60,3 +60,13 @@ kept passage needs only while the spare room lasts, so clearing never throws
 away what a teammate just gave, to be asked for again. Each is written down,
 and once online the phone fetches it again from its address and forgets it;
 one its source refuses is deleted.
+
+Amended (2026-12-01, Carl Sauder): offline, files no kept passage needs are
+cleared only when the device is short of the room kept for recording, never
+for being past the spare room. The spare room rests on the files coming back
+with a connection, which a phone offline does not have. In Carl's offline
+test of Share nearby, a book let go took its study files past the 256 MB,
+the phone deleted 51 of them at once, and when the book was kept again they
+could come back only from a teammate's phone, which nothing then made the
+phones meet (docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md).
+The first sweep once the phone is online clears what is past the spare room.

@@ -1,4 +1,5 @@
 import { StudyPrefetch } from './src/study/StudyPrefetch';
+import { BookDownloadWatch } from './src/sync/BookDownloadWatch';
 import { HelpModeProvider } from './src/helpMode/helpMode';
 import { useKeepHelpAudio } from './src/helpMode/useKeepHelpAudio';
 import { usePrefetchLazyScreens } from './src/shell/usePrefetchLazyScreens';
@@ -68,12 +69,15 @@ import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
 import { watchRenewals } from './src/server/renewalWatch';
+import { watchStoppedRequests } from './src/server/stoppedRequests';
 import { C, space } from './src/ui/theme';
 import { recordUserEvent } from './src/account/accountData';
 import { useAccountSync, useDisplayNames, useProfileName } from './src/account/useAccount';
 import { useGlobalViewer, useGlobalViewerNames } from './src/account/useGlobalViewer';
 import { GlobalViewerLink } from './src/account/GlobalViewerLink';
 import { HeaderExtraContext } from './src/ui/headerExtra';
+import { HeaderNearby } from './src/shell/HeaderNearby';
+import { SyncIndicator } from './src/sync/SyncIndicator';
 import { useBlocks } from './src/moderation/useModeration';
 import { PeopleContext } from './src/ui/usePerson';
 import { titleFor } from './src/web/webPaths';
@@ -82,6 +86,7 @@ import { useOrg, type OrgHandle } from './src/sync/useOrg';
 import { useLibraryFollow, useTranslatorReview } from './src/library/useLibraryFollow';
 import { useSourceOffline } from './src/sources/useSourceOffline';
 import { useLanguage } from './src/sync/useLanguage';
+import { useOsNetwork } from './src/sync/useOsNetwork';
 import { useHandOvers } from './src/sync/useHandOvers';
 import { LostFilesAlert } from './src/sync/lostFiles';
 import { hasWelcome, isFromV2 } from './src/account/welcomeBack';
@@ -140,7 +145,8 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   guest_review: Review.GuestReview, add_record: Review.AddRecord, review_capture: Review.ReviewCapture,
   study_guide: Study.StudyGuide, study_step: Study.StudyStep, guide_editor: lazyScreen(loadGuideEditor, 'GuideEditor'),
   workspace: Translate.Workspace, back_translation: Translate.BackTranslation,
-  key_terms: lazyScreen(loadConfig, 'KeyTerms'), key_term_detail: lazyScreen(loadConfig, 'KeyTermDetail'),
+  key_terms: lazyScreen(loadConfig, 'KeyTerms'), key_term_detail: lazyScreen(loadConfig, 'KeyTermDetail'), key_word_fields: lazyScreen(loadConfig, 'KeyWordFields'),
+  shared_key_words: lazyScreen(loadConfig, 'SharedKeyWords'), shared_key_word: lazyScreen(loadConfig, 'SharedKeyWord'),
   inbox_home: Account.InboxHome, settings_home: Account.SettingsHome, profile_edit: lazyScreen(loadProfileEdit, 'ProfileEdit'),
   org_switcher: Account.OrgSwitcher, sign_out_confirm: Account.SignOutConfirm, delete_account: Account.DeleteAccount, sync_status: lazyScreen(loadSync, 'SyncStatus'),
   org_home: lazyScreen(loadOrg, 'OrgHome'), cluster_home: lazyScreen(loadOrg, 'ClusterHome'), language_home: lazyScreen(loadOrg, 'LanguageHome'),
@@ -155,7 +161,6 @@ const SCREENS: Record<ScreenId, (ctx: Ctx) => React.JSX.Element | null> = {
   reference_coverage: lazyScreen(loadReference, 'ReferenceCoverage'), passage_reference: lazyScreen(loadReference, 'PassageReference'),
   bible_explore: lazyScreen(loadSources, 'BibleExplore'),
   get_ready: Ready.GetReady,
-  settings_more: Account.SettingsMore,
   global_viewer: lazyScreen(loadGlobalViewer, 'GlobalViewer'),
   share_nearby: lazyScreen(loadNearby, 'ShareNearby'),
   let_someone_in: lazyScreen(loadNearby, 'LetSomeoneIn'),
@@ -379,7 +384,8 @@ export default function App() {
     // Back in from the lock on this phone: supabase-js has no event for that (decisions.md 168).
     const offUnlocked = onUnlocked((s) => setAuth(s));
     const unwatch = watchRenewals();
-    return () => { active = false; unsubscribe(); offUnlocked(); unwatch(); };
+    const unwatchStops = watchStoppedRequests();
+    return () => { active = false; unsubscribe(); offUnlocked(); unwatch(); unwatchStops(); };
   }, []);
   // "New version available", and below the minimum version "Please update the app" with sync stopped (decisions.md 154).
   const appVersion = useAppVersion(!!auth);
@@ -456,8 +462,8 @@ function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean
   arrival: Arrival | null; }) {
   // A local person's membership is their chain's until the fold has any entry for them (docs/nearby-sync-plan.md 14.1, 5).
   const org = useChainMembership(useOrg(props.orgId, props.actorId), props.orgId, props.local);
-  // Help audio waits for this organization's first sync (src/helpMode/useKeepHelpAudio.ts).
-  useKeepHelpAudio(org.settled);
+  // Help audio waits for this organization's first sync, and Wi-Fi or a cable (src/helpMode/useKeepHelpAudio.ts).
+  useKeepHelpAudio(org.settled, useOsNetwork().type);
   // So is fetching the screens that load when opened, on the web (src/shell/lazyScreens.tsx).
   usePrefetchLazyScreens(org.settled);
   const known = org.state !== null && (org.state.org !== null || org.settled);
@@ -613,9 +619,17 @@ function OrgWork(props: Who & {
   }, [navPush]);
   // The bar says what waits to upload: Sync and offline opens with Uploads open (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
   const openSync = useCallback(() => openChrome('sync_status', { open: 'uploads' }), [openChrome]);
-  const headerExtra = useMemo(() => (!showLink ? null : (
-    <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} />
-  )), [showLink, viewingName, openChrome]);
+  // Every header also has the sync status and then the Share nearby button, on a phone where the switch exists, which
+  // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
+  // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+  const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
+    <>
+      {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
+      {statusShown ? <SyncIndicator ctx={ctx} language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
+      {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
+    </>
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);
@@ -689,6 +703,8 @@ function OrgWork(props: Who & {
           <FooterReportContext.Provider value={reportFooter}>
           <CtxContext.Provider value={ctx}>
             <StudyPrefetch ctx={ctx} />
+            {/* A book's download follows its files and the connection on every screen, and says once when one kept for later finished. */}
+            <BookDownloadWatch ctx={ctx} />
             {/* Sharing with teammates nearby while LangQuest is open and offline, on a phone only (docs/nearby-sync-plan.md 15.6). */}
             <NearbyWhileOpen ctx={ctx} />
             {/* Its own box, so the native stack ends where the tab bar begins

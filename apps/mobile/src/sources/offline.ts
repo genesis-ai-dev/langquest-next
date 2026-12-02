@@ -334,13 +334,16 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   let total = Object.values(idx).reduce((n, e) => n + e.bytes, 0);
   const toFetch = wants.filter((w) => !present(w.key));
   // What cannot come, said before anything is fetched: a link that failed this session, a Bible Brain chapter with
-  // no service to send it, and, once the space kept for reference audio is full, everything not here.
+  // no service to send it or, offline, with no way to come at all (no teammate's phone may hand Bible Brain's audio
+  // on, docs/nearby-sync-plan.md, so a newcomer let in offline waited for it on every passage, 2026-12-01), and, once
+  // the space kept for reference audio is full, everything not here.
   // Offline nothing new can be learned of what may come: a chapter that could not be downloaded when last asked is
   // still said to be so.
   const before = referenceState().missing;
+  const offline = language.online === false;
   for (const w of toFetch) {
     if (w.url && failedLinks.has(w.url)) missing.set(w.key, 'unavailable');
-    else if (w.fileset && !bibleBrain) missing.set(w.key, 'unavailable');
+    else if (w.fileset && (!bibleBrain || offline)) missing.set(w.key, 'unavailable');
     else if (total >= SOURCE_CACHE_BYTES) missing.set(w.key, 'full');
     else if (!fetching && before.get(w.key) === 'unavailable') missing.set(w.key, 'unavailable');
   }
