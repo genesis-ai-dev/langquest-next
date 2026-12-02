@@ -33,6 +33,7 @@ export interface BlobRef {
 const VOICE_NOTE_FIELD: Partial<Record<EventType, string>> = {
   'v1.ReviewRecorded': 'commentBlobHash',
   'v1.RequestMade': 'noteBlobHash',
+  'v2.RequestMade': 'noteBlobHash',
   'v1.DepartureRecorded': 'reasonBlobHash',
   'v1.NoteAdded': 'blobHash',
   'v1.ResponseRecorded': 'blobHash',

@@ -141,8 +141,11 @@ export interface Commands {
   /** Comply or explain: set a step aside, move past a checkpoint, keep a version despite feedback. */
   depart(c: { commandId: string; unitId: string; type: DepartureType; kindId?: string; stepId?: string; reviewId?: string; reason: string; reasonBlobHash?: string }): EventSpec[];
   undoDeparture(c: { commandId: string; departureId: string }): EventSpec[];
-  /** Ask someone (ASK-1..5): a teammate, a guest by link, or a review team (ADR-029). */
-  ask(c: Omit<RecordEvents['v1.RequestMade'], 'requestId'> & { commandId: string }): EventSpec[];
+  /**
+   * Ask someone (ASK-1..5): a teammate, a guest by link, or a review team (ADR-029).
+   * With `takeId`, about that version (v2.RequestMade): its check hears it, not the latest.
+   */
+  ask(c: Omit<RecordEvents['v1.RequestMade'], 'requestId'> & { commandId: string; takeId?: string }): EventSpec[];
   withdrawRequest(c: { commandId: string; requestId: string }): EventSpec[];
   /** Take back reviews you recorded (decisions.md 111): one Undo can take back a check logged on several passages, and the notes sent with them (149). */
   withdrawReviews(c: { commandId: string; reviewIds: string[] }): EventSpec[];
@@ -439,9 +442,15 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       if (!c.profileId && !c.guest && !c.teamId) throw new CommandError('Pick who to ask.');
       if (c.teamId && (c.profileId || c.guest)) throw new CommandError('Ask a team or a person, not both.');
       if (c.what === 'review' && !c.kindId) throw new CommandError('A review request names its kind.');
-      const { commandId, ...rest } = c;
+      const { commandId, takeId, ...rest } = c;
       const note = rest.note?.trim();
-      return [{ id: ids(commandId)(), type: 'v1.RequestMade', payload: { ...clean(rest), ...(note ? { note } : {}), requestId: `req:${commandId}` } }];
+      const payload = { ...clean(rest), ...(note ? { note } : {}), requestId: `req:${commandId}` };
+      // About the latest version, a v1 request says the same thing, and every build shows it.
+      if (takeId === undefined || derivePassage(state, c.unitId, idx).latest?.takeId === takeId) return [{ id: ids(commandId)(), type: 'v1.RequestMade', payload }];
+      const take = state.takes[takeId];
+      if (!take || take.unitId !== c.unitId || !state.submissions[takeId] || take.archived) throw new CommandError('Only a published version of this passage can be asked about.');
+      if (c.what !== 'review') throw new CommandError('Only a check is asked about a version.');
+      return [{ id: ids(commandId)(), type: 'v2.RequestMade', payload: { ...payload, takeId } }];
     },
 
     withdrawRequest(c) {
