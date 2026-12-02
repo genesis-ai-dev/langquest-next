@@ -2749,7 +2749,8 @@
       "removePartHelp": "Yana cire haɗinsa.",
       "linkPartHelp": "Ku zaɓi sashe na samfuri: masu fassara za su samu shi a can, a kowane harshe da ke amfani da samfurin.",
       "useInReviewsHelp": "Masu bita da ke yin {{kind}} a wannan harshe suna samun waɗannan tambayoyi.",
-      "pickPartHelp": "Yana haɗa wannan sashe: masu fassara za su samu shi a can."
+      "pickPartHelp": "Yana haɗa wannan sashe: masu fassara za su samu shi a can.",
+      "books": "Littattafai"
     },
     "keyTerms": {
       "noLanguageRendering": "Babu kalmar {{language}} tukuna",
@@ -7228,7 +7229,16 @@
       "fromOwn": "Daga ɗakin karatun ƙungiyarku"
     },
     "words_one": "kalma {{count, number}}",
-    "words_other": "kalmomi {{count, number}}"
+    "words_other": "kalmomi {{count, number}}",
+    "notesCount_one": "bayani {{count, number}}",
+    "notesCount_other": "bayanai {{count, number}}",
+    "studyNotes": {
+      "introduction": "Gabatarwa",
+      "none": "Babu bayani a kan waɗannan ayoyi",
+      "read_one": "Karanta bayanin",
+      "read_other": "Karanta bayanai {{count, number}}",
+      "readHelp": "Yana buɗe kowane bayani a kan wannan nassi, aya bayan aya."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -8090,7 +8100,9 @@
       "publish_other": "Wallafa abubuwa {{count, number}}",
       "publishHelp": "Yana ƙara su a ɗakin karatunka a matsayin na ƙungiyarka, an raba su idan ka zaɓa.",
       "setAside": "Kada a wallafa wannan shigowa",
-      "setAsideHelp": "Yana jefar da abin da wannan shigowa ta shirya. Ɗakin karatunka zai kasance yadda yake."
+      "setAsideHelp": "Yana jefar da abin da wannan shigowa ta shirya. Ɗakin karatunka zai kasance yadda yake.",
+      "people_one": "mutum {{count, number}}",
+      "people_other": "mutane {{count, number}}"
     },
     "done": {
       "title_one": "An wallafa abu {{count, number}}",
@@ -8126,6 +8138,17 @@
       "title_one": "Sababbi ko sabuntattun jagorori {{count, number}}",
       "title_other": "Sababbi ko sabuntattun jagorori {{count, number}}",
       "body": "Tushen ya ƙara su ko ya canza su tun shigowarka ta ƙarshe. An zaɓi harsunansu a ƙasa. Shigo da su don kawo su."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Kawo Aquifer Open Study Notes zuwa ɗakin karatu na {{org}} daga Bible Aquifer, inda aka wallafa su. Bayanai ne a kan ayoyin kowane littafi, tare da gabatarwar kowane littafi da jerin mutanen Littafi Mai Tsarki. Zaɓi harsuna. LangQuest yana shirya su a sabar sa, sannan kai ka duba ka wallafa su.",
+      "languageHelp": "Yi alama don kawo bayanan nazari a wannan harshe.",
+      "updateHelp": "Wannan harshe yana cikin ɗakin karatunka tun tuni. Sake shigo da shi yana kawo sababbin bayanai a matsayin sabon juyi.",
+      "startHelp": "LangQuest yana fara shirya bayanan. Kowane harshe yana ɗaukar mintuna kaɗan, kuma aikin zai ci gaba bayan ka rufe nan.",
+      "buildingBody": "LangQuest yana shirya bayanan a sabar sa. Za ka iya rufe nan, aikin zai ci gaba. Ka dawo ka wallafa su.",
+      "newsTitle": "Akwai sabon abu a Bible Aquifer",
+      "rowNews": "Akwai sabon abu a Bible Aquifer tun shigowarka ta ƙarshe",
+      "newsLine": "A ɗakin karatunka · akwai sabon abu a Bible Aquifer"
     }
   },
   "moves": {

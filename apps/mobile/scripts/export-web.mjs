@@ -443,7 +443,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 4 KB past it in the development export: the
 // record's ask page for one version (src/passage/askVersion.tsx) and core's versionChecks, in the passage record's
 // chunk, and two lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 321 * 1024;
+// Raised by 12 KB with notes on verses and the importer of Aquifer Open Study Notes (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md), 10,816 bytes past it in production with main at
+// 56e673a1: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what);
+// in the reference chunk, the notes sheet and the model that finds the notes on a passage in the books a phone fetched;
+// in the config chunk, a set's page (its books and how many notes each holds) and the import sheet's lines for a second
+// importer. 1,472 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 333 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -678,7 +684,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 321 * 1024;
 // docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 2 KB past it in production with main at 1e46bbf2:
 // core's versionChecks and the request that names a version (core loads with every visit), and the two English
 // lines of the Versions page's button in the catalog every visit carries.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 190 * 1024;
+// Raised by 6 KB with notes on verses and the importer of Aquifer Open Study Notes (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md), 5,176 bytes past it in production with main at
+// 56e673a1: core's helpDocs (the set's and book's shapes, their validation and
+// placing a row on a passage; core loads with every visit), the guide sets' and helps' lines for a set of notes, which
+// Get ready's first screens share, and the importer's and the notes' English lines in the catalog every visit carries.
+// The notes sheet itself is in the reference chunk. 968 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 196 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

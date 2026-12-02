@@ -4,8 +4,8 @@
 // for imports in the app, the app Worker builds them, and the admins publish.
 //
 //   npm run publisher-import -- list                       every importer, with its latest run
-//   npm run publisher-import -- grant <organization id> fia [--source BibleAquifer]
-//   npm run publisher-import -- revoke <organization id> fia
+//   npm run publisher-import -- grant <organization id> fia|aquifer-notes [--source BibleAquifer]
+//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -46,7 +46,11 @@ export function parseArgs(argv: readonly string[]): Args {
 
 /** The importers there are, and where each reads from unless told otherwise. */
 export const IMPORTERS: Record<string, { source: string; what: string }> = {
-  fia: { source: 'BibleAquifer', what: 'FIA from Bible Aquifer\'s GitHub repositories (FIATranslationGuide, FIAKeyTerms, FIAImages, FIAMaps)' }
+  fia: { source: 'BibleAquifer', what: 'FIA from Bible Aquifer\'s GitHub repositories (FIATranslationGuide, FIAKeyTerms, FIAImages, FIAMaps)' },
+  'aquifer-notes': {
+    source: 'BibleAquifer',
+    what: 'Aquifer Open Study Notes from Bible Aquifer\'s GitHub repositories (AquiferOpenStudyNotes, its book introductions and summaries, and its profiles of people)'
+  }
 };
 
 export function importerOf(value: string | undefined): string {

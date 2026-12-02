@@ -2749,7 +2749,8 @@
       "removePartHelp": "Inaalis ang link nito.",
       "linkPartHelp": "Pumili ng bahagi ng template: makukuha ito roon ng mga tagasalin, sa bawat wikang gumagamit nito.",
       "useInReviewsHelp": "Makukuha ng mga tagarepasong gumagawa ng {{kind}} sa wikang ito ang mga tanong na ito.",
-      "pickPartHelp": "Nili-link ang bahaging ito: makukuha ito roon ng mga tagasalin."
+      "pickPartHelp": "Nili-link ang bahaging ito: makukuha ito roon ng mga tagasalin.",
+      "books": "Mga aklat"
     },
     "keyTerms": {
       "noLanguageRendering": "Wala pang salita sa {{language}}",
@@ -7228,7 +7229,16 @@
       "fromOwn": "Mula sa aklatan ng iyong organisasyon"
     },
     "words_one": "{{count, number}} salita",
-    "words_other": "{{count, number}} salita"
+    "words_other": "{{count, number}} salita",
+    "notesCount_one": "{{count, number}} tala",
+    "notesCount_other": "{{count, number}} tala",
+    "studyNotes": {
+      "introduction": "Panimula",
+      "none": "Walang tala sa mga talatang ito",
+      "read_one": "Basahin ang tala",
+      "read_other": "Basahin ang {{count, number}} tala",
+      "readHelp": "Binubuksan ang bawat tala sa siping ito, talata bawat talata."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -8090,7 +8100,9 @@
       "publish_other": "I-publish ang {{count, number}} item",
       "publishHelp": "Idinadagdag ang mga ito sa iyong aklatan bilang sariling gawa ng iyong organisasyon, nakabahagi kung iyon ang pinili mo.",
       "setAside": "Huwag i-publish ang import na ito",
-      "setAsideHelp": "Itinatapon ang ginawa ng import na ito. Mananatili ang iyong aklatan nang ganito."
+      "setAsideHelp": "Itinatapon ang ginawa ng import na ito. Mananatili ang iyong aklatan nang ganito.",
+      "people_one": "{{count, number}} tao",
+      "people_other": "{{count, number}} tao"
     },
     "done": {
       "title_one": "Na-publish ang {{count, number}} item",
@@ -8126,6 +8138,17 @@
       "title_one": "{{count, number}} bago o na-update na gabay",
       "title_other": "{{count, number}} bago o na-update na gabay",
       "body": "Idinagdag o binago ng pinagmulan ang mga ito mula sa huli mong import. May tsek sa ibaba ang kanilang mga wika. Mag-import para dalhin ang mga ito."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Dalhin ang Aquifer Open Study Notes sa aklatan ng {{org}} mula sa Bible Aquifer, kung saan inilalathala ang mga ito. Mga tala ito sa mga talata ng bawat aklat, kasama ang panimula ng bawat aklat at listahan ng mga tao sa Bibliya. Piliin ang mga wika. Bubuuin ng LangQuest ang mga ito sa server nito, saka mo susuriin at ipa-publish ang mga ito.",
+      "languageHelp": "Lagyan ito ng tsek para dalhin ang mga tala sa pag-aaral sa wikang ito.",
+      "updateHelp": "Nasa iyong aklatan na ang wikang ito. Kapag in-import ulit, dadalhin ang pinakabagong mga tala bilang bagong bersiyon.",
+      "startHelp": "Sinisimulan ng LangQuest na buuin ang mga tala. Ilang minuto ang bawat wika, at magpapatuloy ito pagkasara mo nito.",
+      "buildingBody": "Binubuo ng LangQuest ang mga tala sa server nito. Maaari mo itong isara, at magpapatuloy ito. Bumalik para i-publish ang mga ito.",
+      "newsTitle": "May bago sa Bible Aquifer",
+      "rowNews": "May bago sa Bible Aquifer mula nang huli kang mag-import",
+      "newsLine": "Nasa iyong aklatan · may bago sa Bible Aquifer"
     }
   },
   "moves": {
