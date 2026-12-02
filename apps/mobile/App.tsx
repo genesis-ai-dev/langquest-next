@@ -68,6 +68,7 @@ import { useFirstContact } from './src/nearby/useFirstContact';
 import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
+import { useNearbyButton } from './src/nearby/useNearbySwitch';
 import { watchRenewals } from './src/server/renewalWatch';
 import { watchStoppedRequests } from './src/server/stoppedRequests';
 import { C, space } from './src/ui/theme';
@@ -224,8 +225,9 @@ function hostFor(id: ScreenId) {
     const ready = usePassageReady(ctx, props.route.params);
     if (!ctx) return null;
     if (pane && props.route.key === pane.key) return <PaneEmpty spec={pane.empty} />;
-    // A passage's screen waits the moment it takes to bring the passage in from the phone's disk.
-    if (ready === 'waiting') return <View style={styles.root} accessibilityLabel={t('common.loading')} />;
+    // A passage's screen waits the moment it takes to bring the passage in from the phone's disk, on the ground every
+    // screen has, so it does not flash white as it slides in (2026-12-02).
+    if (ready === 'waiting') return <View style={styles.screenGround} accessibilityLabel={t('common.loading')} />;
     // Offline, a passage the first download has not reached yet shows what its line knows (decisions.md 147).
     if (ready === 'notHere') return <PassageNotHere ctx={ctx} unitId={props.route.params?.['unitId'] ?? ''} />;
     // One boundary per screen (error-tracking): a crash in a study guide
@@ -639,13 +641,16 @@ function OrgWork(props: Who & {
   // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
   // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
   const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  // The Share nearby button is read here once for every header, and again when the screen on top changes: a header
+  // drawn for a new screen has it from its first frame, so its title does not move as the screen opens (2026-12-02).
+  const nearbyButton = useNearbyButton(ctx, nav.current.key);
   const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
     <>
       {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
       {statusShown ? <SyncIndicator ctx={ctx} language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
-      {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
+      {statusShown ? <HeaderNearby ctx={ctx} state={nearbyButton} onOpen={() => openChrome('share_nearby')} /> : null}
     </>
-  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org, nearbyButton]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);
@@ -778,6 +783,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.card },
   pane: { borderRightWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: C.bg },
   paneEmpty: { flex: 1, backgroundColor: C.bg, justifyContent: 'center' },
+  screenGround: { flex: 1, backgroundColor: C.bg },
   waiting: { flex: 1, alignItems: 'center', justifyContent: 'center' }
 });
 

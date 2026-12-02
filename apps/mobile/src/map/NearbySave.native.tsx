@@ -16,7 +16,7 @@ import { keptOfflineMap } from '../sync/offlineText';
 import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
 import { Group, Ico, MovingBar, Row, SmallBtn } from '../ui/kit';
-import { C, TINT } from '../ui/theme';
+import { C, pressedShade, TINT } from '../ui/theme';
 
 /**
  * Saving from a teammate's phone on the Map
@@ -142,13 +142,13 @@ function TransferStatus(props: { ctx: Ctx; transfer: TeammateTransfer; onRetry: 
  * A chapter's or a passage's button: where a teammate in range holds its recordings and this phone does not, it saves
  * them from that phone; otherwise the Map's own download button.
  */
-export function PassageSaveButton(props: { ctx: Ctx; languageId: string; unitId: string; what: string; testID?: string; size?: number }) {
+export function PassageSaveButton(props: { ctx: Ctx; languageId: string; unitId: string; what: string; testID?: string; size?: number; fill?: boolean }) {
   const holder = useNearbyHolders(props.ctx, props.languageId).get(props.unitId);
-  if (!holder) return <DownloadButton ctx={props.ctx} unitId={props.unitId} {...(props.testID ? { testID: props.testID } : {})} {...(props.size ? { size: props.size } : {})} />;
+  if (!holder) return <DownloadButton ctx={props.ctx} unitId={props.unitId} {...(props.testID ? { testID: props.testID } : {})} {...(props.size ? { size: props.size } : {})} {...(props.fill ? { fill: true } : {})} />;
   return <SaveDisc {...props} holder={holder} />;
 }
 
-function SaveDisc(props: { ctx: Ctx; unitId: string; what: string; holder: NearbyHolder; testID?: string; size?: number }) {
+function SaveDisc(props: { ctx: Ctx; unitId: string; what: string; holder: NearbyHolder; testID?: string; size?: number; fill?: boolean }) {
   const start = useNearbySaveStart(props.ctx);
   const name = holderName(props.ctx, props.holder);
   const label = t('nearby.save.passage', { what: props.what, name });
@@ -156,7 +156,8 @@ function SaveDisc(props: { ctx: Ctx; unitId: string; what: string; holder: Nearb
   const size = props.size ?? DISC;
   return (
     <Pressable {...(props.testID ? { testID: `${props.testID}-nearby` } : {})} onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label}
-      {...a11yState({}, 'button')} hitSlop={4} style={({ pressed }) => [styles.tap, pressed && { opacity: 0.6 }]}>
+      {...a11yState({}, 'button')} {...(props.fill ? {} : { hitSlop: 4 })}
+      style={({ pressed }) => (props.fill ? [styles.fill, pressed && { backgroundColor: pressedShade }] : [styles.tap, pressed && { opacity: 0.6 }])}>
       <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2 }]}>
         <Ico name="people" size={Math.round(size * 0.5)} color={C.white} />
       </View>
@@ -170,5 +171,7 @@ const DISC = 34;
 
 const styles = StyleSheet.create({
   tap: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  // A chapter tile's strip, as the download button fills it (sync/offline.tsx `DownloadButton`).
+  fill: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.primary }
 });
