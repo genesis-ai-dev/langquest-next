@@ -299,6 +299,26 @@ export function transferNow(t: TeammateTransfer | null, now: number): TeammateTr
 /** Files are coming from a teammate's phone now: a session under way has brought at least one. */
 export const transferMoving = (t: TeammateTransfer | null): boolean => t?.phase === 'meeting' && t.got > 0;
 
+/**
+ * A session under way with this teammate, as a save reads one (`saveAfter`): under its tag, or with a phone not named yet. A
+ * save tapped while one moves files begins moving, not waiting for a session that already began (2026-12-02).
+ */
+export function meetingWith(t: TeammateTransfer | null, teammate: { key: string; tag: string }): boolean {
+  return t?.phase === 'meeting' && (t.key === teammate.key || t.tag === teammate.tag || t.tag === null);
+}
+
+/**
+ * Teammates heard, with the one in a session under way heard now (2026-12-02): the room stops scanning for a session and its
+ * list goes quiet, so the last hearing would be the session's start, and a save waiting on that teammate read "went out of
+ * range" two minutes on, the files still coming.
+ */
+export function heardWithSession(heard: ReadonlyMap<string, NearbyInRange>, t: TeammateTransfer | null, now: number): ReadonlyMap<string, NearbyInRange> {
+  if (t?.phase !== 'meeting' || t.key === null || t.tag === null) return heard;
+  const h = heard.get(t.key);
+  if (h && h.at >= now) return heard;
+  return new Map(heard).set(t.key, { tag: t.tag, profileId: h?.profileId ?? t.profileId, at: now });
+}
+
 /** How long a session that has brought no file goes before a book says it is under way. */
 export const NEARBY_TRANSFER_QUIET_MS = 20_000;
 
