@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { headersFor } from './webHeaders.mjs';
+import { mergeWords } from './mergeWords.cjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -75,13 +76,14 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
 // sync's words (src/nearby/i18n) join each file, since the web bundles only
 // their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
+// Joined section by section (mergeWords.cjs): both hold words under "offline".
 const catalogs = path.join(app, 'src/i18n');
 const nearbyWords = path.join(app, 'src/nearby/i18n');
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
   const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) Object.assign(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
   fs.writeFileSync(path.join(dist, 'i18n', name), JSON.stringify(words));
 }
 
@@ -422,7 +424,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // here; the first visit carries none of them. 1,639 bytes are left, measured with main at 12c0a4c5.
 // Raised by 1 KB with a passage's line saying why it waits (Carl, 2026-12-01, the same decision), 247 bytes past it: nine
 // lines in nearby sync's catalog in 16 languages, and the first visit's share above. 777 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 301 * 1024;
+// Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk the invite's and the blue check code's line for it.
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: three lines in each of the 16 catalogs, and the first visit's share above.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 303 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -645,7 +652,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 301 * 1024;
 // Raised by 1 KB with a passage's line saying why it waits, as its book's does, and the book's progress bar opening the
 // download sheet again (Carl, 2026-12-01, the same decision), 635 bytes past it: `offlineLook`, which the web shares,
 // chooses the words. 389 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 185 * 1024;
+// Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02), under 512 bytes past it with
+// main at 1799edea: three English lines that say the address cannot get email (Forgot password, the invite, the blue
+// check code), in the catalog every visit carries, and Forgot password's case for them. The new words were already cut
+// short once; a first visit must carry English, and the Forgot password screen is a first screen.
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
+// first visit's English catalog.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 187 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

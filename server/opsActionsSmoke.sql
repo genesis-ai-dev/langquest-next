@@ -11,6 +11,27 @@ select public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', 'run_job
 select public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', 'feedback_done', '11111111-1111-4111-8111-111111111111', 'refused', 'not_found');
 reset role;
 
+-- Every name the Worker logs a tap under (apps/web/worker/opsActions.ts ACTION_NAMES, which
+-- apps/web/test/opsActions.test.ts holds to this list) is one the log's check allows. A name it refuses
+-- fails the tap itself, with "It did not work (Error)", as Close on an issue's card did.
+savepoint every_name;
+set local role service_role;
+do $$ declare a text; begin
+  foreach a in array array['card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on',
+    'issue_claim', 'issue_close', 'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok',
+    'quiet_ok_undo', 'replies_seen', 'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job',
+    'suggestion_accepted', 'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish',
+    'user_issue_note', 'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'] loop
+    begin
+      perform public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', a, 'LAN-1', 'ok', null);
+    exception when check_violation then
+      raise exception 'ops.actions refuses %, a name the Worker logs a tap under', a;
+    end;
+  end loop;
+end $$;
+rollback to savepoint every_name;
+reset role;
+
 do $$ begin
   -- A detail that is not a code, or an action not on the list, is refused.
   begin
@@ -61,10 +82,11 @@ do $$ begin
 end $$;
 reset role;
 
--- Quiet installs by account: an account with two quiet phones and one that still reports (the same
--- model, but already there when the first went quiet), one with a browser gone quiet (left out), one
--- with no other device that reports, one that nothing reports for, and one that reinstalled on
--- the same phone (LAN-315).
+-- Quiet installs by account: an account with two quiet phones and one that still reports, one with
+-- a browser gone quiet (left out), one with no other device that reports, and one that nothing reports for.
+-- qa-3 is a second phone of qa-1's model that ran alongside it, not a reinstall: qa-1 still counts.
+-- The account quiet-reinstall put the app on the same phones again and again (LAN-315): only its
+-- tablet, which nothing replaced, is quiet.
 insert into auth.users (id, email) values
   ('0d000000-0000-0000-0000-00000000000a', 'quiet-a@example.org'),
   ('0d000000-0000-0000-0000-00000000000b', 'quiet-b@example.org');
@@ -74,25 +96,24 @@ insert into diag.installs (install_id, profile_id, context, first_seen, last_see
   ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '20 days', now() - interval '1 hour'),
   ('qa-old', '0d000000-0000-0000-0000-00000000000a', '{"os":"android"}', now() - interval '50 days', now() - interval '40 days'),
   ('qb-1', '0d000000-0000-0000-0000-00000000000b', '{"os":"android","model":"Pixel 5"}', now() - interval '20 days', now() - interval '4 days'),
-  ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '20 days', now() - interval '1 hour'),
+  ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '2 days', now() - interval '1 hour'),
   ('qb-web', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '20 days', now() - interval '4 days'),
   ('qc-1', 'quiet-alone', '{"os":"android"}', now() - interval '20 days', now() - interval '4 days'),
-  -- Reinstalled twice on one phone: each old install is replaced by the next, which reports. An
-  -- iPhone and another Android model of the same account were not reinstalled and still count.
-  ('qr-1', 'quiet-reinstall', '{"os":"android","model":"KB1004S"}', now() - interval '6 days', now() - interval '5 days'),
-  ('qr-2', 'quiet-reinstall', '{"os":"android","model":"KB1004S"}', now() - interval '5 days', now() - interval '4 days'),
-  ('qr-3', 'quiet-reinstall', '{"os":"android","model":"KB1004S"}', now() - interval '4 days', now() - interval '1 hour'),
-  ('qr-ios', 'quiet-reinstall', '{"os":"ios"}', now() - interval '12 days', now() - interval '8 days'),
-  ('qr-pixel', 'quiet-reinstall', '{"os":"android","model":"Pixel 5"}', now() - interval '12 days', now() - interval '10 days');
+  ('qr-1', 'quiet-reinstall', '{"os":"android","model":"Pixel 7"}', now() - interval '20 days', now() - interval '6 days'),
+  ('qr-2', 'quiet-reinstall', '{"os":"android","model":"Pixel 7"}', now() - interval '6 days', now() - interval '5 days'),
+  ('qr-3', 'quiet-reinstall', '{"os":"android","model":"Pixel 7"}', now() - interval '5 days', now() - interval '1 hour'),
+  ('qr-ios-1', 'quiet-reinstall', '{"os":"ios"}', now() - interval '20 days', now() - interval '8 days'),
+  ('qr-ios-2', 'quiet-reinstall', '{"os":"ios"}', now() - interval '7 days', now() - interval '2 hours'),
+  ('qr-tablet', 'quiet-reinstall', '{"os":"android","model":"Nexus 9"}', now() - interval '20 days', now() - interval '4 days');
 do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count')::int; a jsonb; begin
+  select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-reinstall';
+  assert (a->>'quiet')::int = 1, 'an install that a later one on the same kind of device replaced is not quiet';
+  assert a->'devices' = '{"Nexus 9":1}'::jsonb, 'the tablet that nothing replaced is still quiet';
   select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000a';
   assert (a->>'quiet')::int = 2, 'two quiet installs: not the one past 30 days, not the one that reports';
   assert (a->>'reporting')::int = 1, 'one install still reports';
   assert a->'devices' = '{"OnePlus8Pro":1,"ios":1}'::jsonb, 'quiet installs by device, the system where there is no model';
   assert not exists (select 1 from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-alone'), 'no other device reports: not listed';
-  select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-reinstall';
-  assert (a->>'quiet')::int = 2 and a->'devices' = '{"Pixel 5":1,"ios":1}'::jsonb,
-    'a reinstall on the same model is not quiet; another model and an iPhone still are';
   assert (select count(*) from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000b') = 1, 'a browser that reports counts as another device';
   assert (select (x->>'quiet')::int from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000b') = 1, 'a quiet browser is left out';
 

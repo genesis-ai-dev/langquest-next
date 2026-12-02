@@ -859,6 +859,7 @@
       "emailFailed": "邮件无法送达。邀请码和链接仍然有效。请重试。",
       "emailUnavailable": "这个邀请已经不能再发送了。请新建一个。",
       "emailRetry": "邀请无法发送。请重试。",
+      "emailRefused": "无法向这个地址投递邮件。请检查地址，或分享邀请码或链接。",
       "byEmailHelp": "把邀请发到对方的邮箱，而不是出示邀请码。",
       "byNameHelp": "生成一个带名字的邀请码，给一个人或一组人用。"
     },
@@ -3137,7 +3138,8 @@
       "sentBody": "如果 {{email}} 有 LangQuest 账号，设置新密码的链接正在发送中。",
       "failed": "无法发送链接。请重试。",
       "noEmailTitle": "这个账号没有邮箱",
-      "noEmailBody": "你团队里的人可以给你看一个登录码，让你登录。"
+      "noEmailBody": "你团队里的人可以给你看一个登录码，让你登录。",
+      "refused": "无法向这个地址投递邮件。请向你的团队要一个登录码来登录。"
     },
     "newPassword": {
       "title": "新密码",
@@ -4703,6 +4705,7 @@
       "unsent": "有些录音还没有从录制它们的设备上发送出来。",
       "referenceMissing": "部分参考音频现在无法下载，联网后可以播放。",
       "stillToCome": "还有一些文件尚未下载。",
+      "cardTitle": "离线存储",
       "downloadButton": "下载",
       "downloadButtonSize": "下载 · {{size}}",
       "keepTitle": "下载{{name}}以便离线使用吗？",
@@ -4721,6 +4724,8 @@
       "nothingYet": "参考资料现在下载，录音做好后就会到来。",
       "statusNone": "不在本设备上",
       "statusWaiting": "等待下载 · {{here, number}}/{{total, number}}",
+      "statusWaitingOwn": "你的经段等待下载 · {{here, number}}/{{total, number}}",
+      "downloadingOwn": "正在下载你的经段 · {{here, number}}/{{total, number}}",
       "statusConnect": "请联网以完成下载 · {{here, number}}/{{total, number}}",
       "statusTeammate": "正在等队友的手机 · {{here, number}}/{{total, number}}",
       "statusSome_other": "{{ready}}/{{count, number}} 在本设备上",
@@ -7642,7 +7647,8 @@
       "tooMany": "今天的验证码太多了。请明天再试。",
       "noEmail": "LangQuest 现在无法发送邮件。请稍后再试。",
       "offline": "你现在离线。请连接网络后再试。",
-      "sendFailed": "邮件没有发出去。请再试一次。"
+      "sendFailed": "邮件没有发出去。请再试一次。",
+      "emailRefused": "无法向这个地址投递邮件。请检查地址，或使用另一个地址。"
     },
     "code": {
       "wrong": "验证码不对。请查看邮件后再试。",

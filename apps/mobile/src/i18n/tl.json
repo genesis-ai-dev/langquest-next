@@ -877,6 +877,7 @@
       "emailFailed": "Hindi naihatid ang email. Gumagana pa rin ang code at ang link. Subukang muli.",
       "emailUnavailable": "Hindi na maipapadala ang imbitasyong ito. Gumawa ng bago.",
       "emailRetry": "Hindi naipadala ang imbitasyon. Subukang muli.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Tingnan ang address, o ibahagi ang code o ang link.",
       "byEmailHelp": "Ipinapadala ang imbitasyon sa kanilang email address sa halip na magpakita ng code.",
       "byNameHelp": "Gumagawa ng code na may pangalan, para sa isang tao o isang grupo."
     },
@@ -3238,7 +3239,8 @@
       "sentBody": "Kung may LangQuest account ang {{email}}, papunta na ang link para pumili ng bagong password.",
       "failed": "Hindi maipadala ang link. Subukang muli.",
       "noEmailTitle": "Walang email ang account na ito",
-      "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in."
+      "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in.",
+      "refused": "Hindi maihahatid ang email sa address na ito. Humingi ng code sa iyong pangkat para mag-sign in."
     },
     "newPassword": {
       "title": "Bagong Password",
@@ -4863,6 +4865,7 @@
       "unsent": "May ilang rekording na hindi pa naipapadala mula sa device na gumawa ng mga ito.",
       "referenceMissing": "Hindi pa ma-download ngayon ang ilang audio ng sanggunian. Tumutugtog ito kapag may koneksiyon.",
       "stillToCome": "May ilang file pang darating.",
+      "cardTitle": "Imbakan para sa offline",
       "downloadButton": "I-download",
       "downloadButtonSize": "I-download · {{size}}",
       "keepTitle": "I-download ang {{name}} para sa offline?",
@@ -4883,6 +4886,8 @@
       "nothingYet": "Ang sanggunian ngayon, ang mga rekording habang ginagawa.",
       "statusNone": "Wala sa device na ito",
       "statusWaiting": "Naghihintay ma-download · {{here, number}} sa {{total, number}}",
+      "statusWaitingOwn": "Naghihintay ma-download ang mga sipi mo · {{here, number}} sa {{total, number}}",
+      "downloadingOwn": "Dina-download ang mga sipi mo · {{here, number}} sa {{total, number}}",
       "statusConnect": "Kumonekta para matapos ang pag-download · {{here, number}} sa {{total, number}}",
       "statusTeammate": "Hinihintay ang telepono ng isang kasamahan · {{here, number}} sa {{total, number}}",
       "statusSome_one": "{{ready}} sa {{count, number}} ang nasa device na ito",
@@ -7987,7 +7992,8 @@
       "tooMany": "Masyadong maraming code ngayong araw. Subukan ulit bukas.",
       "noEmail": "Hindi makapagpadala ng email ang LangQuest ngayon. Subukan ulit mamaya.",
       "offline": "Offline ka. Kumonekta sa internet at subukan ulit.",
-      "sendFailed": "Hindi naipadala ang email. Subukan ulit."
+      "sendFailed": "Hindi naipadala ang email. Subukan ulit.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Tingnan ang address, o gumamit ng iba."
     },
     "code": {
       "wrong": "Hindi tama ang code na iyon. Tingnan ang email at subukan ulit.",

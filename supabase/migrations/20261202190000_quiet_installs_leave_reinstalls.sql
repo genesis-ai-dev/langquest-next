@@ -1,17 +1,12 @@
--- Quiet installs leave out reinstalls (LAN-315). The warning "Phones went quiet" counts an
--- install quiet when nothing came from it for 3 days while another install of the same
--- account still reports, and reads that as diagnostics off or delivery broken. Decision 162
--- (amended 2026-11-05) already says why most of them are not: a reinstall leaves its old
--- install quiet. On 2026-12-02 all 34 installs behind the warning were one team member's test
--- phones and emulators, each build installed afresh, and 33 of them had a newer install of the
--- same account on the same kind of device, first heard from after the old one went quiet.
---
--- Such an install is replaced, not silent: the same account on the same system and model
--- (the system alone where there is no model) started again and reports. It leaves the count.
--- A second device of the same account that was already there when this one went quiet, a
--- different model, or a browser does not replace it, so a phone that stops sending while the
--- person's other phone or browser goes on still counts. The marks (ops.quiet_accounts_ok) stay
--- as they were.
+-- A reinstall is not a phone gone quiet (LAN-315; decision 162, amended 2026-12-02). Each
+-- reinstall, a cleared app or a new store build put on a test phone by hand starts a new install,
+-- and the old one stops reporting. diag.ops_quiet_accounts counted every old one: on 2026-12-02
+-- all 34 installs behind the "Phones went quiet" warning were one account's reinstalls on the same
+-- phones, and the warning stayed on for days. An install that a later install of the same account
+-- on the same kind of device (system and model) replaced is left out: the new install first
+-- reported at or after the old one's last report. A second phone of the same model that runs at
+-- the same time still counts when it goes quiet. The rest of the function is unchanged.
+
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with quiet as (
@@ -21,11 +16,10 @@ language sql stable security definer set search_path = '' as $$
       and coalesce(i.context->>'os', '') <> 'web'
       and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
-      -- Reinstalled: a newer install of the same account on the same kind of device.
-      and not exists (select 1 from diag.installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
-                      and n.first_seen >= i.last_seen
-                      and coalesce(n.context->>'os', '') = coalesce(i.context->>'os', '')
-                      and coalesce(n.context->>'model', '') = coalesce(i.context->>'model', ''))
+      and not exists (select 1 from diag.installs r where r.profile_id = i.profile_id and r.install_id <> i.install_id
+                      and coalesce(r.context->>'os', '') = coalesce(i.context->>'os', '')
+                      and coalesce(r.context->>'model', '') = coalesce(i.context->>'model', '')
+                      and r.first_seen >= i.last_seen)
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (

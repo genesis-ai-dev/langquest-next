@@ -877,6 +877,7 @@
       "emailFailed": "Barua pepe haikuweza kufikishwa. Msimbo na kiungo bado vinafanya kazi. Jaribu tena.",
       "emailUnavailable": "Mwaliko huu hauwezi kutumwa tena. Tengeneza mpya.",
       "emailRetry": "Mwaliko haukuweza kutumwa. Jaribu tena.",
+      "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Iangalie, au shiriki msimbo au kiungo.",
       "byEmailHelp": "Hutuma mwaliko kwenye anwani yake ya barua pepe badala ya kuonyesha msimbo.",
       "byNameHelp": "Hutengeneza msimbo wenye jina, kwa ajili ya mtu mmoja au kikundi."
     },
@@ -3238,7 +3239,8 @@
       "sentBody": "Ikiwa {{email}} ina akaunti ya LangQuest, kiungo cha kuchagua nenosiri jipya kiko njiani.",
       "failed": "Imeshindwa kutuma kiungo. Jaribu tena.",
       "noEmailTitle": "Akaunti hii haina barua pepe",
-      "noEmailBody": "Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia."
+      "noEmailBody": "Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia.",
+      "refused": "Barua pepe haiwezi kufika kwenye anwani hii. Waombe timu yako msimbo wa kuingia."
     },
     "newPassword": {
       "title": "Nenosiri Jipya",
@@ -4863,6 +4865,7 @@
       "unsent": "Baadhi ya rekodi bado hazijatumwa kutoka kwenye kifaa kilichozitengeneza.",
       "referenceMissing": "Baadhi ya sauti za marejeo haziwezi kupakuliwa sasa. Zinacheza ukiwa na mtandao.",
       "stillToCome": "Baadhi ya faili bado zinakuja.",
+      "cardTitle": "Hifadhi kwa matumizi nje ya mtandao",
       "downloadButton": "Pakua",
       "downloadButtonSize": "Pakua · {{size}}",
       "keepTitle": "Pakua {{name}} kwa matumizi nje ya mtandao?",
@@ -4883,6 +4886,8 @@
       "nothingYet": "Nyenzo za marejeo sasa, rekodi kadiri zinavyotengenezwa.",
       "statusNone": "Haiko kwenye kifaa hiki",
       "statusWaiting": "Inasubiri kupakua · {{here, number}} kati ya {{total, number}}",
+      "statusWaitingOwn": "Vifungu vyako vinasubiri kupakuliwa · {{here, number}} kati ya {{total, number}}",
+      "downloadingOwn": "Inapakua vifungu vyako · {{here, number}} kati ya {{total, number}}",
       "statusConnect": "Unganisha ili kumaliza kupakua · {{here, number}} kati ya {{total, number}}",
       "statusTeammate": "Inasubiri simu ya mwenzako · {{here, number}} kati ya {{total, number}}",
       "statusSome_one": "{{ready}} kati ya {{count, number}} kwenye kifaa hiki",
@@ -7987,7 +7992,8 @@
       "tooMany": "Misimbo mingi mno leo. Jaribu tena kesho.",
       "noEmail": "LangQuest haiwezi kutuma barua pepe sasa. Jaribu tena baadaye.",
       "offline": "Huna mtandao. Unganisha kwenye intaneti na ujaribu tena.",
-      "sendFailed": "Barua pepe haikutumwa. Jaribu tena."
+      "sendFailed": "Barua pepe haikutumwa. Jaribu tena.",
+      "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Iangalie, au tumia nyingine."
     },
     "code": {
       "wrong": "Msimbo huo si sahihi. Angalia barua pepe na ujaribu tena.",
