@@ -21,7 +21,7 @@ import { isOffline } from './uploadsModel';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
-import { C, onColor, radius, space, TINT, type as T } from '../ui/theme';
+import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
 import { keptOfflineMap, sentences, type KeptOffline } from './offlineText';
 import { fillBanner, groupSpoken, keepShownAfter, offlineLook, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
@@ -105,9 +105,11 @@ function DownloadDisc(props: { look: { kind: OfflineLook['kind'] | GroupLook['ki
 /**
  * A passage's download button, on its row of a list and its chapter's
  * tile (decisions.md 166): what the tiny cloud mark used to say, as a
- * button that keeps the passage on this device.
+ * button that keeps the passage on this device. `fill`: the button is the
+ * whole of what holds it, the disc in its middle (a chapter tile's strip,
+ * map/mapParts.tsx `ChapterTileView`), shaded while pressed.
  */
-export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: string; size?: number }) {
+export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: string; size?: number; fill?: boolean }) {
   const { ctx, unitId } = props;
   const u = useOffline(ctx, unitId);
   const offline = isOffline(ctx.language.online);
@@ -117,7 +119,8 @@ export function DownloadButton(props: { ctx: Ctx; unitId: string; testID?: strin
   const spot = useHelpSpot(look.label, keep.help, keep.onPress);
   return (
     <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} disabled={!keep.onPress && !spot.id} accessibilityRole="button" accessibilityLabel={look.label}
-      {...a11yState({ disabled: !keep.onPress }, 'button')} hitSlop={4} style={({ pressed }) => [styles.discTap, pressed && { opacity: 0.6 }]}>
+      {...a11yState({ disabled: !keep.onPress }, 'button')} {...(props.fill ? {} : { hitSlop: 4 })}
+      style={({ pressed }) => (props.fill ? [styles.discFill, pressed && { backgroundColor: pressedShade }] : [styles.discTap, pressed && { opacity: 0.6 }])}>
       <DownloadDisc look={look} {...(props.size ? { size: props.size } : {})} />
       <HelpBadge spot={spot} />
     </Pressable>
@@ -513,6 +516,7 @@ const styles = StyleSheet.create({
   tile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, backgroundColor: C.card },
   discTap: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  discFill: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.xs,
     borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
   /** Under the words: Download and Remove side by side, the line's full width so both fit on a phone. */
