@@ -401,9 +401,19 @@ npm run test:ui:phone -- --platform ios --voice --tags smoke
   within 20 s; a healthy cold start shows one in under 8 s.
 - On Android, airplane mode does not cut `adb reverse`, so the runner runs
   `adb root` and, while airplane mode is on, rejects the phone's loopback
-  traffic to the local stack (ports 54421 and 8787) with `iptables`. It
-  removes the rules when it exits; `adb shell iptables -L OUTPUT` should
-  show none afterwards.
+  traffic to the local stack (ports 54421 and 8787) with `iptables`. While
+  airplane mode is on it checks the rules every look and puts back one that
+  is missing, and waits for iptables' lock (`-w`), which Android's netd holds
+  as airplane mode comes on (LAN-349). It removes the rules when it exits;
+  `adb shell iptables -L OUTPUT` should show none afterwards.
+- On the iOS 26.5 simulator the keyboard's space key reads " ", and a tap on
+  a title does not close the keyboard. `common/dismiss-keyboard.yaml` closes
+  the Map's by putting the cursor in its search and pressing Search
+  (`common/close-map-keyboard.yaml`), so a row is tapped with the keyboard
+  away (LAN-337).
+- `scrollUntilVisible` centres its element (`centerElement: true`) only when
+  a tap on it follows. A card near the end of a list cannot reach the
+  middle, and the swipes that try ran past the wait (JRN-006, LAN-335).
 - iOS merges a card or row into one accessibility label, so flows match
   most text as `.*words.*`. A toast lives about 3.5 s on iOS, so a tap before a
   toast check uses `waitToSettleTimeoutMs: 0`, and a flow that only needs what
