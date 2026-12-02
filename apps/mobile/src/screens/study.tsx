@@ -48,6 +48,8 @@ import { studyProgress, type StudyProgress } from '../study/progress';
 import { stepLine } from '../study/studyText';
 import { space, TINT } from '../ui/theme';
 import { NoteStepContext } from '../checks/noteStep';
+import { MoreBelow } from '../ui/MoreBelow';
+import { useMoreBelow } from '../ui/useMoreBelow';
 
 /** The passage, its guide and the team's progress, derived from the record. */
 function useStudy(ctx: Ctx): { v: PassageView; guide: Guide; sp: StudyProgress } | { v: PassageView | null; guide: null; sp: null } {
@@ -113,6 +115,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
   }, [state, vUnit, sourceWords]);
   const vNotes = vp?.notes;
   const notes = useMemo<PassageNote[]>(() => (vNotes ? vNotes.filter((n) => n.anchor.kind !== 'study') : []), [vNotes]);
+  const more = useMoreBelow();
   if (!v || !guide || !sp) return <Missing ctx={ctx} title={props.title} v={v} />;
 
   const scope = { unitId: v.unitId, languageId: v.languageId };
@@ -213,7 +216,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
       <RefChips items={chips} value={chip} onChange={pickChip} />
       {chip === 'guide' ? <GuideNav ctx={ctx} sp={sp} index={index} onIndex={setIndex} sheetFooter={sheetFooter} /> : null}
       <HelpClip style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <ScrollView {...more.scrollProps} style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           {chip === 'guide' ? (
             <GuideStep key={status.step.id} ctx={ctx} v={v} guide={guide} status={status} spoken={shows?.guideAudio !== false} read={shows?.guideText !== false} canContribute={canContribute} onTerm={openTerm} />
           ) : chip === 'bible' ? (
@@ -232,6 +235,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
             <NotesPane ctx={ctx} v={v} notes={notes} canAdd={canContribute} />
           )}
         </ScrollView>
+        <MoreBelow show={more.show} />
       </HelpClip>
       {dock ? (
         <Dock title={t('study.screen.passageDock', { title: v.title })} sub={bible.line()} playing={bible.player.playing} available={!bible.player.loading}
