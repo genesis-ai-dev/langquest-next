@@ -197,6 +197,17 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     if (left <= 0 || (!needed && wornNow())) return null;
     return { stagingUri: new File(dir, studyFolder.nameOf(url) + STAGING).uri, maxBytes: Math.min(STUDY_LINK_MAX_BYTES, left), minFreeBytes: RECORDING_RESERVE_BYTES };
   },
+  // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after, each one an ask. Once
+  // one is bigger than the room left, that room takes no more until a session works it out again (`lacking`).
+  tooBig: (url) => {
+    const needed = neededNow().has(url);
+    const left = needed ? neededWordLeft : Math.min(wordLeft, spareLeft);
+    // Only when the room left, not the most a teammate's file may be, was what it went over.
+    if (left >= STUDY_LINK_MAX_BYTES) return false;
+    if (needed) neededWordLeft = 0;
+    else wordLeft = 0;
+    return true;
+  },
   adopt: async (url, stagingUri, size) => {
     const dir = studyFolder.dir();
     if (!dir) return;
