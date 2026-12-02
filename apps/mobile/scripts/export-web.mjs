@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { headersFor } from './webHeaders.mjs';
+import { mergeWords } from './mergeWords.cjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -75,13 +76,14 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
 // sync's words (src/nearby/i18n) join each file, since the web bundles only
 // their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
+// Joined section by section (mergeWords.cjs): both hold words under "offline".
 const catalogs = path.join(app, 'src/i18n');
 const nearbyWords = path.join(app, 'src/nearby/i18n');
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
   const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) Object.assign(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
   fs.writeFileSync(path.join(dist, 'i18n', name), JSON.stringify(words));
 }
 

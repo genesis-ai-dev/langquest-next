@@ -37,10 +37,12 @@ config.watcher = {
 };
 config.resolver.assetExts.push('wasm');
 // In development the browser fetches the other languages' words from here,
-// with nearby sync's merged in; an export copies them beside the page
-// (src/i18n/catalogs.web.ts, scripts/export-web.mjs).
+// with nearby sync's merged in, section by section (scripts/mergeWords.cjs);
+// an export copies them beside the page (src/i18n/catalogs.web.ts,
+// scripts/export-web.mjs).
 const path = require('node:path');
 const fs = require('node:fs');
+const { mergeWords } = require('./scripts/mergeWords.cjs');
 config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
   res.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
@@ -50,7 +52,7 @@ config.server.enhanceMiddleware = (middleware) => (req, res, next) => {
     if (fs.existsSync(file)) {
       const words = JSON.parse(fs.readFileSync(file, 'utf8'));
       const nearby = path.join(__dirname, 'src/nearby/i18n', `${catalog[1]}.json`);
-      if (fs.existsSync(nearby)) Object.assign(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+      if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
       res.setHeader('Content-Type', 'application/json');
       res.end(JSON.stringify(words));
       return;

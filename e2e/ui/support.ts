@@ -7,7 +7,7 @@
 // No toast offers Undo (decision 134): the way back is where the thing is.
 import { expect, test as base, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildWorld, browserStateFor, type UiWorld } from './fixture';
@@ -41,7 +41,10 @@ export function useWorld(opts: Parameters<typeof buildWorld>[0] = {}): () => UiW
     world = await buildWorld(opts);
     if (file) {
       mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify(world));
+      // Written whole, then named: under --repeat-each another worker of the same file reads it meanwhile, and read
+      // half a file (SyntaxError at JSON.parse).
+      writeFileSync(`${file}.${process.pid}`, JSON.stringify(world));
+      renameSync(`${file}.${process.pid}`, file);
     }
   });
   return () => {
