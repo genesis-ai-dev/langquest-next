@@ -330,6 +330,20 @@ class ScreenBoundary extends Component<{ screen: ScreenId; onBack: () => void; o
   }
 }
 
+/**
+ * Something the first screen needs is not in yet: the launch spinner, never an empty view. After a first install
+ * and sign-in, asking for this account's organizations and its first sync take seconds (test/launchSpinner.test.ts).
+ * `over` covers what is under it, and only it, for a screen reader too.
+ */
+function Waiting(props: { label: string; over?: boolean }) {
+  return (
+    <View style={[props.over ? StyleSheet.absoluteFill : null, styles.root, styles.waiting]} accessible accessibilityViewIsModal={!!props.over}
+      accessibilityLabel={props.label}>
+      <ActivityIndicator size="large" color={C.muted} />
+    </View>
+  );
+}
+
 /** A message a tester can read out over a call, and a developer can act on. */
 function Fatal(props: { title: string; detail: string; id?: string }) {
   return (
@@ -396,7 +410,7 @@ export default function App() {
           <Fatal title={t('shell.errors.notConfigured')} detail={serverConfigError} />
         ) : !updateLooked || !who || !wordsReady ? (
           // Looking for an update, reading the saved sign-in, the local person or the words: the same spinner, not a blank screen.
-          <View style={styles.waiting}><ActivityIndicator size="large" color={C.muted} /></View>
+          <Waiting label={t('common.loading')} />
         ) : (
           <ErrorBoundary>
             {/* Help mode: a ? on every screen's header; while on, taps explain (demo ADR-038). */}
@@ -437,7 +451,8 @@ function Shell(props: Who) {
   const invite = useHeldInvite(props.serverSession ? props.actorId : null, openOrganization);
   // A local person's first contact, here for the same reason: the session it adopts must not remount what is open (14.1, 6).
   const firstContact = useFirstContact({ serverAs: props.serverSession ? props.actorId : null });
-  if (!decided) return <View style={styles.root} accessibilityLabel={t('shell.openingOrganization')} />;
+  // Just signed in on a new install: nothing chosen here, so the server is asked which organizations are theirs.
+  if (!decided) return <Waiting label={t('shell.openingOrganization')} />;
   return <Workspace key={`${orgId}:${selectionRevision}`} {...props} orgId={orgId} noOrganizations={noOrganizations} openOrganization={openOrganization} invite={invite}
     firstContact={firstContact} arrival={arrival?.orgId === orgId ? arrival : null} />;
 }
@@ -457,7 +472,8 @@ function Workspace(props: Who & { orgId: string | null; noOrganizations: boolean
   // So is fetching the screens that load when opened, on the web (src/shell/lazyScreens.tsx).
   usePrefetchLazyScreens(org.settled);
   const known = org.state !== null && (org.state.org !== null || org.settled);
-  if (!known) return <View style={styles.root} accessibilityLabel={t('shell.openingOrganization')} />;
+  // An organization this phone has none of: its first sync, which takes seconds.
+  if (!known) return <Waiting label={t('shell.openingOrganization')} />;
   // No organization: the screens still need an id for their keys; '' names none.
   return <OrgWork {...props} orgId={props.orgId ?? ''} org={org} />;
 }
@@ -708,11 +724,7 @@ function OrgWork(props: Who & {
             </NavigationContainer>
             {/* Signed in but not yet routed: the spinner, not the Sign In the stack starts on (routingModel.ts awaitingFirstScreen).
                 Over the stack, not instead of it, so the navigator is ready for routing's reset. */}
-            {awaitingFirstScreen(props.signedIn, screen) ? (
-              <View style={[StyleSheet.absoluteFill, styles.root, styles.waiting]} accessible accessibilityViewIsModal accessibilityLabel={t('common.loading')}>
-                <ActivityIndicator size="large" color={C.muted} />
-              </View>
-            ) : null}
+            {awaitingFirstScreen(props.signedIn, screen) ? <Waiting label={t('common.loading')} over /> : null}
             {toastHost(toastAbove)}
             {/* Feedback from help mode, in the strip a screen leaves at its foot (decisions.md 145). */}
             {/* A local person's feedback waits on the phone as a signed-out person's does, and goes as theirs after first contact. */}
