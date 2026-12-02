@@ -2259,6 +2259,12 @@ export class SyncClient<S = LanguageState> {
     return this.opts.store.pendingCountBy(this.opts.orgId, this.opts.streamId, this.opts.actorId);
   }
 
+  /** The same events themselves: what the person's waiting work is made of (waitingWork.ts). */
+  async ownPending(): Promise<AnyEvent[]> {
+    const { store, orgId, streamId, actorId } = this.opts;
+    return (await store.pending(orgId, streamId)).filter((l) => l.event.actorId === actorId).map((l) => l.event);
+  }
+
   /** Events of this stream the server refused, kept in the log (invariant 1): what the person must be told about. */
   async refusedCount(): Promise<number> {
     const { store, orgId, streamId } = this.opts;

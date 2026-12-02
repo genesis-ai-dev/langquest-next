@@ -1,11 +1,12 @@
 // The Inbox and the Me tab. Ports the demo's src/screens/account.tsx
 // (InboxHomeScreen, SettingsHomeScreen, OrgSwitcherScreen,
-// SignOutConfirmScreen; its ProfileEditScreen is profileEdit.tsx, LAN-304); Settings is Me in the simple
+// SignOutConfirmScreen; its ProfileEditScreen is profileEdit.tsx, Edit Account, LAN-304); Settings is Me in the simple
 // redesign (decision 71; ng-langquest-ux src/simple/translator.tsx, Me), with
-// the rest under More settings (app only). SyncStatus is app only (the
+// every setting on it since More settings was folded in (decision 71, amended
+// 2026-12-01). SyncStatus is app only (the
 // local log, realtime state and transfers), as are the Send diagnostics
 // switch (docs/diagnostics.md), Delete Account (store rules, decisions.md
-// 46), and reports in the Inbox and Blocked people (store rules,
+// 46; opened from Edit Account), and reports in the Inbox and Blocked people (store rules,
 // decisions.md 48).
 // Requirements INBOX-1, INBOX-2, AUTH-7, AUTH-8, ONB-2 (the Me rows back to
 // them), CORE-12 (sign-out never strands work).
@@ -32,7 +33,6 @@ import { meSyncLine } from '../sync/syncScreenModel';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
 import { useSyncStatus } from '../sync/useSyncStatus';
-import { moreSettingsSub } from '../account/meModel';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { reasonLabel, reportSummary, reportTitle, type ReportGroup } from '../moderation/model';
@@ -47,6 +47,8 @@ import { notificationTarget, openAfterSwitch } from '../notifications/notificati
 import { personLook } from '../ui/people';
 import { usePerson } from '../ui/usePerson';
 import { noteExpected, failureMessage } from '../diagnostics/report';
+import { storeBuildParts } from '../diagnostics/storeBuild';
+import { runningBuildLines } from '../shell/updateStatus';
 import { ReportActions } from '../moderation/reportSheet';
 import { contractsFor } from '../shell/screenContracts';
 import { FORGETS_ON_SIGN_OUT } from '../web/forgetBrowser';
@@ -65,7 +67,8 @@ import { AppIconRow } from '../shell/AppIconRow';
 import { AppLockRow } from '../shell/AppLockRow';
 import { useNotificationsOffered } from '../shell/useNotificationsOffered';
 import { PersonAvatar } from '../ui/UserChip';
-import { iconCounts } from '../sync/syncStanding';
+import { waitingHere, workCount } from '../sync/uploadsModel';
+import { useWaitingElsewhere } from '../sync/useWaitingElsewhere';
 import { LanguageRow } from '../account/uiLanguage';
 import { inSeveral, remoteRowView } from '../account/model';
 import { useDiagnosticsSwitch } from '../account/useDiagnosticsSwitch';
@@ -369,53 +372,151 @@ function ago(hlc: string): string {
 // ---- Me (AUTH-7, AUTH-8, ONB-2; decision 71) -------------------------------------------------------
 
 /**
- * Me (the simple redesign, demo ADR-032): the five things people change, on
- * one card, then Sign out. Everything else Settings had is under More
- * settings, one labelled tap away; nothing about running the org is here
- * (that lives under Manage). Someone in more than one organization switches
- * here, under their name (decision 71, amended 2026-10-14).
+ * Me (the simple redesign, demo ADR-032), every setting on one screen since
+ * More settings was folded in (decision 71, amended 2026-12-01): who is signed
+ * in, on one card that opens Edit Account (name, email, password, and
+ * deleting the account); the tour, sync, the app's language and
+ * notifications; switching organization, which also starts a new one; what
+ * this device does; the lost-phone link; then Sign out and the running build.
+ * Nothing about running the org is here (that lives under Manage).
  */
 export function SettingsHome(ctx: Ctx) {
+  const s = ctx.session;
   const name = useOwnName(ctx);
   const offline = useOfflineSummary(ctx);
-  const orgs = useOrganizations(ctx.session.actorId).rows;
+  const orgs = useOrganizations(s.actorId).rows;
   const { orgName } = useAccountLine(ctx);
+  const notify = useNotificationSwitch();
+  const diag = useDiagnosticsSwitch(ctx);
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const blocked = ctx.blocks.ids.length;
   // Sync needs noticing when work is waiting to send or was refused: Sync and offline's row says so, else
   // how ready this device is for offline. The organization's changes count too (a language or
   // organization made offline), as they do before sign-out.
   const p = ctx.language;
   const status = useSyncStatus();
-  // One number for what waits to send, the sync icon's (UI audit, finding 118).
-  const waiting = iconCounts(status).toSend;
-  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, pending: status.pending + status.orgPending,
-    recordings: status.pendingUp + status.holding, lastSync: status.lastSync, offline });
+  // One number for what waits to send, the sync icon's, as people count their work (UI audit, finding 118).
+  const work = waitingHere(status, useWaitingElsewhere(ctx));
+  const waiting = workCount(work);
+  const syncLine = meSyncLine({ refused: p.refused, refusedEvents: p.refusedEvents, live: p.live, online: p.online, work, lastSync: status.lastSync, offline });
   // Offline, this person's recordings no teammate's phone holds come before what waits; a phone only (docs/nearby-sync-plan.md 15.5).
   const onlyHere = useOnlyHereNote(ctx);
-  const local = ctx.session.isLocal;
+  const local = s.isLocal;
   // Joined has a session but first contact is still open: the card stays, and Sign out does not come yet.
-  const finishing = firstContactOpen(useLocalPerson(), ctx.session.actorId);
+  const finishing = firstContactOpen(useLocalPerson(), s.actorId);
+  // No push on the web yet, nor on a disguised Android phone (useNotificationsOffered.ts); someone let in
+  // offline has no account yet: no switching, notifications or deleting until first contact (14.1, 5 "Me").
+  const notifications = useNotificationsOffered() && !local;
   // The bell, as on My Work, for someone with a My Work, whose Inbox has no tab (2026-11-30).
   const bellEdge = edgeFor('settings_home', 'inbox_home');
-  const bell = homeScreenFor(ctx.session) === 'my_work' && !ctx.session.readOnly && bellEdge && edgeAllowed(bellEdge, ctx.session)
+  const bell = homeScreenFor(s) === 'my_work' && !s.readOnly && bellEdge && edgeAllowed(bellEdge, s)
     ? <Bell count={ctx.inbox.unread} stale={ctx.inbox.unreadStale} onPress={() => ctx.go('inbox_home', { from: 'settings_home' })} /> : null;
   return (
     <Screen header={<Header title={t('account.me.title')} {...(bell ? { action: bell } : {})} />}>
       {local || finishing ? <LocalPersonCard ctx={ctx} name={name} /> : null}
+      <AccountCard ctx={ctx} name={name} />
       <Group>
-        <Row icon="user" label={name} sub={t('account.me.nameSub')} help={t('account.me.nameHelp')} onPress={() => ctx.go('profile_edit')} />
-        {inSeveral(orgs) && !local ? <SwitchOrgRow ctx={ctx} orgName={orgName} several /> : null}
+        <Row icon="help" label={t('account.me.tour')} sub={t('account.me.tourSub')} help={t('account.me.tourHelp')} onPress={() => ctx.go('vision')} />
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
         <Row icon="cloud" label={t('account.sync.title')} sub={onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')} onPress={() => ctx.go('sync_status')}
           {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
-        <Row icon="help" label={t('account.me.tour')} sub={t('account.me.tourSub')} help={t('account.me.tourHelp')} onPress={() => ctx.go('vision')} />
-        <LanguageRow />
-        <Row icon="settings" label={t('account.me.more')} sub={moreSettingsSub()} help={t('account.me.moreHelp')} onPress={() => ctx.go('settings_more')} last />
+        <LanguageRow last={!notifications} />
+        {/* A switch that shows its state and turns off too (UI audit, finding 114). */}
+        {notifications ? (
+          <Row icon="notif" label={t('account.more.notifications')}
+            sub={notify.message || (notify.blocked && !notify.on ? t('account.more.notificationsBlocked') : t('account.more.notificationsSub'))}
+            role="switch" checked={notify.on === true} disabled={notify.on === null || notify.busy} onPress={notify.toggle} last />
+        ) : null}
       </Group>
+      {/* Refused for good: only the phone's settings can allow them, one tap away. */}
+      {notifications && notify.blocked && notify.on === false ? (
+        <LinkBtn label={t('account.more.openPhoneSettings')} help={t('account.more.openPhoneSettingsHelp')} onPress={notify.openSettings} style={{ alignSelf: 'flex-start' }} />
+      ) : null}
+      {/* Switching, or starting a new organization; for everyone with an account (decision 71, amended 2026-12-01). */}
+      {local ? null : <Group><SwitchOrgRow ctx={ctx} orgName={orgName} several={orgs === null || inSeveral(orgs)} last /></Group>}
+      <SectionLabel label={t('account.more.thisDevice')} />
+      <Group>
+        {/* Android only: a calculator or notepad in front of the app, opened with a code (decisions.md 171). */}
+        <AppIconRow ctx={ctx} />
+        {/* Phones only: the person's own pattern each time the app opens (decisions.md 253). */}
+        <AppLockRow ctx={ctx} />
+        {/* docs/diagnostics.md, decisions.md 39: on by default, off here. */}
+        <Row icon="progress" label={t('account.more.diagnostics')} sub={t('account.more.diagnosticsSub')}
+          role="switch" checked={diag.on === true} disabled={diag.on === null} onPress={diag.toggle} last={blocked === 0} />
+        {/* Store rules, decisions.md 48: shown once someone is blocked (blocking starts from the flag on what they made). */}
+        {blocked > 0 ? (
+          <Row icon="block" label={t('account.more.blocked')} sub={t('account.more.blockedCount', { count: blocked })} help={t('account.more.blockedHelp')} onPress={() => setBlockedOpen(true)} last />
+        ) : null}
+      </Group>
+      {/* A lost or taken phone (decisions.md 200): the link's New password has the choice that revokes its nearby keys. */}
+      {lostPhoneRowShown(s) && s.email ? <Group><LostPhoneRow ctx={ctx} email={s.email} /></Group> : null}
+      {ctx.canSwitchPersona ? (
+        <>
+          <SectionLabel label={t('account.more.testing')} />
+          <Group>
+            <Row icon="people" label={t('entry.signIn.switchPersona')} sub={t('account.more.personaSub')} onPress={ctx.openDev} last />
+          </Group>
+        </>
+      ) : null}
       {/* Someone let in offline cannot sign out: their work has no account to wait under until first contact (14.1, 5 "Me"),
-          and in joined a session gone leaves the phone running as them with no lock (security review, 2026-11-10). */}
-      {local || finishing ? null : <DangerLink label={t('account.me.signOut')} onPress={() => ctx.go('sign_out_confirm')} />}
+          and in joined a session gone leaves the phone running as them with no lock (security review, 2026-11-10).
+          Remove me from this phone takes the place of Sign out and of Edit Account's Delete account for them. */}
+      {local ? <RemoveMeRow ctx={ctx} name={name} /> : finishing ? null : <DangerLink label={t('account.me.signOut')} onPress={() => ctx.go('sign_out_confirm')} />}
+      <RunningBuild />
+      {blockedOpen ? <BlockedPeople ctx={ctx} onClose={() => setBlockedOpen(false)} /> : null}
     </Screen>
   );
+}
+
+/**
+ * Who is signed in, on one card (decision 71, amended 2026-12-01): their
+ * picture, name, email and role here, and for a looked-after account who can
+ * help them sign in on a new device. It opens Edit Account, where the name,
+ * email and password change and the account is deleted. A looked-after
+ * account's address means nothing to the person (decisions.md 59).
+ */
+function AccountCard(props: { ctx: Ctx; name: string }) {
+  const { ctx, name } = props;
+  const s = ctx.session;
+  const { roleName, orgName } = useAccountLine(ctx);
+  const inviter = useInviterName(ctx);
+  const [help, setHelp] = useState<SignInHelp | null>(null);
+  useEffect(() => { void readHelp(s.actorId).then(setHelp); }, [s.actorId]);
+  const noEmail = s.isManaged || !s.email;
+  const email = noEmail ? t('account.more.noEmail') : s.email!;
+  const where = `${roleName} · ${orgName}`;
+  return (
+    <Card testID="me-account" onPress={() => ctx.go('profile_edit')} accessibilityLabel={`${name}, ${email}, ${where}`} help={t('account.me.accountHelp')}>
+      <View style={styles.profile}>
+        <PersonAvatar look={personLook(s.actorId, name)} size={52} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={txt.h3}>{name}</Text>
+          <Text style={[txt.xs, noEmail && { color: TINT.amberText }]}>{email}</Text>
+          <Text style={[txt.xs, { color: C.primary, fontWeight: '600' }]}>{where}</Text>
+        </View>
+        <Ico name="right" size={22} color={C.muted} />
+      </View>
+      {s.isManaged ? (
+        <View style={{ gap: 2 }}>
+          <Text style={txt.xs}>{inviter ? t('account.more.newDevice', { name: inviter }) : t('account.more.newDeviceNoName')}</Text>
+          {help ? (
+            <Text style={txt.xs}>
+              {help.helper ? t('account.more.helpedBy', { name: help.helper, date: formatShortDate(help.at) }) : t('account.more.helpedBySomeone', { date: formatShortDate(help.at) })}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * The running build, last on Me (moved from Sync and offline's details, decision 71, amended
+ * 2026-12-01): the store build and the update on top of it, which a tester reads out.
+ */
+function RunningBuild() {
+  const lines = runningBuildLines({ store: storeBuildParts(), updateId: Updates.updateId ?? undefined, createdAt: Updates.createdAt ?? undefined, isEmbeddedLaunch: Updates.isEmbeddedLaunch });
+  return <Text testID="running-build" style={[txt.xs, { textAlign: 'center' }]} selectable>{lines.join('\n')}</Text>;
 }
 
 /**
@@ -452,7 +553,7 @@ function LocalPersonCard(props: { ctx: Ctx; name: string }) {
  * Your own name as you last saved it (ACCT-015, ACCT-017): a change still
  * waiting to send first, so it shows at once offline, then the server's,
  * read again each time a change has gone. A change the server turned down
- * is left out (Edit Profile and the Inbox say why).
+ * is left out (Edit Account and the Inbox say why).
  */
 function useOwnName(ctx: Ctx): string {
   const me = ctx.session.actorId;
@@ -470,109 +571,6 @@ function DangerLink(props: { label: string; onPress: () => void }) {
       <Text style={styles.dangerText}>{props.label}</Text>
       <HelpBadge spot={spot} />
     </Pressable>
-  );
-}
-
-// ---- More settings (AUTH-7, AUTH-8; decision 71) -------------------------------------------------
-
-/**
- * Everything Settings had that Me does not lead with: the account,
- * notifications, switching organization (Me has it for someone in several),
- * sync, diagnostics, blocked people and deleting the account. A name, email
- * and password are changed on Edit Profile alone (LAN-304).
- */
-export function SettingsMore(ctx: Ctx) {
-  const notify = useNotificationSwitch();
-  const [blockedOpen, setBlockedOpen] = useState(false);
-  const diag = useDiagnosticsSwitch(ctx);
-  const s = ctx.session;
-  const { roleName, orgName } = useAccountLine(ctx);
-  const inviter = useInviterName(ctx);
-  const [help, setHelp] = useState<SignInHelp | null>(null);
-  useEffect(() => { void readHelp(s.actorId).then(setHelp); }, [s.actorId]);
-  const name = useOwnName(ctx);
-  // Someone in several organizations switches on Me itself; anyone else finds it here, where it also starts a new one.
-  const orgs = useOrganizations(s.actorId).rows;
-  // Someone let in offline has no account yet: no switching, notifications or deleting until first contact (14.1, 5 "Me").
-  const switchHere = !inSeveral(orgs) && !s.isLocal;
-  // No push on the web yet, nor on a disguised Android phone (useNotificationsOffered.ts).
-  const notifications = useNotificationsOffered() && !s.isLocal;
-  const blocked = ctx.blocks.ids.length;
-  return (
-    <Screen header={<Header title={t('account.me.more')} onBack={ctx.back} />}>
-      <Card>
-        <View style={styles.profile}>
-          <PersonAvatar look={personLook(s.actorId, name)} size={52} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={txt.h3}>{name}</Text>
-            {/* A looked-after account's address means nothing to the person (decisions.md 59). */}
-            <Text style={[txt.xs, (!s.email || s.isManaged) && { color: TINT.amberText }]}>
-              {s.isManaged || !s.email ? t('account.more.noEmail') : s.email}
-            </Text>
-            <Text style={[txt.xs, { color: C.primary, fontWeight: '600' }]}>{roleName} · {orgName}</Text>
-          </View>
-        </View>
-        {s.isManaged ? (
-          <View style={{ gap: 2 }}>
-            <Text style={txt.xs}>{inviter ? t('account.more.newDevice', { name: inviter }) : t('account.more.newDeviceNoName')}</Text>
-            {help ? (
-              <Text style={txt.xs}>
-                {help.helper ? t('account.more.helpedBy', { name: help.helper, date: formatShortDate(help.at) }) : t('account.more.helpedBySomeone', { date: formatShortDate(help.at) })}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-      </Card>
-      {notifications || switchHere ? (
-        <Group>
-          {/* A switch that shows its state and turns off too (UI audit, finding 114). */}
-          {notifications ? (
-            <Row icon="notif" label={t('account.more.notifications')}
-              sub={notify.message || (notify.blocked && !notify.on ? t('account.more.notificationsBlocked') : t('account.more.notificationsSub'))}
-              role="switch" checked={notify.on === true} disabled={notify.on === null || notify.busy} onPress={notify.toggle} last={!switchHere} />
-          ) : null}
-          {/* Someone in one organization may start another here (Switch Organization, then New organization). */}
-          {switchHere ? <SwitchOrgRow ctx={ctx} orgName={orgName} several={orgs === null} last /> : null}
-        </Group>
-      ) : null}
-      {/* Refused for good: only the phone's settings can allow them, one tap away. */}
-      {notifications && notify.blocked && notify.on === false ? (
-        <LinkBtn label={t('account.more.openPhoneSettings')} help={t('account.more.openPhoneSettingsHelp')} onPress={notify.openSettings} style={{ alignSelf: 'flex-start' }} />
-      ) : null}
-      <SectionLabel label={t('account.more.thisDevice')} />
-      <Group>
-        {/* Android only: a calculator or notepad in front of the app, opened with a code (decisions.md 171). */}
-        <AppIconRow ctx={ctx} />
-        {/* Phones only: the person's own pattern each time the app opens (decisions.md 253). */}
-        <AppLockRow ctx={ctx} />
-        {/* docs/diagnostics.md, decisions.md 39: on by default, off here. */}
-        <Row icon="progress" label={t('account.more.diagnostics')} sub={t('account.more.diagnosticsSub')}
-          role="switch" checked={diag.on === true} disabled={diag.on === null} onPress={diag.toggle} last={blocked === 0} />
-        {/* Store rules, decisions.md 48: shown once someone is blocked (blocking starts from the flag on what they made). */}
-        {blocked > 0 ? (
-          <Row icon="block" label={t('account.more.blocked')} sub={t('account.more.blockedCount', { count: blocked })} help={t('account.more.blockedHelp')} onPress={() => setBlockedOpen(true)} last />
-        ) : null}
-      </Group>
-      {/* A lost or taken phone (decisions.md 200): the link's New password has the choice that revokes its nearby keys. */}
-      {lostPhoneRowShown(s) && s.email ? <Group><LostPhoneRow ctx={ctx} email={s.email} /></Group> : null}
-      {/* Store rules, decisions.md 46: the store answers and the App Review notes say Settings → Delete account; it is here, under Me › More settings. */}
-      {/* Someone let in offline has no account to delete yet: Remove me from this phone takes its place, and Sign out's (14.1, 5 "Me"). */}
-      {s.isLocal ? <RemoveMeRow ctx={ctx} name={name} /> : (
-        <Group>
-          <Row icon="trash" iconColor={TINT.redText} iconBg={TINT.red} label={t('account.more.deleteAccount')} sub={t('account.more.deleteSub')}
-            onPress={() => ctx.go('delete_account')} last />
-        </Group>
-      )}
-      {ctx.canSwitchPersona ? (
-        <>
-          <SectionLabel label={t('account.more.testing')} />
-          <Group>
-            <Row icon="people" label={t('entry.signIn.switchPersona')} sub={t('account.more.personaSub')} onPress={ctx.openDev} last />
-          </Group>
-        </>
-      ) : null}
-      {blockedOpen ? <BlockedPeople ctx={ctx} onClose={() => setBlockedOpen(false)} /> : null}
-    </Screen>
   );
 }
 
@@ -594,9 +592,9 @@ function LostPhoneRow(props: { ctx: Ctx; email: string }) {
 }
 
 /**
- * Switch Organization as a row: on Me for someone in several organizations,
- * under More settings for everyone else, where it also starts a new one.
- * `several` false: the only organization they are in, so it says so.
+ * Switch Organization as a row on Me, for everyone with an account: it also
+ * starts a new one (decision 71, amended 2026-12-01). `several` false: the
+ * only organization they are in, so it says so.
  */
 function SwitchOrgRow(props: { ctx: Ctx; orgName: string; several: boolean; last?: boolean }) {
   const sub = props.several ? t('account.more.switchActive', { org: props.orgName }) : t('account.more.switchOrStart', { org: props.orgName });
@@ -731,7 +729,7 @@ export function SignOutConfirm(ctx: Ctx) {
   const waiting = useUnsent(ctx);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Without an email or a password, getting back in takes a helper's code (decisions.md 59); Edit Profile adds either (LAN-304).
+  // Without an email or a password, getting back in takes a helper's code (decisions.md 59); Edit Account adds either (LAN-304).
   const inviter = useInviterName(ctx);
   const [hasPassword] = useHasPassword();
   const needsHelp = ctx.session.isManaged && hasPassword === false;
@@ -932,4 +930,4 @@ const styles = StyleSheet.create({
   dangerText: { fontSize: T.base, fontWeight: '700', color: TINT.redText }
 });
 
-export const contracts = contractsFor('inbox_home', 'settings_home', 'settings_more', 'org_switcher', 'sign_out_confirm', 'delete_account');
+export const contracts = contractsFor('inbox_home', 'settings_home', 'org_switcher', 'sign_out_confirm', 'delete_account');

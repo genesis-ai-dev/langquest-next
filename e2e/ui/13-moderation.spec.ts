@@ -95,11 +95,11 @@ async function openBell(page: Page) {
   await expect(heading(page, 'Inbox')).toBeVisible();
 }
 
-async function openMore(page: Page) {
+/** Me, which holds Send diagnostics and Blocked people (decision 71, amended 2026-12-01). */
+async function openMe(page: Page) {
   await toTabs(page);
   await tab(page, 'me').click();
-  await row(page, 'More settings').click();
-  await expect(heading(page, 'More settings')).toBeVisible();
+  await expect(heading(page, 'Me')).toBeVisible();
 }
 
 const REASONS: [string, string][] = [
@@ -312,7 +312,7 @@ test('MOD-008 Block someone, then Unblock', async ({ page }) => {
   await row(page, `Unblock ${nameOf('TRANS')}`).click();
   await expectToast(page, `Unblocked ${nameOf('TRANS')}.`);
   await expect(button(page, 'Play Version 1')).toBeVisible();
-  await openMore(page);
+  await openMe(page);
   await expect(text(page, 'Send diagnostics')).toBeVisible();
   expect(await screenText(page)).not.toContain('Blocked people');
   // Block again and let the toast go (about 3.5 seconds).
@@ -321,7 +321,7 @@ test('MOD-008 Block someone, then Unblock', async ({ page }) => {
   await row(page, `Block ${nameOf('TRANS')}`).click();
   await expectToast(page, `Blocked ${nameOf('TRANS')}.`);
   await expect(byId(page, 'toast')).toBeHidden({ timeout: 15_000 });
-  await openMore(page);
+  await openMe(page);
   await expect(row(page, 'Blocked people')).toContainText('1 person');
   await expectAccountSent(page, w.accounts.REV.id);
   expect(await serverBlocks(w, 'REV')).toEqual([w.accounts.TRANS.id]);
@@ -437,7 +437,7 @@ test('MOD-012 The Blocked people sheet', async ({ page }) => {
   await setBlocked(w, 'REV', 'TREV', true);
   try {
     await openAs(page, w, 'REV');
-    await openMore(page);
+    await openMe(page);
     await expect(row(page, 'Blocked people')).toContainText('2 people');
     await row(page, 'Blocked people').click();
     await expect(text(page, "What they add is hidden for you. They aren't told.")).toBeVisible();

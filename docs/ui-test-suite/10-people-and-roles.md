@@ -359,7 +359,7 @@ Steps:
    sheet. Tap "Help them sign in".
 3. KEPT's new device: Sign In → "Scan a code". Scan the QR.
 4. Tap "Sign in".
-5. KEPT: Me → More settings.
+5. KEPT: tap "Me".
 
 Expected:
 - The sheet says "Kept has no email. On a new device, show them a sign-in
@@ -374,8 +374,8 @@ Expected:
   signs you in on this device, with all your work."
 - KEPT is signed in with their work, and "Signed in with {ADMIN name}'s
   help" shows.
-- More settings says "Signed in on this device with {ADMIN name}'s help ·
-  {date}".
+- Me's account card says "Signed in on this device with {ADMIN name}'s
+  help · {date}".
 - The old device stays signed in.
 
 ### PEOPLE-013 Help a person whose device is lost: the old one is signed out

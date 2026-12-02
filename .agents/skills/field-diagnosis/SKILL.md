@@ -21,6 +21,10 @@ role on a hosted database (`DIAG_DATABASE_URL`) or the local database.
 - **Refer to people by role and profile id,** never by looking up a name or
   email. If the person reporting names someone, ask which role and language
   instead.
+- **Find who it is before you say "a person".** An install or job run from
+  the store review account, Google Play's pre-launch robot, Claude's test
+  account or a developer's build is not a person in the field: rule them
+  out first (`docs/diagnostics.md`, "Who hit it").
 - **Say how sure you are.** A signal is a hypothesis. State what the numbers
   show, what else would explain them, and what would confirm it.
 - **Absence is a finding.** No records from a member usually means the phone

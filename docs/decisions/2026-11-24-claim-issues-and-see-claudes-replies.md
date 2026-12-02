@@ -55,3 +55,16 @@ The watch's door answers `claimed` with an issue's notes
 A pull request of the team that merges without a person becomes a draft that
 waits when its issue is claimed later (the job `follow`). The last point of
 the list above ("The fix team does not read claims") no longer holds.
+
+Amended (2026-12-01, Carl Sauder): a claim stops only the team's own merge,
+never a developer's "merge it". Carl reported (2026-12-01) that on a
+claimed issue "merge it" left the pull request a draft, and that it merged
+once the claim was released. On LAN-362 (PR 802) the gate merged the draft
+fix by the developer's word (it holds `approved` above `claimed`), and two
+minutes later the job `follow` saw the claim and made the pull request a
+draft again, which turned auto-merge off. A pull request a developer said
+to merge now carries a second hidden line in its body (`APPROVED_MARK`,
+written by `decisionLines` right after the merge mark), and `follow` leaves
+it merging on a claimed issue (`claimStops` in `scripts/agent-team.mjs`).
+The mark counts only as the body's second line, never in Claude's words
+further down.

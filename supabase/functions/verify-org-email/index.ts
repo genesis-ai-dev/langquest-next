@@ -38,7 +38,7 @@ Deno.serve(async (request) => {
   const record = (outcome: 'ok' | 'error', n: Record<string, number>, errorClass: string | null = null) => {
     service.rpc('diag_job_ingest', {
       p_job: 'verification_email', p_started_at: new Date(started).toISOString(), p_ms: Date.now() - started,
-      p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: orgId
+      p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: orgId, p_profile: auth.user.id
     }).then(() => {}, () => {});
   };
   try {

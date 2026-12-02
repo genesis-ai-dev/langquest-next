@@ -316,7 +316,7 @@
     "key_term_detail": "Neno Muhimu",
     "inbox_home": "Kikasha",
     "settings_home": "Mimi",
-    "profile_edit": "Hariri Wasifu",
+    "profile_edit": "Hariri Akaunti",
     "org_switcher": "Badilisha Shirika",
     "sign_out_confirm": "Toka",
     "org_home": "Shirika",
@@ -347,7 +347,6 @@
     "guide_editor": "Andika Mwongozo",
     "bible_explore": "Biblia Zaidi",
     "get_ready": "Jiandae",
-    "settings_more": "Mipangilio zaidi",
     "check_editor": "Ukaguzi",
     "cluster_home": "Kundi",
     "global_viewer": "Mtazamaji wa Kimataifa",
@@ -3385,15 +3384,12 @@
     },
     "me": {
       "title": "Mimi",
-      "nameSub": "Jina, barua pepe na nenosiri",
       "tour": "Jinsi LangQuest inavyofanya kazi",
       "tourSub": "Sikiliza maelezo mafupi",
-      "more": "Mipangilio zaidi",
       "signOut": "Toka",
       "signOutHelp": "Inatoka kwenye akaunti hii kwenye kifaa hiki. Kazi ambayo bado haijatumwa inahifadhiwa hadi itumwe.",
-      "nameHelp": "Hufungua wasifu wako, ili kubadilisha jina, barua pepe au nenosiri lako.",
       "tourHelp": "Hufungua kadi tatu fupi kuhusu LangQuest ni ya nini.",
-      "moreHelp": "Hufungua mipangilio ya arifa na akaunti yako.",
+      "accountHelp": "Hufungua Hariri Akaunti, ili kubadilisha jina, barua pepe au nenosiri lako, au kufuta akaunti yako.",
       "local": {
         "title": "{{name}}, ulijiunga bila intaneti",
         "letInBy": "{{name}} alikuruhusu uingie kutoka kwenye simu yake.",
@@ -3440,9 +3436,6 @@
       "switchOrStart": "{{org}} · au anzisha jipya",
       "thisDevice": "Kifaa hiki",
       "syncRefused": "Akaunti hii haiwezi kusawazisha shirika hili",
-      "syncPending_one": "Badiliko {{count, number}} linasubiri kutumwa",
-      "syncPending_other": "Mabadiliko {{count, number}} yanasubiri kutumwa",
-      "syncPendingMixed": "{{total, number}} vinasubiri kutumwa · rekodi: {{recordings, number}}",
       "syncLive": "Moja kwa moja: mabadiliko yanafika yanapotokea",
       "syncOffline": "Nje ya mtandao: kazi inahifadhiwa kwenye kifaa hiki",
       "syncUpToDate": "Imesasishwa",
@@ -3454,7 +3447,6 @@
       "blockedCount_one": "Mtu {{count, number}}",
       "blockedCount_other": "Watu {{count, number}}",
       "deleteAccount": "Futa akaunti",
-      "deleteSub": "Akaunti yako na jina lako, milele",
       "removeMe": "Niondoe kwenye simu hii",
       "removeMeSub": "Badala ya kutoka: simu hii inakusahau",
       "removeMeHelp": "Inauliza kwanza. Kisha simu hii inakusahau na kurudi kwenye Ingia.",
@@ -3481,8 +3473,7 @@
       "blockAgainHelp": "Huficha tena anachoongeza, kwako tu."
     },
     "profile": {
-      "title": "Hariri Wasifu",
-      "save": "Hifadhi Wasifu",
+      "title": "Hariri Akaunti",
       "nameLabel": "Jina Kamili",
       "shortPassword": "Chagua nenosiri la herufi 6 au zaidi.",
       "passwordNeedsConnection": "Kuweka nenosiri kunahitaji mtandao.",
@@ -3508,7 +3499,8 @@
       "emailNeedsConnection": "Kubadilisha barua pepe yako kunahitaji mtandao.",
       "emailTaken": "Akaunti nyingine tayari inatumia barua pepe hii.",
       "emailFailed": "Barua pepe haikuweza kuhifadhiwa. Jaribu tena.",
-      "savedWithEmail": "Imehifadhiwa. Kuanzia sasa unaingia kwa {{email}}."
+      "savedWithEmail": "Imehifadhiwa. Kuanzia sasa unaingia kwa {{email}}.",
+      "deleteHelp": "Huonyesha kinachoondolewa ukifuta akaunti yako na kile shirika lako linachobaki nacho. Huuliza kabla ya kufuta chochote."
     },
     "orgs": {
       "stale": "Imeshindwa kusasisha. Mashirika yaliyohifadhiwa bado yanapatikana.",
@@ -3537,7 +3529,7 @@
       "blocked": "Bado vya kutuma: {{things}}. Toka baada ya kusawazishwa ili visikwame hapa.",
       "blockedOffline": "Bado vya kutuma: {{things}}. Kifaa hiki kiko nje ya mtandao. Toka baada ya kusawazishwa ili visikwame hapa.",
       "refused": "Akaunti hii haiwezi kusawazisha shirika hili: seva imeikataa. Ni salama kutoka; chochote kilichopangwa kinabaki kwenye kifaa hiki.",
-      "setPasswordFirst": "Ili kuingia tena bila msaada, ongeza kwanza barua pepe yako au nenosiri katika Hariri Wasifu.",
+      "setPasswordFirst": "Ili kuingia tena bila msaada, ongeza kwanza barua pepe yako au nenosiri katika Hariri Akaunti.",
       "forgets": "Unaweza kuingia tena wakati wowote. Kivinjari hiki kinasahau kila kitu kilichokuhifadhia, ili mtu anayefuata hapa asione chochote.",
       "anytime": "Unaweza kuingia tena wakati wowote.",
       "offlineBackIn": "Kifaa hiki kiko nje ya mtandao, kwa hiyo kuingia tena kutasubiri hadi upate mtandao.",
@@ -5391,8 +5383,7 @@
       "kept_one": "Kifungu {{count, number}} kwenye kifaa hiki",
       "kept_other": "Vifungu {{count, number}} kwenye kifaa hiki",
       "ready_one": "Kifungu {{ready}} kati ya {{count, number}} kiko tayari kwenye kifaa hiki",
-      "ready_other": "Vifungu {{ready}} kati ya {{count, number}} viko tayari kwenye kifaa hiki",
-      "moreSettingsSub": "Arifa, akaunti"
+      "ready_other": "Vifungu {{ready}} kati ya {{count, number}} viko tayari kwenye kifaa hiki"
     },
     "waiting": "Kinasubiri kugawanywa",
     "parts": {
@@ -7955,10 +7946,15 @@
     "dashboardHelp": "Hufungua dashibodi ya uendeshaji ya LangQuest kwenye kichupo kipya, ukiwa umeingia kwa akaunti yako."
   },
   "uploads": {
-    "barRecordings_one": "Rekodi {{count, number}} inasubiri kupakiwa",
-    "barRecordings_other": "Rekodi {{count, number}} zinasubiri kupakiwa",
     "barChanges_one": "Badiliko {{count, number}} linasubiri kupakiwa",
     "barChanges_other": "Mabadiliko {{count, number}} yanasubiri kupakiwa",
+    "barPassages_one": "Kifungu {{count, number}} kinasubiri kupakiwa",
+    "barPassages_other": "Vifungu {{count, number}} vinasubiri kupakiwa",
+    "barBoth_one": "{{passages}} na badiliko lingine {{count, number}} vinasubiri kupakiwa",
+    "barBoth_other": "{{passages}} na mabadiliko mengine {{count, number}} vinasubiri kupakiwa",
+    "forTeammates_one": "{{words}} ({{count, number}} kwa ajili ya wenzako)",
+    "forTeammates_other": "{{words}} ({{count, number}} kwa ajili ya wenzako)",
+    "allForTeammates": "{{words}} (kwa ajili ya wenzako)",
     "uploading": "Inapakia",
     "allUploaded": "Vyote vimepakiwa",
     "barHelp": "Hufungua kilichohifadhiwa kwenye kifaa hiki kikisubiri kupakiwa, na lini vitu vilipakiwa.",
@@ -7972,9 +7968,7 @@
     "changesWaiting_other": "Mabadiliko {{count, number}} yanasubiri",
     "otherChanges": "Mabadiliko mengine",
     "recordings_one": "Rekodi {{count, number}}",
-    "recordings_other": "Rekodi {{count, number}}",
-    "changes_one": "Badiliko {{count, number}}",
-    "changes_other": "Mabadiliko {{count, number}}"
+    "recordings_other": "Rekodi {{count, number}}"
   },
   "verified": {
     "sealLabel": "Shirika lililothibitishwa",

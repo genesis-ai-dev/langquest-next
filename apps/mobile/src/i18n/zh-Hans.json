@@ -314,7 +314,7 @@
     "key_term_detail": "关键词",
     "inbox_home": "收件箱",
     "settings_home": "我",
-    "profile_edit": "编辑个人资料",
+    "profile_edit": "编辑账号",
     "org_switcher": "切换机构",
     "sign_out_confirm": "退出登录",
     "org_home": "机构主页",
@@ -345,7 +345,6 @@
     "guide_editor": "编写指南",
     "bible_explore": "更多圣经",
     "get_ready": "准备工作",
-    "settings_more": "更多设置",
     "check_editor": "检查",
     "cluster_home": "语言群",
     "global_viewer": "全局查看者",
@@ -3284,15 +3283,12 @@
     },
     "me": {
       "title": "我",
-      "nameSub": "名字、邮箱和密码",
       "tour": "LangQuest 是怎么运作的",
       "tourSub": "听一段简短的介绍",
-      "more": "更多设置",
       "signOut": "退出登录",
       "signOutHelp": "在本设备上退出这个账号。还没发送的工作会保留到发送完成为止。",
-      "nameHelp": "打开你的个人资料，修改名字、邮箱或密码。",
       "tourHelp": "打开三张简短的卡片，介绍 LangQuest 的用途。",
-      "moreHelp": "打开通知和账号设置。",
+      "accountHelp": "打开“编辑账号”，修改名字、邮箱或密码，或删除你的账号。",
       "local": {
         "title": "{{name}}，你是不用互联网加入的",
         "letInBy": "{{name}}从他的手机让你加入了。",
@@ -3339,8 +3335,6 @@
       "switchOrStart": "{{org}} · 或者新建一个",
       "thisDevice": "本设备",
       "syncRefused": "这个账号无法同步这个机构",
-      "syncPending_other": "{{count, number}} 项更改等待发送",
-      "syncPendingMixed": "{{total, number}} 项待发送 · 录音：{{recordings, number}}",
       "syncLive": "实时：更改会随时送达",
       "syncOffline": "离线：工作保存在本设备上",
       "syncUpToDate": "已是最新",
@@ -3351,7 +3345,6 @@
       "blocked": "已屏蔽的人",
       "blockedCount_other": "{{count, number}} 人",
       "deleteAccount": "删除账号",
-      "deleteSub": "永久删除你的账号和名字",
       "removeMe": "把我从这部手机移除",
       "removeMeSub": "代替退出登录：这部手机会忘记你",
       "removeMeHelp": "会先询问。然后这部手机会忘记你，并回到登录。",
@@ -3378,8 +3371,7 @@
       "blockAgainHelp": "再次隐藏对方添加的内容，只对你隐藏。"
     },
     "profile": {
-      "title": "编辑个人资料",
-      "save": "保存个人资料",
+      "title": "编辑账号",
       "nameLabel": "全名",
       "shortPassword": "请设置至少 6 个字符的密码。",
       "passwordNeedsConnection": "设置密码需要联网。",
@@ -3405,7 +3397,8 @@
       "emailNeedsConnection": "更改邮箱需要联网。",
       "emailTaken": "另一个账号已经在用这个邮箱。",
       "emailFailed": "无法保存邮箱。请重试。",
-      "savedWithEmail": "已保存。从现在起你用 {{email}} 登录。"
+      "savedWithEmail": "已保存。从现在起你用 {{email}} 登录。",
+      "deleteHelp": "显示删除账号会删掉什么，以及你的机构会保留什么。删除任何内容前都会先问你。"
     },
     "orgs": {
       "stale": "无法刷新。已保存的机构仍然可以使用。",
@@ -3430,7 +3423,7 @@
       "blocked": "还要发送：{{things}}。请等它们同步完成后再退出登录，以免滞留在这里。",
       "blockedOffline": "还要发送：{{things}}。本设备处于离线状态。请等它们同步完成后再退出登录，以免滞留在这里。",
       "refused": "这个账号无法同步这个机构：服务器拒绝了。退出登录是安全的；排队等待的内容会留在本设备上。",
-      "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑个人资料”中添加邮箱或密码。",
+      "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑账号”中添加邮箱或密码。",
       "forgets": "你随时可以重新登录。这个浏览器会清除为你保存的所有内容，下一个使用的人什么都看不到。",
       "anytime": "你随时可以重新登录。",
       "offlineBackIn": "本设备处于离线状态，需要等到有网络连接后才能重新登录。",
@@ -5209,8 +5202,7 @@
       "checking": "正在检查本设备……",
       "noneKept": "本设备上还没有保存经段",
       "kept_other": "本设备上有 {{count, number}} 个经段",
-      "ready_other": "{{count, number}} 个经段中有 {{ready}} 个已在本设备上就绪",
-      "moreSettingsSub": "通知、账号"
+      "ready_other": "{{count, number}} 个经段中有 {{ready}} 个已在本设备上就绪"
     },
     "waiting": "等待划分",
     "parts": {
@@ -7616,8 +7608,11 @@
     "dashboardHelp": "在新标签页中打开 LangQuest 的运营仪表板，使用你当前的登录。"
   },
   "uploads": {
-    "barRecordings_other": "{{count, number}} 段录音等待上传",
     "barChanges_other": "{{count, number}} 项更改等待上传",
+    "barPassages_other": "{{count, number}} 个经段等待上传",
+    "barBoth_other": "{{passages}}和 {{count, number}} 项其他更改等待上传",
+    "forTeammates_other": "{{words}}（其中 {{count, number}} 个为队友）",
+    "allForTeammates": "{{words}}（为队友）",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
     "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",
@@ -7628,8 +7623,7 @@
     "recordingsUploaded_other": "已上传 {{uploaded, number}}/{{count, number}} 段录音",
     "changesWaiting_other": "{{count, number}} 项更改等待中",
     "otherChanges": "其他更改",
-    "recordings_other": "{{count, number}} 段录音",
-    "changes_other": "{{count, number}} 项更改"
+    "recordings_other": "{{count, number}} 段录音"
   },
   "verified": {
     "sealLabel": "已认证的组织",
