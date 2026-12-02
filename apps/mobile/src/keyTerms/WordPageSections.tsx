@@ -7,21 +7,24 @@ import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
 import { HelpRow } from '../helpMode/helpBadge';
-import { Badge, Chip, ChipWrap, Group, Row, SectionLabel, ShowMore } from '../ui/kit';
+import { Badge, Chip, ChipWrap, Group, Ico, Row, SectionLabel, ShowMore } from '../ui/kit';
 import { txt } from '../ui/textStyles';
-import { C, space } from '../ui/theme';
+import { C, radius, space, TINT } from '../ui/theme';
 import { AudioClip } from '../audio/audioClip';
 import { checkName } from '../admin/adminModel';
 import { deriveKinds } from '../i18n/coreText';
 import { bookOf, verseRefs } from '../recording/model';
 import { when } from '../passage/passageView';
 import { wordPassageCounts, type WordNote, type WordPassage, type WordPassageStatus } from './wordPageModel';
+import { olderWordRows } from './keyMarksModel';
+import type { KeyWordFlag } from '@langquest-next/core';
 
 /** Passages show a few at first, then the rest on asking (ADR-009). */
 const FIRST = 4;
 const STEP = 25;
 
-type Filter = 'all' | WordPassageStatus;
+/** `older`: a passage whose newest version is older than a change of the word (a key mark). */
+type Filter = 'all' | 'older' | WordPassageStatus;
 
 /**
  * Every passage the word is in (mock 1, and 3 for a word the team has not
@@ -35,14 +38,22 @@ export function WordPassagesSection(props: {
   listName: string | null;
   /** Leaves out the tap where the screen must not go elsewhere (the sheet over a recording, LAN-233). */
   onOpen?: (p: WordPassage) => void;
+  /** The language's key marks and this word's id: the "Older word" filter (docs/decisions/2026-12-02-key-word-change-flags.md). */
+  marks?: ReadonlyMap<string, readonly KeyWordFlag[]>;
+  termId?: string;
+  /** Under the "Older word" list: ask someone to record those passages again. */
+  askAgain?: (unitIds: string[]) => ReactNode;
 }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [n, setN] = useState(FIRST);
-  const counts = wordPassageCounts(props.passages);
-  const shown = props.passages.filter((p) => filter === 'all' || p.status === filter);
+  const older = props.marks && props.termId ? olderWordRows(props.passages, props.marks, props.termId) : [];
+  const olderIds = new Set(older.map((p) => p.unitId));
+  const counts = { ...wordPassageCounts(props.passages), older: older.length };
+  const shown = filter === 'older' ? older : props.passages.filter((p) => filter === 'all' || p.status === filter);
   const chips: { id: Filter; label: string }[] = props.own
     ? [
       { id: 'all', label: t('keyTerms.page.all', { n: counts.all }) },
+      { id: 'older', label: t('keyTerms.marks.olderWord', { n: counts.older }) },
       { id: 'used', label: t('keyTerms.page.used', { n: counts.used }) },
       { id: 'notMarked', label: t('keyTerms.page.notMarked', { n: counts.notMarked }) },
       { id: 'notRecorded', label: t('keyTerms.page.notRecorded', { n: counts.notRecorded }) }
@@ -66,7 +77,8 @@ export function WordPassagesSection(props: {
           <ChipWrap>
             {/* help-each: each chip keeps the passages where the team stands one way */}
             {filters.map((f) => (
-              <Chip key={f.id} label={f.label} on={filter === f.id} help={t('keyTerms.page.filterHelp')} onPress={() => { setFilter(f.id); setN(FIRST); }} />
+              <Chip key={f.id} label={f.label} on={filter === f.id} help={f.id === 'older' ? t('keyTerms.marks.olderWordHelp') : t('keyTerms.page.filterHelp')}
+                {...(f.id === 'older' ? { icon: 'key' as const } : {})} onPress={() => { setFilter(f.id); setN(FIRST); }} />
             ))}
           </ChipWrap>
           <Group>
@@ -74,11 +86,12 @@ export function WordPassagesSection(props: {
               <HelpRow key={p.unitId} of="keyTerms.wordPassage">
                 <Row label={p.label} sub={whereLine(p, props.listName)} {...(props.onOpen ? { onPress: () => props.onOpen!(p) } : {})} last={i === a.length - 1}
                   help={p.takeId ? t('keyTerms.page.openVersionHelp') : t('keyTerms.page.openPassageHelp')}
-                  below={<View style={{ flexDirection: 'row' }}><StatusBadge p={p} /></View>} />
+                  below={<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>{olderIds.has(p.unitId) ? <OlderBadge ctx={props.ctx} p={p} /> : <StatusBadge p={p} />}</View>} />
               </HelpRow>
             ))}
           </Group>
           <ShowMore remaining={shown.length - n} step={STEP} onMore={() => setN(n + STEP)} />
+          {filter === 'older' && props.askAgain ? props.askAgain(older.map((p) => p.unitId)) : null}
         </>
       )}
     </View>
@@ -92,6 +105,21 @@ function whereLine(p: WordPassage, listName: string | null): string {
     return p.said.length ? `${refs} · ${p.said.map((s) => `“${s}”`).join(', ')}` : refs;
   }
   return p.linked && listName ? t('keyTerms.page.linkedByOne', { name: listName }) : t('keyTerms.page.markedHere');
+}
+
+/** A key mark on the row: the newest version is older than the word said now; and who is asked to record it again. */
+function OlderBadge(props: { ctx: Ctx; p: WordPassage }) {
+  const line = props.ctx.language.lines.get(props.p.unitId);
+  const asked = line.openRequests.find((r) => r.what === 'record' && r.profileId);
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: TINT.amber, borderRadius: radius.full, paddingHorizontal: space.sm, paddingVertical: 2 }}>
+        <Ico name="key" size={13} color={TINT.amberText} />
+        <Text style={[txt.xsStrong, { color: TINT.amberText }]}>{t('keyTerms.page.version', { n: line.latest?.n ?? props.p.version ?? 1 })}</Text>
+      </View>
+      {asked?.profileId ? <Badge label={t('keyTerms.marks.askedBadge', { name: props.ctx.name(asked.profileId) })} /> : null}
+    </>
+  );
 }
 
 function StatusBadge(props: { p: WordPassage }) {

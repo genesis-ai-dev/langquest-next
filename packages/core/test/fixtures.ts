@@ -153,6 +153,13 @@ export function buildStep11Fixture(): AnyEvent[] {
   emit('dA', 'lead', 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'npi-shabda', linked: true });
   emit('dB', 't1', 'v1.KeyTermLinkNoted', { noteId: 'ln-1', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'Closer to message' });
   emit('dA', 'lead', 'v1.KeyTermLinkNoted', { noteId: 'ln-2', termId: 'kt-logos', sharedTermId: 'npi-shabda', text: '', blobHash: 'c'.repeat(64) });
+  // A word said instead of an older one, taken back and said again, and a version kept after it (keyTermChanges.ts).
+  emit('dA', 'lead', 'v1.KeyTermRenderingAdded', { termId: 'kt-logos', renderingId: 'rendering:c9', rendering: 'Jam Nhialic', context: '' });
+  emit('dA', 'lead', 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: true, unitIds: ['u1'] });
+  emit('dB', 't1', 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: false, unitIds: [] });
+  emit('dA', 'lead', 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: true, unitIds: ['u1', 'u2'] });
+  emit('dB', 't1', 'v1.KeyTermUseKept', { takeId: 'take2', termId: 'kt-logos', wordId: 'rendering:c9' });
+  emit('dC', 'r1', 'v1.KeyTermUseKept', { takeId: 'take2', termId: 'kt-logos', wordId: 'rendering:c9' });
 
   return events;
 }
@@ -315,6 +322,11 @@ export function buildRecordFixture(): AnyEvent[] {
   raw('tie-ze', 't1', 'dB', `${tie}dA`, 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'eng-word', linked: true });
   raw('tie-zf', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermLinkNoted', { noteId: 'ln-tie', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'one' });
   raw('tie-zg', 't1', 'dB', `${tie}dB`, 'v1.KeyTermLinkNoted', { noteId: 'ln-tie', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'two' });
+  // A word said instead of another and taken back at one clock, and one version kept twice at one clock.
+  raw('tie-zh', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: true, unitIds: ['u1'] });
+  raw('tie-zi', 't1', 'dB', `${tie}dA`, 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: false, unitIds: [] });
+  raw('tie-zj', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermUseKept', { takeId: 'take2', termId: 'kt-pneuma', wordId: 'w2' });
+  raw('tie-zk', 't1', 'dB', `${tie}dB`, 'v1.KeyTermUseKept', { takeId: 'take2', termId: 'kt-pneuma', wordId: 'w2' });
   return events;
 }
 

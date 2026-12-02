@@ -76,6 +76,18 @@ reference material review and design" (2026-10-05).
   Link to a shared word. A link opens a sheet with its notes, written or, on
   a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
   Add note and Remove link.
+- **A new word said instead of an older one marks the versions recorded
+  before it** (`docs/decisions/2026-12-02-key-word-change-flags.md`, core
+  `keyTermChanges.ts`, `apps/mobile/src/keyTerms/keyMarksModel.ts`). A
+  written word added beside older ones says "Instead of" one of them or
+  "As well as" (`v1.KeyTermWordReplaced`, with the passages the word's page
+  lists whose newest version may say the older word). Each such passage's
+  newest version, while older than the change, has a key mark: the amber
+  key in the book list and My Work, and an amber row on the passage that
+  opens Before, Now (with why) and the version, with Record again or Keep
+  Version N (`v1.KeyTermUseKept`, an optional reason kept as a note on the
+  key word). The word's page filters "Older word" and asks one teammate to
+  record them again; Key Words counts them on the team's word.
 - **Timings join any text to any recording.** A `timing@1` names the
   recording by SHA-256 and lists each verse's start and end, so any text in
   the same versification can be highlighted against it. Order of preference

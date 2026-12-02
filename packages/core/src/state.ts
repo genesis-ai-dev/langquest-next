@@ -4,6 +4,7 @@ import type { Hlc } from './hlc';
 import { emptyRecordState, type RecordState } from './record';
 import type { KeyTermFieldChange, LanguageKeyTermFields } from './keyTermFields';
 import type { LanguageSharedLinks } from './sharedKeyTerms';
+import type { KeyTermChanges } from './keyTermChanges';
 
 /**
  * Projected state of one language's stream. Plain JSON so it can be
@@ -203,6 +204,8 @@ export interface LanguageState extends RecordState, ReferenceState {
   keyTermFields?: LanguageKeyTermFields;
   /** Links from the language's words to the organization's shared words, and notes on them (sharedKeyTerms.ts); absent until the first. */
   sharedLinks?: LanguageSharedLinks;
+  /** Words said instead of older ones, and versions kept after (keyTermChanges.ts); absent until the first. */
+  keyTermChanges?: KeyTermChanges;
   /** takeId -> termId -> link */
   keyTermLinks: Record<string, Record<string, { note?: string; adjustmentId?: string; actorId: string; hlc: Hlc }>>;
 }

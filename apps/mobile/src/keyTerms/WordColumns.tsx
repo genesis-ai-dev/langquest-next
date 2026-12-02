@@ -36,6 +36,9 @@ import {
 } from './columnsModel';
 import { SharedWordSheet } from './SharedWordSheet';
 import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
+import { KeyMarkCount } from './KeyMarks';
+import { keyMarksByTerm } from './keyMarksModel';
+import { useKeyMarks } from './useKeyMarks';
 
 const STEP = 60;
 const compare = (a: string, b: string) => a.localeCompare(b);
@@ -64,6 +67,10 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
   const [adding, setAdding] = useState(false);
   const [pickFor, setPickFor] = useState<string | null>(null);
   const beside = useOpenDetail();
+  // How many passages have a key mark for each of the team's words (docs/decisions/2026-12-02-key-word-change-flags.md).
+  const keyMarks = useKeyMarks(ctx);
+  const marksOf = useMemo(() => keyMarksByTerm(keyMarks), [keyMarks]);
+  const marked = (w: ColumnWord) => (w.team && state ? marksOf.get(w.termId) ?? 0 : 0);
 
   const name = (key: ColumnKey) => (key === TEAM ? teamName : key ? languageLabel(key) : '');
   const left = useMemo(() => columnWords(columns[0], words, terms, compare), [columns, words, terms]);
@@ -117,12 +124,12 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
             <HelpRow key={row.left.termId} of="wordColumns.row">
               <View testID={`kw-row-${row.left.termId}`} style={styles.row}>
                 <View style={styles.cell}>
-                  <WordPill word={row.left} on={current(row.left)} status={showStatus} onPress={() => open(row.left)} />
+                  <WordPill word={row.left} on={current(row.left)} status={showStatus} marks={marked(row.left)} onPress={() => open(row.left)} />
                 </View>
                 <View style={[styles.cell, styles.rightCell]}>
                   {row.right.map((w) => (
                     <HelpRow key={w.termId} of="wordColumns.linked">
-                      <WordPill word={w} on={current(w)} status={showStatus} onPress={() => open(w)} />
+                      <WordPill word={w} on={current(w)} status={showStatus} marks={marked(w)} onPress={() => open(w)} />
                     </HelpRow>
                   ))}
                   {canLink ? <PlusPill word={row.left.label} language={name(columns[1])} testID={`kw-plus-${row.left.termId}`} onPress={() => setPickFor(row.left.termId)} /> : null}
@@ -172,17 +179,19 @@ function ColumnSelect(props: { label: string; side: 0 | 1; onPress: () => void }
 }
 
 /** A word as a pill: a green star for its Preferred status, a red mark for Do not use. */
-function WordPill(props: { word: ColumnWord; on: boolean; status: boolean; onPress: () => void }) {
+function WordPill(props: { word: ColumnWord; on: boolean; status: boolean; onPress: () => void; /** Passages with a key mark for the word. */ marks?: number }) {
   const { word } = props;
-  const spot = useHelpSpot(word.label, t('wordColumns.openHelp'), props.onPress);
+  const marks = props.marks ?? 0;
+  const spot = useHelpSpot(word.label, marks ? `${t('wordColumns.openHelp')} ${t('keyTerms.marks.countHelp')}` : t('wordColumns.openHelp'), props.onPress);
   const mark = props.status && word.status === 'preferred' ? 'star' : props.status && word.status === 'doNotUse' ? 'block' : null;
   const markLabel = mark === 'star' ? t('keyWordFields.status.preferred') : mark ? t('keyWordFields.status.doNotUse') : '';
   return (
     <Pressable testID={`kw-word-${word.termId}`} onPress={spot.onPress} accessibilityRole="button"
-      accessibilityLabel={markLabel ? `${word.label}, ${markLabel}` : word.label}
+      accessibilityLabel={[word.label, markLabel, marks ? t('keyTerms.marks.count', { n: marks }) : ''].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.pill, props.on && styles.pillOn, pressed && styles.pressed]}>
       {mark ? <Ico name={mark} size={16} color={props.on ? C.white : mark === 'star' ? C.green : C.red} fill={mark === 'star' ? (props.on ? C.white : C.green) : 'none'} /> : null}
       <Text style={[styles.pillText, props.on && { color: C.white }]}>{word.label}</Text>
+      {marks ? <KeyMarkCount count={marks} /> : null}
       <HelpBadge spot={spot} />
     </Pressable>
   );
