@@ -667,7 +667,7 @@ function Tile(props: { ctx: Ctx; c: ChapterTile; languageId: string; what: strin
     <ChapterTileView {...(props.testID ? { testID: props.testID } : {})} n={c.n} stage={chapterStage(c.tone)} dim={!c.matches} current={!!props.current} disabled={parts === 0} label={label} onPress={props.onPress}
       help={help}
       corner={props.changed ? <ChangedMark /> : undefined}
-      below={only ? <PassageSaveButton ctx={props.ctx} languageId={props.languageId} unitId={only.unitId} what={props.what} testID={`download-${only.unitId}`} size={40} /> : undefined} />
+      below={only ? <PassageSaveButton ctx={props.ctx} languageId={props.languageId} unitId={only.unitId} what={props.what} testID={`download-${only.unitId}`} size={40} fill /> : undefined} />
   );
 }
 

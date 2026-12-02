@@ -6,6 +6,7 @@ import { formatClock, formatDay, formatNumber } from '../src/i18n/format';
 import { catalogFor, pickLanguage, UI_LANGUAGES } from '../src/i18n/languages';
 import { fallbackRule } from '../src/i18n/plurals';
 import { appFiles, findModuleScopeT, findUiText, keysNamed } from './uiText';
+import { mergeWords } from '../scripts/mergeWords.cjs';
 
 // The app's words (LAN-42, decisions.md 81): none written into the code,
 // every key used and defined, and every language holding the same keys as
@@ -117,6 +118,21 @@ describe('the catalogs', () => {
     expect(readFileSync(join(ROOT, 'src/nearby/nearbyWordsAtStart.ts'), 'utf8')).toContain("import './nearbyWords';");
     expect(readFileSync(join(ROOT, 'src/nearby/nearbyWordsAtStart.web.ts'), 'utf8')).not.toContain('import');
     expect(readFileSync(join(ROOT, 'src/screens/nearby.tsx'), 'utf8')).toContain("import '../nearby/nearbyWords';");
+  });
+
+  it("the web's catalog files keep every word when nearby sync's join them (LAN-365)", () => {
+    // Both put words under the same sections ("offline"): a shallow join replaced the catalog's section with nearby sync's.
+    for (const l of UI_LANGUAGES) {
+      if (l.code === 'en') continue;
+      const merged = leaves(mergeWords(catalog(l.code), catalog(l.code, NEARBY_DIR)) as Tree);
+      const lost = [...leaves(catalog(l.code)).keys(), ...leaves(catalog(l.code, NEARBY_DIR)).keys()].filter((k) => !merged.has(k));
+      expect(lost, l.code).toEqual([]);
+    }
+    for (const file of ['scripts/export-web.mjs', 'metro.config.js']) {
+      const source = readFileSync(join(ROOT, file), 'utf8');
+      expect(source, file).toContain('mergeWords(words, ');
+      expect(source, file).not.toContain('Object.assign(words');
+    }
   });
 
   it('gives iOS the microphone, camera, Bluetooth and local network questions in each language (scripts/native-locales.mjs)', () => {

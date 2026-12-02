@@ -877,6 +877,7 @@
       "emailFailed": "The email could not be delivered. The code and link still work. Try again.",
       "emailUnavailable": "This invite can no longer be sent. Make a new one.",
       "emailRetry": "The invite could not be sent. Try again.",
+      "emailRefused": "This address cannot get email. Check it, or share the code or link.",
       "byEmailHelp": "Sends the invite to their email address instead of showing a code.",
       "byNameHelp": "Makes a code with a name on it, for one person or a group."
     },
@@ -3238,7 +3239,8 @@
       "sentBody": "If {{email}} has a LangQuest account, a link to choose a new password is on its way.",
       "failed": "Could not send the link. Try again.",
       "noEmailTitle": "This account has no email",
-      "noEmailBody": "Someone on your team can show you a code to sign in."
+      "noEmailBody": "Someone on your team can show you a code to sign in.",
+      "refused": "This address cannot get email. Ask your team for a code to sign in."
     },
     "newPassword": {
       "title": "New Password",
@@ -4863,6 +4865,7 @@
       "unsent": "Some recordings haven't been sent from the device that made them yet.",
       "referenceMissing": "Some reference audio can't be downloaded now. It plays with a connection.",
       "stillToCome": "Some files are still to come.",
+      "cardTitle": "Offline storage",
       "downloadButton": "Download",
       "downloadButtonSize": "Download · {{size}}",
       "keepTitle": "Download {{name}} for offline?",
@@ -4883,6 +4886,8 @@
       "nothingYet": "Reference material now, recordings as they are made.",
       "statusNone": "Not on this device",
       "statusWaiting": "Waiting to download · {{here, number}} of {{total, number}}",
+      "statusWaitingOwn": "Waiting to download your passages · {{here, number}} of {{total, number}}",
+      "downloadingOwn": "Downloading your passages · {{here, number}} of {{total, number}}",
       "statusConnect": "Connect to finish downloading · {{here, number}} of {{total, number}}",
       "statusTeammate": "Waiting for a teammate's phone · {{here, number}} of {{total, number}}",
       "statusSome_one": "{{ready}} of {{count, number}} on this device",
@@ -7987,7 +7992,8 @@
       "tooMany": "Too many codes for today. Try again tomorrow.",
       "noEmail": "LangQuest cannot send email right now. Try again later.",
       "offline": "You're offline. Connect to the internet and try again.",
-      "sendFailed": "The email did not go. Try again."
+      "sendFailed": "The email did not go. Try again.",
+      "emailRefused": "This address cannot get email. Check it, or use another one."
     },
     "code": {
       "wrong": "That code is not right. Check the email and try again.",

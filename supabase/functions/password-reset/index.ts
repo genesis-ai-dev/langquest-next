@@ -1,3 +1,4 @@
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { headers, reply, serviceClient, sha256Hex, signInAs } from '../_shared/session.ts';
 import { sendsNoEmail } from '../_shared/storeReview.ts';
 
@@ -102,6 +103,11 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
     // A code nobody was sent never works.
     await service.rpc('password_reset_drop', { p_code_hash: hash });
     record('error', { failed: 1 }, failure);
+    // The email service refuses this address itself (it bounced or complained
+    // before): a retry is refused too, so the app says so instead of "retry".
+    if (refusesRecipient(failure)) {
+      return reply({ error: 'Email to this address cannot be delivered. Retrying will not help.', code: 'email_refused' }, 502);
+    }
     return reply({ error: 'The email could not be sent. Please retry.', code: 'unavailable' }, 502);
   }
   record('ok', { sent: 1 });

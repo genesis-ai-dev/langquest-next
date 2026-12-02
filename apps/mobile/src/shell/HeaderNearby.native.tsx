@@ -3,8 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
-import { NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, type NearbyButtonLook } from '../nearby/shareNearbyModel';
-import { useNearbyButton } from '../nearby/useNearbySwitch';
+import { NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, type NearbyButtonLook, type NearbyButtonState } from '../nearby/shareNearbyModel';
 import { Group, Ico, Row, Sheet } from '../ui/kit';
 import { C, onColor, target, TINT } from '../ui/theme';
 import type { Ctx } from './ctx';
@@ -19,10 +18,11 @@ import { NearbySwitchCard } from './NearbySwitchCard.native';
  * the state, and offers both changing it and the details. Wherever the organization has `nearby`
  * (useNearbyButton): where this phone cannot share the open language, grey with a slash, and the sheet
  * says why. Nothing on the web, in an organization without `nearby`, or on a phone that wears a cover
- * (which shares from Share nearby after a press, decision 231).
+ * (which shares from Share nearby after a press, decision 231). The app reads `state` once for every
+ * header, so a new screen's header has the button from its first frame.
  */
-export function HeaderNearby(props: { ctx: Ctx; onOpen: () => void }) {
-  const state = useNearbyButton(props.ctx);
+export function HeaderNearby(props: { ctx: Ctx; state: NearbyButtonState | null; onOpen: () => void }) {
+  const { state } = props;
   const [open, setOpen] = useState(false);
   if (!state) return null;
   // Where the organization has Share nearby but this phone cannot share here, it shows so, grey, and the sheet says why.

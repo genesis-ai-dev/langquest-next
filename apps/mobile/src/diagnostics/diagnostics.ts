@@ -183,14 +183,15 @@ export interface TransferTimings {
  * or not. Rethrows so the caller's backoff still applies. `src` defaults to
  * `lang`, a language's own upload and download lists; guide media, hand-over,
  * streamed play, source audio, help and study files name theirs. Answers
- * what `run` answered. `classify` says why it failed, for a source whose
- * statuses mean something else than ours (a public store's 403).
+ * what `run` answered. `classify` names a failure the caller knows better
+ * than the error's words do (a public file store's 403 is a missing file,
+ * not a sign-in); left out, or answering nothing, the words decide.
  */
 export async function timedTransfer<T extends number | { bytes: number }>(
   dir: 'up' | 'down',
   where: { orgId: string; streamId: string; src?: TransferSource },
   run: (timings: TransferTimings) => Promise<T>,
-  classify: (e: unknown) => FailureClass = classifyTransferFailure
+  classify?: (error: unknown) => FailureClass | undefined
 ): Promise<T> {
   const started = Date.now();
   const timings: TransferTimings = {};
@@ -200,7 +201,7 @@ export async function timedTransfer<T extends number | { bytes: number }>(
     diagnostics.transfer(dir, { ...where, ...timings, bytes, ms: Date.now() - started });
     return result;
   } catch (e) {
-    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: Date.now() - started, failure: classify(e) });
+    diagnostics.transfer(dir, { ...where, ...timings, bytes: 0, ms: Date.now() - started, failure: classify?.(e) ?? classifyTransferFailure(e) });
     throw e;
   }
 }

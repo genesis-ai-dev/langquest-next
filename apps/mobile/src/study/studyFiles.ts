@@ -21,7 +21,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
-import { classifyTransferFailure, type FailureClass } from '@langquest-next/sync';
 import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
@@ -264,14 +263,14 @@ export function refusedBy(e: unknown): boolean {
 }
 
 /**
- * Why a study download failed, for field diagnostics. These are public
- * addresses fetched with no sign-in, so a refusal is a file not at its source
- * (`notFound`), never a sign-in refused: as `failAuth`, FIA's 403s for the
- * files it lacks read on the ops dashboard as downloads refused for sign-in
- * (LAN-318).
+ * How field diagnostics tally a failed study download. The phone asks for
+ * these public addresses with no sign-in, so a refusal (a 403 from FIA's
+ * file store) says the file is not there, never that a sign-in was refused:
+ * tallied as one, every guide naming a missing file raised the ops
+ * dashboard's "refused for sign-in" (LAN-318). Anything else, by its words.
  */
-export function studyFailure(e: unknown): FailureClass {
-  return refusedBy(e) ? 'notFound' : classifyTransferFailure(e);
+export function studyFailure(e: unknown): 'notFound' | undefined {
+  return refusedBy(e) ? 'notFound' : undefined;
 }
 
 export function studyWanted(): ReadonlyMap<string, string[]> {

@@ -5,7 +5,7 @@ import { nearbyRunReducer, nearbyViewOf, NEARBY_RUN_START, type NearbyRunAction,
 import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryModel';
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
-  connectHelp, endedWords, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
+  connectHelp, endedWords, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
   runShownOf, SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
@@ -339,6 +339,29 @@ describe('the Share nearby button in every header', () => {
     expect(nearbyButtonOf({ ...base, known: false })).toBeNull();
     expect(nearbyButtonOf({ ...base, whyNot: 'loading' })).toBeNull();
     for (const key of Object.values(NEARBY_BUTTON_WHY_WORDS)) expect(has(en, key), key).toBe(true);
+  });
+
+  // 2026-12-02: each screen's header read the button afresh and drew it a moment late, which moved the title onto its
+  // own line as a passage opened. The app reads it once for every header and keeps one object while nothing it shows changes.
+  it('is the same button while its look, its words and its switch are, and a new one when any of them changes', () => {
+    const set = async () => undefined;
+    const allow = async () => undefined;
+    const openSettings = async () => undefined;
+    const handle = { on: true, line: { t: 'on' as const }, step: { t: 'ready' as const }, iphone: false, radiosOn: false, set, allow, openSettings };
+    const sw = (over: Partial<typeof handle> = {}) => ({ t: 'switch' as const, handle: { ...handle, ...over } });
+    // Built again on every draw, with new objects for the line and the step: still the same button.
+    expect(sameNearbyButton(sw(), sw({ line: { t: 'on' }, step: { t: 'ready' } }))).toBe(true);
+    expect(sameNearbyButton(sw(), sw({ on: false }))).toBe(false);
+    expect(sameNearbyButton(sw(), sw({ radiosOn: true }))).toBe(false);
+    expect(sameNearbyButton(sw(), sw({ line: { t: 'looking' } }))).toBe(false);
+    expect(sameNearbyButton(sw(), sw({ step: { t: 'settings' } }))).toBe(false);
+    // Allow asks for what is missing as last read: a new answer is a new button.
+    expect(sameNearbyButton(sw(), sw({ allow: async () => undefined }))).toBe(false);
+    expect(sameNearbyButton({ t: 'cannot', why: 'no-key' }, { t: 'cannot', why: 'no-key' })).toBe(true);
+    expect(sameNearbyButton({ t: 'cannot', why: 'no-key' }, { t: 'cannot', why: 'limited' })).toBe(false);
+    expect(sameNearbyButton({ t: 'cannot', why: 'no-key' }, sw())).toBe(false);
+    expect(sameNearbyButton(null, null)).toBe(true);
+    expect(sameNearbyButton(null, sw())).toBe(false);
   });
 
   it('its sheet shows what the switch needs now, saying the switch shares while LangQuest is open', () => {

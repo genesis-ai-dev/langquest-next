@@ -5,7 +5,7 @@ import { SEND_LOGIC, SEND_SCRIPT } from '../src/pageSends';
 
 interface Way { tab: string; pill: string; level: string; at: number; pr: { number: number } | null; claude?: boolean }
 type Row = Record<string, unknown>;
-const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issueWay, issueTabs, videoWay, noteSaid, fixFor, fixSaid, planSaid, FIX_REASON, ISSUE_STEPS, VIDEO_STEPS };`)() as {
+const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issueWay, issueTabs, claimedWay, videoWay, noteSaid, fixFor, fixSaid, planSaid, FIX_REASON, ISSUE_STEPS, VIDEO_STEPS };`)() as {
   saidHtml: (text: string) => string;
   issueSource: (keys: string[]) => string;
   issueWay: (r: Row, prs: Row[] | null, notes?: Row[] | null, fix?: Row | null) => Way;
@@ -14,7 +14,8 @@ const logic = new Function(`${ISSUE_LOGIC}; return { saidHtml, issueSource, issu
   planSaid: (plan: Row, now?: number) => { next: string; when: string; steps: string } | null;
   FIX_REASON: Record<string, string>;
   noteSaid: (n: Row) => string;
-  issueTabs: (ways: { tab: string; claude?: boolean }[], chosen: string | null) => { count: Record<string, number>; tab: string };
+  issueTabs: (ways: { tab: string; claude?: boolean; mine?: boolean }[], chosen: string | null) => { count: Record<string, number>; tab: string };
+  claimedWay: (way: { tab: string }, issue: string | null, claims: Record<string, { mine: boolean }> | null) => { tab: string; mine?: boolean };
   videoWay: (a: Row) => { at: number };
   ISSUE_STEPS: [string, string][]; VIDEO_STEPS: [string, string][];
 };
@@ -33,15 +34,17 @@ const draw = new Function(`
   // The page's state of taps (pageSends.ts), empty: nothing was sent from this page.
   let VIDEOS = null, results = {}, udata = null;
   const userIssuesData = () => udata;
-  // A claim on the issue (pageMine.ts) has tests of its own (mine.test.ts): none here.
+  // A claim on the issue (pageMine.ts) has tests of its own (mine.test.ts): only the claims the tab Claimed by you reads.
   const claimTag = () => "", claimButton = () => "", closeButton = () => "";
+  let claims = null;
+  const mineClaims = () => claims;
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   let fixData = null;
   ${ISSUE_LOGIC}
   ${ISSUE_SCRIPT}
-  return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, markStart, issueWaits, data: (d) => { udata = d; }, issueOpen };
-`)() as { adminCard: (a: Row) => string; userIssuesHtml: (d: Row) => string; fixes: (f: unknown) => void; markStart: (key: string, run: string) => void; issueWaits: () => boolean; data: (d: Row | null) => void; issueOpen: Set<string> };
+  return { adminCard, userIssuesHtml, fixes: (f) => { fixData = f; }, claims: (c) => { claims = c; }, markStart, issueWaits, data: (d) => { udata = d; }, issueOpen };
+`)() as { adminCard: (a: Row) => string; userIssuesHtml: (d: Row) => string; fixes: (f: unknown) => void; claims: (c: Record<string, { mine: boolean }> | null) => void; markStart: (key: string, run: string) => void; issueWaits: () => boolean; data: (d: Row | null) => void; issueOpen: Set<string> };
 
 const issue = (over: Row = {}): Row => ({
   issue: 'LAN-9', issueUrl: 'https://linear.app/t/issue/LAN-9', title: 'A thing fails', verdict: 'filed', state: 'Todo', closedAt: null,
@@ -106,11 +109,30 @@ describe('where a user issue is', () => {
 
   it('opens the first tab that holds an issue, and keeps a chosen tab while it holds one', () => {
     const ways = [{ tab: 'nofix' }, { tab: 'nofix' }, { tab: 'closed' }];
-    expect(logic.issueTabs(ways, null)).toEqual({ count: { you: 0, nofix: 2, open: 0, claude: 0, merged: 0, closed: 1, all: 3 }, tab: 'nofix' });
+    expect(logic.issueTabs(ways, null)).toEqual({ count: { you: 0, mine: 0, nofix: 2, open: 0, claude: 0, merged: 0, closed: 1, all: 3 }, tab: 'nofix' });
     expect(logic.issueTabs(ways, 'closed').tab).toBe('closed');
     expect(logic.issueTabs(ways, 'all').tab).toBe('all');
     expect(logic.issueTabs(ways, 'you').tab).toBe('nofix');
     expect(logic.issueTabs([], null).tab).toBe('all');
+  });
+
+  it('holds each open issue the admin claimed on Claimed by you, and never opens on it by itself', () => {
+    const claims = { 'LAN-9': { mine: true }, 'LAN-10': { mine: false } };
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-9', claims)).toEqual({ tab: 'nofix', mine: true });
+    expect(logic.claimedWay({ tab: 'merged' }, 'LAN-9', claims)).toEqual({ tab: 'merged', mine: true });
+    // Closed, another admin's claim, no claim, no Linear issue, or the claims not read yet: not on the tab.
+    expect(logic.claimedWay({ tab: 'closed' }, 'LAN-9', claims)).toEqual({ tab: 'closed' });
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-10', claims)).toEqual({ tab: 'nofix' });
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-11', claims)).toEqual({ tab: 'nofix' });
+    expect(logic.claimedWay({ tab: 'closed' }, null, claims)).toEqual({ tab: 'closed' });
+    expect(logic.claimedWay({ tab: 'nofix' }, 'LAN-9', null)).toEqual({ tab: 'nofix' });
+
+    const ways = [{ tab: 'nofix', mine: true }, { tab: 'you', mine: true }, { tab: 'nofix' }];
+    expect(logic.issueTabs(ways, null)).toEqual({ count: { you: 1, mine: 2, nofix: 2, open: 0, claude: 0, merged: 0, closed: 0, all: 3 }, tab: 'you' });
+    expect(logic.issueTabs(ways, 'mine').tab).toBe('mine');
+    // With nothing waiting on the admin, the page opens on No fix yet, not on the admin's claims.
+    expect(logic.issueTabs([{ tab: 'nofix', mine: true }], null).tab).toBe('nofix');
+    expect(logic.issueTabs([{ tab: 'nofix' }], 'mine').tab).toBe('nofix');
   });
 });
 
@@ -204,6 +226,23 @@ describe('the cards', () => {
     expect(html).toContain('data-itab="open" aria-pressed="true">Open<span class="count">1</span>');
     expect(html).not.toContain('No pull request names');
     expect(html).not.toContain('<span class="ipill ">No fix yet');
+  });
+
+  it('shows Claimed by you once the claims are read, with each open issue the admin claimed marked for it', () => {
+    draw.fixes({ state: 'ok', data: { prs: [] } });
+    const d = { issues: [issue(), issue({ issue: 'LAN-10', issueUrl: 'https://linear.app/t/issue/LAN-10' })], open: 2, closed: 0, fixed: 0, noiseWeek: 0, last: null };
+    // Before the claims are read the tab would say 0, so it is not there.
+    draw.claims(null);
+    expect(draw.userIssuesHtml(d)).not.toContain('data-itab="mine"');
+    expect(draw.userIssuesHtml(d)).not.toContain('data-inone');
+    draw.claims({ 'LAN-9': { mine: true }, 'LAN-10': { mine: false } });
+    const html = draw.userIssuesHtml(d);
+    draw.claims(null);
+    expect(html).toContain('<button type="button" data-itab="mine" aria-pressed="false">Claimed by you<span class="count">1</span></button>');
+    expect(html).toContain('data-card="LAN-9" data-tab="nofix" data-mine="1">');
+    expect(html).toContain('data-card="LAN-10" data-tab="nofix">');
+    // The words for the tab with no claim, hidden until the admin taps it.
+    expect(html).toContain('<p class="muted" data-inone hidden>You have claimed no open issue.');
   });
 
   it('draws a video question with what an admin said, where Claude is with it, and the box to say more', () => {
@@ -383,7 +422,7 @@ describe('the cards', () => {
     expect(logic.issueWay(issue(), [], null, null)).toMatchObject({ tab: 'nofix' });
     // The tab Fixed by Claude holds them in whatever state the issue is.
     expect(logic.issueTabs([{ tab: 'claude', claude: true }, { tab: 'merged', claude: true }, { tab: 'merged' }, { tab: 'closed', claude: true }], 'claude'))
-      .toEqual({ count: { you: 0, nofix: 0, open: 0, claude: 3, merged: 2, closed: 1, all: 4 }, tab: 'claude' });
+      .toEqual({ count: { you: 0, mine: 0, nofix: 0, open: 0, claude: 3, merged: 2, closed: 1, all: 4 }, tab: 'claude' });
 
     expect(logic.fixSaid(record(), false)).toEqual({ decision: ['This fix merges without a person when its checks pass.', ''], manager: 'sonnet, medium effort',
       reasons: [['Change', 'Chapters sort by <number>.'], ['Cause', 'listModel.ts line 42 sorts labels as text.'], ['Test', 'The new case fails on main.'], ['Reviewer', 'The change does what it says.']] });
