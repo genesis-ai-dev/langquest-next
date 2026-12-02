@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lockFailureCode } from '../src/shell/orientationModel';
 
@@ -31,5 +33,13 @@ describe('a failed portrait lock on Android (LAN-360)', () => {
     }
     expect(lockFailureCode('no activity', 'inactive')).toBe('lock_no_activity_inactive');
     expect(lockFailureCode({}, 'active')).toBe('lock_refused_active');
+  });
+
+  // The web's first visit has a few hundred bytes to spare (scripts/export-web.mjs): a browser never
+  // locks, so the lock, its failure codes and the native module stay out of it.
+  it('leaves the lock and its codes out of the web app', () => {
+    const web = readFileSync(join(__dirname, '../src/shell/orientation.web.ts'), 'utf8');
+    expect(web).toContain('export function lockPhonesToPortrait(): void {}');
+    expect(web).not.toMatch(/\bimport\b|\brequire\(/);
   });
 });
