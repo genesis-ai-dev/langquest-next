@@ -40,8 +40,6 @@
     "!scripts/unit-shards.ts",
     "e2e",
     "server",
-    "library/*",
-    "!library/versifications",
     "coverage",
     "reports",
     ".stryker-tmp",
