@@ -956,8 +956,11 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   then the one that waits longest). Tell Claude what to do opens the issue's
   card on User issues, so each issue keeps one talk with Claude
   (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
-- **User issues**: tabs with counts (Waits on you, No fix yet, Merged,
-  Closed, All), then one card for each issue. `issueWay` places an issue from
+- **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
+  yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
+  Claimed by you holds each issue the admin claimed that is not closed, in
+  whatever other tab it is (`claimedWay`); it shows once the claims are read,
+  and the page never opens on it by itself. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
   a pull request that names it is open; the card then links that pull
