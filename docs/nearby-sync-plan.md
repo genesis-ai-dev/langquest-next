@@ -5446,7 +5446,13 @@ added:
   gone (two minutes waiting for a teammate not heard), or no room. A session with the teammate that
   ends short of done, whatever it moved, puts the save back to waiting, and the room is asked again
   for that teammate, which a session that moved a recording had answered: a cut is no word on range
-  (2026-12-02, Carl's offline save of Matthew read "went out of range" with the phones inches apart). A save
+  (2026-12-02, Carl's offline save of Matthew read "went out of range" with the phones inches apart).
+  Heard means heard: the room says its list of teammates again every `seenAgainMs` (30 s) while
+  anyone is on it, though the list is the same, and the teammate of a session under way counts as
+  heard now, since the room stops scanning for a session (`heardWithSession`). Before, the store
+  heard a teammate only when the list changed or a session ended, so a save waiting on one in range
+  read gone two minutes on, and offers left the Map after two minutes. A save tapped while a session
+  with that teammate moves files begins moving (`meetingWith`). A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
 - **What a book waiting for its files says** (2026-11-30,
