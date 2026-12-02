@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
-const { act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
+const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
 
@@ -600,6 +601,18 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     const e = deps({ fileSuggestion: async () => null });
     expect(await act(e, 'aal2', { kind: 'tutorial-fix', id: CODE })).toEqual({ ok: true, result: 'fixing:waiting' });
     expect(e.rows).toEqual([{ profileId: VIEWER, action: 'suggestion_fix', target: CODE, result: 'ok', detail: 'code' }]);
+  });
+});
+
+describe('the names a tap is logged under', () => {
+  it('are the names server/opsActionsSmoke.sql logs on the database, where the log\'s check must allow each one', () => {
+    // A name the check does not allow refused every Close on an issue's card with "It did not work (Error)".
+    const smoke = readFileSync(new URL('../../../server/opsActionsSmoke.sql', import.meta.url), 'utf8');
+    const list = /foreach a in array array\[([^\]]*)\]/.exec(smoke)?.[1];
+    expect(list, 'opsActionsSmoke.sql logs every name in one foreach').toBeTruthy();
+    const logged = [...list!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect([...logged].sort()).toEqual([...ACTION_NAMES].sort());
+    expect(new Set(ACTION_NAMES).size).toBe(ACTION_NAMES.length);
   });
 });
 
