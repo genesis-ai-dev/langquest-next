@@ -184,6 +184,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.DepartureRecorded': 'by_kind',
   'v1.DepartureUndone': ['translate', 'review', 'assign_work', 'override_checkpoints'],
   'v1.RequestMade': ['send_to_reviewers', 'assign_work'],
+  'v2.RequestMade': ['send_to_reviewers', 'assign_work'],
   'v1.RequestWithdrawn': ['send_to_reviewers', 'assign_work'],
   'v1.NoteAdded': ['translate', 'review', 'fill_reference'],
   // Taking back your own review or note: whoever may record one, and only its author (may_emit, decisions.md 111).

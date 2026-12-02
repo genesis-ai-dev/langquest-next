@@ -43,11 +43,11 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Send to … (ADR-029) asks the usual reviewer or review team in one tap.
   // Versions deletes a draft; its Undo composes it again (decisions.md 83).
   // Your own review or note is taken back from its check or the history (decisions.md 111).
-  passage_record: { emits:['v1.DepartureRecorded','v1.DepartureUndone','v1.RequestMade','v1.RequestWithdrawn','v1.NoteAdded','v1.NoteWithdrawn','v1.ReviewWithdrawn','v1.TakeArchived','v1.TakeComposed'],
+  passage_record: { emits:['v1.DepartureRecorded','v1.DepartureUndone','v1.RequestMade','v2.RequestMade','v1.RequestWithdrawn','v1.NoteAdded','v1.NoteWithdrawn','v1.ReviewWithdrawn','v1.TakeArchived','v1.TakeComposed'],
     reads:['derivePassage','recordTimeline','reviewGrid','studyMarksFor','earlierSections','library'],rpcs:[...REPORTS,'library_get_documents'] },
   version_detail: { reads:['derivePassage','keyTermLinksFor'],rpcs:REPORTS },
   review_detail: { emits:['v1.DepartureRecorded','v1.DepartureUndone','v1.ReviewWithdrawn'],reads:['derivePassage','questionsForKind'],rpcs:REPORTS },
-  ask_someone: { emits:['v1.RequestMade','v1.RequestWithdrawn'],reads:['derivePassage','questionsForKind'] },
+  ask_someone: { emits:['v1.RequestMade','v2.RequestMade','v1.RequestWithdrawn'],reads:['derivePassage','questionsForKind'] },
   // Background's Bible takes a note on a verse (simple/review.tsx); a note at a moment of the version is a review artifact.
   review_capture: { emits:['v1.ReviewRecorded','v1.ReviewWithdrawn','v1.ReferencesUsed','v1.NoteAdded','v1.NoteWithdrawn'],reads:['derivePassage','questionsForKind','recommendedFor'],rpcs:REPORTS },
   add_record: { emits:['v1.ReviewRecorded','v1.ReviewWithdrawn','v1.ReferencesUsed','v1.NoteAdded'],reads:['derivePassage','questionsForKind','recommendedFor'] },
