@@ -956,13 +956,23 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   then the one that waits longest). Tell Claude what to do opens the issue's
   card on User issues, so each issue keeps one talk with Claude
   (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
-- **User issues**: tabs with counts (Waits on you, No fix yet, Merged,
-  Closed, All), then one card for each issue. `issueWay` places an issue from
+- **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
+  yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
+  Claimed by you holds each issue the admin claimed that is not closed, in
+  whatever other tab it is (`claimedWay`); it shows once the claims are read,
+  and the page never opens on it by itself. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
   a pull request that names it is open; the card then links that pull
   request. Before the pull requests are read, or when they could not be, an
-  open issue says only Open. The card is short
+  open issue says only Open. Each card starts folded
+  (`foldCard`, `docs/decisions/2026-12-01-user-issue-cards-start-folded.md`):
+  the Linear number, the title with the line under it (the people, when it
+  was first seen and the step in words), the product area (`issueSource`) and
+  who acts next, so about 20 issues fit on a screen. The line is one button that opens the card
+  under it and folds it again; an opened card stays open through each redraw
+  while the page is open, and a link to a card (`focusCard`) opens it. Opened,
+  the card is short
   (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,
   the people, when, and the step in words; then three lines, Wrong
   (`problem`, or the kind's keys for an issue filed before the watch kept

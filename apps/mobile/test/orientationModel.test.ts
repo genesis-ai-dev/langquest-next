@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '../src/diagnostics/report';
 import { lockFailureCode } from '../src/shell/orientationModel';
 
 /** As Expo's CodedError arrives from a store build: the code from a renamed class. */
@@ -20,8 +19,8 @@ describe('a failed portrait lock on Android (LAN-360)', () => {
 
   it('gives a fixed code where the native code is only a renamed class', () => {
     const e = codedError('The current activity is no longer available', 'ERR_XY9');
-    expect(errorCode(e)).toBe('ERR_XY9');
     expect(lockFailureCode(e, 'active')).not.toContain('XY9');
+    expect(lockFailureCode(codedError('Could not apply the lock', 'ERR_AB1'), 'active')).not.toContain('AB1');
   });
 
   it('keeps the code to the alphabet diagnostics accept, whatever the state', () => {

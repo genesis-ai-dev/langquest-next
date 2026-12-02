@@ -3,7 +3,7 @@ import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
 import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, letGoWords, noRoomWords, offlineLook, referenceUnits, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
-import { waitingCounts } from '../src/sync/uploadsModel';
+import { waitingHere } from '../src/sync/uploadsModel';
 
 // Indicators say only what this device knows (decisions.md 166): no download offered
 // offline, "On this device" only once counted, "Downloading" only while a file moves.
@@ -370,9 +370,9 @@ describe('what the device knows of its network', () => {
 
 describe('all uploaded means everywhere', () => {
   it("counts what waits in the organization's other languages too", () => {
-    const none = { uploads: new Map(), pending: 0, orgPending: 0 };
-    expect(waitingCounts(none)).toEqual({ recordings: 0, changes: 0 });
-    expect(waitingCounts(none, [{ files: 2, changes: 5 }])).toEqual({ recordings: 2, changes: 5 });
+    const none = { work: { passages: 0, teammates: 0, other: 0 }, orgWork: 0 };
+    expect(waitingHere(none)).toEqual({ passages: 0, teammates: 0, other: 0 });
+    expect(waitingHere(none, [{ work: { passages: 2, teammates: 0, other: 1 } }])).toEqual({ passages: 2, teammates: 0, other: 1 });
   });
 });
 

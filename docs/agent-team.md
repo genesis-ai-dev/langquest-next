@@ -78,7 +78,9 @@ checks each one in code.
    the team assists the developer: it still writes a fix and opens a pull
    request, but the pull request waits for that developer (reason
    `claimed`). A pull request of the team that merges without a person
-   stops and waits when its issue is claimed later (the job `follow`).
+   stops and waits when its issue is claimed later (the job `follow`). One
+   a developer said to merge ("merge it" on the issue's card) merges by
+   their word, not on its own: a claim never stops it (`claimStops`).
    Caleb Koster, 2026-11-24: "Claude fix team can suggest solutions and make
    PRs for an issue a developer has claimed, but shouldn't merge on its own."
 9. Guardrails pass on the pull request and again in the merge queue

@@ -13,8 +13,3 @@ export function offlineCount(s: { kept: number; ready: number } | null): string 
   if (s.ready === s.kept) return t('map.me.kept', { count: s.kept });
   return t('map.me.ready', { count: s.kept, ready: formatNumber(s.ready) });
 }
-
-/** What More settings holds, as Me's row says it. */
-export function moreSettingsSub(): string {
-  return t('map.me.moreSettingsSub');
-}

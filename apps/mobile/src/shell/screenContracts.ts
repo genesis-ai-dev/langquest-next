@@ -138,9 +138,9 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   org_switcher: { rpcs:['my_organizations'] },
   // A Global Viewer's tab (decision 158): their access, and every organization.
   global_viewer: { rpcs:['get_user_state','global_viewer_organizations'] },
-  settings_home: { reads:['offlineSummary'],rpcs:['my_organizations'] },
+  // Me holds every setting (decision 71, amended 2026-12-01): notifications, Blocked people and Switch Organization.
+  settings_home: { reads:['offlineSummary','user_blocks'],rpcs:['my_organizations','register_push_token','set_blocked'] },
   // What Settings had beyond Me's five rows (decision 71). Its lost-phone row asks password-reset for a link, no RPC (decision 200).
-  settings_more: { rpcs:['register_push_token','set_blocked','my_organizations'],reads:['user_blocks'] },
   sign_out_confirm: { rpcs:['unregister_push_token'] },
   // Share nearby (docs/nearby-sync-plan.md 5.8): no event, no call; it reads who is on the language for Ready to carry.
   share_nearby: { reads:['org.members'] },

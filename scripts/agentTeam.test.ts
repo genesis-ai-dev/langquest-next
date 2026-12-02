@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import {
-  ACTS, causeProven, changesOf, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
+  ACTS, APPROVED_MARK, causeProven, changesOf, claimStops, decisionLines, DEFAULT_PLAN, EFFORTS, gate, isJpeg, isTest, LABELS, logTail, MERGE_MARK, MODE_FILE, MODELS, MODES, modeOf, nextStep, OPEN_HOURS,
   ENDED, NEXT_HOURS, READS_LIMITS, READS_LOGS, runEnd, NEXT_LIMITS, nextOf, pathRefusal, PICTURES, PLAN_TRIES, planNext, planOf, PROBE_DIRS, REASONS, reviewNeeded, saysAskFirst, saysMerge, TRIES, triesOf, VERDICTS, verdictOf, waitingBody, withTry
 } from './agent-team.mjs';
 import * as model from '../server/userIssues';
@@ -206,7 +206,7 @@ describe('the gate', () => {
 
   it('merges the draft fix a developer read when they say so on the ops dashboard, and never with failing checks', () => {
     const approved = { instructed: true, approved: true, verdict: verdict({ verdict: 'approved' }), vet: null, mode: 'ask' };
-    expect(gate(all(approved))).toEqual({ merge: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' });
+    expect(gate(all(approved))).toEqual({ merge: true, approved: true, reason: null, why: 'A developer said to merge it on the ops dashboard.' });
     expect(gate(all({ ...approved, checks: { typecheck: 'passed', tests: 'failed' } })).reason).toBe('checks');
     expect(gate(all({ ...approved, app: false })).reason).toBe('app');
     expect(saysMerge(['Move the wait.', 'Looks good, merge it.'])).toBe(true);
@@ -272,6 +272,28 @@ describe('a pull request of the team', () => {
     expect(decisionLines({ merge: false, reason: 'mode', why: 'W.' })).toEqual(['**It waits for a developer.** W.']);
     const labels = JSON.parse(read('.github/labels.json')) as { name: string }[];
     for (const name of Object.values(LABELS)) expect(labels.map((l) => l.name), name).toContain(name);
+  });
+
+  it('stops when its issue is claimed only when the team merges it on its own, never after a developer said to merge it', () => {
+    const rest = '\n\nA fix for LAN-1, written by Claude.\n\nThe summary Claude wrote.';
+    const team = decisionLines({ merge: true, reason: null, why: 'The change does what it says.' }).join('\n') + rest;
+    const yes = decisionLines(gate(all({ claimed: true, instructed: true, approved: true, verdict: verdict({ verdict: 'approved' }) }))).join('\n') + rest;
+    expect(yes.split('\n').slice(0, 2)).toEqual([MERGE_MARK, APPROVED_MARK]);
+    expect(team).not.toContain(APPROVED_MARK);
+    // The job `follow`: a claim stops the team's own merge, and never a developer's "merge it" on the card.
+    expect(claimStops(team, true)).toBe(true);
+    expect(claimStops(yes, true)).toBe(false);
+    expect(claimStops(team, false)).toBe(false);
+    // A body a person edited on GitHub comes back with \r\n.
+    expect(claimStops(yes.replace(/\n/g, '\r\n'), true)).toBe(false);
+    // The mark counts only where the script writes it, never in Claude's words further down.
+    expect(claimStops(`${team}\n\n${APPROVED_MARK}`, true)).toBe(true);
+    expect(claimStops(`${APPROVED_MARK}\n${team}`, true)).toBe(true);
+    // A pull request that waits carries neither mark.
+    const waiting = waitingBody(yes, 'Claude tried 3 times.');
+    expect(waiting).not.toContain(MERGE_MARK);
+    expect(waiting).not.toContain(APPROVED_MARK);
+    expect(waiting).toContain('**It waits for a developer.** Claude tried 3 times.');
   });
 
   it('gets up to 3 tries by Claude when it does not get into main, then waits for a developer', () => {
