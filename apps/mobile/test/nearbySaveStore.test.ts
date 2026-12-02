@@ -1,6 +1,6 @@
 import type { NearbyRoomEvent, NearbySessionReport } from '@langquest-next/sync/nearby';
 import type { NearbyLanguage } from '../src/sync/useLanguage';
-import { NEARBY_SAVE_SHOWN_MS } from '../src/nearby/nearbySaveModel';
+import { NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
 
 /**
  * The store the Map reads for a book still waiting for its files (2026-11-30, Carl's offline test
@@ -71,6 +71,40 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     await heard({ t: 'session', tag: null, role: 'r' });
     await heard({ t: 'ended', tag: null, report: report({ got: 4 }) });
     expect(store.nearbyTransferFor('o1', 'L1')).toBeNull();
+  });
+
+  // 2026-12-02, Carl's offline save of Matthew: a session cut mid-way, after files moved, read "Carl Sauder's phone went out
+  // of range" with the phones inches apart. The save waits on and the room is asked to meet them again; out of range is the
+  // teammate not heard for a while.
+  it('a save whose session was cut after files moved waits on, asks the room again, and is gone only once the teammate goes unheard', async () => {
+    const asked: (string | null)[] = [];
+    await store.nearbySaveRoomStarted({ ask: (key) => { asked.push(key); }, letGo: () => undefined }, open, 'o1', 'L1');
+    store.nearbySaveStart({ orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'] });
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    expect(store.nearbySaveState().save?.phase).toBe('moving');
+    asked.length = 0;
+    vi.setSystemTime(NOW + 60_000);
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'said', reason: 'protocol' }, got: 7, lib: 30 }) });
+    expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', at: NOW + 60_000 });
+    expect(asked).toEqual(['sam']);
+    // Heard again a minute later: still waiting once two minutes have passed since the cut.
+    vi.setSystemTime(NOW + 120_000);
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+    store.nearbySaveTick(NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false);
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    // Not heard for two minutes: out of range.
+    store.nearbySaveTick(NOW + 120_000 + NEARBY_SAVE_WAIT_MS, false);
+    expect(store.nearbySaveState().save?.phase).toBe('gone');
+  });
+
+  it('a save whose session ended with nothing moved waits on without asking again: the room still holds the ask', async () => {
+    const asked: (string | null)[] = [];
+    await store.nearbySaveRoomStarted({ ask: (key) => { asked.push(key); }, letGo: () => undefined }, open, 'o1', 'L1');
+    store.nearbySaveStart({ orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'] });
+    asked.length = 0;
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'heard', reason: 'busy' }, got: 0 }) });
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    expect(asked).toEqual([]);
   });
 
   it('a session that used its share while LangQuest is open says the rest waits', async () => {

@@ -1462,7 +1462,7 @@ of the step before: `have`, `holdings-end`, `events-done`, `files-done`.
 | 4. Have | The best link | Each sends `have`. The side with the newer revocation list sends `revoked`. | Each side now knows what the other lacks, and nothing else: `have` moves no entry. If a newer list names this partner, the session ends. |
 | 5. Holdings | A link that can move files | Each sends `holdings` for entries where its counter is newer than the other's, then `holdings-end`. | Drops what does not verify, and writes holdings once. |
 | 6. Events | Same link | Each sends one `batch` per batch the other has not counted, lowest number first per signer, then `claims` pages, then `events-done`. | Nothing is merged. Each entry has moved only on the manifests that passed. |
-| 7. Files | A link that can move files | Each asks with `file-ask`, in the order of section 5.6. The other sends the file natively or answers `file-no`. Each sends `files-done` when it wants no more. | Backups may be cut by the asker (section 5.11). |
+| 7. Files | A link that can move files | Each asks with `file-ask`, in the order of section 5.6. The other sends the file natively or answers `file-no`. Each sends `files-done` when it wants no more. | Backups may be cut by the asker (section 5.11). A file the asker's own end refused (too big for the room left, a write that failed) is given up at once, and the sender's `file-no` for it, which can come after the asker's `files-done`, is dropped in any later step (2026-12-02). |
 | 8. Done | Same link | Each sends `holdings` for its own entry if it changed, then `done`. On the other's `done` it merges and sends `final`, and on the other's `final`, `bye` with `done`. | Each records both final summaries in `nearbyPeers`. |
 
 ```ts
@@ -5432,7 +5432,10 @@ added:
   session with that teammate ends done or moves a file; `NearbyRoom.letGo` ends it and that session.
 - **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
   counted, sent to the server or not), then done, partial (the teammate did not hold all of it),
-  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
+  gone (two minutes waiting for a teammate not heard), or no room. A session with the teammate that
+  ends short of done, whatever it moved, puts the save back to waiting, and the room is asked again
+  for that teammate, which a session that moved a recording had answered: a cut is no word on range
+  (2026-12-02, Carl's offline save of Matthew read "went out of range" with the phones inches apart). A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
 - **What a book waiting for its files says** (2026-11-30,

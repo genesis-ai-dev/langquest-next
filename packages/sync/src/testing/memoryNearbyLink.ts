@@ -126,6 +126,12 @@ export interface MemoryNearbyPairOptions {
   files?: MemoryFiles;
   /** Changes a file's bytes on the way, as a lying sender would. */
   alterFile?: (bytes: Uint8Array) => Uint8Array;
+  /**
+   * A file larger than the receiving end's `maxBytes`: that end refuses it at once, and its sender hears the refusal this
+   * long after and its `sendFile` fails, as a phone's does when the other's cancel comes between pieces of the file.
+   * Absent, the send ends as if the file went.
+   */
+  refusalHeardAfterMs?: number;
 }
 
 export interface MemoryNearbyPair {
@@ -214,7 +220,9 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
       const moved = o.alterFile ? o.alterFile(bytes) : bytes;
       if (moved.length > t.receive.maxBytes) {
         t.receive.reject(new Error('too big'));
-        t.send.resolve();
+        const { send } = t;
+        if (o.refusalHeardAfterMs === undefined) send.resolve();
+        else o.time.setTimeout(() => send.reject(new Error('the other side refused it: too big')), o.refusalHeardAfterMs);
         return;
       }
       files.set(t.receive.stagingUri, new Uint8Array(moved));

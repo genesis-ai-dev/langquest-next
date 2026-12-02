@@ -13,7 +13,10 @@ import type { KeptOffline } from '../sync/offlineText';
 
 /** A teammate heard lately, by install key: how long one stays "in range" after it was last heard, so a pause at "Up to date" does not hide it. */
 export const NEARBY_IN_RANGE_MS = 2 * 60_000;
-/** A save waiting for a teammate no longer heard ends this long after it was last heard, or after the ask, whichever is later: "went out of range". */
+/**
+ * A save waiting for a teammate no longer heard ends this long after it was last heard, or after the ask or the session
+ * that was cut, whichever is later: "went out of range".
+ */
 export const NEARBY_SAVE_WAIT_MS = 2 * 60_000;
 /** How long a finished save's outcome stays on the book before it goes by itself. */
 export const NEARBY_SAVE_SHOWN_MS = 10 * 60_000;
@@ -35,7 +38,7 @@ export interface NearbyHolder {
 /**
  * `waiting` for a session with the teammate, `moving` in one; then `done` (every file of the passages is here),
  * `partial` (a session with them ended and some are still missing: they did not hold them all, or a file failed),
- * `gone` (they went out of range first), `noRoom` (this phone ran out of room).
+ * `gone` (they were not heard for `NEARBY_SAVE_WAIT_MS` while it waited), `noRoom` (this phone ran out of room).
  */
 export type NearbySavePhase = 'waiting' | 'moving' | 'done' | 'partial' | 'gone' | 'noRoom';
 
@@ -58,7 +61,7 @@ export interface NearbySave {
 /** What the room says, as far as a save reads it. */
 export type NearbySaveRoomEvent =
   | { t: 'session'; tag: string | null }
-  | { t: 'ended'; key: string | null; how: string; filesGot: number; noRoom: boolean }
+  | { t: 'ended'; key: string | null; how: string; noRoom: boolean }
   | { t: 'stopped' };
 
 const waitingOrMoving = (s: NearbySave) => s.phase === 'waiting' || s.phase === 'moving';
@@ -158,9 +161,12 @@ export const saveComplete = (p: { here: number; total: number } | 'checking'): b
 /**
  * A room's event, for the save under way. A session that begins with the teammate, or with a phone not yet named (a
  * responder learns who only at the end), is the save moving. A session with the teammate that ends: done when every file
- * is here, no room, the rest missing after a whole session, or gone mid-way after moving something; with nothing moved and
- * not done (busy, a pipe that failed), the room tries again and the save waits on. Another teammate's session, or the
- * room stopping, puts a moving save back to waiting.
+ * is here, no room, or the rest missing after a whole session. One that ends short of done, whatever it moved (cut,
+ * stalled, busy, a pipe that failed, either phone saying `bye`), waits on while the room meets the teammate again: the
+ * teammate was there as it ended, and is out of range only once not heard for `NEARBY_SAVE_WAIT_MS` (`saveNow`). Every
+ * such end read "went out of range" mid-way through Carl's offline save of Matthew, the phones inches apart, and the
+ * transfer then went on and finished by itself (2026-12-02). Another teammate's session, or the room stopping, puts a
+ * moving save back to waiting.
  */
 export function saveAfter(save: NearbySave, e: NearbySaveRoomEvent, now: number, complete: boolean): NearbySave {
   if (!waitingOrMoving(save)) return save;
@@ -172,8 +178,7 @@ export function saveAfter(save: NearbySave, e: NearbySaveRoomEvent, now: number,
       if (e.key !== save.key) return to('waiting');
       if (complete) return to('done');
       if (e.noRoom) return to('noRoom');
-      if (e.how === 'done') return to('partial');
-      return e.filesGot > 0 ? to('gone') : to('waiting');
+      return e.how === 'done' ? to('partial') : to('waiting');
     case 'stopped':
       return to('waiting');
   }

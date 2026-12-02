@@ -78,7 +78,7 @@ describe('how much of a save is here', () => {
 const save = (over: Partial<NearbySave> = {}): NearbySave => ({
   orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW, ...over
 });
-const ended = (over: Partial<{ key: string | null; how: string; filesGot: number; noRoom: boolean }> = {}) => ({ t: 'ended' as const, key: 'sam', how: 'done', filesGot: 3, noRoom: false, ...over });
+const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean }> = {}) => ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, ...over });
 
 describe('a save, as the room\'s sessions go', () => {
   it('moves once a session with the teammate begins, or one with a phone not named yet', () => {
@@ -87,19 +87,33 @@ describe('a save, as the room\'s sessions go', () => {
     expect(saveAfter(save(), { t: 'session', tag: 't-ana' }, NOW + 5, false).phase).toBe('waiting');
   });
 
-  it('ends done when every file is here, short of room, short of files after a whole session, or gone mid-way', () => {
+  it('ends done when every file is here, short of room, or short of files after a whole session', () => {
     const moving = save({ phase: 'moving' });
     expect(saveAfter(moving, ended(), NOW, true).phase).toBe('done');
     expect(saveAfter(moving, ended({ noRoom: true }), NOW, false).phase).toBe('noRoom');
     expect(saveAfter(moving, ended(), NOW, false).phase).toBe('partial');
-    expect(saveAfter(moving, ended({ how: 'dropped' }), NOW, false).phase).toBe('gone');
   });
 
-  it('waits on, for the room to try again, after a session with nothing moved, another teammate\'s, or the room stopping', () => {
+  it('waits on, for the room to try again, after a session ended short of done, another teammate\'s, or the room stopping', () => {
     const moving = save({ phase: 'moving' });
-    expect(saveAfter(moving, ended({ how: 'said', filesGot: 0 }), NOW, false).phase).toBe('waiting');
+    expect(saveAfter(moving, ended({ how: 'said' }), NOW, false).phase).toBe('waiting');
     expect(saveAfter(moving, ended({ key: 'ana' }), NOW, false).phase).toBe('waiting');
     expect(saveAfter(moving, { t: 'stopped' }, NOW, false).phase).toBe('waiting');
+  });
+
+  // 2026-12-02, Carl's offline save of Matthew: mid-way the sheet said "Carl Sauder's phone went out of range" with the
+  // phones inches apart (the session was cut), and the files then came by themselves. A session that ended is no word on
+  // range: the teammate was there as it ended. Out of range is not heard for a while after it.
+  it('a session cut mid-way, after files moved, is not out of range: the save waits, and is gone only once the teammate goes unheard', () => {
+    const moving = save({ phase: 'moving', at: NOW });
+    for (const how of ['dropped', 'stalled', 'failed', 'heard', 'said']) {
+      expect(saveAfter(moving, ended({ how }), NOW + 60_000, false)).toMatchObject({ phase: 'waiting', at: NOW + 60_000 });
+    }
+    const cut = saveAfter(moving, ended({ how: 'dropped' }), NOW + 60_000, false);
+    // Heard again since the cut: it waits on, for the room's next session with them.
+    expect(saveNow(cut, NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false, NOW + 90_000)).toBe(cut);
+    // Not heard since the cut: out of range.
+    expect(saveNow(cut, NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false, NOW + 60_000)?.phase).toBe('gone');
   });
 
   it('an ended save hears nothing more', () => {

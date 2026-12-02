@@ -187,13 +187,16 @@ export function nearbySaveHeard(e: NearbyRoomEvent, names: ReadonlyMap<string, s
     const heard = new Map(state.heard);
     if (peer?.installKey && peer.tag) heard.set(peer.installKey, { tag: peer.tag, profileId: peer.profileId ?? heard.get(peer.installKey)?.profileId ?? null, at: now });
     const save = state.save
-      ? saveAfter(state.save, { t: 'ended', key: peer?.installKey ?? null, how: report.ended.how, filesGot: report.files.got, noRoom: report.files.noRoom }, now, false)
+      ? saveAfter(state.save, { t: 'ended', key: peer?.installKey ?? null, how: report.ended.how, noRoom: report.files.noRoom }, now, false)
       : null;
     const transfer = transferAfter(state.transfer, {
       t: 'ended', tag: peer?.tag || e.tag, key: peer?.installKey ?? null, profileId: peer?.profileId ?? null, got: filesGot(report),
       cut: cutPartway(report), capped: report.files.capped, noRoom: report.files.noRoom
     }, now);
     set({ ...state, heard, save, transfer, transferWhere: state.where });
+    // The room let the ask go once a recording moved (`NearbyRoom.ask`). A session ended short of done leaves the save
+    // standing, so the room is asked again, past the back-off of the cut, as "Try again" would (2026-12-02).
+    if (save && saveAsks(save) && peer?.installKey === save.key && report.ended.how !== 'done' && report.files.got > 0) room?.ask(save.key);
     return readFacts(open, orgId, languageId);
   }
   return DONE;
