@@ -11,8 +11,9 @@ const SETTLE_MS = 1_000;
 
 /**
  * What each kept passage lacks of the library, worked out again a beat after the kept passages, the study folder, the
- * guide files or the reference audio change (nearbyLibraryNeeds.native.ts, docs/book-download-plan.md). Mounted once with
- * sharing nearby; draws nothing.
+ * guide files or the reference audio change (nearbyLibraryNeeds.native.ts, docs/book-download-plan.md), with the kept
+ * passages it is whole for: those whose guide is looked up and reference audio worked out, which a save from a teammate's
+ * phone waits for before it asks (Carl, 2026-12-02). Mounted once with sharing nearby; draws nothing.
  */
 export function useLibraryNeedsWatch(ctx: Ctx): void {
   const counted = keptOfflineMap(ctx);
@@ -20,7 +21,8 @@ export function useLibraryNeedsWatch(ctx: Ctx): void {
   const files = useReferenceRevision();
   useEffect(() => {
     const timer = setTimeout(() => {
-      void libraryNeedsOf(counted.keys()).then(nearbyLibraryNeedsAre).catch((e: unknown) => noteExpected('nearby: library needs', e));
+      const workedOut = new Set([...counted].filter(([, u]) => u.reason && !u.studyUnknown && !u.refUnknown).map(([unitId]) => unitId));
+      void libraryNeedsOf(counted.keys()).then((needs) => nearbyLibraryNeedsAre(needs, workedOut)).catch((e: unknown) => noteExpected('nearby: library needs', e));
     }, SETTLE_MS);
     return () => clearTimeout(timer);
   }, [counted, files]);
