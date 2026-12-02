@@ -326,7 +326,10 @@ hypotheses drawn from the numbers:
 - **Failures by cause**: link drops, sign-in refused (401/403), not on the
   server (404), too large to upload (413, retried for ever), the server
   saw a different file (422), other 4xx, 5xx, hash mismatch, gone from the
-  device, disk; for the language's lists and each other source.
+  device, disk; for the language's lists and each other source. A study
+  file comes from a public store with no sign-in, so a 4xx it answers (FIA
+  answers 403 for a file it lacks) counts as not found, never as sign-in
+  refused (`studyFailure`, LAN-318).
 - **Sign-in that cannot be renewed** (`unrenewed`), and sync errors by
   phase and code (`pull:57014`, a statement timeout).
 - **Work refused** for membership, as invalid, or for a clock ahead.

@@ -2,7 +2,6 @@
 // its own module, loaded the first time it is opened (src/shell/lazyScreens.tsx), since most visits
 // never open it. Me's row for it stays in account.tsx.
 import { decodeHlc, unitTitle } from '@langquest-next/core';
-import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -17,9 +16,7 @@ import { txt } from '../ui/textStyles';
 import { storeUrl } from '../appVersion/appVersionModel';
 import { belowMinimum } from '../appVersion/syncGate';
 import { noteExpected, failureMessage } from '../diagnostics/report';
-import { storeBuildParts } from '../diagnostics/storeBuild';
 import { contractsFor } from '../shell/screenContracts';
-import { runningBuildLines } from '../shell/updateStatus';
 import { NearbyRow } from '../shell/NearbyRow';
 import { useLayout } from '../ui/useLayout';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
@@ -165,9 +162,6 @@ export function SyncStatus(ctx: Ctx) {
         </>
       ) : null}
       {/* Refused events are on this device too (PLAN.md invariant 1); the summary's count includes them, and the Refused fold lists them. */}
-      <Text style={[txt.xs, { textAlign: 'center' }]} selectable>
-        {runningBuildLines({ store: storeBuildParts(), updateId: Updates.updateId ?? undefined, createdAt: Updates.createdAt ?? undefined, isEmbeddedLaunch: Updates.isEmbeddedLaunch }).join('\n')}
-      </Text>
       </Disclosure>
     </Screen>
   );

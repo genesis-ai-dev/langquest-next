@@ -788,7 +788,10 @@ When `.user-issues/issue.json` has `claimed: true`, a developer of the team
 claimed the issue on the ops dashboard and works on it. You assist them: do
 the work as always, and write `summary` and `why` for that developer, as a
 suggestion they read. Your pull request waits for them; the gate holds it
-(reason `claimed`), whatever your verdict.
+(reason `claimed`), whatever your verdict. The one exception is the
+developer's own word: when an instruction says to merge the draft fix as it
+is, write `"verdict": "approved"` as "When an admin sent an instruction"
+says, and it merges.
 
 ### When an admin sent an instruction
 

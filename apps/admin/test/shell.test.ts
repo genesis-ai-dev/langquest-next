@@ -47,11 +47,28 @@ describe('the menu', () => {
     expect(st.lookup).toBeUndefined();
   });
 
+  it('counts each issue a line names, not the line: 20 open user issues are 20 (Caleb, 2026-12-02)', () => {
+    const results = {
+      ...all(okSection),
+      userissues: { state: 'ok', alerts: [{ level: 'watch', key: 'user-issues-open', count: 20, text: '20 user issues open in Linear (User issues).' }] },
+      nightly: { state: 'ok', alerts: [{ level: 'watch', key: 'nightly-failed', count: 3, text: 'a' }, { level: 'problem', key: 'nightly-broke', text: 'b' }] },
+      // A count that is not a whole number above one counts the line once.
+      research: { state: 'ok', alerts: [{ level: 'watch', count: 0, text: 'c' }, { level: 'watch', count: 'x', text: 'd' }, { level: 'watch', count: 2.5, text: 'e' }] }
+    };
+    const st = logic.navState(GROUPS, results, LEVELS);
+    expect(st.userissues).toEqual({ count: 20, dot: 'watch' });
+    expect(st.nightly).toEqual({ count: 4, dot: 'problem' });
+    expect(st.research!.count).toBe(4);
+  });
+
   it('draws the last 7 days as the watch kept them, and today as the page counts it now', () => {
-    const today = Date.parse('2026-11-30T03:00:00Z');
-    const days = [['2026-11-22', 9], ['2026-11-23', 2], ['2026-11-25', 4], ['2026-11-29', 5], ['2026-11-30', 7]];
-    // The 22nd is 8 days ago, so not drawn; the kept value for today gives way to the page's own count.
+    const today = Date.parse('2026-12-10T03:00:00Z');
+    const days = [['2026-12-02', 9], ['2026-12-03', 2], ['2026-12-05', 4], ['2026-12-09', 5], ['2026-12-10', 7]];
+    // The 2nd is 8 days ago, so not drawn; the kept value for today gives way to the page's own count.
     expect(logic.navTrend(days, 6, today)).toEqual([2, null, 4, null, null, null, 5, 6]);
+    // Days before 2026-12-02 kept lines, not issues (20 open user issues kept as 1): the line leaves them out.
+    expect(logic.navTrend([['2026-11-30', 1], ['2026-12-01', 1], ['2026-12-03', 20]], 21, Date.parse('2026-12-04T03:00:00Z')))
+      .toEqual([null, null, null, null, null, null, 20, 21]);
     const svg = logic.navSpark([2, null, 4, null, null, null, 5, 6]);
     expect(svg).toContain('<polyline points="1.5,');
     expect(svg).toContain('data-tip="Last 7 days: 2 · – · 4 · – · – · – · 5 · 6"');

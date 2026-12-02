@@ -1,4 +1,3 @@
-import { classifyTransferFailure } from '@langquest-next/sync';
 import type { StudyGuide } from '../src/study/guides';
 
 // A tiny disk: names to contents, their sizes and when they were written, the room left, and which addresses the network refuses.
@@ -20,13 +19,16 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
-// The failures field diagnostics are handed for downloads tallied under a language.
-const tallied: unknown[] = [];
-vi.mock('../src/diagnostics/diagnostics', () => ({
-  timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>) => {
-    try { return await run(); } catch (e) { tallied.push(e); throw e; }
-  }
-}));
+// What field diagnostics would count each failed download as, by the classifier the download hands over.
+const failures: string[] = [];
+vi.mock('../src/diagnostics/diagnostics', async () => {
+  const { classifyTransferFailure } = await import('@langquest-next/sync');
+  return {
+    timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>, classify: (e: unknown) => string = classifyTransferFailure) => {
+      try { return await run(); } catch (e) { failures.push(classify(e)); throw e; }
+    }
+  };
+});
 vi.mock('expo-file-system', () => {
   class File {
     name: string;
@@ -74,22 +76,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('study files kept for offline (decisions.md 61)', () => {
   beforeEach(() => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; tallied.length = 0; vi.resetModules(); vi.useRealTimers();
-  });
-
-  // FIA's public file store answers 403 for a file it lacks, and the download sends no sign-in:
-  // the ops dashboard said downloads were refused for sign-in, and every one was a study file (LAN-318).
-  it('a file its source refuses is tallied as not found, never as a refused sign-in', async () => {
-    vi.useFakeTimers();
-    const f = await import('../src/study/studyFiles');
-    net.refused.set('https://x/gone.mp3', 403);
-    net.refused.set('https://x/missing.jpg', 404);
-    net.down.add('https://x/offline.jpg');
-    f.setStudyWanted(new Map([['mat13', ['https://x/gone.mp3', 'https://x/missing.jpg', 'https://x/offline.jpg']]]), true, { orgId: 'o', languageId: 'l' }, ['mat13']);
-    await vi.advanceTimersByTimeAsync(10);
-    expect(tallied.map(classifyTransferFailure).sort()).toEqual(['notFound', 'notFound', 'offline']);
-    // Still refused: not counted as to come.
-    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 2 });
+    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
   });
 
   // Matthew 13 stayed amber at "Only 19 of 23 files": its guide named files FIA's file store answers 403 for (Carl, 2026-11-20).
@@ -122,6 +109,31 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.studyCounts('mat13')).toEqual({ here: 3, total: 3, refused: 0 });
   });
 
+  // 2026-12-01: refusals were known only while the app was open, so a phone restarted offline counted them as files to
+  // come again, and a newcomer let in offline, which never asked the source, waited for them on a teammate's phone.
+  it('a refusal is kept across a restart: offline it still does not count, and online it is not asked again for a day', async () => {
+    vi.useFakeTimers();
+    net.refused.set('https://x/gone.mp3', 403);
+    const want = new Map([['mat13', ['https://x/a.mp3', 'https://x/gone.mp3']]]);
+    const first = await import('../src/study/studyFiles');
+    first.setStudyWanted(want, true, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(first.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 1 });
+    // The app starts again, offline.
+    vi.resetModules();
+    const again = await import('../src/study/studyFiles');
+    again.setStudyWanted(new Map(want), false, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(again.studyCounts('mat13')).toEqual({ here: 1, total: 1, refused: 1 });
+    // And online within the day it is not asked again at the start.
+    vi.resetModules();
+    net.fetched = [];
+    const online = await import('../src/study/studyFiles');
+    online.setStudyWanted(new Map(want), true, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(net.fetched).toEqual([]);
+  });
+
   it('a failure that says nothing about the file is tried again in minutes, and still counts as to come', async () => {
     vi.useFakeTimers();
     const f = await import('../src/study/studyFiles');
@@ -134,6 +146,21 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.refusedBy(new Error('Unable to download a file: response has status 403'))).toBe(true);
     expect(f.refusedBy(new Error('Unable to download a file: response has status: 500'))).toBe(false);
     expect(f.refusedBy(new Error('timed out'))).toBe(false);
+  });
+
+  // LAN-318: FIA's public store answers 403 for a file it lacks, and field diagnostics counted it as a sign-in refused.
+  it('counts a file its source refuses as not there, never as a sign-in refused', async () => {
+    vi.useFakeTimers();
+    failures.length = 0;
+    const f = await import('../src/study/studyFiles');
+    net.refused.set('https://x/gone.mp3', 403);
+    net.refused.set('https://x/missing.jpg', 404);
+    net.refused.set('https://x/busy.jpg', 503);
+    f.setStudyWanted(new Map([['mat13', ['https://x/gone.mp3', 'https://x/missing.jpg', 'https://x/busy.jpg']]]), true, { orgId: 'o', languageId: 'l' }, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(failures.sort()).toEqual(['http5xx', 'notFound', 'notFound']);
+    expect(f.studyFailure(new Error('Unable to download a file: response has status 403'))).toBe('notFound');
+    expect(f.studyFailure(new Error('timed out'))).toBe('offline');
   });
 
   it('takes step audio, pictures and glossary audio along, but not films', async () => {

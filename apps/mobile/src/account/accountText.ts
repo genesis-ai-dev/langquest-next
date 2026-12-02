@@ -229,7 +229,7 @@ export function outboxErrorText(error: string | undefined, fallback: string = t(
 }
 
 /**
- * Your own name on Me and More settings (ACCT-015, ACCT-017): a name still
+ * Your own name on Me and Edit Account (ACCT-015, ACCT-017): a name still
  * waiting to send first, so a change shows at once offline; then the
  * server's; then the part of the email before "@"; then `fallback` ("You").
  * A change the server turned down is not your name.
