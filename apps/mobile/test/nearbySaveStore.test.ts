@@ -182,3 +182,60 @@ describe('a save asks the room only once this phone knows what its passages need
     expect(store.nearbySaveState().save?.phase).toBe('partial');
   });
 });
+
+// 2026-12-02: the save's "out of range" clock read the last time the room's list of teammates changed, or a session ended,
+// not the last time the teammate was heard. A save left waiting while its teammate stayed in range, or tapped while a
+// session with that teammate was already moving files, read "went out of range" two minutes on, the files still coming.
+describe('a save hears its teammate for as long as the room does', () => {
+  let store: Store;
+  const heard = (e: NearbyRoomEvent) => store.nearbySaveHeard(e, names, open, 'o1', 'L1');
+  const start = () => store.nearbySaveStart({
+    orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1']
+  });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.resetModules();
+    store = await import('../src/nearby/nearbySave.native');
+    await store.nearbySaveRoomStarted(room, open, 'o1', 'L1');
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+  });
+
+  afterEach(() => {
+    store.nearbySaveRoomStopped();
+    vi.useRealTimers();
+  });
+
+  it('the same list said again is the teammate heard again: a waiting save stays, and goes once they are not', async () => {
+    start();
+    for (let t = 30_000; t <= 4 * 60_000; t += 30_000) {
+      vi.setSystemTime(NOW + t);
+      await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+      store.nearbySaveTick(NOW + t, false);
+    }
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    expect(store.nearbySaveState().heard.has('sam')).toBe(true);
+    store.nearbySaveTick(NOW + 4 * 60_000 + NEARBY_SAVE_WAIT_MS, false);
+    expect(store.nearbySaveState().save?.phase).toBe('gone');
+  });
+
+  it('a save tapped while a session with that teammate moves files is moving, and a session under way is the teammate heard', async () => {
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    store.nearbySaveProgress(report({ lib: 40 }));
+    vi.setSystemTime(NOW + 10_000);
+    start();
+    expect(store.nearbySaveState().save?.phase).toBe('moving');
+    // The room stops scanning for the session and its list goes quiet: four minutes on, it is still the teammate there.
+    for (let t = 15_000; t <= 4 * 60_000; t += 15_000) store.nearbySaveTick(NOW + t, false);
+    expect(store.nearbySaveState().save?.phase).toBe('moving');
+    expect(store.nearbySaveState().heard.get('sam')?.at).toBe(NOW + 4 * 60_000);
+  });
+
+  it('a save tapped while a session with another teammate is under way waits for its own', async () => {
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }, { tag: 't-ana', key: 'ana', older: false }] });
+    await heard({ t: 'session', tag: 't-ana', role: 'i' });
+    start();
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+  });
+});
