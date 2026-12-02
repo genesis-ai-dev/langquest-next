@@ -81,7 +81,7 @@ curl -H "$T" https://app.langquest.org/api/v1/languages/LANG/passages/UNIT     #
   - `takeAudio` (with `read`) is the cards of any version you name: `GET …/passages/UNIT?takeId=TAKE`. Use it to play the version that answered your review (below), or any older one. A `takeId` that is not a version of the passage answers `404 no_version`; with `read:published` alone it is refused (`403`, `scope`).
   - Each review has its `reviewId`, the same id `POST …/reviews` answered with. With `read`, a `needs_changes` review has an `answer` once the translator answers it (below).
   - Each step lists its `kinds`: `kindId` (what a review of it sends), `name`, `state`, and `apiReviewCounts`, whether a review through this API completes it. It does on an ordinary step that takes links, never on a checkpoint.
-  - `requests` are the ones not done yet: `requestId`, `what` (`review` or `record`), `kindId` and `kind`, `forYou` (to the token's person, or a team they are in), `team`, `note` and `askedAt`.
+  - `requests` are the ones not done yet: `requestId`, `what` (`review` or `record`), `kindId` and `kind`, `forYou` (to the token's person, or a team they are in), `team`, `note` and `askedAt`; a request about one version, not the latest, also has that version's `versionN` and `takeId`, and its review names that `takeId`.
 
 ### When LangQuest received it
 
