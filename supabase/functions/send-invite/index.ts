@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*',
@@ -66,6 +67,10 @@ Deno.serve(async (request) => {
     if (!response.ok) {
       const code = await response.json().then((b: { code?: unknown }) => typeof b?.code === 'string' ? b.code : null, () => null);
       record('error', { failed: 1 }, code ?? `http${response.status}`);
+      // The email service refuses this address itself: a retry is refused too (LAN-353).
+      if (refusesRecipient(code)) {
+        return reply({ error: 'Email to this address cannot be delivered. Your QR and link still work.', code: 'email_refused' }, 502);
+      }
       return reply({ error: 'Email delivery failed. Your QR and link still work. Please retry.' },502);
     }
     record('ok', { sent: 1 });

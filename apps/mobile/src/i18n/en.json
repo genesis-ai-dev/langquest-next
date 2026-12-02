@@ -877,6 +877,7 @@
       "emailFailed": "The email could not be delivered. The code and link still work. Try again.",
       "emailUnavailable": "This invite can no longer be sent. Make a new one.",
       "emailRetry": "The invite could not be sent. Try again.",
+      "emailRefused": "This address cannot get email. Check it, or share the code or link.",
       "byEmailHelp": "Sends the invite to their email address instead of showing a code.",
       "byNameHelp": "Makes a code with a name on it, for one person or a group."
     },
@@ -3238,7 +3239,8 @@
       "sentBody": "If {{email}} has a LangQuest account, a link to choose a new password is on its way.",
       "failed": "Could not send the link. Try again.",
       "noEmailTitle": "This account has no email",
-      "noEmailBody": "Someone on your team can show you a code to sign in."
+      "noEmailBody": "Someone on your team can show you a code to sign in.",
+      "refused": "This address cannot get email. Ask your team for a code to sign in."
     },
     "newPassword": {
       "title": "New Password",
@@ -7990,7 +7992,8 @@
       "tooMany": "Too many codes for today. Try again tomorrow.",
       "noEmail": "LangQuest cannot send email right now. Try again later.",
       "offline": "You're offline. Connect to the internet and try again.",
-      "sendFailed": "The email did not go. Try again."
+      "sendFailed": "The email did not go. Try again.",
+      "emailRefused": "This address cannot get email. Check it, or use another one."
     },
     "code": {
       "wrong": "That code is not right. Check the email and try again.",
