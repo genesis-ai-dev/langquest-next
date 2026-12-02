@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 /** Why a code was not sent: what the Edge Function or the database answered. */
 export type SendRefusal =
   | 'not_allowed' | 'bad_domain' | 'public_domain' | 'bad_email' | 'email_not_at_domain'
-  | 'already_verified' | 'waiting' | 'too_soon' | 'too_many' | 'no_email' | 'send_failed' | 'offline';
+  | 'already_verified' | 'waiting' | 'too_soon' | 'too_many' | 'no_email' | 'send_failed' | 'email_refused' | 'offline';
 
 /** Email a 6-digit code to an address at the organization's domain (supabase/functions/verify-org-email). */
 export async function sendVerificationCode(orgId: string, domain: string, email: string, locale: string): Promise<{ sent: true } | { sent: false; reason: SendRefusal }> {

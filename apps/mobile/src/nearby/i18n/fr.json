@@ -1,7 +1,6 @@
 {
   "nearby": {
     "experimental": "Expérimental",
-    "intro": "Fonctionne sans Internet.",
     "withTeammates": "Avec vos coéquipiers",
     "withTeammatesLine": "Les téléphones qui ont déjà LangQuest se mettent à jour entre eux.",
     "newPerson": "Une nouvelle personne",
@@ -14,7 +13,9 @@
     "rowHelpJoin": "Ouvre Partager à proximité, où les téléphones proches partagent le travail sans Internet, et où vous donnez l’application à une nouvelle personne et la laissez rejoindre l’équipe.",
     "screenRow": "Ouvrir Partager à proximité",
     "screenRowSub": "Qui est à proximité, et ce qui a été partagé",
-    "screenRowSubJoin": "Qui est à proximité, ce qui a été partagé, et une nouvelle personne",
+    "giveRow": "Donner LangQuest à une nouvelle personne",
+    "giveRowSub": "Mettez LangQuest sur son téléphone, puis faites-la entrer, sans Internet",
+    "giveRowHelp": "Ouvre Donner l’application, qui envoie LangQuest sur le téléphone d’une nouvelle personne par le propre Wi-Fi de ce téléphone, puis la laisse rejoindre votre équipe.",
     "why": {
       "loading": "Vérification de ce téléphone…",
       "notInBuild": "Cette version de l’application ne peut pas partager à proximité. Mettez-la à jour depuis le store.",
@@ -23,6 +24,7 @@
       "noWifiDirect": "Ce téléphone n’a pas Wi-Fi Direct, dont Partager à proximité a besoin.",
       "noKey": "Ce téléphone n’est pas encore prêt à partager. Connectez-vous à Internet une fois, puis revenez.",
       "noCertificate": "Pour partager à proximité, ce téléphone doit se connecter une fois à Internet pendant que votre organisation a activé Partager à proximité.",
+      "notHereYet": "Ce téléphone pourra partager cette langue à proximité une fois qu’il se sera connecté à Internet avec la langue ouverte.",
       "limited": "Ce compte a configuré trop de nouveaux téléphones aujourd’hui. Partager à proximité fonctionnera sur ce téléphone à partir de demain.",
       "readOnly": "Les comptes qui consultent seulement les organisations ne partagent pas à proximité."
     },
@@ -61,7 +63,6 @@
     "upToDateLine": "Ce téléphone est à jour avec tous ceux qui sont à proximité.",
     "sharingWith": "Partage avec {{name}}",
     "aTeammate": "Un coéquipier",
-    "teammates": "Coéquipiers à proximité",
     "state": {
       "here": "À proximité",
       "maybe": "Un coéquipier est peut-être à proximité",
@@ -102,14 +103,12 @@
     "tooOld": "Cette application est trop ancienne pour partager. Mettez-la à jour depuis le store.",
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
-    "hold": "Garder les enregistrements des coéquipiers",
-    "holdHelp": "Activé : ce téléphone garde les enregistrements des coéquipiers jusqu’à ce que le serveur les ait. Désactivé : il ne garde que ceux dont vous avez besoin.",
     "switch": {
       "help": "Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité quand ce téléphone n’a pas Internet. Il partage pendant que LangQuest est ouvert et s’arrête quand l’écran s’éteint. Avec Internet, il ne fait rien. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Certains enregistrements peuvent attendre que vous ouvriez Partager à proximité ensemble. Sans Internet pendant plus de deux semaines, ouvrez Partager à proximité ensemble au moins toutes les deux semaines pour que cela continue.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
-      "permission": "Activé, mais ce téléphone doit d’abord l’autoriser.",
-      "settings": "Activé, mais ce téléphone le bloque. Autorisez-le dans les réglages du téléphone.",
+      "permission": "Activé, mais il ne peut pas encore partager. Donnez l’autorisation maintenant.",
+      "settings": "Activé, mais il ne peut pas encore partager. Autorisez-le maintenant dans les réglages du téléphone.",
       "online": "Activé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "radios": "Activé, mais il faut allumer quelque chose.",
       "looking": "Activé. Recherche de coéquipiers à proximité.",
@@ -121,28 +120,55 @@
       "onlineTitle": "Ce téléphone a Internet",
       "onlineLine": "Votre travail passe maintenant par Internet. Partager à proximité commence quand ce téléphone n’a plus Internet."
     },
+    "button": {
+      "off": "Partager à proximité : désactivé",
+      "cannot": "Partager à proximité : ne peut pas partager ici pour l’instant",
+      "on": "Partager à proximité : activé",
+      "sharing": "Partager à proximité : partage avec un coéquipier",
+      "waiting": "Partager à proximité : activé, attend que ce téléphone n’ait plus Internet",
+      "resting": "Partager à proximité : activé, cherche moins souvent pour économiser la batterie",
+      "attention": "Partager à proximité : activé, demande votre attention",
+      "help": "Indique si Partager à proximité est activé. Touchez-le pour l’activer ou le désactiver, ou pour ouvrir Partager à proximité.",
+      "openHelp": "Ouvre Partager à proximité : qui est à proximité, ce qui a été partagé, et Se connecter."
+    },
+    "switchNeed": {
+      "location": "Android appelle « localisation » la recherche de téléphones proches. LangQuest n’enregistre pas où vous êtes. Il s’en sert seulement pour trouver les téléphones de vos coéquipiers pendant que LangQuest est ouvert.",
+      "nearbyDevices": "Android va demander d’autoriser LangQuest à trouver les appareils à proximité et à s’y connecter. Il s’en sert seulement pendant que LangQuest est ouvert.",
+      "bluetooth": "Votre iPhone va demander d’autoriser LangQuest à utiliser le Bluetooth pour trouver les téléphones de vos coéquipiers. Il s’en sert seulement pendant que LangQuest est ouvert. Quand les téléphones se connectent, il peut aussi demander à trouver des appareils sur votre réseau local et à rejoindre le Wi-Fi d’un coéquipier. Autorisez-les aussi, pour que les enregistrements puissent passer.",
+      "allow": "Donner l’autorisation",
+      "joined": "{{line}} {{why}}"
+    },
     "save": {
       "teammate": "votre coéquipier",
-      "offerTitle": "Sauvegarder depuis le téléphone de {{name}}",
-      "offerSub": "Passages dans {{what}} que ce téléphone n’a pas : {{count, number}}",
-      "help": "Le téléphone d’un coéquipier à proximité a des enregistrements que ce téléphone n’a pas. Touchez Sauvegarder pour les copier sur ce téléphone maintenant, sans Internet, tant que les deux téléphones restent proches.",
       "passage": "Sauvegarder {{what}} depuis le téléphone de {{name}}",
       "passageHelp": "Le téléphone de {{name}}, à proximité, a ces enregistrements. Touchez pour les sauvegarder sur ce téléphone maintenant.",
       "waitingTitle": "En attente du téléphone de {{name}}",
-      "waitingSub": "Gardez les deux téléphones proches, avec Partager à proximité activé.",
       "movingTitle": "{{what}} : sauvegarde en cours depuis le téléphone de {{name}}",
       "movingSub": "Gardez les deux téléphones proches jusqu’à la fin.",
       "doneTitle": "{{what}} est sur ce téléphone",
       "doneSub": "Sauvegardé depuis le téléphone de {{name}}.",
       "partialTitle": "Le téléphone de {{name}} n’avait pas {{what}} en entier",
       "goneTitle": "Le téléphone de {{name}} est hors de portée",
-      "rest": "Le reste viendra la prochaine fois que vous vous retrouverez.",
       "noRoomTitle": "Pas assez de place sur ce téléphone",
       "noRoomSub": "Libérez de l’espace, puis sauvegardez à nouveau.",
-      "stop": "Arrêter",
-      "stopHelp": "Arrête la sauvegarde et ne garde plus les passages qu’elle avait gardés. Ce qui est déjà arrivé reste.",
-      "statusHelp": "Où en est la sauvegarde depuis le téléphone d’un coéquipier, et comment elle s’est terminée.",
-      "closeHelp": "Efface cette ligne. Ce qui a été sauvegardé reste sur ce téléphone."
+      "downloadFrom": "Télécharger depuis le téléphone de {{name}}",
+      "downloadFromHelp": "Le téléphone de {{name}}, à proximité, a des fichiers qui manquent à ce livre. Cela les apporte sur ce téléphone maintenant, sans internet, tant que les deux téléphones restent proches.",
+      "keepClose": "Gardez les deux téléphones proches, avec LangQuest ouvert.",
+      "partialSub": "{{here, number}} fichiers sur {{total, number}} ici. Le reste viendra d’un autre coéquipier ou par internet.",
+      "goneSub": "{{here, number}} fichiers sur {{total, number}} ici. Rapprochez les téléphones, puis touchez Continuer.",
+      "noRoomCountSub": "{{here, number}} fichiers sur {{total, number}} ici. Libérez de l’espace, puis touchez Continuer."
+    },
+    "transfer": {
+      "meetingTitle": "Partage avec le téléphone de {{name}}",
+      "gettingTitle": "Réception des fichiers depuis le téléphone de {{name}}",
+      "lastFile": "Dernier fichier : {{ago}}",
+      "cutTitle": "Partage interrompu avec le téléphone de {{name}}",
+      "cutSub": "Ce téléphone réessaie de lui-même tant que les deux sont proches.",
+      "cappedTitle": "Le reste viendra à la prochaine rencontre avec le téléphone de {{name}}",
+      "cappedSub": "Quand LangQuest est ouvert, chaque rencontre apporte environ 100 Mo. Réessayer apporte le reste maintenant.",
+      "help": "Indique si les fichiers de ce livre arrivent maintenant du téléphone d’un coéquipier à proximité, quand le dernier est arrivé, ou pourquoi ils se sont arrêtés.",
+      "retryHelp": "Demande maintenant au téléphone de {{name}} le reste de ce livre, sans limite, tant que les deux téléphones restent proches.",
+      "coming": "Arrive du téléphone d’un coéquipier · {{here, number}} sur {{total, number}}"
     },
     "carry": {
       "title": "Ce que ce téléphone contient",
@@ -157,17 +183,20 @@
       "holding": "Gardés pour les coéquipiers : {{n}}",
       "today": "Ce téléphone a son travail jusqu’à {{time}} aujourd’hui",
       "sinceOnline": "Ce téléphone a son travail jusqu’au {{when}}",
-      "notSinceOnline": "Rien de nouveau de sa part depuis votre dernière connexion",
-      "foldToday": "Ce téléphone a le travail d’aujourd’hui de chaque coéquipier",
-      "foldSince": "Le plus en retard : {{name}}, travail jusqu’au {{when}}",
-      "foldNotSince": "Le plus en retard : {{name}}, rien de nouveau depuis votre dernière connexion",
+      "notSinceOnline": "Ce téléphone n’a aucun travail de sa part depuis votre dernière connexion",
       "teamTitle": "Coéquipiers",
-      "teamHelp": "À quand remonte le travail le plus récent de chaque coéquipier sur ce téléphone, y compris celui transmis par un autre téléphone. Ce n’est pas la dernière fois que vous avez partagé avec lui : un coéquipier qui n’a pas travaillé aujourd’hui affiche une heure plus ancienne. Partager à proximité le met à jour.",
       "quietUntil": "Partage pendant que LangQuest est ouvert jusqu'au {{day}}",
       "quietSoon": "Ouvrez Partager à proximité ensemble avant le {{day}} pour continuer à partager pendant que LangQuest est ouvert",
       "quietLapsed": "Ne partage plus pendant que LangQuest est ouvert. Ouvrez Partager à proximité ensemble.",
       "onlyHere": "Enregistrements qui ne sont que sur ce téléphone : {{n}}",
       "onlyHereHelp": "Vos enregistrements qu'aucun téléphone de coéquipier n'a, pour autant que ce téléphone le sache. Partagez à proximité avec un coéquipier pour qu'ils soient sur deux téléphones."
+    },
+    "last": {
+      "okToday": "Dernier partage aujourd’hui à {{time}}",
+      "ok": "Dernier partage : {{when}}",
+      "unknown": "Dernier partage : inconnu",
+      "failed": "Le dernier essai n’a pas abouti ({{when}})",
+      "help": "Quand ce téléphone a terminé un partage avec ce coéquipier pour la dernière fois ; inconnu si c’était il y a plus de 14 jours. En dessous, à quand remonte le travail le plus récent de ce coéquipier sur ce téléphone, y compris celui transmis par un autre téléphone. Partager à proximité met les deux à jour."
     },
     "history": {
       "nearby": "Venu du téléphone de {{name}}, pas encore sur le serveur",
@@ -462,6 +491,63 @@
       },
       "wayHelp": "Choisit cette façon d’envoyer le fichier d’installation. Ses étapes et son bouton s’affichent en dessous.",
       "wifiLine": "Ce téléphone crée son propre réseau Wi-Fi. Le nouveau téléphone scanne deux codes avec son appareil photo : un pour se connecter au réseau, un pour télécharger LangQuest."
+    },
+    "wait": {
+      "near": "Le téléphone de {{name}} est à proximité mais ne les a pas · {{here, number}} sur {{total, number}}",
+      "comingFrom": "Arrive du téléphone de {{name}} · {{here, number}} sur {{total, number}}",
+      "passageComing_one": "{{here, number}} fichier sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_one": "{{here, number}} fichier sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_one": "{{here, number}} fichier sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComing_many": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_many": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_many": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComing_other": "{{here, number}} fichiers sur {{count, number}} ici · arrive du téléphone de {{name}}",
+      "passageNear_other": "{{here, number}} fichiers sur {{count, number}} ici · le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobody_other": "{{here, number}} fichiers sur {{count, number}} ici · en attente d’un coéquipier qui l’a, ou d’une connexion",
+      "passageComingNone": "Arrive du téléphone de {{name}}",
+      "passageNearNone": "Le téléphone de {{name}} est à proximité mais ne les a pas",
+      "passageNobodyNone": "En attente d’un coéquipier qui l’a, ou d’une connexion"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "Téléchargement de {{what}}",
+      "droppedTitle": "La connexion a été perdue",
+      "droppedSub": "{{here, number}} fichiers sur {{total, number}} ici. Le téléchargement reprendra quand vous serez connecté.",
+      "doneTitle": "{{what}} est sur ce téléphone",
+      "hide": "Masquer",
+      "hideHelp": "Ferme ceci. Le téléchargement continue, et la ligne du livre dit où il en est.",
+      "stop": "Arrêter",
+      "stopHelp": "Arrête le téléchargement et ne garde plus les passages qu’il avait gardés. Ce qui est déjà arrivé reste sur ce téléphone.",
+      "stopTitle": "Arrêter le téléchargement de {{what}} ?",
+      "stopBody": "Ce qui est déjà arrivé reste sur ce téléphone.",
+      "stopConfirm": "Arrêter le téléchargement",
+      "keepGoing": "Continuer le téléchargement",
+      "keepGoingHelp": "Revient sans arrêter le téléchargement.",
+      "continue": "Continuer",
+      "continueHelp": "Reprend avec les fichiers qui manquent encore.",
+      "doneHelp": "Ferme ceci. Ce qui est arrivé reste sur ce téléphone.",
+      "parts": {
+        "recordings": "Enregistrements",
+        "study": "Images et audio d’étude",
+        "reference": "Audio de référence",
+        "count": "{{here, number}} sur {{total, number}}"
+      },
+      "cannot_one": "{{count, number}} fichier ne peut pas arriver sur ce téléphone pour l’instant",
+      "cannot_many": "{{count, number}} fichiers ne peuvent pas arriver sur ce téléphone pour l’instant",
+      "cannot_other": "{{count, number}} fichiers ne peuvent pas arriver sur ce téléphone pour l’instant",
+      "cannotSub": "Chaque passage dit lesquels, et pourquoi.",
+      "rowHelp": "Où en est le téléchargement de ce livre, ou comment il s’est terminé. Touchez pour en voir plus.",
+      "oneAtATime": "{{what}} est encore en téléchargement. Un livre à la fois.",
+      "finished": "Le téléchargement de {{what}} est terminé.",
+      "finishedCannot_one": "Le téléchargement de {{what}} est terminé. {{count, number}} fichier ne peut arriver qu’avec une connexion.",
+      "finishedCannot_many": "Le téléchargement de {{what}} est terminé. {{count, number}} fichiers ne peuvent arriver qu’avec une connexion.",
+      "finishedCannot_other": "Le téléchargement de {{what}} est terminé. {{count, number}} fichiers ne peuvent arriver qu’avec une connexion.",
+      "getWhenPossible": "Obtenir dès que possible",
+      "getWhenPossibleHelp": "Garde ce livre sur ce téléphone. Ses fichiers viennent du téléphone d’un coéquipier qui les a, ou dès que vous êtes connecté, et vous êtes averti quand c’est terminé."
+    },
+    "group": {
+      "statusNoTeammate": "En attente d’un coéquipier qui l’a, ou d’une connexion · {{here, number}} sur {{total, number}}"
     }
   }
 }

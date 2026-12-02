@@ -42,8 +42,6 @@ export const SCREEN_IDS = [
   'bible_explore',
   // App only: the simple redesign (decision 71): microphone setup by ear, and getting a language ready
   'get_ready',
-  // App only: the simple redesign's Me keeps five rows; everything else Settings had is one tap deeper (decision 71)
-  'settings_more',
   // App only: one of a language's checks, with its people, questions and helps (decision 91)
   'check_editor',
   // App only: a cluster of languages, a name the organization puts on them (decision 108, demo ADR-045)
@@ -57,7 +55,11 @@ export const SCREEN_IDS = [
   // App only: a teammate's phone lets a new person in with no internet, and the new phone's progress (docs/nearby-sync-plan.md 14.1)
   'let_someone_in', 'join_offline',
   // App only: getting and checking the install file a new phone needs, online before a trip (docs/nearby-sync-plan.md 14.4)
-  'get_install_file', 'give_app'
+  'get_install_file', 'give_app',
+  // App only: the fields a key word holds, chosen at the organization and in a language (docs/decisions/2026-11-30-key-word-fields.md)
+  'key_word_fields',
+  // App only: the organization's shared key words, which each language links its own words to (docs/decisions/2026-11-30-shared-key-words.md)
+  'shared_key_words', 'shared_key_word'
 ] as const;
 
 export type ScreenId = (typeof SCREEN_IDS)[number];
@@ -286,7 +288,8 @@ export const EDGES: Edge[] = [
   e('key_term_detail', 'passage_record'), // tap a passage not recorded yet
   e('inbox_home', 'passage_record'), // tap update about a passage
   e('my_work', 'inbox_home'), // tap the bell (updates)
-  e('settings_home', 'profile_edit'), // tap Edit Profile
+  e('settings_home', 'inbox_home'), // App only: the bell on Me too (2026-11-30)
+  e('settings_home', 'profile_edit'), // tap Edit Profile (the account card, opening Edit Account)
   e('settings_home', 'org_switcher'), // tap Switch Organization
   e('org_switcher', 'create_org'), // App only: tap New organization
   e('create_org', 'org_switcher', 'back'),
@@ -317,10 +320,10 @@ export const EDGES: Edge[] = [
   e('org_home', 'new_language'),
   e('org_home', 'language_home'),
   e('new_language', 'org_home', 'back'),
-  e('settings_home', 'delete_account'),
+  e('profile_edit', 'delete_account'), // Edit Account's Delete account (decision 71, amended 2026-12-01)
   e('intent_chooser', 'delete_account'),
   e('delete_account', 'sign_in', 'reset'),
-  e('delete_account', 'settings_home', 'back'),
+  e('delete_account', 'profile_edit', 'back'),
   e('delete_account', 'intent_chooser', 'back'),
   e('reports_home', 'reports_language'),
   e('reports_language', 'map_home'), // tap Feedback to answer / Open requests: the map, filtered to them
@@ -382,12 +385,6 @@ export const EDGES: Edge[] = [
   // App only: the simple redesign's Home and Me (decision 71, demo ADR-032)
   e('my_work', 'edit_member', undefined, 'assigner'),
   e('edit_member', 'my_work', 'back'),
-  e('settings_home', 'settings_more'),
-  e('settings_more', 'settings_home', 'back'),
-  e('settings_more', 'org_switcher'),
-  e('org_switcher', 'settings_more', 'back'),
-  e('settings_more', 'delete_account'),
-  e('delete_account', 'settings_more', 'back'),
   // App only: the four questions, one screen each, and where each answer is made in full (decision 71, demo ADR-039)
   e('get_ready', 'get_ready'),
   e('get_ready', 'template_editor', undefined, 'manageTemplates'),
@@ -452,12 +449,13 @@ export const EDGES: Edge[] = [
   e('new_password', 'terms_privacy', undefined, 'guest'), // tap the terms line
   e('new_password', 'sign_in', 'reset', 'guest'), // tap Back with nothing under it
   e('new_password', 'home_hub', 'reset'), // tap Back with nothing under it, or Done
-  // App only: Share nearby, from Sync where this phone may share (docs/nearby-sync-plan.md 5.8, experimental)
+  // App only: Share nearby, from Sync where this phone may share (docs/nearby-sync-plan.md 5.8, experimental). Every
+  // header also opens it, and Sync and offline, as chrome (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
   e('sync_status', 'share_nearby'),
   e('share_nearby', 'sync_status', 'back'),
-  // App only: the Share nearby switch on My Work while offline, and Share nearby under it (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md)
-  e('my_work', 'share_nearby'),
-  e('share_nearby', 'my_work', 'back'),
+  // App only: Give LangQuest to a new person, from Sync where this phone may give the app (2026-11-30)
+  e('sync_status', 'give_app'),
+  e('give_app', 'sync_status', 'back'),
   // App only: joining without internet (docs/nearby-sync-plan.md 14.1, experimental)
   e('share_nearby', 'let_someone_in'), // tap Let someone in
   e('let_someone_in', 'share_nearby', 'back'),
@@ -480,7 +478,21 @@ export const EDGES: Edge[] = [
   e('join_offline', 'sign_in', 'back', 'guest'), // tap Back
   e('sign_in', 'join_offline', undefined, 'guest'), // a copy left unfinished: tap Go on joining
   e('settings_home', 'scan_qr'), // someone let in offline and refused, or needing a helper's code: tap Scan a code
-  e('scan_qr', 'settings_home', 'back')
+  e('scan_qr', 'settings_home', 'back'),
+  // App only: Key word fields, from Reference material at the organization or in a language (docs/decisions/2026-11-30-key-word-fields.md)
+  e('reference_home', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields
+  e('key_word_fields', 'reference_home', 'back'), // tap Back
+  e('get_ready', 'key_word_fields', undefined, 'manageReference'), // tap Key word fields, beside the team's key words
+  e('key_word_fields', 'get_ready', 'back'), // tap Back
+  // App only: Shared key words, from Reference material and a language's key words, and a word's links (docs/decisions/2026-11-30-shared-key-words.md)
+  e('reference_home', 'shared_key_words'), // tap Shared key words
+  e('shared_key_words', 'reference_home', 'back'), // tap Back
+  e('get_ready', 'shared_key_words'), // tap Shared key words, beside the team's key words
+  e('shared_key_words', 'get_ready', 'back'), // tap Back
+  e('shared_key_words', 'shared_key_word'), // tap a shared word
+  e('shared_key_word', 'shared_key_words', 'back'), // tap Back
+  e('key_term_detail', 'shared_key_word'), // a link's sheet: tap Open
+  e('shared_key_word', 'key_term_detail', 'back') // tap Back
 ];
 
 /**

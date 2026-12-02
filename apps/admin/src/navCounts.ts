@@ -1,10 +1,11 @@
 import { GROUPS } from './pageOps';
 
 /**
- * How many lines each page of the ops dashboard lists now, as the menu shows
- * it beside the page's dot (pageShell.ts navCount): every line of the page's
- * parts (Needs you, On its way and Watching), a part that could not be read as
- * one line, and no line an admin resolved while it stays resolved. The User
+ * How many issues each page of the ops dashboard lists now, as the menu shows
+ * it beside the page's dot (pageShell.ts navState): every line of the page's
+ * parts (Needs you, On its way and Watching) as the issues it names (a line
+ * "20 user issues open in Linear" is 20: lineCount), a part that could not be
+ * read as one, and no line an admin resolved while it stays resolved. The User
  * reports page counts its open problems a person sent, when it has any. The
  * watch for user issues stores these counts once each 15 minutes
  * (ops_nav_counts_seen), so the menu can draw each page's last 7 days.
@@ -42,9 +43,15 @@ export function reportOpen(r: ReportTabOf): boolean {
   return r.verdict !== 'fixed' && r.verdict !== 'noise';
 }
 
+/** As pageShell.ts lineCount: the issues a line names (section.ts Alert count), else 1. */
+export function lineCount(a: { count?: number | null }): number {
+  const n = a.count;
+  return typeof n === 'number' && Number.isFinite(n) && n > 1 ? Math.floor(n) : 1;
+}
+
 /** Each page's count now. items: attention's lines (a part's id in `section`, 'unreadable' for a part not read). */
 export function navCounts(
-  items: readonly { section: string; key: string; id: string; level: string }[],
+  items: readonly { section: string; key: string; id: string; level: string; count?: number }[],
   resolves: readonly OpenResolve[],
   reportsOpen: number | null,
   now: number
@@ -54,7 +61,7 @@ export function navCounts(
   for (const i of items) {
     const r = i.key === 'unreadable' ? undefined : byLine.get(i.id);
     if (r && !resolveShows(i.level, r, now)) continue;
-    perPart.set(i.section, (perPart.get(i.section) ?? 0) + 1);
+    perPart.set(i.section, (perPart.get(i.section) ?? 0) + lineCount(i));
   }
   const out: Record<string, number> = {};
   for (const g of GROUPS) {

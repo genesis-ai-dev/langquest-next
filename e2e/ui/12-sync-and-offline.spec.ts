@@ -58,7 +58,8 @@ test('SYNC-001 The Sync screen, online', async ({ page }) => {
   expect(body).not.toMatch(/Waiting · \d/);
   expect(body).not.toMatch(/Refused · \d/);
   await expect(text(page, /^[\d,]+ events? on this device$/)).toBeVisible();
-  await expect(text(page, /^(store build|update [0-9a-f]{7}|update unknown)/)).toBeVisible();
+  // The running build is on Me now (ACCT-001), not in the details.
+  await expect(text(page, /^(store build|update [0-9a-f]{7}|update unknown|no update)/)).toHaveCount(0);
   await expect(button(page, 'Sync now')).toBeEnabled();
 });
 

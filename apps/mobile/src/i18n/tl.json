@@ -316,7 +316,7 @@
     "key_term_detail": "Mahalagang Salita",
     "inbox_home": "Inbox",
     "settings_home": "Ako",
-    "profile_edit": "I-edit ang Profile",
+    "profile_edit": "I-edit ang Account",
     "org_switcher": "Lumipat ng Org",
     "sign_out_confirm": "Mag-sign Out",
     "org_home": "Home ng Org",
@@ -347,7 +347,6 @@
     "guide_editor": "Sumulat ng Gabay",
     "bible_explore": "Iba Pang Bibliya",
     "get_ready": "Maghanda",
-    "settings_more": "Iba pang setting",
     "check_editor": "Pagsusuri",
     "cluster_home": "Kumpol",
     "global_viewer": "Pandaigdigang Tagatingin",
@@ -357,7 +356,10 @@
     "let_someone_in": "Magpapasok ng isang tao",
     "join_offline": "Sumali nang walang internet",
     "get_install_file": "I-download ang install file",
-    "give_app": "Ibigay ang app"
+    "give_app": "Ibigay ang app",
+    "key_word_fields": "Mga field ng mahalagang salita",
+    "shared_key_words": "Mga pinagsasaluhang susing salita",
+    "shared_key_word": "Pinagsasaluhang susing salita"
   },
   "native": {
     "microphone": "Nire-record ng LangQuest ang iyong boses para isalin ang mga sipi.",
@@ -875,6 +877,7 @@
       "emailFailed": "Hindi naihatid ang email. Gumagana pa rin ang code at ang link. Subukang muli.",
       "emailUnavailable": "Hindi na maipapadala ang imbitasyong ito. Gumawa ng bago.",
       "emailRetry": "Hindi naipadala ang imbitasyon. Subukang muli.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Hindi makatutulong ang muling pagpapadala. Tingnan ang address, o ibahagi ang code o ang link ng imbitasyon.",
       "byEmailHelp": "Ipinapadala ang imbitasyon sa kanilang email address sa halip na magpakita ng code.",
       "byNameHelp": "Gumagawa ng code na may pangalan, para sa isang tao o isang grupo."
     },
@@ -1043,7 +1046,10 @@
         "question": "Ano ang makatutulong sa pangkat ng {{language}}?",
         "onHelp": "Magkakaroon nito ang pangkat ng {{language}}. I-tap para hindi isama.",
         "offHelp": "Hindi isinama. I-tap para magkaroon nito ang pangkat ng {{language}}.",
-        "nothing": "Wala pang Bibliya o gabay sa pag-aaral sa {{languages}}"
+        "nothing": "Wala pang Bibliya o gabay sa pag-aaral sa {{languages}}",
+        "count": "{{on, number}} sa {{total, number}}",
+        "named": "{{names}} · {{on, number}} sa {{total, number}}",
+        "find": "Hanapin ayon sa pangalan"
       },
       "teamLanguages": "Anong mga wika ang ginagamit ng mga tagasalin ng {{language}}?",
       "doneHelp": "Tinatapos ang pag-set up sa {{language}}. Maaari mong imbitahan ang mga tagasalin nito mula sa pahina nito mamaya."
@@ -3380,15 +3386,12 @@
     },
     "me": {
       "title": "Ako",
-      "nameSub": "Pangalan, email at password",
       "tour": "Paano gumagana ang LangQuest",
       "tourSub": "Makinig sa isang maikling paglilibot",
-      "more": "Iba pang setting",
       "signOut": "Mag-sign out",
       "signOutHelp": "Iniiwan ang account na ito sa device na ito. Itinatago ang gawaing hindi pa naipapadala hanggang maipadala ito.",
-      "nameHelp": "Binubuksan ang iyong profile, para palitan ang iyong pangalan, email o password.",
       "tourHelp": "Nagbubukas ng tatlong maiikling card tungkol sa layunin ng LangQuest.",
-      "moreHelp": "Binubuksan ang mga setting ng iyong notification at account.",
+      "accountHelp": "Binubuksan ang I-edit ang Account, para palitan ang iyong pangalan, email o password, o burahin ang iyong account.",
       "local": {
         "title": "{{name}}, sumali ka nang walang internet",
         "letInBy": "Pinapasok ka ni {{name}} mula sa telepono niya.",
@@ -3435,9 +3438,6 @@
       "switchOrStart": "{{org}} · o magsimula ng bago",
       "thisDevice": "Ang device na ito",
       "syncRefused": "Hindi ma-sync ng account na ito ang organisasyong ito",
-      "syncPending_one": "{{count, number}} pagbabagong naghihintay na maipadala",
-      "syncPending_other": "{{count, number}} pagbabagong naghihintay na maipadala",
-      "syncPendingMixed": "{{total, number}} naghihintay na maipadala · mga rekording: {{recordings, number}}",
       "syncLive": "Live: dumarating ang mga pagbabago habang nangyayari ang mga ito",
       "syncOffline": "Offline: itinatago ang gawain sa device na ito",
       "syncUpToDate": "Napapanahon",
@@ -3449,7 +3449,6 @@
       "blockedCount_one": "{{count, number}} tao",
       "blockedCount_other": "{{count, number}} tao",
       "deleteAccount": "Burahin ang account",
-      "deleteSub": "Ang iyong account at ang iyong pangalan, magpakailanman",
       "removeMe": "Alisin ako sa teleponong ito",
       "removeMeSub": "Sa halip na mag-sign out: kakalimutan ka ng teleponong ito",
       "removeMeHelp": "Magtatanong muna. Pagkatapos ay kakalimutan ka ng teleponong ito at babalik sa Sign In.",
@@ -3476,8 +3475,7 @@
       "blockAgainHelp": "Itinatagong muli ang idinadagdag nila, para sa iyo lang."
     },
     "profile": {
-      "title": "I-edit ang Profile",
-      "save": "I-save ang Profile",
+      "title": "I-edit ang Account",
       "nameLabel": "Buong Pangalan",
       "shortPassword": "Pumili ng password na may 6 o higit pang character.",
       "passwordNeedsConnection": "Kailangan ng koneksiyon para magtakda ng password.",
@@ -3503,7 +3501,8 @@
       "emailNeedsConnection": "Kailangan ng koneksiyon para palitan ang iyong email.",
       "emailTaken": "May ibang account na gumagamit ng email na ito.",
       "emailFailed": "Hindi ma-save ang email. Subukang muli.",
-      "savedWithEmail": "Na-save. Mula ngayon, magsa-sign in ka gamit ang {{email}}."
+      "savedWithEmail": "Na-save. Mula ngayon, magsa-sign in ka gamit ang {{email}}.",
+      "deleteHelp": "Ipinapakita kung ano ang mabubura kapag binura ang iyong account at kung ano ang itatabi ng iyong organisasyon. Nagtatanong muna bago magbura ng anuman."
     },
     "orgs": {
       "stale": "Hindi ma-refresh. Magagamit pa rin ang mga naka-save na organisasyon.",
@@ -3532,7 +3531,7 @@
       "blocked": "Ipapadala pa: {{things}}. Mag-sign out kapag naka-sync na ang mga ito para hindi maiwan dito.",
       "blockedOffline": "Ipapadala pa: {{things}}. Offline ang device na ito. Mag-sign out kapag naka-sync na ang mga ito para hindi maiwan dito.",
       "refused": "Hindi ma-sync ng account na ito ang organisasyong ito: tinanggihan ito ng server. Ligtas ang pag-sign out; mananatili sa device na ito ang anumang nakapila.",
-      "setPasswordFirst": "Para makabalik nang walang tulong, idagdag muna ang iyong email o isang password sa I-edit ang Profile.",
+      "setPasswordFirst": "Para makabalik nang walang tulong, idagdag muna ang iyong email o isang password sa I-edit ang Account.",
       "forgets": "Makapagsa-sign in ka muli anumang oras. Kakalimutan ng browser na ito ang lahat ng itinago nito para sa iyo, kaya walang makikita ang susunod na tao rito.",
       "anytime": "Makapagsa-sign in ka muli anumang oras.",
       "offlineBackIn": "Offline ang device na ito, kaya kailangang maghintay ng koneksiyon ang muling pag-sign in.",
@@ -5386,8 +5385,7 @@
       "kept_one": "{{count, number}} sipi sa device na ito",
       "kept_other": "{{count, number}} sipi sa device na ito",
       "ready_one": "{{ready}} sa {{count, number}} sipi ang handa sa device na ito",
-      "ready_other": "{{ready}} sa {{count, number}} sipi ang handa sa device na ito",
-      "moreSettingsSub": "Mga notification, account"
+      "ready_other": "{{ready}} sa {{count, number}} sipi ang handa sa device na ito"
     },
     "waiting": "Naghihintay na mahati",
     "parts": {
@@ -7950,10 +7948,15 @@
     "dashboardHelp": "Binubuksan ang dashboard ng operasyon ng LangQuest sa bagong tab, naka-sign in bilang ikaw."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} rekording ang naghihintay na ma-upload",
-    "barRecordings_other": "{{count, number}} rekording ang naghihintay na ma-upload",
     "barChanges_one": "{{count, number}} pagbabago ang naghihintay na ma-upload",
     "barChanges_other": "{{count, number}} pagbabago ang naghihintay na ma-upload",
+    "barPassages_one": "{{count, number}} sipi ang naghihintay na ma-upload",
+    "barPassages_other": "{{count, number}} sipi ang naghihintay na ma-upload",
+    "barBoth_one": "{{passages}} at {{count, number}} iba pang pagbabago ang naghihintay na ma-upload",
+    "barBoth_other": "{{passages}} at {{count, number}} iba pang pagbabago ang naghihintay na ma-upload",
+    "forTeammates_one": "{{words}} ({{count, number}} para sa mga kasamahan)",
+    "forTeammates_other": "{{words}} ({{count, number}} para sa mga kasamahan)",
+    "allForTeammates": "{{words}} (para sa mga kasamahan)",
     "uploading": "Ina-upload",
     "allUploaded": "Na-upload lahat",
     "barHelp": "Binubuksan ang nai-save sa device na ito at naghihintay na ma-upload, at kung kailan na-upload ang mga bagay.",
@@ -7967,9 +7970,7 @@
     "changesWaiting_other": "{{count, number}} pagbabago ang naghihintay",
     "otherChanges": "Iba pang pagbabago",
     "recordings_one": "{{count, number}} rekording",
-    "recordings_other": "{{count, number}} rekording",
-    "changes_one": "{{count, number}} pagbabago",
-    "changes_other": "{{count, number}} pagbabago"
+    "recordings_other": "{{count, number}} rekording"
   },
   "verified": {
     "sealLabel": "Beripikadong organisasyon",
@@ -7988,7 +7989,8 @@
       "tooMany": "Masyadong maraming code ngayong araw. Subukan ulit bukas.",
       "noEmail": "Hindi makapagpadala ng email ang LangQuest ngayon. Subukan ulit mamaya.",
       "offline": "Offline ka. Kumonekta sa internet at subukan ulit.",
-      "sendFailed": "Hindi naipadala ang email. Subukan ulit."
+      "sendFailed": "Hindi naipadala ang email. Subukan ulit.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Hindi makatutulong ang muling pagpapadala. Tingnan ang address, o gumamit ng ibang address sa website na ito."
     },
     "code": {
       "wrong": "Hindi tama ang code na iyon. Tingnan ang email at subukan ulit.",
@@ -8181,6 +8183,11 @@
       "offline": "Hindi maabot ang LangQuest. Tingnan ang iyong koneksiyon at subukan ulit."
     }
   },
+  "tutorial": {
+    "open": "Panoorin kung paano",
+    "watch": "Panoorin sa YouTube",
+    "download": "I-download ang video"
+  },
   "orgExport": {
     "title": "I-export ang lahat ng data",
     "sub": "Isang zip: mga recording sa mga folder, listahan ng bawat recording, mga sheet ng progreso at ang buong talaan.",
@@ -8203,5 +8210,184 @@
     "someHelp": "Piliin kung aling mga wika ang i-eexport.",
     "languageHelp": "Isama o huwag isama ang wikang ito.",
     "downloadHelp": "Dina-download ang natapos na zip."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Recording",
+      "definition": "Kahulugan",
+      "properNoun": "Pangngalang pantangi",
+      "status": "Katayuan",
+      "otherForms": "Iba pang anyo",
+      "notes": "Mga tala tungkol sa salitang ito",
+      "linkNotes": "Mga tala sa mga ugnay",
+      "history": "Kasaysayan"
+    },
+    "status": {
+      "preferred": "Mas gusto",
+      "inUse": "Ginagamit",
+      "doNotUse": "Huwag gamitin"
+    },
+    "kind": {
+      "text": "Teksto",
+      "choice": "Isang pagpipilian",
+      "choices": "Ilang pagpipilian",
+      "words": "Mga kaugnay na mahalagang salita"
+    },
+    "kindSub": {
+      "text": "Mga salitang tina-type ng team",
+      "choice": "Pumili ng isa mula sa listahan",
+      "choices": "Pumili ng isa o higit pa mula sa listahan",
+      "words": "I-link sa iba pang mahalagang salita sa wikang ito"
+    },
+    "source": {
+      "builtIn": "Kasama na",
+      "organization": "Idinagdag ng organisasyon",
+      "language": "Idinagdag para sa wikang ito"
+    },
+    "notSet": "Hindi pa nakatakda",
+    "row": {
+      "sub": "{{shown}} sa {{all}} ang ipinapakita",
+      "helpOrg": "Binubuksan ang mga field na ipinapakita ng mahalagang salita ng bawat wika. I-on o i-off ang mga field, o magdagdag ng field.",
+      "helpLanguage": "Binubuksan ang mga field na ipinapakita ng mahalagang salita ng {{language}}. I-on o i-off ang mga field, o magdagdag ng field."
+    },
+    "screen": {
+      "subOrg": "Bawat wika",
+      "fields": "Mga field",
+      "shown": "Ipinapakita",
+      "hidden": "Nakatago",
+      "notAsOrg": "Iba sa organisasyon",
+      "showHelp": "Ipinapakita ang {{name}} sa bawat mahalagang salita dito.",
+      "hideHelp": "Itinatago ang {{name}} sa bawat mahalagang salita dito. Nananatili ang mga value.",
+      "editHelp": "Binubuksan ang {{name}} para baguhin ang pangalan o mga pagpipilian nito.",
+      "orgNote": "Ipinapakita ng bawat wika ang mga field na ito. Maaaring i-off o i-on ng admin ng isang wika ang isang field para sa wikang iyon lang.",
+      "languageNote": "Ang field na idinagdag ng organisasyon ay lumalabas sa bawat wika. I-off ito dito para itago ito sa wikang ito lang."
+    },
+    "add": {
+      "title": "Magdagdag ng field",
+      "help": "Nagdaragdag ng field na maaaring taglayin ng bawat mahalagang salita dito.",
+      "name": "Pangalan",
+      "namePlaceholder": "Halimbawa: Bahagi ng pananalita",
+      "nameHelp": "I-type ang pangalang nakikita ng team sa bawat mahalagang salita.",
+      "kind": "Uri ng field",
+      "choices": "Mga pagpipilian",
+      "choicePlaceholder": "Pagpipilian {{n}}",
+      "choiceHelp": "I-type ang isang pagpipilian na mapipili ng team.",
+      "addChoice": "Magdagdag ng pagpipilian",
+      "addChoiceHelp": "Nagdaragdag ng isa pang pagpipilian sa listahan.",
+      "removeChoice": "Alisin ang {{choice}}",
+      "removeChoiceHelp": "Inaalis ang pagpipiliang ito. Nananatili ito sa kasaysayan ng mga mahalagang salitang mayroon nito.",
+      "saveHelp": "Sine-save ang field. Agad itong ipinapakita ng mga mahalagang salita."
+    },
+    "edit": {
+      "title": "Baguhin ang {{name}}"
+    },
+    "word": {
+      "title": "Mga field",
+      "setHelp": "Binubuksan ang {{name}} para itakda ito sa mahalagang salitang ito.",
+      "switchHelp": "Ini-on o ini-off ang {{name}} para sa mahalagang salitang ito.",
+      "saveHelp": "Sine-save ang {{name}} para sa mahalagang salitang ito.",
+      "textHelp": "I-type ang {{name}} para sa mahalagang salitang ito.",
+      "choiceHelp": "Pinipili ang pagpipiliang ito para sa mahalagang salitang ito. I-tap ulit para alisin.",
+      "choicesHelp": "Inilalagay ang pagpipiliang ito sa mahalagang salitang ito, o inaalis ito.",
+      "linkHelp": "Ini-link ang mahalagang salitang ito sa {{term}}, o inaalis ang link.",
+      "newForm": "Iba pang anyo ng salita",
+      "newFormHelp": "I-type ang iba pang anyo ng {{term}}, halimbawa ang maramihan.",
+      "addForm": "Idagdag",
+      "addFormHelp": "Idinadagdag ang anyong tina-type mo.",
+      "removeForm": "Alisin ang {{form}}",
+      "removeFormHelp": "Inaalis ang anyong ito sa mahalagang salita."
+    },
+    "history": {
+      "title": "Mga pagbabago sa field",
+      "cleared": "Binura",
+      "added": "Idinagdag ang {{item}}",
+      "removed": "Inalis ang {{item}}"
+    },
+    "toast": {
+      "shown": "Ipinapakita na ang {{name}}.",
+      "hidden": "Nakatago na ang {{name}}.",
+      "added": "Naidagdag na ang {{name}}.",
+      "saved": "Na-save na ang {{name}}."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Mga salita sa {{languages}}",
+      "none": "Wala pa",
+      "help": "Binubuksan ang mga susing salita na ibinabahagi ng organisasyon, halimbawa isang listahan sa Ingles at mga salita sa Nepali. Iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito."
+    },
+    "list": {
+      "sub": "Lahat ng wika",
+      "search": "Maghanap ng pinagsasaluhang salita",
+      "new": "Bagong pinagsasaluhang salita",
+      "newHelp": "Nagdadagdag ng susing salita na maiuugnay ng bawat wika sa organisasyon.",
+      "empty": "Walang pinagsasaluhang susing salita",
+      "emptySub": "Idagdag ang mga salitang ginagamit ng organisasyon, halimbawa isang listahan sa Ingles. Pagkatapos, iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito.",
+      "emptySubView": "Idinadagdag ito ng taong nagdadagdag ng mga susing salita para sa buong organisasyon.",
+      "openHelp": "Binubuksan ang salitang ito: ang kahulugan, ang mga ugnay, at ang mga tala sa mga ito."
+    },
+    "edit": {
+      "title": "Baguhin ang {{word}}",
+      "newSub": "Maiuugnay ito ng bawat wika",
+      "language": "Wika",
+      "languageHelp": "Inilalagay ang bagong salita sa {{language}}.",
+      "more": "Iba pang wika",
+      "moreHelp": "Nagpapakita ng iba pang wikang mapipili.",
+      "word": "Salita",
+      "wordHelp": "I-type ang salita gaya ng pagkakasulat sa listahan.",
+      "meaning": "Ang kahulugan",
+      "meaningHelp": "I-type ang kahulugan ng salita, para maiugnay ng bawat koponan ang tamang salita.",
+      "saveHelp": "Sine-save ang salita. Maiuugnay ito agad ng bawat wika.",
+      "putAway": "Alisin sa listahan",
+      "putAwayHelp": "Inaalis ang salitang ito sa listahan. Nananatili sa kasaysayan ang mga ugnay nito."
+    },
+    "word": {
+      "gone": "Wala rito ang pinagsasaluhang salitang ito.",
+      "noMeaning": "Walang nakasulat na kahulugan",
+      "editHelp": "Binubuksan ang salitang ito para baguhin ito o ang kahulugan nito.",
+      "links": "Mga ugnay",
+      "noLinks": "Walang ugnay sa mga salita sa ibang wika.",
+      "noLinksOwn": "Walang ugnay sa mga pinagsasaluhang salita.",
+      "linkShared": "Iugnay sa pinagsasaluhang salita",
+      "linkSharedHelp": "Iniuugnay ang salitang ito sa pinagsasaluhang salita sa ibang wika.",
+      "linkOwnWordHelp": "Iniuugnay ang salitang ito sa salitang ibinabahagi ng organisasyon, halimbawa isang salita sa Nepali.",
+      "inLanguage": "Mga salita sa {{language}}",
+      "noneInLanguage": "Walang salita sa {{language}} na nakaugnay sa salitang ito.",
+      "linkOwn": "Iugnay ang salita sa {{language}}",
+      "linkOwnHelp": "Iniuugnay ang isa sa mga susing salita sa {{language}} sa salitang ito.",
+      "openLinkHelp": "Binubuksan ang ugnay na ito: ang mga tala, at Alisin ang ugnay.",
+      "suggested": "Mungkahi",
+      "through": "sa pamamagitan ng {{words}}",
+      "accept": "Iugnay",
+      "acceptHelp": "Ginagawa ang ugnay sa {{word}}."
+    },
+    "pick": {
+      "title": "Iugnay ang {{word}} sa",
+      "sub": "Mga salita sa ibang wika",
+      "help": "Iniuugnay sa {{word}}.",
+      "none": "Walang salitang maiuugnay."
+    },
+    "link": {
+      "title": "{{a}} at {{b}}",
+      "open": "Buksan ang {{word}}",
+      "openHelp": "Binubuksan ang pinagsasaluhang salita: ang kahulugan at iba pang ugnay nito.",
+      "noNotes": "Walang tala sa ugnay na ito.",
+      "sayNote": "Sabihin ang tala",
+      "orType": "O i-type ang tala",
+      "type": "I-type ang tala",
+      "play": "Patugtugin ang tala",
+      "addNote": "Idagdag ang tala",
+      "addNoteHelp": "Sine-save ang tala sa ugnay na ito.",
+      "remove": "Alisin ang ugnay",
+      "removeHelp": "Inaalis ang ugnay ng dalawang salita. Nananatili sa kasaysayan ang mga tala nito."
+    },
+    "toast": {
+      "added": "Naidagdag ang {{word}}.",
+      "saved": "Na-save ang {{word}}.",
+      "putAway": "Naalis sa listahan ang {{word}}.",
+      "linked": "Nakaugnay na ang {{a}} at {{b}}.",
+      "unlinked": "Naalis ang ugnay.",
+      "noted": "Na-save ang tala."
+    }
   }
 }

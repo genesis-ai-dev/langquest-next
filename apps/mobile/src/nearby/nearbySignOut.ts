@@ -22,17 +22,26 @@ import { getStore } from '../storage/store';
  *   server still refuses past the count at first contact (decision 240 as amended).
  * - `nearbyUnits` goes too, phone-wide: the passages each teammate's phone held whole, as it last
  *   said them (2026-11-30), which says who was met and what their phones hold.
+ * - `nearbyLibHeld` goes too, phone-wide: the library files each teammate's phone held, as it
+ *   last said them (2026-12-01), which says who was met and what their phones hold.
+ * - `nearbyLast` goes too, phone-wide: when this phone last finished a session with each teammate,
+ *   and a later try that did not (2026-11-30), which says who was together and when.
  *
  * Plain on every build: no nearby entry is imported, and on the web there is
  * nothing to find. It never throws and never holds up the sign-out.
  */
 export async function nearbyAfterAuthEvent(event: AuthChangeEvent, before: Pick<Session, 'user'> | null | undefined): Promise<void> {
   if (event !== 'SIGNED_OUT' || !before) return;
+  // Each goes on its own, so one that fails is noted and the rest still go. `what` names it in the diagnostics label only.
+  const clear = (prefix: string, what: string) =>
+    (async () => { await (await getStore()).clearMeta(prefix); })().catch((e: unknown) => noteExpected(`nearby sign-out: ${what}`, e));
   await Promise.all([
     keepFindKeys(before.user.id, null).catch((e: unknown) => noteExpected('nearby sign-out: keys', e)),
-    (async () => { await (await getStore()).clearMeta('nearbyPeers:'); })().catch((e: unknown) => noteExpected('nearby sign-out: peers', e)),
-    (async () => { await (await getStore()).clearMeta('nearbyMet:'); })().catch((e: unknown) => noteExpected('nearby sign-out: met', e)),
-    (async () => { await (await getStore()).clearMeta('nearbyLetIn:'); })().catch((e: unknown) => noteExpected('nearby sign-out: let in', e)),
-    (async () => { await (await getStore()).clearMeta('nearbyUnits:'); })().catch((e: unknown) => noteExpected('nearby sign-out: units held', e))
+    clear('nearbyPeers:', 'peers'), // i18n-ignore: a diagnostics label
+    clear('nearbyMet:', 'met'), // i18n-ignore: a diagnostics label
+    clear('nearbyLetIn:', 'let in'), // i18n-ignore: a diagnostics label
+    clear('nearbyUnits:', 'units held'), // i18n-ignore: a diagnostics label
+    clear('nearbyLibHeld:', 'library held'), // i18n-ignore: a diagnostics label
+    clear('nearbyLast:', 'last sessions') // i18n-ignore: a diagnostics label
   ]);
 }

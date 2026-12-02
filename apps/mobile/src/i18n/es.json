@@ -318,7 +318,7 @@
     "key_term_detail": "Palabra clave",
     "inbox_home": "Bandeja de entrada",
     "settings_home": "Yo",
-    "profile_edit": "Editar perfil",
+    "profile_edit": "Editar cuenta",
     "org_switcher": "Cambiar de organización",
     "sign_out_confirm": "Cerrar sesión",
     "org_home": "Inicio de la organización",
@@ -349,7 +349,6 @@
     "guide_editor": "Escribir una guía",
     "bible_explore": "Más Biblias",
     "get_ready": "Prepárate",
-    "settings_more": "Más ajustes",
     "check_editor": "Verificación",
     "cluster_home": "Grupo",
     "global_viewer": "Observador global",
@@ -359,7 +358,10 @@
     "let_someone_in": "Dejar entrar a alguien",
     "join_offline": "Unirse sin internet",
     "get_install_file": "Descargar el archivo de instalación",
-    "give_app": "Dar la app"
+    "give_app": "Dar la app",
+    "key_word_fields": "Campos de palabras clave",
+    "shared_key_words": "Palabras clave compartidas",
+    "shared_key_word": "Palabra clave compartida"
   },
   "native": {
     "microphone": "LangQuest graba tu voz para traducir pasajes.",
@@ -893,6 +895,7 @@
       "emailFailed": "No se pudo entregar el correo. El código y el enlace siguen funcionando. Inténtalo de nuevo.",
       "emailUnavailable": "Esta invitación ya no se puede enviar. Crea una nueva.",
       "emailRetry": "No se pudo enviar la invitación. Inténtalo de nuevo.",
+      "emailRefused": "No se puede entregar correo a esta dirección. Enviarlo de nuevo no servirá. Revisa la dirección, o comparte el código o el enlace de invitación.",
       "byEmailHelp": "Envía la invitación a su dirección de correo en lugar de mostrar un código.",
       "byNameHelp": "Crea un código con un nombre, para una persona o un grupo."
     },
@@ -1066,7 +1069,10 @@
         "question": "¿Qué ayudará al equipo de {{language}}?",
         "onHelp": "El equipo de {{language}} lo tendrá. Toca para dejarlo fuera.",
         "offHelp": "Dejado fuera. Toca para que el equipo de {{language}} lo tenga.",
-        "nothing": "Todavía no hay Biblias ni guías de estudio en {{languages}}"
+        "nothing": "Todavía no hay Biblias ni guías de estudio en {{languages}}",
+        "count": "{{on, number}} de {{total, number}}",
+        "named": "{{names}} · {{on, number}} de {{total, number}}",
+        "find": "Buscar por nombre"
       },
       "teamLanguages": "¿Qué idiomas usan los traductores de {{language}}?",
       "doneHelp": "Termina de configurar {{language}}. Puedes invitar a sus traductores desde su página más tarde."
@@ -3481,15 +3487,12 @@
     },
     "me": {
       "title": "Yo",
-      "nameSub": "Nombre, correo y contraseña",
       "tour": "Cómo funciona LangQuest",
       "tourSub": "Escucha un recorrido corto",
-      "more": "Más ajustes",
       "signOut": "Cerrar sesión",
       "signOutHelp": "Sale de esta cuenta en este dispositivo. El trabajo que todavía no se envió se guarda hasta que se envíe.",
-      "nameHelp": "Abre tu perfil, para cambiar tu nombre, tu correo o tu contraseña.",
       "tourHelp": "Abre tres tarjetas cortas sobre para qué sirve LangQuest.",
-      "moreHelp": "Abre los ajustes de notificaciones y cuenta.",
+      "accountHelp": "Abre Editar cuenta, para cambiar tu nombre, tu correo o tu contraseña, o eliminar tu cuenta.",
       "local": {
         "title": "{{name}}, te uniste sin internet",
         "letInBy": "{{name}} te dejó entrar desde su teléfono.",
@@ -3536,10 +3539,6 @@
       "switchOrStart": "{{org}} · o empieza una nueva",
       "thisDevice": "Este dispositivo",
       "syncRefused": "Esta cuenta no puede sincronizar esta organización",
-      "syncPending_one": "{{count, number}} cambio esperando para enviarse",
-      "syncPending_many": "{{count, number}} cambios esperando para enviarse",
-      "syncPending_other": "{{count, number}} cambios esperando para enviarse",
-      "syncPendingMixed": "{{total, number}} por enviar · grabaciones: {{recordings, number}}",
       "syncLive": "En vivo: los cambios llegan en el momento",
       "syncOffline": "Sin conexión: el trabajo se guarda en este dispositivo",
       "syncUpToDate": "Al día",
@@ -3552,7 +3551,6 @@
       "blockedCount_many": "{{count, number}} personas",
       "blockedCount_other": "{{count, number}} personas",
       "deleteAccount": "Eliminar cuenta",
-      "deleteSub": "Tu cuenta y tu nombre, para siempre",
       "removeMe": "Quitarme de este teléfono",
       "removeMeSub": "En lugar de cerrar sesión: este teléfono te olvida",
       "removeMeHelp": "Primero pregunta. Luego este teléfono te olvida y vuelve a Iniciar sesión.",
@@ -3579,8 +3577,7 @@
       "blockAgainHelp": "Vuelve a ocultar lo que agrega, solo para ti."
     },
     "profile": {
-      "title": "Editar perfil",
-      "save": "Guardar perfil",
+      "title": "Editar cuenta",
       "nameLabel": "Nombre completo",
       "shortPassword": "Elige una contraseña de 6 caracteres o más.",
       "passwordNeedsConnection": "Para poner una contraseña necesitas conexión.",
@@ -3606,7 +3603,8 @@
       "emailNeedsConnection": "Cambiar tu correo necesita conexión.",
       "emailTaken": "Otra cuenta ya usa este correo.",
       "emailFailed": "No se pudo guardar el correo. Inténtalo de nuevo.",
-      "savedWithEmail": "Guardado. Desde ahora inicias sesión con {{email}}."
+      "savedWithEmail": "Guardado. Desde ahora inicias sesión con {{email}}.",
+      "deleteHelp": "Muestra qué se borra al eliminar tu cuenta y qué conserva tu organización. Pregunta antes de borrar nada."
     },
     "orgs": {
       "stale": "No se pudo actualizar. Las organizaciones guardadas siguen disponibles.",
@@ -3639,7 +3637,7 @@
       "blocked": "Falta enviar: {{things}}. Cierra sesión cuando se hayan sincronizado, para que no se queden atrapados aquí.",
       "blockedOffline": "Falta enviar: {{things}}. Este dispositivo no tiene conexión. Cierra sesión cuando se hayan sincronizado, para que no se queden atrapados aquí.",
       "refused": "Esta cuenta no puede sincronizar esta organización: el servidor lo rechazó. Puedes cerrar sesión sin peligro; lo que esté en cola se queda en este dispositivo.",
-      "setPasswordFirst": "Para volver a entrar sin ayuda, primero añade tu correo o una contraseña en Editar perfil.",
+      "setPasswordFirst": "Para volver a entrar sin ayuda, primero añade tu correo o una contraseña en Editar cuenta.",
       "forgets": "Puedes volver a iniciar sesión cuando quieras. Este navegador olvida todo lo que guardó para ti, así que la próxima persona no verá nada.",
       "anytime": "Puedes volver a iniciar sesión cuando quieras.",
       "offlineBackIn": "Este dispositivo no tiene conexión, así que para volver a iniciar sesión tendrás que esperar a tenerla.",
@@ -5568,8 +5566,7 @@
       "kept_other": "{{count, number}} pasajes en este dispositivo",
       "ready_one": "{{ready}} de {{count, number}} pasaje listo en este dispositivo",
       "ready_many": "{{ready}} de {{count, number}} pasajes listos en este dispositivo",
-      "ready_other": "{{ready}} de {{count, number}} pasajes listos en este dispositivo",
-      "moreSettingsSub": "Notificaciones, cuenta"
+      "ready_other": "{{ready}} de {{count, number}} pasajes listos en este dispositivo"
     },
     "waiting": "Esperando a que lo dividan",
     "parts": {
@@ -8289,12 +8286,19 @@
     "dashboardHelp": "Abre el panel de operaciones de LangQuest en una pestaña nueva, con tu sesión."
   },
   "uploads": {
-    "barRecordings_one": "{{count, number}} grabación esperando para subir",
-    "barRecordings_many": "{{count, number}} grabaciones esperando para subir",
-    "barRecordings_other": "{{count, number}} grabaciones esperando para subir",
     "barChanges_one": "{{count, number}} cambio esperando para subir",
     "barChanges_many": "{{count, number}} cambios esperando para subir",
     "barChanges_other": "{{count, number}} cambios esperando para subir",
+    "barPassages_one": "{{count, number}} pasaje esperando para subir",
+    "barPassages_many": "{{count, number}} pasajes esperando para subir",
+    "barPassages_other": "{{count, number}} pasajes esperando para subir",
+    "barBoth_one": "{{passages}} y {{count, number}} cambio más esperando para subir",
+    "barBoth_many": "{{passages}} y {{count, number}} cambios más esperando para subir",
+    "barBoth_other": "{{passages}} y {{count, number}} cambios más esperando para subir",
+    "forTeammates_one": "{{words}} ({{count, number}} para compañeros)",
+    "forTeammates_many": "{{words}} ({{count, number}} para compañeros)",
+    "forTeammates_other": "{{words}} ({{count, number}} para compañeros)",
+    "allForTeammates": "{{words}} (para compañeros)",
     "uploading": "Subiendo",
     "allUploaded": "Todo subido",
     "barHelp": "Abre lo que está guardado en este dispositivo esperando para subir, y cuándo se subió cada cosa.",
@@ -8311,10 +8315,7 @@
     "otherChanges": "Otros cambios",
     "recordings_one": "{{count, number}} grabación",
     "recordings_many": "{{count, number}} grabaciones",
-    "recordings_other": "{{count, number}} grabaciones",
-    "changes_one": "{{count, number}} cambio",
-    "changes_many": "{{count, number}} cambios",
-    "changes_other": "{{count, number}} cambios"
+    "recordings_other": "{{count, number}} grabaciones"
   },
   "verified": {
     "sealLabel": "Organización verificada",
@@ -8333,7 +8334,8 @@
       "tooMany": "Demasiados códigos por hoy. Inténtalo mañana.",
       "noEmail": "LangQuest no puede enviar correos ahora. Inténtalo más tarde.",
       "offline": "No tienes conexión. Conéctate a internet e inténtalo de nuevo.",
-      "sendFailed": "El correo no se envió. Inténtalo de nuevo."
+      "sendFailed": "El correo no se envió. Inténtalo de nuevo.",
+      "emailRefused": "No se puede entregar correo a esta dirección. Enviarlo de nuevo no servirá. Revisa la dirección, o usa otra dirección de este sitio web."
     },
     "code": {
       "wrong": "Ese código no es correcto. Revisa el correo e inténtalo de nuevo.",
@@ -8536,6 +8538,11 @@
       "offline": "No se pudo conectar con LangQuest. Revisa tu conexión e inténtalo de nuevo."
     }
   },
+  "tutorial": {
+    "open": "Ver cómo",
+    "watch": "Ver en YouTube",
+    "download": "Descargar el video"
+  },
   "orgExport": {
     "title": "Exportar todos los datos",
     "sub": "Un zip: grabaciones en carpetas, una lista de cada grabación, hojas de progreso y el registro completo.",
@@ -8558,5 +8565,184 @@
     "someHelp": "Elige qué idiomas exportar.",
     "languageHelp": "Incluye u omite este idioma.",
     "downloadHelp": "Descarga el zip terminado."
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "Grabación",
+      "definition": "Definición",
+      "properNoun": "Nombre propio",
+      "status": "Estado",
+      "otherForms": "Otras formas",
+      "notes": "Notas sobre esta palabra",
+      "linkNotes": "Notas sobre los enlaces",
+      "history": "Historial"
+    },
+    "status": {
+      "preferred": "Preferida",
+      "inUse": "En uso",
+      "doNotUse": "No usar"
+    },
+    "kind": {
+      "text": "Texto",
+      "choice": "Una opción",
+      "choices": "Varias opciones",
+      "words": "Palabras clave vinculadas"
+    },
+    "kindSub": {
+      "text": "Palabras que escribe el equipo",
+      "choice": "Elegir una de una lista",
+      "choices": "Elegir una o más de una lista",
+      "words": "Vincular con otras palabras clave de este idioma"
+    },
+    "source": {
+      "builtIn": "Incluido",
+      "organization": "Añadido por la organización",
+      "language": "Añadido para este idioma"
+    },
+    "notSet": "Sin definir",
+    "row": {
+      "sub": "{{shown}} de {{all}} visibles",
+      "helpOrg": "Abre los campos que muestran las palabras clave de todos los idiomas. Active o desactive campos, o añada uno.",
+      "helpLanguage": "Abre los campos que muestran las palabras clave de {{language}}. Active o desactive campos, o añada uno."
+    },
+    "screen": {
+      "subOrg": "Todos los idiomas",
+      "fields": "Campos",
+      "shown": "Visible",
+      "hidden": "Oculto",
+      "notAsOrg": "Distinto de la organización",
+      "showHelp": "Muestra {{name}} en cada palabra clave de aquí.",
+      "hideHelp": "Oculta {{name}} en cada palabra clave de aquí. Los valores se conservan.",
+      "editHelp": "Abre {{name}} para cambiar su nombre o sus opciones.",
+      "orgNote": "Cada idioma muestra estos campos. Un administrador de un idioma puede activar o desactivar un campo solo para ese idioma.",
+      "languageNote": "Un campo que añadió la organización se muestra en todos los idiomas. Desactívelo aquí para ocultarlo solo en este idioma."
+    },
+    "add": {
+      "title": "Añadir un campo",
+      "help": "Añade un campo que puede tener cada palabra clave de aquí.",
+      "name": "Nombre",
+      "namePlaceholder": "Por ejemplo: Categoría gramatical",
+      "nameHelp": "Escriba el nombre que el equipo ve en cada palabra clave.",
+      "kind": "Tipo de campo",
+      "choices": "Opciones",
+      "choicePlaceholder": "Opción {{n}}",
+      "choiceHelp": "Escriba una opción que el equipo puede elegir.",
+      "addChoice": "Añadir una opción",
+      "addChoiceHelp": "Añade una opción más a la lista.",
+      "removeChoice": "Quitar {{choice}}",
+      "removeChoiceHelp": "Quita esta opción. Las palabras clave que la tienen la conservan en su historial.",
+      "saveHelp": "Guarda el campo. Las palabras clave lo muestran enseguida."
+    },
+    "edit": {
+      "title": "Cambiar {{name}}"
+    },
+    "word": {
+      "title": "Campos",
+      "setHelp": "Abre {{name}} para definirlo en esta palabra clave.",
+      "switchHelp": "Activa o desactiva {{name}} en esta palabra clave.",
+      "saveHelp": "Guarda {{name}} para esta palabra clave.",
+      "textHelp": "Escriba {{name}} para esta palabra clave.",
+      "choiceHelp": "Elige esta opción para esta palabra clave. Tóquela otra vez para quitarla.",
+      "choicesHelp": "Pone esta opción en esta palabra clave, o la quita.",
+      "linkHelp": "Vincula esta palabra clave con {{term}}, o quita el vínculo.",
+      "newForm": "Otra forma de la palabra",
+      "newFormHelp": "Escriba otra forma de {{term}}, por ejemplo un plural.",
+      "addForm": "Añadir",
+      "addFormHelp": "Añade la forma que escribió.",
+      "removeForm": "Quitar {{form}}",
+      "removeFormHelp": "Quita esta forma de la palabra clave."
+    },
+    "history": {
+      "title": "Cambios en los campos",
+      "cleared": "Borrado",
+      "added": "Se añadió {{item}}",
+      "removed": "Se quitó {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} se muestra.",
+      "hidden": "{{name}} está oculto.",
+      "added": "{{name}} se añadió.",
+      "saved": "{{name}} se guardó."
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "Palabras en {{languages}}",
+      "none": "Ninguna todavía",
+      "help": "Abre las palabras clave que comparte la organización, por ejemplo una lista en inglés y palabras en nepalí. Cada idioma enlaza sus propias palabras con ellas."
+    },
+    "list": {
+      "sub": "Todos los idiomas",
+      "search": "Buscar una palabra compartida",
+      "new": "Nueva palabra compartida",
+      "newHelp": "Agrega una palabra clave que cada idioma de la organización puede enlazar.",
+      "empty": "No hay palabras clave compartidas",
+      "emptySub": "Agregue las palabras con las que trabaja la organización, por ejemplo una lista en inglés. Luego cada idioma enlaza sus propias palabras con ellas.",
+      "emptySubView": "Las agrega una persona que agrega palabras clave para toda la organización.",
+      "openHelp": "Abre esta palabra: su significado, sus enlaces y las notas sobre ellos."
+    },
+    "edit": {
+      "title": "Cambiar {{word}}",
+      "newSub": "Todos los idiomas pueden enlazarla",
+      "language": "Idioma",
+      "languageHelp": "Pone la nueva palabra en {{language}}.",
+      "more": "Más idiomas",
+      "moreHelp": "Muestra más idiomas para elegir.",
+      "word": "Palabra",
+      "wordHelp": "Escriba la palabra como la escribe la lista.",
+      "meaning": "Qué significa",
+      "meaningHelp": "Escriba qué significa la palabra, para que cada equipo enlace la palabra correcta.",
+      "saveHelp": "Guarda la palabra. Cada idioma puede enlazarla enseguida.",
+      "putAway": "Quitar de la lista",
+      "putAwayHelp": "Quita esta palabra de la lista. Sus enlaces quedan en el historial."
+    },
+    "word": {
+      "gone": "Esta palabra compartida no está aquí.",
+      "noMeaning": "No hay significado escrito",
+      "editHelp": "Abre esta palabra para cambiarla o cambiar su significado.",
+      "links": "Enlaces",
+      "noLinks": "No hay enlaces con palabras de otros idiomas.",
+      "noLinksOwn": "No hay enlaces con palabras compartidas.",
+      "linkShared": "Enlazar con una palabra compartida",
+      "linkSharedHelp": "Enlaza esta palabra con una palabra compartida de otro idioma.",
+      "linkOwnWordHelp": "Enlaza esta palabra con una palabra que comparte la organización, por ejemplo una palabra en nepalí.",
+      "inLanguage": "Palabras en {{language}}",
+      "noneInLanguage": "Ninguna palabra en {{language}} está enlazada con esta palabra.",
+      "linkOwn": "Enlazar una palabra en {{language}}",
+      "linkOwnHelp": "Enlaza una de las palabras clave en {{language}} con esta palabra.",
+      "openLinkHelp": "Abre este enlace: sus notas y Quitar enlace.",
+      "suggested": "Sugerido",
+      "through": "por medio de {{words}}",
+      "accept": "Enlazar",
+      "acceptHelp": "Hace el enlace con {{word}}."
+    },
+    "pick": {
+      "title": "Enlazar {{word}} con",
+      "sub": "Palabras en otros idiomas",
+      "help": "Enlaza con {{word}}.",
+      "none": "No hay palabra para enlazar."
+    },
+    "link": {
+      "title": "{{a}} y {{b}}",
+      "open": "Abrir {{word}}",
+      "openHelp": "Abre la palabra compartida: su significado y sus otros enlaces.",
+      "noNotes": "No hay notas sobre este enlace.",
+      "sayNote": "Diga una nota",
+      "orType": "O escriba una nota",
+      "type": "Escriba una nota",
+      "play": "Reproducir la nota",
+      "addNote": "Agregar nota",
+      "addNoteHelp": "Guarda la nota sobre este enlace.",
+      "remove": "Quitar enlace",
+      "removeHelp": "Quita el enlace entre las dos palabras. Sus notas quedan en el historial."
+    },
+    "toast": {
+      "added": "Se agregó {{word}}.",
+      "saved": "Se guardó {{word}}.",
+      "putAway": "Se quitó {{word}} de la lista.",
+      "linked": "{{a}} y {{b}} están enlazadas.",
+      "unlinked": "Se quitó el enlace.",
+      "noted": "Se guardó la nota."
+    }
   }
 }

@@ -1,5 +1,5 @@
 import { encodeHlc } from '@langquest-next/core';
-import { onlyHereShown, onlyOnThisPhone, readyToCarryOf, seenOf, teammatesFoldLine, teammatesOf, wallOf, type CarryFacts } from '../src/nearby/readyToCarryModel';
+import { onlyHereShown, onlyOnThisPhone, readyToCarryOf, seenOf, teammatesOf, wallOf, type CarryFacts } from '../src/nearby/readyToCarryModel';
 
 // Ready to carry on Share nearby (docs/nearby-sync-plan.md 5.8): what this phone holds of what it
 // knows, what is missing and why, and each teammate by how recent the newest work held from them is.
@@ -83,8 +83,8 @@ describe('Ready to carry', () => {
   });
 });
 
-// Sync and offline's Teammates fold and Me's reminder (docs/nearby-sync-plan.md 15.4, 15.5): the
-// same facts with no room running.
+// Each teammate's line and Me's reminder (docs/nearby-sync-plan.md 15.4, 15.5): the same facts
+// with no room running.
 describe('teammates with no room running', () => {
   it('lists the same teammates in the same order as Ready to carry, whatever is in range or missing', () => {
     const f = facts({
@@ -94,17 +94,6 @@ describe('teammates with no room running', () => {
     });
     expect(teammatesOf(f)).toEqual(readyToCarryOf(f).teammates);
     expect(teammatesOf(f).map((m) => m.profileId)).toEqual(['ana', 'sam', 'joe']);
-  });
-
-  it('folded, names the least recent teammate, or everyone when the newest work from each is from today, and nothing with no teammate', () => {
-    expect(teammatesFoldLine([])).toBeNull();
-    expect(teammatesFoldLine([{ profileId: 'ana', seen: 'today', newestMs: 3 }, { profileId: 'sam', seen: 'today', newestMs: 2 }])).toEqual({ who: null, seen: 'today', newestMs: 2 });
-    expect(teammatesFoldLine([
-      { profileId: 'ana', seen: 'today', newestMs: 3 }, { profileId: 'sam', seen: 'since-online', newestMs: 2 }, { profileId: 'joe', seen: 'not-since-online', newestMs: null }
-    ])).toEqual({ who: 'joe', seen: 'not-since-online', newestMs: null });
-    // The one furthest behind with work since the phone was last online carries when, for the fold's words.
-    expect(teammatesFoldLine([{ profileId: 'ana', seen: 'today', newestMs: 3 }, { profileId: 'sam', seen: 'since-online', newestMs: 2 }]))
-      .toEqual({ who: 'sam', seen: 'since-online', newestMs: 2 });
   });
 });
 
