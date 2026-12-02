@@ -14,7 +14,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 23;
+export const REDUCER_VERSION = 24;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -254,7 +254,8 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
       earliestUndo(state.undoneDepartures, event.payload.departureId, event);
       break;
 
-    case 'v1.RequestMade': {
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': {
       const { requestId, ...rest } = event.payload;
       firstWins(state.requests, requestId, event, { ...rest, id: requestId });
       break;

@@ -4258,7 +4258,9 @@
       "editVersionHelp": "Memulai draf baru dari versi ini. Versi itu sendiri tetap apa adanya.",
       "partHelp": "Memutar bagian ini saja.",
       "deleteVersionHelp": "Menghapus versi ini untuk semua orang. Pemeriksaan yang sudah dilakukan tetap ada di riwayat, tetapi tidak dihitung lagi.",
-      "doneHelp": "Membuka draf ini untuk dilihat sekali lagi, lalu diselesaikan dan dikirim ke pemeriksaan berikutnya."
+      "doneHelp": "Membuka draf ini untuk dilihat sekali lagi, lalu diselesaikan dan dikirim ke pemeriksaan berikutnya.",
+      "askForReview": "Minta tinjauan",
+      "askForReviewHelp": "Mengirim versi ini ke pemeriksaan. Pemeriksaan berikutnya untuk versi ini sudah dipilih; Anda bisa memilih yang lain."
     },
     "partNotes": {
       "title": "Catatan pada {{part}}",
