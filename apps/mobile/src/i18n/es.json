@@ -895,7 +895,7 @@
       "emailFailed": "No se pudo entregar el correo. El código y el enlace siguen funcionando. Inténtalo de nuevo.",
       "emailUnavailable": "Esta invitación ya no se puede enviar. Crea una nueva.",
       "emailRetry": "No se pudo enviar la invitación. Inténtalo de nuevo.",
-      "emailRefused": "No se puede entregar correo a esta dirección. Enviarlo de nuevo no servirá. Revisa la dirección, o comparte el código o el enlace de invitación.",
+      "emailRefused": "No se puede entregar correo a esta dirección. Revísala, o comparte el código o el enlace.",
       "byEmailHelp": "Envía la invitación a su dirección de correo en lugar de mostrar un código.",
       "byNameHelp": "Crea un código con un nombre, para una persona o un grupo."
     },
@@ -3341,7 +3341,7 @@
       "failed": "No se pudo enviar el enlace. Inténtalo de nuevo.",
       "noEmailTitle": "Esta cuenta no tiene correo",
       "noEmailBody": "Alguien de tu equipo puede mostrarte un código para iniciar sesión.",
-      "refused": "No se puede entregar correo a esta dirección, así que no se envió ningún enlace. Enviarlo de nuevo no servirá. Alguien de tu equipo puede mostrarte un código para iniciar sesión."
+      "refused": "No se puede entregar correo a esta dirección. Pide a tu equipo un código para iniciar sesión."
     },
     "newPassword": {
       "title": "Contraseña nueva",
@@ -8335,7 +8335,7 @@
       "noEmail": "LangQuest no puede enviar correos ahora. Inténtalo más tarde.",
       "offline": "No tienes conexión. Conéctate a internet e inténtalo de nuevo.",
       "sendFailed": "El correo no se envió. Inténtalo de nuevo.",
-      "emailRefused": "No se puede entregar correo a esta dirección. Enviarlo de nuevo no servirá. Revisa la dirección, o usa otra dirección de este sitio web."
+      "emailRefused": "No se puede entregar correo a esta dirección. Revísala, o usa otra."
     },
     "code": {
       "wrong": "Ese código no es correcto. Revisa el correo e inténtalo de nuevo.",

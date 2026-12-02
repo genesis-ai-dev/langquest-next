@@ -1242,6 +1242,35 @@ describe('webhooks and the change feed (decisions.md 101)', () => {
     expect(paged.body).toMatchObject({ more: true, cursor: paged.body.changes[1].cursor });
   });
 
+  it('answers a poll from the organization stream, without opening the language (LAN-297)', async () => {
+    // A new reducer starts every kept language over: a poll that opened a large one waited seconds, and the object ran out of CPU.
+    const { call, token, recordsAsked } = setup();
+    const t = await token('rev', { scopes: ['read'] });
+    const start = await call('GET', '/api/v1/languages/din/changes', t);
+    recordsAsked.length = 0;
+    expect((await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}`, t)).body.changes).toEqual([]);
+    expect(recordsAsked).toEqual([]);
+    const published = await token('rev', { scopes: ['read:published'] });
+    expect((await call('GET', '/api/v1/languages/din/changes', published)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nope/changes', t))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
+  });
+
+  it('refuses a read the token may not make without opening the language (LAN-297)', async () => {
+    const { call, token, recordsAsked } = setup();
+    const valuesOnly = await token('tr', { scopes: ['external_values'] });
+    const listener = await token('rev', { scopes: ['read:published'] });
+    const dinkaOnly = await token('rev', { scopes: ['read'], languageIds: ['din'] });
+    expect((await call('GET', '/api/v1/languages/din/passages', valuesOnly)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/din/passages/d1', valuesOnly)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/din/external-values', listener)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nus/passages', dinkaOnly))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
+    // A read it may make still opens the language, once.
+    expect((await call('GET', '/api/v1/languages/din/external-values', valuesOnly)).status).toBe(200);
+    expect(recordsAsked).toEqual([{ id: 'din', fresh: false }]);
+  });
+
   it('needs read, and says when a cursor is older than the changes kept', async () => {
     const { log, call, token, tick, advance } = setup();
     const published = await token('rev', { scopes: ['read:published'] });

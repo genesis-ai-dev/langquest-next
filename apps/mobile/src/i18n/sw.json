@@ -877,7 +877,7 @@
       "emailFailed": "Barua pepe haikuweza kufikishwa. Msimbo na kiungo bado vinafanya kazi. Jaribu tena.",
       "emailUnavailable": "Mwaliko huu hauwezi kutumwa tena. Tengeneza mpya.",
       "emailRetry": "Mwaliko haukuweza kutumwa. Jaribu tena.",
-      "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Kutuma tena hakutasaidia. Angalia anwani, au shiriki msimbo au kiungo cha mwaliko.",
+      "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Iangalie, au shiriki msimbo au kiungo.",
       "byEmailHelp": "Hutuma mwaliko kwenye anwani yake ya barua pepe badala ya kuonyesha msimbo.",
       "byNameHelp": "Hutengeneza msimbo wenye jina, kwa ajili ya mtu mmoja au kikundi."
     },
@@ -3240,7 +3240,7 @@
       "failed": "Imeshindwa kutuma kiungo. Jaribu tena.",
       "noEmailTitle": "Akaunti hii haina barua pepe",
       "noEmailBody": "Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia.",
-      "refused": "Barua pepe haiwezi kufika kwenye anwani hii, kwa hiyo hakuna kiungo kilichotumwa. Kutuma tena hakutasaidia. Mtu wa timu yako anaweza kukuonyesha msimbo wa kuingia."
+      "refused": "Barua pepe haiwezi kufika kwenye anwani hii. Waombe timu yako msimbo wa kuingia."
     },
     "newPassword": {
       "title": "Nenosiri Jipya",
@@ -7990,7 +7990,7 @@
       "noEmail": "LangQuest haiwezi kutuma barua pepe sasa. Jaribu tena baadaye.",
       "offline": "Huna mtandao. Unganisha kwenye intaneti na ujaribu tena.",
       "sendFailed": "Barua pepe haikutumwa. Jaribu tena.",
-      "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Kutuma tena hakutasaidia. Angalia anwani, au tumia anwani nyingine ya tovuti hii."
+      "emailRefused": "Barua pepe haiwezi kufika kwenye anwani hii. Iangalie, au tumia nyingine."
     },
     "code": {
       "wrong": "Msimbo huo si sahihi. Angalia barua pepe na ujaribu tena.",

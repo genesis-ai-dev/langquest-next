@@ -877,7 +877,7 @@
       "emailFailed": "Hindi naihatid ang email. Gumagana pa rin ang code at ang link. Subukang muli.",
       "emailUnavailable": "Hindi na maipapadala ang imbitasyong ito. Gumawa ng bago.",
       "emailRetry": "Hindi naipadala ang imbitasyon. Subukang muli.",
-      "emailRefused": "Hindi maihahatid ang email sa address na ito. Hindi makatutulong ang muling pagpapadala. Tingnan ang address, o ibahagi ang code o ang link ng imbitasyon.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Tingnan ang address, o ibahagi ang code o ang link.",
       "byEmailHelp": "Ipinapadala ang imbitasyon sa kanilang email address sa halip na magpakita ng code.",
       "byNameHelp": "Gumagawa ng code na may pangalan, para sa isang tao o isang grupo."
     },
@@ -3240,7 +3240,7 @@
       "failed": "Hindi maipadala ang link. Subukang muli.",
       "noEmailTitle": "Walang email ang account na ito",
       "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in.",
-      "refused": "Hindi maihahatid ang email sa address na ito, kaya walang link na naipadala. Hindi makatutulong ang muling pagpapadala. Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in."
+      "refused": "Hindi maihahatid ang email sa address na ito. Humingi ng code sa iyong pangkat para mag-sign in."
     },
     "newPassword": {
       "title": "Bagong Password",
@@ -7990,7 +7990,7 @@
       "noEmail": "Hindi makapagpadala ng email ang LangQuest ngayon. Subukan ulit mamaya.",
       "offline": "Offline ka. Kumonekta sa internet at subukan ulit.",
       "sendFailed": "Hindi naipadala ang email. Subukan ulit.",
-      "emailRefused": "Hindi maihahatid ang email sa address na ito. Hindi makatutulong ang muling pagpapadala. Tingnan ang address, o gumamit ng ibang address sa website na ito."
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Tingnan ang address, o gumamit ng iba."
     },
     "code": {
       "wrong": "Hindi tama ang code na iyon. Tingnan ang email at subukan ulit.",

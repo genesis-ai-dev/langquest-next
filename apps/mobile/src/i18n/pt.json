@@ -895,7 +895,7 @@
       "emailFailed": "Não foi possível entregar o e-mail. O código e o link continuam funcionando. Tente de novo.",
       "emailUnavailable": "Este convite não pode mais ser enviado. Crie um novo.",
       "emailRetry": "Não foi possível enviar o convite. Tente de novo.",
-      "emailRefused": "Não é possível entregar e-mails a este endereço. Enviar de novo não vai ajudar. Confira o endereço, ou compartilhe o código ou o link de convite.",
+      "emailRefused": "Não é possível entregar e-mails a este endereço. Confira-o, ou compartilhe o código ou o link.",
       "byEmailHelp": "Envia o convite para o e-mail da pessoa, em vez de mostrar um código.",
       "byNameHelp": "Cria um código com um nome, para uma pessoa ou um grupo de pessoas."
     },
@@ -3341,7 +3341,7 @@
       "failed": "Não foi possível enviar o link. Tente de novo.",
       "noEmailTitle": "Esta conta não tem e-mail",
       "noEmailBody": "Alguém da sua equipe pode mostrar a você um código para entrar.",
-      "refused": "Não é possível entregar e-mails a este endereço, então nenhum link foi enviado. Enviar de novo não vai ajudar. Alguém da sua equipe pode mostrar a você um código para entrar."
+      "refused": "Não é possível entregar e-mails a este endereço. Peça à sua equipe um código para entrar."
     },
     "newPassword": {
       "title": "Nova senha",
@@ -8335,7 +8335,7 @@
       "noEmail": "O LangQuest não consegue enviar e-mails agora. Tente mais tarde.",
       "offline": "Você está sem conexão. Conecte-se à internet e tente de novo.",
       "sendFailed": "O e-mail não foi enviado. Tente de novo.",
-      "emailRefused": "Não é possível entregar e-mails a este endereço. Enviar de novo não vai ajudar. Confira o endereço, ou use outro endereço deste site."
+      "emailRefused": "Não é possível entregar e-mails a este endereço. Confira-o, ou use outro."
     },
     "code": {
       "wrong": "Esse código não está certo. Confira o e-mail e tente de novo.",

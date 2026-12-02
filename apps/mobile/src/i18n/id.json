@@ -859,7 +859,7 @@
       "emailFailed": "Email tidak dapat terkirim. Kode dan tautan tetap berlaku. Coba lagi.",
       "emailUnavailable": "Undangan ini tidak dapat dikirim lagi. Buat yang baru.",
       "emailRetry": "Undangan tidak dapat dikirim. Coba lagi.",
-      "emailRefused": "Email tidak dapat dikirim ke alamat ini. Mengirim lagi tidak akan membantu. Periksa alamatnya, atau bagikan kode atau tautan undangan.",
+      "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau bagikan kode atau tautan.",
       "byEmailHelp": "Mengirim undangan ke alamat email mereka, bukan menunjukkan kode.",
       "byNameHelp": "Membuat kode yang mencantumkan nama, untuk satu orang atau satu kelompok."
     },
@@ -3139,7 +3139,7 @@
       "failed": "Tidak dapat mengirim tautan. Coba lagi.",
       "noEmailTitle": "Akun ini tidak punya email",
       "noEmailBody": "Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk.",
-      "refused": "Email tidak dapat dikirim ke alamat ini, jadi tidak ada tautan yang dikirim. Mengirim lagi tidak akan membantu. Seseorang di tim Anda dapat menunjukkan kode kepada Anda untuk masuk."
+      "refused": "Email tidak dapat dikirim ke alamat ini. Minta kode kepada tim Anda untuk masuk."
     },
     "newPassword": {
       "title": "Kata Sandi Baru",
@@ -7645,7 +7645,7 @@
       "noEmail": "LangQuest belum bisa mengirim email sekarang. Coba lagi nanti.",
       "offline": "Anda sedang offline. Sambungkan ke internet dan coba lagi.",
       "sendFailed": "Email tidak terkirim. Coba lagi.",
-      "emailRefused": "Email tidak dapat dikirim ke alamat ini. Mengirim lagi tidak akan membantu. Periksa alamatnya, atau gunakan alamat lain di situs web ini."
+      "emailRefused": "Email tidak dapat dikirim ke alamat ini. Periksa alamatnya, atau gunakan yang lain."
     },
     "code": {
       "wrong": "Kode itu tidak benar. Periksa email dan coba lagi.",
