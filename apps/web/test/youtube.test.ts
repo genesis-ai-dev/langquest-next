@@ -115,8 +115,19 @@ describe('Connect', () => {
     expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
     sections.push({ id: 's30', snippet: { type: 'singlePlaylist', position: 4 }, contentDetails: { playlists: ['PLother'] } });
     f.calls.length = 0;
-    await setHome(f, 'at', 'es');
+    let wrote = 0;
+    await setHome(f, 'at', 'es', () => { wrote += 1; });
     expect(f.calls.filter((c) => c.method !== 'GET')).toMatchObject([{ method: 'DELETE', url: expect.stringContaining('/channelSections?id=s30') }]);
+    expect(wrote).toBe(1);
+
+    // Laid out, with position numbers that do not start at 0 (a row YouTube does not answer comes first):
+    // nothing is written. Every row went again on every run, 6,000 of the day's 10,000 units (LAN-300).
+    sections = sections.slice(0, 4).map((s) => ({ ...s, snippet: { ...s.snippet, position: s.snippet.position + 1 } }));
+    f.calls.length = 0;
+    wrote = 0;
+    expect(await setHome(f, 'at', 'es', () => { wrote += 1; })).toBe('updated');
+    expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
+    expect(wrote).toBe(0);
   });
 });
 

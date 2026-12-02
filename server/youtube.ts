@@ -288,8 +288,17 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * channel already laid out costs 2 units of the day's 10,000; each row put
  * or taken away costs 50. A playlist with no video yet has no row until it
  * has one. Rows people added by hand in Studio give way to these.
+ *
+ * A row is in its place when it is at that place in the rows YouTube answers,
+ * sorted by `position`; the number itself is not compared. The publish job
+ * found every row of every channel different on every run and wrote them all
+ * again: 8 rows of 50 units on 15 channels, about 6,000 of the day's 10,000,
+ * so a day put up only 23 new versions and Spanish and French waited behind
+ * English for days (LAN-300). A playlist's row has no title and one id, so
+ * the number is the likely difference; the job run's `home_rows` counts what
+ * is still written. `wrote` is told of each row put or taken away.
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage): Promise<'made' | 'updated'> {
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, wrote?: () => void): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
     .sort((a, b) => a.snippet.position - b.snippet.position);
@@ -302,14 +311,15 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
-  const same = (row: Row, section: Section, position: number) =>
-    section.snippet.type === row.type && section.snippet.position === position && (row.title === undefined || section.snippet.title === row.title) &&
+  const same = (row: Row, section: Section) =>
+    section.snippet.type === row.type && (row.title === undefined || section.snippet.title === row.title) &&
     JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (row && section && same(row, section, position)) continue;
+    if (row && section && same(row, section)) continue;
+    wrote?.();
     if (!row) {
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
       continue;
