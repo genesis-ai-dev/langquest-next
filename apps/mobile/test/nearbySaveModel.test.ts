@@ -1,6 +1,6 @@
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  askedLibraryOf, askedUnitsOf, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
   saveAskDue, saveComplete, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
   type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
@@ -186,6 +186,36 @@ describe('a save, as time passes', () => {
   it('an outcome goes by itself once shown long enough', () => {
     expect(saveNow(save({ phase: 'gone' }), NOW + NEARBY_SAVE_SHOWN_MS - 1, false, null)?.phase).toBe('gone');
     expect(saveNow(save({ phase: 'gone' }), NOW + NEARBY_SAVE_SHOWN_MS, false, null)).toBeNull();
+  });
+});
+
+// 2026-12-02: the room stops scanning for a session and says nothing of who it hears meanwhile, so a save read its teammate as
+// last heard when the session began, and "went out of range" two minutes into a session still moving files.
+describe('a session under way is its teammate in range', () => {
+  const meeting = (over: Partial<TeammateTransfer> = {}): TeammateTransfer => ({ phase: 'meeting', key: 'sam', tag: 't-sam', profileId: 'p-sam', got: 3, lastFileAt: NOW, at: NOW, ...over });
+
+  it('a session with the teammate, under its key or tag or with a phone not named yet, is one a save is in', () => {
+    expect(meetingWith(meeting(), { key: 'sam', tag: 't-sam' })).toBe(true);
+    expect(meetingWith(meeting({ key: null }), { key: 'sam', tag: 't-sam' })).toBe(true);
+    expect(meetingWith(meeting({ key: null, tag: null }), { key: 'sam', tag: 't-sam' })).toBe(true);
+    expect(meetingWith(meeting({ key: 'ana', tag: 't-ana' }), { key: 'sam', tag: 't-sam' })).toBe(false);
+    expect(meetingWith(meeting({ phase: 'cut' }), { key: 'sam', tag: 't-sam' })).toBe(false);
+    expect(meetingWith(null, { key: 'sam', tag: 't-sam' })).toBe(false);
+  });
+
+  it('the teammate of a session under way is heard now, and back in range though it had gone from the list', () => {
+    const before = heard([['sam', 't-sam', NOW], ['ana', 't-ana', NOW]]);
+    const during = heardWithSession(before, meeting(), NOW + 5 * 60_000);
+    expect(during.get('sam')).toEqual({ tag: 't-sam', profileId: 'p-sam', at: NOW + 5 * 60_000 });
+    expect(during.get('ana')?.at).toBe(NOW);
+    expect(heardWithSession(heard([]), meeting(), NOW + 1).get('sam')).toEqual({ tag: 't-sam', profileId: 'p-sam', at: NOW + 1 });
+  });
+
+  it('nothing changes with no session under way, or one whose phone is not known yet', () => {
+    const before = heard([['sam', 't-sam', NOW]]);
+    expect(heardWithSession(before, null, NOW + 60_000)).toBe(before);
+    expect(heardWithSession(before, meeting({ phase: 'cut' }), NOW + 60_000)).toBe(before);
+    expect(heardWithSession(before, meeting({ key: null }), NOW + 60_000)).toBe(before);
   });
 });
 
