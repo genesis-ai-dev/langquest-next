@@ -189,7 +189,24 @@ export async function openAsIn(page: Page, world: UiWorld, who: AccountKey, lang
   await waitForApp(page);
 }
 
-/** Close the open sheet with its ✕ (a sheet that has just opened may not take Escape yet). */
+/**
+ * Close the open sheet with its ✕ (a sheet that has just opened may not take
+ * Escape yet), and wait until that ✕ has gone: until then the sheet's
+ * backdrop takes every tap meant for the screen below. A tap made while the
+ * sheet still slid in can land beside the ✕ and close nothing (SETUP-031's
+ * Options sheet stayed open, nightly run 46563152421; LAN-355), so a tap that
+ * closed nothing is made again.
+ */
 export async function closeSheet(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Close', exact: true }).locator('visible=true').last().click();
+  const close = page.getByRole('button', { name: 'Close', exact: true }).locator('visible=true').last();
+  const shown = await close.elementHandle();
+  await close.click();
+  if (!shown) return;
+  const gone = async () => !(await shown.isVisible().catch(() => false));
+  let tapped = true;
+  await expect(async () => {
+    if (!tapped && !(await gone())) await shown.click({ timeout: 5_000 });
+    tapped = false;
+    await expect.poll(gone, { timeout: 5_000 }).toBe(true);
+  }).toPass({ timeout: 30_000 });
 }

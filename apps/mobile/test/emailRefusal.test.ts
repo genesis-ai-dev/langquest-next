@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RECIPIENT_REFUSALS, refusesRecipient } from '../../../supabase/functions/_shared/emailRefusal';
+import { resetErrorText } from '../src/account/accountText';
+import { t } from '../src/i18n';
 
 // The email service refuses an address that bounced or complained before, on
 // every try. The functions that send email answer `email_refused` for it, so
@@ -26,5 +28,18 @@ describe('an address the email service refuses for good', () => {
     const check = code.indexOf('if (refusesRecipient(');
     expect(check).toBeGreaterThan(-1);
     expect(code.indexOf("'email_refused'", check) - check).toBeLessThan(250);
+  });
+});
+
+describe('Forgot password refusals', () => {
+  const fallback = 'Could not send the link. Try again.';
+  it('says retry only when a retry can work', () => {
+    expect(resetErrorText('unavailable', fallback)).toBe(fallback);
+  });
+  it('says the address refuses email, not retry, when the email service refuses it (LAN-353)', () => {
+    const text = resetErrorText('email_refused', fallback);
+    expect(text).toBe(t('entry.forgot.refused'));
+    expect(text).not.toBe(fallback);
+    expect(text).not.toBe('entry.forgot.refused');
   });
 });
