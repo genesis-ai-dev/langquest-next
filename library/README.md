@@ -127,6 +127,24 @@ again without `--check-files` to publish anyway.
 npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --check-files
 ```
 
+`--compare` reads the version of each guide collection published now at
+`SUPABASE_URL` and compares it, guide by guide, with the one the seed would
+publish. It stops, publishing nothing, if a step that names a recording now
+would name none, or a passage would be left out, and lists every one in
+`$TMPDIR/langquest-seed-compare-<time>.tsv`. A phone plays a step's
+recording from the file it kept under that step's address, so a step left
+without one goes silent even where the recording was downloaded (FIA's API
+gave Luke 1:5–25's revised English steps 2 to 5 none on 2026-12-02). What
+else changed it counts: guides changed, recordings moved or gained, steps
+whose text changed. It reads with the service role key, so against a hosted
+project it needs `--hosted`, even with `--dry-run`. Run it again without
+`--compare` to publish anyway. Before a hosted FIA re-seed, run both on a
+dry run:
+
+```sh
+npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --compare --check-files
+```
+
 The sources need the network (even with `--dry-run`) and Faith Comes By
 Hearing's key in the environment; without the key only `bsb-fs` is built.
 Load the key inside the command so it is never shown, and never put it in a

@@ -5,7 +5,7 @@
  *   npm run library:seed -- [--fia-dir <dir>]... [--fia-terms <file>] [--hosted]
  *   npm run library:seed -- --sources [--timings <dir>] [--bsb-text <file>] [--bsb-audio <file>]
  *   npm run library:seed -- --only <itemId>... [--dry-run | --hosted]
- *   npm run library:seed -- ... --check-files
+ *   npm run library:seed -- ... [--compare] [--check-files]
  *
  * The official LangQuest organization (`langquest`) hosts the starters:
  * the six standard versifications, Bible and FIA templates, the standard
@@ -25,9 +25,12 @@
  * `library/bsb-audio.json` (or `--bsb-audio`; `npm run library:bsb-audio`
  * writes it). It needs the network, even with `--dry-run`.
  *
+ * `--compare` reads each guide collection's version published now at
+ * SUPABASE_URL and stops if the new one would leave a step that has a
+ * recording without one, or leave a passage out (`scripts/seed-compare.ts`).
  * `--check-files` asks for every file the guides and key-word lists name
  * before anything is published (`scripts/seed-files.ts`), and stops if any
- * does not load. With `--hosted`, FIA's guides and key words are published
+ * does not load. Both run with `--dry-run` too. With `--hosted`, FIA's guides and key words are published
  * only from FIA's full material (`--fia-dir`, `--fia-terms`), never from the
  * one-passage sample in `library/fia` (`fiaInputsMissing`).
  *
@@ -51,6 +54,8 @@ import {
 } from '@langquest-next/core';
 import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc } from './fia-adapter';
 import { FIA_WORDS_ABOUT, fiaKeyWordList, fiaTermLanguages } from './fia-terms';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { compareCollections, compareReport, liveGuidesToRead, type CollectionChange, type CompareReport } from './seed-compare';
 import { checkFiles, filesReport, namedFiles } from './seed-files';
 import { sourcesFor } from './sources-seed';
 
@@ -573,6 +578,43 @@ export function seedEvents(build: SeedBuild, now: number): AnyEvent[] {
 
 // ---- publishing -----------------------------------------------------------------------
 
+/** The version of a LangQuest item the target publishes now, or null when it has none. */
+async function publishedDoc(db: SupabaseClient, itemId: string): Promise<LibraryDoc | null> {
+  const { data, error } = await db.rpc('library_docs_for_publisher', { p_org: SEED_ORG.id, p_item: itemId });
+  if (error) throw new Error(`reading ${itemId} as published: ${error.message}`);
+  const row = ((data ?? []) as { body: string; is_current: boolean }[]).find((r) => r.is_current);
+  return row ? (JSON.parse(row.body) as LibraryDoc) : null;
+}
+
+/** Published documents by hash, fifty to a request. */
+async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Promise<Map<string, LibraryDoc>> {
+  const out = new Map<string, LibraryDoc>();
+  for (let i = 0; i < hashes.length; i += 50) {
+    const { data, error } = await db.from('library_documents').select('hash, body').in('hash', hashes.slice(i, i + 50));
+    if (error) throw new Error(`reading published guides: ${error.message}`);
+    for (const r of (data ?? []) as { hash: string; body: string }[]) out.set(r.hash, JSON.parse(r.body) as LibraryDoc);
+  }
+  return out;
+}
+
+/** Each guide collection the build would publish, against the version the target publishes now (`--compare`). */
+async function compareWithPublished(db: SupabaseClient, build: SeedBuild): Promise<CompareReport> {
+  const byHash = new Map(build.documents.map((d) => [d.hash, d.body]));
+  const changes: { itemId: string; change: CollectionChange | null }[] = [];
+  for (const it of build.items) {
+    const next = byHash.get(it.docHash);
+    if (next?.format !== 'collection@1') continue;
+    const live = await publishedDoc(db, it.itemId);
+    if (live?.format !== 'collection@1') {
+      changes.push({ itemId: it.itemId, change: null });
+      continue;
+    }
+    const liveGuides = await publishedDocs(db, liveGuidesToRead(live, next));
+    changes.push({ itemId: it.itemId, change: compareCollections(live, (h) => liveGuides.get(h), next, (h) => byHash.get(h)) });
+  }
+  return compareReport(changes);
+}
+
 function summary(build: SeedBuild, events: AnyEvent[]): string {
   const byFormat = new Map<string, number>();
   for (const d of build.documents) byFormat.set(d.body.format, (byFormat.get(d.body.format) ?? 0) + 1);
@@ -608,26 +650,44 @@ async function main(argv: string[]) {
   if (missing) throw new Error(missing);
   const events = seedEvents(build, Date.now());
   console.log(summary(build, events));
+
+  const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
+  let client: SupabaseClient | null = null;
+  const connect = async (): Promise<SupabaseClient> => {
+    if (client) return client;
+    if (!isLocalUrl(url) && !argv.includes('--hosted')) {
+      throw new Error(`${url} is not local; seeding a hosted project needs --hosted and the owner's go-ahead`);
+    }
+    const key = supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url);
+    const { createClient } = await import('@supabase/supabase-js');
+    client = createClient(url, key, { auth: { persistSession: false } });
+    return client;
+  };
+  const listed = (name: string, tsv: string) => {
+    const list = join(tmpdir(), `langquest-seed-${name}-${Date.now()}.tsv`);
+    writeFileSync(list, tsv);
+    return list;
+  };
+
+  if (argv.includes('--compare')) {
+    const report = await compareWithPublished(await connect(), build);
+    console.log(report.text);
+    if (report.blocking) {
+      throw new Error(`${report.blocking} steps would lose their recording or passages be left out (every one is in ${listed('compare', report.tsv)}); nothing was published. Run again without --compare to publish anyway.`);
+    }
+  }
   if (argv.includes('--check-files')) {
     const named = namedFiles(build.documents);
     console.log(`asking for the ${named.size} files the guides and key-word lists name…`);
     const report = filesReport(named, await checkFiles([...named.keys()]));
     console.log(report.text);
     if (report.failed.length) {
-      const list = join(tmpdir(), `langquest-seed-files-${Date.now()}.tsv`);
-      writeFileSync(list, report.tsv);
-      throw new Error(`${report.failed.length} of ${report.total} files did not load (every one is in ${list}); nothing was published. Run again without --check-files to publish anyway.`);
+      throw new Error(`${report.failed.length} of ${report.total} files did not load (every one is in ${listed('files', report.tsv)}); nothing was published. Run again without --check-files to publish anyway.`);
     }
   }
   if (argv.includes('--dry-run')) return;
 
-  const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
-  if (!isLocalUrl(url) && !argv.includes('--hosted')) {
-    throw new Error(`${url} is not local; seeding a hosted project needs --hosted and the owner's go-ahead`);
-  }
-  const key = supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url);
-  const { createClient } = await import('@supabase/supabase-js');
-  const db = createClient(url, key, { auth: { persistSession: false } });
+  const db = await connect();
 
   // The server names a document by the SHA-256 of the text it is sent, so it is sent canonical.
   for (const d of build.documents) {
