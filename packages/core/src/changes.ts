@@ -110,6 +110,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
       return d ? touched({ units: [d.unitId] }) : NOTHING;
     }
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
       return state.requests[event.payload.requestId] ? 'all' : touched({ requests: [event.payload.requestId] });
     case 'v1.RequestWithdrawn': {
       const r = state.requests[event.payload.requestId];

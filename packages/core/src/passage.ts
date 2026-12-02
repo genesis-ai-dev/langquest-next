@@ -124,6 +124,8 @@ type RequestStatus = 'open' | 'done' | 'withdrawn';
 
 export interface RequestView extends Omit<PassageRequest, 'eventId'> {
   status: RequestStatus;
+  /** The number of the version a v2 request asks about; none for a v1 request, which follows the latest. */
+  versionN?: number;
   /** Sent to a review team: its name and the members it is open to (not the asker). */
   team?: { name: string; memberIds: string[] };
 }
@@ -558,12 +560,18 @@ export function derivePassage(state: LanguageState, unitId: string, idx?: Indexe
     });
 
   const requests: RequestView[] = (ri.requests.get(key) ?? []).map(({ eventId: _e, ...r }) => {
+    // A request about one version (v2) is answered by a check of that version or a newer one;
+    // a v1 request by a check of any version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+    const named = r.takeId !== undefined ? everyVersion.find((v) => v.takeId === r.takeId) : undefined;
+    const heard = (x: ReviewView) => !named || x.versionN >= named.n;
     let status: RequestStatus = 'open';
     if (state.withdrawnRequests[r.id]) status = 'withdrawn';
+    // The version it asks about was deleted: there is nothing left to check.
+    else if (r.takeId !== undefined && (!named || state.takes[r.takeId]?.archived)) status = 'withdrawn';
     else if (r.what === 'record' && versions.some((v) => v.hlc > r.hlc)) status = 'done';
-    else if (r.what === 'review' && reviews.some((x) => x.requestId === r.id || (x.kindId === r.kindId && x.hlc > r.hlc))) status = 'done';
+    else if (r.what === 'review' && reviews.some((x) => x.requestId === r.id || (x.kindId === r.kindId && x.hlc > r.hlc && heard(x)))) status = 'done';
     const team = r.teamId ? { name: state.teams[r.teamId]?.name.value ?? '', memberIds: teamMemberIds(state, r.teamId).filter((id) => id !== r.by) } : undefined;
-    return { ...r, status, ...(team ? { team } : {}) };
+    return { ...r, status, ...(named ? { versionN: named.n } : {}), ...(team ? { team } : {}) };
   });
   const openRequests = requests.filter((r) => r.status === 'open');
 
@@ -1137,6 +1145,60 @@ export function approvedVersion(s: PassageState): Version | null {
     if (cleared) return v;
   }
   return null;
+}
+
+/** Where one version stands with one check (docs/decisions/2026-12-02-ask-for-review-on-any-version.md). */
+export type VersionCheckState = 'passed' | 'asked' | 'todo' | 'locked';
+
+export interface VersionCheck {
+  kindId: string;
+  /** The step of the language's flow it is in. */
+  stepIndex: number;
+  state: VersionCheckState;
+  /** This check's latest review of this very version. */
+  review?: ReviewView;
+  /** The open request for this check that this version answers. */
+  request?: RequestView;
+}
+
+/**
+ * Every check of the language's flow, in order, for one version: passed
+ * (its latest review of this version approves it, as `approvedVersion`
+ * counts it, or it was set aside, or its step overridden), asked (an open
+ * request for it is about this version: a v2 request naming it, or a v1
+ * request while it is the latest), locked (behind a checkpoint this version
+ * has not cleared), else to do. `next` is the first to do: what "Ask for
+ * review" picks for this version. Each version has its own, so Version 1
+ * may be at the community check while Version 2 is at the peer check.
+ */
+export function versionChecks(s: PassageState, takeId: string, kinds: readonly Pick<KindDef, 'id' | 'produces'>[]): { checks: VersionCheck[]; next?: VersionCheck } {
+  const v = s.versions.find((x) => x.takeId === takeId);
+  const checks: VersionCheck[] = [];
+  if (!v) return { checks };
+  const latest = s.latest?.takeId === takeId;
+  const active = (match: (d: PassageState['departures'][number]) => boolean) => [...s.departures].reverse().find((d) => match(d) && !d.undone);
+  let gated = false;
+  for (const st of s.steps) {
+    const overridden = !!st.override;
+    let cleared = true;
+    for (const kindId of st.step.kindIds) {
+      let review: ReviewView | undefined;
+      for (const r of s.reviews) if (r.kindId === kindId && r.takeId === takeId && (st.linksAllowed || r.via !== 'link')) review = r;
+      const producing = !!kinds.find((k) => k.id === kindId)?.produces;
+      const approves = !!review && (review.outcome === 'looks_good' || (review.outcome === 'recorded' && producing)) && (!st.step.checkpoint || review.via === 'app');
+      const skipped = !!active((d) => d.type === 'skip' && d.kindId === kindId);
+      const request = s.openRequests.find((r) => r.what === 'review' && r.kindId === kindId && (r.takeId !== undefined ? r.takeId === takeId : latest));
+      let state: VersionCheckState;
+      if (overridden || approves || skipped) state = 'passed';
+      else if (request) state = 'asked';
+      else state = gated ? 'locked' : 'todo';
+      if (state !== 'passed') cleared = false;
+      checks.push({ kindId, stepIndex: st.index, state, ...(review ? { review } : {}), ...(request ? { request } : {}) });
+    }
+    if (st.step.checkpoint && !cleared && !overridden) gated = true;
+  }
+  const next = checks.find((c) => c.state === 'todo');
+  return { checks, ...(next ? { next } : {}) };
 }
 
 /**

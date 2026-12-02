@@ -201,8 +201,10 @@ function schemas(): Record<string, Schema> {
     Request: obj({
       requestId: text(), what: text(undefined, { enum: ['record', 'review'] }), kindId: text('A review of this kind answers it.'), kind: text(),
       forYou: bool('Asked of the token\'s person, or a team they are in.'), team: text(), note: text(), askedAt: time('By the asker\'s phone\'s clock.'),
+      versionN: int('The version the review is to hear, when it is not the latest: send that version\'s takeId with the review.'),
+      takeId: text('That version\'s takeId.'),
       uploadedAt: nullable(time(UPLOADED))
-    }, ['kindId', 'kind', 'team', 'note']),
+    }, ['kindId', 'kind', 'team', 'note', 'versionN', 'takeId']),
     PassageListItem: passage([...PASSAGE_INCLUDES], 'A passage\'s summary, with the fields include named.'),
     PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio', 'takeAudio'], 'Everything the token may see of one passage; steps, requests, versions, approvedAudio and takeAudio need read.', { takeAudio }),
     PassagePage: obj({

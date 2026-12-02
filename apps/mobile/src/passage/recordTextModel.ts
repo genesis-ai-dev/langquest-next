@@ -461,7 +461,8 @@ export function describeEntry(e: RecordEntry, o: {
         // A request to a check's team names the team (decision 91), not "a reviewer".
         title: r.what === 'record' ? t('passage.record.entry.askedToRecord', { who: requestee(r, name, true, teamOf) })
           : t('passage.record.entry.askedFor', { who: requestee(r, name, true, teamOf), kind: kindName(kinds, r.kindId) }),
-        sub: [r.guest ? t('passage.record.entry.byLinkOver', { channel: channelLabel(r.guest.channel) }) : '', status].filter(Boolean).join(' · '),
+        // Asked about one version: the entry says which (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+        sub: [r.versionN !== undefined ? versionTitle(r.versionN) : '', r.guest ? t('passage.record.entry.byLinkOver', { channel: channelLabel(r.guest.channel) }) : '', status].filter(Boolean).join(' · '),
         who: r.by ? who : t('passage.record.entry.assigned')
       };
     }

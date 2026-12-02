@@ -435,7 +435,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // loads when the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own
 // moved the modules the two share into the first visit). Its English words are in the catalog every visit carries
 // (about 1 KB), within the first visit's budget. 1,439 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 313 * 1024;
+// Raised by 6 KB with Ask for review on every version (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 4 KB past it in the development export: the
+// record's ask page for one version (src/passage/askVersion.tsx) and core's versionChecks, in the passage record's
+// chunk, and two lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 319 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
