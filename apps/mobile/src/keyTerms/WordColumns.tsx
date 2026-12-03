@@ -324,12 +324,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', borderTopWidth: 1, borderColor: C.border },
   cell: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, padding: space.md },
   rightCell: { borderStartWidth: 1, borderColor: C.border },
+  // A long word, or a word with its key mark count, wraps inside the pill rather than past the column's edge.
   pill: {
-    minHeight: target.min, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md,
+    minHeight: target.min, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md,
     borderRadius: radius.full, borderWidth: 1, borderColor: C.border, backgroundColor: C.card
   },
   pillOn: { backgroundColor: C.primary, borderColor: C.primary },
-  pillText: { fontSize: T.base, fontWeight: '600', color: C.dark },
+  pillText: { flexShrink: 1, fontSize: T.base, fontWeight: '600', color: C.dark },
   plus: {
     width: target.min, height: target.min, alignItems: 'center', justifyContent: 'center',
     borderRadius: radius.full, borderWidth: 1, borderStyle: 'dashed', borderColor: C.faint, backgroundColor: C.card

@@ -273,7 +273,7 @@ export function MyWork(ctx: Ctx) {
     // A check asked of a whole team (decision 91) says so, with the team's faces.
     const team = first.request?.teamId && first.request.kindId ? { kindId: first.request.kindId, people: checkPeople(state, first.request.kindId) } : null;
     lead = <NextCard label={t('work.lead.nextForYou')} title={w.title} cta={t('work.lead.start')} onPress={() => open(first, languageId)} help={t('work.lead.startHelp')}
-      {...(keyMarks.has(first.unitId) ? { titleMark: <KeyMark size={30} inline /> } : {})}
+      {...(keyMarks.has(first.unitId) ? { titleMark: <KeyMark size={26} inline /> } : {})}
       sub={nextSub(first.kind, w.what, w.by ? { by: w.by } : {})}
       {...(team ? { below: (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -292,7 +292,7 @@ export function MyWork(ctx: Ctx) {
         : next.kind === 'record' ? t('work.lead.notRecorded')
         : t('work.lead.notChecked', { name: by ? ctx.name(by) : t('common.someone') });
       lead = <NextCard label={isAdminOnly ? t('work.lead.getLanguageStarted', { language }) : t('work.lead.goodPlace')} title={title} sub={sub}
-        {...(keyMarks.has(next.unitId) ? { titleMark: <KeyMark size={30} inline /> } : {})}
+        {...(keyMarks.has(next.unitId) ? { titleMark: <KeyMark size={26} inline /> } : {})}
         cta={isAdminOnly ? t('work.lead.openIt') : t('work.lead.start')} onPress={() => ctx.openPassage(next.unitId, languageId)} help={t('work.lead.openHelp')} />;
     }
   }
