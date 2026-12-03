@@ -155,6 +155,8 @@
       "downloadFromHelp": "Wayar {{name}} da ke kusa tana da fayilolin da wannan littafin ba shi da su. Wannan yana kawo su wannan wayar yanzu, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
       "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
       "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
+      "doneBibleLaterSub": "An ajiye daga wayar {{name}}. Sautin Littafi Mai Tsarki zai zo idan wannan wayar ta samu intanet: ba za a iya raba shi tsakanin wayoyi ba.",
+      "partialBibleLaterSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet. Sautin Littafi Mai Tsarki yana zuwa ta intanet kawai: ba za a iya raba shi tsakanin wayoyi ba.",
       "goneSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Kawo wayoyin kusa, sannan ka taɓa Ci gaba.",
       "noRoomCountSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Ka ba da wuri, sannan ka taɓa Ci gaba."
     },
