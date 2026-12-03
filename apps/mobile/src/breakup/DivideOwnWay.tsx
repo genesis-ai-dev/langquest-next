@@ -217,7 +217,7 @@ export function DivideOwnWay(props: {
     </>
   );
 
-  const more = useMoreBelow();
+  const more = useMoreBelow(list);
   return (
     <Screen fixed footer={footer} header={<Header title={bookName} sub={t('breakup.own.headerSub', { count: sections.length })} onBack={props.onClose}
       action={(
@@ -269,7 +269,7 @@ export function DivideOwnWay(props: {
           </HelpRow>
         )}
       />
-      <MoreBelow show={more.show} />
+      <MoreBelow show={more.show} onPress={more.scrollDown} />
 
       <Sheet visible={panel === 'bible'} title={t('breakup.own.bibleTitle', { book: bookName })} sub={t('breakup.own.bibleSub')} onClose={() => setPanel(null)}>
         {text.options.length ? (
