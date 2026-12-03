@@ -41,6 +41,8 @@ const secondsFor = (words: number) => Math.round(words / 2.2);
 
 export interface AquiferArticle {
   content_id: string;
+  /** unfoldingWord's own note's number, the same in every language (a number), else Aquifer's id again. */
+  reference_id?: string | number;
   title: string;
   media_type: string;
   index_reference?: string;
@@ -145,8 +147,10 @@ function inline(nodes: Node[], refOf: RefOf, opts: MarkdownOptions = {}): string
     if (typeof n === 'string') { out += squash(n); continue; }
     const inner = inline(n.kids, refOf, opts);
     const bold = n.tag === 'b' || n.tag === 'strong' || (opts.emphasis && (n.tag === 'em' || n.tag === 'i'));
-    // With emphasis, bold inside bold stays one run ("**a **b** c**" would not read); FIA's guides stay as they were.
-    if (bold) out += inner.trim() ? `**${opts.emphasis ? inner.trim().replace(/\*\*/g, '') : inner.trim()}**` : inner;
+    // With emphasis, bold inside bold stays one run ("**a **b** c**" would not read), and a space at its edge
+    // stays outside the marks ("<b>Jude </b>is" -> "**Jude** is"); FIA's guides stay as they were.
+    if (bold && opts.emphasis) out += inner.trim() ? `${/^\s/.test(inner) ? ' ' : ''}**${inner.trim().replace(/\*\*/g, '')}**${/\s$/.test(inner) ? ' ' : ''}` : inner;
+    else if (bold) out += inner.trim() ? `**${inner.trim()}**` : inner;
     else if (n.tag === 'data' && n.attrs['class'] === 'resource-ref') {
       const ref = refOf(n.attrs['data-resource-code'] ?? '', n.attrs['data-content-id'] ?? '');
       out += ref && inner.trim() ? `[${inner.trim().replace(/[[\]]/g, '')}](#${ref})` : inner;
@@ -162,7 +166,9 @@ function blocks(nodes: Node[], refOf: RefOf, opts: MarkdownOptions = {}): string
   const out: string[] = [];
   let run: Node[] = [];
   const flush = () => {
-    const text = inline(run, refOf, opts).replace(/ *\n */g, '\n').trim();
+    const words = inline(run, refOf, opts);
+    // With emphasis, the space a bold run's edge keeps may meet another.
+    const text = (opts.emphasis ? words.replace(/ {2,}/g, ' ') : words).replace(/ *\n */g, '\n').trim();
     if (text) out.push(text);
     run = [];
   };

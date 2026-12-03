@@ -225,7 +225,8 @@ export function helpPreview(c: {
     case 'helps@1': {
       if (!c.notes) return null;
       const first = c.notes[0];
-      return first ? { lead: noteAt(first.at), text: plain(first.row.text) } : { text: t('reference.studyNotes.none') };
+      // A note on some words (unfoldingWord's) says which first.
+      return first ? { lead: noteAt(first.at), text: plain(first.row.quote ? `${first.row.quote} · ${first.row.text}` : first.row.text) } : { text: t('reference.studyNotes.none') };
     }
     default: return null;
   }
