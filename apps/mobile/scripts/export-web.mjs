@@ -468,10 +468,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 1,303 bytes past it in
 // production with main at 2e43f07e: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the
 // reference chunk the card's questions line and button. 745 bytes are left.
-// Raised by 1 KB with downloads on Sync and offline (Caleb Koster, 2026-12-03, docs/decisions/
-// 2026-11-18-sync-and-offline-one-screen.md, amended that day), 486 bytes past it in production with main at 9dc165be:
-// the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 538 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 360 * 1024;
+// Raised by 9 KB with an update's restart reopening the page and New language kept on the phone (Caleb Koster,
+// 2026-12-03, docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md), 9,341 bytes past main at
+// 5d8081cf in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), 5,621 bytes in the
+// org screens' chunk (New language's kept value, the check that a kept one is readable, and handing it back to each
+// step), and the 1,370-byte chunk that reads the kept page back when the app starts. 620 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 368 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -729,13 +731,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 360 * 1024;
 // with main at 2e43f07e (unfoldingWord's notes, merged that day, took the rest): a set of questions' row, count and
 // language sheet in Get ready's first screens, and their 13 English lines in the catalog every visit carries. 264 bytes
 // are left.
-// Raised by 1 KB with downloads on Sync and offline (Caleb Koster, 2026-12-03, docs/decisions/
-// 2026-11-18-sync-and-offline-one-screen.md, amended that day): the sync icon in every header counts a kept passage's
-// study files and reference audio coming down with its recordings (useDownloadsNow), and the new and changed English
-// lines for them in the catalog every visit carries:
-// 931 bytes past it in production with main at 5d8081cf; with main at 9dc165be merged and the ring's help line made
-// shorter, 25 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 214 * 1024;
+// Raised by 3 KB with an update's restart reopening the page and New language kept on the phone (Caleb Koster,
+// 2026-12-03, docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md): the web update line's reload
+// writing waiting drafts and keeping the open screens first (shell/reopen.ts, drafts/flushDrafts.ts), the routing
+// effect that asks for the kept page once, and the navigator's whole-stack reset. Reading the kept page back
+// (shell/reopenTake.ts) loads only when the app starts; New language's own keeping is in the org screens' chunk.
+// 2,317 bytes past main at 5d8081cf in production; 1,019 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 216 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
