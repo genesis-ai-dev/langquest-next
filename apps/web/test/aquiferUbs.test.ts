@@ -1,0 +1,96 @@
+import { validateDoc } from '@langquest-next/core';
+import { describe, expect, it } from 'vitest';
+import { ubsLexiconList, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS } from '../../../server/aquiferUbs';
+import type { AquiferArticle } from '../../../server/fiaAquifer';
+
+const V11N = 'a'.repeat(64);
+
+/** Articles as Aquifer's UBS lexicons have them (2026-12-03), cut short. */
+const style = '<style>.thlex-language-sets { margin: 0 }</style>';
+const set = (language: string, lemma: string, translit: string, refs: string) =>
+  `<div class="thlex-language-set"><span class="thlex-language">${language}</span> <span class="thlex-lemma">${lemma}</span> <span class="thlex-translit">(${translit})</span>\n<div class="thlex-refs">${refs}</div></div>`;
+const ref = (digits: string, usfm: string) => `<data class="bible-ref" data-start-ref="${digits}" data-end-ref="${digits}">${usfm}</data>`;
+const entry = (id: string, title: string, sets: string, paragraphs: string[], passage: string[] = []): AquiferArticle => ({
+  content_id: id, title, media_type: 'Text', index_reference: id.split(':')[1],
+  content: `${style}<h1 class="thlex-title" id="${id}"><span class="thlex-key">${id.split(':')[1]}</span> ${title}</h1>`
+    + `<div class="thlex-section"><h2 class="thlex-heading">References:</h2><div class="thlex-language-sets">${sets}</div></div>`
+    + paragraphs.map((p, i) => `<div class="thlex-section"><h2 class="thlex-heading">${['Discussion', 'Translation'][i] ?? 'More'}:</h2><div class="thlex-paragraphs">${p}</div></div>`).join(''),
+  associations: { passage: passage.map((p) => ({ start_ref: p, end_ref: p })) }
+});
+const bear = entry('FAUNA:2.6', 'Bear', set('Hebrew', 'דֹּב', 'dov', `${ref('09017034', '1SA 17:34')}, ${ref('09017036', '1SA 17:36')}`) + set('Greek', 'ἄρκος', 'arkos', `${ref('66013002', 'REV 13:2')}, WIS 11:17`), [
+  '<p><figure class="thlex-image"><img class="thlex-img" src="images/bears.jpg" alt="Bears"><figcaption>Bears (Wikimedia)</figcaption></figure>The bear known in biblical times was the Syrian Brown Bear <em>Ursus arctos syriacus</em>. It ate fruit.</p>',
+  '<p>Most versions (<abbr>RSV</abbr><abbr>NEB</abbr>) have “bear.” See <a class="thlex-xref" data-collection="UBSFaunaLexicon" data-key="FAUNA:2.12" href="#FAUNA:2.12">2.12 Dog</a> and <a class="thlex-xref" data-collection="UBSRealiaLexicon" data-key="REALIA:1.4.3" href="#REALIA:1.4.3">1.4.3 Cage</a>.</p>'
+], ['09017034', '09017036', '66013002']);
+const dog = entry('FAUNA:2.12', 'Dog', set('Hebrew', 'כֶּלֶב', 'kelev', ref('07007005', 'JDG 7:5')), ['<p>Dogs were scavengers. They were not pets.</p>'], ['07007005']);
+const mammals: AquiferArticle = {
+  content_id: 'FAUNA:2', title: 'Mammals', media_type: 'Text',
+  content: `${style}<h1 class="thlex-title">Mammals</h1><nav class="thlex-index"><ul><li><a class="thlex-xref" data-collection="UBSFaunaLexicon" data-key="FAUNA:2.6" href="#FAUNA:2.6">2.6 Bear</a></li></ul></nav>`,
+  associations: { passage: [] }
+};
+
+describe('the United Bible Societies\' lexicons', () => {
+  it('names an entry by its title, a Chinese one without its label and its English', () => {
+    expect(ubsTitle('Cattle, cow, ox, bull')).toBe('Cattle, cow, ox, bull');
+    expect(ubsTitle('标题：熊（bear）')).toBe('熊');
+    expect(ubsTitle('標題： 狗、犬（dog）')).toBe('狗、犬');
+  });
+
+  it('makes an entry a key word: its words in the original languages with their verses, what it is, and links to the lexicon\'s other entries', () => {
+    const t = ubsTerm(bear, 'UBSFaunaLexicon')!;
+    expect(t).toMatchObject({ id: 'FAUNA:2.6', term: 'Bear', gloss: 'The bear known in biblical times was the Syrian Brown Bear Ursus arctos syriacus.' });
+    expect(t.links!.map((l) => l.ref)).toEqual(['1SA 17:34', '1SA 17:36', 'REV 13:2']);
+    expect(t.body).toBe([
+      '## References',
+      '**Hebrew** דֹּב (dov): 1SA 17:34, 1SA 17:36',
+      '**Greek** ἄρκος (arkos): REV 13:2, WIS 11:17',
+      '## Discussion',
+      'The bear known in biblical times was the Syrian Brown Bear **Ursus arctos syriacus**. It ate fruit.',
+      '## Translation',
+      // Its section number goes from a link; a link to another lexicon reads as its words.
+      'Most versions (RSV, NEB) have “bear.” See [Dog](#FAUNA:2.12) and Cage.'
+    ].join('\n\n'));
+    // A section's index is not an entry.
+    expect(ubsTerm(mammals, 'UBSFaunaLexicon')).toBeNull();
+  });
+
+  it('finds an entry by each of its names, without a note in brackets', () => {
+    const cattle = { ...dog, content_id: 'FAUNA:2.10', title: 'Cattle, cow, ox, bull' };
+    expect(ubsTerm(cattle, 'UBSFaunaLexicon')!.match).toEqual(['Cattle', 'cow', 'ox', 'bull']);
+    const clean = { ...dog, content_id: 'FAUNA:2.1', title: 'Clean animals (Deut 14:4–6)' };
+    expect(ubsTerm(clean, 'UBSFaunaLexicon')!.match).toBeUndefined();
+    expect(ubsTerm({ ...dog, title: '标题：骆驼、单峰驼（camel, dromedary）' }, 'UBSFaunaLexicon')).toMatchObject({ term: '骆驼、单峰驼', match: ['骆驼', '单峰驼'] });
+  });
+
+  it('reads human-made things\' links, which name their entry only in their words', () => {
+    const fork = entry('REALIA:1.1.8.3', 'Winnowing fork', set('Hebrew', 'מִזְרֶה', 'mizreh', ref('23030024', 'ISA 30:24')), ['<p>A fork.</p>'], ['23030024']);
+    const floor = entry('REALIA:1.1.8.1', 'Threshing floor', set('Hebrew', 'גֹּרֶן', 'goren', ref('08003002', 'RUT 3:2')), [
+      '<p>It was in the breeze (see <a class="thlex-xref" data-bnType="lexiconLink" data-collection="" data-key="" href="#">1.1.8.3 Winnowing fork&lt;REALIA:1.1.8.3&gt;</a>).</p>'
+    ], ['08003002']);
+    expect(ubsLexiconList('realia', 'eng', V11N, ubsTerms('realia', [fork, floor]))!.doc.terms![1]!.body).toContain('It was in the breeze (see [Winnowing fork](#REALIA:1.1.8.3)).');
+  });
+
+  it('keeps an entry only in the deuterocanonical books, found by its name; a sentence ends at "。" in Chinese', () => {
+    const glue = entry('REALIA:1.5.1.2', 'Glue', set('Greek', 'συγκολλάω', 'sugkollaō', 'SIR 22:9'), ['<p>Glue sticks one thing to another.</p>'], ['72022009']);
+    const t = ubsTerm(glue, 'UBSRealiaLexicon')!;
+    expect(t.term).toBe('Glue');
+    expect(t.links).toBeUndefined();
+    const zh = entry('FAUNA:2.6', '标题：熊（bear）', set('Hebrew', 'דֹּב', 'dov', ref('09017034', '1SA 17:34')), ['<p>圣经时代的熊是叙利亚棕熊。熊吃果子。</p>'], ['09017034']);
+    expect(ubsTerm(zh, 'UBSFaunaLexicon')!.gloss).toBe('圣经时代的熊是叙利亚棕熊。');
+  });
+
+  it('makes each lexicon in a language a key-word list of its entries, with the licence', () => {
+    // A lexicon is read a file at a time, as its entries.
+    const list = ubsLexiconList('fauna', 'zhs', V11N, [...ubsTerms('fauna', [mammals, bear]), ...ubsTerms('fauna', [dog])])!;
+    expect(list).toMatchObject({ itemId: 'ubs-fauna.zhs', name: 'Animals in the Bible (Chinese (Simplified))' });
+    expect(list.description).toContain('CC BY-SA 4.0');
+    expect(list.doc).toMatchObject({ format: 'material@1', kind: 'key_terms', language: 'zhs', pattern: 'UBS Animals', versification: V11N });
+    expect(list.doc.source).toBe(`Animals in the Bible · Chinese (Simplified) · ${UBS_LEXICONS.fauna.credit}`);
+    expect(list.doc.terms!.map((t) => t.id)).toEqual(['FAUNA:2.6', 'FAUNA:2.12']);
+    expect(validateDoc(list.doc)).toBeNull();
+    // A link to an entry the list does not have reads as its words.
+    expect(ubsLexiconList('fauna', 'eng', V11N, ubsTerms('fauna', [bear]))!.doc.terms![0]!.body).toContain('See Dog and Cage.');
+    // Each lexicon is a set of its own; nothing to list is no list.
+    expect(new Set(Object.values(UBS_LEXICONS).map((l) => l.pattern)).size).toBe(3);
+    expect(ubsLexiconList('flora', 'eng', V11N, ubsTerms('flora', [mammals]))).toBeNull();
+  });
+});
