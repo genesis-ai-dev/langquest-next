@@ -40,8 +40,12 @@ export interface OpenLanguageInput {
   downMeter: RateMeter;
   /** The server answered a sync (decisions.md 166). */
   onAnswered: (at: number) => void;
-  /** The file store is open. */
-  onFiles: (files: BlobStore) => void;
+  /**
+   * The session and its file store are open, before the first `onChange`. A caller that holds them
+   * for its own calls has them before any state is published: React may draw that state, and run
+   * the effects that make those calls, before `openLanguage` resolves (2026-12-03).
+   */
+  onOpen: (session: LanguageSession, files: BlobStore) => void;
   /** The session changed (and once it started): read `session.state` and `session.status`. */
   onChange: (session: LanguageSession) => void;
   /** A web recording's playable URL is ready. */
@@ -95,7 +99,7 @@ export async function openLanguage(
     onSettled: ({ blobsWanted }) => platform.settled(files, blobsWanted)
   });
   if (isCancelled()) { session.close(); return null; }
-  input.onFiles(files);
+  input.onOpen(session, files);
   const stops: (() => void)[] = [];
   const publish = () => input.onChange(session);
   stops.push(session.subscribe(publish));
