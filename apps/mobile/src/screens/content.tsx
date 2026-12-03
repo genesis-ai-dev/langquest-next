@@ -1017,7 +1017,7 @@ export function BookStructure(ctx: Ctx) {
       translation={data.translation.get(c) ?? sourceName} recorded={data.recorded} />
   ) : null), [book, data, fia, textOf, partWord, sourceName]);
 
-  const more = useMoreBelow();
+  const more = useMoreBelow(list);
   if (!state) return <Loading title={t('content.book.title')} onBack={ctx.back} />;
   if (!book || !data || !languageId) {
     return (
@@ -1084,7 +1084,7 @@ export function BookStructure(ctx: Ctx) {
         }
         renderItem={renderChapter}
       />
-      <MoreBelow show={more.show} />
+      <MoreBelow show={more.show} onPress={more.scrollDown} />
       <Sheet visible={picking} title={data.label} sub={t('content.book.jump')} onClose={() => setPicking(false)}>
         <View style={styles.grid}>
           {chapters.map((c) => (
