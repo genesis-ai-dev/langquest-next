@@ -16,7 +16,7 @@
 // - P-Q4: asked of REV before any version (REV-021). P-T: TREV's own (REV-030). P-BT: REV-031/032. P-NEEDS: REV-029, REV-040/041.
 // - P-DRAFT: published and asked of REV in REV-049, which approves and takes it back three ways.
 // - A passage nobody recorded: REV-050 (notes on the check's help, a key word, a reply).
-// - A passage of one chapter nobody recorded: REV-059 (a note at a moment put on a verse, then a key word).
+// - A passage of one chapter nobody recorded: REV-060 (a note at a moment put on a verse, then a key word).
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
 import type { Page } from '@playwright/test';
 import {
@@ -29,7 +29,7 @@ import {
   unitByLabel, untouchedPassage, recordedFor, useRunWorld, visible
 } from './reviewing-helpers';
 import { clientAs, send } from './fixture';
-import { cardVerseEvents, checkHelpSpecs, commands } from '@langquest-next/core';
+import { cardVerseEvents, checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice, openSyncDetails } from './sync-helpers';
 import { en, say as words } from './account-helpers';
@@ -295,6 +295,34 @@ test('REV-009 Who is listening', async ({ page }) => {
   const review = p.reviews.find((r) => r.kindId === 'peer');
   expect(review?.people).toBe(2);
   expect(review?.place).toBe('Bor church');
+});
+
+test('REV-059 Who is listening, said aloud (LAN-374)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  await button(page, 'Who is listening?, optional').click();
+  await button(page, 'One more person').click();
+  await button(page, 'One more person').click();
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await field(page, 'Where — e.g. Bor church, after service').fill('Bor church');
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, 2 people · Bor church · Said aloud, Change')).toBeVisible();
+  await primary(page).click();
+  await button(page, 'Looks good').click();
+  await sawToast(page, `Looks good · sent to ${TOM}`);
+  await expectSent(page, w);
+  const s = (await langAs(w, 'REV')).getState();
+  const review = derivePassage(s, unitByLabel(s, label)).reviews.find((r) => r.kindId === 'peer');
+  expect(review?.people).toBe(2);
+  // The clip is the review's last recording, and where names it, as an answer said aloud does (decision 71).
+  expect(review?.place).toMatch(/^Bor church \(said aloud · \d+:\d\d · recording 1\)$/);
+  expect(review?.artifacts?.length).toBe(1);
 });
 
 test('REV-010 What changed in a later version', async ({ page }) => {
@@ -1375,7 +1403,7 @@ test('REV-050 Notes on a check\'s help, a key word, and a reply', async ({ page 
   ]));
 });
 
-test('REV-059 A note at a moment goes on a verse of the part, or on a key word, and opens there', async ({ page, browser }) => {
+test('REV-060 A note at a moment goes on a verse of the part, or on a key word, and opens there', async ({ page, browser }) => {
   const w = world();
   // A passage of one chapter nobody has recorded, so its verses are chapter:verse from its label.
   const trans = await langAs(w, 'TRANS');
@@ -1388,7 +1416,7 @@ test('REV-059 A note at a moment goes on a verse of the part, or on a key word, 
   const book = unit.parentUnitId ?? unitId;
   // TRANS: a key word tied to Version 1, whose first part says the first two verses.
   const termId = `kt-${randomUUID()}`;
-  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId, term: 'mercy', gloss: '', unitScope: [book], rendering: 'kind heart', note: 'For REV-059' }), 'TRANS adds "mercy"');
+  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId, term: 'mercy', gloss: '', unitScope: [book], rendering: 'kind heart', note: 'For REV-060' }), 'TRANS adds "mercy"');
   const takeId = await publishVersion(w, 'TRANS', { label: unit.label });
   const again = await langAs(w, 'TRANS');
   await act(again, (s) => commands(s).linkKeyTerms({ commandId: randomUUID(), takeId, termIds: [termId] }), 'TRANS ties "mercy" to Version 1');

@@ -152,6 +152,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const [givenBy, setGivenBy] = useState('');
   const [place, setPlace] = useState('');
   const [evidence, setEvidence] = useState<VoiceAnswer | null>(null);
+  const [whoSaid, setWhoSaid] = useState<VoiceAnswer | null>(null);
   const [made, setMade] = useState<AudioCard[]>([]);
   /** The version has been played here: Decide says when it has not. */
   const [played, setPlayed] = useState(false);
@@ -212,7 +213,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const draft = useDraft<ReviewDraft | null>(v ? draftKey('review', actorId, v.languageId, v.unitId, kindId, logged ? 'logged' : 'live') : null, null, isStoredReview);
   const setDraft = draft.set;
   const onScreen: ReviewState = {
-    takeId, stage: stageId, qi, answers, voice, typing, skipped, comment, feedback, typeFeedback, moments, notes, people, givenBy, place, evidence, made,
+    takeId, stage: stageId, qi, answers, voice, typing, skipped, comment, feedback, typeFeedback, moments, notes, people, givenBy, place, evidence, whoSaid, made,
     played, saidForChange
   };
   const kept = JSON.stringify(reviewDraftOf(onScreen, version?.takeId, opened));
@@ -227,7 +228,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     stored.current = JSON.stringify(d);
     setTakeId(back.takeId); setStageId(back.stage); setQi(back.qi); setAnswers(back.answers); setVoice(back.voice); setTyping(back.typing);
     setSkipped(back.skipped); setComment(back.comment); setFeedback(back.feedback); setTypeFeedback(back.typeFeedback); setMoments(back.moments); setNotes(back.notes);
-    setPeople(back.people); setGivenBy(back.givenBy); setPlace(back.place); setEvidence(back.evidence); setMade(back.made);
+    setPeople(back.people); setGivenBy(back.givenBy); setPlace(back.place); setEvidence(back.evidence); setWhoSaid(back.whoSaid ?? null); setMade(back.made);
     setPlayed(!!back.played); setSaidForChange(!!back.saidForChange);
   }, [draft.restoredAt]); // eslint-disable-line react-hooks/exhaustive-deps -- once per draft read: what it brings back is that read's value, versions and params
   useEffect(() => {
@@ -290,7 +291,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     );
   }
 
-  const captured = reviewCapture({ questions, answers, voice: makes ? {} : voice, moments: makes ? [] : moments, evidence: makes ? null : evidence });
+  const captured = reviewCapture({ questions, answers, voice: makes ? {} : voice, moments: makes ? [] : moments, evidence: makes ? null : evidence,
+    place, whoSaid: makes ? null : whoSaid });
   const r = readiness(questions, captured.answers, skipped, comment, feedback?.hash ?? null, notes.length + moments.length);
   const group = isGroupKind(kind.id);
   const asker = request?.by ? ctx.name(request.by) : undefined;
@@ -365,7 +367,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const whoLine = summaryLine([
     (group || !logged) && people > 0 && t('review.parts.people', { count: people }),
     logged && !group && givenBy.trim(),
-    !logged && place.trim()
+    !logged && place.trim(),
+    !makes && whoSaid && t('review.screen.whoRecorded')
   ]);
   const whoTitle = logged && !group ? t('review.screen.whoReviewed') : logged ? t('review.parts.howManyListened') : t('review.screen.whoIsListening');
 
@@ -389,7 +392,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           commandId, takeIds: [version.takeId], kindId: kind.id, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'app',
           ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}),
           ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}), ...(request ? { requestId: request.id } : {}),
-          ...(people > 0 ? { people } : {}), ...(place.trim() ? { place: place.trim() } : {}), ...(artifacts.length ? { artifacts } : {})
+          ...(people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {}), ...(artifacts.length ? { artifacts } : {})
         });
         const name = ctx.name(version.by);
         // Offline nothing has reached them yet: it says when it will (decisions.md 166).
@@ -402,7 +405,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         const who = !group && givenBy.trim() ? { givenBy: givenBy.trim() } : {};
         const shared = {
           ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}),
-          ...who, ...(group && people > 0 ? { people } : {}), ...(place.trim() ? { place: place.trim() } : {})
+          ...who, ...(group && people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {})
         };
         const req = requestFor(v.p, kind.id, actorId, { mineOnly: true });
         specs = makes
@@ -754,6 +757,9 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           {logged && !group ? (
             <Field value={givenBy} onChangeText={setGivenBy} autoCapitalize="words" placeholder={makes ? t('review.screen.whoMadeIt') : t('review.screen.whoReviewedIt')} />
           ) : <PeopleCounter value={people} onChange={setPeople} />}
+          {/* Said aloud, it goes with the review as one of its recordings, and where names it (LAN-374). */}
+          {makes ? null : <VoiceNote ctx={ctx} label={!logged ? t('review.screen.sayWhoListens') : group ? t('review.screen.sayWhoListened') : t('review.screen.sayWhoReviewed')} hash={whoSaid?.hash ?? null}
+            onChange={(h, card) => setWhoSaid(h ? { hash: h, durationMs: card?.durationMs ?? 0, format: card?.format ?? 'm4a' } : null)} />}
           {/* Already happened keeps where under Add details, with which version. */}
           {logged ? null : <Field value={place} onChangeText={setPlace} placeholder={t('review.screen.wherePlaceholder')} help={t('review.screen.whereHelp')} />}
         </Sheet>

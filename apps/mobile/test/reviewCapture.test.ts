@@ -6,6 +6,7 @@ import {
 import {
   canLeave, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindLabel, listenLine,
   clockToMs, momentIn, noteAnchorText, nextLabel, openRequired, partAt, questionSource, readiness, replyAnchor, requestFor, reviewCapture, reviewStages,
+  namedRecording, typedWords,
   reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor
 } from '../src/reviewing/capture';
 
@@ -256,7 +257,25 @@ describe('one question per screen (SIMPLE-10)', () => {
 
   it('nothing said aloud adds nothing', () => {
     expect(reviewCapture({ questions: [q('a', false)], answers: { a: 'ok' }, voice: {}, moments: [], evidence: null }))
-      .toEqual({ answers: { a: 'ok' }, artifacts: [] });
+      .toEqual({ answers: { a: 'ok' }, artifacts: [], place: '' });
+  });
+
+  it('"Who is listening?" said aloud is the last recording, and where names it (LAN-374)', () => {
+    const who = { hash: 'w1', durationMs: 9000, format: 'm4a' as const };
+    const base = { questions: [q('a', false)], answers: {}, voice: { a: clip }, moments: [], evidence: { hash: 'r1', durationMs: 30_000, format: 'm4a' as const } };
+    const said = reviewCapture({ ...base, place: '  ', whoSaid: who });
+    expect(said.artifacts.map((c) => c.hash)).toEqual(['h1', 'r1', 'w1']);
+    expect(said.place).toBe('Said aloud · 0:09 · recording 3');
+    const both = reviewCapture({ ...base, place: ' Bor church ', whoSaid: who });
+    expect(both.place).toBe('Bor church (said aloud · 0:09 · recording 3)');
+    expect(reviewCapture({ ...base, place: ' Bor church ' }).place).toBe('Bor church');
+    for (const p of [said.place, both.place]) expect(namedRecording(p)).toBe(3);
+    expect(namedRecording('Bor church')).toBeUndefined();
+    expect(namedRecording(undefined)).toBeUndefined();
+    expect(typedWords(said.place)).toBe('');
+    expect(typedWords(both.place)).toBe('Bor church');
+    expect(typedWords('Bor church')).toBe('Bor church');
+    expect(typedWords(undefined)).toBe('');
   });
 });
 
