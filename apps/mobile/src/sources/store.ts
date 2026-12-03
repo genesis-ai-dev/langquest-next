@@ -5,6 +5,7 @@
 // public text, shared by every account on the phone.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reportsServer } from '../reports/reportsServer';
+import { limitedFetch } from '../server/sessionSafeFetch';
 import { BibleBrainClient, CACHE_PREFIX, textKey, type JsonCache } from './bibleBrain';
 
 const kept = new Set<string>();
@@ -28,8 +29,14 @@ const cache: JsonCache = {
   }
 };
 
-/** Null on a phone build that has no Worker address (EXPO_PUBLIC_API_URL): explore then says Bible Brain isn't set up. */
-export const bibleBrain: BibleBrainClient | null = reportsServer ? new BibleBrainClient(reportsServer, cache) : null;
+/**
+ * Null on a phone build that has no Worker address (EXPO_PUBLIC_API_URL): explore then says Bible Brain isn't set up.
+ * Each request is held to the app's time limit and stopped when the network changes (`limitedFetch`,
+ * docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md). Before, a link asked for while the
+ * Wi-Fi dropped never answered on Android, and the download of a book's reference audio waited on it until the app
+ * was closed (Acts, 2026-12-02).
+ */
+export const bibleBrain: BibleBrainClient | null = reportsServer ? new BibleBrainClient({ ...reportsServer, fetch: limitedFetch }, cache) : null;
 
 /** A chapter's Bible Brain text is on this phone. */
 export function textKept(filesetId: string, book: string, chapter: number): boolean {
