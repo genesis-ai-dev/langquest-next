@@ -322,13 +322,23 @@ function PickLink(props: { label: string; help: string; onPress: () => void }) {
   );
 }
 
-/** A dashed action ("Add a step", "Something else: make a new role"). */
+/**
+ * A dashed action ("Add a step", "Something else: make a new role"). The
+ * words take the row's whole width, not just what they measured: Android
+ * drew "Add a check" as "Add a" (2026-12-03, decision 139), because a label
+ * as wide as its words can come out a pixel narrower and its last word
+ * wraps onto a line nobody sees. Centred, the icon sits in the words' line,
+ * so it stays beside them.
+ */
 export function DashedRow(props: { icon: AdminIcon; label: string; onPress: () => void; detail?: string; centred?: boolean }) {
   const spot = useHelpSpot(props.label, props.detail, props.onPress);
   return (
-    <Pressable onPress={spot.onPress} accessibilityRole="button" style={({ pressed }) => [styles.dashed, props.centred && { justifyContent: 'center' }, pressed && styles.pressed]}>
-      <Glyph name={props.icon} size={20} />
-      <Text style={[txt.body, { color: C.primary, fontWeight: '700', flexShrink: 1 }]}>{props.label}</Text>
+    <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.label} style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}>
+      {props.centred ? null : <Glyph name={props.icon} size={20} />}
+      <Text style={[txt.body, styles.dashedLabel, props.centred && { textAlign: 'center' }]}>
+        {props.centred ? <View style={styles.dashedIcon}><Glyph name={props.icon} size={20} /></View> : null}
+        {props.label}
+      </Text>
       <HelpBadge spot={spot} />
     </Pressable>
   );
@@ -535,6 +545,8 @@ const styles = StyleSheet.create({
   radioRowTall: { minHeight: 66, borderRadius: radius.xl, paddingHorizontal: 16 },
   radioLabel: { fontSize: T.base, fontWeight: '700', color: C.dark },
   dashed: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.primary, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.faint },
+  dashedLabel: { color: C.primary, fontWeight: '700', flex: 1 },
+  dashedIcon: { marginRight: space.sm, transform: [{ translateY: 4 }] },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   checkLine: { flexDirection: 'row', alignItems: 'center', minHeight: target.row, paddingRight: space.sm, backgroundColor: C.card },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
