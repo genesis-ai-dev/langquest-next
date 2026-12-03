@@ -279,3 +279,35 @@ describe('FIA\'s key words beside its guides', () => {
     expect(turnOnWith({ ...guides, on: false }, out, 'fra', 'eng').map((p) => [p.item.key, p.member?.language])).toEqual([['set:langquest|FIA|words', 'fra']]);
   });
 });
+
+// A ready language's Reference material holds every Bible New language offered: Bible Brain's too (LAN-194).
+describe('Bible Brain\'s Bibles beside the library\'s', () => {
+  const summary = (bibleId: string, name: string, audio = false) => ({
+    bibleId, name, abbreviation: bibleId, language: 'eng', languageName: 'English',
+    text: { NT: `${bibleId}N_ET` }, audio: audio ? { NT: `${bibleId}N2DA` } : {}, timestamps: { OT: false, NT: false }
+  });
+  const held = (bibleId: string): LibraryDoc => ({
+    format: 'source@1', name: 'Held', abbreviation: 'H', language: 'eng', versification: H('e'),
+    provider: { kind: 'biblebrain', bibleId }, offline: 'stream', copyright: {}, books: [], deps: []
+  });
+
+  it('lists Bible Brain\'s after the rest, off, once each, leaving out one the library or another organization already has', () => {
+    const out = helpItems(input({
+      others: [shared('bible.engkjv', 'King James Version', H('8'))],
+      doc: (h) => (h === H('8') ? held('ENGKJV') : h ? docs[h] ?? null : null),
+      bibleBrain: [summary('ENGWEB', 'World English Bible', true), summary('ENGKJV', 'King James Version'), summary('ENGWEB', 'World English Bible', true), summary('ENGESV', 'English Standard Version')]
+    }));
+    const brain = out.filter((h) => h.bibleBrain);
+    expect(brain.map((h) => h.key)).toEqual(['biblebrain:ENGWEB', 'biblebrain:ENGESV']);
+    expect(out.slice(-2)).toEqual(brain);
+    expect(brain.every((h) => !h.on && h.kind === 'source' && !inLibrary(h))).toBe(true);
+    expect(brain[0]!.doc).toMatchObject({ format: 'source@1', language: 'eng', books: [], provider: { kind: 'biblebrain', bibleId: 'ENGWEB', audio: { NT: 'ENGWEBN2DA' } } });
+  });
+
+  it('puts them under Bibles, and with what is not in the library while searching', () => {
+    const out = helpItems(input({ bibleBrain: [summary('ENGWEB', 'World English Bible')] }));
+    expect(helpSections(out, false).bibles.map((h) => h.key)).toEqual(['biblebrain:ENGWEB']);
+    expect(helpSections(out, true).notYet.map((h) => h.key)).toEqual(['biblebrain:ENGWEB']);
+    expect(searchHelps(out, 'world english', null).map((h) => h.key)).toEqual(['biblebrain:ENGWEB']);
+  });
+});
