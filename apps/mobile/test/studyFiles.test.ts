@@ -427,6 +427,27 @@ describe('study files a phone clears (decision 2026-11-23-study-files-are-cleare
     expect(disk.size).toBe(1);
   });
 
+  // FIA's guides came to name their files by hash beside FIA's address (2026-12-02): a book's worth kept by address
+  // is past the spare room, and clearing it before the download ahead moves it under its hash would bring it all again.
+  it('keeps a file kept by address while it may yet move under its hash, and clears it once it may not', async () => {
+    const f = await import('../src/study/studyFiles');
+    f.setStudyWanted(new Map([['luke1', [A, B]]]), true, alpha, ['luke1'], true);
+    await flush();
+    let moving = [B];
+    f.keepUntilMoved(() => moving);
+    room.free = 100 * MB;
+    // The guide now names B by hash: no kept passage wants it by address.
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(true);
+    moving = [];
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], false);
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(false);
+    expect(f.hasStudyFile(A)).toBe(true);
+  });
+
   it('keeps them while the device has room and they fit the room spared for them, and clears them past it', async () => {
     const f = await import('../src/study/studyFiles');
     f.setStudyWanted(new Map([['luke1', [A]], ['luke2', [B]]]), true, alpha, ['luke1', 'luke2'], true);

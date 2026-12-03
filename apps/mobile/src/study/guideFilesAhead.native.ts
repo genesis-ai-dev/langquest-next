@@ -19,7 +19,7 @@ import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
 import { fetchGuideFile } from './guideFileFetch';
-import { countStoredStudyFiles, studyFolder } from './studyFiles';
+import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
 import { guideFilesOf } from './studyFilesModel';
 import type { StudyGuide } from './guides';
 
@@ -93,6 +93,13 @@ export function guideFileCounts(unitId: string): { here: number; total: number }
   return { here, total: files.length };
 }
 countStoredStudyFiles(guideFileCounts);
+
+// A file kept by the guide's address is not cleared while it may yet move under its hash (`adoptKept`).
+keepUntilMoved(function* () {
+  for (const f of [...wanted.values()].flat()) {
+    if (f.url && !store?.has(f.hash) && !notTheSame.has(studyFolder.nameOf(f.url))) yield f.url;
+  }
+});
 
 /** A kept passage's guide files by hash that are not on this phone: what a teammate's phone holding them could bring (2026-12-01). */
 export function guideFilesLacking(unitId: string): string[] {

@@ -232,6 +232,16 @@ export function studyUrls(guide: StudyGuide): string[] {
   return [...out];
 }
 
+/**
+ * Addresses whose kept file the download ahead may yet move under the hash a guide names beside
+ * them (guideFilesAhead.native.ts `adoptKept`): not cleared until it has looked, though no kept
+ * passage wants them by address any more.
+ */
+let movingSoon: () => Iterable<string> = () => [];
+export function keepUntilMoved(addresses: () => Iterable<string>): void {
+  movingSoon = addresses;
+}
+
 /** The files a kept passage's guide names by hash, counted with its study files (guideFilesAhead.ts tells them). */
 let storedCounts: ((unitId: string) => { here: number; total: number }) | null = null;
 export function countStoredStudyFiles(counts: (unitId: string) => { here: number; total: number }): void {
@@ -351,6 +361,7 @@ async function sweep(): Promise<void> {
     load();
     const needed = new Set<string>();
     for (const urls of wanted.values()) for (const url of urls) needed.add(nameOf(url));
+    for (const url of movingSoon()) needed.add(nameOf(url));
     const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(WANTS_PREFIX));
     for (const [, raw] of await AsyncStorage.multiGet(keys)) {
       for (const name of JSON.parse(raw ?? '[]') as string[]) needed.add(name);
