@@ -20,6 +20,7 @@ when the databases were reset (decision 63); nothing older survives.
 | Event | Shape | Merge rule |
 | --- | --- | --- |
 | `v1.OrgCreated` / `v1.OrgRenamed` | name | one register for both: later clock wins (decision 76) |
+| `v1.OrgRemoved` | removed | register: later clock wins; removed (true) or restored (false), nothing deleted (docs/decisions/2026-12-03-an-admin-removes-an-organization.md) |
 | `v1.RoleDefined` / `v1.RoleRetired` | roleId, name, privileges[] / roleId | register per role; retired is add-wins |
 | `v1.MemberAdded` / `v1.MemberRemoved` | profileId, roleId, scope / profileId, scope; scope is `{ level: 'org' }` or `{ level: 'language', languageId }` | register per (profile, scope); one role per scope |
 | `v1.InviteIssued` / `v1.InviteRedeemed` | inviteId, roleId, scope, expiresAt / inviteId, profileId | issue fields latest wins; redeemed is server-only |

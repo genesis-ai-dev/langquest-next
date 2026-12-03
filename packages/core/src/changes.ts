@@ -156,6 +156,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     // Organization-stream events: the language fold ignores them.
     case 'v1.OrgCreated':
     case 'v1.OrgRenamed':
+    case 'v1.OrgRemoved':
     case 'v1.RoleDefined':
     case 'v1.RoleRetired':
     case 'v1.MemberAdded':

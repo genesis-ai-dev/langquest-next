@@ -8526,5 +8526,20 @@
     "add": "Idagdag ang \"{{word}}\"",
     "addHelp": "Idinadagdag ang salita sa {{language}} at nili-link ito sa {{word}}.",
     "noWords": "Wala pang salitang {{language}}."
+  },
+  "orgRemove": {
+    "button": "Alisin ang organisasyon",
+    "buttonHelp": "Inaalis ang organisasyong ito para sa lahat ng kasapi nito. Walang binubura. Maibabalik ito ng isang admin.",
+    "ask": "Alisin ang {{name}}?",
+    "done": "Inalis ang {{name}}",
+    "banner": "Inalis ni {{person}} ang {{name}}",
+    "switchHelp": "Binubuksan ang listahan ng iyong mga organisasyon para magbukas ng iba.",
+    "restore": "Ibalik",
+    "restoreHelp": "Ibinabalik ang organisasyon sa lahat ng kasapi nito, gaya ng dati.",
+    "restored": "Naibalik ang {{name}}",
+    "removed": "Inalis",
+    "removedHelp": "Ang mga organisasyong inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

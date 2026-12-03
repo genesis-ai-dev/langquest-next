@@ -8893,5 +8893,20 @@
     "add": "Ajouter « {{word}} »",
     "addHelp": "Ajoute le mot en {{language}} et le lie à {{word}}.",
     "noWords": "Pas encore de mots en {{language}}."
+  },
+  "orgRemove": {
+    "button": "Retirer l’organisation",
+    "buttonHelp": "Retire cette organisation pour tous ses membres. Rien n’est supprimé. Un administrateur peut la restaurer.",
+    "ask": "Retirer {{name}} ?",
+    "done": "{{name}} retirée",
+    "banner": "{{person}} a retiré {{name}}",
+    "switchHelp": "Ouvre la liste de vos organisations pour en ouvrir une autre.",
+    "restore": "Restaurer",
+    "restoreHelp": "Rend l’organisation à tous ses membres, telle qu’elle était.",
+    "restored": "{{name}} restaurée",
+    "removed": "Retirées",
+    "removedHelp": "Les organisations qu’un administrateur a retirées. Touchez-en une pour l’ouvrir. Un administrateur peut la restaurer.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

@@ -8159,5 +8159,20 @@
     "add": "Tambah \"{{word}}\"",
     "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
     "noWords": "Belum ada kata {{language}}."
+  },
+  "orgRemove": {
+    "button": "Hapus organisasi",
+    "buttonHelp": "Menghapus organisasi ini untuk semua anggotanya. Tidak ada yang dihapus permanen. Admin dapat memulihkannya.",
+    "ask": "Hapus {{name}}?",
+    "done": "{{name}} dihapus",
+    "banner": "{{person}} menghapus {{name}}",
+    "switchHelp": "Membuka daftar organisasi Anda untuk membuka yang lain.",
+    "restore": "Pulihkan",
+    "restoreHelp": "Mengembalikan organisasi untuk semua anggotanya, seperti semula.",
+    "restored": "{{name}} dipulihkan",
+    "removed": "Dihapus",
+    "removedHelp": "Organisasi yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

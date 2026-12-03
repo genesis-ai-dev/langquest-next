@@ -8526,5 +8526,20 @@
     "add": "Add \"{{word}}\"",
     "addHelp": "Adds the word in {{language}} and links it to {{word}}.",
     "noWords": "No {{language}} words yet."
+  },
+  "orgRemove": {
+    "button": "Remove organization",
+    "buttonHelp": "Removes this organization for everyone in it. Nothing is deleted. An admin can restore it.",
+    "ask": "Remove {{name}}?",
+    "done": "{{name}} removed",
+    "banner": "{{person}} removed {{name}}",
+    "switchHelp": "Opens the list of your organizations, so you can open another one.",
+    "restore": "Restore",
+    "restoreHelp": "Brings the organization back for everyone in it, as it was.",
+    "restored": "{{name}} restored",
+    "removed": "Removed",
+    "removedHelp": "The organizations an admin removed. Tap one to open it. An admin can restore it.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }
