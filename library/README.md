@@ -145,6 +145,40 @@ dry run:
 npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --compare --check-files
 ```
 
+`--fia-files <dir>` keeps FIA's files for LangQuest
+(docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md,
+`scripts/fia-files.ts`). The seed downloads every step recording, picture,
+map and key-word recording that FIA's guides and key words name into the
+folder. Each file is named by its SHA-256, and `index.json` maps each
+address to its file, so a second run downloads only what is new. Films stay
+at FIA's address. The guides become `study@2`, which names each file by hash
+beside FIA's address, and the key words name their recordings the same way.
+Before anything is published, every file not yet in R2 goes to
+`langquest/_org/<sha256>.<ext>`. It goes through the Worker at `API_URL`
+(`http://127.0.0.1:8787` locally, `npm run web:dev`) with the service role
+key. The Worker serves LangQuest's copy to a person whose organization may
+read a guide that names it.
+
+A file that does not download (FIA answers 403 for a version it deleted)
+stops the run, with every such file listed in
+`$TMPDIR/langquest-seed-fia-files-<time>.tsv`; run it again to try them
+again. `--allow-missing-files` publishes those at FIA's address alone. With
+`--dry-run` the files download and nothing is uploaded. One English passage
+is about 20 MB, mostly step and key-word recordings. With `--hosted` the
+seed will not publish FIA's guides or key words without `--fia-files`.
+
+```sh
+npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --fia-terms ../fia/output/terms.json --only langquest.fia.eng --only langquest.fia-words.eng --fia-files ../fia/output/files
+```
+
+Publish FIA's guides with their files to a hosted project only once phones
+run a build that moves a file kept by FIA's address over to its hash
+(`adoptKept` in `apps/mobile/src/study/guideFilesAhead.native.ts`) and
+stops keeping an address that has a hash (`studyUrls` in
+`apps/mobile/src/study/studyFiles.ts`). An older build keeps both. It
+downloads LangQuest's copy of every file of every passage it keeps, as well
+as the copy it kept by address.
+
 The sources need the network (even with `--dry-run`) and Faith Comes By
 Hearing's key in the environment; without the key only `bsb-fs` is built.
 Load the key inside the command so it is never shown, and never put it in a
@@ -174,7 +208,9 @@ or its key-word lists (`langquest.fia-words.<language>`) without
 `library/fia` (Genesis 2:4–25) and published as the next version of
 collections that hold every passage, and the server moves every
 organization that follows them with automatic updates to that one passage.
-To publish other items, name them with `--only`.
+Nor will it publish either without `--fia-files`: guides that name FIA's
+addresses alone stop playing when FIA publishes a newer version. To publish
+other items, name them with `--only`.
 
 Publish `bsb-fs` with the hashes from `bsb-audio.json` to a hosted project
 only once phones run a build that moves a chapter downloaded by its address

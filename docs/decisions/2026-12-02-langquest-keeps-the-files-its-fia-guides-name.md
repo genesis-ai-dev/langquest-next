@@ -23,15 +23,16 @@ publish, FIA can take its files away underneath us.
 
 The choice:
 
-- **The seed keeps every file.** `scripts/library-seed.ts` downloads each
-  file a FIA guide or key-word list names and stores it in R2 under the
-  LangQuest organization (`langquest/_org/<sha256>.<ext>`, decision 69),
-  through the Worker with the service-role key (`workerBlobs`,
-  packages/sync). It publishes
-  the guides as `study@2` with the hash beside FIA's address (`MediaRef`);
-  key-word lists already carry a `MediaRef`. A file is fetched once and never
-  changes, so a new version of a guide names new hashes only for the files
-  FIA changed.
+- **The seed keeps every file.** `scripts/library-seed.ts --fia-files <dir>`
+  (`scripts/fia-files.ts`) downloads each file a FIA guide or key-word list
+  names into a folder, by hash, and stores it in R2 under the LangQuest
+  organization (`langquest/_org/<sha256>.<ext>`, decision 69), through the
+  Worker with the service-role key (`workerBlobs`, packages/sync), before
+  the guides that name it are published. It publishes the guides as
+  `study@2` with the hash beside FIA's address (`MediaRef`); key-word lists
+  already carry a `MediaRef`. A file is fetched once and never changes, so a
+  new version of a guide names new hashes only for the files FIA changed.
+  Films stay at FIA's address, as phones never keep them.
 - **The Worker finds a followed guide's file where LangQuest keeps it.** A
   phone asks for a guide file under its own organization
   (`<own organization>/_org/<hash>`, `fetchGuideFile` in
@@ -44,9 +45,15 @@ The choice:
   hashed files among a kept passage's files and wait for them. FIA's address
   stays beside each hash for when our copy cannot come.
 - **A phone keeps what it has.** When a guide names both an address and a
-  hash, a file kept under the address moves under the hash instead of being
-  downloaded again, as reference audio does (`keepUnderHash`,
-  `sources/offline.ts`).
+  hash, a file kept under the address moves under the hash once its bytes
+  hash to it, instead of being downloaded again (`adoptKept`,
+  `study/guideFilesAhead.native.ts`), as reference audio does
+  (`keepUnderHash`, `sources/offline.ts`). It no longer keeps such an
+  address offline (`studyUrls`), and a screen waits for our copy before it
+  falls back to FIA's address (`useStudyFileUri`).
+- **Phones first.** The hosted guides with hashes are published only once
+  phones run the build that moves what they kept: an older one keeps both
+  copies of every file of every passage it keeps (`library/README.md`).
 - **Nothing a published version names is deleted** from R2. Organizations
   that take updates themselves may stay on an older version.
 
@@ -79,6 +86,12 @@ What it costs:
 - **A first copy.** The seed downloads the whole set once from FIA's store,
   then only what changed. Phones download from our Worker rather than from
   S3.
+- **Events in LangQuest's stream.** The Worker records every upload as
+  `v1.BlobStored` in the uploader's organization stream, and the reconciler
+  records any object that lacks one, so each FIA file adds an event to
+  LangQuest's organization stream: about 20,000 small events. Only
+  LangQuest's own members' phones pull that stream; organizations that
+  follow FIA read the guides through the library.
 - **Work.** The seed's upload, the Worker's look at LangQuest's copy, and
   `_library_media_readable`. That function found a hash by searching the
   text of every `study@2` document the organization may read, which with

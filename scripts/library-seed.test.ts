@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   canonicalJson, FIA_PERICOPES, foldOrg, libraryItemView, referencedDocs, templateUnits, validateEvent,
-  type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type TemplateDoc, type VersificationDoc
+  type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type StudyDoc2, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import { buildLibrary, fiaInputsMissing, onlyItems, seedEvents, SEED_ORG } from './library-seed';
 
@@ -167,9 +167,36 @@ describe('LangQuest library seed', { timeout: 60_000 }, () => {
     expect(words).not.toContain('--fia-dir');
     expect(words).toContain('--fia-terms');
     expect(fiaInputsMissing(onlyItems(build, ['langquest.fia.eng']).items, { fiaDirs: [] })).toMatch(/^langquest\.fia\.eng would be built/);
-    expect(fiaInputsMissing(build.items, { fiaDirs: ['../fia/output/pericopes-2026-12'], fiaTerms: 'terms.json' })).toBeNull();
+    const full = { fiaDirs: ['../fia/output/pericopes-2026-12'], fiaTerms: 'terms.json' };
+    expect(fiaInputsMissing(build.items, { ...full, fiaFiles: '../fia/output/files' })).toBeNull();
     // Publishing other items leaves FIA's alone, with nothing to give.
     expect(fiaInputsMissing(onlyItems(build, ['langquest.flow.spoken_oral', 'langquest.versification.eng']).items, { fiaDirs: [] })).toBeNull();
+  });
+
+  // FIA deletes a step's recording when it publishes a newer version of it (Luke, 2026-12-02).
+  it("will not publish FIA's guides or key words to a hosted project without LangQuest's copies of their files", () => {
+    const full = { fiaDirs: ['../fia/output/pericopes-2026-12'], fiaTerms: 'terms.json' };
+    expect(fiaInputsMissing(build.items, full)).toMatch(/^langquest\.fia\.eng and \d+ more would name FIA's addresses alone.*give --fia-files/);
+    expect(fiaInputsMissing(build.items, full)).not.toContain('one passage');
+    expect(fiaInputsMissing(onlyItems(build, ['langquest.fia-words.eng']).items, full)).toMatch(/^langquest\.fia-words\.eng would name FIA's addresses alone/);
+  });
+
+  it("names each file of FIA's guides and key words by hash when LangQuest keeps it", () => {
+    const hashed = (url: string) => ({ hash: createHash('sha256').update(url).digest('hex'), format: url.endsWith('.mp3') ? 'mp3' : 'jpg' });
+    const kept = buildLibrary({ fiaFiles: hashed });
+    const keptDoc = (hash: string) => kept.documents.find((d) => d.hash === hash)!.body;
+    const guides = keptDoc(kept.items.find((i) => i.itemId === 'langquest.fia.eng')!.docHash) as CollectionDoc;
+    const guide = keptDoc(guides.entries[0]!.doc) as StudyDoc2;
+    expect(guide).toMatchObject({ format: 'study@2', license: 'CC-BY-SA-4.0' });
+    expect(guide.steps[0]!.audio).toMatchObject({ url: expect.stringMatching(/vbr6\.mp3$/), ...hashed(guide.steps[0]!.audio!.url!) });
+    const words = keptDoc(kept.items.find((i) => i.itemId === 'langquest.fia-words.eng')!.docHash) as MaterialDoc;
+    expect(words.terms!.every((w) => !w.audio || w.audio.hash === hashed(w.audio.url!).hash)).toBe(true);
+    // The demo's example guides are not FIA's, and stay as they were.
+    const examples = keptDoc(kept.items.find((i) => i.itemId === 'langquest.examples.eng')!.docHash) as CollectionDoc;
+    expect(examples.entries.every((e) => keptDoc(e.doc).format === 'study@1')).toBe(true);
+    // Everything else is the same document.
+    const others = (b: typeof build) => b.items.filter((i) => !/^langquest\.(fia|fia-words)\./.test(i.itemId)).map((i) => i.docHash);
+    expect(others(kept)).toEqual(others(build));
   });
 
   it('publishes through valid events whose ids do not depend on when it runs', () => {
