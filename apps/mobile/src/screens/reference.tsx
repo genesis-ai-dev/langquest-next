@@ -37,7 +37,7 @@ import {
   offlineLine, orgLevelCan, recActions, recLabel, recOn, recState, recTone,
   sourceFacts, sourceFromBible, sourceSummary, testamentLines, timingsNeeded, type Level
 } from '../reference/model';
-import { bibleBrainIds, bibleLine, offeredBibleLanguages, providerName, readySources, splitBibles } from '../reference/biblesModel';
+import { bibleBrainIds, bibleLine, findReady, offeredBibleLanguages, providerName, readySources, splitBibles } from '../reference/biblesModel';
 import { withoutEmpty } from '../reference/offeredLanguagesModel';
 import { timingsOffer, bookTimingLine, failReason, jobView, publicationLine, timedBookCount, type JobOutcome } from '../reference/timingsModel';
 import { KIND_FILTERS, activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, type KindFilter } from '../reference/guidesModel';
@@ -49,7 +49,7 @@ import { usePassages } from '../reference/usePassages';
 import { useRecommend, useRefItems, useTimingJobs, useTimingPublisher, type TimingJob } from '../reference/useReference';
 import { addBibleBrainSource, publishTimingJob, requestTimings } from '../reference/referenceActions';
 import { levelOf, referenceFailure } from '../reference/failureModel';
-import { teamLanguage } from '../reference/languages';
+import { teamLanguage, teamLanguages } from '../reference/languages';
 import { termsInText } from '../recording/workspaceModel';
 import { languageLabel } from '../admin/adminModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
@@ -187,6 +187,9 @@ export function ReferenceBibles(ctx: Ctx) {
   );
 }
 
+/** More of LangQuest's ready Bibles than this, and a field finds one by its name or language. */
+const READY_SEARCH_FROM = 8;
+
 /** Add a Bible: one of LangQuest's ready sources (followed, updating itself), or one from Bible Brain (published here). Either is then recommended at this level. */
 function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeof useSharedItems>; rec: ReturnType<typeof useRecommend>; onClose: () => void }) {
   const { ctx, level, shared, rec } = props;
@@ -195,7 +198,10 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
   const [busy, setBusy] = useState(false);
   const sharedV = useSharedItems('versification', lib.orgId);
   const readyDocs = useLibraryDocs(lib.orgId, shared.rows.map((s) => s.latest_hash));
-  const ready = readySources(shared.rows, readyDocs, lib.items('material'));
+  const ready = readySources(shared.rows, readyDocs, lib.items('material'), teamLanguages(ctx.org.state, ctx.language.state, ctx.language.languageId));
+  // LangQuest has dozens of Bibles: a long list is found by typing, like any picker.
+  const [readyQ, setReadyQ] = useState('');
+  const readyShown = findReady(ready, readyDocs, readyQ);
   // The team's language to start, its Bibles listed; Change types another, from only the languages Bible Brain has Bibles in.
   const fallback = teamLanguage(ctx.org.state, ctx.language.state, ctx.language.languageId);
   const [q, setQ] = useState('');
@@ -289,17 +295,22 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
             !shared.loaded ? <Text style={txt.smMuted}>{t('common.loading')}</Text>
               : ready.length === 0 ? <Text style={txt.smMuted}>{shared.error ? t('reference.addBible.listNotLoaded') : t('reference.addBible.nothingMore')}</Text>
               : (
-                <Group>
-                  {ready.map((s, i) => {
-                    const doc = readyDocs.get(s.latest_hash) as SourceDoc;
-                    return (
-                      <HelpRow key={`${s.org_id}/${s.item_id}`} of="reference.readyBible">
-                        <Row icon="book" label={s.name} disabled={busy} last={i === ready.length - 1}
-                          sub={[s.org_name, languageLabel(doc.language), sourceSummary(sourceFacts(doc, readyDocs.get))].join(' · ')} help={t('reference.addBible.bibleHelp')} onPress={() => setReadyPicked(s)} />
-                      </HelpRow>
-                    );
-                  })}
-                </Group>
+                <>
+                  {ready.length > READY_SEARCH_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.readySearchPlaceholder')} help={t('reference.addBible.readySearchHelp')} /> : null}
+                  {readyShown.length === 0 ? <Text style={txt.smMuted}>{t('common.nothingMatches', { query: readyQ.trim() })}</Text> : (
+                    <Group>
+                      {readyShown.map((s, i) => {
+                        const doc = readyDocs.get(s.latest_hash) as SourceDoc;
+                        return (
+                          <HelpRow key={`${s.org_id}/${s.item_id}`} of="reference.readyBible">
+                            <Row icon="book" label={s.name} disabled={busy} last={i === readyShown.length - 1}
+                              sub={[s.org_name, languageLabel(doc.language), sourceSummary(sourceFacts(doc, readyDocs.get))].join(' · ')} help={t('reference.addBible.bibleHelp')} onPress={() => setReadyPicked(s)} />
+                          </HelpRow>
+                        );
+                      })}
+                    </Group>
+                  )}
+                </>
               )
           ) : !bibleSearchAvailable ? (
             <Text style={txt.smMuted}>{t('reference.addBible.noServer')}</Text>
