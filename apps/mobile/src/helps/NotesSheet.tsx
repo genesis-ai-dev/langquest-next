@@ -1,8 +1,8 @@
 // A set of notes on one passage, read in full (Aquifer Open Study Notes on
 // "What helps here"; docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md):
 // the notes verse by verse, the passage's introduction first, each with its
-// heading, and who the notes are from and their licence at the end, as the
-// licence asks.
+// heading and the words it is about (unfoldingWord's Translation Notes), and
+// who the notes are from and their licence at the end, as the licence asks.
 import { rowsByVerse, type PlacedRow } from '@langquest-next/core';
 import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -27,6 +27,7 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
               <HelpRow key={row.id} of="reference.studyNote">
                 <View style={{ gap: space.xs }}>
                   {row.title ? <Text style={txt.h3}>{row.title}</Text> : null}
+                  {row.quote ? <Text style={txt.h3}>{row.quote}</Text> : null}
                   <StepPreview text={row.text} />
                 </View>
               </HelpRow>

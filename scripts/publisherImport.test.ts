@@ -15,6 +15,8 @@ describe('npm run publisher-import (decisions.md 174)', () => {
     expect(IMPORTERS['fia']!.source).toBe('BibleAquifer');
     expect(importerOf('aquifer-notes')).toBe('aquifer-notes');
     expect(IMPORTERS['aquifer-notes']!.source).toBe('BibleAquifer');
+    expect(importerOf('aquifer-uw')).toBe('aquifer-uw');
+    expect(IMPORTERS['aquifer-uw']!.languages).toContain('swh');
     for (const bad of [undefined, 'door43', "fia'; drop table x; --"]) expect(() => importerOf(bad)).toThrow();
   });
 });
