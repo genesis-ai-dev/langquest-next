@@ -57,6 +57,9 @@ describe('Aquifer Open Study Notes', () => {
     expect(noteText(notes[1]!.content)).toBe('**In the beginning**: the same phrase as Genesis 1:1.');
     expect(noteText(intro.content)).toBe('John wrote his gospel to inspire faith.\n\n# Setting\n\nEphesus, late in the first century.');
     expect(noteText('<p><b>Strong <em>and</em> bold</b></p>')).toBe('**Strong and bold**');
+    // A space at a bold run's edge stays outside its marks, once.
+    expect(noteText('<p><strong>يهوذا </strong>هو اسم رجل</p>')).toBe('**يهوذا** هو اسم رجل');
+    expect(noteText('<p>He is <strong> a servant </strong> of Christ.</p>')).toBe('He is **a servant** of Christ.');
   });
 
   it('makes a book of notes: summary and introduction first, then each note where it starts, the wider first', () => {

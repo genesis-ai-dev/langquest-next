@@ -115,10 +115,14 @@ export function studyNotesBook(book: string, notes: readonly AquiferArticle[], i
   for (const a of intros) add(a, `intro.${a.content_id}`, false);
   const front = rows.length;
   for (const a of notes) add(a, String(a.content_id), true);
-  const sorted = rows.slice(front).map((row, i) => ({ row, i, key: placeKey(row.ref) }))
-    .sort((x, y) => x.key[0] - y.key[0] || x.key[1] - y.key[1] || x.key[2] - y.key[2] || x.i - y.i).map((x) => x.row);
-  const all = [...rows.slice(0, front), ...sorted];
+  const all = [...rows.slice(0, front), ...byPlace(rows.slice(front))];
   return all.length ? { format: 'helpBook@1', book, rows: all, deps: [] } : null;
+}
+
+/** Rows in their book's order: where each starts, the wider first, else as they came. */
+export function byPlace<T extends { ref: string }>(rows: readonly T[]): T[] {
+  return rows.map((row, i) => ({ row, i, key: placeKey(row.ref) }))
+    .sort((x, y) => x.key[0] - y.key[0] || x.key[1] - y.key[1] || x.key[2] - y.key[2] || x.i - y.i).map((x) => x.row);
 }
 
 const languageNameOf = (lang: string) => AOSN_LANGUAGES[lang] ?? lang;
@@ -162,6 +166,27 @@ export function firstSentence(markdown: string): string {
 const profileId = (a: AquiferArticle) => (/^[a-z0-9][a-z0-9-]{0,60}$/.test(a.index_reference ?? '') ? a.index_reference! : String(a.content_id));
 
 /**
+ * Articles as key words, one an article with a title and words: its first
+ * sentence the short meaning, the article (`bodyOf`) its meaning, and the
+ * verses it is linked to its links; by term. Aquifer's people and
+ * unfoldingWord's Translation Words are made so.
+ */
+export function keyWordTerms(articles: readonly AquiferArticle[], idOf: (a: AquiferArticle) => string, bodyOf: (a: AquiferArticle) => string = (a) => noteText(a.content)): KeyWordDoc[] {
+  const seen = new Set<string>();
+  const terms: KeyWordDoc[] = [];
+  for (const a of articles) {
+    const id = idOf(a);
+    const body = a.media_type === 'Text' ? bodyOf(a) : '';
+    if (seen.has(id) || !body || !a.title.trim()) continue;
+    seen.add(id);
+    const links = (a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l);
+    const unique = [...new Map(links.map((l) => [l.ref, l])).values()];
+    terms.push({ id, term: a.title.trim(), gloss: firstSentence(body), body, ...(unique.length ? { links: unique } : {}) });
+  }
+  return terms.sort((a, b) => a.term.localeCompare(b.term, 'en') || (a.id < b.id ? -1 : 1));
+}
+
+/**
  * One language's people as a key-word list ("Aquifer Open Study Notes: People
  * (English)"): each profile a word, its first sentence the short meaning, the
  * whole article its meaning, and the verses it cites its links. Null when the
@@ -169,19 +194,8 @@ const profileId = (a: AquiferArticle) => (/^[a-z0-9][a-z0-9-]{0,60}$/.test(a.ind
  */
 export function peopleList(lang: string, versification: string, profiles: readonly AquiferArticle[]) {
   const languageName = languageNameOf(lang);
-  const seen = new Set<string>();
-  const terms: KeyWordDoc[] = [];
-  for (const a of profiles) {
-    const id = profileId(a);
-    const body = a.media_type === 'Text' ? noteText(a.content) : '';
-    if (seen.has(id) || !body || !a.title.trim()) continue;
-    seen.add(id);
-    const links = (a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l);
-    const unique = [...new Map(links.map((l) => [l.ref, l])).values()];
-    terms.push({ id, term: a.title.trim(), gloss: firstSentence(body), body, ...(unique.length ? { links: unique } : {}) });
-  }
+  const terms = keyWordTerms(profiles, profileId);
   if (!terms.length) return null;
-  terms.sort((a, b) => a.term.localeCompare(b.term, 'en') || (a.id < b.id ? -1 : 1));
   const name = `Aquifer Open Study Notes: People (${languageName})`;
   const description = `The people of the Bible, each with the verses that speak of them, in ${languageName}. ${AOSN_CREDIT}.`;
   const doc = withDeps<MaterialDoc>({
