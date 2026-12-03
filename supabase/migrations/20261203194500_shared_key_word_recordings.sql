@@ -3,6 +3,7 @@
 --
 -- Organization stream:
 --   v1.OrgKeyTermRecordingSet { termId, blobHash, format, durationMs }  a shared word's recording, or none (blobHash '')
+--   v1.OrgKeyTermDefined now accepts an empty term: a word in a language with no writing is only said.
 --
 -- fill_reference at org scope, as adding the word is. The file is the
 -- organization's (<org>/_org/<hash>.<ext>), where guide files already live,
@@ -10,7 +11,7 @@
 -- too (core mayWriteFiles).
 --
 -- validate_payload, event_privilege and _org_event_types are restated whole
--- from 20261203190000_org_removed.sql, and blob_access from
+-- from 20261203193000_shared_words_any_language.sql, and blob_access from
 -- 20261022210000_global_viewers.sql, each plus this.
 -- scripts/record-parity-sql.ts holds them to core.
 
@@ -116,6 +117,9 @@ begin
       if jsonb_typeof(p->'term') is distinct from 'string' then return 'term must be a string'; end if;
       if (p->>'language') !~ '^[a-z0-9-]{2,40}$' then return 'language must be a language code'; end if;
       if jsonb_typeof(p->'gloss') is distinct from 'string' then return 'gloss must be a string'; end if;
+    when 'v1.OrgKeyTermLanguageNamed' then
+      if not (public._is_str(p->'language') and public._is_str(p->'name')) then return 'language, name must be non-empty strings'; end if;
+      if (p->>'language') !~ '^[a-z0-9-]{2,40}$' then return 'language must be a language code'; end if;
     when 'v1.OrgKeyTermArchived' then
       if not public._is_str(p->'termId') then return 'termId must be a non-empty string'; end if;
       if not public._is_bool(p->'archived') then return 'archived must be a boolean'; end if;
@@ -529,6 +533,7 @@ returns text language sql immutable as $$
     when 'v1.OrgKeyTermLinked' then 'fill_reference'
     when 'v1.OrgKeyTermLinkNoted' then 'fill_reference'
     when 'v1.OrgKeyTermRecordingSet' then 'fill_reference'
+    when 'v1.OrgKeyTermLanguageNamed' then 'fill_reference'
     when 'v1.LibraryItemDefined' then public._library_privilege(p->>'kind')
     when 'v1.LibraryVersionPublished' then public._library_privilege(p->>'kind')
     when 'v1.LibrarySharingSet' then public._library_privilege(p->>'kind')
@@ -602,7 +607,7 @@ $$;
 
 create or replace function public._org_event_types()
 returns text[] language sql immutable set search_path = '' as $$
-  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
+  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', 'v1.OrgKeyTermRecordingSet', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
 $$;
 
 create or replace function public.blob_access(p_name text, p_profile text, p_write boolean, p_aal text default null)

@@ -498,6 +498,11 @@ export function firstName(name: string): string {
 /** Names of the languages Bibles and guides are written in, for lines like "Amharic and English Bibles"; else the code. */
 export function languageLabel(code: string | null | undefined): string {
   if (!code) return '';
+  return appLanguageName(code) ?? displayName(code) ?? code.toUpperCase();
+}
+
+/** The app's own name for a language code, in the language showing; null for a code the app does not name itself. */
+export function appLanguageName(code: string): string | null {
   switch (code.toLowerCase()) {
     case 'eng': return t('admin.languageNames.eng');
     case 'amh': return t('admin.languageNames.amh');
@@ -535,7 +540,7 @@ export function languageLabel(code: string | null | undefined): string {
     case 'grc': return t('admin.languageNames.grc');
     case 'guj': return t('admin.languageNames.guj');
     case 'heb': return t('admin.languageNames.heb');
-    default: return displayName(code) ?? code.toUpperCase();
+    default: return null;
   }
 }
 

@@ -119,8 +119,8 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Which fields a key word holds (docs/decisions/2026-11-30-key-word-fields.md): the organization's in its stream, a language's in its own.
   // The organization's shared key words, the links between them and notes (its stream); a language's links to them and notes (its own).
   // Key Words in two columns: links made from + and words added there (docs/decisions/2026-12-01-key-words-in-two-columns.md).
-  shared_key_words: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermLinked','v1.KeyTermSharedLinked','v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['sharedKeyTerms','sharedKeyTerm','keyTermsFor','keyTermFieldsFor'] },
-  shared_key_word: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermArchived','v1.OrgKeyTermLinked','v1.OrgKeyTermLinkNoted','v1.KeyTermSharedLinked','v1.KeyTermLinkNoted'],reads:['sharedKeyTerm','sharedLinksOf','languageWordsLinkedTo','linkNotesOf'] },
+  shared_key_words: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermLinked','v1.KeyTermSharedLinked','v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['sharedKeyTerms','sharedKeyTerm','keyTermsFor','keyTermFieldsFor'] },
+  shared_key_word: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermArchived','v1.OrgKeyTermLinked','v1.OrgKeyTermLinkNoted','v1.KeyTermSharedLinked','v1.KeyTermLinkNoted'],reads:['sharedKeyTerm','sharedLinksOf','languageWordsLinkedTo','linkNotesOf'] },
   key_word_fields: { emits:['v1.OrgKeyTermFieldDefined','v1.OrgKeyTermFieldOptionSet','v1.OrgKeyTermFieldShown','v1.KeyTermFieldDefined','v1.KeyTermFieldOptionSet','v1.KeyTermFieldShown'],reads:['keyTermFieldsFor'] },
   // Using a library flow for a language; Undo restores the flow and steps it had.
   flows_home: { emits:['v1.FlowSelected','v1.ReviewKindDefined','v1.FlowStepSet','v1.FlowStepRemoved',

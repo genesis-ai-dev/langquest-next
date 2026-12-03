@@ -4425,6 +4425,7 @@
       "noReviews": "Todavía no hay revisiones de este pasaje.",
       "madeInto": "La {{what}} ({{into}})",
       "playRecording": "Reproducir la grabación",
+      "playWho": "Quién escucha",
       "parts_one": "{{count, number}} parte",
       "parts_many": "{{count, number}} partes",
       "parts_other": "{{count, number}} partes",
@@ -6726,6 +6727,10 @@
       "removeRetelling": "Quitar el recuento",
       "recordListenerRetelling": "Grabar el recuento de un oyente",
       "whoSheetSub": "Opcional. Queda en el registro con esta revisión.",
+      "sayWhoListens": "Diga quién escucha y dónde",
+      "sayWhoListened": "Diga quién escuchó y dónde",
+      "sayWhoReviewed": "Diga quién lo revisó y dónde",
+      "whoRecorded": "Dicho en voz alta",
       "whoMadeIt": "Quién la hizo; p. ej., Okello Joseph",
       "whoReviewedIt": "Quién la revisó; p. ej., Peter Lual",
       "wherePlaceholder": "Dónde; p. ej., iglesia de Bor, después del culto",
@@ -8853,6 +8858,15 @@
       "linked": "{{a}} y {{b}} están enlazadas.",
       "unlinked": "Se quitó el enlace.",
       "noted": "Se guardó la nota."
+    },
+    "language": {
+      "find": "Buscar un idioma",
+      "findHelp": "Escriba el nombre de un idioma. Primero aparecen los idiomas en uso y después la lista de idiomas.",
+      "unlisted": "¿No está en la lista? Añada el nombre que escribió.",
+      "unreachable": "Para buscar se necesita conexión. Elija un idioma de arriba o añada el nombre que escribió.",
+      "addTyped": "Añadir «{{name}}» como idioma",
+      "addTypedHelp": "Añade un idioma con el nombre que escribió. Úselo cuando la lista de idiomas no lo tenga.",
+      "anotherHelp": "Busca cualquier idioma en la lista de idiomas o añade un nombre que usted escriba."
     },
     "say": {
       "record": "Diga la palabra",

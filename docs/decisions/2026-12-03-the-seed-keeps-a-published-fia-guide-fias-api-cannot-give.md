@@ -31,3 +31,16 @@ Considered:
 Reverse if: FIA retires a passage on purpose without dividing its verses into others, so a kept guide stays
 where FIA wants none (then a passage would need leaving out by name); or FIA's API stops failing on
 passages, so nothing is ever kept.
+
+Amended (2026-12-03, Carl Sauder): the same day, English was published to the hosted project from a
+checkout on another branch whose seed predated keeping and `--fia-files`. It ignored the options it did
+not know and published FIA's material as it was: guides naming FIA's addresses alone, without the three
+Numbers guides. The version published now then no longer has them, so a run from main's seed would keep
+nothing. `--keep-from <hash>` names an earlier published version of an FIA collection the run builds, and
+the seed keeps that collection's guides from it instead (`keepFromVersions` in `scripts/library-seed.ts`);
+it is named for one run, not stored. And the seed now refuses an option it does not know, and refuses to
+publish to a hosted project from a checkout that lacks a change main has made to what it builds or
+publishes (`scripts/seed-guards.ts`), so a stale or misspelt run stops before it reads anything rather
+than publishing something else. Considered: keeping every guide any earlier version had, which would also
+bring back a guide FIA retired on purpose; and publishing the earlier version again before a run, which
+would put the guides naming FIA's deleted files back on phones meanwhile.

@@ -4292,6 +4292,7 @@
       "noReviews": "No reviews on this passage yet.",
       "madeInto": "The {{what}} ({{into}})",
       "playRecording": "Play the recording",
+      "playWho": "Who is listening",
       "parts_one": "{{count, number}} part",
       "parts_other": "{{count, number}} parts",
       "madeRecorded": "{{what}} recorded",
@@ -6455,6 +6456,10 @@
       "removeRetelling": "Remove the retelling",
       "recordListenerRetelling": "Record a listener retelling",
       "whoSheetSub": "Optional. It goes on the record with this review.",
+      "sayWhoListens": "Say who is listening and where",
+      "sayWhoListened": "Say who listened and where",
+      "sayWhoReviewed": "Say who reviewed it and where",
+      "whoRecorded": "Said aloud",
       "whoMadeIt": "Who made it — e.g. Okello Joseph",
       "whoReviewedIt": "Who reviewed it — e.g. Peter Lual",
       "wherePlaceholder": "Where — e.g. Bor church, after service",
@@ -8486,6 +8491,15 @@
       "linked": "{{a}} and {{b}} are linked.",
       "unlinked": "The link is removed.",
       "noted": "The note is saved."
+    },
+    "language": {
+      "find": "Find a language",
+      "findHelp": "Type the name of a language. The languages in use show first, then the language list.",
+      "unlisted": "Not in the list? Add the name you typed.",
+      "unreachable": "Searching needs a connection. Pick a language above, or add the name you typed.",
+      "addTyped": "Add \"{{name}}\" as a language",
+      "addTypedHelp": "Adds a language with the name you typed. Use it when the language list does not have the language.",
+      "anotherHelp": "Finds any language in the language list, or adds a name you type."
     },
     "say": {
       "record": "Say the word",

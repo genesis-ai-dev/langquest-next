@@ -45,6 +45,12 @@ export interface SharedKeyTermOrgEvents {
    * (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
    */
   'v1.OrgKeyTermRecordingSet': { termId: string; blobHash: string; format: SharedRecordingFormat; durationMs: number };
+  /**
+   * What the organization calls a shared words' language: one picked from the
+   * language list, or one typed in that has a code of its own ("x-…").
+   * Register per code (docs/decisions/2026-12-03-shared-words-in-any-language.md).
+   */
+  'v1.OrgKeyTermLanguageNamed': { language: string; name: string };
 }
 
 /** The formats the app's recorder makes: m4a on a phone, wav where a browser cannot make m4a. */
@@ -105,6 +111,8 @@ export interface OrgSharedKeyTerms {
   links: Record<string, KeyTermLinkState>;
   /** noteId -> the note. */
   notes: Record<string, KeyTermLinkNote>;
+  /** language code -> the name the organization gave it (`v1.OrgKeyTermLanguageNamed`). Absent in states folded before it. */
+  names?: Record<string, Register<string>>;
 }
 
 /** `LanguageState.sharedLinks`: the language's links from its words to shared words, and the notes on them. `a` is its word, `b` the shared one. */
@@ -179,6 +187,12 @@ export function applyOrgSharedKeyTermEvent(state: OrgSharedKeyTerms, e: EventEnv
       const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermRecordingSet'];
       const t = (state.terms[q.termId] ??= { language: { value: '', ...NONE }, term: { value: '', ...NONE }, gloss: { value: '', ...NONE } });
       if (replaces(t.recording, e)) t.recording = { value: { blobHash: q.blobHash, format: q.format, durationMs: q.durationMs }, hlc: e.hlc, eventId: e.id };
+      return;
+    }
+    case 'v1.OrgKeyTermLanguageNamed': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermLanguageNamed'];
+      const names = (state.names ??= {});
+      if (replaces(names[q.language], e)) names[q.language] = { value: q.name, hlc: e.hlc, eventId: e.id };
       return;
     }
   }
@@ -266,6 +280,11 @@ export function sharedKeyTerms(state: OrgSharedKeyTerms | undefined): SharedKeyT
     .filter(([, t]) => shown(t))
     .map(([termId, t]) => ({ termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true, ...recordingOf(t) }))
     .sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : a.term < b.term ? -1 : a.term > b.term ? 1 : a.termId < b.termId ? -1 : 1));
+}
+
+/** The name the organization gave a shared words' language, or null when it gave none (then the app names the code). */
+export function sharedLanguageName(state: OrgSharedKeyTerms | undefined, code: string): string | null {
+  return state?.names?.[code]?.value || null;
 }
 
 /** One shared word, or null when nobody defined it. */

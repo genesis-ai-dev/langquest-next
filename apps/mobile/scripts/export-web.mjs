@@ -488,6 +488,15 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
 // the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
 // one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 19 bytes past it in
+// production with main at e97588aa: the record button in the review's who sheet and its clip kept with the draft and
+// named by where (reviewing/capture.ts), the review's play row for it on the passage, and 5 English lines in the
+// catalog every visit carries. With main's Bible Brain list in Get ready merged (above, which raised only the
+// first visit), all chunks were 272 bytes past that, so 2 KB in all. 752 bytes are left.
+// Raised by 4 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), about 2 KB past it in the development export: the first
+// visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the language search on Key Words in two columns and New
+// (keyTerms/SharedLanguageSearch.tsx, which loads with that screen), and 7 lines in each of the 16 catalogs.
 // Raised by 9 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
 // docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 8 KB past it in the development export: Say the
 // word, ▶ and Say a new word in each of the 16 catalogs, in the shared key words chunk the sheet that says a new word
@@ -495,7 +504,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
 // Raised by 2 KB more when main's Bible Brain list on Reference material merged in (its first-visit growth, which
 // every chunk counts too, raised only the first visit's budget): a few hundred bytes past in production.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 395 * 1024;
+// Main's 6 KB and this branch's 11 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 401 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -773,16 +783,25 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 395 * 1024;
 // and the list's new fields (Me's screen is in every visit), the room kept for a card's bin while it loads, and the 13
 // English lines in the catalog every visit carries. The banner, the Removed list and the cards' bin load only when one
 // shows (src/org/lazyRemoval.tsx); Manage's bin and its sheet are in the org screens' chunk.
+// Raised by 2 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), a few hundred bytes past it in the development export:
+// core's v1.OrgKeyTermLanguageNamed, its fold and sharedLanguageName (core loads with every visit), and the app's own
+// language names split from languageLabel (admin/adminModel.ts, appLanguageName). The language search, the typed
+// language's code and the names kept for the organization load with Key Words in two columns (keyTerms/lazyShared.tsx).
 // Raised by 2 KB with a ready language's Reference material listing Bible Brain's Bibles as New language does
 // (Caleb Koster, 2026-12-03, decision 146 amended), about 1 KB past it: Get ready is in every visit, and its list now
 // asks Bible Brain for the team's languages and publishes one turned on (reference/helpItemsModel.ts, screens/getReady.tsx).
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 820 bytes past it in
+// production with main at e97588aa: the review screen and the passage's review page load with a first visit, and so do
+// the clip's naming (reviewing/capture.ts) and its 5 English lines. 975 bytes are left.
 // Raised by 3 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
 // docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 2 KB past it in the development export: core's
 // fold of the new event, its check at the door and the organization's file verdicts (org.ts, sharedKeyTerms.ts,
 // validate.ts), and the hook that sends a recording made here (keyTerms/useSharedRecordingUploads.ts). The sending
 // itself loads only when there is a recording to send (keyTerms/sendSharedRecordings.ts), and the screens are in the
 // shared key words chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 226 * 1024;
+// Main's 3 KB and this branch's 3 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 229 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

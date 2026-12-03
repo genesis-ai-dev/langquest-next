@@ -87,7 +87,13 @@ reference material review and design" (2026-10-05).
   a language on each side (a shared language, or, from a language's helps
   page, its own words), Swap, Search, All and No link, one row for each word
   on the left with the linked words of the right as pills, and + on every
-  row to link a word, accept a suggestion or add a new word. Whoever fills
+  row to link a word, accept a suggestion or add a new word. A side's
+  language box finds a language by name: the languages in use, any other in
+  the language list (online), or a name typed in as a language of its own
+  (`docs/decisions/2026-12-03-shared-words-in-any-language.md`); New's
+  Another language does the same. The first word saved in a language the
+  app has no name for names it for the organization
+  (`v1.OrgKeyTermLanguageNamed`). Whoever fills
   in key words for the whole organization adds a shared word with New
   (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A shared word's page shows its meaning, its links
   to shared words in other languages (`v1.OrgKeyTermLinked`) and, with a

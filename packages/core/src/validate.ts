@@ -162,6 +162,8 @@ export function validateEvent(e: AnyEvent): string | null {
       // The word may be empty: a word in a language with no writing is only said (v1.OrgKeyTermRecordingSet).
       return str('termId', 'language') ?? (typeof p['term'] === 'string' ? null : 'term must be a string') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code') ??
         (typeof p['gloss'] === 'string' ? null : 'gloss must be a string');
+    case 'v1.OrgKeyTermLanguageNamed':
+      return str('language', 'name') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code');
     case 'v1.OrgKeyTermArchived':
       return str('termId') ?? bool('archived');
     case 'v1.OrgKeyTermLinked':

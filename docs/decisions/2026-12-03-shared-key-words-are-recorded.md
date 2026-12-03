@@ -33,7 +33,8 @@ named this as its reason to reverse). So
   in `packages/sync`, so the app sends a shared word's recording itself
   (`useSharedRecordingUploads.ts`) until the server's `v1.BlobStored` on the
   organization stream says it is kept; the organization's fold now keeps that
-  word per file (`OrgState.files`), so `REDUCER_VERSION` goes to 26.
+  word per file (`OrgState.files`), so `REDUCER_VERSION` goes to 27 (26
+  was the shared words' language names, merged first).
 - **A phone fetches it when it is played.** Like a key-word list's
   recording, it is fetched on the first tap and kept (`useKeyWordAudio.ts`),
   not downloaded ahead with a language: the organization's list can be long,

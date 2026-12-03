@@ -400,6 +400,10 @@ export function buildOrgFixture(): AnyEvent[] {
   emit('v1.OrgKeyTermLinkNoted', { noteId: 'on-1', termId: 'eng-word', otherTermId: 'npi-shabda', text: 'Used in John 1' });
   emit('v1.OrgKeyTermRecordingSet', { termId: 'eng-word', blobHash: 'b'.repeat(64), format: 'm4a', durationMs: 1200 });
   raw('sk-r', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermRecordingSet', { termId: 'npi-shabda', blobHash: '', format: 'm4a', durationMs: 0 });
+  // A shared words' language from the language list, named twice at one clock (sharedKeyTerms.ts).
+  emit('v1.OrgKeyTermLanguageNamed', { language: 'tdg', name: 'Western Tamang' });
+  raw('sn-a', 'dB', '001800000960570:000000:dB', 'v1.OrgKeyTermLanguageNamed', { language: 'x-rasuwa', name: 'Rasuwa' });
+  raw('sn-b', 'dC', '001800000960570:000000:dB', 'v1.OrgKeyTermLanguageNamed', { language: 'x-rasuwa', name: 'Rasuwa Tamang' });
   // An invite issued twice and a join request decided twice, each at one
   // clock: who and what decide, never arrival.
   raw('inv-a', 'dB', '001800000960600:000000:dB', 'v1.InviteIssued', { inviteId: 'inv2', roleId: 'translator', scope: { level: 'language', languageId: 'L1' }, expiresAt: '2030-01-01T00:00:00Z' });
