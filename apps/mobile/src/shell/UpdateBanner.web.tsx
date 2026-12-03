@@ -6,6 +6,8 @@ import { C, radius, space, type as T } from '../ui/theme';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
 import { BUILD_ID } from '../build/webBuild';
+import { flushDrafts } from '../drafts/flushDrafts';
+import { keepPageForRestart } from './reopen';
 
 /**
  * The web's update line (UpdateBanner.tsx is the phones', on expo-updates,
@@ -15,6 +17,13 @@ import { BUILD_ID } from '../build/webBuild';
  * reloading on its own, and not while a take is being recorded.
  */
 const HOUR = 3_600_000;
+
+/** The reload keeps the page and what is being typed first, as the phones' restart does (shell/reopen.ts). */
+async function reloadKeepingPage(): Promise<void> {
+  await flushDrafts();
+  await keepPageForRestart();
+  window.location.reload();
+}
 
 export function UpdateBanner() {
   const [newer, setNewer] = useState(false);
@@ -42,7 +51,7 @@ export function UpdateBanner() {
   const text = t('account.update.webReady');
   return (
     // help-ignore: above the screens and the help layer (App.tsx); its words say what tapping does
-    <Pressable onPress={() => { if (!isRecording()) window.location.reload(); }} accessibilityRole="button" accessibilityLabel={text}
+    <Pressable onPress={() => { if (!isRecording()) void reloadKeepingPage(); }} accessibilityRole="button" accessibilityLabel={text}
       style={({ pressed }) => [styles.banner, pressed && { opacity: 0.8 }]}>
       <Text style={styles.text}>{text}</Text>
     </Pressable>
