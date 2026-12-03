@@ -7200,7 +7200,17 @@
       "wordsOffHelp": "ቡድኑ እነዚህን ዋና ቃላት ማግኘቱን ያቆማል።",
       "wordsRowHelp": "ለቡድኑ ዋና ቃላት ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ቃላት እንዳሉት ይናገራል።",
       "wordsGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ቃል አለው። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።",
-      "wordsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ቃላት አሉት። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።"
+      "wordsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ቃላት አሉት። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።",
+      "notesGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ማስታወሻ አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ማስታወሻዎች ያሳያል።",
+      "notesGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ማስታወሻዎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ማስታወሻዎች ያሳያል።",
+      "notesUseHelp": "ቡድኑ እነዚህን ማስታወሻዎች በዚህ ቋንቋ ያገኛል።",
+      "notesOffHelp": "ቡድኑ እነዚህን ማስታወሻዎች ማግኘቱን ያቆማል።",
+      "notesRowHelp": "ለቡድኑ ማስታወሻዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ማስታወሻዎች እንዳሉት ይናገራል።",
+      "questionsGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ጥያቄ አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ጥያቄዎች ያሳያል።",
+      "questionsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ጥያቄዎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ጥያቄዎች ያሳያል።",
+      "questionsUseHelp": "ቡድኑ እነዚህን ጥያቄዎች በዚህ ቋንቋ ያገኛል።",
+      "questionsOffHelp": "ቡድኑ እነዚህን ጥያቄዎች ማግኘቱን ያቆማል።",
+      "questionsRowHelp": "ለቡድኑ ጥያቄዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ጥያቄዎች እንዳሉት ይናገራል።"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7218,6 +7228,8 @@
       "steps_other": "{{count, number}} ደረጃዎች",
       "notesSub_one": "በዚህ ክፍል ላይ {{count, number}} ማስታወሻ",
       "notesSub_other": "በዚህ ክፍል ላይ {{count, number}} ማስታወሻዎች",
+      "questionsSub_one": "በዚህ ክፍል ላይ {{count, number}} ጥያቄ",
+      "questionsSub_other": "በዚህ ክፍል ላይ {{count, number}} ጥያቄዎች",
       "wholePassage": "ሙሉ ክፍሉ",
       "keyWords": "ዋና ቃላት",
       "keyWordsSub_one": "በእነዚህ ቁጥሮች {{count, number}}",
@@ -7237,9 +7249,13 @@
     "studyNotes": {
       "introduction": "መግቢያ",
       "none": "በእነዚህ ቁጥሮች ላይ ማስታወሻ የለም",
+      "questionsNone": "በእነዚህ ቁጥሮች ላይ ጥያቄ የለም",
       "read_one": "ማስታወሻውን አንብብ",
       "read_other": "{{count, number}}ቱን ማስታወሻዎች አንብብ",
-      "readHelp": "በዚህ ክፍል ያሉትን ማስታወሻዎች ሁሉ ቁጥር በቁጥር ይከፍታል።"
+      "readHelp": "በዚህ ክፍል ያሉትን ማስታወሻዎች ሁሉ ቁጥር በቁጥር ይከፍታል።",
+      "readQuestions_one": "ጥያቄውን አንብብ",
+      "readQuestions_other": "{{count, number}}ቱን ጥያቄዎች አንብብ",
+      "readQuestionsHelp": "በዚህ ክፍል ያሉትን ጥያቄዎች ሁሉ ቁጥር በቁጥር ከመልሶቻቸው ጋር ይከፍታል።"
     }
   },
   "sources": {

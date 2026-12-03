@@ -109,7 +109,8 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
   for (const it of i.items) {
     const doc = i.doc(it.current);
     const kind = refKindOf(doc);
-    if (!doc || !kind || kind === 'questions') continue;
+    // A question set placed on verses (helps@1) is a row; an older question list in the library is not reference material.
+    if (!doc || !kind || (kind === 'questions' && doc.format !== 'helps@1')) continue;
     if (setKeys.has(setKeyOf(originOf(it), doc) ?? '')) continue;
     if (i.guidesIncoming && patterned(doc)) continue;
     // A Bible, a key-word list or a set of notes reaches the team when chosen for it; a guide or note in the library reaches it unless hidden here (reference/offered.ts).
@@ -121,7 +122,7 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
   for (const s of i.others) {
     const doc = i.doc(s.latest_hash);
     const kind = refKindOf(doc);
-    if (!doc || (kind !== 'source' && kind !== 'guide' && kind !== 'words' && !(kind === 'note' && doc.format === 'helps@1'))) continue;
+    if (!doc || !kind || (kind !== 'source' && kind !== 'guide' && kind !== 'words' && doc.format !== 'helps@1')) continue;
     if (setKeys.has(setKeyOf(s.org_id, doc) ?? '')) continue;
     if (i.guidesIncoming && patterned(doc)) continue;
     // Another organization's guides, key words and sets of notes in a language the team may read: the language's own or the reader's.
@@ -210,13 +211,14 @@ export interface HelpSections {
   bibles: HelpItem[];
   guides: HelpItem[];
   words: HelpItem[];
-  /** Notes for translators and other material. */
+  /** Notes for translators, questions on verses and other material. */
   notes: HelpItem[];
   /** While searching: what the organization does not have yet, last, by kind (`inLibrary`). */
   notYet: HelpItem[];
 }
 
-const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 4 };
+// A set of questions on verses lists with the notes (unfoldingWord's Translation Questions).
+const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 3 };
 
 /**
  * The list's sections, by kind. A search (`notYetApart`) lists what the

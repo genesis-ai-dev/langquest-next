@@ -7200,7 +7200,17 @@
       "wordsOffHelp": "टीम को ये मुख्य शब्द मिलना बंद हो जाता है।",
       "wordsRowHelp": "टीम के मुख्य शब्दों के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने शब्द हैं।",
       "wordsGaps_one": "{{language}} में {{name}} के पास {{count, number}} शब्द है। हर अंश में वे शब्द दिखते हैं जो उसमें आते हैं।",
-      "wordsGaps_other": "{{language}} में {{name}} के पास {{count, number}} शब्द हैं। हर अंश में वे शब्द दिखते हैं जो उसमें आते हैं।"
+      "wordsGaps_other": "{{language}} में {{name}} के पास {{count, number}} शब्द हैं। हर अंश में वे शब्द दिखते हैं जो उसमें आते हैं।",
+      "notesGaps_one": "{{language}} में {{name}} के पास {{count, number}} नोट है। हर अंश में उसकी आयतों पर नोट दिखते हैं।",
+      "notesGaps_other": "{{language}} में {{name}} के पास {{count, number}} नोट हैं। हर अंश में उसकी आयतों पर नोट दिखते हैं।",
+      "notesUseHelp": "टीम को ये नोट इस भाषा में मिलते हैं।",
+      "notesOffHelp": "टीम को ये नोट मिलना बंद हो जाता है।",
+      "notesRowHelp": "टीम के नोट के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने नोट हैं।",
+      "questionsGaps_one": "{{language}} में {{name}} के पास {{count, number}} सवाल है। हर अंश में उसकी आयतों पर सवाल दिखते हैं।",
+      "questionsGaps_other": "{{language}} में {{name}} के पास {{count, number}} सवाल हैं। हर अंश में उसकी आयतों पर सवाल दिखते हैं।",
+      "questionsUseHelp": "टीम को ये सवाल इस भाषा में मिलते हैं।",
+      "questionsOffHelp": "टीम को ये सवाल मिलना बंद हो जाता है।",
+      "questionsRowHelp": "टीम के सवालों के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने सवाल हैं।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7218,6 +7228,8 @@
       "steps_other": "{{count, number}} चरण",
       "notesSub_one": "इस अंश पर {{count, number}} नोट",
       "notesSub_other": "इस अंश पर {{count, number}} नोट",
+      "questionsSub_one": "इस अंश पर {{count, number}} सवाल",
+      "questionsSub_other": "इस अंश पर {{count, number}} सवाल",
       "wholePassage": "पूरा अंश",
       "keyWords": "मुख्य शब्द",
       "keyWordsSub_one": "इन पदों में {{count, number}}",
@@ -7237,9 +7249,13 @@
     "studyNotes": {
       "introduction": "परिचय",
       "none": "इन पदों पर कोई नोट नहीं",
+      "questionsNone": "इन पदों पर कोई सवाल नहीं",
       "read_one": "नोट पढ़ें",
       "read_other": "सभी {{count, number}} नोट पढ़ें",
-      "readHelp": "इस अंश के सभी नोट, पद-दर-पद खोलता है।"
+      "readHelp": "इस अंश के सभी नोट, पद-दर-पद खोलता है।",
+      "readQuestions_one": "सवाल पढ़ें",
+      "readQuestions_other": "सभी {{count, number}} सवाल पढ़ें",
+      "readQuestionsHelp": "इस अंश के सभी सवाल, पद-दर-पद खोलता है, हर सवाल उसके उत्तर के साथ।"
     }
   },
   "sources": {

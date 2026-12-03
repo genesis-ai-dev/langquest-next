@@ -9,7 +9,7 @@ import { sourceLine } from '../library/model';
 import { list } from './biblesModel';
 import { itemReaches, type Reach } from './coverage';
 import { docLanguage, languagesLine } from './languages';
-import { booksOf, recLabel, recOn, recState, refKindLabel, type Level } from './model';
+import { booksOf, helpsCount, recLabel, recOn, recState, refKindLabel, type Level } from './model';
 import type { RefItem } from './useReference';
 
 export type KindFilter = 'all' | 'guide' | 'note' | 'words' | 'other';
@@ -27,9 +27,12 @@ export function kindFilterLabel(k: KindFilter): string {
 /** The filters on the list: what kind, in which language, about which book, and whether it reaches the open language's passages. */
 export interface GuideFilters { kind: KindFilter; language: string | null; book: string | null; covers: boolean }
 
-/** The items the screen lists: guides, notes, key-word lists (decision 172) and other material that are not archived. */
+/** A set of questions placed on verses (unfoldingWord's Translation Questions), which lists as notes do; an older question list does not. */
+const versesQuestions = (r: RefItem) => r.kind === 'questions' && r.doc?.format === 'helps@1';
+
+/** The items the screen lists: guides, notes and questions on verses, key-word lists (decision 172) and other material that are not archived. */
 export function guideItems(rows: RefItem[]): RefItem[] {
-  return rows.filter((r) => r.kind === 'guide' || r.kind === 'note' || r.kind === 'words' || r.kind === 'other').filter((r) => !r.it.archived);
+  return rows.filter((r) => r.kind === 'guide' || r.kind === 'note' || r.kind === 'words' || r.kind === 'other' || versesQuestions(r)).filter((r) => !r.it.archived);
 }
 
 /** The languages and books the filter sheet offers: those the items have. */
@@ -42,7 +45,7 @@ export function filterOptions(items: RefItem[]): { languages: string[]; books: s
 
 /** The items that pass the filters; `reach` (when covering is on and worked out) keeps only those reaching a passage. */
 export function filterGuides(items: RefItem[], f: GuideFilters, reach: Map<string, Reach[]> | null): RefItem[] {
-  return items.filter((r) => (f.kind === 'all' || r.kind === f.kind)
+  return items.filter((r) => (f.kind === 'all' || r.kind === f.kind || (f.kind === 'note' && versesQuestions(r)))
     && (!f.language || docLanguage(r.doc) === f.language)
     && (!f.book || booksOf(r.doc).includes(f.book))
     && (!reach || itemReaches(reach, r.it.itemId) > 0));
@@ -69,8 +72,8 @@ export function guideLine(r: RefItem, reaches: number | null): string {
   if (doc?.format === 'collection@1') parts.push(t('reference.passages', { count: doc.entries.length }));
   // A key-word list says how many words it has; its words' verses span the Bible, so no books.
   else if (doc?.format === 'material@1' && doc.kind === 'key_terms') parts.push(t('reference.words', { count: doc.terms?.length ?? 0 }));
-  // A set of notes says how many notes it has; it has the whole Bible, or most of it.
-  else if (doc?.format === 'helps@1') parts.push(t('reference.notesCount', { count: helpRowCount(doc) }));
+  // A set of notes or questions says how many it has; it has the whole Bible, or most of it.
+  else if (doc?.format === 'helps@1') parts.push(helpsCount(doc.kind, helpRowCount(doc)));
   else {
     const books = booksOf(doc);
     if (books.length) parts.push(books.length > 3 ? t('reference.guides.booksMore', { books: list(books.slice(0, 3)), more: formatNumber(books.length - 3) }) : list(books));

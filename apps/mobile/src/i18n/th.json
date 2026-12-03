@@ -6899,7 +6899,15 @@
       "wordsUseHelp": "ทีมจะได้รับคำสำคัญเหล่านี้ในภาษานี้",
       "wordsOffHelp": "ทีมจะไม่ได้รับคำสำคัญเหล่านี้อีก",
       "wordsRowHelp": "เลือกภาษานี้สำหรับคำสำคัญของทีม บรรทัดบอกว่ามีกี่คำ",
-      "wordsGaps_other": "ในภาษา{{language}} {{name}} มี {{count, number}} คำ แต่ละตอนจะแสดงคำที่ตอนนั้นใช้"
+      "wordsGaps_other": "ในภาษา{{language}} {{name}} มี {{count, number}} คำ แต่ละตอนจะแสดงคำที่ตอนนั้นใช้",
+      "notesGaps_other": "ในภาษา{{language}} {{name}} มีบันทึก {{count, number}} รายการ แต่ละตอนจะแสดงบันทึกของข้อในตอนนั้น",
+      "notesUseHelp": "ทีมจะได้รับบันทึกเหล่านี้ในภาษานี้",
+      "notesOffHelp": "ทีมจะไม่ได้รับบันทึกเหล่านี้อีก",
+      "notesRowHelp": "เลือกภาษานี้สำหรับบันทึกของทีม บรรทัดบอกว่ามีบันทึกกี่รายการ",
+      "questionsGaps_other": "ในภาษา{{language}} {{name}} มีคำถาม {{count, number}} ข้อ แต่ละตอนจะแสดงคำถามของข้อในตอนนั้น",
+      "questionsUseHelp": "ทีมจะได้รับคำถามเหล่านี้ในภาษานี้",
+      "questionsOffHelp": "ทีมจะไม่ได้รับคำถามเหล่านี้อีก",
+      "questionsRowHelp": "เลือกภาษานี้สำหรับคำถามของทีม บรรทัดบอกว่ามีคำถามกี่ข้อ"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6915,6 +6923,7 @@
       "step": "ขั้นที่ {{n, number}}",
       "steps_other": "{{count, number}} ขั้น",
       "notesSub_other": "โน้ต {{count, number}} รายการในตอนนี้",
+      "questionsSub_other": "คำถาม {{count, number}} ข้อในตอนนี้",
       "wholePassage": "ทั้งตอน",
       "keyWords": "คำสำคัญ",
       "keyWordsSub_other": "{{count, number}} คำในข้อเหล่านี้",
@@ -6931,8 +6940,11 @@
     "studyNotes": {
       "introduction": "บทนำ",
       "none": "ไม่มีบันทึกในข้อเหล่านี้",
+      "questionsNone": "ไม่มีคำถามในข้อเหล่านี้",
       "read_other": "อ่านบันทึก {{count, number}} รายการ",
-      "readHelp": "เปิดบันทึกทั้งหมดของตอนนี้ ทีละข้อ"
+      "readHelp": "เปิดบันทึกทั้งหมดของตอนนี้ ทีละข้อ",
+      "readQuestions_other": "อ่านคำถาม {{count, number}} ข้อ",
+      "readQuestionsHelp": "เปิดคำถามทั้งหมดของตอนนี้ ทีละข้อ พร้อมคำตอบของแต่ละคำถาม"
     }
   },
   "sources": {

@@ -7200,7 +7200,17 @@
       "wordsOffHelp": "Tawagar ba za ta ƙara samun waɗannan muhimman kalmomi ba.",
       "wordsRowHelp": "Yana zaɓar wannan harshe don muhimman kalmomin tawagar. Layin yana faɗin kalmomi nawa ne a cikinsa.",
       "wordsGaps_one": "A {{language}}, {{name}} yana da kalma {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su.",
-      "wordsGaps_other": "A {{language}}, {{name}} yana da kalmomi {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su."
+      "wordsGaps_other": "A {{language}}, {{name}} yana da kalmomi {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su.",
+      "notesGaps_one": "A {{language}}, {{name}} yana da bayani {{count, number}}. Kowane nassi yana nuna bayanai a kan ayoyinsa.",
+      "notesGaps_other": "A {{language}}, {{name}} yana da bayanai {{count, number}}. Kowane nassi yana nuna bayanai a kan ayoyinsa.",
+      "notesUseHelp": "Tawagar tana samun waɗannan bayanai a wannan harshe.",
+      "notesOffHelp": "Tawagar ba za ta ƙara samun waɗannan bayanai ba.",
+      "notesRowHelp": "Yana zaɓar wannan harshe don bayanan tawagar. Layin yana faɗin bayanai nawa ne a cikinsa.",
+      "questionsGaps_one": "A {{language}}, {{name}} yana da tambaya {{count, number}}. Kowane nassi yana nuna tambayoyi a kan ayoyinsa.",
+      "questionsGaps_other": "A {{language}}, {{name}} yana da tambayoyi {{count, number}}. Kowane nassi yana nuna tambayoyi a kan ayoyinsa.",
+      "questionsUseHelp": "Tawagar tana samun waɗannan tambayoyi a wannan harshe.",
+      "questionsOffHelp": "Tawagar ba za ta ƙara samun waɗannan tambayoyi ba.",
+      "questionsRowHelp": "Yana zaɓar wannan harshe don tambayoyin tawagar. Layin yana faɗin tambayoyi nawa ne a cikinsa."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7218,6 +7228,8 @@
       "steps_other": "Matakai {{count, number}}",
       "notesSub_one": "Bayani {{count, number}} a wannan nassi",
       "notesSub_other": "Bayanai {{count, number}} a wannan nassi",
+      "questionsSub_one": "Tambaya {{count, number}} a wannan nassi",
+      "questionsSub_other": "Tambayoyi {{count, number}} a wannan nassi",
       "wholePassage": "Dukan nassin",
       "keyWords": "Muhimman kalmomi",
       "keyWordsSub_one": "{{count, number}} a waɗannan ayoyi",
@@ -7237,9 +7249,13 @@
     "studyNotes": {
       "introduction": "Gabatarwa",
       "none": "Babu bayani a kan waɗannan ayoyi",
+      "questionsNone": "Babu tambaya a kan waɗannan ayoyi",
       "read_one": "Karanta bayanin",
       "read_other": "Karanta bayanai {{count, number}}",
-      "readHelp": "Yana buɗe kowane bayani a kan wannan nassi, aya bayan aya."
+      "readHelp": "Yana buɗe kowane bayani a kan wannan nassi, aya bayan aya.",
+      "readQuestions_one": "Karanta tambayar",
+      "readQuestions_other": "Karanta tambayoyi {{count, number}}",
+      "readQuestionsHelp": "Yana buɗe kowace tambaya a kan wannan nassi, aya bayan aya, kowacce da amsarta."
     }
   },
   "sources": {

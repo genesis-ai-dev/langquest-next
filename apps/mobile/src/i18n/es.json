@@ -7501,7 +7501,19 @@
       "wordsRowHelp": "Elige este idioma para las palabras clave del equipo. La línea dice cuántas palabras tiene.",
       "wordsGaps_one": "En {{language}}, {{name}} tiene {{count, number}} palabra. Cada pasaje muestra las que usa.",
       "wordsGaps_many": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa.",
-      "wordsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa."
+      "wordsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa.",
+      "notesGaps_one": "En {{language}}, {{name}} tiene {{count, number}} nota. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesGaps_many": "En {{language}}, {{name}} tiene {{count, number}} notas. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesGaps_other": "En {{language}}, {{name}} tiene {{count, number}} notas. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesUseHelp": "El equipo recibe estas notas en este idioma.",
+      "notesOffHelp": "El equipo deja de recibir estas notas.",
+      "notesRowHelp": "Elige este idioma para las notas del equipo. La línea dice cuántas notas tiene.",
+      "questionsGaps_one": "En {{language}}, {{name}} tiene {{count, number}} pregunta. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "questionsGaps_many": "En {{language}}, {{name}} tiene {{count, number}} preguntas. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "questionsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} preguntas. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "questionsUseHelp": "El equipo recibe estas preguntas en este idioma.",
+      "questionsOffHelp": "El equipo deja de recibir estas preguntas.",
+      "questionsRowHelp": "Elige este idioma para las preguntas del equipo. La línea dice cuántas preguntas tiene."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7521,6 +7533,9 @@
       "notesSub_one": "{{count, number}} nota en este pasaje",
       "notesSub_many": "{{count, number}} de notas en este pasaje",
       "notesSub_other": "{{count, number}} notas en este pasaje",
+      "questionsSub_one": "{{count, number}} pregunta en este pasaje",
+      "questionsSub_many": "{{count, number}} de preguntas en este pasaje",
+      "questionsSub_other": "{{count, number}} preguntas en este pasaje",
       "wholePassage": "Todo el pasaje",
       "keyWords": "Palabras clave",
       "keyWordsSub_one": "{{count, number}} en estos versículos",
@@ -7543,10 +7558,15 @@
     "studyNotes": {
       "introduction": "Introducción",
       "none": "No hay notas sobre estos versículos",
+      "questionsNone": "No hay preguntas sobre estos versículos",
       "read_one": "Leer la nota",
       "read_many": "Leer las {{count, number}} notas",
       "read_other": "Leer las {{count, number}} notas",
-      "readHelp": "Abre todas las notas de este pasaje, versículo por versículo."
+      "readHelp": "Abre todas las notas de este pasaje, versículo por versículo.",
+      "readQuestions_one": "Leer la pregunta",
+      "readQuestions_many": "Leer las {{count, number}} preguntas",
+      "readQuestions_other": "Leer las {{count, number}} preguntas",
+      "readQuestionsHelp": "Abre todas las preguntas de este pasaje, versículo por versículo, cada una con su respuesta."
     }
   },
   "sources": {
