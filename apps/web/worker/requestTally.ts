@@ -11,9 +11,7 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  * Keys are `<route>_<status class>` (`reports_2xx`), plus `<route>_429` for
  * a refusal by a rate limit (also counted in `_4xx`), and one duration
  * bucket per request: `<route>_lt100ms`, `_lt1s`, `_lt10s`, `_over10s`. The
- * ops dashboard reads these (docs/ops-dashboard-plan.md 5.5). A slow
- * reports request also counts its slowest step: `reports_slow_auth`,
- * `_member`, `_object` or `_other` (LAN-319).
+ * ops dashboard reads these (docs/ops-dashboard-plan.md 5.5).
  */
 export type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
@@ -79,16 +77,6 @@ export class RequestTally {
     this.bump(`${route}_${statusClass(status)}`);
     if (status === 429) this.bump(`${route}_429`);
     if (ms !== undefined) this.bump(`${route}_${ms < 100 ? 'lt100ms' : ms < 1_000 ? 'lt1s' : ms < 10_000 ? 'lt10s' : 'over10s'}`);
-  }
-
-  /**
-   * The step that took most of a slow request (`reports_slow_object`, api.ts
-   * `stepTimer`): a count, never a time. The ops dashboard's SQL reads only
-   * the keys above and passes over these.
-   */
-  addSlowStep(route: RouteClass, step: string): void {
-    this.since ??= this.now();
-    this.bump(`${route}_slow_${step}`);
   }
 
   private bump(key: string): void {

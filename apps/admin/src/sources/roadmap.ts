@@ -1,5 +1,5 @@
 import { diagConnection, isMissing, withDiag } from '../db';
-import { failed, off, ok, type Alert, type Section } from '../section';
+import { failed, off, many, ok, type Alert, type Section } from '../section';
 import type { Env } from '../env';
 
 /**
@@ -57,7 +57,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export function roadmapAlerts(r: Roadmap): Alert[] {
   const out: Alert[] = [];
   const waiting = r.suggestions.length;
-  if (waiting) out.push({ level: 'watch', key: 'roadmap-suggestions', text: `${plural(waiting, 'roadmap suggestion')} ${waiting === 1 ? 'waits' : 'wait'} for an answer (Roadmap).` });
+  if (waiting) out.push({ level: 'watch', key: 'roadmap-suggestions', ...many(waiting), text: `${plural(waiting, 'roadmap suggestion')} ${waiting === 1 ? 'waits' : 'wait'} for an answer (Roadmap).` });
   if (r.dayMax > 0 && r.day >= r.dayMax) out.push({ level: 'problem', key: 'roadmap-full', text: `The public roadmap took its ${r.dayMax} sends of the day: it refuses more until a day has passed (Roadmap).` });
   return out;
 }

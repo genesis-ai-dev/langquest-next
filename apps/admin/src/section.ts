@@ -41,6 +41,12 @@ export interface Alert {
    * resolved at one measure comes back at twice it (pageResolve.ts resolveBack).
    */
   measure?: number;
+  /**
+   * How many issues the line is about, when one line names several that an admin looks at one by one
+   * (20 open user issues, 3 failed tests, 4 suggestions): the menu and the page count each of them
+   * (pageShell.ts lineCount). Absent for one, and for a size of one problem (installs, events, times).
+   */
+  count?: number;
 }
 
 export interface Section<T = unknown> {
@@ -54,6 +60,9 @@ export interface Section<T = unknown> {
   error?: string;
   checkedAt: string;
 }
+
+/** An alert's count, set only when the line names more than one issue (Alert count). */
+export const many = (n: number): { count?: number } => (Number.isFinite(n) && n > 1 ? { count: Math.floor(n) } : {});
 
 export const ok = <T>(data: T, alerts: Alert[] = []): Section<T> =>
   ({ state: 'ok', alerts: sortAlerts(alerts), data, checkedAt: new Date().toISOString() });

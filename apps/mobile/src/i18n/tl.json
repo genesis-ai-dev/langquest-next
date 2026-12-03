@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Naglo-load…",
+    "moreBelow": "Mag-scroll pababa",
+    "moreBelowHelp": "Ipinapakita ang natitirang bahagi ng pahina.",
     "done": "Tapos na",
     "save": "I-save",
     "saving": "Sine-save…",
@@ -877,6 +879,7 @@
       "emailFailed": "Hindi naihatid ang email. Gumagana pa rin ang code at ang link. Subukang muli.",
       "emailUnavailable": "Hindi na maipapadala ang imbitasyong ito. Gumawa ng bago.",
       "emailRetry": "Hindi naipadala ang imbitasyon. Subukang muli.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Tingnan ang address, o ibahagi ang code o ang link.",
       "byEmailHelp": "Ipinapadala ang imbitasyon sa kanilang email address sa halip na magpakita ng code.",
       "byNameHelp": "Gumagawa ng code na may pangalan, para sa isang tao o isang grupo."
     },
@@ -1244,7 +1247,8 @@
       "mya": "Burmese",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malay"
     },
     "helps": {
       "bibles_one": "Mga Bibliya sa {{languages}}",
@@ -2748,7 +2752,8 @@
       "removePartHelp": "Inaalis ang link nito.",
       "linkPartHelp": "Pumili ng bahagi ng template: makukuha ito roon ng mga tagasalin, sa bawat wikang gumagamit nito.",
       "useInReviewsHelp": "Makukuha ng mga tagarepasong gumagawa ng {{kind}} sa wikang ito ang mga tanong na ito.",
-      "pickPartHelp": "Nili-link ang bahaging ito: makukuha ito roon ng mga tagasalin."
+      "pickPartHelp": "Nili-link ang bahaging ito: makukuha ito roon ng mga tagasalin.",
+      "books": "Mga aklat"
     },
     "keyTerms": {
       "noLanguageRendering": "Wala pang salita sa {{language}}",
@@ -3238,7 +3243,8 @@
       "sentBody": "Kung may LangQuest account ang {{email}}, papunta na ang link para pumili ng bagong password.",
       "failed": "Hindi maipadala ang link. Subukang muli.",
       "noEmailTitle": "Walang email ang account na ito",
-      "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in."
+      "noEmailBody": "Maipapakita sa iyo ng isang kasama mo sa pangkat ang code para mag-sign in.",
+      "refused": "Hindi maihahatid ang email sa address na ito. Humingi ng code sa iyong pangkat para mag-sign in."
     },
     "newPassword": {
       "title": "Bagong Password",
@@ -3596,7 +3602,7 @@
         "offline": "Walang koneksiyon. Itinatago sa device na ito ang lahat ng ginagawa mo at kusang maipapadala kapag online ka na muli.",
         "refused": "Hindi tumatanggap ang server ng mga pagbabago mula sa device na ito. Itinatago pa rin dito ang iyong gawain.",
         "tooOld": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-update ito mula sa store.",
-        "toReceive": "Mga rekording mula sa iba na dina-download pa ng device na ito.",
+        "toReceive": "Mga file na dina-download pa ng device na ito para sa mga talata nito: mga rekording, gabay sa pag-aaral, at audio na sanggunian.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Mga Detalye",
@@ -3620,6 +3626,8 @@
       "down": {
         "count_one": "{{count, number}} rekording na tatanggapin",
         "count_other": "{{count, number}} rekording na tatanggapin",
+        "files_one": "{{count, number}} file na tatanggapin",
+        "files_other": "{{count, number}} file na tatanggapin",
         "offline": "Titingnan kung may bagong gawain kapag online ka na muli"
       }
     },
@@ -4392,7 +4400,9 @@
       "editVersionHelp": "Nagsisimula ng bagong borador mula sa bersiyong ito. Mananatili ang bersiyon mismo nang ganito.",
       "partHelp": "Pinapatugtog ang bahaging ito nang mag-isa.",
       "deleteVersionHelp": "Binubura ang bersiyong ito para sa lahat. Mananatili sa tala ang mga pagsusuring nagawa na rito pero hindi na mabibilang.",
-      "doneHelp": "Binubuksan ang huling pagtingin sa borador na ito, para tapusin ito at ipadala sa susunod nitong pagsusuri."
+      "doneHelp": "Binubuksan ang huling pagtingin sa borador na ito, para tapusin ito at ipadala sa susunod nitong pagsusuri.",
+      "askForReview": "Humiling ng pagrepaso",
+      "askForReviewHelp": "Ipinapadala ang bersyong ito sa isang pagsusuri. Napili na ang susunod na pagsusuri para sa bersyong ito; puwede kang pumili ng iba."
     },
     "partNotes": {
       "title": "Mga tala sa {{part}}",
@@ -4455,7 +4465,7 @@
     "sync": {
       "toSend_one": "{{count, number}} ipapadala",
       "toSend_other": "{{count, number}} ipapadala",
-      "receiving": "tumatanggap ng mga rekording"
+      "receiving": "tumatanggap ng mga file"
     },
     "join": {
       "wantsToJoin": "Gustong sumali ni {{name}}",
@@ -4668,6 +4678,10 @@
       "manage": {
         "title": "Pumili ng pamamahalaan",
         "sub": "Bubukas dito ang isang wika, mga miyembro o setup."
+      },
+      "keyWord": {
+        "title": "Pumili ng salita",
+        "sub": "Dito bubukas ang kahulugan at mga link nito."
       }
     },
     "license": {
@@ -4754,7 +4768,7 @@
       "refused": "Pulang ulap na may babala: may tinanggihan ang server. I-tap para makita kung ano, at kung ano ang gagawin.",
       "tooOld": "Kulay-amber na ulap na may palasong pababa: masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-tap para i-update ito.",
       "withWaiting": "{{standing}} Ang numero ay kung ilang bagay ang naghihintay na maipadala.",
-      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga rekording mula sa iba. Walang naghihintay na maipadala."
+      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file. Walang naghihintay na maipadala."
     }
   },
   "offline": {
@@ -4863,6 +4877,7 @@
       "unsent": "May ilang rekording na hindi pa naipapadala mula sa device na gumawa ng mga ito.",
       "referenceMissing": "Hindi pa ma-download ngayon ang ilang audio ng sanggunian. Tumutugtog ito kapag may koneksiyon.",
       "stillToCome": "May ilang file pang darating.",
+      "cardTitle": "Imbakan para sa offline",
       "downloadButton": "I-download",
       "downloadButtonSize": "I-download · {{size}}",
       "keepTitle": "I-download ang {{name}} para sa offline?",
@@ -4883,6 +4898,8 @@
       "nothingYet": "Ang sanggunian ngayon, ang mga rekording habang ginagawa.",
       "statusNone": "Wala sa device na ito",
       "statusWaiting": "Naghihintay ma-download · {{here, number}} sa {{total, number}}",
+      "statusWaitingOwn": "Naghihintay ma-download ang mga sipi mo · {{here, number}} sa {{total, number}}",
+      "downloadingOwn": "Dina-download ang mga sipi mo · {{here, number}} sa {{total, number}}",
       "statusConnect": "Kumonekta para matapos ang pag-download · {{here, number}} sa {{total, number}}",
       "statusTeammate": "Hinihintay ang telepono ng isang kasamahan · {{here, number}} sa {{total, number}}",
       "statusSome_one": "{{ready}} sa {{count, number}} ang nasa device na ito",
@@ -6804,6 +6821,7 @@
       "guide": "Gabay sa pag-aaral",
       "note": "Tala para sa mga tagasalin",
       "questions": "Hanay ng tanong",
+      "pictures": "Mga larawan",
       "other": "Materyales",
       "words": "Mahahalagang salita"
     },
@@ -7186,7 +7204,22 @@
       "wordsGaps_other": "Sa {{language}}, may {{count, number}} salita ang {{name}}. Ipinapakita ng bawat sipi ang mga ginagamit nito.",
       "wordsUseHelp": "Matatanggap ng pangkat ang mahahalagang salitang ito sa wikang ito.",
       "wordsOffHelp": "Hindi na matatanggap ng pangkat ang mahahalagang salitang ito.",
-      "wordsRowHelp": "Pinipili ang wikang ito para sa mahahalagang salita ng pangkat. Sinasabi ng linya kung ilang salita ang mayroon ito."
+      "wordsRowHelp": "Pinipili ang wikang ito para sa mahahalagang salita ng pangkat. Sinasabi ng linya kung ilang salita ang mayroon ito.",
+      "notesGaps_one": "Sa {{language}}, may {{count, number}} tala ang {{name}}. Ipinapakita ng bawat sipi ang mga tala sa mga talata nito.",
+      "notesGaps_other": "Sa {{language}}, may {{count, number}} tala ang {{name}}. Ipinapakita ng bawat sipi ang mga tala sa mga talata nito.",
+      "notesUseHelp": "Matatanggap ng pangkat ang mga talang ito sa wikang ito.",
+      "notesOffHelp": "Hindi na matatanggap ng pangkat ang mga talang ito.",
+      "notesRowHelp": "Pinipili ang wikang ito para sa mga tala ng pangkat. Sinasabi ng linya kung ilang tala ang mayroon ito.",
+      "questionsGaps_one": "Sa {{language}}, may {{count, number}} tanong ang {{name}}. Ipinapakita ng bawat sipi ang mga tanong sa mga talata nito.",
+      "questionsGaps_other": "Sa {{language}}, may {{count, number}} tanong ang {{name}}. Ipinapakita ng bawat sipi ang mga tanong sa mga talata nito.",
+      "picturesGaps_one": "Sa {{language}}, may {{count, number}} larawan ang {{name}}. Ipinapakita ng bawat sipi ang mga larawan sa mga talata nito.",
+      "picturesGaps_other": "Sa {{language}}, may {{count, number}} larawan ang {{name}}. Ipinapakita ng bawat sipi ang mga larawan sa mga talata nito.",
+      "questionsUseHelp": "Matatanggap ng pangkat ang mga tanong na ito sa wikang ito.",
+      "picturesUseHelp": "Matatanggap ng pangkat ang mga larawang ito, na may pamagat sa wikang ito.",
+      "questionsOffHelp": "Hindi na matatanggap ng pangkat ang mga tanong na ito.",
+      "picturesOffHelp": "Hindi na matatanggap ng pangkat ang mga larawang ito.",
+      "questionsRowHelp": "Pinipili ang wikang ito para sa mga tanong ng pangkat. Sinasabi ng linya kung ilang tanong ang mayroon ito.",
+      "picturesRowHelp": "Pinipili ang wikang ito para sa mga pamagat ng larawan ng pangkat. Sinasabi ng linya kung ilang larawan ang mayroon ito."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7204,6 +7237,10 @@
       "steps_other": "{{count, number}} hakbang",
       "notesSub_one": "{{count, number}} tala sa siping ito",
       "notesSub_other": "{{count, number}} tala sa siping ito",
+      "questionsSub_one": "{{count, number}} tanong sa siping ito",
+      "questionsSub_other": "{{count, number}} tanong sa siping ito",
+      "picturesSub_one": "{{count, number}} larawan sa siping ito",
+      "picturesSub_other": "{{count, number}} larawan sa siping ito",
       "wholePassage": "Buong sipi",
       "keyWords": "Mahahalagang salita",
       "keyWordsSub_one": "{{count, number}} sa mga talatang ito",
@@ -7217,7 +7254,26 @@
       "fromOwn": "Mula sa aklatan ng iyong organisasyon"
     },
     "words_one": "{{count, number}} salita",
-    "words_other": "{{count, number}} salita"
+    "words_other": "{{count, number}} salita",
+    "notesCount_one": "{{count, number}} tala",
+    "notesCount_other": "{{count, number}} tala",
+    "picturesCount_one": "{{count, number}} larawan",
+    "picturesCount_other": "{{count, number}} larawan",
+    "studyNotes": {
+      "introduction": "Panimula",
+      "none": "Walang tala sa mga talatang ito",
+      "questionsNone": "Walang tanong sa mga talatang ito",
+      "picturesNone": "Walang larawan sa mga talatang ito",
+      "read_one": "Basahin ang tala",
+      "read_other": "Basahin ang {{count, number}} tala",
+      "readHelp": "Binubuksan ang bawat tala sa siping ito, talata bawat talata.",
+      "readQuestions_one": "Basahin ang tanong",
+      "readQuestions_other": "Basahin ang {{count, number}} tanong",
+      "seePictures_one": "Tingnan ang larawan",
+      "seePictures_other": "Tingnan ang {{count, number}} larawan",
+      "readQuestionsHelp": "Binubuksan ang bawat tanong sa siping ito, talata bawat talata, kasama ang sagot nito.",
+      "seePicturesHelp": "Binubuksan ang bawat larawan sa siping ito, talata bawat talata, kasama ang pamagat nito. Galing sa internet ang mga larawan."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -7728,6 +7784,39 @@
       "openPageHelp": "Binubuksan ang pahina ng {{term}}, kung saan mapapalitan mo ang iyong salita.",
       "saidIn": "Sinabi sa {{where}}",
       "usedIn": "Ginamit sa {{where}}"
+    },
+    "marks": {
+      "label": "Nagbago ang susing salita",
+      "rowHelp": "Ang susi ay nangangahulugang may bagong salita ang isang susing salita rito, at mas luma ang pinakabagong bersyon. Buksan ang talata para ihambing.",
+      "passageHelp": "May bagong salita ang isang susing salita rito. Mas luma ang bersyong ito. I-tap para ihambing.",
+      "before": "Dati",
+      "now": "Ngayon",
+      "saidWord": "Salitang sinabi",
+      "playWord": "I-play ang salita",
+      "recordAgain": "I-record muli",
+      "recordAgainHelp": "Binubuksan ang recorder. Mag-record ng bagong bersyon gamit ang bagong salita.",
+      "keep": "Panatilihin ang Bersyon {{n}}",
+      "keepHelp": "Pinapanatili ang bersyong ito kung ano ito. Mawawala ang marka ng susi. Masasabi mo kung bakit.",
+      "keepConfirm": "Panatilihin",
+      "keepConfirmHelp": "Pinapanatili ang bersyon at inaalis ang marka ng susi. Mapupunta ang dahilan mo sa susing salita bilang tala.",
+      "kept": "Pinanatili ang Bersyon {{n}}.",
+      "typeWhy": "O i-type kung bakit (opsyonal)",
+      "instead": "Sa halip na",
+      "insteadHelp": "Papalitan ng bagong salita ang salitang ito. Magkakaroon ng marka ng susi ang mga bersyong na-record bago ngayon.",
+      "asWell": "Kasama ng",
+      "asWellHelp": "Ginagamit ng team ang dalawang salita. Walang bersyong magkakaroon ng marka ng susi.",
+      "olderWord": "Lumang salita {{n, number}}",
+      "olderWordHelp": "Ipinapakita ang mga talata na mas luma ang pinakabagong bersyon kaysa sa bagong salita.",
+      "askAgain": "Hilinging i-record muli · {{n, number}}",
+      "askAgainHelp": "Hinihiling sa isang tao na i-record muli ang mga talatang ito gamit ang bagong salita.",
+      "askTitle": "Sino ang magre-record muli?",
+      "askSub": "Mga talata: {{n, number}}",
+      "askPersonHelp": "Hinihiling sa taong ito na i-record muli ang bawat talata.",
+      "asked": "Hiniling kay {{name}} na i-record muli. Mga talata: {{n, number}}.",
+      "askedBadge": "Hiniling · {{name}}",
+      "count": "Mga marka ng susi: {{n, number}}",
+      "countHelp": "Ipinapakita ng susi at numero kung ilang talata ang may bersyong mas luma kaysa sa bagong salita.",
+      "typeWhyHelp": "Kung bakit mo pinapanatili ang bersyong ito. Mapupunta ito sa susing salita bilang tala."
     }
   },
   "clusters": {
@@ -7957,7 +8046,6 @@
     "allForTeammates": "{{words}} (para sa mga kasamahan)",
     "uploading": "Ina-upload",
     "allUploaded": "Na-upload lahat",
-    "barHelp": "Binubuksan ang nai-save sa device na ito at naghihintay na ma-upload, at kung kailan na-upload ang mga bagay.",
     "savedHere": "Nai-save sa device na ito",
     "lastUpload": "Huling upload {{when}}",
     "waitingTitle": "Naghihintay na ma-upload",
@@ -7987,7 +8075,8 @@
       "tooMany": "Masyadong maraming code ngayong araw. Subukan ulit bukas.",
       "noEmail": "Hindi makapagpadala ng email ang LangQuest ngayon. Subukan ulit mamaya.",
       "offline": "Offline ka. Kumonekta sa internet at subukan ulit.",
-      "sendFailed": "Hindi naipadala ang email. Subukan ulit."
+      "sendFailed": "Hindi naipadala ang email. Subukan ulit.",
+      "emailRefused": "Hindi maihahatid ang email sa address na ito. Tingnan ang address, o gumamit ng iba."
     },
     "code": {
       "wrong": "Hindi tama ang code na iyon. Tingnan ang email at subukan ulit.",
@@ -8078,7 +8167,9 @@
       "publish_other": "I-publish ang {{count, number}} item",
       "publishHelp": "Idinadagdag ang mga ito sa iyong aklatan bilang sariling gawa ng iyong organisasyon, nakabahagi kung iyon ang pinili mo.",
       "setAside": "Huwag i-publish ang import na ito",
-      "setAsideHelp": "Itinatapon ang ginawa ng import na ito. Mananatili ang iyong aklatan nang ganito."
+      "setAsideHelp": "Itinatapon ang ginawa ng import na ito. Mananatili ang iyong aklatan nang ganito.",
+      "people_one": "{{count, number}} tao",
+      "people_other": "{{count, number}} tao"
     },
     "done": {
       "title_one": "Na-publish ang {{count, number}} item",
@@ -8114,6 +8205,17 @@
       "title_one": "{{count, number}} bago o na-update na gabay",
       "title_other": "{{count, number}} bago o na-update na gabay",
       "body": "Idinagdag o binago ng pinagmulan ang mga ito mula sa huli mong import. May tsek sa ibaba ang kanilang mga wika. Mag-import para dalhin ang mga ito."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Dalhin ang Aquifer Open Study Notes sa aklatan ng {{org}} mula sa Bible Aquifer, kung saan inilalathala ang mga ito. Mga tala ito sa mga talata ng bawat aklat, kasama ang panimula ng bawat aklat at listahan ng mga tao sa Bibliya. Piliin ang mga wika. Bubuuin ng LangQuest ang mga ito sa server nito, saka mo susuriin at ipa-publish ang mga ito.",
+      "languageHelp": "Lagyan ito ng tsek para dalhin ang mga tala sa pag-aaral sa wikang ito.",
+      "updateHelp": "Nasa iyong aklatan na ang wikang ito. Kapag in-import ulit, dadalhin ang pinakabagong mga tala bilang bagong bersiyon.",
+      "startHelp": "Sinisimulan ng LangQuest na buuin ang mga tala. Ilang minuto ang bawat wika, at magpapatuloy ito pagkasara mo nito.",
+      "buildingBody": "Binubuo ng LangQuest ang mga tala sa server nito. Maaari mo itong isara, at magpapatuloy ito. Bumalik para i-publish ang mga ito.",
+      "newsTitle": "May bago sa Bible Aquifer",
+      "rowNews": "May bago sa Bible Aquifer mula nang huli kang mag-import",
+      "newsLine": "Nasa iyong aklatan · may bago sa Bible Aquifer"
     }
   },
   "moves": {
@@ -8314,14 +8416,8 @@
       "help": "Binubuksan ang mga susing salita na ibinabahagi ng organisasyon, halimbawa isang listahan sa Ingles at mga salita sa Nepali. Iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito."
     },
     "list": {
-      "sub": "Lahat ng wika",
       "search": "Maghanap ng pinagsasaluhang salita",
-      "new": "Bagong pinagsasaluhang salita",
-      "newHelp": "Nagdadagdag ng susing salita na maiuugnay ng bawat wika sa organisasyon.",
-      "empty": "Walang pinagsasaluhang susing salita",
-      "emptySub": "Idagdag ang mga salitang ginagamit ng organisasyon, halimbawa isang listahan sa Ingles. Pagkatapos, iniuugnay ng bawat wika ang sarili nitong mga salita sa mga ito.",
-      "emptySubView": "Idinadagdag ito ng taong nagdadagdag ng mga susing salita para sa buong organisasyon.",
-      "openHelp": "Binubuksan ang salitang ito: ang kahulugan, ang mga ugnay, at ang mga tala sa mga ito."
+      "new": "Bagong pinagsasaluhang salita"
     },
     "edit": {
       "title": "Baguhin ang {{word}}",
@@ -8386,5 +8482,35 @@
       "unlinked": "Naalis ang ugnay.",
       "noted": "Na-save ang tala."
     }
+  },
+  "wordColumns": {
+    "orgList": "Listahan ng organisasyon",
+    "new": "Bago",
+    "newHelp": "Nagdadagdag ng susing salita sa {{language}}. Maaaring mag-link dito ang bawat wika sa organisasyon.",
+    "swap": "Pagpalitin ang mga column",
+    "swapHelp": "Inilalagay ang wika sa kaliwa sa kanan, at ang wika sa kanan sa kaliwa.",
+    "leftTitle": "Kaliwang column",
+    "rightTitle": "Kanang column",
+    "leftHelp": "Pinipili ang wika ng kaliwang column.",
+    "rightHelp": "Pinipili ang wika ng kanang column.",
+    "languageHelp": "Ipinapakita ang mga salitang {{language}} sa column na ito.",
+    "search": "Maghanap ng susing salita",
+    "all": "Lahat",
+    "allHelp": "Ipinapakita ang bawat salita sa kaliwang column.",
+    "noLink": "Walang link",
+    "noLinkHelp": "Ipinapakita lamang ang mga salitang walang naka-link na salitang {{language}}.",
+    "empty": "Walang susing salita sa {{language}}",
+    "allLinked": "May link ang bawat salita.",
+    "openHelp": "Binubuksan ang salitang ito: ang kahulugan, mga link at mga tala nito.",
+    "plus": "I-link ang isang salitang {{language}} sa {{word}}",
+    "plusHelp": "Nili-link ang isang salitang {{language}} sa salitang ito, o nagdadagdag ng bago.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Maghanap ng salita",
+    "findOrAdd": "Maghanap o magdagdag ng salita",
+    "linkHelp": "Nili-link ang salitang ito sa {{word}}.",
+    "unlinkHelp": "Inaalis ang link sa {{word}}.",
+    "add": "Idagdag ang \"{{word}}\"",
+    "addHelp": "Idinadagdag ang salita sa {{language}} at nili-link ito sa {{word}}.",
+    "noWords": "Wala pang salitang {{language}}."
   }
 }

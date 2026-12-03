@@ -1,4 +1,5 @@
 import { SHOWN, type AnyEvent } from './events';
+import { MAX_MARKED_PASSAGES } from './keyTermChanges';
 import { LIBRARY_KINDS } from './libraryDocs';
 import { ORG_STREAM, PRIVILEGES, TARGET_SCOPES } from './orgTerms';
 import { isLicense, LICENSES } from './license';
@@ -274,8 +275,10 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.DepartureUndone':
       return str('departureId');
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
       return (
         str('requestId', 'unitId') ??
+        (e.type === 'v2.RequestMade' ? str('takeId') : null) ??
         oneOf('what', ['record', 'review']) ??
         optStr('kindId', 'profileId', 'teamId', 'dueDate', 'note', 'noteBlobHash') ??
         (p['what'] === 'review' && !p['kindId'] ? 'a review request needs kindId' : null) ??
@@ -329,6 +332,11 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('termId', 'fieldId', 'item') ?? fieldIds('fieldId') ?? bool('on');
     case 'v1.KeyTermSharedLinked':
       return twoWords('termId', 'sharedTermId') ?? bool('linked');
+    case 'v1.KeyTermWordReplaced':
+      return twoWords('wordId', 'replacedWordId') ?? str('termId') ?? bool('replaced') ?? strArray('unitIds') ??
+        ((p['unitIds'] as string[]).length <= MAX_MARKED_PASSAGES ? null : `unitIds may name at most ${MAX_MARKED_PASSAGES} passages`);
+    case 'v1.KeyTermUseKept':
+      return str('takeId', 'termId', 'wordId');
     case 'v1.KeyTermLinkNoted':
       return str('noteId') ?? twoWords('termId', 'sharedTermId') ?? noteText() ?? optStr('blobHash') ??
         ((p['text'] as string).trim() !== '' || (typeof p['blobHash'] === 'string' && p['blobHash'] !== '') ? null : 'a note needs text or a voice note');
@@ -444,7 +452,8 @@ export function entityKeyOf(e: AnyEvent): string | null {
     case 'v1.ResponseRecorded': return `response:${String(p['takeId'])}`;
     case 'v1.ReviewRecorded': return `review:${String(p['reviewId'])}`;
     case 'v1.DepartureRecorded': return `departure:${String(p['departureId'])}`;
-    case 'v1.RequestMade': return `request:${String(p['requestId'])}`;
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': return `request:${String(p['requestId'])}`;
     case 'v1.NoteAdded': return `note:${String(p['noteId'])}`;
     case 'v1.KeyTermRenderingAdded': return `rendering:${String(p['termId'])}/${String(p['renderingId'])}`;
     case 'v1.KeyTermAudioRenderingAdded': return `audiorendering:${String(p['termId'])}/${String(p['renderingId'])}`;

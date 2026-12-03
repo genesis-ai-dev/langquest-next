@@ -59,3 +59,20 @@ content), so only what changed is new, and followers get it as an update.
 Publishing a run clears what it took from the count. Only the importer's own
 organization sees its importer: unfoldingWord would see its own Door43
 importer, once it is built.
+
+Amended (2026-12-02, Caleb Koster): LangQuest's own organization may hold an
+importer too. Caleb asked that Bible Aquifer's open collections come in
+"through LangQuest organization" and move to a publisher's organization later
+(decision 175), so `aquifer-notes` is granted to `langquest`, which shares what
+it imports for every organization to follow; and a part of a run may take
+several steps (`docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`).
+
+Amended (2026-12-03, Caleb Koster): nobody administers `langquest` in the
+app (it has no members), so nobody could ask for its runs or publish them.
+Staff ask for its runs from `scripts/publisher-import.ts` (`request`,
+`import_request_staff`, `langquest` only), and when a run staff asked for is
+ready the Worker's schedule publishes it as the server (`service`), shared
+for every organization to follow (`import_publish_staff_runs`), as it
+already publishes the verse timings asked for LangQuest's sources (decision
+62). Another organization's runs stay its admins' to ask for and publish
+(`docs/publisher-imports.md`, LangQuest's own imports).

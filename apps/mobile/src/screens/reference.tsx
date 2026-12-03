@@ -42,8 +42,8 @@ import { withoutEmpty } from '../reference/offeredLanguagesModel';
 import { timingsOffer, bookTimingLine, failReason, jobView, publicationLine, timedBookCount, type JobOutcome } from '../reference/timingsModel';
 import { KIND_FILTERS, activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, type KindFilter } from '../reference/guidesModel';
 import {
-  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, offeredAmong, ownGuideItem, passageHelps,
-  passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
+  addableHelps, addableLine, coverageFor, coverageNames, coverageRow, coverageShown, guideStudies, helpCards, noteBooks, notesHere, offeredAmong, ownGuideItem,
+  passageHelps, passageLinkSpec, refIcon, templateVersification, visibleNotes, writtenHelps, type CoverFilter
 } from '../reference/passagesModel';
 import { usePassages } from '../reference/usePassages';
 import { useRecommend, useRefItems, useTimingJobs, useTimingPublisher, type TimingJob } from '../reference/useReference';
@@ -53,6 +53,7 @@ import { teamLanguage } from '../reference/languages';
 import { termsInText } from '../recording/workspaceModel';
 import { languageLabel } from '../admin/adminModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
+import { NotesSheet } from '../helps/NotesSheet';
 import { DashedBtn } from '../recording/blocks';
 import { useBible } from '../helps/useBible';
 import { ListWordSheet } from '../helps/reference';
@@ -717,6 +718,16 @@ export function PassageReference(ctx: Ctx) {
     () => (result ? guideStudies({ helps: result, ownGuide, unitId, rows, get: docs.get, reads }) : new Map<string, string>()),
     [result, ownGuide, rows, docs.get, unitId, reads]);
   const studies = useLibraryDocs(ctx.language.orgId, [...guideFor.values()]);
+  // Each set of notes' books this passage needs (one book, or the part of a big book), fetched only for it.
+  const bookFor = useMemo(() => (result ? noteBooks({ helps: result, rows, get: docs.get }) : new Map<string, string[]>()), [result, rows, docs.get]);
+  const noteDocs = useLibraryDocs(ctx.language.orgId, [...bookFor.values()].flat(), { deps: false });
+  const notesOf = (itemId: string) => {
+    const set = rows.find((r) => r.it.itemId === itemId)?.doc;
+    const books = bookFor.get(itemId);
+    if (set?.format !== 'helps@1' || !result) return null;
+    return books ? notesHere(set, books, result.range, result.versification, (h) => noteDocs.get(h) ?? docs.get(h)) : [];
+  };
+  const [openedNotes, setOpenedNotes] = useState<string | null>(null);
 
   if (!state || !passage || !result) {
     return <Screen header={<Header title={t('passage.else.whatHelps')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('reference.passage.gone') : t('common.loading')} /></Screen>;
@@ -736,7 +747,7 @@ export function PassageReference(ctx: Ctx) {
   }
 
   const cards = helpCards({
-    state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere,
+    state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf,
     wordsHere: fromLists.words.map((w) => ({ key: `${w.list.itemId}:${w.word.id}`, term: w.word.term })),
     onLink: (itemId, linked, message) => void link(itemId, linked, message)
   });
@@ -767,10 +778,26 @@ export function PassageReference(ctx: Ctx) {
                 ))}
               </View>
             ) : null}
+            {c.notes ? (
+              <View style={{ flexDirection: 'row' }}>
+                {c.questions
+                  ? <SmallBtn label={t('reference.studyNotes.readQuestions', { count: c.notes.length })} icon="note" help={t('reference.studyNotes.readQuestionsHelp')} onPress={() => setOpenedNotes(c.key)} />
+                  : c.pictures
+                    ? <SmallBtn label={t('reference.studyNotes.seePictures', { count: c.notes.length })} icon="camera" help={t('reference.studyNotes.seePicturesHelp')} onPress={() => setOpenedNotes(c.key)} />
+                    : <SmallBtn label={t('reference.studyNotes.read', { count: c.notes.length })} icon="note" help={t('reference.studyNotes.readHelp')} onPress={() => setOpenedNotes(c.key)} />}
+              </View>
+            ) : null}
           </HelpCard>
         </HelpRow>
       ))}
       {canManage ? <DashedBtn label={t('reference.passageText.addHelp')} icon="plus" hint={t('reference.passageText.addHelpHint')} onPress={() => setAdding(true)} /> : null}
+      {openedNotes ? (() => {
+        const card = cards.find((c) => c.key === openedNotes);
+        const set = byId.get(openedNotes)?.doc;
+        return card?.notes && set?.format === 'helps@1'
+          ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} onClose={() => setOpenedNotes(null)} />
+          : null;
+      })() : null}
       {openedWord ? (
         <ListWordSheet ctx={ctx} list={openedWord.list} word={openedWord.word} rows={bible.rows} bibleName={bible.option?.abbreviation ?? ''} onClose={() => setOpenedWord(null)}
           onPage={(word) => { setOpenedWord(null); ctx.go('key_term_detail', { languageId, unitId, listId: openedWord.list.itemId, wordId: word.id }); }}

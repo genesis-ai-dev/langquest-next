@@ -115,20 +115,6 @@ describe('the Worker request tally', () => {
     expect(tally.take()).toMatchObject({ startedAt: 1_761_480_000_000, ms: 61_000 });
   });
 
-  it('counts the slowest step of a slow reports request, apart from the keys the dashboard splits (LAN-319)', () => {
-    let now = 0;
-    const tally = new RequestTally(() => now);
-    tally.addSlowStep('reports', 'object');
-    tally.add('reports', 200, 1_500);
-    tally.addSlowStep('reports', 'object');
-    tally.addSlowStep('reports', 'auth');
-    now = 61_000;
-    const n = tally.take()!.n;
-    expect(n).toEqual({ reports_slow_object: 2, reports_slow_auth: 1, reports_2xx: 1, reports_lt10s: 1 });
-    // diag.ops_route_of and diag_daily take a key's route by these endings; a step's key has none, so it adds no route.
-    expect(Object.keys(n).filter((k) => /_slow_/.test(k)).every((k) => !/_(2xx|3xx|4xx|5xx|429|lt100ms|lt1s|lt10s|over10s)$/.test(k))).toBe(true);
-  });
-
   it('counts a refusal under its route too, and each request in one duration bucket', () => {
     let now = 0;
     const tally = new RequestTally(() => now);

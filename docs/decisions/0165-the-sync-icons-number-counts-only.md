@@ -28,3 +28,11 @@ guard still count only the person's own (`pendingUp`, `useUnsent`), since a
 teammate's file neither holds a session on the phone nor goes up as its
 person (60 as amended). Sync also says "Holding N for teammates" whenever the
 phone holds some, even after the organization turns nearby off.
+
+Amended (2026-12-03, Caleb Koster): the ring also turns while a kept
+passage's study files and reference audio come down, not only its
+recordings, and the spoken name says "Live, receiving files"
+(`useDownloadsNow`; the Sync screen counts the same files, amended
+2026-11-18-sync-and-offline-one-screen). A passage kept for its person
+brought those files for a minute after its recordings, and the phone looked
+done while its book counted them up.

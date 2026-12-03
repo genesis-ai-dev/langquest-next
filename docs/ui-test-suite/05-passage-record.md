@@ -1338,9 +1338,10 @@ Expected:
 - "Published" lists the versions newest first. The latest has the badge
   "Latest". Each shows "{name} · {when}", its length, and a summary of its
   reviews. Each has "Edit" for anyone who can record.
-- The latest has "Ask for the {check}" when TRANS can ask for one. On
-  P-NEEDS that is "Ask for the back translation": the Peer check waits on
-  TRANS's answer, so it is not offered again.
+- Each version TRANS published has "Ask for review" (PASS-070), beside
+  "Edit" and its trash (amended 2026-12-02,
+  docs/decisions/2026-12-02-ask-for-review-on-any-version.md; it was
+  "Ask for the {check}" on the latest only).
 - REV and VIEW: no "New version" and no "Edit".
 - COORD: "New version" and "Edit".
 - Tapping a version opens it (PASS-064). "Edit" opens the workspace started
@@ -1587,5 +1588,28 @@ Expected:
 
 Added (2026-11-13, decision 124 amended): an admin clears work that should
 not count, such as v2 work whose audio was lost.
+
+Resets: none (a spare passage).
+
+### PASS-070 Ask for review on an older version
+Roles: TRANS, TREV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. TRANS publishes Version 1 and Version 2 of a spare passage.
+2. As TRANS, open its Versions page. Tap "Ask for review" on Version 1.
+3. Tap "Back translation", then "Peer check". Tap the main button.
+4. As TREV, open the passage. Tap "Do the peer check".
+
+Expected:
+- Each version has "Ask for review", "Edit" and its trash.
+- Step 2 opens "Ask for review": Version 1 at the top to play, then every
+  check of the flow. The check Version 1 needs next (Peer check) is picked.
+  A check behind a checkpoint Version 1 has not cleared is shown locked.
+- Step 3: the main button follows the check picked. Sending asks the Peer
+  check about Version 1 (a `v2.RequestMade` with its `takeId`).
+- Step 4: the Peer check row says "Version 1 · asked …", and the check
+  plays Version 1, not the latest.
+
+Added (2026-12-02): docs/decisions/2026-12-02-ask-for-review-on-any-version.md.
 
 Resets: none (a spare passage).

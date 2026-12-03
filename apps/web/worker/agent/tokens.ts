@@ -5,16 +5,42 @@
  * privileges, then narrows them by the token's scopes and languages.
  */
 
-/** What a token may do. `read` includes `read:published`. */
-export const SCOPES = ['read:published', 'read', 'review', 'release', 'external_values'] as const;
+/**
+ * What a token may do. `read` includes `read:published`. The `manage:` scopes
+ * change what an admin changes in the app, one scope for each area
+ * (docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md).
+ */
+export const SCOPES = [
+  'read:published', 'read', 'review', 'release', 'external_values',
+  'manage:languages', 'manage:templates', 'manage:flows', 'manage:reference', 'manage:key_words'
+] as const;
 export type Scope = (typeof SCOPES)[number];
+
+/** The scopes that change an organization's or a language's settings. */
+export const MANAGE_SCOPES = ['manage:languages', 'manage:templates', 'manage:flows', 'manage:reference', 'manage:key_words'] as const satisfies readonly Scope[];
+export type ManageScope = (typeof MANAGE_SCOPES)[number];
+
+export const isManageScope = (s: string): s is ManageScope => (MANAGE_SCOPES as readonly string[]).includes(s);
+
+/**
+ * A token that holds a `manage:` scope ends: after this many days when the
+ * person names no end, and never later than `ADMIN_TOKEN_MAX_DAYS`. The
+ * database refuses one without an end date (migration 20261201010000).
+ */
+export const ADMIN_TOKEN_DAYS = 90;
+export const ADMIN_TOKEN_MAX_DAYS = 365;
 
 export const SCOPE_TEXT: Record<Scope, string> = {
   'read:published': 'Read the approved version of each passage and play its audio',
   read: 'Read every passage shared for review, with its versions and reviews',
   review: 'Record reviews as you: listener feedback, or a review step in the flow, with a comment or a voice note',
   release: 'Say where a version is published (live in an app or on a site), or taken down',
-  external_values: 'Save the app\'s own data in LangQuest. LangQuest stores and retrieves it for you but does not use it'
+  external_values: 'Save the app\'s own data in LangQuest. LangQuest stores and retrieves it for you but does not use it',
+  'manage:languages': 'Add languages, change a language\'s name, code, country and target, and put languages in clusters, as you',
+  'manage:templates': 'Make and change content templates, and choose the content template of a language, as you',
+  'manage:flows': 'Make and change review flows, and change the checks of a language, as you',
+  'manage:reference': 'Add and change reference material, and choose what each language\'s team is offered, as you',
+  'manage:key_words': 'Add and change key words, their fields, the organization\'s shared key words and the links between words, as you'
 };
 
 /** May this token read the external values of the languages it reaches (decisions.md 79)? A token that writes them may read them back. */
@@ -43,6 +69,9 @@ export function parseScopes(input: unknown): Scope[] | null {
 
 export const canRead = (g: Pick<Grant, 'scopes'>, all = false): boolean =>
   g.scopes.includes('read') || (!all && g.scopes.includes('read:published'));
+
+/** May this token read settings, the library and key words? With `read`, or any scope that changes them. */
+export const canReadSettings = (g: Pick<Grant, 'scopes'>): boolean => g.scopes.includes('read') || g.scopes.some(isManageScope);
 
 export const coversLanguage = (g: Pick<Grant, 'languageIds'>, languageId: string): boolean =>
   g.languageIds === null || g.languageIds.includes(languageId);

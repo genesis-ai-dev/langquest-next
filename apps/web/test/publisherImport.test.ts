@@ -2,7 +2,10 @@ import { canonicalJson } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { checkImports, importStep, MAX_TRIES, runImports, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
+import { BOOKS } from '../../../server/fiaAquifer';
+import {
+  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+} from '../../../server/publisherImport';
 
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -11,6 +14,7 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 function fakeDb(run: OpenRun | null, checks: CheckJob[] = []) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const kept = new Set<string>();
+  const bodies = new Map<string, string>();
   let taken = false;
   const sb = {
     rpc: async (fn: string, args: Record<string, unknown>) => {
@@ -19,9 +23,10 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = []) {
         case 'import_run_next': { const r = taken ? null : run; taken = true; return { data: r, error: null }; }
         case 'library_docs_for_publisher': return { data: [{ hash: sha(canonicalJson(V11N)), body: canonicalJson(V11N), is_current: true }], error: null };
         case 'import_run_put_documents': {
-          const hashes = (args['p_bodies'] as string[]).map((b) => { kept.add(sha(b)); return sha(b); });
+          const hashes = (args['p_bodies'] as string[]).map((b) => { kept.add(sha(b)); bodies.set(sha(b), b); return sha(b); });
           return { data: hashes, error: null };
         }
+        case 'import_run_documents': return { data: (args['p_hashes'] as string[]).flatMap((h) => (bodies.has(h) ? [{ hash: h, body: bodies.get(h)! }] : [])), error: null };
         case 'import_run_save': return { data: true, error: null };
         case 'import_check_next': return { data: checks.shift() ?? null, error: null };
         default: return { data: true, error: null };
@@ -126,5 +131,379 @@ describe('publisher import steps', () => {
     const db = fakeDb(null, [{ orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', parts: { eng: [] } }]);
     expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1 });
     expect(db.calls.some((c) => c.fn === 'import_check_save')).toBe(false);
+  });
+});
+
+/** Aquifer's notes as its repositories and catalog answer: English notes on Genesis and John, an introduction, a summary and a profile; nothing in xyz. */
+function fakeAquifer(opts: { fail?: boolean; catalogDown?: boolean } = {}) {
+  const asked: string[] = [];
+  const n = (id: string, start: string, end: string, html: string) => ({
+    content_id: id, title: id, media_type: 'Text', index_reference: start, content: html, associations: { passage: [{ start_ref: start, end_ref: end }] }
+  });
+  const edition = (code: string, tag: string, count: number) => ({ resource_code: code, language: 'eng', release_tag: tag, article_count: count });
+  const files: Record<string, unknown> = {
+    'BibleAquifer/AquiferOpenStudyNotes/main/eng/json/01.content.json': [n('1', '01001001', '01001002', '<p>In the beginning.</p>')],
+    'BibleAquifer/AquiferOpenStudyNotes/main/eng/json/43.content.json': [n('2', '43001001', '43001018', '<p>The Word.</p>'), n('3', '43003016', '43003016', '<p><em>Loved</em>.</p>')],
+    'BibleAquifer/AquiferOpenStudyNotesBookIntros/main/eng/json/43.content.json': [{ ...n('4', '43001001', '43001001', '<p>John wrote to inspire faith.</p>'), index_reference: '43000000' }],
+    'BibleAquifer/AquiferOpenStudyNotesBookIntroSummaries/main/eng/json/43.content.json': [{ ...n('5', '43001001', '43001001', '<h1>John</h1>'), index_reference: '43000000' }],
+    'BibleAquifer/AquiferOpenStudyNotesProfiles/main/eng/metadata.json': { scripture_burrito: { ingredients: { 'json/001.content.json': {} } } },
+    'BibleAquifer/AquiferOpenStudyNotesProfiles/main/eng/json/001.content.json': [
+      { ...n('6', '02004010', '02004010', '<p>Aaron was the brother of Moses.</p>'), title: 'Aaron', index_reference: 'aaron' }
+    ],
+    [AQUIFER_CATALOG]: { editions: [
+      edition('AquiferOpenStudyNotes', 'v2026-11-30', 3), edition('AquiferOpenStudyNotesBookIntros', 'v2026-09-18', 1),
+      edition('AquiferOpenStudyNotesBookIntroSummaries', 'v2026-09-18', 1), edition('AquiferOpenStudyNotesProfiles', 'v2026-10-23', 1),
+      edition('AquiferOpenBibleDictionary', 'v2026-11-30', 900), { ...edition('AquiferOpenStudyNotesProfiles', 'v2026-10-23', 1), language: 'xyz' }
+    ] }
+  };
+  const fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    asked.push(url);
+    if (opts.fail || (opts.catalogDown && url === AQUIFER_CATALOG)) return new Response('down', { status: 503 });
+    const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
+  }) as typeof globalThis.fetch;
+  return { fetch, asked };
+}
+
+const notesRun = (over: Partial<OpenRun> = {}) => run({ importer: 'aquifer-notes', ...over });
+
+describe('publisher import steps: Aquifer Open Study Notes', () => {
+  it('builds a language a few books a step, then its set of notes and its people; a language Aquifer lacks is passed over in one look', async () => {
+    const db = fakeDb(null);
+    const aq = fakeAquifer();
+    let r: OpenRun | null = notesRun();
+    const steps: OpenRun[] = [];
+    while (r && !r.cursor.items?.length) {
+      r = await importStep(db.sb, { fetch: aq.fetch }, r);
+      if (r) steps.push(r);
+    }
+    // 66 books, 12 a step: five steps that each save where they got to, then the step that ends the language.
+    expect(steps.length).toBe(Math.ceil(66 / BOOKS_PER_STEP));
+    expect(Object.keys(steps[0]!.cursor.at!.books)).toHaveLength(BOOKS_PER_STEP);
+    expect(steps[0]).toMatchObject({ done: 0, total: 2, cursor: { tries: 0, at: { part: 'eng', books: { GEN: { rows: 1 }, EXO: null } } } });
+    expect(steps.at(-1)!.cursor.at).toBeUndefined();
+    expect(steps.at(-1)!.done).toBe(1);
+    const items = steps.at(-1)!.cursor.items!;
+    expect(items.map((i) => [i.itemId, i.name, i.count])).toEqual([
+      ['aosn.eng', 'Aquifer Open Study Notes (English)', 5], ['aosn-people.eng', 'Aquifer Open Study Notes: People (English)', 1]
+    ]);
+    // The versification, Genesis, John, the set and the people, all kept for the run.
+    expect(db.kept.size).toBe(5);
+    for (const i of items) expect(db.kept.has(i.docHash)).toBe(true);
+    // What the language took, from the catalog, for later looks at the source.
+    expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-1', p_part: 'eng', p_ids: [
+      'AquiferOpenStudyNotes@v2026-11-30#3', 'AquiferOpenStudyNotesBookIntroSummaries@v2026-09-18#1',
+      'AquiferOpenStudyNotesBookIntros@v2026-09-18#1', 'AquiferOpenStudyNotesProfiles@v2026-10-23#1'
+    ] });
+
+    // xyz has only profiles in the catalog: no notes, so it is passed over without asking for its books.
+    const before = aq.asked.length;
+    const after = await importStep(db.sb, { fetch: aq.fetch }, r!);
+    expect(after!.cursor.missing).toEqual(['xyz']);
+    expect(aq.asked.slice(before)).toEqual([AQUIFER_CATALOG]);
+    expect(await importStep(db.sb, { fetch: aq.fetch }, after!)).toBeNull();
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['aosn.eng', 'aosn-people.eng']);
+  });
+
+  it('walks the books when the catalog does not answer, and fails a run with no notes in any of its languages', async () => {
+    const db = fakeDb(null);
+    const aq = fakeAquifer({ catalogDown: true });
+    let r: OpenRun | null = notesRun({ options: { languages: ['xyz'] } });
+    for (let i = 0; r && i < 10; i++) r = await importStep(db.sb, { fetch: aq.fetch }, r);
+    expect(r).toBeNull();
+    expect(db.last('import_run_fail')).toMatchObject({ p_failure: 'Bible Aquifer has no Aquifer Open Study Notes in xyz.' });
+    expect(aq.asked.filter((u) => u.includes('/xyz/json/'))).toHaveLength(66 * 3);
+  });
+
+  it('a failed step counts a try and keeps the books already built', async () => {
+    const db = fakeDb(null);
+    const at = { part: 'eng', books: { GEN: { doc: 'a'.repeat(64), rows: 1 } } };
+    await expect(importStep(db.sb, { fetch: fakeAquifer({ fail: true }).fetch }, notesRun({ cursor: { at } }))).rejects.toThrow(/HTTP 503/);
+    expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1, at } });
+  });
+
+  it('publishes LangQuest\'s ready runs that staff asked for, and says how many', async () => {
+    const answers = [2, null];
+    const sb = { rpc: async (fn: string) => ({ data: fn === 'import_publish_staff_runs' ? answers.shift() : null, error: null }) } as unknown as SupabaseClient;
+    expect(await publishStaffImports(sb)).toBe(2);
+    expect(await publishStaffImports(sb)).toBe(0);
+    const failing = { rpc: async () => ({ data: null, error: { message: 'event x: bad payload' } }) } as unknown as SupabaseClient;
+    await expect(publishStaffImports(failing)).rejects.toThrow('import_publish_staff_runs: event x: bad payload');
+  });
+
+  it('stops taking steps once a schedule has read its share of the source', async () => {
+    const db = fakeDb(notesRun());
+    const out = await runImports(db.sb, { fetch: fakeAquifer().fetch }, 60_000, 1);
+    expect(out).toEqual({ steps: 1, errors: 0 });
+    expect(db.last('import_run_save')).toMatchObject({ p_lease_seconds: 60, p_cursor: { at: { part: 'eng' } } });
+  });
+
+  it('counts what is new at the source from the catalog: articles added and resources at a new release', async () => {
+    expect(releaseChanges([], ['AquiferOpenStudyNotes@v2#10'])).toEqual({ added: 0, updated: 0 });
+    expect(releaseChanges(['AquiferOpenStudyNotes@v1#8', 'AquiferOpenStudyNotesProfiles@v1#1'], ['AquiferOpenStudyNotes@v2#10', 'AquiferOpenStudyNotesProfiles@v1#1', 'AquiferOpenStudyNotesBookIntros@v1#4']))
+      .toEqual({ added: 6, updated: 1 });
+    const job = (parts: Record<string, string[]>): CheckJob => ({ orgId: 'langquest', importer: 'aquifer-notes', source: 'BibleAquifer', parts });
+    const db = fakeDb(null, [job({ eng: ['AquiferOpenStudyNotes@v2026-09-18#2', 'AquiferOpenStudyNotesBookIntroSummaries@v2026-09-18#1', 'AquiferOpenStudyNotesBookIntros@v2026-09-18#1', 'AquiferOpenStudyNotesProfiles@v2026-10-23#1'] })]);
+    expect(await checkImports(db.sb, { fetch: fakeAquifer().fetch })).toEqual({ checked: 1, errors: 0 });
+    expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-notes', p_found: { eng: { added: 1, updated: 1 } } });
+    // A catalog that does not answer is a failed look, tried again another day.
+    const down = fakeDb(null, [job({ eng: [] })]);
+    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+  });
+});
+
+/** unfoldingWord's works as Aquifer's repositories and catalog answer: English notes on Genesis and Jude, questions on Jude and words; Swahili words only. */
+function fakeUw(opts: { catalogDown?: boolean } = {}) {
+  const asked: string[] = [];
+  const a = (id: string, index: string, html: string, title = id, referenceId?: number) => ({
+    content_id: id, reference_id: referenceId ?? id, title, media_type: 'Text', index_reference: index, content: html,
+    associations: { passage: [{ start_ref: index, end_ref: index }] }
+  });
+  const quoted = (words: string, text: string) => `<p><strong>"${words}"</strong></p><p>${text}</p>`;
+  const edition = (code: string, language: string, count: number, publisher = 'unfoldingWord') =>
+    ({ resource_code: code, language, release_tag: 'v1', article_count: count, publisher_name: publisher });
+  const words = (lang: string, list: unknown[]) => ({
+    [`BibleAquifer/UWTranslationWords/main/${lang}/metadata.json`]: { scripture_burrito: { ingredients: { 'json/001.content.json': {} } } },
+    [`BibleAquifer/UWTranslationWords/main/${lang}/json/001.content.json`]: list
+  });
+  const files: Record<string, unknown> = {
+    'BibleAquifer/UWTranslationNotes/main/eng/json/01.content.json': [a('g1', '01001001', quoted('In the beginning', 'This starts the story.'))],
+    'BibleAquifer/UWTranslationNotes/main/eng/json/65.content.json': [
+      a('j3', '65001001', quoted('a servant', 'Jude serves Christ.'), 'Jude 1:1 (#2)', 166826),
+      a('j1', '65000000', '<h1>Introduction to Jude</h1><p>Jude warns the church.</p>'),
+      a('j2', '65001001', quoted('Jude', 'A man\'s name.'), 'Jude 1:1 (#1)', 166825)
+    ],
+    ...words('eng', [
+      a('26275', 'aaron', '<p>Aaron was Moses’ older brother. He was a <data class="resource-ref" data-content-id="26979" data-resource-code="UWTranslationWords">priest</data>.</p>', 'Aaron'),
+      a('26979', 'priest priesthood', '<p>A priest offered sacrifices.</p>', 'priest, priesthood')
+    ]),
+    ...words('swh', [a('9001', 'haruni', '<p>Haruni alikuwa kaka wa Musa.</p>', 'Haruni')]),
+    'BibleAquifer/UWTranslationQuestions/main/eng/json/65.content.json': [
+      a('q2', '65001001', '<p><strong>Who was the brother of Jude?</strong></p><p>James was the brother of Jude.</p>', 'Jude 1:1 (#2)', 128550),
+      a('q1', '65001001', '<p><strong>Of whom was Jude a servant?</strong></p><p>Jude was a servant of Jesus Christ.</p>', 'Jude 1:1 (#1)', 128549)
+    ],
+    [AQUIFER_CATALOG]: { editions: [
+      edition('UWTranslationNotes', 'eng', 4), edition('UWTranslationWords', 'eng', 2), edition('UWTranslationWords', 'swh', 1),
+      edition('UWTranslationQuestions', 'eng', 2), edition('AquiferOpenStudyNotes', 'xyz', 3)
+    ] }
+  };
+  const fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    asked.push(url);
+    if (opts.catalogDown && url === AQUIFER_CATALOG) return new Response('down', { status: 503 });
+    const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
+  }) as typeof globalThis.fetch;
+  return { fetch, asked };
+}
+
+const uwRun = (over: Partial<OpenRun> = {}) => run({ importer: 'aquifer-uw', orgId: 'langquest', options: { languages: ['eng', 'swh', 'xyz'] }, ...over });
+
+describe('publisher import steps: unfoldingWord Translation Notes, Words and Questions', () => {
+  it('builds a language\'s notes and questions a few books a step, then its words in a step of their own; a language with words only takes one step', async () => {
+    const db = fakeDb(null);
+    const uw = fakeUw();
+    let r: OpenRun | null = uwRun();
+    const steps: OpenRun[] = [];
+    while (r && !r.cursor.items?.length) {
+      r = await importStep(db.sb, { fetch: uw.fetch }, r);
+      if (r) steps.push(r);
+    }
+    // The books' steps, then the words'.
+    expect(steps.length).toBe(Math.ceil(66 / BOOKS_PER_STEP) + 1);
+    expect(Object.keys(steps.at(-2)!.cursor.at!.books)).toHaveLength(66);
+    expect(steps.at(-1)!.cursor.at).toBeUndefined();
+    const items = steps.at(-1)!.cursor.items!;
+    expect(items.map((i) => [i.itemId, i.name, i.count])).toEqual([
+      ['uwtn.eng', 'unfoldingWord® Translation Notes (English)', 4], ['uwtq.eng', 'unfoldingWord® Translation Questions (English)', 2],
+      ['uwtw.eng', 'unfoldingWord® Translation Words (English)', 2]
+    ]);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    const set = bodies.find((d) => d['format'] === 'helps@1' && d['kind'] === 'notes')!;
+    expect(set).toMatchObject({ kind: 'notes', pattern: 'UW', language: 'eng' });
+    expect((set['books'] as { book: string }[]).map((b) => b.book)).toEqual(['GEN', 'JUD']);
+    expect(set['source']).toBe('unfoldingWord® Translation Notes · English · unfoldingWord® Translation Notes © 2022 unfoldingWord, CC BY-SA 4.0');
+    // Jude: its introduction, then its notes in unfoldingWord's order, each with the words it is about.
+    const jude = bodies.find((d) => d['format'] === 'helpBook@1' && d['book'] === 'JUD')!;
+    expect((jude['rows'] as { id: string; quote?: string }[]).map((row) => [row.id, row.quote])).toEqual([['j1', undefined], ['j2', 'Jude'], ['j3', 'a servant']]);
+    // The questions: a set of their own, each with its answer, in unfoldingWord's order.
+    const asked = bodies.find((d) => d['format'] === 'helps@1' && d['kind'] === 'questions')!;
+    expect(asked).toMatchObject({ pattern: 'UW', language: 'eng', source: 'unfoldingWord® Translation Questions · English · unfoldingWord® Translation Questions © 2022 unfoldingWord, CC BY-SA 4.0' });
+    const judeAsked = bodies.find((d) => d['format'] === 'helpBook@1' && d['book'] === 'JUD' && (d['rows'] as { id: string }[])[0]!.id === 'q1')!;
+    expect(judeAsked['rows']).toEqual([
+      { id: 'q1', ref: '1:1', text: 'Of whom was Jude a servant?', answer: 'Jude was a servant of Jesus Christ.' },
+      { id: 'q2', ref: '1:1', text: 'Who was the brother of Jude?', answer: 'James was the brother of Jude.' }
+    ]);
+    const list = bodies.find((d) => d['format'] === 'material@1' && d['language'] === 'eng')!;
+    expect((list['terms'] as { id: string; body: string }[]).map((t) => [t.id, t.body])).toEqual([
+      ['aaron', 'Aaron was Moses’ older brother. He was a [priest](#priest-priesthood).'], ['priest-priesthood', 'A priest offered sacrifices.']
+    ]);
+    // What the language took, from the catalog.
+    expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-1', p_part: 'eng', p_ids: ['UWTranslationNotes@v1#4', 'UWTranslationQuestions@v1#2', 'UWTranslationWords@v1#2'] });
+
+    // Swahili has words only: one step, no notes asked for.
+    const before = uw.asked.length;
+    const swh = await importStep(db.sb, { fetch: uw.fetch }, r!);
+    expect(swh!.cursor.items!.map((i) => i.itemId)).toEqual(['uwtn.eng', 'uwtq.eng', 'uwtw.eng', 'uwtw.swh']);
+    expect(uw.asked.slice(before).some((u) => u.includes('UWTranslationNotes'))).toBe(false);
+    const swhList = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>)
+      .find((d) => d['format'] === 'material@1' && d['language'] === 'swh')!;
+    expect(swhList['source']).toBe('unfoldingWord® Translation Words · Swahili · unfoldingWord® Translation Words © 2022 unfoldingWord, CC BY-SA 4.0, adapted into Swahili by Mission Mutual');
+
+    // xyz has neither: passed over in one look at the catalog.
+    const before2 = uw.asked.length;
+    const xyz = await importStep(db.sb, { fetch: uw.fetch }, swh!);
+    expect(xyz!.cursor.missing).toEqual(['xyz']);
+    expect(uw.asked.slice(before2)).toEqual([AQUIFER_CATALOG]);
+    expect(await importStep(db.sb, { fetch: uw.fetch }, xyz!)).toBeNull();
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['uwtn.eng', 'uwtq.eng', 'uwtw.eng', 'uwtw.swh']);
+  });
+
+  it('takes up a run whose notes were built before questions came in: it reads only the questions', async () => {
+    const db = fakeDb(null);
+    const uw = fakeUw();
+    const books = Object.fromEntries(BOOKS.map((b) => [b, null]));
+    let r: OpenRun | null = uwRun({ options: { languages: ['eng'] }, cursor: { at: { part: 'eng', books } } });
+    while (r && !('REV' in (r.cursor.at?.questions ?? {}))) r = await importStep(db.sb, { fetch: uw.fetch }, r);
+    const asked = uw.asked.filter((u) => u.includes('/json/'));
+    expect(asked.some((u) => u.includes('UWTranslationNotes/'))).toBe(false);
+    expect(asked.filter((u) => u.includes('UWTranslationQuestions/main/eng/json/'))).toHaveLength(66);
+    expect(r!.cursor.at!.questions).toMatchObject({ GEN: null, JUD: [{ rows: 2 }] });
+  });
+
+  it('tries a step again later when the catalog does not answer, since the credit comes from it', async () => {
+    const db = fakeDb(null);
+    await expect(importStep(db.sb, { fetch: fakeUw({ catalogDown: true }).fetch }, uwRun())).rejects.toThrow(/catalog did not answer/);
+    expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
+    expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
+  });
+
+  it('counts what is new at the source from the catalog\'s notes, questions and words', async () => {
+    const job: CheckJob = { orgId: 'langquest', importer: 'aquifer-uw', source: 'BibleAquifer', parts: { eng: ['UWTranslationNotes@v0#3', 'UWTranslationQuestions@v1#2', 'UWTranslationWords@v1#2'] } };
+    const db = fakeDb(null, [job]);
+    expect(await checkImports(db.sb, { fetch: fakeUw().fetch })).toEqual({ checked: 1, errors: 0 });
+    expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-uw', p_found: { eng: { added: 1, updated: 1 } } });
+  });
+});
+
+function fakeUbs(opts: { pictures?: boolean } = {}) {
+  const asked: string[] = [];
+  const picture = (id: string, ref: number, title: string, file: string, verses: string[]) => ({
+    content_id: id, reference_id: ref, title, media_type: 'Image', index_reference: title.toLowerCase(),
+    content: `<h3>Image Content</h3>\n<block><p><img src='https://cdn.aquifer.bible/aquifer-content/resources/Media/${file}' alt='Image' width='480' /></p></block>`,
+    associations: { passage: verses.map((v) => ({ start_ref: v, end_ref: v })) }
+  });
+  const entry = (id: string, title: string, start: string, text: string) => ({
+    content_id: id, title, media_type: 'Text', index_reference: id.split(':')[1],
+    content: `<h1 class="thlex-title">${title}</h1><div class="thlex-language-sets"><div class="thlex-language-set"><span class="thlex-language">Hebrew</span> <span class="thlex-lemma">דֹּב</span><div class="thlex-refs">1SA 17:34</div></div></div><div class="thlex-paragraphs"><p>${text}</p></div>`,
+    associations: { passage: [{ start_ref: start, end_ref: start }] }
+  });
+  const lexicon = (repo: string, lang: string, list: unknown[]) => ({
+    [`BibleAquifer/${repo}/main/${lang}/metadata.json`]: { scripture_burrito: { ingredients: { 'json/01.content.json': {} } } },
+    [`BibleAquifer/${repo}/main/${lang}/json/01.content.json`]: list
+  });
+  const edition = (code: string, language: string, count: number) => ({ resource_code: code, language, release_tag: 'v2026-11-20', article_count: count, publisher_name: 'United Bible Societies' });
+  const files: Record<string, unknown> = {
+    ...lexicon('UBSFaunaLexicon', 'eng', [entry('FAUNA:2.6', 'Bear', '09017034', 'A bear.'), { content_id: 'FAUNA:0.1', title: 'Introduction', media_type: 'Text', content: '<p>About.</p>' }]),
+    ...lexicon('UBSFloraLexicon', 'eng', [entry('FLORA:1.1', 'Acacia', '02025010', 'A tree.')]),
+    ...lexicon('UBSRealiaLexicon', 'eng', [entry('REALIA:1.1.1', 'Yoke', '05021003', 'A bar.'), entry('REALIA:1.1.2', 'Goad', '07003031', 'A stick.')]),
+    ...lexicon('UBSFaunaLexicon', 'zhs', [entry('FAUNA:2.6', '标题：熊（bear）', '09017034', '熊。')]),
+    // UBS's pictures: English's articles, one a file, and each picture's title in every language in English's metadata.
+    'BibleAquifer/UBSImages/main/eng/metadata.json': {
+      scripture_burrito: { ingredients: { 'json/001.content.json': {}, 'json/002.content.json': {}, 'json/003.content.json': {} } },
+      article_metadata: {
+        '1357': { reference_id: 1204, localizations: { fra: { title: 'Pêcheur jetant un filet' } } },
+        '2343': { reference_id: 1511, localizations: { fra: { title: 'Cobe' } } },
+        '2400': { reference_id: 1600, localizations: {} }
+      }
+    },
+    'BibleAquifer/UBSImages/main/eng/json/001.content.json': [picture('1357', 1204, 'Fisherman Casting a Net', 'A_Fisherman_at_work.jpg', ['40004018', '41001016'])],
+    'BibleAquifer/UBSImages/main/eng/json/002.content.json': [picture('2343', 1511, 'Waterbuck', 'WEB-0901_waterbuck.jpg', ['05014005'])],
+    'BibleAquifer/UBSImages/main/eng/json/003.content.json': [picture('2400', 1600, 'Coriander Seeds', 'coriander.jpg', ['02016031'])],
+    [AQUIFER_CATALOG]: { editions: [
+      edition('UBSFaunaLexicon', 'eng', 2), edition('UBSFloraLexicon', 'eng', 1), edition('UBSRealiaLexicon', 'eng', 2),
+      edition('UBSFaunaLexicon', 'zhs', 1), edition('UWTranslationWords', 'xyz', 3)
+    ].concat(opts.pictures ? [edition('UBSImages', 'eng', 3), edition('UBSImages', 'fra', 2)] : []) }
+  };
+  const fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    asked.push(url);
+    const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
+  }) as typeof globalThis.fetch;
+  return { fetch, asked };
+}
+
+describe('publisher import steps: the United Bible Societies\' lexicons', () => {
+  it('builds a language a lexicon a step, each a key-word list; a language with one lexicon takes one step, and one Aquifer lacks one look', async () => {
+    const db = fakeDb(null);
+    const ubs = fakeUbs();
+    let r: OpenRun | null = run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['eng', 'zhs', 'xyz'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, { fetch: ubs.fetch }, r);
+      if (r) steps.push(r);
+    }
+    // English: animals, plants, then human-made things, which finish it.
+    expect(steps.slice(0, 3).map((s) => Object.keys(s.cursor.at?.lists ?? {}))).toEqual([['fauna'], ['fauna', 'flora'], []]);
+    expect(steps[2]!.cursor.items!.map((i) => [i.itemId, i.name, i.count])).toEqual([
+      ['ubs-fauna.eng', 'Animals in the Bible (English)', 1], ['ubs-flora.eng', 'Plants and Trees in the Bible (English)', 1],
+      ['ubs-realia.eng', 'Human-made Things in the Bible (English)', 2]
+    ]);
+    expect(db.calls.find((c) => c.fn === 'import_run_put_part')!.args).toEqual({
+      p_run: 'run-1', p_part: 'eng', p_ids: ['UBSFaunaLexicon@v2026-11-20#2', 'UBSFloraLexicon@v2026-11-20#1', 'UBSRealiaLexicon@v2026-11-20#2']
+    });
+    // Chinese has animals only: one step, and no look at the others.
+    expect(steps[3]!.cursor.items!.at(-1)).toMatchObject({ itemId: 'ubs-fauna.zhs', count: 1, language: 'zhs' });
+    expect(ubs.asked.some((u) => /UBS(Flora|Realia)Lexicon\/main\/zhs/.test(u))).toBe(false);
+    expect(steps[4]!.cursor.missing).toEqual(['xyz']);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    expect(bodies.find((d) => d['pattern'] === 'UBS Animals' && d['language'] === 'zhs')).toMatchObject({ kind: 'key_terms', title: 'Animals in the Bible (Chinese (Simplified))' });
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['ubs-fauna.eng', 'ubs-flora.eng', 'ubs-realia.eng', 'ubs-fauna.zhs']);
+  });
+
+  it('reads UBS\'s English pictures once, and builds each language\'s pictures from them with its own titles', async () => {
+    const db = fakeDb(null);
+    const ubs = fakeUbs({ pictures: true });
+    let r: OpenRun | null = run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['fra', 'eng'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, { fetch: ubs.fetch }, r);
+      if (r) steps.push(r);
+    }
+    const englishFiles = () => ubs.asked.filter((u) => /UBSImages\/main\/eng\/json\//.test(u)).length;
+    // French first: its first step reads the English pictures, a file each, and the run keeps them.
+    expect(steps[0]!.cursor.at).toMatchObject({ part: 'fra', lists: {} });
+    expect(steps[0]!.cursor.pictures).toMatch(/^[0-9a-f]{64}$/);
+    expect(englishFiles()).toBe(3);
+    // Its second takes them with the French titles: a picture with no French title is left out.
+    expect(steps[1]!.cursor.items).toEqual([expect.objectContaining({ itemId: 'ubs-images.fra', name: 'UBS Images (French)', count: 2, language: 'fra' })]);
+    // English: its animals, then its pictures, which are the run's English pictures, read no more.
+    expect(steps.at(-1)!.cursor.items!.map((i) => i.itemId)).toEqual(['ubs-images.fra', 'ubs-fauna.eng', 'ubs-flora.eng', 'ubs-realia.eng', 'ubs-images.eng']);
+    expect(steps.at(-1)!.cursor.items!.at(-1)).toMatchObject({ docHash: steps[0]!.cursor.pictures, count: 3 });
+    expect(englishFiles()).toBe(3);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    const fra = bodies.find((d) => d['format'] === 'helps@1' && d['language'] === 'fra')!;
+    expect(fra).toMatchObject({ kind: 'pictures', pattern: 'UBS Images', pictures: 2 });
+    const mat = bodies.find((d) => d['format'] === 'helpBook@1' && d['book'] === 'MAT' && (d['rows'] as { text: string }[])[0]!.text === 'Pêcheur jetant un filet');
+    expect(mat).toMatchObject({ rows: [{ id: '1204@4:18', ref: '4:18', picture: 'https://cdn.aquifer.bible/aquifer-content/resources/Media/A_Fisherman_at_work.jpg' }] });
+    expect(bodies.some((d) => d['format'] === 'helpBook@1' && d['book'] === 'EXO' && (d['rows'] as { text: string }[]).some((x) => x.text !== 'Coriander Seeds'))).toBe(false);
+    expect(db.calls.filter((c) => c.fn === 'import_run_put_part').map((c) => c.args['p_ids'])).toEqual([
+      ['UBSImages@v2026-11-20#2'],
+      ['UBSFaunaLexicon@v2026-11-20#2', 'UBSFloraLexicon@v2026-11-20#1', 'UBSImages@v2026-11-20#3', 'UBSRealiaLexicon@v2026-11-20#2']
+    ]);
+  });
+
+  it('takes no more steps in a schedule once it has asked for its share of files', async () => {
+    const db = fakeDb(run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['eng'] } }));
+    expect(await runImports(db.sb, { fetch: fakeUbs({ pictures: true }).fetch, meter: { bytes: 0, requests: IMPORT_REQUESTS } }, 60_000)).toEqual({ steps: 0, errors: 0 });
+  });
+
+  it('counts what is new at the source from the catalog\'s lexicons', async () => {
+    const job: CheckJob = { orgId: 'langquest', importer: 'aquifer-ubs', source: 'BibleAquifer', parts: { eng: ['UBSFaunaLexicon@v2026-11-20#1', 'UBSFloraLexicon@v2026-11-20#1', 'UBSRealiaLexicon@v2026-11-01#2'] } };
+    const db = fakeDb(null, [job]);
+    expect(await checkImports(db.sb, { fetch: fakeUbs().fetch })).toEqual({ checked: 1, errors: 0 });
+    expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-ubs', p_found: { eng: { added: 1, updated: 1 } } });
   });
 });

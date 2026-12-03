@@ -54,50 +54,6 @@ export interface ApiDeps {
   relay?: RelayDeps;
   /** A newcomer's first contact (`/api/nearby/join`, nearbyJoin.ts); without it the route answers 503. */
   join?: JoinDeps;
-  /** A reports request of SLOW_REPORTS_MS or more names the step that took most of it (the request tally counts it). */
-  slowStep?(step: ReportsStep): void;
-  /** The clock the steps are timed by; tests set one. */
-  clock?(): number;
-}
-
-/**
- * The steps of a reports request: the token and its session (`auth`), the
- * membership and Global Viewer checks (`member`), the organization's object
- * with its catch-up (`object`), or none of them (`other`: they took under
- * half the time).
- */
-export type ReportsStep = 'auth' | 'member' | 'object' | 'other';
-
-/** The time from which a reports request is slow, as the ops dashboard counts it (apps/admin/src/sources/ops.ts). */
-export const SLOW_REPORTS_MS = 1_000;
-
-/**
- * Times a reports request's steps. A request of SLOW_REPORTS_MS or more
- * tells `slowStep` which step took most of it: the tally said only that
- * some were slow (LAN-319), not whether the time went to the checks before
- * the organization's object or to the object itself.
- */
-function stepTimer(deps: ApiDeps) {
-  const now = () => (deps.clock ? deps.clock() : Date.now());
-  const began = now();
-  const spent: Record<Exclude<ReportsStep, 'other'>, number> = { auth: 0, member: 0, object: 0 };
-  return {
-    async time<T>(step: Exclude<ReportsStep, 'other'>, run: () => Promise<T>): Promise<T> {
-      const at = now();
-      try {
-        return await run();
-      } finally {
-        spent[step] += now() - at;
-      }
-    },
-    done(): void {
-      const total = now() - began;
-      if (!deps.slowStep || total < SLOW_REPORTS_MS) return;
-      const steps = Object.keys(spent) as Exclude<ReportsStep, 'other'>[];
-      const slowest = steps.reduce((a, b) => (spent[b] > spent[a] ? b : a));
-      deps.slowStep(steps.reduce((sum, s) => sum + spent[s], 0) * 2 < total ? 'other' : slowest);
-    }
-  };
 }
 
 const NO_STORE = { 'cache-control': 'private, no-store' };
@@ -184,17 +140,8 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   } catch {
     return json(400, { error: 'That organization id is not valid.' });
   }
-  const steps = stepTimer(deps);
-  try {
-    return await answerReports(request, url, orgId, deps, steps);
-  } finally {
-    steps.done();
-  }
-}
-
-async function answerReports(request: Request, url: URL, orgId: string, deps: ApiDeps, steps: ReturnType<typeof stepTimer>): Promise<Response> {
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const profileId = token ? await steps.time('auth', () => deps.profileOf(token)) : null;
+  const profileId = token ? await deps.profileOf(token) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
   let out: OrgReportsResponse | null;
   try {
@@ -203,10 +150,9 @@ async function answerReports(request: Request, url: URL, orgId: string, deps: Ap
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
     const fresh = url.searchParams.get('fresh') === '1';
-    const scope = await steps.time('member', async () => ((await deps.orgsOf(profileId)).includes(orgId) ? 'member'
-      : (await deps.globalViewerOn?.(token!)) ? 'everyLanguage' : null));
-    out = scope === null ? null
-      : await steps.time('object', () => (scope === 'member' ? deps.reports(orgId, profileId, fresh) : deps.reports(orgId, profileId, fresh, true)));
+    out = (await deps.orgsOf(profileId)).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
+      : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
+      : null;
   } catch (e) {
     console.error(`reports ${orgId}:`, e);
     return json(502, { error: 'The server could not read this organization just now. Try again.' });

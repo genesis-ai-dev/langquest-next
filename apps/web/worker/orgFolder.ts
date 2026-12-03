@@ -22,6 +22,11 @@ export type Source = Pick<Transport, 'pull' | 'snapshotMeta' | 'snapshotChunk'> 
   reportHeads?(orgId: string): Promise<Record<string, StoredInputs>>;
   /** One language's stored report inputs, or null when there are none for this REPORT_VERSION. */
   reportInputs?(orgId: string, languageId: string): Promise<(StoredInputs & { inputs: ReportInputs }) | null>;
+  /**
+   * Several languages' stored report inputs in one query, by language; one
+   * with none is left out. Optional: without it, each is read alone.
+   */
+  reportInputsOf?(orgId: string, languageIds: string[]): Promise<Record<string, StoredInputs & { inputs: ReportInputs }>>;
 };
 
 /** Where a language's stored report inputs stand: the stream position they were extracted at, and when (ms). */
@@ -72,6 +77,14 @@ const PAGE = 1000;
  */
 export const FOLD_ON_CATCH_UP_EVENTS = 25_000;
 const PARALLEL = 4;
+/**
+ * Languages whose stored inputs one query reads. The largest organization
+ * had 40 languages (2026-12-03); a longer list is read in parts, all at once,
+ * so the query's address stays short.
+ */
+export const INPUTS_PER_READ = 50;
+
+type StoredRead = StoredInputs & { inputs: ReportInputs };
 
 /** Memory limits; tests set small ones. */
 export interface FolderLimits {
@@ -265,37 +278,71 @@ export class OrgFolder {
 
   /** Restore the organization's fold once, then fold what the log has past it, when the log moved (or its head is unknown). */
   private async catchUpOrg(heads: Record<string, number> | null): Promise<void> {
-    if (!this.restored) {
-      this.org = await this.restore<OrgState>('org');
-      this.restored = true;
-    }
-    const orgMoved = !this.org || heads === null || (heads[ORG_STREAM] ?? 0) > this.org.cursor;
-    if (!orgMoved) return;
+    await this.restoreOrg();
+    if (!this.orgMoved(heads)) return;
     const next = await this.catchUp(ORG_STREAM, this.org, emptyOrgState, foldOrg);
     if (next !== this.org && next.cursor > 0) await this.cache.put('org', this.pack(next));
     this.org = next;
   }
 
+  private async restoreOrg(): Promise<void> {
+    if (this.restored) return;
+    this.org = await this.restore<OrgState>('org');
+    this.restored = true;
+  }
+
+  private orgMoved(heads: Record<string, number> | null): boolean {
+    return !this.org || heads === null || (heads[ORG_STREAM] ?? 0) > this.org.cursor;
+  }
+
+  /** Bring the summaries of these languages back from the cache, once. */
+  private async restoreSummaries(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      if (this.summaries.has(id)) continue;
+      const restored = await this.restoreSummary(id);
+      if (restored) this.summaries.set(id, restored);
+    }
+  }
+
+  /**
+   * Each step of a pass that asks the database is a trip of 30 to 300 ms
+   * from the object. Made one after another (heads, the organization's
+   * tail, what the projection pass stored, then each language's inputs four
+   * at a time), they made 1 to 2 s of a reports request (LAN-319). So what
+   * does not need another's answer is asked at the same time: the heads with
+   * what the pass stored, then the organization's tail with every language's
+   * inputs, in one query.
+   */
   private async pass(force: boolean): Promise<void> {
     const startedAt = this.now();
     const day = isoDay(startedAt);
-    const heads = (await this.source.heads?.(this.orgId)) ?? null;
-    await this.catchUpOrg(heads);
+    // What the projection pass stored (decisions.md 142). Before its table
+    // exists, or when the read fails, every language is folded as before.
+    const [heads, stored] = await Promise.all([
+      this.source.heads?.(this.orgId) ?? null,
+      this.source.reportHeads?.(this.orgId).catch(() => null) ?? null
+    ]);
+    await this.restoreOrg();
+    const known = this.org ? orgLanguages(this.org.state).map((l) => l.languageId) : [];
+    await this.restoreSummaries(known);
+    // The languages that will render from stored inputs they do not have yet, as the organization stands before
+    // its catch-up: one the catch-up adds is read alone, one it removes was read for nothing.
+    const orgMoved = this.orgMoved(heads);
+    const wanted = stored ? known.filter((id) => {
+      const summary = this.summaries.get(id);
+      const head = heads ? (heads[id] ?? 0) : undefined;
+      const unchanged = !orgMoved && summary?.fromInputs && summary.day === day && summary.orgCursor === this.org!.cursor && summary.cursor === stored[id]?.seq;
+      return this.rendersFromInputs(summary, stored[id], head, force) && !unchanged;
+    }) : [];
+    const [, inputs] = await Promise.all([this.catchUpOrg(heads), this.readInputs(wanted)]);
     const ids = orgLanguages(this.org!.state).map((l) => l.languageId);
     // Small languages run PARALLEL at a time; a large one (by the size its
     // last summary recorded) runs alone, since one parsed fold can fill the
     // isolate. A language with no recorded size (a cold object, or a summary
     // written before sizes were recorded) runs alone too: four large
     // languages folded at once do not fit.
-    for (const id of ids) {
-      if (this.summaries.has(id)) continue;
-      const restored = await this.restoreSummary(id);
-      if (restored) this.summaries.set(id, restored);
-    }
-    // What the projection pass stored (decisions.md 142). Before its table
-    // exists, or when the read fails, every language is folded as before.
-    const stored = this.source.reportHeads ? await this.source.reportHeads(this.orgId).catch(() => null) : null;
-    const run = (id: string) => this.refreshLanguage(id, heads ? (heads[id] ?? 0) : undefined, day, startedAt, stored?.[id], force);
+    await this.restoreSummaries(ids);
+    const run = (id: string) => this.refreshLanguage(id, heads ? (heads[id] ?? 0) : undefined, day, startedAt, stored?.[id], force, inputs);
     let batch: string[] = [];
     const flush = async () => {
       const now = batch;
@@ -328,25 +375,21 @@ export class OrgFolder {
    * otherwise fold, only when the language moved, the day turned or the
    * organization changed.
    */
-  private async refreshLanguage(id: string, head: number | undefined, day: string, at: number, stored?: StoredInputs, force = false): Promise<void> {
+  private async refreshLanguage(
+    id: string, head: number | undefined, day: string, at: number, stored?: StoredInputs, force = false, inputs?: Map<string, StoredRead> | null
+  ): Promise<void> {
     const org = this.org!;
     const summary = this.summaries.get(id) ?? (await this.restoreSummary(id));
     if (summary) this.summaries.set(id, summary);
-    // Stored inputs serve unless a fold here is newer than they are, or a
-    // catch-up (`fresh`, "Catch up with the server") finds them behind the
-    // stream: then a language small enough is folded now, as before 142, and
-    // a larger one still answers from them, saying how old they are.
-    // Too big to fold inside the isolate: stored inputs only, whatever else holds (decision 147).
     const big = head !== undefined && head > FOLD_ON_CATCH_UP_EVENTS;
-    const foldedFurther = !big && !!summary && !summary.fromInputs && !!stored && summary.cursor > stored.seq;
-    const catchUp = force && !!stored && head !== undefined && stored.seq < head && head <= FOLD_ON_CATCH_UP_EVENTS;
-    if (stored && this.source.reportInputs && !foldedFurther && !catchUp) {
+    if (stored && this.source.reportInputs && this.rendersFromInputs(summary, stored, head, force)) {
       const asOf = (s: StoredInputs) => (head !== undefined && s.seq >= head ? at : s.at);
       if (summary?.fromInputs && summary.day === day && summary.orgCursor === org.cursor && summary.cursor === stored.seq) {
         summary.asOf = asOf(stored);
         return;
       }
-      const read = await this.source.reportInputs(this.orgId, id);
+      // Read with the other languages' in the pass's one query, else alone.
+      const read = inputs?.get(id) ?? await this.source.reportInputs(this.orgId, id);
       if (read) {
         const info = languageInfo(org.state, id);
         const next: Summary = {
@@ -399,6 +442,34 @@ export class OrgFolder {
     // held until the budget needs the room; an API read restores it.
     if (held.bytes !== undefined && held.bytes >= this.largeState && this.saved.get(id) === held.cursor) this.states.delete(id);
     else this.keep(id, held);
+  }
+
+  /**
+   * Stored inputs serve unless a fold here is newer than they are, or a
+   * catch-up (`fresh`, "Catch up with the server") finds them behind the
+   * stream: then a language small enough is folded now, as before 142, and
+   * a larger one still answers from them, saying how old they are.
+   * Too big to fold inside the isolate: stored inputs only, whatever else holds (decision 147).
+   */
+  private rendersFromInputs(summary: Summary | null | undefined, stored: StoredInputs | undefined, head: number | undefined, force: boolean): boolean {
+    if (!stored) return false;
+    const big = head !== undefined && head > FOLD_ON_CATCH_UP_EVENTS;
+    const foldedFurther = !big && !!summary && !summary.fromInputs && summary.cursor > stored.seq;
+    const catchUp = force && head !== undefined && stored.seq < head && head <= FOLD_ON_CATCH_UP_EVENTS;
+    return !foldedFurther && !catchUp;
+  }
+
+  /** These languages' stored inputs in one query (a part of INPUTS_PER_READ each, all at once); null when the source cannot, or the read failed, so each is read alone. */
+  private async readInputs(ids: string[]): Promise<Map<string, StoredRead> | null> {
+    if (!this.source.reportInputsOf || ids.length === 0) return null;
+    const parts: string[][] = [];
+    for (let i = 0; i < ids.length; i += INPUTS_PER_READ) parts.push(ids.slice(i, i + INPUTS_PER_READ));
+    try {
+      const read = await Promise.all(parts.map((part) => this.source.reportInputsOf!(this.orgId, part)));
+      return new Map(read.flatMap((byLanguage) => Object.entries(byLanguage)));
+    } catch {
+      return null;
+    }
   }
 
   /** A language's fold: from memory, else the cache, else the server snapshot, else nothing (fold from zero). */

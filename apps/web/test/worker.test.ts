@@ -392,6 +392,91 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(caught!.asOf).toBe(new Date(now).toISOString());
     expect(report(caught).progress.total).toBe(2);
   });
+
+  describe('trips to the database one after another (LAN-319)', () => {
+    // Why: each trip from the object is 30 to 300 ms. Made one after another (heads, the organization's tail, the
+    // stored positions, then four languages' inputs and a fifth's), they made reports requests take 1 to 2 s.
+
+    /** The source with every trip traced as asked and answered, and the stored inputs also read many at once. */
+    function traced(log: FakeLog) {
+      const { source, store } = withInputs(log, ['din', 'nus']);
+      const trace: string[] = [];
+      const together: string[][] = [];
+      let alone = 0;
+      const step = async <R>(name: string, fn: () => Promise<R>): Promise<R> => {
+        trace.push(`${name} asked`);
+        await new Promise((r) => setTimeout(r, 1));
+        const out = await fn();
+        trace.push(`${name} answered`);
+        return out;
+      };
+      const { heads, reportHeads, reportInputs, pull } = source as Required<Source>;
+      source.heads = (org) => step('heads', () => heads(org));
+      source.reportHeads = (org) => step('stored', () => reportHeads(org));
+      source.pull = (org, stream, after, limit) => (stream === '_org' ? step('org', () => pull(org, stream, after, limit)) : pull(org, stream, after, limit));
+      source.reportInputs = async (org, id) => { alone += 1; return reportInputs(org, id); };
+      source.reportInputsOf = (org, ids) => step('inputs', async () => {
+        together.push(ids);
+        const out: Awaited<ReturnType<Required<Source>['reportInputsOf']>> = {};
+        for (const id of ids) {
+          const read = await reportInputs(org, id);
+          if (read) out[id] = read;
+        }
+        return out;
+      });
+      const reset = () => { trace.length = 0; together.length = 0; alone = 0; };
+      return { source, store, trace, together, alone: () => alone, reset };
+    }
+
+    it('asks the heads with the stored positions, then the organization\'s tail with every language\'s inputs in one read', async () => {
+      const log = orgLog();
+      const t = traced(log);
+      let now = at;
+      const folder = new OrgFolder(t.source, ORG, new MemoryCache(), () => now);
+      await folder.reportsFor('admin');
+      t.reset();
+      log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
+      now += 61_000;
+      const out = await folder.reportsFor('admin');
+      expect(report(out).name).toBe('Thuɔŋjäŋ');
+      expect(t.together).toEqual([['din', 'nus']]);
+      expect(t.alone()).toBe(0);
+      expect(t.trace.indexOf('stored asked')).toBeLessThan(t.trace.indexOf('heads answered'));
+      expect(t.trace.indexOf('inputs asked')).toBeLessThan(t.trace.indexOf('org answered'));
+      expect(languagePulls(log)).toEqual([]);
+    });
+
+    it('reads alone a language the organization\'s catch-up adds', async () => {
+      const log = orgLog();
+      const t = traced(log);
+      let now = at;
+      const folder = new OrgFolder(t.source, ORG, new MemoryCache(), () => now);
+      await folder.reportsFor('admin');
+      t.reset();
+      log.add('_org', 'v1.LanguageAdded', { languageId: 'bari', name: 'Bari', code: 'bfa', sourceCode: 'eng' });
+      log.add('bari', 'v1.UnitAdded', unit('b1'));
+      t.store('bari');
+      now += 61_000;
+      const out = await folder.reportsFor('admin');
+      expect(languages(out)).toEqual(['bari', 'din', 'nus']);
+      expect(t.together).toEqual([['din', 'nus']]);
+      expect(t.alone()).toBe(1);
+    });
+
+    it('reads each language alone when the one read fails', async () => {
+      const log = orgLog();
+      const t = traced(log);
+      let now = at;
+      const folder = new OrgFolder(t.source, ORG, new MemoryCache(), () => now);
+      await folder.reportsFor('admin');
+      t.reset();
+      t.source.reportInputsOf = async () => { throw new Error('timeout'); };
+      log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Naath' });
+      now += 61_000;
+      expect(report(await folder.reportsFor('admin'), 'nus').name).toBe('Naath');
+      expect(t.alone()).toBe(2);
+    });
+  });
 });
 
 describe('OrgFolder memory limits (V4)', () => {
@@ -545,42 +630,6 @@ describe('the reports API', () => {
     const rows = [{ languageId: 'l1', report: { attention } as never }];
     const res = await handleApi(get('/api/orgs/o/reports', 'good'), deps({ reports: async () => ({ rows, asOf: body.asOf }) }));
     expect((await res.json()).rows[0].report.attention).toEqual({ ...attention, overdueRequests: 0 });
-  });
-
-  it('names the step that took most of a slow request, and nothing for a quick one (LAN-319)', async () => {
-    let now = 0;
-    const after = <T>(ms: number, value: T) => async () => { now += ms; return value; };
-    const slow = (over: Partial<ApiDeps>) => {
-      const named: string[] = [];
-      return { named, d: deps({ clock: () => now, slowStep: (step) => named.push(step), ...over }) };
-    };
-    const object = slow({ reports: after(1_200, body) });
-    expect((await handleApi(get('/api/orgs/o/reports', 'good'), object.d)).status).toBe(200);
-    expect(object.named).toEqual(['object']);
-
-    const auth = slow({ profileOf: after(900, 'p1'), orgsOf: after(150, ['o']) });
-    await handleApi(get('/api/orgs/o/reports', 'good'), auth.d);
-    expect(auth.named).toEqual(['auth']);
-
-    // The Global Viewer check counts with membership: both are asked before the object.
-    const viewer = slow({ orgsOf: after(300, []), globalViewerOn: after(800, true) });
-    await handleApi(get('/api/orgs/elsewhere/reports', 'good'), viewer.d);
-    expect(viewer.named).toEqual(['member']);
-
-    // A refusal is timed too: a slow token check is slow whatever the answer.
-    const refused = slow({ profileOf: after(1_500, null) });
-    expect((await handleApi(get('/api/orgs/o/reports', 'bad'), refused.d)).status).toBe(401);
-    expect(refused.named).toEqual(['auth']);
-
-    // Time that none of the steps took (here the request began 1.2 s before its first step).
-    let reads = 0;
-    const other = slow({ clock: () => (reads++ === 0 ? now - 1_200 : now) });
-    await handleApi(get('/api/orgs/o/reports', 'good'), other.d);
-    expect(other.named).toEqual(['other']);
-
-    const quick = slow({ reports: after(999, body) });
-    await handleApi(get('/api/orgs/o/reports', 'good'), quick.d);
-    expect(quick.named).toEqual([]);
   });
 
   it('refuses a missing or bad token before touching the organization', async () => {

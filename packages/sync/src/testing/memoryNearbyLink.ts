@@ -126,6 +126,12 @@ export interface MemoryNearbyPairOptions {
   files?: MemoryFiles;
   /** Changes a file's bytes on the way, as a lying sender would. */
   alterFile?: (bytes: Uint8Array) => Uint8Array;
+  /**
+   * A file larger than the receiving end's `maxBytes`: that end refuses it at once, and its sender hears the refusal this
+   * long after and its `sendFile` fails, as a phone's does when the other's cancel comes between pieces of the file.
+   * Absent, the send ends as if the file went.
+   */
+  refusalHeardAfterMs?: number;
 }
 
 export interface MemoryNearbyPair {
@@ -143,6 +149,13 @@ export interface MemoryNearbyPair {
 }
 
 type Frame = { bytes: Uint8Array; key: string };
+
+/** A file refused with the code a phone's radio gives (`nearbyCodeOf` reads it, 2026-12-02). */
+class MemoryFileError extends Error {
+  constructor(readonly code: 'FILE_TOO_BIG' | 'FILE_REFUSED') {
+    super(code);
+  }
+}
 
 /** One direction. */
 class Direction {
@@ -213,8 +226,10 @@ export function memoryNearbyPair(o: MemoryNearbyPairOptions): MemoryNearbyPair {
       }
       const moved = o.alterFile ? o.alterFile(bytes) : bytes;
       if (moved.length > t.receive.maxBytes) {
-        t.receive.reject(new Error('too big'));
-        t.send.resolve();
+        t.receive.reject(new MemoryFileError('FILE_TOO_BIG'));
+        const { send } = t;
+        if (o.refusalHeardAfterMs === undefined) send.resolve();
+        else o.time.setTimeout(() => send.reject(new MemoryFileError('FILE_REFUSED')), o.refusalHeardAfterMs);
         return;
       }
       files.set(t.receive.stagingUri, new Uint8Array(moved));

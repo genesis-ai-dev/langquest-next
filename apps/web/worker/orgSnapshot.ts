@@ -4,10 +4,11 @@ import { languageInfo, REPORT_VERSION, type OrgReportsResponse, type ReportInput
 import { serviceClient, type Env } from './env';
 import { OrgFolder } from './orgFolder';
 import { AgentOrg, type AgentQuery, type AgentWrite, type OrgAccess } from './agent/org';
+import type { AdminCall } from './agent/admin';
 import type { Grant } from './agent/tokens';
 import type { LinkReviewInput, LinkSpec, ReviewLink } from './agent/view';
 import { WebhookDispatcher } from './agent/dispatch';
-import { receivedTimes, supabaseAgentStore, type WebhookRecord } from './agent/store';
+import { adminStore, receivedTimes, supabaseAgentStore, type WebhookRecord } from './agent/store';
 import { COALESCE_MS } from './agent/webhooks';
 import { readPath } from './blobs';
 import { SqlCache, type SqlStore } from './sqlCache';
@@ -43,6 +44,11 @@ export class OrgSnapshot extends DurableObject<Env> {
 
   async agentWrite(orgId: string, grant: Grant, w: AgentWrite, origin: string) {
     return this.agentFor(orgId, origin).write(grant, w);
+  }
+
+  /** The admin controls (agent/admin.ts): settings, the library and key words, read or changed for a token. */
+  async agentAdmin(orgId: string, grant: Grant, call: AdminCall) {
+    return this.agentFor(orgId, '').admin(grant, call);
   }
 
   async agentSpend(orgId: string, key: string): Promise<boolean> {
@@ -205,7 +211,8 @@ export class OrgSnapshot extends DurableObject<Env> {
         },
         webhooks: this.dispatcherFor(orgId),
         records: (languageId, fresh) => this.readRecords(orgId, languageId, fresh),
-        received: (languageId, keys) => receivedTimes(serviceClient(this.env), orgId, languageId, keys)
+        received: (languageId, keys) => receivedTimes(serviceClient(this.env), orgId, languageId, keys),
+        admin: adminStore(serviceClient(this.env))
       });
     }
     return this.agent;
@@ -250,6 +257,14 @@ export class OrgSnapshot extends DurableObject<Env> {
           if (error) throw new Error(`language_report_inputs: ${error.message}`);
           const row = data as { seq: number; updated_at: string; inputs: ReportInputs } | null;
           return row ? { seq: Number(row.seq), at: Date.parse(row.updated_at), inputs: row.inputs } : null;
+        },
+        // The languages a pass renders again, in one query rather than one each (LAN-319).
+        reportInputsOf: async (org: string, languageIds: string[]) => {
+          const { data, error } = await service.from('language_report_inputs').select('language_id,seq,updated_at,inputs')
+            .eq('org_id', org).eq('report_version', REPORT_VERSION).in('language_id', languageIds);
+          if (error) throw new Error(`language_report_inputs: ${error.message}`);
+          return Object.fromEntries(((data ?? []) as { language_id: string; seq: number; updated_at: string; inputs: ReportInputs }[])
+            .map((r) => [r.language_id, { seq: Number(r.seq), at: Date.parse(r.updated_at), inputs: r.inputs }]));
         }
       };
       const storage = this.ctx.storage;

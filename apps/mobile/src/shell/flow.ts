@@ -492,7 +492,10 @@ export const EDGES: Edge[] = [
   e('shared_key_words', 'shared_key_word'), // tap a shared word
   e('shared_key_word', 'shared_key_words', 'back'), // tap Back
   e('key_term_detail', 'shared_key_word'), // a link's sheet: tap Open
-  e('shared_key_word', 'key_term_detail', 'back') // tap Back
+  e('shared_key_word', 'key_term_detail', 'back'), // tap Back
+  // App only: Key Words in two columns, a language's own word as a pill (docs/decisions/2026-12-01-key-words-in-two-columns.md)
+  e('shared_key_words', 'key_term_detail'), // tap a word of the language
+  e('key_term_detail', 'shared_key_words', 'back') // tap Back
 ];
 
 /**
