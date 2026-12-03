@@ -726,7 +726,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 359 * 1024;
 // with main at 2e43f07e (unfoldingWord's notes, merged that day, took the rest): a set of questions' row, count and
 // language sheet in Get ready's first screens, and their 13 English lines in the catalog every visit carries. 264 bytes
 // are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 213 * 1024;
+// Raised by 1 KB with downloads on Sync and offline (Caleb Koster, 2026-12-03, docs/decisions/
+// 2026-11-18-sync-and-offline-one-screen.md, amended that day): the sync icon in every header counts a kept passage's
+// study files and reference audio coming down with its recordings (useDownloadsNow), and the new and changed English
+// lines for them in the catalog every visit carries:
+// 931 bytes past it in production with main at 5d8081cf. 93 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 214 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

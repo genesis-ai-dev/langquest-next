@@ -1,7 +1,8 @@
+import { downloadsNow } from '../src/sync/syncStanding';
 import { t } from '../src/i18n';
 import { syncSummary } from '../src/account/model';
 import { offlineCount } from '../src/account/meModel';
-import { downloadsLine, downloadsNow, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
+import { downloadsLine, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
 
 /**
  * Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). Why these tests: the
