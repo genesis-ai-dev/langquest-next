@@ -72,9 +72,9 @@ export interface GuideSet {
   members: SetMember[];
 }
 
-/** "FIA study guides (French)" -> "FIA study guides". */
+/** "FIA study guides (French)" -> "FIA study guides"; "… (Chinese (Simplified))" too. */
 export function setName(name: string): string {
-  return name.replace(/\s*\([^)]*\)\s*$/, '').trim() || name;
+  return name.replace(/\s*\((?:[^()]|\([^()]*\))*\)\s*$/, '').trim() || name;
 }
 
 /**
