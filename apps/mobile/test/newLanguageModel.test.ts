@@ -70,6 +70,8 @@ describe('offer ranking', () => {
   it('ranks FIA first, examples last, and the World English Bible first', () => {
     expect(['Examples', 'Other', 'FIA guides'].sort((a, b) => fiaRank(a) - fiaRank(b))).toEqual(['FIA guides', 'Other', 'Examples']);
     expect(webRank('World English Bible')).toBeLessThan(webRank('Berean'));
+    expect(webRank('World English Bible')).toBeLessThan(webRank('World English Bible Updated'));
+    expect(webRank('World English Bible Updated')).toBeLessThan(webRank('Berean'));
     expect(sharedKey({ org_id: 'o', item_id: 'i' })).toBe('o/i');
   });
 });
@@ -109,6 +111,16 @@ describe('newLanguageOffers', () => {
   it('falls back to the shared Bible when the organization has none, and to the first guide', () => {
     const r = newLanguageOffers({ own: [], others, doc: (h) => docs[h] ?? null, sets: [], readsAll: ['eng'] });
     expect([...r.suggested].sort()).toEqual(['langquest/guide', 'langquest/web']);
+  });
+  it('ticks LangQuest’s own shared Bible before one from Bible Aquifer, and a whole Bible before a few books', () => {
+    const src = (books: number) => doc('source@1', 'x', 'hin', { books: Array.from({ length: books }, (_, i) => ({ book: `B${i}`, doc: 'h' })) });
+    const hinDocs: Record<string, LibraryDoc> = { 's-aquifer-bible.hin.gatewayliteraltexthindi': src(29), 's-aquifer-bible.hin.indianrevisedversion': src(66), 's-langquest.source.hinohc': src(66) };
+    const hindi = [shared('aquifer-bible.hin.gatewayliteraltexthindi', 'Gateway Literal Text (Hindi)', 'LangQuest'), shared('aquifer-bible.hin.indianrevisedversion', 'Indian Revised Version', 'LangQuest'), shared('langquest.source.hinohc', 'Hindi Contemporary Version', 'LangQuest')];
+    const tick = (others: SharedItem[]) => [...newLanguageOffers({ own: [], others, doc: (h) => hinDocs[h] ?? null, sets: [], readsAll: ['hin'] }).suggested];
+    expect(tick(hindi)).toEqual(['langquest/langquest.source.hinohc']);
+    expect(tick(hindi.slice(0, 2))).toEqual(['langquest/aquifer-bible.hin.indianrevisedversion']);
+    const english = [shared('aquifer-bible.eng.worldenglishbibleupdated', 'World English Bible Updated', 'LangQuest'), shared('web', 'World English Bible', 'LangQuest')];
+    expect([...newLanguageOffers({ own: [], others: english, doc: (h) => docs[h] ?? doc('source@1', 'x', 'eng', { books: [] }), sets: [], readsAll: ['eng'] }).suggested]).toEqual(['langquest/web']);
   });
   it('offers material in any of the languages the team reads', () => {
     const r = newLanguageOffers({ own: [], others, doc: (h) => docs[h] ?? null, sets: [], readsAll: ['eng', 'fra'] });

@@ -1,4 +1,4 @@
-import { canonicalJson } from '@langquest-next/core';
+import { canonicalJson, validateDoc, type SourceBookDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerse
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /** The database as the import steps see it: one run, its documents and what it was told. */
-function fakeDb(run: OpenRun | null, checks: CheckJob[] = []) {
+function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: Record<string, object>) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const kept = new Set<string>();
   const bodies = new Map<string, string>();
@@ -21,13 +21,22 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = []) {
       calls.push({ fn, args });
       switch (fn) {
         case 'import_run_next': { const r = taken ? null : run; taken = true; return { data: r, error: null }; }
-        case 'library_docs_for_publisher': return { data: [{ hash: sha(canonicalJson(V11N)), body: canonicalJson(V11N), is_current: true }], error: null };
+        case 'library_docs_for_publisher': {
+          // LangQuest's versifications by item (`langquest.versification.eng`), or English alone.
+          const v = versifications ? versifications[String(args['p_item'])] : V11N;
+          return { data: v ? [{ hash: sha(canonicalJson(v)), body: canonicalJson(v), is_current: true }] : [], error: null };
+        }
         case 'import_run_put_documents': {
           const hashes = (args['p_bodies'] as string[]).map((b) => { kept.add(sha(b)); bodies.set(sha(b), b); return sha(b); });
           return { data: hashes, error: null };
         }
         case 'import_run_documents': return { data: (args['p_hashes'] as string[]).flatMap((h) => (bodies.has(h) ? [{ hash: h, body: bodies.get(h)! }] : [])), error: null };
         case 'import_run_save': return { data: true, error: null };
+        case 'import_run_finish': {
+          // As the database checks a manifest: an item id in lower case, a name, a document of the run.
+          const bad = (args['p_manifest'] as ImportedItem[]).find((i) => !/^[a-z0-9][a-z0-9._-]{0,120}$/.test(i.itemId) || !i.name || !kept.has(i.docHash));
+          return bad ? { data: null, error: { message: `every item needs an id, a name and a document of the run: ${bad.itemId}` } } : { data: true, error: null };
+        }
         case 'import_check_next': return { data: checks.shift() ?? null, error: null };
         default: return { data: true, error: null };
       }
@@ -505,5 +514,102 @@ describe('publisher import steps: the United Bible Societies\' lexicons', () => 
     const db = fakeDb(null, [job]);
     expect(await checkImports(db.sb, { fetch: fakeUbs().fetch })).toEqual({ checked: 1, errors: 0 });
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-ubs', p_found: { eng: { added: 1, updated: 1 } } });
+  });
+});
+
+describe('publisher import steps: open Bibles', () => {
+  const RUTH = [22, 23, 18, 22];
+  const versifications = {
+    'langquest.versification.eng': { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { RUT: RUTH } },
+    'langquest.versification.vul': { format: 'versification@1', code: 'vul', name: 'Vulgate', maxVerses: { RUT: [22, 23, 18, 21] } }
+  };
+  const verse = (chapter: number, v: number, words: string) => ({
+    content_id: `1008${String(chapter).padStart(3, '0')}${String(v).padStart(3, '0')}`, title: `रूत ${chapter}:${v}`, media_type: 'Text',
+    index_reference: `08${String(chapter).padStart(3, '0')}${String(v).padStart(3, '0')}`, content: `<p><sup>${v}</sup>&nbsp;${words} ${chapter}:${v}</p>`
+  });
+  const ruth = (last: number[]) => last.flatMap((n, i) => Array.from({ length: n }, (_, v) => verse(i + 1, v + 1, 'वचन')));
+  const bible = (code: string, articles: unknown[], extra: Record<string, unknown> = {}) => ({
+    [`BibleAquifer/${code}/main/hin/metadata.json`]: {
+      resource_metadata: { title: code === 'IndianRevisedVersion' ? 'Hindi Indian Revised Version' : code, short_name: code === 'IndianRevisedVersion' ? 'IRV' : undefined,
+        license_info: { copyright: { dates: '2019', holder: { name: 'Bridge Connectivity Solutions' } } } },
+      scripture_burrito: { ingredients: { 'json/08.content.json': {}, ...Object.fromEntries(Object.keys(extra).map((k) => [k, {}])) } }
+    },
+    [`BibleAquifer/${code}/main/hin/json/08.content.json`]: articles,
+    ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [`BibleAquifer/${code}/main/hin/${k}`, v]))
+  });
+  const timing = {
+    format: 'alignment', type: 'audio-reference',
+    groups: [{
+      documents: [{ scheme: 'vtt-timecode', docid: 'https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3' }, { scheme: 'u23003' }],
+      records: [{ references: [['000:00:03.200 --> 000:00:15.200'], ['RUT 1:1']] }, { references: [['000:00:15.200 --> 000:01:30.560'], ['RUT 1:22']] }]
+    }]
+  };
+  const edition = (code: string, licence: string, audio = false) => ({
+    resource_code: code, language: 'hin', aquifer_type: 'Bible', display_name: code, has_audio: audio, license_slug: licence,
+    license_label: licence === 'cc-by-sa-4.0' ? 'CC BY-SA 4.0' : licence, release_tag: 'v2026-11-17', article_count: 85, publisher_name: 'Bridge Connectivity Solutions'
+  });
+  function fakeBibles() {
+    const asked: string[] = [];
+    const files: Record<string, unknown> = {
+      ...bible('IndianRevisedVersion', ruth(RUTH), { 'audio/08RUTIRVHin.timing.json': timing }),
+      ...bible('GatewayLiteralTextHindi', [verse(1, 1, 'कुछ'), verse(1, 2, 'कुछ'), verse(1, 3, 'कुछ')]),
+      ...bible('CustomBibleHindi', ruth([22, 23, 18, 30])),
+      [AQUIFER_CATALOG]: { editions: [
+        edition('IndianRevisedVersion', 'cc-by-sa-4.0', true), edition('GatewayLiteralTextHindi', 'cc-by-sa-4.0'), edition('CustomBibleHindi', 'cc0-1.0'),
+        edition('OpenHindiContemporaryVersion', 'cc-by-sa-4.0', true), edition('ClosedBibleHindi', 'cc-by-nc-nd-4.0'),
+        { resource_code: 'AquiferOpenStudyNotes', language: 'hin', aquifer_type: 'StudyNotes', license_slug: 'cc-by-sa-4.0' }
+      ] }
+    };
+    const fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      asked.push(url);
+      const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+      return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
+    }) as typeof globalThis.fetch;
+    return { fetch, asked };
+  }
+
+  it('builds a language a Bible a step, each a library source with its numbering, its recording where it has one, and its licence', async () => {
+    const db = fakeDb(null, [], versifications);
+    const net = fakeBibles();
+    let r: OpenRun | null = run({ importer: 'aquifer-bibles', orgId: 'langquest', options: { languages: ['hin', 'xyz'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, { fetch: net.fetch }, r);
+      if (r) steps.push(r);
+    }
+    // One Bible a step, in order of code; the one whose numbering is none of the library's is left out.
+    expect(steps.slice(0, 3).map((s) => Object.keys(s.cursor.at?.lists ?? {}))).toEqual([['CustomBibleHindi'], ['CustomBibleHindi', 'GatewayLiteralTextHindi'], []]);
+    expect(steps[2]!.cursor.items!.map((i) => [i.itemId, i.name, i.count, i.language])).toEqual([
+      ['aquifer-bible.hin.gatewayliteraltexthindi', 'GatewayLiteralTextHindi', 1, 'hin'],
+      ['aquifer-bible.hin.indianrevisedversion', 'Hindi Indian Revised Version', 1, 'hin']
+    ]);
+    // A Bible LangQuest offers already, and one under a licence that is not open, are not read.
+    expect(net.asked.some((u) => /OpenHindiContemporaryVersion|ClosedBibleHindi|AquiferOpenStudyNotes/.test(u))).toBe(false);
+    expect(db.last('import_run_put_part')).toEqual({
+      p_run: 'run-1', p_part: 'hin', p_ids: ['CustomBibleHindi@v2026-11-17#85', 'GatewayLiteralTextHindi@v2026-11-17#85', 'IndianRevisedVersion@v2026-11-17#85']
+    });
+    expect(steps[3]!.cursor.missing).toEqual(['xyz']);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]);
+    const docs = bodies.map((b) => JSON.parse(b) as Record<string, unknown>);
+    const english = sha(canonicalJson(versifications['langquest.versification.eng']));
+    const irv = docs.find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'IRV')!;
+    expect(irv).toMatchObject({
+      name: 'Hindi Indian Revised Version', language: 'hin', versification: english, provider: { kind: 'library' }, offline: 'allowed',
+      copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0', audio: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' }, license: 'CC BY-SA 4.0'
+    });
+    expect(validateDoc(irv)).toBeNull();
+    const book = (irv['books'] as { book: string; name: string; doc: string }[])[0]!;
+    expect([book.book, book.name]).toEqual(['RUT', 'रूत']);
+    const rut = JSON.parse(bodies.find((b) => sha(b) === book.doc)!) as SourceBookDoc;
+    expect(validateDoc(rut as unknown as Record<string, unknown>)).toBeNull();
+    expect(rut.chapters.map((c) => c.verses!.length)).toEqual(RUTH);
+    expect(rut.chapters[0]!.verses![0]).toEqual([1, 1, 'वचन 1:1']);
+    expect(rut.chapters[0]!.audio).toEqual({ url: 'https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3', format: 'mp3', durationMs: 90560 });
+    expect(rut.chapters[1]!.audio).toBeUndefined();
+    // A Bible of passages takes the first numbering none of its verses lies past (English), and says nothing of a recording.
+    const gateway = docs.find((d) => d['format'] === 'source@1' && d['name'] === 'GatewayLiteralTextHindi')!;
+    expect(gateway).toMatchObject({ versification: english, copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' } });
+    expect((gateway['copyright'] as Record<string, unknown>)['audio']).toBeUndefined();
   });
 });

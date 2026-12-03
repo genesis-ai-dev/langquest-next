@@ -532,6 +532,9 @@ export function languageLabel(code: string | null | undefined): string {
     case 'vie': return t('admin.languageNames.vie');
     case 'din': return t('admin.languageNames.din');
     case 'nus': return t('admin.languageNames.nus');
+    case 'grc': return t('admin.languageNames.grc');
+    case 'guj': return t('admin.languageNames.guj');
+    case 'heb': return t('admin.languageNames.heb');
     default: return displayName(code) ?? code.toUpperCase();
   }
 }
