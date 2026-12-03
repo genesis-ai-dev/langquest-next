@@ -3,9 +3,14 @@ import { supabase } from './supabase';
 import { sendingAs } from './handOver';
 import { refusalKind } from '../diagnostics/refusalModel';
 
-/** The organizations this account belongs to. */
+/** The organizations this account belongs to, each with who removed it and when, if someone did (`v1.OrgRemoved`). */
 export function myOrganizations() {
-  return supabase.rpc('my_organizations');
+  return supabase.rpc('my_organizations_v2');
+}
+
+/** Restore a removed organization that is not open on this phone: the server writes the restore as this account. */
+export function restoreOrganization(orgId: string) {
+  return supabase.rpc('restore_organization', { p_org: orgId });
 }
 
 /** Everyone's profile name this account may see, in one set-based read. */

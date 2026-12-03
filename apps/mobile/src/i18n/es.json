@@ -8884,5 +8884,20 @@
     "add": "Agregar «{{word}}»",
     "addHelp": "Agrega la palabra en {{language}} y la enlaza con {{word}}.",
     "noWords": "Todavía no hay palabras en {{language}}."
+  },
+  "orgRemove": {
+    "button": "Quitar organización",
+    "buttonHelp": "Quita esta organización para todos sus miembros. No se borra nada. Un administrador puede restaurarla.",
+    "ask": "¿Quitar {{name}}?",
+    "done": "{{name}} quitada",
+    "banner": "{{person}} quitó {{name}}",
+    "switchHelp": "Abre la lista de tus organizaciones para abrir otra.",
+    "restore": "Restaurar",
+    "restoreHelp": "Devuelve la organización a todos sus miembros, tal como estaba.",
+    "restored": "{{name}} restaurada",
+    "removed": "Quitadas",
+    "removedHelp": "Las organizaciones que un administrador quitó. Toca una para abrirla. Un administrador puede restaurarla.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }
