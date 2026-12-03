@@ -38,12 +38,12 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
     if (!ready || busy) return;
     setBusy(true);
     const termId = word?.termId ?? `sk-${randomUUID()}`;
-    const done = await inOrg(ctx, 'save shared key word', async () => {
+    const done = await inOrg(ctx, 'save shared key word', async () => { // i18n-ignore: log label
       // A language picked from the language list or typed in is named first, so every phone reads its name.
       const name = word ? null : languageNameToWrite(org, language);
       if (name) await ctx.org.append('v1.OrgKeyTermLanguageNamed', { language, name });
       await ctx.org.append('v1.OrgKeyTermDefined', { termId, language: word?.language ?? language, term: term.trim(), gloss: gloss.trim() });
-    }, // i18n-ignore: log label
+    },
       word ? t('sharedWords.toast.saved', { word: term.trim() }) : t('sharedWords.toast.added', { word: term.trim() }));
     setBusy(false);
     if (done) props.onClose();
