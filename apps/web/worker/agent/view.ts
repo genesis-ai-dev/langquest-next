@@ -1,6 +1,6 @@
 import {
-  approvedVersion, buildIndexes, decodeHlc, derivePassage, encodeHlc, externalKeyError, kindOf, languageInfo, libraryUnitRange, LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork,
-  privilegesFor, recordedCard, releasesOf, stepAllowsLinks, validateEvent,
+  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, encodeHlc, externalKeyError, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
+  LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks, validateEvent,
   type AnyEvent, type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, sha256Hex, type Grant } from './tokens';
@@ -138,10 +138,47 @@ export interface PassageDetail extends PassageSummary {
    * an app can play any version, such as the one that answered its review.
    */
   takeAudio?: AudioCard[];
+  /**
+   * With `read`: key marks, each key word the team said a new word for,
+   * instead of an older one, after the newest version was recorded
+   * (docs/decisions/2026-12-02-key-word-change-flags.md).
+   */
+  keyWordFlags?: KeyWordFlagOut[];
+}
+
+/** A version older than a change of a key word's word: the two words, and when the team changed it. */
+export interface KeyWordFlagOut {
+  termId: string;
+  term: string;
+  takeId: string;
+  versionN: number;
+  wordId: string;
+  word: string;
+  replacedWordId: string;
+  replacedWord: string;
+  changedAt: string;
+}
+
+/** The passage's key marks: its newest version against every key word whose word changed after it. */
+function keyWordFlagsOut(state: LanguageState, s: PassageState): KeyWordFlagOut[] {
+  const v = s.latest;
+  if (!v) return [];
+  const out: KeyWordFlagOut[] = [];
+  for (const termId of changedKeyTerms(state)) {
+    const f = keyWordFlagOf(state, { unitId: s.unitId, termId, takeId: v.takeId, versionHlc: v.hlc });
+    if (!f) continue;
+    const term = keyTermView(state, termId);
+    const written = (id: string) => term?.renderings.find((r) => r.renderingId === id)?.rendering ?? '';
+    out.push({
+      termId, term: term?.term ?? '', takeId: v.takeId, versionN: v.n,
+      wordId: f.wordId, word: written(f.wordId), replacedWordId: f.replacedWordId, replacedWord: written(f.replacedWordId), changedAt: iso(f.hlc)
+    });
+  }
+  return out;
 }
 
 /** What a list may add to each passage, named as one passage's own fields. */
-export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio'] as const;
+export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'] as const;
 export type PassageInclude = (typeof PASSAGE_INCLUDES)[number];
 
 /** A passage on the list: its summary, and what the caller included. */
@@ -355,7 +392,7 @@ const visible = (grant: Grant, s: PassageState) => canRead(grant, true) || (canR
 
 export const API_STATUSES: readonly ApiStatus[] = ['not_started', 'drafting', 'in_review', 'feedback', 'approved'];
 /** The flow, the work asked for and older versions are the team's; read:published never gets them. */
-const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', 'approvedAudio'];
+const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'];
 /** Passages on a page when the caller does not say, and the most one page holds. */
 export const PASSAGES_PAGE = 100;
 export const PASSAGES_PAGE_MAX = 500;
@@ -505,6 +542,7 @@ async function passageOut(
   if (include.has('audio')) out.audio = await audioOf(v);
   if (include.has('approvedAudio')) out.approvedAudio = await audioOf(approvedVersion(s));
   if (taken) (out as PassageDetail).takeAudio = await audioOf(taken);
+  if (include.has('keyWordFlags')) out.keyWordFlags = keyWordFlagsOut(state, s);
   if (include.has('reviews')) {
     const all = canRead(grant, true);
     out.reviews = [];
