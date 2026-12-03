@@ -23,14 +23,14 @@
  * runs from scripts/publisher-import.ts, and each schedule publishes the
  * ones that are ready (`publishStaffImports`).
  */
-import { canonicalJson, type LibraryDoc } from '@langquest-next/core';
+import { canonicalJson, type HelpBookDoc, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   BOOKS, contentFiles, fiaCollection, fiaGuide, guideArticles, guideIds, languageNameOf, picturesFrom, sourceChanges, termsFrom,
   type AquiferArticle, type AquiferMetadata, type FiaResources
 } from './fiaAquifer';
 import { AOSN_REPOS, bookFile, peopleList, studyNotesBook, studyNotesSet } from './aquiferNotes';
-import { uwCredit, uwNotesBook, uwNotesSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
+import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
 export interface OpenRun {
@@ -60,7 +60,8 @@ export interface Cursor {
   items?: ImportedItem[];
   missing?: string[];
   tries?: number;
-  at?: { part: string; books: Record<string, BookDoc | BookDoc[] | null> };
+  /** unfoldingWord's questions keep their books apart from its notes (`questions`). */
+  at?: { part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null> };
 }
 
 /** A book's documents as the cursor keeps them, one or in parts. */
@@ -75,7 +76,7 @@ export interface ImportDeps {
 }
 
 /** The importers there are, and what each is called where a person reads it. */
-export const IMPORTER_WORKS: Record<string, string> = { fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes or Words' };
+export const IMPORTER_WORKS: Record<string, string> = { fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes, Words or Questions' };
 
 /** How long a step holds its run: longer than one part takes, short enough that a dead step's run is soon taken up. */
 export const LEASE_SECONDS = 15 * 60;
@@ -305,49 +306,59 @@ export async function importNotesLanguage(sb: SupabaseClient, deps: ImportDeps, 
 }
 
 /**
- * One language of unfoldingWord's Translation Notes and Words: the notes a
- * few books a step (`BOOKS_PER_STEP`, or `STEP_BYTES` of JSON), each book a
- * `helpBook@1` or, when big, several by chapter; once every book is built,
- * the language's set of notes and its key words. Each item credits the
- * publisher Aquifer's catalog names for that language, so a step that cannot
- * read the catalog tries again later. Answers the items it made (none when
- * Aquifer has neither in that language), or where it got to.
+ * One language of unfoldingWord's Translation Notes, Words and Questions:
+ * the notes and the questions a few books a step (`BOOKS_PER_STEP`, or
+ * `STEP_BYTES` of JSON), each book a `helpBook@1` or, when big, several by
+ * chapter; then the words in a step of their own; then the language's set of
+ * notes, set of questions and key words. Each item credits the publisher
+ * Aquifer's catalog names for that language, so a step that cannot read the
+ * catalog tries again later. Answers the items it made (none when Aquifer
+ * has none of them in that language), or where it got to.
  */
 export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string): Promise<{ items: ImportedItem[] } | { at: NonNullable<Cursor['at']> }> {
   const editions = await catalog(deps);
   if (!editions) throw new Error('Aquifer\'s catalog did not answer');
   const edition = (code: string) => editions.find((e) => e.resource_code === code && e.language === lang);
-  const notesEd = edition(UW_REPOS.notes), wordsEd = edition(UW_REPOS.words);
-  if (!notesEd && !wordsEd) return { items: [] };
+  const notesEd = edition(UW_REPOS.notes), wordsEd = edition(UW_REPOS.words), questionsEd = edition(UW_REPOS.questions);
+  if (!notesEd && !wordsEd && !questionsEd) return { items: [] };
   const docs = new RunDocs(sb, run.id);
   const versification = await englishVersification(sb, docs);
-  const books = { ...(run.cursor.at?.part === lang ? run.cursor.at.books : {}) };
+  const going = run.cursor.at?.part === lang;
+  const books = { ...(going ? run.cursor.at!.books : {}) };
+  const questions = { ...(going ? run.cursor.at!.questions ?? {} : {}) };
+  const at = () => ({ part: lang, books, ...(questionsEd ? { questions } : {}) });
   const read = () => deps.meter?.bytes ?? 0;
   const from = read();
+  const kept = async (parts: { doc: HelpBookDoc; chapters?: [number, number] }[]) => {
+    const out: BookDoc[] = [];
+    for (const p of parts) out.push({ doc: await docs.put(p.doc), rows: p.doc.rows.length, ...(p.chapters ? { chapters: p.chapters } : {}) });
+    return out.length ? out : null;
+  };
   let built = 0;
-  for (const book of notesEd ? BOOKS : []) {
-    if (book in books) continue;
+  for (const book of notesEd || questionsEd ? BOOKS : []) {
+    const notesDue = !(book in books), questionsDue = !!questionsEd && !(book in questions);
+    if (!notesDue && !questionsDue) continue;
     if (built >= BOOKS_PER_STEP || read() - from >= STEP_BYTES) {
       await docs.flush();
-      return { at: { part: lang, books } };
+      return { at: at() };
     }
-    const parts = uwNotesBook(book, await bookArticles(deps, run.source, UW_REPOS.notes, lang, book) ?? []);
     built++;
-    const kept: BookDoc[] = [];
-    for (const p of parts) kept.push({ doc: await docs.put(p.doc), rows: p.doc.rows.length, ...(p.chapters ? { chapters: p.chapters } : {}) });
-    books[book] = kept.length ? kept : null;
+    // One book's JSON at a time, kept only until its documents are built: English Psalms' notes are 11 MB of it.
+    if (notesDue) books[book] = notesEd ? await kept(uwNotesBook(book, await bookArticles(deps, run.source, UW_REPOS.notes, lang, book) ?? [])) : null;
+    if (questionsDue) questions[book] = await kept(uwQuestionsBook(book, await bookArticles(deps, run.source, UW_REPOS.questions, lang, book) ?? []));
   }
   // The words are a step of their own: English's are 25 files, 17 MB of JSON.
   if (built && wordsEd) {
     await docs.flush();
-    return { at: { part: lang, books } };
+    return { at: at() };
   }
   const items: ImportedItem[] = [];
-  const present = BOOKS.flatMap((book) => docsOfBook(books[book]).map((d) => ({ book, ...d })));
-  if (present.length) {
-    const set = uwNotesSet(lang, versification, uwCredit('Translation Notes', lang, notesEd?.publisher_name), present);
+  const setItem = async (set: ReturnType<typeof uwNotesSet>, present: { rows: number }[]) =>
     items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(set.doc), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
-  }
+  const presentNotes = BOOKS.flatMap((book) => docsOfBook(books[book]).map((d) => ({ book, ...d })));
+  if (presentNotes.length) await setItem(uwNotesSet(lang, versification, uwCredit('Translation Notes', lang, notesEd?.publisher_name), presentNotes), presentNotes);
+  const presentQuestions = BOOKS.flatMap((book) => docsOfBook(questions[book]).map((d) => ({ book, ...d })));
+  if (presentQuestions.length) await setItem(uwQuestionsSet(lang, versification, uwCredit('Translation Questions', lang, questionsEd?.publisher_name), presentQuestions), presentQuestions);
   const articles: AquiferArticle[] = [];
   const wordsFolder = wordsEd ? await folder(deps, run.source, UW_REPOS.words, lang) : null;
   if (wordsFolder) for await (const list of wordsFolder.articles()) articles.push(...list.map(wordArticle));

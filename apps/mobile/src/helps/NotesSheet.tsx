@@ -3,6 +3,8 @@
 // the notes verse by verse, the passage's introduction first, each with its
 // heading and the words it is about (unfoldingWord's Translation Notes), and
 // who the notes are from and their licence at the end, as the licence asks.
+// A set of questions (unfoldingWord's Translation Questions) shows each
+// question over its answer.
 import { rowsByVerse, type PlacedRow } from '@langquest-next/core';
 import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -28,7 +30,8 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
                 <View style={{ gap: space.xs }}>
                   {row.title ? <Text style={txt.h3}>{row.title}</Text> : null}
                   {row.quote ? <Text style={txt.h3}>{row.quote}</Text> : null}
-                  <StepPreview text={row.text} />
+                  {row.answer !== undefined ? <Text style={txt.h3}>{row.text}</Text> : null}
+                  <StepPreview text={row.answer ?? row.text} />
                 </View>
               </HelpRow>
             ))}

@@ -10,10 +10,10 @@ import { t } from '../src/i18n';
 import type { SharedItem } from '../src/library/model';
 import { coverage, itemRangesIn } from '../src/reference/coverage';
 import { guideSets, setKindOf, setReach } from '../src/reference/guideSets';
-import { helpItems, reachesWhenChosen, turnOnSay, type HelpItemsInput } from '../src/reference/helpItemsModel';
+import { helpItems, helpSections, reachesWhenChosen, turnOnSay, type HelpItemsInput } from '../src/reference/helpItemsModel';
 import { languageChoices } from '../src/reference/languageChoices';
 import { docLanguage } from '../src/reference/languages';
-import { booksOf, refKindOf } from '../src/reference/model';
+import { booksOf, helpsCount, refKindOf } from '../src/reference/model';
 import { helpCards, helpPreview, noteAt, noteBooks, notesHere } from '../src/reference/passagesModel';
 import type { RefItem } from '../src/reference/useReference';
 import {
@@ -154,6 +154,64 @@ describe('a set of notes on one passage', () => {
     expect(cards[0]!.notes).toHaveLength(3);
     expect(cards[0]!.sub).toContain(t('reference.passageText.notesSub', { count: 3 }));
     expect(cards[0]!.preview).toEqual({ lead: t('reference.studyNotes.introduction'), text: 'John wrote his gospel to inspire faith.' });
+  });
+});
+
+describe('a set of questions on verses (unfoldingWord Translation Questions)', () => {
+  const questions = (language: string, books: HelpsDoc['books']): HelpsDoc => ({
+    ...notes(language, books), kind: 'questions', title: `unfoldingWord® Translation Questions (${language})`, pattern: 'UW', source: 'unfoldingWord® Translation Questions · CC BY-SA 4.0'
+  });
+  const jude: HelpBookDoc = {
+    format: 'helpBook@1', book: 'JUD', deps: [],
+    rows: [{ id: '128549', ref: '1:1', text: 'Who wrote this letter?', answer: 'Jude, a servant of Jesus Christ.' }]
+  };
+  const qDocs: Record<string, LibraryDoc> = {
+    [H('5')]: questions('eng', [{ book: 'JUD', doc: H('u'), rows: 1 }]),
+    [H('6')]: questions('npi', [{ book: 'JUD', doc: H('v'), rows: 1 }]),
+    [H('u')]: jude
+  };
+  const qGet = (h: string | null | undefined) => (h ? qDocs[h] ?? null : null);
+  const input = (others: SharedItem[]): HelpItemsInput => ({
+    items: [], others, doc: qGet, itemOf: () => undefined, recommendations: undefined, state: null, offered: new Map(), reads: 'eng', reader: 'eng', guidesIncoming: false
+  });
+
+  it('is a set of questions, apart from the notes of the same work, and counts questions', () => {
+    const sets = guideSets([], [
+      { s: shared('langquest.uwtq.eng', 'unfoldingWord® Translation Questions (English)', H('5')), doc: qDocs[H('5')]! },
+      { s: shared('langquest.uwtq.npi', 'unfoldingWord® Translation Questions (Nepali)', H('6')), doc: qDocs[H('6')]! }
+    ]);
+    expect(sets.map((x) => [x.key, x.name, setKindOf(x)])).toEqual([['langquest|UW|questions', 'unfoldingWord® Translation Questions', 'questions']]);
+    const rows = helpItems(input([shared('langquest.uwtq.eng', 'unfoldingWord® Translation Questions (English)', H('5')), shared('langquest.uwtq.npi', 'unfoldingWord® Translation Questions (Nepali)', H('6'))]));
+    expect(rows.map((h) => [h.name, h.kind, h.on, h.family])).toEqual([['unfoldingWord® Translation Questions', 'questions', false, 'langquest|UW']]);
+    // Reference material lists it with the notes.
+    expect(helpSections(rows, false).notes.map((h) => h.name)).toEqual(['unfoldingWord® Translation Questions']);
+    expect(helpsCount('questions', 15882)).toBe(t('config.questions.count', { count: 15882 }));
+    expect(helpsCount('notes', 16923)).toBe(t('reference.notesCount', { count: 16923 }));
+  });
+
+  it('in one language is one switch that is off until chosen', () => {
+    const rows = helpItems(input([shared('langquest.uwtq.eng', 'unfoldingWord® Translation Questions (English)', H('5'))]));
+    expect(rows.map((h) => [h.name, h.kind, h.on, h.from])).toEqual([['unfoldingWord® Translation Questions (English)', 'questions', false, 'LangQuest']]);
+    expect(reachesWhenChosen('questions', qDocs[H('5')])).toBe(true);
+  });
+
+  it('shows the first question on a passage\'s card, says how many, and opens them as questions', () => {
+    const set = qDocs[H('5')] as HelpsDoc;
+    const range1 = range('JUD', 1, 1, 1, 4);
+    const here = notesHere(set, [H('u')], range1, null, qGet)!;
+    const base = { doc: set, study: null, range: range1, verseText: '', get: qGet, detail: () => null };
+    expect(helpPreview({ ...base, notes: here })).toEqual({ lead: '1:1', text: 'Who wrote this letter?' });
+    expect(helpPreview({ ...base, notes: [] })).toEqual({ text: t('reference.studyNotes.questionsNone') });
+    const qRows: RefItem[] = [{ it: { itemId: 'uwtq', name: 'unfoldingWord® Translation Questions (English)', archived: false, current: H('5') } as RefItem['it'], doc: set, kind: 'questions' }];
+    const cards = helpCards({
+      state: { passageLinks: {} } as unknown as LanguageState, unitId: 'u',
+      helps: { here: [{ itemId: 'uwtq', kind: 'questions', why: 'language', match: 'book' }], hidden: [], range: range1, versification: null }, ownGuide: null, canManage: false,
+      byId: new Map(qRows.map((r) => [r.it.itemId, r])), studies: { get: () => null }, guideFor: new Map(), verseText: '', get: qGet, detail: () => null,
+      notes: [], inApp: [], termsHere: [], notesOf: () => here, onLink: () => undefined
+    });
+    expect(cards.map((c) => [c.questions, c.notes?.length])).toEqual([[true, 1]]);
+    expect(cards[0]!.sub).toContain(t('reference.passageText.questionsSub', { count: 1 }));
+    expect(cards[0]!.sub).not.toContain(t('reference.passageText.notesSub', { count: 1 }));
   });
 });
 

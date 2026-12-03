@@ -49,6 +49,7 @@ import { when } from '../passage/passageView';
 import { failureMessage } from '../diagnostics/report';
 import { LanguageField } from '../reference/LanguageField';
 import { readerLanguage } from '../reference/languages';
+import { helpsCount } from '../reference/model';
 import { bookNameOf } from '../templates/contentTemplatesModel';
 import { contractsFor } from '../shell/screenContracts';
 import { draftToTie } from '../study/keyTermDraft';
@@ -1506,7 +1507,7 @@ function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
           <SectionLabel label={withCount(t('config.libraryMaterial.books'), doc.books.length)} />
           <Capped items={doc.books} render={(b, last) => (
             <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon="note" label={b.chapters ? `${bookNameOf(b.book)} ${b.chapters[0]}–${b.chapters[1]}` : bookNameOf(b.book)}
-              sub={t('reference.notesCount', { count: b.rows })} last={last} />
+              sub={helpsCount(doc.kind, b.rows)} last={last} />
           )} />
         </>
       ) : null}

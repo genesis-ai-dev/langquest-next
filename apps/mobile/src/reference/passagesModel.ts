@@ -226,7 +226,8 @@ export function helpPreview(c: {
       if (!c.notes) return null;
       const first = c.notes[0];
       // A note on some words (unfoldingWord's) says which first.
-      return first ? { lead: noteAt(first.at), text: plain(first.row.quote ? `${first.row.quote} · ${first.row.text}` : first.row.text) } : { text: t('reference.studyNotes.none') };
+      if (first) return { lead: noteAt(first.at), text: plain(first.row.quote ? `${first.row.quote} · ${first.row.text}` : first.row.text) };
+      return { text: doc.kind === 'questions' ? t('reference.studyNotes.questionsNone') : t('reference.studyNotes.none') };
     }
     default: return null;
   }
@@ -248,6 +249,8 @@ export interface HelpRow {
   words?: { key: string; term: string }[];
   /** A set of notes' notes on this passage, for its card to open them all. */
   notes?: readonly PlacedRow[];
+  /** When the set is of questions (unfoldingWord's Translation Questions), not notes. */
+  questions?: boolean;
 }
 
 /**
@@ -273,14 +276,17 @@ export function helpCards(c: {
     const name = item?.it.name ?? r.itemId;
     const steps = r.kind === 'guide' ? studySteps(studyFor(r.itemId)) : null;
     const notes = item?.doc?.format === 'helps@1' ? c.notesOf?.(r.itemId) ?? null : undefined;
+    const questions = item?.doc?.format === 'helps@1' && item.doc.kind === 'questions';
     return {
       key: r.itemId, order: ORDER[r.kind], icon: refIcon(r.kind), name, shown,
       sub: [
-        steps ? t('reference.passageText.steps', { count: steps }) : null, notes?.length ? t('reference.passageText.notesSub', { count: notes.length }) : null,
+        steps ? t('reference.passageText.steps', { count: steps }) : null,
+        !notes?.length ? null : questions ? t('reference.passageText.questionsSub', { count: notes.length }) : t('reference.passageText.notesSub', { count: notes.length }),
         languagesLine([docLanguage(item?.doc)]), shown ? why : t('reference.passage.hiddenHere')
       ].filter(Boolean).join(' · '),
       preview: helpPreview({ doc: item?.doc, study: studyFor(r.itemId), range: c.helps.range, verseText: c.verseText, get: c.get, detail: c.detail, ...(notes !== undefined ? { notes } : {}) }),
       ...(notes?.length ? { notes } : {}),
+      ...(questions ? { questions } : {}),
       ...(c.canManage ? {
         onSet: (on: boolean) => {
           if (on === shown) return;
