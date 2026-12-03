@@ -14,6 +14,7 @@ import {
 import { deriveKinds } from '../i18n/coreText';
 import { t } from '../i18n';
 import { docLanguage, languagesLine } from '../reference/languages';
+import { helpsCount } from '../reference/model';
 
 // ---- roles (ORG-3, ORG-4) ----------------------------------------------------------
 
@@ -461,7 +462,7 @@ export function libraryMaterialLine(doc: LibraryDoc | null, versificationName: s
       return { type: 'study', line: line(t('config.libraryLine.studyGuide'), language, where, t('config.libraryLine.steps', { count: doc.steps.length }), ...(doc.ref ? v : [])) };
     }
     case 'source@1': return { type: 'material', line: line(t('config.libraryLine.bible'), language, doc.abbreviation) };
-    case 'helps@1': return { type: 'material', line: line(doc.kind === 'questions' ? t('reference.kind.questions') : t('reference.kind.note'), language, t('reference.notesCount', { count: helpRowCount(doc) }), ...v) };
+    case 'helps@1': return { type: 'material', line: line(doc.kind === 'questions' ? t('reference.kind.questions') : t('reference.kind.note'), language, helpsCount(doc.kind, helpRowCount(doc)), ...v) };
     default: return { type: 'material', line: t('config.libraryLine.notReference') };
   }
 }

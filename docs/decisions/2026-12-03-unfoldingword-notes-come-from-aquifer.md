@@ -55,3 +55,17 @@ Reverse if: Aquifer stops publishing unfoldingWord's works or falls far
 behind Door43's releases; a team needs a note's pointer to Translation
 Academy to open the article; or a book part passes the 4 MB document limit
 (a chapter alone would have to split).
+
+Amended (2026-12-03, Caleb Koster): Translation Questions come in the same
+importer, `aquifer-uw`, as the notes: each language's questions are a
+`helps@1` of kind `questions` (`uwtq.<language>`, pattern `UW`), each book
+a `helpBook@1` whose rows are a question and its answer, built in the same
+steps as that book's notes, in unfoldingWord's order (Aquifer's numeric
+`reference_id`). Aquifer has them in nine languages (English 15,882
+questions; Nepali, which has no notes or words there, 1,374). They show
+under "What helps here" as the notes do: a passage's card says how many
+questions it has, and its sheet shows each question over its answer. They
+are one family with the notes and the words (`langquest|UW`, decision 172),
+so turning on one turns on the others, in its language where they have it. A set
+of questions in one language is a row of its own, as a set of notes is;
+an older question list in the library (`material@1`) still is not.
