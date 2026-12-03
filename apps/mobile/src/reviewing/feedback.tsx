@@ -106,7 +106,7 @@ export function EditNoteSheet(props: { ctx: Ctx; note: ReviewNote; label: string
     <Sheet visible title={t('review.feedback.editTitle')} sub={props.label} onClose={props.onClose}
       footer={<PrimaryBtn label={t('common.done')} help={t('review.screen.sheetDoneHelp')} onPress={props.onClose} />}>
       <VoiceNote ctx={props.ctx} label={t('common.sayIt')} hash={note.hash ?? null} onChange={(h) => put(note.text, h)} />
-      <Field value={note.text ?? ''} onChangeText={(x) => put(x, note.hash)} placeholder={t('common.orTypeIt')} multiline />
+      <Field value={note.text ?? ''} onChangeText={(x) => put(x, note.hash)} placeholder={t('common.orTypeIt')} help={t('reference.notes.typeHelp')} multiline />
       <GhostBtn label={t('common.remove')} icon="trash" tone="red" help={t('review.simple.removeNoteHelp')} onPress={props.onRemove} />
     </Sheet>
   );

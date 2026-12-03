@@ -7,13 +7,14 @@ import { HelpBadge } from '../helpMode/helpBadge';
 import { HelpInfo, Ico } from './kit';
 import { Text } from './text';
 import { txt } from './textStyles';
+import { touches } from './touches';
 import { formatNumber } from '../i18n/format';
 import { C, radius, space, target, TINT } from './theme';
 
 /** Grows from the left as `at` goes from 0 to 1; behind the row's content, so it goes first in the row. */
 export function HoldFill(props: { at: Animated.Value }) {
   const width = props.at.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-  return <Animated.View pointerEvents="none" style={[styles.fill, { width }]} />;
+  return <Animated.View style={[touches.none, styles.fill, { width }]} />;
 }
 
 /** The first-time finger on a row: it comes down as the hint's fill starts, and lifts when it ends. */
@@ -22,7 +23,7 @@ export function HoldFinger(props: { at: Animated.Value }) {
   const ring = props.at.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 0.8, 0, 0] });
   const grow = props.at.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.8] });
   return (
-    <View pointerEvents="none" style={styles.fingerAt} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[touches.none, styles.fingerAt]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[styles.ring, { opacity: ring, transform: [{ scale: grow }] }]} />
       <Animated.View style={[styles.finger, { transform: [{ scale }] }]}>
         <Ico name="hold" size={28} color={C.dark} />

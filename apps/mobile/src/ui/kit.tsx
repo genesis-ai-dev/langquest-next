@@ -557,7 +557,7 @@ export function Row(props: {
 /** How far a hold on a row has gone, as a fill from the left behind its content (useHold.ts; ui/hold.tsx draws the same). */
 function HoldFillAt(props: { at: Animated.Value }) {
   const width = props.at.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-  return <Animated.View pointerEvents="none" style={[styles.holdFill, { width }]} />;
+  return <Animated.View style={[touches.none, styles.holdFill, { width }]} />;
 }
 
 /** `text` with what matches `query` in bold dark type, or `text` as it is. */
