@@ -1,0 +1,10 @@
+{
+  "name": "http-pings",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An HTTP/2 ping every 15 seconds on React Native's network client on Android, so a connection that went dead fails in seconds instead of holding requests for a quarter of an hour (docs/decisions/2026-12-02-android-requests-ping-their-connection.md)",
+  "license": "UNLICENSED",
+  "peerDependencies": {
+    "expo": "*"
+  }
+}
