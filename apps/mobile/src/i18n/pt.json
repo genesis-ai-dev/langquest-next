@@ -8380,7 +8380,6 @@
     "allForTeammates": "{{words}} (para colegas)",
     "uploading": "Enviando",
     "allUploaded": "Tudo enviado",
-    "barHelp": "Abre o que está guardado neste aparelho esperando envio, e quando cada coisa foi enviada.",
     "savedHere": "Guardado neste aparelho",
     "lastUpload": "Último envio: {{when}}",
     "waitingTitle": "Esperando envio",

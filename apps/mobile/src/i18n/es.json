@@ -8380,7 +8380,6 @@
     "allForTeammates": "{{words}} (para compañeros)",
     "uploading": "Subiendo",
     "allUploaded": "Todo subido",
-    "barHelp": "Abre lo que está guardado en este dispositivo esperando para subir, y cuándo se subió cada cosa.",
     "savedHere": "Guardado en este dispositivo",
     "lastUpload": "Última subida: {{when}}",
     "waitingTitle": "Esperando para subir",

@@ -8,7 +8,7 @@ import { setupBlobs } from './blob-upload';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { createHash, randomUUID } from 'node:crypto';
 import { clientAs, localServer, send, signIn } from './fixture';
-import { button, byId, enterPassage, expect, expectStill, languageArrived, openAs, screenBelowBar, screenText, tab, text, waitForApp, type AccountKey, type PassageKey, type UiWorld } from './support';
+import { button, byId, enterPassage, expect, expectStill, languageArrived, openAs, screenText, tab, text, waitForApp, type AccountKey, type PassageKey, type UiWorld } from './support';
 
 const visible = (l: Locator) => l.locator('visible=true');
 
@@ -352,7 +352,7 @@ export async function myWork(page: Page, until?: string | RegExp): Promise<strin
   // The app reopens on the section it was on, and may put it back as it loads: tap Work until My Work stays.
   let last = '';
   await expect.poll(async () => {
-    let now = await screenBelowBar(page);
+    let now = (await screenText(page)).trim();
     if (!now.startsWith('My Work')) {
       await tab(page, 'work').click({ timeout: 5_000 }).catch(() => {});
       now = '';

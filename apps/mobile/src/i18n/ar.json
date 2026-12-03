@@ -9427,7 +9427,6 @@
     "allForTeammates": "{{words}} (للزملاء)",
     "uploading": "جارٍ الرفع",
     "allUploaded": "تم رفع كل شيء",
-    "barHelp": "يفتح ما هو محفوظ على هذا الجهاز وينتظر الرفع، ومتى رُفعت الأشياء.",
     "savedHere": "محفوظ على هذا الجهاز",
     "lastUpload": "آخر رفع {{when}}",
     "waitingTitle": "بانتظار الرفع",

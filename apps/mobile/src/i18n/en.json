@@ -8031,7 +8031,6 @@
     "allForTeammates": "{{words}} (for teammates)",
     "uploading": "Uploading",
     "allUploaded": "All uploaded",
-    "barHelp": "Opens what is saved on this device and waiting to upload, and when things went up.",
     "savedHere": "Saved on this device",
     "lastUpload": "Last upload {{when}}",
     "waitingTitle": "Waiting to upload",

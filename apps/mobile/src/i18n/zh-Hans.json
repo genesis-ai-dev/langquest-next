@@ -7682,7 +7682,6 @@
     "allForTeammates": "{{words}}（为队友）",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
-    "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",
     "savedHere": "已保存在本设备上",
     "lastUpload": "上次上传：{{when}}",
     "waitingTitle": "等待上传",
