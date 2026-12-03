@@ -1,5 +1,5 @@
 import {
-  checkHelps, checkShows, clustersOf, deriveFlow, deriveKinds, keyTermDefinition, keyTermFieldsFor, keyTermsFor, keyTermView, languageInfo, languageLinksOf,
+  checkHelps, checkShows, clustersOf, deriveFlow, deriveKinds, keyTermDefinition, keyTermFieldsFor, keyTermsFor, keyTermView, languageInfo, languageLinksOf, languageRemoval,
   libraryItems, libraryItemView, linkNotesOf, materialView, orgClusters, privilegesFor, RECORD_STEP, recommendedFor, replacementsOf, sharedKeyTerm, sharedKeyTerms, sharedLinksOf,
   stepAllowsLinks, type ClusterInfo, type KeyTermField, type KeyTermLinkNote, type KeyTermView, type LanguageState, type LibraryItemView, type MaterialView,
   type OrgState, type SharedKeyTerm
@@ -137,6 +137,7 @@ export function settingsOut(grant: Grant, org: OrgState, languageId: string, sta
   ]);
   return {
     languageId, name: info.name, code: info.code, languoidId: info.languoidId, readsIn: info.sourceCode, country: info.country, target: info.target,
+    removed: !!languageRemoval(org, languageId),
     clusters: clustersOf(org, languageId).map((c) => ({ clusterId: c.clusterId, name: c.name })),
     template: sel ? {
       itemId: sel.itemId, docHash: sel.docHash, version: item?.versions.find((v) => v.docHash === sel.docHash)?.n ?? null, name: item?.name ?? sel.itemId,

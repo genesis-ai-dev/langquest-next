@@ -13,7 +13,7 @@
 import {
   newCommandId, clusterName, mayManageClusters, orgClusters,
   commands, decodeHlc, deriveFlow, emptyLanguageState, goesWith, isMoreOpen, keyTermsFor, languageInfo, languageName, progressOf as linesProgress,
-  leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayGrantRole, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
+  languagePeople, languageRemoval, leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayGrantRole, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
   subscriptionItemId, templateBooks, type EventSpec, type LanguageProgress, type LibraryDoc, type LibraryKind, type License, type Scope, type ScopeLevel, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -54,6 +54,8 @@ import { noteExpected, reportError, failureMessage } from '../diagnostics/report
 import { LicenseRow, LicenseSheet } from '../org/licenseSheet';
 import { ExportSheet } from '../org/ExportSheet';
 import { RemoveOrgButton } from '../org/RemoveOrgButton';
+import { RemoveLanguageButton } from '../org/RemoveLanguageButton';
+import { RemovedLanguages } from '../org/lazyRemoval';
 import { canExport } from '../org/orgExports';
 import { appendToLanguage } from '../sync/languageWriter';
 import { createLanguages, newLanguageParts, type Making, type MaterialChoice, type NewOne } from '../org/newLanguage';
@@ -139,7 +141,8 @@ function useOrgView(ctx: Ctx) {
     if (state && openId) out.set(openId, linesProgress(ctx.language.lines, indexesFor(state).passages, state));
     return out;
   }, [state, ctx.language.lines, openId]);
-  const languages = useMemo(() => ctx.languages.map((l) => l.languageId), [ctx.languages]);
+  // A removed language is under Manage's Removed, not in its lists (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+  const languages = useMemo(() => ctx.languages.map((l) => l.languageId).filter((id) => !languageRemoval(org, id)), [ctx.languages, org]);
   // The open language from this phone's fold, the others from the app's Worker (decision 44).
   const progress = useMemo(() => new Map([...languageFigures(languages, local, summary)].map(([id, f]) => [id, f.progress])), [languages, local, summary]);
   const orgName = org?.org?.value.name ?? t('org.home.title');
@@ -382,6 +385,8 @@ export function OrgHome(ctx: Ctx) {
           <ShowMore remaining={v.languages.length - shown} step={20} onMore={() => setShown((n) => n + 20)} />
         </>
       )}
+      <RemovedLanguages org={ctx.org} actorId={ctx.session.actorId} name={ctx.name} toast={ctx.toast}
+        onOpen={(languageId) => ctx.go('language_home', { languageId })} />
       <PeopleRows ctx={ctx} level="org" {...(firstLanguage && invite ? { invite } : {})} />
       <HomeSetup ctx={ctx} from="org_home" level="org" />
     </Screen>
@@ -801,6 +806,9 @@ export function LanguageHome(ctx: Ctx) {
     // A language lead's Manage tab opens here, with no Back: the organization is one tap up, where Back would be.
     ...(atRoot ? { up: { label: v.orgName, help: t('org.language.upHelp'), onPress: () => ctx.go('org_home') } } : {}),
     ...(mayRename ? { rename: { label: t('org.rename.languageTitle', { name }), help: t('org.rename.rowHelp'), onPress: () => setRenaming(true) } } : {}),
+    // Removing it is whoever may add a language (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+    titleExtra: <RemoveLanguageButton org={ctx.org} actorId={ctx.session.actorId} languageId={languageId} name={name} toast={ctx.toast}
+      sub={[v.progressOf(languageId) ? progressLine(v.progressOf(languageId)!) : '', t('org.home.members', { count: languagePeople(v.org, languageId).size })].filter(Boolean).join(' · ')} />,
     below: <LanguageClustersChip ctx={ctx} languageId={languageId} language={name} />
   };
   const renameSheet = (
