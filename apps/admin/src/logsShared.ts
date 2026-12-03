@@ -15,18 +15,6 @@ export class Refused extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
 
-/**
- * What the gate answers when a provider refuses a read. A 4xx that says the
- * read itself is wrong (404: no such run or path; 422: a bad query) is the
- * asker's mistake, and goes back with the provider's status. The gate's own
- * trouble with a provider (its key refused, 401 or 403; a rate limit, 429;
- * the provider down, 5xx) is a 502. Until 2026-11-29 every refusal was a
- * 502, so an agent that asked GitHub for a path that is not there counted
- * as a server error of the ops dashboard (`worker:ops:5xx`).
- */
-export const providerStatus = (status: number): number =>
-  status >= 400 && status < 500 && ![401, 403, 407, 429].includes(status) ? status : 502;
-
 const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
 const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b|\b(?:[0-9a-f]{1,4}:){2,6}:(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*)?(?![\w:])/gi;
@@ -86,6 +74,18 @@ export const need = (token: string | undefined, name: string, what: string): str
   return token;
 };
 export const ISO = (ms: number) => new Date(ms).toISOString();
+
+/**
+ * The gate's status when a provider refuses a path or query the asker chose.
+ * A 4xx about the request itself (no such run or job, a malformed query) is
+ * the asker's mistake and keeps its status. A refused key (401, 403), a rate
+ * limit (429) or the provider's own failure is the gate's trouble: 502. Every
+ * refusal was a 502 before, so the agent teams' wrong guesses at GitHub paths
+ * counted as server errors of the ops dashboard (LAN-327).
+ */
+export function providerStatus(status: number): number {
+  return status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429 ? status : 502;
+}
 
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const res = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });

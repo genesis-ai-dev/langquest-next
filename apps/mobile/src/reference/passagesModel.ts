@@ -5,9 +5,9 @@
 // what each says there), the ones hidden, the ones to add and the event that
 // shows or hides one. Pure: no React, so it is tested.
 import {
-  libraryUnitRange, linkedTo, languagePassages, passageLink, recommendedFor, unitTitle, versesInChapter,
-  type Indexes, type KeyTermView, type LanguageState, type LibraryDoc, type MaterialView, type OrgState, type PassageNote,
-  type RecommendationSource, type TemplateDoc, type VerseRange, type VersificationDoc
+  helpBooksFor, libraryUnitRange, linkedTo, languagePassages, passageLink, recommendedFor, rowsOnPassage, unitTitle, versesInChapter,
+  type HelpsDoc, type Indexes, type KeyTermView, type LanguageState, type LibraryDoc, type MaterialView, type OrgState, type PassageNote,
+  type PlacedRow, type RecommendationSource, type TemplateDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { HelpPreview } from '../helps/helps';
@@ -81,7 +81,7 @@ export function coverageShown<P extends { unitId: string }>(passages: P[], map: 
   });
 }
 
-const COVER_ORDER: Record<RefKind, number> = { source: 0, guide: 1, note: 2, words: 3, other: 4, questions: 5 };
+const COVER_ORDER: Record<RefKind, number> = { source: 0, guide: 1, note: 2, words: 3, other: 4, questions: 5, pictures: 6 };
 
 /** One passage's row: what reaches it (Bibles, then guides, notes and the rest, by name) and whether no guide or note does. */
 export function coverageRow(reach: Reach[], names: Map<string, string>): { what: string[]; bare: boolean } {
@@ -106,10 +106,11 @@ export function whyLabel(why: ReachWhy): string {
   }
 }
 
-/** Guides first, then notes and other material; the Bibles, which the text above already opens, last. */
-const ORDER: Record<RefKind, number> = { guide: 0, note: 1, words: 2, other: 3, questions: 4, source: 6 };
+/** Guides first, then notes, other material, questions and pictures; the Bibles, which the text above already opens, last. */
+const ORDER: Record<RefKind, number> = { guide: 0, note: 1, words: 2, other: 3, questions: 4, pictures: 5, source: 6 };
 
-export const refIcon = (kind: RefKind): IconName => (kind === 'source' ? 'book' : kind === 'guide' ? 'sparkle' : kind === 'note' ? 'note' : kind === 'words' ? 'key' : 'layers');
+export const refIcon = (kind: RefKind): IconName =>
+  (kind === 'source' ? 'book' : kind === 'guide' ? 'sparkle' : kind === 'note' ? 'note' : kind === 'words' ? 'key' : kind === 'pictures' ? 'camera' : 'layers');
 
 /** What reaches one passage: shown here, and recommended but hidden here by hand. */
 export function passageHelps(state: LanguageState, passage: LanguagePassages['passages'][number], v11n: VersificationDoc | null, offered: Map<string, RecommendationSource>, rows: RefItem[], get: Get) {
@@ -162,10 +163,58 @@ export function studySteps(doc: LibraryDoc | null | undefined): number | null {
   return studyOf(doc)?.steps.length ?? null;
 }
 
-/** What one library item says on this passage: a Bible's facts, a guide's first step, a note's key words or first words. */
+/**
+ * The books each set of notes on the passage needs, by item id: the
+ * documents of its book (or of the part of a big book) whose chapters meet
+ * the passage, in the set's numbering (core helpDocs.ts `helpBooksFor`).
+ */
+export function noteBooks(c: { helps: Helps; rows: RefItem[]; get: Get }): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const range = c.helps.range;
+  if (!range) return out;
+  for (const r of [...c.helps.here, ...c.helps.hidden]) {
+    const doc = c.rows.find((x) => x.it.itemId === r.itemId)?.doc;
+    if (doc?.format !== 'helps@1') continue;
+    const hashes = helpBooksFor(doc, range, c.helps.versification, c.get(doc.versification) as VersificationDoc | null);
+    if (hashes.length) out.set(r.itemId, hashes);
+  }
+  return out;
+}
+
+/**
+ * One set's notes on the passage, from its books' documents: on its verses,
+ * a whole chapter, or an introduction where the passage starts one. A set of
+ * pictures shows each picture once, at the first verse it shows here. Null
+ * while a book is still loading.
+ */
+export function notesHere(set: HelpsDoc, books: readonly string[], range: VerseRange | null, passageV11n: VersificationDoc | null, get: Get): PlacedRow[] | null {
+  if (!range) return [];
+  const setV11n = get(set.versification) as VersificationDoc | null;
+  const out: PlacedRow[] = [];
+  for (const hash of books) {
+    const book = get(hash);
+    if (!book) return null;
+    if (book.format === 'helpBook@1') out.push(...rowsOnPassage(book, range, passageV11n, setV11n));
+  }
+  if (set.kind !== 'pictures') return out;
+  const seen = new Set<string>();
+  return out.filter((p) => {
+    const key = p.row.picture ?? p.row.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Where a note sits on the passage, as its heading in the list: the verse it starts on, else an introduction. */
+export const noteAt = (at: string | undefined): string => (at ? keyLabel(at) : t('reference.studyNotes.introduction'));
+
+/** What one library item says on this passage: a Bible's facts, a guide's first step, a note's key words or first words, a set's first note here. */
 export function helpPreview(c: {
   doc: LibraryDoc | null | undefined; study: LibraryDoc | null | undefined; range: VerseRange | null; verseText: string;
   get: Get; detail: (bibleId: string) => Parameters<typeof sourceFacts>[2];
+  /** A set of notes' notes on the passage (`notesHere`); null while they load. */
+  notes?: readonly PlacedRow[] | null;
 }): HelpPreview | null {
   const doc = c.doc;
   if (!doc) return null;
@@ -181,6 +230,14 @@ export function helpPreview(c: {
       const found = doc.terms?.filter((x) => termsInText(c.verseText, [{ termId: x.id, term: x.term }]).length > 0).map((x) => x.term) ?? [];
       const words = found.length ? found.join(' · ') : plain(doc.body ?? doc.fields?.[0]?.text ?? '');
       return words || lead ? { ...(lead ? { lead } : {}), text: words } : null;
+    }
+    case 'helps@1': {
+      if (!c.notes) return null;
+      const first = c.notes[0];
+      // Pictures say what each one shows; a note on some words (unfoldingWord's) says which first.
+      if (first && doc.kind === 'pictures') return { lead: noteAt(first.at), text: c.notes.map((n) => plain(n.row.text)).join(' · ') };
+      if (first) return { lead: noteAt(first.at), text: plain(first.row.quote ? `${first.row.quote} · ${first.row.text}` : first.row.text) };
+      return { text: doc.kind === 'questions' ? t('reference.studyNotes.questionsNone') : doc.kind === 'pictures' ? t('reference.studyNotes.picturesNone') : t('reference.studyNotes.none') };
     }
     default: return null;
   }
@@ -200,6 +257,12 @@ export interface HelpRow {
   terms?: Pick<KeyTermView, 'termId' | 'term'>[];
   /** And the words of key-word lists the team uses that are on this passage (decision 172), after the team's. */
   words?: { key: string; term: string }[];
+  /** A set of notes' notes on this passage, for its card to open them all. */
+  notes?: readonly PlacedRow[];
+  /** When the set is of questions (unfoldingWord's Translation Questions), not notes. */
+  questions?: boolean;
+  /** When the set is of pictures (UBS's), not notes. */
+  pictures?: boolean;
 }
 
 /**
@@ -213,6 +276,8 @@ export function helpCards(c: {
   byId: Map<string, RefItem>; studies: { get(hash: string | null | undefined): LibraryDoc | null | undefined };
   guideFor: Map<string, string>; verseText: string; get: Get; detail: (bibleId: string) => Parameters<typeof sourceFacts>[2];
   notes: PassageNote[]; inApp: MaterialView[]; termsHere: Pick<KeyTermView, 'termId' | 'term'>[];
+  /** Each set of notes' notes on this passage, by item id (`notesHere`); null while they load. */
+  notesOf?: (itemId: string) => readonly PlacedRow[] | null | undefined;
   /** Key-word lists' words on this passage that the team has not made its own (keyTerms/listsModel.ts `wordsOnPassage`). */
   wordsHere?: { key: string; term: string }[];
   onLink: (itemId: string, linked: boolean, message: string) => void;
@@ -222,10 +287,21 @@ export function helpCards(c: {
     const item = c.byId.get(r.itemId);
     const name = item?.it.name ?? r.itemId;
     const steps = r.kind === 'guide' ? studySteps(studyFor(r.itemId)) : null;
+    const notes = item?.doc?.format === 'helps@1' ? c.notesOf?.(r.itemId) ?? null : undefined;
+    const questions = item?.doc?.format === 'helps@1' && item.doc.kind === 'questions';
+    const pictures = item?.doc?.format === 'helps@1' && item.doc.kind === 'pictures';
     return {
       key: r.itemId, order: ORDER[r.kind], icon: refIcon(r.kind), name, shown,
-      sub: [steps ? t('reference.passageText.steps', { count: steps }) : null, languagesLine([docLanguage(item?.doc)]), shown ? why : t('reference.passage.hiddenHere')].filter(Boolean).join(' · '),
-      preview: helpPreview({ doc: item?.doc, study: studyFor(r.itemId), range: c.helps.range, verseText: c.verseText, get: c.get, detail: c.detail }),
+      sub: [
+        steps ? t('reference.passageText.steps', { count: steps }) : null,
+        !notes?.length ? null : questions ? t('reference.passageText.questionsSub', { count: notes.length })
+          : pictures ? t('reference.passageText.picturesSub', { count: notes.length }) : t('reference.passageText.notesSub', { count: notes.length }),
+        languagesLine([docLanguage(item?.doc)]), shown ? why : t('reference.passage.hiddenHere')
+      ].filter(Boolean).join(' · '),
+      preview: helpPreview({ doc: item?.doc, study: studyFor(r.itemId), range: c.helps.range, verseText: c.verseText, get: c.get, detail: c.detail, ...(notes !== undefined ? { notes } : {}) }),
+      ...(notes?.length ? { notes } : {}),
+      ...(questions ? { questions } : {}),
+      ...(pictures ? { pictures } : {}),
       ...(c.canManage ? {
         onSet: (on: boolean) => {
           if (on === shown) return;

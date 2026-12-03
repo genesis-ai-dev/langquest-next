@@ -280,15 +280,14 @@ export async function handleLogs(request: Request, deps: LogsDeps): Promise<Resp
   if (!reader_) return json({ error: 'Name a source', sources: LOG_SOURCES }, 400);
 
   const started = deps.now();
-  // `status` on a failed read: what the gate answered, so a 5xx counted on the ops path can be told from the asker's own mistake.
-  const logLine = (outcome: string, lines: number, status?: number) => deps.log(JSON.stringify({ logs: source, read: reader.login, who: reader.who, outcome, lines, ms: deps.now() - started, ...(status ? { status } : {}) }));
+  const logLine = (outcome: string, lines: number) => deps.log(JSON.stringify({ logs: source, read: reader.login, who: reader.who, outcome, lines, ms: deps.now() - started }));
   try {
     const answer = await reader_(deps, body, reader.login);
     logLine('ok', answer.lines.length);
     return json({ login: reader.login, source, ...answer, ms: deps.now() - started });
   } catch (e) {
-    const status = e instanceof Refused ? e.status : 502;
-    logLine('error', 0, status);
-    return json({ error: e instanceof Refused ? e.message : `${source}: ${e instanceof Error ? e.message : String(e)}` }, status);
+    logLine('error', 0);
+    if (e instanceof Refused) return json({ error: e.message }, e.status);
+    return json({ error: `${source}: ${e instanceof Error ? e.message : String(e)}` }, 502);
   }
 }

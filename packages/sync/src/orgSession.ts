@@ -4,6 +4,7 @@ import {
 } from '@langquest-next/core';
 import { SyncClient, type Materializer, type SyncClientOptions, type SyncResult } from './syncClient';
 import { SyncScheduler } from './syncScheduler';
+import { waitingOrgWork } from './waitingWork';
 import type { EventStore, SyncInspection, Transport } from './types';
 
 /** The organization stream's fold: roles, memberships, languages, the library. */
@@ -19,6 +20,8 @@ export const ORG_MATERIALIZER: Materializer<OrgState> = {
 
 export interface OrgStatus {
   pending: number;
+  /** The same as things done, one for each (waitingWork.ts): what the sync icon and the upload bar count. */
+  work: number;
   /** The realtime channel is up. */
   live: boolean;
   /** Read up to date from the server at least once this session. */
@@ -59,7 +62,7 @@ export class OrgSession {
   private readonly scheduler: SyncScheduler;
   private readonly stops: (() => void)[] = [];
   private online: boolean | null = null;
-  private current: OrgStatus = { pending: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
+  private current: OrgStatus = { pending: 0, work: 0, live: false, pulled: false, settled: false, membershipEpoch: 0 };
   private closed = false;
 
   static async open(o: OrgSessionOptions): Promise<OrgSession> {
@@ -159,6 +162,7 @@ export class OrgSession {
   private async counts(): Promise<void> {
     this.changed();
     void this.client.pendingCount().then((pending) => this.set({ pending })).catch(() => {});
+    void this.client.ownPending().then((events) => this.set({ work: waitingOrgWork(events) })).catch(() => {});
   }
 
   /** The fold changed: subscribers read `state` again. */

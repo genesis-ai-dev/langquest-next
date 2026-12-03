@@ -81,6 +81,7 @@
     "in30": "Dalam 30 hari",
     "in90": "Dalam 90 hari",
     "inYear": "Dalam setahun",
+    "mustEnd": "Token yang dapat mengubah pengaturan berakhir paling lama dalam setahun.",
     "copyNow": "Salin token ini sekarang.",
     "notShownAgain": "Token ini tidak akan ditampilkan lagi.",
     "copyToken": "Salin token",
@@ -117,7 +118,7 @@
     "unverified": "belum diverifikasi",
     "selfNamed": "Itu nama yang dipakai aplikasi untuk dirinya sendiri. LangQuest tidak dapat memeriksanya, jadi setujui hanya aplikasi yang baru saja Anda minta untuk dihubungkan.",
     "itAsks": "Aplikasi ini meminta izin untuk",
-    "writesUnticked": "Apa pun yang menulis atas nama Anda (pemeriksaan, rilis, nilai eksternal) awalnya tidak dicentang: centang hanya jika aplikasi memerlukannya.",
+    "writesUnticked": "Apa pun yang menulis atas nama Anda (pemeriksaan, rilis, nilai eksternal, pengaturan) awalnya tidak dicentang: centang hanya jika aplikasi memerlukannya.",
     "approve": "Setujui",
     "deny": "Tolak",
     "denied": "Ditolak. Aplikasi tidak mendapat apa-apa.",
@@ -130,7 +131,12 @@
       "read": "Membaca setiap perikop yang dibagikan untuk diperiksa, beserta versi dan pemeriksaannya",
       "review": "Mencatat pemeriksaan atas nama Anda: masukan pendengar, atau tahap pemeriksaan dalam alur, dengan komentar atau catatan suara",
       "release": "Menyebutkan di mana sebuah versi diterbitkan (tayang di aplikasi atau situs), atau diturunkan",
-      "externalValues": "Menyimpan nilai milik aplikasi itu sendiri bersama bahasa-bahasa Anda, atas nama Anda. LangQuest menyimpannya dan tidak pernah bertindak berdasarkan nilai itu"
+      "externalValues": "Menyimpan nilai milik aplikasi itu sendiri bersama bahasa-bahasa Anda, atas nama Anda. LangQuest menyimpannya dan tidak pernah bertindak berdasarkan nilai itu",
+      "manageLanguages": "Menambah bahasa, mengubah nama, kode, negara, dan target sebuah bahasa, serta memasukkan bahasa ke dalam rumpun, atas nama Anda",
+      "manageTemplates": "Membuat dan mengubah templat isi, serta memilih templat isi sebuah bahasa, atas nama Anda",
+      "manageFlows": "Membuat dan mengubah alur pemeriksaan, serta mengubah pemeriksaan sebuah bahasa, atas nama Anda",
+      "manageReference": "Menambah dan mengubah bahan referensi, serta memilih apa yang ditawarkan kepada tim setiap bahasa, atas nama Anda",
+      "manageKeyWords": "Menambah dan mengubah kata kunci, kolomnya, kata kunci bersama milik organisasi, dan tautan antarkata, atas nama Anda"
     }
   },
   "videos": {

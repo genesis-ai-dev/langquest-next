@@ -192,8 +192,9 @@ Steps:
 
 Expected:
 - With only New Testament books, there are no pills.
-- With both, the pills "New Testament" and "Old Testament" show, with New
-  Testament chosen first.
+- With both, the pills "Old Testament" and "New Testament" show, in that
+  order (Old on the left; on the right in a right-to-left language), with
+  Old Testament chosen first.
 - Each pill shows only its testament's books.
 - With a filter on, each pill says how many of its books match ("Old
   Testament · 1"), and the map opens on a testament that has matches rather
@@ -528,8 +529,13 @@ Expected:
   passages stand on this device, in the words a passage's own mark uses:
   "Checking this device…" until the device has counted, then "Not on this
   device" (none here), "{ready} of 97 on this device" (some) or "On this
-  device" (all). The book's counts are all in the header; neither line says
-  "ready". Over the list there are only buttons, no words: "Download",
+  device" (all). Before the person has chosen any of the book, passages kept
+  as their work (asked of them, or worked on) say so while they come:
+  "Downloading your passages · {here} of {kept}", or "Waiting to download
+  your passages · {here} of {kept}", counting those passages, not the book's.
+  The book's counts are all in the header; neither line says
+  "ready". Over the list is a card titled "Offline storage" with only
+  buttons on it, no other words: "Download",
   dimmed until the device has counted (a tap says "Checking this device…"),
   then "Download · {size}" once the size of the recordings Luke's server has
   and this device lacks is worked out, or "Download" when there are none to
@@ -552,7 +558,10 @@ Expected:
   "Stop keeping" asks first, as in step 5, and lets go only the passages chosen; the
   toast counts only kept passages that are the person's work as staying. On a book of chapter tiles
   the same holds for the tiles under the line.
-- Step 3: the tap opens "Download Luke for offline?": the size of the
+- Step 3: the tap opens "Download Luke for offline?" at once when the
+  button shows a size that fits, then says the size and room asked again
+  (it closes, with the toast for too little room, where they no longer
+  fit); with no size shown yet it opens once they are asked: the size of the
   recordings to come said large (none when there are none to fetch), with
   "Recordings for 96 passages" under it, then "Their reference material
   comes too. Its size isn't known until it arrives." and, on a phone that

@@ -6,6 +6,7 @@ import {
 import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn, NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySession';
+import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
 import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOf } from '../src/nearbyOpening';
 import { parseMessage, encodeMessage, type Message } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -642,6 +643,20 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(rb.files.toldNo).toBe(1);
     });
 
+    // 2026-12-02, Carl's offline save of Matthew: the newcomer refused the last file it asked for (too big for the room left),
+    // said `files-done` and moved on; Carl's phone heard the refusal a moment later and answered `file-no`, which came in
+    // step 8 and ended the session with `bye` `protocol`, read on the Map as "went out of range".
+    it('a teammate\'s no to a file this phone refused, coming after its files-done, does not end the session', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      b.files.fetchFile = async (file) => ({ stagingUri: `${sam.deviceId}/${file.hash}.${file.format}.nearby.part`, maxBytes: 1, minFreeBytes: 0 });
+      const [ra, rb] = await run(a, b, pairOf({ refusalHeardAfterMs: 5_000 }));
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.files.failed).toBe(1);
+      expect(ra.files.answeredNo).toBe(1);
+      expect(b.files.here.size).toBe(0);
+    });
+
     it('a phone with no room stops asking, and says so', async () => {
       const [a, b] = await two();
       await record(a, shelf, 'ra');
@@ -687,6 +702,61 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
 
     it('the limit is about 100 MB', () => {
       expect(NEARBY_OPEN_FILE_BYTES).toBe(100 * 1024 * 1024);
+    });
+
+    // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: what the person asked to save now comes first, and
+    // the limit does not hold it back.
+    it('files the person asked to save come first and outside the limit, and the rest stop at it', async () => {
+      const [a, b] = await two();
+      const hashes = [];
+      for (let i = 0; i < 3; i++) hashes.push(await record(a, shelf, `r${i}`));
+      const last = hashes[2]!;
+      b.files.asked = async () => new Set([last]);
+      const [, rb] = await run(a, b, pairOf(), {}, { fileBytes: 1 });
+      expect(b.files.here.has(last)).toBe(true);
+      // The asked file, then one more that went past the limit.
+      expect(rb.files.got).toBe(2);
+      expect(rb.files.capped).toBe(true);
+    });
+  });
+
+  // docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md: after done, each phone says which passages it holds
+  // whole, and keeps the other's, so its Map can offer to save them from that phone.
+  describe('the passages each phone holds whole', () => {
+    it('both say theirs after done, and each keeps the other\'s under its install key', async () => {
+      const [a, b] = await two();
+      a.files.unitsHeld = async () => ['u1', 'u2'];
+      b.files.unitsHeld = async () => ['u3'];
+      const [ra, rb] = await run(a, b, pairOf());
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(ra.unitsHeld).toEqual({ said: 2, heard: 1 });
+      expect(rb.unitsHeld).toEqual({ said: 1, heard: 2 });
+      expect((await b.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: rb.peer!.installKey, units: ['u1', 'u2'] }]);
+      expect((await a.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: ra.peer!.installKey, units: ['u3'] }]);
+    });
+
+    it('in parts, and a teammate\'s new list takes the place of the one before', async () => {
+      const [a, b] = await two();
+      const many = Array.from({ length: NEARBY_UNITS_HELD_MESSAGE + 5 }, (_, i) => `u${i}`);
+      a.files.unitsHeld = async () => many;
+      b.files.unitsHeld = async () => [];
+      await run(a, b, pairOf());
+      expect((await b.keep.unitsHeld!())[0]!.units).toEqual(many);
+      a.files.unitsHeld = async () => ['u9'];
+      await unit(a, 'later');
+      await run(a, b, pairOf());
+      const kept = await b.keep.unitsHeld!();
+      expect(kept.map((u) => u.units)).toEqual([['u9']]);
+    });
+
+    it('a phone that says it meets one that does not, and keeps none for it, so the room does not meet it again only to ask', async () => {
+      const [a, b] = await two();
+      b.files.unitsHeld = async () => ['u3'];
+      const [ra, rb] = await run(a, b, pairOf());
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.unitsHeld).toBeUndefined();
+      expect((await b.keep.unitsHeld!()).map(({ key, units }) => ({ key, units }))).toEqual([{ key: rb.peer!.installKey, units: [] }]);
+      expect(await a.keep.unitsHeld!()).toEqual([]);
     });
   });
 

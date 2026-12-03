@@ -238,10 +238,13 @@ function focusCard() {
   }
   // A card behind "Show the numbers" (a build in Where each build and update is): open what holds it.
   for (let d = el.parentElement; d; d = d.parentElement) if (d.tagName === 'DETAILS' && !d.open) d.open = true;
+  // A user issue's card starts folded to one line (pageIssues.ts foldCard): open it.
+  if (el.classList.contains('fold')) foldSet(el, true);
   if (box.contains(el) && box.classList.contains('collapsed')) setOpen(v.id, true);
   el.classList.add('hit');
   markedCard = id; markedAt = Date.now();
   remark();
+  holdFree();
   el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   setTimeout(() => el.classList.remove('hit'), 4000);
 }

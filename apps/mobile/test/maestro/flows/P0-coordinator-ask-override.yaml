@@ -22,6 +22,12 @@ tags:
 # Ask someone: the Map opens All languages for a coordinator.
 - tapOn:
     id: "tab-map"
+# A fresh install brings the language down after sign-in, slowest in the
+# night's first flow: the card says "Open its map" once it is on the device
+# (iOS nightly 2026-11-20, LAN-308).
+- extendedWaitUntil:
+    visible: "${LANG_A}: .*Open its map.*"
+    timeout: 120000
 - tapOn: "${LANG_A}: .*Open its map.*"
 - tapOn: "Find.*"
 - inputText: ${P_Q2.split(':')[0]}
@@ -39,9 +45,19 @@ tags:
 - tapOn: "Someone else should do this.*"
 - assertVisible: "Ask someone to record"
 - tapOn: ".*${TRANS_NAME}.*"
-- scroll
+# The button names who is chosen once the choice has taken. No scroll first:
+# one was left from the gone "In a week" (decision 111), and the tap that
+# followed it went to a spot Maestro had not seen settle, and nothing was
+# sent (iOS nightly 2026-11-19, LAN-308).
+- extendedWaitUntil:
+    visible:
+      id: "primary-action"
+      text: "Ask ${TRANS_FIRST}"
+      enabled: true
+    timeout: 10000
 - tapOn:
     id: "primary-action"
+    text: "Ask ${TRANS_FIRST}"
     waitToSettleTimeoutMs: 0
 - extendedWaitUntil:
     visible:
@@ -94,7 +110,6 @@ tags:
 - scrollUntilVisible:
     element: "Consultant check, moved past.*"
     direction: DOWN
-    centerElement: true
     timeout: 20000
 # Each tap once the screen has settled: on an iPhone the history was still
 # opening, and a tap aimed at Undo opened an entry (run 10, 2026-11-12).
@@ -109,9 +124,10 @@ tags:
     index: 0
 - tapOn:
     id: "header-close"
-# The passage opens at its top again, with the card under the fold.
+# The passage opens at its top again, with the card under the fold. Only seen,
+# not tapped, so not centred: a card near the end cannot reach the middle
+# (JRN-006, LAN-335).
 - scrollUntilVisible:
     element: "Consultant check, next"
     direction: DOWN
-    centerElement: true
     timeout: 20000

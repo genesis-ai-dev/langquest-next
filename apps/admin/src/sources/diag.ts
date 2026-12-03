@@ -1,7 +1,7 @@
 import { jobSignals, slowRpcs, type JobStat, type RpcStat } from '../../../../scripts/diagSignals';
 import { isMissing, type Query } from '../db';
 import { intervalMinutes, type AlertKey } from '../alertKinds';
-import { ok, off, type Alert, type Section } from '../section';
+import { many, ok, off, type Alert, type Section } from '../section';
 
 /**
  * What LangQuest itself records (docs/diagnostics.md): the server's jobs,
@@ -175,8 +175,8 @@ export function v2Section(projects: V2Project[]): Section<{ projects: V2Project[
   const states: Record<string, number> = {};
   for (const p of projects) states[p.state] = (states[p.state] ?? 0) + 1;
   const alerts: Alert[] = [];
-  if (states.error) alerts.push({ level: 'watch', key: 'v2-failed', text: `The v2 import's latest transfer failed for ${plural(states.error, 'project')}.` });
-  if (states.cut_off) alerts.push({ level: 'watch', key: 'v2-cut-off', text: `The v2 import's latest transfer stopped part way for ${plural(states.cut_off, 'project')}.` });
+  if (states.error) alerts.push({ level: 'watch', key: 'v2-failed', ...many(states.error), text: `The v2 import's latest transfer failed for ${plural(states.error, 'project')}.` });
+  if (states.cut_off) alerts.push({ level: 'watch', key: 'v2-cut-off', ...many(states.cut_off), text: `The v2 import's latest transfer stopped part way for ${plural(states.cut_off, 'project')}.` });
   // Only the projects worth a look, then the latest few; the import has hundreds.
   const shown = [...projects.filter((p) => p.state !== 'done'), ...projects.filter((p) => p.state === 'done').slice(0, 5)];
   return ok({ projects: shown, states }, alerts);

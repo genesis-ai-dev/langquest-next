@@ -1,6 +1,6 @@
 // Sync and offline's status picture: the packages scene of decision 166, back upright
 // (docs/decisions/2026-11-27-the-packages-scene-is-back.md). In a file of its own so it loads with
-// the screen, not with the upload bar on every screen. Motion is transforms and opacity on the
+// the screen, not with every screen. Motion is transforms and opacity on the
 // native driver, and stops under reduce motion.
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
@@ -32,8 +32,9 @@ const set = (f: Flight, x: number, y: number, s: number, o: number) =>
   Animated.parallel([to(f.x, x, 0), to(f.y, y, 0), to(f.s, s, 0), to(f.o, o, 0)]);
 
 /**
- * The phone and the cloud (decision 166), with how many recordings wait to go
- * up (bottom) and to come down (top). Online, packages leave the phone's belt
+ * The phone and the cloud (decision 166), with how much waits to go up
+ * (bottom: recordings and changes, the sync icon's number) and how many
+ * recordings to come down (top). Online, packages leave the phone's belt
  * for the cloud one at a time while an upload is under way and arrive from it
  * while a download is; offline, the front one rises to the no-signal line and
  * drops back. The lines say the link as the side strip did: solid green while
@@ -94,7 +95,7 @@ export function TransitScene(props: { up: number; down: number; link: StripLink;
   const cloud = live ? onColor.green : C.primary;
   const track = live ? onColor.green : C.border;
   const dash = live ? undefined : '3 5';
-  // On the belt: the recordings waiting, less the one in the air.
+  // On the belt: what waits to go up, less the one in the air.
   const onBelt = Math.min(up, BELT_MAX);
   const belt = Array.from({ length: onBelt }, (_, i) => i).filter((i) => !(goingUp && i === 0));
   const moving = (f: Flight, color: string) => (

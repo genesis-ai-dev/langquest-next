@@ -63,6 +63,16 @@ describe('the jobs that changed files need', () => {
     expect(needs('apps/mobile/modules/microphone-energy/ios/Level.swift')).toEqual(['web-smoke', 'ui-web']);
   });
 
+  it('the http-pings module compiles its Kotlin and keeps the browser jobs', () => {
+    for (const file of [
+      'apps/mobile/modules/http-pings/android/src/main/java/expo/modules/httppings/HttpPingsPackage.kt',
+      'apps/mobile/modules/http-pings/android/build.gradle',
+      'apps/mobile/modules/http-pings/expo-module.config.json',
+      'apps/mobile/modules/http-pings/package.json',
+    ])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
+  });
+
   it('what the ONNX Runtime pods come from compiles the whole iPhone app', () => {
     for (const file of [
       'apps/mobile/modules/microphone-energy/MicrophoneEnergy.podspec',

@@ -34,7 +34,12 @@ describe('a square for each item of a fixed list (plan 5c2)', () => {
     const org = (orgId: string, o: Record<string, unknown>) => ({ orgId, name: orgId.toUpperCase(), nearby: true, join: false, open: false, installs: 0, rooms: 0, runs: 0, met: 0, revoked: 0, lastAt: null, ...o });
     const [row] = logic.listRows('nearby', { orgs: [org('quiet', {}), org('met', { installs: 3, runs: 5, met: 2, open: true }), org('lone', { installs: 1, rooms: 1 }), org('lost', { installs: 2, met: 1, revoked: 1 })] })!;
     expect(row!.items.map((x) => [x.name, x.s])).toEqual([['LOST', 'fail'], ['LONE', 'part'], ['MET', 'ok'], ['QUIET', 'none']]);
-    expect(field(row!.items.find((x) => x.name === 'MET')!, 'Turned on')).toBe('nearby, sharing while open');
+    // nearby covers sharing while open, so an old open flag adds nothing; joining offline is its own (2026-11-30).
+    expect(field(row!.items.find((x) => x.name === 'MET')!, 'Turned on')).toBe('nearby');
+    const turnedOn = (o: Record<string, unknown>) => logic.listRows('nearby', { orgs: [org('x', { installs: 1, ...o })] })![0]!.items.map((x) => field(x, 'Turned on'));
+    expect(turnedOn({ join: true })).toEqual(['nearby, joining offline']);
+    expect(turnedOn({ nearby: false, join: true })).toEqual(['joining offline (waits for nearby)']);
+    expect(turnedOn({ nearby: false })).toEqual(['off']);
     expect(logic.listRows('nearby', { orgs: [] })).toEqual([]);
   });
 

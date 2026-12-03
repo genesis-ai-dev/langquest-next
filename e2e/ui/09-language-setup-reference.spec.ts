@@ -1,13 +1,16 @@
 // SETUP: reference material and the guide editor (docs/ui-test-suite/09-language-setup.md,
-// SETUP-049 to SETUP-057). The local library has FIA's study guides and
+// SETUP-049 to SETUP-057, SETUP-081 for key word fields, and SETUP-082 for shared key words). The local library has FIA's study guides and
 // LangQuest's question sets, but no Bible (no source@1 is seeded), so the
 // Bible rows are checked as far as an empty list goes.
 import type { Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { commands } from '@langquest-next/core';
 import {
   back, button, byId, deviceFor, expect, expectNothingRefused, expectSent, expectToast, field, openAs, primary, screenText, syncNow, test, text,
   useWorld
 } from './support';
-import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, languagePage, orgHome, orgRefused, referenceLibrary, setup } from './setup-helpers';
+import { closeSheet, expectNotOnScreen, expectOnScreen, expectOrgSent, goBack, languagePage, orgHome, orgRefused, referenceLibrary, referenceMaterial, setup } from './setup-helpers';
+import { act, langAs } from './reviewing-helpers';
 
 const world = useWorld();
 
@@ -206,4 +209,122 @@ test('SETUP-057 Edit a guide; a draft is kept', async ({ page }) => {
   await expect(field(page, 'Title')).toHaveValue('Draft kept');
   await expect(byId(page, 'saved-mark')).toHaveAttribute('aria-label', 'Saved');
   void syncNow;
+});
+
+test('SETUP-081 Key word fields: hide one in a language, add one, set it on a word', async ({ page }) => {
+  const w = world();
+  const name = `Part of speech ${w.run.slice(-4)}`;
+  // A word of Alpha's for the field to be set on, added by TRANS before ADMIN opens the app.
+  const word = `heaven ${w.run.slice(-4)}`;
+  const trans = await langAs(w, 'TRANS');
+  const unitId = Object.values(w.passages)[0]!.unitId;
+  const book = trans.getState().units[unitId]?.parentUnitId ?? unitId;
+  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId: `kt-${randomUUID()}`, term: word, gloss: '', unitScope: [book], note: 'For SETUP-081' }), `TRANS adds "${word}"`);
+  await openAs(page, w, 'ADMIN');
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  await text(page, 'Key word fields').click();
+  await expectOnScreen(page, 'Recording', 'Definition', 'Proper noun', 'Status', 'Other forms', 'Notes on this word', 'History');
+  // Hidden in Alpha only, it differs from the organization; on again, Alpha follows the organization.
+  await byId(page, 'kwf-status').click();
+  await expectToast(page, 'Status is hidden.');
+  await expectOnScreen(page, 'Not as the organization');
+  await byId(page, 'kwf-status').click();
+  await expectToast(page, 'Status is shown.');
+  await expect(text(page, 'Not as the organization')).toBeHidden();
+  // A field of Alpha's own, with two choices.
+  await button(page, 'Add a field').click();
+  await field(page, 'Name').fill(name);
+  await byId(page, 'kwf-kind-choice').click();
+  await byId(page, 'kwf-choice-0').fill('Noun');
+  await button(page, 'Add a choice').click();
+  await byId(page, 'kwf-choice-1').fill('Verb');
+  await button(page, 'Save').click();
+  await expectToast(page, `${name} is added.`);
+  await expectOnScreen(page, 'One choice · Added for this language');
+  // Set on a word: its page has a row for the field. Alpha's own words are the row above Key word fields.
+  await back(page).click();
+  await text(page, /with a Alpha word$/).click();
+  await text(page, word).click();
+  await expectOnScreen(page, name, 'Not set');
+  await text(page, name).click();
+  await text(page, 'Noun').click();
+  await expectToast(page, `${name} is saved.`);
+  await expectOnScreen(page, 'Noun');
+  await expectSent(page, w);
+  await expectNothingRefused(page, w);
+});
+
+test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, note on the link', async ({ page }) => {
+  const w = world();
+  const tag = w.run.slice(-4);
+  const english = `spirit ${tag}`;
+  const nepali = `आत्मा ${tag}`;
+  const word = `ruach ${tag}`;
+  const note = `Closer to breath ${tag}`;
+  // A word of Alpha's to link, added by TRANS before ADMIN opens the app.
+  const trans = await langAs(w, 'TRANS');
+  const unitId = Object.values(w.passages)[0]!.unitId;
+  const book = trans.getState().units[unitId]?.parentUnitId ?? unitId;
+  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId: `kt-${randomUUID()}`, term: word, gloss: '', unitScope: [book], note: 'For SETUP-082' }), `TRANS adds "${word}"`);
+  const picked = (name: string) => page.getByTestId(/^pick-/).filter({ hasText: name }).locator('visible=true').last();
+  const linkRow = (name: string) => page.getByTestId(/^link-/).filter({ hasText: name }).locator('visible=true').last();
+
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  await setup(page);
+  await text(page, 'Reference material').click();
+  await text(page, 'Shared key words').click();
+  await expectOnScreen(page, 'Key Words', 'Organization list');
+  // Two shared words, English and Nepali.
+  await button(page, 'New').click();
+  await field(page, 'Word').fill(english);
+  await field(page, 'What it means').fill('The Spirit of God');
+  await button(page, 'Save').click();
+  await expectToast(page, `${english} is added.`);
+  await button(page, 'New').click();
+  await button(page, 'More languages').click();
+  await button(page, 'Nepali').click();
+  await field(page, 'Word').fill(nepali);
+  await button(page, 'Save').click();
+  await expectToast(page, `${nepali} is added.`);
+  // Two columns, English and Nepali; + on the English word's row links the Nepali word.
+  await expectOnScreen(page, 'English', 'Nepali');
+  await button(page, `Link a Nepali word to ${english}`).click();
+  await page.getByTestId(/^kw-pick-/).filter({ hasText: nepali }).locator('visible=true').last().click();
+  await expectToast(page, `${english} and ${nepali} are linked.`);
+  await closeSheet(page);
+  const row = page.getByTestId(/^kw-row-/).filter({ hasText: english }).locator('visible=true').last();
+  await expect(row.getByText(nepali, { exact: true })).toBeVisible();
+  // + stays on the row once it has a link.
+  await expect(button(page, `Link a Nepali word to ${english}`)).toBeVisible();
+  // The Nepali word opens its page, with the link.
+  await row.getByText(nepali, { exact: true }).click();
+  await expect(linkRow(english)).toBeVisible();
+  await expectOrgSent(page, w);
+  // Back to the organization's page, where the tabs are.
+  await goBack(page, 'Organization list');
+  await goBack(page, 'Reference material');
+  await goBack(page, w.orgName);
+
+  // Alpha's word links to the Nepali word; the English one is only suggested through it.
+  await languagePage(page, w, 'Alpha');
+  await referenceMaterial(page);
+  await text(page, /with a Alpha word$/).click();
+  await text(page, word).click();
+  await button(page, 'Link to a shared word').click();
+  await picked(nepali).click();
+  await expectToast(page, `${word} and ${nepali} are linked.`);
+  await expectOnScreen(page, 'Suggested', `English · through ${nepali}`);
+  await button(page, 'Link').click();
+  await expectToast(page, `${word} and ${english} are linked.`);
+  // A note on the link to the Nepali word.
+  await linkRow(nepali).click();
+  await field(page, 'Or type a note').fill(note);
+  await button(page, 'Add note').click();
+  await expectToast(page, 'The note is saved.');
+  await expectOnScreen(page, note);
+  await expectSent(page, w);
+  await expectNothingRefused(page, w);
+  expect(await orgRefused(page, w)).toEqual([]);
 });

@@ -3,7 +3,7 @@
 // near the top or bottom of the pane. Dropping says where the row landed
 // among the rows; dragModel.ts holds the rules.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { type LayoutChangeEvent, PanResponder, type PanResponderInstance, type ViewInstance } from 'react-native';
+import { type LayoutChangeEvent, PanResponder, type PanResponderInstance, Platform, type ViewInstance } from 'react-native';
 import { dropPlan, edgeSpeed, type DropPlan, type RowBox } from './dragModel';
 
 /** The scrolling pane a list sits in, so a drag can scroll it: by how much it moved, and its top and bottom on screen. */
@@ -58,6 +58,15 @@ export function useDragRows(keys: readonly string[], enabled: boolean, onDrop: (
   const laidOut = () => latest.current.keys.flatMap((k) => { const b = boxes.current.get(k); return b ? [b] : []; });
   const frame = useRef<number | null>(null);
   const views = useRef(new Map<string, ViewInstance>());
+  /**
+   * On the web a row's onLayout says only that its size changed (react-native-web watches with a ResizeObserver): a
+   * row that changed place without changing size, because the rows came in a new order or one above it grew, kept the
+   * place it had before, and a drop worked out from it moved another row (SETUP-073, LAN-341). So a drag there starts
+   * by reading where each row is now, as onLayout measures it. A phone's onLayout follows every move.
+   */
+  const remeasure = () => {
+    for (const [key, view] of views.current) view.measure((_x, y, _w, h) => { boxes.current.set(key, { key, y, h }); });
+  };
   const showKey = show?.key;
   const showAt = show?.at;
   useEffect(() => {
@@ -112,6 +121,7 @@ export function useDragRows(keys: readonly string[], enabled: boolean, onDrop: (
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: (_e, g) => {
+          if (Platform.OS === 'web') remeasure();
           live.current = { key, moved: 0, scrolled: 0, fingerY: g.y0, at: Date.now() };
           latest.current.scroll?.hold(true);
           setDrag({ key, dy: 0 });

@@ -21,9 +21,9 @@ import { savedSession } from '../session/authState';
 import type { LocalPerson } from '../session/localPersonModel';
 import { getStore, holdsUnsent } from '../storage/store';
 import { anyHandOvers } from '../sync/handOver';
-import { askingRecord, copyWholeMark, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
+import { askingRecord, copyWholeMark, joinFilesGot, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
 import { keepGrant, setWhenWhole } from './joinGrant';
-import { keepOpenOrgsFromJoin, nearbyOpenOrgs, nearbyOpenSwitch } from './nearbyIdentity.native';
+import { keepOpenOrgsFromJoin, nearbyOpenOrgs, nearbyOpenSwitch, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyLibraryOf, phoneDocs, phoneLabels } from './nearbyLibrary.native';
 import { phoneSharedFor } from '../library/sharedTeammate.native';
 import { notesMetOf } from './nearbyModel';
@@ -142,8 +142,8 @@ export interface NewcomerHooks {
   /** The two pictures, to show beside the inviter's while they decide. */
   pictures(p: [number, number]): void;
   granted(): void;
-  /** A part of the copy came. */
-  progress(): void;
+  /** Something moved on the link once let in: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it (`joinFilesGot`). */
+  progress(p: { rest: boolean; files: number }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
@@ -203,7 +203,7 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress(); },
+    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r) }); },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
@@ -213,7 +213,9 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
         // i18n-ignore: the error's message, for diagnostics
         if (!hooks.still() || await phoneNotEmpty(worn)) throw new OfflineError('the join was left');
         const next = await keepGrant(asked, g, {
-          keepLocalPerson, keepChains, keepFindKeys, keepOpenOrgs: keepOpenOrgsFromJoin, seed: (pairs) => AsyncStorage.multiSet(pairs),
+          keepLocalPerson, keepChains, keepFindKeys, keepOpenOrgs: keepOpenOrgsFromJoin,
+          // On, unless the phone wears a cover, whose sharing waits for a press each time (decision 231).
+          ...(worn ? {} : { switchOn: () => pressOpenSwitch(true) }), seed: (pairs) => AsyncStorage.multiSet(pairs),
           // The passages the inviter chose for this person, kept offline so the join brings their recordings (2026-11-25).
           keepOffline: async (orgId, languageId, unitIds) => keepOfflineUnopened(await getStore(), orgId, languageId, unitIds),
           missed: (what) => noteExpected('join', new Error(`the ${what} was not kept`))
@@ -222,7 +224,7 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
         hooks.granted();
         clients = await newcomerClients(next, g.orgId, g.languageId);
         // The inviter is met here: where this phone may share while LangQuest is open, by the grant's word, the day is noted (2026-11-24).
-        const notesMet = notesMetOf({ feature: g.features.includes('nearby_open'), switchOn: await nearbyOpenSwitch(), worn });
+        const notesMet = notesMetOf({ feature: g.features.includes('nearby'), switchOn: await nearbyOpenSwitch(), worn });
         return {
           target: clients.target, keep: nearbyKeepOf(clients.language.client, { orgId: g.orgId, streamId: g.languageId }),
           ...(notesMet ? { notesMetForMs: NEARBY_OPEN_FRESH_MS } : {})
@@ -479,8 +481,9 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
       ...(notesMet ? { notesMetForMs: NEARBY_OPEN_FRESH_MS } : {}),
       join: {
         as: 'inviter', pass: o.pass, discovery: { key: findKey.key, gen: findKey.gen, floor: findKey.floor },
-        // What this phone last heard the server say of the organization, so the newcomer shares while open as this phone does.
-        features: sharesOpen ? ['nearby', 'nearby_join', 'nearby_open'] : ['nearby', 'nearby_join'],
+        // Both are on, or this phone could not let anyone in (letInModel.ts); never `nearby_open`, which an older build would
+        // read as sharing quietly by default (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
+        features: ['nearby', 'nearby_join'],
         // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
         ...(o.kept?.length ? { kept: o.kept } : {}),
         // The role was chosen before the code was shown; the tap only says yes or no.

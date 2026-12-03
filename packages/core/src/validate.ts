@@ -1,8 +1,11 @@
 import { SHOWN, type AnyEvent } from './events';
+import { MAX_MARKED_PASSAGES } from './keyTermChanges';
 import { LIBRARY_KINDS } from './libraryDocs';
 import { ORG_STREAM, PRIVILEGES, TARGET_SCOPES } from './orgTerms';
 import { isLicense, LICENSES } from './license';
 import { MAX_KEY_TERM_AUDIO_MS } from './materials';
+import { SHARED_LANGUAGE_CODE } from './sharedKeyTerms';
+import { KEY_TERM_FIELD_ID, KEY_TERM_FIELD_KINDS, RESERVED_KEY_TERM_FIELD_IDS } from './keyTermFields';
 
 /**
  * Shape checks for envelopes and known payloads. The server runs the same
@@ -89,6 +92,17 @@ export function validateEvent(e: AnyEvent): string | null {
   const optStrRecord = (k: string) =>
     p[k] === undefined || (isObject(p[k]) && Object.values(p[k] as object).every((v) => typeof v === 'string')) ? null : `${k} must map ids to strings`;
   const clusterId = () => (/^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$/.test(p['clusterId'] as string) ? null : 'clusterId may use letters, digits, _ and - only');
+  // A key-word field or choice id (keyTermFields.ts); a field someone adds may not take a built-in or kept id.
+  const fieldIds = (...keys: string[]) => {
+    for (const k of keys) if (!KEY_TERM_FIELD_ID.test(p[k] as string)) return `${k} may use letters, digits, _ and - only`;
+    return null;
+  };
+  const addedField = () => str('fieldId', 'name') ?? fieldIds('fieldId') ??
+    (RESERVED_KEY_TERM_FIELD_IDS.includes(p['fieldId'] as string) ? 'fieldId is a built-in field' : null) ?? oneOf('kind', KEY_TERM_FIELD_KINDS);
+  const fieldOption = () => str('fieldId', 'optionId', 'label') ?? fieldIds('fieldId', 'optionId') ?? bool('removed');
+  // Two different words (sharedKeyTerms.ts); a note says something, in words or a voice note.
+  const twoWords = (a: string, b: string) => str(a, b) ?? (p[a] === p[b] ? `${b} must be another word` : null);
+  const noteText = () => (typeof p['text'] === 'string' ? null : 'text must be a string');
   const nullableStr = (k: string) => (p[k] === null || (typeof p[k] === 'string' && p[k] !== '') ? null : `${k} must be a string or null`);
 
   switch (e.type) {
@@ -96,6 +110,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.OrgCreated':
     case 'v1.OrgRenamed':
       return str('name');
+    case 'v1.OrgRemoved':
+      return bool('removed');
     case 'v1.RoleDefined':
       return str('roleId', 'name') ??
         (Array.isArray(p['privileges']) && (p['privileges'] as unknown[]).every((x) => (PRIVILEGES as readonly unknown[]).includes(x)) ? null : 'privileges must be known privileges');
@@ -136,6 +152,23 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('languageId', 'clusterId') ?? clusterId() ?? bool('inCluster');
     case 'v1.ReferenceRecommended':
       return str('itemId') ?? bool('recommended');
+    case 'v1.OrgKeyTermFieldDefined':
+      return addedField();
+    case 'v1.OrgKeyTermFieldOptionSet':
+      return fieldOption();
+    case 'v1.OrgKeyTermFieldShown':
+      return str('fieldId') ?? fieldIds('fieldId') ?? bool('shown');
+    case 'v1.OrgKeyTermDefined':
+      return str('termId', 'language', 'term') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code') ??
+        (typeof p['gloss'] === 'string' ? null : 'gloss must be a string');
+    case 'v1.OrgKeyTermLanguageNamed':
+      return str('language', 'name') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code');
+    case 'v1.OrgKeyTermArchived':
+      return str('termId') ?? bool('archived');
+    case 'v1.OrgKeyTermLinked':
+      return twoWords('termId', 'otherTermId') ?? bool('linked');
+    case 'v1.OrgKeyTermLinkNoted':
+      return str('noteId', 'text') ?? twoWords('termId', 'otherTermId');
     case 'v1.LibraryItemDefined':
       return libraryItem() ?? str('name') ?? (typeof p['description'] === 'string' ? null : 'description must be a string') ??
         (p['copiedFrom'] === undefined || (isObject(p['copiedFrom']) && nonEmptyIn(p['copiedFrom'], 'orgId', 'orgName', 'itemId') && hash(p['copiedFrom']['docHash']))
@@ -246,8 +279,10 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.DepartureUndone':
       return str('departureId');
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
       return (
         str('requestId', 'unitId') ??
+        (e.type === 'v2.RequestMade' ? str('takeId') : null) ??
         oneOf('what', ['record', 'review']) ??
         optStr('kindId', 'profileId', 'teamId', 'dueDate', 'note', 'noteBlobHash') ??
         (p['what'] === 'review' && !p['kindId'] ? 'a review request needs kindId' : null) ??
@@ -289,6 +324,26 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('termId', 'adjustmentId') ?? (typeof p['note'] === 'string' ? null : 'note must be a string') ?? optStr('blobHash', 'duringTakeId');
     case 'v1.KeyTermLinked':
       return str('takeId', 'termId') ?? optStr('note', 'adjustmentId');
+    case 'v1.KeyTermFieldDefined':
+      return addedField();
+    case 'v1.KeyTermFieldOptionSet':
+      return fieldOption();
+    case 'v1.KeyTermFieldShown':
+      return str('fieldId') ?? fieldIds('fieldId') ?? oneOf('state', ['shown', 'hidden', 'inherit']);
+    case 'v1.KeyTermValueSet':
+      return str('termId', 'fieldId') ?? fieldIds('fieldId') ?? (typeof p['value'] === 'string' ? null : 'value must be a string');
+    case 'v1.KeyTermItemSet':
+      return str('termId', 'fieldId', 'item') ?? fieldIds('fieldId') ?? bool('on');
+    case 'v1.KeyTermSharedLinked':
+      return twoWords('termId', 'sharedTermId') ?? bool('linked');
+    case 'v1.KeyTermWordReplaced':
+      return twoWords('wordId', 'replacedWordId') ?? str('termId') ?? bool('replaced') ?? strArray('unitIds') ??
+        ((p['unitIds'] as string[]).length <= MAX_MARKED_PASSAGES ? null : `unitIds may name at most ${MAX_MARKED_PASSAGES} passages`);
+    case 'v1.KeyTermUseKept':
+      return str('takeId', 'termId', 'wordId');
+    case 'v1.KeyTermLinkNoted':
+      return str('noteId') ?? twoWords('termId', 'sharedTermId') ?? noteText() ?? optStr('blobHash') ??
+        ((p['text'] as string).trim() !== '' || (typeof p['blobHash'] === 'string' && p['blobHash'] !== '') ? null : 'a note needs text or a voice note');
     case 'v1.ReferenceSet':
       return str('itemId') ?? oneOf('state', ['recommended', 'hidden', 'inherit']);
     case 'v1.ReferenceLanguageSet':
@@ -401,7 +456,8 @@ export function entityKeyOf(e: AnyEvent): string | null {
     case 'v1.ResponseRecorded': return `response:${String(p['takeId'])}`;
     case 'v1.ReviewRecorded': return `review:${String(p['reviewId'])}`;
     case 'v1.DepartureRecorded': return `departure:${String(p['departureId'])}`;
-    case 'v1.RequestMade': return `request:${String(p['requestId'])}`;
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': return `request:${String(p['requestId'])}`;
     case 'v1.NoteAdded': return `note:${String(p['noteId'])}`;
     case 'v1.KeyTermRenderingAdded': return `rendering:${String(p['termId'])}/${String(p['renderingId'])}`;
     case 'v1.KeyTermAudioRenderingAdded': return `audiorendering:${String(p['termId'])}/${String(p['renderingId'])}`;

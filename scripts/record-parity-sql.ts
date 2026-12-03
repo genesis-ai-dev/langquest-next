@@ -33,6 +33,7 @@ const OPTIONAL: Partial<Record<string, string[]>> = {
   'v1.ReviewRecorded': ['comment', 'commentBlobHash', 'answers', 'skipped', 'people', 'place', 'givenBy', 'requestId', 'artifacts'],
   'v1.DepartureRecorded': ['kindId', 'stepId', 'reviewId', 'reasonBlobHash'],
   'v1.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
+  'v2.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
   'v1.NoteAdded': ['text', 'blobHash', 'photoHash', 'onTakeId', 'kindId'],
   'v1.LibraryItemDefined': ['copiedFrom'],
   'v1.LibraryVersionPublished': ['note'],
@@ -49,6 +50,7 @@ const OPTIONAL: Partial<Record<string, string[]>> = {
   'v1.KeyTermAudioRenderingAdded': ['duringTakeId'],
   'v1.KeyTermAdjusted': ['blobHash', 'duringTakeId'],
   'v1.KeyTermLinked': ['note', 'adjustmentId'],
+  'v1.KeyTermLinkNoted': ['blobHash'],
   'v1.Redacted': ['reason'],
   'v1.BlobInvalidated': ['reason']
 };
@@ -184,7 +186,8 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       variants.push({ ...p, items: [{ ...item, kind: 'video' }] }, { ...p, items: [{ ...item, opened: 'yes' }] }, { ...p, items: [{ ...item, itemId: '' }] });
       break;
     }
-    case 'v1.RequestMade': {
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': {
       // Exactly one addressee: a person, a guest or a team.
       const { profileId: _a, guest: _b, teamId: _c, ...none } = p;
       variants.push(none, { ...none, profileId: 'r1' }, { ...none, guest: GUEST }, { ...none, teamId: 't1' },

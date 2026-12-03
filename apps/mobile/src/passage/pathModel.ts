@@ -25,6 +25,11 @@ export interface PathStep {
 }
 
 export interface TeamStep {
+  /**
+   * The row's own name in the list. A `check` row shares its step and kind with the checking kind's own row
+   * (the consultant check), so it is named by the row it checks.
+   */
+  key: string;
   stepId: string;
   /** One check per row (decision 91); `together` when it happens with the one above. */
   kindId: string;
@@ -193,6 +198,8 @@ export function teamSteps(input: PathInput): TeamStep[] {
         state = 'waiting';
         const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
         status = who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked');
+        // Asked about one version, not the latest: the row says which (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+        if (k.request?.versionN !== undefined) status = [versionTitle(k.request.versionN), status].join(' · ');
       } else if (j > 0) {
         state = 'todo'; status = t('checks.sameTime');
       } else {
@@ -201,7 +208,7 @@ export function teamSteps(input: PathInput): TeamStep[] {
           ? previous ? after(previous.name) : t('passage.path.status.afterDone')
           : previous && !previous.complete ? after(previous.name) : t('passage.path.status.next');
       }
-      const row: TeamStep = { stepId: s.step.id, kindId: k.kindId, together: j > 0, name, status, state, checkpoint: s.step.checkpoint, ...(makes ? { part: 'make' as const } : {}) };
+      const row: TeamStep = { key: `${s.step.id}:${k.kindId}`, stepId: s.step.id, kindId: k.kindId, together: j > 0, name, status, state, checkpoint: s.step.checkpoint, ...(makes ? { part: 'make' as const } : {}) };
       return row;
     });
     // Later steps say the step before by its first check, so the line stays short.
@@ -212,9 +219,14 @@ export function teamSteps(input: PathInput): TeamStep[] {
       if (!makes || !checker || row.state === 'setAside' || row.state === 'movedPast') return [row];
       const checkName = kindName(kinds, checker.c.kindId);
       const made = row.state === 'done';
-      const checked = kindCleared(checker.c, checker.st);
+      // The checking kind (the consultant check) is a check of the version on its own too, so its approval checks
+      // the back translation only when it came after the back translation was made (LAN-352): a check given before
+      // there was one, or before a newer one, never heard it.
+      const madeHlc = p.steps.find((st) => st.step.id === row.stepId)?.kinds.find((c) => c.kindId === row.kindId)?.review?.hlc;
+      const checkHlc = checker.c.review?.hlc;
+      const checked = made && kindCleared(checker.c, checker.st) && (!madeHlc || (!!checkHlc && checkHlc > madeHlc));
       const check: TeamStep = {
-        stepId: checker.st.step.id, kindId: checker.c.kindId, together: false, part: 'check',
+        key: `${row.key}:check`, stepId: checker.st.step.id, kindId: checker.c.kindId, together: false, part: 'check',
         name: t('passage.path.checkIt', { what: kindName(kinds, row.kindId) }),
         status: checked ? t('passage.path.status.checked') : made ? t('passage.path.status.checkedBy', { check: kindInSentence(checkName) }) : t('passage.path.status.afterMade'),
         state: checked ? 'done' : 'todo', checkpoint: false

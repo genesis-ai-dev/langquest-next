@@ -1,0 +1,119 @@
+import '../src/nearby/nearbyWords';
+import { DOWNLOAD_SHOWN_MS, downloadPartsOf, downloadStateOf, partsComplete, partsTotal, serverDownloadNow, type ServerDownload } from '../src/sync/bookDownloadModel';
+import { groupLook, groupOffline, offlineLook } from '../src/sync/offlineModel';
+import type { KeptOffline } from '../src/sync/offlineText';
+
+// A book's download as one thing to watch, which ends with a result (docs/book-download-plan.md, Carl, 2026-12-01). Why:
+// a newcomer let in offline tapped Download on Matthew and read "Waiting for a teammate's phone · 0 of 28" for good, with
+// nothing to say whether anything was moving, what could never come, or whether it had worked.
+
+const kept = (over: Partial<KeptOffline>): KeptOffline => ({
+  reason: 'chosen', audio: 4, here: 1, toFetch: 3, bytesToFetch: 0, notSent: 0, ready: false, studyHere: 2, studyTotal: 3, studyUnknown: false,
+  refHere: 0, refTotal: 1, refUnknown: false, ...over
+});
+
+const server = (over: Partial<ServerDownload> = {}): ServerDownload => ({
+  orgId: 'org', languageId: 'L', what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'], phase: 'moving', at: 0, ...over
+});
+
+describe("a book's download from the server", () => {
+  it('ends done once every file that can come is here, whatever brought it', () => {
+    expect(serverDownloadNow(server(), 10, { complete: true, online: true })).toMatchObject({ phase: 'done', at: 10 });
+    // Offline too: what came last may have come from a teammate's phone.
+    expect(serverDownloadNow(server({ phase: 'dropped' }), 10, { complete: true, online: false })).toMatchObject({ phase: 'done' });
+  });
+
+  it('says the connection dropped when it goes before then, and goes on when it comes back', () => {
+    const dropped = serverDownloadNow(server(), 10, { complete: false, online: false });
+    expect(dropped).toMatchObject({ phase: 'dropped', at: 10 });
+    expect(serverDownloadNow(dropped!, 20, { complete: false, online: true })).toMatchObject({ phase: 'moving', at: 20 });
+    // Nothing changed: the same download, so nothing redraws.
+    const moving = server();
+    expect(serverDownloadNow(moving, 30, { complete: false, online: true })).toBe(moving);
+  });
+
+  it('shows its result a while, then goes', () => {
+    const done = server({ phase: 'done', at: 0 });
+    expect(serverDownloadNow(done, DOWNLOAD_SHOWN_MS - 1, { complete: true, online: true })).toBe(done);
+    expect(serverDownloadNow(done, DOWNLOAD_SHOWN_MS, { complete: true, online: true })).toBeNull();
+  });
+});
+
+describe("what a download's sheet offers, by phase", () => {
+  it('under way it can be hidden or stopped; ended it closes, and continues where the person can help', () => {
+    expect(downloadStateOf('moving')).toMatchObject({ running: true, buttons: ['hide', 'stop'] });
+    expect(downloadStateOf('waiting')).toMatchObject({ running: true, buttons: ['hide', 'stop'] });
+    expect(downloadStateOf('done')).toMatchObject({ running: false, tone: 'done', buttons: ['done'] });
+    // Bringing the phones together, or freeing room, the person can do now.
+    expect(downloadStateOf('gone').buttons).toEqual(['continue', 'done']);
+    expect(downloadStateOf('noRoom').buttons).toEqual(['continue', 'done']);
+    // The rest comes by itself: from another teammate or online, or once connected again.
+    expect(downloadStateOf('partial').buttons).toEqual(['done']);
+    expect(downloadStateOf('dropped')).toMatchObject({ tone: 'amber', buttons: ['done'] });
+  });
+});
+
+describe("a download's parts", () => {
+  it('counts each kind of file, and what cannot come, from each passage', () => {
+    const counted = new Map([
+      ['MAT.1', kept({})],
+      ['MAT.2', kept({ audio: 2, here: 2, studyHere: 1, studyTotal: 1, refHere: 1, refTotal: 1, studyRefused: 2, refUnavailable: 1 })]
+    ]);
+    const parts = downloadPartsOf(['MAT.1', 'MAT.2'], counted);
+    expect(parts).toEqual({ recordings: { here: 3, total: 6 }, study: { here: 3, total: 4 }, reference: { here: 1, total: 2 }, cannot: 3, ready: 0, count: 2 });
+    expect(parts !== 'checking' && partsTotal(parts)).toEqual({ here: 7, total: 12 });
+    expect(partsComplete(parts)).toBe(false);
+  });
+
+  // Done means all that can come: a study file its source refused, or Bible Brain audio offline, is named, not missing.
+  it('is complete once all that can come is here, what cannot come named apart', () => {
+    const counted = new Map([['MAT.1', kept({ here: 4, studyHere: 3, refHere: 0, refTotal: 0, refUnavailable: 1, studyRefused: 1, ready: true })]]);
+    const parts = downloadPartsOf(['MAT.1'], counted);
+    expect(partsComplete(parts)).toBe(true);
+    expect(parts !== 'checking' && parts.cannot).toBe(2);
+  });
+
+  // On the emulator, 2026-12-01: a book just kept counted 0 of 0 files, and its sheet said it was on this phone at once.
+  it('is not done while a passage is not ready, though every file counted so far is here', () => {
+    const counted = new Map([['MRK.1', kept({ audio: 0, here: 0, studyHere: 0, studyTotal: 0, refHere: 0, refTotal: 0, studyUnknown: true })]]);
+    const parts = downloadPartsOf(['MRK.1'], counted);
+    expect(parts !== 'checking' && partsTotal(parts)).toEqual({ here: 0, total: 0 });
+    expect(partsComplete(parts)).toBe(false);
+  });
+
+  it('is still counting while a passage just kept is not counted', () => {
+    expect(downloadPartsOf(['MAT.1'], new Map())).toBe('checking');
+    expect(partsComplete('checking')).toBe(false);
+  });
+});
+
+describe("a book's line says why it waits, offline where Share nearby runs", () => {
+  const ids = ['MAT.1', 'MAT.2'];
+  const allChosen = groupOffline(ids, new Map(), new Set(ids));
+  const off = { offline: true, downloading: false, cost: null, room: null, nearby: true };
+  it('coming from a named teammate now, a teammate in range without them, or nobody', () => {
+    expect(groupLook(allChosen, { ...off, wait: { t: 'coming', name: 'Sam' } })).toMatchObject({ title: "Coming from Sam's phone · 0 of 2", tone: 'downloading' });
+    expect(groupLook(allChosen, { ...off, wait: { t: 'near', name: 'Sam' } })).toMatchObject({ title: "Sam's phone is nearby but doesn't have these · 0 of 2", tone: 'waiting' });
+    expect(groupLook(allChosen, { ...off, wait: { t: 'nobody' } })).toMatchObject({ title: 'Waiting for a teammate who has it, or a connection · 0 of 2' });
+    // Where the phone gives no reason (the web, a teammate in range who holds them), the line keeps its own words.
+    expect(groupLook(allChosen, { ...off, wait: null })).toMatchObject({ title: "Waiting for a teammate's phone · 0 of 2" });
+  });
+});
+
+// Carl, 2026-12-01: a passage's own line says why it waits, as its book's does.
+describe("a passage's line says why it waits, offline where Share nearby runs", () => {
+  const off = { offline: true, downloading: false, nearby: true };
+  const some = kept({ audio: 2, here: 1, studyHere: 0, studyTotal: 1, refHere: 0, refTotal: 0 });
+  const none = kept({ audio: 0, here: 0, studyHere: 0, studyTotal: 0, refHere: 0, refTotal: 0 });
+  it('with the files here of all, or alone while it has none to count', () => {
+    expect(offlineLook(some, { ...off, wait: { t: 'coming', name: 'Sam' } }).label).toBe("1 of 3 files here · coming from Sam's phone");
+    expect(offlineLook(some, { ...off, wait: { t: 'near', name: 'Sam' } }).label).toBe("1 of 3 files here · Sam's phone is nearby but doesn't have these");
+    expect(offlineLook(some, { ...off, wait: { t: 'nobody' } }).label).toBe('1 of 3 files here · waiting for a teammate who has it, or a connection');
+    expect(offlineLook(none, { ...off, wait: { t: 'nobody' } }).label).toBe('Waiting for a teammate who has it, or a connection');
+    expect(offlineLook(none, { ...off, wait: { t: 'coming', name: 'Sam' } }).label).toBe("Coming from Sam's phone");
+    // No reason given (the web, a teammate in range who holds it): the line's own words.
+    expect(offlineLook(some, { ...off, wait: null }).label).toBe("1 of 3 files here · a teammate's phone can bring the rest");
+    // Online the reasons say nothing.
+    expect(offlineLook(some, { ...off, offline: false, wait: { t: 'nobody' } }).label).toBe('Only 1 of 3 files on this device');
+  });
+});

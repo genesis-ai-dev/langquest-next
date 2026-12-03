@@ -72,13 +72,27 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   linkKeyTerms: (c) => c.linkKeyTerms({ commandId: CMD, takeId: `take:${newCommandId(ME, 'v1')}`, termIds: ['t1'] }),
   defineKeyTerm: (c) => c.defineKeyTerm({ commandId: CMD, termId: 'kt-1', term: 'word', gloss: '', unitScope: [], rendering: 'r', note: 'why' }),
   // A term someone else named: the part after the term is what says whose this is (decision 75).
-  adjustKeyTermRendering: (c) => c.adjustKeyTermRendering({ commandId: CMD, termId: newCommandId(OTHER, 'term'), rendering: 'r', note: 'why' }),
+  adjustKeyTermRendering: (c) => c.adjustKeyTermRendering({ commandId: CMD, termId: newCommandId(OTHER, 'term'), rendering: 'r', note: 'why', replacesWordId: 'rendering:old' }),
+  // A word of a term someone else named, said instead of another (keyTermChanges.ts).
+  replaceKeyWord: (_c, s) => commands(withTerm(s)).replaceKeyWord({ commandId: CMD, termId: TERM_OF_OTHER, wordId: 'rendering:new', replacedWordId: 'rendering:old', replaced: true, unitIds: ['u1'] }),
+  // A version someone else published, kept after a word was said instead of another (keyTermChanges.ts).
+  keepKeyWordUse: (_c, s) => commands(withTerm(s)).keepKeyWordUse({ commandId: CMD, takeId: `take:${newCommandId(OTHER, 'v1')}`, termId: TERM_OF_OTHER, wordId: 'rendering:new' }),
   // A spoken example of a term someone else named (decision 207): the term has to be here first.
   addKeyTermAudio: (_c, s) => {
     const termId = newCommandId(OTHER, 'term');
     const named = foldLanguage(commands(s).defineKeyTerm({ commandId: newCommandId(OTHER, 'kt'), termId, term: 'word', gloss: '', unitScope: [], note: 'why' }).map((spec) => stamp(spec, OTHER)), s);
     return commands(named).addKeyTermAudio({ commandId: CMD, termId, blobHash: HASH, durationMs: 900, wayId: 'way-1' });
   },
+  // A word's field values on a term someone else named, and the language's own fields (decision 2026-11-30-key-word-fields).
+  setKeyTermValue: (_c, s) => commands(withTerm(s)).setKeyTermValue({ commandId: CMD, termId: TERM_OF_OTHER, fieldId: 'definition', value: 'meaning' }),
+  setKeyTermItem: (_c, s) => commands(withTerm(s)).setKeyTermItem({ commandId: CMD, termId: TERM_OF_OTHER, fieldId: 'otherForms', item: 'words', on: true }),
+  // A link from a word someone else named to a shared word, and a note on it (docs/decisions/2026-11-30-shared-key-words.md).
+  linkSharedKeyTerm: (_c, s) => commands(withTerm(s)).linkSharedKeyTerm({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', linked: true }),
+  noteKeyTermLink: (_c, s) => commands(withTerm(s)).noteKeyTermLink({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', text: 'why', blobHash: HASH }),
+  defineKeyTermField: (c) => c.defineKeyTermField({ commandId: CMD, fieldId: 'f-1', name: 'Part of speech', kind: 'choice', options: [{ optionId: 'o-1', label: 'Noun' }] }),
+  renameKeyTermField: (_c, s) => commands(withField(s)).renameKeyTermField({ commandId: CMD, fieldId: 'f-other', name: 'Word class' }),
+  setKeyTermFieldOption: (_c, s) => commands(withField(s)).setKeyTermFieldOption({ commandId: CMD, fieldId: 'f-other', optionId: 'o-2', label: 'Verb', removed: false }),
+  showKeyTermField: (c) => c.showKeyTermField({ commandId: CMD, fieldId: 'status', state: 'hidden' }),
   defineMaterial: (c) => c.defineMaterial({ commandId: CMD, materialId: 'm1', kind: 'note', title: 'T', scope: {}, fields: [{ fieldId: 'f', text: 'x' }] }),
   setMaterialFields: (c) => c.setMaterialFields({ commandId: CMD, materialId: 'm1', fields: [{ fieldId: 'f', text: 'x' }] }),
   lockMaterial: (c) => c.lockMaterial({ commandId: CMD, materialId: 'm1', locked: true }),
@@ -87,6 +101,13 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   restoreFlow: (c) => c.restoreFlow({ commandId: CMD, previous: { flow: null, steps: [{ id: 'custom/s', kindIds: ['peer'], checkpoint: false }] } }),
   referencesUsed: (c) => c.referencesUsed({ commandId: CMD, unitId: 'u1', takeId: `take:${newCommandId(ME, 'v1')}`, items: [{ itemId: 'i', name: 'I', kind: 'source', opened: true }] })
 };
+const TERM_OF_OTHER = newCommandId(OTHER, 'term');
+function withTerm(s: LanguageState): LanguageState {
+  return foldLanguage(commands(s).defineKeyTerm({ commandId: newCommandId(OTHER, 'kt'), termId: TERM_OF_OTHER, term: 'word', gloss: '', unitScope: [], note: 'why' }).map((spec) => stamp(spec, OTHER)), s);
+}
+function withField(s: LanguageState): LanguageState {
+  return foldLanguage(commands(s).defineKeyTermField({ commandId: newCommandId(OTHER, 'kf'), fieldId: 'f-other', name: 'Kind', kind: 'choice' }).map((spec) => stamp(spec, OTHER)), s);
+}
 function draftOf(s: LanguageState): string {
   const draft = Object.entries(s.takes).find(([id, t]) => t.cardHashes.includes('h2') && !s.submissions[id] && !t.archived);
   if (!draft) throw new Error('no draft in the world');

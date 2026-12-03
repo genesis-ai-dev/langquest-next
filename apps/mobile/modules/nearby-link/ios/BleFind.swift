@@ -34,6 +34,8 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
   /** Every `r` given under the current salt: a mask is never used twice. */
   private var usedR = Set<String>()
   private var advertising = false
+  /** The advert went off and on again under the same salt for a new name (`update`): its start is no rotation's. */
+  private var renaming = false
   private var pendingSalt: [UInt8]?
   private var pendingDone: ((Bool) -> Void)?
   private var saltHeld = false
@@ -164,9 +166,9 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
   }
 
   /**
-   * On `queue`. Keeps a new payload and `r`, never a new salt. An iPhone sends no scan response
-   * (phase 5), so nothing changes on the air; an `r` already given under this salt is skipped, as
-   * the Kotlin skips it.
+   * On `queue`. Keeps a new payload and `r`, never a new salt, and puts the new scan response on the air as the advert's
+   * name (`FindCodec.nameOf`, 2026-11-30), as the Kotlin puts a new one in its scan response: an iPhone cannot send a
+   * scan response of its own. An `r` already given under this salt is skipped, as the Kotlin skips it.
    */
   func update(payload: [UInt8], r: [UInt8]) throws {
     if kFind == nil { throw NearbyError(NearbyCode.FIND_NOT_RUNNING, "Find is not running") }
@@ -174,6 +176,11 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     self.payload = payload
     if salt != nil && !usedR.insert(Bytes.hex(r)).inserted { return }
     self.r = r
+    // A rotation under way carries the new name itself; otherwise the advert goes off and on again under this salt.
+    guard !rotating, let key = kFind, let s = salt, let p = peripheral, p.state == .poweredOn else { return }
+    renaming = true
+    p.stopAdvertising()
+    p.startAdvertising(advertisement(key, s))
   }
 
   /** On `queue`. While held, rotation waits; once released, a rotation that came due runs at once. */
@@ -216,6 +223,7 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     saltHeld = false
     rotationDue = false
     rotating = false
+    renaming = false
     scanHeld = false
     offSaid = false
     pending?(false)
@@ -252,11 +260,29 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
       self.usedR = [Bytes.hex(self.r)]
       self.pendingSalt = newSalt
       self.pendingDone = done
-      p.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.advertId(key, newSalt)))]])
+      p.startAdvertising(self.advertisement(key, newSalt))
     }
   }
 
+  /**
+   * The advert under `salt`: its id, and as its name the scan response an Android sends in a second UUID
+   * (`FindCodec.nameOf`, 2026-11-30), under the current `r` and payload.
+   */
+  private func advertisement(_ key: [UInt8], _ salt: [UInt8]) -> [String: Any] {
+    [
+      CBAdvertisementDataServiceUUIDsKey: [CBUUID(nsuuid: FindCodec.uuidOf(FindCodec.advertId(key, salt)))],
+      CBAdvertisementDataLocalNameKey: FindCodec.nameOf(FindCodec.scanResponse(key, salt, r, payload)),
+    ]
+  }
+
   func peripheralManagerDidStartAdvertising(_ p: CBPeripheralManager, error: Error?) {
+    if renaming {
+      // A new name under the same salt: no rotation waits on it. One that would not start leaves the next `update` to try.
+      renaming = false
+      advertising = error == nil && kFind != nil
+      if kFind == nil { p.stopAdvertising() }
+      return
+    }
     rotating = false
     let done = pendingDone
     let started = pendingSalt
@@ -345,15 +371,16 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
     guard let m = matcher else { return }
     guard let services = ad[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID], !services.isEmpty else { return }
     let uuids = services.map { [UInt8]($0.data) }
-    let other = ad[CBAdvertisementDataLocalNameKey] != nil
-      || ad[CBAdvertisementDataManufacturerDataKey] != nil
+    // An iPhone's name is its scan response (`FindCodec.nameOf`, 2026-11-30); anything else besides the UUIDs is not this form.
+    let name = ad[CBAdvertisementDataLocalNameKey] as? String
+    let other = ad[CBAdvertisementDataManufacturerDataKey] != nil
       || !((ad[CBAdvertisementDataServiceDataKey] as? [CBUUID: Data])?.isEmpty ?? true)
       || !((ad[CBAdvertisementDataSolicitedServiceUUIDsKey] as? [CBUUID])?.isEmpty ?? true)
       || !((ad[CBAdvertisementDataOverflowServiceUUIDsKey] as? [CBUUID])?.isEmpty ?? true)
     let connectable = (ad[CBAdvertisementDataIsConnectable] as? NSNumber)?.boolValue ?? false
     let peer = p.identifier.uuidString
-    switch m.hear(uuids, otherData: other) {
-    case let .match(scan, salt, response):
+    switch m.hear(uuids, otherData: other, name: name) {
+    case let .match(scan, salt, response, viaName):
       keep(p)
       let saltText = Bytes.b64url(salt)
       let rText = Bytes.b64url(response.r)
@@ -371,6 +398,7 @@ final class BleFind: NSObject, CBCentralManagerDelegate, CBPeripheralManagerDele
         "connectable": connectable,
         "rssi": rssi.intValue,
         "scan": scan,
+        "viaName": viaName,
       ])
     case let .advert(scan, salt):
       keep(p)

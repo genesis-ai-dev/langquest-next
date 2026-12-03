@@ -2,7 +2,9 @@ import { languageInfo, languageName, privilegesFor, mayViewLanguage, orgLanguage
 import type { AppendResult } from '@langquest-next/sync';
 import type { OrgFolder } from '../orgFolder';
 import type { LanguageRecords } from '../languageRecords';
-import type { Grant } from './tokens';
+import { MANAGE_SCOPES, type Grant, type ManageScope } from './tokens';
+import { DOCUMENTS_PER_HOUR, runAdmin, type AdminCall, type AdminDeps } from './admin';
+import { SCOPE_NEEDS } from './adminScopes';
 import type { ChangePage, DeliveryOut, WebhookDispatcher } from './dispatch';
 import type { WebhookRecord } from './store';
 import {
@@ -16,7 +18,7 @@ export type AgentQuery =
   | { op: 'languages' }
   | { op: 'can'; languageId: string }
   | { op: 'passages'; languageId: string; query: PassageListQuery }
-  | { op: 'passage'; languageId: string; unitId: string }
+  | { op: 'passage'; languageId: string; unitId: string; takeId?: string }
   | { op: 'externalValues'; languageId: string; filter: ExternalValueFilter }
   | { op: 'externalValue'; languageId: string; key: string };
 
@@ -30,8 +32,16 @@ export type Answer<T> = { ok: true; data: T } | (Refusal & { ok: false });
 export interface OrgAccess {
   orgId: string;
   name: string;
-  /** Languages the person may view, whether they may review there (what the review scope needs), and store values (the external_values scope). */
-  languages: { languageId: string; name: string; mayReview: boolean; mayStoreValues: boolean }[];
+  /**
+   * Languages the person may view, whether they may review there (what the review scope needs), store values (the
+   * external_values scope), and the `manage:` scopes they can use there (adminScopes.ts `SCOPE_NEEDS`).
+   */
+  languages: { languageId: string; name: string; mayReview: boolean; mayStoreValues: boolean; manage: ManageScope[] }[];
+  /**
+   * The `manage:` scopes the person can use across the whole organization. An organization with no
+   * language yet has nothing above to say so, and its admin needs a token to add the first one.
+   */
+  manage: ManageScope[];
 }
 
 /** Writes one token (or one review link) may make in an hour, across every language. */
@@ -73,6 +83,7 @@ interface ReceiptCost { keys: number; asked: number; ms: number }
 
 const no = (r: Refusal): Answer<never> => ({ ok: false, ...r });
 const yes = <T>(data: T): Answer<T> => ({ ok: true, data });
+const NO_LANGUAGE: Refusal = { status: 404, code: 'no_language', error: 'This token cannot open that language.' };
 
 /**
  * The access-token API's side of an organization's Durable Object: it
@@ -97,6 +108,8 @@ export class AgentOrg {
       records(languageId: string, fresh: boolean): Promise<LanguageRecords>;
       /** When the server received these records of a language (`received_times`); keys as `Receipts` names them. */
       received(languageId: string, keys: readonly string[]): Promise<ReadonlyMap<string, string>>;
+      /** The database's doors for a token that changes settings (store.ts `adminStore`); without them the admin controls answer 503. */
+      admin?: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'documents'>;
     }
   ) {}
 
@@ -155,39 +168,48 @@ export class AgentOrg {
     // The organization stream alone: /connect asks every organization of a person, and must not fold their languages (decisions.md 140).
     const org = await this.folder.orgOnly();
     if (!org.members[profileId]) return null;
+    const everywhere = privilegesFor(org, profileId, undefined);
     return {
       orgId: this.orgId, name: org.org?.value.name ?? '',
+      manage: MANAGE_SCOPES.filter((scope) => SCOPE_NEEDS[scope].some((p) => everywhere.has(p))),
       languages: orgLanguages(org)
         .filter((l) => mayViewLanguage(org, profileId, l.languageId))
         .map((l) => {
           const privs = privilegesFor(org, profileId, l.languageId);
-          return { languageId: l.languageId, name: languageName(org, l.languageId), mayReview: privs.has('review') || privs.has('translate'), mayStoreValues: mayStoreValues(privs) };
+          return {
+            languageId: l.languageId, name: languageName(org, l.languageId), mayReview: privs.has('review') || privs.has('translate'), mayStoreValues: mayStoreValues(privs),
+            manage: MANAGE_SCOPES.filter((scope) => SCOPE_NEEDS[scope].some((p) => privs.has(p)))
+          };
         })
     };
   }
 
   async read(grant: Grant, q: AgentQuery): Promise<Answer<LanguageView[] | LanguageView['can'] | { passages: PassageListItem[]; nextAfter: string | null } | PassageDetail | ExternalValueOut | ReturnType<typeof externalValuesFor>>> {
     if (q.op === 'languages') return yes(languagesFor(grant, await this.folder.orgOnly()));
+    // What a token may do is the organization stream's alone, so it is answered, and a token refused, before the language
+    // is opened. The change feed asks 'can' on every poll: opening the language for it made a poll wait while a new reducer
+    // started the language over, seconds for a large one (LAN-297). A read the token may not make is refused as cheaply.
     const began = this.now();
-    const held = await this.language(q.languageId);
-    const caughtUp = this.now();
-    const can = held ? languageAccess(grant, held.org, q.languageId) : null;
-    if (!held || !can) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
+    const can = languageAccess(grant, await this.folder.orgOnly(), q.languageId);
+    if (!can) return no(NO_LANGUAGE);
     if (q.op === 'can') return yes(can);
-    if (q.op === 'externalValues' || q.op === 'externalValue') {
-      if (!can.externalValues.read) return no({ status: 403, code: 'scope', error: 'Reading external values needs the read or external_values scope.' });
-      if (q.op === 'externalValues') return yes(externalValuesFor(held.records.shared, q.filter));
-      const one = externalValueFor(held.records.shared, q.key);
+    const values = q.op === 'externalValues' || q.op === 'externalValue';
+    if (values && !can.externalValues.read) return no({ status: 403, code: 'scope', error: 'Reading external values needs the read or external_values scope.' });
+    if (!values && !can.read) return no({ status: 403, code: 'scope', error: 'This token was not given a read scope.' });
+    const records = await this.deps.records(q.languageId, false);
+    const caughtUp = this.now();
+    if (q.op === 'externalValues') return yes(externalValuesFor(records.shared, q.filter));
+    if (q.op === 'externalValue') {
+      const one = externalValueFor(records.shared, q.key);
       return isRefusal(one) ? no(one) : yes(one);
     }
-    if (!can.read) return no({ status: 403, code: 'scope', error: 'This token was not given a read scope.' });
     const cost: ReceiptCost = { keys: 0, asked: 0, ms: 0 };
     if (q.op === 'passages') {
-      const page = await passagesFor(grant, grant.orgId, q.languageId, held.records, q.query, this.deps.sign, this.receivedIn(q.languageId, cost));
+      const page = await passagesFor(grant, grant.orgId, q.languageId, records, q.query, this.deps.sign, this.receivedIn(q.languageId, cost));
       this.logSlow('passages', began, caughtUp, cost, isRefusal(page) ? 0 : page.passages.length, q.query.include);
       return isRefusal(page) ? no(page) : yes(page);
     }
-    const detail = await passageFor(grant, grant.orgId, q.languageId, held.records, q.unitId, this.deps.sign, this.receivedIn(q.languageId, cost));
+    const detail = await passageFor(grant, grant.orgId, q.languageId, records, q.unitId, this.deps.sign, this.receivedIn(q.languageId, cost), q.takeId);
     this.logSlow('passage', began, caughtUp, cost, isRefusal(detail) ? 0 : 1, []);
     return isRefusal(detail) ? no(detail) : yes(detail);
   }
@@ -201,7 +223,7 @@ export class AgentOrg {
       + `answer ${total - language - cost.ms} ms; ${passages} passages${include.length ? `, include ${include.join(',')}` : ''}`);
   }
 
-  async write(grant: Grant, w: AgentWrite): Promise<Answer<{ eventId: string; duplicate: boolean; passage: PassageDetail | null } | ExternalValueOut | { key: string; deleted: true }>> {
+  async write(grant: Grant, w: AgentWrite): Promise<Answer<{ eventId: string; reviewId?: string; duplicate: boolean; passage: PassageDetail | null } | ExternalValueOut | { key: string; deleted: true }>> {
     const held = await this.language(w.languageId, true);
     if (!held) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
     if (w.op === 'externalValue') return this.storeValue(grant, held, w);
@@ -221,7 +243,9 @@ export class AgentOrg {
         return null;
       })
       : null;
-    return yes({ eventId: event.id, duplicate: appended.data, passage: passage && !isRefusal(passage) ? passage : null });
+    // A review's own id is what its reviewId in the passage's reviews says, so an app can find its review and how it was answered.
+    const reviewId = event.type === 'v1.ReviewRecorded' ? (event.payload as { reviewId: string }).reviewId : undefined;
+    return yes({ eventId: event.id, ...(reviewId ? { reviewId } : {}), duplicate: appended.data, passage: passage && !isRefusal(passage) ? passage : null });
   }
 
   /** Store a value, or delete its key with null, and answer with what the fold now holds (decisions.md 79). */
@@ -237,6 +261,23 @@ export class AgentOrg {
     if (w.data === null) return yes({ key: w.key, deleted: true as const });
     const value = after ? externalValueFor(after.records.shared, w.key) : null;
     return value && !isRefusal(value) ? yes(value) : no({ status: 502, code: 'unavailable', error: 'Stored, but it could not be read back just now. Read the key again.' });
+  }
+
+  /**
+   * An admin control (admin.ts, docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md): read settings, the
+   * library or key words, or change them as the token's person.
+   */
+  async admin(grant: Grant, call: AdminCall): Promise<Answer<unknown>> {
+    const doors = this.deps.admin;
+    if (!doors) return no({ status: 503, code: 'unavailable', error: 'The admin controls are not set up here.' });
+    return runAdmin({
+      ...doors,
+      orgState: (fresh) => this.folder.orgOnly(fresh),
+      records: (languageId, fresh) => this.deps.records(languageId, fresh),
+      now: () => this.now(),
+      allowWrite: (tokenId) => this.allowWrite(tokenId),
+      allowDocument: (tokenId) => this.allow(`document:${tokenId}`, DOCUMENTS_PER_HOUR)
+    }, grant, call);
   }
 
   // ---- the change feed and webhooks (decisions.md 101) --------------------------------

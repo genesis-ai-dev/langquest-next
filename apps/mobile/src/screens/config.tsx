@@ -18,10 +18,10 @@
 // Pure reading lives in config/model.ts and the feature models (roles/, flows/,
 // keyTerms/, reference/materialModel.ts); the screens here lay it out.
 import {
-  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermsFor, keyTermView, languageName,
+  CommandError, commands, CUSTOM_FLOW, deriveFlow, derivePassage, keyTermDefinition, keyTermFieldShown, keyTermFieldsFor, keyTermsFor, keyTermView, languageName, sharedKeyTerms,
   followerItemId, materialView, privilegesFor, recommendedFor,
   unitTitle,
-  type EventSpec, type FlowDoc, type FlowStep, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
+  type EventSpec, type FlowDoc, type FlowStep, type KeyTermField, type KeyTermView, type KeyWordDoc, type KindDef, type LibraryDoc, type LibraryItemView, type MaterialView, type Privilege, type VersificationDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
@@ -49,6 +49,8 @@ import { when } from '../passage/passageView';
 import { failureMessage } from '../diagnostics/report';
 import { LanguageField } from '../reference/LanguageField';
 import { readerLanguage } from '../reference/languages';
+import { helpsCount } from '../reference/model';
+import { bookNameOf } from '../templates/contentTemplatesModel';
 import { contractsFor } from '../shell/screenContracts';
 import { draftToTie } from '../study/keyTermDraft';
 import { draftKey } from '../drafts/draftModel';
@@ -72,6 +74,12 @@ import { ownTermId, ownWordOf, shortName, wordOfTermId, type KeyWordList } from 
 import { useWordPage, type WordPage } from '../keyTerms/useWordPage';
 import { useTermPassages } from '../keyTerms/useTermPassages';
 import { WordNotesSection, WordPassagesSection } from '../keyTerms/WordPageSections';
+import { WordChangeChoice, type WordChange } from '../keyTerms/WordChangeChoice';
+import { passagesToMark } from '../keyTerms/keyMarksModel';
+import { useKeyMarks } from '../keyTerms/useKeyMarks';
+import { AskAgainButton } from '../keyTerms/AskAgain';
+import { FieldEditor, FieldHistory, KeyWordFieldsPage, WordFields } from '../keyTerms/lazyFields';
+import { SharedWordPage, SharedWordsPage, WordLinks } from '../keyTerms/lazyShared';
 import { plainMeaning, type KeyWordFilter } from '../keyTerms/searchModel';
 import { othersSay, bibleMissing } from '../helps/helpsModel';
 import { bookOf } from '../recording/model';
@@ -83,7 +91,7 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from '../flows/model';
 import {
   adjustDuringTake, adjustmentNote, adjustmentReady, defineTermInput, EMPTY_TERM_DRAFT, groupTerms, termDraftReady, termUsedIn, tieState,
-  versionOfTake, type TermDraft
+  versionOfTake, type TermDraft, termWords
 } from '../keyTerms/model';
 import {
   addPart, baseVersificationChoice, defineMaterialInput, fieldWrites, libraryMaterialDoc, LIBRARY_MATERIAL_KINDS,
@@ -93,7 +101,7 @@ import {
 import { newRoleId, addKeyTermAudioEvents, adjustKeyTermEvents, copyFlowEvents, defineKeyTermEvents, defineMaterialEvents, defineRole, linkKeyTermEvents, lockMaterialEvents, newMaterialId, setMaterialFieldsEvents, planQuestionSetReviews, recommendReference } from '../config/configCommands';
 import { privilegesOn, roleDefinition, roleDirty } from '../roles/model';
 import { SwitchRow } from '../admin/admin';
-import { flipSwitch, languageLabel, ROLE_SWITCHES, sameChecks, stepTitle, switchState } from '../admin/adminModel';
+import { flipSwitch, joinAnd, languageLabel, ROLE_SWITCHES, sameChecks, stepTitle, switchState } from '../admin/adminModel';
 import {
   fieldLabel, flowDocFrom, flowLabel, flowUse, holdersOf, isFiaTerm,
   levelLabel, libraryMaterialLine, libraryQuestions, materialDocFrom, materialItemId, moveStep, newKindId,
@@ -926,6 +934,11 @@ export function ReferenceHome(ctx: Ctx) {
   // What translators are offered at this level (screens/reference.tsx).
   const offered = useMemo(() => recommendedFor(ctx.org.state?.recommendations, languageView ? state : null), [ctx.org.state, state, languageView]);
   const [adding, setAdding] = useState(false);
+  const wordFields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, languageView ? state?.keyTermFields : null), [ctx.org.state, state, languageView]);
+  // The organization's shared key words, by the languages they are in (docs/decisions/2026-11-30-shared-key-words.md).
+  const sharedWords = useMemo(() => sharedKeyTerms(ctx.org.state?.sharedKeyTerms).filter((w) => !w.archived), [ctx.org.state]);
+  const sharedCount = sharedWords.length;
+  const sharedLanguages = joinAnd([...new Set(sharedWords.map((w) => w.language))].map(languageLabel));
   if (!state || !view) return <Screen header={<Header title={t('config.reference.title')} onBack={ctx.back} />}><EmptyState title={t('common.loading')} /></Screen>;
 
   const own = languageView && language ? language : null;
@@ -974,10 +987,21 @@ export function ReferenceHome(ctx: Ctx) {
 
       <SectionLabel label={t('config.reference.keyTermsSection')} />
       <Group>
-        <Row icon="book" label={t('config.reference.keyTermsRow')} last
+        <Row icon="book" label={t('config.reference.keyTermsRow')}
           sub={languageId && language ? `${t('config.reference.concepts', { count: termCount })} · ${t('config.languageRenderings', { language })}` : t('config.reference.addLanguageFirst')}
           help={t('config.reference.keyTermsHelp')}
           onPress={languageId ? () => ctx.go('key_terms', { languageId }) : undefined} />
+        {canManage ? (
+          <Row testID="key-word-fields" icon="sliders" label={t('screens.key_word_fields')}
+            sub={t('keyWordFields.row.sub', { shown: wordFields.filter((f) => f.shown).length, all: wordFields.length })}
+            help={own ? t('keyWordFields.row.helpLanguage', { language: own }) : t('keyWordFields.row.helpOrg')}
+            current={beside?.screen === 'key_word_fields'} onPress={() => ctx.go('key_word_fields', params)} />
+        ) : null}
+        {/* The organization's shared key words, which each language links its own words to (docs/decisions/2026-11-30-shared-key-words.md). */}
+        <Row testID="shared-key-words" icon="globe" label={t('screens.shared_key_words')} last
+          sub={sharedCount ? t('sharedWords.row.sub', { languages: sharedLanguages }) : t('sharedWords.row.none')}
+          help={t('sharedWords.row.help')} current={beside?.screen === 'shared_key_words' || beside?.screen === 'shared_key_word'}
+          onPress={() => ctx.go('shared_key_words', params)} />
       </Group>
 
       <SectionLabel label={withCount(t('config.reference.libraryOrg'), materials.length)} />
@@ -1038,7 +1062,7 @@ function OfferedRows(props: { ctx: Ctx; languageId: string | null; offered: Map<
   }).length;
   const bibles = count(['source@1']);
   const guides = count(['study@1', 'study@2', 'collection@1']);
-  const notes = count(['material@1'], 'note');
+  const notes = count(['material@1'], 'note') + count(['helps@1']);
   const open = ctx.language.languageId || null;
   return (
     <Group>
@@ -1477,6 +1501,17 @@ function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
           <Capped items={doc.entries} render={(e, last) => <Row key={`${e.ref}-${e.doc}`} icon="sparkle" label={e.title} sub={e.ref} last={last} />} />
         </>
       ) : null}
+      {doc?.format === 'helps@1' ? (
+        <>
+          {doc.description ? <Text style={[txt.sm, { paddingHorizontal: space.xs }]}>{doc.description}</Text> : null}
+          <SectionLabel label={withCount(t('config.libraryMaterial.books'), doc.books.length)} />
+          <Capped items={doc.books} render={(b, last) => (
+            // A book of pictures has a row for each run of verses a picture shows, so it counts none.
+            <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon={doc.kind === 'pictures' ? 'camera' : 'note'} label={b.chapters ? `${bookNameOf(b.book)} ${b.chapters[0]}–${b.chapters[1]}` : bookNameOf(b.book)}
+              {...(doc.kind === 'pictures' ? {} : { sub: helpsCount(doc.kind, b.rows) })} last={last} />
+          )} />
+        </>
+      ) : null}
 
       {isNew || material ? (
         editable ? (!draft.loaded ? null : (
@@ -1698,8 +1733,11 @@ export function KeyTermDetail(ctx: Ctx) {
   const adjust = useDraft<RenderingDraft>(languageId ? draftKey('word', ctx.session.actorId, languageId, 'adjust', termId) : null, EMPTY_RENDERING, isRenderingDraft);
   const { rendering, context, note, hash } = adjust.value;
   const change = (patch: Partial<RenderingDraft>) => adjust.set((d) => ({ ...d, ...patch }));
+  // A new word beside older ones is said instead of one of them or as well (docs/decisions/2026-12-02-key-word-change-flags.md).
+  const [replaces, setReplaces] = useState<WordChange>(null);
   const [busy, setBusy] = useState(false);
   const why = ctx.details(`term:${termId}:why`);
+  const marks = useKeyMarks(ctx);
   // Opened on a passage: the word in its verses, in a Bible you choose, and how the
   // organization's other languages say it, before this language's own (demo ADR-042).
   const bible = useBible(ctx, passage ? passage.unitId : null, languageId, {});
@@ -1710,6 +1748,11 @@ export function KeyTermDetail(ctx: Ctx) {
   const fromList = useMemo(() => (term ? wordOfTermId(lists, term.termId) : null) ?? listPage, [term, lists, listPage]);
   // Every passage it is in, and the notes and reviews about it (decision 172).
   const page = useWordPage(ctx, { term, from: fromList, uses: usedIn });
+  // The fields its language shows (docs/decisions/2026-11-30-key-word-fields.md), and the one being set.
+  const fields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, state?.keyTermFields), [ctx.org.state, state]);
+  const allTerms = useMemo(() => (state ? keyTermsFor(state) : []), [state]);
+  const [editing, setEditing] = useState<KeyTermField | null>(null);
+  const olderWords = useMemo(() => (term ? termWords(term, [], () => null) : []), [term]);
   const openPassage = (p: { unitId: string; takeId: string | null }) => (p.takeId
     ? ctx.go('version_detail', { unitId: p.unitId, languageId: ctx.language.languageId, takeId: p.takeId })
     : ctx.go('passage_record', { unitId: p.unitId, languageId: ctx.language.languageId }));
@@ -1738,18 +1781,26 @@ export function KeyTermDetail(ctx: Ctx) {
     setBusy(false);
   }
 
+  const choosing = !!rendering.trim() && olderWords.length > 0;
   async function addAdjustment() {
-    if (!canEdit || busy || !adjustmentReady(note, hash)) return;
+    if (!canEdit || busy || !adjustmentReady(note, hash) || (choosing && replaces === null)) return;
     const duringTakeId = adjustDuringTake(draftTakeId, passage);
+    const instead = choosing && replaces ? replaces : null;
     setBusy(true);
     const saved = await actCommand(ctx, 'adjust key term', () => adjustKeyTermEvents(state!, ctx.session.actorId, { // i18n-ignore: log label
       termId, rendering, context, note,
+      // "Instead of": the versions the page lists that may say the older word get a key mark.
+      ...(instead ? {
+        replacesWordId: instead,
+        unitIds: passagesToMark(state!, { termId, replacedWordId: instead, passages: page.passages, uses: usedIn, latest: (u) => ctx.language.lines.get(u).latest })
+      } : {}),
       ...(hash ? { blobHash: hash } : {}), ...(duringTakeId ? { duringTakeId } : {}),
       // TERM-5: an adjustment made while drafting ties the term to the draft.
       ...(canTie && !isLinked && draftTakeId ? { tieToTakeId: draftTakeId } : {})
     }), rendering.trim() ? t('config.keyTerm.added', { rendering: rendering.trim() }) : t('config.keyTerm.changeRecorded'));
     if (saved) {
       adjust.set(EMPTY_RENDERING);
+      setReplaces(null);
       await adjust.clear();
       setAdjusting(false);
     }
@@ -1766,10 +1817,14 @@ export function KeyTermDetail(ctx: Ctx) {
 
   const scopeTitles = term.unitScope.map((u) => unitTitle(state, u));
   const voice = [...term.adjustments].reverse().find((a) => a.blobHash)?.blobHash;
+  const definition = fields.find((f) => f.fieldId === 'definition');
+  const meaning = definition?.shown ? keyTermDefinition(term) : '';
+  const history = keyTermFieldShown(fields, 'history');
   return (
     <Screen header={<Header title={term.term} sub={isFiaTerm(term) ? t('config.keyTerm.fiaSub', { language }) : t('config.keyTerm.sub', { language })} onBack={ctx.back} />}>
-      <Card style={{ backgroundColor: C.light }}>
-        <Text style={txt.body}>{term.gloss || t('config.keyTerm.noMeaning')}</Text>
+      <Card style={{ backgroundColor: C.light }} onPress={canEdit && definition?.shown ? () => setEditing(definition) : undefined}
+        accessibilityLabel={t('keyWordFields.builtIn.definition')} help={t('keyWordFields.word.setHelp', { name: t('keyWordFields.builtIn.definition') })}>
+        {definition?.shown ? <Text style={txt.body}>{meaning || t('config.keyTerm.noMeaning')}</Text> : null}
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
 
@@ -1819,22 +1874,29 @@ export function KeyTermDetail(ctx: Ctx) {
       {canEdit ? <GhostBtn label={term.renderings.length ? t('config.keyTerm.adjustOrAdd') : t('config.keyTerm.addRendering')} icon="edit"
         help={t('config.keyTerm.adjustHelp', { language })} onPress={() => setAdjusting(true)} /> : null}
 
-      {canEdit || term.audioRenderings.length ? (
+      <WordFields ctx={ctx} term={term} fields={fields} terms={allTerms} {...(canEdit ? { onEdit: setEditing } : {})} />
+      {/* Its links to the organization's shared words, and the links a chain suggests (docs/decisions/2026-11-30-shared-key-words.md). */}
+      <WordLinks ctx={ctx} term={term} canEdit={canEdit} />
+
+      {keyTermFieldShown(fields, 'recording') && (canEdit || term.audioRenderings.length) ? (
         <TermExamples ctx={ctx} language={language} term={term} canRecord={canEdit} busy={busy}
           onRecorded={(hash, durationMs, wayId) => void saveExample(hash, durationMs, wayId)}
           versionOf={(takeId) => versionOf(takeId)} onOpen={openVersion} />
       ) : null}
 
-      <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} onOpen={openPassage} />
-      <WordNotesSection ctx={ctx} notes={page.notes}
-        onOpen={(w) => openPassage({ unitId: w.unitId, takeId: w.note.onTakeId ?? null })} />
+      <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} onOpen={openPassage}
+        marks={marks} termId={termId} askAgain={(units) => <AskAgainButton ctx={ctx} unitIds={units} />} />
+      {keyTermFieldShown(fields, 'notes') ? (
+        <WordNotesSection ctx={ctx} notes={page.notes}
+          onOpen={(w) => openPassage({ unitId: w.unitId, takeId: w.note.onTakeId ?? null })} />
+      ) : null}
       {fromList && listWord ? (
         <ListWordSheet ctx={ctx} list={fromList.list} word={listWord} onClose={() => setListWord(null)}
           place={passage ? { languageId: languageId ?? '', language, unitId: passage.unitId, title: passageLabel ?? '', p: passage } : { languageId: languageId ?? '', language, unitId: null, title: '', p: null }} />
       ) : null}
 
-      {adjustments.length || fromList ? <SectionLabel label={t('config.keyTerm.details')} /> : null}
-      {adjustments.length ? (
+      {(history && (adjustments.length || term.fields.history.length)) || fromList ? <SectionLabel label={t('config.keyTerm.details')} /> : null}
+      {history && adjustments.length ? (
         <Disclosure icon="history" title={t('config.keyTerm.why')} open={why.open} onToggle={why.onToggle}
           summary={`${t('config.keyTerm.changes', { count: adjustments.length })} · ${t('config.keyTerm.latestBy', { name: ctx.name(adjustments[0]!.actorId), when: when(adjustments[0]!.hlc) })}`}>
           {adjustments.map((a, i) => {
@@ -1852,6 +1914,7 @@ export function KeyTermDetail(ctx: Ctx) {
           })}
         </Disclosure>
       ) : null}
+      {history ? <FieldHistory ctx={ctx} term={term} fields={fields} terms={allTerms} /> : null}
       {fromList ? (
         <Group>
           <Row icon="key" iconColor={TINT.amberText} iconBg={TINT.amber} label={t('keyTerms.page.fromList', { name: shortName(fromList.list) })}
@@ -1859,11 +1922,13 @@ export function KeyTermDetail(ctx: Ctx) {
             onPress={() => setListWord(fromList.word)} last />
         </Group>
       ) : null}
+      {editing ? <FieldEditor ctx={ctx} term={term} field={editing} terms={allTerms} onClose={() => setEditing(null)} /> : null}
       <Sheet visible={adjusting} title={t('config.keyTerm.adjustTitle', { language, term: term.term })} onClose={() => setAdjusting(false)}
         sub={canTie ? t('config.keyTerm.adjustSubTie', { passage: passageLabel ?? '' }) : t('config.keyTerm.adjustSub')}
         action={<SavedMark status={adjust.status} help={t('saved.draftHelp')} />}
-        footer={<PrimaryBtn label={t('reference.keyWords.addYourWord')} help={t('config.keyTerm.saveHelp')} onPress={() => void addAdjustment()} disabled={!adjustmentReady(note, hash)} busy={busy} />}>
+        footer={<PrimaryBtn label={t('reference.keyWords.addYourWord')} help={t('config.keyTerm.saveHelp')} onPress={() => void addAdjustment()} disabled={!adjustmentReady(note, hash) || (choosing && replaces === null)} busy={busy} />}>
         <Field value={rendering} onChangeText={(v) => change({ rendering: v })} placeholder={t('config.keyTerm.newRendering')} />
+        {choosing ? <WordChangeChoice ctx={ctx} words={olderWords} value={replaces} onChange={setReplaces} /> : null}
         {rendering.trim() ? <Field value={context} onChangeText={(v) => change({ context: v })} placeholder={t('config.keyTerm.whenToUse')} multiline autoCapitalize="sentences" /> : null}
         {passage ? <VoiceNote ctx={ctx} label={t('config.keyTerm.sayWhy')} hash={hash} onChange={(h) => change({ hash: h })} /> : null}
         <Field value={note} onChangeText={(v) => change({ note: v })} placeholder={passage ? t('config.keyTerm.orTypeWhy') : t('config.keyTerm.typeWhy')} multiline autoCapitalize="sentences" />
@@ -1926,4 +1991,26 @@ const styles = StyleSheet.create({
   tieIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }
 });
 
-export const contracts = contractsFor('roles_home', 'role_editor', 'reference_home', 'material_editor', 'key_terms', 'key_term_detail', 'flows_home', 'flow_editor');
+/**
+ * Key word fields (App only; no demo screen; docs/decisions/2026-11-30-key-word-fields.md): which fields a key word
+ * holds, for every language from the organization's Reference material or for one from a language's. The screen
+ * loads when opened (keyTerms/FieldParts.tsx), with the fields on a word's page.
+ */
+export function KeyWordFields(ctx: Ctx) {
+  return <KeyWordFieldsPage ctx={ctx} />;
+}
+
+/**
+ * Shared key words (App only; no demo screen; docs/decisions/2026-11-30-shared-key-words.md): the words the
+ * organization shares, such as an English list and Nepali words, one section per language, which each
+ * language links its own words to; and one shared word, its links and the notes on them.
+ */
+export function SharedKeyWords(ctx: Ctx) {
+  return <SharedWordsPage ctx={ctx} />;
+}
+
+export function SharedKeyWord(ctx: Ctx) {
+  return <SharedWordPage ctx={ctx} />;
+}
+
+export const contracts = contractsFor('roles_home', 'role_editor', 'reference_home', 'material_editor', 'key_terms', 'key_term_detail', 'key_word_fields', 'shared_key_words', 'shared_key_word', 'flows_home', 'flow_editor');

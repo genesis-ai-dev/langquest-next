@@ -45,13 +45,15 @@ export function Bell(props: { count: number; stale?: boolean; onPress: () => voi
  * is the obvious one; everything else waits below it. `help`: what help mode
  * says the button does, where its label ("Start") does not say it.
  */
-export function NextCard(props: { label: string; title: string; sub?: string; cta: string; onPress: () => void; children?: ReactNode; below?: ReactNode; help?: string }) {
+export function NextCard(props: { label: string; title: string; sub?: string; cta: string; onPress: () => void; children?: ReactNode; below?: ReactNode; help?: string;
+  /** Right after the title, in its line: a key mark (docs/decisions/2026-12-02-key-word-change-flags.md). */
+  titleMark?: ReactNode }) {
   return (
     <View style={styles.next}>
       <Text style={styles.nextLabel}>{props.label}</Text>
       {props.children}
       <View style={{ gap: 2 }}>
-        <Text style={styles.nextTitle} accessibilityRole="header">{props.title}</Text>
+        <Text style={styles.nextTitle} accessibilityRole="header">{props.title}{props.titleMark}</Text>
         {props.sub ? <Text style={styles.nextSub}>{props.sub}</Text> : null}
       </View>
       {props.below}
@@ -108,7 +110,9 @@ const styles = StyleSheet.create({
   bell: { width: target.min, height: target.min, borderRadius: target.min / 2, backgroundColor: C.card, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 22, minHeight: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: onColor.amber, borderWidth: 2, borderColor: C.card, alignItems: 'center', justifyContent: 'center' },
   badgeStale: { backgroundColor: C.muted },
-  badgeDot: { minWidth: 14, minHeight: 14, borderRadius: 7, paddingHorizontal: 0 },
+  // The size of the header's other dots, its centre on the bell's edge at the top right as theirs are: 48/2 × (1 − 1/√2)
+  // ≈ 7 from each side, less half the dot and the 1-point border.
+  badgeDot: { minWidth: 10, minHeight: 10, borderRadius: 5, paddingHorizontal: 0, top: 1, right: 1 },
   badgeText: { color: C.white, fontSize: T.xs, fontWeight: '800' },
   next: { backgroundColor: C.card, borderRadius: radius.xl, borderWidth: 2, borderColor: C.primary, padding: space.lg, gap: space.md },
   nextLabel: { fontSize: T.xs, fontWeight: '800', letterSpacing: 1.4, color: C.primary, textTransform: 'uppercase', marginBottom: space.xs },

@@ -32,6 +32,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'source-audio:index': 'nearby',
   'source-audio:wants:': 'own',
   'study-files:nearby': 'own',
+  // The study addresses a source refused: a teammate's phone says them in step 7 (`links-refused`, 2026-12-01).
+  'study-files:refused': 'nearby',
   'study-files:since': 'own',
   'study-files:wants:': 'own',
   'guide-files:wants:': 'own',
@@ -44,6 +46,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'disguise-notes': 'own', 'ui-language:v1': 'own', 'key-words:ours-in-bible': 'own', 'loudness:v1:': 'own', 'bars:v1:': 'own',
   'mic-heard:v1': 'own', 'recording:silence-parts:v1': 'own', 'hint:hold-verse:v1': 'own', 'hint:pinch-waveform:v1': 'own',
   'hint:swipe-part:v1': 'own',
+  // The page open when an update's restart was tapped, read once after it (shell/reopen.ts).
+  'reopen:v1': 'own',
   // This phone's own nearby and app state.
   'nearby-install-key': 'own', 'nearby-local-person': 'join', 'nearbyHold': 'own', 'nearbyOpen': 'own', 'nearbyCertAsked:': 'own',
   'nearbyChain:': 'join', 'nearbyFindKeys:': 'join', 'nearbyOpenOrgs:': 'join', 'nearbyPasses:': 'own', 'diag:off': 'own',

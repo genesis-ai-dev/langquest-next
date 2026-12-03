@@ -1,7 +1,7 @@
 # 11. Account and settings (ACCT)
 
-Me, More settings, Edit Profile, notifications, switching organization, the
-app's language, help mode, signing out and deleting an account.
+Me, Edit Account, notifications, switching organization, the app's
+language, help mode, signing out and deleting an account.
 
 Read [the README](README.md) first: the global preconditions G1 to G10, the
 fixture and the accounts apply to every test here.
@@ -10,7 +10,7 @@ In quoted text, `{TRANS}`, `{REV}` and the like stand for that account's
 display name, and `{ORG}` for "UI Test Org". Names in other placeholders are
 said where they appear.
 
-What works offline here: Me, More settings, a profile name, Blocked people
+What works offline here: Me, a new name on Edit Account, Blocked people
 and the Sync screen. What needs the server: setting a password, turning on
 notifications, refreshing the organization list, and deleting the account.
 A phone can sign out offline; the web waits for unsent work.
@@ -19,28 +19,47 @@ A phone can sign out offline; the web waits for unsent work.
 
 ## Me
 
+Me holds every setting, on one screen (decision 71, amended 2026-12-01).
+Its account card opens Edit Account.
+
 ### ACCT-001 Me shows its rows and Sign out
 Roles: TRANS, VIEW, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions: None.
 
 Steps:
-1. Tap the "Me" tab.
+1. Tap the "Me" tab. Scroll to the end.
 
 Expected:
-- The header says "Me" and has no Back button.
-- One card holds five rows, in this order:
-  - The account's display name, with "Name, email and password" under it.
+- The header says "Me" and has no Back button. For someone whose home is
+  My Work, it also has the bell, as on My Work.
+- First, the account card: an avatar, the display name, the account's
+  email, "{role} · UI Test Org" (ACCT-005) and a chevron.
+- Then one card holds these rows, in this order:
+  - "How LangQuest works", with "Listen to a short tour".
   - "Sync and offline", with one of: "Checking this device…", "No passages
     kept on this device yet", "{n} passage(s) on this device", or
     "{ready} of {n} passage(s) ready on this device" (nothing is waiting
     or refused here; ACCT-011 has those lines).
-  - "How LangQuest works", with "Listen to a short tour".
   - "Language", with the name of the language the app shows, in that
     language ("English").
-  - "More settings", with "Notifications, account" and no
-    count.
-- Below the card, a red "Sign out" link.
+  - On iOS and Android, "Notifications", a switch, with "Hear about
+    requests and feedback" (ACCT-007). On the web there is none (WEB-021).
+- "Switch Organization", on a card of its own (ACCT-010).
+- The section "This device", with one card: "App icon" (Android only),
+  "Lock the app" (iOS and Android only), then "Send diagnostics", a switch
+  (ACCT-012). No "Blocked people" row while nobody is blocked (ACCT-013).
+- "A phone of mine was lost or taken", on a card of its own (these
+  accounts have an email of their own).
+- Below the cards, a red "Sign out" link.
+- Last, the running build, in small centred text that can be selected and
+  copied:
+  - On a phone, first "store build {version} ({build}) · {date and time}".
+  - Then "update {first 7 characters of the update id} · {date and
+    time}", or "no update" when the phone runs the bundle it was built
+    with, or "update unknown". The web shows only this line.
+  - It matches the build noted in the run sheet (G1). Sync and offline's
+    "Details" has no build line (SYNC-004).
 - The tab bar shows, with "Me" lit.
 - Nothing on Me is about running the organization (no Members, no roles).
 
@@ -56,14 +75,12 @@ Preconditions:
 
 Steps:
 1. Sign in as NEW and tap "Me".
-2. Tap "More settings".
 
 Expected:
-- Me's first row is the part of NEW's email before "@".
-- The card on More settings shows the same text as the name.
-- Neither screen shows an id, "null" or an empty row.
+- The account card's name is the part of NEW's email before "@".
+- Me shows no id, "null" or an empty row.
 
-Resets: give NEW a name again in Edit Profile.
+Resets: give NEW a name again in Edit Account.
 
 ### ACCT-003 Each row on Me opens its screen, and Back returns
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -71,20 +88,20 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. On Me, tap the name row. Then tap Back.
-2. Tap "Sync and offline". Then tap Back.
-3. Tap "How LangQuest works". Then tap Back.
+1. On Me, tap the account card. Then tap Back.
+2. Tap "How LangQuest works". Then tap Back.
+3. Tap "Sync and offline". Then tap Back.
 4. Tap "Language". Then close the sheet with its ✕.
-5. Tap "More settings". Then tap Back.
+5. Tap "Switch Organization". Then tap Back.
 6. Tap "Sign out". Then tap "Cancel".
 
 Expected:
-- Step 1 opens "Edit Profile".
-- Step 2 opens "Sync and offline", titled as the row that opened it (its
+- Step 1 opens "Edit Account".
+- Step 2 opens "What is LangQuest?" with "1 of {n}" under the title.
+- Step 3 opens "Sync and offline", titled as the row that opened it (its
   contents are in SYNC; UI audit, finding 120).
-- Step 3 opens "What is LangQuest?" with "1 of {n}" under the title.
 - Step 4 opens the "Language" sheet over Me.
-- Step 5 opens "More settings".
+- Step 5 opens "Switch Organization".
 - Step 6 opens the sign-out screen ("Sign out?").
 - Each Back, ✕ or "Cancel" returns to Me, with the tab bar showing.
 - No step shows "That can't be opened from here." or "You don't have
@@ -104,12 +121,13 @@ Steps:
 3. Turn the network back on and wait 30 seconds.
 
 Expected:
-- After step 2, "Sync and offline" has a count badge {n} (the events
-  waiting: 1 for the note), and its sub-line says "{n} change(s) waiting
-  to send" (with a recording: "{total} waiting to send · recordings:
-  {n}").
-- "More settings" still says "Notifications, account", with no
-  count.
+- After step 2, "Sync and offline" has a count badge {n} (the work
+  waiting, by passage: 1 for the note), and its sub-line says "{n}
+  passage(s) waiting to upload", in the Uploads fold's words (a recording on
+  the same passage adds nothing; a change about no passage: "{n}
+  passage(s) and {m} other change(s) waiting to upload", adding up to the
+  badge).
+- No other row on Me has a count.
 - After step 3, the badge is gone and the sub-line says how ready the
   device is again ("{n} passages on this device" or the like, as in
   ACCT-001).
@@ -118,32 +136,29 @@ Resets: P-SUBMITTED has one more note.
 
 ---
 
-## More settings
+## The account card and settings
 
-### ACCT-005 The profile card names the account, its role and the organization
+### ACCT-005 The account card names the account, its role and the organization
 Roles: TRANS, VIEW, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions: None.
 
 Steps:
-1. Tap "Me", then "More settings".
+1. Tap "Me".
 
 Expected:
-- The header says "More settings", with Back.
-- A card shows an avatar, the display name, and the account's email.
+- The account card, first on Me, shows an avatar, the display name and the
+  account's email, with a chevron.
 - Under the email, "{role} · UI Test Org":
   - TRANS: "Translator · UI Test Org".
   - VIEW: "Viewer · UI Test Org".
   - LADMIN: "Language Lead · UI Test Org".
-- Rows follow: "Switch Organization" (these accounts are in one
-  organization; ACCT-010), then the section "This device" with "Send
-  diagnostics" (no "Sync" row: it is Me's "Sync and offline"), then a red
-  "Delete account" with "Your account and your name, for good".
-- On iOS and Android there is also "Notifications" with "Hear about
-  requests and feedback". On the web there is none (WEB-021).
-- No "Set a password" row (Edit Profile holds the password, LAN-304).
+- No "New device?" line (these accounts have an email of their own).
+- "Switch Organization" says "UI Test Org · or start a new one" (these
+  accounts are in one organization; ACCT-010).
+- No "Set a password" row and no "Delete account" on Me: both are on Edit
+  Account, which the card opens (LAN-304, ACCT-015, ACCT-044).
 - No "Blocked people" row (nobody is blocked yet).
-- The tab bar is hidden on a phone.
 
 ### ACCT-006 A looked-after account sees how to get back in
 Roles: KEPT · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -157,11 +172,11 @@ Preconditions:
 - KEPT signed in on this device with a sign-in code shown by COORD (PEOPLE).
 
 Steps:
-1. Tap "Me", then "More settings".
+1. Tap "Me".
 
 Expected:
-- Under the name, amber text "No email yet" (never the made-up address
-  behind the account).
+- On the account card, under the name, amber text "No email yet" (never
+  the made-up address behind the account).
 - "Translator · UI Test Org".
 - "New device? {inviter} or an admin can help you sign in.", where
   {inviter} is the name of whoever made KEPT's invite. If that person
@@ -170,7 +185,9 @@ Expected:
 - "Signed in on this device with {COORD}'s help · {date}", with today's
   date.
 - No "Set a password" row: a password and an email are added on Edit
-  Profile, from Me's name row (LAN-304, ACCT-019).
+  Account, which the account card opens (LAN-304, ACCT-019).
+- No "A phone of mine was lost or taken" row (the account has no email of
+  its own).
 
 ### ACCT-007 Notifications can be turned on and off
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android · Run: Device
@@ -179,10 +196,10 @@ Preconditions:
 - The app has never asked for notification permission on this device.
 
 Steps:
-1. Tap "Me", "More settings", then "Notifications".
+1. Tap "Me", then "Notifications".
 2. Allow notifications in the system prompt.
 3. Android only: open the system settings for LangQuest's notifications.
-4. Go Back to Me, then open "More settings" again.
+4. Return to the app if you left it, and look at Me.
 5. Tap "Notifications" again.
 
 Expected:
@@ -191,7 +208,8 @@ Expected:
 - Step 1 shows the system's permission prompt.
 - After step 2, the switch is on.
 - Android: the app has a notification channel named "Work updates".
-- After step 4, the switch is still on: it is read from the phone.
+- After step 4, the switch is still on: it is read from the phone each
+  time the app comes back.
 - After step 5, the switch is off, and COORD's requests no longer bring a
   push to this device (offline, it stays on and says it needs a
   connection).
@@ -208,7 +226,7 @@ Preconditions:
   prompt itself is still a device check.
 
 Steps:
-1. Tap "Me", "More settings", then "Notifications".
+1. Tap "Me", then "Notifications".
 2. Refuse in the system prompt.
 3. Open My Work and tap the bell.
 
@@ -216,8 +234,8 @@ Expected:
 - After step 2, the switch is off and the sub-line says "Notifications are
   off. Your inbox still works."
 - Where the phone will not ask again, "Open this phone's settings" shows
-  under the row and opens them; on coming back, the switch reads what was
-  chosen there.
+  under the card that holds the row and opens them; on coming back, the
+  switch reads what was chosen there.
 - Nothing else changes, and no error code is shown.
 - Step 3 opens the Inbox as usual.
 
@@ -229,28 +247,28 @@ Preconditions:
 - The device is offline.
 
 Steps:
-1. Tap "Me", "More settings", then "Notifications".
+1. Tap "Me", then "Notifications".
 
 Expected:
 - The sub-line says "Notifications could not be turned on. Try again when
   connected." The switch stays off.
 - Tapping again once online turns the switch on.
 
-### ACCT-010 Switch Organization says which organization is active, on Me for someone in several
+### ACCT-010 Switch Organization says which organization is active, on Me for everyone
 Roles: ADMIN, TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions: None.
 
 Steps:
 1. Tap "Me". Wait for the organization list to load.
-2. Tap "More settings".
 
 Expected:
-- ADMIN (in ORG and ORG2): Me's second row, under the name, is "Switch
-  Organization" with "UI Test Org (active)". More settings has no "Switch
-  Organization" row (decision 71, amended 2026-10-14).
-- TRANS (in ORG only): Me has no "Switch Organization" row. More settings
-  has "Switch Organization" with "UI Test Org · or start a new one".
+- "Switch Organization" is on a card of its own, after the card that ends
+  with "Language" (or "Notifications") and before "This device", whatever
+  the number of organizations (decision 71, amended 2026-12-01).
+- ADMIN (in ORG and ORG2): "UI Test Org (active)".
+- TRANS (in ORG only): "UI Test Org · or start a new one".
+- Until the list has loaded, it says "UI Test Org (active)" for both.
 
 ### ACCT-011 The Sync and offline row on Me says what needs noticing, else how ready the device is
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -258,8 +276,7 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Tap "Me". Read the "Sync and offline" row. Open "More settings", then
-   go Back.
+1. Tap "Me". Read the "Sync and offline" row.
 2. Turn the network off. Wait 10 seconds. Tap "Sync and offline", then
    Back, and read the row again.
 3. Still offline, add a note to P-SUBMITTED (PASS). Return to Me.
@@ -268,12 +285,12 @@ Steps:
 Expected:
 - Step 1: how ready the device is: "Checking this device…", "No passages
   kept on this device yet", "{n} passage(s) on this device" or "{ready} of
-  {n} passage(s) ready on this device". More settings has no "Sync" row.
+  {n} passage(s) ready on this device". Me has no other Sync row.
 - Step 2: the screen says "Offline". A browser has no network signal the
   app listens to: there it turns when the live channel's heartbeat goes
   unanswered, after up to a minute. With nothing waiting, the row on Me
   still says how ready the device is.
-- Step 3: "{n} change(s) waiting to send", with a count badge {n} on the
+- Step 3: "{n} passage(s) waiting to upload", with a count badge {n} on the
   row.
 - Step 4: back to how ready the device is, with no badge.
 - When the server refuses the account, the row says "This account cannot
@@ -288,9 +305,9 @@ Preconditions:
 - Fresh install.
 
 Steps:
-1. Tap "Me", "More settings". Look at "Send diagnostics".
+1. Tap "Me". Look at "Send diagnostics", under "This device".
 2. Tap it to turn it off.
-3. Kill the app and open it again (web: reload). Open More settings.
+3. Kill the app and open it again (web: reload). Tap "Me".
 4. Use the app for two minutes (open passages, play audio, sync).
 5. On the computer, run `npm run diag` for this device's install id.
 6. Turn "Send diagnostics" on again and repeat steps 4 and 5.
@@ -314,14 +331,15 @@ Preconditions:
 - REV has blocked nobody.
 
 Steps:
-1. Tap "Me", "More settings". Look for "Blocked people".
+1. Tap "Me". Look for "Blocked people".
 2. Block TRANS from the flag on a version of P-SUBMITTED (MOD-008).
-3. Return to More settings.
+3. Return to Me.
 4. Block TREV too, from the flag on anything TREV made, and return.
 
 Expected:
 - Step 1: no "Blocked people" row.
-- Step 3: "Blocked people" with "1 person", below "Send diagnostics".
+- Step 3: "Blocked people" with "1 person", below "Send diagnostics" on
+  the "This device" card.
 - Step 4: "2 people".
 - Tapping it opens the "Blocked people" sheet (MOD-012).
 
@@ -335,16 +353,17 @@ Preconditions:
 - Run B: a preview build against the preview environment.
 
 Steps:
-1. In each run, tap "Me", then "More settings", and scroll to the end.
+1. In each run, tap "Me" and scroll to the end.
 
 Expected:
-- Run A: a section "Testing" with "Switch persona" and "Sign in as a demo
-  translator, reviewer or admin". Tapping it opens the developer sheet.
+- Run A: a section "Testing", above "Sign out", with "Switch persona" and
+  "Sign in as a demo translator, reviewer or admin". Tapping it opens the
+  developer sheet.
 - Run B: no "Testing" section.
 
 ---
 
-## Edit Profile
+## Edit Account
 
 ### ACCT-015 Change your name
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -353,19 +372,20 @@ Preconditions:
 - Device 2 is signed in as COORD.
 
 Steps:
-1. Device 1 (TRANS): tap "Me", then the name row.
-2. Change "Full Name" to "{TRANS} Test" and tap "Save Profile".
+1. Device 1 (TRANS): tap "Me", then the account card.
+2. Change "Full Name" to "{TRANS} Test" and tap "Save".
 3. Device 2 (COORD): open P-SUBMITTED's history after "Sync now".
 
 Expected:
-- Step 1: "Edit Profile" shows an avatar, "Full Name" holding the current
+- Step 1: "Edit Account" shows an avatar, "Full Name" holding the current
   name, "Email" holding the account's address, "New password (optional)"
   empty with "You sign in with {email} and this password." under it, and
-  "Save Profile" (LAN-304).
+  "Save" (LAN-304). After the fields, at the bottom of the screen, a quiet
+  grey "Delete account" link (ACCT-044).
 - Step 2: the button says "Saving…" briefly. A toast says "Profile saved.
-  It syncs when you are connected." The app returns to where Edit Profile
+  It syncs when you are connected." The app returns to where Edit Account
   was opened from.
-- Me's first row and the More settings card show "{TRANS} Test".
+- Me's account card shows "{TRANS} Test".
 - Step 3: within a minute, P-SUBMITTED's Version 1 is by "{TRANS} Test".
 
 Fixed (2026-10-12): Me and More settings kept the old name until the app
@@ -380,13 +400,13 @@ Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open "Edit Profile" and clear "Full Name".
+1. Open "Edit Account" and clear "Full Name".
 2. Type three spaces.
 
 Expected:
-- After step 1, the field shows the placeholder "Your name" and "Save
-  Profile" is disabled.
-- After step 2, "Save Profile" is still disabled.
+- After step 1, the field shows the placeholder "Your name" and "Save" is
+  disabled.
+- After step 2, "Save" is still disabled.
 
 ### ACCT-017 A name changed offline is saved and sent later
 Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -395,8 +415,8 @@ Preconditions:
 - The device is offline.
 
 Steps:
-1. Open "Edit Profile", change the name, and tap "Save Profile".
-2. Open "Edit Profile" again.
+1. Open "Edit Account", change the name, and tap "Save".
+2. Open "Edit Account" again.
 3. Go to My Work, tap the bell.
 4. Turn the network on and wait 30 seconds. Look at the Inbox again.
 
@@ -407,7 +427,7 @@ Expected:
   connected." The field holds the new name.
 - Step 3: the Inbox starts with "Saved account changes", a row "Profile"
   with "Waiting to send" and the badge "Saved".
-- Step 4: the "Saved account changes" section is gone, and Edit Profile has
+- Step 4: the "Saved account changes" section is gone, and Edit Account has
   no banner.
 - While the change waits, signing out on the web is blocked by "1 account
   change" (ACCT-040).
@@ -418,12 +438,12 @@ Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open "Edit Profile" and paste a name of 101 characters.
-2. Tap "Save Profile" and wait 30 seconds online.
-3. Open "Edit Profile" again, then the Inbox from My Work's bell.
+1. Open "Edit Account" and paste a name of 101 characters.
+2. Tap "Save" and wait 30 seconds online.
+3. Open "Edit Account" again, then the Inbox from My Work's bell.
 
 Expected:
-- Step 3: Edit Profile shows the amber banner "Your last change was not
+- Step 3: Edit Account shows the amber banner "Your last change was not
   accepted" with "Use a name between 1 and 100 characters."
 - The Inbox's "Saved account changes" has "Profile" with "Use a name
   between 1 and 100 characters. · Tap to try again" and the badge "Not
@@ -438,11 +458,11 @@ Preconditions:
 - KEPT has no password.
 
 Steps:
-1. Tap "Me", then the name row.
-2. Type "abc12" in "Password (optional)" and tap "Save Profile".
+1. Tap "Me", then the account card.
+2. Type "abc12" in "Password (optional)" and tap "Save".
 
 Expected:
-- Step 1: "Edit Profile" shows "Email" empty with the placeholder "No email
+- Step 1: "Edit Account" shows "Email" empty with the placeholder "No email
   yet" (never the made-up address) and under it "With an email, you sign in
   with it instead of {handle}, and Forgot password can send you a link. A
   helper's code no longer signs you in."; then a field "Password
@@ -461,12 +481,12 @@ Preconditions:
   known), and is now offline.
 
 Steps:
-1. Open Edit Profile from Me's name row, type "kept-pass-1" in "Password
-   (optional)", and tap "Save Profile". Then type it again in "Confirm
-   password" and tap "Save Profile".
-2. Change the name too, and tap "Save Profile" again.
-3. Clear the password, type an email, and tap "Save Profile".
-4. Clear the email, put the name back, and tap "Save Profile".
+1. Open Edit Account from Me's account card, type "kept-pass-1" in
+   "Password (optional)", and tap "Save". Then type it again in "Confirm
+   password" and tap "Save".
+2. Change the name too, and tap "Save" again.
+3. Clear the password, type an email, and tap "Save".
+4. Clear the email, put the name back, and tap "Save".
 
 Expected:
 - Step 1: "Confirm password" (placeholder "Re-enter password") shows once
@@ -479,7 +499,7 @@ Expected:
   "Choose a password too: with an email, a helper's code no longer signs
   you in."; Save says the same in red (LAN-304). The screen stays open and
   the account keeps no email.
-- Step 4: back on Me with the name. More settings still says "No email
+- Step 4: back on Me with the name. The account card still says "No email
   yet".
 
 ### ACCT-021 A looked-after account sets a password
@@ -489,16 +509,16 @@ Preconditions:
 - KEPT has no password. Online.
 
 Steps:
-1. Open Edit Profile from Me's name row, type a password of 8 characters
-   in "Password (optional)" and again in "Confirm password", and tap "Save
-   Profile".
-2. Open "Edit Profile" again.
+1. Open Edit Account from Me's account card, type a password of 8
+   characters in "Password (optional)" and again in "Confirm password", and
+   tap "Save".
+2. Open "Edit Account" again.
 3. Go to Me and tap "Sign out".
 
 Expected:
 - Step 1: the toast "Saved. You sign in with {handle} and this password."
   The app goes back to Me.
-- Step 2: Edit Profile's field is
+- Step 2: Edit Account's field is
   now "New password (optional)" with the hint "You sign in with {handle}
   and this password. Write the name down."
 - Step 3: the sign-out screen no longer mentions a code from anyone (see
@@ -516,7 +536,7 @@ fresh KEPT.
 ### ACCT-059 A looked-after account adds its email and a password
 Roles: NEW (looked after, a Translator, ADMIN its steward) · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (Web, `11-account-email.spec.ts`)
 
-LAN-304: an account made without an email adds one on Edit Profile, the one
+LAN-304: an account made without an email adds one on Edit Account, the one
 place for an email and a password. Nothing is sent to prove the address, as
 nothing is at sign-up
 (docs/decisions/2026-11-18-edit-profile-holds-email-and-password.md).
@@ -525,12 +545,12 @@ Preconditions:
 - The account has no password and a steward. Online.
 
 Steps:
-1. Tap "Me", then the name row.
+1. Tap "Me", then the account card.
 2. Type an address no account has in "Email", in capitals with spaces
-   around it, and tap "Save Profile".
+   around it, and tap "Save".
 3. Type a password of 8 characters in "Password" and again in "Confirm
    password".
-4. Tap "Save Profile", then open "More settings".
+4. Tap "Save", then look at Me's account card.
 
 Expected:
 - Step 1: "Email" is empty, with the sign-in name line of ACCT-019.
@@ -540,8 +560,8 @@ Expected:
 - Step 3: under the password, "You sign in with {address} and this
   password.", the address in lower case.
 - Step 4: the toast "Saved. You sign in with {address} and this password."
-  and Me. More settings shows the address under the name, and no "No email
-  yet" or "New device?" lines.
+  and Me. The account card shows the address under the name, and no "No
+  email yet" or "New device?" lines.
 - On the server the account's address is the new one, its steward row is
   gone, and the address and password sign in; the sign-in name no longer
   does.
@@ -554,12 +574,12 @@ Roles: NEW (a Translator) · Priority: P1 · Platforms: iOS, Android, Web · Run
 Preconditions: Online.
 
 Steps:
-1. Tap "Me", then the name row.
-2. Type TRANS's address in "Email" and tap "Save Profile".
-3. Type "not-an-address" and tap "Save Profile".
-4. Clear "Email" and tap "Save Profile".
-5. Type an address no account has and tap "Save Profile". Open "More
-   settings".
+1. Tap "Me", then the account card.
+2. Type TRANS's address in "Email" and tap "Save".
+3. Type "not-an-address" and tap "Save".
+4. Clear "Email" and tap "Save".
+5. Type an address no account has and tap "Save". Look at Me's account
+   card.
 
 Expected:
 - Step 1: "Email" holds the account's address.
@@ -568,8 +588,8 @@ Expected:
 - Step 3: "Check the email address."
 - Step 4: "Type the email you sign in with." (an email cannot be taken
   away). The server still has the old address.
-- Step 5: the toast "Saved. You sign in with {address} from now on." More
-  settings shows the new address. It signs in with the old password.
+- Step 5: the toast "Saved. You sign in with {address} from now on." The
+  account card shows the new address. It signs in with the old password.
 
 Resets: the account is deleted.
 
@@ -579,11 +599,11 @@ Roles: NEW (a Translator) · Priority: P1 · Platforms: iOS, Android, Web · Run
 Preconditions: Online.
 
 Steps:
-1. Tap "Me", then the name row.
-2. Type "abc12" in "New password (optional)" and tap "Save Profile".
+1. Tap "Me", then the account card.
+2. Type "abc12" in "New password (optional)" and tap "Save".
 3. Type a password of 11 characters, and in "Confirm password" the same
-   with one letter more. Tap "Save Profile".
-4. Type the same password in "Confirm password" and tap "Save Profile".
+   with one letter more. Tap "Save".
+4. Type the same password in "Confirm password" and tap "Save".
 
 Expected:
 - Step 2: "Choose a password of 6 or more characters." Nothing is saved.
@@ -607,7 +627,7 @@ Preconditions:
 Steps:
 1. Tap "Me", "Switch Organization".
 2. Tap "UI Second Org".
-3. Tap "Me", then "More settings", then Back.
+3. Tap "Me".
 4. Open "Switch Organization" again and tap "UI Test Org".
 
 Expected:
@@ -618,7 +638,7 @@ Expected:
 - Step 2: a blank screen (screen reader: "Opening your organization") for a
   moment, then ORG2's My Work. The tabs are "Work", "Map", "Me". There is
   no "Manage".
-- Step 3: More settings' card says "Translator · UI Second Org", and Me's
+- Step 3: Me's account card says "Translator · UI Second Org", and
   "Switch Organization" says "UI Second Org (active)".
 - Nothing from ORG shows in ORG2 (no LANG-A, no ORG passages in My Work).
 - Step 4: back in ORG, the tabs are "Work", "Map", "Manage", "Me", and
@@ -649,7 +669,7 @@ Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open "Switch Organization".
+1. Tap "Me", then "Switch Organization".
 2. Tap "UI Test Org" (the only card with a check).
 
 Expected:
@@ -663,7 +683,7 @@ Roles: TRANS · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 Preconditions: None.
 
 Steps:
-1. Open "Switch Organization" and tap "New organization".
+1. Tap "Me", then "Switch Organization", and tap "New organization".
 2. Tap Back.
 
 Expected:
@@ -731,7 +751,8 @@ Preconditions: None.
 
 Steps:
 1. For each of the fifteen languages: pick it in Me → "Language", then
-   visit My Work, a passage record, Me, Sync and offline, and More settings.
+   visit My Work, a passage record, Me (to its end), Sync and offline, and
+   Edit Account.
 2. Set the language back to "Same as this phone".
 
 Expected:
@@ -855,18 +876,19 @@ Preconditions: None.
 Steps:
 1. On Me, tap the "?" in the header (screen reader: "Help: explain this
    screen").
-2. Tap the "More settings" row.
+2. Tap the account card.
 3. Tap the tooltip.
 4. Tap the red "Sign out" link.
 5. Tap the "?" again (screen reader: "Turn help off").
 
 Expected:
-- Step 1: the screen dims. Each part (at least the five rows and "Sign out")
-  stays lit with a number, in reading order, top to bottom. The "?" stays
-  lit, so help can be turned off.
-- Step 2: a tooltip beside the row says "More settings" and what tapping
-  it does ("Opens your notifications and account settings."). The app
-  does not open More settings.
+- Step 1: the screen dims. Each part (at least the account card, the rows,
+  "Switch Organization" and "Sign out") stays lit with a number, in reading
+  order, top to bottom. The "?" stays lit, so help can be turned off.
+- Step 2: a tooltip beside the card names the account ("{TRANS}, {email},
+  Translator · UI Test Org") and says what tapping it does ("Opens Edit
+  Account, to change your name, email or password, or delete your
+  account."). The app does not open Edit Account.
 - Step 3: the tooltip closes. Help stays on.
 - Step 4: the tooltip says "Sign out" and "Leaves this account on this
   device. Work not yet sent is kept until it is." The app does not leave Me.
@@ -956,6 +978,26 @@ Expected:
 - Step 4: "Sent. Thank you!" The report on the server (`diag.feedback`) has
   the words and a picture: a JPEG of at most 1 MB, no longer than 1600 px on
   either side (`npm run diag -- feedback --picture <id>`).
+
+### ACCT-062 Help mode's play button lists the screen's videos, and help opens again after
+Roles: TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions: My Work has a tutorial video in English (the fixture world
+adds "Use the help", as up on YouTube).
+
+Steps:
+1. On My Work, tap the "?" in the header. Tap the purple play button at the
+   bottom left.
+2. Wait a second.
+3. Tap the sheet's ✕. Tap the "?" again.
+
+Expected:
+- Step 1: the "Watch how" sheet opens and lists "Use the help". Help mode
+  turns off under it (no "Send feedback").
+- Step 2: the sheet stays open. Before the fix (2026-12-01, Android) it
+  closed as it opened, and each "?" after that turned help mode off at once.
+- Step 3: the sheet closes. Help mode turns on and stays on, with "Send
+  feedback" and the play button; the sheet does not open again by itself.
 
 ---
 
@@ -1070,10 +1112,10 @@ Steps:
 Expected:
 - "Sign out?" with "To sign back in, you'll need a code from {inviter} or an
   admin. To sign back in without help, add your email or a password in Edit
-  Profile first."
+  Account first."
 - If the inviter cannot be found: "To sign back in, you'll need a code from
   the person who invited you or an admin. To sign back in without help, add
-  your email or a password in Edit Profile first."
+  your email or a password in Edit Account first."
 - With work waiting (offline, after recording), the text is the hand-over
   sentence followed by the code sentence.
 - "Sign Out" is enabled.
@@ -1132,16 +1174,19 @@ Preconditions:
 - NEW-1 is a Translator at LANG-A (joined by an invite, PEOPLE).
 
 Steps:
-1. Tap "Me", "More settings", then "Delete account".
+1. Tap "Me", then the account card. On Edit Account, tap "Delete account"
+   at the bottom of the screen.
 2. Tap "Delete My Account", then "Cancel" on the sheet.
 3. Tap "Cancel".
 
 Expected:
-- Step 1: header "Delete Account" with Back. A heading "Delete your
-  account?". Two rows: "Deleted" with "Your sign-in, email, name,
-  notifications, blocks and diagnostics. You leave every organization.",
-  and "Kept by your organization" with "Recordings, reviews and notes you
-  made stay part of its work, without your name."
+- Step 1: on Edit Account, "Delete account" is a quiet grey link after the
+  fields, the last thing on the screen. It opens a screen with the header
+  "Delete Account" and Back, and a heading "Delete your account?". Two
+  rows: "Deleted" with "Your sign-in, email, name, notifications, blocks
+  and diagnostics. You leave every organization.", and "Kept by your
+  organization" with "Recordings, reviews and notes you made stay part of
+  its work, without your name."
 - "This cannot be undone. To use LangQuest again you would create a new
   account."
 - "Cancel" is the main button; under it a quieter red "Delete My Account",
@@ -1150,7 +1195,8 @@ Expected:
 - Step 2: a sheet asks "Delete {name}’s account?" with "This cannot be
   undone…", a red "Delete My Account" and "Cancel". Cancel closes it and
   nothing is deleted.
-- Step 3: back on More settings.
+- Step 3: back on Edit Account. Back from "Delete Account" returns there
+  too.
 
 ### ACCT-045 Deleting needs a connection
 Roles: NEW · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
@@ -1279,12 +1325,12 @@ Preconditions: LangQuest's own icon (decisions.md 171). The Maestro flow
 build has no App icon row (decisions.md 171, amended 2026-11-03).
 
 Steps:
-1. Tap "Me", "More settings", "App icon", then "Calculator 1".
+1. Tap "Me", "App icon", then "Calculator 1".
 2. Type 2468 as the code and tap "Next".
 3. Type 2, 4, 6, 8 on the calculator.
 4. Leave the app and open it again, from the new icon.
 5. Type 2, 4, 6, 8 on the calculator.
-6. Tap "Me" if it shows, "More settings", "App icon", then "LangQuest".
+6. Tap "Me" if it shows, "App icon", then "LangQuest".
 
 Expected:
 - Step 2: "Type your code" over a working calculator.

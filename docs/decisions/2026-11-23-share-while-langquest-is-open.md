@@ -1,6 +1,6 @@
 # Share nearby also runs quietly while LangQuest is open, in front and offline, where staff turned on `nearby_open` and the person has not turned it off; never in the background, never on a disguised phone, and never with a prompt, a tap or a hotspot
 
-Date: 2026-11-23 · By: Carl Sauder · Status: accepted
+Date: 2026-11-23 · By: Carl Sauder · Status: partly superseded by 2026-11-29-one-switch-for-sharing-nearby
 
 Reason: teams forget to open Share nearby, so review and the protection
 against a lost phone waited on someone remembering (decision 232 ran the
@@ -117,3 +117,8 @@ and leaves the rest for the next meeting; Share nearby and a join have no
 limit. Recordings are about 1 MB a minute, and while LangQuest is open the
 radios run because the mode is on, not because the person chose to spend the
 time (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
+
+Amended (2026-11-30, Carl Sauder): until when this phone shares with each
+teammate, and the nudge from three days before, are a line under that
+teammate's row in Share nearby's Teammates list, not in a fold on Sync and
+offline (docs/decisions/2026-11-30-teammates-on-share-nearby.md).

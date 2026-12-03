@@ -53,7 +53,9 @@ export const ADMIN_KEYS = ['ADMIN_CLOUDFLARE_TOKEN', 'ADMIN_CLOUDFLARE_LOGS_TOKE
  * YOUTUBE_CLIENT_SECRET are the OAuth client the tutorial channels are connected with and
  * published to (docs/tutorial-videos.md), for the app's Worker and its job. The comments job
  * (decisions.md 186) reads the comments with that client. LINEAR_API_KEY, a Linear personal
- * API key, is how the app's Worker and its comments job file an accepted code change in Linear.
+ * API key, is how the app's Worker and its comments job file an accepted code change in Linear and
+ * the ops dashboard closes an issue there; production's goes to GitHub too, for every workflow that
+ * reads or changes Linear (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
  * CLAUDE_CODE_OAUTH_TOKEN signs Claude's nightly look at the videos' feedback
  * (.github/workflows/tutorial-review.yml) and the nightly filming's frame check (tutorials.yml,
  * e2e/tutorials/frame-check.ts) in to a Claude plan: made by `claude setup-token`,
@@ -247,11 +249,15 @@ export function destinations(environment, values, ref, serviceRoleKey) {
       ? Object.fromEntries(Object.entries(HYPERDRIVES).filter(([, h]) => values[h.key]).map(([binding, h]) => [binding, { connectionString: values[h.key] }]))
       : null,
     // The nightly filming's voice and frame check (.github/workflows/tutorials.yml), Claude's nightly look at
-    // the videos' feedback (tutorial-review.yml) and the survey of Bible Brain's numberings (bible-survey.yml).
+    // the videos' feedback (tutorial-review.yml), the survey of Bible Brain's numberings (bible-survey.yml),
+    // and Linear for linear-sync.yml, the watch and the rest that file or move issues there.
     // Never a production key: scripts/workflows.test.ts.
     github: environment === 'production' ? {
       ...(values.GEMINI_API_KEY ? { GEMINI_API_KEY: values.GEMINI_API_KEY } : {}),
       ...(values.BIBLE_BRAIN_ACCESS_KEY ? { BIBLE_BRAIN_ACCESS_KEY: values.BIBLE_BRAIN_ACCESS_KEY } : {}),
+      // The same key as the app's Worker, so both act in Linear as one account
+      // (docs/decisions/2026-12-02-one-linear-key-from-the-production-file.md).
+      ...(values.LINEAR_API_KEY ? { LINEAR_API_KEY: values.LINEAR_API_KEY } : {}),
       ...(values.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: values.CLAUDE_CODE_OAUTH_TOKEN } : {}),
       // The agent team's own Claude token (docs/agent-team.md), from an account billed to the organization.
       ...(values.AGENT_TEAM_CLAUDE_TOKEN ? { AGENT_TEAM_CLAUDE_TOKEN: values.AGENT_TEAM_CLAUDE_TOKEN } : {})

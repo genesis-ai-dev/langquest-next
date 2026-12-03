@@ -4,6 +4,9 @@ import { emptyLanguageState } from './state';
 import { validateEvent } from './validate';
 import { studyMarkKey, type Undo } from './record';
 import { applyReferenceEvent } from './references';
+import { applyLanguageSharedLinkEvent, emptyLanguageSharedLinks } from './sharedKeyTerms';
+import { applyKeyTermChangeEvent, emptyKeyTermChanges } from './keyTermChanges';
+import { applyKeyTermFieldChange, applyLanguageKeyTermFieldEvent, emptyLanguageKeyTermFields } from './keyTermFields';
 import { earlier } from './ties';
 import { countEvent } from './changes';
 
@@ -12,7 +15,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 21;
+export const REDUCER_VERSION = 26;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -252,7 +255,8 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
       earliestUndo(state.undoneDepartures, event.payload.departureId, event);
       break;
 
-    case 'v1.RequestMade': {
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': {
       const { requestId, ...rest } = event.payload;
       firstWins(state.requests, requestId, event, { ...rest, id: requestId });
       break;
@@ -358,6 +362,27 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
       break;
     }
 
+    case 'v1.KeyTermFieldDefined':
+    case 'v1.KeyTermFieldOptionSet':
+    case 'v1.KeyTermFieldShown':
+      applyLanguageKeyTermFieldEvent((state.keyTermFields ??= emptyLanguageKeyTermFields()), event);
+      break;
+
+    case 'v1.KeyTermValueSet':
+    case 'v1.KeyTermItemSet':
+      applyKeyTermFieldChange((keyTerm(state, event.payload.termId).fieldChanges ??= {}), event);
+      break;
+
+    case 'v1.KeyTermSharedLinked':
+    case 'v1.KeyTermLinkNoted':
+      applyLanguageSharedLinkEvent((state.sharedLinks ??= emptyLanguageSharedLinks()), event);
+      break;
+
+    case 'v1.KeyTermWordReplaced':
+    case 'v1.KeyTermUseKept':
+      applyKeyTermChangeEvent((state.keyTermChanges ??= emptyKeyTermChanges()), event);
+      break;
+
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.ReferenceLanguageAdded':
@@ -390,6 +415,7 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
 
     case 'v1.OrgCreated':
     case 'v1.OrgRenamed':
+    case 'v1.OrgRemoved':
     case 'v1.RoleDefined':
     case 'v1.RoleRetired':
     case 'v1.MemberAdded':
@@ -406,6 +432,14 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.ClusterNamed':
     case 'v1.LanguageClusterSet':
     case 'v1.ReferenceRecommended':
+    case 'v1.OrgKeyTermFieldDefined':
+    case 'v1.OrgKeyTermFieldOptionSet':
+    case 'v1.OrgKeyTermFieldShown':
+    case 'v1.OrgKeyTermDefined':
+    case 'v1.OrgKeyTermArchived':
+    case 'v1.OrgKeyTermLinked':
+    case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermLanguageNamed':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':

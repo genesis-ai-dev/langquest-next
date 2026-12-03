@@ -17,6 +17,9 @@ const CONTENT_CODES: Record<UiLanguage, readonly string[]> = {
 
 export { sameCodes, sameLanguage };
 
+/** The app's own languages as material writes them ("eng", "npi"), to choose a language from. */
+export const APP_CONTENT_LANGUAGES: readonly string[] = Object.values(CONTENT_CODES).map((codes) => codes[0]!);
+
 /** The language the app is showing, as material writes it ("fra"). */
 export function readerLanguage(ui: UiLanguage = currentLanguage()): string {
   return CONTENT_CODES[ui]?.[0] ?? 'eng';
@@ -27,7 +30,7 @@ export function docLanguage(doc: LibraryDoc | null | undefined): string | null {
   if (!doc) return null;
   switch (doc.format) {
     case 'source@1': case 'study@1': case 'study@2': return doc.language || null;
-    case 'collection@1': case 'material@1': return doc.language || null;
+    case 'collection@1': case 'material@1': case 'helps@1': return doc.language || null;
     case 'flow@1': case 'template@1': case 'template@2': case 'names@1': return doc.language || null;
     default: return null;
   }

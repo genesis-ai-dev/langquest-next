@@ -9,7 +9,7 @@ import { r2ExportBucket, supabaseExportStore } from './orgExports';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
-import { checkImports, runImports } from '../../../server/publisherImport';
+import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { PLAN_TRIES } from '../../../server/userIssues';
@@ -156,7 +156,7 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importSteps: 0, importFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
     const errors: unknown[] = [];
     const failed = (key: keyof typeof n, what: string) => (e: unknown) => {
       n[key] = 1;
@@ -172,7 +172,12 @@ export default {
     const imports = runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }, IMPORT_BUDGET_MS).then((r) => {
       n.importSteps = r.steps;
       if (r.errors) throw new Error(`${r.errors} import step failed`);
-    }).catch(failed('importFailed', 'imports'));
+    }).catch(failed('importFailed', 'imports'))
+      // Then LangQuest's own runs that staff asked for, once ready: its organization has no admin in the app to publish them.
+      .then(() => publishStaffImports(serviceClient(env))).then((published) => {
+        n.importsPublished = published;
+        if (published) console.log(`imports: ${published} of LangQuest's runs published`);
+      }).catch(failed('importPublishFailed', 'import publish'));
     // What is new at the sources of published imports, once a day each, for the importers' rows in the app.
     const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((r) => {
       n.importChecks = r.checked;
@@ -229,6 +234,21 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
     const { data, error } = await serviceClient(env).rpc('ops_tutorial_list', { p_language: language });
     if (error) console.error(`ops_tutorial_list ${language}:`, error.message);
     return videosPage(language, error ? null : pageVideos(data));
+  }
+  // The videos the help page can link, in the app's language (LAN-244, docs/decisions/2026-11-17-help-page-tutorial-video-links.md): the same list as /videos, as JSON, with each screen's videos.
+  if (url.pathname === '/api/tutorial-links' && request.method === 'GET') {
+    const [{ pageVideos }, { pageLanguage }, { SCREEN_TUTORIALS }] = await Promise.all([import('./videosPage'), import('./i18n/pages'), import('./tutorialScreens')]);
+    const language = pageLanguage(request);
+    const { data, error } = await serviceClient(env).rpc('ops_tutorial_list', { p_language: language });
+    if (error) {
+      console.error(`ops_tutorial_list ${language}:`, error.message);
+      return Response.json({ language, videos: [], screens: {} }, { status: 503, headers: { 'cache-control': 'no-store' } });
+    }
+    // Only the language asked for: a language with no approved catalog is answered in English, and its people get no English video (docs/decisions/2026-11-17-help-page-tutorial-video-links.md).
+    const exact = url.searchParams.get('lang') === language;
+    const videos = (exact ? pageVideos(data) : []).map((v) => ({ tutorial: v.tutorial, sha256: v.sha256, youtube: v.youtube, title: v.title }));
+    // Each screen's videos, best first (tutorialScreens.ts): the table stays here, out of the app's download.
+    return Response.json({ language, videos, screens: SCREEN_TUTORIALS }, { headers: { 'cache-control': 'public, max-age=300' } });
   }
   // The public roadmap: the page, an item's picture, and what a reader sends (roadmap.ts, docs/roadmap.md).
   if (url.pathname === '/roadmap' || url.pathname.startsWith('/roadmap/')) {
@@ -362,6 +382,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         return {
           read: (grant, q) => plain(object.agentRead(orgId, grant, q, url.origin)),
           write: (grant, w) => plain(object.agentWrite(orgId, grant, w, url.origin)),
+          admin: (grant, call) => plain(object.agentAdmin(orgId, grant, call)),
           access: (profileId) => plain(object.agentAccess(orgId, profileId)),
           spend: (key) => plain(object.agentSpend(orgId, key)),
           spendWrite: (key) => plain(object.agentSpendWrite(orgId, key)),
@@ -573,6 +594,14 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
           const ended = await serviceClient(env).rpc('ops_line_resolves_seen', { p_lines: seen.lines, p_parts: seen.parts });
           if (ended.error) console.error(`ops_line_resolves_seen: ${ended.error.code ?? 'unknown'}`);
         }).catch((e: unknown) => console.error(`ops lines present: ${e instanceof Error ? e.name : 'unknown'}`));
+        // Each dashboard page's count of lines now, kept as the day's value for the menu's small lines
+        // (docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md). A failure here never stops the watch.
+        await Promise.resolve().then(async () => {
+          const counts = await env.OPS_LINES?.counts?.();
+          if (!counts) return;
+          const kept = await serviceClient(env).rpc('ops_nav_counts_seen', { p: counts });
+          if (kept.error) console.error(`ops_nav_counts_seen: ${kept.error.code ?? 'unknown'}`);
+        }).catch((e: unknown) => console.error(`ops nav counts: ${e instanceof Error ? e.name : 'unknown'}`));
         // The issues an admin left an instruction on. Before its migration is there, the watch goes on without them.
         const notes = await serviceClient(env).rpc('ops_user_issue_notes_waiting');
         if (notes.error) console.error(`ops_user_issue_notes_waiting: ${notes.error.code ?? 'unknown'}`);

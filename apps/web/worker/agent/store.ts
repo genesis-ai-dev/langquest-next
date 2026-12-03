@@ -1,3 +1,5 @@
+import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
+import type { AppendResult } from '@langquest-next/sync';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Scope } from './tokens';
 import type { ReviewLink } from './view';
@@ -319,4 +321,43 @@ export async function receivedTimes(service: SupabaseClient, orgId: string, lang
   };
   await Promise.all(Array.from({ length: Math.min(RECEIPT_ASKS_AT_ONCE, pages.length) }, runner));
   return out;
+}
+
+/** The database said no for a reason a caller can act on. `sqlstate` is Postgres's: 42501 not allowed, 22023 not valid, 54000 too large. */
+export class DatabaseRefusal extends Error {
+  constructor(readonly sqlstate: string, message: string) {
+    super(message);
+  }
+}
+
+const REFUSALS = new Set(['42501', '22023', '54000']);
+
+function told<T>(what: string, r: { data: T; error: { message: string; code?: string } | null }): T {
+  if (r.error && r.error.code && REFUSALS.has(r.error.code)) throw new DatabaseRefusal(r.error.code, r.error.message);
+  return must(what, r);
+}
+
+/**
+ * The database's doors for a token that changes settings (migration
+ * 20261201010000_api_admin.sql). Each checks the token itself, so a revoked
+ * token stops at once, and each is for the service role only.
+ */
+export function adminStore(service: SupabaseClient) {
+  return {
+    async appendForToken(tokenId: string, events: AnyEvent[]): Promise<AppendResult[]> {
+      const data = told('append_events_for_token', await service.rpc('append_events_for_token', {
+        p_token: tokenId, p_events: events.map(({ serverSeq: _s, ...e }) => e), p_client_version: CLIENT_PROTOCOL_VERSION
+      }));
+      return ((data ?? []) as { id: string; accepted: boolean; server_seq: number | null; reason: string | null }[])
+        .map((r) => ({ id: r.id, accepted: r.accepted, serverSeq: r.server_seq, reason: r.reason }));
+    },
+    async putDocument(tokenId: string, body: string): Promise<string> {
+      return told('library_put_document_for_token', await service.rpc('library_put_document_for_token', { p_token: tokenId, p_body: body })) as string;
+    },
+    async documents(tokenId: string, hashes: readonly string[]): Promise<Map<string, string>> {
+      if (hashes.length === 0) return new Map();
+      const data = told('library_documents_for_token', await service.rpc('library_documents_for_token', { p_token: tokenId, p_hashes: [...hashes] }));
+      return new Map(((data ?? []) as { hash: string; body: string }[]).map((r) => [r.hash, r.body]));
+    }
+  };
 }

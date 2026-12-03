@@ -13,12 +13,16 @@ const fake = vi.hoisted(() => {
     storage: new Map<string, string>(),
     /** What a download puts in the staged file, by URL. */
     served: new Map<string, string>(),
+    /** URLs whose download stops coming, as Android's file download says when its 10 seconds pass. */
+    dropped: new Set<string>(),
     staged: new Map<string, { content: string; deleted: boolean; movedTo?: string }>(),
     events: [] as string[],
     /** Library documents the server sends, and those this phone holds; `away`: the server cannot be asked. */
     docs: new Map<string, unknown>(),
     held: new Map<string, unknown>(),
-    away: false
+    away: false,
+    /** The Bible Brain service this build names, or null where it names none. */
+    bibleBrain: null as object | null
   };
   return state;
 });
@@ -40,6 +44,7 @@ vi.mock('expo-file-system', () => {
     readonly name: string;
     constructor(_dir: unknown, name: string) { this.name = name; }
     static async downloadFileAsync(url: string, f: File) {
+      if (fake.dropped.has(url)) throw new Error('java.net.SocketTimeoutException: timeout');
       const content = fake.served.get(url);
       if (content === undefined) throw new Error(`no such file ${url}`);
       fake.staged.set(f.name, { content, deleted: false });
@@ -68,8 +73,12 @@ vi.mock('../src/diagnostics/diagnostics', () => ({
   timedTransfer: (_dir: unknown, _where: unknown, run: (t: object) => unknown) => run({})
 }));
 vi.mock('../src/recording/recorderState', () => ({ isRecording: () => false }));
-vi.mock('../src/sources/bibleBrain', () => ({ BibleError: class extends Error {} }));
-vi.mock('../src/sources/store', () => ({ bibleBrain: null }));
+vi.mock('../src/sources/bibleBrain', () => ({
+  BibleError: class BibleError extends Error {
+    constructor(message: string, readonly kind = 'failed') { super(message); }
+  }
+}));
+vi.mock('../src/sources/store', () => ({ get bibleBrain() { return fake.bibleBrain; } }));
 vi.mock('../src/reports/reportsServer', () => ({ reportsServer: { baseUrl: '', token: async () => 'tok' } }));
 
 interface FakeStore {
@@ -106,10 +115,12 @@ beforeEach(() => {
   fake.platform = 'ios';
   fake.storage.clear();
   fake.served.clear();
+  fake.dropped.clear();
   fake.staged.clear();
   fake.docs.clear();
   fake.held.clear();
   fake.away = false;
+  fake.bibleBrain = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -274,7 +285,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
   const run = async (store = fakeStore()) => {
     const o = await offline();
     const r = await import('../src/sources/referenceCounts');
-    expect(await o.pass(language(store) as never, org as never, session as never)).toBe(false);
+    expect(await o.pass(language(store) as never, org as never, session as never)).toBe('done');
     return { o, r, store };
   };
 
@@ -294,7 +305,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     const o = await offline();
     const r = await import('../src/sources/referenceCounts');
     const store = fakeStore();
-    expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe(false);
+    expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe('done');
     expect(r.referenceKnown(BOTH)).toBe(true);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
     expect(r.referenceComing(BOTH)).toBe(false);
@@ -316,7 +327,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     store.present.set(H('c'), 7);
     // It came from the library (a teammate's library file); a recording a document named would not have.
     origins.known = new Set([H('c')]);
-    expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe(false);
+    expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe('done');
     expect(index()[`lib:${H('c')}`]).toMatchObject({ hash: H('c'), bytes: 7, format: 'mp3' });
     expect(r.referenceCounts(ONE)).toEqual({ here: 1, total: 1, full: 0, unavailable: 0 });
     expect(r.referenceCounts(BOTH)).toEqual({ here: 1, total: 2, full: 0, unavailable: 0 });
@@ -339,7 +350,7 @@ describe("the pass says what each kept passage's reference audio is", () => {
     for (const [h, d] of [[H('1'), sourceDoc], [H('b'), hashed]] as const) { fake.docs.set(h, d); fake.held.set(h, d); }
     fake.away = true;
     origins.noted = [];
-    expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe(false);
+    expect(await o.pass(language(store, false) as never, org as never, session as never)).toBe('done');
     expect(index()[`lib:${byLink}`]).toMatchObject({ hash: byLink });
     // The address's entry goes, so clearing it never deletes the file the hash's entry plays.
     expect(index()['url:https://x/gen1.mp3']).toBeUndefined();
@@ -366,6 +377,121 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.away = true;
     await o.pass(language(store, false) as never, org as never, session as never);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 1, total: 1, full: 0, unavailable: 1 });
+  });
+
+  // 2026-12-01: a newcomer let in offline, its reference Bible the World English Bible, whose audio comes from Bible
+  // Brain, waited on every passage of Matthew for chapters no teammate's phone may hand on. Offline such a chapter
+  // cannot come at all: it is named, and the passage is ready without it. Online it comes as before.
+  it('offline, a Bible Brain chapter not here cannot come: named, not counted; online it is a file to come again', async () => {
+    const web: SourceDoc = {
+      ...sourceDoc, name: 'World English Bible', abbreviation: 'WEB', books: [],
+      provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET' }, audio: { OT: 'ENGWEBO2DA' } } as never
+    };
+    fake.docs.set(H('1'), web);
+    fake.held.set(H('1'), web);
+    // A service that does not answer just now: its chapters are still to come.
+    fake.bibleBrain = { audio: async () => { throw new TypeError('Network request failed'); } };
+    fake.away = true;
+    const o = await offline();
+    const r = await import('../src/sources/referenceCounts');
+    await o.pass(language(fakeStore(), false) as never, org as never, session as never);
+    expect(r.referenceKnown(BOTH)).toBe(true);
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 0, full: 0, unavailable: 2 });
+    // Online, or before the phone knows, it is a file to come again.
+    fake.away = false;
+    const r2 = await import('../src/sources/referenceCounts');
+    expect(await o.pass(language(fakeStore(), null) as never, org as never, session as never)).toBe('later');
+    expect(r2.referenceCounts(BOTH).unavailable).toBe(0);
+  });
+
+  // 2026-12-02: the Wi-Fi blinked during a book's download. A chapter whose download stopped coming is not a link
+  // that failed: it is still to come. The pass stops asking (each would wait out its own time limit), says to run
+  // again a little later, and shows nothing coming meanwhile.
+  it('a library chapter whose connection drops is still to come: nothing is shown coming, and the pass asks to run again later', async () => {
+    serveAll();
+    fake.dropped.add('https://x/gen1.mp3');
+    const o = await offline();
+    const r = await import('../src/sources/referenceCounts');
+    const store = fakeStore();
+    expect(await o.pass(language(store) as never, org as never, session as never)).toBe('later');
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
+    expect(r.referenceComing(BOTH)).toBe(false);
+    // Chapter 2 was not asked for: the connection had gone.
+    expect(index()).toEqual({});
+    // Connected again, the next pass brings both.
+    fake.dropped.clear();
+    expect(await o.pass(language(store) as never, org as never, session as never)).toBe('done');
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 2, total: 2, full: 0, unavailable: 0 });
+  });
+
+  it('a chapter whose connection drops three times this session cannot come, so the download ends', async () => {
+    serveAll();
+    fake.dropped.add('https://x/gen1.mp3');
+    const o = await offline();
+    const r = await import('../src/sources/referenceCounts');
+    const store = fakeStore();
+    const once = () => o.pass(language(store) as never, org as never, session as never);
+    for (let i = 1; i < o.DROPS_ALLOWED; i++) {
+      expect(await once()).toBe('later');
+      expect(r.referenceCounts(ONE)).toEqual({ here: 0, total: 1, full: 0, unavailable: 0 });
+    }
+    expect(await once()).toBe('later');
+    expect(r.referenceCounts(ONE)).toEqual({ here: 0, total: 0, full: 0, unavailable: 1 });
+    // The next pass leaves it out and brings the rest: nothing is left to wait on.
+    expect(await once()).toBe('done');
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 1, total: 1, full: 0, unavailable: 1 });
+  });
+
+  // 2026-12-02, Acts on a phone in Carl's Org: chapter 17's download timed out after 10 seconds, the link for chapter
+  // 20 never answered, and the book's download stood at "18 of 28 reference audio" with 17 and 20 to 28 still shown
+  // coming, until the app was closed. Now each is still to come and comes in a later pass, and a chapter Bible Brain
+  // has no audio for cannot come, and says so, so the download ends.
+  it('Bible Brain: a download that times out and a link with no answer leave their chapters to come; one with no audio cannot come', async () => {
+    const web: SourceDoc = {
+      ...sourceDoc, name: 'World English Bible', abbreviation: 'WEB', books: [],
+      provider: { kind: 'biblebrain', bibleId: 'ENGWEB', text: { OT: 'ENGWEBO_ET' }, audio: { OT: 'ENGWEBO2DA' } } as never
+    };
+    fake.docs.set(H('1'), web);
+    fake.held.set(H('1'), web);
+    const [G1, G2, G3] = ['item/GEN.1.1-1.5', 'item/GEN.2.1-2.5', 'item/GEN.3.1-3.5'];
+    const store = fakeStore();
+    const acts = { ...language(store), blobs: { store, scope: new Set<string>(), keptUnits: new Set([G1, G2, G3]) } };
+    const o = await offline();
+    const { BibleError } = (await import('../src/sources/bibleBrain')) as unknown as { BibleError: new (message: string, kind: string) => Error };
+    const r = await import('../src/sources/referenceCounts');
+    const asked: number[] = [];
+    let link = (chapter: number): Promise<object> => Promise.resolve({ url: `https://cdn/${chapter}`, offline: true });
+    fake.bibleBrain = { audio: (_fileset: string, _book: string, chapter: number) => { asked.push(chapter); return link(chapter); } };
+    for (const c of [1, 2, 3]) fake.served.set(`https://cdn/${c}`, `chapter ${c}`);
+    const counts = () => [G1, G2, G3].map((u) => r.referenceCounts(u));
+    const coming = () => [G1, G2, G3].some((u) => r.referenceComing(u));
+
+    // Chapter 2's download times out: chapter 3 is not asked for.
+    fake.dropped.add('https://cdn/2');
+    expect(await o.pass(acts as never, org as never, session as never)).toBe('later');
+    expect(asked).toEqual([1, 2]);
+    expect(counts()).toEqual([
+      { here: 1, total: 1, full: 0, unavailable: 0 }, { here: 0, total: 1, full: 0, unavailable: 0 }, { here: 0, total: 1, full: 0, unavailable: 0 }
+    ]);
+    expect(coming()).toBe(false);
+
+    // Chapter 2's link gets no answer (the app's time limit, or a network change, ends it as no connection).
+    fake.dropped.clear();
+    link = (chapter) => (chapter === 2 ? Promise.reject(new BibleError('no connection', 'offline')) : Promise.resolve({ url: `https://cdn/${chapter}`, offline: true }));
+    asked.length = 0;
+    expect(await o.pass(acts as never, org as never, session as never)).toBe('later');
+    // Once a session the pass asks again whether the fileset may be kept, with chapter 1; then chapter 2, and no more.
+    expect(asked).toEqual([1, 2]);
+    expect(counts()[1]).toEqual({ here: 0, total: 1, full: 0, unavailable: 0 });
+    expect(coming()).toBe(false);
+
+    // Connected again: chapter 2 comes, and Bible Brain has no audio for chapter 3, which cannot come and says so.
+    link = (chapter) => (chapter === 3 ? Promise.reject(new BibleError('not in this Bible', 'not_found')) : Promise.resolve({ url: `https://cdn/${chapter}`, offline: true }));
+    expect(await o.pass(acts as never, org as never, session as never)).toBe('done');
+    expect(counts()).toEqual([
+      { here: 1, total: 1, full: 0, unavailable: 0 }, { here: 1, total: 1, full: 0, unavailable: 0 }, { here: 0, total: 0, full: 0, unavailable: 1 }
+    ]);
+    expect(coming()).toBe(false);
   });
 
   it('a phone that opens offline knows at once what was last worked out, and what of it is here', async () => {

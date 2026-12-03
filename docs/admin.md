@@ -121,7 +121,7 @@ the page loads to exactly one section.
 | v2 import | `diag.v2_import_status()` | `DIAG_DATABASE_URL` |
 | Feedback | its open count from `diag.ops_feedback_open()` (migration `20261026120000_ops_feedback_and_since.sql`; `diag_reader` cannot read the table); `diag.feedback()`, `diag.feedback_screenshot()`, `diag.feedback_picture()` and `diag.feedback_voice()`, once the feedback store's migration is on the database; until then the section says so. Screenshots, chosen pictures and voice notes load when asked for, and only as JPEG, WAV or m4a | `DIAG_DATABASE_URL` |
 | Look up | an error code (`diag.error`), an email (`diag.lookup_email`: the profile id and its installs, never the address back), a profile id (`diag.person`), an install's last three days (`diag.timeline`), or an organization or language by name (`diag.find`) | `DIAG_DATABASE_URL` |
-| Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby, joining offline or sharing while open on and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
+| Work safety | work the server refused, by reason (`sync` records); what arrived and how late, and events stamped ahead of the clock (the projection pass's sample); the nightly fold canary; languages behind the projection pass, since when each waits and how many passes have ended since (a language waits up to one pass by design; two or more passes that left it behind raise a line, `PASSES_LEFT_BEHIND`), overdue snapshots and the largest languages (`diag.ops_pipeline`); and, as its own part, Nearby sync over the last 7 days (`diag.ops_nearby`): each organization with nearby on (covering sharing while open since 2026-11-29) and whether joining offline is on too (its own grant again since 2026-11-30), and what its phones did, how many times Share nearby ran and how many times it ran while open (each from start to stop, not a sync) and how many of those synced with a teammate, the quiet mode's minutes on the air, paused, scanning and syncing, phones turned away by reason, sessions that did not finish, and teammates' work carried to the server, with three lines: Find failing on `NEARBY_FIND_FAILING_INSTALLS` installs in a day (`nearby-find-failing`), carried work refused as stamped ahead (`nearby-carried-ahead`), and a revoked phone near an organization's team (`nearby-revoked-near`, a person decides, no Linear issue) | `DIAG_DATABASE_URL`, migrations `20261023100000_ops_dashboard.sql`, `20261118051742_projection_passes_since.sql`, `20261124110000_ops_nearby.sql` |
 | Builds and stuck phones | each update in the field with its crash-free share (a rollback alert), reducer and protocol versions, browsers by web commit, time to a usable Map, stuck phones, and phones gone quiet by account (`diag.ops_quiet_accounts`) | `DIAG_DATABASE_URL` |
 | Release health | merges on `main`, Worker deploys and EAS updates over 14 days against errors phones reported; the commit each host serves; hosted migrations against `main` (`diag.migrations_applied` and the files on GitHub) | `DIAG_DATABASE_URL`; the Cloudflare, Expo and GitHub tokens add to the timeline |
 | The line of merges | at the top of the Releases page, read only when that page opens (`/ops/api/timeline`): every pull request merged into `main` in the last 30 days, the commit of each production EAS update and store build, when production phones first ran each bundle and the failures each hour (`diag.ops_release_line`, migration `20261126233000_ops_release_line.sql`), the commit the web app serves, and each Linear issue's title and report time (the app Worker's `issue-info`). No line of its own. See "The line of merges" below | `ADMIN_GITHUB_TOKEN`; `ADMIN_EXPO_TOKEN`, `DIAG_DATABASE_URL` and the app Worker's `LINEAR_API_KEY` add to it |
@@ -159,6 +159,17 @@ HTML is the same is left alone; a box with new HTML keeps what the person
 opened, typed, ticked, focused or scrolled sideways in it, and the pictures
 already fetched. A chart that cannot be read again keeps the old one. Only the
 first load shows that it loads. `test/refresh.test.ts` holds this.
+
+The page moves only when the person scrolls (`pageHold.ts`). The card or row
+at the person's reading line is the anchor: after any change to the page (a
+new answer, a card that comes, goes or grows, a picture that loads) the page
+scrolls by as much as the anchor moved, before the browser paints. A click or
+a key lets the page move as the person's action makes it for one second. A
+list of cards keeps the order it had on the page: a new card comes first, and
+a card the part sorts again keeps its place, until the person opens another
+page. A card that leaves the open tab while it is on the screen stays, marked
+"Moved to <tab>", until the person chooses a tab. `test/hold.test.ts` holds
+this.
 
 The first load shows the page at once: the menu, the title and each box,
 with a grey shape that shimmers where its answer will go (`skel` in
@@ -706,8 +717,13 @@ with 40,000 installs and 3 years of totals.
 The page has a menu on the left (`apps/admin/src/pageShell.ts`,
 `docs/decisions/2026-11-18-ops-dashboard-menu-and-overview.md`): Overview,
 then one line for each section in three groups, then All sections. A line
-shows how many of its section's lines need a person and a dot for its most
-urgent level. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
+shows how many lines its page lists (Needs you, On its way and Watching; the
+User reports line counts its open problems), a small line of that count over
+the 7 days before today and now, and a dot for its most urgent level. The
+watch for user issues keeps each page's count every 15 minutes as the day's
+value (`ops.nav_counts`, `ops_nav_counts_seen`, counted by
+`apps/admin/src/navCounts.ts` without resolved lines, as the page does);
+`GET /ops/api/navcounts` (`diag.ops_nav_counts`) gives the last 8 days. The page opens on the Overview (`apps/admin/src/pageOverview.ts`;
 what it decides is `startPlan` in `pageStart.ts`, `docs/ops-dashboard-plan.md`
 5.0): one row for each part's alerts that need a person, one for each part's
 alerts to watch, a row for each open issue the watch filed (saying only what
@@ -940,13 +956,23 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   then the one that waits longest). Tell Claude what to do opens the issue's
   card on User issues, so each issue keeps one talk with Claude
   (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
-- **User issues**: tabs with counts (Waits on you, No fix yet, Merged,
-  Closed, All), then one card for each issue. `issueWay` places an issue from
+- **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
+  yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
+  Claimed by you holds each issue the admin claimed that is not closed, in
+  whatever other tab it is (`claimedWay`); it shows once the claims are read,
+  and the page never opens on it by itself. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
   a pull request that names it is open; the card then links that pull
   request. Before the pull requests are read, or when they could not be, an
-  open issue says only Open. The card is short
+  open issue says only Open. Each card starts folded
+  (`foldCard`, `docs/decisions/2026-12-01-user-issue-cards-start-folded.md`):
+  the Linear number, the title with the line under it (the people, when it
+  was first seen and the step in words), the product area (`issueSource`) and
+  who acts next, so about 20 issues fit on a screen. The line is one button that opens the card
+  under it and folds it again; an opened card stays open through each redraw
+  while the page is open, and a link to a card (`focusCard`) opens it. Opened,
+  the card is short
   (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,
   the people, when, and the step in words; then three lines, Wrong
   (`problem`, or the kind's keys for an issue filed before the watch kept

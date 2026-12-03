@@ -63,3 +63,11 @@ the quiet mode's rest as they were, since teammates hold different files by
 design. Left as it was, by Carl's choice: a new library version reaches a
 phone only from the server or in a starting copy, because organization
 changes do not travel between phones (docs/nearby-sync-plan.md 14.1).
+
+Amended (2026-11-30, Carl Sauder): what a person asks for on the Map has no limit.
+Saving passages from a teammate's phone on the Map
+(docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md) asks for their
+files first in a session while LangQuest is open, and they do not count toward the
+100 MB, as Share nearby's do not: the person chose to spend the time. The rest of a
+quiet session's files keep the limit. Phones now also say which passages they hold
+whole, so the Map can name the teammate whose phone can bring them.

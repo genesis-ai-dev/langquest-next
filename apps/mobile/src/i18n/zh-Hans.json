@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "正在加载……",
+    "moreBelow": "向下滚动",
+    "moreBelowHelp": "显示页面的其余部分。",
     "done": "完成",
     "save": "保存",
     "saving": "正在保存……",
@@ -314,7 +316,7 @@
     "key_term_detail": "关键词",
     "inbox_home": "收件箱",
     "settings_home": "我",
-    "profile_edit": "编辑个人资料",
+    "profile_edit": "编辑账号",
     "org_switcher": "切换机构",
     "sign_out_confirm": "退出登录",
     "org_home": "机构主页",
@@ -345,7 +347,6 @@
     "guide_editor": "编写指南",
     "bible_explore": "更多圣经",
     "get_ready": "准备工作",
-    "settings_more": "更多设置",
     "check_editor": "检查",
     "cluster_home": "语言群",
     "global_viewer": "全局查看者",
@@ -355,7 +356,10 @@
     "let_someone_in": "让人加入",
     "join_offline": "不用互联网加入",
     "get_install_file": "下载安装文件",
-    "give_app": "发送应用"
+    "give_app": "发送应用",
+    "key_word_fields": "关键词字段",
+    "shared_key_words": "共享关键词",
+    "shared_key_word": "共享关键词"
   },
   "native": {
     "microphone": "LangQuest 会录下你的声音，用来翻译经段。",
@@ -857,6 +861,7 @@
       "emailFailed": "邮件无法送达。邀请码和链接仍然有效。请重试。",
       "emailUnavailable": "这个邀请已经不能再发送了。请新建一个。",
       "emailRetry": "邀请无法发送。请重试。",
+      "emailRefused": "无法向这个地址投递邮件。请检查地址，或分享邀请码或链接。",
       "byEmailHelp": "把邀请发到对方的邮箱，而不是出示邀请码。",
       "byNameHelp": "生成一个带名字的邀请码，给一个人或一组人用。"
     },
@@ -1020,7 +1025,10 @@
         "question": "什么能帮助{{language}}的团队？",
         "onHelp": "{{language}}的团队会有它。点按可以去掉。",
         "offHelp": "已去掉。点按让{{language}}的团队有它。",
-        "nothing": "还没有{{languages}}的圣经或学习指南"
+        "nothing": "还没有{{languages}}的圣经或学习指南",
+        "count": "{{on, number}}/{{total, number}}",
+        "named": "{{names}} · {{on, number}}/{{total, number}}",
+        "find": "按名称查找"
       },
       "teamLanguages": "{{language}}的译者使用哪些语言？",
       "doneHelp": "完成{{language}}的设置。之后可以从它的页面邀请译者。"
@@ -1211,7 +1219,11 @@
       "mya": "缅甸语",
       "tpi": "托克皮辛语",
       "bis": "比斯拉马语",
-      "tgl": "他加禄语"
+      "tgl": "他加禄语",
+      "zlm": "马来语",
+      "grc": "古希腊语",
+      "guj": "古吉拉特语",
+      "heb": "希伯来语"
     },
     "helps": {
       "bibles_other": "{{languages}}圣经",
@@ -2646,7 +2658,8 @@
       "removePartHelp": "取消链接。",
       "linkPartHelp": "选择模板中的某一部分：译者会在那里收到它，所有使用这个模板的语言都一样。",
       "useInReviewsHelp": "在这个语言中进行{{kind}}的审核人会收到这些问题。",
-      "pickPartHelp": "链接这个部分：译者会在那里收到它。"
+      "pickPartHelp": "链接这个部分：译者会在那里收到它。",
+      "books": "书卷"
     },
     "keyTerms": {
       "noLanguageRendering": "还没有{{language}}说法",
@@ -3132,7 +3145,8 @@
       "sentBody": "如果 {{email}} 有 LangQuest 账号，设置新密码的链接正在发送中。",
       "failed": "无法发送链接。请重试。",
       "noEmailTitle": "这个账号没有邮箱",
-      "noEmailBody": "你团队里的人可以给你看一个登录码，让你登录。"
+      "noEmailBody": "你团队里的人可以给你看一个登录码，让你登录。",
+      "refused": "无法向这个地址投递邮件。请向你的团队要一个登录码来登录。"
     },
     "newPassword": {
       "title": "新密码",
@@ -3278,15 +3292,12 @@
     },
     "me": {
       "title": "我",
-      "nameSub": "名字、邮箱和密码",
       "tour": "LangQuest 是怎么运作的",
       "tourSub": "听一段简短的介绍",
-      "more": "更多设置",
       "signOut": "退出登录",
       "signOutHelp": "在本设备上退出这个账号。还没发送的工作会保留到发送完成为止。",
-      "nameHelp": "打开你的个人资料，修改名字、邮箱或密码。",
       "tourHelp": "打开三张简短的卡片，介绍 LangQuest 的用途。",
-      "moreHelp": "打开通知和账号设置。",
+      "accountHelp": "打开“编辑账号”，修改名字、邮箱或密码，或删除你的账号。",
       "local": {
         "title": "{{name}}，你是不用互联网加入的",
         "letInBy": "{{name}}从他的手机让你加入了。",
@@ -3333,8 +3344,6 @@
       "switchOrStart": "{{org}} · 或者新建一个",
       "thisDevice": "本设备",
       "syncRefused": "这个账号无法同步这个机构",
-      "syncPending_other": "{{count, number}} 项更改等待发送",
-      "syncPendingMixed": "{{total, number}} 项待发送 · 录音：{{recordings, number}}",
       "syncLive": "实时：更改会随时送达",
       "syncOffline": "离线：工作保存在本设备上",
       "syncUpToDate": "已是最新",
@@ -3345,7 +3354,6 @@
       "blocked": "已屏蔽的人",
       "blockedCount_other": "{{count, number}} 人",
       "deleteAccount": "删除账号",
-      "deleteSub": "永久删除你的账号和名字",
       "removeMe": "把我从这部手机移除",
       "removeMeSub": "代替退出登录：这部手机会忘记你",
       "removeMeHelp": "会先询问。然后这部手机会忘记你，并回到登录。",
@@ -3372,8 +3380,7 @@
       "blockAgainHelp": "再次隐藏对方添加的内容，只对你隐藏。"
     },
     "profile": {
-      "title": "编辑个人资料",
-      "save": "保存个人资料",
+      "title": "编辑账号",
       "nameLabel": "全名",
       "shortPassword": "请设置至少 6 个字符的密码。",
       "passwordNeedsConnection": "设置密码需要联网。",
@@ -3399,7 +3406,8 @@
       "emailNeedsConnection": "更改邮箱需要联网。",
       "emailTaken": "另一个账号已经在用这个邮箱。",
       "emailFailed": "无法保存邮箱。请重试。",
-      "savedWithEmail": "已保存。从现在起你用 {{email}} 登录。"
+      "savedWithEmail": "已保存。从现在起你用 {{email}} 登录。",
+      "deleteHelp": "显示删除账号会删掉什么，以及你的机构会保留什么。删除任何内容前都会先问你。"
     },
     "orgs": {
       "stale": "无法刷新。已保存的机构仍然可以使用。",
@@ -3424,7 +3432,7 @@
       "blocked": "还要发送：{{things}}。请等它们同步完成后再退出登录，以免滞留在这里。",
       "blockedOffline": "还要发送：{{things}}。本设备处于离线状态。请等它们同步完成后再退出登录，以免滞留在这里。",
       "refused": "这个账号无法同步这个机构：服务器拒绝了。退出登录是安全的；排队等待的内容会留在本设备上。",
-      "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑个人资料”中添加邮箱或密码。",
+      "setPasswordFirst": "要在没人帮忙的情况下重新登录，请先在“编辑账号”中添加邮箱或密码。",
       "forgets": "你随时可以重新登录。这个浏览器会清除为你保存的所有内容，下一个使用的人什么都看不到。",
       "anytime": "你随时可以重新登录。",
       "offlineBackIn": "本设备处于离线状态，需要等到有网络连接后才能重新登录。",
@@ -3489,7 +3497,7 @@
         "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动发送。",
         "refused": "服务器不接受本设备的更改。你的工作仍保存在这里。",
         "tooOld": "这个应用版本太旧，收不到团队的更改。请到应用商店更新。",
-        "toReceive": "本设备仍在下载的他人录音。",
+        "toReceive": "本设备仍在为其经文段落下载的文件：录音、学习指南和参考音频。",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "详细信息",
@@ -3511,6 +3519,7 @@
       },
       "down": {
         "count_other": "{{count, number}} 段录音待接收",
+        "files_other": "{{count, number}} 个文件待接收",
         "offline": "重新联网后会检查新工作"
       }
     },
@@ -4109,7 +4118,9 @@
       "sayWhy": "说明原因。{{who}}和团队会听到。",
       "tapAndSay": "点按并说明原因",
       "keepItHelp": "保持这个版本原样，并发送你的原因。",
-      "sayWhyHelp": "保持这个版本原样。你说明原因，他们会听到。"
+      "sayWhyHelp": "保持这个版本原样。你说明原因，他们会听到。",
+      "waitsOffline": "这条反馈是口头说的，不在本设备上。请先联网听一听，再决定保持版本原样。",
+      "waitsNotUploaded": "这条反馈是口头说的，还没有从录制它的设备上传。请先听一听，再决定保持版本原样。"
     },
     "addNote": {
       "done": "已添加备注——它会跟着这个经段",
@@ -4148,6 +4159,7 @@
       "noReviews": "这个经段还没有审核。",
       "madeInto": "{{what}}（{{into}}）",
       "playRecording": "播放录音",
+      "playWho": "谁在听",
       "parts_other": "{{count, number}} 段",
       "madeRecorded": "{{what}}已录音",
       "recordFix": "录制修改",
@@ -4255,7 +4267,9 @@
       "editVersionHelp": "根据这个版本开始一份新草稿。这个版本本身保持不变。",
       "partHelp": "单独播放这一段。",
       "deleteVersionHelp": "为所有人删除这个版本。已经做过的检查仍留在记录里，但不再计算。",
-      "doneHelp": "打开这份草稿最后看一遍，完成它并送去下一项检查。"
+      "doneHelp": "打开这份草稿最后看一遍，完成它并送去下一项检查。",
+      "askForReview": "请求审阅",
+      "askForReviewHelp": "把这个版本送去检查。已选好这个版本的下一项检查；你可以选别的。"
     },
     "partNotes": {
       "title": "{{part}}的备注",
@@ -4313,7 +4327,7 @@
     },
     "sync": {
       "toSend_other": "{{count, number}} 项待发送",
-      "receiving": "正在接收录音"
+      "receiving": "正在接收文件"
     },
     "join": {
       "wantsToJoin": "{{name}}想加入",
@@ -4519,6 +4533,10 @@
       "manage": {
         "title": "选择要管理的内容",
         "sub": "语言、成员或设置会在这里打开。"
+      },
+      "keyWord": {
+        "title": "选择一个词",
+        "sub": "它的意思和链接在这里打开。"
       }
     },
     "license": {
@@ -4604,7 +4622,7 @@
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
       "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，收不到团队的更改。点按即可更新。",
       "withWaiting": "{{standing}}数字表示有多少项等待发送。",
-      "withReceiving": "{{standing}} 他人的录音下载到此设备时，圆环会转动。没有等待发送的内容。"
+      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待发送的内容。"
     }
   },
   "offline": {
@@ -4702,6 +4720,7 @@
       "unsent": "有些录音还没有从录制它们的设备上发送出来。",
       "referenceMissing": "部分参考音频现在无法下载，联网后可以播放。",
       "stillToCome": "还有一些文件尚未下载。",
+      "cardTitle": "离线存储",
       "downloadButton": "下载",
       "downloadButtonSize": "下载 · {{size}}",
       "keepTitle": "下载{{name}}以便离线使用吗？",
@@ -4720,6 +4739,8 @@
       "nothingYet": "参考资料现在下载，录音做好后就会到来。",
       "statusNone": "不在本设备上",
       "statusWaiting": "等待下载 · {{here, number}}/{{total, number}}",
+      "statusWaitingOwn": "你的经段等待下载 · {{here, number}}/{{total, number}}",
+      "downloadingOwn": "正在下载你的经段 · {{here, number}}/{{total, number}}",
       "statusConnect": "请联网以完成下载 · {{here, number}}/{{total, number}}",
       "statusTeammate": "正在等队友的手机 · {{here, number}}/{{total, number}}",
       "statusSome_other": "{{ready}}/{{count, number}} 在本设备上",
@@ -5066,6 +5087,7 @@
       "withBible": "配合{{bible}}圣经录制",
       "atMoment": "在 {{time}} 处：",
       "answers": "回应来自{{from}}的{{kind}}反馈",
+      "answersUnheard": "口头反馈还不在本设备上。",
       "tied_other": "{{count, number}} 个关键词已关联到这个版本",
       "whatChangedQuestion": "改了什么？",
       "saySomething": "说说这个版本",
@@ -5200,8 +5222,7 @@
       "checking": "正在检查本设备……",
       "noneKept": "本设备上还没有保存经段",
       "kept_other": "本设备上有 {{count, number}} 个经段",
-      "ready_other": "{{count, number}} 个经段中有 {{ready}} 个已在本设备上就绪",
-      "moreSettingsSub": "通知、账号"
+      "ready_other": "{{count, number}} 个经段中有 {{ready}} 个已在本设备上就绪"
     },
     "waiting": "等待划分",
     "parts": {
@@ -6164,6 +6185,10 @@
       "removeRetelling": "移除复述",
       "recordListenerRetelling": "录下听众的复述",
       "whoSheetSub": "选填。它会和这次审核一起写进记录。",
+      "sayWhoListens": "说出谁在听以及在哪里",
+      "sayWhoListened": "说出谁听了以及在哪里",
+      "sayWhoReviewed": "说出谁审核了以及在哪里",
+      "whoRecorded": "已口述",
       "whoMadeIt": "谁做的——例如：张约瑟",
       "whoReviewedIt": "谁审核的——例如：李彼得",
       "wherePlaceholder": "地点——例如：城东教会，礼拜后",
@@ -6484,8 +6509,9 @@
     "redone": "已重做。",
     "newRecording": "新录音",
     "lockedTitle": "这段录音有一部分还不在本设备上",
-    "lockedOffline": "在本设备联网并收到这部分之前，无法在这里修改或发送。如果不用这部分来录，请在经段中打开{{versions}}，再选择{{newVersion}}。",
-    "lockedNotUploaded": "这部分还没有从录制它的设备上传，所以无法在这里修改或发送。如果不用这部分来录，请在经段中打开{{versions}}，再选择{{newVersion}}。"
+    "lockedOffline": "在本设备联网并收到这部分之前，无法在这里修改或发送。如果不用这部分来录，请点{{newVersion}}。",
+    "lockedNotUploaded": "这部分还没有从录制它的设备上传，所以无法在这里修改或发送。那台设备联网后，它就会来到这里。如果不用这部分来录，请点{{newVersion}}。",
+    "lockedNotUploadedYours": "这部分是你在另一台设备上录的，还没有从那里上传。请在那台设备联网时打开 LangQuest，它就会自动来到这里。在那之前，无法在这里修改或发送。如果不用这部分来录，请点{{newVersion}}。"
   },
   "reference": {
     "organization": "机构",
@@ -6523,6 +6549,7 @@
       "guide": "学习指南",
       "note": "译者注释",
       "questions": "问题集",
+      "pictures": "图片",
       "other": "资料",
       "words": "关键词"
     },
@@ -6599,6 +6626,8 @@
       "bibleHelp": "在你添加之前，显示它包含什么。",
       "fromLangQuestHelp": "显示 LangQuest 准备好可以关注的圣经。",
       "searchHelp": "输入语言的名称或代码，查找它的圣经。",
+      "readySearchPlaceholder": "圣经名称或语言",
+      "readySearchHelp": "输入圣经的名称，或语言的名称或代码。",
       "listed": "只列出在 Bible Brain 中有圣经的语言。",
       "noMatch": "没有这个名称的语言在 Bible Brain 中有圣经。",
       "unreachable": "第一次查找语言需要联网。"
@@ -6883,7 +6912,19 @@
       "wordsUseHelp": "团队会收到这个语言的这些关键词。",
       "wordsOffHelp": "团队不再收到这些关键词。",
       "wordsRowHelp": "为团队的关键词选择这个语言。那一行说明它有多少个词。",
-      "wordsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个词。每个经段会显示它用到的词。"
+      "wordsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个词。每个经段会显示它用到的词。",
+      "notesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 条注释。每个经段会显示其经节的注释。",
+      "notesUseHelp": "团队会收到这个语言的这些注释。",
+      "notesOffHelp": "团队不再收到这些注释。",
+      "notesRowHelp": "为团队的注释选择这个语言。那一行说明它有多少条注释。",
+      "questionsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个问题。每个经段会显示其经节的问题。",
+      "picturesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 张图片。每个经段会显示其经节的图片。",
+      "questionsUseHelp": "团队会收到这个语言的这些问题。",
+      "picturesUseHelp": "团队会收到这些图片，标题是这个语言。",
+      "questionsOffHelp": "团队不再收到这些问题。",
+      "picturesOffHelp": "团队不再收到这些图片。",
+      "questionsRowHelp": "为团队的问题选择这个语言。那一行说明它有多少个问题。",
+      "picturesRowHelp": "为团队图片的标题选择这个语言。那一行说明它有多少张图片。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6899,6 +6940,8 @@
       "step": "第 {{n, number}} 步",
       "steps_other": "{{count, number}} 个步骤",
       "notesSub_other": "这个经段上有 {{count, number}} 条备注",
+      "questionsSub_other": "这个经段上有 {{count, number}} 个问题",
+      "picturesSub_other": "这个经段上有 {{count, number}} 张图片",
       "wholePassage": "整个经段",
       "keyWords": "关键词",
       "keyWordsSub_other": "这些经节中有 {{count, number}} 个",
@@ -6910,7 +6953,21 @@
       "fromLibrary": "来自你的资料库",
       "fromOwn": "来自你所在机构的资料库"
     },
-    "words_other": "{{count, number}} 个词"
+    "words_other": "{{count, number}} 个词",
+    "notesCount_other": "{{count, number}} 条注释",
+    "picturesCount_other": "{{count, number}} 张图片",
+    "studyNotes": {
+      "introduction": "引言",
+      "none": "这些经节没有注释",
+      "questionsNone": "这些经节没有问题",
+      "picturesNone": "这些经节没有图片",
+      "read_other": "阅读全部 {{count, number}} 条注释",
+      "readHelp": "逐节打开本经段的全部注释。",
+      "readQuestions_other": "阅读全部 {{count, number}} 个问题",
+      "seePictures_other": "查看全部 {{count, number}} 张图片",
+      "readQuestionsHelp": "逐节打开本经段的全部问题，每个问题都附有答案。",
+      "seePicturesHelp": "逐节打开本经段的全部图片，每张图片都附有标题。图片来自互联网。"
+    }
   },
   "sources": {
     "listSeparator": "、",
@@ -7397,6 +7454,39 @@
       "openPageHelp": "打开{{term}}的页面，你可以在那里修改你的说法。",
       "saidIn": "说于{{where}}",
       "usedIn": "用于{{where}}"
+    },
+    "marks": {
+      "label": "关键词已更改",
+      "rowHelp": "钥匙表示这里的一个关键词有了新词，而最新版本更早。打开经文段落进行比较。",
+      "passageHelp": "这里的一个关键词有了新词。这个版本更早。点按进行比较。",
+      "before": "之前",
+      "now": "现在",
+      "saidWord": "说出的词",
+      "playWord": "播放这个词",
+      "recordAgain": "重新录音",
+      "recordAgainHelp": "打开录音器。用新词录一个新版本。",
+      "keep": "保留第 {{n}} 版",
+      "keepHelp": "按原样保留这个版本。钥匙标记会消失。你可以说明原因。",
+      "keepConfirm": "保留",
+      "keepConfirmHelp": "保留这个版本并去掉钥匙标记。你的原因会作为备注放在关键词上。",
+      "kept": "第 {{n}} 版已保留。",
+      "typeWhy": "或输入原因（可选）",
+      "instead": "代替",
+      "insteadHelp": "新词代替这个词。现在之前录制的版本会得到钥匙标记。",
+      "asWell": "同时使用",
+      "asWellHelp": "团队两个词都用。没有版本会得到钥匙标记。",
+      "olderWord": "旧词 {{n, number}}",
+      "olderWordHelp": "显示最新版本早于新词的经文段落。",
+      "askAgain": "请人重新录音 · {{n, number}}",
+      "askAgainHelp": "请一个人用新词重新录制这些经文段落。",
+      "askTitle": "谁来重新录音？",
+      "askSub": "经文段落：{{n, number}}",
+      "askPersonHelp": "请这个人重新录制每个经文段落。",
+      "asked": "已请 {{name}} 重新录音。经文段落：{{n, number}}。",
+      "askedBadge": "已请 · {{name}}",
+      "count": "钥匙标记：{{n, number}}",
+      "countHelp": "钥匙和数字显示有多少经文段落的版本早于新词。",
+      "typeWhyHelp": "你为什么保留这个版本。它会作为备注放在关键词上。"
     }
   },
   "clusters": {
@@ -7606,11 +7696,13 @@
     "dashboardHelp": "在新标签页中打开 LangQuest 的运营仪表板，使用你当前的登录。"
   },
   "uploads": {
-    "barRecordings_other": "{{count, number}} 段录音等待上传",
     "barChanges_other": "{{count, number}} 项更改等待上传",
+    "barPassages_other": "{{count, number}} 个经段等待上传",
+    "barBoth_other": "{{passages}}和 {{count, number}} 项其他更改等待上传",
+    "forTeammates_other": "{{words}}（其中 {{count, number}} 个为队友）",
+    "allForTeammates": "{{words}}（为队友）",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
-    "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",
     "savedHere": "已保存在本设备上",
     "lastUpload": "上次上传：{{when}}",
     "waitingTitle": "等待上传",
@@ -7618,8 +7710,7 @@
     "recordingsUploaded_other": "已上传 {{uploaded, number}}/{{count, number}} 段录音",
     "changesWaiting_other": "{{count, number}} 项更改等待中",
     "otherChanges": "其他更改",
-    "recordings_other": "{{count, number}} 段录音",
-    "changes_other": "{{count, number}} 项更改"
+    "recordings_other": "{{count, number}} 段录音"
   },
   "verified": {
     "sealLabel": "已认证的组织",
@@ -7638,7 +7729,8 @@
       "tooMany": "今天的验证码太多了。请明天再试。",
       "noEmail": "LangQuest 现在无法发送邮件。请稍后再试。",
       "offline": "你现在离线。请连接网络后再试。",
-      "sendFailed": "邮件没有发出去。请再试一次。"
+      "sendFailed": "邮件没有发出去。请再试一次。",
+      "emailRefused": "无法向这个地址投递邮件。请检查地址，或使用另一个地址。"
     },
     "code": {
       "wrong": "验证码不对。请查看邮件后再试。",
@@ -7724,7 +7816,8 @@
       "publish_other": "发布 {{count, number}} 项",
       "publishHelp": "把它们作为您机构的内容加入资料库；如果您选择了共享，也会共享。",
       "setAside": "不发布这次导入",
-      "setAsideHelp": "丢弃这次导入生成的内容。资料库保持不变。"
+      "setAsideHelp": "丢弃这次导入生成的内容。资料库保持不变。",
+      "people_other": "{{count, number}} 个人物"
     },
     "done": {
       "title_other": "已发布 {{count, number}} 项",
@@ -7756,6 +7849,17 @@
     "news": {
       "title_other": "{{count, number}} 份新的或更新的指南",
       "body": "来源在您上次导入后添加或更改了这些指南。它们的语言已在下方勾选。导入即可带进来。"
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "从发布 Aquifer Open Study Notes 的 Bible Aquifer 把它导入 {{org}} 的资料库。它是对每卷书经节的注释，附有每卷书的引言和圣经人物列表。选择语言。LangQuest 在服务器上生成它，然后由您检查并发布。",
+      "languageHelp": "勾选后导入这种语言的研读注释。",
+      "updateHelp": "这种语言已在您的资料库中。再次导入会把最新的注释作为新版本带进来。",
+      "startHelp": "LangQuest 开始生成注释。每种语言需要几分钟，关闭此处后也会继续。",
+      "buildingBody": "LangQuest 正在服务器上生成注释。您可以关闭此处，导入会继续。之后回来发布。",
+      "newsTitle": "Bible Aquifer 有新内容",
+      "rowNews": "自您上次导入以来，Bible Aquifer 有新内容",
+      "newsLine": "已在您的资料库中 · Bible Aquifer 有新内容"
     }
   },
   "moves": {
@@ -7821,6 +7925,11 @@
       "offline": "无法连接 LangQuest。请检查网络后重试。"
     }
   },
+  "tutorial": {
+    "open": "观看教程",
+    "watch": "在 YouTube 观看",
+    "download": "下载视频"
+  },
   "orgExport": {
     "title": "导出所有数据",
     "sub": "一个压缩包：按文件夹整理的录音、每条录音的清单、进度表和完整记录。",
@@ -7843,5 +7952,232 @@
     "someHelp": "选择要导出的语言。",
     "languageHelp": "包含或不包含这种语言。",
     "downloadHelp": "下载已生成的压缩包。"
+  },
+  "keyWordFields": {
+    "builtIn": {
+      "recording": "录音",
+      "definition": "定义",
+      "properNoun": "专有名词",
+      "status": "状态",
+      "otherForms": "其他形式",
+      "notes": "关于这个词的备注",
+      "linkNotes": "关联的备注",
+      "history": "历史"
+    },
+    "status": {
+      "preferred": "首选",
+      "inUse": "在用",
+      "doNotUse": "不要用"
+    },
+    "kind": {
+      "text": "文本",
+      "choice": "单选",
+      "choices": "多选",
+      "words": "关联的关键词"
+    },
+    "kindSub": {
+      "text": "团队输入的文字",
+      "choice": "从列表中选一个",
+      "choices": "从列表中选一个或多个",
+      "words": "关联到这个语言的其他关键词"
+    },
+    "source": {
+      "builtIn": "内置",
+      "organization": "由机构添加",
+      "language": "为这个语言添加"
+    },
+    "notSet": "未设置",
+    "row": {
+      "sub": "显示 {{shown}}/{{all}} 个",
+      "helpOrg": "打开每个语言的关键词显示的字段。打开或关闭字段，或添加字段。",
+      "helpLanguage": "打开 {{language}} 的关键词显示的字段。打开或关闭字段，或添加字段。"
+    },
+    "screen": {
+      "subOrg": "所有语言",
+      "fields": "字段",
+      "shown": "显示",
+      "hidden": "隐藏",
+      "notAsOrg": "与机构不同",
+      "showHelp": "在这里的每个关键词上显示 {{name}}。",
+      "hideHelp": "在这里的每个关键词上隐藏 {{name}}。值会保留。",
+      "editHelp": "打开 {{name}} 以更改名称或选项。",
+      "orgNote": "每个语言都显示这些字段。语言的管理员可以只为该语言关闭或打开某个字段。",
+      "languageNote": "机构添加的字段在每个语言中显示。在这里关闭它，只在这个语言中隐藏。"
+    },
+    "add": {
+      "title": "添加字段",
+      "help": "添加一个这里每个关键词都可以有的字段。",
+      "name": "名称",
+      "namePlaceholder": "例如：词性",
+      "nameHelp": "输入团队在每个关键词上看到的名称。",
+      "kind": "字段类型",
+      "choices": "选项",
+      "choicePlaceholder": "选项 {{n}}",
+      "choiceHelp": "输入团队可以选的一个选项。",
+      "addChoice": "添加选项",
+      "addChoiceHelp": "在列表中再添加一个选项。",
+      "removeChoice": "删除 {{choice}}",
+      "removeChoiceHelp": "删除这个选项。有这个选项的关键词会在历史中保留它。",
+      "saveHelp": "保存字段。关键词会立即显示它。"
+    },
+    "edit": {
+      "title": "更改 {{name}}"
+    },
+    "word": {
+      "title": "字段",
+      "setHelp": "打开 {{name}}，为这个关键词设置。",
+      "switchHelp": "为这个关键词打开或关闭 {{name}}。",
+      "saveHelp": "为这个关键词保存 {{name}}。",
+      "textHelp": "为这个关键词输入 {{name}}。",
+      "choiceHelp": "为这个关键词选这个选项。再点一次可清除。",
+      "choicesHelp": "把这个选项加到这个关键词上，或去掉。",
+      "linkHelp": "把这个关键词关联到 {{term}}，或去掉关联。",
+      "newForm": "这个词的另一种形式",
+      "newFormHelp": "输入 {{term}} 的另一种形式，例如复数。",
+      "addForm": "添加",
+      "addFormHelp": "添加你输入的形式。",
+      "removeForm": "删除 {{form}}",
+      "removeFormHelp": "从关键词中删除这个形式。"
+    },
+    "history": {
+      "title": "字段更改",
+      "cleared": "已清除",
+      "added": "已添加 {{item}}",
+      "removed": "已删除 {{item}}"
+    },
+    "toast": {
+      "shown": "{{name}} 已显示。",
+      "hidden": "{{name}} 已隐藏。",
+      "added": "{{name}} 已添加。",
+      "saved": "{{name}} 已保存。"
+    }
+  },
+  "sharedWords": {
+    "row": {
+      "sub": "{{languages}}的词",
+      "none": "还没有",
+      "help": "打开组织共享的关键词，例如英语词表和尼泊尔语词。每种语言把自己的词关联到这些词。"
+    },
+    "list": {
+      "search": "查找共享词",
+      "new": "新的共享词"
+    },
+    "edit": {
+      "title": "修改{{word}}",
+      "newSub": "每种语言都可以关联到它",
+      "language": "语言",
+      "languageHelp": "把新词放在{{language}}中。",
+      "more": "更多语言",
+      "moreHelp": "显示更多可选的语言。",
+      "word": "词",
+      "wordHelp": "按词表的写法输入这个词。",
+      "meaning": "意思",
+      "meaningHelp": "输入这个词的意思，让每个团队关联正确的词。",
+      "saveHelp": "保存这个词。每种语言可以立即关联到它。",
+      "putAway": "从词表中移除",
+      "putAwayHelp": "把这个词从词表中移除。它的关联留在历史中。"
+    },
+    "word": {
+      "gone": "这个共享词不在这里。",
+      "noMeaning": "没有写意思",
+      "editHelp": "打开这个词，修改它或它的意思。",
+      "links": "关联",
+      "noLinks": "没有关联到其他语言的词。",
+      "noLinksOwn": "没有关联到共享词。",
+      "linkShared": "关联到共享词",
+      "linkSharedHelp": "把这个词关联到另一种语言的共享词。",
+      "linkOwnWordHelp": "把这个词关联到组织共享的词，例如一个尼泊尔语词。",
+      "inLanguage": "{{language}}的词",
+      "noneInLanguage": "没有{{language}}的词关联到这个词。",
+      "linkOwn": "关联一个{{language}}的词",
+      "linkOwnHelp": "把{{language}}的一个关键词关联到这个词。",
+      "openLinkHelp": "打开这个关联：它的备注，以及移除关联。",
+      "suggested": "建议",
+      "through": "经由{{words}}",
+      "accept": "关联",
+      "acceptHelp": "建立到{{word}}的关联。"
+    },
+    "pick": {
+      "title": "把{{word}}关联到",
+      "sub": "其他语言的词",
+      "help": "关联到{{word}}。",
+      "none": "没有可关联的词。"
+    },
+    "link": {
+      "title": "{{a}}和{{b}}",
+      "open": "打开{{word}}",
+      "openHelp": "打开共享词：它的意思和其他关联。",
+      "noNotes": "这个关联没有备注。",
+      "sayNote": "说一条备注",
+      "orType": "或输入备注",
+      "type": "输入备注",
+      "play": "播放备注",
+      "addNote": "添加备注",
+      "addNoteHelp": "保存这个关联的备注。",
+      "remove": "移除关联",
+      "removeHelp": "移除两个词之间的关联。它的备注留在历史中。"
+    },
+    "toast": {
+      "added": "已添加{{word}}。",
+      "saved": "已保存{{word}}。",
+      "putAway": "已从词表中移除{{word}}。",
+      "linked": "{{a}}和{{b}}已关联。",
+      "unlinked": "关联已移除。",
+      "noted": "备注已保存。"
+    },
+    "language": {
+      "find": "查找语言",
+      "findHelp": "输入语言名称。先显示正在使用的语言，然后是语言列表。",
+      "unlisted": "列表中没有？添加你输入的名称。",
+      "unreachable": "搜索需要网络连接。请选择上面的语言，或添加你输入的名称。",
+      "addTyped": "将“{{name}}”添加为语言",
+      "addTypedHelp": "用你输入的名称添加一种语言。语言列表中没有该语言时使用。",
+      "anotherHelp": "在语言列表中查找任何语言，或添加你输入的名称。"
+    }
+  },
+  "wordColumns": {
+    "orgList": "组织的列表",
+    "new": "新建",
+    "newHelp": "添加一个{{language}}关键词。组织中的每种语言都可以链接到它。",
+    "swap": "交换两列",
+    "swapHelp": "把左边的语言放到右边，把右边的语言放到左边。",
+    "leftTitle": "左列",
+    "rightTitle": "右列",
+    "leftHelp": "选择左列的语言。",
+    "rightHelp": "选择右列的语言。",
+    "languageHelp": "在这一列显示{{language}}词语。",
+    "search": "搜索关键词",
+    "all": "全部",
+    "allHelp": "显示左列的每个词。",
+    "noLink": "无链接",
+    "noLinkHelp": "只显示没有链接{{language}}词语的词。",
+    "empty": "没有{{language}}关键词",
+    "allLinked": "每个词都有链接。",
+    "openHelp": "打开这个词：它的意思、链接和链接上的备注。",
+    "plus": "把一个{{language}}词语链接到 {{word}}",
+    "plusHelp": "把一个{{language}}词语链接到这个词，或添加一个新词。",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "查找词语",
+    "findOrAdd": "查找或添加词语",
+    "linkHelp": "把这个词链接到 {{word}}。",
+    "unlinkHelp": "移除与 {{word}} 的链接。",
+    "add": "添加“{{word}}”",
+    "addHelp": "用{{language}}添加这个词，并链接到 {{word}}。",
+    "noWords": "还没有{{language}}词语。"
+  },
+  "orgRemove": {
+    "button": "移除组织",
+    "buttonHelp": "为所有成员移除此组织。不会删除任何内容。管理员可以恢复它。",
+    "ask": "移除 {{name}}？",
+    "done": "已移除 {{name}}",
+    "banner": "{{person}} 移除了 {{name}}",
+    "switchHelp": "打开你的组织列表，以打开另一个组织。",
+    "restore": "恢复",
+    "restoreHelp": "为所有成员恢复该组织，与之前一样。",
+    "restored": "已恢复 {{name}}",
+    "removed": "已移除",
+    "removedHelp": "管理员移除的组织。点按一个即可打开。管理员可以恢复它。",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

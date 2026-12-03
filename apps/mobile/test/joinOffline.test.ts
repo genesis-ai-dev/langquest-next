@@ -1,5 +1,5 @@
 import {
-  afterCopy, afterGrant, askingRecord, copyWholeMark, goOnOnline, JOIN_START, joinEndOf, joinGuideFilesCame, joinGuideFilesLine, joinName, joinReducer, notEmptyWhy, seedsFor, wholeAtStart,
+  afterCopy, afterGrant, askingRecord, copyWholeMark, goOnOnline, JOIN_START, joinEndOf, joinFilesGot, joinGuideFilesCame, joinGuideFilesLine, joinName, joinReducer, notEmptyWhy, seedsFor, wholeAtStart,
   type JoinAction, type JoinStage
 } from '../src/nearby/joinOfflineModel';
 import { keepGrant, setWhenWhole, type GrantStores } from '../src/nearby/joinGrant';
@@ -84,16 +84,20 @@ describe('the grant and the copy', () => {
 
   // Carl, 2026-11-24: a phone that joined offline never heard the server say the organization shares while
   // LangQuest is open, so it never did, and the two phones never met by themselves. The inviter's word stands in.
-  it('takes the organization as sharing while open from the inviter\'s grant, before the seeds, and nothing when the grant does not say so', async () => {
+  // 2026-11-29: one feature, `nearby`, and the switch starts on for a phone let in offline.
+  it('takes the organization as sharing while open from the inviter\'s grant and turns the switch on, before the seeds, and nothing when the grant does not say nearby', async () => {
     const open: [string, readonly string[]][] = [];
     const t = stores();
-    const s = { ...t.s, keepOpenOrgs: async (id: string, orgs: readonly string[]) => { t.log.push('open'); open.push([id, orgs]); } };
-    await keepGrant(asked, { ...grant, features: ['nearby', 'nearby_join', 'nearby_open'] }, s);
-    expect(t.log).toEqual(['record', 'chain', 'key', 'open', 'seed']);
+    const s = {
+      ...t.s, keepOpenOrgs: async (id: string, orgs: readonly string[]) => { t.log.push('open'); open.push([id, orgs]); },
+      switchOn: async () => { t.log.push('switch'); }
+    };
+    await keepGrant(asked, { ...grant, features: ['nearby', 'nearby_join'] }, s);
+    expect(t.log).toEqual(['record', 'chain', 'key', 'open', 'switch', 'seed']);
     expect(open).toEqual([[asked.profileId, ['org-1']]]);
-    for (const features of [undefined, [], ['nearby', 'nearby_join']]) {
+    for (const features of [undefined, [], ['nearby_join']]) {
       const u = stores();
-      await keepGrant(asked, { ...grant, ...(features ? { features } : {}) }, { ...u.s, keepOpenOrgs: async () => { u.log.push('open'); } });
+      await keepGrant(asked, { ...grant, ...(features ? { features } : {}) }, { ...u.s, keepOpenOrgs: async () => { u.log.push('open'); }, switchOn: async () => { u.log.push('switch'); } });
       expect(u.log, JSON.stringify(features)).toEqual(['record', 'chain', 'key', 'seed']);
     }
   });
@@ -183,8 +187,32 @@ describe('the progress screen', () => {
   it('goes from the name through the ask and the copy to whole', () => {
     const begun: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }];
     expect(run(...begun)).toEqual({ t: 'asked', pictures: [3, 9] });
-    expect(run(...begun, { t: 'granted' }, { t: 'part' }, { t: 'part' })).toEqual({ t: 'copying', parts: 2 });
+    expect(run(...begun, { t: 'granted' }, { t: 'part', rest: false, files: 0 }, { t: 'part', rest: false, files: 0 })).toEqual({ t: 'copying', parts: 2, rest: false, files: 0 });
     expect(run(...begun, { t: 'granted' }, { t: 'copied', whole: true })).toEqual({ t: 'whole' });
+  });
+
+  // Carl, 2026-12-03: after the copy the inviter's bar counts the files sent, and this screen counts the same files as received.
+  it('counts the files taken once the copy is whole, as the inviter counts those sent, and stops counting parts', () => {
+    const granted: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }, { t: 'granted' }];
+    const part = (rest: boolean, files: number): JoinAction => ({ t: 'part', rest, files });
+    expect(run(...granted, part(false, 0), part(false, 0), part(true, 0))).toEqual({ t: 'copying', parts: 2, rest: true, files: 0 });
+    expect(run(...granted, part(false, 0), part(true, 0), part(true, 1), part(true, 3))).toEqual({ t: 'copying', parts: 1, rest: true, files: 3 });
+    // Never back, and the steps after the copy never go back to counting parts.
+    expect(run(...granted, part(true, 3), part(true, 2))).toMatchObject({ rest: true, files: 3 });
+    expect(run(...granted, part(true, 3), part(false, 3))).toMatchObject({ parts: 0, rest: true, files: 3 });
+    // A report that moved no file leaves the state as it was: the session reports every message.
+    const counting = run(...granted, part(true, 2));
+    expect(joinReducer(counting, part(true, 2))).toBe(counting);
+    // Not before the grant, nor once the copy has ended.
+    expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, part(true, 4))).toEqual({ t: 'connecting' });
+    expect(run(...granted, { t: 'copied', whole: true }, part(true, 4))).toEqual({ t: 'whole' });
+  });
+
+  it('counts the recordings and the guides\' pictures and audio taken, as the inviter counts those sent', () => {
+    expect(joinFilesGot({ files: { got: 2 }, libraryFiles: { got: 5 } })).toBe(7);
+    // An older phone on either side: no library files step.
+    expect(joinFilesGot({ files: { got: 2 }, libraryFiles: null })).toBe(2);
+    expect(joinFilesGot({ files: { got: 0 }, libraryFiles: { got: 0 } })).toBe(0);
   });
 
   it('says guide pictures and audio come later once the copy is left to finish or whole without them, and not before it or when not let in', () => {
@@ -206,7 +234,8 @@ describe('the progress screen', () => {
   it('says nothing of guide pictures and audio while the copy comes, nor once the link brought some', () => {
     const begun: JoinAction[] = [{ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'asked', pictures: [3, 9] }];
     expect(joinGuideFilesLine(run(...begun, { t: 'granted' }))).toBe(false);
-    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part' }))).toBe(false);
+    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part', rest: false, files: 0 }))).toBe(false);
+    expect(joinGuideFilesLine(run(...begun, { t: 'granted' }, { t: 'part', rest: true, files: 2 }))).toBe(false);
     const came = run(...begun, { t: 'granted' }, { t: 'copied', whole: true, guideFilesCame: true });
     expect(came).toEqual({ t: 'whole', guideFilesCame: true });
     expect(joinGuideFilesLine(came)).toBe(false);
@@ -256,7 +285,7 @@ describe('the progress screen', () => {
     expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'online' })).toEqual({ t: 'name' });
     expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'online' })).toEqual({ t: 'connecting' });
     // A copy still coming goes on coming; the screen goes on only once it has stopped.
-    expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'granted' }, { t: 'online' })).toEqual({ t: 'copying', parts: 0 });
+    expect(run({ t: 'checked', notEmpty: null, code: true, filling: false }, { t: 'start' }, { t: 'granted' }, { t: 'online' })).toEqual({ t: 'copying', parts: 0, rest: false, files: 0 });
   });
 
   it('says when the teammate met runs another version, and keeps saying so while looking on', () => {

@@ -11,7 +11,7 @@ import { PASSAGE_READING, TAB_SCREENS, type ScreenId } from './flow';
 export const WIDE_CHROME: readonly ScreenId[] = [
   'members_list', 'edit_member', 'invite_member', 'invite_qr', 'new_language', 'check_editor',
   'roles_home', 'role_editor', 'flows_home', 'flow_editor', 'templates_home', 'template_editor', 'book_structure',
-  'reference_home', 'material_editor', 'guide_editor', 'key_terms', 'key_term_detail', 'profile_edit', 'org_switcher', 'sync_status', 'settings_more', 'global_viewer',
+  'reference_home', 'material_editor', 'guide_editor', 'key_terms', 'key_term_detail', 'key_word_fields', 'shared_key_words', 'shared_key_word', 'profile_edit', 'org_switcher', 'sync_status', 'global_viewer',
   'reference_bibles', 'reference_source', 'reference_guides', 'reference_coverage',
   // The Reports tab exists only on a wide window (decisions.md 57).
   'reports_home', 'reports_language'

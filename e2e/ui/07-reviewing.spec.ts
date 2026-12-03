@@ -24,11 +24,11 @@ import {
 } from './support';
 import { deletePart, publishButton, recordButton, recordParts, undoButton } from './06-recording-helpers';
 import {
-  act, ask, device, doCheck, langAs, offerExampleGuides, open, openLabel, openRecord, passageNow, publishVersion, recordNotUploaded, reviewLatest, sawToast, toTabs,
+  act, ask, device, doCheck, langAs, offerExampleGuides, open, openLabel, openRecord, passageNow, publishVersion, recordNotUploaded, reviewLatest, reviewNotUploaded, sawToast, toTabs,
   unitByLabel, untouchedPassage, recordedFor, useRunWorld, visible
 } from './reviewing-helpers';
 import { clientAs, send } from './fixture';
-import { checkHelpSpecs, commands } from '@langquest-next/core';
+import { checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice, openSyncDetails } from './sync-helpers';
 import { en, say as words } from './account-helpers';
@@ -294,6 +294,34 @@ test('REV-009 Who is listening', async ({ page }) => {
   const review = p.reviews.find((r) => r.kindId === 'peer');
   expect(review?.people).toBe(2);
   expect(review?.place).toBe('Bor church');
+});
+
+test('REV-059 Who is listening, said aloud (LAN-374)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  await button(page, 'Who is listening?, optional').click();
+  await button(page, 'One more person').click();
+  await button(page, 'One more person').click();
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await field(page, 'Where — e.g. Bor church, after service').fill('Bor church');
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, 2 people · Bor church · Said aloud, Change')).toBeVisible();
+  await primary(page).click();
+  await button(page, 'Looks good').click();
+  await sawToast(page, `Looks good · sent to ${TOM}`);
+  await expectSent(page, w);
+  const s = (await langAs(w, 'REV')).getState();
+  const review = derivePassage(s, unitByLabel(s, label)).reviews.find((r) => r.kindId === 'peer');
+  expect(review?.people).toBe(2);
+  // The clip is the review's last recording, and where names it, as an answer said aloud does (decision 71).
+  expect(review?.place).toMatch(/^Bor church \(said aloud · \d+:\d\d · recording 1\)$/);
+  expect(review?.artifacts?.length).toBe(1);
 });
 
 test('REV-010 What changed in a later version', async ({ page }) => {
@@ -1116,6 +1144,43 @@ test('REV-042 Record a fix offline', async ({ page, context }) => {
   await expectSent(page, world(), 'A', 60_000);
   const p = await passageNow(world(), 'REV', 'P-Q2');
   expect(p.versions.length).toBe(3);
+});
+
+/** TRANS's Version 1 of a passage nobody else has recorded, its parts on the server, and REV's spoken-only "needs changes" whose voice note is not uploaded. */
+async function spokenFeedbackAway(page: Page): Promise<{ label: string; upload: () => Promise<void> }> {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  const v = await recordNotUploaded(w, 'TRANS', { label }, { publish: true, parts: 2 });
+  await v.upload();
+  const feedback = await reviewNotUploaded(w, 'REV', { label });
+  await open(page, w, 'TRANS');
+  await caughtUp(page, w, 'TRANS');
+  await openLabel(page, label);
+  await button(page, 'Hear the feedback').click();
+  return { label, upload: feedback.upload };
+}
+
+test('REV-057 Feedback said only aloud is heard before the version is kept as it is', async ({ page }) => {
+  const feedback = await spokenFeedbackAway(page);
+  // Keep waits and says why; Record a fix does not.
+  await expect(text(page, words(en, 'passage.keep.waitsNotUploaded'))).toBeVisible({ timeout: 30_000 });
+  await expect(button(page, 'Keep it, say why')).toBeDisabled();
+  await expect(button(page, 'Record a fix')).toBeEnabled();
+  // REV's phone sends the voice note: Keep comes on by itself.
+  await feedback.upload();
+  await expect(button(page, 'Keep it, say why')).toBeEnabled({ timeout: 30_000 });
+  await expect(text(page, words(en, 'passage.keep.waitsNotUploaded'))).toHaveCount(0);
+});
+
+test('REV-058 Done says when the feedback it answers was said aloud and is not on this device', async ({ page }) => {
+  await spokenFeedbackAway(page);
+  await button(page, 'Record a fix').click();
+  await recordAPart(page);
+  await publishButton(page).click();
+  await expect(text(page, words(en, 'recording.publish.answersUnheard'))).toBeVisible();
+  // It says so, and does not hold Done.
+  await button(page, "Done, don't ask anyone").or(button(page, /^Finish Version \d+$/)).first().click();
+  await sawToast(page, 'Version 2 published.');
 });
 
 /** TRANS on a passage's feedback, at "Keep it, say why". */

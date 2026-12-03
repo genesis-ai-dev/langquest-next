@@ -33,12 +33,14 @@ export interface BlobRef {
 const VOICE_NOTE_FIELD: Partial<Record<EventType, string>> = {
   'v1.ReviewRecorded': 'commentBlobHash',
   'v1.RequestMade': 'noteBlobHash',
+  'v2.RequestMade': 'noteBlobHash',
   'v1.DepartureRecorded': 'reasonBlobHash',
   'v1.NoteAdded': 'blobHash',
   'v1.ResponseRecorded': 'blobHash',
   'v1.KeyTermAudioRenderingAdded': 'blobHash',
   'v1.KeyTermAdjusted': 'blobHash',
-  'v1.MaterialFieldSet': 'blobHash'
+  'v1.MaterialFieldSet': 'blobHash',
+  'v1.KeyTermLinkNoted': 'blobHash'
 };
 
 /**
@@ -138,7 +140,7 @@ function planOf(state: LanguageState): FilePlan {
  * and the units they sit in.
  */
 export function filePlan(
-  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units'>,
+  state: Pick<LanguageState, 'materials' | 'keyTerms' | 'units' | 'sharedLinks'>,
   refs: ReadonlyMap<string, BlobRef>,
   verdict: (hash: string) => Verdict | undefined,
   played: ReadonlySet<string> = new Set()
@@ -281,6 +283,8 @@ function collectRefs(state: LanguageState): Map<string, BlobRef> {
   for (const t of Object.values(state.keyTerms)) {
     for (const a of Object.values(t.audioRenderings ?? {})) if (!out.has(a.blobHash)) out.set(a.blobHash, { hash: a.blobHash, format: voice(a.blobHash), unitId: a.duringTakeId ? state.takes[a.duringTakeId]?.unitId ?? '' : '' });
   }
+  // A voice note on a link from a word to a shared word (sharedKeyTerms.ts) belongs to no passage.
+  for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
   for (const [takeId, r] of Object.entries(state.responses)) {
     const unitId = state.takes[takeId]?.unitId ?? '';
     if (r.blobHash && !out.has(r.blobHash)) out.set(r.blobHash, { hash: r.blobHash, format: voice(r.blobHash), unitId });
@@ -365,7 +369,7 @@ interface AudioIndex {
   everywhere: string[];
 }
 
-function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
+function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'sharedLinks'>, refs: ReadonlyMap<string, BlobRef>, aside: ReadonlySet<string>): AudioIndex {
   const own = new Map<string, string[]>();
   const byScope = new Map<string, string[]>();
   const everywhere: string[] = [];
@@ -393,6 +397,13 @@ function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms'>, refs: 
       if (term.unitScope.length === 0) everywhere.push(a.blobHash);
       else for (const unitId of term.unitScope) add(byScope, unitId, a.blobHash);
     }
+  }
+  // A voice note on a link goes where its word's recordings go (sharedKeyTerms.ts).
+  for (const n of Object.values(state.sharedLinks?.notes ?? {})) {
+    if (!n.blobHash) continue;
+    const scope = state.keyTerms[n.a]?.unitScope ?? [];
+    if (scope.length === 0) everywhere.push(n.blobHash);
+    else for (const unitId of scope) add(byScope, unitId, n.blobHash);
   }
   return { own, byScope, everywhere };
 }

@@ -1,5 +1,5 @@
 // SETUP: New language, from Org home (docs/ui-test-suite/09-language-setup.md,
-// SETUP-010 to SETUP-021, SETUP-075 to SETUP-080). Its six steps show first
+// SETUP-010 to SETUP-021, SETUP-075 to SETUP-080, SETUP-083). Its six steps show first
 // (decision 146): Start opens the first. Every test adds its own language, named with a
 // run tag, so they leave each other's alone; the world is this file's own.
 import type { Page } from '@playwright/test';
@@ -49,7 +49,14 @@ async function bibleStep(page: Page, opts: { way?: string | RegExp; scope?: stri
   // "FIA passages" is LangQuest's (it comes with FIA's study guides); "FIA passages (English)" is the one Alpha follows.
   await text(page, opts.way ?? 'FIA passages').click();
   // The step starts on Whole Bible (LAN-232); these tests follow the New Testament unless they say otherwise.
-  await text(page, opts.scope ?? 'New Testament').click();
+  // The part's pills are the way's: they show for the suggested way, go while the way picked loads, and come back.
+  // A tap on them just as they went was lost, and SETUP-010 made a Whole Bible language (PR run 46772305501,
+  // LAN-320), so the pill is tapped until it says it is on.
+  const part = page.getByRole('button', { name: opts.scope ?? 'New Testament', exact: true }).locator('visible=true').first();
+  await expect(async () => {
+    if ((await part.getAttribute('aria-pressed', { timeout: 5_000 })) !== 'true') await part.click({ timeout: 5_000 });
+    await expect(part).toHaveAttribute('aria-pressed', 'true', { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   for (const b of opts.books ?? []) await text(page, b).click();
   await primary(page).click();
 }
@@ -403,6 +410,9 @@ test('SETUP-019 The languages a new team\'s translators use, right after its nam
   await bibleStep(page);
   // Then what the team will have in its languages, the suggestion ticked (decision 146).
   await expectOnScreen(page, `What will help ${name}’s team?`, 'Bibles and guides in English');
+  // Each kind is one closed row that says what is ticked (decision 146, amended 2026-11-30); it opens to its list.
+  await expectOnScreen(page, 'Study guides', /FIA's study guides in English · 1 of \d+/, 'Key words');
+  await byId(page, 'material-guide').click();
   await expect(page.getByRole('checkbox', { name: /FIA's study guides in English/ }).locator('visible=true').first()).toBeChecked();
   await byId(page, 'header-close').click();
 });
@@ -544,4 +554,32 @@ test('SETUP-080 New language\'s review step waits out a server that fails once',
   await expect(primary(page)).toBeEnabled();
   await back(page).click();
   await text(page, 'Leave').click();
+});
+
+test('SETUP-083 An update\'s restart opens New language again on the same page, with its answers', async ({ page }) => {
+  // A newer web build is waiting: the update line offers the reload (UpdateBanner.web.tsx).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  const w = world();
+  const name = `Juliett ${tag()}`;
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  await startNewLanguage(page);
+  await nameStep(page, name);
+  await expectOnScreen(page, /What will .* translate\?/);
+  await text(page, 'The Bible').click();
+  await primary(page).click();
+  await expectOnScreen(page, '2 of 6 · Content', 'Bibles number verses differently');
+  await text(page, 'A new version of LangQuest is ready. Reload to use it.').click();
+  // The reload keeps the page and the answers (shell/reopen.ts, org/useNewLanguageKept.ts).
+  await page.waitForEvent('load');
+  await expectOnScreen(page, '2 of 6 · Content', 'Bibles number verses differently', name);
+  await button(page, 'Back').click();
+  await expectOnScreen(page, `What will ${name} translate?`);
+  await expect(page.getByRole('radio', { name: /The Bible/ }).locator('visible=true').first()).toHaveAttribute('aria-checked', 'true');
+  // Leave forgets it: New language opens on its six steps again.
+  await back(page).click();
+  await text(page, 'Leave').click();
+  await startNewLanguage(page);
+  await expectOnScreen(page, '1 of 6 · Language');
+  await expect(field(page, 'Its name')).toHaveValue('');
 });

@@ -8,7 +8,7 @@ import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { useAppCovered } from '../shell/useAppCovered';
 import { takeGiveHandOver } from './giveHandOver';
-import { codeShown, LET_IN_START, letInCodeMs, letInEndOf, letInGuideFilesWent, letInReducer, letInRoles, letInWhyNot, workSetOf, type LetInCopyReady, type LetInWhyNot } from './letInModel';
+import { codeShown, LET_IN_START, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesWent, letInReducer, letInRoles, letInWhyNot, workSetOf, type LetInCopyReady, type LetInWhyNot } from './letInModel';
 import { letInPermit } from './letInPermitModel';
 import { copyReadAgain, LET_IN_COPY_READ_MS, letInDaysLeft, passesUntil, passInEffect, radiosMayRun, readCopyReady, type PassShape } from './nearbyModel';
 import { letInWithPass } from './nearbyJoin.android';
@@ -214,7 +214,7 @@ export function useLetIn(ctx: Ctx): LetInHandle {
             dispatch({ t: 'asked', name: who.name, pictures: who.pictures });
           }),
           progress: (r) => {
-            if (r.copyServed.parts > 0) dispatch({ t: 'copy', parts: r.copyServed.parts, progress: r.copyServed.progress ?? null, rest: r.join?.exchange === true });
+            if (r.copyServed.parts > 0) dispatch({ t: 'copy', parts: r.copyServed.parts, progress: r.copyServed.progress ?? null, rest: r.join?.exchange === true, files: letInFilesSent(r) });
           },
           turnedAway: () => dispatch({ t: 'turned-away' }),
           still

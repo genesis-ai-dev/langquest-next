@@ -26,6 +26,21 @@ export const NEARBY_GRANT_FEATURES = ['nearby', 'nearby_join', 'nearby_open'] as
  */
 export const NEARBY_GRANT_KEPT_MAX = 1000;
 
+/**
+ * The passages one `units-held` message names at most (2026-11-30): at 256 characters an id, well inside a message.
+ * Never lowered: a part over it is malformed on a phone that reads it.
+ */
+export const NEARBY_UNITS_HELD_MESSAGE = 2000;
+/** The passages a phone says it holds whole, all parts together, at most: far above a whole Bible's. Past it the session ends. */
+export const NEARBY_UNITS_HELD_MAX = 20_000;
+/**
+ * The addresses one `lib-held` message says their source refused, at most (2026-12-01): far above what one language's
+ * guides name (Matthew's English FIA guides name 51 of 1,020), and with a full part's hashes still well inside
+ * `NEARBY_MESSAGE_MAX` (about 700 KB of 1 MB). Never lowered: a part over it is malformed on a phone that reads it. A
+ * phone with more says its newest.
+ */
+export const NEARBY_LINKS_REFUSED_MAX = 2000;
+
 export type Message =
   | { t: 'hello'; protocol: { min: number; max: number }; can: string[]; reducerVersion: number; linesVersion: number; deviceId: string; wallMs: number; chain: ChainLink[]; proof: string }
   /** The initiator, in place of its hello, under an older generation. */
@@ -61,8 +76,19 @@ export type Message =
    * From 2026-11-24, only between phones whose Hellos both name `library-files`, at the start of step 7: the library
    * files this phone holds that its language's documents name (`libraryFilesOf`), at most
    * `NEARBY_HOLDINGS_MESSAGE_FILES` a message, the last with `more` false. The other asks only for those, with `file-ask`.
+   * `refused`, from 2026-12-01, on the first part only and only between phones whose Hellos both name `links-refused`:
+   * the addresses its documents name whose source refused them (403 or 404), by key, with when by this phone's clock, so
+   * a phone that never asked the source, a newcomer let in offline, stops waiting for files no teammate can bring.
+   * An older phone ignores it.
    */
-  | { t: 'lib-held'; files: string[]; more: boolean }
+  | { t: 'lib-held'; files: string[]; more: boolean; refused?: [key: string, at: number][] }
+  /**
+   * From 2026-11-30, only between phones whose Hellos both name `units-held`, after `done` and before `final`: the
+   * passages whose every recording this phone holds, at most `NEARBY_UNITS_HELD_MESSAGE` a message, the last with
+   * `more` false. The other keeps the list under this phone's install key, so its Map can offer to save those passages
+   * from this phone while the two are in range (docs/decisions/2026-11-30-save-from-a-teammates-phone-on-the-map.md).
+   */
+  | { t: 'units-held'; units: string[]; more: boolean }
   | { t: 'file-ask'; transferId: string; hash: string; format: string }
   | { t: 'file-no'; transferId: string; reason: 'not-here' | 'not-referenced' | 'redacted' }
   | { t: 'files-done' }
@@ -213,9 +239,16 @@ function read(t: string, o: Raw): Message | null | undefined {
       return typeof text === 'string' && isId(kid) && isSig(sig) ? { t, text, kid, sig } : null;
     }
     case 'lib-held': {
-      const { files, more } = o;
+      const { files, more, refused } = o;
       if (typeof more !== 'boolean' || !Array.isArray(files) || files.length > NEARBY_HOLDINGS_MESSAGE_FILES || !files.every((f) => isHash(f))) return null;
-      return { t, files: files as string[], more };
+      const isRefusal = (r: unknown) => Array.isArray(r) && r.length === 2 && isHash(r[0]) && isCount(r[1]);
+      if (!optionalIs(refused, (r) => Array.isArray(r) && r.length <= NEARBY_LINKS_REFUSED_MAX && r.every(isRefusal))) return null;
+      return { t, files: files as string[], more, ...optional('refused', refused as [string, number][] | undefined) };
+    }
+    case 'units-held': {
+      const { units, more } = o;
+      if (typeof more !== 'boolean' || !Array.isArray(units) || units.length > NEARBY_UNITS_HELD_MESSAGE || !units.every(isId)) return null;
+      return { t, units: units as string[], more };
     }
     case 'holdings': {
       const { key, counter, files, more, hold, sig, chain } = o;

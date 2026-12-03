@@ -103,6 +103,38 @@ let neededWordLeft = 0;
 const here = (url: string) => studyFolder.present.get(studyFolder.nameOf(url));
 
 /**
+ * Of these addresses, those their source refused and when, by this phone's clock, that are not here: what this phone
+ * tells a teammate's over nearby (2026-12-01).
+ */
+export function studyRefusedOf(urls: readonly string[]): { url: string; at: number }[] {
+  return urls.flatMap((url) => {
+    const at = studyFolder.refused.get(url);
+    return at === undefined || here(url) !== undefined ? [] : [{ url, at }];
+  });
+}
+
+/**
+ * A teammate's phone said these addresses' source refused them (2026-12-01): no teammate will bring them, so, as a
+ * refusal heard here, they stop counting as files to come. Each keeps the teammate's time, never later than now, so
+ * once online the address is asked again a day after the teammate's phone was refused, as its own would be.
+ */
+export function noteStudyRefused(list: readonly { url: string; at: number }[]): void {
+  if (!studyFolder.dir()) return;
+  const now = Date.now();
+  let grew = false;
+  for (const { url, at } of list) {
+    const when = Math.min(at, now);
+    if (here(url) !== undefined || (studyFolder.refused.get(url) ?? -Infinity) >= when) continue;
+    studyFolder.refused.set(url, when);
+    studyFolder.failed.delete(url);
+    grew = true;
+  }
+  if (!grew) return;
+  studyFolder.changed();
+  studyFolder.saveRefused();
+}
+
+/**
  * The room a session's files on a teammate's word may take, worked out from the files here now,
  * so a file the folder's clearing deleted no longer counts against it. Until the list of them is
  * read it counts none; none can be kept until it is read (`adopt`), so none is kept past the room.
@@ -136,8 +168,19 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
   neededLacking: (urls) => {
     if (!studyFolder.dir()) return false;
     const needed = neededNow();
-    return urls.some((u) => needed.has(u) && here(u) === undefined);
+    const refused = new Set(studyRefusedOf(urls).map((r) => r.url));
+    return urls.some((u) => needed.has(u) && here(u) === undefined && !refused.has(u));
   },
+  // A teammate that said it holds one of these is worth a session (2026-12-01); one its source refused, no teammate holds.
+  neededMissing: () => {
+    if (!studyFolder.dir()) return [];
+    const missing = [...neededNow()].filter((u) => here(u) === undefined);
+    const refused = new Set(studyRefusedOf(missing).map((r) => r.url));
+    return missing.filter((u) => !refused.has(u));
+  },
+  // What this phone's source refused, and a teammate's word for the same (2026-12-01).
+  refused: (urls) => studyRefusedOf(urls),
+  noteRefused: (list) => noteStudyRefused(list),
   serve: (url) => {
     const uri = here(url);
     return uri ? { uri, size: new File(uri).size ?? 0 } : null;
@@ -153,6 +196,17 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     const left = needed ? neededWordLeft : Math.min(wordLeft, spareLeft);
     if (left <= 0 || (!needed && wornNow())) return null;
     return { stagingUri: new File(dir, studyFolder.nameOf(url) + STAGING).uri, maxBytes: Math.min(STUDY_LINK_MAX_BYTES, left), minFreeBytes: RECORDING_RESERVE_BYTES };
+  },
+  // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after, each one an ask. Once
+  // one is bigger than the room left, that room takes no more until a session works it out again (`lacking`).
+  tooBig: (url) => {
+    const needed = neededNow().has(url);
+    const left = needed ? neededWordLeft : Math.min(wordLeft, spareLeft);
+    // Only when the room left, not the most a teammate's file may be, was what it went over.
+    if (left >= STUDY_LINK_MAX_BYTES) return false;
+    if (needed) neededWordLeft = 0;
+    else wordLeft = 0;
+    return true;
   },
   adopt: async (url, stagingUri, size) => {
     const dir = studyFolder.dir();

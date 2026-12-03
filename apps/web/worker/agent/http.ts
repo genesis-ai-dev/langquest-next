@@ -1,4 +1,6 @@
 import type { AgentQuery, AgentWrite, Answer, OrgAccess } from './org';
+import type { AdminCall } from './admin';
+import { ADMIN_OPS, matchAdminOp, type AdminOp } from './adminOps';
 import { handleMcp } from './mcp';
 import { TOKEN_TTL_MS, type TtlCache } from '../isolateCache';
 import { openApi } from './openapi';
@@ -6,7 +8,8 @@ import type { AgentStore, TokenRecord, WebhookRecord } from './store';
 import type { ChangePage, DeliveryOut } from './dispatch';
 import { changesRoute, revokeWithWebhooks, webhookRoute } from './webhookRoutes';
 import {
-  hashSecret, newSecret, newUserCode, normalizeUserCode, parseScopes, SCOPE_TEXT, SCOPES, TOKEN_PREFIX, type Grant, type Scope
+  ADMIN_TOKEN_DAYS, ADMIN_TOKEN_MAX_DAYS, hashSecret, isManageScope, newSecret, newUserCode, normalizeUserCode, parseScopes, SCOPE_TEXT, SCOPES, TOKEN_PREFIX,
+  type Grant, type Scope
 } from './tokens';
 import { handlePublicLink, sessionLinks, tokenLinks } from './links';
 import {
@@ -27,6 +30,8 @@ import { readVoiceNote } from './voice';
 export interface OrgStub {
   read(grant: Grant, q: AgentQuery): Promise<Answer<unknown>>;
   write(grant: Grant, w: AgentWrite): Promise<Answer<unknown>>;
+  /** An admin control (admin.ts): settings, the library and key words, read or changed. */
+  admin(grant: Grant, call: AdminCall): Promise<Answer<unknown>>;
   access(profileId: string): Promise<OrgAccess | null>;
   /** Count one voice note upload against a token's or link's hourly uploads; false when they are spent. */
   spend(key: string): Promise<boolean>;
@@ -81,8 +86,8 @@ const TOUCH_EVERY_MS = 5 * 60 * 1000;
  */
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id',
-  'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'access-control-allow-headers': 'authorization, content-type, idempotency-key, mcp-protocol-version, mcp-session-id',
+  'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'access-control-expose-headers': 'mcp-session-id'
 };
 
@@ -197,6 +202,7 @@ function index(url: URL) {
       changes: `GET ${base}/languages/{languageId}/changes?after={cursor}&limit=500 (what changed, in order, deletions included; without after, the cursor to start from)`,
       webhooks: `POST | GET ${base}/webhooks (POST body: { "url": "https://…", "events": [ … ], "languageIds": [ … ] }; needs the read scope)`,
       webhook: `GET | DELETE ${base}/webhooks/{webhookId}; POST …/ping; GET …/deliveries`,
+      ...Object.fromEntries(ADMIN_OPS.map((op) => [op.id, adminLine(base, op)])),
       revokeToken: `DELETE ${base}/token (this token revokes itself)`,
       mcp: `POST ${base}/mcp (Model Context Protocol, streamable HTTP)`,
       deviceCode: `POST ${base}/device/code`,
@@ -205,10 +211,32 @@ function index(url: URL) {
   };
 }
 
+/** One admin control in the index: how to call it, and what it does. */
+const adminLine = (base: string, op: AdminOp) =>
+  `${op.method} ${base}${op.path}${op.query ? `?${Object.keys(op.query).map((q) => `${q}=`).join('&')}` : ''} (${op.summary})`;
+
+/** A request body bigger than this is refused before it is read: a library document is at most 4 MB, and JSON spacing is allowed for. */
+const MAX_ADMIN_BODY_BYTES = 6 * 1024 * 1024;
+
+/** The admin controls (adminOps.ts): each is one row there, and admin.ts runs it in the organization's object. */
+async function adminRoute(request: Request, found: { op: AdminOp; params: Record<string, string> }, url: URL, grant: Grant, deps: AgentDeps): Promise<Response> {
+  let sent: unknown = null;
+  if (found.op.body) {
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_ADMIN_BODY_BYTES) return fail(413, 'too_large', 'A request can be at most 6 MB.');
+    sent = await body(request);
+    if (!sent) return fail(400, 'bad_request', 'Send a JSON object.');
+  }
+  return answer(await deps.org(grant.orgId).admin(grant, {
+    op: found.op.id, params: found.params, query: Object.fromEntries(url.searchParams), body: sent, idempotencyKey: request.headers.get('idempotency-key')
+  }));
+}
+
 async function tokenRoute(request: Request, parts: string[], url: URL, auth: { grant: Grant; token: TokenRecord }, deps: AgentDeps): Promise<Response> {
   const { grant } = auth;
   const org = deps.org(grant.orgId);
   const get = request.method === 'GET';
+  const admin = matchAdminOp(request.method, parts);
+  if (admin) return adminRoute(request, admin, url, grant, deps);
   if (parts[0] === 'me' && parts.length === 1 && get) {
     const [languages, access] = await Promise.all([org.read(grant, { op: 'languages' }), org.access(grant.profileId)]);
     return json(200, { token: tokenOut(auth.token), org: { id: grant.orgId, name: access?.name ?? '' }, languages: languages.ok ? languages.data : [] });
@@ -240,7 +268,11 @@ async function tokenRoute(request: Request, parts: string[], url: URL, auth: { g
   const action = parts.length > 4 && (last === 'reviews' || last === 'releases') ? last : undefined;
   const unitId = parts.slice(3, action ? -1 : undefined).join('/');
   if (!unitId) return fail(404, 'not_found', 'Not found.');
-  if (get && !action) return answer(await org.read(grant, { op: 'passage', languageId, unitId }));
+  if (get && !action) {
+    const takeId = url.searchParams.get('takeId');
+    if (takeId !== null && (!takeId || takeId.length > 200)) return fail(400, 'bad_request', 'takeId must be a version id.');
+    return answer(await org.read(grant, { op: 'passage', languageId, unitId, ...(takeId ? { takeId } : {}) }));
+  }
   if (request.method !== 'POST' || !action) return fail(405, 'method', 'Use GET for a passage, POST for its reviews or releases.');
   const b = await body(request);
   if (!b) return fail(400, 'bad_request', 'Send a JSON object.');
@@ -458,7 +490,8 @@ async function sessionRoute(request: Request, parts: string[], url: URL, deps: A
 async function accessOf(profileId: string, deps: AgentDeps): Promise<OrgAccess[]> {
   const orgs = await deps.store.orgsOf(profileId);
   const out = await Promise.all(orgs.map((o) => deps.org(o).access(profileId)));
-  return out.filter((a): a is OrgAccess => a !== null && a.languages.length > 0);
+  // An organization with no language yet is still its admin's to set up.
+  return out.filter((a): a is OrgAccess => a !== null && (a.languages.length > 0 || a.manage.length > 0));
 }
 
 interface TokenSpec {
@@ -478,7 +511,7 @@ async function tokenSpec(b: Record<string, unknown>, profileId: string, deps: Ag
   if (!scopes) return { error: `Choose at least one of ${SCOPES.join(', ')}.` };
   // Membership first, so nobody can wake an organization's object by naming it.
   const access = orgId && (await deps.store.orgsOf(profileId)).includes(orgId) ? await deps.org(orgId).access(profileId) : null;
-  if (!access || access.languages.length === 0) return { error: 'You are not in that organization, or you can see none of its languages.' };
+  if (!access || (access.languages.length === 0 && access.manage.length === 0)) return { error: 'You are not in that organization, or you can see none of its languages.' };
   let languageIds: string[] | null = null;
   if (b['languageIds'] !== undefined && b['languageIds'] !== null) {
     const ids = b['languageIds'];
@@ -494,10 +527,21 @@ async function tokenSpec(b: Record<string, unknown>, profileId: string, deps: Ag
   if (scopes.includes('external_values') && !reach.some((l) => l.mayStoreValues)) {
     return { error: 'The external_values scope stores values as you, and you cannot translate, review or fill reference material in any of these languages.' };
   }
-  let expiresAt: string | null = null;
+  // A manage: scope changes settings as the person, so they must be able to change them somewhere the token reaches.
+  const manage = scopes.filter(isManageScope);
+  // Before the organization has a language, what they can change across the whole of it decides, for a token that reaches all of it.
+  const cannot = manage.filter((scope) => !reach.some((l) => l.manage.includes(scope)) && !(languageIds === null && access.manage.includes(scope)));
+  if (cannot.length) return { error: `The ${cannot.join(', ')} scope${cannot.length > 1 ? 's change' : ' changes'} settings as you, and you cannot change them in any of these languages.` };
+  // A token that changes settings ends (decision 2026-12-01): 90 days when no end is named, a year at most.
+  const most = manage.length ? ADMIN_TOKEN_MAX_DAYS : 3650;
+  let expiresAt: string | null = manage.length ? new Date(now + ADMIN_TOKEN_DAYS * 86_400_000).toISOString() : null;
   if (b['expiresInDays'] !== undefined && b['expiresInDays'] !== null) {
     const days = Number(b['expiresInDays']);
-    if (!Number.isInteger(days) || days < 1 || days > 3650) return { error: 'expiresInDays is a whole number from 1 to 3650, or null for never.' };
+    if (!Number.isInteger(days) || days < 1 || days > most) {
+      return { error: manage.length
+        ? `expiresInDays is a whole number from 1 to ${most} for a token with a manage: scope; ${ADMIN_TOKEN_DAYS} when left out.`
+        : 'expiresInDays is a whole number from 1 to 3650, or null for never.' };
+    }
     expiresAt = new Date(now + days * 86_400_000).toISOString();
   }
   return { orgId, name, scopes, languageIds, expiresAt };
