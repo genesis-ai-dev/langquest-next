@@ -221,6 +221,20 @@ export function nearbyButtonOf(s: {
   return { t: 'cannot', why: 'not-here-yet' };
 }
 
+/**
+ * Whether two reads of the header's button show and do the same: its look, its sheet's words and the same switch to
+ * press. The app reads it once for every header (useNearbyButton), and hands them the same object while this holds.
+ */
+export function sameNearbyButton(a: NearbyButtonState | null, b: NearbyButtonState | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.t === 'cannot' || b.t === 'cannot') return a.t === 'cannot' && b.t === 'cannot' && a.why === b.why;
+  const x = a.handle;
+  const y = b.handle;
+  return x.on === y.on && x.iphone === y.iphone && x.radiosOn === y.radiosOn
+    && x.set === y.set && x.allow === y.allow && x.openSettings === y.openSettings
+    && JSON.stringify(x.line) === JSON.stringify(y.line) && JSON.stringify(x.step) === JSON.stringify(y.step);
+}
+
 /** The button's spoken name by catalog key, one for each look. */
 export const NEARBY_BUTTON_WORDS = {
   off: 'nearby.button.off', cannot: 'nearby.button.cannot', waiting: 'nearby.button.waiting', resting: 'nearby.button.resting', on: 'nearby.button.on',

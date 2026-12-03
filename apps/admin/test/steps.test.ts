@@ -26,6 +26,7 @@ const draw = new Function(`
   let VIDEOS = null, results = {}, udata = null, fixData = null;
   const userIssuesData = () => udata;
   const claimTag = () => '', claimButton = () => '', closeButton = () => '';
+  const mineClaims = () => null;
   ${SEND_LOGIC}
   ${SEND_SCRIPT}
   ${ISSUE_LOGIC}

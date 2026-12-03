@@ -478,15 +478,24 @@ class InstallFileServerTest {
 
   /**
    * Why: the new phone's LangQuest, and the page's Join link, read the join link at `/join`
-   * (docs/nearby-sync-plan.md 14.5); with none set there is nothing to find. A link given counts
-   * as asked, as the page does; a 404 does not, or a new phone looking every few seconds before
-   * there is a link would keep an idle session from ever stopping.
+   * (docs/nearby-sync-plan.md 14.5). With none set there is nothing to find, and a Join tapped
+   * before the carrier shows the code goes back to the page at its note, which says to wait for
+   * the code (2026-12-02), never a bare "Not found". A link given counts as asked, as the page
+   * does; the 303 does not, or a new phone looking every few seconds before there is a link
+   * would keep an idle session from ever stopping.
    */
-  @Test fun answersTheJoinLinkWithA302OnceSetAnd404Otherwise() {
+  @Test fun answersTheJoinLinkWithA302OnceSetAndThePagesNoteOtherwise() {
     val s = serving()
     val before = ask(s, "GET", "/join")
-    assertEquals(404, before.status)
+    assertEquals(303, before.status)
+    assertEquals("/#wait", before.header("Location"))
+    assertEquals(0, before.body.size)
     assertCommon(before)
+    // The new phone's LangQuest takes only a 302 to a join link: the note is no link to it.
+    val raw = "HTTP/1.1 303 See Other\r\nLocation: /#wait\r\nContent-Length: 0\r\n\r\n".toByteArray(Charsets.ISO_8859_1)
+    assertNull(GiveJoin.linkFrom(raw, raw.size))
+    assertEquals(303, ask(s, "HEAD", "/join").status)
+    assertEquals("a look before the link is not asked", 0L, s.status().asked)
     s.setJoin(joinLink)
     val a = ask(s, "GET", "/join")
     assertEquals(302, a.status)
@@ -499,7 +508,9 @@ class InstallFileServerTest {
     // Only the exact path, as everywhere else.
     for (path in listOf("/join?x=1", "/join/", "/JOIN", "//join")) assertEquals(path, 404, ask(s, "GET", path).status)
     s.setJoin(null)
-    assertEquals(404, ask(s, "GET", "/join").status)
+    val after = ask(s, "GET", "/join")
+    assertEquals(303, after.status)
+    assertEquals("/#wait", after.header("Location"))
     assertEquals("only the two 302s", 2L, s.status().asked)
     assertEquals(0L, s.status().sent)
   }

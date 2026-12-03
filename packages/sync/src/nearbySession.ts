@@ -59,6 +59,12 @@ export interface NearbyFileMoves {
   /** Its hash matched: rename it and mark it. */
   landed(file: WantedFile, stagingUri: string, size: number): Promise<void>;
   discard(stagingUri: string): Promise<void>;
+  /**
+   * This phone's radio refused a library file (`reference` or `link`) as bigger than the `maxBytes` `fetchFile` gave
+   * (2026-12-02). True when that was the room left for it, which then takes no more this session: the file waits, as one
+   * `fetchFile` found no room for does. False when it is over the most any file may be. Absent, it is a failed file.
+   */
+  tooBig?(file: WantedFile): Promise<boolean>;
   /** Unconfirmed files this phone holds, for its own holdings entry. */
   held(): Promise<readonly string[]>;
   /**
@@ -753,6 +759,11 @@ export class NearbySession {
   private revoked: { signed: { text: string; kid: string; sig: string }; list: RevocationList } | null = null;
   private holdings: Holdings = new Map();
   private readonly fileNos = new Map<string, (reason: string) => void>();
+  /**
+   * Asks whose file failed on this phone's end before the teammate answered (too big for the room left, a write that
+   * failed): its link tells the teammate's, which may still answer `file-no`, after this phone's `files-done` (2026-12-02).
+   */
+  private readonly gaveUp = new Set<string>();
   /** A message read while waiting on a copy's answer, kept for the step it belongs to. */
   private readonly stash: Message[] = [];
   private sender: StartingCopySender | null = null;
@@ -1066,6 +1077,9 @@ export class NearbySession {
       if (parsed.kind === 'malformed') throw new SayBye('protocol', parsed.reason);
       const m = parsed.message;
       if (m.t === 'bye') throw new HeardBye(m.reason);
+      // The teammate's no to an ask this phone already gave up on says nothing new, whichever step this side is on: once
+      // in step 8 it ended a session that had brought every file it could (2026-12-02, Carl's offline save of Matthew).
+      if (m.t === 'file-no' && this.gaveUp.delete(m.transferId)) continue;
       if (JOIN_MESSAGES.has(m.t) && !this.opt.join) continue;
       if (m.t === 'copy-ask' && !this.opt.copy && !this.opt.library && !this.opt.join) continue;
       if (COPY_ANSWERS.has(m.t) && !this.opt.takeCopy && !this.opt.library && this.opt.join?.as !== 'newcomer') continue;
@@ -2526,8 +2540,12 @@ export class NearbySession {
       report.changed = true;
     } catch (err) {
       if (isDrop(err) || err instanceof SayBye || err instanceof HeardBye) throw err;
-      report.files.failed += 1;
+      this.gaveUp.add(transferId);
       await opt.files!.discard(stage.stagingUri).catch(() => undefined);
+      // A library file bigger than the room left for it waits for room, as one `fetchFile` found none for does.
+      const library = file.group === 'reference' || file.group === 'link';
+      if (library && report.libraryFiles && nearbyCodeOf(err) === 'FILE_TOO_BIG' && await opt.files!.tooBig?.(file).catch(() => false)) report.libraryFiles.short += 1;
+      else report.files.failed += 1;
     } finally {
       this.moving -= 1;
       this.fileNos.delete(transferId);

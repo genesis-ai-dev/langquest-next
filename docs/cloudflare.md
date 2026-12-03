@@ -143,6 +143,15 @@ minutes at most). `wrangler dev` keeps a local bucket in
 `apps/web/.wrangler/state`, so `npm run web:dev` needs nothing from
 Cloudflare.
 
+A guide's files are `<org>/_org/<hash>.<ext>`, and a phone asks for a
+followed guide's file under its own organization. A person who asks for one
+where none is stored is given LangQuest's copy (`langquest/_org/…`), which
+keeps the files of the FIA guides it publishes, when they may read that
+name too: a guide or key-word list one of their organizations may read
+names the hash (`library_document_files`,
+`docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md`).
+The service always gets the name it asked for.
+
 The Supabase Storage bucket that held the files before was copied once,
 then emptied and deleted (decisions.md 69); the script that did it is in
 git history (`server/copyBlobsToR2.ts`).

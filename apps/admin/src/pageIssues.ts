@@ -333,15 +333,32 @@ function saidHtml(text) {
   return out.join('');
 }
 
-/** The tabs of the User issues page, in order; Open shows only while the pull requests are not read. */
-const ISSUE_TABS = [['you', 'Waits on you'], ['nofix', 'No fix yet'], ['open', 'Open'], ['claude', 'Fixed by Claude'], ['merged', 'Merged'], ['closed', 'Closed'], ['all', 'All']];
-/** Whether a card shows on a tab. Fixed by Claude holds each fix that merges, or merged, without a person, in whatever state its issue is. */
-const onTab = (way, tab) => tab === 'all' || way.tab === tab || (tab === 'claude' && !!way.claude);
-/** How many issues each tab holds, and the tab to open: the one chosen while it holds an issue, else the first that does. */
+/**
+ * The tabs of the User issues page, in order; Open shows only while the pull requests are not read, and Claimed by
+ * you once the claims are (pageMine.ts).
+ */
+const ISSUE_TABS = [['you', 'Waits on you'], ['mine', 'Claimed by you'], ['nofix', 'No fix yet'], ['open', 'Open'], ['claude', 'Fixed by Claude'], ['merged', 'Merged'], ['closed', 'Closed'], ['all', 'All']];
+/**
+ * Whether a card shows on a tab. Fixed by Claude holds each fix that merges, or merged, without a person, in whatever
+ * state its issue is; Claimed by you each open issue the admin claimed, in whatever tab it is.
+ */
+const onTab = (way, tab) => tab === 'all' || way.tab === tab || (tab === 'claude' && !!way.claude) || (tab === 'mine' && !!way.mine);
+/**
+ * The way of an issue (issueWay) with mine set when the admin claimed it and it is open: on any tab but Closed.
+ * claims are pageMine.ts's MINE.claims, by Linear issue, or null before they are read.
+ */
+function claimedWay(way, issue, claims) {
+  const c = issue && claims ? claims[issue] : null;
+  return c && c.mine && way.tab !== 'closed' ? { ...way, mine: true } : way;
+}
+/**
+ * How many issues each tab holds, and the tab to open: the one chosen while it holds an issue, else the first that
+ * does. Claimed by you is a filter the admin chooses: the page never opens on it by itself.
+ */
 function issueTabs(ways, chosen) {
   const count = {};
   for (const t of ISSUE_TABS) count[t[0]] = ways.filter((w) => onTab(w, t[0])).length;
-  const tab = chosen && count[chosen] ? chosen : (ISSUE_TABS.find((t) => count[t[0]]) || ['all'])[0];
+  const tab = chosen && count[chosen] ? chosen : (ISSUE_TABS.find((t) => t[0] !== 'mine' && count[t[0]]) || ['all'])[0];
   return { count, tab };
 }
 
@@ -406,7 +423,7 @@ function issueCard(c) {
   const kv = (ls) => ls.length ? '<dl class="kv">' + ls.map((l) => '<div><dt>' + esc(KV_SAID[l[0]] || l[0]) + '</dt><dd>' + l[1] + '</dd></div>').join('') + '</dl>' : '';
   const main = lines.filter((l) => !KV_SIDE.includes(l[0])), side = lines.filter((l) => KV_SIDE.includes(l[0]));
   const right = kv(side) + (c.side || '');
-  return '<article class="icard' + (c.pics ? ' pics' : '') + (c.cls ? ' ' + esc(c.cls) : '') + '"' + (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.hidden ? ' hidden' : '') : '') + '>' +
+  return '<article class="icard' + (c.pics ? ' pics' : '') + (c.cls ? ' ' + esc(c.cls) : '') + '"' + (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '') + '>' +
     '<header class="ihead"><div class="ihl">' + (c.tags ? '<p class="itags">' + c.tags + '</p>' : '') + '<h4>' + esc(c.title) + '</h4>' + (c.meta ? '<p class="imeta">' + c.meta + '</p>' : '') + '</div>' +
     (c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '') + '</header>' +
     (c.steps && c.steps[1] ? '<div class="iprog">' + stepsHtml(c.steps[0], c.steps[1]) + '</div>' : '') +
@@ -424,7 +441,7 @@ function issueCard(c) {
 function shortCard(c) {
   const lines = (c.short.lines || []).filter((l) => l[1]);
   const more = c.short.more || '';
-  const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.hidden ? ' hidden' : '') : '');
+  const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
   const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
   const body = (lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '') +
     (c.short.bar || more ? '<div class="ibar">' + (c.short.bar || '') + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
@@ -529,7 +546,7 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const kv = (label, html) => html ? '<div><h5 class="imh">' + esc(label) + '</h5>' + html + '</div>' : '';
   const card = r.issue || 'keys:' + ((r.keys || [])[0] || '');
   return issueCard({
-    card, tab: way.tab, claude: way.claude, hidden: !onTab(way, tab),
+    card, tab: way.tab, claude: way.claude, mine: way.mine, hidden: !onTab(way, tab),
     // Folded to its line until the admin opens it: the number, title, the line under the title, the product area and who acts next.
     // The claim stays in the card's tags; Open in Linear is a button in the card.
     fold: { open: issueOpen.has(card), num: r.issue || '', area: source },
@@ -600,15 +617,18 @@ const researchPointer = () => '<p class="iresearch muted">What the research team
 function userIssuesHtml(raw) {
   const d = { ...raw, notes: notesWithSends(raw.notes, SENDS) };
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
-  const rows = (d.issues || []).map((r) => ({ r, way: issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null) }));
+  const claims = mineClaims();
+  const rows = (d.issues || []).map((r) => ({ r, way: claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims) }));
   const t = issueTabs(rows.map((x) => x.way), issueTab);
   const stats = '<div class="stats">' + stat(num(d.open), 'open in Linear', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed in Linear', '', '90 days') +
     stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
   if (!rows.length) return stats + '<p class="muted">No issues in the last 90 days.</p>' + researchPointer();
   return stats + '<div class="issues"><div class="itabs" role="group" aria-label="Issues by state">' +
-    ISSUE_TABS.filter((x) => x[0] !== 'open' || t.count.open).map((x) =>
+    ISSUE_TABS.filter((x) => (x[0] !== 'open' || t.count.open) && (x[0] !== 'mine' || claims)).map((x) =>
       '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
+    // Claimed by you with no claim: the page never opens on it (issueTabs), so it says so only when the admin taps it.
+    (claims ? '<p class="muted" data-inone hidden>You have claimed no open issue. Tap Claim on an issue\'s card, and it shows here.</p>' : '') +
     '<div class="icards">' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + researchPointer();
 }
 document.addEventListener('click', (e) => {
@@ -618,7 +638,9 @@ document.addEventListener('click', (e) => {
   issueTab = b.dataset.itab;
   holdLetGo(box);
   for (const x of box.querySelectorAll('[data-itab]')) x.setAttribute('aria-pressed', String(x === b));
-  for (const c of box.querySelectorAll('.icard[data-tab]')) c.hidden = !onTab({ tab: c.dataset.tab, claude: c.dataset.claude }, issueTab);
+  for (const c of box.querySelectorAll('.icard[data-tab]')) c.hidden = !onTab({ tab: c.dataset.tab, claude: c.dataset.claude, mine: c.dataset.mine }, issueTab);
+  const none = box.querySelector('[data-inone]');
+  if (none) none.hidden = issueTab !== 'mine' || !!box.querySelector('.icard[data-mine]');
 });
 // The line of a folded card opens it, and folds it again.
 document.addEventListener('click', (e) => {

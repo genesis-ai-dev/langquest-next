@@ -99,6 +99,11 @@ export function referenceComing(unitId: string): boolean {
   return (current.wanted.get(unitId) ?? []).some((key) => current.coming.has(key));
 }
 
+/** How many chapters of reference audio are coming down now, for every kept passage (syncScreenModel.ts `downloadsNow`). */
+export function referenceComingCount(): number {
+  return current.coming.size;
+}
+
 /** Bumped as news is told, for `useSyncExternalStore`. */
 export function referenceRevision(): number {
   return revision;

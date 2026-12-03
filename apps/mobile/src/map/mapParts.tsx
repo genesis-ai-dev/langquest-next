@@ -13,7 +13,7 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Ico, type IconName } from '../ui/kit';
-import { C, onColor, radius, space, target, TINT, type as T } from '../ui/theme';
+import { C, onColor, pressedShade, radius, space, target, TINT, type as T, withAlpha } from '../ui/theme';
 import { a11yState } from '../ui/a11yModel';
 
 /** What the "Next" disc's icon says is to be done there, for help mode (rule 3). */
@@ -145,30 +145,62 @@ const STAGE: Record<ChapterStage, { bg: string; fg: string; border: string }> = 
 /**
  * A chapter: done (green, ✓), started (brand, •), not started (white). Marked as well as coloured.
  * `help`: what help mode says it does and what its marks mean; a chapter with no passage explains itself too.
+ *
+ * With its download button (`below`), the tile is one card holding two buttons side by side: the number opens the
+ * chapter, and the strip under it, with a ground and a line of its own, is the download button from edge to edge.
+ * The button used to sit inside the tile's own button, so the two looked like one, a tap just beside the disc opened
+ * the chapter, and VoiceOver could not reach the disc (Carl, 2026-12-02). Each part shows its own press.
  */
 export function ChapterTileView(props: {
   n: number; stage: ChapterStage; dim: boolean; current: boolean; disabled: boolean; label: string; corner?: ReactNode; onPress: () => void; testID?: string; help?: string;
-  /** Under the number: the chapter's download button (decisions.md 166). */
+  /** The chapter's download button (decisions.md 166), drawn to fill the strip under the number (`DownloadButton`'s `fill`). */
   below?: ReactNode;
 }) {
   // Outside the filter: a flat grey ground and a readable number, never faded to a ghost (UI audit, finding 125).
   const look = props.dim ? { bg: TINT.gray, fg: C.muted, border: TINT.gray } : STAGE[props.stage];
   const spot = useHelpSpot(t('map.parts.chapter', { n: formatNumber(props.n) }), props.help ?? t('map.parts.chapterHelp'), props.onPress);
-  return (
-    <Pressable {...(props.testID ? { testID: props.testID } : {})} onPress={spot.onPress} disabled={props.disabled && !spot.id} accessibilityRole="button" accessibilityLabel={props.label}
-      {...a11yState({ disabled: props.disabled, selected: props.current }, 'button', 'current')}
-      style={({ pressed }) => [styles.tile, props.below ? styles.tileTall : null, { backgroundColor: look.bg, borderColor: look.border, opacity: props.dim ? 0.6 : 1 },
-        props.current && { borderColor: C.primary, borderWidth: 3 }, pressed && { transform: [{ scale: 0.95 }] }]}>
+  const card = [styles.tile, { backgroundColor: look.bg, borderColor: look.border, opacity: props.dim ? 0.6 : 1 }, props.current && styles.tileCurrent];
+  const face = (
+    <>
       <Text style={[styles.tileNumber, { color: look.fg }]} maxFontSizeMultiplier={1.5}>{formatNumber(props.n)}</Text>
       {props.stage === 'done' ? <Ico name="check" size={16} color={props.dim ? C.muted : onColor.green} strokeWidth={3} />
         : props.stage === 'started' ? <View style={styles.tileDot} />
         : <View style={{ height: 16 }} />}
-      {props.below}
+    </>
+  );
+  const open = {
+    onPress: spot.onPress, disabled: props.disabled && !spot.id, accessibilityRole: 'button' as const, accessibilityLabel: props.label,
+    ...a11yState({ disabled: props.disabled, selected: props.current }, 'button', 'current')
+  };
+  if (!props.below) {
+    return (
+      <Pressable {...(props.testID ? { testID: props.testID } : {})} {...open} style={({ pressed }) => [...card, pressed && { transform: [{ scale: 0.95 }] }]}>
+        {face}
+        {props.corner}
+        <HelpBadge spot={spot} />
+      </Pressable>
+    );
+  }
+  // A white tile's strip is the screen's ground; a coloured one's is its colour lightened, both under a line of the tile's own.
+  const white = look.bg === C.card;
+  const strip = { backgroundColor: white ? C.bg : withAlpha(C.white, 0.55), borderTopColor: white ? C.border : withAlpha(look.fg, 0.16) };
+  // The strip's lower corners follow the card's, inside its border.
+  const inner = radius.lg - (props.current ? TILE_CURRENT_BORDER : TILE_BORDER);
+  return (
+    <View {...(props.testID ? { testID: props.testID } : {})} style={[...card, styles.tileSplit]}>
+      <Pressable {...open} style={({ pressed }) => [styles.tileOpen, pressed && styles.partPressed]}>
+        {face}
+        <HelpBadge spot={spot} />
+      </Pressable>
+      <View style={[styles.tileStrip, strip, { borderBottomLeftRadius: inner, borderBottomRightRadius: inner }]}>{props.below}</View>
       {props.corner}
-      <HelpBadge spot={spot} />
-    </Pressable>
+    </View>
   );
 }
+
+/** The tile's outline, and the brand outline round the chapter open beside the map. */
+const TILE_BORDER = 1.5;
+const TILE_CURRENT_BORDER = 3;
 
 /** The short key under a book's chapters: "✓ Done • Started". Each tile's download button says its own state (decisions.md 166). */
 export function ShortKey() {
@@ -241,8 +273,13 @@ const styles = StyleSheet.create({
   bookName: { minWidth: 120, maxWidth: '50%', flexShrink: 1, fontSize: T.base, fontWeight: '700', color: C.dark },
   track: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', backgroundColor: C.light },
   bookCount: { width: 64, textAlign: 'right', fontSize: T.sm, color: C.muted, fontVariant: ['tabular-nums'] },
-  tile: { flex: 1, minHeight: 76, paddingVertical: space.xs, borderRadius: radius.lg, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tileTall: { minHeight: 124, justifyContent: 'flex-start', paddingTop: space.md },
+  tile: { flex: 1, minHeight: 76, paddingVertical: space.xs, borderRadius: radius.lg, borderWidth: TILE_BORDER, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tileCurrent: { borderColor: C.primary, borderWidth: TILE_CURRENT_BORDER },
+  // Opening above, downloading below: the strip is a 48 pt target and more, the width of the tile.
+  tileSplit: { paddingVertical: 0, alignItems: 'stretch', justifyContent: 'flex-start', gap: 0 },
+  tileOpen: { flex: 1, minHeight: 68, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: space.xs },
+  tileStrip: { height: 54, borderTopWidth: 1, overflow: 'hidden' },
+  partPressed: { backgroundColor: pressedShade },
   tileNumber: { fontSize: T.xl, fontWeight: '800' },
   tileDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.primary, marginVertical: 4 },
   key: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.lg, rowGap: space.xs },

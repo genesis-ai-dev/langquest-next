@@ -5,6 +5,7 @@
 // invite-email Worker sends it. The app then confirms it with
 // org_verification_confirm, as the person.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
 import { reply, headers, serviceClient } from '../_shared/session.ts';
 
 /** What the database answers instead of a code, and the status the app gets for it. */
@@ -57,6 +58,8 @@ Deno.serve(async (request) => {
     if (!response.ok) {
       const code = await response.json().then((b: { code?: unknown }) => typeof b?.code === 'string' ? b.code : null, () => null);
       record('error', { failed: 1 }, code ?? `http${response.status}`);
+      // The email service refuses this address itself: another code to it is refused too (LAN-353).
+      if (refusesRecipient(code)) return reply({ error: 'Email to this address cannot be delivered', reason: 'email_refused' }, 502);
       return reply({ error: 'Email delivery failed', reason: 'send_failed' }, 502);
     }
     record('ok', { sent: 1 });

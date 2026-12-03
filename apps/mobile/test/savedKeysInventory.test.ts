@@ -40,12 +40,14 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'text:': { server: 'Bible Brain text is streamed under its licence and never passed on' },
   'biblebrain:': { server: 'Bible Brain\'s answers are its own and never passed on' },
   // The person's own, which every new phone starts without.
-  'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'language:': 'own',
+  'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'inbox-seen:': 'own', 'language:': 'own',
   'hand-overs': 'own', 'hand-over-session:': 'own', 'held-ask': 'own', 'held-invite': 'own', 'feedback-before-sign-in': 'own',
   'guide-draft:v1:': 'own', 'locked-find-keys:': 'own', 'app-lock-people': 'own', 'disguise-code': 'own', 'disguise-look': 'own',
   'disguise-notes': 'own', 'ui-language:v1': 'own', 'key-words:ours-in-bible': 'own', 'loudness:v1:': 'own', 'bars:v1:': 'own',
   'mic-heard:v1': 'own', 'recording:silence-parts:v1': 'own', 'hint:hold-verse:v1': 'own', 'hint:pinch-waveform:v1': 'own',
   'hint:swipe-part:v1': 'own',
+  // The page open when an update's restart was tapped, read once after it (shell/reopen.ts).
+  'reopen:v1': 'own',
   // This phone's own nearby and app state.
   'nearby-install-key': 'own', 'nearby-local-person': 'join', 'nearbyHold': 'own', 'nearbyOpen': 'own', 'nearbyCertAsked:': 'own',
   'nearbyChain:': 'join', 'nearbyFindKeys:': 'join', 'nearbyOpenOrgs:': 'join', 'nearbyPasses:': 'own', 'diag:off': 'own',

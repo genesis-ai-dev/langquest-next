@@ -38,6 +38,8 @@ import { isJustNow, when } from '../passage/passageView';
 import { contractsFor } from '../shell/screenContracts';
 import { edgeAllowed, mapScreenFor } from '../shell/session';
 import { Bell, NextCard, QuietToggle, ReadyCard } from '../work/home';
+import { KeyMark } from '../keyTerms/KeyMarks';
+import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { checkName } from '../admin/adminModel';
 import { Faces } from '../checks/parts';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -97,12 +99,12 @@ function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
  * People asking to join, for those who may let them in (the existing Assign
  * role & accept, in Edit Member). The list last read from the server stays
  * shown offline (useJoinRequestList), with `offline` saying letting them in
- * waits for a connection. Read again when the bell's count moves, which it
- * does when someone asks or is decided.
+ * waits for a connection. Read again when what waits in the Inbox moves,
+ * which it does when someone asks or is decided.
  */
 function useJoinRequests(ctx: Ctx): { rows: PendingRequest[]; offline: boolean } {
   const may = ctx.session.can('invite_members') && canGo(ctx, 'edit_member');
-  const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.unread);
+  const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.waiting);
   const decided = ctx.org.state?.joinDecisions ?? {};
   return { rows: undecided(rows, decided), offline };
 }
@@ -117,8 +119,8 @@ function useElsewhere(ctx: Ctx): { rows: { languageId: string; count: number; id
   const me = ctx.session.actorId;
   const orgId = ctx.language.orgId;
   const open = ctx.languageId;
-  // Read again whenever the Inbox count moves.
-  const { remote, seen: read, markSeen } = useServerInbox(me, ctx.inbox.unread);
+  // Read again whenever what waits in the Inbox moves.
+  const { remote, seen: read, markSeen } = useServerInbox(me, ctx.inbox.waiting);
   const rows = useMemo(() => elsewhereCounts(remote, read, orgId, open), [remote, read, orgId, open]);
   return { rows, markSeen };
 }
@@ -136,17 +138,23 @@ interface WorkItem {
   help?: string;
 }
 
-function WorkRows(props: { ctx: Ctx; items: WorkItem[] }) {
+function WorkRows(props: { ctx: Ctx; items: WorkItem[]; keyMarks: ReadonlyMap<string, unknown> }) {
   return (
     <Group>
-      {props.items.map((it, i) => (
+      {props.items.map((it, i) => {
+        // A key word here has a new word, said after the passage's newest version (docs/decisions/2026-12-02-key-word-change-flags.md).
+        const marked = !!it.unitId && props.keyMarks.has(it.unitId);
+        const help = marked ? `${it.help ?? it.sub} ${t('keyTerms.marks.rowHelp')}` : it.help;
+        return (
         // A to-do of each kind (a join request, a passage to record) speaks for the rest of its kind.
         <HelpRow key={it.id} of={`work.todo.${it.icon}`}>
-          <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(it.help ? { help: it.help } : {})}
+          <Row icon={it.icon} label={it.title} sub={it.sub} last={i === props.items.length - 1} onPress={it.onPress} {...(help ? { help } : {})}
+            {...(marked ? { afterLabel: <KeyMark size={22} inline /> } : {})}
             {...(it.unitId ? { right: <DownloadButton ctx={props.ctx} unitId={it.unitId} testID={`work-download-${it.unitId}`} /> } : {})}
             iconBg={it.tone === 'amber' ? TINT.amber : C.light} iconColor={it.tone === 'amber' ? TINT.amberText : C.primary} />
         </HelpRow>
-      ))}
+        );
+      })}
     </Group>
   );
 }
@@ -164,6 +172,7 @@ export function MyWork(ctx: Ctx) {
   const joins = useJoinRequests(ctx);
   const elsewhere = useElsewhere(ctx);
   const earlier = useEarlierSections(ctx, state);
+  const keyMarks = useKeyMarks(ctx);
   // The same four answers the language page and Get ready read (simple/ready.tsx), so Home never disagrees with them.
   const readySummary = useReadySummary(ctx);
 
@@ -264,6 +273,7 @@ export function MyWork(ctx: Ctx) {
     // A check asked of a whole team (decision 91) says so, with the team's faces.
     const team = first.request?.teamId && first.request.kindId ? { kindId: first.request.kindId, people: checkPeople(state, first.request.kindId) } : null;
     lead = <NextCard label={t('work.lead.nextForYou')} title={w.title} cta={t('work.lead.start')} onPress={() => open(first, languageId)} help={t('work.lead.startHelp')}
+      {...(keyMarks.has(first.unitId) ? { titleMark: <KeyMark size={26} inline /> } : {})}
       sub={nextSub(first.kind, w.what, w.by ? { by: w.by } : {})}
       {...(team ? { below: (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -282,6 +292,7 @@ export function MyWork(ctx: Ctx) {
         : next.kind === 'record' ? t('work.lead.notRecorded')
         : t('work.lead.notChecked', { name: by ? ctx.name(by) : t('common.someone') });
       lead = <NextCard label={isAdminOnly ? t('work.lead.getLanguageStarted', { language }) : t('work.lead.goodPlace')} title={title} sub={sub}
+        {...(keyMarks.has(next.unitId) ? { titleMark: <KeyMark size={26} inline /> } : {})}
         cta={isAdminOnly ? t('work.lead.openIt') : t('work.lead.start')} onPress={() => ctx.openPassage(next.unitId, languageId)} help={t('work.lead.openHelp')} />;
     }
   }
@@ -363,7 +374,7 @@ export function MyWork(ctx: Ctx) {
       {items.length > 0 ? (
         <>
           <SectionLabel label={listLabel} />
-          <WorkRows ctx={ctx} items={shown} />
+          <WorkRows ctx={ctx} items={shown} keyMarks={keyMarks} />
           {items.length > THEN_CAP ? (
             <QuietToggle label={moreShown ? t('work.list.fewer') : t('work.list.more', { count: items.length - THEN_CAP })} open={moreShown} onPress={() => setMoreShown((v) => !v)}
               detail={moreShown ? t('work.list.fewerHelp') : t('work.list.moreHelp')} />

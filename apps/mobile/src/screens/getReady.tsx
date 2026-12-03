@@ -14,7 +14,7 @@
 // question 1 alone, as "What to translate" from a ready language's page.
 import {
   newCommandId, commands, CUSTOM_FLOW, deriveFlow, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
-  followerItemId, goesWith, isTemplateDoc, recommendedFor, templateBooks,
+  followerItemId, goesWith, helpsSize, isTemplateDoc, recommendedFor, templateBooks,
   type CollectionDoc, type EventSpec, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -36,15 +36,18 @@ import { txt } from '../ui/textStyles';
 import { sourceLine, type SharedItem } from '../library/model';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel, mayGrantAt, type LanguageScope } from '../org/orgAdmin';
-import { recState, refKindOf, sourceFacts, type RefKind } from '../reference/model';
+import { helpsCount, recState, refKindOf, sourceFacts, type RefKind } from '../reference/model';
 import { useRecommend } from '../reference/useReference';
 import {
-  guidesArriving, helpItems, helpSections, inLibrary, matchesWords, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
+  guidesArriving, helpItems, helpSections, inLibrary, matchesWords, reachesWhenChosen, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
 } from '../reference/helpItemsModel';
 import { referenceFailure } from '../reference/failureModel';
+import { addBibleBrainSource } from '../reference/referenceActions';
+import { bibleDetail } from '../sources/bibleBrainAdmin';
+import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
-import { chooseSetLanguage, guideSets, hideSet, isWordSet, originOf, patternOf, setKeyOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
-import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
+import { chooseSetLanguage, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
+import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
 import { memberIn } from '../reference/languageChoices';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
@@ -267,14 +270,21 @@ function useHelpItems(ctx: Ctx) {
   // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
   const docsPending = others.some((s) => !!s.latest_hash && !docs.get(s.latest_hash));
   const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!docs.error);
+  // Bible Brain's Bibles in the team's languages, after the library's: the same Bibles New language offered (LAN-194).
+  const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
+  const versifications = useSharedItems('versification', lib.orgId);
   const out = helpItems({
-    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming
+    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming, bibleBrain
   });
   const may = ctx.session.can('manage_reference');
   const readsName = languageLabel(reads);
-  /** Its item in the library: another organization's is followed first, with automatic updates (copied when it may not be followed). */
-  const take = async (x: { itemId: string | null; shared: SharedItem | null }) =>
-    x.itemId ?? (x.shared!.subscribable ? await lib.subscribe(x.shared!, true) : await lib.copy(x.shared!));
+  /**
+   * Its item in the library: another organization's is followed first, with automatic updates (copied when it may not be followed);
+   * a Bible Brain Bible is published there as Add a Bible publishes it.
+   */
+  const take = async (x: { itemId: string | null; shared: SharedItem | null; bibleBrain?: { bibleId: string } }) =>
+    x.itemId ?? (x.bibleBrain ? await addBibleBrainSource(lib, await bibleDetail(x.bibleBrain.bibleId), versifications.rows)
+      : x.shared!.subscribable ? await lib.subscribe(x.shared!, true) : await lib.copy(x.shared!));
   /** The says that turn on what goes with something turned on (decision 172): a set in the language `turnOnWith` chose, anything else as its switch would. */
   async function withSays(plan: readonly TurnOn[]): Promise<ReferenceSay[]> {
     const level = { kind: 'language' as const, languageId };
@@ -287,7 +297,7 @@ function useHelpItems(ctx: Ctx) {
         says.push(...chooseSetLanguage(set, itemId, now).says);
       } else {
         const itemId = await take(item);
-        says.push(turnOnSay(itemId, item.kind, recState(org?.recommendations, now, level, itemId)));
+        says.push(turnOnSay(itemId, item.kind, recState(org?.recommendations, now, level, itemId), item.doc));
       }
     }
     return says;
@@ -304,12 +314,12 @@ function useHelpItems(ctx: Ctx) {
       // Turned on, what goes with it comes on too, in one step that its switch takes back (decisions 134, 172); off touches nothing else.
       const plan = turnOnWith(h, out, docLanguage(h.doc), reader);
       if (plan.length) {
-        await sayAll({ says: [turnOnSay(itemId, h.kind, r), ...await withSays(plan)] }, withMessage(h, plan));
+        await sayAll({ says: [turnOnSay(itemId, h.kind, r, h.doc), ...await withSays(plan)] }, withMessage(h, plan));
         return;
       }
-      // Off: a Bible or key-word list stops being recommended here (hidden when the organization recommends it); a guide or note is hidden here.
+      // Off: a Bible, key-word list or set of notes stops being recommended here (hidden when the organization recommends it); a guide or note is hidden here.
       // On: what was hidden follows the organization again, else it is recommended here.
-      const chosenOnly = h.kind === 'source' || h.kind === 'words';
+      const chosenOnly = reachesWhenChosen(h.kind, h.doc);
       const action = h.on
         ? (chosenOnly && !r.org ? 'inherit' : 'hide')
         : (r.language === 'hidden' && (r.org || !chosenOnly) ? 'inherit' : 'recommend');
@@ -344,7 +354,7 @@ function useHelpItems(ctx: Ctx) {
       const plan = turnOnWith(h, out, m.language, reader);
       const says = [...chooseSetLanguage(set, itemId, now).says, ...await withSays(plan)];
       const message = plan.length ? withMessage(h, plan)
-        : isWordSet(set) ? t('getReady.helps.wordSetChosen', { name: set.name, language: languageLabel(m.language) })
+        : setKindOf(set) !== 'guide' ? t('getReady.helps.wordSetChosen', { name: set.name, language: languageLabel(m.language) })
         : t('getReady.helps.setChosen', { name: guideShortName(set.name), language: languageLabel(m.language) });
       await sayAll({ says }, message);
     } catch (e) {
@@ -357,7 +367,7 @@ function useHelpItems(ctx: Ctx) {
   async function setOff(h: HelpItem) {
     if (busy || !may || !languageId || !h.set) return;
     setBusy(true);
-    await sayAll(hideSet(h.set.set, ctx.language.state), isWordSet(h.set.set)
+    await sayAll(hideSet(h.set.set, ctx.language.state), setKindOf(h.set.set) !== 'guide'
       ? t('getReady.helps.wordSetOff', { name: h.set.set.name })
       : t('getReady.helps.setOff', { name: guideShortName(h.set.set.name) }));
     setBusy(false);
@@ -408,6 +418,13 @@ type Media = 'both' | 'audio' | 'text' | 'listed';
 
 /** What a Bible has: audio and text, one of them, or only its listing. */
 function mediaOf(doc: SourceDoc, get: (h: string | null | undefined) => LibraryDoc | null): Media {
+  // A Bible Brain Bible not in the library yet is its listing, with no books: what it has is what Bible Brain says.
+  if (doc.provider.kind === 'biblebrain' && doc.books.length === 0) {
+    const { text: tx = {}, audio: au = {} } = doc.provider;
+    const text = !!(tx.OT || tx.NT);
+    const audio = !!(au.OT || au.NT);
+    return text && audio ? 'both' : audio ? 'audio' : text ? 'text' : 'listed';
+  }
   const f = sourceFacts(doc, get);
   const text = f.text.OT || f.text.NT;
   const audio = f.audio.OT || f.audio.NT;
@@ -584,6 +601,12 @@ function wordsLine(x: HelpItem): string {
   return count ? t('reference.words', { count }) : '';
 }
 
+/** "16,923 notes", "15,882 questions" or "1,054 pictures": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
+function notesLine(x: HelpItem): string {
+  const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpsSize(x.doc) : 0;
+  return count ? helpsCount(x.kind === 'questions' ? 'questions' : x.kind === 'pictures' ? 'pictures' : 'notes', count) : '';
+}
+
 function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLanguage: () => void }) {
   const languageId = ctx.language.languageId;
   const h = useHelpItems(ctx);
@@ -628,7 +651,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
   const noteRow = (x: HelpItem, last: boolean) => (
     <HelpRow key={x.key} of="getReady.note">
       <SwitchRow icon="note" label={x.name} highlight={search.query}
-        sub={[inLibrary(x) ? '' : fromLine(x), x.on ? t('getReady.helps.on') : t('getReady.helps.off'), languagesLine([docLanguage(x.doc)])].filter(Boolean).join(' · ')}
+        sub={[inLibrary(x) ? '' : fromLine(x), x.on ? t('getReady.helps.on') : t('getReady.helps.off'), guideLanguageLine(x), notesLine(x)].filter(Boolean).join(' · ')}
         on={x.on} disabled={!h.may || h.busy} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, x.name, links)} />
     </HelpRow>
   );
@@ -726,7 +749,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
     return switchRow(g, last, [fromLine(g), guideLanguageLine(g), entries ? t('getReady.page.passagesCovered', { count: entries }) : ''].filter(Boolean).join(' · '));
   };
   const wordRow = (x: HelpItem, last: boolean) => switchRow(x, last, [fromLine(x), guideLanguageLine(x), wordsLine(x)].filter(Boolean).join(' · '));
-  const noteRow = (x: HelpItem, last: boolean) => switchRow(x, last, [x.owner, languagesLine([docLanguage(x.doc)])].filter(Boolean).join(' · '));
+  const noteRow = (x: HelpItem, last: boolean) => switchRow(x, last, [x.owner, guideLanguageLine(x), notesLine(x)].filter(Boolean).join(' · '));
   const rowOf = (x: HelpItem, last: boolean) => (x.kind === 'source' ? bibleRow(x, last) : x.kind === 'guide' ? guideRow(x, last) : x.kind === 'words' ? wordRow(x, last) : noteRow(x, last));
   const none = (label: string) => <Row label={label} sub={t('getReady.page.addToOffer')} muted last />;
   // While searching, the team's own key terms and the notes written here show when the words typed are in them; "Goes with" shows neither.

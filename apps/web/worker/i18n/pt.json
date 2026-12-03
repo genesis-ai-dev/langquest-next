@@ -81,6 +81,7 @@
     "in30": "Em 30 dias",
     "in90": "Em 90 dias",
     "inYear": "Em um ano",
+    "mustEnd": "Um token que pode mudar configurações expira em um ano no máximo.",
     "copyNow": "Copie este token agora.",
     "notShownAgain": "Ele não aparece de novo.",
     "copyToken": "Copiar token",
@@ -117,7 +118,7 @@
     "unverified": "não verificado",
     "selfNamed": "É assim que o aplicativo se chama. O LangQuest não consegue confirmar isso, então aprove só um aplicativo que você acabou de pedir para conectar.",
     "itAsks": "Ele pede para",
-    "writesUnticked": "Tudo o que escreve em seu nome (revisões, publicações, valores externos) começa desmarcado: marque só se o aplicativo precisar.",
+    "writesUnticked": "Tudo o que escreve em seu nome (revisões, publicações, valores externos, configurações) começa desmarcado: marque só se o aplicativo precisar.",
     "approve": "Aprovar",
     "deny": "Negar",
     "denied": "Negado. O aplicativo não recebe nada.",
@@ -130,7 +131,12 @@
       "read": "Ler todas as passagens compartilhadas para revisão, com as versões e revisões delas",
       "review": "Registrar revisões em seu nome: comentários de ouvintes, ou uma etapa de revisão do fluxo, com um comentário ou uma nota de voz",
       "release": "Dizer onde uma versão está publicada (ativa em um aplicativo ou site), ou retirada",
-      "externalValues": "Guardar os valores do próprio aplicativo junto com os seus idiomas, em seu nome. O LangQuest os guarda e nunca age com base neles"
+      "externalValues": "Guardar os valores do próprio aplicativo junto com os seus idiomas, em seu nome. O LangQuest os guarda e nunca age com base neles",
+      "manageLanguages": "Adicionar idiomas, mudar o nome, o código, o país e a meta de um idioma, e colocar idiomas em grupos, em seu nome",
+      "manageTemplates": "Criar e mudar modelos de conteúdo, e escolher o modelo de conteúdo de um idioma, em seu nome",
+      "manageFlows": "Criar e mudar fluxos de revisão, e mudar as verificações de um idioma, em seu nome",
+      "manageReference": "Adicionar e mudar material de referência, e escolher o que é oferecido à equipe de cada idioma, em seu nome",
+      "manageKeyWords": "Adicionar e mudar palavras-chave, seus campos, as palavras-chave compartilhadas da organização e os vínculos entre palavras, em seu nome"
     }
   },
   "videos": {

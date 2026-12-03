@@ -108,3 +108,11 @@ with the Bibles last, one kind at a time behind chips, and one row per kind.
 The ticks, the suggestion and what is added are unchanged. Reverse if admins
 leave material unticked that they would have wanted because it is out of
 sight; then open the row of a kind whose suggestion is ticked.
+
+Amended (2026-12-03, Caleb Koster): a ready language's Reference material
+page (decision 138), and Get ready's question 2, list the same Bibles as
+step 4: after the library's and the shared ones, Bible Brain's in the team's
+languages that neither has, each off. Turning one on publishes it in the
+organization's library as Add a Bible does (`addBibleBrainSource`) and
+recommends it to the language. Caleb reported from a Swahili language that
+the page had fewer Bibles than New language had offered (LAN-2, 2026-12-03).

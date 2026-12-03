@@ -72,7 +72,11 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   linkKeyTerms: (c) => c.linkKeyTerms({ commandId: CMD, takeId: `take:${newCommandId(ME, 'v1')}`, termIds: ['t1'] }),
   defineKeyTerm: (c) => c.defineKeyTerm({ commandId: CMD, termId: 'kt-1', term: 'word', gloss: '', unitScope: [], rendering: 'r', note: 'why' }),
   // A term someone else named: the part after the term is what says whose this is (decision 75).
-  adjustKeyTermRendering: (c) => c.adjustKeyTermRendering({ commandId: CMD, termId: newCommandId(OTHER, 'term'), rendering: 'r', note: 'why' }),
+  adjustKeyTermRendering: (c) => c.adjustKeyTermRendering({ commandId: CMD, termId: newCommandId(OTHER, 'term'), rendering: 'r', note: 'why', replacesWordId: 'rendering:old' }),
+  // A word of a term someone else named, said instead of another (keyTermChanges.ts).
+  replaceKeyWord: (_c, s) => commands(withTerm(s)).replaceKeyWord({ commandId: CMD, termId: TERM_OF_OTHER, wordId: 'rendering:new', replacedWordId: 'rendering:old', replaced: true, unitIds: ['u1'] }),
+  // A version someone else published, kept after a word was said instead of another (keyTermChanges.ts).
+  keepKeyWordUse: (_c, s) => commands(withTerm(s)).keepKeyWordUse({ commandId: CMD, takeId: `take:${newCommandId(OTHER, 'v1')}`, termId: TERM_OF_OTHER, wordId: 'rendering:new' }),
   // A spoken example of a term someone else named (decision 207): the term has to be here first.
   addKeyTermAudio: (_c, s) => {
     const termId = newCommandId(OTHER, 'term');

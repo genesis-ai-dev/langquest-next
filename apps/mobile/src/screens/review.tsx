@@ -150,6 +150,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const [givenBy, setGivenBy] = useState('');
   const [place, setPlace] = useState('');
   const [evidence, setEvidence] = useState<VoiceAnswer | null>(null);
+  const [whoSaid, setWhoSaid] = useState<VoiceAnswer | null>(null);
   const [made, setMade] = useState<AudioCard[]>([]);
   /** The version has been played here: Decide says when it has not. */
   const [played, setPlayed] = useState(false);
@@ -189,7 +190,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   // A wide window names the passage in the crumbs above the title, so the title is the kind.
   const wide = useLayout().kind !== 'phone';
 
-  const version = v ? versionFor(v.p, takeId) : undefined;
+  const vp = v?.p;
+  const requestParam = ctx.params['requestId'];
+  const request = useMemo(() => vp ? requestFor(vp, kindId, actorId, { ...(requestParam ? { requestId: requestParam } : {}), mineOnly: logged }) : undefined,
+    [vp, kindId, actorId, requestParam, logged]);
+  // A check asked about one version hears that version, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+  const version = v ? versionFor(v.p, takeId ?? request?.takeId) : undefined;
   // A version that cannot be heard on this device is not checked from here (LAN-317,
   // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md): Listen says why and holds the way
   // forward, and a draft left at a question or at Decide opens on Listen until the recording plays here.
@@ -203,7 +209,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const draft = useDraft<ReviewDraft | null>(v ? draftKey('review', actorId, v.languageId, v.unitId, kindId, logged ? 'logged' : 'live') : null, null, isStoredReview);
   const setDraft = draft.set;
   const onScreen: ReviewState = {
-    takeId, stage: stageId, qi, answers, voice, typing, skipped, comment, feedback, typeFeedback, moments, notes, people, givenBy, place, evidence, made,
+    takeId, stage: stageId, qi, answers, voice, typing, skipped, comment, feedback, typeFeedback, moments, notes, people, givenBy, place, evidence, whoSaid, made,
     played, saidForChange
   };
   const kept = JSON.stringify(reviewDraftOf(onScreen, version?.takeId, opened));
@@ -218,7 +224,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     stored.current = JSON.stringify(d);
     setTakeId(back.takeId); setStageId(back.stage); setQi(back.qi); setAnswers(back.answers); setVoice(back.voice); setTyping(back.typing);
     setSkipped(back.skipped); setComment(back.comment); setFeedback(back.feedback); setTypeFeedback(back.typeFeedback); setMoments(back.moments); setNotes(back.notes);
-    setPeople(back.people); setGivenBy(back.givenBy); setPlace(back.place); setEvidence(back.evidence); setMade(back.made);
+    setPeople(back.people); setGivenBy(back.givenBy); setPlace(back.place); setEvidence(back.evidence); setWhoSaid(back.whoSaid ?? null); setMade(back.made);
     setPlayed(!!back.played); setSaidForChange(!!back.saidForChange);
   }, [draft.restoredAt]); // eslint-disable-line react-hooks/exhaustive-deps -- once per draft read: what it brings back is that read's value, versions and params
   useEffect(() => {
@@ -227,10 +233,6 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     setDraft(JSON.parse(kept) as ReviewDraft | null);
   }, [kept, setDraft]);
   const vState = v?.state;
-  const vp = v?.p;
-  const requestParam = ctx.params['requestId'];
-  const request = useMemo(() => vp ? requestFor(vp, kindId, actorId, { ...(requestParam ? { requestId: requestParam } : {}), mineOnly: logged }) : undefined,
-    [vp, kindId, actorId, requestParam, logged]);
   const questions = useMemo(() => vState ? questionsForKind(vState, kindId, request) : [], [vState, kindId, request]);
   const guide = useStudyGuide(ctx, v?.unitId);
   // What the check shows (decisions.md 130): Background has only that, and is not there when it shows nothing.
@@ -285,7 +287,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     );
   }
 
-  const captured = reviewCapture({ questions, answers, voice: makes ? {} : voice, moments: makes ? [] : moments, evidence: makes ? null : evidence });
+  const captured = reviewCapture({ questions, answers, voice: makes ? {} : voice, moments: makes ? [] : moments, evidence: makes ? null : evidence,
+    place, whoSaid: makes ? null : whoSaid });
   const r = readiness(questions, captured.answers, skipped, comment, feedback?.hash ?? null, notes.length + moments.length);
   const group = isGroupKind(kind.id);
   const asker = request?.by ? ctx.name(request.by) : undefined;
@@ -346,7 +349,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const whoLine = summaryLine([
     (group || !logged) && people > 0 && t('review.parts.people', { count: people }),
     logged && !group && givenBy.trim(),
-    !logged && place.trim()
+    !logged && place.trim(),
+    !makes && whoSaid && t('review.screen.whoRecorded')
   ]);
   const whoTitle = logged && !group ? t('review.screen.whoReviewed') : logged ? t('review.parts.howManyListened') : t('review.screen.whoIsListening');
 
@@ -370,7 +374,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           commandId, takeIds: [version.takeId], kindId: kind.id, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'app',
           ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}),
           ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}), ...(request ? { requestId: request.id } : {}),
-          ...(people > 0 ? { people } : {}), ...(place.trim() ? { place: place.trim() } : {}), ...(artifacts.length ? { artifacts } : {})
+          ...(people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {}), ...(artifacts.length ? { artifacts } : {})
         });
         const name = ctx.name(version.by);
         // Offline nothing has reached them yet: it says when it will (decisions.md 166).
@@ -383,7 +387,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         const who = !group && givenBy.trim() ? { givenBy: givenBy.trim() } : {};
         const shared = {
           ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}),
-          ...who, ...(group && people > 0 ? { people } : {}), ...(place.trim() ? { place: place.trim() } : {})
+          ...who, ...(group && people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {})
         };
         const req = requestFor(v.p, kind.id, actorId, { mineOnly: true });
         specs = makes
@@ -735,6 +739,9 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           {logged && !group ? (
             <Field value={givenBy} onChangeText={setGivenBy} autoCapitalize="words" placeholder={makes ? t('review.screen.whoMadeIt') : t('review.screen.whoReviewedIt')} />
           ) : <PeopleCounter value={people} onChange={setPeople} />}
+          {/* Said aloud, it goes with the review as one of its recordings, and where names it (LAN-374). */}
+          {makes ? null : <VoiceNote ctx={ctx} label={!logged ? t('review.screen.sayWhoListens') : group ? t('review.screen.sayWhoListened') : t('review.screen.sayWhoReviewed')} hash={whoSaid?.hash ?? null}
+            onChange={(h, card) => setWhoSaid(h ? { hash: h, durationMs: card?.durationMs ?? 0, format: card?.format ?? 'm4a' } : null)} />}
           {/* Already happened keeps where under Add details, with which version. */}
           {logged ? null : <Field value={place} onChangeText={setPlace} placeholder={t('review.screen.wherePlaceholder')} help={t('review.screen.whereHelp')} />}
         </Sheet>
@@ -856,7 +863,7 @@ export function GuestReview(ctx: Ctx) {
   }
 
   const kind: KindDef = v.kind(kindId);
-  const version = v.p.latest;
+  const version = (request?.takeId ? v.p.versions.find((x) => x.takeId === request.takeId) : undefined) ?? v.p.latest;
   const mine = request?.by === ctx.session.actorId;
   const guest = request?.guest?.name ?? t('review.guest.friend');
   const headline = mine ? t('review.guest.youAsked', { guest, title: v.title })

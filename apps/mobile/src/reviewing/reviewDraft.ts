@@ -42,6 +42,8 @@ export interface ReviewState {
   givenBy: string;
   place: string;
   evidence: VoiceAnswer | null;
+  /** "Who is listening?" said aloud (LAN-374). Older drafts have none. */
+  whoSaid?: VoiceAnswer | null;
   made: Card[];
   /** The version has been played on this screen: Decide says when it has not. */
   played?: boolean;
@@ -55,7 +57,7 @@ export type ReviewDraft = Omit<ReviewState, 'takeId' | 'notes'> & { takeId: stri
 /** Anything said, answered, skipped, chosen or recorded. Where you are, or a field opened, is not something said. */
 export function saysSomething(s: Omit<ReviewState, 'takeId'>): boolean {
   return s.moments.length > 0 || s.notes.length > 0 || Object.values(s.answers).some((a) => !!a.trim()) || Object.keys(s.voice).length > 0
-    || Object.keys(s.skipped).length > 0 || !!s.comment.trim() || !!s.feedback || !!s.evidence || s.people > 0 || !!s.place.trim()
+    || Object.keys(s.skipped).length > 0 || !!s.comment.trim() || !!s.feedback || !!s.evidence || !!s.whoSaid || s.people > 0 || !!s.place.trim()
     || !!s.givenBy.trim() || s.made.length > 0;
 }
 
@@ -71,7 +73,7 @@ export function reviewDraftOf(s: ReviewState, about: string | undefined, opened:
   return {
     takeId: about, stage: s.stage, qi: s.qi, answers: s.answers, voice: s.voice, typing: s.typing, skipped: s.skipped,
     comment: s.comment, feedback: s.feedback, typeFeedback: s.typeFeedback, moments: s.moments, notes: s.notes, people: s.people,
-    givenBy: s.givenBy, place: s.place, evidence: s.evidence, made: s.made,
+    givenBy: s.givenBy, place: s.place, evidence: s.evidence, ...(s.whoSaid ? { whoSaid: s.whoSaid } : {}), made: s.made,
     ...(s.played ? { played: true } : {}), ...(s.saidForChange ? { saidForChange: true } : {})
   };
 }
@@ -130,6 +132,7 @@ export function isReviewDraft(x: unknown): x is ReviewDraft {
     && typeof x['comment'] === 'string' && (x['feedback'] === null || isVoice(x['feedback'])) && typeof x['typeFeedback'] === 'boolean'
     && isList(x['moments'], isMoment) && (x['notes'] === undefined || isList(x['notes'], isReviewNote)) && isCount(x['people'])
     && typeof x['givenBy'] === 'string' && typeof x['place'] === 'string' && (x['evidence'] === null || isVoice(x['evidence']))
+    && (x['whoSaid'] === undefined || x['whoSaid'] === null || isVoice(x['whoSaid']))
     && isList(x['made'], isCard) && (x['played'] === undefined || isBool(x['played']))
     && (x['saidForChange'] === undefined || isBool(x['saidForChange']));
 }

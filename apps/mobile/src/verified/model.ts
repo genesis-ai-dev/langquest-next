@@ -2,6 +2,7 @@
 // checked as the database checks it (supabase/migrations/
 // 20261027000000_verified_organizations.sql), so the form says what is wrong
 // before anything is sent. Pure, so it is tested (test/verifiedModel.test.ts).
+import { t } from '../i18n';
 
 /** Free email services: an address there proves nothing about an organization. The SQL holds the same list. */
 export const PUBLIC_EMAIL_DOMAINS: readonly string[] = [
@@ -86,4 +87,31 @@ export function stageOf(s: VerificationState | null, now = Date.now()): Verifica
 export function maskedEmail(email: string): string {
   const at = email.indexOf('@');
   return at <= 1 ? email : `${email[0]}…${email.slice(at)}`;
+}
+
+/**
+ * What a refusal or a problem with the form says, in the language showing: a reason
+ * of SendRefusal (server/verification.ts; a string here, as a model imports no server
+ * code), or the code's `wrong`, `expired`, `too_many_codes` or `no_code`.
+ */
+export function problemText(reason: string, org: string, domain: string): string {
+  switch (reason) {
+    case 'not_allowed': return t('verified.problem.notAllowed');
+    case 'bad_domain': return t('verified.problem.badDomain');
+    case 'public_domain': return t('verified.problem.publicDomain');
+    case 'bad_email': return t('verified.problem.badEmail');
+    case 'email_not_at_domain': return t('verified.problem.emailNotAtDomain', { domain });
+    case 'already_verified': return t('verified.problem.alreadyVerified', { org });
+    case 'waiting': return t('verified.problem.waiting');
+    case 'too_soon': return t('verified.problem.tooSoon');
+    case 'too_many': return t('verified.problem.tooMany');
+    case 'no_email': return t('verified.problem.noEmail');
+    case 'offline': return t('verified.problem.offline');
+    // The email service refuses the address itself, so another code to it cannot go either (LAN-353).
+    case 'email_refused': return t('verified.problem.emailRefused');
+    case 'wrong': return t('verified.code.wrong');
+    case 'expired': case 'no_code': return t('verified.code.expired');
+    case 'too_many_codes': return t('verified.code.tooManyWrong');
+    default: return t('verified.problem.sendFailed');
+  }
 }

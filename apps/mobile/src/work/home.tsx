@@ -45,13 +45,15 @@ export function Bell(props: { count: number; stale?: boolean; onPress: () => voi
  * is the obvious one; everything else waits below it. `help`: what help mode
  * says the button does, where its label ("Start") does not say it.
  */
-export function NextCard(props: { label: string; title: string; sub?: string; cta: string; onPress: () => void; children?: ReactNode; below?: ReactNode; help?: string }) {
+export function NextCard(props: { label: string; title: string; sub?: string; cta: string; onPress: () => void; children?: ReactNode; below?: ReactNode; help?: string;
+  /** Right after the title, in its line: a key mark (docs/decisions/2026-12-02-key-word-change-flags.md). */
+  titleMark?: ReactNode }) {
   return (
     <View style={styles.next}>
       <Text style={styles.nextLabel}>{props.label}</Text>
       {props.children}
       <View style={{ gap: 2 }}>
-        <Text style={styles.nextTitle} accessibilityRole="header">{props.title}</Text>
+        <Text style={styles.nextTitle} accessibilityRole="header">{props.title}{props.titleMark}</Text>
         {props.sub ? <Text style={styles.nextSub}>{props.sub}</Text> : null}
       </View>
       {props.below}

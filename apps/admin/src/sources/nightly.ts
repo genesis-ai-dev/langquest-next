@@ -1,5 +1,5 @@
 import { WORKFLOW_RECHECK } from '../alertKinds';
-import { hoursAgo, ok, type Alert, type Section } from '../section';
+import { hoursAgo, many, ok, type Alert, type Section } from '../section';
 import { githubApi, type GitHubEnv } from './githubApi';
 
 /**
@@ -100,7 +100,9 @@ export function nightlyAlerts(n: Nightly, now = Date.now()): Alert[] {
       if (s.broke) out.push({ level: 'problem', key: 'nightly-broke', ...named, text: `Nightly ${s.suite} broke: ${s.broke}${ids}`, link });
       else if (s.failed) {
         const what = s.ran !== null && s.passed !== null ? `: ${s.ran - s.passed} of ${s.ran} failed` : ' failed';
-        out.push({ level: 'watch', key: 'nightly-failed', ...named, text: `Nightly ${s.suite}${what}${ids}.`, link });
+        // Each failed test is an issue of its own (its Linear issue), so the menu counts each.
+        const tests = Math.max(s.ran !== null && s.passed !== null ? s.ran - s.passed : 0, s.issues.length);
+        out.push({ level: 'watch', key: 'nightly-failed', ...named, ...many(tests), text: `Nightly ${s.suite}${what}${ids}.`, link });
       }
     }
   }

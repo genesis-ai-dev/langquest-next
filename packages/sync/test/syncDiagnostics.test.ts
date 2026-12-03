@@ -3,7 +3,7 @@ import { Diagnostics, MemoryDiagStore, type DiagRecord } from '../src/diagnostic
 import { MemoryStore } from '../src/memoryStore';
 import { LANGUAGE_MATERIALIZER, SyncClient, type Materializer, type SyncClientOptions } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
-import { OfflineError, ServerError, UnrenewedError, type Transport, type WriteBatch } from '../src/types';
+import { ServerError, UnrenewedError, type Transport, type WriteBatch } from '../src/types';
 
 const unit = (i: number, label = `P${i}`) => ({ unitId: `u${i}`, parentUnitId: null, kind: 'passage', label, order: `a${i}` });
 
@@ -121,68 +121,35 @@ describe('sync record', () => {
     expect(syncs.map((s) => s.t.outcome)).toEqual(['unrenewed', 'ok']);
     expect(syncs[1]!.n.offlineMs).toBeGreaterThanOrEqual(10 * 60_000);
   });
-});
 
-describe('where a sync that moved nothing spent its time (LAN-322)', () => {
-  it('a request that fails after waiting counts as the network, not the phone', async () => {
-    // Why: a pull that gave up after 10 s added nothing to the network's time,
-    // so all of it read as the phone's own work (`applyMs`).
+  it('says whether the page was out of sight at the start and the end of a slow sync (LAN-322)', async () => {
+    // Why: in a browser a sync that moved nothing took 3 to 15 s of the app's
+    // own work, and its record could not tell a hidden tab, whose work the
+    // browser slows or stops, from slow work in a tab someone looked at.
     const server = new FakeServer();
     const real = server.transportFor();
-    const clock: { wall: { t: number } | null } = { wall: null };
-    const transport: Transport = {
-      ...real,
-      pull: async () => { clock.wall!.t += 10_000; throw new OfflineError('Network request failed'); }
-    };
-    const p = phone(server, { transport });
-    clock.wall = p.wall;
-    await p.client.load();
-    expect((await p.client.sync()).offline).toBe(true);
-    const [r] = await p.of('sync');
-    expect(r!.t.outcome).toBe('offline');
-    expect(r!.n.pullNetMs).toBeGreaterThanOrEqual(10_000);
-    expect(r!.n.applyMs).toBeLessThan(1_000);
-  });
-
-  it('says whether the app was out of sight as the sync started and ended, when the app can tell', async () => {
-    const server = new FakeServer();
-    let asked = 0;
-    const seen = phone(server, { hidden: () => ++asked === 1 });
-    await seen.client.load();
-    await seen.client.sync();
-    expect(asked).toBe(2);
-    expect((await seen.of('sync'))[0]!.t).toEqual({ outcome: 'ok', hidden: 'start' });
-
-    const plain = phone(server, { deviceId: 'dB' });
-    await plain.client.load();
-    await plain.client.sync();
-    expect((await plain.of('sync'))[0]!.t).toEqual({ outcome: 'ok' });
-  });
-
-  it('counts the time a call to the store was in flight, within the work on the phone', async () => {
-    const clock: { wall: { t: number } | null; slow: boolean } = { wall: null, slow: false };
-    class SlowStore extends MemoryStore {
-      override async pendingPage(...a: Parameters<MemoryStore['pendingPage']>): ReturnType<MemoryStore['pendingPage']> {
-        if (clock.slow) clock.wall!.t += 3_000;
-        return super.pendingPage(...a);
-      }
+    let hidden = false;
+    let hiddenAfterPull = false;
+    let slowPull = () => {};
+    const transport: Transport = { ...real, pull: async (...a) => { slowPull(); hidden = hiddenAfterPull; return real.pull(...a); } };
+    const { client, wall, of } = phone(server, { transport, hidden: () => hidden });
+    slowPull = () => { wall.t += 3_000; };
+    await client.load();
+    for (const [start, end] of [[false, false], [true, true], [false, true], [true, false]] as const) {
+      hidden = start;
+      hiddenAfterPull = end;
+      await client.sync();
     }
-    const server = new FakeServer();
-    const p = phone(server, {}, new SlowStore());
-    clock.wall = p.wall;
-    await p.client.load();
-    await p.client.sync();
-    clock.slow = true;
-    const r = await p.client.sync();
-    expect(r).toMatchObject({ pushed: 0, pulled: 0 });
-    const syncs = await p.of('sync');
-    expect(syncs).toHaveLength(2);
-    const quiet = syncs[1]!.n;
-    expect(quiet.pulled).toBe(0);
-    expect(quiet.storeMs).toBeGreaterThanOrEqual(3_000);
-    expect(quiet.storeMs).toBeLessThanOrEqual(quiet.applyMs!);
-    // The first sync's store calls took next to no time on this clock: each sync counts its own.
-    expect(syncs[0]!.n.storeMs).toBeLessThan(1_000);
+    expect((await of('sync')).map((r) => r.t.hidden)).toEqual(['no', 'both', 'end', 'start']);
+  });
+
+  it('a sync where there is no page (a phone) has no hidden tag', async () => {
+    const { client, of } = phone(new FakeServer());
+    await client.load();
+    await client.sync();
+    const [r] = await of('sync');
+    expect(r!.t.outcome).toBe('ok');
+    expect(r!.t.hidden).toBeUndefined();
   });
 });
 

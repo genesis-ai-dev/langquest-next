@@ -18,14 +18,16 @@
 // language's clearing never takes another's files; a file from before this
 // build kept those lists is never cleared, since a language not opened since
 // may need it and nothing on the phone says.
+import { classifyTransferFailure } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
-import type { StudyGuide } from './guides';
-import { studyEvictions } from './studyFilesModel';
+import { isStoredFormat } from '../storage/storedFormat';
+import type { StudyFile, StudyGuide } from './guides';
+import { offlineRetryMs, studyEvictions } from './studyFilesModel';
 
 export const STUDY_FILES_OFFLINE = Platform.OS !== 'web';
 
@@ -42,6 +44,13 @@ const REFUSED_RETRY_MS = 24 * 60 * 60 * 1000;
 const CONCURRENCY = 2;
 /** A download that has not finished by now is given up and retried later, so one stalled request never holds the rest. */
 const TIMEOUT_MS = 2 * 60 * 1000;
+/** This phone giving up on a download at `TIMEOUT_MS`: about that file, not the connection, so it waits as a failed file does. */
+class StudyTimeout extends Error {
+  constructor() {
+    // i18n-ignore: an error for diagnostics, never shown; `classifyTransferFailure` reads it.
+    super('timed out');
+  }
+}
 /**
  * Files no kept passage needs are kept up to this much, so a passage let go
  * and kept again soon finds them here; past it, online, or when the device is
@@ -99,6 +108,16 @@ let queued = new Set<string>();
 const inFlight = new Set<string>();
 let online = false;
 let retry: ReturnType<typeof setTimeout> | null = null;
+/**
+ * A download failed for want of a connection: the pass takes no more, and goes on after `offlineRetryMs`
+ * rather than failing every file in a second and leaving each to wait `RETRY_MS` (2026-12-03).
+ */
+let noConnection = false;
+/** How many times in a row the pass stopped so; a file that comes sets it back to none. */
+let stopsInARow = 0;
+let resume: ReturnType<typeof setTimeout> | null = null;
+/** Addresses whose last download failed for want of a connection: asked for after the rest, so one host out of reach never holds them back. */
+const offlineFailed = new Set<string>();
 /** Per kept passage, the study addresses it wants; set by the prefetcher, read by the offline counts. */
 let wanted = new Map<string, string[]>();
 /** The passages whose guide the prefetcher has looked up, found or not: only of these can the counts say their study files are here. */
@@ -215,13 +234,30 @@ export function hasStudyFile(url: string): boolean {
   return present.has(nameOf(url));
 }
 
-/** Every address a guide plays or shows that is worth taking along: step audio, glossary audio, pictures and maps. */
+/**
+ * Every address a guide plays or shows that is worth taking along: step audio, glossary audio,
+ * pictures and maps. Not one whose file the guide names by hash as well: that file comes into the
+ * blob store from LangQuest's copy (guideFilesAhead.ts), and FIA's address, which FIA moves when it
+ * publishes a new version, stands in only on a screen whose copy cannot come
+ * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+ */
 export function studyUrls(guide: StudyGuide): string[] {
   const out = new Set<string>();
-  for (const s of guide.steps) if (s.audio.url) out.add(s.audio.url);
-  for (const r of guide.resources) for (const m of r.media ?? []) if (m.url && m.kind !== 'video') out.add(m.url);
-  for (const g of Object.values(guide.glossary ?? {})) if (g.audioUrl) out.add(g.audioUrl);
+  const add = (url: string | undefined, file: StudyFile | undefined) => { if (url && !(file && isStoredFormat(file.format))) out.add(url); };
+  for (const s of guide.steps) add(s.audio.url, s.audio.file);
+  for (const r of guide.resources) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.url, m.file);
+  for (const g of Object.values(guide.glossary ?? {})) add(g.audioUrl, g.audioFile);
   return [...out];
+}
+
+/**
+ * Addresses whose kept file the download ahead may yet move under the hash a guide names beside
+ * them (guideFilesAhead.native.ts `adoptKept`): not cleared until it has looked, though no kept
+ * passage wants them by address any more.
+ */
+let movingSoon: () => Iterable<string> = () => [];
+export function keepUntilMoved(addresses: () => Iterable<string>): void {
+  movingSoon = addresses;
 }
 
 /** The files a kept passage's guide names by hash, counted with its study files (guideFilesAhead.ts tells them). */
@@ -279,6 +315,16 @@ export function studyComing(unitId: string): boolean {
 }
 
 /**
+ * How many study files are coming down now, for every kept passage: waiting their turn in this
+ * download or being fetched, while the device is connected (as `studyComing` asks of one passage).
+ * Sync and offline counts them with the recordings coming (syncScreenModel.ts `downloadsNow`).
+ */
+export function studyComingCount(): number {
+  if (!running || !online) return 0;
+  return new Set([...queued, ...inFlight]).size;
+}
+
+/**
  * Has this passage's guide been looked up, so that `studyCounts` is the
  * whole answer? Until it has, a kept passage is not called ready: its guide
  * may bring files this device does not have (decisions.md 166). Always on
@@ -306,6 +352,8 @@ export function setStudyWanted(
   if (isOnline === online && complete === whole && sameWishes(wanted, next) && nowKnown.size === known.size && [...nowKnown].every((u) => known.has(u))) return;
   wanted = next;
   known = nowKnown;
+  // Back online: the waits after downloads that found no connection start over.
+  if (isOnline && !online) stopsInARow = 0;
   online = isOnline;
   whole = complete && !!tallyAs;
   // Before any file of this build comes down, so that every one of them can be cleared once no list needs it.
@@ -343,6 +391,7 @@ async function sweep(): Promise<void> {
     load();
     const needed = new Set<string>();
     for (const urls of wanted.values()) for (const url of urls) needed.add(nameOf(url));
+    for (const url of movingSoon()) needed.add(nameOf(url));
     const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(WANTS_PREFIX));
     for (const [, raw] of await AsyncStorage.multiGet(keys)) {
       for (const name of JSON.parse(raw ?? '[]') as string[]) needed.add(name);
@@ -388,8 +437,9 @@ function enqueue(): void {
   load();
   const now = Date.now();
   const all = new Set([...wanted.values()].flat());
-  queue = [...all].filter((u) => !present.has(nameOf(u)) && !inFlight.has(u) && now - (failedAt.get(u) ?? 0) >= RETRY_MS
+  const due = [...all].filter((u) => !present.has(nameOf(u)) && !inFlight.has(u) && now - (failedAt.get(u) ?? 0) >= RETRY_MS
     && now - (refusedAt.get(u) ?? -REFUSED_RETRY_MS) >= REFUSED_RETRY_MS);
+  queue = [...due.filter((u) => !offlineFailed.has(u)), ...due.filter((u) => offlineFailed.has(u))];
   queued = new Set(queue);
   if (!running) void drain();
 }
@@ -401,7 +451,9 @@ async function drain(): Promise<void> {
   if (coming) changed();
   try {
     const worker = async () => {
-      for (let url = queue.shift(); url; url = queue.shift()) {
+      while (!noConnection) {
+        const url = queue.shift();
+        if (!url) return;
         queued.delete(url);
         await fetchOne(url);
       }
@@ -412,6 +464,13 @@ async function drain(): Promise<void> {
     queued.clear();
     // What failed waits RETRY_MS, and is not coming now.
     if (coming) changed();
+  }
+  // No connection for a moment: the rest go on soon, without anyone asking, and longer after each time in a row.
+  if (noConnection) {
+    noConnection = false;
+    queue = [];
+    if (resume) clearTimeout(resume);
+    resume = setTimeout(() => { resume = null; enqueue(); }, offlineRetryMs(stopsInARow++));
   }
   // Anything that failed waits RETRY_MS, then the same wish list is tried again without anyone asking.
   if (failedAt.size && !retry) {
@@ -432,7 +491,7 @@ async function fetchOne(url: string): Promise<void> {
     if (staged.exists) staged.delete();
     await Promise.race([
       File.downloadFileAsync(url, staged),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), TIMEOUT_MS); })
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new StudyTimeout()), TIMEOUT_MS); })
     ]);
     const dest = new File(DIR, name);
     if (dest.exists) dest.delete();
@@ -444,11 +503,14 @@ async function fetchOne(url: string): Promise<void> {
     const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
     present.set(name, uri);
     failedAt.delete(url);
+    offlineFailed.delete(url);
+    stopsInARow = 0;
     if (refusedAt.delete(url)) saveRefused();
     changed();
   } catch (e) {
     // Offline or a dead link: expected in the field. Tried again after RETRY_MS; one its source
-    // refused, after REFUSED_RETRY_MS, and it stops counting as a file to come (`studyCounts`).
+    // refused, after REFUSED_RETRY_MS, and it stops counting as a file to come (`studyCounts`); one that
+    // found no connection, when the pass goes on (`offlineRetryMs`).
     noteExpected('study file download', e, refusedBy(e) ? 'refused' : undefined);
     if (refusedBy(e)) {
       const first = !refusedAt.has(url);
@@ -456,6 +518,10 @@ async function fetchOne(url: string): Promise<void> {
       failedAt.delete(url);
       saveRefused();
       if (first) changed();
+    } else if (!(e instanceof StudyTimeout) && classifyTransferFailure(e) === 'offline') {
+      // No answer at all: the pass stops (`drain`), and this address is asked for after the rest.
+      offlineFailed.add(url);
+      noConnection = true;
     } else failedAt.set(url, Date.now());
     try { if (staged.exists) staged.delete(); } catch { /* next launch */ }
   } finally {

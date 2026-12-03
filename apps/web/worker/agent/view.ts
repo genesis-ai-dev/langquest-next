@@ -1,9 +1,10 @@
 import {
-  approvedVersion, buildIndexes, decodeHlc, derivePassage, encodeHlc, externalKeyError, kindOf, languageInfo, libraryUnitRange, LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork,
-  privilegesFor, recordedCard, releasesOf, stepAllowsLinks, validateEvent,
+  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, encodeHlc, externalKeyError, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
+  LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks, validateEvent,
   type AnyEvent, type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, sha256Hex, type Grant } from './tokens';
+import { canManage } from './adminView';
 import { inSlices, positionIn, type LanguageRecords } from '../languageRecords';
 
 /**
@@ -20,7 +21,11 @@ export interface LanguageView {
   code: string;
   country: string | null;
   /** What this token can do here, given its scopes and the person's privileges today. */
-  can: { read: 'all' | 'published' | null; review: boolean; release: boolean; externalValues: { read: boolean; write: boolean } };
+  can: {
+    read: 'all' | 'published' | null; review: boolean; release: boolean; externalValues: { read: boolean; write: boolean };
+    /** What it can change of the language's settings: it holds the `manage:` scope, and its person a privilege the scope needs (adminView.ts). */
+    manage: ReturnType<typeof canManage>;
+  };
 }
 
 export interface PassageSummary {
@@ -50,7 +55,7 @@ export interface PassageSummary {
   releases: { channel: string; versionN: number; takeId: string; url?: string; at: string; uploadedAt: string | null }[];
   /** Listener feedback on `version`. */
   listenerFeedback: { looksGood: number; needsChanges: number };
-  /** The newest thing that happened to the passage's versions or reviews. */
+  /** The newest thing that happened to the passage's versions or reviews, or a version kept as the answer to a review. */
   updatedAt: string | null;
 }
 
@@ -77,7 +82,19 @@ export interface AudioCard {
   origin: Origin;
 }
 
+/**
+ * How the translator answered a `needs_changes` review: a version published
+ * after it (`revised`), or the version kept as it is, with a reason
+ * (`kept`). Only a version published after the review answers it
+ * (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+ */
+export type ReviewAnswer =
+  | { decision: 'revised'; versionN: number; takeId: string; at: string; note?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } }
+  | { decision: 'kept'; at: string; note?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } };
+
 export interface ReviewOut {
+  /** The review's own id: what POST …/reviews answered as `reviewId`. */
+  reviewId: string;
   kindId: string;
   kind: string;
   outcome: 'looks_good' | 'needs_changes' | 'recorded';
@@ -93,6 +110,8 @@ export interface ReviewOut {
   givenBy?: string;
   /** Voice notes, each with where in the version it is about (`atMs`) when the reviewer said, and when the server stored its file. */
   voiceNotes?: { url: string; expiresAt: string; durationMs: number; atMs?: number; uploadedAt: string | null }[];
+  /** With `read`, on `needs_changes`: how the translator answered it. Absent while nobody has. */
+  answer?: ReviewAnswer;
 }
 
 export interface PassageDetail extends PassageSummary {
@@ -112,17 +131,59 @@ export interface PassageDetail extends PassageSummary {
    * the token's person, or to a review team they are in; a review of its
    * `kindId` answers it.
    */
-  requests?: { requestId: string; what: 'record' | 'review'; kindId?: string; kind?: string; forYou: boolean; team?: string; note?: string; askedAt: string; uploadedAt: string | null }[];
+  requests?: { requestId: string; what: 'record' | 'review'; kindId?: string; kind?: string; forYou: boolean; team?: string; note?: string; askedAt: string; versionN?: number; takeId?: string; uploadedAt: string | null }[];
   versions?: { n: number; takeId: string; submittedAt: string; uploadedAt: string | null; v2UploadedAt: string | null; origin: VersionOrigin }[];
   /**
    * With `read`: `approvedVersion`'s cards, so a listening app keeps playing what it
    * published while a newer recording is in review. Empty when nothing is approved.
    */
   approvedAudio?: AudioCard[];
+  /**
+   * With `read`, when the request names a `takeId`: that version's cards, so
+   * an app can play any version, such as the one that answered its review.
+   */
+  takeAudio?: AudioCard[];
+  /**
+   * With `read`: key marks, each key word the team said a new word for,
+   * instead of an older one, after the newest version was recorded
+   * (docs/decisions/2026-12-02-key-word-change-flags.md).
+   */
+  keyWordFlags?: KeyWordFlagOut[];
+}
+
+/** A version older than a change of a key word's word: the two words, and when the team changed it. */
+export interface KeyWordFlagOut {
+  termId: string;
+  term: string;
+  takeId: string;
+  versionN: number;
+  wordId: string;
+  word: string;
+  replacedWordId: string;
+  replacedWord: string;
+  changedAt: string;
+}
+
+/** The passage's key marks: its newest version against every key word whose word changed after it. */
+function keyWordFlagsOut(state: LanguageState, s: PassageState): KeyWordFlagOut[] {
+  const v = s.latest;
+  if (!v) return [];
+  const out: KeyWordFlagOut[] = [];
+  for (const termId of changedKeyTerms(state)) {
+    const f = keyWordFlagOf(state, { unitId: s.unitId, termId, takeId: v.takeId, versionHlc: v.hlc });
+    if (!f) continue;
+    const term = keyTermView(state, termId);
+    const written = (id: string) => term?.renderings.find((r) => r.renderingId === id)?.rendering ?? '';
+    out.push({
+      termId, term: term?.term ?? '', takeId: v.takeId, versionN: v.n,
+      wordId: f.wordId, word: written(f.wordId), replacedWordId: f.replacedWordId, replacedWord: written(f.replacedWordId), changedAt: iso(f.hlc)
+    });
+  }
+  return out;
 }
 
 /** What a list may add to each passage, named as one passage's own fields. */
-export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio'] as const;
+export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'] as const;
 export type PassageInclude = (typeof PASSAGE_INCLUDES)[number];
 
 /** A passage on the list: its summary, and what the caller included. */
@@ -264,7 +325,8 @@ function abilities(grant: Grant, org: OrgState, languageId: string): LanguageVie
     // Recorded like a check logged from outside the app: review or translate (core privilegeFor, via link).
     review: (privs.has('review') || privs.has('translate')) && grant.scopes.includes('review'),
     release: privs.has('assign_work') && grant.scopes.includes('release'),
-    externalValues: { read: canReadValues(grant), write: mayStoreValues(privs) && grant.scopes.includes('external_values') }
+    externalValues: { read: canReadValues(grant), write: mayStoreValues(privs) && grant.scopes.includes('external_values') },
+    manage: canManage(grant, org, languageId)
   };
 }
 
@@ -306,6 +368,8 @@ function summarize(grant: Grant, state: LanguageState, s: PassageState): Passage
   const releases = releasesOf(state, s);
   let newest: string | null = s.latest?.hlc ?? null;
   for (const r of s.reviews) if (!newest || r.hlc > newest) newest = r.hlc;
+  // Keeping a version despite feedback answers that review, so a reading app following changes hears it too.
+  for (const d of s.departures) if (d.type === 'keep' && !d.undone && (!newest || d.hlc > newest)) newest = d.hlc;
   // A take-down leaves no release behind, so every report on any version counts as a change.
   for (const v of s.versions) for (const reg of Object.values(state.releases?.[v.takeId] ?? {})) if (!newest || reg.hlc > newest) newest = reg.hlc;
   return {
@@ -334,7 +398,7 @@ const visible = (grant: Grant, s: PassageState) => canRead(grant, true) || (canR
 
 export const API_STATUSES: readonly ApiStatus[] = ['not_started', 'drafting', 'in_review', 'feedback', 'approved'];
 /** The flow, the work asked for and older versions are the team's; read:published never gets them. */
-const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', 'approvedAudio'];
+const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'];
 /** Passages on a page when the caller does not say, and the most one page holds. */
 export const PASSAGES_PAGE = 100;
 export const PASSAGES_PAGE_MAX = 500;
@@ -427,7 +491,7 @@ export async function passagesFor(
 
 /** One passage with everything the token may see; the list with every include, for one unit. */
 export async function passageFor(
-  grant: Grant, orgId: string, languageId: string, records: LanguageRecords, unitId: string, sign: Signer, received: Receipts
+  grant: Grant, orgId: string, languageId: string, records: LanguageRecords, unitId: string, sign: Signer, received: Receipts, takeId?: string
 ): Promise<PassageDetail | Refusal> {
   if (positionIn(records.passages, unitId) < 0) return refuse(404, 'no_passage', 'There is no passage with that id in this language.');
   const state = await records.view([unitId]);
@@ -435,16 +499,20 @@ export async function passageFor(
   if (!idx.passages.includes(unitId)) return refuse(404, 'no_passage', 'There is no passage with that id in this language.');
   const s = derivePassage(state, unitId, idx);
   if (!visible(grant, s)) return refuse(404, 'no_passage', 'There is no approved passage with that id in this language.');
+  // Any version but the approved one is the team's, as `versions` is.
+  if (takeId !== undefined && !canRead(grant, true)) return refuse(403, 'scope', 'takeId needs the read scope; read:published hears only the approved version.');
+  const taken = takeId === undefined ? undefined : s.versions.find((v) => v.takeId === takeId);
+  if (takeId !== undefined && !taken) return refuse(404, 'no_version', 'That takeId is not a version of this passage.');
   const include = new Set<PassageInclude>(canRead(grant, true) ? PASSAGE_INCLUDES : PASSAGE_INCLUDES.filter((i) => !TEAM_ONLY.includes(i)));
   const arrivals = new Arrivals();
-  const out = (await passageOut(grant, orgId, languageId, state, s, summarize(grant, state, s), include, sign, arrivals)) as PassageDetail;
+  const out = (await passageOut(grant, orgId, languageId, state, s, summarize(grant, state, s), include, sign, arrivals, taken)) as PassageDetail;
   await arrivals.stamp(received);
   return out;
 }
 
 async function passageOut(
   grant: Grant, orgId: string, languageId: string, state: LanguageState, s: PassageState, sum: PassageSummary,
-  include: ReadonlySet<PassageInclude>, sign: Signer, arrivals: Arrivals
+  include: ReadonlySet<PassageInclude>, sign: Signer, arrivals: Arrivals, taken?: Version
 ): Promise<PassageListItem> {
   const out: PassageListItem = { ...sum };
   const v = heard(grant, s);
@@ -479,12 +547,14 @@ async function passageOut(
   };
   if (include.has('audio')) out.audio = await audioOf(v);
   if (include.has('approvedAudio')) out.approvedAudio = await audioOf(approvedVersion(s));
+  if (taken) (out as PassageDetail).takeAudio = await audioOf(taken);
+  if (include.has('keyWordFlags')) out.keyWordFlags = keyWordFlagsOut(state, s);
   if (include.has('reviews')) {
     const all = canRead(grant, true);
     out.reviews = [];
     for (const r of s.reviews) {
       if (!all && (r.kindId !== LISTENER_KIND || r.takeId !== v?.takeId)) continue;
-      const review: ReviewOut = { kindId: r.kindId, kind: kindOf(state, r.kindId).name, outcome: r.outcome, via: r.via, versionN: r.versionN, at: iso(r.hlc), uploadedAt: null, v2UploadedAt: null };
+      const review: ReviewOut = { reviewId: r.id, kindId: r.kindId, kind: kindOf(state, r.kindId).name, outcome: r.outcome, via: r.via, versionN: r.versionN, at: iso(r.hlc), uploadedAt: null, v2UploadedAt: null };
       arrivals.want(`review:${r.id}`, review);
       if (byImport(r.hlc)) arrivals.on(`v2:review:${r.id}`, (at) => { review.v2UploadedAt = at; });
       if (r.comment !== undefined) review.comment = r.comment;
@@ -500,6 +570,17 @@ async function passageOut(
         for (const n of notes) {
           review.voiceNotes.push({ ...(await link(n.hash, n.format ?? 'wav')), durationMs: n.durationMs, ...(n.atMs !== undefined ? { atMs: n.atMs } : {}), uploadedAt: fileUploadedAt(state, n.hash) });
         }
+      }
+      // How it was answered is the team's work, as older versions are: read:published sees only listener feedback on its own version anyway.
+      const a = all ? r.response : undefined;
+      if (a) {
+        const answered = a.decision === 'revised' ? s.versions.find((x) => x.takeId === a.revisedTakeId) : undefined;
+        const extra = {
+          ...(a.note !== undefined ? { note: a.note } : {}),
+          ...(a.blobHash ? { voiceNote: { ...(await link(a.blobHash, state.audioFormats[a.blobHash]?.value ?? 'm4a')), uploadedAt: fileUploadedAt(state, a.blobHash) } } : {})
+        };
+        if (answered) review.answer = { decision: 'revised', versionN: answered.n, takeId: answered.takeId, at: iso(a.hlc), ...extra };
+        else if (a.decision === 'kept') review.answer = { decision: 'kept', at: iso(a.hlc), ...extra };
       }
       out.reviews.push(review);
     }
@@ -520,6 +601,8 @@ async function passageOut(
         ...(r.kindId ? { kindId: r.kindId, kind: kindOf(state, r.kindId).name } : {}),
         forYou: r.profileId === grant.profileId || (r.team?.memberIds.includes(grant.profileId) ?? false),
         ...(r.team ? { team: r.team.name } : {}), ...(r.note ? { note: r.note } : {}),
+        // Asked about one version, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+        ...(r.versionN !== undefined && r.takeId ? { versionN: r.versionN, takeId: r.takeId } : {}),
         askedAt: iso(r.hlc), uploadedAt: null
       };
       arrivals.want(`request:${r.id}`, request);

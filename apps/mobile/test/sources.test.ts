@@ -140,6 +140,17 @@ describe('version chips', () => {
     expect(ordered.map((x) => `${x.itemId}:${x.from}`)).toEqual(['lang:language', 'bsb:organization', 'mine1:mine', 'b:builtin']);
   });
 
+  it('offer a team that chose no Bible LangQuest’s own shared ones first, then Bible Aquifer’s, a whole Bible before a few books', () => {
+    const o = (itemId: string, from: SourceOption['from'], abbreviation: string, books: number): SourceOption =>
+      ({ itemId, from, abbreviation, name: abbreviation, kind: 'library', language: 'hin', doc: { books: Array.from({ length: books }, () => ({ book: 'GEN', doc: 'h' })) } as unknown as SourceOption['doc'] });
+    const ordered = orderOptions([
+      o('sub.langquest.aquifer-bible.hin.gatewayliteraltexthindi', 'shared', 'GLTH', 29), o('sub.langquest.aquifer-bible.hin.indianrevisedversion', 'shared', 'IRV', 66),
+      o('sub.langquest.langquest.source.hinohc', 'shared', 'OHCV', 66), o('sub.langquest.aquifer-bible.hin.gatewayliteraltexthindi', 'language', 'GLTH', 29)
+    ]);
+    expect(ordered.map((x) => x.abbreviation)).toEqual(['GLTH', 'OHCV', 'IRV']);
+    expect(ordered[0]!.from).toBe('language');
+  });
+
   it('read filesets by testament: New Testament audio only means no audio for Genesis', () => {
     const esv: SourceOption = { itemId: 'biblebrain.ENGESV', kind: 'biblebrain', from: 'mine', name: 'ESV', abbreviation: 'ESV', language: 'eng', bible: esvBible };
     expect(filesetsFor(esv, 'GEN')).toEqual({ text: 'ENGESVO_ET', audio: null });
@@ -235,6 +246,20 @@ describe('BibleBrainClient', () => {
     // Offline later still: the last answer.
     now = 50 * 60 * 60 * 1000;
     expect((await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).bible('ENGESV')).offline.audio).toBe(false);
+  });
+
+  it('a body that stops coming is no connection, not a bad answer', async () => {
+    // The app's time limit stops a body that stops coming (`answerWithin`) with "Network request failed".
+    const f = (async () => {
+      const res = new Response('{}', { status: 200 });
+      Object.defineProperty(res, 'json', { value: () => Promise.reject(new TypeError('Network request failed: no answer in time')) });
+      return res;
+    }) as unknown as typeof fetch;
+    const c = new BibleBrainClient(server(f), memoryCache());
+    await expect(c.audio('ENGWEBN2DA', 'ACT', 20, { offline: true })).rejects.toMatchObject({ kind: 'offline' });
+    // A body that is not JSON is still a bad answer.
+    const notJson = (async () => new Response('<html>', { status: 200 })) as unknown as typeof fetch;
+    await expect(new BibleBrainClient(server(notJson), memoryCache()).audio('ENGWEBN2DA', 'ACT', 20)).rejects.toMatchObject({ kind: 'failed' });
   });
 
   it('never asks without a session, and asks for an offline audio link explicitly', async () => {

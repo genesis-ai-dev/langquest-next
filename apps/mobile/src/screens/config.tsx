@@ -49,6 +49,8 @@ import { when } from '../passage/passageView';
 import { failureMessage } from '../diagnostics/report';
 import { LanguageField } from '../reference/LanguageField';
 import { readerLanguage } from '../reference/languages';
+import { helpsCount } from '../reference/model';
+import { bookNameOf } from '../templates/contentTemplatesModel';
 import { contractsFor } from '../shell/screenContracts';
 import { draftToTie } from '../study/keyTermDraft';
 import { draftKey } from '../drafts/draftModel';
@@ -72,6 +74,10 @@ import { ownTermId, ownWordOf, shortName, wordOfTermId, type KeyWordList } from 
 import { useWordPage, type WordPage } from '../keyTerms/useWordPage';
 import { useTermPassages } from '../keyTerms/useTermPassages';
 import { WordNotesSection, WordPassagesSection } from '../keyTerms/WordPageSections';
+import { WordChangeChoice, type WordChange } from '../keyTerms/WordChangeChoice';
+import { passagesToMark } from '../keyTerms/keyMarksModel';
+import { useKeyMarks } from '../keyTerms/useKeyMarks';
+import { AskAgainButton } from '../keyTerms/AskAgain';
 import { FieldEditor, FieldHistory, KeyWordFieldsPage, WordFields } from '../keyTerms/lazyFields';
 import { SharedWordPage, SharedWordsPage, WordLinks } from '../keyTerms/lazyShared';
 import { plainMeaning, type KeyWordFilter } from '../keyTerms/searchModel';
@@ -85,7 +91,7 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from '../flows/model';
 import {
   adjustDuringTake, adjustmentNote, adjustmentReady, defineTermInput, EMPTY_TERM_DRAFT, groupTerms, termDraftReady, termUsedIn, tieState,
-  versionOfTake, type TermDraft
+  versionOfTake, type TermDraft, termWords
 } from '../keyTerms/model';
 import {
   addPart, baseVersificationChoice, defineMaterialInput, fieldWrites, libraryMaterialDoc, LIBRARY_MATERIAL_KINDS,
@@ -1056,7 +1062,7 @@ function OfferedRows(props: { ctx: Ctx; languageId: string | null; offered: Map<
   }).length;
   const bibles = count(['source@1']);
   const guides = count(['study@1', 'study@2', 'collection@1']);
-  const notes = count(['material@1'], 'note');
+  const notes = count(['material@1'], 'note') + count(['helps@1']);
   const open = ctx.language.languageId || null;
   return (
     <Group>
@@ -1495,6 +1501,17 @@ function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
           <Capped items={doc.entries} render={(e, last) => <Row key={`${e.ref}-${e.doc}`} icon="sparkle" label={e.title} sub={e.ref} last={last} />} />
         </>
       ) : null}
+      {doc?.format === 'helps@1' ? (
+        <>
+          {doc.description ? <Text style={[txt.sm, { paddingHorizontal: space.xs }]}>{doc.description}</Text> : null}
+          <SectionLabel label={withCount(t('config.libraryMaterial.books'), doc.books.length)} />
+          <Capped items={doc.books} render={(b, last) => (
+            // A book of pictures has a row for each run of verses a picture shows, so it counts none.
+            <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon={doc.kind === 'pictures' ? 'camera' : 'note'} label={b.chapters ? `${bookNameOf(b.book)} ${b.chapters[0]}–${b.chapters[1]}` : bookNameOf(b.book)}
+              {...(doc.kind === 'pictures' ? {} : { sub: helpsCount(doc.kind, b.rows) })} last={last} />
+          )} />
+        </>
+      ) : null}
 
       {isNew || material ? (
         editable ? (!draft.loaded ? null : (
@@ -1716,8 +1733,11 @@ export function KeyTermDetail(ctx: Ctx) {
   const adjust = useDraft<RenderingDraft>(languageId ? draftKey('word', ctx.session.actorId, languageId, 'adjust', termId) : null, EMPTY_RENDERING, isRenderingDraft);
   const { rendering, context, note, hash } = adjust.value;
   const change = (patch: Partial<RenderingDraft>) => adjust.set((d) => ({ ...d, ...patch }));
+  // A new word beside older ones is said instead of one of them or as well (docs/decisions/2026-12-02-key-word-change-flags.md).
+  const [replaces, setReplaces] = useState<WordChange>(null);
   const [busy, setBusy] = useState(false);
   const why = ctx.details(`term:${termId}:why`);
+  const marks = useKeyMarks(ctx);
   // Opened on a passage: the word in its verses, in a Bible you choose, and how the
   // organization's other languages say it, before this language's own (demo ADR-042).
   const bible = useBible(ctx, passage ? passage.unitId : null, languageId, {});
@@ -1732,6 +1752,7 @@ export function KeyTermDetail(ctx: Ctx) {
   const fields = useMemo(() => keyTermFieldsFor(ctx.org.state?.keyTermFields, state?.keyTermFields), [ctx.org.state, state]);
   const allTerms = useMemo(() => (state ? keyTermsFor(state) : []), [state]);
   const [editing, setEditing] = useState<KeyTermField | null>(null);
+  const olderWords = useMemo(() => (term ? termWords(term, [], () => null) : []), [term]);
   const openPassage = (p: { unitId: string; takeId: string | null }) => (p.takeId
     ? ctx.go('version_detail', { unitId: p.unitId, languageId: ctx.language.languageId, takeId: p.takeId })
     : ctx.go('passage_record', { unitId: p.unitId, languageId: ctx.language.languageId }));
@@ -1760,18 +1781,26 @@ export function KeyTermDetail(ctx: Ctx) {
     setBusy(false);
   }
 
+  const choosing = !!rendering.trim() && olderWords.length > 0;
   async function addAdjustment() {
-    if (!canEdit || busy || !adjustmentReady(note, hash)) return;
+    if (!canEdit || busy || !adjustmentReady(note, hash) || (choosing && replaces === null)) return;
     const duringTakeId = adjustDuringTake(draftTakeId, passage);
+    const instead = choosing && replaces ? replaces : null;
     setBusy(true);
     const saved = await actCommand(ctx, 'adjust key term', () => adjustKeyTermEvents(state!, ctx.session.actorId, { // i18n-ignore: log label
       termId, rendering, context, note,
+      // "Instead of": the versions the page lists that may say the older word get a key mark.
+      ...(instead ? {
+        replacesWordId: instead,
+        unitIds: passagesToMark(state!, { termId, replacedWordId: instead, passages: page.passages, uses: usedIn, latest: (u) => ctx.language.lines.get(u).latest })
+      } : {}),
       ...(hash ? { blobHash: hash } : {}), ...(duringTakeId ? { duringTakeId } : {}),
       // TERM-5: an adjustment made while drafting ties the term to the draft.
       ...(canTie && !isLinked && draftTakeId ? { tieToTakeId: draftTakeId } : {})
     }), rendering.trim() ? t('config.keyTerm.added', { rendering: rendering.trim() }) : t('config.keyTerm.changeRecorded'));
     if (saved) {
       adjust.set(EMPTY_RENDERING);
+      setReplaces(null);
       await adjust.clear();
       setAdjusting(false);
     }
@@ -1855,7 +1884,8 @@ export function KeyTermDetail(ctx: Ctx) {
           versionOf={(takeId) => versionOf(takeId)} onOpen={openVersion} />
       ) : null}
 
-      <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} onOpen={openPassage} />
+      <WordPassagesSection ctx={ctx} passages={page.passages} own loading={page.loading} listName={fromList ? shortName(fromList.list) : null} onOpen={openPassage}
+        marks={marks} termId={termId} askAgain={(units) => <AskAgainButton ctx={ctx} unitIds={units} />} />
       {keyTermFieldShown(fields, 'notes') ? (
         <WordNotesSection ctx={ctx} notes={page.notes}
           onOpen={(w) => openPassage({ unitId: w.unitId, takeId: w.note.onTakeId ?? null })} />
@@ -1896,8 +1926,9 @@ export function KeyTermDetail(ctx: Ctx) {
       <Sheet visible={adjusting} title={t('config.keyTerm.adjustTitle', { language, term: term.term })} onClose={() => setAdjusting(false)}
         sub={canTie ? t('config.keyTerm.adjustSubTie', { passage: passageLabel ?? '' }) : t('config.keyTerm.adjustSub')}
         action={<SavedMark status={adjust.status} help={t('saved.draftHelp')} />}
-        footer={<PrimaryBtn label={t('reference.keyWords.addYourWord')} help={t('config.keyTerm.saveHelp')} onPress={() => void addAdjustment()} disabled={!adjustmentReady(note, hash)} busy={busy} />}>
+        footer={<PrimaryBtn label={t('reference.keyWords.addYourWord')} help={t('config.keyTerm.saveHelp')} onPress={() => void addAdjustment()} disabled={!adjustmentReady(note, hash) || (choosing && replaces === null)} busy={busy} />}>
         <Field value={rendering} onChangeText={(v) => change({ rendering: v })} placeholder={t('config.keyTerm.newRendering')} />
+        {choosing ? <WordChangeChoice ctx={ctx} words={olderWords} value={replaces} onChange={setReplaces} /> : null}
         {rendering.trim() ? <Field value={context} onChangeText={(v) => change({ context: v })} placeholder={t('config.keyTerm.whenToUse')} multiline autoCapitalize="sentences" /> : null}
         {passage ? <VoiceNote ctx={ctx} label={t('config.keyTerm.sayWhy')} hash={hash} onChange={(h) => change({ hash: h })} /> : null}
         <Field value={note} onChangeText={(v) => change({ note: v })} placeholder={passage ? t('config.keyTerm.orTypeWhy') : t('config.keyTerm.typeWhy')} multiline autoCapitalize="sentences" />

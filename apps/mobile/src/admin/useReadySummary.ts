@@ -62,6 +62,8 @@ export function useReadySummary(ctx: Ctx): ReadySummary {
       if (doc.format === 'source@1') { if (offered.has(id)) bibles.push(languageLabel((doc as SourceDoc).language)); }
       else if (doc.format === 'study@1' || doc.format === 'study@2' || doc.format === 'collection@1') guides.push(language ? { name: guideShortName(it.name), language: languageLabel(language) } : guideShortName(it.name));
       else if (doc.format === 'material@1' && doc.kind === 'note') notes++;
+      // A set of notes on verses reaches the team only when chosen for it (reference/helpItemsModel.ts `reachesWhenChosen`).
+      else if (doc.format === 'helps@1' && offered.has(id)) notes++;
     }
     const flow = state?.flow ? deriveFlow(state) : null;
     const team = translatorsOf(org, languageId);
@@ -82,12 +84,12 @@ export function useReadySummary(ctx: Ctx): ReadySummary {
 
 /**
  * Join requests this person may decide; empty for everyone else. Read again
- * when the bell's count moves, and a request decided on this phone leaves at
+ * when what waits in the Inbox moves, and a request decided on this phone leaves at
  * once, as on My Work.
  */
 export function usePendingRequests(ctx: Ctx): PendingRequest[] {
   // The list last read stays shown offline (useJoinRequestList, UI audit finding 85).
-  const { rows } = useJoinRequestList(ctx.language.orgId, ctx.session.can('invite_members'), ctx.inbox.unread);
+  const { rows } = useJoinRequestList(ctx.language.orgId, ctx.session.can('invite_members'), ctx.inbox.waiting);
   const decided = ctx.org.state?.joinDecisions ?? {};
   return rows.filter((r) => !decided[r.id]);
 }

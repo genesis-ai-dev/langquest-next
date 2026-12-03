@@ -47,6 +47,11 @@ export function useNav(initial: Route) {
   const reset = useCallback((r: Route) => {
     if (navRef.isReady()) dispatchMove(CommonActions.reset({ index: 0, routes: [{ name: r.screen, params: r.params }] }));
   }, []);
+  /** The whole stack at once, the last on top: the page kept before an update's restart (shell/reopen.ts). */
+  const restore = useCallback((routes: readonly Route[]) => {
+    if (!navRef.isReady() || routes.length === 0) return;
+    dispatchMove(CommonActions.reset({ index: routes.length - 1, routes: routes.map((r) => ({ name: r.screen, params: r.params })) }));
+  }, []);
   const back = useCallback(() => {
     if (navRef.isReady() && navRef.canGoBack()) dispatchMove(CommonActions.goBack());
   }, []);
@@ -77,7 +82,7 @@ export function useNav(initial: Route) {
   }, []);
 
   return useMemo(
-    () => ({ current, stack, ready, initial, push, replace, reset, back, popTo, fromRoute, onReady, onStateChange }),
-    [current, stack, ready, initial, push, replace, reset, back, popTo, fromRoute, onReady, onStateChange]
+    () => ({ current, stack, ready, initial, push, replace, reset, restore, back, popTo, fromRoute, onReady, onStateChange }),
+    [current, stack, ready, initial, push, replace, reset, restore, back, popTo, fromRoute, onReady, onStateChange]
   );
 }

@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { headersFor } from './webHeaders.mjs';
+import { mergeWords } from './mergeWords.cjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, '..');
@@ -75,13 +76,14 @@ if (process.env.NO_SPEECH_MODEL !== '1') {
 // (src/i18n/catalogs.web.ts), so a first visit downloads English only. Nearby
 // sync's words (src/nearby/i18n) join each file, since the web bundles only
 // their English, with the nearby screens (src/nearby/nearbyWords.web.ts).
+// Joined section by section (mergeWords.cjs): both hold words under "offline".
 const catalogs = path.join(app, 'src/i18n');
 const nearbyWords = path.join(app, 'src/nearby/i18n');
 fs.mkdirSync(path.join(dist, 'i18n'), { recursive: true });
 for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
   const words = JSON.parse(fs.readFileSync(path.join(catalogs, name), 'utf8'));
   const nearby = path.join(nearbyWords, name);
-  if (fs.existsSync(nearby)) Object.assign(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
+  if (fs.existsSync(nearby)) mergeWords(words, JSON.parse(fs.readFileSync(nearby, 'utf8')));
   fs.writeFileSync(path.join(dist, 'i18n', name), JSON.stringify(words));
 }
 
@@ -416,8 +418,99 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // about 2.2 KB), the icon and Me's badge now read the other languages' waiting work too, and the upload bar keeps its
 // tallest height on a screen until the next (useBarMoves, with "All uploaded"). The Uploads fold's lists moved to the
 // Sync screen's chunk (src/sync/uploadLists.tsx), so a first visit stays within its own budget. 784 bytes are left.
-// Raised by 1 KB with where a sync's time goes (2026-12-01, LAN-322), as FIRST_VISIT_BUDGET_BYTES below.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 295 * 1024;
+// Raised by 6 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 5,386 bytes past it: its words, in
+// 16 languages, are in nearby sync's catalog, which the web loads only with Share nearby's screens but whose chunks count
+// here; the first visit carries none of them. 1,639 bytes are left, measured with main at 12c0a4c5.
+// Raised by 1 KB with a passage's line saying why it waits (Carl, 2026-12-01, the same decision), 247 bytes past it: nine
+// lines in nearby sync's catalog in 16 languages, and the first visit's share above. 777 bytes are left.
+// Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk the invite's and the blue check code's line for it.
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: three lines in each of the 16 catalogs, and the first visit's share above.
+// Raised by 10 KB with Key Words in two columns (Caleb Koster, 2026-12-01,
+// docs/decisions/2026-12-01-key-words-in-two-columns.md), 8,801 bytes past it in production with main at 30162c6f: the
+// list with a language on each side, its rows of pills, + and its picker, in the same chunk as the shared key words that
+// loads when the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own
+// moved the modules the two share into the first visit). Its English words are in the catalog every visit carries
+// (about 1 KB), within the first visit's budget. 1,439 bytes are left.
+// Raised by 2 KB with the down arrow at the foot of a page longer than the screen (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-down-arrow-on-long-pages.md), 1,472 bytes past it in production with main at 5281768a: the
+// arrow, the hook that measures a scroll view and the rule for when it shows, in every Screen and four screens with their
+// own scroll view or list. It has no words. A first visit stays under its own budget. 576 bytes are left.
+// Raised by 6 KB with Ask for review on every version (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 4 KB past it in the development export: the
+// record's ask page for one version (src/passage/askVersion.tsx) and core's versionChecks, in the passage record's
+// chunk, and two lines in each of the 16 catalogs.
+// Raised by 1 KB with reference audio that never waits for ever (Carl, 2026-12-02,
+// docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md amended 2026-12-02), 19 bytes past it
+// in the release export with main at 56e673a1: the pass that runs again after a dropped connection
+// (src/sources/passRunner.ts), its count of drops, and the Bible Brain client held to the app's time limit. It has no
+// words. A first visit stays under its own budget (431 bytes left). 1,005 bytes are left.
+// Raised by 1 KB with a tap on the down arrow scrolling the page (Caleb Koster, 2026-12-02, the same decision, amended),
+// 189 bytes past it in production with main at 56e673a1: the arrow's button, its help line and screen reader name in
+// each of the 16 catalogs, and the rule for how far a tap scrolls. A first visit stays under its own budget (361 bytes
+// left). 835 bytes are left.
+// Raised by 12 KB with notes on verses and the importer of Aquifer Open Study Notes (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md), 11,027 bytes past it in production with main at
+// 7c3dff45: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what);
+// in the reference chunk, the notes sheet and the model that finds the notes on a passage in the books a phone fetched;
+// in the config chunk, a set's page (its books and how many notes each holds) and the import sheet's lines for a second
+// importer. 1,261 bytes are left.
+// Raised by 22 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
+// 20.7 KB past it in production with main at 56e673a1, merged with the raise above: the first visit's 12 KB below, the key mark's sheets
+// (KeyMarkSheets.tsx, its own chunk, loaded when a key mark is first opened), and "Instead of / As well as" and
+// "Ask to record again" in the key word page's chunk (config). With main at 7c3dff45 merged (the down arrow's touch
+// square) 25 bytes were left, so 22 KB in all. With main at 00cf4ba5 merged (notes on verses, raised 12 KB above),
+// 1,575 bytes are left.
+// Raised by 2 KB with unfoldingWord's Translation Questions (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 1,303 bytes past it in
+// production with main at 2e43f07e: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the
+// reference chunk the card's questions line and button. 745 bytes are left.
+// Raised by 9 KB with an update's restart reopening the page and New language kept on the phone (Caleb Koster,
+// 2026-12-03, docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md), 9,341 bytes past main at
+// 5d8081cf in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), 5,621 bytes in the
+// org screens' chunk (New language's kept value, the check that a kept one is readable, and handing it back to each
+// step), and the 1,370-byte chunk that reads the kept page back when the app starts. 620 bytes are left.
+// Raised by 3 KB with Bible Aquifer's open Bibles (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md), 1,818 bytes past it in production with main at
+// 704d77d2: the names of Ancient Greek, Gujarati and Hebrew and the hint of Add a Bible's field that finds a Bible in
+// each of the 16 catalogs, and in the reference chunk the From LangQuest list in the team's languages first and that
+// field, since LangQuest's ready Bibles go from 11 to 44; a Bible of a few books saying how many; and LangQuest's own
+// Bibles before Aquifer's where one is chosen for a team. 1,254 bytes are left.
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 229 bytes past it in production with main
+// at fa08e3f5 merged (603 bytes in all): the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is
+// all of it. 795 bytes are left.
+// Raised by 12 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 10 KB past it in the development export: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
+// the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
+// one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 19 bytes past it in
+// production with main at e97588aa: the record button in the review's who sheet and its clip kept with the draft and
+// named by where (reviewing/capture.ts), the review's play row for it on the passage, and 5 English lines in the
+// catalog every visit carries. With main's Bible Brain list in Get ready merged (above, which raised only the
+// first visit), all chunks were 272 bytes past that, so 2 KB in all. 752 bytes are left.
+// Raised by 4 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), about 2 KB past it in the development export: the first
+// visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the language search on Key Words in two columns and New
+// (keyTerms/SharedLanguageSearch.tsx, which loads with that screen), and 7 lines in each of the 16 catalogs.
+// Raised by 9 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
+// docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 8 KB past it in the development export: Say the
+// word, ▶ and Say a new word in each of the 16 catalogs, in the shared key words chunk the sheet that says a new word
+// and the team's word for a row, the ▶ beside a word and on its page, the sending of a recording in a chunk of its own,
+// and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// Raised by 2 KB more when main's Bible Brain list on Reference material merged in (its first-visit growth, which
+// every chunk counts too, raised only the first visit's budget): a few hundred bytes past in production.
+// Main's 6 KB and this branch's 11 KB, added when both merged.
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 944 bytes past it in production:
+// the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too.
+// Raised by 1 KB with a sync's record saying whether the tab was hidden (LAN-322, 2026-12-03): the first visit's
+// growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too; under 80 bytes were left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 403 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -632,11 +725,94 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 295 * 1024;
 // it in production with the raise above (990 bytes more in the development export): Me, in the first visit's account.tsx, now draws the
 // account card with the role, organization and helper lines, and the running build that Sync and offline's details
 // had (that screen loads when opened, so it shrank outside the first visit). 717 bytes are left.
-// Raised by 1 KB with where a sync's time goes (2026-12-01, LAN-322), by an estimate of about 0.9 KB not yet measured:
-// the sync record's `storeMs` times the client's calls to its store through a view of it (packages/sync/src/syncClient.ts
-// `timedStore`), its `hidden` tag reads whether the tab is shown (src/sync/wake.ts `outOfSight`), and a request that
-// fails counts as network time. Every sync on every phone and browser runs them, so none of it can load later.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 182 * 1024;
+// Raised by 3 KB with a book's download that says how it goes and how it ended (Carl, 2026-12-01,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md), 2,688 bytes past it: the book's bar
+// and its hook choose the button by where the files would come from, and the line's reasons are in the group's words,
+// which the web shares. The sheet, its store, its words and the watching are a phone's only (`.native` files and the
+// nearby catalog), which took it from 14 KB over to this. With the raise above, 418 bytes are left.
+// Raised by 1 KB with a passage's line saying why it waits, as its book's does, and the book's progress bar opening the
+// download sheet again (Carl, 2026-12-01, the same decision), 635 bytes past it: `offlineLook`, which the web shares,
+// chooses the words. 389 bytes are left.
+// Raised by 1 KB with an address the email service refuses for good (LAN-353, 2026-12-02), under 512 bytes past it with
+// main at 1799edea: three English lines that say the address cannot get email (Forgot password, the invite, the blue
+// check code), in the catalog every visit carries, and Forgot password's case for them. The new words were already cut
+// short once; a first visit must carry English, and the Forgot password screen is a first screen.
+// Raised by 1 KB with a book's download buttons on a card titled "Offline storage" and its header saying when the
+// passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
+// amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
+// first visit's English catalog.
+// Raised by 3 KB with Ask for review on every version (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 2 KB past it in production with main at 1e46bbf2:
+// core's versionChecks and the request that names a version (core loads with every visit), and the two English
+// lines of the Versions page's button in the catalog every visit carries.
+// Raised by 1 KB with a tap on the down arrow scrolling the page (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-down-arrow-on-long-pages.md, amended), 749 bytes past it in production with main at
+// 95ef84c3 merged: the arrow's button with its help line in every Screen, and its two English lines in the catalog
+// every visit carries. 275 bytes are left.
+// Raised by 7 KB with notes on verses and the importer of Aquifer Open Study Notes (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md), 6,311 bytes past it in production with main at
+// 7c3dff45: core's helpDocs (the set's and book's shapes, their validation and
+// placing a row on a passage; core loads with every visit), the guide sets' and helps' lines for a set of notes, which
+// Get ready's first screens share, and the importer's and the notes' English lines in the catalog every visit carries.
+// The notes sheet itself is in the reference chunk. 857 bytes are left.
+// Raised by 14 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
+// 12,359 bytes past it in production with main at 56e673a1: core's two events and the marks they make (core loads with
+// every visit), the amber key and its count in the Map, My Work and Key Words, the passage's amber rows and the hook
+// that reads the marks once for every list, and 31 English lines in the catalog every visit carries. The sheets the
+// rows open load when first opened (lazySheets.tsx), which took it from 15 KB over to this. 953 bytes were left; with
+// main at 95ef84c3 merged (reference audio that never waits for ever) and the Key Words pill that wraps, it was 18 bytes
+// over, so 14 KB in all. With main at 00cf4ba5 merged (the down arrow's touch square and notes on verses, raised
+// above), 1,431 bytes are left.
+// Raised by 1 KB with unfoldingWord's Translation Questions (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 760 bytes past it in production
+// with main at 2e43f07e (unfoldingWord's notes, merged that day, took the rest): a set of questions' row, count and
+// language sheet in Get ready's first screens, and their 13 English lines in the catalog every visit carries. 264 bytes
+// are left.
+// Raised by 3 KB with an update's restart reopening the page and New language kept on the phone (Caleb Koster,
+// 2026-12-03, docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md): the web update line's reload
+// writing waiting drafts and keeping the open screens first (shell/reopen.ts, drafts/flushDrafts.ts), the routing
+// effect that asks for the kept page once, and the navigator's whole-stack reset. Reading the kept page back
+// (shell/reopenTake.ts) loads only when the app starts; New language's own keeping is in the org screens' chunk.
+// 2,317 bytes past main at 5d8081cf in production; 1,019 bytes are left.
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 67 bytes past it in production with main
+// at 57ed4822 merged (603 bytes in all): a guide file waiting for LangQuest's copy before FIA's address stands in, and
+// a key word's recording read from the blob store (study/useStudyFileUri.ts, keyTerms/useKeyWordAudio.ts), the study
+// files leaving out an address whose file the guide names by hash (study/studyFiles.ts, which the Map's download
+// buttons read), and the stored formats in a module of their own (storage/storedFormat.ts), so studyFiles.ts needs no
+// crypto. Moving kept files under their hashes is in a file only a phone loads (guideFilesAhead.native.ts). 957 bytes
+// are left.
+// Raised by 4 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 3 KB past it in the development export: core's
+// v1.OrgRemoved and its reading (core loads with every visit), Switch Organization's split of removed organizations
+// and the list's new fields (Me's screen is in every visit), the room kept for a card's bin while it loads, and the 13
+// English lines in the catalog every visit carries. The banner, the Removed list and the cards' bin load only when one
+// shows (src/org/lazyRemoval.tsx); Manage's bin and its sheet are in the org screens' chunk.
+// Raised by 2 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), a few hundred bytes past it in the development export:
+// core's v1.OrgKeyTermLanguageNamed, its fold and sharedLanguageName (core loads with every visit), and the app's own
+// language names split from languageLabel (admin/adminModel.ts, appLanguageName). The language search, the typed
+// language's code and the names kept for the organization load with Key Words in two columns (keyTerms/lazyShared.tsx).
+// Raised by 2 KB with a ready language's Reference material listing Bible Brain's Bibles as New language does
+// (Caleb Koster, 2026-12-03, decision 146 amended), about 1 KB past it: Get ready is in every visit, and its list now
+// asks Bible Brain for the team's languages and publishes one turned on (reference/helpItemsModel.ts, screens/getReady.tsx).
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 820 bytes past it in
+// production with main at e97588aa: the review screen and the passage's review page load with a first visit, and so do
+// the clip's naming (reviewing/capture.ts) and its 5 English lines. 975 bytes are left.
+// Raised by 3 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
+// docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 2 KB past it in the development export: core's
+// fold of the new event, its check at the door and the organization's file verdicts (org.ts, sharedKeyTerms.ts,
+// validate.ts), and the hook that sends a recording made here (keyTerms/useSharedRecordingUploads.ts). The sending
+// itself loads only when there is a recording to send (keyTerms/sendSharedRecordings.ts), and the screens are in the
+// shared key words chunk.
+// Main's 3 KB and this branch's 3 KB, added when both merged.
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 401 bytes past it in production:
+// the Inbox's seen ids and the badge read from them (shell/useInbox.ts, shell/badgeModel.ts; the shell is in every
+// visit), and the join requests read as ids in place of a count (invites/useInviteRequests.ts). 623 bytes are left.
+// Raised by 1 KB with a sync's record saying whether the tab was hidden (LAN-322, 2026-12-03): the sync client is in
+// every visit, and its record reads the page's visibility at a sync's start and end and the schema allows the word.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 231 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

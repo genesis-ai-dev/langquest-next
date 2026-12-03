@@ -6,6 +6,7 @@ import type { OrgHandle } from '../sync/useOrg';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { referenceUnits } from '../sync/offlineModel';
 import { pass, restoreReference, sourceAudioWanted } from './offline';
+import { passRunner, type PassRunner } from './passRunner';
 
 /** How long after a change a pass runs: a sync changes the record many times a second, and one pass covers them all. */
 const PASS_AFTER_MS = 4000;
@@ -19,12 +20,11 @@ const PASS_AFTER_MS = 4000;
  * it many times a second, and seldom changes what is wanted), and a few
  * seconds after the passages kept, the library or the connection change,
  * however much else changes meanwhile, since a passage just kept waits on
- * the pass to be counted. It fetches one file at a time, and runs again
- * while files are left for it.
+ * the pass to be counted. It fetches one file at a time, runs again while
+ * files are left for it, and again a little later when a dropped
+ * connection cut it short (sources/passRunner.ts).
  */
 export function useSourceOffline(language: LanguageHandle, org: OrgHandle, session: Session): void {
-  const running = useRef(false);
-  const again = useRef(false);
   const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
   const soon = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ language, org, session });
@@ -43,17 +43,10 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
     void restoreReference(orgId, languageId, latest.current.language.blobs.store).catch((e: unknown) => noteExpected('sources offline: restore', e));
   }, [orgId, languageId]);
 
-  const run = useRef(() => {
-    if (running.current) { again.current = true; return; }
-    running.current = true;
-    void (async () => {
-      do {
-        again.current = false;
-        const more = await pass(latest.current.language, latest.current.org, latest.current.session).catch((e: unknown) => { noteExpected('sources offline', e); return false; });
-        if (more) again.current = true;
-      } while (again.current);
-    })().finally(() => { running.current = false; });
-  });
+  const runner = useRef<PassRunner | null>(null);
+  runner.current ??= passRunner(() => pass(latest.current.language, latest.current.org, latest.current.session)
+    .catch((e: unknown) => { noteExpected('sources offline', e); return 'done' as const; }));
+  const run = useRef(() => runner.current!.run());
 
   // The record: once it stops changing.
   useEffect(() => {
@@ -80,5 +73,6 @@ export function useSourceOffline(language: LanguageHandle, org: OrgHandle, sessi
   useEffect(() => () => {
     if (settled.current) clearTimeout(settled.current);
     if (soon.current) clearTimeout(soon.current);
+    runner.current?.stop();
   }, []);
 }

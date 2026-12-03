@@ -1045,8 +1045,8 @@ protocol version.
   `blur` event and on going to the background, and on a phone with no disguise they resume
   from the vector. The hotspot's join dialog counts as leaving the app, so the hook ignores
   that one pause, as the recorder's `askingForMicrophone` does, or the fallback would cancel
-  itself. A disguised phone never sees that dialog and ignores no pause. The upload bar is
-  hidden on this screen, since its tap would push Sync over it.
+  itself. A disguised phone never sees that dialog and ignores no pause. The upload bar was
+  hidden on this screen, since its tap would push Sync over it; since 2026-12-03 there is no upload bar.
 - **A start has 20 seconds** (`NEARBY_START_MS`). Reading this phone's summary waits on the
   language's turn, and a turn held by work that never settled left "Starting…" up with no
   button on two emulators (2026-11-09; what held it was not found). Past the deadline the
@@ -1462,7 +1462,7 @@ of the step before: `have`, `holdings-end`, `events-done`, `files-done`.
 | 4. Have | The best link | Each sends `have`. The side with the newer revocation list sends `revoked`. | Each side now knows what the other lacks, and nothing else: `have` moves no entry. If a newer list names this partner, the session ends. |
 | 5. Holdings | A link that can move files | Each sends `holdings` for entries where its counter is newer than the other's, then `holdings-end`. | Drops what does not verify, and writes holdings once. |
 | 6. Events | Same link | Each sends one `batch` per batch the other has not counted, lowest number first per signer, then `claims` pages, then `events-done`. | Nothing is merged. Each entry has moved only on the manifests that passed. |
-| 7. Files | A link that can move files | Each asks with `file-ask`, in the order of section 5.6. The other sends the file natively or answers `file-no`. Each sends `files-done` when it wants no more. | Backups may be cut by the asker (section 5.11). |
+| 7. Files | A link that can move files | Each asks with `file-ask`, in the order of section 5.6. The other sends the file natively or answers `file-no`. Each sends `files-done` when it wants no more. | Backups may be cut by the asker (section 5.11). A file the asker's own end refused (too big for the room left, a write that failed) is given up at once, and the sender's `file-no` for it, which can come after the asker's `files-done`, is dropped in any later step (Carl, 2026-12-02; before, it ended the session in step 8 as a protocol error). |
 | 8. Done | Same link | Each sends `holdings` for its own entry if it changed, then `done`. On the other's `done` it merges and sends `final`, and on the other's `final`, `bye` with `done`. | Each records both final summaries in `nearbyPeers`. |
 
 ```ts
@@ -2661,7 +2661,14 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   every source chapter the sources keep) are spare: a teammate's comes only within
   `LIBRARY_SPARE_BYTES` (256 MB) of them, and when the phone is short of room they go after level
   1 and before teammates' recordings (review item 24). A phone that cannot say treats none as
-  spare.
+  spare. No `lib-held` says a file's size, so a file is asked for with what is left of its room
+  as its `maxBytes`, and the radio refuses one bigger (`FILE_TOO_BIG`). That one waits too
+  (`libraryFiles.short`), and its room, the spare 256 MB, the study folder's spare room or its
+  512 MB, takes no more that session (`NearbyFileMoves.tooBig`, `NearbyStudyLinks.tooBig`), since
+  the room left is then smaller than a file: before (Carl, 2026-12-02), a phone let in offline
+  was refused 258 of its teammate's library files one ask at a time and counted each as failed,
+  with 15 GB free. One over the most any file may be (50 MB, or 8 MB by address) is still a
+  failed file and leaves its room as it was.
 - **Ahead of time** (review item 20). A team's own guide's files, named by hash, are fetched for
   kept passages while online (`study/guideFilesAhead.ts`), counted among the passage's study files
   so it is not called ready without them, and an open guide shows a picture or plays audio that
@@ -4041,6 +4048,16 @@ it does today (decision 54).
    copy is whole. Then, while the newest work and the guides' files follow on the same link
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
+
+   From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
+   (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
+   newcomer's "You have the starting copy… Files received: 12" (`joinFilesGot`: `files.got` and
+   `libraryFiles.got`), which counts nothing else from then on. Before, the newcomer's "Parts"
+   went on counting every message that moved, and the inviter's screen counted nothing, so
+   the two never agreed. Each side counts a file once it has gone or come whole, so they
+   differ only by one on its way, or one the newcomer found broken (`files.failed`). The bar
+   still moves without a share: the inviter cannot know how many files the newcomer will
+   ask for, since what it takes depends on its room. No message changes.
 5. **Working.** The app runs with a *local person*: an actor id and no server session, in
    `secureStorage` (`src/server/localPerson.ts`). Only one per install, because a local
    person cannot sign out and Sign In is unreachable for them.
@@ -4680,8 +4697,10 @@ codes, one after the other, as Let someone in shows two pictures.
      name typed, but it can grant nothing without an inviter's chain to the root keys, so the
      finder opens one link a run and none behind a cover (review, 2026-11-20).
    - **Fallbacks.** The page's fourth step: open LangQuest, and if it does not find the
-     teammate's phone, come back and tap Join (`/join`, which opens the app with the link). And
-     the code on the carrier's screen.
+     teammate's phone, come back and tap Join (`/join`, which opens the app with the link). A
+     Join tapped before the carrier shows the code comes back to the page at a note (`/#wait`,
+     shown by CSS `:target`) saying to wait for Let them in and Show the code, then tap Join
+     again, where it was a bare "Not found" (2026-12-02). And the code on the carrier's screen.
    - **What it costs.** Anyone on the group, which needs code 1, can read the join link, as
      anyone could photograph the code before. The inviter's one tap with the two pictures still
      decides (14.1, 3).
@@ -5418,7 +5437,10 @@ added:
   the room starts and after each session, and forgets them when it stops.
 - **The offer.** `holdersOf` names, for each passage not held whole here, the teammate in range
   heard last who holds it. A book offers the teammate who holds most of its missing passages
-  (`bookOfferOf`, `NearbySaveBar` under the book's download), and a chapter's tile and a passage's
+  (`bookOfferOf`, `NearbySaveBar` under the book's download), and its tap saves the whole book, every
+  passage kept and asked for, as the server's download keeps the whole book (2026-12-03: a save of
+  only the passages that teammate held said Matthew was on the phone with most of its study files
+  never asked for), and a chapter's tile and a passage's
   row show a button that saves it (`PassageSaveButton`) in place of the download button. None while
   the language fills in (decisions.md 147), none for a language other than the open one, none on
   the web.
@@ -5428,9 +5450,27 @@ added:
   echoed; with a cadence, a meetup begins. `NearbyFilesPlatform.asked` gives the save's passages,
   whose files (`forScope`) a session asks for first, outside `fileBytes`. The ask ends when a
   session with that teammate ends done or moves a file; `NearbyRoom.letGo` ends it and that session.
+  A session reads what the save names when it begins, so the room is asked only once every passage
+  of the save is worked out (its guide looked up, its reference audio worked out, and the library
+  files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
+  `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
+  when every file came or room ran out; otherwise the save waits and asks the room again.
 - **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
-  counted, sent to the server or not), then done, partial (the teammate did not hold all of it),
-  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
+  counted, sent to the server or not, and still checking while a passage is not worked out), then
+  done, partial (the teammate did not hold all of it),
+  gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
+  a passage has reference audio that cannot come now, say the Bible audio comes once the phone is
+  online, since Bible Brain audio never moves between phones (`bibleAudioLater`,
+  `saveDownloadWords`, 2026-12-03). A session with the teammate that
+  ends short of done, whatever it moved, puts the save back to waiting, and the room is asked again
+  for that teammate, which a session that moved a recording had answered: a cut is no word on range
+  (2026-12-02, Carl's offline save of Matthew read "went out of range" with the phones inches apart).
+  Heard means heard: the room says its list of teammates again every `seenAgainMs` (30 s) while
+  anyone is on it, though the list is the same, and the teammate of a session under way counts as
+  heard now, since the room stops scanning for a session (`heardWithSession`). Before, the store
+  heard a teammate only when the list changed or a session ended, so a save waiting on one in range
+  read gone two minutes on, and offers left the Map after two minutes. A save tapped while a session
+  with that teammate moves files begins moving (`meetingWith`). A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
 - **What a book waiting for its files says** (2026-11-30,
