@@ -101,6 +101,7 @@ describe('Aquifer Open Study Notes', () => {
   it('takes a word\'s short meaning from its first sentence, cut at a word when long', () => {
     expect(firstSentence('# Heading\n\nOne **two**. Three.')).toBe('One two.');
     expect(firstSentence('No end mark')).toBe('No end mark');
+    expect(firstSentence('轭是一根木杆。另外也有人背的轭。')).toBe('轭是一根木杆。');
     const long = `${'word '.repeat(60)}end.`;
     expect(firstSentence(long).length).toBeLessThanOrEqual(200);
     expect(firstSentence(long).endsWith('…')).toBe(true);
