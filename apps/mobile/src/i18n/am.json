@@ -3601,7 +3601,7 @@
         "offline": "ግንኙነት የለም። የሚያደርጉት ሁሉ በዚህ መሣሪያ ላይ ይቀመጣል፣ እንደገና መስመር ላይ ሲሆኑ ራሱ ይላካል።",
         "refused": "አገልጋዩ ከዚህ መሣሪያ ለውጦችን እየተቀበለ አይደለም። ሥራዎ አሁንም እዚህ ተቀምጧል።",
         "tooOld": "ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። ከመደብሩ ያዘምኑት።",
-        "toReceive": "ይህ መሣሪያ አሁንም እያወረዳቸው ያሉ የሌሎች ቅጂዎች።",
+        "toReceive": "ይህ መሣሪያ ለምንባቦቹ አሁንም እያወረዳቸው ያሉ ፋይሎች፦ ቅጂዎች፣ የጥናት መመሪያዎች እና የማጣቀሻ ድምፅ።",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "ዝርዝሮች",
@@ -3625,6 +3625,8 @@
       "down": {
         "count_one": "{{count, number}} የሚቀበል ቀረጻ",
         "count_other": "{{count, number}} የሚቀበሉ ቀረጻዎች",
+        "files_one": "{{count, number}} የሚቀበሉ ፋይሎች",
+        "files_other": "{{count, number}} የሚቀበሉ ፋይሎች",
         "offline": "እንደገና መስመር ላይ ሲሆኑ አዲስ ሥራ ይፈትሻል"
       }
     },
@@ -4462,7 +4464,7 @@
     "sync": {
       "toSend_one": "{{count, number}} የሚላክ",
       "toSend_other": "{{count, number}} የሚላኩ",
-      "receiving": "ቅጂዎችን በመቀበል ላይ"
+      "receiving": "ፋይሎችን በመቀበል ላይ"
     },
     "join": {
       "wantsToJoin": "{{name}} መቀላቀል ይፈልጋል",
@@ -4765,7 +4767,7 @@
       "refused": "ማስጠንቀቂያ ያለው ቀይ ደመና፦ አገልጋዩ አንድ ነገር አልተቀበለም። ምን እንደሆነና ምን እንደሚደረግ ለማየት ይንኩ።",
       "tooOld": "ወደ ታች ቀስት ያለው ብርቱካናማ ደመና፦ ይህ መተግበሪያ የቡድንዎን ለውጦች ለመቀበል በጣም አሮጌ ነው። ለማዘመን ይንኩ።",
       "withWaiting": "{{standing}} ቁጥሩ ለመላክ የሚጠብቁ ነገሮችን ብዛት ያሳያል።",
-      "withReceiving": "{{standing}} የሌሎች ቅጂዎች ወደዚህ መሣሪያ እየወረዱ ሳለ ቀለበቱ ይዞራል። የሚላክ ምንም የለም።"
+      "withReceiving": "{{standing}} ፋይሎች ወደዚህ መሣሪያ እየወረዱ ሳለ ቀለበቱ ይዞራል። የሚላክ ምንም የለም።"
     }
   },
   "offline": {
@@ -8029,7 +8031,6 @@
     "allForTeammates": "{{words}} (ለቡድን አጋሮች)",
     "uploading": "በመስቀል ላይ",
     "allUploaded": "ሁሉም ተሰቅሏል",
-    "barHelp": "በዚህ መሣሪያ ላይ የተቀመጠውንና ለመስቀል የሚጠብቀውን፣ እንዲሁም ነገሮች መቼ እንደተሰቀሉ ይከፍታል።",
     "savedHere": "በዚህ መሣሪያ ላይ ተቀምጧል",
     "lastUpload": "የመጨረሻ ሰቀላ {{when}}",
     "waitingTitle": "ለመስቀል በመጠበቅ ላይ",

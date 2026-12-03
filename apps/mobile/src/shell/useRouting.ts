@@ -116,6 +116,17 @@ export function useRouting(o: {
     const s = takeUrlSection();
     if (s && s !== nav.current.screen) nav.reset({ screen: s });
   }, [loaded, signedIn, cachedHome]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once loading, sign-in and the home are settled, not on every navigation; nav and the address are read as they are then
+  // Back from an update's restart: the page that was open when the update line was tapped, once the person is home (shell/reopen.ts).
+  const reopenLooked = useRef(false);
+  useEffect(() => {
+    if (reopenLooked.current || !loaded || !signedIn || !ready || session.isFirstTime || AUTH_SCREENS.includes(nav.current.screen)) return;
+    reopenLooked.current = true;
+    // Only here, once: the first visit does not carry it.
+    void import('./reopenTake').then((m) => m.takeKeptPage()).catch(() => null).then((routes) => {
+      // Moved on already (a link, a push): that wins.
+      if (routes && navRef.isReady() && navRef.getRootState()?.routes.length === 1) nav.restore(routes);
+    });
+  });
   // Opened from another organization's Inbox row or push: its passage, or its language, once this organization is in.
   const arrived = useRef(false);
   useEffect(() => {

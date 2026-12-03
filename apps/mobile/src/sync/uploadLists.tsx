@@ -20,7 +20,7 @@ import { dayKind, sentDays, sentWords, waitingRowWords, waitingRows } from './up
 
 /**
  * "Waiting to upload": each passage with work waiting, "7 of 9 recordings uploaded" or saved on
- * this device, then the things done about no passage, counted as the bar counts them. `events`
+ * this device, then the things done about no passage, counted as the sync icon counts them. `events`
  * are this person's own in the language, not yet accepted.
  */
 export function WaitingList(props: { ctx: Ctx; events: readonly AnyEvent[] }) {

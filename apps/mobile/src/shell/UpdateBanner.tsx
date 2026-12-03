@@ -9,6 +9,8 @@ import { updateFailure, updateStatus } from './updateStatus';
 import { lookForUpdate } from './updatesHeld';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
+import { flushDrafts } from '../drafts/flushDrafts';
+import { keepPageForRestart } from './reopen';
 
 /**
  * One line at the top of the app saying where an OTA update has got to, and
@@ -16,6 +18,9 @@ import { useIsRecording } from '../recording/useIsRecording';
  * silent and the swap happens at an arbitrary later cold start. A check or
  * download that failed shows nothing (decisions.md 166): diagnostics hear
  * why, and the next return to the app looks again.
+ *
+ * Its restart opens the app again on the page it was on, with what was being
+ * typed (shell/reopen.ts, drafts/flushDrafts.ts).
  *
  * While a take is being recorded or saved, the ready line goes quiet and
  * restarts nothing: a restart would cut the take off (UI audit, finding 26).
@@ -53,8 +58,14 @@ export function UpdateBanner() {
   }, [check, pending]);
 
   const recording = useIsRecording();
+  // The restart keeps the page and what is being typed first, so the app comes back where the person was (shell/reopen.ts).
   const onPress = useCallback(() => {
-    if (status?.action === 'restart' && !isRecording()) void Updates.reloadAsync().catch((e: unknown) => noteExpected('update reload', e));
+    if (status?.action !== 'restart' || isRecording()) return;
+    void (async () => {
+      await flushDrafts();
+      await keepPageForRestart();
+      await Updates.reloadAsync();
+    })().catch((e: unknown) => noteExpected('update reload', e));
   }, [status?.action]);
 
   if (!status) return null;
