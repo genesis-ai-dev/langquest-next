@@ -150,6 +150,8 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('clusterId', 'name') ?? clusterId();
     case 'v1.LanguageClusterSet':
       return str('languageId', 'clusterId') ?? clusterId() ?? bool('inCluster');
+    case 'v1.LanguageRemoved':
+      return str('languageId') ?? bool('removed');
     case 'v1.ReferenceRecommended':
       return str('itemId') ?? bool('recommended');
     case 'v1.OrgKeyTermFieldDefined':

@@ -8558,5 +8558,12 @@
     "removedHelp": "The organizations an admin removed. Tap one to open it. An admin can restore it.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Remove language",
+    "buttonHelp": "Removes this language for everyone in the organization. Nothing is deleted. An admin can restore it.",
+    "restoreHelp": "Brings the language back for everyone, as it was.",
+    "removedHelp": "The languages an admin removed. Tap one to open it. An admin can restore it.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

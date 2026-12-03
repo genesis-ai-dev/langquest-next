@@ -8558,5 +8558,12 @@
     "removedHelp": "Mashirika ambayo msimamizi aliondoa. Gusa moja kulifungua. Msimamizi anaweza kulirejesha.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Ondoa lugha",
+    "buttonHelp": "Inaondoa lugha hii kwa wanachama wote wa shirika. Hakuna kinachofutwa. Msimamizi anaweza kuirejesha.",
+    "restoreHelp": "Inarudisha lugha kwa wote, kama ilivyokuwa.",
+    "removedHelp": "Lugha ambazo msimamizi aliondoa. Gusa moja kuifungua. Msimamizi anaweza kuirejesha.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

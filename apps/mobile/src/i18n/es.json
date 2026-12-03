@@ -8925,5 +8925,12 @@
     "removedHelp": "Las organizaciones que un administrador quitó. Toca una para abrirla. Un administrador puede restaurarla.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Quitar idioma",
+    "buttonHelp": "Quita este idioma para todos en la organización. No se borra nada. Un administrador puede restaurarlo.",
+    "restoreHelp": "Devuelve el idioma a todos, tal como estaba.",
+    "removedHelp": "Los idiomas que un administrador quitó. Toca uno para abrirlo. Un administrador puede restaurarlo.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

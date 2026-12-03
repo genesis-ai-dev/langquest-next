@@ -1,6 +1,6 @@
 import {
   checkHelpSpecs, checkShowsSpecs, clusterName, commands, deriveFlow, deriveKinds, emptyLanguageState, indexesOf, isTemplateDoc, KEY_TERM_FIELD_ID,
-  KEY_TERM_STATUSES, keyTermFieldsFor, keyTermView, kindOfDoc, languageInfo, languageLinksOf, libraryItemView, materialView, mayViewLanguage, orgClusters, privilegesFor, RECORD_STEP,
+  KEY_TERM_STATUSES, keyTermFieldsFor, keyTermView, kindOfDoc, languageInfo, languageLinksOf, languageRemoval, libraryItemView, materialView, mayViewLanguage, orgClusters, privilegesFor, RECORD_STEP,
   RESERVED_KEY_TERM_FIELD_IDS, selectBookNamesSpec, selectTemplateSpecs, sharedKeyTerm, sharedLinksOf, stepAllowsLinks, templateBooks, templateUnits, unitPrefixOf, validateDoc, withDeps, YES_NO,
   type EventSpec, type FlowDoc, type KeyTermFieldKind, type KeyTermFieldLanguageSay, type LanguageState, type LibraryDoc, type LibraryItemView, type NamesDoc,
   type OrgState, type VersificationDoc
@@ -264,7 +264,7 @@ async function addLanguage(c: Ctx): Promise<Outcome> {
 }
 
 async function updateLanguage(c: Ctx): Promise<Outcome> {
-  const b = c.body as { name?: string; code?: string; languoidId?: string | null; country?: string; target?: { scope: string; startDate: string; targetDate: string } };
+  const b = c.body as { name?: string; code?: string; languoidId?: string | null; country?: string; target?: { scope: string; startDate: string; targetDate: string }; removed?: boolean };
   const languageId = c.params['languageId']!;
   await c.language(languageId);
   const info = languageInfo(c.org, languageId)!;
@@ -279,6 +279,8 @@ async function updateLanguage(c: Ctx): Promise<Outcome> {
   if (t && (t.scope !== info.target?.scope || t.startDate !== info.target.startDate || t.targetDate !== info.target.targetDate)) {
     drafts.push(org('v1.LanguageTargetSet', { languageId, scope: t.scope, startDate: t.startDate, targetDate: t.targetDate }));
   }
+  // Removed or restored, as the bin on the language's page (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+  if (b.removed !== undefined && b.removed !== !!languageRemoval(c.org, languageId)) drafts.push(org('v1.LanguageRemoved', { languageId, removed: b.removed }));
   return { drafts, view: settingsView(languageId) };
 }
 
