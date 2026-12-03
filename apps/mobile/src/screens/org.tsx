@@ -53,6 +53,7 @@ import {
 import { noteExpected, reportError, failureMessage } from '../diagnostics/report';
 import { LicenseRow, LicenseSheet } from '../org/licenseSheet';
 import { ExportSheet } from '../org/ExportSheet';
+import { RemoveOrgButton } from '../org/RemoveOrgButton';
 import { canExport } from '../org/orgExports';
 import { appendToLanguage } from '../sync/languageWriter';
 import { createLanguages, newLanguageParts, type Making, type MaterialChoice, type NewOne } from '../org/newLanguage';
@@ -715,6 +716,8 @@ function OrgNameAndLicense(props: { ctx: Ctx }) {
             <HelpBadge spot={pencil} />
           </Pressable>
         ) : null}
+        {/* Removing it is the owner's, as its name is (decision 2026-12-03, an admin removes an organization). */}
+        <RemoveOrgButton org={ctx.org} actorId={ctx.session.actorId} toast={ctx.toast} />
       </View>
       <Pressable testID="org-license" onPress={license.onPress} accessibilityRole="button"
         style={({ pressed }) => [{ alignSelf: 'flex-start', minHeight: target.min, justifyContent: 'center' }, pressed && { opacity: 0.7 }]}

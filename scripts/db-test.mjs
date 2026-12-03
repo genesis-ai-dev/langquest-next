@@ -47,6 +47,7 @@ const SMOKES = [
   'server/libraryMoveSmoke.sql',
   'server/externalValuesSmoke.sql',
   'server/apiAdminSmoke.sql',
+  'server/orgRemovedSmoke.sql',
   'server/receivedTimesSmoke.sql',
   'server/notificationsSmoke.sql',
   'server/concurrentAppendSmoke.sql',
