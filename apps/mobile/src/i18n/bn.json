@@ -7205,7 +7205,12 @@
       "notesGaps_other": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি নোট আছে। প্রতিটি অংশে তার পদগুলোর নোট দেখায়।",
       "notesUseHelp": "দল এই নোটগুলো এই ভাষায় পায়।",
       "notesOffHelp": "দল এই নোটগুলো আর পায় না।",
-      "notesRowHelp": "দলের নোটের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি নোট আছে।"
+      "notesRowHelp": "দলের নোটের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি নোট আছে।",
+      "questionsGaps_one": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি প্রশ্ন আছে। প্রতিটি অংশে তার পদগুলোর প্রশ্ন দেখায়।",
+      "questionsGaps_other": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি প্রশ্ন আছে। প্রতিটি অংশে তার পদগুলোর প্রশ্ন দেখায়।",
+      "questionsUseHelp": "দল এই প্রশ্নগুলো এই ভাষায় পায়।",
+      "questionsOffHelp": "দল এই প্রশ্নগুলো আর পায় না।",
+      "questionsRowHelp": "দলের প্রশ্নের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি প্রশ্ন আছে।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7223,6 +7228,8 @@
       "steps_other": "{{count, number}}টি ধাপ",
       "notesSub_one": "এই অংশে {{count, number}}টি নোট",
       "notesSub_other": "এই অংশে {{count, number}}টি নোট",
+      "questionsSub_one": "এই অংশে {{count, number}}টি প্রশ্ন",
+      "questionsSub_other": "এই অংশে {{count, number}}টি প্রশ্ন",
       "wholePassage": "পুরো অংশ",
       "keyWords": "মূল শব্দ",
       "keyWordsSub_one": "এই পদগুলোতে {{count, number}}টি",
@@ -7242,9 +7249,13 @@
     "studyNotes": {
       "introduction": "ভূমিকা",
       "none": "এই পদগুলোতে কোনো নোট নেই",
+      "questionsNone": "এই পদগুলোতে কোনো প্রশ্ন নেই",
       "read_one": "নোটটি পড়ুন",
       "read_other": "{{count, number}}টি নোট পড়ুন",
-      "readHelp": "এই অংশের সব নোট, পদ ধরে ধরে খোলে।"
+      "readHelp": "এই অংশের সব নোট, পদ ধরে ধরে খোলে।",
+      "readQuestions_one": "প্রশ্নটি পড়ুন",
+      "readQuestions_other": "{{count, number}}টি প্রশ্ন পড়ুন",
+      "readQuestionsHelp": "এই অংশের সব প্রশ্ন, পদ ধরে ধরে খোলে, প্রতিটি তার উত্তরসহ।"
     }
   },
   "sources": {

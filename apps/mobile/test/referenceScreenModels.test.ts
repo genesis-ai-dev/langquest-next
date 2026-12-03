@@ -182,6 +182,7 @@ describe('the Guides and notes list', () => {
     item('bible', source(), 'source'),
     item('gone', guide('GEN 1'), 'guide', { archived: true }),
     item('qs', null, 'questions'),
+    item('uwtq', { format: 'helps@1', kind: 'questions', title: 'unfoldingWord® Translation Questions (English)', language: 'eng', pattern: 'UW', source: '', versification: 'v', books: [{ book: 'JUD', doc: 'd', rows: 1 }], deps: [] } as LibraryDoc, 'questions'),
     item('words', {
       format: 'material@1', kind: 'key_terms', title: 'FIA key words (English)', language: 'eng', pattern: 'FIA', deps: [],
       terms: [{ id: 't1', term: 'prophet', gloss: 'a person who gives messages from God' }, { id: 't2', term: 'bless', gloss: 'to do good for someone' }]
@@ -189,17 +190,17 @@ describe('the Guides and notes list', () => {
   ];
   const f = { kind: 'all' as const, language: null, book: null, covers: false };
 
-  it('lists guides, notes, key-word lists and other material that are not archived', () => {
-    expect(guideItems(rows).map((r) => r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'words']);
+  it('lists guides, notes, questions on verses, key-word lists and other material that are not archived', () => {
+    expect(guideItems(rows).map((r) => r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'uwtq', 'words']);
   });
 
   it('offers the books the items have', () => {
-    expect(filterOptions(guideItems(rows)).books.sort()).toEqual(['GEN', 'JHN']);
+    expect(filterOptions(guideItems(rows)).books.sort()).toEqual(['GEN', 'JHN', 'JUD']);
   });
 
   it('filters by kind, book and what reaches a passage', () => {
     const items = guideItems(rows);
-    expect(filterGuides(items, { ...f, kind: 'note' }, null).map((r) => r.it.itemId)).toEqual(['memo']);
+    expect(filterGuides(items, { ...f, kind: 'note' }, null).map((r) => r.it.itemId)).toEqual(['memo', 'uwtq']);
     expect(filterGuides(items, { ...f, kind: 'words' }, null).map((r) => r.it.itemId)).toEqual(['words']);
     expect(filterGuides(items, { ...f, book: 'GEN' }, null).map((r) => r.it.itemId)).toEqual(['zeta', 'memo']);
     const reach = new Map<string, Reach[]>([['alpha', [{ itemId: 'alpha', kind: 'guide', why: 'organization', match: 'verses' }]]]);
@@ -214,7 +215,7 @@ describe('the Guides and notes list', () => {
   it('sorts recommended first, then by name', () => {
     const orgState = foldOrg([{ id: 'e1', orgId: 'o', streamId: '_org', actorId: 'a', deviceId: 'd', hlc: '000000000000001:000000:d', type: 'v1.ReferenceRecommended', payload: { itemId: 'zeta', recommended: true } } as AnyEvent]);
     const out = guideRows(guideItems(rows), orgState.recommendations, null, { kind: 'org' });
-    expect(out.map((x) => x.r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'words']);
+    expect(out.map((x) => x.r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'uwtq', 'words']);
     expect(out[0]!.label).toBe(t('reference.rec.recommended'));
   });
 
@@ -223,6 +224,10 @@ describe('the Guides and notes list', () => {
     expect(line.split(' · ')).toContain(t('reference.guides.reaches', { count: 3 }));
     expect(line).toContain('GEN');
     expect(guideLine(rows[0]!, null)).not.toContain(t('reference.guides.reaches', { count: 3 }));
+  });
+
+  it('says how many questions a set of questions on verses has', () => {
+    expect(guideLine(rows.find((r) => r.it.itemId === 'uwtq')!, null).split(' · ')).toContain(t('config.questions.count', { count: 1 }));
   });
 
   it('says how many words a key-word list has, and its language', () => {

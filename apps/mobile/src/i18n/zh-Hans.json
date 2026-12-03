@@ -6903,7 +6903,11 @@
       "notesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 条注释。每个经段会显示其经节的注释。",
       "notesUseHelp": "团队会收到这个语言的这些注释。",
       "notesOffHelp": "团队不再收到这些注释。",
-      "notesRowHelp": "为团队的注释选择这个语言。那一行说明它有多少条注释。"
+      "notesRowHelp": "为团队的注释选择这个语言。那一行说明它有多少条注释。",
+      "questionsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个问题。每个经段会显示其经节的问题。",
+      "questionsUseHelp": "团队会收到这个语言的这些问题。",
+      "questionsOffHelp": "团队不再收到这些问题。",
+      "questionsRowHelp": "为团队的问题选择这个语言。那一行说明它有多少个问题。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6919,6 +6923,7 @@
       "step": "第 {{n, number}} 步",
       "steps_other": "{{count, number}} 个步骤",
       "notesSub_other": "这个经段上有 {{count, number}} 条备注",
+      "questionsSub_other": "这个经段上有 {{count, number}} 个问题",
       "wholePassage": "整个经段",
       "keyWords": "关键词",
       "keyWordsSub_other": "这些经节中有 {{count, number}} 个",
@@ -6935,8 +6940,11 @@
     "studyNotes": {
       "introduction": "引言",
       "none": "这些经节没有注释",
+      "questionsNone": "这些经节没有问题",
       "read_other": "阅读全部 {{count, number}} 条注释",
-      "readHelp": "逐节打开本经段的全部注释。"
+      "readHelp": "逐节打开本经段的全部注释。",
+      "readQuestions_other": "阅读全部 {{count, number}} 个问题",
+      "readQuestionsHelp": "逐节打开本经段的全部问题，每个问题都附有答案。"
     }
   },
   "sources": {

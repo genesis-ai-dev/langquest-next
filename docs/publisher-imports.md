@@ -17,7 +17,7 @@ Staff check that the organization owns the material the importer reads
 npm run publisher-import -- grant <organization id> fia --hosted          # Bible Aquifer's FIA
 npm run publisher-import -- grant <organization id> fia --source <owner>  # another GitHub owner's copy
 npm run publisher-import -- grant langquest aquifer-notes --hosted        # Aquifer Open Study Notes, into LangQuest's library
-npm run publisher-import -- grant langquest aquifer-uw --hosted           # unfoldingWord's notes and words, LangQuest's only
+npm run publisher-import -- grant langquest aquifer-uw --hosted           # unfoldingWord's notes, words and questions, LangQuest's only
 npm run publisher-import -- list --hosted
 npm run publisher-import -- revoke <organization id> fia --hosted
 ```
@@ -30,7 +30,7 @@ each change.
 | --- | --- | --- |
 | `fia` | `github.com/<source>/FIATranslationGuide`, `FIAKeyTerms`, `FIAImages`, `FIAMaps` (raw files, no key) | one `collection@1` per language (`fia.<language>`, "FIA study guides (English)") listing a `study@1` guide per passage, with each step's audio, the key terms, pictures and maps its text points at |
 | `aquifer-notes` | `github.com/<source>/AquiferOpenStudyNotes`, `AquiferOpenStudyNotesBookIntros`, `AquiferOpenStudyNotesBookIntroSummaries`, `AquiferOpenStudyNotesProfiles` (raw files, one file a book), and Aquifer's catalog (`catalog.aquifer.bible/api/catalog`) | per language, a `helps@1` (`aosn.<language>`, "Aquifer Open Study Notes (English)") listing a `helpBook@1` per book: its summary and introduction, then its notes where each starts; and the people as a key-word list (`aosn-people.<language>`, `material@1` of kind `key_terms`, decision 172), each linked to the verses it cites. Every item's `source` carries Aquifer's licence and credit (CC BY-SA 4.0, adapted from Tyndale Open Study Notes) |
-| `aquifer-uw` (LangQuest only: the app has no page for it) | `github.com/<source>/UWTranslationNotes` (one file a book) and `UWTranslationWords` (one file a run of the alphabet), and Aquifer's catalog | per language, a `helps@1` (`uwtn.<language>`, "unfoldingWord® Translation Notes (English)") listing a `helpBook@1` per book, or per run of chapters when the book is over 600 KB: each book's and chapter's introduction, then each note where it starts, in unfoldingWord's order, with the words it is about as its `quote`; and the words as a key-word list (`uwtw.<language>`), each found by its forms, linked to the words it names and to its verses. Every item's `source` carries unfoldingWord's licence (CC BY-SA 4.0) and who adapted it into the language, from the catalog (decision 2026-12-03-unfoldingword-notes-come-from-aquifer) |
+| `aquifer-uw` (LangQuest only: the app has no page for it) | `github.com/<source>/UWTranslationNotes` and `UWTranslationQuestions` (one file a book), `UWTranslationWords` (one file a run of the alphabet), and Aquifer's catalog | per language, a `helps@1` (`uwtn.<language>`, "unfoldingWord® Translation Notes (English)") listing a `helpBook@1` per book, or per run of chapters when the book is over 600 KB: each book's and chapter's introduction, then each note where it starts, in unfoldingWord's order, with the words it is about as its `quote`; and the words as a key-word list (`uwtw.<language>`), each found by its forms, linked to the words it names and to its verses; and the questions as a `helps@1` of kind `questions` (`uwtq.<language>`) in the same way, each question over its answer, in unfoldingWord's order. Every item's `source` carries unfoldingWord's licence (CC BY-SA 4.0) and who adapted it into the language, from the catalog (decision 2026-12-03-unfoldingword-notes-come-from-aquifer) |
 
 LangQuest brings Bible Aquifer's open collections in through its own
 organization, `langquest`, shared for every organization to follow (Caleb,
@@ -45,7 +45,7 @@ or publish them there. Staff ask from the script, after granting:
 
 ```sh
 npm run publisher-import -- request langquest aquifer-notes all --hosted       # or eng,fra
-npm run publisher-import -- request langquest aquifer-uw all --hosted          # unfoldingWord's notes and words
+npm run publisher-import -- request langquest aquifer-uw all --hosted          # unfoldingWord's notes, words and questions
 npm run publisher-import -- list --hosted                                      # how far it has got
 ```
 
@@ -162,6 +162,12 @@ biggest 596 KB (Psalms is 7 parts); the set is 20 KB, and the 953 words are
 whole; it now keeps only what the list takes (`wordArticle`). Indonesian (8,371
 notes and its words) and Swahili's words took one schedule. All ten languages'
 notes and eleven languages' words come to about 200 MB of documents.
+With the questions, English's 15,882 made 66 more `helpBook@1` documents,
+3.1 MB together, the biggest 301 KB, and a 12 KB set; a run of English,
+Indonesian and Nepali took 23 steps over five schedules, at most 45 MB of
+JSON and 8.8 seconds of CPU a schedule. Reading a book's notes and its
+questions at once ran out of memory on Psalms with a 64 MB heap; the step
+now reads one file at a time.
 
 ## Trying it locally
 
@@ -182,10 +188,11 @@ LangQuest's own runs, which staff ask for and the Worker publishes.
 
 ## Not yet
 
-- unfoldingWord's Translation Questions (next, with the app showing a
-  question's answer) and Translation Academy, which the notes point at: a
-  note keeps its pointer's words. Door43's zip files (converters on branch
+- unfoldingWord's Translation Academy, which the notes point at: a note
+  keeps its pointer's words. Door43's zip files (converters on branch
   `claude/project-thread-ipwajx`) would need the job container (decisions.md
   141); Aquifer's JSON copies do not.
+- A passage's Translation Questions in a request for review: the questions
+  show only under "What helps here".
 - LangQuest's own copies of FIA, which teams follow: what happens to them
   once Word Collective publishes its own is Caleb's call.
