@@ -4292,6 +4292,7 @@
       "noReviews": "Bado hakuna ukaguzi kwenye kifungu hiki.",
       "madeInto": "{{what}} ({{into}})",
       "playRecording": "Cheza rekodi",
+      "playWho": "Nani anasikiliza",
       "parts_one": "Sehemu {{count, number}}",
       "parts_other": "Sehemu {{count, number}}",
       "madeRecorded": "{{what}} imerekodiwa",
@@ -6455,6 +6456,10 @@
       "removeRetelling": "Ondoa usimulizi",
       "recordListenerRetelling": "Rekodi usimulizi wa msikilizaji",
       "whoSheetSub": "Si lazima. Inaingia kwenye kumbukumbu pamoja na ukaguzi huu.",
+      "sayWhoListens": "Sema nani anasikiliza na wapi",
+      "sayWhoListened": "Sema nani alisikiliza na wapi",
+      "sayWhoReviewed": "Sema nani alikagua na wapi",
+      "whoRecorded": "Imesemwa kwa sauti",
       "whoMadeIt": "Nani aliitengeneza — k.m. Okello Joseph",
       "whoReviewedIt": "Nani aliikagua — k.m. Peter Lual",
       "wherePlaceholder": "Wapi — k.m. kanisa la Bor, baada ya ibada",
@@ -8486,6 +8491,15 @@
       "linked": "{{a}} na {{b}} vimeunganishwa.",
       "unlinked": "Kiungo kimeondolewa.",
       "noted": "Maelezo yamehifadhiwa."
+    },
+    "language": {
+      "find": "Tafuta lugha",
+      "findHelp": "Andika jina la lugha. Lugha zinazotumika zinaonekana kwanza, kisha orodha ya lugha.",
+      "unlisted": "Haipo kwenye orodha? Ongeza jina ulilloandika.",
+      "unreachable": "Kutafuta kunahitaji mtandao. Chagua lugha hapo juu, au ongeza jina ulilloandika.",
+      "addTyped": "Ongeza “{{name}}” kama lugha",
+      "addTypedHelp": "Inaongeza lugha yenye jina ulilloandika. Tumia hii wakati orodha ya lugha haina lugha hiyo.",
+      "anotherHelp": "Inatafuta lugha yoyote kwenye orodha ya lugha, au inaongeza jina unaloandika."
     }
   },
   "wordColumns": {
@@ -8517,5 +8531,20 @@
     "add": "Ongeza \"{{word}}\"",
     "addHelp": "Inaongeza neno kwa {{language}} na kuliunganisha na {{word}}.",
     "noWords": "Bado hakuna maneno ya {{language}}."
+  },
+  "orgRemove": {
+    "button": "Ondoa shirika",
+    "buttonHelp": "Inaondoa shirika hili kwa wanachama wote. Hakuna kinachofutwa. Msimamizi anaweza kulirejesha.",
+    "ask": "Ondoa {{name}}?",
+    "done": "{{name}} limeondolewa",
+    "banner": "{{person}} aliondoa {{name}}",
+    "switchHelp": "Inafungua orodha ya mashirika yako ili ufungue jingine.",
+    "restore": "Rejesha",
+    "restoreHelp": "Inarudisha shirika kwa wanachama wote, kama lilivyokuwa.",
+    "restored": "{{name}} limerejeshwa",
+    "removed": "Yaliyoondolewa",
+    "removedHelp": "Mashirika ambayo msimamizi aliondoa. Gusa moja kulifungua. Msimamizi anaweza kulirejesha.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

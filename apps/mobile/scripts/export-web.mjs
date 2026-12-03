@@ -479,7 +479,25 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // each of the 16 catalogs, and in the reference chunk the From LangQuest list in the team's languages first and that
 // field, since LangQuest's ready Bibles go from 11 to 44; a Bible of a few books saying how many; and LangQuest's own
 // Bibles before Aquifer's where one is chosen for a team. 1,254 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 371 * 1024;
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 229 bytes past it in production with main
+// at fa08e3f5 merged (603 bytes in all): the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is
+// all of it. 795 bytes are left.
+// Raised by 12 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 10 KB past it in the development export: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
+// the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
+// one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 19 bytes past it in
+// production with main at e97588aa: the record button in the review's who sheet and its clip kept with the draft and
+// named by where (reviewing/capture.ts), the review's play row for it on the passage, and 5 English lines in the
+// catalog every visit carries. With main's Bible Brain list in Get ready merged (above, which raised only the
+// first visit), all chunks were 272 bytes past that, so 2 KB in all. 752 bytes are left.
+// Raised by 4 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), about 2 KB past it in the development export: the first
+// visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the language search on Key Words in two columns and New
+// (keyTerms/SharedLanguageSearch.tsx, which loads with that screen), and 7 lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 390 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -743,7 +761,32 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 371 * 1024;
 // effect that asks for the kept page once, and the navigator's whole-stack reset. Reading the kept page back
 // (shell/reopenTake.ts) loads only when the app starts; New language's own keeping is in the org screens' chunk.
 // 2,317 bytes past main at 5d8081cf in production; 1,019 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 216 * 1024;
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 67 bytes past it in production with main
+// at 57ed4822 merged (603 bytes in all): a guide file waiting for LangQuest's copy before FIA's address stands in, and
+// a key word's recording read from the blob store (study/useStudyFileUri.ts, keyTerms/useKeyWordAudio.ts), the study
+// files leaving out an address whose file the guide names by hash (study/studyFiles.ts, which the Map's download
+// buttons read), and the stored formats in a module of their own (storage/storedFormat.ts), so studyFiles.ts needs no
+// crypto. Moving kept files under their hashes is in a file only a phone loads (guideFilesAhead.native.ts). 957 bytes
+// are left.
+// Raised by 4 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 3 KB past it in the development export: core's
+// v1.OrgRemoved and its reading (core loads with every visit), Switch Organization's split of removed organizations
+// and the list's new fields (Me's screen is in every visit), the room kept for a card's bin while it loads, and the 13
+// English lines in the catalog every visit carries. The banner, the Removed list and the cards' bin load only when one
+// shows (src/org/lazyRemoval.tsx); Manage's bin and its sheet are in the org screens' chunk.
+// Raised by 2 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), a few hundred bytes past it in the development export:
+// core's v1.OrgKeyTermLanguageNamed, its fold and sharedLanguageName (core loads with every visit), and the app's own
+// language names split from languageLabel (admin/adminModel.ts, appLanguageName). The language search, the typed
+// language's code and the names kept for the organization load with Key Words in two columns (keyTerms/lazyShared.tsx).
+// Raised by 2 KB with a ready language's Reference material listing Bible Brain's Bibles as New language does
+// (Caleb Koster, 2026-12-03, decision 146 amended), about 1 KB past it: Get ready is in every visit, and its list now
+// asks Bible Brain for the team's languages and publishes one turned on (reference/helpItemsModel.ts, screens/getReady.tsx).
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 820 bytes past it in
+// production with main at e97588aa: the review screen and the passage's review page load with a first visit, and so do
+// the clip's naming (reviewing/capture.ts) and its 5 English lines. 975 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 226 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

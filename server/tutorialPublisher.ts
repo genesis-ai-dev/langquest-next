@@ -147,7 +147,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
     try {
-      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language, (why) => { report.home[why] += 1; });
+      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language, sawHome(report));
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);
@@ -155,6 +155,11 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   }
   return report;
 }
+
+/** Counts each home page row `setHome` put, took away or found renumbered. */
+const sawHome = (report: PublishReport) => (why: HomeRowWhy) => {
+  report.home[why] += 1;
+};
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
 
@@ -235,7 +240,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       if (report.outOfQuota) return;
     }
     try {
-      await setHome(deps.fetcher, token, channel.language, (why) => { report.home[why] += 1; });
+      await setHome(deps.fetcher, token, channel.language, sawHome(report));
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);

@@ -4292,6 +4292,7 @@
       "noReviews": "Wala pang pagrepaso sa siping ito.",
       "madeInto": "Ang {{what}} ({{into}})",
       "playRecording": "I-play ang rekording",
+      "playWho": "Sino ang nakikinig",
       "parts_one": "{{count, number}} bahagi",
       "parts_other": "{{count, number}} bahagi",
       "madeRecorded": "Na-record ang {{what}}",
@@ -6455,6 +6456,10 @@
       "removeRetelling": "Alisin ang muling pagsasalaysay",
       "recordListenerRetelling": "Mag-record ng muling pagsasalaysay ng tagapakinig",
       "whoSheetSub": "Opsiyonal. Mapupunta ito sa tala kasama ng pagrepasong ito.",
+      "sayWhoListens": "Sabihin kung sino ang nakikinig at saan",
+      "sayWhoListened": "Sabihin kung sino ang nakinig at saan",
+      "sayWhoReviewed": "Sabihin kung sino ang nagsuri at saan",
+      "whoRecorded": "Sinabi nang malakas",
       "whoMadeIt": "Sino ang gumawa nito — hal. Okello Joseph",
       "whoReviewedIt": "Sino ang nagrepaso nito — hal. Peter Lual",
       "wherePlaceholder": "Saan — hal. simbahan sa Bor, pagkatapos ng pagsamba",
@@ -8486,6 +8491,15 @@
       "linked": "Nakaugnay na ang {{a}} at {{b}}.",
       "unlinked": "Naalis ang ugnay.",
       "noted": "Na-save ang tala."
+    },
+    "language": {
+      "find": "Maghanap ng wika",
+      "findHelp": "I-type ang pangalan ng wika. Unang lalabas ang mga wikang ginagamit, saka ang listahan ng mga wika.",
+      "unlisted": "Wala sa listahan? Idagdag ang pangalang na-type mo.",
+      "unreachable": "Kailangan ng koneksyon sa paghahanap. Pumili ng wika sa itaas, o idagdag ang pangalang na-type mo.",
+      "addTyped": "Idagdag ang “{{name}}” bilang wika",
+      "addTypedHelp": "Nagdadagdag ng wika na may pangalang na-type mo. Gamitin ito kapag wala ito sa listahan ng mga wika.",
+      "anotherHelp": "Naghahanap ng anumang wika sa listahan ng mga wika, o nagdadagdag ng pangalang ita-type mo."
     }
   },
   "wordColumns": {
@@ -8517,5 +8531,20 @@
     "add": "Idagdag ang \"{{word}}\"",
     "addHelp": "Idinadagdag ang salita sa {{language}} at nili-link ito sa {{word}}.",
     "noWords": "Wala pang salitang {{language}}."
+  },
+  "orgRemove": {
+    "button": "Alisin ang organisasyon",
+    "buttonHelp": "Inaalis ang organisasyong ito para sa lahat ng kasapi nito. Walang binubura. Maibabalik ito ng isang admin.",
+    "ask": "Alisin ang {{name}}?",
+    "done": "Inalis ang {{name}}",
+    "banner": "Inalis ni {{person}} ang {{name}}",
+    "switchHelp": "Binubuksan ang listahan ng iyong mga organisasyon para magbukas ng iba.",
+    "restore": "Ibalik",
+    "restoreHelp": "Ibinabalik ang organisasyon sa lahat ng kasapi nito, gaya ng dati.",
+    "restored": "Naibalik ang {{name}}",
+    "removed": "Inalis",
+    "removedHelp": "Ang mga organisasyong inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

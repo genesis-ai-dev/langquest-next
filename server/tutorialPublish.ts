@@ -87,11 +87,12 @@ await record({
   job: 'tutorial_publish', startedAt: started, ms: Date.now() - started,
   outcome: error !== undefined && report.published === 0 ? 'error' : error !== undefined || stopping || report.failed > 0 || report.incomplete > 0 || report.brandFailed > 0 || report.outOfQuota || report.channelsFull > 0 ? 'partial' : 'ok',
   n: { branded: report.branded, brand_failed: report.brandFailed, held: report.held, due: report.due, published: report.published, replaced: report.replaced, failed: report.failed, incomplete: report.incomplete, tidied: report.tidied,
-    home_rows: home.added + home.removed + home.type + home.title + home.ids, home_added: home.added, home_removed: home.removed, home_type: home.type,
-    home_title: home.title, home_ids: home.ids, home_renumbered: home.renumbered, out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull },
+    home_rows: home.added + home.removed + home.type + home.title + home.ids, home_added: home.added, home_removed: home.removed,
+    home_type: home.type, home_title: home.title, home_ids: home.ids, home_renumbered: home.renumbered,
+    out_of_quota: report.outOfQuota ? 1 : 0, channels_full: report.channelsFull },
   ...(errorClass ? { errorClass } : {})
 });
-console.log(`channels: ${report.branded} brought up to date, ${report.brandFailed} failed, ${report.tidied} playlist places and old versions put right, ${report.held} comments held for review`);
+console.log(`channels: ${report.branded} brought up to date, ${report.brandFailed} failed, ${report.tidied} playlist places and old versions put right, ${home.added + home.removed + home.type + home.title + home.ids} home page rows written (${home.renumbered} renumbered left as they were), ${report.held} comments held for review`);
 console.log(`publish: ${report.published} of ${report.due} up (${report.replaced} replacing), ${report.failed} failed, ${report.incomplete} incomplete${report.outOfQuota ? ', out of YouTube\'s day' : ''}${report.channelsFull ? `, ${report.channelsFull} channels at their day's limit` : ''}, ${Math.round((Date.now() - started) / 1000)} s`);
 if (error !== undefined) {
   console.error(`failed: ${failureCode(error)}`);

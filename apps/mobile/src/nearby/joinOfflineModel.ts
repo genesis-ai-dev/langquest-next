@@ -151,8 +151,13 @@ export type JoinStage =
   | { t: 'connecting' }
   /** Asked; the two pictures to compare while the inviter decides. */
   | { t: 'asked'; pictures: [number, number] | null }
-  /** Let in: the starting copy comes. */
-  | { t: 'copying'; parts: number }
+  /**
+   * Let in: the starting copy comes. `parts`: anything that moved on the link, counted as the copy
+   * comes. `rest`: the copy is whole, and the newest work and the guides' files follow on the same
+   * link (`join-exchange`); `files`, the files taken on it so far (`joinFilesGot`), the count the
+   * inviter's screen shows as sent (2026-12-03).
+   */
+  | { t: 'copying'; parts: number; rest: boolean; files: number }
   /**
    * Let in, the copy not whole: any teammate on the same versions can finish it, or the server once it answers.
    * `otherVersion`: a teammate met while looking runs another version of the app, which can never finish it.
@@ -178,7 +183,8 @@ export type JoinAction =
   | { t: 'other-version' }
   | { t: 'asked'; pictures: [number, number] }
   | { t: 'granted' }
-  | { t: 'part' }
+  /** Something moved on the link: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it. */
+  | { t: 'part'; rest: boolean; files: number }
   /** `guideFilesCame`: the session that ended said guide pictures and audio came (`joinGuideFilesCame`). */
   | { t: 'copied'; whole: boolean; guideFilesCame?: boolean }
   /** The server answered while the copy is left to finish: the person is set, and the server fills in the rest. */
@@ -211,9 +217,14 @@ export function joinReducer(s: JoinStage, a: JoinAction): JoinStage {
     case 'asked':
       return s.t === 'connecting' || s.t === 'asked' ? { t: 'asked', pictures: a.pictures } : s;
     case 'granted':
-      return { t: 'copying', parts: 0 };
-    case 'part':
-      return s.t === 'copying' ? { t: 'copying', parts: s.parts + 1 } : s;
+      return { t: 'copying', parts: 0, rest: false, files: 0 };
+    case 'part': {
+      if (s.t !== 'copying') return s;
+      if (!a.rest && !s.rest) return { ...s, parts: s.parts + 1 };
+      // After the copy only the files are counted: the same screen when none came, since the session reports every message.
+      const files = Math.max(s.files, a.files);
+      return s.rest && files === s.files ? s : { ...s, rest: true, files };
+    }
     case 'copied':
       if (!a.whole) return { t: 'unfinished' };
       return a.guideFilesCame ? { t: 'whole', guideFilesCame: true } : { t: 'whole' };
@@ -226,6 +237,16 @@ export function joinReducer(s: JoinStage, a: JoinAction): JoinStage {
     case 'again':
       return s.t === 'ended' || s.t === 'permission' || s.t === 'wifi-off' ? (a.code ? { t: 'name' } : { t: 'no-code' }) : s;
   }
+}
+
+/**
+ * The files this phone has taken on the join's link (Carl, 2026-12-03): the recordings and the
+ * guides' pictures and audio the steps after a whole copy bring. Each counts once it has come
+ * whole and checked, as the inviter counts each it has sent (`letInFilesSent`), so the two screens
+ * show the same number, but for one that came broken or one still on its way.
+ */
+export function joinFilesGot(r: { files: { got: number }; libraryFiles: { got: number } | null }): number {
+  return r.files.got + (r.libraryFiles?.got ?? 0);
 }
 
 /**

@@ -689,11 +689,12 @@ export function GiveApp(ctx: Ctx) {
 /**
  * The starting copy as it goes (2026-11-25): a bar once this phone knows how much the new phone
  * asks for, then, once the copy is whole, a moving one while the newest work and the guides'
- * pictures and audio follow on the same link, which no bar measures.
+ * pictures and audio follow on the same link, which no bar measures, with the files sent so far:
+ * the new phone counts the same files as received (2026-12-03).
  */
 function Copying(props: { stage: Extract<LetInStage, { t: 'copying' }> }) {
   const { stage } = props;
-  const text = stage.rest ? t('nearby.letIn.copyRest', { name: stage.name }) : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
+  const text = stage.rest ? t('nearby.letIn.copyRest', { name: stage.name, n: stage.files }) : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
   return (
     <Card>
       <Text style={txt.body}>{text}</Text>
@@ -778,7 +779,7 @@ export function JoinOffline(ctx: Ctx) {
           <Text style={txt.body}>{t('nearby.join.compare')}</Text>
         </Card>
       ) : null}
-      {stage.t === 'copying' ? <Waiting text={t('nearby.join.copying', { n: stage.parts })} /> : null}
+      {stage.t === 'copying' ? <Waiting text={stage.rest ? t('nearby.join.copyRest', { n: stage.files }) : t('nearby.join.copying', { n: stage.parts })} /> : null}
       {stage.t === 'unfinished' ? <Banner icon="info" tone="amber" title={t('nearby.join.unfinished')} body={t('nearby.join.unfinishedLine')} /> : null}
       {stage.t === 'looking' ? <Waiting text={t('nearby.join.looking')} /> : null}
       {(stage.t === 'unfinished' || stage.t === 'looking') && stage.otherVersion

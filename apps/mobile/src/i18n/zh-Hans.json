@@ -4159,6 +4159,7 @@
       "noReviews": "这个经段还没有审核。",
       "madeInto": "{{what}}（{{into}}）",
       "playRecording": "播放录音",
+      "playWho": "谁在听",
       "parts_other": "{{count, number}} 段",
       "madeRecorded": "{{what}}已录音",
       "recordFix": "录制修改",
@@ -6184,6 +6185,10 @@
       "removeRetelling": "移除复述",
       "recordListenerRetelling": "录下听众的复述",
       "whoSheetSub": "选填。它会和这次审核一起写进记录。",
+      "sayWhoListens": "说出谁在听以及在哪里",
+      "sayWhoListened": "说出谁听了以及在哪里",
+      "sayWhoReviewed": "说出谁审核了以及在哪里",
+      "whoRecorded": "已口述",
       "whoMadeIt": "谁做的——例如：张约瑟",
       "whoReviewedIt": "谁审核的——例如：李彼得",
       "wherePlaceholder": "地点——例如：城东教会，礼拜后",
@@ -8119,6 +8124,15 @@
       "linked": "{{a}}和{{b}}已关联。",
       "unlinked": "关联已移除。",
       "noted": "备注已保存。"
+    },
+    "language": {
+      "find": "查找语言",
+      "findHelp": "输入语言名称。先显示正在使用的语言，然后是语言列表。",
+      "unlisted": "列表中没有？添加你输入的名称。",
+      "unreachable": "搜索需要网络连接。请选择上面的语言，或添加你输入的名称。",
+      "addTyped": "将“{{name}}”添加为语言",
+      "addTypedHelp": "用你输入的名称添加一种语言。语言列表中没有该语言时使用。",
+      "anotherHelp": "在语言列表中查找任何语言，或添加你输入的名称。"
     }
   },
   "wordColumns": {
@@ -8150,5 +8164,20 @@
     "add": "添加“{{word}}”",
     "addHelp": "用{{language}}添加这个词，并链接到 {{word}}。",
     "noWords": "还没有{{language}}词语。"
+  },
+  "orgRemove": {
+    "button": "移除组织",
+    "buttonHelp": "为所有成员移除此组织。不会删除任何内容。管理员可以恢复它。",
+    "ask": "移除 {{name}}？",
+    "done": "已移除 {{name}}",
+    "banner": "{{person}} 移除了 {{name}}",
+    "switchHelp": "打开你的组织列表，以打开另一个组织。",
+    "restore": "恢复",
+    "restoreHelp": "为所有成员恢复该组织，与之前一样。",
+    "restored": "已恢复 {{name}}",
+    "removed": "已移除",
+    "removedHelp": "管理员移除的组织。点按一个即可打开。管理员可以恢复它。",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

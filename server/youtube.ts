@@ -298,12 +298,12 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * A row is in its place when it is at that place in the rows YouTube answers,
  * sorted by `position`; the number itself is not compared. The publish job
  * wrote every row of every channel again on every run (LAN-300): 16 channels
- * of 8 rows at 50 units, about 6,400 of the day's 10,000 units. So a morning
- * put up only 23 new versions, and Spanish and French waited behind English
- * for days. A row YouTube answers with another number than its place is the
- * likely difference. `saw` is told why each row was put or taken away, and of
- * each row in its place with another number (`renumbered`, not written), so
- * the job run says which it was.
+ * of 8 rows at 50 units, about 6,400 of the day's 10,000 units, so a morning
+ * put up only 23 new versions and the rest waited for days. A row YouTube
+ * answers with another number than its place is the likely difference: it is
+ * the one field all 8 rows share. `saw` is told why each row was put or taken
+ * away, and of each row in its place with another number (`renumbered`, not
+ * written), so the job run says which it was.
  */
 export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, saw?: (why: HomeRowWhy) => void): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
@@ -318,23 +318,24 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
+  /** What differs between the row wanted and the section YouTube has in its place, or null when nothing does. */
   const differs = (row: Row, section: Section): HomeRowWhy | null =>
     section.snippet.type !== row.type ? 'type'
       : row.title !== undefined && section.snippet.title !== row.title ? 'title'
-      : JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) !== JSON.stringify(row.ids) ? 'ids'
-      : null;
+        : JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) !== JSON.stringify(row.ids) ? 'ids'
+          : null;
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (!row) {
-      await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
-      saw?.('removed');
-      continue;
-    }
-    const why = section ? differs(row, section) : 'added';
+    const why = !section ? 'added' : !row ? 'removed' : differs(row, section);
     if (why === null) {
       if (section!.snippet.position !== position) saw?.('renumbered');
+      continue;
+    }
+    saw?.(why);
+    if (!row) {
+      await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
       continue;
     }
     const body = {
@@ -343,7 +344,6 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       contentDetails: row.type === 'multipleChannels' ? { channels: row.ids } : { playlists: row.ids }
     };
     await answer(await fetcher(`${API}/channelSections?part=snippet,contentDetails`, { method: section ? 'PUT' : 'POST', headers: json(token), body: JSON.stringify(body) }));
-    saw?.(why);
     made ||= !section;
   }
   return made ? 'made' : 'updated';

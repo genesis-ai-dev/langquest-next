@@ -15,6 +15,7 @@
  */
 import { withDeps, type KeyWordDoc, type MaterialDoc } from '@langquest-next/core';
 import { FIA_ATTRIBUTION } from './fia-adapter';
+import type { FiaFileOf } from './fia-files';
 
 interface FiaTermTranslation {
   id: string;
@@ -58,6 +59,12 @@ export function fiaTermLanguages(json: unknown): { id: string; name: string; wor
   return [...out.values()].sort((a, b) => (a.id === 'eng' ? -1 : b.id === 'eng' ? 1 : a.id < b.id ? -1 : 1));
 }
 
+/** A word's recording: FIA's address, and the hash of LangQuest's copy when it keeps one. */
+const recording = (url: string, fileOf: FiaFileOf | undefined) => {
+  const f = fileOf?.(url);
+  return { url, ...(f ? { hash: f.hash, format: f.format } : {}) };
+};
+
 /** What a list is, as its description and the line above its words say it. */
 export const FIA_WORDS_ABOUT =
   "The key words FIA's study guides link to, from FIA's Master Glossary: each with a short meaning, the full meaning to read, and FIA's recording of it.";
@@ -71,7 +78,9 @@ export function fiaKeyWordList(
   json: unknown,
   lang: string,
   englishVersification: string,
-  place: (pericopeId: string) => { ref: string; order: number } | null
+  place: (pericopeId: string) => { ref: string; order: number } | null,
+  /** The recordings LangQuest keeps (`--fia-files`): each named by hash beside FIA's address. */
+  fileOf?: FiaFileOf
 ): MaterialDoc | null {
   const words: KeyWordDoc[] = [];
   let name = lang;
@@ -93,7 +102,7 @@ export function fiaKeyWordList(
       gloss: t.descriptionHint?.trim() ?? '',
       ...(match.length ? { match } : {}),
       body: (t.textAsMarkdown ?? t.textPlain)!.trim(),
-      ...(t.audioUrlVbr4 ? { audio: { url: t.audioUrlVbr4 } } : {}),
+      ...(t.audioUrlVbr4 ? { audio: recording(t.audioUrlVbr4, fileOf) } : {}),
       ...(links.length ? { links: [...new Map(links.map((l) => [l.ref, l])).values()] } : {})
     });
   }

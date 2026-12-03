@@ -218,8 +218,9 @@ function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: bo
   useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   const it = props.item;
   const { uri, waiting } = useStudyFileUri(props.orgId, it.file, it.url);
-  // A kept copy of a picture known only by its address plays from the phone (studyFiles.ts); a stored file is already local.
-  const shown = it.file ? uri : studyUri(uri);
+  // A picture shown from its address shows the phone's copy kept by that address when there is one (studyFiles.ts):
+  // one known only by its address, or one whose stored file could not come; a stored file is already local.
+  const shown = uri === it.url ? studyUri(uri) : uri;
   const [failedFor, setFailedFor] = useState<string | undefined>();
   const failed = failedNow(failedFor, shown);
   // A film kept as a file plays in the browser; phones have no player for it yet, so they say so.

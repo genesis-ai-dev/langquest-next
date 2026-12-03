@@ -245,6 +245,27 @@ Expected:
 - The review on the record shows the badges "2 people" and "Bor church".
 - Resets: P-NEW's Version 2 Peer check is "looks good".
 
+### REV-059 Who is listening, said aloud
+Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- On a passage nobody has recorded, TRANS published Version 1. REV opens it and taps "Do the peer check".
+
+Steps:
+1. Tap "Who is listening?".
+2. Tap "One more person" twice.
+3. Tap "Say who is listening and where", speak, then tap "Stop recording".
+4. In "Where — e.g. Bor church, after service", type "Bor church".
+5. Tap "Done", then "Next: decide", then "Looks good".
+
+Expected:
+- After step 3 the sheet shows the recording with a play button and a delete button, in place of the record button.
+- After step 5's "Done" the row reads "2 people · Bor church · Said aloud".
+- Step 5 saves with the toast "Looks good · sent to {TRANS-name}".
+- The review keeps the recording as its last recording, and its where names it: "Bor church (said aloud · 0:04 · recording 1)" (decision 71's form for an answer said aloud).
+- The review on the record shows the badges "2 people" and "Bor church", and a "Who is listening" play row.
+- Nothing is refused by the server.
+
 ### REV-010 What changed in a later version
 Roles: REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
 

@@ -140,19 +140,25 @@ export function askedLibraryOf(unitIds: readonly string[], lacking: ReadonlyMap<
   return new Set(unitIds.flatMap((u) => lacking.get(u) ?? []));
 }
 
-/** A book's offer: the teammate holding the most of its passages this phone lacks, and those passages, in the book's order. */
+/**
+ * A book's offer: the teammate holding the most of its passages this phone lacks, and the whole book to save, in its order.
+ * The book's button is the book's download (docs/book-download-plan.md), so it keeps every passage and asks the teammate
+ * for all of it: a save of only the passages whose recordings the teammate held said Matthew was on the phone, and its
+ * other passages' study files and reference audio came only with a second tap (Carl, 2026-12-03). Null when no teammate in
+ * range holds any of what it lacks.
+ */
 export function bookOfferOf(unitIds: readonly string[], holders: ReadonlyMap<string, NearbyHolder>): { holder: NearbyHolder; unitIds: string[] } | null {
-  const by = new Map<string, { holder: NearbyHolder; unitIds: string[] }>();
+  const by = new Map<string, { holder: NearbyHolder; count: number }>();
   for (const unitId of unitIds) {
     const holder = holders.get(unitId);
     if (!holder) continue;
-    const got = by.get(holder.key) ?? { holder, unitIds: [] };
-    got.unitIds.push(unitId);
+    const got = by.get(holder.key) ?? { holder, count: 0 };
+    got.count += 1;
     by.set(holder.key, got);
   }
-  let best: { holder: NearbyHolder; unitIds: string[] } | null = null;
-  for (const o of by.values()) if (!best || o.unitIds.length > best.unitIds.length) best = o;
-  return best;
+  let best: { holder: NearbyHolder; count: number } | null = null;
+  for (const o of by.values()) if (!best || o.count > best.count) best = o;
+  return best ? { holder: best.holder, unitIds: [...unitIds] } : null;
 }
 
 /**
@@ -371,6 +377,16 @@ export function transferWords(t: TeammateTransfer): (typeof TRANSFER_WORDS)[keyo
 }
 
 /**
+ * Whether Bible audio of these kept passages comes only once this phone is online: offline, a passage's reference audio
+ * that cannot come now (`refUnavailable`) is Bible Brain's, whose license keeps it from moving between phones
+ * (docs/decisions/2026-12-01-offline-a-phone-stops-waiting-for-files-no-teammate-can-bring.md). Online it is a link that
+ * failed or a source that only streams, which a connection will not bring.
+ */
+export function bibleAudioLater(unitIds: readonly string[], counted: ReadonlyMap<string, KeptOffline>, offline: boolean): boolean {
+  return offline && unitIds.some((unitId) => (counted.get(unitId)?.refUnavailable ?? 0) > 0);
+}
+
+/**
  * A save's words as a book's download (docs/book-download-plan.md, Carl, 2026-12-01): a title and a line under it, by
  * phase, with `{{name}}`, `{{what}}`, and `{{here}}` and `{{total}}`, the files here of all. Under way, what to do
  * meanwhile; ended, what is left and how it comes, so the line under a result says what the person can do.
@@ -383,3 +399,18 @@ export const SAVE_DOWNLOAD_WORDS = {
   gone: { title: 'nearby.save.goneTitle', sub: 'nearby.save.goneSub' },
   noRoom: { title: 'nearby.save.noRoomTitle', sub: 'nearby.save.noRoomCountSub' }
 } as const satisfies Record<NearbySavePhase, { title: string; sub: string }>;
+
+/**
+ * A save's words (`SAVE_DOWNLOAD_WORDS`); where it ended done or partial while its Bible audio comes only online
+ * (`bibleAudioLater`), a line under it that says so (Carl, 2026-12-03): Matthew said it was on the phone, and once online
+ * the phone downloaded many of its files again, with nothing to say why.
+ */
+export function saveDownloadWords(phase: NearbySavePhase, bibleLater: boolean): SaveWords {
+  if (bibleLater && (phase === 'done' || phase === 'partial')) return BIBLE_LATER_WORDS[phase];
+  return SAVE_DOWNLOAD_WORDS[phase];
+}
+const BIBLE_LATER_WORDS = {
+  done: { title: 'nearby.save.doneTitle', sub: 'nearby.save.doneBibleLaterSub' },
+  partial: { title: 'nearby.save.partialTitle', sub: 'nearby.save.partialBibleLaterSub' }
+} as const;
+type SaveWords = (typeof SAVE_DOWNLOAD_WORDS)[NearbySavePhase] | (typeof BIBLE_LATER_WORDS)[keyof typeof BIBLE_LATER_WORDS];

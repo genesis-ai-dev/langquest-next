@@ -42,9 +42,12 @@ import {
   guidesArriving, helpItems, helpSections, inLibrary, matchesWords, reachesWhenChosen, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
 } from '../reference/helpItemsModel';
 import { referenceFailure } from '../reference/failureModel';
+import { addBibleBrainSource } from '../reference/referenceActions';
+import { bibleDetail } from '../sources/bibleBrainAdmin';
+import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
 import { chooseSetLanguage, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
-import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
+import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
 import { memberIn } from '../reference/languageChoices';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
@@ -267,14 +270,21 @@ function useHelpItems(ctx: Ctx) {
   // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
   const docsPending = others.some((s) => !!s.latest_hash && !docs.get(s.latest_hash));
   const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!docs.error);
+  // Bible Brain's Bibles in the team's languages, after the library's: the same Bibles New language offered (LAN-194).
+  const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
+  const versifications = useSharedItems('versification', lib.orgId);
   const out = helpItems({
-    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming
+    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming, bibleBrain
   });
   const may = ctx.session.can('manage_reference');
   const readsName = languageLabel(reads);
-  /** Its item in the library: another organization's is followed first, with automatic updates (copied when it may not be followed). */
-  const take = async (x: { itemId: string | null; shared: SharedItem | null }) =>
-    x.itemId ?? (x.shared!.subscribable ? await lib.subscribe(x.shared!, true) : await lib.copy(x.shared!));
+  /**
+   * Its item in the library: another organization's is followed first, with automatic updates (copied when it may not be followed);
+   * a Bible Brain Bible is published there as Add a Bible publishes it.
+   */
+  const take = async (x: { itemId: string | null; shared: SharedItem | null; bibleBrain?: { bibleId: string } }) =>
+    x.itemId ?? (x.bibleBrain ? await addBibleBrainSource(lib, await bibleDetail(x.bibleBrain.bibleId), versifications.rows)
+      : x.shared!.subscribable ? await lib.subscribe(x.shared!, true) : await lib.copy(x.shared!));
   /** The says that turn on what goes with something turned on (decision 172): a set in the language `turnOnWith` chose, anything else as its switch would. */
   async function withSays(plan: readonly TurnOn[]): Promise<ReferenceSay[]> {
     const level = { kind: 'language' as const, languageId };
@@ -408,6 +418,13 @@ type Media = 'both' | 'audio' | 'text' | 'listed';
 
 /** What a Bible has: audio and text, one of them, or only its listing. */
 function mediaOf(doc: SourceDoc, get: (h: string | null | undefined) => LibraryDoc | null): Media {
+  // A Bible Brain Bible not in the library yet is its listing, with no books: what it has is what Bible Brain says.
+  if (doc.provider.kind === 'biblebrain' && doc.books.length === 0) {
+    const { text: tx = {}, audio: au = {} } = doc.provider;
+    const text = !!(tx.OT || tx.NT);
+    const audio = !!(au.OT || au.NT);
+    return text && audio ? 'both' : audio ? 'audio' : text ? 'text' : 'listed';
+  }
   const f = sourceFacts(doc, get);
   const text = f.text.OT || f.text.NT;
   const audio = f.audio.OT || f.audio.NT;

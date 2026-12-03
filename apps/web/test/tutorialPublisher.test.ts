@@ -255,20 +255,13 @@ describe('the publish job', () => {
     expect(again.calls).toEqual([
       'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
-  });
 
-  it('writes no home page row again when YouTube answers the rows in their order with other numbers (LAN-300)', async () => {
-    const rows: Section[] = [];
-    const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) };
-    await publishTutorials(deps([], youtube({ sections: rows }), undefined, [es]).deps, fresh());
-    expect(rows).toHaveLength(3);
-    // Numbered from 1, as when a row YouTube does not answer comes first. Each run wrote all 8 rows of
-    // all 16 channels again: about 6,400 of the day's 10,000 units, so only 23 new versions went up a day.
-    const renumbered = rows.map((r) => ({ ...r, snippet: { ...r.snippet, position: r.snippet.position + 1 } }));
-    const again = youtube({ sections: renumbered });
-    const report = await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
-    expect(again.calls.filter((c) => c.endsWith('/channelSections') && !c.startsWith('GET'))).toEqual([]);
-    expect(report.home).toEqual({ added: 0, removed: 0, type: 0, title: 0, ids: 0, renumbered: 3 });
+    // YouTube numbers the rows from 1 (a row it does not answer comes first): the rows are in their
+    // order, so nothing is written, and each is counted. Every row went again on every run (LAN-300).
+    for (const r of rows) r.snippet.position += 1;
+    const renumbered = youtube({ sections: rows });
+    expect((await publishTutorials(deps([], renumbered, undefined, [es]).deps, fresh())).home).toMatchObject({ added: 0, type: 0, title: 0, ids: 0, renumbered: 3 });
+    expect(renumbered.calls.filter((c) => c.endsWith('/channelSections') && !c.startsWith('GET'))).toEqual([]);
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

@@ -4425,6 +4425,7 @@
       "noReviews": "Pas encore de révisions sur ce passage.",
       "madeInto": "La {{what}} ({{into}})",
       "playRecording": "Écouter l’enregistrement",
+      "playWho": "Qui écoute",
       "parts_one": "{{count, number}} partie",
       "parts_many": "{{count, number}} parties",
       "parts_other": "{{count, number}} parties",
@@ -6726,6 +6727,10 @@
       "removeRetelling": "Retirer la restitution",
       "recordListenerRetelling": "Enregistrer la restitution d’un auditeur",
       "whoSheetSub": "Facultatif. Cela va dans l’historique avec cette révision.",
+      "sayWhoListens": "Dites qui écoute et où",
+      "sayWhoListened": "Dites qui a écouté et où",
+      "sayWhoReviewed": "Dites qui l'a vérifié et où",
+      "whoRecorded": "Dit à voix haute",
       "whoMadeIt": "Qui l’a fait — ex. : Okello Joseph",
       "whoReviewedIt": "Qui l’a révisé — ex. : Peter Lual",
       "wherePlaceholder": "Où — ex. : église de Bor, après le culte",
@@ -8853,6 +8858,15 @@
       "linked": "{{a}} et {{b}} sont liés.",
       "unlinked": "Le lien est retiré.",
       "noted": "La note est enregistrée."
+    },
+    "language": {
+      "find": "Trouver une langue",
+      "findHelp": "Tapez le nom d’une langue. Les langues utilisées s’affichent d’abord, puis la liste des langues.",
+      "unlisted": "Pas dans la liste ? Ajoutez le nom que vous avez tapé.",
+      "unreachable": "La recherche nécessite une connexion. Choisissez une langue ci-dessus ou ajoutez le nom que vous avez tapé.",
+      "addTyped": "Ajouter « {{name}} » comme langue",
+      "addTypedHelp": "Ajoute une langue avec le nom que vous avez tapé. Utilisez-le quand la liste des langues ne l’a pas.",
+      "anotherHelp": "Trouve n’importe quelle langue dans la liste des langues, ou ajoute un nom que vous tapez."
     }
   },
   "wordColumns": {
@@ -8884,5 +8898,20 @@
     "add": "Ajouter « {{word}} »",
     "addHelp": "Ajoute le mot en {{language}} et le lie à {{word}}.",
     "noWords": "Pas encore de mots en {{language}}."
+  },
+  "orgRemove": {
+    "button": "Retirer l’organisation",
+    "buttonHelp": "Retire cette organisation pour tous ses membres. Rien n’est supprimé. Un administrateur peut la restaurer.",
+    "ask": "Retirer {{name}} ?",
+    "done": "{{name}} retirée",
+    "banner": "{{person}} a retiré {{name}}",
+    "switchHelp": "Ouvre la liste de vos organisations pour en ouvrir une autre.",
+    "restore": "Restaurer",
+    "restoreHelp": "Rend l’organisation à tous ses membres, telle qu’elle était.",
+    "restored": "{{name}} restaurée",
+    "removed": "Retirées",
+    "removedHelp": "Les organisations qu’un administrateur a retirées. Touchez-en une pour l’ouvrir. Un administrateur peut la restaurer.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

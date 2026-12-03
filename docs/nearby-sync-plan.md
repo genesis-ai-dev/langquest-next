@@ -4048,6 +4048,16 @@ it does today (decision 54).
    copy is whole. Then, while the newest work and the guides' files follow on the same link
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
+
+   From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
+   (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
+   newcomer's "You have the starting copy… Files received: 12" (`joinFilesGot`: `files.got` and
+   `libraryFiles.got`), which counts nothing else from then on. Before, the newcomer's "Parts"
+   went on counting every message that moved, and the inviter's screen counted nothing, so
+   the two never agreed. Each side counts a file once it has gone or come whole, so they
+   differ only by one on its way, or one the newcomer found broken (`files.failed`). The bar
+   still moves without a share: the inviter cannot know how many files the newcomer will
+   ask for, since what it takes depends on its room. No message changes.
 5. **Working.** The app runs with a *local person*: an actor id and no server session, in
    `secureStorage` (`src/server/localPerson.ts`). Only one per install, because a local
    person cannot sign out and Sign In is unreachable for them.
@@ -5427,7 +5437,10 @@ added:
   the room starts and after each session, and forgets them when it stops.
 - **The offer.** `holdersOf` names, for each passage not held whole here, the teammate in range
   heard last who holds it. A book offers the teammate who holds most of its missing passages
-  (`bookOfferOf`, `NearbySaveBar` under the book's download), and a chapter's tile and a passage's
+  (`bookOfferOf`, `NearbySaveBar` under the book's download), and its tap saves the whole book, every
+  passage kept and asked for, as the server's download keeps the whole book (2026-12-03: a save of
+  only the passages that teammate held said Matthew was on the phone with most of its study files
+  never asked for), and a chapter's tile and a passage's
   row show a button that saves it (`PassageSaveButton`) in place of the download button. None while
   the language fills in (decisions.md 147), none for a language other than the open one, none on
   the web.
@@ -5445,7 +5458,10 @@ added:
 - **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
   counted, sent to the server or not, and still checking while a passage is not worked out), then
   done, partial (the teammate did not hold all of it),
-  gone (two minutes waiting for a teammate not heard), or no room. A session with the teammate that
+  gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
+  a passage has reference audio that cannot come now, say the Bible audio comes once the phone is
+  online, since Bible Brain audio never moves between phones (`bibleAudioLater`,
+  `saveDownloadWords`, 2026-12-03). A session with the teammate that
   ends short of done, whatever it moved, puts the save back to waiting, and the room is asked again
   for that teammate, which a session that moved a recording had answered: a cut is no word on range
   (2026-12-02, Carl's offline save of Matthew read "went out of range" with the phones inches apart).
