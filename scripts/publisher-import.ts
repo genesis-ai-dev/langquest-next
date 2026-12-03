@@ -4,9 +4,9 @@
 // for imports in the app, the app Worker builds them, and the admins publish.
 //
 //   npm run publisher-import -- list                       every importer, with its latest run
-//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw [--source BibleAquifer]
-//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw
-//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
+//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs [--source BibleAquifer]
+//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs
+//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -25,6 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { AOSN_LANGUAGES } from '../server/aquiferNotes';
 import { UW_LANGUAGES } from '../server/aquiferUw';
+import { UBS_LANGUAGES } from '../server/aquiferUbs';
 import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
@@ -65,6 +66,12 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
     source: 'BibleAquifer',
     what: 'unfoldingWord® Translation Notes, Translation Words and Translation Questions from Bible Aquifer\'s GitHub repositories (UWTranslationNotes, UWTranslationWords, UWTranslationQuestions)',
     languages: Object.keys(UW_LANGUAGES),
+    langquestOnly: true
+  },
+  'aquifer-ubs': {
+    source: 'BibleAquifer',
+    what: 'the United Bible Societies\' Animals, Plants and Trees, and Human-made Things in the Bible from Bible Aquifer\'s GitHub repositories (UBSFaunaLexicon, UBSFloraLexicon, UBSRealiaLexicon)',
+    languages: Object.keys(UBS_LANGUAGES),
     langquestOnly: true
   }
 };
