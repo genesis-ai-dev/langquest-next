@@ -26,9 +26,9 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // (ONB-5), each with a stream of its own (decisions.md 63).
   create_org: { emits:['v1.OrgCreated','v1.RoleDefined','v1.MemberAdded','v1.LicenseSet','v1.VisionSeen'],rpcs:['record_user_event','save_profile'],reads:['profiles'] },
   // A sent request is watched for its answer (useRequestOutcome).
-  intent_chooser: { rpcs:['my_organizations'],reads:['join_requests'] },
+  intent_chooser: { rpcs:['my_organizations_v2'],reads:['join_requests'] },
   request_access: { rpcs:['create_join_request','listed_organizations','listed_organizations_search'] },
-  scan_qr: { emits:['v1.TermsAccepted'],rpcs:['preview_invite','redeem_invite_v2','my_organizations','record_user_event'] },
+  scan_qr: { emits:['v1.TermsAccepted'],rpcs:['preview_invite','redeem_invite_v2','my_organizations_v2','record_user_event'] },
   // Forgot password goes through the password-reset Edge Function only (decision 200); a new password signs in and accepts the terms.
   // "A phone of mine was lost or taken" is `lost` on that same call, which revokes the person's nearby keys first.
   new_password: { emits:['v1.TermsAccepted'],rpcs:['record_user_event'] },
@@ -86,7 +86,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
     rpcs:['library_shared_items','library_get_documents','library_adopt','library_updates','library_put_document','issue_invite_v3','issue_invite_v4','library_template_users','search_languoids'] },
   // The public listing is per language (docs/streams-and-languages.md).
   // Opening the organization's license (docs/licensing.md).
-  org_home: { emits:['v1.LicenseSet','v1.OrgRenamed'],rpcs:['set_language_visibility'],reads:['language_visibility','orgLicense'] },
+  org_home: { emits:['v1.LicenseSet','v1.OrgRenamed','v1.OrgRemoved'],rpcs:['set_language_visibility'],reads:['language_visibility','orgLicense'] },
   // A language's page reads the four questions from the record, and who is waiting to be let in (decision 71).
   // A cluster's page (decision 108): adding languages already here, renaming it, ungrouping it.
   cluster_home: { emits:['v1.ClusterNamed','v1.LanguageClusterSet'],reads:['orgClusters','languageProgress'] },
@@ -137,11 +137,11 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
     rpcs:['decide_join_request_v2','org_content_reports','remove_content','dismiss_reports'] },
   // Its email goes through the change-email Edge Function and its password through Auth, no RPC (LAN-304).
   profile_edit: { rpcs:['save_profile'],reads:['profiles'] },
-  org_switcher: { rpcs:['my_organizations'] },
+  org_switcher: { rpcs:['my_organizations_v2','restore_organization','remove_organization'] },
   // A Global Viewer's tab (decision 158): their access, and every organization.
   global_viewer: { rpcs:['get_user_state','global_viewer_organizations'] },
   // Me holds every setting (decision 71, amended 2026-12-01): notifications, Blocked people and Switch Organization.
-  settings_home: { reads:['offlineSummary','user_blocks'],rpcs:['my_organizations','register_push_token','set_blocked'] },
+  settings_home: { reads:['offlineSummary','user_blocks'],rpcs:['my_organizations_v2','register_push_token','set_blocked'] },
   // What Settings had beyond Me's five rows (decision 71). Its lost-phone row asks password-reset for a link, no RPC (decision 200).
   sign_out_confirm: { rpcs:['unregister_push_token'] },
   // Share nearby (docs/nearby-sync-plan.md 5.8): no event, no call; it reads who is on the language for Ready to carry.
