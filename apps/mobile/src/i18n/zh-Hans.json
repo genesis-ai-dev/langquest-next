@@ -8133,6 +8133,18 @@
       "addTyped": "将“{{name}}”添加为语言",
       "addTypedHelp": "用你输入的名称添加一种语言。语言列表中没有该语言时使用。",
       "anotherHelp": "在语言列表中查找任何语言，或添加你输入的名称。"
+    },
+    "say": {
+      "record": "说出这个词",
+      "play": "播放 {{word}}",
+      "pause": "暂停 {{word}}",
+      "playHelp": "按照有人说的样子播放这个词。",
+      "newWord": "说一个新词",
+      "newWordHelp": "添加一个带录音的新{{language}}词，并把它链接到 {{word}}。",
+      "name": "录音词 {{length}}",
+      "stop": "停止 {{word}}",
+      "pillHelp": "播放这个词。再点一次停止。长按打开这个词。",
+      "open": "打开 {{word}}"
     }
   },
   "wordColumns": {

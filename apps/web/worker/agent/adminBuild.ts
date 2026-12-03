@@ -745,7 +745,8 @@ async function updateSharedKeyWord(c: Ctx): Promise<Outcome> {
   const drafts: Draft[] = [];
   const term = b.term?.trim() ?? word.term;
   const gloss = b.meaning?.trim() ?? word.gloss;
-  if (!term) refuse(400, 'bad_request', '"term" must not be empty.');
+  // A word that is only said keeps an empty term (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+  if (!term && !word.recording) refuse(400, 'bad_request', '"term" must not be empty.');
   if (term !== word.term || gloss !== word.gloss) drafts.push(org('v1.OrgKeyTermDefined', { termId, language: word.language, term, gloss }));
   if (b.archived !== undefined && b.archived !== word.archived) drafts.push(org('v1.OrgKeyTermArchived', { termId, archived: b.archived }));
   const linked = new Set(sharedLinksOf(c.org.sharedKeyTerms, termId).map((l) => l.termId));

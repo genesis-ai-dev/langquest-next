@@ -8500,6 +8500,18 @@
       "addTyped": "Add \"{{name}}\" as a language",
       "addTypedHelp": "Adds a language with the name you typed. Use it when the language list does not have the language.",
       "anotherHelp": "Finds any language in the language list, or adds a name you type."
+    },
+    "say": {
+      "record": "Say the word",
+      "play": "Play {{word}}",
+      "pause": "Pause {{word}}",
+      "playHelp": "Plays the word as a person said it.",
+      "newWord": "Say a new word",
+      "newWordHelp": "Adds a new {{language}} word with a recording, and links it to {{word}}.",
+      "name": "Recorded word {{length}}",
+      "stop": "Stop {{word}}",
+      "pillHelp": "Plays the word. Tap again to stop. Press and hold to open the word.",
+      "open": "Open {{word}}"
     }
   },
   "wordColumns": {

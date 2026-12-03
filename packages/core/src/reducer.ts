@@ -15,7 +15,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 26;
+export const REDUCER_VERSION = 27;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -439,6 +439,7 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.OrgKeyTermArchived':
     case 'v1.OrgKeyTermLinked':
     case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermRecordingSet':
     case 'v1.OrgKeyTermLanguageNamed':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':

@@ -92,6 +92,8 @@ export function keyWordsPage(state: LanguageState, after: number, limit: number)
 export function sharedKeyWordOut(org: OrgState, t: SharedKeyTerm) {
   return {
     termId: t.termId, language: t.language, term: t.term, meaning: t.gloss, archived: t.archived,
+    // The word said aloud: the organization's file <org>/_org/<hash>.<format> (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+    recording: t.recording ? { hash: t.recording.blobHash, format: t.recording.format, durationMs: t.recording.durationMs } : null,
     links: sharedLinksOf(org.sharedKeyTerms, t.termId).map((l) => ({ termId: l.termId, notes: linkNotesOf(org.sharedKeyTerms?.notes, t.termId, l.termId).map(noteOut) }))
   };
 }

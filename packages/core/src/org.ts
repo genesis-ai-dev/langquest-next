@@ -100,7 +100,7 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
   'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
   'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
-  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', ...LIBRARY_EVENT_TYPES
+  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed', ...LIBRARY_EVENT_TYPES
 ];
 
 /**
@@ -152,6 +152,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.OrgKeyTermArchived': 'fill_reference',
   'v1.OrgKeyTermLinked': 'fill_reference',
   'v1.OrgKeyTermLinkNoted': 'fill_reference',
+  'v1.OrgKeyTermRecordingSet': 'fill_reference',
   'v1.OrgKeyTermLanguageNamed': 'fill_reference',
   'v1.LibraryItemDefined': 'by_kind',
   'v1.LibraryVersionPublished': 'by_kind',
@@ -441,6 +442,14 @@ export interface OrgState {
   keyTermFields?: OrgKeyTermFields;
   /** The organization's shared key words, their links and notes (sharedKeyTerms.ts); absent until one is set, and in older states. */
   sharedKeyTerms?: OrgSharedKeyTerms;
+  /**
+   * The server's latest word on each of the organization's own files
+   * (`<org>/_org/<hash>.<ext>`): true once stored (`v1.BlobStored`), false
+   * when it was found missing (`v1.BlobInvalidated`). Absent until the first,
+   * and in older states. A phone uploads a shared word's recording until this
+   * says it is stored (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+   */
+  files?: Record<string, Register<boolean>>;
 }
 
 export function emptyOrgState(): OrgState {
@@ -613,12 +622,21 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     case 'v1.OrgKeyTermArchived':
     case 'v1.OrgKeyTermLinked':
     case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermRecordingSet':
     case 'v1.OrgKeyTermLanguageNamed':
       applyOrgSharedKeyTermEvent((state.sharedKeyTerms ??= emptyOrgSharedKeyTerms()), event);
       break;
     case 'v1.Redacted':
       state.redactions[event.payload.eventId] = true;
       break;
+    case 'v1.BlobStored':
+    case 'v1.BlobInvalidated': {
+      // A language's files are its own fold's; only the organization stream's are the organization's.
+      if (event.streamId !== ORG_STREAM) break;
+      const files = (state.files ??= {});
+      files[event.payload.hash] = set(files[event.payload.hash], event, event.type === 'v1.BlobStored');
+      break;
+    }
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':
@@ -784,13 +802,16 @@ export function mayReadLanguage(org: OrgState, profileId: string, languageId: st
  * May this person write files (blobs) under a stream? The write branch of
  * the SQL `blob_access`. Never in a person stream; in the organization
  * stream (`_org`) with a manage privilege for templates, flows, reference
- * or structure at org scope; in a language the organization lists, with
- * any privilege on it other than `view_status`.
+ * or structure at org scope, or Fill in reference material there, which
+ * records shared key words
+ * (docs/decisions/2026-12-03-shared-key-words-are-recorded.md); in a
+ * language the organization lists, with any privilege on it other than
+ * `view_status`.
  */
 export function mayWriteFiles(org: OrgState, profileId: string, streamId: string): boolean {
   if (streamId === ORG_STREAM) {
     const mine = privilegesFor(org, profileId);
-    return (['manage_templates', 'manage_flows', 'manage_reference', 'manage_structure'] as const).some((p) => mine.has(p));
+    return (['manage_templates', 'manage_flows', 'manage_reference', 'manage_structure', 'fill_reference'] as const).some((p) => mine.has(p));
   }
   if (!org.languages[streamId]?.added) return false;
   return [...privilegesFor(org, profileId, streamId)].some((p) => p !== 'view_status');
