@@ -8500,6 +8500,18 @@
       "addTyped": "Ƙara “{{name}}” a matsayin harshe",
       "addTypedHelp": "Yana ƙara harshe da sunan da ka rubuta. Yi amfani da shi idan jerin harsuna ba su da shi.",
       "anotherHelp": "Yana nemo kowane harshe a jerin harsuna, ko yana ƙara sunan da ka rubuta."
+    },
+    "say": {
+      "record": "Faɗi kalmar",
+      "play": "Kunna {{word}}",
+      "pause": "Dakatar da {{word}}",
+      "playHelp": "Yana kunna kalmar kamar yadda wani ya faɗe ta.",
+      "newWord": "Faɗi sabuwar kalma",
+      "newWordHelp": "Yana ƙara sabuwar kalmar {{language}} da rikodi, kuma ya haɗa ta da {{word}}.",
+      "name": "Kalmar da aka nadi {{length}}",
+      "stop": "Dakatar da {{word}}",
+      "pillHelp": "Yana kunna kalmar. Taɓa kuma don dakatarwa. Danna ka riƙe don buɗe kalmar.",
+      "open": "Buɗe {{word}}"
     }
   },
   "wordColumns": {

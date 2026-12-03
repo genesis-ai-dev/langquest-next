@@ -8867,6 +8867,18 @@
       "addTyped": "Ajouter « {{name}} » comme langue",
       "addTypedHelp": "Ajoute une langue avec le nom que vous avez tapé. Utilisez-le quand la liste des langues ne l’a pas.",
       "anotherHelp": "Trouve n’importe quelle langue dans la liste des langues, ou ajoute un nom que vous tapez."
+    },
+    "say": {
+      "record": "Dites le mot",
+      "play": "Écouter {{word}}",
+      "pause": "Mettre {{word}} en pause",
+      "playHelp": "Fait entendre le mot tel qu'une personne l'a dit.",
+      "newWord": "Dites un nouveau mot",
+      "newWordHelp": "Ajoute un nouveau mot en {{language}} avec un enregistrement et le lie à {{word}}.",
+      "name": "Mot enregistré {{length}}",
+      "stop": "Arrêter {{word}}",
+      "pillHelp": "Lit le mot. Touchez à nouveau pour arrêter. Appuyez longuement pour ouvrir le mot.",
+      "open": "Ouvrir {{word}}"
     }
   },
   "wordColumns": {
