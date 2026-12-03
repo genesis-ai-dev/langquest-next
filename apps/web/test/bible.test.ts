@@ -1,5 +1,5 @@
 import { handleApi, type ApiDeps } from '../worker/api';
-import { chooseFilesets, coverage, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
 
 /**
  * The Worker's Bible routes (docs/reference-material.md) against a fake
@@ -278,6 +278,29 @@ describe('the Bible routes', () => {
     expect(nt.offline).toBe(false);
     expect(nt.url).toBe(signed('ENGESVN1DA_MAT_1.mp3'));
     expect(up.calls).toEqual(expect.arrayContaining(['/download/ENGESVN1DA/MAT/1', '/bibles/filesets/ENGESVN1DA/MAT/1']));
+  });
+
+  // 2026-12-02: a phone waited for ever on a link for Acts 20. Every call to FCBH has a limit, so a call that hangs
+  // answers 502 ("try again") instead of holding the phone's request open.
+  it('answers 502 when Bible Brain does not answer in time', async () => {
+    const limit = new AbortController();
+    const limits: number[] = [];
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => { limits.push(ms); return limit.signal; });
+    try {
+      // FCBH never answers: only the limit ends the call.
+      const silent: NonNullable<BibleDeps['fetch']> = (_url, init) => new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+      });
+      const deps: ApiDeps = { profileOf: async (t) => (t === 'good' ? 'p1' : null), reports: async () => null, bible: { key: KEY, fetch: silent, cache: new MemoryCache(), now: () => NOW } };
+      const answer = handleApi(new Request('https://next.langquest.org/api/bible/audio/ENGESVO1DA/GEN/1', { headers: { authorization: 'Bearer good' } }), deps);
+      await vi.waitFor(() => expect(limits).toEqual([DBP_LIMIT_MS]));
+      limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+      const res = await answer;
+      expect(res.status).toBe(502);
+      expect(await res.json()).toEqual({ error: expect.stringMatching(/did not answer/) });
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it('passes a chapter\'s file to a browser to keep, only when /download allows it, and keeps nothing (decisions.md 201)', async () => {

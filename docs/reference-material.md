@@ -157,6 +157,10 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
   answers 200 for our key (403 when it does not), probed once with the first
   chapter of its testament (or with the chapter asked for, on the audio
   route) and cached a day.
+- **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
+  included; a call that takes longer answers 502, like any other FCBH
+  failure. The app's client holds each request to its own 2-minute limit
+  (`limitedFetch`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
   copyright and the offline probe; up to three hours for an audio link

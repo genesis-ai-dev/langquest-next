@@ -237,6 +237,20 @@ describe('BibleBrainClient', () => {
     expect((await new BibleBrainClient(server(fakeWorker({}).f), cache, () => now).bible('ENGESV')).offline.audio).toBe(false);
   });
 
+  it('a body that stops coming is no connection, not a bad answer', async () => {
+    // The app's time limit stops a body that stops coming (`answerWithin`) with "Network request failed".
+    const f = (async () => {
+      const res = new Response('{}', { status: 200 });
+      Object.defineProperty(res, 'json', { value: () => Promise.reject(new TypeError('Network request failed: no answer in time')) });
+      return res;
+    }) as unknown as typeof fetch;
+    const c = new BibleBrainClient(server(f), memoryCache());
+    await expect(c.audio('ENGWEBN2DA', 'ACT', 20, { offline: true })).rejects.toMatchObject({ kind: 'offline' });
+    // A body that is not JSON is still a bad answer.
+    const notJson = (async () => new Response('<html>', { status: 200 })) as unknown as typeof fetch;
+    await expect(new BibleBrainClient(server(notJson), memoryCache()).audio('ENGWEBN2DA', 'ACT', 20)).rejects.toMatchObject({ kind: 'failed' });
+  });
+
   it('never asks without a session, and asks for an offline audio link explicitly', async () => {
     const w = fakeWorker({ 'audio/ENGESVN2DA/JHN/1?offline=1': { status: 200, body: { url: 'https://cdn/x.mp3', expiresAt: '2026-10-06', offline: true } } });
     const signedOut = new BibleBrainClient({ baseUrl: 'https://w.test', token: async () => null, fetch: w.f }, memoryCache());

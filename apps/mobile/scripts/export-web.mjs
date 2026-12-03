@@ -443,11 +443,16 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 4 KB past it in the development export: the
 // record's ask page for one version (src/passage/askVersion.tsx) and core's versionChecks, in the passage record's
 // chunk, and two lines in each of the 16 catalogs.
+// Raised by 1 KB with reference audio that never waits for ever (Carl, 2026-12-02,
+// docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md amended 2026-12-02), 19 bytes past it
+// in the release export with main at 56e673a1: the pass that runs again after a dropped connection
+// (src/sources/passRunner.ts), its count of drops, and the Bible Brain client held to the app's time limit. It has no
+// words. A first visit stays under its own budget (431 bytes left). 1,005 bytes are left.
 // Raised by 21 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
-// 20.7 KB past it in production with main at 56e673a1: the first visit's 12 KB below, the key mark's sheets
+// 20.7 KB past it in production with main at 56e673a1, merged with the raise above: the first visit's 12 KB below, the key mark's sheets
 // (KeyMarkSheets.tsx, its own chunk, loaded when a key mark is first opened), and "Instead of / As well as" and
 // "Ask to record again" in the key word page's chunk (config). 265 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 342 * 1024;
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 343 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
