@@ -2,7 +2,7 @@
 // screen reader's label): its word, or, for a word that is only said in a
 // language with no writing, "Recorded word" and its length
 // (docs/decisions/2026-12-03-shared-key-words-are-recorded.md). Where the
-// word itself shows, a pill shows a waveform and the length (SaidWord).
+// word itself shows, a pill shows a waveform and the length (SaidPill).
 import type { SharedKeyTerm, SharedKeyTermRecording } from '@langquest-next/core';
 import { t } from '../i18n';
 import { formatClock } from '../i18n/format';

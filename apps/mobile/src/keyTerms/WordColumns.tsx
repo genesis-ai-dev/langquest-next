@@ -33,7 +33,7 @@ import {
   alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, linkIndex, pickColumn, pickOptions, sharedWord, TEAM,
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption
 } from './columnsModel';
-import { SaidWord, SharedWordPlay } from './SharedWordPlay';
+import { SaidPill } from './SharedWordPlay';
 import { wordName } from './sharedName';
 import { SharedWordSheet } from './SharedWordSheet';
 import { VoiceNote } from '../audio/voiceNote';
@@ -129,14 +129,12 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
             <HelpRow key={row.left.termId} of="wordColumns.row">
               <View testID={`kw-row-${row.left.termId}`} style={styles.row}>
                 <View style={styles.cell}>
-                  <WordPill word={row.left} on={current(row.left)} status={showStatus} marks={marked(row.left)} onPress={() => open(row.left)} />
-                  {row.left.recording ? <SharedWordPlay ctx={ctx} word={nameOf(row.left)} recording={row.left.recording} testID={`kw-play-${row.left.termId}`} /> : null}
+                  <ColumnPill ctx={ctx} word={row.left} on={current(row.left)} status={showStatus} marks={marked(row.left)} onPress={() => open(row.left)} />
                 </View>
                 <View style={[styles.cell, styles.rightCell]}>
                   {row.right.map((w) => (
                     <HelpRow key={w.termId} of="wordColumns.linked">
-                      <WordPill word={w} on={current(w)} status={showStatus} marks={marked(w)} onPress={() => open(w)} />
-                      {w.recording ? <SharedWordPlay ctx={ctx} word={nameOf(w)} recording={w.recording} testID={`kw-play-${w.termId}`} /> : null}
+                      <ColumnPill ctx={ctx} word={w} on={current(w)} status={showStatus} marks={marked(w)} onPress={() => open(w)} />
                     </HelpRow>
                   ))}
                   {canLink ? <PlusPill word={nameOf(row.left)} language={name(columns[1])} testID={`kw-plus-${row.left.termId}`} onPress={() => setPickFor(row.left.termId)} /> : null}
@@ -184,6 +182,14 @@ function ColumnSelect(props: { label: string; side: 0 | 1; onPress: () => void }
 /** What a word is called where only text fits: a shared word that is only said is named by its recording. */
 const nameOf = (w: ColumnWord) => wordName(w.label, w.recording);
 
+/** A word's pill: a word that is only said plays from it, and opens its page when pressed and held (Caleb, 2026-12-03). */
+function ColumnPill(props: { ctx: Ctx; word: ColumnWord; on: boolean; status: boolean; onPress: () => void; marks?: number }) {
+  const { word } = props;
+  return !word.label && word.recording
+    ? <SaidPill ctx={props.ctx} termId={word.termId} word={nameOf(word)} recording={word.recording} on={props.on} onOpen={props.onPress} style={styles.pill} onStyle={styles.pillOn} color={C.dark} />
+    : <WordPill word={word} on={props.on} status={props.status} marks={props.marks ?? 0} onPress={props.onPress} />;
+}
+
 function WordPill(props: { word: ColumnWord; on: boolean; status: boolean; onPress: () => void; /** Passages with a key mark for the word. */ marks?: number }) {
   const { word } = props;
   const marks = props.marks ?? 0;
@@ -195,8 +201,7 @@ function WordPill(props: { word: ColumnWord; on: boolean; status: boolean; onPre
       accessibilityLabel={[nameOf(word), markLabel, marks ? t('keyTerms.marks.count', { n: marks }) : ''].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.pill, props.on && styles.pillOn, pressed && styles.pressed]}>
       {mark ? <Ico name={mark} size={16} color={props.on ? C.white : mark === 'star' ? C.green : C.red} fill={mark === 'star' ? (props.on ? C.white : C.green) : 'none'} /> : null}
-      {word.label || !word.recording ? <Text style={[styles.pillText, props.on && { color: C.white }]}>{word.label}</Text>
-        : <SaidWord recording={word.recording} color={props.on ? C.white : C.dark} />}
+      <Text style={[styles.pillText, props.on && { color: C.white }]}>{word.label}</Text>
       {marks ? <KeyMarkCount count={marks} /> : null}
       <HelpBadge spot={spot} />
     </Pressable>

@@ -8508,7 +8508,10 @@
       "playHelp": "Plays the word as a person said it.",
       "newWord": "Say a new word",
       "newWordHelp": "Adds a new {{language}} word with a recording, and links it to {{word}}.",
-      "name": "Recorded word {{length}}"
+      "name": "Recorded word {{length}}",
+      "stop": "Stop {{word}}",
+      "pillHelp": "Plays the word. Tap again to stop. Press and hold to open the word.",
+      "open": "Open {{word}}"
     }
   },
   "wordColumns": {

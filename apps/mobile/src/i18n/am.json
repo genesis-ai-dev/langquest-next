@@ -8508,7 +8508,10 @@
       "playHelp": "ቃሉን አንድ ሰው እንደተናገረው ያጫውታል።",
       "newWord": "አዲስ ቃል ይናገሩ",
       "newWordHelp": "አዲስ የ{{language}} ቃል ከቅጂ ጋር ያክላል፣ ከ{{word}} ጋርም ያገናኘዋል።",
-      "name": "የተቀዳ ቃል {{length}}"
+      "name": "የተቀዳ ቃል {{length}}",
+      "stop": "{{word}} አቁም",
+      "pillHelp": "ቃሉን ያጫውታል። ለማቆም እንደገና ይንኩ። ቃሉን ለመክፈት ተጭነው ይያዙ።",
+      "open": "{{word}} ክፈት"
     }
   },
   "wordColumns": {

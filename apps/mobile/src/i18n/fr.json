@@ -8875,7 +8875,10 @@
       "playHelp": "Fait entendre le mot tel qu'une personne l'a dit.",
       "newWord": "Dites un nouveau mot",
       "newWordHelp": "Ajoute un nouveau mot en {{language}} avec un enregistrement et le lie à {{word}}.",
-      "name": "Mot enregistré {{length}}"
+      "name": "Mot enregistré {{length}}",
+      "stop": "Arrêter {{word}}",
+      "pillHelp": "Lit le mot. Touchez à nouveau pour arrêter. Appuyez longuement pour ouvrir le mot.",
+      "open": "Ouvrir {{word}}"
     }
   },
   "wordColumns": {

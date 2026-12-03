@@ -40,7 +40,11 @@ named this as its reason to reverse). So
   not downloaded ahead with a language: the organization's list can be long,
   and most phones never play most of it.
 - **Where it shows.** Say the word in the sheet that adds or changes a word;
-  ▶ beside the word in the list in two columns and on its page; Say a new word
+  ▶ on its page; in the list in two columns, a word that is only said plays
+  from its pill (a tap plays it and shows ■, a tap on ■ stops it, a stopped
+  pill goes back to the start, also when another recording starts, and press
+  and hold opens the word's page), and the list shows no ▶ (Caleb,
+  2026-12-03: "don't include the play circle in the two-column list"); Say a new word
   under + on a row, which also says a team's word for the row when the open
   language is on the right; `recording` on a shared word in the API
   (read only).

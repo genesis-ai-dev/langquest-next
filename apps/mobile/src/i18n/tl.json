@@ -8508,7 +8508,10 @@
       "playHelp": "Pinapatugtog ang salita gaya ng pagkakasabi ng isang tao.",
       "newWord": "Magsabi ng bagong salita",
       "newWordHelp": "Nagdadagdag ng bagong salitang {{language}} na may recording, at iniuugnay ito sa {{word}}.",
-      "name": "Nairekord na salita {{length}}"
+      "name": "Nairekord na salita {{length}}",
+      "stop": "Ihinto ang {{word}}",
+      "pillHelp": "Pinapatugtog ang salita. I-tap ulit para ihinto. Pindutin nang matagal para buksan ang salita.",
+      "open": "Buksan ang {{word}}"
     }
   },
   "wordColumns": {

@@ -8508,7 +8508,10 @@
       "playHelp": "Hucheza neno kama mtu alivyolisema.",
       "newWord": "Sema neno jipya",
       "newWordHelp": "Huongeza neno jipya la {{language}} lenye rekodi, na kuliunganisha na {{word}}.",
-      "name": "Neno lililorekodiwa {{length}}"
+      "name": "Neno lililorekodiwa {{length}}",
+      "stop": "Simamisha {{word}}",
+      "pillHelp": "Inacheza neno. Gusa tena kusimamisha. Bonyeza na ushikilie kufungua neno.",
+      "open": "Fungua {{word}}"
     }
   },
   "wordColumns": {

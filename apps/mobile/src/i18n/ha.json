@@ -8508,7 +8508,10 @@
       "playHelp": "Yana kunna kalmar kamar yadda wani ya faɗe ta.",
       "newWord": "Faɗi sabuwar kalma",
       "newWordHelp": "Yana ƙara sabuwar kalmar {{language}} da rikodi, kuma ya haɗa ta da {{word}}.",
-      "name": "Kalmar da aka nadi {{length}}"
+      "name": "Kalmar da aka nadi {{length}}",
+      "stop": "Dakatar da {{word}}",
+      "pillHelp": "Yana kunna kalmar. Taɓa kuma don dakatarwa. Danna ka riƙe don buɗe kalmar.",
+      "open": "Buɗe {{word}}"
     }
   },
   "wordColumns": {

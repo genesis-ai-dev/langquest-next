@@ -8875,7 +8875,10 @@
       "playHelp": "Toca a palavra como uma pessoa a disse.",
       "newWord": "Diga uma palavra nova",
       "newWordHelp": "Adiciona uma palavra nova em {{language}} com uma gravação e a liga a {{word}}.",
-      "name": "Palavra gravada {{length}}"
+      "name": "Palavra gravada {{length}}",
+      "stop": "Parar {{word}}",
+      "pillHelp": "Reproduz a palavra. Toque de novo para parar. Mantenha pressionado para abrir a palavra.",
+      "open": "Abrir {{word}}"
     }
   },
   "wordColumns": {
