@@ -6898,11 +6898,7 @@
       "wordsUseHelp": "Tim mendapatkan kata kunci ini dalam bahasa ini.",
       "wordsOffHelp": "Tim tidak lagi mendapatkan kata kunci ini.",
       "wordsRowHelp": "Memilih bahasa ini untuk kata kunci tim. Barisnya menyebutkan berapa kata yang ada.",
-      "wordsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} kata. Setiap perikop menampilkan kata yang dipakainya.",
-      "notesGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} catatan. Setiap perikop menampilkan catatan tentang ayat-ayatnya.",
-      "notesUseHelp": "Tim mendapatkan catatan ini dalam bahasa ini.",
-      "notesOffHelp": "Tim tidak lagi mendapatkan catatan ini.",
-      "notesRowHelp": "Memilih bahasa ini untuk catatan tim. Barisnya menyebutkan berapa catatan yang ada."
+      "wordsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} kata. Setiap perikop menampilkan kata yang dipakainya."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

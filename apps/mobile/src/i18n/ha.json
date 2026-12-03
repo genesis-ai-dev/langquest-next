@@ -7199,12 +7199,7 @@
       "wordsOffHelp": "Tawagar ba za ta ƙara samun waɗannan muhimman kalmomi ba.",
       "wordsRowHelp": "Yana zaɓar wannan harshe don muhimman kalmomin tawagar. Layin yana faɗin kalmomi nawa ne a cikinsa.",
       "wordsGaps_one": "A {{language}}, {{name}} yana da kalma {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su.",
-      "wordsGaps_other": "A {{language}}, {{name}} yana da kalmomi {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su.",
-      "notesGaps_one": "A {{language}}, {{name}} yana da bayani {{count, number}}. Kowane nassi yana nuna bayanai a kan ayoyinsa.",
-      "notesGaps_other": "A {{language}}, {{name}} yana da bayanai {{count, number}}. Kowane nassi yana nuna bayanai a kan ayoyinsa.",
-      "notesUseHelp": "Tawagar tana samun waɗannan bayanai a wannan harshe.",
-      "notesOffHelp": "Tawagar ba za ta ƙara samun waɗannan bayanai ba.",
-      "notesRowHelp": "Yana zaɓar wannan harshe don bayanan tawagar. Layin yana faɗin bayanai nawa ne a cikinsa."
+      "wordsGaps_other": "A {{language}}, {{name}} yana da kalmomi {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

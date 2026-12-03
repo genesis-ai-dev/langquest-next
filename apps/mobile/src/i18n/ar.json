@@ -8403,16 +8403,7 @@
       "wordsGaps_two": "باللغة {{language}}، لدى {{name}} كلمتان. كل مقطع يعرض الكلمات التي يستخدمها.",
       "wordsGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمات. كل مقطع يعرض الكلمات التي يستخدمها.",
       "wordsGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمة. كل مقطع يعرض الكلمات التي يستخدمها.",
-      "wordsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمة. كل مقطع يعرض الكلمات التي يستخدمها.",
-      "notesGaps_zero": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
-      "notesGaps_one": "باللغة {{language}}، لدى {{name}} ملاحظة واحدة. كل مقطع يعرض الملاحظات على آياته.",
-      "notesGaps_two": "باللغة {{language}}، لدى {{name}} ملاحظتان. كل مقطع يعرض الملاحظات على آياته.",
-      "notesGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظات. كل مقطع يعرض الملاحظات على آياته.",
-      "notesGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
-      "notesGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
-      "notesUseHelp": "يحصل الفريق على هذه الملاحظات بهذه اللغة.",
-      "notesOffHelp": "يتوقف الفريق عن الحصول على هذه الملاحظات.",
-      "notesRowHelp": "يختار هذه اللغة لملاحظات الفريق. السطر يبيّن كم ملاحظة فيها."
+      "wordsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمة. كل مقطع يعرض الكلمات التي يستخدمها."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
