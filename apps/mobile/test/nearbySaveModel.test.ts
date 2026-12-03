@@ -1,7 +1,7 @@
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, saveComplete, saveNow,
-  saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer, type TransferRoomEvent
+  askedLibraryOf, askedUnitsOf, bibleAudioLater, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, SAVE_DOWNLOAD_WORDS, saveComplete,
+  saveDownloadWords, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer, type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
 /**
@@ -48,11 +48,15 @@ describe('who in range holds what this phone lacks', () => {
     expect(holdersOf(lists, heard([['sam', 't', NOW]]), null, new Set()).size).toBe(0);
   });
 
-  it('a book offers the teammate who holds most of what it lacks, with those passages in the book\'s order', () => {
+  // Carl's offline test of 2026-12-03: a newcomer tapped "Download from …'s phone" on Matthew, which it had not kept. The
+  // save took only the passages whose recordings the carrier held, said Matthew was on the phone, and a second tap brought
+  // the rest of the book's study files and reference audio. Why: the book's button is the book's download, so it keeps the
+  // whole book and asks the teammate for all of it; the teammate is the one who holds most of what it lacks.
+  it('a book saves the whole book, from the teammate who holds most of what it lacks', () => {
     const holders = new Map([
       ['MAT.3', { key: 'sam', tag: 't1', profileId: null }], ['MAT.1', { key: 'sam', tag: 't1', profileId: null }], ['MAT.2', { key: 'ana', tag: 't2', profileId: null }]
     ]);
-    expect(bookOfferOf(['MAT.1', 'MAT.2', 'MAT.3', 'MAT.4'], holders)).toEqual({ holder: { key: 'sam', tag: 't1', profileId: null }, unitIds: ['MAT.1', 'MAT.3'] });
+    expect(bookOfferOf(['MAT.1', 'MAT.2', 'MAT.3', 'MAT.4'], holders)).toEqual({ holder: { key: 'sam', tag: 't1', profileId: null }, unitIds: ['MAT.1', 'MAT.2', 'MAT.3', 'MAT.4'] });
     expect(bookOfferOf(['LUK.1'], holders)).toBeNull();
   });
 });
@@ -78,6 +82,32 @@ describe('how much of a save is here', () => {
 const save = (over: Partial<NearbySave> = {}): NearbySave => ({
   orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW, ...over
 });
+
+// Carl's offline test of 2026-12-03: Matthew came from the carrier's phone and said it was on this phone; once online, the
+// phone downloaded many of Matthew's files again. They were its Bible audio, which Bible Brain's license keeps from moving
+// between phones, and nothing had said so. Why: a save that ends while some of its reference audio cannot come offline says
+// that it downloads once the phone is online, so the downloads that follow are expected.
+describe('how a save says it ended', () => {
+  const later = new Map([['MAT.1', kept({ ready: true, here: 4, refHere: 1, refTotal: 1, refUnavailable: 2 })], ['MAT.2', kept({ ready: true, here: 4, refHere: 1, refTotal: 1 })]]);
+  const whole = new Map([['MAT.1', kept({ ready: true, here: 4, refHere: 1, refTotal: 1 })]]);
+
+  it('Bible audio comes later only offline, where a passage kept has reference audio that cannot come now', () => {
+    expect(bibleAudioLater(['MAT.1', 'MAT.2'], later, true)).toBe(true);
+    expect(bibleAudioLater(['MAT.2'], later, true)).toBe(false);
+    expect(bibleAudioLater(['MAT.1'], whole, true)).toBe(false);
+    // Online, reference audio that cannot come is a link that failed or a source that only streams: a connection will not bring it.
+    expect(bibleAudioLater(['MAT.1', 'MAT.2'], later, false)).toBe(false);
+  });
+
+  it('done and partial say the Bible audio comes online; the other ends, and a save with none to come, say what they said', () => {
+    expect(saveDownloadWords('done', true)).toEqual({ title: 'nearby.save.doneTitle', sub: 'nearby.save.doneBibleLaterSub' });
+    expect(saveDownloadWords('partial', true)).toEqual({ title: 'nearby.save.partialTitle', sub: 'nearby.save.partialBibleLaterSub' });
+    expect(saveDownloadWords('done', false)).toEqual(SAVE_DOWNLOAD_WORDS.done);
+    expect(saveDownloadWords('partial', false)).toEqual(SAVE_DOWNLOAD_WORDS.partial);
+    for (const phase of ['waiting', 'moving', 'gone', 'noRoom'] as const) expect(saveDownloadWords(phase, true)).toEqual(SAVE_DOWNLOAD_WORDS[phase]);
+  });
+});
+
 const ended = (over: Partial<{ key: string | null; how: string; filesGot: number; noRoom: boolean }> = {}) => ({ t: 'ended' as const, key: 'sam', how: 'done', filesGot: 3, noRoom: false, ...over });
 
 describe('a save, as the room\'s sessions go', () => {

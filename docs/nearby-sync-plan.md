@@ -5418,7 +5418,10 @@ added:
   the room starts and after each session, and forgets them when it stops.
 - **The offer.** `holdersOf` names, for each passage not held whole here, the teammate in range
   heard last who holds it. A book offers the teammate who holds most of its missing passages
-  (`bookOfferOf`, `NearbySaveBar` under the book's download), and a chapter's tile and a passage's
+  (`bookOfferOf`, `NearbySaveBar` under the book's download), and its tap saves the whole book, every
+  passage kept and asked for, as the server's download keeps the whole book (2026-12-03: a save of
+  only the passages that teammate held said Matthew was on the phone with most of its study files
+  never asked for), and a chapter's tile and a passage's
   row show a button that saves it (`PassageSaveButton`) in place of the download button. None while
   the language fills in (decisions.md 147), none for a language other than the open one, none on
   the web.
@@ -5430,7 +5433,11 @@ added:
   session with that teammate ends done or moves a file; `NearbyRoom.letGo` ends it and that session.
 - **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
   counted, sent to the server or not), then done, partial (the teammate did not hold all of it),
-  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
+  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. Done and
+  partial, offline, where a passage has reference audio that cannot come now, say the Bible audio
+  comes once the phone is online, since Bible Brain audio never moves between phones
+  (`bibleAudioLater`, `saveDownloadWords`, 2026-12-03). A book's save keeps the whole book
+  (`bookOfferOf`). A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
 - **What a book waiting for its files says** (2026-11-30,
