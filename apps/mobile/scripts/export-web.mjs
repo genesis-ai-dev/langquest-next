@@ -505,7 +505,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 2 KB more when main's Bible Brain list on Reference material merged in (its first-visit growth, which
 // every chunk counts too, raised only the first visit's budget): a few hundred bytes past in production.
 // Main's 6 KB and this branch's 11 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 401 * 1024;
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 944 bytes past it in production:
+// the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 402 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -801,7 +804,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 401 * 1024;
 // itself loads only when there is a recording to send (keyTerms/sendSharedRecordings.ts), and the screens are in the
 // shared key words chunk.
 // Main's 3 KB and this branch's 3 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 229 * 1024;
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 401 bytes past it in production:
+// the Inbox's seen ids and the badge read from them (shell/useInbox.ts, shell/badgeModel.ts; the shell is in every
+// visit), and the join requests read as ids in place of a count (invites/useInviteRequests.ts). 623 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 230 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
