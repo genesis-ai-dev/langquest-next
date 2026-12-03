@@ -8496,6 +8496,15 @@
       "linked": "An haɗa {{a}} da {{b}}.",
       "unlinked": "An cire mahaɗin.",
       "noted": "An ajiye bayanin."
+    },
+    "language": {
+      "find": "Nemo harshe",
+      "findHelp": "Rubuta sunan harshe. Harsunan da ake amfani da su suna fara bayyana, sannan jerin harsuna.",
+      "unlisted": "Ba ya cikin jerin? Ƙara sunan da ka rubuta.",
+      "unreachable": "Nema yana buƙatar haɗin intanet. Zaɓi harshe a sama, ko ƙara sunan da ka rubuta.",
+      "addTyped": "Ƙara “{{name}}” a matsayin harshe",
+      "addTypedHelp": "Yana ƙara harshe da sunan da ka rubuta. Yi amfani da shi idan jerin harsuna ba su da shi.",
+      "anotherHelp": "Yana nemo kowane harshe a jerin harsuna, ko yana ƙara sunan da ka rubuta."
     }
   },
   "wordColumns": {
