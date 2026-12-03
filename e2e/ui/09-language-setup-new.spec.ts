@@ -1,5 +1,5 @@
 // SETUP: New language, from Org home (docs/ui-test-suite/09-language-setup.md,
-// SETUP-010 to SETUP-021, SETUP-075 to SETUP-080). Its six steps show first
+// SETUP-010 to SETUP-021, SETUP-075 to SETUP-080, SETUP-083). Its six steps show first
 // (decision 146): Start opens the first. Every test adds its own language, named with a
 // run tag, so they leave each other's alone; the world is this file's own.
 import type { Page } from '@playwright/test';
@@ -554,4 +554,32 @@ test('SETUP-080 New language\'s review step waits out a server that fails once',
   await expect(primary(page)).toBeEnabled();
   await back(page).click();
   await text(page, 'Leave').click();
+});
+
+test('SETUP-083 An update\'s restart opens New language again on the same page, with its answers', async ({ page }) => {
+  // A newer web build is waiting: the update line offers the reload (UpdateBanner.web.tsx).
+  await page.route('**/version.json', (route) => route.fulfill({ json: { build: 'a-newer-build' } }));
+  const w = world();
+  const name = `Juliett ${tag()}`;
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  await startNewLanguage(page);
+  await nameStep(page, name);
+  await expectOnScreen(page, /What will .* translate\?/);
+  await text(page, 'The Bible').click();
+  await primary(page).click();
+  await expectOnScreen(page, '2 of 6 · Content', 'Bibles number verses differently');
+  await text(page, 'A new version of LangQuest is ready. Reload to use it.').click();
+  // The reload keeps the page and the answers (shell/reopen.ts, org/useNewLanguageKept.ts).
+  await page.waitForEvent('load');
+  await expectOnScreen(page, '2 of 6 · Content', 'Bibles number verses differently', name);
+  await button(page, 'Back').click();
+  await expectOnScreen(page, `What will ${name} translate?`);
+  await expect(page.getByRole('radio', { name: /The Bible/ }).locator('visible=true').first()).toHaveAttribute('aria-checked', 'true');
+  // Leave forgets it: New language opens on its six steps again.
+  await back(page).click();
+  await text(page, 'Leave').click();
+  await startNewLanguage(page);
+  await expectOnScreen(page, '1 of 6 · Language');
+  await expect(field(page, 'Its name')).toHaveValue('');
 });
