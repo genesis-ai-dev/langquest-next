@@ -483,7 +483,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 229 bytes past it in production with main
 // at fa08e3f5 merged (603 bytes in all): the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is
 // all of it. 795 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 372 * 1024;
+// Raised by 9 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
+// docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 8 KB past it in the development export: Say the
+// word, ▶ and Say a new word in each of the 16 catalogs, in the shared key words chunk the sheet that says a new word
+// and the team's word for a row, the ▶ beside a word and on its page, the sending of a recording in a chunk of its own,
+// and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 381 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -755,7 +760,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 372 * 1024;
 // buttons read), and the stored formats in a module of their own (storage/storedFormat.ts), so studyFiles.ts needs no
 // crypto. Moving kept files under their hashes is in a file only a phone loads (guideFilesAhead.native.ts). 957 bytes
 // are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 217 * 1024;
+// Raised by 3 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
+// docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 2 KB past it in the development export: core's
+// fold of the new event, its check at the door and the organization's file verdicts (org.ts, sharedKeyTerms.ts,
+// validate.ts), and the hook that sends a recording made here (keyTerms/useSharedRecordingUploads.ts). The sending
+// itself loads only when there is a recording to send (keyTerms/sendSharedRecordings.ts), and the screens are in the
+// shared key words chunk.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 220 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

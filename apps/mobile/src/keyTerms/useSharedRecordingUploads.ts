@@ -5,13 +5,10 @@
 // stream moves no files, so this does it for the one kind of file a phone
 // makes there. It tries again when the organization's log changes and when
 // the app or the network comes back, until the server says it keeps the file
-// (`v1.BlobStored` on the organization stream). Uploads are tallied as the
-// organization's own files, as guide files are.
-import { ORG_STREAM, sharedRecordingsToSend, type OrgState } from '@langquest-next/core';
+// (`v1.BlobStored` on the organization stream).
+import { sharedRecordingsToSend, type OrgState } from '@langquest-next/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
-import { timedTransfer } from '../diagnostics/diagnostics';
-import { uploadBlob } from '../server/blobTransport';
 import { getBlobStore } from '../sync/blobs';
 import { onWake } from '../sync/wake';
 
@@ -34,16 +31,10 @@ export function useSharedRecordingUploads(orgId: string, org: OrgState | null, p
     const todo = waiting.filter((f) => !sent.current.has(f.hash));
     if (!todo.length) return;
     busy.current = true;
+    // The sending code loads only when there is something to send (sendSharedRecordings.ts).
     void (async () => {
-      const store = await getBlobStore();
-      for (const f of todo) {
-        if (!store.has(f.hash)) continue;
-        await timedTransfer('up', { orgId, streamId: ORG_STREAM, src: 'guide' }, async (timings) => {
-          await uploadBlob(orgId, ORG_STREAM, f, store, timings);
-          return store.sizeOf(f.hash) ?? 0;
-        });
-        sent.current.add(f.hash);
-      }
+      const { sendSharedRecordings } = await import('./sendSharedRecordings');
+      await sendSharedRecordings(orgId, todo, (hash) => sent.current.add(hash));
     })().catch((e: unknown) => {
       // Offline, or refused: tried again on the next change or wake.
       noteExpected('shared word recording upload', e);
