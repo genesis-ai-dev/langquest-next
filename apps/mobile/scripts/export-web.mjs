@@ -516,7 +516,7 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // growth (below), the key word and study rows, what changed, the note sheets' tops and Feedback, which load when a
 // review shows them (reviewing/lazyListen.tsx), and, against main, 33 lines added and 11 taken out in each of the 16
 // catalogs. 1,298 bytes are left.
-// Main's 12 KB and this branch's 27 KB, added when both merged.
+// Main's 12 KB and this branch's 27 KB, added when both merged: 1,044 bytes left in production with main at f35e4aa4.
 const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 429 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
@@ -831,7 +831,7 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 429 * 1024;
 // and, against main, 33 English lines added and 11 taken out in the catalog every visit carries (the 5 above among
 // them). The rows, the sheets' tops and Feedback itself load when a review shows them (reviewing/lazyListen.tsx).
 // 1,266 bytes are left.
-// Main's 4 KB and this branch's 14 KB, added when both merged.
+// Main's 4 KB and this branch's 14 KB, added when both merged: 168 bytes left in production with main at f35e4aa4.
 const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 244 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
