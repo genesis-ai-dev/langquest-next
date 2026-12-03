@@ -7,9 +7,9 @@
 --
 -- Naming the language is fill_reference, as adding a shared word is. It names no file.
 --
--- validate_payload, event_privilege and _api_admin_scope are restated whole
--- from 20261202233000_key_word_change_flags.sql, and _org_event_types from
--- 20261130230000_shared_key_words.sql, each plus this event.
+-- validate_payload, event_privilege and _org_event_types are restated whole
+-- from 20261203190000_org_removed.sql, and _api_admin_scope from
+-- 20261202233000_key_word_change_flags.sql, each plus this event.
 -- scripts/record-parity-sql.ts holds them to core.
 
 create or replace function public.validate_payload(p_type text, p jsonb)
@@ -32,6 +32,8 @@ begin
     -- ---- organization stream
     when 'v1.OrgCreated', 'v1.OrgRenamed' then
       if not public._is_str(p->'name') then return 'name must be a non-empty string'; end if;
+    when 'v1.OrgRemoved' then
+      if not public._is_bool(p->'removed') then return 'removed must be a boolean'; end if;
     when 'v1.RoleDefined' then
       if not (public._is_str(p->'roleId') and public._is_str(p->'name')) then return 'roleId, name must be non-empty strings'; end if;
       if not public._is_privilege_array(p->'privileges') then return 'privileges must be known privileges'; end if;
@@ -489,6 +491,7 @@ returns text language sql immutable as $$
     -- organization stream
     when 'v1.OrgCreated' then 'bootstrap'
     when 'v1.OrgRenamed' then 'manage_roles'
+    when 'v1.OrgRemoved' then 'manage_roles'
     when 'v1.RoleDefined' then 'manage_roles'
     when 'v1.RoleRetired' then 'manage_roles'
     when 'v1.MemberAdded' then 'invite_members'
@@ -584,6 +587,11 @@ returns text language sql immutable as $$
   end;
 $$;
 
+create or replace function public._org_event_types()
+returns text[] language sql immutable set search_path = '' as $$
+  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
+$$;
+
 -- The scope an event needs through the API (apps/web/worker/agent/adminScopes.ts holds the same table).
 create or replace function public._api_admin_scope(p_type text, p jsonb)
 returns text language sql immutable parallel safe set search_path = '' as $$
@@ -611,9 +619,4 @@ returns text language sql immutable parallel safe set search_path = '' as $$
                     'v1.KeyTermFieldDefined', 'v1.KeyTermFieldOptionSet', 'v1.KeyTermFieldShown') then 'manage:key_words'
     else null
   end;
-$$;
-
-create or replace function public._org_event_types()
-returns text[] language sql immutable set search_path = '' as $$
-  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
 $$;
