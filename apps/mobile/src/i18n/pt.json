@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Carregando…",
+    "moreBelow": "Rolar para baixo",
+    "moreBelowHelp": "Mostra o resto da página.",
     "done": "Pronto",
     "save": "Salvar",
     "saving": "Salvando…",
@@ -4530,7 +4532,9 @@
       "editVersionHelp": "Começa um rascunho novo a partir desta versão. A versão em si continua como está.",
       "partHelp": "Toca só esta parte.",
       "deleteVersionHelp": "Apaga esta versão para todos. As verificações já feitas ficam no histórico, mas deixam de contar.",
-      "doneHelp": "Abre este rascunho para uma última olhada, antes de terminar e enviar para a próxima verificação."
+      "doneHelp": "Abre este rascunho para uma última olhada, antes de terminar e enviar para a próxima verificação.",
+      "askForReview": "Pedir revisão",
+      "askForReviewHelp": "Envia esta versão para uma verificação. A próxima verificação desta versão já vem escolhida; você pode escolher outra."
     },
     "partNotes": {
       "title": "Notas na {{part}}",

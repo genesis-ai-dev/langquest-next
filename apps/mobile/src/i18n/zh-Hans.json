@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "正在加载……",
+    "moreBelow": "向下滚动",
+    "moreBelowHelp": "显示页面的其余部分。",
     "done": "完成",
     "save": "保存",
     "saving": "正在保存……",
@@ -4258,7 +4260,9 @@
       "editVersionHelp": "根据这个版本开始一份新草稿。这个版本本身保持不变。",
       "partHelp": "单独播放这一段。",
       "deleteVersionHelp": "为所有人删除这个版本。已经做过的检查仍留在记录里，但不再计算。",
-      "doneHelp": "打开这份草稿最后看一遍，完成它并送去下一项检查。"
+      "doneHelp": "打开这份草稿最后看一遍，完成它并送去下一项检查。",
+      "askForReview": "请求审阅",
+      "askForReviewHelp": "把这个版本送去检查。已选好这个版本的下一项检查；你可以选别的。"
     },
     "partNotes": {
       "title": "{{part}}的备注",

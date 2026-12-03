@@ -480,7 +480,8 @@
         "stepAllow": "Permita instalações desta fonte, se o celular pedir.",
         "stepInstall": "Toque em Instalar.",
         "stepJoin": "Abra o LangQuest. Ele encontra sozinho o celular do seu colega. Se não encontrar, volte a esta página e toque em Participar.",
-        "join": "Participar"
+        "join": "Participar",
+        "wait": "O celular do seu colega ainda não está pronto para deixar você entrar. Peça que ele toque em Deixar a pessoa entrar, escolha a sua função e toque em Mostrar o código. Depois toque em Participar de novo."
       },
       "ways": "Escolha um jeito de enviar",
       "way": {

@@ -198,6 +198,8 @@ export function teamSteps(input: PathInput): TeamStep[] {
         state = 'waiting';
         const who = k.request ? (input.askedName?.(k.kindId) ?? (k.request.profileId ? input.name(k.request.profileId) : k.request.team?.name ?? k.request.guest?.name)) : undefined;
         status = who ? t('passage.path.status.askedWho', { who }) : t('passage.path.status.asked');
+        // Asked about one version, not the latest: the row says which (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+        if (k.request?.versionN !== undefined) status = [versionTitle(k.request.versionN), status].join(' · ');
       } else if (j > 0) {
         state = 'todo'; status = t('checks.sameTime');
       } else {

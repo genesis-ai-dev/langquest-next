@@ -81,6 +81,7 @@
     "in30": "Dans 30 jours",
     "in90": "Dans 90 jours",
     "inYear": "Dans un an",
+    "mustEnd": "Un jeton qui peut modifier des réglages expire au bout d’un an au plus.",
     "copyNow": "Copiez ce jeton maintenant.",
     "notShownAgain": "Il ne sera plus affiché.",
     "copyToken": "Copier le jeton",
@@ -117,7 +118,7 @@
     "unverified": "non vérifié",
     "selfNamed": "C’est le nom que l’application se donne. LangQuest ne peut pas le vérifier, donc n’approuvez qu’une application que vous venez de demander à connecter.",
     "itAsks": "Elle demande à",
-    "writesUnticked": "Tout ce qui écrit en votre nom (révisions, publications, valeurs externes) est décoché au départ : cochez-le seulement si l’application en a besoin.",
+    "writesUnticked": "Tout ce qui écrit en votre nom (révisions, publications, valeurs externes, réglages) est décoché au départ : cochez-le seulement si l’application en a besoin.",
     "approve": "Approuver",
     "deny": "Refuser",
     "denied": "Refusé. L’application ne reçoit rien.",
@@ -130,7 +131,12 @@
       "read": "Lire chaque passage partagé pour révision, avec ses versions et ses révisions",
       "review": "Enregistrer des révisions en votre nom : remarques d’auditeurs, ou une étape de révision du circuit, avec un commentaire ou une note vocale",
       "release": "Indiquer où une version est publiée (en ligne dans une application ou sur un site), ou retirée",
-      "externalValues": "Garder les propres valeurs de l’application avec vos langues, en votre nom. LangQuest les garde et n’agit jamais en fonction d’elles"
+      "externalValues": "Garder les propres valeurs de l’application avec vos langues, en votre nom. LangQuest les garde et n’agit jamais en fonction d’elles",
+      "manageLanguages": "Ajouter des langues, changer le nom, le code, le pays et l’objectif d’une langue, et mettre des langues dans des groupes, en votre nom",
+      "manageTemplates": "Créer et modifier des modèles de contenu, et choisir le modèle de contenu d’une langue, en votre nom",
+      "manageFlows": "Créer et modifier des circuits de révision, et modifier les vérifications d’une langue, en votre nom",
+      "manageReference": "Ajouter et modifier des documents de référence, et choisir ce qui est proposé à l’équipe de chaque langue, en votre nom",
+      "manageKeyWords": "Ajouter et modifier des mots clés, leurs champs, les mots clés partagés de l’organisation et les liens entre les mots, en votre nom"
     }
   },
   "videos": {

@@ -47,3 +47,9 @@ Reverse if: external values grow past a set share of a language's events or
 slow its downloads (then a sibling stream phones do not pull), partners
 that do not trust each other share a language (then a namespace per app),
 or values start to drive anything in LangQuest.
+
+Amended (2026-12-01, Caleb Koster): the admin controls of
+`docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md` take an
+`Idempotency-Key`, which this decision rejected for values. The reason
+differs: a value is a register, so a retry writes the same; a new language or
+key word is something new each time it is asked for.

@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Inapakia…",
+    "moreBelow": "Sogeza chini",
+    "moreBelowHelp": "Huonyesha sehemu iliyobaki ya ukurasa.",
     "done": "Nimemaliza",
     "save": "Hifadhi",
     "saving": "Inahifadhi…",
@@ -4394,7 +4396,9 @@
       "editVersionHelp": "Huanzisha rasimu mpya kutoka toleo hili. Toleo lenyewe linabaki kama lilivyo.",
       "partHelp": "Hucheza sehemu hii peke yake.",
       "deleteVersionHelp": "Hufuta toleo hili kwa kila mtu. Ukaguzi uliokwisha kufanywa unabaki kwenye historia lakini hauhesabiwi tena.",
-      "doneHelp": "Hufungua mtazamo wa mwisho wa rasimu hii, ili uimalize na kuituma kwenye ukaguzi wake unaofuata."
+      "doneHelp": "Hufungua mtazamo wa mwisho wa rasimu hii, ili uimalize na kuituma kwenye ukaguzi wake unaofuata.",
+      "askForReview": "Omba mapitio",
+      "askForReviewHelp": "Hutuma toleo hili kwa ukaguzi. Ukaguzi unaofuata wa toleo hili umechaguliwa; unaweza kuchagua mwingine."
     },
     "partNotes": {
       "title": "Madokezo kwenye {{part}}",

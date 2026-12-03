@@ -480,7 +480,8 @@
         "stepAllow": "Permite instalar desde esta fuente, si el teléfono lo pide.",
         "stepInstall": "Toca Instalar.",
         "stepJoin": "Abre LangQuest. Encuentra solo el teléfono de tu compañero. Si no lo encuentra, vuelve a esta página y toca Unirse.",
-        "join": "Unirse"
+        "join": "Unirse",
+        "wait": "El teléfono de tu compañero todavía no está listo para dejarte entrar. Pídele que toque Dejarla entrar, elija tu rol y toque Mostrar el código. Luego toca Unirse otra vez."
       },
       "ways": "Elige una forma de enviarlo",
       "way": {

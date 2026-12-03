@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Ana lodawa…",
+    "moreBelow": "Gungura ƙasa",
+    "moreBelowHelp": "Yana nuna sauran shafin.",
     "done": "An gama",
     "save": "Ajiye",
     "saving": "Ana ajiyewa…",
@@ -4394,7 +4396,9 @@
       "editVersionHelp": "Yana fara sabon daftari daga wannan siga. Sigar kanta tana zama yadda take.",
       "partHelp": "Yana kunna wannan sashe shi kaɗai.",
       "deleteVersionHelp": "Yana goge wannan siga ga kowa. Binciken da aka riga aka yi a kanta yana nan a tarihi amma ba a ƙirga shi kuma.",
-      "doneHelp": "Yana buɗe kallo na ƙarshe na wannan daftari, don ku gama shi ku aika shi zuwa dubawarsa ta gaba."
+      "doneHelp": "Yana buɗe kallo na ƙarshe na wannan daftari, don ku gama shi ku aika shi zuwa dubawarsa ta gaba.",
+      "askForReview": "Nemi bita",
+      "askForReviewHelp": "Yana aika wannan juyi zuwa dubawa. An zaɓi dubawa ta gaba ga wannan juyi; za ka iya zaɓar wata."
     },
     "partNotes": {
       "title": "Bayanai a kan {{part}}",

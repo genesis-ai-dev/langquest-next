@@ -377,6 +377,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         return {
           read: (grant, q) => plain(object.agentRead(orgId, grant, q, url.origin)),
           write: (grant, w) => plain(object.agentWrite(orgId, grant, w, url.origin)),
+          admin: (grant, call) => plain(object.agentAdmin(orgId, grant, call)),
           access: (profileId) => plain(object.agentAccess(orgId, profileId)),
           spend: (key) => plain(object.agentSpend(orgId, key)),
           spendWrite: (key) => plain(object.agentSpendWrite(orgId, key)),

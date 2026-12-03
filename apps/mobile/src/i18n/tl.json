@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Naglo-load…",
+    "moreBelow": "Mag-scroll pababa",
+    "moreBelowHelp": "Ipinapakita ang natitirang bahagi ng pahina.",
     "done": "Tapos na",
     "save": "I-save",
     "saving": "Sine-save…",
@@ -4394,7 +4396,9 @@
       "editVersionHelp": "Nagsisimula ng bagong borador mula sa bersiyong ito. Mananatili ang bersiyon mismo nang ganito.",
       "partHelp": "Pinapatugtog ang bahaging ito nang mag-isa.",
       "deleteVersionHelp": "Binubura ang bersiyong ito para sa lahat. Mananatili sa tala ang mga pagsusuring nagawa na rito pero hindi na mabibilang.",
-      "doneHelp": "Binubuksan ang huling pagtingin sa borador na ito, para tapusin ito at ipadala sa susunod nitong pagsusuri."
+      "doneHelp": "Binubuksan ang huling pagtingin sa borador na ito, para tapusin ito at ipadala sa susunod nitong pagsusuri.",
+      "askForReview": "Humiling ng pagrepaso",
+      "askForReviewHelp": "Ipinapadala ang bersyong ito sa isang pagsusuri. Napili na ang susunod na pagsusuri para sa bersyong ito; puwede kang pumili ng iba."
     },
     "partNotes": {
       "title": "Mga tala sa {{part}}",

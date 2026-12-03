@@ -274,8 +274,10 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.DepartureUndone':
       return str('departureId');
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
       return (
         str('requestId', 'unitId') ??
+        (e.type === 'v2.RequestMade' ? str('takeId') : null) ??
         oneOf('what', ['record', 'review']) ??
         optStr('kindId', 'profileId', 'teamId', 'dueDate', 'note', 'noteBlobHash') ??
         (p['what'] === 'review' && !p['kindId'] ? 'a review request needs kindId' : null) ??
@@ -444,7 +446,8 @@ export function entityKeyOf(e: AnyEvent): string | null {
     case 'v1.ResponseRecorded': return `response:${String(p['takeId'])}`;
     case 'v1.ReviewRecorded': return `review:${String(p['reviewId'])}`;
     case 'v1.DepartureRecorded': return `departure:${String(p['departureId'])}`;
-    case 'v1.RequestMade': return `request:${String(p['requestId'])}`;
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': return `request:${String(p['requestId'])}`;
     case 'v1.NoteAdded': return `note:${String(p['noteId'])}`;
     case 'v1.KeyTermRenderingAdded': return `rendering:${String(p['termId'])}/${String(p['renderingId'])}`;
     case 'v1.KeyTermAudioRenderingAdded': return `audiorendering:${String(p['termId'])}/${String(p['renderingId'])}`;

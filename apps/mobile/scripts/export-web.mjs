@@ -435,7 +435,24 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // loads when the screen opens (src/keyTerms/WordColumns.tsx through SharedParts.tsx, about 14 KB; a chunk of its own
 // moved the modules the two share into the first visit). Its English words are in the catalog every visit carries
 // (about 1 KB), within the first visit's budget. 1,439 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 313 * 1024;
+// Raised by 2 KB with the down arrow at the foot of a page longer than the screen (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-down-arrow-on-long-pages.md), 1,472 bytes past it in production with main at 5281768a: the
+// arrow, the hook that measures a scroll view and the rule for when it shows, in every Screen and four screens with their
+// own scroll view or list. It has no words. A first visit stays under its own budget. 576 bytes are left.
+// Raised by 6 KB with Ask for review on every version (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 4 KB past it in the development export: the
+// record's ask page for one version (src/passage/askVersion.tsx) and core's versionChecks, in the passage record's
+// chunk, and two lines in each of the 16 catalogs.
+// Raised by 1 KB with reference audio that never waits for ever (Carl, 2026-12-02,
+// docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md amended 2026-12-02), 19 bytes past it
+// in the release export with main at 56e673a1: the pass that runs again after a dropped connection
+// (src/sources/passRunner.ts), its count of drops, and the Bible Brain client held to the app's time limit. It has no
+// words. A first visit stays under its own budget (431 bytes left). 1,005 bytes are left.
+// Raised by 1 KB with a tap on the down arrow scrolling the page (Caleb Koster, 2026-12-02, the same decision, amended),
+// 189 bytes past it in production with main at 56e673a1: the arrow's button, its help line and screen reader name in
+// each of the 16 catalogs, and the rule for how far a tap scrolls. A first visit stays under its own budget (361 bytes
+// left). 835 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 323 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -666,7 +683,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 313 * 1024;
 // passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
 // amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
 // first visit's English catalog.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 187 * 1024;
+// Raised by 3 KB with Ask for review on every version (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 2 KB past it in production with main at 1e46bbf2:
+// core's versionChecks and the request that names a version (core loads with every visit), and the two English
+// lines of the Versions page's button in the catalog every visit carries.
+// Raised by 1 KB with a tap on the down arrow scrolling the page (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-down-arrow-on-long-pages.md, amended), 749 bytes past it in production with main at
+// 95ef84c3 merged: the arrow's button with its help line in every Screen, and its two English lines in the catalog
+// every visit carries. 275 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 191 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

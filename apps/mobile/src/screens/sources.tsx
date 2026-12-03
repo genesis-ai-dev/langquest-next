@@ -34,6 +34,8 @@ import { withoutEmpty } from '../reference/offeredLanguagesModel';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useMyBibles } from '../sources/useMyBibles';
 import { C, space } from '../ui/theme';
+import { MoreBelow } from '../ui/MoreBelow';
+import { useMoreBelow } from '../ui/useMoreBelow';
 
 /** "Audio: New Testament only", "Text and audio", "Text only". */
 function mediaLine(b: Pick<BibleSummary, 'text' | 'audio'>): string {
@@ -254,9 +256,11 @@ function BibleDetailView(props: {
       : <PrimaryBtn label={t('sources.explore.addToMyBibles')} icon="plus" busy={busy} help={t('sources.explore.addHelp')} onPress={() => void add()} />
   ) : undefined;
 
+  const page = useRef<ScrollViewInstance>(null);
+  const more = useMoreBelow(page);
   return (
     <Screen fixed header={props.header} footer={footer}>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={page} {...more.scrollProps} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {!option ? (
           <EmptyState icon="book" title={problem || t('common.loading')} />
         ) : (
@@ -308,6 +312,7 @@ function BibleDetailView(props: {
           </>
         )}
       </ScrollView>
+      <MoreBelow show={more.show} onPress={more.scrollDown} />
     </Screen>
   );
 }

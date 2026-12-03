@@ -489,6 +489,22 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
   });
 
+  // 2026-12-02: the room said who it heard only when the list changed, so the Map's "heard lately" for a teammate who stayed
+  // in range stopped at the first hearing, and a save waiting on them read "went out of range" two minutes on.
+  it('a teammate heard all along is said again every little while, though the list is the same', async () => {
+    const [a, b] = await rooms(2);
+    for (let i = 0; i < 10; i++) await turn(air, time, [a!, b!]);
+    const before = a!.events.filter((e) => e.t === 'teammates').length;
+    const list = JSON.stringify(shown(a!));
+    for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+    const again = a!.events.filter((e) => e.t === 'teammates').slice(before);
+    // About every 30 s over 80 s, with the same teammates each time.
+    expect(again.length).toBeGreaterThanOrEqual(2);
+    expect(again.every((e) => JSON.stringify(e) === list)).toBe(true);
+    await a!.room.stop();
+    await b!.room.stop();
+  });
+
   it('a played-back advert draws no connection and shows nobody, and the screen offers a tap after a while', async () => {
     const [a, b] = await rooms(2);
     await unit(b!.phone, 'b1');

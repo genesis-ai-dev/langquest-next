@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Chargement…",
+    "moreBelow": "Faire défiler vers le bas",
+    "moreBelowHelp": "Affiche la suite de la page.",
     "done": "Terminé",
     "save": "Sauvegarder",
     "saving": "Sauvegarde…",
@@ -4530,7 +4532,9 @@
       "editVersionHelp": "Commence un nouveau brouillon à partir de cette version. La version elle-même reste telle quelle.",
       "partHelp": "Fait entendre cette partie seule.",
       "deleteVersionHelp": "Supprime cette version pour tous. Les vérifications déjà faites restent dans l’historique mais ne comptent plus.",
-      "doneHelp": "Ouvre ce brouillon une dernière fois, pour le terminer et l’envoyer à sa prochaine vérification."
+      "doneHelp": "Ouvre ce brouillon une dernière fois, pour le terminer et l’envoyer à sa prochaine vérification.",
+      "askForReview": "Demander une relecture",
+      "askForReviewHelp": "Envoie cette version à une vérification. La prochaine vérification pour cette version est choisie ; vous pouvez en choisir une autre."
     },
     "partNotes": {
       "title": "Notes sur {{part}}",

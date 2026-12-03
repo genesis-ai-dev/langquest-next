@@ -484,7 +484,10 @@ describe('Give the app (docs/nearby-sync-plan.md 14.5)', () => {
     // The page, the join link (2026-11-20: a new phone finds the carrier with no third code), the file and
     // the file asked for by the page's automatic download, which answers 204 to a phone that already asked.
     // The join link keeps a session alive only once there is one to give: a new phone asking before it does not (review, 2026-11-20).
-    expect(server).toMatch(/when \(r\.target\) \{\s*"\/" -> \{\s*asked\(\)\s*answer\([^\n]*\n\s*\}\s*"\/join" -> \{\s*val link = joinLink\s*if \(link == null\) \{\s*answer\(out, 404[^\n]*\n\s*\} else \{\s*asked\(\)\s*answer\(out, 302[^\n]*\n\s*\}\s*\}\s*filePath, autoPath -> \{\s*asked\(\)[\s\S]*?sendFile\(conn, out, r, head\)[\s\S]*?else -> answer\(out, 404/);
+    // Before then a browser goes back to the page at its note, never a bare "Not found" (2026-12-02).
+    expect(server).toMatch(/when \(r\.target\) \{\s*"\/" -> \{\s*asked\(\)\s*answer\([^\n]*\n\s*\}\s*"\/join" -> \{\s*val link = joinLink\s*if \(link == null\) \{\s*answer\(out, 303, "See Other", listOf\("Location" to WAIT\)[^\n]*\n\s*\} else \{\s*asked\(\)\s*answer\(out, 302[^\n]*\n\s*\}\s*\}\s*filePath, autoPath -> \{\s*asked\(\)[\s\S]*?sendFile\(conn, out, r, head\)[\s\S]*?else -> answer\(out, 404/);
+    // The page's note is that address's target (`pageHtml`'s id="wait").
+    expect(server).toMatch(/const val WAIT = "\/#wait"/);
     expect(server).toMatch(/private val filePath = "\/\$name"/);
     expect(server).toMatch(/private val autoPath = "\/\$name\?auto=1"/);
     // Only the page, the join link and the file count as asked, so other requests cannot keep a session alive.
