@@ -1,5 +1,5 @@
 /**
- * unfoldingWord's Translation Notes and Translation Words as Bible Aquifer
+ * unfoldingWord's Translation Notes, Words and Questions as Bible Aquifer
  * publishes them, into library documents (docs/publisher-imports.md,
  * importer `aquifer-uw`). The repositories are under Aquifer's GitHub owner,
  * one folder per language:
@@ -9,31 +9,34 @@
  *   about, in the original language and then in a translation; the book's and
  *   each chapter's introduction are notes too ("65000000", "65001000");
  * - `UWTranslationWords`: an article a word ("aaron"), by run of the
- *   alphabet (`json/001.content.json`), each linked to the verses it is in.
+ *   alphabet (`json/001.content.json`), each linked to the verses it is in;
+ * - `UWTranslationQuestions`: one JSON file a book; each question is on a
+ *   verse, in bold, with its answer after it.
  *
  * The notes become one set of notes a language (`helps@1`, decision
  * 2026-12-02-notes-on-verses-are-a-set-of-books), a big book in parts by
- * chapter; the words become a key-word list (decision 172). Pure: JSON in,
- * documents out.
+ * chapter, and the questions a set of questions; the words become a
+ * key-word list (decision 172). Pure: JSON in, documents out.
  */
 import { bookOrder, withDeps, type HelpBookDoc, type HelpRow, type HelpsDoc, type MaterialDoc } from '@langquest-next/core';
 import { byPlace, keyWordTerms, notePlace } from './aquiferNotes';
 import { htmlToMarkdown, parseHtml, type AquiferArticle } from './fiaAquifer';
 
 /** The repositories, by what each holds. */
-export const UW_REPOS = { notes: 'UWTranslationNotes', words: 'UWTranslationWords' } as const;
+export const UW_REPOS = { notes: 'UWTranslationNotes', words: 'UWTranslationWords', questions: 'UWTranslationQuestions' } as const;
 
-/** The work, the same in every language: its notes and its words are each one set chosen with a language (decision 84). */
+/** The work, the same in every language: its notes, its words and its questions are each one set chosen with a language (decision 84). */
 export const UW_PATTERN = 'UW';
 
 /**
- * The languages Aquifer publishes the notes or the words in (its catalog,
- * 2026-12-03), by Aquifer's own codes, with their names in English. Persian
- * has 1,816 of English's 91,778 notes; Swahili has the words only.
+ * The languages Aquifer publishes the notes, the words or the questions in
+ * (its catalog, 2026-12-03), by Aquifer's own codes, with their names in
+ * English. Persian has 1,816 of English's 91,778 notes; Swahili has the
+ * words only, Nepali the questions only.
  */
 export const UW_LANGUAGES: Readonly<Record<string, string>> = {
-  eng: 'English', arb: 'Arabic', fas: 'Persian', fra: 'French', guj: 'Gujarati', hin: 'Hindi', ind: 'Indonesian', por: 'Portuguese',
-  spa: 'Spanish', swh: 'Swahili', zht: 'Chinese (Traditional)'
+  eng: 'English', arb: 'Arabic', fas: 'Persian', fra: 'French', guj: 'Gujarati', hin: 'Hindi', ind: 'Indonesian', nep: 'Nepali',
+  por: 'Portuguese', spa: 'Spanish', swh: 'Swahili', zht: 'Chinese (Traditional)'
 };
 
 /** A book part's size at most, in bytes of JSON: English Psalms is 8,212 notes, about 4 MB, so it comes in parts a phone fetches as a passage needs them. */
@@ -47,7 +50,7 @@ const languageNameOf = (lang: string) => UW_LANGUAGES[lang] ?? lang;
  * Mission Mutual, or by the publisher Aquifer's catalog names (Persian:
  * Transform Iran).
  */
-export function uwCredit(work: 'Translation Notes' | 'Translation Words', lang: string, publisher: string | null | undefined): string {
+export function uwCredit(work: 'Translation Notes' | 'Translation Words' | 'Translation Questions', lang: string, publisher: string | null | undefined): string {
   const original = `unfoldingWord® ${work} © 2022 unfoldingWord, CC BY-SA 4.0`;
   if (lang === 'eng') return original;
   const by = !publisher || publisher === 'unfoldingWord' ? 'Mission Mutual' : publisher;
@@ -87,6 +90,19 @@ export function uwNote(html: string): { quote?: string; text: string } | null {
   return { ...(quote ? { quote } : {}), text };
 }
 
+/**
+ * A question as a row's text and answer: the question is its first
+ * paragraph, in bold; the rest is its answer, as markdown. Null without a
+ * question.
+ */
+export function uwQuestion(html: string): { text: string; answer?: string } | null {
+  const nodes = parseHtml(html).filter((n) => typeof n !== 'string' || n.trim() !== '');
+  if (!nodes.length || !boldParagraph(nodes[0]!)) return null;
+  const text = words(nodes.shift()!).replace(/\s+/g, ' ').trim();
+  const answer = htmlToMarkdown(nodes, () => null, { headings: true, emphasis: true });
+  return { text, ...(answer ? { answer } : {}) };
+}
+
 const bytesOf = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length;
 
 interface Found { row: HelpRow; number?: number; nth?: number }
@@ -116,14 +132,19 @@ const chapterOf = (ref: string) => (ref.startsWith('front:') ? 1 : Number(/^(\d+
  * parts by runs of whole chapters (the book's introduction in the first),
  * each with the chapters it holds. Empty when the book has no note with words.
  */
-export function uwNotesBook(book: string, articles: readonly AquiferArticle[], partBytes = PART_BYTES): { doc: HelpBookDoc; chapters?: [number, number] }[] {
+export const uwNotesBook = (book: string, articles: readonly AquiferArticle[], partBytes = PART_BYTES) => uwBook(book, articles, uwNote, partBytes);
+
+/** One book's questions as `helpBook@1`s, as its notes are (`uwNotesBook`): each question where it is asked, with its answer. */
+export const uwQuestionsBook = (book: string, articles: readonly AquiferArticle[], partBytes = PART_BYTES) => uwBook(book, articles, uwQuestion, partBytes);
+
+function uwBook(book: string, articles: readonly AquiferArticle[], rowOf: (html: string) => Omit<HelpRow, 'id' | 'ref'> | null, partBytes: number): { doc: HelpBookDoc; chapters?: [number, number] }[] {
   const found: Found[] = [];
   const seen = new Set<string>();
   for (const a of articles) {
     const id = String(a.content_id);
     if (a.media_type !== 'Text' || seen.has(id)) continue;
     const place = notePlace(a);
-    const note = place?.book === book ? uwNote(a.content) : null;
+    const note = place?.book === book ? rowOf(a.content) : null;
     if (!place || !note) continue;
     seen.add(id);
     const nth = /\(#(\d+)\)\s*$/.exec(a.title ?? '')?.[1];
@@ -153,19 +174,33 @@ export function uwNotesBook(book: string, articles: readonly AquiferArticle[], p
   return parts.map((p) => ({ doc: { format: 'helpBook@1', book, rows: p.rows, deps: [] }, chapters: [p.first, p.last] }));
 }
 
+type SetBook = { book: string; doc: string; rows: number; chapters?: [number, number] };
+
 /** One language's notes as the item the library offers ("unfoldingWord® Translation Notes (English)"), its books in Bible order. */
-export function uwNotesSet(lang: string, versification: string, credit: string, books: readonly { book: string; doc: string; rows: number; chapters?: [number, number] }[]) {
+export function uwNotesSet(lang: string, versification: string, credit: string, books: readonly SetBook[]) {
   const languageName = languageNameOf(lang);
-  const name = `unfoldingWord® Translation Notes (${languageName})`;
-  const description = `Notes for translators on the words of each verse: what they mean and ways to translate them, with each book's and chapter's introduction, in ${languageName}. ${credit}.`;
+  return uwSet('uwtn', 'notes', 'Translation Notes', lang, versification, credit, books,
+    `Notes for translators on the words of each verse: what they mean and ways to translate them, with each book's and chapter's introduction, in ${languageName}. ${credit}.`);
+}
+
+/** One language's questions as the item the library offers ("unfoldingWord® Translation Questions (English)"), its books in Bible order. */
+export function uwQuestionsSet(lang: string, versification: string, credit: string, books: readonly SetBook[]) {
+  const languageName = languageNameOf(lang);
+  return uwSet('uwtq', 'questions', 'Translation Questions', lang, versification, credit, books,
+    `Questions on each passage, with their answers, to check that a translation says what the Bible says, in ${languageName}. ${credit}.`);
+}
+
+function uwSet(prefix: string, kind: HelpsDoc['kind'], work: string, lang: string, versification: string, credit: string, books: readonly SetBook[], description: string) {
+  const languageName = languageNameOf(lang);
+  const name = `unfoldingWord® ${work} (${languageName})`;
   const doc = withDeps<HelpsDoc>({
-    format: 'helps@1', kind: 'notes', title: name, description, language: lang, pattern: UW_PATTERN,
-    source: `unfoldingWord® Translation Notes · ${languageName} · ${credit}`, versification,
+    format: 'helps@1', kind, title: name, description, language: lang, pattern: UW_PATTERN,
+    source: `unfoldingWord® ${work} · ${languageName} · ${credit}`, versification,
     books: [...books].sort((a, b) => bookOrder(a.book) - bookOrder(b.book) || (a.chapters?.[0] ?? 0) - (b.chapters?.[0] ?? 0))
       .map((b) => ({ book: b.book, doc: b.doc, rows: b.rows, ...(b.chapters ? { chapters: b.chapters } : {}) })),
     deps: []
   });
-  return { itemId: `uwtn.${lang}`, name, description, doc };
+  return { itemId: `${prefix}.${lang}`, name, description, doc };
 }
 
 // ---- words ---------------------------------------------------------------------------

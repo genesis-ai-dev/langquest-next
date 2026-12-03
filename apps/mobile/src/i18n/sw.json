@@ -7200,7 +7200,17 @@
       "wordsOffHelp": "Timu inaacha kupata maneno muhimu haya.",
       "wordsRowHelp": "Huchagua lugha hii kwa maneno muhimu ya timu. Mstari wa maandishi unaonyesha ina maneno mangapi.",
       "wordsGaps_one": "Kwa {{language}}, {{name}} ina neno {{count, number}}. Kila kifungu kinaonyesha yale kinayotumia.",
-      "wordsGaps_other": "Kwa {{language}}, {{name}} ina maneno {{count, number}}. Kila kifungu kinaonyesha yale kinayotumia."
+      "wordsGaps_other": "Kwa {{language}}, {{name}} ina maneno {{count, number}}. Kila kifungu kinaonyesha yale kinayotumia.",
+      "notesGaps_one": "Kwa {{language}}, {{name}} ina dokezo {{count, number}}. Kila kifungu kinaonyesha madokezo ya mistari yake.",
+      "notesGaps_other": "Kwa {{language}}, {{name}} ina madokezo {{count, number}}. Kila kifungu kinaonyesha madokezo ya mistari yake.",
+      "notesUseHelp": "Timu inapata madokezo haya katika lugha hii.",
+      "notesOffHelp": "Timu inaacha kupata madokezo haya.",
+      "notesRowHelp": "Huchagua lugha hii kwa madokezo ya timu. Mstari wa maandishi unaonyesha ina madokezo mangapi.",
+      "questionsGaps_one": "Kwa {{language}}, {{name}} ina swali {{count, number}}. Kila kifungu kinaonyesha maswali ya mistari yake.",
+      "questionsGaps_other": "Kwa {{language}}, {{name}} ina maswali {{count, number}}. Kila kifungu kinaonyesha maswali ya mistari yake.",
+      "questionsUseHelp": "Timu inapata maswali haya katika lugha hii.",
+      "questionsOffHelp": "Timu inaacha kupata maswali haya.",
+      "questionsRowHelp": "Huchagua lugha hii kwa maswali ya timu. Mstari wa maandishi unaonyesha ina maswali mangapi."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7218,6 +7228,8 @@
       "steps_other": "Hatua {{count, number}}",
       "notesSub_one": "Dokezo {{count, number}} katika kifungu hiki",
       "notesSub_other": "Madokezo {{count, number}} katika kifungu hiki",
+      "questionsSub_one": "Swali {{count, number}} katika kifungu hiki",
+      "questionsSub_other": "Maswali {{count, number}} katika kifungu hiki",
       "wholePassage": "Kifungu kizima",
       "keyWords": "Maneno muhimu",
       "keyWordsSub_one": "{{count, number}} katika mistari hii",
@@ -7237,9 +7249,13 @@
     "studyNotes": {
       "introduction": "Utangulizi",
       "none": "Hakuna madokezo kwenye mistari hii",
+      "questionsNone": "Hakuna maswali kwenye mistari hii",
       "read_one": "Soma dokezo",
       "read_other": "Soma madokezo {{count, number}}",
-      "readHelp": "Hufungua kila dokezo kwenye kifungu hiki, mstari kwa mstari."
+      "readHelp": "Hufungua kila dokezo kwenye kifungu hiki, mstari kwa mstari.",
+      "readQuestions_one": "Soma swali",
+      "readQuestions_other": "Soma maswali {{count, number}}",
+      "readQuestionsHelp": "Hufungua kila swali kwenye kifungu hiki, mstari kwa mstari, kila moja na jibu lake."
     }
   },
   "sources": {

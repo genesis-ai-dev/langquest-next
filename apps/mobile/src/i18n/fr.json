@@ -7501,7 +7501,19 @@
       "wordsRowHelp": "Choisit cette langue pour les mots clés de l’équipe. La ligne indique combien de mots elle contient.",
       "wordsGaps_one": "En {{language}}, {{name}} a {{count, number}} mot. Chaque passage affiche ceux qu’il utilise.",
       "wordsGaps_many": "En {{language}}, {{name}} a {{count, number}} mots. Chaque passage affiche ceux qu’il utilise.",
-      "wordsGaps_other": "En {{language}}, {{name}} a {{count, number}} mots. Chaque passage affiche ceux qu’il utilise."
+      "wordsGaps_other": "En {{language}}, {{name}} a {{count, number}} mots. Chaque passage affiche ceux qu’il utilise.",
+      "notesGaps_one": "En {{language}}, {{name}} a {{count, number}} note. Chaque passage affiche les notes sur ses versets.",
+      "notesGaps_many": "En {{language}}, {{name}} a {{count, number}} notes. Chaque passage affiche les notes sur ses versets.",
+      "notesGaps_other": "En {{language}}, {{name}} a {{count, number}} notes. Chaque passage affiche les notes sur ses versets.",
+      "notesUseHelp": "L’équipe reçoit ces notes dans cette langue.",
+      "notesOffHelp": "L’équipe ne reçoit plus ces notes.",
+      "notesRowHelp": "Choisit cette langue pour les notes de l’équipe. La ligne indique combien de notes elle contient.",
+      "questionsGaps_one": "En {{language}}, {{name}} a {{count, number}} question. Chaque passage affiche les questions sur ses versets.",
+      "questionsGaps_many": "En {{language}}, {{name}} a {{count, number}} questions. Chaque passage affiche les questions sur ses versets.",
+      "questionsGaps_other": "En {{language}}, {{name}} a {{count, number}} questions. Chaque passage affiche les questions sur ses versets.",
+      "questionsUseHelp": "L’équipe reçoit ces questions dans cette langue.",
+      "questionsOffHelp": "L’équipe ne reçoit plus ces questions.",
+      "questionsRowHelp": "Choisit cette langue pour les questions de l’équipe. La ligne indique combien de questions elle contient."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7521,6 +7533,9 @@
       "notesSub_one": "{{count, number}} note sur ce passage",
       "notesSub_many": "{{count, number}} de notes sur ce passage",
       "notesSub_other": "{{count, number}} notes sur ce passage",
+      "questionsSub_one": "{{count, number}} question sur ce passage",
+      "questionsSub_many": "{{count, number}} de questions sur ce passage",
+      "questionsSub_other": "{{count, number}} questions sur ce passage",
       "wholePassage": "Tout le passage",
       "keyWords": "Mots clés",
       "keyWordsSub_one": "{{count, number}} dans ces versets",
@@ -7543,10 +7558,15 @@
     "studyNotes": {
       "introduction": "Introduction",
       "none": "Aucune note sur ces versets",
+      "questionsNone": "Aucune question sur ces versets",
       "read_one": "Lire la note",
       "read_many": "Lire les {{count, number}} notes",
       "read_other": "Lire les {{count, number}} notes",
-      "readHelp": "Ouvre toutes les notes de ce passage, verset par verset."
+      "readHelp": "Ouvre toutes les notes de ce passage, verset par verset.",
+      "readQuestions_one": "Lire la question",
+      "readQuestions_many": "Lire les {{count, number}} questions",
+      "readQuestions_other": "Lire les {{count, number}} questions",
+      "readQuestionsHelp": "Ouvre toutes les questions de ce passage, verset par verset, chacune avec sa réponse."
     }
   },
   "sources": {

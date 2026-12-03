@@ -1,6 +1,6 @@
 import { helpPlace, parseRef, validateDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
-import { joinedLinks, uwCredit, uwNote, uwNotesBook, uwNotesSet, uwWordsList, wordArticle, wordIds } from '../../../server/aquiferUw';
+import { joinedLinks, uwCredit, uwNote, uwNotesBook, uwNotesSet, uwQuestion, uwQuestionsBook, uwQuestionsSet, uwWordsList, wordArticle, wordIds } from '../../../server/aquiferUw';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
 
 const V11N = 'a'.repeat(64);
@@ -113,6 +113,33 @@ describe('unfoldingWord Translation Notes', () => {
     expect(uwCredit('Translation Notes', 'fra', 'unfoldingWord')).toBe('unfoldingWord® Translation Notes © 2022 unfoldingWord, CC BY-SA 4.0, adapted into French by Mission Mutual');
     expect(uwCredit('Translation Notes', 'hin', null)).toContain('adapted into Hindi by Mission Mutual');
     expect(uwCredit('Translation Notes', 'fas', 'Transform Iran')).toContain('adapted into Persian by Transform Iran');
+  });
+});
+
+describe('unfoldingWord Translation Questions', () => {
+  it('takes a question from its bold first line and its answer from the rest', () => {
+    expect(uwQuestion('<p><strong>Who was the brother of Jude?</strong></p><p>James was the brother of Jude.</p>'))
+      .toEqual({ text: 'Who was the brother of Jude?', answer: 'James was the brother of Jude.' });
+    expect(uwQuestion('<p><strong>यहूदा किसके दास थे?</strong></p><p>यहूदा यीशु मसीह के दास थे।</p><p>[1:1]</p>'))
+      .toEqual({ text: 'यहूदा किसके दास थे?', answer: 'यहूदा यीशु मसीह के दास थे।\n\n[1:1]' });
+    expect(uwQuestion('<p><strong>Why?</strong></p>')).toEqual({ text: 'Why?' });
+    expect(uwQuestion('<p>No question in bold.</p>')).toBeNull();
+    expect(uwQuestion('')).toBeNull();
+  });
+
+  it('makes a book and a set of questions as the notes are', () => {
+    const asked = [
+      { ...article('q2', '65001001', '<p><strong>Who was the brother of Jude?</strong></p><p>James.</p>', 'Jude 1:1 (#2)'), reference_id: 128550 },
+      { ...article('q1', '65001001', '<p><strong>Of whom was Jude a servant?</strong></p><p>Jesus Christ.</p>', 'Jude 1:1 (#1)'), reference_id: 128549 }
+    ];
+    const [part] = uwQuestionsBook('JUD', asked);
+    expect(validateDoc(part!.doc)).toBeNull();
+    expect(part!.doc.rows.map((r) => r.id)).toEqual(['q1', 'q2']);
+    const set = uwQuestionsSet('nep', V11N, uwCredit('Translation Questions', 'nep', 'unfoldingWord'), [{ book: 'JUD', doc: 'b'.repeat(64), rows: 2 }]);
+    expect(validateDoc(set.doc)).toBeNull();
+    expect(set).toMatchObject({ itemId: 'uwtq.nep', name: 'unfoldingWord® Translation Questions (Nepali)' });
+    expect(set.doc).toMatchObject({ kind: 'questions', pattern: 'UW', language: 'nep' });
+    expect(set.doc.source).toContain('adapted into Nepali by Mission Mutual');
   });
 });
 
