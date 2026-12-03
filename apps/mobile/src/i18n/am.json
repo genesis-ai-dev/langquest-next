@@ -7200,7 +7200,12 @@
       "wordsOffHelp": "ቡድኑ እነዚህን ዋና ቃላት ማግኘቱን ያቆማል።",
       "wordsRowHelp": "ለቡድኑ ዋና ቃላት ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ቃላት እንዳሉት ይናገራል።",
       "wordsGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ቃል አለው። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።",
-      "wordsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ቃላት አሉት። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።"
+      "wordsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ቃላት አሉት። እያንዳንዱ ክፍል የሚጠቀምባቸውን ያሳያል።",
+      "notesGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ማስታወሻ አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ማስታወሻዎች ያሳያል።",
+      "notesGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ማስታወሻዎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ማስታወሻዎች ያሳያል።",
+      "notesUseHelp": "ቡድኑ እነዚህን ማስታወሻዎች በዚህ ቋንቋ ያገኛል።",
+      "notesOffHelp": "ቡድኑ እነዚህን ማስታወሻዎች ማግኘቱን ያቆማል።",
+      "notesRowHelp": "ለቡድኑ ማስታወሻዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ማስታወሻዎች እንዳሉት ይናገራል።"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

@@ -6899,7 +6899,11 @@
       "wordsUseHelp": "团队会收到这个语言的这些关键词。",
       "wordsOffHelp": "团队不再收到这些关键词。",
       "wordsRowHelp": "为团队的关键词选择这个语言。那一行说明它有多少个词。",
-      "wordsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个词。每个经段会显示它用到的词。"
+      "wordsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个词。每个经段会显示它用到的词。",
+      "notesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 条注释。每个经段会显示其经节的注释。",
+      "notesUseHelp": "团队会收到这个语言的这些注释。",
+      "notesOffHelp": "团队不再收到这些注释。",
+      "notesRowHelp": "为团队的注释选择这个语言。那一行说明它有多少条注释。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
