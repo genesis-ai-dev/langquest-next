@@ -436,10 +436,10 @@ describe('reading', () => {
     expect(plain.body.passages.every((p: any) => Object.keys(p).every((k) => !['steps', 'requests', 'reviews', 'versions', 'audio'].includes(k)))).toBe(true);
     const one = await call('GET', '/api/v1/languages/din/passages/d2', t);
     const progress = await call('GET', '/api/v1/languages/din/passages?status=in_review&include=steps,requests', t);
-    expect(progress.body.passages).toEqual([{ ...withoutKeys(one.body, ['audio', 'reviews', 'versions', 'approvedAudio']) }]);
+    expect(progress.body.passages).toEqual([{ ...withoutKeys(one.body, ['audio', 'reviews', 'versions', 'approvedAudio', 'keyWordFlags']) }]);
     expect(progress.body.passages[0].requests).toMatchObject([{ requestId: 'q-rev', forYou: true }]);
     // Everything one passage gives, for several picked passages, in display order.
-    const picked = await call('GET', '/api/v1/languages/din/passages?unitIds=d2&unitIds=d1&unitIds=nope&include=audio,reviews,steps,requests,versions,approvedAudio', t);
+    const picked = await call('GET', '/api/v1/languages/din/passages?unitIds=d2&unitIds=d1&unitIds=nope&include=audio,reviews,steps,requests,versions,approvedAudio,keyWordFlags', t);
     expect(picked.body.passages.map((p: any) => p.unitId)).toEqual(['d1', 'd2']);
     expect(picked.body.passages[1]).toEqual(one.body);
     expect((await call('GET', '/api/v1/languages/din/passages?include=steps,colour', t)).body).toMatchObject({ code: 'bad_request' });
@@ -451,7 +451,7 @@ describe('reading', () => {
     const one = await call('GET', '/api/v1/languages/din/passages/d1', listener);
     const list = await call('GET', '/api/v1/languages/din/passages?include=audio,reviews', listener);
     expect(list.body.passages).toEqual([one.body]);
-    for (const include of ['steps', 'requests', 'versions', 'approvedAudio']) {
+    for (const include of ['steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags']) {
       expect((await call('GET', `/api/v1/languages/din/passages?include=${include}`, listener)).body).toMatchObject({ code: 'scope' });
     }
   });

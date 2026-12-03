@@ -5,6 +5,7 @@ import { validateEvent } from './validate';
 import { studyMarkKey, type Undo } from './record';
 import { applyReferenceEvent } from './references';
 import { applyLanguageSharedLinkEvent, emptyLanguageSharedLinks } from './sharedKeyTerms';
+import { applyKeyTermChangeEvent, emptyKeyTermChanges } from './keyTermChanges';
 import { applyKeyTermFieldChange, applyLanguageKeyTermFieldEvent, emptyLanguageKeyTermFields } from './keyTermFields';
 import { earlier } from './ties';
 import { countEvent } from './changes';
@@ -14,7 +15,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 24;
+export const REDUCER_VERSION = 25;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -375,6 +376,11 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.KeyTermSharedLinked':
     case 'v1.KeyTermLinkNoted':
       applyLanguageSharedLinkEvent((state.sharedLinks ??= emptyLanguageSharedLinks()), event);
+      break;
+
+    case 'v1.KeyTermWordReplaced':
+    case 'v1.KeyTermUseKept':
+      applyKeyTermChangeEvent((state.keyTermChanges ??= emptyKeyTermChanges()), event);
       break;
 
     case 'v1.ReferenceSet':
