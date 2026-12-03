@@ -8156,6 +8156,18 @@
       "addTyped": "Tambahkan “{{name}}” sebagai bahasa",
       "addTypedHelp": "Menambahkan bahasa dengan nama yang Anda ketik. Gunakan bila daftar bahasa tidak memilikinya.",
       "anotherHelp": "Mencari bahasa apa pun di daftar bahasa, atau menambahkan nama yang Anda ketik."
+    },
+    "say": {
+      "record": "Ucapkan kata itu",
+      "play": "Putar {{word}}",
+      "pause": "Jeda {{word}}",
+      "playHelp": "Memutar kata itu seperti yang diucapkan seseorang.",
+      "newWord": "Ucapkan kata baru",
+      "newWordHelp": "Menambahkan kata baru dalam bahasa {{language}} dengan rekaman, dan menautkannya ke {{word}}.",
+      "name": "Kata rekaman {{length}}",
+      "stop": "Hentikan {{word}}",
+      "pillHelp": "Memutar kata. Ketuk lagi untuk berhenti. Tekan lama untuk membuka kata.",
+      "open": "Buka {{word}}"
     }
   },
   "wordColumns": {

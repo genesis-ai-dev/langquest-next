@@ -72,6 +72,7 @@ export { default as MessageCirclePlus } from 'lucide-react-native/icons/message-
 export { default as Pointer } from 'lucide-react-native/icons/pointer';
 export { default as MessageSquareText } from 'lucide-react-native/icons/message-square-text';
 export { default as Mic } from 'lucide-react-native/icons/mic';
+export { default as AudioWaveform } from 'lucide-react-native/icons/audio-waveform';
 export { default as Pause } from 'lucide-react-native/icons/pause';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
 export { default as Play } from 'lucide-react-native/icons/play';

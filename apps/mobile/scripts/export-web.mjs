@@ -497,6 +497,17 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-03-shared-words-in-any-language.md), about 2 KB past it in the development export: the first
 // visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the language search on Key Words in two columns and New
 // (keyTerms/SharedLanguageSearch.tsx, which loads with that screen), and 7 lines in each of the 16 catalogs.
+// Raised by 9 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
+// docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 8 KB past it in the development export: Say the
+// word, ▶ and Say a new word in each of the 16 catalogs, in the shared key words chunk the sheet that says a new word
+// and the team's word for a row, the ▶ beside a word and on its page, the sending of a recording in a chunk of its own,
+// and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// Raised by 2 KB more when main's Bible Brain list on Reference material merged in (its first-visit growth, which
+// every chunk counts too, raised only the first visit's budget): a few hundred bytes past in production.
+// Main's 6 KB and this branch's 11 KB, added when both merged.
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 944 bytes past it in production:
+// the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too.
 // Raised by 8 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 6,386 bytes past it in production with main at ff1f3879: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is all of it. 1,806 bytes are left.
@@ -505,7 +516,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // growth (below), the key word and study rows, what changed, the note sheets' tops and Feedback, which load when a
 // review shows them (reviewing/lazyListen.tsx), and, against main, 33 lines added and 11 taken out in each of the 16
 // catalogs. 1,298 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 417 * 1024;
+// Main's 12 KB and this branch's 27 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 429 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -794,6 +806,17 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 417 * 1024;
 // Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 820 bytes past it in
 // production with main at e97588aa: the review screen and the passage's review page load with a first visit, and so do
 // the clip's naming (reviewing/capture.ts) and its 5 English lines. 975 bytes are left.
+// Raised by 3 KB with saying a shared key word aloud (Caleb Koster, 2026-12-03, LAN-373,
+// docs/decisions/2026-12-03-shared-key-words-are-recorded.md), about 2 KB past it in the development export: core's
+// fold of the new event, its check at the door and the organization's file verdicts (org.ts, sharedKeyTerms.ts,
+// validate.ts), and the hook that sends a recording made here (keyTerms/useSharedRecordingUploads.ts). The sending
+// itself loads only when there is a recording to send (keyTerms/sendSharedRecordings.ts), and the screens are in the
+// shared key words chunk.
+// Main's 3 KB and this branch's 3 KB, added when both merged.
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 401 bytes past it in production:
+// the Inbox's seen ids and the badge read from them (shell/useInbox.ts, shell/badgeModel.ts; the shell is in every
+// visit), and the join requests read as ids in place of a count (invites/useInviteRequests.ts). 623 bytes are left.
 // Raised by 6 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 5,000 bytes past it in production with main at ff1f3879: the
 // note sheet's chips for the part that played, its verses, the key words, the study's steps, the helps and the whole
@@ -808,7 +831,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 417 * 1024;
 // and, against main, 33 English lines added and 11 taken out in the catalog every visit carries (the 5 above among
 // them). The rows, the sheets' tops and Feedback itself load when a review shows them (reviewing/lazyListen.tsx).
 // 1,266 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 240 * 1024;
+// Main's 4 KB and this branch's 14 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 244 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

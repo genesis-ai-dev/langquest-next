@@ -8896,6 +8896,18 @@
       "addTyped": "Adicionar “{{name}}” como idioma",
       "addTypedHelp": "Adiciona um idioma com o nome que você digitou. Use quando a lista de idiomas não o tiver.",
       "anotherHelp": "Encontra qualquer idioma na lista de idiomas ou adiciona um nome que você digitar."
+    },
+    "say": {
+      "record": "Diga a palavra",
+      "play": "Ouvir {{word}}",
+      "pause": "Pausar {{word}}",
+      "playHelp": "Toca a palavra como uma pessoa a disse.",
+      "newWord": "Diga uma palavra nova",
+      "newWordHelp": "Adiciona uma palavra nova em {{language}} com uma gravação e a liga a {{word}}.",
+      "name": "Palavra gravada {{length}}",
+      "stop": "Parar {{word}}",
+      "pillHelp": "Reproduz a palavra. Toque de novo para parar. Mantenha pressionado para abrir a palavra.",
+      "open": "Abrir {{word}}"
     }
   },
   "wordColumns": {

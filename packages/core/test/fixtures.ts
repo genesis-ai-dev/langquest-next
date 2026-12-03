@@ -398,6 +398,8 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('sk-c', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermDefined', { termId: 'eng-word', language: 'npi', term: 'Word', gloss: 'The Word' });
   raw('sk-d', 'dB', '001800000960560:000000:dB', 'v1.OrgKeyTermArchived', { termId: 'npi-shabda', archived: false });
   emit('v1.OrgKeyTermLinkNoted', { noteId: 'on-1', termId: 'eng-word', otherTermId: 'npi-shabda', text: 'Used in John 1' });
+  emit('v1.OrgKeyTermRecordingSet', { termId: 'eng-word', blobHash: 'b'.repeat(64), format: 'm4a', durationMs: 1200 });
+  raw('sk-r', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermRecordingSet', { termId: 'npi-shabda', blobHash: '', format: 'm4a', durationMs: 0 });
   // A shared words' language from the language list, named twice at one clock (sharedKeyTerms.ts).
   emit('v1.OrgKeyTermLanguageNamed', { language: 'tdg', name: 'Western Tamang' });
   raw('sn-a', 'dB', '001800000960570:000000:dB', 'v1.OrgKeyTermLanguageNamed', { language: 'x-rasuwa', name: 'Rasuwa' });

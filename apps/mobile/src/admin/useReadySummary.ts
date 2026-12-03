@@ -84,12 +84,12 @@ export function useReadySummary(ctx: Ctx): ReadySummary {
 
 /**
  * Join requests this person may decide; empty for everyone else. Read again
- * when the bell's count moves, and a request decided on this phone leaves at
+ * when what waits in the Inbox moves, and a request decided on this phone leaves at
  * once, as on My Work.
  */
 export function usePendingRequests(ctx: Ctx): PendingRequest[] {
   // The list last read stays shown offline (useJoinRequestList, UI audit finding 85).
-  const { rows } = useJoinRequestList(ctx.language.orgId, ctx.session.can('invite_members'), ctx.inbox.unread);
+  const { rows } = useJoinRequestList(ctx.language.orgId, ctx.session.can('invite_members'), ctx.inbox.waiting);
   const decided = ctx.org.state?.joinDecisions ?? {};
   return rows.filter((r) => !decided[r.id]);
 }

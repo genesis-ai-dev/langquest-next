@@ -58,9 +58,9 @@ export function joinRequests(orgId: string) {
     .order('created_at', { ascending: true });
 }
 
-/** How many people are asking to join: a count only, no rows. */
-export function joinRequestCount(orgId: string) {
-  return supabase.from('join_requests').select('id', { count: 'exact', head: true }).eq('org_id', orgId);
+/** Who is asking to join: the requests' ids only, for the Inbox badge. */
+export function joinRequestIds(orgId: string) {
+  return supabase.from('join_requests').select('id').eq('org_id', orgId).limit(1000);
 }
 
 /** This person's own request to join, if it is still open. */

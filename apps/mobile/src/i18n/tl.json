@@ -8526,6 +8526,18 @@
       "addTyped": "Idagdag ang “{{name}}” bilang wika",
       "addTypedHelp": "Nagdadagdag ng wika na may pangalang na-type mo. Gamitin ito kapag wala ito sa listahan ng mga wika.",
       "anotherHelp": "Naghahanap ng anumang wika sa listahan ng mga wika, o nagdadagdag ng pangalang ita-type mo."
+    },
+    "say": {
+      "record": "Sabihin ang salita",
+      "play": "I-play ang {{word}}",
+      "pause": "I-pause ang {{word}}",
+      "playHelp": "Pinapatugtog ang salita gaya ng pagkakasabi ng isang tao.",
+      "newWord": "Magsabi ng bagong salita",
+      "newWordHelp": "Nagdadagdag ng bagong salitang {{language}} na may recording, at iniuugnay ito sa {{word}}.",
+      "name": "Nairekord na salita {{length}}",
+      "stop": "Ihinto ang {{word}}",
+      "pillHelp": "Pinapatugtog ang salita. I-tap ulit para ihinto. Pindutin nang matagal para buksan ang salita.",
+      "open": "Buksan ang {{word}}"
     }
   },
   "wordColumns": {
