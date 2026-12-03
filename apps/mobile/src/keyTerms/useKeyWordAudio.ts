@@ -1,7 +1,11 @@
-// A list word's meaning read aloud (decision 172): FIA's recordings stay on
-// FIA's server and play from there when tapped, as guide audio does
-// (study/useStudyAudio.ts); a list that keeps its recordings in the blob
-// store has them fetched on the first tap, not before, to spare field data.
+// A list word's meaning read aloud (decision 172). A recording the list names
+// by hash is fetched into the blob store on the first tap, not before, to
+// spare field data, and plays from there; FIA's address beside it stands in
+// only when that copy cannot come, since FIA moves its files when it
+// publishes a new version
+// (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+// One named only by address plays from it, as guide audio does
+// (study/useStudyAudio.ts).
 // Its length is the document's own `seconds`, else what the recording says
 // once it has loaded; nothing until then, never a guess.
 import type { MediaRef } from '@langquest-next/core';
@@ -27,9 +31,9 @@ export function useKeyWordAudio(ctx: Ctx, audio: MediaRef | undefined): {
   pause: () => void;
 } {
   const [asked, setAsked] = useState(false);
-  // From the blob store only when there is no address to play from, and only once asked for.
-  const file = asked && !audio?.url ? mediaFile(audio, 'audio', false) : undefined;
-  const { uri, waiting, failed: notHere } = useStudyFileUri(ctx.language.orgId, file, audio?.url);
+  // From the blob store when the list names it by hash: a copy already here at once, else fetched once asked for.
+  const file = mediaFile(audio, 'audio', false);
+  const { uri, waiting, failed: notHere } = useStudyFileUri(ctx.language.orgId, file, audio?.url, { fetch: asked });
   const player = useStudyAudio(uri, 0);
   const pending = useRef(false);
   const play = player.play;
@@ -42,7 +46,8 @@ export function useKeyWordAudio(ctx: Ctx, audio: MediaRef | undefined): {
   useEffect(() => () => pause(), []); // eslint-disable-line react-hooks/exhaustive-deps -- pause reads only refs, so the first draw's copy is enough on unmount
   const toggle = () => {
     setAsked(true);
-    if (!uri && audio?.hash) { pending.current = true; return; }
+    // Not here yet: it plays once it comes, or once the address stands in for it.
+    if (!uri && file) { pending.current = true; return; }
     player.toggle();
   };
   const length = audio?.seconds ?? (!player.simulated && player.duration > 0 ? player.duration : null);

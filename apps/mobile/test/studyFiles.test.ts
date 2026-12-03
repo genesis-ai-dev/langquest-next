@@ -145,6 +145,16 @@ describe('study files kept for offline (decisions.md 61)', () => {
       .toEqual(['https://x/a.mp3', 'https://x/p.jpg', 'https://x/t.mp3']);
   });
 
+  // FIA moves its files when it publishes a new version (Luke, 2026-12-02): an address beside a hash is not kept, the file comes from LangQuest's copy.
+  it('leaves out an address whose file the guide names by hash too, but not one in a format the store does not keep', async () => {
+    const { studyUrls } = await import('../src/study/studyFiles');
+    const g = guide({ step: 'https://x/a.mp3', photo: 'https://x/p.jpg', term: 'https://x/t.mp3' });
+    g.steps[0]!.audio.file = { hash: 'a'.repeat(64), format: 'mp3' };
+    g.resources[0]!.media![0]!.file = { hash: 'b'.repeat(64), format: 'tif' };
+    g.glossary!.t1!.audioFile = { hash: 'c'.repeat(64), format: 'mp3' };
+    expect(studyUrls(g)).toEqual(['https://x/p.jpg']);
+  });
+
   it('downloads what a kept passage wants while online, and plays the local copy after', async () => {
     const f = await import('../src/study/studyFiles');
     const urls = ['https://x/a.mp3', 'https://x/p.jpg'];

@@ -24,7 +24,8 @@ import { Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
-import type { StudyGuide } from './guides';
+import { isStoredFormat } from '../storage/storedFormat';
+import type { StudyFile, StudyGuide } from './guides';
 import { studyEvictions } from './studyFilesModel';
 
 export const STUDY_FILES_OFFLINE = Platform.OS !== 'web';
@@ -215,12 +216,19 @@ export function hasStudyFile(url: string): boolean {
   return present.has(nameOf(url));
 }
 
-/** Every address a guide plays or shows that is worth taking along: step audio, glossary audio, pictures and maps. */
+/**
+ * Every address a guide plays or shows that is worth taking along: step audio, glossary audio,
+ * pictures and maps. Not one whose file the guide names by hash as well: that file comes into the
+ * blob store from LangQuest's copy (guideFilesAhead.ts), and FIA's address, which FIA moves when it
+ * publishes a new version, stands in only on a screen whose copy cannot come
+ * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+ */
 export function studyUrls(guide: StudyGuide): string[] {
   const out = new Set<string>();
-  for (const s of guide.steps) if (s.audio.url) out.add(s.audio.url);
-  for (const r of guide.resources) for (const m of r.media ?? []) if (m.url && m.kind !== 'video') out.add(m.url);
-  for (const g of Object.values(guide.glossary ?? {})) if (g.audioUrl) out.add(g.audioUrl);
+  const add = (url: string | undefined, file: StudyFile | undefined) => { if (url && !(file && isStoredFormat(file.format))) out.add(url); };
+  for (const s of guide.steps) add(s.audio.url, s.audio.file);
+  for (const r of guide.resources) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.url, m.file);
+  for (const g of Object.values(guide.glossary ?? {})) add(g.audioUrl, g.audioFile);
   return [...out];
 }
 
