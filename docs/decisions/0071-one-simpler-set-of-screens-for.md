@@ -311,3 +311,16 @@ Save. Someone let in offline still has Remove me from this phone in place of
 Sign out, and no Delete account. `settings_more` and its edges left
 `flow.ts`. `profile_edit → delete_account` replaced `settings_home →
 delete_account`.
+
+Amended (2026-12-03, Caleb Koster): "Who is listening?" can be said aloud
+too (LAN-374). Caleb asked for a record button there, since an oral reviewer
+may not type. The sheet has a record button over the Where box, as Ask for
+review has over its directions; in Already happened it is in the same sheet,
+for who reviewed it or how many listened. The clip is the review's last
+recording, after the retelling, and `place` names it as an answer said aloud
+is named: "Said aloud · 0:09 · recording 3", or the typed words followed by
+"(said aloud · ...)". No new event or field. The review on the record shows
+the typed words as a badge and the clip as its own play row; lines that name
+who listened ("3 listeners at ...") keep only the typed words. A check that
+makes content (a back translation) has no record button there, since its
+event keeps no recordings of the review.
