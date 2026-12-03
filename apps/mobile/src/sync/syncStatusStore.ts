@@ -25,7 +25,7 @@ export interface LanguageSyncStatus {
   /** Passages with a file going up or coming down this moment: "Uploading" and moving downloads are said only then. */
   uploading: ReadonlySet<string>;
   downloading: ReadonlySet<string>;
-  /** What waits to upload as people count their work, by passage (waitingWork.ts): what the icon, the bar and Uploads count. */
+  /** What waits to upload as people count their work, by passage (waitingWork.ts): what the icon and Uploads count. */
   work: WaitingWork;
 }
 

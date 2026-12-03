@@ -97,7 +97,7 @@ export function refusedLine(count: number): string {
 
 /**
  * Which folds are open as the screen arrives: Refused whenever there is something refused, since
- * it is the one thing to act on, and the fold a link asked for (the upload bar and Sign out's
+ * it is the one thing to act on, and the fold a link asked for (Sign out's
  * "See what is waiting" ask for Uploads). Nothing else: the screen starts short.
  */
 export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {

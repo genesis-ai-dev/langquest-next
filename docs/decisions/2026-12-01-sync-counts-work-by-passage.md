@@ -75,3 +75,8 @@ count stays up after its work went (a passage the count cannot place, then the
 session places it from the store, not from memory); or teammates' passages
 are read as this person's own despite the words (then the bar gives them a
 line or a mark of their own).
+
+Amended (2026-12-03, Caleb Koster): there is no upload bar, so its words and
+its height hold are gone; the sync cloud's number, the Uploads fold and Me's
+line still count by passage
+(docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
