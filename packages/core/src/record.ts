@@ -48,8 +48,12 @@ export interface QuestionSpec {
  */
 export type NoteAnchor = (
   | { kind: 'passage'; help?: string }
-  /** A version; `role: 'change'` is the note saying what changed when it was published. */
-  | { kind: 'version'; takeId: string; role?: 'change'; part?: string; at?: string }
+  /**
+   * A version; `role: 'change'` is the note saying what changed when it was published. `part` and `at`
+   * are a moment in it (decisions.md 149); `verse` ("15:20") is the verse of that part the note is on
+   * (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+   */
+  | { kind: 'version'; takeId: string; role?: 'change'; part?: string; at?: string; verse?: string }
   | { kind: 'verse'; verse: string; translation?: string; at?: string }
   | { kind: 'study'; guideId: string; stepId: string; sectionId?: string; at?: string }
   | { kind: 'term'; termId: string }

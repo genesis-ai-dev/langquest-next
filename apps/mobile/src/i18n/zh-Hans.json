@@ -6056,6 +6056,7 @@
         "version": "第 {{n}} 版",
         "aVersion": "一个版本",
         "study": "学习",
+        "studyStep": "学习 · {{step}}",
         "replyTo": "回复{{name}}",
         "reply": "一条回复",
         "aPart": "一段",
@@ -6396,7 +6397,11 @@
       "withReview": "和你的审核一起",
       "removeFrom": "移除你的备注：{{what}}",
       "goWith_other": "{{count, number}} 条备注会和你的审核一起发出",
-      "added": "已添加到你的审核。"
+      "added": "已添加到你的审核。",
+      "onPartHelp": "把备注放在录音的这一段上。",
+      "onVerseHelp": "把备注放在这一段的这一节上。再点一次就放在整段上。",
+      "onThingHelp": "把备注放在这一项上，而不是这一段。",
+      "openHelp": "打开备注所说的内容。"
     }
   },
   "backTranslation": {

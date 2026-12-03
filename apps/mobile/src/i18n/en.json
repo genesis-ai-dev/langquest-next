@@ -6321,6 +6321,7 @@
         "version": "Version {{n}}",
         "aVersion": "A version",
         "study": "Study",
+        "studyStep": "Study · {{step}}",
         "replyTo": "Reply to {{name}}",
         "reply": "A reply",
         "aPart": "A part",
@@ -6671,7 +6672,11 @@
       "removeFrom": "Remove your note: {{what}}",
       "goWith_one": "{{count, number}} note goes with your review",
       "goWith_other": "{{count, number}} notes go with your review",
-      "added": "Added to your review."
+      "added": "Added to your review.",
+      "onPartHelp": "Puts the note on this part of the recording.",
+      "onVerseHelp": "Puts the note on this verse of the part. Tap it again to put the note on the whole part.",
+      "onThingHelp": "Puts the note on this in place of the part.",
+      "openHelp": "Opens what the note is on."
     }
   },
   "backTranslation": {

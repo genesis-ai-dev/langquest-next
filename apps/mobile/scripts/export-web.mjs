@@ -488,7 +488,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
 // the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
 // one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 384 * 1024;
+// Raised by 6 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 5,262 bytes past it in production with main at e97588aa: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is all of it. 882 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 390 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -766,7 +769,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 384 * 1024;
 // and the list's new fields (Me's screen is in every visit), the room kept for a card's bin while it loads, and the 13
 // English lines in the catalog every visit carries. The banner, the Removed list and the cards' bin load only when one
 // shows (src/org/lazyRemoval.tsx); Manage's bin and its sheet are in the org screens' chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 221 * 1024;
+// Raised by 7 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 6,064 bytes past it in production with main at e97588aa: the
+// note sheet's chips for the part that played, its verses, the key words, the study's steps, the helps and the whole
+// passage, and the choosing between them (reviewing/noteOnModel.ts, notesOn.tsx), in the review every visit can open;
+// the verse and the study step in what a note says it is on (reviewing/capture.ts); the translator's Open on each
+// note and the workspace choosing the noted part (passage/checkNotes.tsx, screens/translate.tsx), in the passage's
+// screens; and 5 English lines in the catalog every visit carries. 1,104 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 228 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

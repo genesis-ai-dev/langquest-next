@@ -6321,6 +6321,7 @@
         "version": "ስሪት {{n}}",
         "aVersion": "አንድ ስሪት",
         "study": "ጥናት",
+        "studyStep": "ጥናት · {{step}}",
         "replyTo": "ለ{{name}} ምላሽ",
         "reply": "አንድ ምላሽ",
         "aPart": "አንድ ቁራጭ",
@@ -6671,7 +6672,11 @@
       "removeFrom": "ማስታወሻዎን ያስወግዱ፦ {{what}}",
       "goWith_one": "{{count, number}} ማስታወሻ ከግምገማዎ ጋር ይሄዳል",
       "goWith_other": "{{count, number}} ማስታወሻዎች ከግምገማዎ ጋር ይሄዳሉ",
-      "added": "ወደ ግምገማዎ ታክሏል።"
+      "added": "ወደ ግምገማዎ ታክሏል።",
+      "onPartHelp": "ማስታወሻውን በዚህ የቅጂው ቁራጭ ላይ ያደርጋል።",
+      "onVerseHelp": "ማስታወሻውን በዚህ የቁራጩ ቁጥር ላይ ያደርጋል። ለሙሉው ቁራጭ እንደገና ይንኩት።",
+      "onThingHelp": "ማስታወሻውን በቁራጩ ፋንታ በዚህ ላይ ያደርጋል።",
+      "openHelp": "ማስታወሻው ያለበትን ይከፍታል።"
     }
   },
   "backTranslation": {

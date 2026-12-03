@@ -1157,3 +1157,24 @@ Expected:
 - Decide shows "3 notes go with your review".
 - Step 5 sends the review and the three notes together. On the server each note names the review (`reviewId`) and points at the help (`material:<id>`), the key word, and TRANS's note (`replyTo`).
 - Nothing is refused by the server.
+
+### REV-059 A note at a moment goes on a verse of the part, or on a key word, and opens there
+Roles: REV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- On a passage of one chapter nobody has recorded, TRANS added a key word "mercy" (their word "kind heart") and Version 1 (three parts), with "mercy" tied to it. Part 1 holds the passage's first two verses, Part 2 the third, Part 3 the rest.
+
+Steps:
+1. REV: open the passage, tap "Do the peer check".
+2. Before playing, tap the player's "Note". Tap the chip of the passage's second verse, type "A word is missing here", tap "Add a note".
+3. Tap "Note" again. Tap the chip "mercy", type "Is this the word the team uses?", tap "Add a note".
+4. Tap "Next: decide", "Needs changes", "Or type it", type "Check the first verses", tap "Send feedback".
+5. TRANS: open the passage, tap "Hear the feedback". Tap "mercy" on the key word's note, then Back.
+6. Tap "Part 1" on the first note.
+
+Expected:
+- Step 2: the sheet "A note at 0:00" shows the chip "Part 1 · 0:00" on, then two verse chips; after the tap, that verse's chip is on and the line under the title reads "{passage} · Part 1 · 0:00 · Verse {n}" (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). "With your review" lists "Your note at 0:00 · Verse {n}".
+- Step 3: the line reads "{passage} · Key word · mercy"; the box lists "Key word · mercy".
+- Step 4: Decide shows "2 notes go with your review". On the server the notes point at the version's first part, at 0:00, with the verse ("{chapter}:{n}"), and at the key word.
+- Step 5: under "Notes from Peer check" the notes read "Part 1 · 0:00 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
+- Step 6: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.

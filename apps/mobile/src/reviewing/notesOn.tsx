@@ -8,7 +8,7 @@
 // review; only their author takes one back (decision 111). Built from kit.tsx
 // and the study's note card; every press explains itself in help mode.
 import { repliesTo, type NoteAnchor, type PassageNote, type PassageState } from '@langquest-next/core';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from '../audio/audioClip';
@@ -16,10 +16,12 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Ico, LinkBtn, SmallBtn } from '../ui/kit';
+import { Chip, ChipWrap, Ico, LinkBtn, SmallBtn, type IconName } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import type { ReviewNote } from './reviewDraft';
 import { firstName, type Noting } from './notesModel';
+import { firstPick, pickedAnchor, pickedLabel, tapChoice, type NoteOnChoices, type NoteOnKind, type NoteOnPick } from './noteOnModel';
+import { summaryLine } from './capture';
 import { StudyNote } from '../study/ui';
 import { NoteSheet } from '../helps/reference';
 import type { PassageView } from '../passage/passageView';
@@ -43,12 +45,57 @@ export type { Noting };
  * The sheet for the note being written, or nothing. With `onAdd` the note
  * goes to the review being made instead of onto the record.
  */
-export function NotingSheet(props: { ctx: Ctx; v: Pick<PassageView, 'unitId'>; noting: Noting | null; onClose: () => void;
-  onAdd?: (anchor: NoteAnchor, c: { text: string; hash: string | null }) => void }) {
+type NotingProps = { ctx: Ctx; v: Pick<PassageView, 'unitId'>; noting: Noting | null; onClose: () => void;
+  onAdd?: (anchor: NoteAnchor, c: { text: string; hash: string | null }) => void };
+
+export function NotingSheet(props: NotingProps) {
   const { noting, onAdd } = props;
   if (!noting) return null;
+  // A new moment picks again: the pick is kept only while the sheet is on one moment.
+  if (noting.on) return <NotingOn key={JSON.stringify(noting.anchor)} {...props} noting={noting} on={noting.on} />;
   return <NoteSheet ctx={props.ctx} v={props.v} title={noting.title} where={noting.where} anchor={noting.anchor} onClose={props.onClose}
     {...(noting.sub ? { sub: noting.sub } : {})} {...(onAdd ? { onAdd: (c: { text: string; hash: string | null }) => onAdd(noting.anchor, c) } : {})} />;
+}
+
+/** The sheet with what the note is on picked from chips; its draft stays the moment's, whatever is picked. */
+function NotingOn(props: NotingProps & { noting: Noting; on: NoteOnChoices }) {
+  const { noting, on, onAdd } = props;
+  const [pick, setPick] = useState<NoteOnPick>(() => firstPick(on));
+  const anchor = pickedAnchor(on, pick);
+  return (
+    <NoteSheet ctx={props.ctx} v={props.v} title={noting.title} where={summaryLine([noting.where, pickedLabel(on, pick)])} anchor={noting.anchor} onClose={props.onClose}
+      {...(noting.sub ? { sub: noting.sub } : {})}
+      on={{ anchor, chips: <NoteOnChips on={on} pick={pick} onTap={(key, verse) => setPick((p) => tapChoice(p, key, verse))} /> }}
+      {...(onAdd ? { onAdd: (c: { text: string; hash: string | null }) => onAdd(anchor, c) } : {})} />
+  );
+}
+
+const ON_ICON: Record<NoteOnKind, IconName> = { part: 'listen', term: 'key', study: 'idea', help: 'book', passage: 'layers' };
+
+/**
+ * What the note is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md): the part that played, then its
+ * verses, then the key words, the study's steps, the check's helps and the whole passage. One is picked; a tap on
+ * a verse narrows the part to it, and a second tap leaves the whole part.
+ */
+export function NoteOnChips(props: { on: NoteOnChoices; pick: NoteOnPick; onTap: (key: string, verse?: string) => void }) {
+  const { on, pick } = props;
+  return (
+    <View style={styles.on} testID="note-on">
+      <ChipWrap>
+        <Chip label={on.part.label} icon={ON_ICON.part} on={pick.key === 'part'} onPress={() => props.onTap('part')} help={t('review.notesOn.onPartHelp')} />
+        {on.part.verses.map((v) => (
+          <Chip key={v.key} label={v.label} on={pick.key === 'part' && pick.verse === v.key} onPress={() => props.onTap('part', v.key)}
+            accessibilityLabel={t('review.capture.anchor.verse', { verse: v.label })} help={t('review.notesOn.onVerseHelp')} />
+        ))}
+      </ChipWrap>
+      <ChipWrap>
+        {on.others.map((o) => (
+          <Chip key={o.key} label={o.label} icon={ON_ICON[o.kind]} on={pick.key === o.key} onPress={() => props.onTap(o.key)}
+            accessibilityLabel={pickedLabel(on, { key: o.key, verse: null })} help={t('review.notesOn.onThingHelp')} />
+        ))}
+      </ChipWrap>
+    </View>
+  );
 }
 
 /**
@@ -95,6 +142,8 @@ export function NotesUnder(props: {
   /** What each note is on; under the thing itself it needs no saying, and the card says Note or Voice note. */ label?: (n: PassageNote) => string | undefined;
   /** The version a note was made on, when it is not the one showing. */ older?: (n: PassageNote) => string | undefined;
   onReply?: (n: PassageNote) => void;
+  /** What a note's Open goes to, with the name the button shows ("Part 3", "compassion"), or nothing. */
+  open?: (n: PassageNote) => { label: string; onPress: () => void } | null;
 }) {
   if (props.notes.length === 0) return null;
   return (
@@ -104,11 +153,18 @@ export function NotesUnder(props: {
         const older = props.older?.(n);
         const label = props.label?.(n);
         const first = firstName(props.ctx.name(n.by));
+        const open = props.open?.(n);
+        const reply = props.onReply && n.by !== props.ctx.session.actorId;
+        const extra = open || reply ? (
+          <>
+            {open ? <SmallBtn label={open.label} icon="arrowR" help={t('review.notesOn.openHelp')} onPress={open.onPress} /> : null}
+            {reply ? <SmallBtn label={t('review.notesOn.reply')} icon="reply" help={t('review.notesOn.replyHelp', { name: first })} onPress={() => props.onReply!(n)} /> : null}
+          </>
+        ) : null;
         return (
           <View key={n.id} style={{ gap: space.xs }}>
             <HelpRow of="review.noteOn">
-              <StudyNote ctx={props.ctx} note={n} {...(label ? { label } : {})} {...(older ? { older } : {})}
-                {...(props.onReply && n.by !== props.ctx.session.actorId ? { extra: <SmallBtn label={t('review.notesOn.reply')} icon="reply" help={t('review.notesOn.replyHelp', { name: first })} onPress={() => props.onReply!(n)} /> } : {})} />
+              <StudyNote ctx={props.ctx} note={n} {...(label ? { label } : {})} {...(older ? { older } : {})} {...(extra ? { extra } : {})} />
             </HelpRow>
             {replies.length ? (
               <View style={styles.replies}>
@@ -154,5 +210,6 @@ const styles = StyleSheet.create({
   notedNotes: { paddingHorizontal: space.md, paddingBottom: space.md },
   bundle: { gap: space.sm, padding: space.md, borderRadius: radius.lg, borderWidth: 1.5, borderStyle: 'dashed', borderColor: TINT.amberText, backgroundColor: TINT.amber },
   bundleHead: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: C.card }
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: C.card },
+  on: { gap: space.sm, marginBottom: space.sm }
 });

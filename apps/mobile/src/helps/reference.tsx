@@ -757,7 +757,12 @@ export function NoteSheet(props: { ctx: Ctx; v: Pick<PassageView, 'unitId'>; tit
    * Keep the note in the review instead of putting it on the record (decisions.md
    * 149): Add a note hands it over, and it is sent with the verdict.
    */
-  onAdd?: (c: { text: string; hash: string | null }) => void }) {
+  onAdd?: (c: { text: string; hash: string | null }) => void;
+  /**
+   * What else the note can be on, as chips under where it goes, and what is picked: the note is saved on that,
+   * and its draft stays the one of `anchor` (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+   */
+  on?: { chips: ReactNode; anchor: NoteAnchor } }) {
   const { ctx } = props;
   const step = useNoteStep();
   const draft = useDraft(draftKey('note', ctx.session.actorId, ctx.language.languageId, props.v.unitId, noteDraftAt(props.anchor)), EMPTY_NOTE, isNoteDraft);
@@ -771,7 +776,7 @@ export function NoteSheet(props: { ctx: Ctx; v: Pick<PassageView, 'unitId'>; tit
       return;
     }
     setBusy(true);
-    const ok = await saveNote(ctx, props.v, props.anchor, { text, blobHash: hash }, props.message ?? t('reference.notes.added'), step);
+    const ok = await saveNote(ctx, props.v, props.on?.anchor ?? props.anchor, { text, blobHash: hash }, props.message ?? t('reference.notes.added'), step);
     if (ok) await draft.clear();
     setBusy(false);
     if (ok) props.onClose();
@@ -781,6 +786,7 @@ export function NoteSheet(props: { ctx: Ctx; v: Pick<PassageView, 'unitId'>; tit
       action={<SavedMark status={draft.status} help={t('saved.draftHelp')} />}
       footer={<PrimaryBtn label={t('common.addNote')} busy={busy} disabled={!text.trim() && !hash} onPress={() => void add()} />}>
       <View style={styles.where}><Text style={txt.smMuted}>{props.where}</Text></View>
+      {props.on?.chips}
       <VoiceNote ctx={ctx} label={t('common.sayIt')} hash={hash} onChange={(h) => draft.set((d) => ({ ...d, hash: h }))} />
       <Field value={text} onChangeText={(x) => draft.set((d) => ({ ...d, text: x }))} placeholder={t('common.orTypeIt')} help={t('reference.notes.typeHelp')} multiline />
     </Sheet>

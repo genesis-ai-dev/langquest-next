@@ -527,6 +527,63 @@ describe('writing', () => {
     expect((await call('PUT', '/api/v1/languages/din/voice-notes', reader, undefined, m4a('nope'))).body).toMatchObject({ code: 'scope' });
   });
 
+  it('takes notes with a review, each on a part and verse, a key word, a study step or the whole passage, and reads them back', async () => {
+    // docs/decisions/2026-12-03-a-note-says-what-it-is-on.md: a note is the app's own, with the review, on what it is about.
+    const { call, token, log } = setup();
+    log.add('din', 'v1.KeyTermDefined', { termId: 'kt-mercy', term: 'mercy', gloss: '', unitScope: ['book'] }, 'tr');
+    const t = await token('rev', { scopes: ['read', 'review'] });
+    const up = await call('PUT', '/api/v1/languages/din/voice-notes', t, undefined, m4a('part-note'));
+    const path = '/api/v1/languages/din/passages/d2/reviews';
+    const notes = [
+      // 2 s in: the second part (the first lasts 1.5 s), half a second into it.
+      { on: { kind: 'part', atMs: 2000, verse: '2:5' }, text: 'A word is missing' },
+      { on: { kind: 'part', part: 1 }, voiceNote: up.body.voiceNote },
+      { on: { kind: 'keyWord', termId: 'kt-mercy' }, text: 'Is this the team\'s word?' },
+      { on: { kind: 'studyStep', guideId: 'g1', stepId: 's1' }, text: 'This answer fits' },
+      { on: { kind: 'passage' }, text: 'Clear overall' }
+    ];
+    const sent = await call('POST', path, t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'consultant', notes });
+    expect(sent.status).toBe(200);
+    const reviewId = sent.body.reviewId as string;
+    const added = (log.streams.get('din') ?? []).filter((e) => e.type === 'v1.NoteAdded').map((e) => e.payload as Record<string, unknown>);
+    expect(added).toHaveLength(5);
+    expect(added.every((n) => n['reviewId'] === reviewId && n['kindId'] === 'peer')).toBe(true);
+    expect(added.map((n) => n['anchor'])).toEqual([
+      { kind: 'version', takeId: 'take-d2', part: card('d2b').hash, at: '0:01', verse: '2:5' },
+      { kind: 'version', takeId: 'take-d2', part: card('d2a').hash },
+      { kind: 'term', termId: 'kt-mercy' },
+      { kind: 'study', guideId: 'g1', stepId: 's1' },
+      { kind: 'passage' }
+    ]);
+    expect(added[1]).toMatchObject({ blobHash: up.body.voiceNote.hash, onTakeId: 'take-d2' });
+    expect(added[3]!['onTakeId']).toBeUndefined();
+    // Read back with the review, each saying what it is on.
+    const review = sent.body.passage.reviews.find((r: any) => r.reviewId === reviewId);
+    expect(review.notes.map((n: any) => n.on)).toEqual([
+      { kind: 'part', takeId: 'take-d2', part: 2, at: '0:01', verse: '2:5' },
+      { kind: 'part', takeId: 'take-d2', part: 1 },
+      { kind: 'keyWord', termId: 'kt-mercy', term: 'mercy' },
+      { kind: 'studyStep', guideId: 'g1', stepId: 's1' },
+      { kind: 'passage' }
+    ]);
+    expect(review.notes[0]).toMatchObject({ text: 'A word is missing' });
+    expect(review.notes[1].voiceNote).toEqual({ url: expect.stringContaining(up.body.voiceNote.hash), expiresAt: expect.any(String), uploadedAt: null });
+    // A retry records the review and its notes once (a voice note already sent is not new any more, so this one is words only).
+    const words = { outcome: 'needs_changes', reviewerId: 'listener-2', notes: [notes[0], notes[2]] };
+    expect((await call('POST', path, t, words)).body.duplicate).toBe(false);
+    expect((await call('POST', path, t, words)).body.duplicate).toBe(true);
+    expect((log.streams.get('din') ?? []).filter((e) => e.type === 'v1.NoteAdded')).toHaveLength(7);
+    // What a note cannot be on, or how it cannot be said.
+    const bad = async (note: unknown) => (await call('POST', path, t, { outcome: 'needs_changes', reviewerId: 'b', notes: [note] })).status;
+    expect(await bad({ on: { kind: 'part', part: 3 }, text: 'x' })).toBe(400);
+    expect(await bad({ on: { kind: 'part', part: 1, atMs: 0 }, text: 'x' })).toBe(400);
+    expect(await bad({ on: { kind: 'part', part: 1, verse: 'five' }, text: 'x' })).toBe(400);
+    expect(await bad({ on: { kind: 'keyWord', termId: 'nope' }, text: 'x' })).toBe(400);
+    expect(await bad({ on: { kind: 'passage' } })).toBe(400);
+    expect(await bad({ on: { kind: 'chapter' }, text: 'x' })).toBe(400);
+    expect((await call('POST', path, t, { outcome: 'needs_changes', reviewerId: 'c', voiceNotes: [up.body.voiceNote], notes: [{ on: { kind: 'passage' }, voiceNote: up.body.voiceNote }] })).status).toBe(400);
+  });
+
   it('lets a team hear about needs-changes on a version in review', async () => {
     const { call, token } = setup();
     const t = await token('rev', { scopes: ['read', 'review'] });
@@ -670,6 +727,22 @@ describe('review links', () => {
     const many = Array.from({ length: 11 }, (_, i) => ({ ...early, hash: String(i).padStart(64, 'a'), durationMs: 1000 }));
     expect((await call('POST', `/api/v1/links/${code}/reviews`, undefined, answer('looks_good', { voiceNotes: many }))).status).toBe(400);
     expect((await call('POST', `/api/v1/links/${code}/reviews`, undefined, answer('looks_good', { voiceNotes: [{ ...early, atMs: 1.5 }] }))).status).toBe(400);
+  });
+
+  it('keeps a note on a moment and verse sent by link, as the app\'s note with the review', async () => {
+    const { call, log } = setup();
+    const code = codeOf((await share(call, { counts: false })).body.url);
+    const sent = await call('POST', `/api/v1/links/${code}/reviews`, undefined, answer('needs_changes', {
+      notes: [{ on: { kind: 'part', atMs: 500, verse: '2:1' }, text: 'Too fast here' }]
+    }));
+    expect(sent.status).toBe(200);
+    const review = log.reviews('din').at(-1)!;
+    const note = (log.streams.get('din') ?? []).filter((e) => e.type === 'v1.NoteAdded').at(-1)!;
+    expect(note.actorId).toBe('tr');
+    expect(note.payload).toMatchObject({
+      reviewId: review['reviewId'], kindId: 'listener', text: 'Too fast here',
+      anchor: { kind: 'version', takeId: 'take-d2', part: card('d2a').hash, at: '0:01', verse: '2:1' }
+    });
   });
 
   it('records a feedback link as listener feedback that never moves the step', async () => {

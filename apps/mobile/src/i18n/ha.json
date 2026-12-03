@@ -6321,6 +6321,7 @@
         "version": "Siga ta {{n}}",
         "aVersion": "Wata siga",
         "study": "Nazari",
+        "studyStep": "Nazari · {{step}}",
         "replyTo": "Amsa wa {{name}}",
         "reply": "Wata amsa",
         "aPart": "Wani sashe",
@@ -6671,7 +6672,11 @@
       "removeFrom": "Cire bayaninku: {{what}}",
       "goWith_one": "Bayani {{count, number}} yana tafiya tare da bitarku",
       "goWith_other": "Bayanai {{count, number}} suna tafiya tare da bitarku",
-      "added": "An ƙara a bitarku."
+      "added": "An ƙara a bitarku.",
+      "onPartHelp": "Yana sa bayanin a kan wannan sashen rikodin.",
+      "onVerseHelp": "Yana sa bayanin a kan wannan ayar sashen. Sake taɓa shi don sa shi a kan dukan sashen.",
+      "onThingHelp": "Yana sa bayanin a kan wannan maimakon sashen.",
+      "openHelp": "Yana buɗe abin da bayanin yake a kai."
     }
   },
   "backTranslation": {

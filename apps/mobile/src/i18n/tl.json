@@ -6321,6 +6321,7 @@
         "version": "Bersiyon {{n}}",
         "aVersion": "Isang bersiyon",
         "study": "Pag-aaral",
+        "studyStep": "Pag-aaral · {{step}}",
         "replyTo": "Sagot kay {{name}}",
         "reply": "Isang sagot",
         "aPart": "Isang bahagi",
@@ -6671,7 +6672,11 @@
       "removeFrom": "Alisin ang iyong tala: {{what}}",
       "goWith_one": "{{count, number}} tala ang kasama ng iyong pagrepaso",
       "goWith_other": "{{count, number}} tala ang kasama ng iyong pagrepaso",
-      "added": "Naidagdag sa iyong pagrepaso."
+      "added": "Naidagdag sa iyong pagrepaso.",
+      "onPartHelp": "Inilalagay ang tala sa bahaging ito ng recording.",
+      "onVerseHelp": "Inilalagay ang tala sa talatang ito ng bahagi. I-tap ulit para sa buong bahagi.",
+      "onThingHelp": "Inilalagay ang tala rito sa halip na sa bahagi.",
+      "openHelp": "Binubuksan ang tinutukoy ng tala."
     }
   },
   "backTranslation": {

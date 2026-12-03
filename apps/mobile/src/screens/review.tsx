@@ -62,9 +62,11 @@ import { failureMessage } from '../diagnostics/report';
 import {
   canLeave, cantAnswerReasons, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindInSentence, kindLabel, listenLine, nextLabel,
   momentIn, noteAnchorText, partAt, readiness, replyAnchor, requestFor, reviewCapture, reviewStages, reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor,
-  type AnchorLook, type Answers, type Skips, type StageId, type VoiceAnswer
+  verseText, type AnchorLook, type Answers, type Skips, type StageId, type VoiceAnswer
 } from '../reviewing/capture';
 import { NotedRow, NotesUnder, NotingSheet, ReviewNotes, type Noting } from '../reviewing/notesOn';
+import { noteOnChoices, partVerseChoices, verseLabel } from '../reviewing/noteOnModel';
+import { usePartVerses } from '../passage/useVerses';
 import { cardDurations } from '../recording/workspaceModel';
 import {
   AnswerInput, Block, CompareCard, PeopleCounter, RequestBanner
@@ -199,6 +201,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md): Listen says why and holds the way
   // forward, and a draft left at a question or at Decide opens on Listen until the recording plays here.
   const unheard = reviewUnheard({ logged, played, why: unheardOf(useClipsReach(ctx.language, version?.cardHashes ?? NO_PARTS)) });
+  // The verses each part holds: a note at a moment can name one (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+  const partVerses = usePartVerses(ctx, v?.state, v?.unitId, version?.cardHashes ?? NO_PARTS);
   const why = whyOn && !unheard;
   const stageNow = stageShown(stageId, !!unheard);
 
@@ -306,14 +310,16 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     versionN: (id) => v.p.versions.find((x) => x.takeId === id)?.n,
     partN: (id, hash) => { const at = v.p.versions.find((x) => x.takeId === id)?.cardHashes.indexOf(hash) ?? -1; return at >= 0 ? at + 1 : undefined; },
     help: (key) => helps.find((h) => h.help === key)?.name,
-    author: (id) => { const n = v.p.notes.find((x) => x.id === id); return n ? ctx.name(n.by).split(' ')[0] : undefined; }
+    author: (id) => { const n = v.p.notes.find((x) => x.id === id); return n ? ctx.name(n.by).split(' ')[0] : undefined; },
+    verse: (key) => verseLabel(partVerses.verses, key),
+    step: (guideId, stepId) => (guide?.id === guideId ? guide.steps.find((x) => x.id === stepId)?.title : undefined)
   };
   const noteLabel = (n: PassageNote) => noteAnchorText(n.anchor, look);
   /** A note in this review: a moment reads as the reviewer heard it, a time in the whole version; the rest say what they are on. */
   const reviewNoteLabel = (anchor: NoteAnchor) => {
     const on = notePartOf(anchor);
     const ms = on && on.takeId === version.takeId ? momentIn(version.cardHashes, lengths, on.part, on.at) : null;
-    return ms !== null ? t('review.simple.yourNoteAt', { time: formatClock(ms) }) : noteAnchorText(anchor, look);
+    return ms !== null ? summaryLine([t('review.simple.yourNoteAt', { time: formatClock(ms) }), on?.verse && verseText(on.verse, look)]) : noteAnchorText(anchor, look);
   };
   // The sheet says the note goes with the review, as the moment's sheet always has.
   const withReview = mine ? t('review.screen.noteAtSubMine') : t('review.screen.noteAtSub', { name: translator });
@@ -322,13 +328,25 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     const name = ctx.name(n.by).split(' ')[0] ?? ctx.name(n.by);
     noteOn(replyAnchor(n), t('review.notesOn.replyTitle', { name }), noteLabel(n));
   };
-  /** The player's Note, at a time in the whole version: kept as the part playing and how far into it, so the fix records over that part. */
+  /**
+   * The player's Note, at a time in the whole version: kept as the part playing and how far into it, so the fix records over that part.
+   * Its sheet offers that part's verses and what else this check shows (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+   */
   const noteMoment = (ms: number) => {
     const { index, atMs } = partAt(version.cardHashes.map((h) => lengths.get(h) ?? 0), ms);
     const hash = version.cardHashes[index];
     if (!hash) return;
     const time = formatClock(ms);
-    noteOn({ kind: 'version', takeId: version.takeId, part: hash, at: clockMs(atMs) }, t('review.screen.noteAt', { time }), time);
+    const at = clockMs(atMs);
+    const study = guide && context?.study && shows && (shows.guideAudio || shows.guideText) ? context.study.steps.filter((x) => x.done || x.notes.length) : [];
+    const on = noteOnChoices({
+      moment: { takeId: version.takeId, part: hash, at, partN: index + 1 },
+      verses: partVerseChoices(partVerses.verses, partVerses.rows[index]?.label),
+      terms: shows?.terms && context ? context.terms : [],
+      study: guide ? study.map((x) => ({ guideId: guide.id, stepId: x.step.id, title: x.step.title })) : [],
+      helps
+    });
+    setNoting({ anchor: { kind: 'version', takeId: version.takeId, part: hash, at }, title: t('review.screen.noteAt', { time }), where: v.title, sub: withReview, on });
   };
   const addNote = (anchor: NoteAnchor, c: { text: string; hash: string | null }) => {
     setNotes((ns) => [...ns, { id: Crypto.randomUUID(), anchor, ...(c.text ? { text: c.text } : {}), ...(c.hash ? { hash: c.hash } : {}) }]);

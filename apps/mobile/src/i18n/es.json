@@ -6586,6 +6586,7 @@
         "version": "Versión {{n}}",
         "aVersion": "Una versión",
         "study": "Estudio",
+        "studyStep": "Estudio · {{step}}",
         "replyTo": "Respuesta a {{name}}",
         "reply": "Una respuesta",
         "aPart": "Una parte",
@@ -6946,7 +6947,11 @@
       "goWith_one": "{{count, number}} nota va con tu revisión",
       "goWith_many": "{{count, number}} notas van con tu revisión",
       "goWith_other": "{{count, number}} notas van con tu revisión",
-      "added": "Se agregó a tu revisión."
+      "added": "Se agregó a tu revisión.",
+      "onPartHelp": "Pone la nota en esta parte de la grabación.",
+      "onVerseHelp": "Pone la nota en este versículo de la parte. Tócalo otra vez para ponerla en toda la parte.",
+      "onThingHelp": "Pone la nota en esto en lugar de la parte.",
+      "openHelp": "Abre aquello sobre lo que es la nota."
     }
   },
   "backTranslation": {

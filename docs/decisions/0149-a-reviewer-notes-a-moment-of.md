@@ -63,3 +63,10 @@ notes are for.
 Reverse if: teams need a reviewer's notes before the verdict (a long
 consultant session); then a note could be sent on its own, still carrying
 its part and its check.
+
+Amended (2026-12-03, Caleb Koster): the player's Note's sheet now says what
+the note is on and lets the reviewer change it: the part that played or one
+of its verses (`verse` on the version anchor), a key word tied to the
+version, a study step, a help or the whole passage; and the translator's
+notes open what they are on
+(`docs/decisions/2026-12-03-a-note-says-what-it-is-on.md`).

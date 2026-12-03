@@ -4,9 +4,14 @@
 import type { NoteAnchor, PassageNote, PassageState, LanguageState } from '@langquest-next/core';
 import { t } from '../i18n';
 import { replyAnchor, summaryLine, type AnchorLook } from './capture';
+import { verseLabel, type NoteOnChoices } from './noteOnModel';
 
-/** A note about to be written: what it goes on, its sheet's title, the line that says where, and the line under the title. */
-export interface Noting { anchor: NoteAnchor; title: string; where: string; sub?: string }
+/**
+ * A note about to be written: what it goes on, its sheet's title, the line that says where, and the line under the title.
+ * With `on`, the sheet offers what else the note can be on, and the line that says where ends with what is picked
+ * (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+ */
+export interface Noting { anchor: NoteAnchor; title: string; where: string; sub?: string; on?: NoteOnChoices }
 
 /** The first word of a name: "Tom" for "Tom Lee"; the whole name when it has no space. */
 export function firstName(name: string): string {
@@ -25,6 +30,10 @@ export function anchorLookFor(input: {
   helps: readonly { help: string; name: string }[];
   /** The full name of whoever wrote a note. */
   nameOf: (actorId: string) => string;
+  /** The passage's verses in order ("15:20"). */
+  verses?: readonly string[];
+  /** The study guide's id and its steps. */
+  guide?: { id: string; steps: readonly { id: string; title: string }[] } | null;
 }): AnchorLook {
   const { p, helps } = input;
   const { keyTerms } = input;
@@ -33,6 +42,8 @@ export function anchorLookFor(input: {
     versionN: (id) => p.versions.find((x) => x.takeId === id)?.n,
     partN: (id, hash) => { const at = p.versions.find((x) => x.takeId === id)?.cardHashes.indexOf(hash) ?? -1; return at >= 0 ? at + 1 : undefined; },
     help: (key) => helps.find((h) => h.help === key)?.name,
-    author: (id) => { const n = p.notes.find((x) => x.id === id); return n ? firstName(input.nameOf(n.by)) : undefined; }
+    author: (id) => { const n = p.notes.find((x) => x.id === id); return n ? firstName(input.nameOf(n.by)) : undefined; },
+    verse: (key) => verseLabel(input.verses ?? [], key),
+    step: (guideId, stepId) => (input.guide?.id === guideId ? input.guide.steps.find((s) => s.id === stepId)?.title : undefined)
   };
 }

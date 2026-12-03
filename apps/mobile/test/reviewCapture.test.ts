@@ -280,6 +280,17 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     expect(noteAnchorText({ kind: 'version', takeId: 't' }, look)).toBe('Version 2');
   });
 
+  it('says the verse of a part and the study step a note is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)', () => {
+    const named = { ...look, verse: (k: string) => (k === '15:20' ? '20' : undefined), step: (g: string, s: string) => (g === 'g' && s === 's1' ? 'Step 1' : undefined) };
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', at: '0:04', verse: '15:20' }, named)).toBe('Part 2 · 0:04 · Verse 20');
+    // A verse the passage does not name reads as stored; with no lookup at all, too.
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', at: '0:04', verse: '16:1' }, named)).toBe('Part 2 · 0:04 · Verse 16:1');
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', verse: '15:20' }, look)).toBe('Part 2 · Verse 15:20');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, named)).toBe('Study · Step 1');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 'gone' }, named)).toBe('Study');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, look)).toBe('Study');
+  });
+
   it('a note on a part reads back as the moment in the whole version the reviewer heard', () => {
     const lengths = new Map([['p1', 3000], ['p2', 3000], ['p3', 3000]]);
     expect(clockToMs('0:04')).toBe(4000);

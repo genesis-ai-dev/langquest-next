@@ -1176,7 +1176,7 @@ export function ReviewDetail(ctx: Ctx) {
           </View>
         </Authored>
         {/* Which part, help or verse it was about (decisions.md 149). */}
-        <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} />
+        <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} onRecordPart={(part) => ctx.go('workspace', { ...params, reviewId: review.id, part })} />
         {answers.length > 0 ? (
           <Disclosure icon="help" title={t('passage.review.theirAnswers')} summary={t('passage.review.answers', { count: answers.length })}
             {...ctx.details(`review:${unitId}:${languageId}:${review.id}:questions`)}>

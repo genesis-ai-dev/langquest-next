@@ -16,6 +16,7 @@
 // - P-Q4: asked of REV before any version (REV-021). P-T: TREV's own (REV-030). P-BT: REV-031/032. P-NEEDS: REV-029, REV-040/041.
 // - P-DRAFT: published and asked of REV in REV-049, which approves and takes it back three ways.
 // - A passage nobody recorded: REV-050 (notes on the check's help, a key word, a reply).
+// - A passage of one chapter nobody recorded: REV-059 (a note at a moment put on a verse, then a key word).
 // - REV-052 to 056 (LAN-317): each a passage nobody recorded, with a version REV's device does not hold.
 import type { Page } from '@playwright/test';
 import {
@@ -28,7 +29,7 @@ import {
   unitByLabel, untouchedPassage, recordedFor, useRunWorld, visible
 } from './reviewing-helpers';
 import { clientAs, send } from './fixture';
-import { checkHelpSpecs, commands } from '@langquest-next/core';
+import { cardVerseEvents, checkHelpSpecs, commands } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice, openSyncDetails } from './sync-helpers';
 import { en, say as words } from './account-helpers';
@@ -1372,4 +1373,78 @@ test('REV-050 Notes on a check\'s help, a key word, and a reply', async ({ page 
     { kind: 'term', termId },
     expect.objectContaining({ kind: 'passage', replyTo: expect.stringMatching(/^note:/) })
   ]));
+});
+
+test('REV-059 A note at a moment goes on a verse of the part, or on a key word, and opens there', async ({ page, browser }) => {
+  const w = world();
+  // A passage of one chapter nobody has recorded, so its verses are chapter:verse from its label.
+  const trans = await langAs(w, 'TRANS');
+  const named = new Set(Object.values(w.passages).map((p) => p.unitId));
+  const [unitId, unit] = Object.entries(trans.getState().units)
+    .find(([id, u]) => u.kind === 'passage' && !named.has(id) && u.label !== JOHN && /^\D+ \d+:\d+–\d+$/.test(u.label)
+      && !Object.values(trans.getState().takes).some((t) => t.unitId === id))!;
+  const [, chapter, first, last] = /(\d+):(\d+)–(\d+)$/.exec(unit.label)!.map(Number) as [number, number, number, number];
+  const verses = Array.from({ length: last - first + 1 }, (_, i) => `${chapter}:${first + i}`);
+  const book = unit.parentUnitId ?? unitId;
+  // TRANS: a key word tied to Version 1, whose first part says the first two verses.
+  const termId = `kt-${randomUUID()}`;
+  await act(trans, (s) => commands(s).defineKeyTerm({ commandId: randomUUID(), termId, term: 'mercy', gloss: '', unitScope: [book], rendering: 'kind heart', note: 'For REV-059' }), 'TRANS adds "mercy"');
+  const takeId = await publishVersion(w, 'TRANS', { label: unit.label });
+  const again = await langAs(w, 'TRANS');
+  await act(again, (s) => commands(s).linkKeyTerms({ commandId: randomUUID(), takeId, termIds: [termId] }), 'TRANS ties "mercy" to Version 1');
+  const cards = again.getState().takes[takeId]!.cardHashes;
+  await act(again, (s) => cardVerseEvents(s, { commandId: randomUUID(), unitId, cards, verses,
+    marks: [{ t: 'set', s: 0, e: 1 }, { t: 'set', s: 2, e: 2 }, { t: 'set', s: 3, e: verses.length - 1 }] }) as never, 'TRANS says which verses each part holds');
+
+  await open(page, w, 'REV');
+  await openLabel(page, unit.label);
+  await doCheck(page, 'peer').click();
+  // The player's Note opens on the part that played, with its two verses; a verse narrows it.
+  await button(page, 'Add a note at this moment').click();
+  await expect(text(page, 'A note at 0:00')).toBeVisible();
+  const on = byId(page, 'note-on');
+  await expect(on.getByRole('button', { name: 'Part 1 · 0:00', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(on.getByRole('button', { name: /^Verse \d+$/ })).toHaveCount(2);
+  await on.getByRole('button', { name: `Verse ${first + 1}`, exact: true }).click();
+  await expect(on.getByRole('button', { name: `Verse ${first + 1}`, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(text(page, `${unit.label} · Part 1 · 0:00 · Verse ${first + 1}`)).toBeVisible();
+  await field(page, 'Or type it').fill('A word is missing here');
+  await button(page, 'Add a note').click();
+  await sawToast(page, 'Added to your review.');
+  await expect(text(page, `Your note at 0:00 · Verse ${first + 1}`)).toBeVisible();
+  // Again, moved to the key word tied to the version.
+  await button(page, 'Add a note at this moment').click();
+  await byId(page, 'note-on').getByRole('button', { name: 'Key word · mercy', exact: true }).click();
+  await expect(text(page, `${unit.label} · Key word · mercy`)).toBeVisible();
+  await field(page, 'Or type it').fill('Is this the word the team uses?');
+  await button(page, 'Add a note').click();
+  await sawToast(page, 'Added to your review.');
+  await expect(text(page, 'Key word · mercy')).toBeVisible();
+  // Needs changes, with both notes.
+  await primary(page).click();
+  await expect(text(page, '2 notes go with your review')).toBeVisible();
+  await button(page, 'Needs changes').click();
+  await button(page, 'Or type it').click();
+  await field(page, 'Or type it — what worked, what didn\'t').fill('Check the first verses');
+  await primary(page).click();
+  await sawToast(page, `Feedback sent to ${TOM}`);
+  await expectSent(page, w);
+  const after = (await langAs(w, 'TRANS')).getState();
+  const notes = Object.values(after.notes).filter((n) => n.by === w.accounts.REV.id && n.unitId === unitId);
+  expect(notes.map((n) => n.anchor)).toEqual(expect.arrayContaining([
+    { kind: 'version', takeId, part: cards[0], at: '0:00', verse: verses[1] },
+    { kind: 'term', termId }
+  ]));
+  // TRANS sees what each note is on, and each opens there.
+  const t = await device(browser, w, 'TRANS');
+  await openLabel(t.page, unit.label);
+  await primary(t.page).click();
+  await expect(text(t.page, `Part 1 · 0:00 · Verse ${first + 1}`)).toBeVisible();
+  await expect(text(t.page, 'Key word · mercy')).toBeVisible();
+  await button(t.page, 'mercy').click();
+  await expect(text(t.page, 'kind heart', false)).toBeVisible();
+  await back(t.page).click();
+  await button(t.page, 'Part 1').click();
+  await expect(button(t.page, 'Record Part 1 again')).toHaveAttribute('aria-pressed', 'true');
+  await t.context.close();
 });

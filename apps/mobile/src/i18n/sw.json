@@ -6321,6 +6321,7 @@
         "version": "Toleo la {{n}}",
         "aVersion": "Toleo",
         "study": "Somo",
+        "studyStep": "Somo · {{step}}",
         "replyTo": "Jibu kwa {{name}}",
         "reply": "Jibu",
         "aPart": "Sehemu",
@@ -6671,7 +6672,11 @@
       "removeFrom": "Ondoa dokezo lako: {{what}}",
       "goWith_one": "Dokezo {{count, number}} linaenda pamoja na ukaguzi wako",
       "goWith_other": "Madokezo {{count, number}} yanaenda pamoja na ukaguzi wako",
-      "added": "Limeongezwa kwenye ukaguzi wako."
+      "added": "Limeongezwa kwenye ukaguzi wako.",
+      "onPartHelp": "Huweka dokezo kwenye sehemu hii ya rekodi.",
+      "onVerseHelp": "Huweka dokezo kwenye mstari huu wa sehemu. Gusa tena ili kuliweka kwenye sehemu nzima.",
+      "onThingHelp": "Huweka dokezo kwenye kitu hiki badala ya sehemu.",
+      "openHelp": "Hufungua kitu ambacho dokezo linahusu."
     }
   },
   "backTranslation": {
