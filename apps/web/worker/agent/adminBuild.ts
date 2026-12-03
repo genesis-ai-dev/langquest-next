@@ -597,7 +597,7 @@ async function addKeyWord(c: Ctx): Promise<Outcome> {
 
 async function updateKeyWord(c: Ctx): Promise<Outcome> {
   const b = c.body as {
-    ways?: { way: string; context?: string }[]; note?: string; values?: { fieldId: string; value: string }[];
+    ways?: { way: string; context?: string; insteadOf?: string; unitIds?: string[] }[]; note?: string; values?: { fieldId: string; value: string }[];
     items?: { fieldId: string; item: string; on: boolean }[]; links?: { sharedTermId: string; linked: boolean }[]; linkNotes?: { sharedTermId: string; text: string }[];
   };
   const languageId = c.params['languageId']!;
@@ -608,10 +608,30 @@ async function updateKeyWord(c: Ctx): Promise<Outcome> {
   const to = inLanguage(languageId);
   const drafts: Draft[] = [];
   const note = b.note?.trim();
-  const ways = (b.ways ?? []).filter((w) => !word.renderings.some((r) => r.rendering === w.way.trim() && r.context === (w.context?.trim() ?? '')));
+  // A way may be said instead of an older one: the passages named get a key mark (docs/decisions/2026-12-02-key-word-change-flags.md).
+  const same = (w: { way: string; context?: string }) => word.renderings.find((r) => r.rendering === w.way.trim() && r.context === (w.context?.trim() ?? ''));
+  for (const w of b.ways ?? []) {
+    if (w.unitIds !== undefined && w.insteadOf === undefined) refuse(400, 'bad_request', '"unitIds" goes with "insteadOf".');
+    if (w.insteadOf === undefined) continue;
+    if (!word.renderings.some((r) => r.renderingId === w.insteadOf) && !word.adjustments.some((a) => a.adjustmentId === w.insteadOf)) {
+      refuse(404, 'no_way', `This key word has no way "${w.insteadOf}".`);
+    }
+    if (same(w)?.renderingId === w.insteadOf) refuse(400, 'bad_request', 'A way cannot be said instead of itself.');
+    for (const unitId of w.unitIds ?? []) if (!state.units[unitId]) refuse(404, 'no_passage', `This language has no passage "${unitId}".`);
+  }
+  const ways = (b.ways ?? []).filter((w) => !same(w));
   for (const [i, w] of ways.entries()) {
     drafts.push(...cmd(state).adjustKeyTermRendering({
-      commandId: `${c.commandId}-w${i}`, termId, rendering: w.way, ...(w.context !== undefined ? { context: w.context } : {}), note: note || 'Added through the API.'
+      commandId: `${c.commandId}-w${i}`, termId, rendering: w.way, ...(w.context !== undefined ? { context: w.context } : {}), note: note || 'Added through the API.',
+      ...(w.insteadOf !== undefined ? { replacesWordId: w.insteadOf, unitIds: w.unitIds ?? [] } : {})
+    }).map(to));
+  }
+  // A way already there, said instead of an older one from now on.
+  for (const [i, w] of (b.ways ?? []).entries()) {
+    const there = same(w);
+    if (!there || w.insteadOf === undefined) continue;
+    drafts.push(...cmd(state).replaceKeyWord({
+      commandId: `${c.commandId}-r${i}`, termId, wordId: there.renderingId, replacedWordId: w.insteadOf, replaced: true, unitIds: w.unitIds ?? []
     }).map(to));
   }
   if (note && !(b.ways ?? []).length) drafts.push(...cmd(state).adjustKeyTermRendering({ commandId: `${c.commandId}-n`, termId, note }).map(to));

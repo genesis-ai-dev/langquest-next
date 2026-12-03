@@ -144,6 +144,8 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermItemSet':
     case 'v1.KeyTermSharedLinked':
     case 'v1.KeyTermLinkNoted':
+    case 'v1.KeyTermWordReplaced':
+    case 'v1.KeyTermUseKept':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.PassageReferenceLinked':
