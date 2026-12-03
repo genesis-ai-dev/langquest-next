@@ -14,7 +14,7 @@
 // question 1 alone, as "What to translate" from a ready language's page.
 import {
   newCommandId, commands, CUSTOM_FLOW, deriveFlow, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
-  followerItemId, goesWith, isTemplateDoc, recommendedFor, templateBooks,
+  followerItemId, goesWith, helpRowCount, isTemplateDoc, recommendedFor, templateBooks,
   type CollectionDoc, type EventSpec, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -39,11 +39,11 @@ import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel, mayGrantAt, type Lan
 import { recState, refKindOf, sourceFacts, type RefKind } from '../reference/model';
 import { useRecommend } from '../reference/useReference';
 import {
-  guidesArriving, helpItems, helpSections, inLibrary, matchesWords, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
+  guidesArriving, helpItems, helpSections, inLibrary, matchesWords, reachesWhenChosen, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
 } from '../reference/helpItemsModel';
 import { referenceFailure } from '../reference/failureModel';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
-import { chooseSetLanguage, guideSets, hideSet, isWordSet, originOf, patternOf, setKeyOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
+import { chooseSetLanguage, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
 import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
 import { memberIn } from '../reference/languageChoices';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
@@ -287,7 +287,7 @@ function useHelpItems(ctx: Ctx) {
         says.push(...chooseSetLanguage(set, itemId, now).says);
       } else {
         const itemId = await take(item);
-        says.push(turnOnSay(itemId, item.kind, recState(org?.recommendations, now, level, itemId)));
+        says.push(turnOnSay(itemId, item.kind, recState(org?.recommendations, now, level, itemId), item.doc));
       }
     }
     return says;
@@ -304,12 +304,12 @@ function useHelpItems(ctx: Ctx) {
       // Turned on, what goes with it comes on too, in one step that its switch takes back (decisions 134, 172); off touches nothing else.
       const plan = turnOnWith(h, out, docLanguage(h.doc), reader);
       if (plan.length) {
-        await sayAll({ says: [turnOnSay(itemId, h.kind, r), ...await withSays(plan)] }, withMessage(h, plan));
+        await sayAll({ says: [turnOnSay(itemId, h.kind, r, h.doc), ...await withSays(plan)] }, withMessage(h, plan));
         return;
       }
-      // Off: a Bible or key-word list stops being recommended here (hidden when the organization recommends it); a guide or note is hidden here.
+      // Off: a Bible, key-word list or set of notes stops being recommended here (hidden when the organization recommends it); a guide or note is hidden here.
       // On: what was hidden follows the organization again, else it is recommended here.
-      const chosenOnly = h.kind === 'source' || h.kind === 'words';
+      const chosenOnly = reachesWhenChosen(h.kind, h.doc);
       const action = h.on
         ? (chosenOnly && !r.org ? 'inherit' : 'hide')
         : (r.language === 'hidden' && (r.org || !chosenOnly) ? 'inherit' : 'recommend');
@@ -344,7 +344,7 @@ function useHelpItems(ctx: Ctx) {
       const plan = turnOnWith(h, out, m.language, reader);
       const says = [...chooseSetLanguage(set, itemId, now).says, ...await withSays(plan)];
       const message = plan.length ? withMessage(h, plan)
-        : isWordSet(set) ? t('getReady.helps.wordSetChosen', { name: set.name, language: languageLabel(m.language) })
+        : setKindOf(set) !== 'guide' ? t('getReady.helps.wordSetChosen', { name: set.name, language: languageLabel(m.language) })
         : t('getReady.helps.setChosen', { name: guideShortName(set.name), language: languageLabel(m.language) });
       await sayAll({ says }, message);
     } catch (e) {
@@ -357,7 +357,7 @@ function useHelpItems(ctx: Ctx) {
   async function setOff(h: HelpItem) {
     if (busy || !may || !languageId || !h.set) return;
     setBusy(true);
-    await sayAll(hideSet(h.set.set, ctx.language.state), isWordSet(h.set.set)
+    await sayAll(hideSet(h.set.set, ctx.language.state), setKindOf(h.set.set) !== 'guide'
       ? t('getReady.helps.wordSetOff', { name: h.set.set.name })
       : t('getReady.helps.setOff', { name: guideShortName(h.set.set.name) }));
     setBusy(false);
@@ -584,6 +584,12 @@ function wordsLine(x: HelpItem): string {
   return count ? t('reference.words', { count }) : '';
 }
 
+/** "16,923 notes": a set of notes', in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
+function notesLine(x: HelpItem): string {
+  const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpRowCount(x.doc) : 0;
+  return count ? t('reference.notesCount', { count }) : '';
+}
+
 function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLanguage: () => void }) {
   const languageId = ctx.language.languageId;
   const h = useHelpItems(ctx);
@@ -628,7 +634,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
   const noteRow = (x: HelpItem, last: boolean) => (
     <HelpRow key={x.key} of="getReady.note">
       <SwitchRow icon="note" label={x.name} highlight={search.query}
-        sub={[inLibrary(x) ? '' : fromLine(x), x.on ? t('getReady.helps.on') : t('getReady.helps.off'), languagesLine([docLanguage(x.doc)])].filter(Boolean).join(' · ')}
+        sub={[inLibrary(x) ? '' : fromLine(x), x.on ? t('getReady.helps.on') : t('getReady.helps.off'), guideLanguageLine(x), notesLine(x)].filter(Boolean).join(' · ')}
         on={x.on} disabled={!h.may || h.busy} help={helpItemLine(x, h.items)} onToggle={() => press(x)} last={last} below={search.below(x, x.name, links)} />
     </HelpRow>
   );
@@ -726,7 +732,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
     return switchRow(g, last, [fromLine(g), guideLanguageLine(g), entries ? t('getReady.page.passagesCovered', { count: entries }) : ''].filter(Boolean).join(' · '));
   };
   const wordRow = (x: HelpItem, last: boolean) => switchRow(x, last, [fromLine(x), guideLanguageLine(x), wordsLine(x)].filter(Boolean).join(' · '));
-  const noteRow = (x: HelpItem, last: boolean) => switchRow(x, last, [x.owner, languagesLine([docLanguage(x.doc)])].filter(Boolean).join(' · '));
+  const noteRow = (x: HelpItem, last: boolean) => switchRow(x, last, [x.owner, guideLanguageLine(x), notesLine(x)].filter(Boolean).join(' · '));
   const rowOf = (x: HelpItem, last: boolean) => (x.kind === 'source' ? bibleRow(x, last) : x.kind === 'guide' ? guideRow(x, last) : x.kind === 'words' ? wordRow(x, last) : noteRow(x, last));
   const none = (label: string) => <Row label={label} sub={t('getReady.page.addToOffer')} muted last />;
   // While searching, the team's own key terms and the notes written here show when the words typed are in them; "Goes with" shows neither.
