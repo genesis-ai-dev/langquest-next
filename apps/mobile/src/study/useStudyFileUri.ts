@@ -2,8 +2,10 @@
 // store by SHA-256, kept on the device like a recording so it works offline,
 // or a URL elsewhere (FIA's). A file not on the device yet is fetched once
 // from the organization's guide files (`<org>/_org/<hash>.<ext>`, where the
-// guide editor puts them); until it arrives, or if it cannot, the URL stands
-// in when there is one.
+// guide editor puts them, and where the Worker finds LangQuest's copy of
+// FIA's). The URL stands in only once that fetch failed: FIA moves its files
+// when it publishes a new version, so its address may be gone while our copy
+// is not (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
 import { classifyTransferFailure } from '@langquest-next/sync';
 import { useEffect, useState } from 'react';
 import { getBlobStore, type BlobStore } from '../sync/blobs';
@@ -19,12 +21,15 @@ function storedFileOf(file: StudyFile | undefined): StoredFile | null {
 
 /**
  * The URI to play or show: the stored file when it is on the device (asking
- * the server for it once), else the URL. `waiting` while a stored file is
- * being read or fetched and there is no URL to use meanwhile; `failed` when
- * that fetch failed (offline) and there is no URL either.
+ * the server for it once), else the URL once that fetch failed. `waiting`
+ * while a stored file is being read or fetched; `failed` when that fetch
+ * failed (offline) and there is no URL either. `fetch` false: only a copy
+ * already on the device, and the URL does not stand in for one that is not
+ * (a key word's recording before its first tap, useKeyWordAudio.ts).
  */
-export function useStudyFileUri(orgId: string | null | undefined, file: StudyFile | undefined, url: string | undefined): { uri: string | undefined; waiting: boolean; failed: boolean } {
+export function useStudyFileUri(orgId: string | null | undefined, file: StudyFile | undefined, url: string | undefined, opts: { fetch?: boolean } = {}): { uri: string | undefined; waiting: boolean; failed: boolean } {
   const ref = storedFileOf(file);
+  const fetching = opts.fetch ?? true;
   const [store, setStore] = useState<BlobStore | null>(null);
   const [, bump] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -37,13 +42,18 @@ export function useStudyFileUri(orgId: string | null | undefined, file: StudyFil
       setStore(s);
       const redraw = () => bump((n) => n + 1);
       off = [s.onChange(redraw), s.onUrlReady(redraw)];
-    }).catch((e: unknown) => noteExpected('guide file: store', e));
+    }).catch((e: unknown) => {
+      noteExpected('guide file: store', e);
+      // No store to read or fetch into: the URL stands in.
+      if (live) setFailed(true);
+    });
     return () => { live = false; off.forEach((f) => f()); };
   }, [ref?.hash]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash: a new ref for the same file does not listen again
 
   useEffect(() => {
+    if (!store) return;
     setFailed(false);
-    if (!ref || !store || store.has(ref.hash) || !orgId) return;
+    if (!fetching || !ref || store.has(ref.hash) || !orgId) return;
     let live = true;
     fetchGuideFile(orgId, ref, store).catch((e: unknown) => {
       // Offline, or a file another organization keeps: the URL (or a stand-in) is shown instead.
@@ -51,10 +61,13 @@ export function useStudyFileUri(orgId: string | null | undefined, file: StudyFil
       if (live) setFailed(true);
     });
     return () => { live = false; };
-  }, [store, ref?.hash, orgId]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash: a new ref for the same file does not fetch again
+  }, [store, ref?.hash, orgId, fetching]); // eslint-disable-line react-hooks/exhaustive-deps -- keyed by the file's hash: a new ref for the same file does not fetch again
 
   if (!ref) return { uri: url, waiting: false, failed: false };
   const local = store?.has(ref.hash) ? store.uriFor(ref) : null;
   if (local) return { uri: local, waiting: false, failed: false };
-  return { uri: url, waiting: !url && !failed, failed: !url && failed };
+  if (!fetching) return { uri: undefined, waiting: false, failed: false };
+  // Our copy is coming: the URL waits until it cannot.
+  if (orgId && !failed) return { uri: undefined, waiting: true, failed: false };
+  return { uri: url, waiting: false, failed: !url && failed };
 }

@@ -65,4 +65,18 @@ describe('the files a team\'s own guide names by hash', () => {
     };
     expect(guideFilesOf(guide).map((x) => x.hash[0])).toEqual(['1', '2', '4', '5']);
   });
+
+  it('carries the address a guide gives beside a hash, from whichever place gives one', () => {
+    const f = (c: string, format = 'jpg') => ({ hash: c.repeat(64), format });
+    const guide = {
+      steps: [{ audio: { file: f('1', 'mp3') } }, { audio: { url: 'https://fia/1.mp3', file: f('1', 'mp3') } }],
+      resources: [{ media: [{ kind: 'photo', url: 'https://fia/2.jpg', file: f('2') }] }],
+      glossary: { t1: { audioFile: f('3', 'mp3') } }
+    };
+    expect(guideFilesOf(guide)).toEqual([
+      { hash: '1'.repeat(64), format: 'mp3', url: 'https://fia/1.mp3' },
+      { hash: '2'.repeat(64), format: 'jpg', url: 'https://fia/2.jpg' },
+      { hash: '3'.repeat(64), format: 'mp3' }
+    ]);
+  });
 });
