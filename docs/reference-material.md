@@ -126,6 +126,27 @@ reference material review and design" (2026-10-05).
   opened or played. It is the record, not the work, so it never leaves the
   organization (decision 38).
 
+## Bibles from Bible Aquifer
+
+Bible Aquifer's open Bibles (CC0, CC BY, CC BY-SA) are library sources in
+LangQuest's own library, shared for every organization to follow, brought
+in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
+`server/aquiferBibles.ts`,
+`docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md`): 33 Bibles in
+19 languages, the seven LangQuest offers itself left out. What we hold to:
+
+- Each is a `source@1` with a `sourceBook@1` a book, its numbering found in
+  its own text, and its licence and credit shown with its text and audio.
+- Text and recordings may be kept offline, as their licences allow.
+- A chapter's recording is an MP3 on Aquifer's server
+  (`cdn.aquifer.bible`), kept by its address: a phone fetches it when a
+  passage plays or is kept; a browser plays it through the Worker
+  (`/api/source-audio`, decision 201). Verse timings are not made yet.
+- Add a Bible's **From LangQuest** list shows the Bibles in the team's
+  languages first, then the rest by language and name; with more than eight,
+  a field finds one by its name, language or language code
+  (`reference/biblesModel.ts`).
+
 ## Bible Brain
 
 Faith Comes By Hearing's API ([license](https://www.faithcomesbyhearing.com/bible-brain/license),
