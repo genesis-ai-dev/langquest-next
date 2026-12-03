@@ -14,7 +14,7 @@
 // question 1 alone, as "What to translate" from a ready language's page.
 import {
   newCommandId, commands, CUSTOM_FLOW, deriveFlow, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
-  followerItemId, goesWith, helpRowCount, isTemplateDoc, recommendedFor, templateBooks,
+  followerItemId, goesWith, helpsSize, isTemplateDoc, recommendedFor, templateBooks,
   type CollectionDoc, type EventSpec, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -584,10 +584,10 @@ function wordsLine(x: HelpItem): string {
   return count ? t('reference.words', { count }) : '';
 }
 
-/** "16,923 notes" or "15,882 questions": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
+/** "16,923 notes", "15,882 questions" or "1,054 pictures": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
 function notesLine(x: HelpItem): string {
-  const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpRowCount(x.doc) : 0;
-  return count ? helpsCount(x.kind === 'questions' ? 'questions' : 'notes', count) : '';
+  const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpsSize(x.doc) : 0;
+  return count ? helpsCount(x.kind === 'questions' ? 'questions' : x.kind === 'pictures' ? 'pictures' : 'notes', count) : '';
 }
 
 function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLanguage: () => void }) {
