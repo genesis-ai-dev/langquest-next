@@ -36,6 +36,30 @@ organization, `langquest`, shared for every organization to follow (Caleb,
 of its own, the items move there (decisions.md 175) and followers keep
 following them.
 
+## LangQuest's own imports
+
+Nobody administers `langquest` in the app, so nobody could ask for its runs
+or publish them there. Staff ask from the script, after granting:
+
+```sh
+npm run publisher-import -- request langquest aquifer-notes all --hosted       # or eng,fra
+npm run publisher-import -- list --hosted                                      # how far it has got
+```
+
+`request` (`import_request_staff`, service role) takes only `langquest`,
+checks the languages as the app's sheet does, and puts "staff: " and your
+`git config user.name` on the run; `all` is every language the importer
+offers. The Worker's schedule builds it as any run, and once it is ready the
+same schedule publishes it (`publishStaffImports`, `import_publish_staff_runs`):
+the documents become LangQuest's, and for each item the server appends, as
+`service`, its name when new or changed, the new version, and sharing for
+every organization to follow, named by the run and the item so nothing is
+appended twice. That is what an admin's **Publish** does with **Share with
+other organizations** on, and how the Worker already publishes the verse
+timings asked for LangQuest's sources (decisions.md 62). Another
+organization's runs stay its admins' to ask for and to publish. To bring in
+what is new at Aquifer, ask again.
+
 ## Importing
 
 Someone with Manage Reference at the organization's level sees
@@ -104,7 +128,8 @@ any organization's (format, size, and that what a document depends on is the
 run's too), and nobody can read them: no person is a member of that key.
 Publishing moves the rows to the organization; withdrawing or failing drops
 them. The server writes nothing into an organization's library (decisions.md
-62); the events that publish are the admin's.
+62); the events that publish are the admin's, except in LangQuest's own
+library, which staff run (above).
 
 A run copies LangQuest's English versification (`langquest.versification.eng`)
 because FIA numbers its passages by it.
@@ -130,13 +155,16 @@ passages need.
 npm run publisher-import -- grant <organization id> fia --workdir <stack>   # or aquifer-notes
 # ask for a run in the app (Setup → Reference Material → Import from FIA), then build it now:
 SUPABASE_URL=http://127.0.0.1:<api port> SUPABASE_SERVICE_ROLE_KEY=<local key> npm run publisher-import -- step
+# LangQuest's own: ask from here; `step` also publishes it once it is ready
+npm run publisher-import -- request langquest aquifer-notes eng
 # after publishing it, look at the source for what is new:
 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run publisher-import -- check
 ```
 
 `server/publisherImportSmoke.sql` holds the server's side: who may ask,
 what only the Worker may do, that nobody reads a run's documents early,
-publishing, what is new at the source, withdrawing and revoking.
+publishing, what is new at the source, withdrawing and revoking, and
+LangQuest's own runs, which staff ask for and the Worker publishes.
 
 ## Not yet
 

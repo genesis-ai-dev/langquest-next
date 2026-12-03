@@ -1,6 +1,7 @@
 -- Publisher imports (decisions.md 174): staff turn on an importer, an admin
 -- asks for a run, the Worker keeps documents for it that nobody can read, and
--- the admin's publishing makes them the organization's.
+-- the admin's publishing makes them the organization's. LangQuest's own
+-- organization has no admin in the app: staff ask, and the Worker publishes.
 -- Repeatable against a populated database; every test write rolls back.
 \set ON_ERROR_STOP on
 begin;
@@ -242,7 +243,7 @@ do $$ begin
 end $$;
 reset role;
 
--- 9. A second importer, Aquifer Open Study Notes: asked for by language like
+-- 12. A second importer, Aquifer Open Study Notes: asked for by language like
 -- FIA, and its notes kept as a set of books (helps@1 and helpBook@1).
 select pg_temp.as_caller(null);
 do $$ begin
@@ -270,6 +271,72 @@ do $$ declare v jsonb; h text[]; begin
       array['{"books":[{"book":"JHN","doc":"' || h[2] || '","rows":1}],"deps":["' || h[1] || '","' || h[2] || '"],"format":"helps@1","kind":"notes","language":"eng","source":"Smoke","title":"Notes (English)","versification":"' || h[1] || '"}']);
   if cardinality(h) <> 3 or (select count(*) from public.library_document_access where org_id = '_import.' || (select id from smoke_run)) <> 3 then
     raise exception 'the run keeps its notes: %', h;
+  end if;
+end $$;
+
+-- 13. LangQuest's own organization has no admin in the app: staff ask for
+-- its runs, and the Worker publishes each run staff asked for once it is
+-- ready, shared for every organization to follow. Nobody else may do either.
+select pg_temp.as_caller(null);
+do $$ begin
+  perform public.library_seed_events('langquest', '[{"id":"seed:langquest:created","type":"v1.OrgCreated","payload":{"name":"LangQuest"}}]');
+  if public.org_importer_grant('langquest', 'aquifer-notes', 'BibleAquifer', 'Staff') <> 'granted' then raise exception 'granting LangQuest the notes importer'; end if;
+  -- A run an earlier import on this database left open.
+  update public.import_runs set withdrawn_at = now() where org_id = 'langquest' and finished_at is null and failed_at is null and withdrawn_at is null;
+end $$;
+set local role authenticated;
+select pg_temp.as_caller('4b000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if public.import_request('langquest', 'aquifer-notes', '{"languages":["eng"]}')->>'reason' <> 'not_allowed' then raise exception 'another organization''s admin asked for LangQuest'; end if;
+  begin perform public.import_request_staff('langquest', 'aquifer-notes', '{"languages":["eng"]}', 'Staff'); raise exception 'a client asked as staff';
+  exception when insufficient_privilege then null; end;
+  begin perform public.import_publish_staff_runs(); raise exception 'a client published LangQuest''s runs';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select pg_temp.as_caller(null);
+do $$ declare v jsonb; begin
+  if public.import_request_staff('pi-org', 'aquifer-notes', '{"languages":["eng"]}', 'Staff')->>'reason' <> 'not_langquest' then raise exception 'staff asked for another organization'; end if;
+  if public.import_request_staff('langquest', 'aquifer-notes', '{"languages":["eng"]}', ' ')->>'reason' <> 'say_who' then raise exception 'staff must say who they are'; end if;
+  if public.import_request_staff('langquest', 'fia', '{"languages":["eng"]}', 'Staff')->>'reason' <> 'no_importer' then raise exception 'an importer LangQuest does not have'; end if;
+  if public.import_request_staff('langquest', 'aquifer-notes', '{"languages":["English"]}', 'Staff')->>'reason' <> 'bad_options' then raise exception 'a language name, not a code'; end if;
+  v := public.import_request_staff('langquest', 'aquifer-notes', '{"languages":["eng"]}', ' Staff ');
+  if (v->>'ok')::boolean is not true or v#>>'{run,state}' <> 'waiting' then raise exception 'staff asking: %', v; end if;
+  update smoke_run set id = (v#>>'{run,id}')::uuid;
+  if (select requested_by from public.import_runs where id = (select id from smoke_run)) <> 'staff: Staff' then raise exception 'the run says staff asked for it'; end if;
+  if public.import_request_staff('langquest', 'aquifer-notes', '{"languages":["fra"]}', 'Staff')->>'reason' <> 'running' then raise exception 'one run at a time'; end if;
+end $$;
+do $$ declare h text[]; v_run uuid := (select id from smoke_run); begin
+  h := public.import_run_put_documents(v_run, array['{"format":"versification@1","code":"pi-eng","name":"Smoke English","maxVerses":{"JHN":[51]}}']);
+  h := h || public.import_run_put_documents(v_run,
+      array['{"book":"JHN","deps":[],"format":"helpBook@1","rows":[{"id":"18795","ref":"1:2","text":"He was with God."}]}']);
+  h := h || public.import_run_put_documents(v_run,
+      array['{"books":[{"book":"JHN","doc":"' || h[2] || '","rows":1}],"deps":["' || h[1] || '","' || h[2] || '"],"format":"helps@1","kind":"notes","language":"eng","source":"Smoke","title":"Smoke notes (English)","versification":"' || h[1] || '"}']);
+  update smoke_run set v11n_hash = h[1], study = h[2], coll = h[3];
+  perform public.import_publish_staff_runs();
+  if (select accepted_at from public.import_runs where id = v_run) is not null then raise exception 'a run still importing was published'; end if;
+  if not public.import_run_finish(v_run, jsonb_build_array(jsonb_build_object(
+       'itemId', 'smoke-aosn.eng', 'kind', 'material', 'name', 'Smoke notes (English)', 'description', 'Smoke notes in English.', 'docHash', h[3], 'count', 1))) then
+    raise exception 'finishing LangQuest''s run';
+  end if;
+end $$;
+do $$ declare v_run uuid := (select id from smoke_run); v_hashes text[] := array[(select v11n_hash from smoke_run), (select study from smoke_run), (select coll from smoke_run)]; begin
+  if public.import_publish_staff_runs() < 1 then raise exception 'publishing LangQuest''s ready run'; end if;
+  if (select accepted_by from public.import_runs where id = v_run) <> 'staff: Staff' then raise exception 'the run says who it was published for'; end if;
+  if (select count(*) from public.library_document_access where org_id = 'langquest' and hash = any (v_hashes)) <> 3
+     or exists (select 1 from public.library_document_access where org_id = '_import.' || v_run) then
+    raise exception 'LangQuest holds the run''s documents';
+  end if;
+  if not exists (select 1 from public.library_items i where i.org_id = 'langquest' and i.item_id = 'smoke-aosn.eng'
+                  and i.name = 'Smoke notes (English)' and i.description = 'Smoke notes in English.' and i.shared and i.subscribable) then
+    raise exception 'the item is named and shared to follow';
+  end if;
+  if not exists (select 1 from public.library_versions v where v.org_id = 'langquest' and v.item_id = 'smoke-aosn.eng' and v.doc_hash = v_hashes[3] and v.actor_id = 'service') then
+    raise exception 'the version is published';
+  end if;
+  perform public.import_publish_staff_runs();
+  if (select count(*) from public.events e where e.org_id = 'langquest' and e.stream_id = '_org' and e.id like 'import:' || v_run || ':%') <> 3 then
+    raise exception 'a name, a version and sharing, once';
   end if;
 end $$;
 
