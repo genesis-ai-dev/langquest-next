@@ -9,6 +9,7 @@ import type { Ctx } from '../shell/ctx';
 import { currentLocale, t } from '../i18n';
 import { formatAgo, formatDay } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
+import { typedWords } from '../reviewing/capture';
 
 export interface PassageView {
   state: LanguageState;
@@ -93,10 +94,12 @@ export function feedbackSource(r: Pick<ReviewView, 'via' | 'by' | 'givenBy' | 'p
   if (r.via === 'link' && r.givenBy) return r.givenBy;
   if (r.via !== 'logged') return name(r.by, lower);
   if (r.givenBy) return r.givenBy;
+  // "Who is listening?" said aloud is one of the review's recordings, played on the review (LAN-374): the line keeps the typed words.
+  const place = typedWords(r.place);
   if (r.people && r.people > 1) {
-    return r.place ? t('passage.view.listenersAt', { count: r.people, place: r.place }) : t('passage.view.listeners', { count: r.people });
+    return place ? t('passage.view.listenersAt', { count: r.people, place }) : t('passage.view.listeners', { count: r.people });
   }
-  return r.place ? t('passage.view.listenersAtPlace', { place: r.place }) : name(r.by, lower);
+  return place ? t('passage.view.listenersAtPlace', { place }) : name(r.by, lower);
 }
 
 /** "in the app" / "by link" / "recorded afterwards · logged by You". */

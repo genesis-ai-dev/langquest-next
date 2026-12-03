@@ -488,7 +488,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
 // the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
 // one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 384 * 1024;
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 19 bytes past it in
+// production with main at e97588aa: the record button in the review's who sheet and its clip kept with the draft and
+// named by where (reviewing/capture.ts), the review's play row for it on the passage, and 5 English lines in the
+// catalog every visit carries. 1,005 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 385 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -766,7 +770,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 384 * 1024;
 // and the list's new fields (Me's screen is in every visit), the room kept for a card's bin while it loads, and the 13
 // English lines in the catalog every visit carries. The banner, the Removed list and the cards' bin load only when one
 // shows (src/org/lazyRemoval.tsx); Manage's bin and its sheet are in the org screens' chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 221 * 1024;
+// Raised by 1 KB with "Who is listening?" said aloud (Caleb Koster, 2026-12-03, LAN-374), 820 bytes past it in
+// production with main at e97588aa: the review screen and the passage's review page load with a first visit, and so do
+// the clip's naming (reviewing/capture.ts) and its 5 English lines. 204 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 222 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
