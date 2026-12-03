@@ -242,5 +242,36 @@ do $$ begin
 end $$;
 reset role;
 
+-- 9. A second importer, Aquifer Open Study Notes: asked for by language like
+-- FIA, and its notes kept as a set of books (helps@1 and helpBook@1).
+select pg_temp.as_caller(null);
+do $$ begin
+  if public.org_importer_grant('pi-org', 'aquifer-notes', 'BibleAquifer', 'Staff') <> 'granted' then raise exception 'granting the notes importer'; end if;
+  begin perform public.org_importer_grant('pi-org', 'door43', 'BibleAquifer', 'Staff'); raise exception 'an importer there is not was kept';
+  exception when check_violation then null; end;
+end $$;
+set local role authenticated;
+select pg_temp.as_caller('4b000000-0000-0000-0000-00000000000a');
+do $$ declare v jsonb; begin
+  if public.import_request('pi-org', 'aquifer-notes', '{"languages":[]}')->>'reason' <> 'bad_options' then raise exception 'notes with no languages'; end if;
+  v := public.import_request('pi-org', 'aquifer-notes', '{"languages":["eng"]}');
+  if (v->>'ok')::boolean is not true or v#>>'{run,state}' <> 'waiting' then raise exception 'asking for notes: %', v; end if;
+  update smoke_run set id = (v#>>'{run,id}')::uuid;
+end $$;
+reset role;
+select pg_temp.as_caller(null);
+do $$ declare v jsonb; h text[]; begin
+  v := public.import_run_next(600);
+  if (v->>'id')::uuid <> (select id from smoke_run) or v->>'importer' <> 'aquifer-notes' then raise exception 'the notes run: %', v; end if;
+  h := public.import_run_put_documents((select id from smoke_run), array['{"format":"versification@1","code":"pi-eng","name":"Smoke English","maxVerses":{"JHN":[51]}}']);
+  h := h || public.import_run_put_documents((select id from smoke_run),
+      array['{"book":"JHN","deps":[],"format":"helpBook@1","rows":[{"id":"18794","ref":"1:1","text":"In the beginning."}]}']);
+  h := h || public.import_run_put_documents((select id from smoke_run),
+      array['{"books":[{"book":"JHN","doc":"' || h[2] || '","rows":1}],"deps":["' || h[1] || '","' || h[2] || '"],"format":"helps@1","kind":"notes","language":"eng","source":"Smoke","title":"Notes (English)","versification":"' || h[1] || '"}']);
+  if cardinality(h) <> 3 or (select count(*) from public.library_document_access where org_id = '_import.' || (select id from smoke_run)) <> 3 then
+    raise exception 'the run keeps its notes: %', h;
+  end if;
+end $$;
+
 rollback;
 \echo 'publisher import smoke ok'

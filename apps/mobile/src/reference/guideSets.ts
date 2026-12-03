@@ -6,8 +6,8 @@
 // for a language are what its team is offered, and the others stay out of
 // the way (`chosenOnly`). Pure, so it is tested (test/guideSets.test.ts).
 import {
-  guideSetOf, recommendedFor,
-  type CollectionDoc, type LanguageRecommendation, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type Register
+  guideSetOf, helpRowCount, recommendedFor,
+  type CollectionDoc, type HelpsDoc, type LanguageRecommendation, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type Register
 } from '@langquest-next/core';
 import type { SharedItem } from '../library/model';
 import { sameLanguage } from './languages';
@@ -17,15 +17,15 @@ export function originOf(it: Pick<LibraryItemView, 'subscription' | 'copiedFrom'
   return it.subscription?.sourceOrgId ?? it.copiedFrom?.orgId ?? '';
 }
 
-/** The method a collection or key-word list follows ("FIA"): the document says, or an older collection's title does. */
-export function patternOf(doc: CollectionDoc | MaterialDoc): string | null {
+/** The method a collection, key-word list or set of notes follows ("FIA", "AOSN"): the document says, or an older collection's title does. */
+export function patternOf(doc: CollectionDoc | MaterialDoc | HelpsDoc): string | null {
   return doc.pattern || (doc.format === 'collection@1' && /\bFIA\b/.test(doc.title) ? 'FIA' : null);
 }
 
-/** A document that can be one language of a set: a guide collection, or a key-word list (decision 172). */
-type SetDoc = CollectionDoc | MaterialDoc;
+/** A document that can be one language of a set: a guide collection, a key-word list (decision 172), or a set of notes on verses. */
+type SetDoc = CollectionDoc | MaterialDoc | HelpsDoc;
 const setDoc = (doc: LibraryDoc | null | undefined): SetDoc | null =>
-  doc?.format === 'collection@1' || (doc?.format === 'material@1' && doc.kind === 'key_terms') ? doc : null;
+  doc?.format === 'collection@1' || doc?.format === 'helps@1' || (doc?.format === 'material@1' && doc.kind === 'key_terms') ? doc : null;
 
 /**
  * The set a document belongs to: a collection, or a key-word list, in one
@@ -38,11 +38,18 @@ export function setKeyOf(origin: string, doc: LibraryDoc | null | undefined): st
   return set ? `${origin}|${set}` : null;
 }
 
-/** Whether a set's members are key-word lists (its rows count words, not passages). */
-export const isWordSet = (set: Pick<GuideSet, 'key'>): boolean => set.key.endsWith('|words');
+/** What a set's members are: guides, key-word lists (`FIA|words`), or notes or questions on verses (`AOSN|notes`). */
+export type SetKind = 'guide' | 'words' | 'notes' | 'questions';
+export function setKindOf(set: Pick<GuideSet, 'key'>): SetKind {
+  const m = /\|(words|notes|questions)$/.exec(set.key);
+  return (m?.[1] as SetKind | undefined) ?? 'guide';
+}
 
-/** How much a member holds: a collection's passages, or a list's words. */
-const sizeOf = (d: SetDoc): number => (d.format === 'collection@1' ? d.entries.length : d.terms?.length ?? 0);
+/** Whether a set's members are key-word lists (its rows count words, not passages). */
+export const isWordSet = (set: Pick<GuideSet, 'key'>): boolean => setKindOf(set) === 'words';
+
+/** How much a member holds: a collection's passages, a list's words, or a set's notes. */
+const sizeOf = (d: SetDoc): number => (d.format === 'collection@1' ? d.entries.length : d.format === 'helps@1' ? helpRowCount(d) : d.terms?.length ?? 0);
 
 export interface SetMember {
   /** This organization's library item, once it has the member. */
@@ -52,7 +59,7 @@ export interface SetMember {
   name: string;
   /** ISO 639-3. */
   language: string;
-  /** How many passages it has a guide for; for a key-word list, how many words. */
+  /** How many passages it has a guide for; for a key-word list, how many words; for a set of notes, how many notes. */
   passages: number;
 }
 
@@ -105,15 +112,15 @@ export function guideSets(
  * What of a set reaches a language's team: the members recommended there
  * (by the organization or the language), else, for a language that never
  * chose, every member in the library it has not hidden, as any guide in the
- * library reaches (reference/offered.ts). A set of key-word lists reaches only
- * the members chosen.
+ * library reaches (reference/offered.ts). A set of key-word lists, or of notes
+ * on verses, reaches only the members chosen.
  */
 export function setReach(set: GuideSet, orgRecs: Record<string, Register<boolean>> | undefined, state: LanguageState | null): SetMember[] {
   const rec = recommendedFor(orgRecs, state);
   const held = set.members.filter((m) => m.itemId);
   const chosen = held.filter((m) => rec.has(m.itemId!));
-  // Key words reach a team only in the language chosen for it (decision 172), so its phones fetch that list alone.
-  if (chosen.length || isWordSet(set)) return chosen;
+  // Key words and notes reach a team only in the language chosen for it (decision 172), so its phones fetch that one alone.
+  if (chosen.length || setKindOf(set) !== 'guide') return chosen;
   return held.filter((m) => state?.languageReferences[m.itemId!]?.value !== 'hidden');
 }
 

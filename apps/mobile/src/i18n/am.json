@@ -2751,7 +2751,8 @@
       "removePartHelp": "ያላቅቀዋል።",
       "linkPartHelp": "የአብነት ክፍል ይምረጡ፦ ተርጓሚዎች አብነቱን በሚጠቀም በእያንዳንዱ ቋንቋ እዚያ ያገኙታል።",
       "useInReviewsHelp": "በዚህ ቋንቋ {{kind}} የሚያደርጉ ገምጋሚዎች እነዚህን ጥያቄዎች ያገኛሉ።",
-      "pickPartHelp": "ይህን ክፍል ያገናኛል፦ ተርጓሚዎች እዚያ ያገኙታል።"
+      "pickPartHelp": "ይህን ክፍል ያገናኛል፦ ተርጓሚዎች እዚያ ያገኙታል።",
+      "books": "መጻሕፍት"
     },
     "keyTerms": {
       "noLanguageRendering": "እስካሁን የ{{language}} ቃል የለም",
@@ -7230,7 +7231,16 @@
       "fromOwn": "ከድርጅትዎ ቤተ መጻሕፍት"
     },
     "words_one": "{{count, number}} ቃል",
-    "words_other": "{{count, number}} ቃላት"
+    "words_other": "{{count, number}} ቃላት",
+    "notesCount_one": "{{count, number}} ማስታወሻ",
+    "notesCount_other": "{{count, number}} ማስታወሻዎች",
+    "studyNotes": {
+      "introduction": "መግቢያ",
+      "none": "በእነዚህ ቁጥሮች ላይ ማስታወሻ የለም",
+      "read_one": "ማስታወሻውን አንብብ",
+      "read_other": "{{count, number}}ቱን ማስታወሻዎች አንብብ",
+      "readHelp": "በዚህ ክፍል ያሉትን ማስታወሻዎች ሁሉ ቁጥር በቁጥር ይከፍታል።"
+    }
   },
   "sources": {
     "listSeparator": "፣ ",
@@ -8092,7 +8102,9 @@
       "publish_other": "{{count, number}} ንጥሎች አትም",
       "publishHelp": "እነዚህን የድርጅትህ እንደሆኑ ወደ ቤተ መጻሕፍትህ ይጨምራል፤ ከመረጥክ ያጋራል።",
       "setAside": "ይህን ማስመጣት አታትም",
-      "setAsideHelp": "ይህ ማስመጣት ያዘጋጀውን ይጥላል። ቤተ መጻሕፍትህ እንዳለ ይቆያል።"
+      "setAsideHelp": "ይህ ማስመጣት ያዘጋጀውን ይጥላል። ቤተ መጻሕፍትህ እንዳለ ይቆያል።",
+      "people_one": "{{count, number}} ሰው",
+      "people_other": "{{count, number}} ሰዎች"
     },
     "done": {
       "title_one": "{{count, number}} ንጥል ታትሟል",
@@ -8128,6 +8140,17 @@
       "title_one": "{{count, number}} አዲስ ወይም የተሻሻለ መመሪያ",
       "title_other": "{{count, number}} አዲስ ወይም የተሻሻሉ መመሪያዎች",
       "body": "ምንጩ ካለፈው ማስመጣትህ ወዲህ አክሏቸዋል ወይም ቀይሯቸዋል። ቋንቋዎቻቸው ከታች ተመርጠዋል። ለማምጣት አስመጣ።"
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Aquifer Open Study Notesን ከታተሙበት ከBible Aquifer ወደ {{org}} ቤተ መጻሕፍት አምጣ። እነሱ በእያንዳንዱ መጽሐፍ ቁጥሮች ላይ ያሉ ማስታወሻዎች ናቸው፤ የእያንዳንዱ መጽሐፍ መግቢያና የመጽሐፍ ቅዱስ ሰዎች ዝርዝርም አላቸው። ቋንቋዎቹን ምረጥ። LangQuest በአገልጋዩ ላይ ያዘጋጃቸዋል፤ ከዚያ አንተ ፈትሸህ ታትማለህ።",
+      "languageHelp": "በዚህ ቋንቋ የጥናት ማስታወሻዎቹን ለማምጣት ምልክት አድርግ።",
+      "updateHelp": "ይህ ቋንቋ ቀድሞውኑ በቤተ መጻሕፍትህ ውስጥ አለ። እንደገና ማስመጣት የቅርብ ጊዜ ማስታወሻዎችን እንደ አዲስ እትም ያመጣል።",
+      "startHelp": "LangQuest ማስታወሻዎቹን ማዘጋጀት ይጀምራል። እያንዳንዱ ቋንቋ ጥቂት ደቂቃዎች ይወስዳል፤ ይህን ከዘጋህ በኋላም ይቀጥላል።",
+      "buildingBody": "LangQuest ማስታወሻዎቹን በአገልጋዩ ላይ እያዘጋጀ ነው። ይህን መዝጋት ትችላለህ፤ ሥራው ይቀጥላል። ለማተም ተመለስ።",
+      "newsTitle": "በBible Aquifer አዲስ ነገር አለ",
+      "rowNews": "ካለፈው ማስመጣትህ ወዲህ በBible Aquifer አዲስ ነገር አለ",
+      "newsLine": "በቤተ መጻሕፍትህ ውስጥ · በBible Aquifer አዲስ ነገር አለ"
     }
   },
   "moves": {
