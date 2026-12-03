@@ -164,3 +164,9 @@ VoiceOver could not reach the disc. Each part now shows its own press.
 Considered: taking the button off the tiles for a mark, with a chapter kept
 from its passage's own bar or the book's; it would undo this decision's
 button on every tile, and Carl chose to keep it.
+
+Amended (2026-12-03, Caleb Koster): the upload bar is gone. A translator's
+"All uploaded" stayed on the Record page until the screen changed, and Caleb
+said long-term upload status belongs in the header's sync cloud, which
+already shows the same number, the ring while work goes up and offline
+(docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
