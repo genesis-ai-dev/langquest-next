@@ -4048,6 +4048,16 @@ it does today (decision 54).
    copy is whole. Then, while the newest work and the guides' files follow on the same link
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
+
+   From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
+   (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
+   newcomer's "You have the starting copy… Files received: 12" (`joinFilesGot`: `files.got` and
+   `libraryFiles.got`), which counts nothing else from then on. Before, the newcomer's "Parts"
+   went on counting every message that moved, and the inviter's screen counted nothing, so
+   the two never agreed. Each side counts a file once it has gone or come whole, so they
+   differ only by one on its way, or one the newcomer found broken (`files.failed`). The bar
+   still moves without a share: the inviter cannot know how many files the newcomer will
+   ask for, since what it takes depends on its room. No message changes.
 5. **Working.** The app runs with a *local person*: an actor id and no server session, in
    `secureStorage` (`src/server/localPerson.ts`). Only one per install, because a local
    person cannot sign out and Sign In is unreachable for them.
