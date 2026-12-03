@@ -297,6 +297,8 @@ export function adminSchemas(): Record<string, Schema> {
     SharedKeyWord: obj({
       termId: text(), language: text('The code of the language the word is in, such as eng.'), term: text(), meaning: text(),
       archived: bool('Put away.'),
+      recording: nullable(obj({ hash: text('SHA-256 of the file.'), format: text('m4a or wav.'), durationMs: int() },
+        [], 'The word said aloud: the organization\'s file <orgId>/_org/<hash>.<format>. Null when nobody recorded it.')),
       links: list(obj({ termId: text(), notes: list(note()) }), 'Shared words in other languages it is linked to.')
     }, [], 'A key word the organization shares with all its languages.'),
     SharedKeyWordList: obj({ keyWords: list(ref('SharedKeyWord')), fields: list(ref('KeyWordField'), 'The fields every language\'s key words have, as the organization set them.') }),

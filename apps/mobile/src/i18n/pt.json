@@ -8853,6 +8853,14 @@
       "linked": "{{a}} e {{b}} estão vinculadas.",
       "unlinked": "O vínculo foi tirado.",
       "noted": "A nota foi salva."
+    },
+    "say": {
+      "record": "Diga a palavra",
+      "play": "Ouvir {{word}}",
+      "pause": "Pausar {{word}}",
+      "playHelp": "Toca a palavra como uma pessoa a disse.",
+      "newWord": "Diga uma palavra nova",
+      "newWordHelp": "Adiciona uma palavra nova em {{language}} com uma gravação e a liga a {{word}}."
     }
   },
   "wordColumns": {

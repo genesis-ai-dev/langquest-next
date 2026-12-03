@@ -8119,6 +8119,14 @@
       "linked": "{{a}} dan {{b}} sudah tertaut.",
       "unlinked": "Tautan sudah dihapus.",
       "noted": "Catatan sudah disimpan."
+    },
+    "say": {
+      "record": "Ucapkan kata itu",
+      "play": "Putar {{word}}",
+      "pause": "Jeda {{word}}",
+      "playHelp": "Memutar kata itu seperti yang diucapkan seseorang.",
+      "newWord": "Ucapkan kata baru",
+      "newWordHelp": "Menambahkan kata baru dalam bahasa {{language}} dengan rekaman, dan menautkannya ke {{word}}."
     }
   },
   "wordColumns": {

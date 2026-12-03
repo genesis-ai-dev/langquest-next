@@ -36,6 +36,25 @@ export interface SharedKeyTermOrgEvents {
   'v1.OrgKeyTermLinked': { termId: string; otherTermId: string; linked: boolean };
   /** A written note on the link between two shared words. Grow-only by note id. */
   'v1.OrgKeyTermLinkNoted': { noteId: string; termId: string; otherTermId: string; text: string };
+  /**
+   * A shared word said aloud: its recording, kept in the organization's files
+   * (`<org>/_org/<hash>.<ext>`), or none (`blobHash` empty). Register per word
+   * (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+   */
+  'v1.OrgKeyTermRecordingSet': { termId: string; blobHash: string; format: SharedRecordingFormat; durationMs: number };
+}
+
+/** The formats the app's recorder makes: m4a on a phone, wav where a browser cannot make m4a. */
+export type SharedRecordingFormat = 'm4a' | 'wav';
+export const SHARED_RECORDING_FORMATS: readonly SharedRecordingFormat[] = ['m4a', 'wav'];
+/** The longest a shared word's recording may be, as a team word's (`MAX_KEY_TERM_AUDIO_MS`). */
+export const MAX_SHARED_RECORDING_MS = 30_000;
+
+/** A shared word's recording. */
+export interface SharedKeyTermRecording {
+  blobHash: string;
+  format: SharedRecordingFormat;
+  durationMs: number;
 }
 
 export interface SharedKeyTermWorkEvents {
@@ -54,6 +73,8 @@ export interface SharedKeyTermDef {
   term: Register<string>;
   gloss: Register<string>;
   archived?: Register<boolean>;
+  /** Its recording; a value with an empty hash means it was taken off. */
+  recording?: Register<SharedKeyTermRecording>;
 }
 
 /** A link, on or off, and who last set it. `a` and `b` are its two words. */
@@ -151,6 +172,12 @@ export function applyOrgSharedKeyTermEvent(state: OrgSharedKeyTerms, e: EventEnv
       applyNote(state.notes, q.noteId, { a, b, text: q.text }, e);
       return;
     }
+    case 'v1.OrgKeyTermRecordingSet': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermRecordingSet'];
+      const t = (state.terms[q.termId] ??= { language: { value: '', ...NONE }, term: { value: '', ...NONE }, gloss: { value: '', ...NONE } });
+      if (replaces(t.recording, e)) t.recording = { value: { blobHash: q.blobHash, format: q.format, durationMs: q.durationMs }, hlc: e.hlc, eventId: e.id };
+      return;
+    }
   }
 }
 
@@ -175,6 +202,34 @@ export interface SharedKeyTerm {
   /** What it means, as the organization wrote it. */
   gloss: string;
   archived: boolean;
+  /** The word said aloud, when someone recorded it. */
+  recording?: SharedKeyTermRecording;
+}
+
+/** A word's recording as the derivations give it: absent when none, or when it was taken off. */
+function recordingOf(t: SharedKeyTermDef): { recording?: SharedKeyTermRecording } {
+  const r = t.recording?.value;
+  return r && r.blobHash !== '' ? { recording: { ...r } } : {};
+}
+
+/**
+ * The shared words' recordings a phone should still send: each a word has
+ * now that the server has not said it keeps (`files`, `OrgState.files`) and
+ * whose file is on the phone (`here`). One made on another phone is that
+ * phone's to send (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+ */
+export function sharedRecordingsToSend(state: OrgSharedKeyTerms | undefined, files: Record<string, Register<boolean>> | undefined, here: (hash: string) => boolean): { hash: string; format: SharedRecordingFormat }[] {
+  const out = new Map<string, SharedRecordingFormat>();
+  for (const r of sharedRecordings(state)) if (files?.[r.blobHash]?.value !== true && here(r.blobHash)) out.set(r.blobHash, r.format);
+  return [...out].map(([hash, format]) => ({ hash, format }));
+}
+
+/** Every recording the shared words have now: the files the organization keeps for them (`<org>/_org/<hash>.<ext>`). */
+export function sharedRecordings(state: OrgSharedKeyTerms | undefined): (SharedKeyTermRecording & { termId: string })[] {
+  return Object.entries(state?.terms ?? {}).flatMap(([termId, t]) => {
+    const r = t.recording;
+    return r && r.value.blobHash !== '' ? [{ ...r.value, termId }] : [];
+  });
 }
 
 /** One link of a word: the word at its other end, and who made it when. */
@@ -198,7 +253,7 @@ const byClock = <T extends { hlc: Hlc; eventId?: string }>(a: T, b: T) =>
 export function sharedKeyTerms(state: OrgSharedKeyTerms | undefined): SharedKeyTerm[] {
   return Object.entries(state?.terms ?? {})
     .filter(([, t]) => t.language.value !== '' && t.term.value !== '')
-    .map(([termId, t]) => ({ termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true }))
+    .map(([termId, t]) => ({ termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true, ...recordingOf(t) }))
     .sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : a.term < b.term ? -1 : a.term > b.term ? 1 : a.termId < b.termId ? -1 : 1));
 }
 
@@ -206,7 +261,7 @@ export function sharedKeyTerms(state: OrgSharedKeyTerms | undefined): SharedKeyT
 export function sharedKeyTerm(state: OrgSharedKeyTerms | undefined, termId: string): SharedKeyTerm | null {
   const t = state?.terms[termId];
   if (!t || t.language.value === '' || t.term.value === '') return null;
-  return { termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true };
+  return { termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true, ...recordingOf(t) };
 }
 
 /** The shared words a shared word is linked to, oldest link first. */

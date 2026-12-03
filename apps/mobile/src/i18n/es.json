@@ -8853,6 +8853,14 @@
       "linked": "{{a}} y {{b}} están enlazadas.",
       "unlinked": "Se quitó el enlace.",
       "noted": "Se guardó la nota."
+    },
+    "say": {
+      "record": "Diga la palabra",
+      "play": "Reproducir {{word}}",
+      "pause": "Pausar {{word}}",
+      "playHelp": "Reproduce la palabra como una persona la dijo.",
+      "newWord": "Diga una palabra nueva",
+      "newWordHelp": "Agrega una palabra nueva en {{language}} con una grabación y la vincula a {{word}}."
     }
   },
   "wordColumns": {

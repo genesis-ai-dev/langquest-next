@@ -4,7 +4,7 @@ import { LIBRARY_KINDS } from './libraryDocs';
 import { ORG_STREAM, PRIVILEGES, TARGET_SCOPES } from './orgTerms';
 import { isLicense, LICENSES } from './license';
 import { MAX_KEY_TERM_AUDIO_MS } from './materials';
-import { SHARED_LANGUAGE_CODE } from './sharedKeyTerms';
+import { MAX_SHARED_RECORDING_MS, SHARED_LANGUAGE_CODE, SHARED_RECORDING_FORMATS } from './sharedKeyTerms';
 import { KEY_TERM_FIELD_ID, KEY_TERM_FIELD_KINDS, RESERVED_KEY_TERM_FIELD_IDS } from './keyTermFields';
 
 /**
@@ -165,6 +165,12 @@ export function validateEvent(e: AnyEvent): string | null {
       return twoWords('termId', 'otherTermId') ?? bool('linked');
     case 'v1.OrgKeyTermLinkNoted':
       return str('noteId', 'text') ?? twoWords('termId', 'otherTermId');
+    case 'v1.OrgKeyTermRecordingSet':
+      // A recording, or none: an empty hash takes it off, with a duration of 0.
+      return str('termId') ?? (p['blobHash'] === '' || hash(p['blobHash']) ? null : 'blobHash must be a SHA-256 hex digest or empty') ??
+        oneOf('format', SHARED_RECORDING_FORMATS) ??
+        (typeof p['durationMs'] === 'number' && Number.isInteger(p['durationMs']) && p['durationMs'] >= 0 && p['durationMs'] <= MAX_SHARED_RECORDING_MS &&
+          (p['blobHash'] === '') === (p['durationMs'] === 0) ? null : 'durationMs must be a whole number of milliseconds up to 30000, and 0 only with no recording');
     case 'v1.LibraryItemDefined':
       return libraryItem() ?? str('name') ?? (typeof p['description'] === 'string' ? null : 'description must be a string') ??
         (p['copiedFrom'] === undefined || (isObject(p['copiedFrom']) && nonEmptyIn(p['copiedFrom'], 'orgId', 'orgName', 'itemId') && hash(p['copiedFrom']['docHash']))

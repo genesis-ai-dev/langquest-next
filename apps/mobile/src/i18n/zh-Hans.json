@@ -8119,6 +8119,14 @@
       "linked": "{{a}}和{{b}}已关联。",
       "unlinked": "关联已移除。",
       "noted": "备注已保存。"
+    },
+    "say": {
+      "record": "说出这个词",
+      "play": "播放 {{word}}",
+      "pause": "暂停 {{word}}",
+      "playHelp": "按照有人说的样子播放这个词。",
+      "newWord": "说一个新词",
+      "newWordHelp": "添加一个带录音的新{{language}}词，并把它链接到 {{word}}。"
     }
   },
   "wordColumns": {

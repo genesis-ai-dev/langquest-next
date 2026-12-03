@@ -24,17 +24,19 @@ import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
 import { indexesFor } from '../sync/indexes';
-import { Card, Chip, ChipWrap, EmptyState, Header, Ico, IconBtn, Row, Group, Screen, SearchField, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
+import { Card, Chip, ChipWrap, EmptyState, Field, Header, Ico, IconBtn, PrimaryBtn, Row, Group, Screen, SearchField, SectionLabel, Sheet, ShowMore, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target, type as T } from '../ui/theme';
 import { useOpenDetail } from '../ui/useLayout';
 import { defineTermInput } from './model';
 import {
-  alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, linkIndex, pickColumn, pickOptions, TEAM,
+  alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, linkIndex, pickColumn, pickOptions, sharedWord, TEAM,
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption
 } from './columnsModel';
+import { SharedWordPlay } from './SharedWordPlay';
 import { SharedWordSheet } from './SharedWordSheet';
+import { VoiceNote } from '../audio/voiceNote';
 import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
 import { KeyMarkCount } from './KeyMarks';
 import { keyMarksByTerm } from './keyMarksModel';
@@ -77,7 +79,7 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
   const right = useMemo(() => columnWords(columns[1], words, terms, compare), [columns, words, terms]);
   const index = useMemo(() => linkIndex(org?.sharedKeyTerms, state?.sharedLinks), [org, state]);
   const { rows, all, noLink } = columnRows(left, right, index, q, filter);
-  const byId = useMemo(() => new Map([...columnWords(TEAM, words, terms, compare), ...words.filter((w) => !w.archived).map((w) => ({ termId: w.termId, label: w.term, gloss: w.gloss, team: false, status: '' }))].map((w) => [w.termId, w])), [words, terms]);
+  const byId = useMemo(() => new Map([...columnWords(TEAM, words, terms, compare), ...words.filter((w) => !w.archived).map(sharedWord)].map((w) => [w.termId, w])), [words, terms]);
   // Status marks show where the language shows Status (docs/decisions/2026-11-30-key-word-fields.md).
   const showStatus = keyTermFieldShown(keyTermFieldsFor(org?.keyTermFields, state?.keyTermFields), 'status');
 
@@ -125,11 +127,13 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
               <View testID={`kw-row-${row.left.termId}`} style={styles.row}>
                 <View style={styles.cell}>
                   <WordPill word={row.left} on={current(row.left)} status={showStatus} marks={marked(row.left)} onPress={() => open(row.left)} />
+                  {row.left.recording ? <SharedWordPlay ctx={ctx} word={row.left.label} recording={row.left.recording} testID={`kw-play-${row.left.termId}`} /> : null}
                 </View>
                 <View style={[styles.cell, styles.rightCell]}>
                   {row.right.map((w) => (
                     <HelpRow key={w.termId} of="wordColumns.linked">
                       <WordPill word={w} on={current(w)} status={showStatus} marks={marked(w)} onPress={() => open(w)} />
+                      {w.recording ? <SharedWordPlay ctx={ctx} word={w.label} recording={w.recording} testID={`kw-play-${w.termId}`} /> : null}
                     </HelpRow>
                   ))}
                   {canLink ? <PlusPill word={row.left.label} language={name(columns[1])} testID={`kw-plus-${row.left.termId}`} onPress={() => setPickFor(row.left.termId)} /> : null}
@@ -157,7 +161,7 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
       {adding ? <SharedWordSheet ctx={ctx} word={null} words={words} language={newIn} onClose={() => setAdding(false)} /> : null}
       {pickRow ? (
         <PickSheet ctx={ctx} row={pickRow} rightKey={columns[1]} rightName={name(columns[1])} leftName={name(columns[0])} right={right} all={byId} index={index}
-          canAdd={columns[1] === TEAM ? canTeam : canShared} onClose={() => setPickFor(null)} />
+          shared={words} canAdd={columns[1] === TEAM ? canTeam : canShared} onClose={() => setPickFor(null)} />
       ) : null}
     </Screen>
   );
@@ -213,13 +217,15 @@ function PlusPill(props: { word: string; language: string; testID: string; onPre
 /**
  * The picker + opens: the suggestions, then the right language's words, the
  * linked ones ticked; a tap links a word or takes the link off at once. A
- * typed word that is not there is added with Add, and linked.
+ * typed word that is not there is added with Add, and linked. Say a new word
+ * adds one said aloud, typed too or not (LAN-373), and links it.
  */
 function PickSheet(props: { ctx: Ctx; row: ColumnRow; rightKey: ColumnKey; leftName: string; rightName: string; right: readonly ColumnWord[];
-  all: ReadonlyMap<string, ColumnWord>; index: ReturnType<typeof linkIndex>; canAdd: boolean; onClose: () => void }) {
+  all: ReadonlyMap<string, ColumnWord>; index: ReturnType<typeof linkIndex>; shared: readonly SharedKeyTerm[]; canAdd: boolean; onClose: () => void }) {
   const { ctx, row } = props;
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [saying, setSaying] = useState(false);
   const { suggested, rest } = pickOptions(row, props.right, props.all, props.index, q);
   const typed = q.trim();
   const canAddTyped = props.canAdd && !alreadyThere(props.right, typed);
@@ -248,6 +254,12 @@ function PickSheet(props: { ctx: Ctx; row: ColumnRow; rightKey: ColumnKey; leftN
   return (
     <Sheet visible title={row.left.label} sub={t('wordColumns.pickSub', { left: props.leftName, right: props.rightName })} onClose={props.onClose}>
       <SearchField value={q} onChangeText={setQ} placeholder={props.canAdd ? t('wordColumns.findOrAdd') : t('wordColumns.find')} testID="kw-find" />
+      {props.canAdd ? (
+        <Group>
+          <Row testID="kw-say" icon="mic" label={t('sharedWords.say.newWord')} last disabled={busy}
+            help={t('sharedWords.say.newWordHelp', { language: props.rightName, word: row.left.label })} onPress={() => setSaying(true)} />
+        </Group>
+      ) : null}
       {suggested.length ? (
         <>
           <SectionLabel label={t('sharedWords.word.suggested')} />
@@ -271,6 +283,13 @@ function PickSheet(props: { ctx: Ctx; row: ColumnRow; rightKey: ColumnKey; leftN
       {!suggested.length && !rest.length && !(canAddTyped && typed) ? (
         <Card><Text style={txt.smMuted}>{typed ? t('common.nothingMatches', { query: typed }) : t('wordColumns.noWords', { language: props.rightName })}</Text></Card>
       ) : null}
+      {saying && props.rightKey !== TEAM ? (
+        <SharedWordSheet ctx={ctx} word={null} words={props.shared} language={props.rightKey} languageFixed term={typed} onClose={() => setSaying(false)}
+          onAdded={async (w) => { await setLink(ctx, row.left, sharedWord(w), true); setQ(''); }} />
+      ) : null}
+      {saying && props.rightKey === TEAM ? (
+        <TeamWordSheet ctx={ctx} left={row.left} language={props.rightName} term={typed} onClose={() => setSaying(false)} onAdded={() => setQ('')} />
+      ) : null}
     </Sheet>
   );
 }
@@ -293,23 +312,51 @@ function setLink(ctx: Ctx, a: ColumnWord, b: ColumnWord, linked: boolean): Promi
  * term named by the row's word, with the typed word as the team's word, and
  * its link in the same write.
  */
-async function addAndLink(ctx: Ctx, left: ColumnWord, rightKey: ColumnKey, typed: string): Promise<boolean> {
+async function addAndLink(ctx: Ctx, left: ColumnWord, rightKey: ColumnKey, typed: string, said?: string): Promise<boolean> {
   if (rightKey === TEAM) {
     const state = ctx.language.state;
     return inLanguage(ctx, 'add key word and link', () => { // i18n-ignore: log label
       const termId = `kt-${randomUUID()}`;
-      const define = commands(state!, indexesFor(state!)).defineKeyTerm(defineTermInput(state!, { term: left.label, gloss: left.gloss, rendering: typed, context: '' }, undefined,
-        { commandId: newCommandId(ctx.session.actorId, randomUUID()), termId }));
+      const input = defineTermInput(state!, { term: left.label, gloss: left.gloss, rendering: typed, context: '' }, undefined,
+        { commandId: newCommandId(ctx.session.actorId, randomUUID()), termId });
+      // Said and not typed: its first note says so, as Add a key word's does (helps/reference.tsx).
+      const define = commands(state!, indexesFor(state!)).defineKeyTerm({ ...input, ...(said ? { blobHash: said } : {}),
+        ...(said && !typed ? { note: 'Said in a voice note.' } : {}) }); // i18n-ignore: the term's first note is stored in the event log
       // The term is not in the state yet, so its link is written here, as linkSharedKeyTerm would write it.
       const link: EventSpec = { id: `${newCommandId(ctx.session.actorId, randomUUID())}:0`, type: 'v1.KeyTermSharedLinked', payload: { termId, sharedTermId: left.termId, linked: true } };
       return [...define, link];
-    }, t('sharedWords.toast.linked', { a: typed, b: left.label }));
+    }, t('sharedWords.toast.linked', { a: typed || left.label, b: left.label }));
   }
   const word: SharedKeyTerm = { termId: `sk-${randomUUID()}`, language: rightKey, term: typed, gloss: '', archived: false };
   const added = await inOrg(ctx, 'add shared key word', () => ctx.org.append('v1.OrgKeyTermDefined', { termId: word.termId, language: word.language, term: word.term, gloss: '' }), // i18n-ignore: log label
     t('sharedWords.toast.added', { word: typed }));
   if (!added) return false;
   return setLink(ctx, left, { termId: word.termId, label: typed, gloss: '', team: false, status: '' }, true);
+}
+
+/** + on a row, with the open language on the right: its word for the row's word, said or typed, added and linked. */
+function TeamWordSheet(props: { ctx: Ctx; left: ColumnWord; language: string; term: string; onClose: () => void; onAdded: () => void }) {
+  const { ctx } = props;
+  const [typed, setTyped] = useState(props.term);
+  const [hash, setHash] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ready = !!hash || !!typed.trim();
+  async function save() {
+    if (!ready || busy) return;
+    setBusy(true);
+    const done = await addAndLink(ctx, props.left, TEAM, typed.trim(), hash ?? undefined);
+    setBusy(false);
+    if (!done) return;
+    props.onAdded();
+    props.onClose();
+  }
+  return (
+    <Sheet visible title={props.left.label} sub={props.language} onClose={props.onClose}
+      footer={<PrimaryBtn label={t('common.save')} help={t('wordColumns.addHelp', { language: props.language, word: props.left.label })} onPress={() => void save()} disabled={!ready} busy={busy} />}>
+      <VoiceNote ctx={ctx} label={t('reference.keyWords.sayItIn', { language: props.language })} hash={hash} onChange={(h) => setHash(h)} />
+      <Field testID="kw-team-typed" value={typed} onChangeText={setTyped} placeholder={t('common.orTypeIt')} help={t('reference.keyWords.typeHelp', { language: props.language })} />
+    </Sheet>
+  );
 }
 
 const styles = StyleSheet.create({

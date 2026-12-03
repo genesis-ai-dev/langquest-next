@@ -97,6 +97,15 @@ reference material review and design" (2026-10-05).
   Link to a shared word. A link opens a sheet with its notes, written or, on
   a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
   Add note and Remove link.
+- **A shared word can be said aloud**
+  (`docs/decisions/2026-12-03-shared-key-words-are-recorded.md`). New, and
+  Say a new word under + on a row, have Say the word beside the typed word;
+  a word's page has Say the word until it has a recording, then ▶. The list
+  shows ▶ beside each word said (`v1.OrgKeyTermRecordingSet`). The file is
+  the organization's (`<org>/_org/<hash>.<ext>`): the phone that recorded it
+  sends it, and another phone fetches it on the first tap. With the open
+  language on the right, Say a new word says or types the team's word for
+  the row instead.
 - **A new word said instead of an older one marks the versions recorded
   before it** (`docs/decisions/2026-12-02-key-word-change-flags.md`, core
   `keyTermChanges.ts`, `apps/mobile/src/keyTerms/keyMarksModel.ts`). A

@@ -32,6 +32,7 @@ import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { linkChoices, sharedWordLinks, wordLinks, type LinkRow, type SuggestionRow } from './sharedModel';
+import { SharedWordClip } from './SharedWordPlay';
 import { SharedWordSheet } from './SharedWordSheet';
 import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
 
@@ -84,6 +85,14 @@ export function SharedWordPage(props: { ctx: Ctx }) {
       <Card onPress={canEdit ? () => setEditing(true) : undefined} accessibilityLabel={t('sharedWords.edit.meaning')} help={canEdit ? t('sharedWords.word.editHelp') : undefined}>
         <Text style={word.gloss ? txt.body : txt.smMuted}>{word.gloss || t('sharedWords.word.noMeaning')}</Text>
       </Card>
+      {/* The word said aloud (docs/decisions/2026-12-03-shared-key-words-are-recorded.md): ▶, or Say the word for whoever may change it. */}
+      {word.recording ? <SharedWordClip ctx={ctx} word={word.term} recording={word.recording} />
+        : canEdit ? <VoiceNote ctx={ctx} label={t('sharedWords.say.record')} hash={null} onChange={(hash, card) => {
+          if (!hash || !card) return;
+          void inOrg(ctx, 'record shared key word', () => ctx.org.append('v1.OrgKeyTermRecordingSet', { // i18n-ignore: log label
+            termId, blobHash: hash, format: card.format, durationMs: Math.max(1, Math.min(30_000, Math.round(card.durationMs)))
+          }), t('sharedWords.toast.saved', { word: word.term }));
+        }} /> : null}
 
       <SectionLabel label={t('sharedWords.word.links')} />
       <LinkRows ctx={ctx} links={links} suggestions={suggestions} canEdit={canEdit} empty={t('sharedWords.word.noLinks')}

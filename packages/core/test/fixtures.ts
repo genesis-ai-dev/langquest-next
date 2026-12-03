@@ -398,6 +398,8 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('sk-c', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermDefined', { termId: 'eng-word', language: 'npi', term: 'Word', gloss: 'The Word' });
   raw('sk-d', 'dB', '001800000960560:000000:dB', 'v1.OrgKeyTermArchived', { termId: 'npi-shabda', archived: false });
   emit('v1.OrgKeyTermLinkNoted', { noteId: 'on-1', termId: 'eng-word', otherTermId: 'npi-shabda', text: 'Used in John 1' });
+  emit('v1.OrgKeyTermRecordingSet', { termId: 'eng-word', blobHash: 'b'.repeat(64), format: 'm4a', durationMs: 1200 });
+  raw('sk-r', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermRecordingSet', { termId: 'npi-shabda', blobHash: '', format: 'm4a', durationMs: 0 });
   // An invite issued twice and a join request decided twice, each at one
   // clock: who and what decide, never arrival.
   raw('inv-a', 'dB', '001800000960600:000000:dB', 'v1.InviteIssued', { inviteId: 'inv2', roleId: 'translator', scope: { level: 'language', languageId: 'L1' }, expiresAt: '2030-01-01T00:00:00Z' });

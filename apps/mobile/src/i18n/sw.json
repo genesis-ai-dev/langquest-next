@@ -8486,6 +8486,14 @@
       "linked": "{{a}} na {{b}} vimeunganishwa.",
       "unlinked": "Kiungo kimeondolewa.",
       "noted": "Maelezo yamehifadhiwa."
+    },
+    "say": {
+      "record": "Sema neno",
+      "play": "Cheza {{word}}",
+      "pause": "Sitisha {{word}}",
+      "playHelp": "Hucheza neno kama mtu alivyolisema.",
+      "newWord": "Sema neno jipya",
+      "newWordHelp": "Huongeza neno jipya la {{language}} lenye rekodi, na kuliunganisha na {{word}}."
     }
   },
   "wordColumns": {

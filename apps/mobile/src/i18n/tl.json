@@ -8486,6 +8486,14 @@
       "linked": "Nakaugnay na ang {{a}} at {{b}}.",
       "unlinked": "Naalis ang ugnay.",
       "noted": "Na-save ang tala."
+    },
+    "say": {
+      "record": "Sabihin ang salita",
+      "play": "I-play ang {{word}}",
+      "pause": "I-pause ang {{word}}",
+      "playHelp": "Pinapatugtog ang salita gaya ng pagkakasabi ng isang tao.",
+      "newWord": "Magsabi ng bagong salita",
+      "newWordHelp": "Nagdadagdag ng bagong salitang {{language}} na may recording, at iniuugnay ito sa {{word}}."
     }
   },
   "wordColumns": {

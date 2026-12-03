@@ -8486,6 +8486,14 @@
       "linked": "{{a}} and {{b}} are linked.",
       "unlinked": "The link is removed.",
       "noted": "The note is saved."
+    },
+    "say": {
+      "record": "Say the word",
+      "play": "Play {{word}}",
+      "pause": "Pause {{word}}",
+      "playHelp": "Plays the word as a person said it.",
+      "newWord": "Say a new word",
+      "newWordHelp": "Adds a new {{language}} word with a recording, and links it to {{word}}."
     }
   },
   "wordColumns": {

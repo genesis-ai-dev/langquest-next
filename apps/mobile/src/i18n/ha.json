@@ -8486,6 +8486,14 @@
       "linked": "An haɗa {{a}} da {{b}}.",
       "unlinked": "An cire mahaɗin.",
       "noted": "An ajiye bayanin."
+    },
+    "say": {
+      "record": "Faɗi kalmar",
+      "play": "Kunna {{word}}",
+      "pause": "Dakatar da {{word}}",
+      "playHelp": "Yana kunna kalmar kamar yadda wani ya faɗe ta.",
+      "newWord": "Faɗi sabuwar kalma",
+      "newWordHelp": "Yana ƙara sabuwar kalmar {{language}} da rikodi, kuma ya haɗa ta da {{word}}."
     }
   },
   "wordColumns": {

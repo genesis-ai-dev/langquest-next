@@ -8853,6 +8853,14 @@
       "linked": "{{a}} et {{b}} sont liés.",
       "unlinked": "Le lien est retiré.",
       "noted": "La note est enregistrée."
+    },
+    "say": {
+      "record": "Dites le mot",
+      "play": "Écouter {{word}}",
+      "pause": "Mettre {{word}} en pause",
+      "playHelp": "Fait entendre le mot tel qu'une personne l'a dit.",
+      "newWord": "Dites un nouveau mot",
+      "newWordHelp": "Ajoute un nouveau mot en {{language}} avec un enregistrement et le lie à {{word}}."
     }
   },
   "wordColumns": {
