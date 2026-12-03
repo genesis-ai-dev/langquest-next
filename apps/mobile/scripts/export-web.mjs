@@ -443,7 +443,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 4 KB past it in the development export: the
 // record's ask page for one version (src/passage/askVersion.tsx) and core's versionChecks, in the passage record's
 // chunk, and two lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 321 * 1024;
+// Raised by 1 KB with a tap on the down arrow scrolling the page (Caleb Koster, 2026-12-02, the same decision, amended),
+// 189 bytes past it in production with main at 56e673a1: the arrow's button, its help line and screen reader name in
+// each of the 16 catalogs, and the rule for how far a tap scrolls. A first visit stays under its own budget (361 bytes
+// left). 835 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 322 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the

@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Cargando…",
+    "moreBelow": "Desplazar hacia abajo",
+    "moreBelowHelp": "Muestra el resto de la página.",
     "done": "Listo",
     "save": "Guardar",
     "saving": "Guardando…",
