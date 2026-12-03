@@ -46,7 +46,10 @@ const CONCURRENCY = 2;
 const TIMEOUT_MS = 2 * 60 * 1000;
 /** This phone giving up on a download at `TIMEOUT_MS`: about that file, not the connection, so it waits as a failed file does. */
 class StudyTimeout extends Error {
-  constructor() { super('timed out'); }
+  constructor() {
+    // i18n-ignore: an error for diagnostics, never shown; `classifyTransferFailure` reads it.
+    super('timed out');
+  }
 }
 /**
  * Files no kept passage needs are kept up to this much, so a passage let go
