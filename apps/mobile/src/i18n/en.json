@@ -1248,7 +1248,10 @@
       "tpi": "Tok Pisin",
       "bis": "Bislama",
       "tgl": "Tagalog",
-      "zlm": "Malay"
+      "zlm": "Malay",
+      "grc": "Ancient Greek",
+      "guj": "Gujarati",
+      "heb": "Hebrew"
     },
     "helps": {
       "bibles_one": "{{languages}} Bible",
@@ -6898,6 +6901,8 @@
       "bibleHelp": "Shows what it has before you add it.",
       "fromLangQuestHelp": "Shows the Bibles LangQuest has ready to follow.",
       "searchHelp": "Type a language’s name or code to find its Bibles.",
+      "readySearchPlaceholder": "Bible name or language",
+      "readySearchHelp": "Type a Bible’s name, or a language’s name or code.",
       "listed": "Only languages with Bibles in Bible Brain are listed.",
       "noMatch": "No language by that name has a Bible in Bible Brain.",
       "unreachable": "Finding a language needs a connection the first time."

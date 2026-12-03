@@ -365,5 +365,12 @@ do $$ declare v jsonb; begin
   v := public.import_request_staff('langquest', 'aquifer-ubs', '{"languages":["zhs","eng"]}', 'Staff');
   if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","zhs"]'::jsonb then raise exception 'asking for the UBS lexicons: %', v; end if;
 end $$;
+
+-- 16. A fifth, the open Bibles of Bible Aquifer, the same way.
+do $$ declare v jsonb; begin
+  if public.org_importer_grant('langquest', 'aquifer-bibles', 'BibleAquifer', 'Staff') <> 'granted' then raise exception 'granting LangQuest the open Bibles'' importer'; end if;
+  v := public.import_request_staff('langquest', 'aquifer-bibles', '{"languages":["hin","eng"]}', 'Staff');
+  if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","hin"]'::jsonb then raise exception 'asking for the open Bibles: %', v; end if;
+end $$;
 rollback;
 \echo 'publisher import smoke ok'

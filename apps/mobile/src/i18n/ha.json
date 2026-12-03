@@ -1248,7 +1248,10 @@
       "tpi": "Tok Pisin",
       "bis": "Bislama",
       "tgl": "Tagalog",
-      "zlm": "Malayanci"
+      "zlm": "Malayanci",
+      "grc": "Tsohon Girkanci",
+      "guj": "Gujarati",
+      "heb": "Ibrananci"
     },
     "helps": {
       "bibles_one": "Littafi Mai Tsarki na {{languages}}",
@@ -6898,6 +6901,8 @@
       "bibleHelp": "Yana nuna abin da yake da shi kafin ku ƙara shi.",
       "fromLangQuestHelp": "Yana nuna Littattafai Masu Tsarki da LangQuest yake da su a shirye don a bi.",
       "searchHelp": "Ku rubuta sunan harshe ko lambarsa don nemo Littattafai Masu Tsarkinsa.",
+      "readySearchPlaceholder": "Sunan Littafi Mai Tsarki ko harshe",
+      "readySearchHelp": "Ku rubuta sunan Littafi Mai Tsarki, ko sunan harshe ko lambarsa.",
       "listed": "Harsunan da ke da Littafi Mai Tsarki a Bible Brain kaɗai ake nunawa.",
       "noMatch": "Babu harshe mai wannan suna da ke da Littafi Mai Tsarki a Bible Brain.",
       "unreachable": "Neman harshe yana buƙatar haɗin intanet a karon farko."

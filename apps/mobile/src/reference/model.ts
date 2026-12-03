@@ -228,12 +228,23 @@ export function sourceFacts(source: SourceDoc, get: (hash: string | null | undef
       ? ((source.provider.kind === 'biblebrain' && !detail) || inT.some((b) => b.chapters === null) ? 'unknown' : 'none')
       : timed.length === inT.length && timed.every((b) => b.chapters === null || b.timed >= b.chapters) ? 'stored' : 'some';
   }
-  const copyright = [source.copyright.text, source.copyright.audio && source.copyright.audio !== source.copyright.text ? source.copyright.audio : undefined, source.license]
-    .filter((s): s is string => !!s && s.trim() !== '');
+  const lines = [source.copyright.text, source.copyright.audio && source.copyright.audio !== source.copyright.text ? source.copyright.audio : undefined];
+  // A credit that already names the licence ("© 2019 …, CC BY-SA 4.0") is not followed by the licence again.
+  const licence = source.license && !lines.some((l) => l?.includes(source.license!)) ? source.license : undefined;
+  const copyright = [...lines, licence].filter((s): s is string => !!s && s.trim() !== '');
   return { text, audio, timings, books, offline: source.offline === 'allowed', copyright, provider: source.provider.kind };
 }
 
 const testamentName = (x: Testament) => (x === 'OT' ? t('reference.facts.oldTestament') : t('reference.facts.newTestament'));
+
+/** Books in each testament of the 66. */
+const CANON_BOOKS: Record<Testament, number> = { OT: 39, NT: 27 };
+
+/** How many of a testament's books a source has when it has some, not all ("11 books": Aquifer's reference and gateway texts); else null. */
+function someBooks(f: SourceFacts, x: Testament): number | null {
+  const n = f.books.filter((b) => testamentOf(b.book) === x).length;
+  return n > 0 && n < CANON_BOOKS[x] ? n : null;
+}
 
 /** "Text and audio · timings by FCBH", per testament the source has, for a card. */
 export function testamentLines(f: SourceFacts): { testament: Testament; label: string; line: string }[] {
@@ -241,7 +252,8 @@ export function testamentLines(f: SourceFacts): { testament: Testament; label: s
     const media = f.text[x] && f.audio[x] ? t('reference.facts.textAndAudio') : f.audio[x] ? t('reference.facts.audioOnly')
       : f.text[x] ? t('reference.facts.textOnly') : t('reference.facts.listedOnly');
     const timing = !f.audio[x] ? null : timingWords(f.timings[x]);
-    return { testament: x, label: testamentName(x), line: timing ? [media, timing].join(' · ') : media };
+    const books = someBooks(f, x);
+    return { testament: x, label: testamentName(x), line: [media, books === null ? null : t('content.books', { count: books }), timing].filter(Boolean).join(' · ') };
   });
 }
 
@@ -260,11 +272,14 @@ export function offlineLine(f: SourceFacts): string {
   return f.offline ? t('reference.facts.keptOffline') : t('reference.facts.streamOnly');
 }
 
-/** One line for a list: "Text and audio (NT) · offline". */
+/** One line for a list: "Text whole Bible · audio NT · offline", "Text NT · 9 books · no audio · offline". */
 export function sourceSummary(f: SourceFacts): string {
   const parts: string[] = [];
-  parts.push(f.text.OT && f.text.NT ? t('reference.media.textWhole') : f.text.OT ? t('reference.media.textOT') : f.text.NT ? t('reference.media.textNT') : t('reference.media.noText'));
-  parts.push(f.audio.OT && f.audio.NT ? t('reference.media.audioWhole') : f.audio.OT ? t('reference.media.audioOT') : f.audio.NT ? t('reference.media.audioNT') : t('reference.media.noAudio'));
+  // Some books of a testament is not the whole Bible: "Text OT NT · 11 books".
+  const some = someBooks(f, 'OT') !== null || someBooks(f, 'NT') !== null;
+  parts.push(f.text.OT && f.text.NT ? t(some ? 'reference.media.textOTNT' : 'reference.media.textWhole') : f.text.OT ? t('reference.media.textOT') : f.text.NT ? t('reference.media.textNT') : t('reference.media.noText'));
+  if (some) parts.push(t('content.books', { count: f.books.length }));
+  parts.push(f.audio.OT && f.audio.NT ? t(some ? 'reference.media.audioOTNT' : 'reference.media.audioWhole') : f.audio.OT ? t('reference.media.audioOT') : f.audio.NT ? t('reference.media.audioNT') : t('reference.media.noAudio'));
   const withAudio = (['OT', 'NT'] as const).filter((x) => f.audio[x]);
   const timed = withAudio.filter((x) => f.timings[x] === 'fcbh' || f.timings[x] === 'stored');
   // Until Bible Brain has said whether FCBH has timestamps, say nothing about timings.

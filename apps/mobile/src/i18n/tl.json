@@ -1248,7 +1248,10 @@
       "tpi": "Tok Pisin",
       "bis": "Bislama",
       "tgl": "Tagalog",
-      "zlm": "Malay"
+      "zlm": "Malay",
+      "grc": "Sinaunang Griyego",
+      "guj": "Gujarati",
+      "heb": "Hebreo"
     },
     "helps": {
       "bibles_one": "Mga Bibliya sa {{languages}}",
@@ -6898,6 +6901,8 @@
       "bibleHelp": "Ipinapakita ang mayroon ito bago mo ito idagdag.",
       "fromLangQuestHelp": "Ipinapakita ang mga Bibliyang handang sundan mula sa LangQuest.",
       "searchHelp": "Mag-type ng pangalan o code ng wika para hanapin ang mga Bibliya nito.",
+      "readySearchPlaceholder": "Pangalan ng Bibliya o wika",
+      "readySearchHelp": "Mag-type ng pangalan ng Bibliya, o pangalan o code ng wika.",
       "listed": "Ang mga wikang may Bibliya sa Bible Brain lang ang nakalista.",
       "noMatch": "Walang wikang may ganiyang pangalan na may Bibliya sa Bible Brain.",
       "unreachable": "Kailangan ng koneksiyon sa unang paghahanap ng wika."
