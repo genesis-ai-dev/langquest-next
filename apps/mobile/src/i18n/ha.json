@@ -8420,5 +8420,20 @@
     "add": "Ƙara \"{{word}}\"",
     "addHelp": "Yana ƙara kalmar a {{language}} kuma yana haɗa ta da {{word}}.",
     "noWords": "Babu kalmomin {{language}} tukuna."
+  },
+  "orgRemove": {
+    "button": "Cire ƙungiya",
+    "buttonHelp": "Yana cire wannan ƙungiyar ga duk membobinta. Ba a goge komai ba. Mai gudanarwa zai iya dawo da ita.",
+    "ask": "A cire {{name}}?",
+    "done": "An cire {{name}}",
+    "banner": "{{person}} ya cire {{name}}",
+    "switchHelp": "Yana buɗe jerin ƙungiyoyinka don ka buɗe wata.",
+    "restore": "Dawo da shi",
+    "restoreHelp": "Yana dawo da ƙungiyar ga duk membobinta, kamar yadda take.",
+    "restored": "An dawo da {{name}}",
+    "removed": "An cire",
+    "removedHelp": "Ƙungiyoyin da mai gudanarwa ya cire. Taɓa ɗaya don buɗe ta. Mai gudanarwa zai iya dawo da ita.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

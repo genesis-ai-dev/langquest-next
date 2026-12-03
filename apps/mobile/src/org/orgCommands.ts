@@ -21,6 +21,11 @@ export function renameOrg(org: Org, name: string): Promise<void> {
   return org.append('v1.OrgRenamed', { name });
 }
 
+/** Remove the organization (true) or restore it (false). Nothing is deleted. */
+export function setOrgRemoved(org: Org, removed: boolean): Promise<void> {
+  return org.append('v1.OrgRemoved', { removed });
+}
+
 export function renameLanguage(org: Org, languageId: string, name: string): Promise<void> {
   return org.append('v1.LanguageRenamed', { languageId, name });
 }

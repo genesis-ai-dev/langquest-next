@@ -18,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Ctx } from './src/shell/ctx';
 import { DevMenu } from './src/shell/DevMenu';
 import { UpdateBanner } from './src/shell/UpdateBanner';
+import { OrgRemovedBanner } from './src/org/lazyRemoval';
 import { useFirstLaunchUpdate } from './src/shell/useFirstLaunchUpdate';
 import { useUpdateAtStart } from './src/shell/useUpdateAtStart';
 import { AppVersionPrompt } from './src/appVersion/AppVersionPrompt';
@@ -736,6 +737,9 @@ function OrgWork(props: Who & {
                 the top route changes, so it never moves the screen below it while someone uses it. */}
             {screen === 'sync_status' || screen === 'share_nearby' || screen === 'give_app' ? null
               : <UploadBar ctx={ctx} screenKey={nav.current.key ?? screen} onOpen={RECORDING_SCREENS.includes(screen) ? null : openSync} />}
+            {/* The open organization is removed: who did it, Switch Organization and Restore, above every tab's screen
+                (docs/decisions/2026-12-03-an-admin-removes-an-organization.md). */}
+            {showTabs ? <OrgRemovedBanner org={ctx.org} actorId={props.actorId} name={ctx.name} onSwitch={() => openChrome('org_switcher')} toast={ctx.toast} /> : null}
             <NavigationContainer ref={navRef} onReady={nav.onReady} onStateChange={nav.onStateChange}
               documentTitle={{ formatter: (_options, route) => (route ? titleFor(route.name as ScreenId) : 'LangQuest') }}>
               <Stack.Navigator

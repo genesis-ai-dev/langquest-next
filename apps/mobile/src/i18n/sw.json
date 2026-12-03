@@ -8420,5 +8420,20 @@
     "add": "Ongeza \"{{word}}\"",
     "addHelp": "Inaongeza neno kwa {{language}} na kuliunganisha na {{word}}.",
     "noWords": "Bado hakuna maneno ya {{language}}."
+  },
+  "orgRemove": {
+    "button": "Ondoa shirika",
+    "buttonHelp": "Inaondoa shirika hili kwa wanachama wote. Hakuna kinachofutwa. Msimamizi anaweza kulirejesha.",
+    "ask": "Ondoa {{name}}?",
+    "done": "{{name}} limeondolewa",
+    "banner": "{{person}} aliondoa {{name}}",
+    "switchHelp": "Inafungua orodha ya mashirika yako ili ufungue jingine.",
+    "restore": "Rejesha",
+    "restoreHelp": "Inarudisha shirika kwa wanachama wote, kama lilivyokuwa.",
+    "restored": "{{name}} limerejeshwa",
+    "removed": "Yaliyoondolewa",
+    "removedHelp": "Mashirika ambayo msimamizi aliondoa. Gusa moja kulifungua. Msimamizi anaweza kulirejesha.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

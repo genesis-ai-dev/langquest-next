@@ -437,7 +437,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (about 1 KB), within the first visit's budget. 1,439 bytes are left.
 // Raised by 1 KB with a book's save from a teammate's phone saying its Bible audio comes online (Carl, 2026-12-03, copied onto
 // release/ios): two lines in each of the 16 nearby catalogs, in the catalog every visit carries, and `saveDownloadWords`.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 314 * 1024;
+// Raised by 12 KB with an admin removing an organization and restoring it (copied onto release/ios,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md): the bin and its sheet in the org screens' chunk, the
+// banner, Switch Organization's Removed list and the bin on its cards in chunks of their own, and 13 lines in each of
+// the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 326 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -668,7 +672,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 314 * 1024;
 // passages coming are only the person's own (Carl, 2026-12-02, docs/decisions/2026-11-20-a-book-has-its-own-download-button.md
 // amended 2026-12-02), under 1 KB past it: the card in the book's bar, which the web shares, and three lines in the
 // first visit's English catalog.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 187 * 1024;
+// Raised by 4 KB with an admin removing an organization and restoring it (copied onto release/ios): core's v1.OrgRemoved
+// and its reading, Switch Organization's split of removed organizations, and the 13 English lines every visit carries.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 191 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
