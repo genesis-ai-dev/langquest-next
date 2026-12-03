@@ -108,21 +108,21 @@ export function recMessage(name: string, action: RecAction, level: Level, before
 
 // ---- what kind of reference an item is -------------------------------------------
 
-/** "16,923 notes" or "15,882 questions": how much a set of notes on verses, or of questions, holds. */
-export const helpsCount = (kind: 'notes' | 'questions', count: number): string =>
-  (kind === 'questions' ? t('config.questions.count', { count }) : t('reference.notesCount', { count }));
+/** "16,923 notes", "15,882 questions" or "1,054 pictures": how much a set of notes, questions or pictures on verses holds. */
+export const helpsCount = (kind: 'notes' | 'questions' | 'pictures', count: number): string =>
+  (kind === 'questions' ? t('config.questions.count', { count }) : kind === 'pictures' ? t('reference.picturesCount', { count }) : t('reference.notesCount', { count }));
 
-export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'words' | 'other';
+export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'pictures' | 'words' | 'other';
 
-/** What a document is to a translator: a Bible, a guide, a note, a question set, a key-word list (decision 172) or other material. */
+/** What a document is to a translator: a Bible, a guide, a note, a question set, a set of pictures, a key-word list (decision 172) or other material. */
 export function refKindOf(doc: LibraryDoc | null | undefined): RefKind | null {
   if (!doc) return null;
   switch (doc.format) {
     case 'source@1': return 'source';
     case 'study@1': case 'study@2': case 'collection@1': return 'guide';
     case 'material@1': return doc.kind === 'note' ? 'note' : doc.kind === 'questions' ? 'questions' : doc.kind === 'key_terms' ? 'words' : 'other';
-    // Notes or questions placed on verses, a set of books (study notes, decision 2026-12-02).
-    case 'helps@1': return doc.kind === 'questions' ? 'questions' : 'note';
+    // Notes, questions or pictures placed on verses, a set of books (study notes, decision 2026-12-02; UBS's pictures, 2026-12-03).
+    case 'helps@1': return doc.kind === 'questions' ? 'questions' : doc.kind === 'pictures' ? 'pictures' : 'note';
     default: return null;
   }
 }
@@ -134,6 +134,7 @@ export function refKindLabel(kind: RefKind): string {
     case 'guide': return t('reference.kind.guide');
     case 'note': return t('reference.kind.note');
     case 'questions': return t('reference.kind.questions');
+    case 'pictures': return t('reference.kind.pictures');
     case 'words': return t('reference.kind.words');
     case 'other': return t('reference.kind.other');
   }

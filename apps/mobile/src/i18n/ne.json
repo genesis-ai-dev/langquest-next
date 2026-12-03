@@ -1247,7 +1247,8 @@
       "mya": "बर्मेली",
       "tpi": "टोक पिसिन",
       "bis": "बिस्लामा",
-      "tgl": "तागालोग"
+      "tgl": "तागालोग",
+      "zlm": "मलय"
     },
     "helps": {
       "bibles_one": "{{languages}} बाइबल",
@@ -6820,6 +6821,7 @@
       "guide": "अध्ययन निर्देशिका",
       "note": "अनुवादकहरूका लागि टिप्पणी",
       "questions": "प्रश्न सूची",
+      "pictures": "चित्रहरू",
       "other": "सामग्री",
       "words": "मुख्य शब्द"
     },
@@ -7210,9 +7212,14 @@
       "notesRowHelp": "टोलीका टिप्पणीहरूका लागि यो भाषा छान्छ। लाइनले यसमा कति टिप्पणी छन् भन्छ।",
       "questionsGaps_one": "{{language}}मा {{name}}सँग {{count, number}} प्रश्न छ। हरेक खण्डले आफ्ना पदहरूमाथिका प्रश्नहरू देखाउँछ।",
       "questionsGaps_other": "{{language}}मा {{name}}सँग {{count, number}} प्रश्नहरू छन्। हरेक खण्डले आफ्ना पदहरूमाथिका प्रश्नहरू देखाउँछ।",
+      "picturesGaps_one": "{{language}}मा {{name}}सँग {{count, number}} चित्र छ। हरेक खण्डले आफ्ना पदहरूमाथिका चित्रहरू देखाउँछ।",
+      "picturesGaps_other": "{{language}}मा {{name}}सँग {{count, number}} चित्रहरू छन्। हरेक खण्डले आफ्ना पदहरूमाथिका चित्रहरू देखाउँछ।",
       "questionsUseHelp": "टोलीले यी प्रश्नहरू यो भाषामा पाउँछ।",
+      "picturesUseHelp": "टोलीले यी चित्रहरू पाउँछ, तिनका शीर्षक यो भाषामा।",
       "questionsOffHelp": "टोलीले यी प्रश्नहरू पाउन छोड्छ।",
-      "questionsRowHelp": "टोलीका प्रश्नहरूका लागि यो भाषा छान्छ। लाइनले यसमा कति प्रश्न छन् भन्छ।"
+      "picturesOffHelp": "टोलीले यी चित्रहरू पाउन छोड्छ।",
+      "questionsRowHelp": "टोलीका प्रश्नहरूका लागि यो भाषा छान्छ। लाइनले यसमा कति प्रश्न छन् भन्छ।",
+      "picturesRowHelp": "टोलीका चित्रहरूका शीर्षकका लागि यो भाषा छान्छ। लाइनले यसमा कति चित्र छन् भन्छ।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7232,6 +7239,8 @@
       "notesSub_other": "यो खण्डमा {{count, number}} टिप्पणी",
       "questionsSub_one": "यो खण्डमा {{count, number}} प्रश्न",
       "questionsSub_other": "यो खण्डमा {{count, number}} प्रश्न",
+      "picturesSub_one": "यो खण्डमा {{count, number}} चित्र",
+      "picturesSub_other": "यो खण्डमा {{count, number}} चित्र",
       "wholePassage": "पूरै खण्ड",
       "keyWords": "मुख्य शब्दहरू",
       "keyWordsSub_one": "यी पदहरूमा {{count, number}}",
@@ -7248,16 +7257,22 @@
     "words_other": "{{count, number}} शब्द",
     "notesCount_one": "{{count, number}} टिप्पणी",
     "notesCount_other": "{{count, number}} टिप्पणीहरू",
+    "picturesCount_one": "{{count, number}} चित्र",
+    "picturesCount_other": "{{count, number}} चित्रहरू",
     "studyNotes": {
       "introduction": "परिचय",
       "none": "यी पदहरूमा कुनै टिप्पणी छैन",
       "questionsNone": "यी पदहरूमा कुनै प्रश्न छैन",
+      "picturesNone": "यी पदहरूमा कुनै चित्र छैन",
       "read_one": "टिप्पणी पढ्नुहोस्",
       "read_other": "सबै {{count, number}} टिप्पणीहरू पढ्नुहोस्",
       "readHelp": "यस खण्डका सबै टिप्पणीहरू, पद-पद गरेर खोल्छ।",
       "readQuestions_one": "प्रश्न पढ्नुहोस्",
       "readQuestions_other": "सबै {{count, number}} प्रश्नहरू पढ्नुहोस्",
-      "readQuestionsHelp": "यस खण्डका सबै प्रश्नहरू, पद-पद गरेर खोल्छ, हरेक प्रश्न यसको उत्तरसँग।"
+      "seePictures_one": "चित्र हेर्नुहोस्",
+      "seePictures_other": "सबै {{count, number}} चित्रहरू हेर्नुहोस्",
+      "readQuestionsHelp": "यस खण्डका सबै प्रश्नहरू, पद-पद गरेर खोल्छ, हरेक प्रश्न यसको उत्तरसँग।",
+      "seePicturesHelp": "यस खण्डका सबै चित्रहरू, पद-पद गरेर खोल्छ, हरेक चित्र यसको शीर्षकसँग। चित्रहरू इन्टरनेटबाट आउँछन्।"
     }
   },
   "sources": {

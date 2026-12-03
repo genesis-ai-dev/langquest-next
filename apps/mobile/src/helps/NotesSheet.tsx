@@ -4,13 +4,14 @@
 // heading and the words it is about (unfoldingWord's Translation Notes), and
 // who the notes are from and their licence at the end, as the licence asks.
 // A set of questions (unfoldingWord's Translation Questions) shows each
-// question over its answer.
+// question over its answer; a set of pictures (UBS's) each picture over its
+// title, from the web (docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md).
 import { rowsByVerse, type PlacedRow } from '@langquest-next/core';
 import { View } from 'react-native';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { noteAt } from '../reference/passagesModel';
-import { StepPreview } from '../study/ui';
+import { AddressPicture, StepPreview } from '../study/ui';
 import { PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -27,12 +28,19 @@ export function NotesSheet(props: { name: string; sub: string; notes: readonly P
             <SectionLabel label={noteAt(at || undefined)} />
             {rows.map((row) => (
               <HelpRow key={row.id} of="reference.studyNote">
-                <View style={{ gap: space.xs }}>
-                  {row.title ? <Text style={txt.h3}>{row.title}</Text> : null}
-                  {row.quote ? <Text style={txt.h3}>{row.quote}</Text> : null}
-                  {row.answer !== undefined ? <Text style={txt.h3}>{row.text}</Text> : null}
-                  <StepPreview text={row.answer ?? row.text} />
-                </View>
+                {row.picture ? (
+                  <View style={{ gap: space.xs }}>
+                    <AddressPicture url={row.picture} title={row.text} />
+                    <Text style={txt.h3}>{row.text}</Text>
+                  </View>
+                ) : (
+                  <View style={{ gap: space.xs }}>
+                    {row.title ? <Text style={txt.h3}>{row.title}</Text> : null}
+                    {row.quote ? <Text style={txt.h3}>{row.quote}</Text> : null}
+                    {row.answer !== undefined ? <Text style={txt.h3}>{row.text}</Text> : null}
+                    <StepPreview text={row.answer ?? row.text} />
+                  </View>
+                )}
               </HelpRow>
             ))}
           </View>

@@ -212,8 +212,8 @@ export function ContributeSheet(props: {
 
 const MEDIA_ICON: Record<StudyMediaKind, IconName> = { map: 'map', photo: 'camera', illustration: 'media', video: 'video' };
 
-/** The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline. */
-function MediaImage(props: { item: StudyMedia; orgId?: string | null }) {
+/** The picture when there is a file for it (FIA sends low-resolution copies), a neutral stand-in otherwise or offline. `whole` shows all of it, not cut to fit. */
+function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: boolean }) {
   // Told when a study file arrives, so a picture that came while the guide is open shows without reopening it.
   useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   const it = props.item;
@@ -237,7 +237,12 @@ function MediaImage(props: { item: StudyMedia; orgId?: string | null }) {
     );
   }
   return <Image source={{ uri: shown }} accessibilityLabel={it.title} onError={() => setFailedFor(shown)}
-    resizeMode={it.kind === 'map' ? 'contain' : 'cover'} style={styles.image} />;
+    resizeMode={it.kind === 'map' || props.whole ? 'contain' : 'cover'} style={styles.image} />;
+}
+
+/** A picture known only by its web address (UBS's pictures on verses), full width and whole; a stand-in while it cannot load. */
+export function AddressPicture(props: { url: string; title: string }) {
+  return <View style={styles.imageWrap}><MediaImage item={{ id: props.url, kind: 'photo', title: props.title, caption: '', url: props.url }} whole /></View>;
 }
 
 /** A set of pictures or a map, full width. A map opens full size. */

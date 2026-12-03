@@ -36,12 +36,12 @@ export function GuideLanguageSheet(props: {
   const picked = set.members.find((m) => m.language === language) ?? set.members[0]!;
   const short = guideShortName(set.name);
   const now = props.chosen.length === 1 && props.chosen[0]!.language === picked.language;
-  // A set of key-word lists counts words, a set of notes notes and a set of questions questions, not passages.
+  // A set of key-word lists counts words, a set of notes notes, of questions questions and of pictures pictures, not passages.
   const kind = setKindOf(set);
   const say = (by: Record<SetKind, () => string>) => by[kind]();
   const size = (count: number) => say({
     words: () => t('reference.words', { count }), notes: () => t('reference.notesCount', { count }),
-    questions: () => t('config.questions.count', { count }), guide: () => t('reference.setLanguage.passages', { count })
+    questions: () => t('config.questions.count', { count }), pictures: () => t('reference.picturesCount', { count }), guide: () => t('reference.setLanguage.passages', { count })
   });
   const gaps = { name: short, language: languageLabel(picked.language), count: picked.passages };
   return (
@@ -50,11 +50,11 @@ export function GuideLanguageSheet(props: {
         <PrimaryBtn label={now ? t('reference.setLanguage.keep', { language: languageLabel(picked.language) }) : t('reference.setLanguage.use', { language: languageLabel(picked.language) })}
           busy={props.busy} help={now ? t('reference.setLanguage.keepHelp') : say({
             words: () => t('reference.setLanguage.wordsUseHelp'), notes: () => t('reference.setLanguage.notesUseHelp'),
-            questions: () => t('reference.setLanguage.questionsUseHelp'), guide: () => t('reference.setLanguage.useHelp')
+            questions: () => t('reference.setLanguage.questionsUseHelp'), pictures: () => t('reference.setLanguage.picturesUseHelp'), guide: () => t('reference.setLanguage.useHelp')
           })} onPress={() => (now ? props.onClose() : props.onUse(picked))} />
         {props.onOff ? <GhostBtn label={t('reference.setLanguage.off', { name: short })} disabled={props.busy} help={say({
           words: () => t('reference.setLanguage.wordsOffHelp'), notes: () => t('reference.setLanguage.notesOffHelp'),
-          questions: () => t('reference.setLanguage.questionsOffHelp'), guide: () => t('reference.setLanguage.offHelp')
+          questions: () => t('reference.setLanguage.questionsOffHelp'), pictures: () => t('reference.setLanguage.picturesOffHelp'), guide: () => t('reference.setLanguage.offHelp')
         })} onPress={props.onOff} /> : null}
       </>}>
       {set.members.map((m) => (
@@ -62,7 +62,7 @@ export function GuideLanguageSheet(props: {
           <RadioRow icon="globe" label={languageLabel(m.language)} on={m.language === picked.language} onPress={() => setLanguage(m.language)}
             help={say({
               words: () => t('reference.setLanguage.wordsRowHelp'), notes: () => t('reference.setLanguage.notesRowHelp'),
-              questions: () => t('reference.setLanguage.questionsRowHelp'), guide: () => t('reference.setLanguage.rowHelp')
+              questions: () => t('reference.setLanguage.questionsRowHelp'), pictures: () => t('reference.setLanguage.picturesRowHelp'), guide: () => t('reference.setLanguage.rowHelp')
             })}
             sub={[size(m.passages), sameLanguage(m.language, reader) ? t('reference.setLanguage.yours') : ''].filter(Boolean).join(' · ')} />
         </HelpRow>
@@ -70,7 +70,7 @@ export function GuideLanguageSheet(props: {
       <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>
         {say({
           words: () => t('reference.setLanguage.wordsGaps', gaps), notes: () => t('reference.setLanguage.notesGaps', gaps),
-          questions: () => t('reference.setLanguage.questionsGaps', gaps), guide: () => t('reference.setLanguage.gaps', gaps)
+          questions: () => t('reference.setLanguage.questionsGaps', gaps), pictures: () => t('reference.setLanguage.picturesGaps', gaps), guide: () => t('reference.setLanguage.gaps', gaps)
         })}
       </Text>
     </Sheet>

@@ -87,7 +87,7 @@ export const reachesWhenChosen = (kind: RefKind, doc: LibraryDoc | null | undefi
   kind === 'source' || kind === 'words' || doc?.format === 'helps@1';
 
 /** The kind of a set's row: its members'. */
-const SET_KIND: Record<ReturnType<typeof setKindOf>, RefKind> = { guide: 'guide', words: 'words', notes: 'note', questions: 'questions' };
+const SET_KIND: Record<ReturnType<typeof setKindOf>, RefKind> = { guide: 'guide', words: 'words', notes: 'note', questions: 'questions', pictures: 'pictures' };
 
 export function helpItems(i: HelpItemsInput): HelpItem[] {
   const out: HelpItem[] = [];
@@ -211,14 +211,14 @@ export interface HelpSections {
   bibles: HelpItem[];
   guides: HelpItem[];
   words: HelpItem[];
-  /** Notes for translators, questions on verses and other material. */
+  /** Notes for translators, questions and pictures on verses, and other material. */
   notes: HelpItem[];
   /** While searching: what the organization does not have yet, last, by kind (`inLibrary`). */
   notYet: HelpItem[];
 }
 
-// A set of questions on verses lists with the notes (unfoldingWord's Translation Questions).
-const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 3 };
+// A set of questions or pictures on verses lists with the notes (unfoldingWord's Translation Questions, UBS's pictures).
+const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 3, pictures: 3 };
 
 /**
  * The list's sections, by kind. A search (`notYetApart`) lists what the
