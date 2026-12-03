@@ -488,11 +488,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
 // the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
 // one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
-// Raised by 4 KB with shared key words in any language (Caleb Koster, 2026-12-03,
-// docs/decisions/2026-12-03-shared-words-in-any-language.md), about 2 KB past it in the development export: the first
+// Raised by 6 KB with shared key words in any language (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-shared-words-in-any-language.md), about 2 KB past it in the development export, and 2 KB
+// more with main at 99f4f0ff merged (Get ready's Bible Brain list grew the first visit by about 1 KB): the first
 // visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the language search on Key Words in two columns and New
 // (keyTerms/SharedLanguageSearch.tsx, which loads with that screen), and 7 lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 388 * 1024;
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 390 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
