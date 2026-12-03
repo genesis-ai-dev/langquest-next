@@ -39,12 +39,8 @@ export interface ImportRun {
  */
 export const FIA_LANGUAGES = ['eng', 'apd', 'arb', 'bis', 'fas', 'fra', 'hau', 'hin', 'ind', 'nep', 'por', 'rus', 'spa', 'swh', 'tpi', 'zhs', 'zht'] as const;
 
-/** A language's name in the language showing; Aquifer's codes for Chinese are its own. */
-export function importLanguageName(code: string): string {
-  if (code === 'zhs') return t('imports.languages.zhs');
-  if (code === 'zht') return t('imports.languages.zht');
-  return languageLabel(code);
-}
+/** A language's name in the language showing, Aquifer's codes for Chinese too. */
+export const importLanguageName = (code: string): string => languageLabel(code);
 
 /**
  * The languages Bible Aquifer publishes its Open Study Notes in (its
