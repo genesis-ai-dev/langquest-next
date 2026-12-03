@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { emptyLanguageState, emptyOrgState, foldOrg, type AnyEvent, type EventPayloads, type EventType, type LanguageState, type SharedKeyTerm } from '@langquest-next/core';
 import { applyLanguageSharedLinkEvent, emptyLanguageSharedLinks } from '@langquest-next/core';
-import { linkChoices, sharedLanguageChoices, sharedSections, sharedWordLinks, wordLinks } from '../src/keyTerms/sharedModel';
+import {
+  languageNameMatches, linkChoices, sameNamedLanguage, sharedLanguageChoices, sharedSections, sharedWordLinks, typedLanguageCode, wordLinks
+} from '../src/keyTerms/sharedModel';
 
 let n = 0;
 const org = <T extends EventType>(type: T, payload: EventPayloads[T]): AnyEvent =>
@@ -59,5 +61,28 @@ describe('shared key words on screen', () => {
   it('the picker leaves out what is linked, the word itself, its own language and words out of the list', () => {
     const words = [word({ termId: 'a', language: 'npi' }), word({ termId: 'b' }), word({ termId: 'c', language: 'npi', archived: true }), word({ termId: 'd', language: 'npi' })];
     expect(linkChoices(words, { except: ['d'], notLanguage: 'eng', query: '' }).map((w) => w.termId)).toEqual(['a']);
+  });
+
+  // Why: Caleb (2026-12-03) wants any language, from the language list or
+  // typed in. Two people who type the same name, offline, must add words to
+  // one language, and any script must give a code the database accepts.
+  it('gives a typed language one code from its name, in any script', () => {
+    expect(typedLanguageCode('Rasuwa Tamang')).toBe('x-rasuwa-tamang');
+    expect(typedLanguageCode('  rasuwa   TAMANG ')).toBe('x-rasuwa-tamang');
+    expect(typedLanguageCode('Tamang (Rasuwa)')).toBe('x-tamang-rasuwa');
+    expect(typedLanguageCode('Pɔkɔt')).toBe(typedLanguageCode('pɔkɔt'));
+    const nepali = typedLanguageCode('तामाङ');
+    expect(nepali).toMatch(/^x-[a-z0-9]+$/);
+    expect(nepali).toBe(typedLanguageCode('तामाङ'));
+    expect(nepali).not.toBe(typedLanguageCode('नेपाली'));
+    for (const name of ['A', 'Rasuwa Tamang', 'तामाङ', 'x'.repeat(80), '中文方言']) expect(typedLanguageCode(name)).toMatch(/^[a-z0-9-]{2,40}$/);
+  });
+
+  it('finds a language by part of its name, and a typed name already here', () => {
+    const names: Record<string, string> = { eng: 'English', npi: 'Nepali', 'x-rasuwa-tamang': 'Rasuwa Tamang' };
+    expect(['eng', 'npi', 'x-rasuwa-tamang'].filter((c) => languageNameMatches(names[c]!, 'tama'))).toEqual(['x-rasuwa-tamang']);
+    expect(languageNameMatches('Nepali', '')).toBe(true);
+    expect(sameNamedLanguage(Object.keys(names), (c) => names[c]!, ' rasuwa  tamang ')).toBe('x-rasuwa-tamang');
+    expect(sameNamedLanguage(Object.keys(names), (c) => names[c]!, 'Tamang')).toBeNull();
   });
 });

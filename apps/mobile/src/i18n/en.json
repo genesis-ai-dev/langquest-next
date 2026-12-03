@@ -8486,6 +8486,15 @@
       "linked": "{{a}} and {{b}} are linked.",
       "unlinked": "The link is removed.",
       "noted": "The note is saved."
+    },
+    "language": {
+      "find": "Find a language",
+      "findHelp": "Type the name of a language. The languages in use show first, then the language list.",
+      "unlisted": "Not in the list? Add the name you typed.",
+      "unreachable": "Searching needs a connection. Pick a language above, or add the name you typed.",
+      "addTyped": "Add “{{name}}” as a language",
+      "addTypedHelp": "Adds a language with the name you typed. Use it when the language list does not have the language.",
+      "anotherHelp": "Finds any language in the language list, or adds a name you type."
     }
   },
   "wordColumns": {

@@ -159,6 +159,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.OrgKeyTermDefined':
       return str('termId', 'language', 'term') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code') ??
         (typeof p['gloss'] === 'string' ? null : 'gloss must be a string');
+    case 'v1.OrgKeyTermLanguageNamed':
+      return str('language', 'name') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code');
     case 'v1.OrgKeyTermArchived':
       return str('termId') ?? bool('archived');
     case 'v1.OrgKeyTermLinked':

@@ -8119,6 +8119,15 @@
       "linked": "{{a}} dan {{b}} sudah tertaut.",
       "unlinked": "Tautan sudah dihapus.",
       "noted": "Catatan sudah disimpan."
+    },
+    "language": {
+      "find": "Cari bahasa",
+      "findHelp": "Ketik nama bahasa. Bahasa yang dipakai tampil lebih dulu, lalu daftar bahasa.",
+      "unlisted": "Tidak ada di daftar? Tambahkan nama yang Anda ketik.",
+      "unreachable": "Pencarian memerlukan koneksi. Pilih bahasa di atas, atau tambahkan nama yang Anda ketik.",
+      "addTyped": "Tambahkan “{{name}}” sebagai bahasa",
+      "addTypedHelp": "Menambahkan bahasa dengan nama yang Anda ketik. Gunakan bila daftar bahasa tidak memilikinya.",
+      "anotherHelp": "Mencari bahasa apa pun di daftar bahasa, atau menambahkan nama yang Anda ketik."
     }
   },
   "wordColumns": {

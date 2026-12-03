@@ -8486,6 +8486,15 @@
       "linked": "Nakaugnay na ang {{a}} at {{b}}.",
       "unlinked": "Naalis ang ugnay.",
       "noted": "Na-save ang tala."
+    },
+    "language": {
+      "find": "Maghanap ng wika",
+      "findHelp": "I-type ang pangalan ng wika. Unang lalabas ang mga wikang ginagamit, saka ang listahan ng mga wika.",
+      "unlisted": "Wala sa listahan? Idagdag ang pangalang na-type mo.",
+      "unreachable": "Kailangan ng koneksyon sa paghahanap. Pumili ng wika sa itaas, o idagdag ang pangalang na-type mo.",
+      "addTyped": "Idagdag ang “{{name}}” bilang wika",
+      "addTypedHelp": "Nagdadagdag ng wika na may pangalang na-type mo. Gamitin ito kapag wala ito sa listahan ng mga wika.",
+      "anotherHelp": "Naghahanap ng anumang wika sa listahan ng mga wika, o nagdadagdag ng pangalang ita-type mo."
     }
   },
   "wordColumns": {

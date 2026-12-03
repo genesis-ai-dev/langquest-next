@@ -8,6 +8,7 @@ import type { Ctx } from '../shell/ctx';
 import { failureMessage } from '../diagnostics/report';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
+import { languageNameToWrite } from './sharedLanguageNames';
 
 /** May this person change the organization's shared words: fill_reference at org scope, in a session that may change things. */
 export function mayEditShared(ctx: Ctx): boolean {
@@ -50,4 +51,15 @@ export async function inOrg(ctx: Ctx, where: string, write: () => Promise<void>,
   }
   ctx.toast(message);
   return true;
+}
+
+/**
+ * Add or change a shared word in the organization's log. A word in a
+ * language picked from the language list or typed in names that language
+ * first, so every phone reads its name, offline too.
+ */
+export async function defineShared(ctx: Ctx, payload: { termId: string; language: string; term: string; gloss: string }): Promise<void> {
+  const name = languageNameToWrite(ctx.org.state, payload.language);
+  if (name) await ctx.org.append('v1.OrgKeyTermLanguageNamed', { language: payload.language, name });
+  await ctx.org.append('v1.OrgKeyTermDefined', payload);
 }

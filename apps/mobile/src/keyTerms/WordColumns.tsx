@@ -18,7 +18,6 @@ import {
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
-import { languageLabel } from '../admin/adminModel';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
@@ -35,7 +34,9 @@ import {
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption
 } from './columnsModel';
 import { SharedWordSheet } from './SharedWordSheet';
-import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
+import { defineShared, inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
+import { SharedLanguageSearch } from './SharedLanguageSearch';
+import { sharedLanguageLabel } from './sharedLanguageNames';
 import { KeyMarkCount } from './KeyMarks';
 import { keyMarksByTerm } from './keyMarksModel';
 import { useKeyMarks } from './useKeyMarks';
@@ -52,10 +53,11 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
   const teamName = state && languageId ? ctx.languages.find((l) => l.languageId === languageId)?.name ?? '' : '';
   const words = useMemo(() => sharedKeyTerms(org?.sharedKeyTerms), [org]);
   const terms = useMemo(() => (state ? keyTermsFor(state) : []), [state]);
-  const choices = useMemo(() => columnChoices(words, [
-    'eng', readerLanguage(), ...ctx.languages.map((l) => languageInfo(org, l.languageId)?.sourceCode)
-  ], ['eng'], !!state), [words, ctx.languages, org, state]);
   const [picked, setPicked] = useState<[ColumnKey, ColumnKey] | null>(null);
+  // A language picked from the language list or typed in stays in the choice while the list is open.
+  const choices = useMemo(() => columnChoices(words, [
+    'eng', readerLanguage(), ...ctx.languages.map((l) => languageInfo(org, l.languageId)?.sourceCode), ...(picked ?? [])
+  ], ['eng'], !!state), [words, ctx.languages, org, state, picked]);
   const columns = picked ?? defaultColumns(words, state?.sharedLinks, choices, !!state);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<ColumnFilter>('all');
@@ -72,7 +74,7 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
   const marksOf = useMemo(() => keyMarksByTerm(keyMarks), [keyMarks]);
   const marked = (w: ColumnWord) => (w.team && state ? marksOf.get(w.termId) ?? 0 : 0);
 
-  const name = (key: ColumnKey) => (key === TEAM ? teamName : key ? languageLabel(key) : '');
+  const name = (key: ColumnKey) => (key === TEAM ? teamName : key ? sharedLanguageLabel(org, key) : '');
   const left = useMemo(() => columnWords(columns[0], words, terms, compare), [columns, words, terms]);
   const right = useMemo(() => columnWords(columns[1], words, terms, compare), [columns, words, terms]);
   const index = useMemo(() => linkIndex(org?.sharedKeyTerms, state?.sharedLinks), [org, state]);
@@ -143,14 +145,9 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
 
       {choosing !== null ? (
         <Sheet visible title={choosing === 0 ? t('wordColumns.leftTitle') : t('wordColumns.rightTitle')} onClose={() => setChoosing(null)}>
-          <Group>
-            {/* help-each: each row is another language */}
-            {sheetChoices.map((key, i) => (
-              <Row key={key} testID={`kw-lang-${key}`} label={name(key)} role="radio" selected={columns[choosing] === key} last={i === sheetChoices.length - 1}
-                help={t('wordColumns.languageHelp', { language: name(key) })}
-                onPress={() => { setPicked(pickColumn(columns, choosing, key)); setChoosing(null); setN(STEP); }} />
-            ))}
-          </Group>
+          {/* Type to find a language here, any other in the language list, or one of the person's own (Caleb, 2026-12-03). */}
+          <SharedLanguageSearch choices={sheetChoices} selected={columns[choosing]} name={name} testID="kw-lang"
+            onPick={(key) => { setPicked(pickColumn(columns, choosing, key)); setChoosing(null); setN(STEP); }} />
           {more ? null : <ChipWrap><Chip label={t('sharedWords.edit.more')} icon="plus" on={false} help={t('sharedWords.edit.moreHelp')} onPress={() => setMore(true)} /></ChipWrap>}
         </Sheet>
       ) : null}
@@ -306,7 +303,7 @@ async function addAndLink(ctx: Ctx, left: ColumnWord, rightKey: ColumnKey, typed
     }, t('sharedWords.toast.linked', { a: typed, b: left.label }));
   }
   const word: SharedKeyTerm = { termId: `sk-${randomUUID()}`, language: rightKey, term: typed, gloss: '', archived: false };
-  const added = await inOrg(ctx, 'add shared key word', () => ctx.org.append('v1.OrgKeyTermDefined', { termId: word.termId, language: word.language, term: word.term, gloss: '' }), // i18n-ignore: log label
+  const added = await inOrg(ctx, 'add shared key word', () => defineShared(ctx, { termId: word.termId, language: word.language, term: word.term, gloss: '' }), // i18n-ignore: log label
     t('sharedWords.toast.added', { word: typed }));
   if (!added) return false;
   return setLink(ctx, left, { termId: word.termId, label: typed, gloss: '', team: false, status: '' }, true);
