@@ -4,11 +4,14 @@
 import type { StoredFile } from '../storage/storedFile';
 import type { StudyGuide } from './guides';
 
-export function guideStoredFiles(_guide: StudyGuide): StoredFile[] {
+/** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
+export type GuideFile = StoredFile & { url?: string };
+
+export function guideStoredFiles(_guide: StudyGuide): GuideFile[] {
   return [];
 }
 
-export function setGuideFilesWanted(_next: Map<string, StoredFile[]>, _isOnline: boolean, _org: string | null, _language?: { orgId: string; languageId: string } | null, _complete = false): void {}
+export function setGuideFilesWanted(_next: Map<string, GuideFile[]>, _isOnline: boolean, _org: string | null, _language?: { orgId: string; languageId: string } | null, _complete = false): void {}
 
 export function guideFileCounts(_unitId: string): { here: number; total: number } {
   return { here: 0, total: 0 };
