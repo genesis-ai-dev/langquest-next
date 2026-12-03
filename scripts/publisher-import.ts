@@ -6,6 +6,7 @@
 //   npm run publisher-import -- list                       every importer, with its latest run
 //   npm run publisher-import -- grant <organization id> fia|aquifer-notes [--source BibleAquifer]
 //   npm run publisher-import -- revoke <organization id> fia|aquifer-notes
+//   npm run publisher-import -- request langquest aquifer-notes eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -15,10 +16,15 @@
 // Add --json to print rows as they come. Before granting, check the
 // organization is the one the source belongs to: its blue check
 // (docs/verified-organizations.md) says its admins speak for its website.
+// Nobody administers LangQuest's own organization in the app, so staff ask
+// for its runs here (`request`), and the Worker's schedule publishes each
+// one, shared for every organization to follow, once it is ready; `list`
+// shows how far it has got. Another organization's admins ask in the app.
 import { createClient } from '@supabase/supabase-js';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { checkImports, runImports } from '../server/publisherImport';
+import { AOSN_LANGUAGES } from '../server/aquiferNotes';
+import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 
@@ -27,6 +33,7 @@ export interface Args {
   org: string | undefined;
   importer: string | undefined;
   source: string | undefined;
+  languages: string | undefined;
   hosted: boolean;
   json: boolean;
   workdir: string | undefined;
@@ -41,17 +48,32 @@ export function parseArgs(argv: readonly string[]): Args {
     else if (a === '--source') source = argv[++i];
     else if (!a.startsWith('--')) rest.push(a);
   }
-  return { command: rest[0] ?? 'list', org: rest[1], importer: rest[2], source, hosted: argv.includes('--hosted'), json: argv.includes('--json'), workdir };
+  return { command: rest[0] ?? 'list', org: rest[1], importer: rest[2], source, languages: rest[3], hosted: argv.includes('--hosted'), json: argv.includes('--json'), workdir };
 }
 
-/** The importers there are, and where each reads from unless told otherwise. */
-export const IMPORTERS: Record<string, { source: string; what: string }> = {
+/** The importers there are, where each reads from unless told otherwise, and the languages `all` asks for. */
+export const IMPORTERS: Record<string, { source: string; what: string; languages?: readonly string[] }> = {
   fia: { source: 'BibleAquifer', what: 'FIA from Bible Aquifer\'s GitHub repositories (FIATranslationGuide, FIAKeyTerms, FIAImages, FIAMaps)' },
   'aquifer-notes': {
     source: 'BibleAquifer',
-    what: 'Aquifer Open Study Notes from Bible Aquifer\'s GitHub repositories (AquiferOpenStudyNotes, its book introductions and summaries, and its profiles of people)'
+    what: 'Aquifer Open Study Notes from Bible Aquifer\'s GitHub repositories (AquiferOpenStudyNotes, its book introductions and summaries, and its profiles of people)',
+    languages: Object.keys(AOSN_LANGUAGES)
   }
 };
+
+/** "eng,fra" or "all" as the language codes a run asks for. */
+export function languagesOf(importer: string, value: string | undefined): string[] {
+  if (value === 'all') {
+    const all = IMPORTERS[importer]!.languages;
+    if (!all) throw new Error(`Name ${importer}'s languages, for example eng,fra.`);
+    return [...all];
+  }
+  const codes = [...new Set((value ?? '').split(',').map((c) => c.trim()).filter(Boolean))];
+  if (!codes.length || codes.length > 40 || codes.some((c) => !/^[a-z]{3}$/.test(c))) {
+    throw new Error('Name the languages by their three-letter codes, for example eng,fra (or all).');
+  }
+  return codes;
+}
 
 export function importerOf(value: string | undefined): string {
   if (!value || !IMPORTERS[value]) throw new Error(`Name the importer: ${Object.keys(IMPORTERS).join(', ')}.`);
@@ -109,7 +131,29 @@ async function step(args: Args): Promise<string> {
   const sb = localWorker(args, 'builds imports every ten minutes');
   const r = await runImports(sb, { fetch }, 30 * 60_000);
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
-  return r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.';
+  const published = await publishStaffImports(sb);
+  return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;
+}
+
+/** What `import_request_staff` answers when it does not start a run, in words. */
+const REQUEST_REFUSED: Record<string, string> = {
+  not_langquest: 'Staff ask only for LangQuest\'s own organization (langquest); another organization\'s admins ask in the app.',
+  say_who: 'Set your name first: git config user.name "Your Name".',
+  no_importer: 'That importer is not turned on for langquest: grant it first.',
+  bad_options: 'Name the languages by their three-letter codes, for example eng,fra (or all).',
+  running: 'A run is already under way; `list` shows how far it has got.'
+};
+
+function request(args: Args): string {
+  if (!args.org) throw new Error('Give the organization\'s id (langquest).');
+  const importer = importerOf(args.importer);
+  const languages = languagesOf(importer, args.languages);
+  const options = JSON.stringify({ languages });
+  const [row] = query<{ answer: string | { ok: boolean; reason?: string } }>(
+    `select public.import_request_staff(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${options}'::jsonb, ${quoted(operator(), 'your name', 200)}) as answer`, args);
+  const answer = typeof row?.answer === 'string' ? JSON.parse(row.answer) as { ok: boolean; reason?: string } : row?.answer;
+  if (!answer?.ok) throw new Error(REQUEST_REFUSED[answer?.reason ?? ''] ?? answer?.reason ?? 'No answer.');
+  return `Asked for ${languages.join(', ')}. The app Worker builds it every ten minutes and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
 }
 
 async function check(args: Args): Promise<string> {
@@ -140,10 +184,11 @@ async function run(args: Args): Promise<string | null> {
       if (row?.answer !== 'revoked') throw new Error(row?.answer === 'not_granted' ? 'That organization has no such importer on.' : row?.answer ?? 'No answer.');
       return 'Turned off: imports under way stop; what the organization published stays.';
     }
+    case 'request': return request(args);
     case 'step': return step(args);
     case 'check': return check(args);
     default:
-      throw new Error('Use: list | grant <organization id> <importer> [--source <owner>] | revoke <organization id> <importer> | step | check  [--hosted] [--json] [--workdir <dir>]');
+      throw new Error('Use: list | grant <organization id> <importer> [--source <owner>] | revoke <organization id> <importer> | request langquest <importer> <eng,fra|all> | step | check  [--hosted] [--json] [--workdir <dir>]');
   }
 }
 
