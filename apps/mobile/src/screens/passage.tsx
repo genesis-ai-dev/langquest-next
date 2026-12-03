@@ -73,6 +73,7 @@ import { noteExpected, reportError } from '../diagnostics/report';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
 import { useReviewDrafts } from '../reviewing/useReviewDrafts';
+import { namedRecording, typedWords } from '../reviewing/capture';
 import { UsedLine } from '../sources/used';
 import { contractsFor } from '../shell/screenContracts';
 import { originWords } from '../nearby/nearbyHistoryModel';
@@ -1125,6 +1126,10 @@ export function ReviewDetail(ctx: Ctx) {
     </Card>
   ) : null;
 
+  // "Who is listening?" said aloud: one of the review's recordings, which where names (LAN-374).
+  const placeText = typedWords(review.place);
+  const whoClip = review.artifacts?.[(namedRecording(review.place) ?? 0) - 1];
+
   if (answerable && keepPage) {
     return <KeepPage ctx={ctx} v={v} review={review} source={source} onBack={() => setKeepPage(false)} />;
   }
@@ -1206,13 +1211,14 @@ export function ReviewDetail(ctx: Ctx) {
         </Text>
       ) : null}
       {makes && artifacts ? <Authored ctx={ctx} by={review.by}>{artifacts}</Authored> : null}
-      {review.people || review.place || request ? (
+      {review.people || placeText || request ? (
         <View style={styles.badges}>
           {review.people ? <Badge label={t('passage.review.people', { count: review.people })} /> : null}
-          {review.place ? <Badge label={review.place} /> : null}
+          {placeText ? <Badge label={placeText} /> : null}
           {request ? <Badge tone="brand" label={t('passage.review.askedBy', { name: request.by ? ctx.name(request.by, true) : t('passage.path.someoneInSentence') })} /> : null}
         </View>
       ) : null}
+      {whoClip ? <Authored ctx={ctx} by={review.by}><PlayRow ctx={ctx} hashes={[whoClip.hash]} label={t('passage.review.playWho')} /></Authored> : null}
       {version ? (
         <Group>
           <Row icon="mic" label={makes ? t('passage.review.madeFrom', { version: versionTitle(version.n) }) : t('passage.review.reviewed', { version: versionTitle(version.n) })}
