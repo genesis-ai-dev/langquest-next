@@ -28,6 +28,7 @@ import { TransitScene } from '../sync/transitScene';
 import { SentList, WaitingList } from '../sync/uploadLists';
 import { uploadsSummary } from '../sync/uploadListsModel';
 import { workCount } from '../sync/uploadsModel';
+import { useDownloadsNow } from '../sync/useDownloadsNow';
 import { useFolds } from '../sync/useFolds';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
 import { useSignInBlocked } from '../sync/useSignInBlocked';
@@ -60,6 +61,8 @@ export function SyncStatus(ctx: Ctx) {
   const folds = useFolds(foldsOpenAtFirst(ctx.params['open']));
   const { work, moving: movingUp } = useUploadState(ctx);
   const lastSent = sync.sent.reduce((m, e) => Math.max(m, e.at), 0);
+  // Down is every file of the kept passages coming now: recordings, study files and reference audio, as a book's counter counts them.
+  const down = useDownloadsNow(sync, !offline);
   const uploads = uploadsLine(uploadsSummary(work, movingUp, lastSent, Date.now()), offline);
   // This person's own events of the language not yet accepted: the Waiting list's passages, counted as the bar counts them.
   const ownWaiting = (ins?.pending ?? []).filter((l) => l.event.actorId === ctx.session.actorId).map((l) => l.event);
@@ -86,8 +89,8 @@ export function SyncStatus(ctx: Ctx) {
       {/* The last try failing to reach the server outranks the live channel, which can take a minute to notice a lost network. */}
       <Card>
         {/* Up is the work waiting, passages and things done, as the bar, the Uploads fold and the sync icon count it. */}
-        <TransitScene up={workCount(work)} down={sync.pendingDown} link={stripLink(standing)}
-          movingUp={movingUp} movingDown={!offline && sync.downloading.size > 0} />
+        <TransitScene up={workCount(work)} down={down.files} link={stripLink(standing)}
+          movingUp={movingUp} movingDown={down.moving} />
         <View style={styles.profile} accessible accessibilityLabel={standingTitle(standing)}>
           <View style={[styles.liveDot, { backgroundColor: STANDING_COLOR[standing] }]} />
           <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{standingTitle(standing)}</Text>
@@ -130,7 +133,7 @@ export function SyncStatus(ctx: Ctx) {
       </Disclosure>
       {/* Offline, what is new on the server cannot be known: never "Up to date" then (decision 166). */}
       <Disclosure testID="sync-downloads" icon="download" title={t('account.sync.fold.downloads')} help={t('account.sync.help.toReceive')}
-        summary={downloadsLine({ online: language.online, pendingDown: sync.pendingDown, rate: sync.pendingDown && rates.down ? speed(rates.down) : null })} />
+        summary={downloadsLine({ online: language.online, down, rate: down.recordings && rates.down ? speed(rates.down) : null })} />
       {/* What to pack before a trip (decisions.md 61): kept passages and, for someone who can let a new person in, the install file. */}
       <Disclosure testID="sync-ready" icon="onPhone" tone={ready.tone ?? undefined} title={t('offline.card.readyTitle')} summary={ready.line}
         help={t('account.sync.fold.readyHelp')} open={folds.isOpen('ready')} onToggle={() => folds.toggle('ready')}>

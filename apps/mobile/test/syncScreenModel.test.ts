@@ -1,7 +1,7 @@
 import { t } from '../src/i18n';
 import { syncSummary } from '../src/account/model';
 import { offlineCount } from '../src/account/meModel';
-import { downloadsLine, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
+import { downloadsLine, downloadsNow, foldsOpenAtFirst, installBlock, joined, meSyncLine, readyLine, refusedLine, stripLink, uploadsLine } from '../src/sync/syncScreenModel';
 
 /**
  * Sync and offline (docs/decisions/2026-11-18-sync-and-offline-one-screen.md). Why these tests: the
@@ -31,12 +31,26 @@ describe('each fold\'s line', () => {
   });
 
   it('never says Up to date offline, only what this device already knows it must fetch (decision 166)', () => {
-    expect(downloadsLine({ online: true, pendingDown: 0, rate: null })).toBe(t('account.more.syncUpToDate'));
-    expect(downloadsLine({ online: null, pendingDown: 0, rate: null })).toBe(t('account.more.syncUpToDate'));
-    expect(downloadsLine({ online: false, pendingDown: 0, rate: null })).toBe(t('account.sync.down.offline'));
-    expect(downloadsLine({ online: false, pendingDown: 4, rate: '2 KB/s' })).toBe(t('account.sync.down.count', { count: 4 }));
-    expect(downloadsLine({ online: true, pendingDown: 12, rate: '120 KB/s' })).toBe(joined(t('account.sync.down.count', { count: 12 }), '120 KB/s'));
-    expect(downloadsLine({ online: true, pendingDown: 12, rate: '120 KB/s' })).toBe('12 recordings to receive · 120 KB/s');
+    const none = { recordings: 0, files: 0 };
+    expect(downloadsLine({ online: true, down: none, rate: null })).toBe(t('account.more.syncUpToDate'));
+    expect(downloadsLine({ online: null, down: none, rate: null })).toBe(t('account.more.syncUpToDate'));
+    expect(downloadsLine({ online: false, down: none, rate: null })).toBe(t('account.sync.down.offline'));
+    expect(downloadsLine({ online: false, down: { recordings: 4, files: 4 }, rate: '2 KB/s' })).toBe(t('account.sync.down.count', { count: 4 }));
+    expect(downloadsLine({ online: true, down: { recordings: 12, files: 12 }, rate: '120 KB/s' })).toBe(joined(t('account.sync.down.count', { count: 12 }), '120 KB/s'));
+    expect(downloadsLine({ online: true, down: { recordings: 12, files: 12 }, rate: '120 KB/s' })).toBe('12 recordings to receive · 120 KB/s');
+  });
+
+  it("counts a kept passage's study files and reference audio coming down, not only its recordings (Caleb, 2026-12-03)", () => {
+    // Asked to record a passage: its recordings came in seconds, and its study files and Bible audio kept coming.
+    const down = downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 13, reference: 2 });
+    expect(down).toEqual({ recordings: 0, files: 15, moving: true });
+    expect(downloadsLine({ online: true, down, rate: null })).toBe('15 files to receive');
+    expect(downloadsLine({ online: true, down: downloadsNow({ pendingDown: 1, recordingsMoving: true, study: 0, reference: 0 }), rate: null })).toBe('1 recording to receive');
+    expect(downloadsLine({ online: true, down: downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 1, reference: 0 }), rate: null })).toBe('1 file to receive');
+    expect(downloadsNow({ pendingDown: 3, recordingsMoving: true, study: 2, reference: 0 })).toEqual({ recordings: 3, files: 5, moving: true });
+    // Recordings known to be missing while nothing is fetched (offline): counted, and no package moves.
+    expect(downloadsNow({ pendingDown: 3, recordingsMoving: false, study: 0, reference: 0 })).toEqual({ recordings: 3, files: 3, moving: false });
+    expect(downloadsNow({ pendingDown: 0, recordingsMoving: false, study: 0, reference: 0 })).toEqual({ recordings: 0, files: 0, moving: false });
   });
 
   it('packs for a trip: passages and, for someone who can let a new person in, the install file; amber while either still needs doing', () => {

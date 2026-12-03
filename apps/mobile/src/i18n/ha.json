@@ -3601,7 +3601,7 @@
         "offline": "Babu haɗi. Duk abin da kake yi ana ajiye shi a wannan na'ura kuma zai tafi da kansa idan ka dawo kan intanet.",
         "refused": "Sabar ba ta karɓar canje-canje daga wannan na'ura. Aikinka yana nan a ajiye.",
         "tooOld": "Wannan manhaja ta tsufa da yawa don karɓar sauye-sauyen ƙungiyarka. Sabunta ta daga shago.",
-        "toReceive": "Rikodin wasu da wannan na'ura har yanzu take saukewa.",
+        "toReceive": "Fayilolin da wannan na'ura har yanzu take saukewa don nassoshinta: rikodi, jagororin nazari da sautin bayani.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Cikakkun bayanai",
@@ -3625,6 +3625,8 @@
       "down": {
         "count_one": "Naɗi {{count, number}} don karɓa",
         "count_other": "Naɗe-naɗe {{count, number}} don karɓa",
+        "files_one": "Fayiloli {{count, number}} don karɓa",
+        "files_other": "Fayiloli {{count, number}} don karɓa",
         "offline": "Za a duba sabon aiki idan kun dawo kan intanet"
       }
     },
@@ -4462,7 +4464,7 @@
     "sync": {
       "toSend_one": "{{count, number}} da za a aika",
       "toSend_other": "{{count, number}} da za a aika",
-      "receiving": "ana karɓar rikodi"
+      "receiving": "ana karɓar fayiloli"
     },
     "join": {
       "wantsToJoin": "{{name}} na son shiga",
@@ -4765,7 +4767,7 @@
       "refused": "Jan gajimare mai gargaɗi: sabar ta ƙi wani abu. Taɓa don ganin menene, da abin da za a yi.",
       "tooOld": "Gajimare mai launin ruwan ɗorawa da kibiya ƙasa: wannan manhaja ta tsufa da yawa don karɓar sauye-sauyen ƙungiyarka. Taɓa don sabunta ta.",
       "withWaiting": "{{standing}} Lambar ita ce yawan abubuwan da ke jiran a aika.",
-      "withReceiving": "{{standing}} Zoben yana juyawa yayin da ake sauke rikodin wasu zuwa wannan na’urar. Babu abin da ke jiran a aika."
+      "withReceiving": "{{standing}} Zoben yana juyawa yayin da ake sauke fayiloli zuwa wannan na’urar: rikodi, jagororin nazari da sautin bayani. Babu abin da ke jiran a aika."
     }
   },
   "offline": {

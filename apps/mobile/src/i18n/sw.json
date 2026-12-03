@@ -3601,7 +3601,7 @@
         "offline": "Hakuna mtandao. Kila unachofanya kinahifadhiwa kwenye kifaa hiki na kinatumwa chenyewe ukirudi mtandaoni.",
         "refused": "Seva haikubali mabadiliko kutoka kifaa hiki. Kazi yako bado imehifadhiwa hapa.",
         "tooOld": "Programu hii ni ya zamani mno kupokea mabadiliko ya timu yako. Isasishe kutoka dukani.",
-        "toReceive": "Rekodi za wengine ambazo kifaa hiki bado kinapakua.",
+        "toReceive": "Faili ambazo kifaa hiki bado kinapakua kwa vifungu vyake: rekodi, miongozo ya kujifunza na sauti ya marejeo.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Maelezo",
@@ -3625,6 +3625,8 @@
       "down": {
         "count_one": "Rekodi {{count, number}} ya kupokea",
         "count_other": "Rekodi {{count, number}} za kupokea",
+        "files_one": "Faili {{count, number}} za kupokea",
+        "files_other": "Faili {{count, number}} za kupokea",
         "offline": "Hukagua kazi mpya ukirudi mtandaoni"
       }
     },
@@ -4462,7 +4464,7 @@
     "sync": {
       "toSend_one": "{{count, number}} ya kutuma",
       "toSend_other": "{{count, number}} za kutuma",
-      "receiving": "inapokea rekodi"
+      "receiving": "inapokea faili"
     },
     "join": {
       "wantsToJoin": "{{name}} anataka kujiunga",
@@ -4765,7 +4767,7 @@
       "refused": "Wingu jekundu lenye onyo: seva ilikataa kitu. Gusa uone ni nini, na la kufanya.",
       "tooOld": "Wingu la njano lenye mshale wa chini: programu hii ni ya zamani mno kupokea mabadiliko ya timu yako. Gusa ili kuisasisha.",
       "withWaiting": "{{standing}} Namba ni idadi ya vitu vinavyosubiri kutumwa.",
-      "withReceiving": "{{standing}} Pete inazunguka wakati rekodi za wengine zinapakuliwa kwenye kifaa hiki. Hakuna kinachosubiri kutumwa."
+      "withReceiving": "{{standing}} Pete inazunguka wakati faili zinapakuliwa kwenye kifaa hiki: rekodi, miongozo ya kujifunza na sauti ya marejeo. Hakuna kinachosubiri kutumwa."
     }
   },
   "offline": {

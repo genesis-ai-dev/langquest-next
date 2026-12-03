@@ -3601,7 +3601,7 @@
         "offline": "Walang koneksiyon. Itinatago sa device na ito ang lahat ng ginagawa mo at kusang maipapadala kapag online ka na muli.",
         "refused": "Hindi tumatanggap ang server ng mga pagbabago mula sa device na ito. Itinatago pa rin dito ang iyong gawain.",
         "tooOld": "Masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-update ito mula sa store.",
-        "toReceive": "Mga rekording mula sa iba na dina-download pa ng device na ito.",
+        "toReceive": "Mga file na dina-download pa ng device na ito para sa mga talata nito: mga rekording, gabay sa pag-aaral, at audio na sanggunian.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Mga Detalye",
@@ -3625,6 +3625,8 @@
       "down": {
         "count_one": "{{count, number}} rekording na tatanggapin",
         "count_other": "{{count, number}} rekording na tatanggapin",
+        "files_one": "{{count, number}} file na tatanggapin",
+        "files_other": "{{count, number}} file na tatanggapin",
         "offline": "Titingnan kung may bagong gawain kapag online ka na muli"
       }
     },
@@ -4462,7 +4464,7 @@
     "sync": {
       "toSend_one": "{{count, number}} ipapadala",
       "toSend_other": "{{count, number}} ipapadala",
-      "receiving": "tumatanggap ng mga rekording"
+      "receiving": "tumatanggap ng mga file"
     },
     "join": {
       "wantsToJoin": "Gustong sumali ni {{name}}",
@@ -4765,7 +4767,7 @@
       "refused": "Pulang ulap na may babala: may tinanggihan ang server. I-tap para makita kung ano, at kung ano ang gagawin.",
       "tooOld": "Kulay-amber na ulap na may palasong pababa: masyadong luma ang app na ito para matanggap ang mga pagbabago ng iyong pangkat. I-tap para i-update ito.",
       "withWaiting": "{{standing}} Ang numero ay kung ilang bagay ang naghihintay na maipadala.",
-      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga rekording mula sa iba. Walang naghihintay na maipadala."
+      "withReceiving": "{{standing}} Umiikot ang singsing habang dina-download sa device na ito ang mga file: mga rekording, gabay sa pag-aaral, at audio na sanggunian. Walang naghihintay na maipadala."
     }
   },
   "offline": {

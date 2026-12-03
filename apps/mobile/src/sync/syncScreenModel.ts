@@ -34,12 +34,31 @@ export function joined(a: string, b: string | null): string {
 }
 
 /**
+ * What comes down to this device now, counted as a book's download counts its files
+ * (offlineModel.ts `groupProgress`): the language's recordings the transfer worker still has to
+ * fetch (`pendingDown`), and the kept passages' study files and chapters of reference audio coming
+ * down now (study/studyFiles.ts, sources/referenceCounts.ts). A passage kept by being asked to
+ * record it brings all three, and the screen showed only the first: its recordings came in a few
+ * seconds, and the Downloads line said "Up to date" while its book counted the rest coming
+ * (Caleb, 2026-12-03). `moving`: a file is being fetched now, so the scene's packages come down.
+ */
+export function downloadsNow(o: { pendingDown: number; recordingsMoving: boolean; study: number; reference: number }): { recordings: number; files: number; moving: boolean } {
+  const files = o.pendingDown + o.study + o.reference;
+  return { recordings: o.pendingDown, files, moving: o.recordingsMoving || o.study + o.reference > 0 };
+}
+
+/**
  * Downloads' line. Offline, what is new on the server cannot be known: never "Up to date" then,
  * only the files this device already knows it must fetch (decisions.md 166). The speed shows
- * while something comes down.
+ * while something comes down. Only recordings: "recordings to receive"; with study files or
+ * reference audio among them, "files to receive", the word a book's download counter uses.
  */
-export function downloadsLine(o: { online: boolean | null; pendingDown: number; rate: string | null }): string {
-  if (o.pendingDown > 0) return joined(t('account.sync.down.count', { count: o.pendingDown }), o.online === false ? null : o.rate);
+export function downloadsLine(o: { online: boolean | null; down: { recordings: number; files: number }; rate: string | null }): string {
+  const { recordings, files } = o.down;
+  if (files > 0) {
+    const count = files === recordings ? t('account.sync.down.count', { count: files }) : t('account.sync.down.files', { count: files });
+    return joined(count, o.online === false ? null : o.rate);
+  }
   return o.online === false ? t('account.sync.down.offline') : t('account.more.syncUpToDate');
 }
 
