@@ -7501,7 +7501,13 @@
       "wordsRowHelp": "Elige este idioma para las palabras clave del equipo. La línea dice cuántas palabras tiene.",
       "wordsGaps_one": "En {{language}}, {{name}} tiene {{count, number}} palabra. Cada pasaje muestra las que usa.",
       "wordsGaps_many": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa.",
-      "wordsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa."
+      "wordsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa.",
+      "notesGaps_one": "En {{language}}, {{name}} tiene {{count, number}} nota. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesGaps_many": "En {{language}}, {{name}} tiene {{count, number}} notas. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesGaps_other": "En {{language}}, {{name}} tiene {{count, number}} notas. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesUseHelp": "El equipo recibe estas notas en este idioma.",
+      "notesOffHelp": "El equipo deja de recibir estas notas.",
+      "notesRowHelp": "Elige este idioma para las notas del equipo. La línea dice cuántas notas tiene."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
