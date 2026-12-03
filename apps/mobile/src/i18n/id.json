@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Memuat…",
+    "moreBelow": "Gulir ke bawah",
+    "moreBelowHelp": "Menampilkan sisa halaman.",
     "done": "Selesai",
     "save": "Simpan",
     "saving": "Menyimpan…",

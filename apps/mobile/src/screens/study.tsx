@@ -20,8 +20,8 @@
 // reference material; the editor itself is in src/guides/.
 import { newCommandId, checkShows, commands, isLicense, keyTermsForUnit, RECORD_STEP, type EventSpec, type PassageNote } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { licenseText } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
@@ -115,7 +115,8 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
   }, [state, vUnit, sourceWords]);
   const vNotes = vp?.notes;
   const notes = useMemo<PassageNote[]>(() => (vNotes ? vNotes.filter((n) => n.anchor.kind !== 'study') : []), [vNotes]);
-  const more = useMoreBelow();
+  const page = useRef<ScrollViewInstance>(null);
+  const more = useMoreBelow(page);
   if (!v || !guide || !sp) return <Missing ctx={ctx} title={props.title} v={v} />;
 
   const scope = { unitId: v.unitId, languageId: v.languageId };
@@ -216,7 +217,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
       <RefChips items={chips} value={chip} onChange={pickChip} />
       {chip === 'guide' ? <GuideNav ctx={ctx} sp={sp} index={index} onIndex={setIndex} sheetFooter={sheetFooter} /> : null}
       <HelpClip style={{ flex: 1 }}>
-        <ScrollView {...more.scrollProps} style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={page} {...more.scrollProps} style={{ flex: 1 }} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           {chip === 'guide' ? (
             <GuideStep key={status.step.id} ctx={ctx} v={v} guide={guide} status={status} spoken={shows?.guideAudio !== false} read={shows?.guideText !== false} canContribute={canContribute} onTerm={openTerm} />
           ) : chip === 'bible' ? (
@@ -235,7 +236,7 @@ function StudyReader(props: { ctx: Ctx; title: string; stepId?: string }) {
             <NotesPane ctx={ctx} v={v} notes={notes} canAdd={canContribute} />
           )}
         </ScrollView>
-        <MoreBelow show={more.show} />
+        <MoreBelow show={more.show} onPress={more.scrollDown} />
       </HelpClip>
       {dock ? (
         <Dock title={t('study.screen.passageDock', { title: v.title })} sub={bible.line()} playing={bible.player.playing} available={!bible.player.loading}
