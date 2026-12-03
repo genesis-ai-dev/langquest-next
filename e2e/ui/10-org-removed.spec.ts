@@ -55,6 +55,16 @@ test('ORG-REMOVE-001 an admin removes the organization, a member sees who did, a
   await expect(text(admin, `${org} restored`)).toBeVisible({ timeout: 30_000 });
   await expect(admin.getByTestId('org-removed-list').locator('visible=true')).toHaveCount(0);
 
+  // The bin on the organization's own card on Switch Organization removes it the same way.
+  await admin.getByTestId(`org-remove-${w.orgId}`).locator('visible=true').first().click();
+  await expect(text(admin, `Remove ${org}?`)).toBeVisible();
+  await shot(admin, '6b-card-ask.png');
+  await button(admin, 'Remove organization').click();
+  await expect(admin.getByTestId('org-removed-list').locator('visible=true').first()).toContainText('Removed (1)', { timeout: 30_000 });
+  await admin.getByTestId('org-removed-list').locator('visible=true').first().click();
+  await button(admin, 'Restore').click();
+  await expect(admin.getByTestId('org-removed-list').locator('visible=true')).toHaveCount(0, { timeout: 30_000 });
+
   // Back in it, the banner goes once the restore arrives.
   await trans.reload();
   await expect(tab(trans, 'me')).toBeVisible({ timeout: 90_000 });

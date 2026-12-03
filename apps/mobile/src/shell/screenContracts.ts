@@ -137,7 +137,7 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
     rpcs:['decide_join_request_v2','org_content_reports','remove_content','dismiss_reports'] },
   // Its email goes through the change-email Edge Function and its password through Auth, no RPC (LAN-304).
   profile_edit: { rpcs:['save_profile'],reads:['profiles'] },
-  org_switcher: { rpcs:['my_organizations_v2','restore_organization'] },
+  org_switcher: { rpcs:['my_organizations_v2','restore_organization','remove_organization'] },
   // A Global Viewer's tab (decision 158): their access, and every organization.
   global_viewer: { rpcs:['get_user_state','global_viewer_organizations'] },
   // Me holds every setting (decision 71, amended 2026-12-01): notifications, Blocked people and Switch Organization.

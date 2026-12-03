@@ -8,6 +8,11 @@ export function myOrganizations() {
   return supabase.rpc('my_organizations_v2');
 }
 
+/** Remove an organization from Switch Organization: the server writes the removal as this account. */
+export function removeOrganization(orgId: string) {
+  return supabase.rpc('remove_organization', { p_org: orgId });
+}
+
 /** Restore a removed organization that is not open on this phone: the server writes the restore as this account. */
 export function restoreOrganization(orgId: string) {
   return supabase.rpc('restore_organization', { p_org: orgId });

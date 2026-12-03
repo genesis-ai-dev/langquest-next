@@ -11,7 +11,7 @@
 -- under the C collation, the rule the core fold applies (`orgRemoval`), kept
 -- by a trigger as org_names is (20261026170700_org_names.sql). It gives:
 --   my_organizations_v2   the caller's organizations, each with who removed it and when
---   restore_organization  Restore from Switch Organization, for an organization not open on the phone
+--   remove_organization, restore_organization   the bin and Restore on Switch Organization, for an organization not open on the phone
 --   listed_organizations, listed_organizations_search   leave removed ones out (Find your organization)
 --
 -- validate_payload and event_privilege are restated whole from
@@ -672,6 +672,22 @@ begin
 end $$;
 revoke all on function public.restore_organization(text) from public, anon;
 grant execute on function public.restore_organization(text) to authenticated;
+
+-- The bin on Switch Organization: as restore_organization, the other way.
+create or replace function public.remove_organization(p_org text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_actor text := public.caller_id();
+begin
+  if v_actor is null or not ('manage_roles' = any(public.org_privileges(p_org, v_actor, null))) then
+    raise exception 'only an organization admin may remove it' using errcode = '42501';
+  end if;
+  if public._org_is_removed(p_org) then return; end if;
+  perform public._append_event_as(
+    'org-remove:' || gen_random_uuid()::text, p_org, '_org', 'v1.OrgRemoved', v_actor, 'server',
+    jsonb_build_object('removed', true));
+end $$;
+revoke all on function public.remove_organization(text) from public, anon;
+grant execute on function public.remove_organization(text) to authenticated;
 
 -- Find your organization leaves removed organizations out: restated whole
 -- from 20261026170700_org_names.sql, each plus that one condition.

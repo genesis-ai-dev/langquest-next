@@ -23,12 +23,16 @@ What was chosen:
   removed it, with Switch Organization and, for an admin, Restore. Work in
   it still saves: a removal locks nothing, so nothing is lost while it is
   removed.
+- Switch Organization has the same bin on each organization's card where
+  the person is its Organization Admin (Caleb asked for it after seeing the
+  first build), so an admin removes a demo organization without opening it.
+  The server RPC `remove_organization` writes the event as the admin.
 - Switch Organization lists a removed organization under Removed, with who
   removed it and when, and Restore for an admin. That Restore is the server
   RPC `restore_organization`, which writes the same event as the admin, so
   an organization not open on the phone comes back without opening it.
   `my_organizations_v2` gives each organization's removal and whether the
-  caller may restore it; `my_organizations` stays for older apps.
+  caller may remove or restore it; `my_organizations` stays for older apps.
 - Find your organization (`listed_organizations`,
   `listed_organizations_search`) leaves removed organizations out. A Global
   Viewer still sees every organization.

@@ -1,7 +1,8 @@
 -- An admin removes an organization and restores it
 -- (docs/decisions/2026-12-03-an-admin-removes-an-organization.md, migration
 -- 20261203190000): only manage_roles may, my_organizations_v2 says who and
--- whether the caller may restore, restore_organization brings it back, and
+-- whether the caller may restore, remove_organization and restore_organization
+-- do it from Switch Organization, and
 -- Find your organization leaves it out meanwhile. Repeatable; every write rolls back.
 \set ON_ERROR_STOP on
 begin;
@@ -44,6 +45,8 @@ do $$ declare ok boolean; begin
   if (select m.may_restore from public.my_organizations_v2() m where m.org_id = 'orm-org') then raise exception 'a coordinator may not restore'; end if;
   begin perform public.restore_organization('orm-org'); raise exception 'a coordinator restored it';
   exception when insufficient_privilege then null; end;
+  begin perform public.remove_organization('orm-org'); raise exception 'a coordinator removed it from Switch Organization';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 -- 2. The admin removes it: who and when, for everyone still in it; Find your organization leaves it out.
@@ -78,6 +81,15 @@ do $$ declare n int; begin
   select count(*) into n from public.events e where e.org_id = 'orm-org' and e.type = 'v1.OrgRemoved';
   perform public.restore_organization('orm-org');
   if (select count(*) from public.events e where e.org_id = 'orm-org' and e.type = 'v1.OrgRemoved') <> n then raise exception 'a second Restore wrote again'; end if;
+end $$;
+
+-- 4. The bin on Switch Organization removes it the same way; a second tap writes nothing.
+do $$ declare n int; begin
+  perform public.remove_organization('orm-org');
+  if (select m.removed_by from public.my_organizations_v2() m where m.org_id = 'orm-org') is distinct from '4b000000-0000-0000-0000-00000000000a' then raise exception 'not removed from Switch Organization'; end if;
+  select count(*) into n from public.events e where e.org_id = 'orm-org' and e.type = 'v1.OrgRemoved';
+  perform public.remove_organization('orm-org');
+  if (select count(*) from public.events e where e.org_id = 'orm-org' and e.type = 'v1.OrgRemoved') <> n then raise exception 'a second removal wrote again'; end if;
 end $$;
 reset role;
 rollback;

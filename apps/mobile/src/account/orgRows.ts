@@ -1,7 +1,7 @@
 // Switch Organization's rows: the organizations this account belongs to, as
 // the server lists them (my_organizations_v2), and Restore for a removed one
 // that is not open here (docs/decisions/2026-12-03-an-admin-removes-an-organization.md).
-import { restoreOrganization } from '../server/account';
+import { removeOrganization, restoreOrganization } from '../server/account';
 
 export type OrgRow = {
   org_id: string; name: string;
@@ -25,5 +25,11 @@ export function orgRowOf(r: ServerOrgRow): OrgRow {
 /** Restore a removed organization from Switch Organization. Throws the server's refusal. */
 export async function restoreOrg(orgId: string): Promise<void> {
   const { error } = await restoreOrganization(orgId);
+  if (error) throw new Error(error.message);
+}
+
+/** Remove an organization from Switch Organization's bin. Throws the server's refusal. */
+export async function removeOrg(orgId: string): Promise<void> {
+  const { error } = await removeOrganization(orgId);
   if (error) throw new Error(error.message);
 }

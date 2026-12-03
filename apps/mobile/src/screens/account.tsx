@@ -77,7 +77,7 @@ import { useHasPassword } from '../account/useHasPassword';
 import { useJoinRequests, useOpenReports, useServerInbox } from '../account/useInboxSources';
 import { useInviterName } from '../account/useInviterName';
 import { useOrganizations } from '../account/useOrganizations';
-import { RemovedOrgs } from '../org/lazyRemoval';
+import { RemovedOrgs, RemoveOrgCard } from '../org/lazyRemoval';
 import { useUnsent } from '../account/useUnsent';
 import { deleteThisAccount } from '../account/deleteThisAccount';
 import { reportLink } from '../passage/reportLinkModel';
@@ -671,6 +671,8 @@ export function OrgSwitcher(ctx: Ctx) {
                   <OrgName name={r.name} orgId={r.org_id} style={[txt.body, { fontWeight: '600' }]} />
                 </View>
                 {active ? <View style={styles.check}><Ico name="check" size={16} color={C.white} strokeWidth={3} /></View> : null}
+                {/* An admin removes it from here too (decision 2026-12-03, an admin removes an organization). */}
+                {r.mayRestore ? <RemoveOrgCard row={r} onRemoved={reload} toast={ctx.toast} /> : null}
               </View>
             </Card>
           </HelpRow>

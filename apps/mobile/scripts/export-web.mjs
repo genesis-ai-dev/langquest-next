@@ -483,12 +483,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 229 bytes past it in production with main
 // at fa08e3f5 merged (603 bytes in all): the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is
 // all of it. 795 bytes are left.
-// Raised by 10 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
-// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 8 KB past it in the development export: the
+// Raised by 12 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 10 KB past it in the development export: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk,
-// the banner and Switch Organization's Removed list in chunks of their own that load only when an organization is
-// removed (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 382 * 1024;
+// the banner, Switch Organization's Removed list and the bin on its cards in chunks of their own that load only when
+// one shows (src/org/lazyRemoval.tsx), and 13 lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 384 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -760,13 +760,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 382 * 1024;
 // buttons read), and the stored formats in a module of their own (storage/storedFormat.ts), so studyFiles.ts needs no
 // crypto. Moving kept files under their hashes is in a file only a phone loads (guideFilesAhead.native.ts). 957 bytes
 // are left.
-// Raised by 3 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
-// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 2 KB past it in the development export: core's
+// Raised by 4 KB with an admin removing an organization and restoring it (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-an-admin-removes-an-organization.md), about 3 KB past it in the development export: core's
 // v1.OrgRemoved and its reading (core loads with every visit), Switch Organization's split of removed organizations
-// and the list's new fields (Me's screen is in every visit), and the 13 English lines in the catalog every visit
-// carries. The banner and the Removed list load only when an organization is removed (src/org/lazyRemoval.tsx); the bin
-// and its sheet are in the org screens' chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 220 * 1024;
+// and the list's new fields (Me's screen is in every visit), the room kept for a card's bin while it loads, and the 13
+// English lines in the catalog every visit carries. The banner, the Removed list and the cards' bin load only when one
+// shows (src/org/lazyRemoval.tsx); Manage's bin and its sheet are in the org screens' chunk.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 221 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
