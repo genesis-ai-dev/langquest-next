@@ -140,6 +140,9 @@ describe('a set of notes on one passage', () => {
     expect(helpPreview({ ...base, notes: here })).toEqual({ lead: '3:16', text: 'God loved the world.' });
     expect(helpPreview({ ...base, notes: [] })).toEqual({ text: t('reference.studyNotes.none') });
     expect(helpPreview({ ...base, notes: null })).toBeNull();
+    // A note on some words (unfoldingWord's) says which first.
+    expect(helpPreview({ ...base, notes: [{ row: { id: 'n1', ref: '3:16', quote: 'so loved', text: 'Loved **so much**.' }, at: '3:16' }] }))
+      .toEqual({ lead: '3:16', text: 'so loved · Loved so much.' });
 
     const all = notesHere(set, [H('j')], range('JHN', 1, 1, 1, 5), null, get)!;
     const cards = helpCards({

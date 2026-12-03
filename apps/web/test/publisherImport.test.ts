@@ -240,3 +240,112 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1 });
   });
 });
+
+/** unfoldingWord's notes and words as Aquifer's repositories and catalog answer: English notes on Genesis and Jude and English words; Swahili words only. */
+function fakeUw(opts: { catalogDown?: boolean } = {}) {
+  const asked: string[] = [];
+  const a = (id: string, index: string, html: string, title = id, referenceId?: number) => ({
+    content_id: id, reference_id: referenceId ?? id, title, media_type: 'Text', index_reference: index, content: html,
+    associations: { passage: [{ start_ref: index, end_ref: index }] }
+  });
+  const quoted = (words: string, text: string) => `<p><strong>"${words}"</strong></p><p>${text}</p>`;
+  const edition = (code: string, language: string, count: number, publisher = 'unfoldingWord') =>
+    ({ resource_code: code, language, release_tag: 'v1', article_count: count, publisher_name: publisher });
+  const words = (lang: string, list: unknown[]) => ({
+    [`BibleAquifer/UWTranslationWords/main/${lang}/metadata.json`]: { scripture_burrito: { ingredients: { 'json/001.content.json': {} } } },
+    [`BibleAquifer/UWTranslationWords/main/${lang}/json/001.content.json`]: list
+  });
+  const files: Record<string, unknown> = {
+    'BibleAquifer/UWTranslationNotes/main/eng/json/01.content.json': [a('g1', '01001001', quoted('In the beginning', 'This starts the story.'))],
+    'BibleAquifer/UWTranslationNotes/main/eng/json/65.content.json': [
+      a('j3', '65001001', quoted('a servant', 'Jude serves Christ.'), 'Jude 1:1 (#2)', 166826),
+      a('j1', '65000000', '<h1>Introduction to Jude</h1><p>Jude warns the church.</p>'),
+      a('j2', '65001001', quoted('Jude', 'A man\'s name.'), 'Jude 1:1 (#1)', 166825)
+    ],
+    ...words('eng', [
+      a('26275', 'aaron', '<p>Aaron was Moses’ older brother. He was a <data class="resource-ref" data-content-id="26979" data-resource-code="UWTranslationWords">priest</data>.</p>', 'Aaron'),
+      a('26979', 'priest priesthood', '<p>A priest offered sacrifices.</p>', 'priest, priesthood')
+    ]),
+    ...words('swh', [a('9001', 'haruni', '<p>Haruni alikuwa kaka wa Musa.</p>', 'Haruni')]),
+    [AQUIFER_CATALOG]: { editions: [
+      edition('UWTranslationNotes', 'eng', 4), edition('UWTranslationWords', 'eng', 2), edition('UWTranslationWords', 'swh', 1),
+      edition('UWTranslationQuestions', 'eng', 9), edition('AquiferOpenStudyNotes', 'xyz', 3)
+    ] }
+  };
+  const fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    asked.push(url);
+    if (opts.catalogDown && url === AQUIFER_CATALOG) return new Response('down', { status: 503 });
+    const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
+  }) as typeof globalThis.fetch;
+  return { fetch, asked };
+}
+
+const uwRun = (over: Partial<OpenRun> = {}) => run({ importer: 'aquifer-uw', orgId: 'langquest', options: { languages: ['eng', 'swh', 'xyz'] }, ...over });
+
+describe('publisher import steps: unfoldingWord Translation Notes and Words', () => {
+  it('builds a language\'s notes a few books a step, then its words in a step of their own; a language with words only takes one step', async () => {
+    const db = fakeDb(null);
+    const uw = fakeUw();
+    let r: OpenRun | null = uwRun();
+    const steps: OpenRun[] = [];
+    while (r && !r.cursor.items?.length) {
+      r = await importStep(db.sb, { fetch: uw.fetch }, r);
+      if (r) steps.push(r);
+    }
+    // The books' steps, then the words'.
+    expect(steps.length).toBe(Math.ceil(66 / BOOKS_PER_STEP) + 1);
+    expect(Object.keys(steps.at(-2)!.cursor.at!.books)).toHaveLength(66);
+    expect(steps.at(-1)!.cursor.at).toBeUndefined();
+    const items = steps.at(-1)!.cursor.items!;
+    expect(items.map((i) => [i.itemId, i.name, i.count])).toEqual([
+      ['uwtn.eng', 'unfoldingWord® Translation Notes (English)', 4], ['uwtw.eng', 'unfoldingWord® Translation Words (English)', 2]
+    ]);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    const set = bodies.find((d) => d['format'] === 'helps@1')!;
+    expect(set).toMatchObject({ kind: 'notes', pattern: 'UW', language: 'eng' });
+    expect((set['books'] as { book: string }[]).map((b) => b.book)).toEqual(['GEN', 'JUD']);
+    expect(set['source']).toBe('unfoldingWord® Translation Notes · English · unfoldingWord® Translation Notes © 2022 unfoldingWord, CC BY-SA 4.0');
+    // Jude: its introduction, then its notes in unfoldingWord's order, each with the words it is about.
+    const jude = bodies.find((d) => d['format'] === 'helpBook@1' && d['book'] === 'JUD')!;
+    expect((jude['rows'] as { id: string; quote?: string }[]).map((row) => [row.id, row.quote])).toEqual([['j1', undefined], ['j2', 'Jude'], ['j3', 'a servant']]);
+    const list = bodies.find((d) => d['format'] === 'material@1' && d['language'] === 'eng')!;
+    expect((list['terms'] as { id: string; body: string }[]).map((t) => [t.id, t.body])).toEqual([
+      ['aaron', 'Aaron was Moses’ older brother. He was a [priest](#priest-priesthood).'], ['priest-priesthood', 'A priest offered sacrifices.']
+    ]);
+    // What the language took, from the catalog: the notes and the words, not the questions.
+    expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-1', p_part: 'eng', p_ids: ['UWTranslationNotes@v1#4', 'UWTranslationWords@v1#2'] });
+
+    // Swahili has words only: one step, no notes asked for.
+    const before = uw.asked.length;
+    const swh = await importStep(db.sb, { fetch: uw.fetch }, r!);
+    expect(swh!.cursor.items!.map((i) => i.itemId)).toEqual(['uwtn.eng', 'uwtw.eng', 'uwtw.swh']);
+    expect(uw.asked.slice(before).some((u) => u.includes('UWTranslationNotes'))).toBe(false);
+    const swhList = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>)
+      .find((d) => d['format'] === 'material@1' && d['language'] === 'swh')!;
+    expect(swhList['source']).toBe('unfoldingWord® Translation Words · Swahili · unfoldingWord® Translation Words © 2022 unfoldingWord, CC BY-SA 4.0, adapted into Swahili by Mission Mutual');
+
+    // xyz has neither: passed over in one look at the catalog.
+    const before2 = uw.asked.length;
+    const xyz = await importStep(db.sb, { fetch: uw.fetch }, swh!);
+    expect(xyz!.cursor.missing).toEqual(['xyz']);
+    expect(uw.asked.slice(before2)).toEqual([AQUIFER_CATALOG]);
+    expect(await importStep(db.sb, { fetch: uw.fetch }, xyz!)).toBeNull();
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['uwtn.eng', 'uwtw.eng', 'uwtw.swh']);
+  });
+
+  it('tries a step again later when the catalog does not answer, since the credit comes from it', async () => {
+    const db = fakeDb(null);
+    await expect(importStep(db.sb, { fetch: fakeUw({ catalogDown: true }).fetch }, uwRun())).rejects.toThrow(/catalog did not answer/);
+    expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
+    expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
+  });
+
+  it('counts what is new at the source from the catalog\'s notes and words', async () => {
+    const job: CheckJob = { orgId: 'langquest', importer: 'aquifer-uw', source: 'BibleAquifer', parts: { eng: ['UWTranslationNotes@v0#3', 'UWTranslationWords@v1#2'] } };
+    const db = fakeDb(null, [job]);
+    expect(await checkImports(db.sb, { fetch: fakeUw().fetch })).toEqual({ checked: 1, errors: 0 });
+    expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-uw', p_found: { eng: { added: 1, updated: 1 } } });
+  });
+});
