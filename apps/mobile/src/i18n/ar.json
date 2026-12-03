@@ -8413,7 +8413,16 @@
       "notesGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
       "notesUseHelp": "يحصل الفريق على هذه الملاحظات بهذه اللغة.",
       "notesOffHelp": "يتوقف الفريق عن الحصول على هذه الملاحظات.",
-      "notesRowHelp": "يختار هذه اللغة لملاحظات الفريق. السطر يبيّن كم ملاحظة فيها."
+      "notesRowHelp": "يختار هذه اللغة لملاحظات الفريق. السطر يبيّن كم ملاحظة فيها.",
+      "questionsGaps_zero": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤال. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_one": "باللغة {{language}}، لدى {{name}} سؤال واحد. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_two": "باللغة {{language}}، لدى {{name}} سؤالان. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} أسئلة. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤالًا. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤال. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsUseHelp": "يحصل الفريق على هذه الأسئلة بهذه اللغة.",
+      "questionsOffHelp": "يتوقف الفريق عن الحصول على هذه الأسئلة.",
+      "questionsRowHelp": "يختار هذه اللغة لأسئلة الفريق. السطر يبيّن كم سؤالًا فيها."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8439,6 +8448,12 @@
       "notesSub_few": "{{count, number}} ملاحظات على هذا المقطع",
       "notesSub_many": "{{count, number}} ملاحظة على هذا المقطع",
       "notesSub_other": "{{count, number}} ملاحظة على هذا المقطع",
+      "questionsSub_zero": "{{count, number}} سؤال على هذا المقطع",
+      "questionsSub_one": "سؤال واحد على هذا المقطع",
+      "questionsSub_two": "سؤالان على هذا المقطع",
+      "questionsSub_few": "{{count, number}} أسئلة على هذا المقطع",
+      "questionsSub_many": "{{count, number}} سؤالًا على هذا المقطع",
+      "questionsSub_other": "{{count, number}} سؤال على هذا المقطع",
       "wholePassage": "المقطع كله",
       "keyWords": "الكلمات الرئيسية",
       "keyWordsSub_zero": "{{count, number}} في هذه الآيات",
@@ -8470,13 +8485,21 @@
     "studyNotes": {
       "introduction": "مقدمة",
       "none": "لا توجد ملاحظات على هذه الآيات",
+      "questionsNone": "لا توجد أسئلة على هذه الآيات",
       "read_zero": "اقرأ {{count, number}} ملاحظة",
       "read_one": "اقرأ الملاحظة",
       "read_two": "اقرأ الملاحظتين",
       "read_few": "اقرأ الملاحظات الـ{{count, number}}",
       "read_many": "اقرأ الملاحظات الـ{{count, number}}",
       "read_other": "اقرأ الملاحظات الـ{{count, number}}",
-      "readHelp": "يفتح كل الملاحظات على هذا المقطع، آية بعد آية."
+      "readHelp": "يفتح كل الملاحظات على هذا المقطع، آية بعد آية.",
+      "readQuestions_zero": "اقرأ {{count, number}} سؤال",
+      "readQuestions_one": "اقرأ السؤال",
+      "readQuestions_two": "اقرأ السؤالين",
+      "readQuestions_few": "اقرأ الأسئلة الـ{{count, number}}",
+      "readQuestions_many": "اقرأ الأسئلة الـ{{count, number}}",
+      "readQuestions_other": "اقرأ الأسئلة الـ{{count, number}}",
+      "readQuestionsHelp": "يفتح كل الأسئلة على هذا المقطع، آية بعد آية، كل سؤال مع جوابه."
     }
   },
   "sources": {

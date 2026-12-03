@@ -7205,7 +7205,12 @@
       "notesGaps_other": "{{language}}मा {{name}}सँग {{count, number}} टिप्पणीहरू छन्। हरेक खण्डले आफ्ना पदहरूमाथिका टिप्पणीहरू देखाउँछ।",
       "notesUseHelp": "टोलीले यी टिप्पणीहरू यो भाषामा पाउँछ।",
       "notesOffHelp": "टोलीले यी टिप्पणीहरू पाउन छोड्छ।",
-      "notesRowHelp": "टोलीका टिप्पणीहरूका लागि यो भाषा छान्छ। लाइनले यसमा कति टिप्पणी छन् भन्छ।"
+      "notesRowHelp": "टोलीका टिप्पणीहरूका लागि यो भाषा छान्छ। लाइनले यसमा कति टिप्पणी छन् भन्छ।",
+      "questionsGaps_one": "{{language}}मा {{name}}सँग {{count, number}} प्रश्न छ। हरेक खण्डले आफ्ना पदहरूमाथिका प्रश्नहरू देखाउँछ।",
+      "questionsGaps_other": "{{language}}मा {{name}}सँग {{count, number}} प्रश्नहरू छन्। हरेक खण्डले आफ्ना पदहरूमाथिका प्रश्नहरू देखाउँछ।",
+      "questionsUseHelp": "टोलीले यी प्रश्नहरू यो भाषामा पाउँछ।",
+      "questionsOffHelp": "टोलीले यी प्रश्नहरू पाउन छोड्छ।",
+      "questionsRowHelp": "टोलीका प्रश्नहरूका लागि यो भाषा छान्छ। लाइनले यसमा कति प्रश्न छन् भन्छ।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7223,6 +7228,8 @@
       "steps_other": "{{count, number}} चरण",
       "notesSub_one": "यो खण्डमा {{count, number}} टिप्पणी",
       "notesSub_other": "यो खण्डमा {{count, number}} टिप्पणी",
+      "questionsSub_one": "यो खण्डमा {{count, number}} प्रश्न",
+      "questionsSub_other": "यो खण्डमा {{count, number}} प्रश्न",
       "wholePassage": "पूरै खण्ड",
       "keyWords": "मुख्य शब्दहरू",
       "keyWordsSub_one": "यी पदहरूमा {{count, number}}",
@@ -7242,9 +7249,13 @@
     "studyNotes": {
       "introduction": "परिचय",
       "none": "यी पदहरूमा कुनै टिप्पणी छैन",
+      "questionsNone": "यी पदहरूमा कुनै प्रश्न छैन",
       "read_one": "टिप्पणी पढ्नुहोस्",
       "read_other": "सबै {{count, number}} टिप्पणीहरू पढ्नुहोस्",
-      "readHelp": "यस खण्डका सबै टिप्पणीहरू, पद-पद गरेर खोल्छ।"
+      "readHelp": "यस खण्डका सबै टिप्पणीहरू, पद-पद गरेर खोल्छ।",
+      "readQuestions_one": "प्रश्न पढ्नुहोस्",
+      "readQuestions_other": "सबै {{count, number}} प्रश्नहरू पढ्नुहोस्",
+      "readQuestionsHelp": "यस खण्डका सबै प्रश्नहरू, पद-पद गरेर खोल्छ, हरेक प्रश्न यसको उत्तरसँग।"
     }
   },
   "sources": {
