@@ -5,6 +5,8 @@ appId: com.frontierrnd.langquestnext
 name: "JRN-008 A language lead runs one language and meets their limits"
 tags:
   - jrn
+  # A language's checks screen, run alone with this tag (JRN-006 makes "jrn" run the whole order).
+  - setup
 ---
 - runFlow: ../common/launch.yaml
 - runFlow:
