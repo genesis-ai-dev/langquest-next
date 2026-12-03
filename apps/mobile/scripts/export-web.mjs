@@ -479,7 +479,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // each of the 16 catalogs, and in the reference chunk the From LangQuest list in the team's languages first and that
 // field, since LangQuest's ready Bibles go from 11 to 44; a Bible of a few books saying how many; and LangQuest's own
 // Bibles before Aquifer's where one is chosen for a team. 1,254 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 371 * 1024;
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 229 bytes past it in production with main
+// at fa08e3f5 merged (603 bytes in all): the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is
+// all of it. 795 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 372 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
