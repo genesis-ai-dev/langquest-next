@@ -340,5 +340,13 @@ do $$ declare v_run uuid := (select id from smoke_run); v_hashes text[] := array
   end if;
 end $$;
 
+-- 14. A third importer, unfoldingWord's notes and words, asked for by
+-- language like the others; staff turn it on for LangQuest.
+do $$ declare v jsonb; begin
+  if public.org_importer_grant('langquest', 'aquifer-uw', 'BibleAquifer', 'Staff') <> 'granted' then raise exception 'granting LangQuest unfoldingWord''s importer'; end if;
+  if public.import_request_staff('langquest', 'aquifer-uw', '{"languages":["eng",1]}', 'Staff')->>'reason' <> 'bad_options' then raise exception 'a language that is not a code'; end if;
+  v := public.import_request_staff('langquest', 'aquifer-uw', '{"languages":["swh","eng","eng"]}', 'Staff');
+  if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","swh"]'::jsonb then raise exception 'asking for unfoldingWord''s: %', v; end if;
+end $$;
 rollback;
 \echo 'publisher import smoke ok'

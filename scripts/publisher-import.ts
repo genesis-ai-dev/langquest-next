@@ -4,9 +4,9 @@
 // for imports in the app, the app Worker builds them, and the admins publish.
 //
 //   npm run publisher-import -- list                       every importer, with its latest run
-//   npm run publisher-import -- grant <organization id> fia|aquifer-notes [--source BibleAquifer]
-//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes
-//   npm run publisher-import -- request langquest aquifer-notes eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
+//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw [--source BibleAquifer]
+//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw
+//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -24,6 +24,7 @@ import { createClient } from '@supabase/supabase-js';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { AOSN_LANGUAGES } from '../server/aquiferNotes';
+import { UW_LANGUAGES } from '../server/aquiferUw';
 import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
@@ -52,12 +53,19 @@ export function parseArgs(argv: readonly string[]): Args {
 }
 
 /** The importers there are, where each reads from unless told otherwise, and the languages `all` asks for. */
-export const IMPORTERS: Record<string, { source: string; what: string; languages?: readonly string[] }> = {
+/** Each importer: its usual source, what it reads, its languages, and whether only LangQuest's own organization takes it (the app has no page for it). */
+export const IMPORTERS: Record<string, { source: string; what: string; languages?: readonly string[]; langquestOnly?: boolean }> = {
   fia: { source: 'BibleAquifer', what: 'FIA from Bible Aquifer\'s GitHub repositories (FIATranslationGuide, FIAKeyTerms, FIAImages, FIAMaps)' },
   'aquifer-notes': {
     source: 'BibleAquifer',
     what: 'Aquifer Open Study Notes from Bible Aquifer\'s GitHub repositories (AquiferOpenStudyNotes, its book introductions and summaries, and its profiles of people)',
     languages: Object.keys(AOSN_LANGUAGES)
+  },
+  'aquifer-uw': {
+    source: 'BibleAquifer',
+    what: 'unfoldingWord® Translation Notes and Translation Words from Bible Aquifer\'s GitHub repositories (UWTranslationNotes, UWTranslationWords)',
+    languages: Object.keys(UW_LANGUAGES),
+    langquestOnly: true
   }
 };
 
@@ -169,12 +177,16 @@ async function run(args: Args): Promise<string | null> {
     case 'grant': {
       if (!args.org) throw new Error('Give the organization\'s id.');
       const importer = importerOf(args.importer);
+      if (IMPORTERS[importer]!.langquestOnly && args.org !== 'langquest') throw new Error(`Only LangQuest's own organization takes ${importer}: the app has no page for it.`);
       const source = args.source ?? IMPORTERS[importer]!.source;
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(source)) throw new Error('A source is a GitHub owner\'s name, letters, digits, . _ and - only.');
       const [row] = query<{ answer: string }>(
         `select public.org_importer_grant(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${source}', ${quoted(operator(), 'your name', 200)}) as answer`, args);
       if (row?.answer !== 'granted') throw new Error(row?.answer === 'no_org' ? 'No organization has that id.' : row?.answer ?? 'No answer.');
-      return `Turned on: the organization's admins see "Import" under Setup → Reference Material, reading ${IMPORTERS[importer]!.what.replace('Bible Aquifer\'s', `${source}'s`)}.`;
+      const what = IMPORTERS[importer]!.what.replace('Bible Aquifer\'s', `${source}'s`);
+      // LangQuest has no admins in the app: staff ask for its runs here.
+      if (args.org === 'langquest') return `Turned on for LangQuest, reading ${what}. Ask for a run: npm run publisher-import -- request langquest ${importer} all${args.hosted ? ' --hosted' : ''}`;
+      return `Turned on: the organization's admins see "Import" under Setup → Reference Material, reading ${what}.`;
     }
     case 'revoke': {
       if (!args.org) throw new Error('Give the organization\'s id.');
