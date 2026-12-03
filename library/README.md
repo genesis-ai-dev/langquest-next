@@ -179,6 +179,14 @@ stops keeping an address that has a hash (`studyUrls` in
 downloads LangQuest's copy of every file of every passage it keeps, as well
 as the copy it kept by address.
 
+Apply the migration that indexes the files each document names
+(`supabase/migrations/20261202180000_library_document_files.sql`,
+`npm run db:apply`) before that, too; `npm run db:check` says whether the
+hosted project is behind `main`. Without it the server's check never looks
+at key-word lists, so the Worker refuses a key-word recording named by hash
+and the app falls back to FIA's address, and every read of a guide file
+searches the text of every guide the organization may read.
+
 The sources need the network (even with `--dry-run`) and Faith Comes By
 Hearing's key in the environment; without the key only `bsb-fs` is built.
 Load the key inside the command so it is never shown, and never put it in a
