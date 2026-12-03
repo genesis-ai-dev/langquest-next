@@ -10,9 +10,9 @@ import { t } from '../i18n';
 import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
 import { Chip, ChipWrap, Field, GhostBtn, PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { sharedLanguageChoices } from './sharedModel';
-import { defineShared, inOrg } from './sharedWrites';
+import { inOrg } from './sharedWrites';
 import { SharedLanguageSearch } from './SharedLanguageSearch';
-import { sharedLanguageLabel } from './sharedLanguageNames';
+import { languageNameToWrite, sharedLanguageLabel } from './sharedLanguageNames';
 
 /** A new shared word (its language, the word, what it means), or a change to one: the word and what it means, or put it away. */
 export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; words: readonly SharedKeyTerm[]; onClose: () => void;
@@ -38,7 +38,12 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
     if (!ready || busy) return;
     setBusy(true);
     const termId = word?.termId ?? `sk-${randomUUID()}`;
-    const done = await inOrg(ctx, 'save shared key word', () => defineShared(ctx, { termId, language: word?.language ?? language, term: term.trim(), gloss: gloss.trim() }), // i18n-ignore: log label
+    const done = await inOrg(ctx, 'save shared key word', async () => {
+      // A language picked from the language list or typed in is named first, so every phone reads its name.
+      const name = word ? null : languageNameToWrite(org, language);
+      if (name) await ctx.org.append('v1.OrgKeyTermLanguageNamed', { language, name });
+      await ctx.org.append('v1.OrgKeyTermDefined', { termId, language: word?.language ?? language, term: term.trim(), gloss: gloss.trim() });
+    }, // i18n-ignore: log label
       word ? t('sharedWords.toast.saved', { word: term.trim() }) : t('sharedWords.toast.added', { word: term.trim() }));
     setBusy(false);
     if (done) props.onClose();

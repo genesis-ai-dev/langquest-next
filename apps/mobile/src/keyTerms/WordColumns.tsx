@@ -34,9 +34,9 @@ import {
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption
 } from './columnsModel';
 import { SharedWordSheet } from './SharedWordSheet';
-import { defineShared, inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
+import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
 import { SharedLanguageSearch } from './SharedLanguageSearch';
-import { sharedLanguageLabel } from './sharedLanguageNames';
+import { languageNameToWrite, sharedLanguageLabel } from './sharedLanguageNames';
 import { KeyMarkCount } from './KeyMarks';
 import { keyMarksByTerm } from './keyMarksModel';
 import { useKeyMarks } from './useKeyMarks';
@@ -303,7 +303,12 @@ async function addAndLink(ctx: Ctx, left: ColumnWord, rightKey: ColumnKey, typed
     }, t('sharedWords.toast.linked', { a: typed, b: left.label }));
   }
   const word: SharedKeyTerm = { termId: `sk-${randomUUID()}`, language: rightKey, term: typed, gloss: '', archived: false };
-  const added = await inOrg(ctx, 'add shared key word', () => defineShared(ctx, { termId: word.termId, language: word.language, term: word.term, gloss: '' }), // i18n-ignore: log label
+  // A language picked from the language list or typed in is named first, so every phone reads its name (docs/decisions/2026-12-03-shared-words-in-any-language.md).
+  const name = languageNameToWrite(ctx.org.state, rightKey);
+  const added = await inOrg(ctx, 'add shared key word', async () => { // i18n-ignore: log label
+    if (name) await ctx.org.append('v1.OrgKeyTermLanguageNamed', { language: rightKey, name });
+    await ctx.org.append('v1.OrgKeyTermDefined', { termId: word.termId, language: word.language, term: word.term, gloss: '' });
+  },
     t('sharedWords.toast.added', { word: typed }));
   if (!added) return false;
   return setLink(ctx, left, { termId: word.termId, label: typed, gloss: '', team: false, status: '' }, true);
