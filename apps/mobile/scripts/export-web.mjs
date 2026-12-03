@@ -505,12 +505,16 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 2 KB more when main's Bible Brain list on Reference material merged in (its first-visit growth, which
 // every chunk counts too, raised only the first visit's budget): a few hundred bytes past in production.
 // Main's 6 KB and this branch's 11 KB, added when both merged.
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 944 bytes past it in production:
+// the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too.
 // Raised by 10 KB with an admin removing a language and restoring it (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-an-admin-removes-a-language.md), about 8 KB past it in production: the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk, the banner and
 // Manage's Removed in chunks of their own that load only when a language is removed (src/org/lazyRemoval.tsx), and 5
 // lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 411 * 1024;
+// Main's 1 KB and this branch's 10 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 412 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -806,13 +810,18 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 411 * 1024;
 // itself loads only when there is a recording to send (keyTerms/sendSharedRecordings.ts), and the screens are in the
 // shared key words chunk.
 // Main's 3 KB and this branch's 3 KB, added when both merged.
+// Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 401 bytes past it in production:
+// the Inbox's seen ids and the badge read from them (shell/useInbox.ts, shell/badgeModel.ts; the shell is in every
+// visit), and the join requests read as ids in place of a count (invites/useInviteRequests.ts). 623 bytes are left.
 // Raised by 2 KB with an admin removing a language and restoring it (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-an-admin-removes-a-language.md), about 1 KB past it in production: core's
 // v1.LanguageRemoved and its reading (core loads with every visit), the phone's choice of which language opens, Manage's
 // and Map's lists without removed languages, and the 5 English lines in the catalog every visit carries. The banner and
 // Manage's Removed load only when a language is removed (src/org/lazyRemoval.tsx); the bin and its sheet are in the org
 // screens' chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 231 * 1024;
+// Main's 1 KB and this branch's 2 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 232 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

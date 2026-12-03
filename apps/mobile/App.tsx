@@ -577,8 +577,8 @@ function OrgWork(props: Who & {
   const acceptTerms = useCallback((actorId = props.actorId) => recordUserEvent(actorId, 'v1.TermsAccepted'), [props.actorId]);
   const openDev = useCallback(() => setDevOpen(true), []);
   const inboxView = useMemo(
-    () => ({ updates: inbox.updates, unread: inbox.unread, unreadStale: inbox.unreadStale, isRead: inbox.isRead, markRead: inbox.markRead }),
-    [inbox.updates, inbox.unread, inbox.unreadStale, inbox.isRead, inbox.markRead]
+    () => ({ updates: inbox.updates, unread: inbox.unread, unreadStale: inbox.unreadStale, waiting: inbox.waiting, isRead: inbox.isRead, markRead: inbox.markRead, seeAll: inbox.seeAll }),
+    [inbox.updates, inbox.unread, inbox.unreadStale, inbox.waiting, inbox.isRead, inbox.markRead, inbox.seeAll]
   );
   const { data: welcomeData, refresh: refreshWelcome } = welcomeBack;
   const welcomeView = useMemo(() => (hasWelcome(welcomeData) ? { data: welcomeData, refresh: refreshWelcome } : null), [welcomeData, refreshWelcome]);

@@ -918,7 +918,7 @@ export function MembersList(ctx: Ctx) {
   const mayInvite = ctx.session.can('invite_members');
   const entries = useMemo(() => memberEntries(v.org), [v.org]);
   // The list last read stays shown offline; with none saved, the screen says it needs a connection rather than that nobody asked (UI audit, finding 85).
-  const joins = useJoinRequestList(ctx.language.orgId, mayInvite, ctx.inbox.unread);
+  const joins = useJoinRequestList(ctx.language.orgId, mayInvite, ctx.inbox.waiting);
   const decided = v.org?.joinDecisions ?? {};
   const requests = joins.rows.filter((r) => !decided[r.id]);
   const [shown, setShown] = useState(30);

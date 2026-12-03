@@ -33,7 +33,7 @@ import { meSyncLine } from '../sync/syncScreenModel';
 import { useOnlyHereNote } from '../nearby/useOnlyHereNote';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
 import { useSyncStatus } from '../sync/useSyncStatus';
-import { useHelpSpot } from '../helpMode/useHelpMode';
+import { useHelpSpot, useScreenShowing } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { reasonLabel, reportSummary, reportTitle, type ReportGroup } from '../moderation/model';
 import { decideRequest, type PendingRequest } from '../invites/invites';
@@ -146,6 +146,12 @@ export function InboxHome(ctx: Ctx) {
 
   // Server notifications about other organizations (and join requests when the list above is unavailable).
   const { remote, seen, markSeen } = useServerInbox(me);
+
+  // Looking at the Inbox clears the bell, as in most apps; each row stays unread until it is opened.
+  // Only while it is the screen showing: a passage opened over it does not see what arrives meanwhile.
+  const showing = useScreenShowing();
+  const { unread: bellCount, seeAll } = ctx.inbox;
+  useEffect(() => { if (showing && bellCount > 0) seeAll(); }, [showing, bellCount, seeAll]);
   async function openRemote(row: RemoteNotification) {
     await markSeen(row.id);
     // The row opens what it is about: the passage, in its language and organization (design principle 11).
