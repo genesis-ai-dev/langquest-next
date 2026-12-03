@@ -11,8 +11,8 @@
 // every one ahead of it.
 // A file that no rule below names runs the shared jobs (SHARED: every job
 // but `android-native` and `ios-native`, which compile the nearby module's
-// Kotlin and Swift, and the http-pings module's Kotlin, and run only for
-// those modules and the dependencies they compile against). Any error
+// Kotlin and Swift and run only for the module and the dependencies it
+// compiles against). Any error
 // runs every job: this never fails a run. The nightly run and a manual run
 // run every job.
 // A merge queue entry whose tree the pull request's own run tested, and a
@@ -63,10 +63,6 @@ export const RULES = [
   { pattern: /^apps\/mobile\/modules\/nearby-link\/android\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/modules\/nearby-link\/(ios\/|[^/]+\.podspec$)/, jobs: [...APP, 'ios-native'] },
   { pattern: /^apps\/mobile\/modules\/nearby-link\//, jobs: [...APP, 'android-native', 'ios-native'] },
-  // The http-pings module is Kotlin alone (Android only, decision
-  // 2026-12-02-android-requests-ping-their-connection): every file of it
-  // compiles that Kotlin.
-  { pattern: /^apps\/mobile\/modules\/http-pings\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/package\.json$|^package-lock\.json$/, jobs: [...SHARED, 'android-native', 'ios-native'] },
   // What the iPhone app's ONNX Runtime pods come from (the microphone
   // module's podspec, its vendor folder and the plugin that puts them in the
