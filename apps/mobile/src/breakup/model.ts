@@ -453,3 +453,15 @@ export function templateUsersFor(
     ...(u.books ? { books: u.books } : {})
   }));
 }
+
+/** What step 2 (useTranslate) has answered: what they translate, its numbering, how the Bible is broken up. */
+export interface TranslateAnswers {
+  numberingCode: string | null;
+  everyLanguage: boolean;
+  what: 'bible' | 'else' | null;
+  key: string | null;
+  outlineKey: string | null;
+  page: string;
+  found: { from?: string; note?: string };
+  quizTrail: string[];
+}
