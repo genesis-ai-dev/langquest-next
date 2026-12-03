@@ -8858,6 +8858,15 @@
       "linked": "{{a}} y {{b}} están enlazadas.",
       "unlinked": "Se quitó el enlace.",
       "noted": "Se guardó la nota."
+    },
+    "language": {
+      "find": "Buscar un idioma",
+      "findHelp": "Escriba el nombre de un idioma. Primero aparecen los idiomas en uso y después la lista de idiomas.",
+      "unlisted": "¿No está en la lista? Añada el nombre que escribió.",
+      "unreachable": "Para buscar se necesita conexión. Elija un idioma de arriba o añada el nombre que escribió.",
+      "addTyped": "Añadir «{{name}}» como idioma",
+      "addTypedHelp": "Añade un idioma con el nombre que escribió. Úselo cuando la lista de idiomas no lo tenga.",
+      "anotherHelp": "Busca cualquier idioma en la lista de idiomas o añade un nombre que usted escriba."
     }
   },
   "wordColumns": {

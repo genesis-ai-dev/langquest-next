@@ -180,6 +180,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.OrgKeyTermArchived':
     case 'v1.OrgKeyTermLinked':
     case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermLanguageNamed':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':

@@ -5,7 +5,7 @@ import { referencedBlobs } from '../src/blobs';
 import { filesNamedBy } from '../src/nearbyFilesNamed';
 import { foldLanguage } from '../src/reducer';
 import {
-  languageLinksOf, languageWordsLinkedTo, linkNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLinksOf, suggestedSharedLinks
+  languageLinksOf, languageWordsLinkedTo, linkNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, suggestedSharedLinks
 } from '../src/sharedKeyTerms';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { validateEvent } from '../src/validate';
@@ -111,10 +111,31 @@ describe('shared key words', () => {
     expect(ok('v1.KeyTermSharedLinked', { termId: 'a', sharedTermId: 'b', linked: 'yes' })).toMatch(/linked/);
     expect(ok('v1.KeyTermLinkNoted', { noteId: 'n', termId: 'a', sharedTermId: 'b', text: '' })).toMatch(/text or a voice note/);
     expect(ok('v1.KeyTermLinkNoted', { noteId: 'n', termId: 'a', sharedTermId: 'b', text: '', blobHash: HASH })).toBeNull();
+    expect(ok('v1.OrgKeyTermLanguageNamed', { language: 'x-rasuwa-tamang', name: 'Rasuwa Tamang' })).toBeNull();
+    expect(ok('v1.OrgKeyTermLanguageNamed', { language: 'Rasuwa Tamang', name: 'Rasuwa Tamang' })).toMatch(/language/);
+    expect(ok('v1.OrgKeyTermLanguageNamed', { language: 'tdg', name: '' })).toMatch(/name/);
+  });
+
+  // Why: Caleb (2026-12-03) wants a shared words' language from the whole
+  // language list, or one typed in. A phone offline cannot search the list,
+  // so the organization keeps the name; two people naming it offline must end
+  // with the same name on every phone.
+  it('a shared words\' language keeps the name the organization gave it, the later say in any order', () => {
+    const names = [
+      org('nm1', 'v1.OrgKeyTermLanguageNamed', { language: 'tdg', name: 'Western Tamang' }, clock(1)),
+      org('nm2', 'v1.OrgKeyTermLanguageNamed', { language: 'x-rasuwa', name: 'Rasuwa' }, clock(2)),
+      org('nm3', 'v1.OrgKeyTermLanguageNamed', { language: 'x-rasuwa', name: 'Rasuwa Tamang' }, clock(3), 'kim')
+    ];
+    const a = foldOrg(names, emptyOrgState()).sharedKeyTerms;
+    expect(foldOrg([...names].reverse(), emptyOrgState()).sharedKeyTerms).toEqual(a);
+    expect(sharedLanguageName(a, 'tdg')).toBe('Western Tamang');
+    expect(sharedLanguageName(a, 'x-rasuwa')).toBe('Rasuwa Tamang');
+    expect(sharedLanguageName(a, 'eng')).toBeNull();
+    expect(sharedLanguageName(undefined, 'tdg')).toBeNull();
   });
 
   it('shared words are the organization stream\'s and need fill_reference', () => {
-    for (const type of ['v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted'] as const) {
+    for (const type of ['v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed'] as const) {
       expect(ORG_EVENT_TYPES).toContain(type);
       expect(EVENT_PRIVILEGE[type]).toBe('fill_reference');
     }

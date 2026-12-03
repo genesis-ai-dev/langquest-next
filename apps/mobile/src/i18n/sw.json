@@ -8491,6 +8491,15 @@
       "linked": "{{a}} na {{b}} vimeunganishwa.",
       "unlinked": "Kiungo kimeondolewa.",
       "noted": "Maelezo yamehifadhiwa."
+    },
+    "language": {
+      "find": "Tafuta lugha",
+      "findHelp": "Andika jina la lugha. Lugha zinazotumika zinaonekana kwanza, kisha orodha ya lugha.",
+      "unlisted": "Haipo kwenye orodha? Ongeza jina ulilloandika.",
+      "unreachable": "Kutafuta kunahitaji mtandao. Chagua lugha hapo juu, au ongeza jina ulilloandika.",
+      "addTyped": "Ongeza “{{name}}” kama lugha",
+      "addTypedHelp": "Inaongeza lugha yenye jina ulilloandika. Tumia hii wakati orodha ya lugha haina lugha hiyo.",
+      "anotherHelp": "Inatafuta lugha yoyote kwenye orodha ya lugha, au inaongeza jina unaloandika."
     }
   },
   "wordColumns": {

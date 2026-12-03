@@ -100,7 +100,7 @@ export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
   'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
   'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
-  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', ...LIBRARY_EVENT_TYPES
+  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', ...LIBRARY_EVENT_TYPES
 ];
 
 /**
@@ -152,6 +152,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.OrgKeyTermArchived': 'fill_reference',
   'v1.OrgKeyTermLinked': 'fill_reference',
   'v1.OrgKeyTermLinkNoted': 'fill_reference',
+  'v1.OrgKeyTermLanguageNamed': 'fill_reference',
   'v1.LibraryItemDefined': 'by_kind',
   'v1.LibraryVersionPublished': 'by_kind',
   'v1.LibrarySharingSet': 'by_kind',
@@ -612,6 +613,7 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     case 'v1.OrgKeyTermArchived':
     case 'v1.OrgKeyTermLinked':
     case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermLanguageNamed':
       applyOrgSharedKeyTermEvent((state.sharedKeyTerms ??= emptyOrgSharedKeyTerms()), event);
       break;
     case 'v1.Redacted':
