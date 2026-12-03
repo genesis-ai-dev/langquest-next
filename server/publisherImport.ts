@@ -14,6 +14,10 @@
  * Once a day the same schedule looks at the source of each published import
  * (`checkImports`) and counts what is new since, for the importer's row in
  * the app.
+ *
+ * LangQuest's own organization has no admin in the app: staff ask for its
+ * runs from scripts/publisher-import.ts, and each schedule publishes the
+ * ones that are ready (`publishStaffImports`).
  */
 import { canonicalJson, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -236,6 +240,17 @@ export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs:
     }
   }
   return { steps, errors };
+}
+
+/**
+ * Publish LangQuest's own ready runs that staff asked for
+ * (`import_publish_staff_runs`): nobody administers its organization in the
+ * app, so its imports publish themselves, shared for every organization to
+ * follow. Answers how many runs it published.
+ */
+export async function publishStaffImports(sb: SupabaseClient): Promise<number> {
+  const n = await rpc<unknown>(sb, 'import_publish_staff_runs', {});
+  return typeof n === 'number' ? n : 0;
 }
 
 /** A source to look at, as `import_check_next` answers it: what the latest published import of each part took. */

@@ -7199,7 +7199,12 @@
       "wordsGaps_other": "Sa {{language}}, may {{count, number}} salita ang {{name}}. Ipinapakita ng bawat sipi ang mga ginagamit nito.",
       "wordsUseHelp": "Matatanggap ng pangkat ang mahahalagang salitang ito sa wikang ito.",
       "wordsOffHelp": "Hindi na matatanggap ng pangkat ang mahahalagang salitang ito.",
-      "wordsRowHelp": "Pinipili ang wikang ito para sa mahahalagang salita ng pangkat. Sinasabi ng linya kung ilang salita ang mayroon ito."
+      "wordsRowHelp": "Pinipili ang wikang ito para sa mahahalagang salita ng pangkat. Sinasabi ng linya kung ilang salita ang mayroon ito.",
+      "notesGaps_one": "Sa {{language}}, may {{count, number}} tala ang {{name}}. Ipinapakita ng bawat sipi ang mga tala sa mga talata nito.",
+      "notesGaps_other": "Sa {{language}}, may {{count, number}} tala ang {{name}}. Ipinapakita ng bawat sipi ang mga tala sa mga talata nito.",
+      "notesUseHelp": "Matatanggap ng pangkat ang mga talang ito sa wikang ito.",
+      "notesOffHelp": "Hindi na matatanggap ng pangkat ang mga talang ito.",
+      "notesRowHelp": "Pinipili ang wikang ito para sa mga tala ng pangkat. Sinasabi ng linya kung ilang tala ang mayroon ito."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

@@ -7199,7 +7199,12 @@
       "wordsGaps_other": "In {{language}}, {{name}} has {{count, number}} words. Each passage shows the ones it uses.",
       "wordsUseHelp": "The team gets these key words in this language.",
       "wordsOffHelp": "The team stops getting these key words.",
-      "wordsRowHelp": "Picks this language for the team’s key words. The line says how many words it has."
+      "wordsRowHelp": "Picks this language for the team’s key words. The line says how many words it has.",
+      "notesGaps_one": "In {{language}}, {{name}} has {{count, number}} note. Each passage shows the notes on its verses.",
+      "notesGaps_other": "In {{language}}, {{name}} has {{count, number}} notes. Each passage shows the notes on its verses.",
+      "notesUseHelp": "The team gets these notes in this language.",
+      "notesOffHelp": "The team stops getting these notes.",
+      "notesRowHelp": "Picks this language for the team’s notes. The line says how many notes it has."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
