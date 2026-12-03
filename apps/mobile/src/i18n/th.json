@@ -1219,7 +1219,8 @@
       "mya": "พม่า",
       "tpi": "ต็อกพิซิน",
       "bis": "บิสลามา",
-      "tgl": "ตากาล็อก"
+      "tgl": "ตากาล็อก",
+      "zlm": "มลายู"
     },
     "helps": {
       "bibles_other": "พระคัมภีร์ภาษา{{languages}}",
@@ -6539,6 +6540,7 @@
       "guide": "คู่มือศึกษา",
       "note": "หมายเหตุสำหรับผู้แปล",
       "questions": "ชุดคำถาม",
+      "pictures": "รูปภาพ",
       "other": "เอกสาร",
       "words": "คำสำคัญ"
     },
@@ -6905,9 +6907,13 @@
       "notesOffHelp": "ทีมจะไม่ได้รับบันทึกเหล่านี้อีก",
       "notesRowHelp": "เลือกภาษานี้สำหรับบันทึกของทีม บรรทัดบอกว่ามีบันทึกกี่รายการ",
       "questionsGaps_other": "ในภาษา{{language}} {{name}} มีคำถาม {{count, number}} ข้อ แต่ละตอนจะแสดงคำถามของข้อในตอนนั้น",
+      "picturesGaps_other": "ในภาษา{{language}} {{name}} มีรูปภาพ {{count, number}} รูป แต่ละตอนจะแสดงรูปภาพของข้อในตอนนั้น",
       "questionsUseHelp": "ทีมจะได้รับคำถามเหล่านี้ในภาษานี้",
+      "picturesUseHelp": "ทีมจะได้รับรูปภาพเหล่านี้ พร้อมชื่อในภาษานี้",
       "questionsOffHelp": "ทีมจะไม่ได้รับคำถามเหล่านี้อีก",
-      "questionsRowHelp": "เลือกภาษานี้สำหรับคำถามของทีม บรรทัดบอกว่ามีคำถามกี่ข้อ"
+      "picturesOffHelp": "ทีมจะไม่ได้รับรูปภาพเหล่านี้อีก",
+      "questionsRowHelp": "เลือกภาษานี้สำหรับคำถามของทีม บรรทัดบอกว่ามีคำถามกี่ข้อ",
+      "picturesRowHelp": "เลือกภาษานี้สำหรับชื่อรูปภาพของทีม บรรทัดบอกว่ามีรูปภาพกี่รูป"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6924,6 +6930,7 @@
       "steps_other": "{{count, number}} ขั้น",
       "notesSub_other": "โน้ต {{count, number}} รายการในตอนนี้",
       "questionsSub_other": "คำถาม {{count, number}} ข้อในตอนนี้",
+      "picturesSub_other": "รูปภาพ {{count, number}} รูปในตอนนี้",
       "wholePassage": "ทั้งตอน",
       "keyWords": "คำสำคัญ",
       "keyWordsSub_other": "{{count, number}} คำในข้อเหล่านี้",
@@ -6937,14 +6944,18 @@
     },
     "words_other": "{{count, number}} คำ",
     "notesCount_other": "บันทึก {{count, number}} รายการ",
+    "picturesCount_other": "รูปภาพ {{count, number}} รูป",
     "studyNotes": {
       "introduction": "บทนำ",
       "none": "ไม่มีบันทึกในข้อเหล่านี้",
       "questionsNone": "ไม่มีคำถามในข้อเหล่านี้",
+      "picturesNone": "ไม่มีรูปภาพในข้อเหล่านี้",
       "read_other": "อ่านบันทึก {{count, number}} รายการ",
       "readHelp": "เปิดบันทึกทั้งหมดของตอนนี้ ทีละข้อ",
       "readQuestions_other": "อ่านคำถาม {{count, number}} ข้อ",
-      "readQuestionsHelp": "เปิดคำถามทั้งหมดของตอนนี้ ทีละข้อ พร้อมคำตอบของแต่ละคำถาม"
+      "seePictures_other": "ดูรูปภาพ {{count, number}} รูป",
+      "readQuestionsHelp": "เปิดคำถามทั้งหมดของตอนนี้ ทีละข้อ พร้อมคำตอบของแต่ละคำถาม",
+      "seePicturesHelp": "เปิดรูปภาพทั้งหมดของตอนนี้ ทีละข้อ พร้อมชื่อของแต่ละรูป รูปภาพมาจากอินเทอร์เน็ต"
     }
   },
   "sources": {

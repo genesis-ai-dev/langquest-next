@@ -1247,7 +1247,8 @@
       "mya": "Burmese",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malay"
     },
     "helps": {
       "bibles_one": "Mga Bibliya sa {{languages}}",
@@ -6818,6 +6819,7 @@
       "guide": "Gabay sa pag-aaral",
       "note": "Tala para sa mga tagasalin",
       "questions": "Hanay ng tanong",
+      "pictures": "Mga larawan",
       "other": "Materyales",
       "words": "Mahahalagang salita"
     },
@@ -7208,9 +7210,14 @@
       "notesRowHelp": "Pinipili ang wikang ito para sa mga tala ng pangkat. Sinasabi ng linya kung ilang tala ang mayroon ito.",
       "questionsGaps_one": "Sa {{language}}, may {{count, number}} tanong ang {{name}}. Ipinapakita ng bawat sipi ang mga tanong sa mga talata nito.",
       "questionsGaps_other": "Sa {{language}}, may {{count, number}} tanong ang {{name}}. Ipinapakita ng bawat sipi ang mga tanong sa mga talata nito.",
+      "picturesGaps_one": "Sa {{language}}, may {{count, number}} larawan ang {{name}}. Ipinapakita ng bawat sipi ang mga larawan sa mga talata nito.",
+      "picturesGaps_other": "Sa {{language}}, may {{count, number}} larawan ang {{name}}. Ipinapakita ng bawat sipi ang mga larawan sa mga talata nito.",
       "questionsUseHelp": "Matatanggap ng pangkat ang mga tanong na ito sa wikang ito.",
+      "picturesUseHelp": "Matatanggap ng pangkat ang mga larawang ito, na may pamagat sa wikang ito.",
       "questionsOffHelp": "Hindi na matatanggap ng pangkat ang mga tanong na ito.",
-      "questionsRowHelp": "Pinipili ang wikang ito para sa mga tanong ng pangkat. Sinasabi ng linya kung ilang tanong ang mayroon ito."
+      "picturesOffHelp": "Hindi na matatanggap ng pangkat ang mga larawang ito.",
+      "questionsRowHelp": "Pinipili ang wikang ito para sa mga tanong ng pangkat. Sinasabi ng linya kung ilang tanong ang mayroon ito.",
+      "picturesRowHelp": "Pinipili ang wikang ito para sa mga pamagat ng larawan ng pangkat. Sinasabi ng linya kung ilang larawan ang mayroon ito."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7230,6 +7237,8 @@
       "notesSub_other": "{{count, number}} tala sa siping ito",
       "questionsSub_one": "{{count, number}} tanong sa siping ito",
       "questionsSub_other": "{{count, number}} tanong sa siping ito",
+      "picturesSub_one": "{{count, number}} larawan sa siping ito",
+      "picturesSub_other": "{{count, number}} larawan sa siping ito",
       "wholePassage": "Buong sipi",
       "keyWords": "Mahahalagang salita",
       "keyWordsSub_one": "{{count, number}} sa mga talatang ito",
@@ -7246,16 +7255,22 @@
     "words_other": "{{count, number}} salita",
     "notesCount_one": "{{count, number}} tala",
     "notesCount_other": "{{count, number}} tala",
+    "picturesCount_one": "{{count, number}} larawan",
+    "picturesCount_other": "{{count, number}} larawan",
     "studyNotes": {
       "introduction": "Panimula",
       "none": "Walang tala sa mga talatang ito",
       "questionsNone": "Walang tanong sa mga talatang ito",
+      "picturesNone": "Walang larawan sa mga talatang ito",
       "read_one": "Basahin ang tala",
       "read_other": "Basahin ang {{count, number}} tala",
       "readHelp": "Binubuksan ang bawat tala sa siping ito, talata bawat talata.",
       "readQuestions_one": "Basahin ang tanong",
       "readQuestions_other": "Basahin ang {{count, number}} tanong",
-      "readQuestionsHelp": "Binubuksan ang bawat tanong sa siping ito, talata bawat talata, kasama ang sagot nito."
+      "seePictures_one": "Tingnan ang larawan",
+      "seePictures_other": "Tingnan ang {{count, number}} larawan",
+      "readQuestionsHelp": "Binubuksan ang bawat tanong sa siping ito, talata bawat talata, kasama ang sagot nito.",
+      "seePicturesHelp": "Binubuksan ang bawat larawan sa siping ito, talata bawat talata, kasama ang pamagat nito. Galing sa internet ang mga larawan."
     }
   },
   "sources": {

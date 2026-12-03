@@ -1219,7 +1219,8 @@
       "mya": "缅甸语",
       "tpi": "托克皮辛语",
       "bis": "比斯拉马语",
-      "tgl": "他加禄语"
+      "tgl": "他加禄语",
+      "zlm": "马来语"
     },
     "helps": {
       "bibles_other": "{{languages}}圣经",
@@ -6539,6 +6540,7 @@
       "guide": "学习指南",
       "note": "译者注释",
       "questions": "问题集",
+      "pictures": "图片",
       "other": "资料",
       "words": "关键词"
     },
@@ -6905,9 +6907,13 @@
       "notesOffHelp": "团队不再收到这些注释。",
       "notesRowHelp": "为团队的注释选择这个语言。那一行说明它有多少条注释。",
       "questionsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个问题。每个经段会显示其经节的问题。",
+      "picturesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 张图片。每个经段会显示其经节的图片。",
       "questionsUseHelp": "团队会收到这个语言的这些问题。",
+      "picturesUseHelp": "团队会收到这些图片，标题是这个语言。",
       "questionsOffHelp": "团队不再收到这些问题。",
-      "questionsRowHelp": "为团队的问题选择这个语言。那一行说明它有多少个问题。"
+      "picturesOffHelp": "团队不再收到这些图片。",
+      "questionsRowHelp": "为团队的问题选择这个语言。那一行说明它有多少个问题。",
+      "picturesRowHelp": "为团队图片的标题选择这个语言。那一行说明它有多少张图片。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6924,6 +6930,7 @@
       "steps_other": "{{count, number}} 个步骤",
       "notesSub_other": "这个经段上有 {{count, number}} 条备注",
       "questionsSub_other": "这个经段上有 {{count, number}} 个问题",
+      "picturesSub_other": "这个经段上有 {{count, number}} 张图片",
       "wholePassage": "整个经段",
       "keyWords": "关键词",
       "keyWordsSub_other": "这些经节中有 {{count, number}} 个",
@@ -6937,14 +6944,18 @@
     },
     "words_other": "{{count, number}} 个词",
     "notesCount_other": "{{count, number}} 条注释",
+    "picturesCount_other": "{{count, number}} 张图片",
     "studyNotes": {
       "introduction": "引言",
       "none": "这些经节没有注释",
       "questionsNone": "这些经节没有问题",
+      "picturesNone": "这些经节没有图片",
       "read_other": "阅读全部 {{count, number}} 条注释",
       "readHelp": "逐节打开本经段的全部注释。",
       "readQuestions_other": "阅读全部 {{count, number}} 个问题",
-      "readQuestionsHelp": "逐节打开本经段的全部问题，每个问题都附有答案。"
+      "seePictures_other": "查看全部 {{count, number}} 张图片",
+      "readQuestionsHelp": "逐节打开本经段的全部问题，每个问题都附有答案。",
+      "seePicturesHelp": "逐节打开本经段的全部图片，每张图片都附有标题。图片来自互联网。"
     }
   },
   "sources": {

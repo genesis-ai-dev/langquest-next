@@ -1247,7 +1247,8 @@
       "mya": "Burmese",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malay"
     },
     "helps": {
       "bibles_one": "{{languages}} Bible",
@@ -6818,6 +6819,7 @@
       "guide": "Study guide",
       "note": "Note for translators",
       "questions": "Question set",
+      "pictures": "Pictures",
       "other": "Material",
       "words": "Key words"
     },
@@ -7208,9 +7210,14 @@
       "notesRowHelp": "Picks this language for the team’s notes. The line says how many notes it has.",
       "questionsGaps_one": "In {{language}}, {{name}} has {{count, number}} question. Each passage shows the questions on its verses.",
       "questionsGaps_other": "In {{language}}, {{name}} has {{count, number}} questions. Each passage shows the questions on its verses.",
+      "picturesGaps_one": "In {{language}}, {{name}} has {{count, number}} picture. Each passage shows the pictures on its verses.",
+      "picturesGaps_other": "In {{language}}, {{name}} has {{count, number}} pictures. Each passage shows the pictures on its verses.",
       "questionsUseHelp": "The team gets these questions in this language.",
+      "picturesUseHelp": "The team gets these pictures, with their titles in this language.",
       "questionsOffHelp": "The team stops getting these questions.",
-      "questionsRowHelp": "Picks this language for the team’s questions. The line says how many questions it has."
+      "picturesOffHelp": "The team stops getting these pictures.",
+      "questionsRowHelp": "Picks this language for the team’s questions. The line says how many questions it has.",
+      "picturesRowHelp": "Picks this language for the titles of the team’s pictures. The line says how many pictures it has."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7230,6 +7237,8 @@
       "notesSub_other": "{{count, number}} notes on this passage",
       "questionsSub_one": "{{count, number}} question on this passage",
       "questionsSub_other": "{{count, number}} questions on this passage",
+      "picturesSub_one": "{{count, number}} picture on this passage",
+      "picturesSub_other": "{{count, number}} pictures on this passage",
       "wholePassage": "Whole passage",
       "keyWords": "Key words",
       "keyWordsSub_one": "{{count, number}} in these verses",
@@ -7246,16 +7255,22 @@
     "words_other": "{{count, number}} words",
     "notesCount_one": "{{count, number}} note",
     "notesCount_other": "{{count, number}} notes",
+    "picturesCount_one": "{{count, number}} picture",
+    "picturesCount_other": "{{count, number}} pictures",
     "studyNotes": {
       "introduction": "Introduction",
       "none": "No notes on these verses",
       "questionsNone": "No questions on these verses",
+      "picturesNone": "No pictures on these verses",
       "read_one": "Read the note",
       "read_other": "Read the {{count, number}} notes",
       "readHelp": "Opens every note on this passage, verse by verse.",
       "readQuestions_one": "Read the question",
       "readQuestions_other": "Read the {{count, number}} questions",
-      "readQuestionsHelp": "Opens every question on this passage, verse by verse, each with its answer."
+      "seePictures_one": "See the picture",
+      "seePictures_other": "See the {{count, number}} pictures",
+      "readQuestionsHelp": "Opens every question on this passage, verse by verse, each with its answer.",
+      "seePicturesHelp": "Opens every picture on this passage, verse by verse, each with its title. The pictures come from the internet."
     }
   },
   "sources": {

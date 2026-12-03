@@ -1247,7 +1247,8 @@
       "mya": "বর্মি",
       "tpi": "টোক পিসিন",
       "bis": "বিসলামা",
-      "tgl": "তাগালগ"
+      "tgl": "তাগালগ",
+      "zlm": "মালয়"
     },
     "helps": {
       "bibles_one": "{{languages}} বাইবেল",
@@ -6818,6 +6819,7 @@
       "guide": "অধ্যয়ন নির্দেশিকা",
       "note": "অনুবাদকদের জন্য নোট",
       "questions": "প্রশ্নের সেট",
+      "pictures": "ছবি",
       "other": "উপকরণ",
       "words": "মূল শব্দ"
     },
@@ -7208,9 +7210,14 @@
       "notesRowHelp": "দলের নোটের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি নোট আছে।",
       "questionsGaps_one": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি প্রশ্ন আছে। প্রতিটি অংশে তার পদগুলোর প্রশ্ন দেখায়।",
       "questionsGaps_other": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি প্রশ্ন আছে। প্রতিটি অংশে তার পদগুলোর প্রশ্ন দেখায়।",
+      "picturesGaps_one": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি ছবি আছে। প্রতিটি অংশে তার পদগুলোর ছবি দেখায়।",
+      "picturesGaps_other": "{{language}} ভাষায় {{name}}-এর {{count, number}}টি ছবি আছে। প্রতিটি অংশে তার পদগুলোর ছবি দেখায়।",
       "questionsUseHelp": "দল এই প্রশ্নগুলো এই ভাষায় পায়।",
+      "picturesUseHelp": "দল এই ছবিগুলো পায়, শিরোনাম এই ভাষায়।",
       "questionsOffHelp": "দল এই প্রশ্নগুলো আর পায় না।",
-      "questionsRowHelp": "দলের প্রশ্নের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি প্রশ্ন আছে।"
+      "picturesOffHelp": "দল এই ছবিগুলো আর পায় না।",
+      "questionsRowHelp": "দলের প্রশ্নের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি প্রশ্ন আছে।",
+      "picturesRowHelp": "দলের ছবির শিরোনামের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি ছবি আছে।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7230,6 +7237,8 @@
       "notesSub_other": "এই অংশে {{count, number}}টি নোট",
       "questionsSub_one": "এই অংশে {{count, number}}টি প্রশ্ন",
       "questionsSub_other": "এই অংশে {{count, number}}টি প্রশ্ন",
+      "picturesSub_one": "এই অংশে {{count, number}}টি ছবি",
+      "picturesSub_other": "এই অংশে {{count, number}}টি ছবি",
       "wholePassage": "পুরো অংশ",
       "keyWords": "মূল শব্দ",
       "keyWordsSub_one": "এই পদগুলোতে {{count, number}}টি",
@@ -7246,16 +7255,22 @@
     "words_other": "{{count, number}}টি শব্দ",
     "notesCount_one": "{{count, number}}টি নোট",
     "notesCount_other": "{{count, number}}টি নোট",
+    "picturesCount_one": "{{count, number}}টি ছবি",
+    "picturesCount_other": "{{count, number}}টি ছবি",
     "studyNotes": {
       "introduction": "ভূমিকা",
       "none": "এই পদগুলোতে কোনো নোট নেই",
       "questionsNone": "এই পদগুলোতে কোনো প্রশ্ন নেই",
+      "picturesNone": "এই পদগুলোতে কোনো ছবি নেই",
       "read_one": "নোটটি পড়ুন",
       "read_other": "{{count, number}}টি নোট পড়ুন",
       "readHelp": "এই অংশের সব নোট, পদ ধরে ধরে খোলে।",
       "readQuestions_one": "প্রশ্নটি পড়ুন",
       "readQuestions_other": "{{count, number}}টি প্রশ্ন পড়ুন",
-      "readQuestionsHelp": "এই অংশের সব প্রশ্ন, পদ ধরে ধরে খোলে, প্রতিটি তার উত্তরসহ।"
+      "seePictures_one": "ছবিটি দেখুন",
+      "seePictures_other": "{{count, number}}টি ছবি দেখুন",
+      "readQuestionsHelp": "এই অংশের সব প্রশ্ন, পদ ধরে ধরে খোলে, প্রতিটি তার উত্তরসহ।",
+      "seePicturesHelp": "এই অংশের সব ছবি, পদ ধরে ধরে খোলে, প্রতিটি তার শিরোনামসহ। ছবিগুলো ইন্টারনেট থেকে আসে।"
     }
   },
   "sources": {

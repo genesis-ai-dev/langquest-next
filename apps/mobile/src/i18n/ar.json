@@ -1359,7 +1359,8 @@
       "mya": "البورمية",
       "tpi": "توك بيسين",
       "bis": "البيسلامية",
-      "tgl": "التاغالوغية"
+      "tgl": "التاغالوغية",
+      "zlm": "الملايوية"
     },
     "helps": {
       "bibles_zero": "الكتاب المقدس باللغات {{languages}}",
@@ -7934,6 +7935,7 @@
       "guide": "دليل دراسة",
       "note": "ملاحظة للمترجمين",
       "questions": "مجموعة أسئلة",
+      "pictures": "صور",
       "other": "مادة",
       "words": "الكلمات الرئيسية"
     },
@@ -8420,9 +8422,18 @@
       "questionsGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} أسئلة. كل مقطع يعرض الأسئلة على آياته.",
       "questionsGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤالًا. كل مقطع يعرض الأسئلة على آياته.",
       "questionsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤال. كل مقطع يعرض الأسئلة على آياته.",
+      "picturesGaps_zero": "باللغة {{language}}، لدى {{name}} {{count, number}} صورة. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_one": "باللغة {{language}}، لدى {{name}} صورة واحدة. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_two": "باللغة {{language}}، لدى {{name}} صورتان. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} صور. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} صورة. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} صورة. كل مقطع يعرض الصور على آياته.",
       "questionsUseHelp": "يحصل الفريق على هذه الأسئلة بهذه اللغة.",
+      "picturesUseHelp": "يحصل الفريق على هذه الصور، بعناوينها بهذه اللغة.",
       "questionsOffHelp": "يتوقف الفريق عن الحصول على هذه الأسئلة.",
-      "questionsRowHelp": "يختار هذه اللغة لأسئلة الفريق. السطر يبيّن كم سؤالًا فيها."
+      "picturesOffHelp": "يتوقف الفريق عن الحصول على هذه الصور.",
+      "questionsRowHelp": "يختار هذه اللغة لأسئلة الفريق. السطر يبيّن كم سؤالًا فيها.",
+      "picturesRowHelp": "يختار هذه اللغة لعناوين صور الفريق. السطر يبيّن كم صورة فيها."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8454,6 +8465,12 @@
       "questionsSub_few": "{{count, number}} أسئلة على هذا المقطع",
       "questionsSub_many": "{{count, number}} سؤالًا على هذا المقطع",
       "questionsSub_other": "{{count, number}} سؤال على هذا المقطع",
+      "picturesSub_zero": "{{count, number}} صورة على هذا المقطع",
+      "picturesSub_one": "صورة واحدة على هذا المقطع",
+      "picturesSub_two": "صورتان على هذا المقطع",
+      "picturesSub_few": "{{count, number}} صور على هذا المقطع",
+      "picturesSub_many": "{{count, number}} صورة على هذا المقطع",
+      "picturesSub_other": "{{count, number}} صورة على هذا المقطع",
       "wholePassage": "المقطع كله",
       "keyWords": "الكلمات الرئيسية",
       "keyWordsSub_zero": "{{count, number}} في هذه الآيات",
@@ -8482,10 +8499,17 @@
     "notesCount_few": "{{count, number}} ملاحظات",
     "notesCount_many": "{{count, number}} ملاحظة",
     "notesCount_other": "{{count, number}} ملاحظة",
+    "picturesCount_zero": "{{count, number}} صورة",
+    "picturesCount_one": "صورة واحدة",
+    "picturesCount_two": "صورتان",
+    "picturesCount_few": "{{count, number}} صور",
+    "picturesCount_many": "{{count, number}} صورة",
+    "picturesCount_other": "{{count, number}} صورة",
     "studyNotes": {
       "introduction": "مقدمة",
       "none": "لا توجد ملاحظات على هذه الآيات",
       "questionsNone": "لا توجد أسئلة على هذه الآيات",
+      "picturesNone": "لا توجد صور على هذه الآيات",
       "read_zero": "اقرأ {{count, number}} ملاحظة",
       "read_one": "اقرأ الملاحظة",
       "read_two": "اقرأ الملاحظتين",
@@ -8499,7 +8523,14 @@
       "readQuestions_few": "اقرأ الأسئلة الـ{{count, number}}",
       "readQuestions_many": "اقرأ الأسئلة الـ{{count, number}}",
       "readQuestions_other": "اقرأ الأسئلة الـ{{count, number}}",
-      "readQuestionsHelp": "يفتح كل الأسئلة على هذا المقطع، آية بعد آية، كل سؤال مع جوابه."
+      "seePictures_zero": "اعرض {{count, number}} صورة",
+      "seePictures_one": "اعرض الصورة",
+      "seePictures_two": "اعرض الصورتين",
+      "seePictures_few": "اعرض الصور الـ{{count, number}}",
+      "seePictures_many": "اعرض الصور الـ{{count, number}}",
+      "seePictures_other": "اعرض الصور الـ{{count, number}}",
+      "readQuestionsHelp": "يفتح كل الأسئلة على هذا المقطع، آية بعد آية، كل سؤال مع جوابه.",
+      "seePicturesHelp": "يفتح كل الصور على هذا المقطع، آية بعد آية، كل صورة مع عنوانها. الصور تأتي من الإنترنت."
     }
   },
   "sources": {

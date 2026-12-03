@@ -2,7 +2,7 @@
 // docs/reference-material.md): the items it lists, its filters and their
 // count, the order the rows come in and each row's line. Pure: no React, so
 // it is tested.
-import { helpRowCount, type LanguageState, type Register } from '@langquest-next/core';
+import { helpsSize, type LanguageState, type Register } from '@langquest-next/core';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { sourceLine } from '../library/model';
@@ -27,10 +27,10 @@ export function kindFilterLabel(k: KindFilter): string {
 /** The filters on the list: what kind, in which language, about which book, and whether it reaches the open language's passages. */
 export interface GuideFilters { kind: KindFilter; language: string | null; book: string | null; covers: boolean }
 
-/** A set of questions placed on verses (unfoldingWord's Translation Questions), which lists as notes do; an older question list does not. */
-const versesQuestions = (r: RefItem) => r.kind === 'questions' && r.doc?.format === 'helps@1';
+/** A set of questions or pictures placed on verses (unfoldingWord's Translation Questions, UBS's pictures), which lists as notes do; an older question list does not. */
+const versesQuestions = (r: RefItem) => (r.kind === 'questions' || r.kind === 'pictures') && r.doc?.format === 'helps@1';
 
-/** The items the screen lists: guides, notes and questions on verses, key-word lists (decision 172) and other material that are not archived. */
+/** The items the screen lists: guides, notes, questions and pictures on verses, key-word lists (decision 172) and other material that are not archived. */
 export function guideItems(rows: RefItem[]): RefItem[] {
   return rows.filter((r) => r.kind === 'guide' || r.kind === 'note' || r.kind === 'words' || r.kind === 'other' || versesQuestions(r)).filter((r) => !r.it.archived);
 }
@@ -72,8 +72,8 @@ export function guideLine(r: RefItem, reaches: number | null): string {
   if (doc?.format === 'collection@1') parts.push(t('reference.passages', { count: doc.entries.length }));
   // A key-word list says how many words it has; its words' verses span the Bible, so no books.
   else if (doc?.format === 'material@1' && doc.kind === 'key_terms') parts.push(t('reference.words', { count: doc.terms?.length ?? 0 }));
-  // A set of notes or questions says how many it has; it has the whole Bible, or most of it.
-  else if (doc?.format === 'helps@1') parts.push(helpsCount(doc.kind, helpRowCount(doc)));
+  // A set of notes, questions or pictures says how many it has; it has the whole Bible, or most of it.
+  else if (doc?.format === 'helps@1') parts.push(helpsCount(doc.kind, helpsSize(doc)));
   else {
     const books = booksOf(doc);
     if (books.length) parts.push(books.length > 3 ? t('reference.guides.booksMore', { books: list(books.slice(0, 3)), more: formatNumber(books.length - 3) }) : list(books));

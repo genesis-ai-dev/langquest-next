@@ -1219,7 +1219,8 @@
       "mya": "Burma",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Melayu"
     },
     "helps": {
       "bibles_other": "Alkitab {{languages}}",
@@ -6539,6 +6540,7 @@
       "guide": "Panduan studi",
       "note": "Catatan untuk penerjemah",
       "questions": "Kumpulan pertanyaan",
+      "pictures": "Gambar",
       "other": "Bahan",
       "words": "Kata kunci"
     },
@@ -6905,9 +6907,13 @@
       "notesOffHelp": "Tim tidak lagi mendapatkan catatan ini.",
       "notesRowHelp": "Memilih bahasa ini untuk catatan tim. Barisnya menyebutkan berapa catatan yang ada.",
       "questionsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} pertanyaan. Setiap perikop menampilkan pertanyaan tentang ayat-ayatnya.",
+      "picturesGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} gambar. Setiap perikop menampilkan gambar untuk ayat-ayatnya.",
       "questionsUseHelp": "Tim mendapatkan pertanyaan ini dalam bahasa ini.",
+      "picturesUseHelp": "Tim mendapatkan gambar ini, dengan judulnya dalam bahasa ini.",
       "questionsOffHelp": "Tim tidak lagi mendapatkan pertanyaan ini.",
-      "questionsRowHelp": "Memilih bahasa ini untuk pertanyaan tim. Barisnya menyebutkan berapa pertanyaan yang ada."
+      "picturesOffHelp": "Tim tidak lagi mendapatkan gambar ini.",
+      "questionsRowHelp": "Memilih bahasa ini untuk pertanyaan tim. Barisnya menyebutkan berapa pertanyaan yang ada.",
+      "picturesRowHelp": "Memilih bahasa ini untuk judul gambar tim. Barisnya menyebutkan berapa gambar yang ada."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6924,6 +6930,7 @@
       "steps_other": "{{count, number}} langkah",
       "notesSub_other": "{{count, number}} catatan di perikop ini",
       "questionsSub_other": "{{count, number}} pertanyaan di perikop ini",
+      "picturesSub_other": "{{count, number}} gambar di perikop ini",
       "wholePassage": "Seluruh perikop",
       "keyWords": "Kata kunci",
       "keyWordsSub_other": "{{count, number}} di ayat-ayat ini",
@@ -6937,14 +6944,18 @@
     },
     "words_other": "{{count, number}} kata",
     "notesCount_other": "{{count, number}} catatan",
+    "picturesCount_other": "{{count, number}} gambar",
     "studyNotes": {
       "introduction": "Pendahuluan",
       "none": "Tidak ada catatan pada ayat-ayat ini",
       "questionsNone": "Tidak ada pertanyaan pada ayat-ayat ini",
+      "picturesNone": "Tidak ada gambar pada ayat-ayat ini",
       "read_other": "Baca {{count, number}} catatan",
       "readHelp": "Membuka semua catatan pada perikop ini, ayat demi ayat.",
       "readQuestions_other": "Baca {{count, number}} pertanyaan",
-      "readQuestionsHelp": "Membuka semua pertanyaan pada perikop ini, ayat demi ayat, masing-masing dengan jawabannya."
+      "seePictures_other": "Lihat {{count, number}} gambar",
+      "readQuestionsHelp": "Membuka semua pertanyaan pada perikop ini, ayat demi ayat, masing-masing dengan jawabannya.",
+      "seePicturesHelp": "Membuka semua gambar pada perikop ini, ayat demi ayat, masing-masing dengan judulnya. Gambar-gambar ini datang dari internet."
     }
   },
   "sources": {
