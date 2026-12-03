@@ -230,6 +230,16 @@ describe('the Guides and notes list', () => {
     expect(guideLine(rows.find((r) => r.it.itemId === 'uwtq')!, null).split(' · ')).toContain(t('config.questions.count', { count: 1 }));
   });
 
+  it('lists a set of pictures on verses with the notes, and says how many pictures it has, not how many places', () => {
+    const ubs = item('ubs', {
+      format: 'helps@1', kind: 'pictures', title: 'UBS Images (English)', language: 'eng', pattern: 'UBS Images', source: '', versification: 'v',
+      books: [{ book: 'LUK', doc: 'd', rows: 3 }, { book: 'GEN', doc: 'e', rows: 4 }], pictures: 5, deps: []
+    } as LibraryDoc, 'pictures');
+    expect(guideItems([ubs]).map((r) => r.it.itemId)).toEqual(['ubs']);
+    expect(filterGuides([ubs], { ...f, kind: 'note' }, null).map((r) => r.it.itemId)).toEqual(['ubs']);
+    expect(guideLine(ubs, null).split(' · ').slice(0, 3)).toEqual([t('reference.kind.pictures'), 'English', t('reference.picturesCount', { count: 5 })]);
+  });
+
   it('says how many words a key-word list has, and its language', () => {
     const line = guideLine(rows.find((r) => r.it.itemId === 'words')!, null).split(' · ');
     expect(line.slice(0, 3)).toEqual([t('reference.kind.words'), 'English', t('reference.words', { count: 2 })]);

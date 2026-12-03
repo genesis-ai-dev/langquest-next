@@ -70,6 +70,8 @@ do $$ begin
   exception when insufficient_privilege then null; end;
   begin perform public.import_run_put_documents((select id from smoke_run), array['{}']); raise exception 'a client stored a document';
   exception when insufficient_privilege then null; end;
+  begin perform public.import_run_documents((select id from smoke_run), array[repeat('0', 64)]); raise exception 'a client read a run''s documents';
+  exception when insufficient_privilege then null; end;
   begin perform public.import_run_finish((select id from smoke_run), '[]'); raise exception 'a client finished a run';
   exception when insufficient_privilege then null; end;
   begin perform public.import_run_put_part((select id from smoke_run), 'eng', array['x']); raise exception 'a client said what a part took';
@@ -103,6 +105,14 @@ do $$ declare v jsonb; h text[]; v11n text; begin
   if (select org_id from public.library_document_access where hash = h[2]) is distinct from '_import.' || (select id from smoke_run) then
     raise exception 'the run keeps its documents under its own key';
   end if;
+  -- The Worker reads back what the run keeps, and only that.
+  if (select array_agg(d.hash order by d.hash) from public.import_run_documents((select id from smoke_run), array[h[2], h[1], repeat('0', 64)]) d)
+     <> (select array_agg(x order by x) from unnest(array[h[1], h[2]]) x) then
+    raise exception 'reading back the run''s documents';
+  end if;
+  if (select d.body from public.import_run_documents((select id from smoke_run), array[h[1]]) d) <> v11n then raise exception 'a document read back as kept'; end if;
+  begin perform public.import_run_documents((select id from smoke_run), array_fill(h[1], array[201])); raise exception 'reading 201 documents at once';
+  exception when invalid_parameter_value then null; end;
 end $$;
 
 -- 6. Nobody reads a run's documents, and an unfinished run cannot be published.

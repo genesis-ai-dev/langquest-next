@@ -215,6 +215,64 @@ describe('a set of questions on verses (unfoldingWord Translation Questions)', (
   });
 });
 
+describe('a set of pictures on verses (UBS Images)', () => {
+  const URL = 'https://cdn.aquifer.bible/aquifer-content/resources/Media/';
+  const pictures = (language: string, books: HelpsDoc['books'], count: number): HelpsDoc => ({
+    ...notes(language, books), kind: 'pictures', title: `UBS Images (${language})`, pattern: 'UBS Images', source: 'UBS Images · © United Bible Societies', pictures: count
+  });
+  // The fig tree is on two verses of the passage: it shows once, at the first.
+  const luke: HelpBookDoc = {
+    format: 'helpBook@1', book: 'LUK', deps: [],
+    rows: [
+      { id: '1900@13:4', ref: '13:4', text: 'Tower', picture: `${URL}tower.jpg` },
+      { id: '1801@13:6', ref: '13:6', text: 'Unripe Figs on a Branch', picture: `${URL}figs.jpg` },
+      { id: '1801@13:9', ref: '13:9', text: 'Unripe Figs on a Branch', picture: `${URL}figs.jpg` }
+    ]
+  };
+  const pDocs: Record<string, LibraryDoc> = {
+    [H('7')]: pictures('eng', [{ book: 'LUK', doc: H('w'), rows: 3 }], 2),
+    [H('8')]: pictures('fra', [{ book: 'LUK', doc: H('x'), rows: 3 }], 2),
+    [H('w')]: luke
+  };
+  const pGet = (h: string | null | undefined) => (h ? pDocs[h] ?? null : null);
+
+  it('is a set of pictures of its own, listed with the notes, that counts its pictures, not its rows', () => {
+    const sets = guideSets([], [
+      { s: shared('langquest.ubs-images.eng', 'UBS Images (English)', H('7')), doc: pDocs[H('7')]! },
+      { s: shared('langquest.ubs-images.fra', 'UBS Images (French)', H('8')), doc: pDocs[H('8')]! }
+    ]);
+    expect(sets.map((x) => [x.key, x.name, setKindOf(x), x.members.map((m) => m.passages)])).toEqual([['langquest|UBS Images|pictures', 'UBS Images', 'pictures', [2, 2]]]);
+    expect(refKindOf(pDocs[H('7')])).toBe('pictures');
+    const rows = helpItems({
+      items: [], others: [shared('langquest.ubs-images.eng', 'UBS Images (English)', H('7')), shared('langquest.ubs-images.fra', 'UBS Images (French)', H('8'))],
+      doc: pGet, itemOf: () => undefined, recommendations: undefined, state: null, offered: new Map(), reads: 'eng', reader: 'eng', guidesIncoming: false
+    });
+    expect(rows.map((h) => [h.name, h.kind, h.on])).toEqual([['UBS Images', 'pictures', false]]);
+    expect(helpSections(rows, false).notes.map((h) => h.name)).toEqual(['UBS Images']);
+    expect(reachesWhenChosen('pictures', pDocs[H('7')])).toBe(true);
+    expect(helpsCount('pictures', 1054)).toBe(t('reference.picturesCount', { count: 1054 }));
+  });
+
+  it('shows each picture once on a passage, says what they show on its card, and opens them as pictures', () => {
+    const set = pDocs[H('7')] as HelpsDoc;
+    const r = range('LUK', 13, 1, 13, 9);
+    const here = notesHere(set, [H('w')], r, null, pGet)!;
+    expect(here.map((p) => [p.at, p.row.text])).toEqual([['13:4', 'Tower'], ['13:6', 'Unripe Figs on a Branch']]);
+    const base = { doc: set, study: null, range: r, verseText: '', get: pGet, detail: () => null };
+    expect(helpPreview({ ...base, notes: here })).toEqual({ lead: '13:4', text: 'Tower · Unripe Figs on a Branch' });
+    expect(helpPreview({ ...base, notes: [] })).toEqual({ text: t('reference.studyNotes.picturesNone') });
+    const pRows: RefItem[] = [{ it: { itemId: 'ubs', name: 'UBS Images (English)', archived: false, current: H('7') } as RefItem['it'], doc: set, kind: 'pictures' }];
+    const cards = helpCards({
+      state: { passageLinks: {} } as unknown as LanguageState, unitId: 'u',
+      helps: { here: [{ itemId: 'ubs', kind: 'pictures', why: 'language', match: 'book' }], hidden: [], range: r, versification: null }, ownGuide: null, canManage: false,
+      byId: new Map(pRows.map((x) => [x.it.itemId, x])), studies: { get: () => null }, guideFor: new Map(), verseText: '', get: pGet, detail: () => null,
+      notes: [], inApp: [], termsHere: [], notesOf: () => here, onLink: () => undefined
+    });
+    expect(cards.map((c) => [c.pictures, c.questions, c.notes?.length, c.icon])).toEqual([[true, undefined, 2, 'camera']]);
+    expect(cards[0]!.sub).toContain(t('reference.passageText.picturesSub', { count: 2 }));
+  });
+});
+
 describe('the importer for Aquifer Open Study Notes', () => {
   const importer = { importer: 'aquifer-notes', source: 'BibleAquifer', granted_at: '2026-12-02T00:00:00Z' };
 

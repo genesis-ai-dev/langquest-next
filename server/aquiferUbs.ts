@@ -1,21 +1,26 @@
 /**
- * The United Bible Societies' three thematic lexicons as Bible Aquifer
- * publishes them, into library documents (docs/publisher-imports.md,
- * importer `aquifer-ubs`): "Animals in the Bible" (`UBSFaunaLexicon`),
- * "Plants and Trees in the Bible" (`UBSFloraLexicon`) and "Human-made Things
- * in the Bible" (`UBSRealiaLexicon`), in English and in Chinese. Each
- * repository has a folder a language, its articles in JSON files listed by
- * the folder's `metadata.json`; an entry ("Cattle, cow, ox, bull") gives the
+ * The United Bible Societies' three thematic lexicons and their pictures as
+ * Bible Aquifer publishes them, into library documents
+ * (docs/publisher-imports.md, importer `aquifer-ubs`): "Animals in the Bible"
+ * (`UBSFaunaLexicon`), "Plants and Trees in the Bible" (`UBSFloraLexicon`)
+ * and "Human-made Things in the Bible" (`UBSRealiaLexicon`), in English and in
+ * Chinese, and "UBS Images" (`UBSImages`) in 18 languages. Each repository
+ * has a folder a language, its articles in JSON files listed by the folder's
+ * `metadata.json`; a lexicon's entry ("Cattle, cow, ox, bull") gives the
  * Hebrew, Aramaic and Greek words with their verses, then what the thing is
- * and how to translate it.
+ * and how to translate it; a picture's article is one picture on Aquifer's
+ * server, its title and its verses.
  *
  * Each lexicon becomes a key-word list a language (decision 172,
  * docs/decisions/2026-12-03-ubs-lexicons-are-key-word-lists.md), as
  * Aquifer's profiles of people do: an entry a word, found by each of its
- * names, linked to its verses. Pure: JSON in, documents out.
+ * names, linked to its verses. The pictures become a set of pictures on
+ * verses a language (`helps@1` of kind `pictures`,
+ * docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md). Pure: JSON
+ * in, documents out.
  */
-import { withDeps, type KeyWordDoc, type MaterialDoc } from '@langquest-next/core';
-import { firstSentence, linkOf } from './aquiferNotes';
+import { bookOrder, withDeps, type HelpBookDoc, type HelpRow, type HelpsDoc, type KeyWordDoc, type MaterialDoc } from '@langquest-next/core';
+import { byPlace, firstSentence, linkOf } from './aquiferNotes';
 import { joinedLinks } from './aquiferUw';
 import { htmlToMarkdown, parseHtml, type AquiferArticle } from './fiaAquifer';
 
@@ -38,8 +43,16 @@ export const UBS_LEXICONS = {
 } as const;
 export type UbsLexicon = keyof typeof UBS_LEXICONS;
 
-/** The languages Aquifer has the lexicons in (its catalog, 2026-12-03), by Aquifer's codes, with their names in English. */
-export const UBS_LANGUAGES: Readonly<Record<string, string>> = { eng: 'English', zhs: 'Chinese (Simplified)', zht: 'Chinese (Traditional)' };
+/**
+ * The languages Aquifer has the lexicons or the pictures in (its catalog,
+ * 2026-12-03), by Aquifer's codes, with their names in English: the lexicons
+ * are in English and Chinese, the pictures in all of them.
+ */
+export const UBS_LANGUAGES: Readonly<Record<string, string>> = {
+  apd: 'Sudanese Arabic', arb: 'Arabic', bis: 'Bislama', eng: 'English', fra: 'French', hau: 'Hausa', hin: 'Hindi', ibo: 'Igbo',
+  ind: 'Indonesian', por: 'Portuguese', rus: 'Russian', spa: 'Spanish', swh: 'Swahili', tpi: 'Tok Pisin', vie: 'Vietnamese',
+  zhs: 'Chinese (Simplified)', zht: 'Chinese (Traditional)', zlm: 'Malay'
+};
 
 const languageNameOf = (lang: string) => UBS_LANGUAGES[lang] ?? lang;
 const classOf = (n: HtmlNode) => (typeof n === 'string' ? '' : n.attrs['class'] ?? '');
@@ -149,3 +162,97 @@ export function ubsLexiconList(key: UbsLexicon, lang: string, versification: str
   });
   return { itemId: `${lexicon.prefix}.${lang}`, name, description, doc };
 }
+
+// ---- pictures ------------------------------------------------------------------------
+
+/** UBS's pictures: one set of pictures on verses a language, a set of its own, with its credit as Aquifer's notice gives it. */
+export const UBS_PICTURES = {
+  repo: 'UBSImages', pattern: 'UBS Images', prefix: 'ubs-images', title: 'UBS Images',
+  credit: 'UBS Images © United Bible Societies, Public Domain CC0 or CC BY-SA 4.0, adapted by Mission Mutual, CC BY-SA 4.0'
+} as const;
+
+/** One picture: Aquifer's number for it, the same in every language (`reference_id`); its address; its English title; the verses it shows. */
+export interface UbsPicture { id: string; url: string; title: string; links: { ref: string }[] }
+
+/**
+ * One English article of UBS's pictures as a picture; null for an article
+ * with no picture or no verse to show it on. Its verses that follow on in a
+ * chapter are one run ("1SA 17:34-36").
+ */
+export function ubsPicture(a: AquiferArticle): UbsPicture | null {
+  const url = /<img\b[^>]*\bsrc=['"](https:\/\/[^'"\s]+)['"]/i.exec(a.content ?? '')?.[1];
+  const title = (a.title ?? '').replace(/\s+/g, ' ').trim();
+  const links = joinedLinks((a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l));
+  if (a.media_type !== 'Image' || !url || !title || !links.length) return null;
+  return { id: String(a.reference_id ?? a.content_id), url, title, links };
+}
+
+/** A row's picture, from its id: `"<picture>@<place>"`. */
+export const pictureOfRow = (row: Pick<HelpRow, 'id'>): string => row.id.slice(0, row.id.indexOf('@'));
+
+/**
+ * The pictures as `helpBook@1`s, a book each, in Bible order: a row for each
+ * run of verses a picture shows (its id `"<picture>@<place>"`), its title the
+ * row's text, in the book's order.
+ */
+export function ubsPictureBooks(pictures: readonly UbsPicture[]): HelpBookDoc[] {
+  const books = new Map<string, HelpRow[]>();
+  for (const p of pictures) {
+    for (const l of p.links) {
+      const m = /^([1-4A-Z]{3}) (\d+:\d+(?:-\d+(?::\d+)?)?)$/.exec(l.ref);
+      if (!m) continue;
+      const rows = books.get(m[1]!) ?? [];
+      const id = `${p.id}@${m[2]!}`;
+      if (!rows.some((r) => r.id === id)) rows.push({ id, ref: m[2]!, text: p.title, picture: p.url });
+      books.set(m[1]!, rows);
+    }
+  }
+  return [...books].sort(([a], [b]) => bookOrder(a) - bookOrder(b)).map(([book, rows]) => ({ format: 'helpBook@1', book, rows: byPlace(rows), deps: [] }));
+}
+
+/**
+ * The English pictures in another language: each row with the language's
+ * title for its picture (`titles`, by picture), a picture the language has no
+ * title for left out. A book left with no row is left out.
+ */
+export function ubsPictureBooksIn(english: readonly HelpBookDoc[], titles: ReadonlyMap<string, string>): HelpBookDoc[] {
+  return english.flatMap((b) => {
+    const rows = b.rows.flatMap((r) => {
+      const title = titles.get(pictureOfRow(r));
+      return title ? [{ ...r, text: title }] : [];
+    });
+    return rows.length ? [{ ...b, rows }] : [];
+  });
+}
+
+/**
+ * Each picture's title in one language, by picture, from the English
+ * folder's `metadata.json` (its `article_metadata`, each English article with
+ * its title in every language it is in).
+ */
+export function ubsPictureTitles(meta: unknown, lang: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const articles = (meta as { article_metadata?: Record<string, { reference_id?: number | string; localizations?: Record<string, { title?: string }> }> })?.article_metadata ?? {};
+  for (const a of Object.values(articles)) {
+    const title = a?.localizations?.[lang]?.title?.replace(/\s+/g, ' ').trim();
+    if (a?.reference_id !== undefined && title) out.set(String(a.reference_id), title);
+  }
+  return out;
+}
+
+/** One language's pictures as the item the library offers ("UBS Images (French)"): its books, and how many pictures they show. */
+export function ubsPicturesSet(lang: string, versification: string, books: readonly { book: string; doc: string; rows: number }[], pictures: number) {
+  const languageName = languageNameOf(lang);
+  const name = `${UBS_PICTURES.title} (${languageName})`;
+  const description = `Pictures of the animals, plants, places and things of the Bible, each on the verses it shows, titled in ${languageName}. ${UBS_PICTURES.credit}.`;
+  const doc = withDeps<HelpsDoc>({
+    format: 'helps@1', kind: 'pictures', title: name, description, language: lang, pattern: UBS_PICTURES.pattern,
+    source: `${UBS_PICTURES.title} · ${languageName} · ${UBS_PICTURES.credit}`, versification,
+    books: [...books].sort((a, b) => bookOrder(a.book) - bookOrder(b.book)).map((b) => ({ book: b.book, doc: b.doc, rows: b.rows })),
+    pictures, deps: []
+  });
+  return { itemId: `${UBS_PICTURES.prefix}.${lang}`, name, description, doc };
+}
+
+/** How many pictures books show: their rows' pictures, each once. */
+export const picturesIn = (books: readonly HelpBookDoc[]): number => new Set(books.flatMap((b) => b.rows.map(pictureOfRow))).size;

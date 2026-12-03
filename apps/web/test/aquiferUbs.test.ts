@@ -1,6 +1,8 @@
 import { validateDoc } from '@langquest-next/core';
 import { describe, expect, it } from 'vitest';
-import { ubsLexiconList, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS } from '../../../server/aquiferUbs';
+import {
+  picturesIn, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerm, ubsTerms, ubsTitle, UBS_LEXICONS
+} from '../../../server/aquiferUbs';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
 
 const V11N = 'a'.repeat(64);
@@ -92,5 +94,64 @@ describe('the United Bible Societies\' lexicons', () => {
     // Each lexicon is a set of its own; nothing to list is no list.
     expect(new Set(Object.values(UBS_LEXICONS).map((l) => l.pattern)).size).toBe(3);
     expect(ubsLexiconList('flora', 'eng', V11N, ubsTerms('flora', [mammals]))).toBeNull();
+  });
+});
+
+/** A picture's article as Aquifer's UBS Images have it (2026-12-03). */
+const picture = (id: string, ref: number, title: string, file: string, verses: string[]): AquiferArticle => ({
+  content_id: id, reference_id: ref, title, media_type: 'Image', index_reference: title.toLowerCase(),
+  content: `<h3>Image Content</h3>\n<block><p><img src='https://cdn.aquifer.bible/aquifer-content/resources/Media/${file}' alt='Image' width='480' /></p><p><a href='https://cdn.aquifer.bible/aquifer-content/resources/Media/${file}'>link</a></p></block>`,
+  associations: { passage: verses.map((v) => ({ start_ref: v, end_ref: v })) }
+});
+const URL = 'https://cdn.aquifer.bible/aquifer-content/resources/Media/';
+
+describe('the United Bible Societies\' pictures', () => {
+  it('reads a picture\'s address, title and verses, verses that follow on as one run; one with no verse is no picture', () => {
+    expect(ubsPicture(picture('2344', 1512, 'Baboon', 'WEB-0048_baboon.jpg', ['11010022', '14009021', '14009022']))).toEqual({
+      id: '1512', url: `${URL}WEB-0048_baboon.jpg`, title: 'Baboon', links: [{ ref: '1KI 10:22' }, { ref: '2CH 9:21-22' }]
+    });
+    expect(ubsPicture(picture('1357', 1204, 'Fisherman Casting a Net', 'A_Fisherman_at_work.jpg', []))).toBeNull();
+    expect(ubsPicture({ ...picture('1', 1, 'Map', 'x.jpg', ['43001001']), media_type: 'Text' })).toBeNull();
+  });
+
+  it('puts each picture on its verses, a book at a time, in each book\'s order', () => {
+    const books = ubsPictureBooks([
+      ubsPicture(picture('2344', 1512, 'Baboon', 'baboon.jpg', ['11010022', '14009021']))!,
+      ubsPicture(picture('2345', 1513, 'Vervet Monkeys on a Branch', 'vervet.jpg', ['01009002', '11010022', '11010024']))!
+    ]);
+    expect(books.map((b) => b.book)).toEqual(['GEN', '1KI', '2CH']);
+    expect(books[1]!.rows).toEqual([
+      { id: '1512@10:22', ref: '10:22', text: 'Baboon', picture: `${URL}baboon.jpg` },
+      { id: '1513@10:22', ref: '10:22', text: 'Vervet Monkeys on a Branch', picture: `${URL}vervet.jpg` },
+      { id: '1513@10:24', ref: '10:24', text: 'Vervet Monkeys on a Branch', picture: `${URL}vervet.jpg` }
+    ]);
+    expect(picturesIn(books)).toBe(2);
+    books.forEach((b) => expect(validateDoc(b)).toBeNull());
+  });
+
+  it('gives another language the English pictures with its own titles, leaving out a picture it has no title for', () => {
+    const english = ubsPictureBooks([
+      ubsPicture(picture('2343', 1511, 'Waterbuck', 'waterbuck.jpg', ['05014005']))!,
+      ubsPicture(picture('2400', 1600, 'Coriander Seeds', 'coriander.jpg', ['02016031']))!
+    ]);
+    const titles = ubsPictureTitles({ article_metadata: {
+      '2343': { reference_id: 1511, localizations: { fra: { title: 'Cobe' }, zhs: { title: '水羚' } } },
+      '2400': { reference_id: 1600, localizations: { zhs: { title: '芫荽子' } } }
+    } }, 'fra');
+    expect([...titles]).toEqual([['1511', 'Cobe']]);
+    const fra = ubsPictureBooksIn(english, titles);
+    expect(fra).toEqual([{ format: 'helpBook@1', book: 'DEU', rows: [{ id: '1511@14:5', ref: '14:5', text: 'Cobe', picture: `${URL}waterbuck.jpg` }], deps: [] }]);
+  });
+
+  it('makes each language\'s pictures a set of pictures on verses of its own, with the licence', () => {
+    const set = ubsPicturesSet('fra', V11N, [{ book: 'LUK', doc: 'b'.repeat(64), rows: 3 }, { book: 'GEN', doc: 'c'.repeat(64), rows: 2 }], 4);
+    expect(set).toMatchObject({ itemId: 'ubs-images.fra', name: 'UBS Images (French)' });
+    expect(set.doc).toMatchObject({ format: 'helps@1', kind: 'pictures', language: 'fra', pattern: 'UBS Images', pictures: 4 });
+    expect(set.doc.books.map((b) => b.book)).toEqual(['GEN', 'LUK']);
+    expect(set.doc.source).toContain('United Bible Societies');
+    expect(set.description).toContain('CC BY-SA 4.0');
+    expect(validateDoc(set.doc)).toBeNull();
+    // A picture is named by an https address.
+    expect(validateDoc({ format: 'helpBook@1', book: 'GEN', rows: [{ id: '1@1:1', ref: '1:1', text: 'Sun', picture: 'javascript:alert(1)' }], deps: [] })).toMatch(/https/);
   });
 });

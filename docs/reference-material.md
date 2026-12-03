@@ -29,7 +29,13 @@ reference material review and design" (2026-10-05).
   What helps here its card shows the first note on the passage, how many
   there are, and **Read the notes**, which lists them verse by verse with
   the introduction first and the set's licence at the end
-  (`helps/NotesSheet.tsx`).
+  (`helps/NotesSheet.tsx`). A set of questions shows each question over its
+  answer. A set of pictures (UBS Images,
+  `docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md`) has a row
+  for each run of verses a picture shows, the picture by its web address: its
+  card says how many pictures the passage has and what they show, and **See
+  the pictures** shows each picture once, whole, over its title. The pictures
+  load from the web when the sheet opens; they are not kept for offline.
 - **Three levels decide what is offered** (`packages/core/src/references.ts`):
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or
