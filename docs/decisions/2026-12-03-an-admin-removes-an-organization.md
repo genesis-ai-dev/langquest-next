@@ -1,6 +1,6 @@
 # An admin removes an organization, and can restore it
 
-Date: 2026-12-03 · By: Caleb Koster · Status: proposed
+Date: 2026-12-03 · By: Caleb Koster · Status: accepted
 
 Reason: Caleb asked on 2026-12-03 for a way for an organization admin to
 remove an organization they made, such as a demo organization. It must be
@@ -44,3 +44,7 @@ Not chosen:
   (docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md, People and
   Organization later); its `manage:` scope list does not reach
   `manage_roles` events yet.
+
+Reverse if: removed organizations pile up and members keep working in them,
+or someone needs one gone for good (then a later step deletes after asking);
+or a partner loses work because a removal did not stop it.

@@ -13,7 +13,7 @@ const banner = (page: Page) => page.getByTestId('org-removed-banner').locator('v
 async function shot(page: Page, name: string) {
   const dir = process.env['SHOTS'];
   if (!dir) return;
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(600); // sleep: a screenshot only, after the sheet's slide and the toast settle
   await page.screenshot({ path: path.join(dir, name) });
 }
 
