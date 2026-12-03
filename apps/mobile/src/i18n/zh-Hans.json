@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "正在加载……",
+    "moreBelow": "向下滚动",
+    "moreBelowHelp": "显示页面的其余部分。",
     "done": "完成",
     "save": "保存",
     "saving": "正在保存……",
