@@ -155,6 +155,20 @@ cannot reach the database says so and keeps none.
 npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --compare --check-files
 ```
 
+When a run has already published a version without such a guide, the
+version published now no longer has it. `--keep-from <hash>` (repeatable,
+one per collection) names an earlier published version of an FIA
+collection the run builds, and the seed keeps that collection's guides from
+it instead. On 2026-12-03 English was published by a seed from before
+keeping, without the three Numbers guides; the version before it,
+`67f9f474e35d4f48e948371eb36045890bc9ce1a4ab43401494fadcc4b708a26`, has
+them. A hash that is no published version of a collection the run builds
+stops the run.
+
+```sh
+npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --keep-from 67f9f474e35d4f48e948371eb36045890bc9ce1a4ab43401494fadcc4b708a26 --compare
+```
+
 `--fia-files <dir>` keeps FIA's files for LangQuest
 (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md,
 `scripts/fia-files.ts`). The seed downloads every step recording, picture,
@@ -220,6 +234,17 @@ the chapter's MP3 is left out.
 Seeding a hosted project needs its service role key and the owner's
 go-ahead. The script refuses a non-local `SUPABASE_URL` unless it is given
 `--hosted`; never put the key in a file here.
+
+Publish to a hosted project from `main`, up to date. The seed fetches
+`main` and refuses to publish to a hosted project from a checkout that lacks
+a change `main` has made to what it builds or publishes: the seed and the
+scripts it imports, `packages/core/src`, the Worker upload and `library/`
+(`SEED_PATHS` in `scripts/seed-guards.ts`). A dry run is not refused, so a
+branch can be tried against the hosted project first. The seed also stops on
+an option it does not know, or one left without its value. A seed from
+before these checks ignores an option it does not know: on 2026-12-03 one
+from 2026-11-25, on another branch, published English's FIA guides without
+`--fia-files` or the guides it keeps.
 
 With `--hosted` (and `--dry-run --hosted`), the seed will not publish
 FIA's guide collections (`langquest.fia.<language>`) without `--fia-dir`,
