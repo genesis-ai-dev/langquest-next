@@ -85,7 +85,8 @@ function schemas(): Record<string, Schema> {
     steps: list(ref('Step'), 'The language\'s review flow and where the passage is in it. Needs read.'),
     requests: list(ref('Request'), 'Work asked for and not done yet, oldest first. Needs read.'),
     versions: list(obj({ n: int(), takeId: text(), submittedAt: time('By the phone\'s clock.'), uploadedAt: nullable(time(UPLOADED)), v2UploadedAt: nullable(time(`${V2_UPLOADED} For a version, when v2 had all of it: the newest time on its parts.`)), origin: text(`${ORIGIN} A version is mixed when it holds parts of both.`, { enum: ['app_recording', 'web_upload', 'mixed'] }) }), 'Every version, oldest first. Needs read.'),
-    approvedAudio: list(ref('AudioCard'), 'approvedVersion\'s cards in playing order, so a listening app keeps playing what it published while a newer version is in review; empty when nothing is approved. Needs read.')
+    approvedAudio: list(ref('AudioCard'), 'approvedVersion\'s cards in playing order, so a listening app keeps playing what it published while a newer version is in review; empty when nothing is approved. Needs read.'),
+    keyWordFlags: list(ref('KeyWordFlag'), 'Key marks: each key word the team said a new word for, instead of an older one, after the passage\'s newest version was recorded. Recording again or keeping the version in the app clears one. Needs read.')
   };
   const takeAudio = list(ref('AudioCard'), 'Only when the request names a takeId: that version\'s cards in playing order, so an app can play any version, such as the one that answered its review (answer.takeId). Needs read.');
   const passage = (optional: string[], description: string, extra: Record<string, Schema> = {}) => obj({ ...summary, ...includes, ...extra }, optional, description);
@@ -205,8 +206,15 @@ function schemas(): Record<string, Schema> {
       takeId: text('That version\'s takeId.'),
       uploadedAt: nullable(time(UPLOADED))
     }, ['kindId', 'kind', 'team', 'note', 'versionN', 'takeId']),
+    KeyWordFlag: obj({
+      termId: text('The key word.'), term: text(),
+      takeId: text('The version with the mark: the passage\'s newest.'), versionN: int(),
+      wordId: text('The word said now: a wayId of the key word, or a word only said in the app.'), word: text('As written; empty for a word only said.'),
+      replacedWordId: text('The word said before.'), replacedWord: text('As written; empty for a word only said.'),
+      changedAt: time('When the team said the new word instead, by the phone\'s clock.')
+    }, [], 'A version older than a change of a key word\'s word (docs/decisions/2026-12-02-key-word-change-flags.md).'),
     PassageListItem: passage([...PASSAGE_INCLUDES], 'A passage\'s summary, with the fields include named.'),
-    PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio', 'takeAudio'], 'Everything the token may see of one passage; steps, requests, versions, approvedAudio and takeAudio need read.', { takeAudio }),
+    PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio', 'takeAudio', 'keyWordFlags'], 'Everything the token may see of one passage; steps, requests, versions, approvedAudio, takeAudio and keyWordFlags need read.', { takeAudio }),
     PassagePage: obj({
       passages: list(ref('PassageListItem')),
       nextAfter: nullable(text('Pass it as after for the next page; null when nothing more matches.'))
@@ -300,7 +308,7 @@ function paths(): Record<string, Schema> {
       get: {
         ...auth, operationId: 'listPassages',
         summary: 'Passages in display order, a page at a time.',
-        description: 'A token with read:published alone sees approved passages only. include adds fields of one passage to every passage on the page, and links are signed only for the page; steps, requests, versions and approvedAudio need read (403 scope otherwise).',
+        description: 'A token with read:published alone sees approved passages only. include adds fields of one passage to every passage on the page, and links are signed only for the page; steps, requests, versions, approvedAudio and keyWordFlags need read (403 scope otherwise).',
         parameters: [
           LANGUAGE_ID,
           { name: 'status', in: 'query', schema: ref('Status'), description: 'Only passages with this status.' },

@@ -743,6 +743,33 @@ describe('E. key words', () => {
     expect((await s.call('POST', at, tr, { term: 'mercy', unitIds: ['nowhere'] })).body.code).toBe('no_passage');
   });
 
+  it('says a way instead of an older one, and the passages it names show a key mark until recorded again', async () => {
+    // docs/decisions/2026-12-02-key-word-change-flags.md
+    const s = setup();
+    const tr = await s.token('tr', { scopes: ['manage:key_words', 'read'] });
+    const at = '/languages/din/key-words';
+    const added = await s.ok('POST', at, tr, { term: 'kingdom', way: 'baai' });
+    const termId = added.keyWord.termId as string;
+    const old = added.keyWord.ways[0].wayId as string;
+    const bad = (b: unknown) => s.call('PATCH', `${at}/${termId}`, tr, b);
+    expect((await bad({ ways: [{ way: 'ciɛɛŋ', insteadOf: 'rendering:none' }] })).body.code).toBe('no_way');
+    expect((await bad({ ways: [{ way: 'ciɛɛŋ', unitIds: ['d1'] }] })).body.error).toBe('"unitIds" goes with "insteadOf".');
+    expect((await bad({ ways: [{ way: 'ciɛɛŋ', insteadOf: old, unitIds: ['nowhere'] }] })).body.code).toBe('no_passage');
+    expect((await bad({ ways: [{ way: 'baai', insteadOf: old }] })).body.error).toBe('A way cannot be said instead of itself.');
+
+    const changed = await s.ok('PATCH', `${at}/${termId}`, tr, { ways: [{ way: 'ciɛɛŋ', insteadOf: old, unitIds: ['d1'] }], note: 'Rule, not a place' });
+    expect(s.events('din').slice(-3).map((e) => e.type)).toEqual(['v1.KeyTermRenderingAdded', 'v1.KeyTermAdjusted', 'v1.KeyTermWordReplaced']);
+    const now = changed.keyWord.ways.find((w: any) => w.way === 'ciɛɛŋ');
+    expect(now.insteadOf).toEqual([old]);
+    expect(changed.keyWord.ways.find((w: any) => w.wayId === old).insteadOf).toEqual([]);
+
+    const d1 = await s.ok('GET', '/languages/din/passages/d1', tr);
+    expect(d1.keyWordFlags).toMatchObject([{ termId, term: 'kingdom', versionN: 1, wordId: now.wayId, word: 'ciɛɛŋ', replacedWordId: old, replacedWord: 'baai' }]);
+    expect((await s.ok('GET', '/languages/din/passages/d2', tr)).keyWordFlags).toEqual([]);
+    // Saying it again changes nothing.
+    expect(await s.ok('PATCH', `${at}/${termId}`, tr, { ways: [{ way: 'ciɛɛŋ', insteadOf: old, unitIds: ['d1'] }] })).toMatchObject({ changed: false, events: 0 });
+  });
+
   it('lists a language\'s key words a page at a time, with the fields its words have', async () => {
     const s = setup();
     const tr = await s.token('tr', { scopes: ['manage:key_words'] });
@@ -1106,9 +1133,13 @@ describe('the description of the admin controls', () => {
   });
 
   it('holds the same table of scopes as the database', () => {
-    const sql = fs.readFileSync(path.resolve(__dirname, '../../../supabase/migrations/20261201010000_api_admin.sql'), 'utf8');
-    const from = sql.indexOf('function public._api_admin_scope');
-    const body = sql.slice(from, sql.indexOf('$$;', from));
+    const dir = path.resolve(__dirname, '../../../supabase/migrations');
+    const sql = fs.readFileSync(path.join(dir, '20261201010000_api_admin.sql'), 'utf8');
+    // The newest migration that restates the function is the one in force.
+    const newest = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort().map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))
+      .filter((text) => text.includes('function public._api_admin_scope')).pop()!;
+    const from = newest.indexOf('function public._api_admin_scope');
+    const body = newest.slice(from, newest.indexOf('$$;', from));
     const table: Record<string, string> = {};
     for (const m of body.matchAll(/when p_type in \(([^)]*)\) then\s+(?:'([^']+)'|case)/g)) {
       for (const t of m[1]!.matchAll(/'([^']+)'/g)) table[t[1]!] = m[2] ?? 'by_kind';
