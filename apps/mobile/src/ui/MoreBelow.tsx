@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Platform, Pressable, StyleSheet } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
@@ -16,7 +16,7 @@ const SIZE = 32;
  * screen (Caleb, 2026-12-02; `moreBelowModel.ts` says when). A tap on it
  * scrolls the page most of a screen down (`useMoreBelow`'s `scrollDown`); the
  * tap never reaches what the arrow sits over (Caleb, 2026-12-02, on an
- * Android tablet). Its touch area is 48 points, wider than the circle drawn.
+ * Android tablet). Its touch area is a 48-point square around the smaller circle drawn.
  * It fades out once the person scrolls down, and while hidden it takes no
  * touches and screen readers skip it; with reduce motion on, it comes and goes
  * at once. Put it after the scroll view, in the view that holds the scroll view.
@@ -36,17 +36,22 @@ export function MoreBelow(props: { show: boolean; onPress: () => void }) {
   return (
     <Animated.View style={[props.show ? touches.boxNone : touches.none, styles.place, { opacity: fade }]}
       accessibilityElementsHidden={!props.show} importantForAccessibility={props.show ? 'auto' : 'no-hide-descendants'} aria-hidden={!props.show}>
-      <Pressable testID="more-below" onPress={spot.onPress} disabled={!props.show} accessibilityRole="button" accessibilityLabel={label}
-        hitSlop={(target.min - SIZE) / 2} style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
-        <ChevronDown size={18} color={C.muted} strokeWidth={2.4} />
-        <HelpBadge spot={spot} />
+      <Pressable testID="more-below" onPress={spot.onPress} disabled={!props.show} accessibilityRole="button" accessibilityLabel={label} style={styles.touch}>
+        {({ pressed }) => (
+          <View style={[styles.arrow, pressed && styles.pressed]}>
+            <ChevronDown size={18} color={C.muted} strokeWidth={2.4} />
+            <HelpBadge spot={spot} />
+          </View>
+        )}
       </Pressable>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  place: { position: 'absolute', bottom: space.md, alignSelf: 'center' },
+  // The touch area is the 48-point square (A11Y-009); the circle drawn in its middle is smaller.
+  place: { position: 'absolute', bottom: space.md - (target.min - SIZE) / 2, alignSelf: 'center' },
+  touch: { width: target.min, height: target.min, alignItems: 'center', justifyContent: 'center' },
   arrow: {
     width: SIZE, height: SIZE, borderRadius: SIZE / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(C.card, 0.92),
