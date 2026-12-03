@@ -1275,7 +1275,8 @@
       "mya": "Birmano",
       "tpi": "Tok pisin",
       "bis": "Bislama",
-      "tgl": "Tagalo"
+      "tgl": "Tagalo",
+      "zlm": "Malayo"
     },
     "helps": {
       "bibles_one": "Biblia en {{languages}}",
@@ -7100,6 +7101,7 @@
       "guide": "Guía de estudio",
       "note": "Nota para traductores",
       "questions": "Grupo de preguntas",
+      "pictures": "Imágenes",
       "other": "Material",
       "words": "Palabras clave"
     },
@@ -7514,9 +7516,15 @@
       "questionsGaps_one": "En {{language}}, {{name}} tiene {{count, number}} pregunta. Cada pasaje muestra las preguntas sobre sus versículos.",
       "questionsGaps_many": "En {{language}}, {{name}} tiene {{count, number}} preguntas. Cada pasaje muestra las preguntas sobre sus versículos.",
       "questionsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} preguntas. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "picturesGaps_one": "En {{language}}, {{name}} tiene {{count, number}} imagen. Cada pasaje muestra las imágenes sobre sus versículos.",
+      "picturesGaps_many": "En {{language}}, {{name}} tiene {{count, number}} de imágenes. Cada pasaje muestra las imágenes sobre sus versículos.",
+      "picturesGaps_other": "En {{language}}, {{name}} tiene {{count, number}} imágenes. Cada pasaje muestra las imágenes sobre sus versículos.",
       "questionsUseHelp": "El equipo recibe estas preguntas en este idioma.",
+      "picturesUseHelp": "El equipo recibe estas imágenes, con sus títulos en este idioma.",
       "questionsOffHelp": "El equipo deja de recibir estas preguntas.",
-      "questionsRowHelp": "Elige este idioma para las preguntas del equipo. La línea dice cuántas preguntas tiene."
+      "picturesOffHelp": "El equipo deja de recibir estas imágenes.",
+      "questionsRowHelp": "Elige este idioma para las preguntas del equipo. La línea dice cuántas preguntas tiene.",
+      "picturesRowHelp": "Elige este idioma para los títulos de las imágenes del equipo. La línea dice cuántas imágenes tiene."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7539,6 +7547,9 @@
       "questionsSub_one": "{{count, number}} pregunta en este pasaje",
       "questionsSub_many": "{{count, number}} de preguntas en este pasaje",
       "questionsSub_other": "{{count, number}} preguntas en este pasaje",
+      "picturesSub_one": "{{count, number}} imagen en este pasaje",
+      "picturesSub_many": "{{count, number}} de imágenes en este pasaje",
+      "picturesSub_other": "{{count, number}} imágenes en este pasaje",
       "wholePassage": "Todo el pasaje",
       "keyWords": "Palabras clave",
       "keyWordsSub_one": "{{count, number}} en estos versículos",
@@ -7558,10 +7569,14 @@
     "notesCount_one": "{{count, number}} nota",
     "notesCount_many": "{{count, number}} notas",
     "notesCount_other": "{{count, number}} notas",
+    "picturesCount_one": "{{count, number}} imagen",
+    "picturesCount_many": "{{count, number}} de imágenes",
+    "picturesCount_other": "{{count, number}} imágenes",
     "studyNotes": {
       "introduction": "Introducción",
       "none": "No hay notas sobre estos versículos",
       "questionsNone": "No hay preguntas sobre estos versículos",
+      "picturesNone": "No hay imágenes sobre estos versículos",
       "read_one": "Leer la nota",
       "read_many": "Leer las {{count, number}} notas",
       "read_other": "Leer las {{count, number}} notas",
@@ -7569,7 +7584,11 @@
       "readQuestions_one": "Leer la pregunta",
       "readQuestions_many": "Leer las {{count, number}} preguntas",
       "readQuestions_other": "Leer las {{count, number}} preguntas",
-      "readQuestionsHelp": "Abre todas las preguntas de este pasaje, versículo por versículo, cada una con su respuesta."
+      "seePictures_one": "Ver la imagen",
+      "seePictures_many": "Ver las {{count, number}} imágenes",
+      "seePictures_other": "Ver las {{count, number}} imágenes",
+      "readQuestionsHelp": "Abre todas las preguntas de este pasaje, versículo por versículo, cada una con su respuesta.",
+      "seePicturesHelp": "Abre todas las imágenes de este pasaje, versículo por versículo, cada una con su título. Las imágenes vienen de internet."
     }
   },
   "sources": {

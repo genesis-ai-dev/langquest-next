@@ -70,7 +70,7 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
   },
   'aquifer-ubs': {
     source: 'BibleAquifer',
-    what: 'the United Bible Societies\' Animals, Plants and Trees, and Human-made Things in the Bible from Bible Aquifer\'s GitHub repositories (UBSFaunaLexicon, UBSFloraLexicon, UBSRealiaLexicon)',
+    what: 'the United Bible Societies\' Animals, Plants and Trees, and Human-made Things in the Bible, and UBS Images, from Bible Aquifer\'s GitHub repositories (UBSFaunaLexicon, UBSFloraLexicon, UBSRealiaLexicon, UBSImages)',
     languages: Object.keys(UBS_LANGUAGES),
     langquestOnly: true
   }

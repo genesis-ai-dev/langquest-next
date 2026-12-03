@@ -21,7 +21,7 @@ describe('npm run publisher-import (decisions.md 174)', () => {
     expect(importerOf('aquifer-uw')).toBe('aquifer-uw');
     expect(IMPORTERS['aquifer-uw']!.languages).toContain('swh');
     expect(importerOf('aquifer-ubs')).toBe('aquifer-ubs');
-    expect(languagesOf('aquifer-ubs', 'all')).toEqual(['eng', 'zhs', 'zht']);
+    expect(languagesOf('aquifer-ubs', 'all')).toEqual(['apd', 'arb', 'bis', 'eng', 'fra', 'hau', 'hin', 'ibo', 'ind', 'por', 'rus', 'spa', 'swh', 'tpi', 'vie', 'zhs', 'zht', 'zlm']);
     expect(IMPORTERS['aquifer-ubs']!.langquestOnly).toBe(true);
     for (const bad of [undefined, 'door43', "fia'; drop table x; --"]) expect(() => importerOf(bad)).toThrow();
   });

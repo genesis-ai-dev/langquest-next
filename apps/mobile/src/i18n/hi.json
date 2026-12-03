@@ -1247,7 +1247,8 @@
       "mya": "बर्मी",
       "tpi": "टोक पिसिन",
       "bis": "बिस्लामा",
-      "tgl": "तागालोग"
+      "tgl": "तागालोग",
+      "zlm": "मलय"
     },
     "helps": {
       "bibles_one": "{{languages}} बाइबल",
@@ -6820,6 +6821,7 @@
       "guide": "अध्ययन गाइड",
       "note": "अनुवादकों के लिए नोट",
       "questions": "सवालों का सेट",
+      "pictures": "चित्र",
       "other": "सामग्री",
       "words": "मुख्य शब्द"
     },
@@ -7210,9 +7212,14 @@
       "notesRowHelp": "टीम के नोट के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने नोट हैं।",
       "questionsGaps_one": "{{language}} में {{name}} के पास {{count, number}} सवाल है। हर अंश में उसकी आयतों पर सवाल दिखते हैं।",
       "questionsGaps_other": "{{language}} में {{name}} के पास {{count, number}} सवाल हैं। हर अंश में उसकी आयतों पर सवाल दिखते हैं।",
+      "picturesGaps_one": "{{language}} में {{name}} के पास {{count, number}} चित्र है। हर अंश में उसकी आयतों पर चित्र दिखते हैं।",
+      "picturesGaps_other": "{{language}} में {{name}} के पास {{count, number}} चित्र हैं। हर अंश में उसकी आयतों पर चित्र दिखते हैं।",
       "questionsUseHelp": "टीम को ये सवाल इस भाषा में मिलते हैं।",
+      "picturesUseHelp": "टीम को ये चित्र मिलते हैं, उनके शीर्षक इस भाषा में।",
       "questionsOffHelp": "टीम को ये सवाल मिलना बंद हो जाता है।",
-      "questionsRowHelp": "टीम के सवालों के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने सवाल हैं।"
+      "picturesOffHelp": "टीम को ये चित्र मिलना बंद हो जाता है।",
+      "questionsRowHelp": "टीम के सवालों के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने सवाल हैं।",
+      "picturesRowHelp": "टीम के चित्रों के शीर्षकों के लिए यह भाषा चुनता है। पंक्ति बताती है कि इसमें कितने चित्र हैं।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7232,6 +7239,8 @@
       "notesSub_other": "इस अंश पर {{count, number}} नोट",
       "questionsSub_one": "इस अंश पर {{count, number}} सवाल",
       "questionsSub_other": "इस अंश पर {{count, number}} सवाल",
+      "picturesSub_one": "इस अंश पर {{count, number}} चित्र",
+      "picturesSub_other": "इस अंश पर {{count, number}} चित्र",
       "wholePassage": "पूरा अंश",
       "keyWords": "मुख्य शब्द",
       "keyWordsSub_one": "इन पदों में {{count, number}}",
@@ -7248,16 +7257,22 @@
     "words_other": "{{count, number}} शब्द",
     "notesCount_one": "{{count, number}} नोट",
     "notesCount_other": "{{count, number}} नोट",
+    "picturesCount_one": "{{count, number}} चित्र",
+    "picturesCount_other": "{{count, number}} चित्र",
     "studyNotes": {
       "introduction": "परिचय",
       "none": "इन पदों पर कोई नोट नहीं",
       "questionsNone": "इन पदों पर कोई सवाल नहीं",
+      "picturesNone": "इन पदों पर कोई चित्र नहीं",
       "read_one": "नोट पढ़ें",
       "read_other": "सभी {{count, number}} नोट पढ़ें",
       "readHelp": "इस अंश के सभी नोट, पद-दर-पद खोलता है।",
       "readQuestions_one": "सवाल पढ़ें",
       "readQuestions_other": "सभी {{count, number}} सवाल पढ़ें",
-      "readQuestionsHelp": "इस अंश के सभी सवाल, पद-दर-पद खोलता है, हर सवाल उसके उत्तर के साथ।"
+      "seePictures_one": "चित्र देखें",
+      "seePictures_other": "सभी {{count, number}} चित्र देखें",
+      "readQuestionsHelp": "इस अंश के सभी सवाल, पद-दर-पद खोलता है, हर सवाल उसके उत्तर के साथ।",
+      "seePicturesHelp": "इस अंश के सभी चित्र, पद-दर-पद खोलता है, हर चित्र उसके शीर्षक के साथ। चित्र इंटरनेट से आते हैं।"
     }
   },
   "sources": {
