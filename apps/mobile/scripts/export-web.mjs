@@ -500,7 +500,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 8 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 6,386 bytes past it in production with main at ff1f3879: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is all of it. 1,806 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 398 * 1024;
+// Raised by 19 KB more when Caleb asked for a hold on anything on Listen and Feedback at the bottom of Listen and
+// Decide (2026-12-03, the same decision), 18,158 bytes past it in production with main at 47e6fcac: the first visit's
+// growth (below), the key word and study rows, what changed, the note sheets' tops and Feedback, which load when a
+// review shows them (reviewing/lazyListen.tsx), and, against main, 33 lines added and 11 taken out in each of the 16
+// catalogs. 1,298 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 417 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -796,7 +801,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 398 * 1024;
 // the verse and the study step in what a note says it is on (reviewing/capture.ts); the translator's Open on each
 // note and the workspace choosing the noted part (passage/checkNotes.tsx, screens/translate.tsx), in the passage's
 // screens; and 5 English lines in the catalog every visit carries. 1,144 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 232 * 1024;
+// Raised by 8 KB more when Caleb asked for a hold on anything on Listen (2026-12-03, the same decision), 6,926 bytes
+// past it in production with main at 47e6fcac: the hold and its fill on kit's Row and on the parts (ui/useHold.ts,
+// ui/hold.tsx, passage/versionParts.tsx), the first-time line and its finger, the count of notes on each row, the
+// review's handlers for each thing held and the grouping that Feedback and the counts read (reviewing/feedbackModel.ts),
+// and, against main, 33 English lines added and 11 taken out in the catalog every visit carries (the 5 above among
+// them). The rows, the sheets' tops and Feedback itself load when a review shows them (reviewing/lazyListen.tsx).
+// 1,266 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 240 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

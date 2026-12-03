@@ -69,6 +69,7 @@ export { default as MapPin } from 'lucide-react-native/icons/map-pin';
 export { default as Menu } from 'lucide-react-native/icons/menu';
 export { default as MessageCircle } from 'lucide-react-native/icons/message-circle';
 export { default as MessageCirclePlus } from 'lucide-react-native/icons/message-circle-plus';
+export { default as Pointer } from 'lucide-react-native/icons/pointer';
 export { default as MessageSquareText } from 'lucide-react-native/icons/message-square-text';
 export { default as Mic } from 'lucide-react-native/icons/mic';
 export { default as Pause } from 'lucide-react-native/icons/pause';

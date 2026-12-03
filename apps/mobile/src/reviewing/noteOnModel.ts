@@ -1,87 +1,43 @@
-// What a reviewer's note at a moment can be on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md): the
-// part that played, or one of its verses, or another thing the check shows: a key word tied to the version,
-// a step of the team's study, one of the check's helps, or the whole passage. The player's Note opens the
-// sheet on the part that played; a tap on another choice moves the note there. Pure.
+// What a reviewer's note on a part is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md): the whole
+// part, or one of its verses. A hold on a part, or the player's Note on the part playing, opens a sheet about
+// that part only, with a chip for the whole part and one for each verse it holds. Everything else a note can
+// be on (a key word, a study step, what changed, a help) has its own row and its own sheet. Pure.
 import { notePart, type NoteAnchor, type PartLabel } from '@langquest-next/core';
 import { t } from '../i18n';
 import { verseName } from '../recording/verseModel';
 import { summaryLine } from './capture';
 
-export type NoteOnKind = 'part' | 'term' | 'study' | 'help' | 'passage';
-
-/** One thing a note can be on, with the words its chip shows. */
-export interface NoteOnChoice { key: string; kind: NoteOnKind; label: string; anchor: NoteAnchor }
-
-/** The part that played, with its verses, then everything else the note can be on, in the order the chips show. */
-export interface NoteOnChoices {
-  part: NoteOnChoice & { verses: { key: string; label: string }[] };
-  others: NoteOnChoice[];
+/** The part a note is on, with the moment the player's Note was tapped at (if any) and the verses it holds. */
+export interface PartChoices {
+  takeId: string;
+  part: string;
+  /** Where in the part the player's Note was tapped ("0:13"); none for a hold on the part. */
+  at?: string;
+  partN: number;
+  /** The verses the part holds, in order ("15:20"), each with the name its chip shows ("20"). */
+  verses: { key: string; label: string }[];
 }
 
-/** What is picked: a choice's key, and for the part one of its verses or none. */
-export interface NoteOnPick { key: string; verse: string | null }
-
-export function noteOnChoices(input: {
-  /** The moment the player's Note was tapped at, as the part it fell in. */
-  moment: { takeId: string; part: string; at: string; partN: number };
-  /** The verses that part holds, in order ("15:20"), each with the name its chip shows ("20"). */
-  verses: readonly { key: string; label: string }[];
-  /** Key words tied to the version being checked. */
-  terms: readonly { termId: string; term: string }[];
-  /** Steps of the team's study the team answered or noted. */
-  study: readonly { guideId: string; stepId: string; title: string }[];
-  /** The check's helps. */
-  helps: readonly { help: string; name: string }[];
-}): NoteOnChoices {
-  const { moment } = input;
-  const part: NoteOnChoices['part'] = {
-    key: 'part', kind: 'part', label: summaryLine([t('recording.parts.part', { n: String(moment.partN) }), moment.at]),
-    anchor: { kind: 'version', takeId: moment.takeId, part: moment.part, at: moment.at }, verses: [...input.verses]
-  };
-  const others: NoteOnChoice[] = [
-    ...input.terms.map((x): NoteOnChoice => ({ key: `term:${x.termId}`, kind: 'term', label: x.term, anchor: { kind: 'term', termId: x.termId } })),
-    ...input.study.map((x): NoteOnChoice => ({
-      key: `study:${x.guideId}:${x.stepId}`, kind: 'study', label: x.title,
-      anchor: { kind: 'study', guideId: x.guideId, stepId: x.stepId }
-    })),
-    ...input.helps.map((x): NoteOnChoice => ({ key: `help:${x.help}`, kind: 'help', label: x.name, anchor: { kind: 'passage', help: x.help } })),
-    { key: 'passage', kind: 'passage', label: t('review.capture.anchor.passage'), anchor: { kind: 'passage' } }
-  ];
-  return { part, others };
+/** The anchor of the pick: the part (at its moment, if any), narrowed to a verse it holds; a verse it does not hold is the whole part. */
+export function pickedAnchor(c: PartChoices, verse: string | null): NoteAnchor {
+  const on = { kind: 'version' as const, takeId: c.takeId, part: c.part, ...(c.at ? { at: c.at } : {}) };
+  return verse && c.verses.some((v) => v.key === verse) ? { ...on, verse } : on;
 }
 
-/** The pick the sheet opens on: the part that played, and its verse when it holds only one. */
-export function firstPick(c: NoteOnChoices): NoteOnPick {
-  return { key: 'part', verse: c.part.verses.length === 1 ? c.part.verses[0]!.key : null };
+/** The words that say where the note goes: "Part 3", "Part 3 · 0:13 · Verse 20". */
+export function pickedLabel(c: PartChoices, verse: string | null): string {
+  const v = c.verses.find((x) => x.key === verse);
+  return summaryLine([t('recording.parts.part', { n: String(c.partN) }), c.at, v && t('review.capture.anchor.verse', { verse: v.label })]);
 }
 
-/** The anchor of what is picked: a verse narrows the part; a pick that is no longer offered falls back to the part. */
-export function pickedAnchor(c: NoteOnChoices, pick: NoteOnPick): NoteAnchor {
-  if (pick.key === 'part') {
-    const verse = pick.verse && c.part.verses.some((v) => v.key === pick.verse) ? pick.verse : null;
-    return verse ? { ...c.part.anchor, verse } as NoteAnchor : c.part.anchor;
-  }
-  return c.others.find((o) => o.key === pick.key)?.anchor ?? c.part.anchor;
+/** The pick a part's sheet opens on: the whole part, or its verse when it holds only one. */
+export function firstVerse(c: PartChoices): string | null {
+  return c.verses.length === 1 ? c.verses[0]!.key : null;
 }
 
-/** The words that say where the note goes: "Part 3 · 0:13 · Verse 20", "Key word · compassion". */
-export function pickedLabel(c: NoteOnChoices, pick: NoteOnPick): string {
-  if (pick.key === 'part') {
-    const verse = c.part.verses.find((v) => v.key === pick.verse);
-    return summaryLine([c.part.label, verse && t('review.capture.anchor.verse', { verse: verse.label })]);
-  }
-  const o = c.others.find((x) => x.key === pick.key);
-  if (!o) return c.part.label;
-  if (o.kind === 'term') return t('review.capture.anchor.term', { term: o.label });
-  if (o.kind === 'help') return t('review.capture.anchor.help', { help: o.label });
-  if (o.kind === 'study') return t('review.capture.anchor.studyStep', { step: o.label });
-  return o.label;
-}
-
-/** A tap on a chip: a verse picks the part and that verse, a second tap on the verse leaves the whole part. */
-export function tapChoice(pick: NoteOnPick, key: string, verse?: string): NoteOnPick {
-  if (verse !== undefined) return { key: 'part', verse: pick.key === 'part' && pick.verse === verse ? null : verse };
-  return { key, verse: null };
+/** A tap on a chip: the whole part, or a verse; a second tap on the verse picked goes back to the whole part. */
+export function tapVerse(picked: string | null, tapped: string | null): string | null {
+  return tapped !== null && picked === tapped ? null : tapped;
 }
 
 /** The verses a part holds, each with its chip's name ("20", or "2:3" in a later chapter); none when the part has no verses. */

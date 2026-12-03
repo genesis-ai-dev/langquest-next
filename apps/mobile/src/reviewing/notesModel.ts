@@ -2,16 +2,17 @@
 // a reply is to, the sheet it opens, and how a note's anchor is looked up.
 // Pure.
 import type { NoteAnchor, PassageNote, PassageState, LanguageState } from '@langquest-next/core';
+import type { ReactNode } from 'react';
 import { t } from '../i18n';
 import { replyAnchor, summaryLine, type AnchorLook } from './capture';
-import { verseLabel, type NoteOnChoices } from './noteOnModel';
+import { verseLabel, type PartChoices } from './noteOnModel';
 
 /**
- * A note about to be written: what it goes on, its sheet's title, the line that says where, and the line under the title.
- * With `on`, the sheet offers what else the note can be on, and the line that says where ends with what is picked
- * (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+ * A note about to be written: what it goes on, its sheet's title, the line that says where, and the line under the title
+ * (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). With `part`, the sheet offers the whole part or one of its
+ * verses, and the line that says where ends with what is picked; `top` is what the sheet shows of the thing above the note.
  */
-export interface Noting { anchor: NoteAnchor; title: string; where: string; sub?: string; on?: NoteOnChoices }
+export interface Noting { anchor: NoteAnchor; title: string; where: string; sub?: string; part?: PartChoices; top?: ReactNode }
 
 /** The first word of a name: "Tom" for "Tom Lee"; the whole name when it has no space. */
 export function firstName(name: string): string {

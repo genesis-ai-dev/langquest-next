@@ -12,11 +12,12 @@ import {
   Play, Plus, QrCode, RotateCcw, Scissors, Search, Settings, Share2, SkipForward, Sparkles, Square, Star, StickyNote,
   ThumbsUp, Trash2, Undo2, Redo2, Upload, User, Users, Video, Volume2, Workflow, X, Bell, Headphones, Layers, Info,
   ArrowLeft, ArrowUp, ArrowDown, Send, KeyRound, List, Smartphone, GripVertical, SlidersHorizontal, CircleCheck, TriangleAlert,
-  ChevronsUpDown, CloudAlert, CloudDownload, FileText, Eye, EyeOff, Menu, Bug, Lightbulb, Ellipsis, MessageCirclePlus, Reply, Ear
+  ChevronsUpDown, CloudAlert, CloudDownload, FileText, Eye, EyeOff, Menu, Bug, Lightbulb, Ellipsis, MessageCirclePlus, Reply, Ear, Pointer
 } from './icons';
 import { Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, Switch, type SwitchInstance, TextInput, type TextStyle, View, type ViewInstance, type ViewStyle } from 'react-native';
 import { Text } from './text';
+import { useHold, type HoldSpec } from './useHold';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KindState } from '@langquest-next/core';
 import type { HelpSpot } from '../helpMode/helpContext';
@@ -65,6 +66,8 @@ const ICONS = {
   bug: Bug, idea: Lightbulb,
   // A note on what a check shows, and an answer to one (decisions.md 149).
   noteOn: MessageCirclePlus, reply: Reply,
+  // A finger holding a row: hold to add a note (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+  hold: Pointer,
   // A part tried in Clean up and kept as recorded (decision 179).
   ear: Ear
 } satisfies Record<string, LucideIcon>;
@@ -485,6 +488,8 @@ export function Row(props: {
    * pressable row, not inside it: a button in a button is read as one by a screen reader and fails axe.
    */
   action?: ReactNode;
+  /** A hold on the row as well as its tap, such as adding a note on it (useHold.ts); a screen reader gets it as a named action. */
+  hold?: HoldSpec;
 }) {
   const state = {
     ...(props.selected !== undefined ? { selected: props.selected } : props.current ? { selected: true } : {}),
@@ -494,6 +499,8 @@ export function Row(props: {
   };
   const spot = useHelpSpot(props.label, props.help ?? props.sub, props.onPress);
   const onPress = spot.onPress;
+  // Help mode explains the row on a tap; a hold then does nothing.
+  const hold = useHold(spot.id ? undefined : props.hold);
   const right = props.right ?? (props.role === 'switch' ? (
     // Drawn only: the row takes the tap and speaks as the switch.
     <View style={touches.none} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -529,7 +536,9 @@ export function Row(props: {
       aria-current={props.current ? true : undefined}
       // The web reads only aria-*: a radio, checkbox or switch says whether it is on.
       aria-checked={props.role === 'radio' ? !!(props.selected ?? props.current) : props.role === 'switch' || props.role === 'checkbox' ? props.checked === true : undefined}
-      style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}>
+      {...hold.press}
+      style={({ pressed }) => [...rowStyle, pressed && !props.hold && styles.pressed]}>
+      {props.hold ? <HoldFillAt at={hold.fill} /> : null}
       {body}
       <HelpBadge spot={spot} inset />
     </Pressable>
@@ -541,6 +550,12 @@ export function Row(props: {
       <View style={styles.rowAction}>{props.action}</View>
     </View>
   );
+}
+
+/** How far a hold on a row has gone, as a fill from the left behind its content (useHold.ts; ui/hold.tsx draws the same). */
+function HoldFillAt(props: { at: Animated.Value }) {
+  const width = props.at.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  return <Animated.View pointerEvents="none" style={[styles.holdFill, { width }]} />;
 }
 
 /** `text` with what matches `query` in bold dark type, or `text` as it is. */
@@ -1284,6 +1299,7 @@ const styles = StyleSheet.create({
   orDivider: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
   orRule: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: C.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: C.card },
+  holdFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#DDD0FA' },
   rowWithAction: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card },
   rowBeside: { flex: 1, minWidth: 0, backgroundColor: 'transparent', paddingRight: space.sm },
   rowAction: { paddingRight: space.lg },

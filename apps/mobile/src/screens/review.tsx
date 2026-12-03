@@ -8,9 +8,11 @@
 // looks like reviewing it now), ADR-029.
 //
 // Three steps under the header: Listen (the version in the big player, its
-// parts each with a note button and their notes, Note on the part playing,
-// the check's helps with theirs (decisions.md 149), Background one tap away
-// as a sheet, "Who is listening?" optional), Questions (one per screen, answered aloud, by choice or typed;
+// parts, what changed, the key words and the study steps the team answered,
+// the check's helps, Background one tap away as a sheet, "Who is listening?"
+// optional; a hold on any of them, or Note on the part playing, adds a note on
+// that one thing, and every note made shows in Feedback at the bottom
+// (decisions.md 149, docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)), Questions (one per screen, answered aloud, by choice or typed;
 // a required one is answered or set aside with a reason), Decide (Looks good
 // sends it; Needs changes opens "What should change?", voice first, with an
 // optional listener retelling). Already happened is the same screens, with
@@ -64,8 +66,15 @@ import {
   momentIn, noteAnchorText, partAt, readiness, replyAnchor, requestFor, reviewCapture, reviewStages, reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor,
   verseText, type AnchorLook, type Answers, type Skips, type StageId, type VoiceAnswer
 } from '../reviewing/capture';
-import { NotedRow, NotesUnder, NotingSheet, ReviewNotes, type Noting } from '../reviewing/notesOn';
-import { noteOnChoices, partVerseChoices, verseLabel } from '../reviewing/noteOnModel';
+import { NotesUnder, NotingSheet, type Noting } from '../reviewing/notesOn';
+import { partVerseChoices, verseLabel, type PartChoices } from '../reviewing/noteOnModel';
+import { itemLabel, rowCounts } from '../reviewing/feedbackModel';
+import { ChangeCard, ChangeTop, EditNoteSheet, FeedbackSection, KeyWordRows, StudyRows, StudyTop, TermTop } from '../reviewing/lazyListen';
+import { useHoldHint } from '../reviewing/useHoldHint';
+import { HoldLine, HoldTip, NoteCount } from '../ui/hold';
+import { partLabel } from '../recording/model';
+import { spanName } from '../recording/verseModel';
+import type { StudyStepStatus } from '../study/progress';
 import { usePartVerses } from '../passage/useVerses';
 import { cardDurations } from '../recording/workspaceModel';
 import {
@@ -170,6 +179,11 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const [noting, setNoting] = useState<Noting | null>(null);
   // Everything noted while reviewing: part of the review, sent with the verdict (decisions.md 149).
   const [notes, setNotes] = useState<ReviewNote[]>([]);
+  // Feedback at the bottom of Listen and Decide, open or closed on both; and the note in it being changed.
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  // The first-time hint on the first part: a hold on anything puts it away.
+  const hint = useHoldHint(actorId);
   // The check's helps (decision 91), and a Bible one of them opens in Background.
   const helps = useCheckHelpRows(ctx, v?.state, kindId);
   const [bible, setBible] = useState<string | null>(null);
@@ -305,7 +319,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   // The translator's first name, for sentences about them; when it is you, the sentences say so themselves.
   const translator = ctx.name(version.by).split(' ')[0] ?? ctx.name(version.by);
 
-  // ---- notes on what this check shows (decisions.md 149) ----
+  // ---- notes on what this check shows (decisions.md 149; docs/decisions/2026-12-03-a-note-says-what-it-is-on.md) ----
   const lengths = cardDurations(v.state, v.unitId);
   const look: AnchorLook = {
     term: (id) => v.state.keyTerms[id]?.term,
@@ -317,43 +331,66 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     step: (guideId, stepId) => (guide?.id === guideId ? guide.steps.find((x) => x.id === stepId)?.title : undefined)
   };
   const noteLabel = (n: PassageNote) => noteAnchorText(n.anchor, look);
-  /** A note in this review: a moment reads as the reviewer heard it, a time in the whole version; the rest say what they are on. */
-  const reviewNoteLabel = (anchor: NoteAnchor) => {
-    const on = notePartOf(anchor);
-    const ms = on && on.takeId === version.takeId ? momentIn(version.cardHashes, lengths, on.part, on.at) : null;
-    return ms !== null ? summaryLine([t('review.simple.yourNoteAt', { time: formatClock(ms) }), on?.verse && verseText(on.verse, look)]) : noteAnchorText(anchor, look);
-  };
   // The sheet says the note goes with the review, as the moment's sheet always has.
   const withReview = mine ? t('review.screen.noteAtSubMine') : t('review.screen.noteAtSub', { name: translator });
-  const noteOn = (anchor: NoteAnchor, title: string, where: string) => setNoting({ anchor, title, where: summaryLine([v.title, where]), sub: withReview });
+  // A hold on anything puts the first-time hint away for good.
+  const held = () => { if (hint.show) hint.done(); };
+  const noteOn = (anchor: NoteAnchor, title: string, where: string, top?: ReactNode) =>
+    setNoting({ anchor, title, where: summaryLine([v.title, where]), sub: withReview, ...(top ? { top } : {}) });
   const replyOn = (n: PassageNote) => {
     const name = ctx.name(n.by).split(' ')[0] ?? ctx.name(n.by);
     noteOn(replyAnchor(n), t('review.notesOn.replyTitle', { name }), noteLabel(n));
   };
+  /** Close the note's sheet, then go: a screen opened under a closing sheet is hidden on some phones. */
+  const fromSheet = (go: () => void) => { setNoting(null); setTimeout(go, SHEET_GAP_MS); };
   /**
-   * The player's Note, at a time in the whole version: kept as the part playing and how far into it, so the fix records over that part.
-   * Its sheet offers that part's verses and what else this check shows (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+   * A part's sheet: that part only, with a chip for each verse it holds. From the player's Note it is the part playing,
+   * kept with how far into it, so the fix records over that part; from a hold, the whole part.
    */
-  const noteMoment = (ms: number) => {
-    const { index, atMs } = partAt(version.cardHashes.map((h) => lengths.get(h) ?? 0), ms);
+  const notePartAt = (index: number, at?: string) => {
     const hash = version.cardHashes[index];
     if (!hash) return;
-    const time = formatClock(ms);
-    const at = clockMs(atMs);
-    const study = guide && context?.study && shows && (shows.guideAudio || shows.guideText) ? context.study.steps.filter((x) => x.done || x.notes.length) : [];
-    const on = noteOnChoices({
-      moment: { takeId: version.takeId, part: hash, at, partN: index + 1 },
-      verses: partVerseChoices(partVerses.verses, partVerses.rows[index]?.label),
-      terms: shows?.terms && context ? context.terms : [],
-      study: guide ? study.map((x) => ({ guideId: guide.id, stepId: x.step.id, title: x.step.title })) : [],
-      helps
-    });
-    setNoting({ anchor: { kind: 'version', takeId: version.takeId, part: hash, at }, title: t('review.screen.noteAt', { time }), where: v.title, sub: withReview, on });
+    held();
+    const l = partVerses.rows[index]?.label;
+    const part: PartChoices = { takeId: version.takeId, part: hash, ...(at ? { at } : {}), partN: index + 1, verses: partVerseChoices(partVerses.verses, l) };
+    setNoting({ anchor: { kind: 'version', takeId: version.takeId, part: hash, ...(at ? { at } : {}) },
+      title: summaryLine([partLabel(index), l && spanName(partVerses.verses, l.s, l.e)]), where: v.title, sub: withReview, part });
   };
+  /** The player's Note, at a time in the whole version: the part it falls in, at that moment. */
+  const noteMoment = (ms: number) => {
+    const { index, atMs } = partAt(version.cardHashes.map((h) => lengths.get(h) ?? 0), ms);
+    notePartAt(index, clockMs(atMs));
+  };
+  const noteTerm = (termId: string) => {
+    const link = context?.links.find((l) => l.term.termId === termId);
+    if (!link) return;
+    held();
+    noteOn({ kind: 'term', termId }, t('review.capture.anchor.term', { term: link.term.term }), link.term.term,
+      <TermTop ctx={ctx} term={link.term} {...(link.note ? { note: link.note } : {})}
+        onOpen={() => fromSheet(() => ctx.go('key_term_detail', { termId, unitId: v.unitId, languageId: v.languageId }))} />);
+  };
+  const noteStep = (st: StudyStepStatus) => {
+    if (!guide) return;
+    held();
+    noteOn({ kind: 'study', guideId: guide.id, stepId: st.step.id }, t('review.capture.anchor.studyStep', { step: st.step.title }), st.step.title,
+      <StudyTop ctx={ctx} p={v.p} step={st} onOpen={() => fromSheet(() => openStep(st.step.id))} />);
+  };
+  const noteChange = () => {
+    held();
+    const what = t('reference.earlier.whatChanged', { version: versionTitle(version.n) });
+    noteOn({ kind: 'version', takeId: version.takeId, role: 'change' }, what, what,
+      <ChangeTop ctx={ctx} {...(version.changeNote ? { note: version.changeNote } : {})} {...(version.changeBlobHash ? { hash: version.changeBlobHash } : {})} />);
+  };
+  const noteHelp = (h: CheckHelpRow) => { held(); noteOn({ kind: 'passage', help: h.help }, t('review.notesOn.noteOn', { what: h.name }), h.name); };
   const addNote = (anchor: NoteAnchor, c: { text: string; hash: string | null }) => {
     setNotes((ns) => [...ns, { id: Crypto.randomUUID(), anchor, ...(c.text ? { text: c.text } : {}), ...(c.hash ? { hash: c.hash } : {}) }]);
     ctx.toast(t('review.notesOn.added'));
   };
+  // How many notes each row has, beside it.
+  const counts = rowCounts(notes, version.takeId);
+  const countOf = (key: string) => { const n = counts.get(key) ?? 0; return { count: n, label: t('review.feedback.countLabel', { count: n }) }; };
+  const openStep = (stepId: string) => { if (guideItem) usage.open(guideItem); ctx.go('study_step', { unitId: v.unitId, languageId: v.languageId, stepId }); };
+  const openStudy = () => { if (guideItem) usage.open(guideItem); ctx.go('study_guide', { unitId: v.unitId, languageId: v.languageId }); };
   // What goes with the verdict, said where it is sent.
   const goesWith = notes.length + moments.length > 0 ? (
     <View style={styles.goesWith}>
@@ -361,6 +398,17 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
       <Text style={[txt.sm, { fontWeight: '700', color: TINT.amberText, flexShrink: 1 }]}>{t('review.notesOn.goWith', { count: notes.length + moments.length })}</Text>
     </View>
   ) : null;
+  // Every note in the review, at the bottom of Listen and of Decide (Caleb, 2026-12-03).
+  const feedbackBox = makes ? null : (
+    <FeedbackSection ctx={ctx} notes={notes} look={look} check={check} open={feedbackOpen} onToggle={() => setFeedbackOpen((o) => !o)} onEdit={setEditing}
+      {...(moments.length ? { older: { count: moments.length, list: <MomentList ctx={ctx} moments={moments} onRemove={(h) => setMoments((m) => m.filter((x) => x.hash !== h))} /> } } : {})} />
+  );
+  const edited = editing ? notes.find((n) => n.id === editing) : undefined;
+  const stopEditing = () => {
+    // A note left with nothing said or typed goes.
+    setNotes((ns) => ns.filter((n) => n.id !== editing || !!n.text?.trim() || !!n.hash));
+    setEditing(null);
+  };
   const q = questions[Math.min(qi, Math.max(0, questions.length - 1))];
   const openAt = firstOpenAt(questions, captured.answers, skipped, makes ? {} : voice);
   const afterSheet = (fn: () => void) => { setSheet(null); setTimeout(fn, SHEET_GAP_MS); };
@@ -555,33 +603,51 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         title={mine ? t('review.screen.versionByYou', { n: version.n }) : t('review.screen.versionBy', { n: version.n, name: translator })} sub={listenLine(kind.id, logged)}
         onPlay={() => setPlayed(true)}
         {...(makes ? {} : { onNote: (s: number) => noteMoment(Math.round(s * 1000)) })} />
-      {/* Its parts with their verses, when they have verses, so a reviewer can say where (decisions.md 82). */}
-      <VersionParts ctx={ctx} state={v.state} unitId={v.unitId} hashes={version.cardHashes} onlyNumbered />
-      {/* Everything noted in this review, together: it is sent with the verdict (decisions.md 149). */}
-      <ReviewNotes ctx={ctx} notes={notes} label={reviewNoteLabel} onRemove={(id) => setNotes((ns) => ns.filter((n) => n.id !== id))}>
-        {moments.length ? <MomentList ctx={ctx} moments={moments} onRemove={(h) => setMoments((m) => m.filter((x) => x.hash !== h))} /> : null}
-      </ReviewNotes>
+      {/* A hold on anything here adds a note on it (Caleb, 2026-12-03): said once, small, where every review starts; the first
+          time, a line that points at the finger holding Part 1 instead, until the first hold or a tap on it. */}
+      {makes ? null : hint.show ? <HoldTip label={t('review.hold.tip')} help={t('review.hold.tipHelp')} onClose={hint.done} />
+        : <HoldLine label={t('review.hold.line')} help={t('review.hold.lineHelp')} />}
+      {/* Its parts with their verses, so a reviewer can say where (decisions.md 82); a hold on one notes it. */}
+      <VersionParts ctx={ctx} state={v.state} unitId={v.unitId} hashes={version.cardHashes}
+        {...(makes ? { onlyNumbered: true } : {
+          hold: {
+            label: t('common.addNote'), help: t('review.hold.andHold', { help: t('passage.versions.partHelp') }), onHold: (i: number) => notePartAt(i),
+            count: (hash: string) => counts.get(`part:${hash}`) ?? 0, countLabel: (n: number) => t('review.feedback.countLabel', { count: n }),
+            ...(hint.show ? { hint: true } : {})
+          }
+        })} />
       {changed ? (
-        <Card>
-          <Text style={txt.sm}><Text style={{ fontWeight: '700' }}>{t('review.screen.whatChangedIn', { n: version.n })}</Text> {version.changeNote ?? t('review.screen.saidInVoiceNote')}</Text>
-          {version.changeBlobHash ? <AudioClip language={ctx.language} hashes={[version.changeBlobHash]} label={t('review.parts.playWhatChanged')} /> : null}
-        </Card>
+        <ChangeCard ctx={ctx} title={t('review.screen.whatChangedIn', { n: version.n })} note={version.changeNote ?? t('review.screen.saidInVoiceNote')}
+          {...(version.changeBlobHash ? { hash: version.changeBlobHash } : {})} {...(makes ? {} : { onHold: noteChange, count: countOf('change') })} />
       ) : null}
       {context?.compare ? <CompareCard ctx={ctx} review={context.compare} kind={v.kind(context.compare.kindId)} version={version} /> : null}
+      {/* The key words tied to this version and the study steps the team answered: a tap opens one, a hold notes it. */}
+      {context && shows?.terms ? (
+        <KeyWordRows links={context.links} count={countOf} onOpen={(termId) => ctx.go('key_term_detail', { termId, unitId: v.unitId, languageId: v.languageId })}
+          {...(makes ? {} : { onHold: noteTerm })} />
+      ) : null}
+      {context?.study && shows && (shows.guideAudio || shows.guideText) ? (
+        <StudyRows ctx={ctx} study={context.study} count={countOf} onOpen={openStep} onOpenStudy={openStudy} {...(makes ? {} : { onHold: noteStep })} />
+      ) : null}
       {helps.length ? (
         <>
           <SectionLabel label={t('checks.forCheck', { check })} />
           <Group>
-            {helps.map((h, i) => (
-              <HelpRow key={h.key} of="review.checkHelp">
-                <NotedRow last={i === helps.length - 1}
-                  row={<Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
+            {helps.map((h, i) => {
+              const sent = helpNotesFor(v.p, h.help);
+              return (
+                <HelpRow key={h.key} of="review.checkHelp">
+                  <Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
                     {...('words' in h.open ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
-                    help={helpRowHelp(h)} onPress={() => openHelp(h)} last />}
-                  note={{ label: t('review.notesOn.addOn', { what: h.name }), help: t('review.notesOn.addOnHelp'), onPress: () => noteOn({ kind: 'passage', help: h.help }, t('review.notesOn.noteOn', { what: h.name }), h.name) }}
-                  notes={<NotesUnder ctx={ctx} p={v.p} notes={helpNotesFor(v.p, h.help)} onReply={replyOn} />} />
-              </HelpRow>
-            ))}
+                    help={makes ? helpRowHelp(h) : t('review.hold.andHold', { help: helpRowHelp(h) })} onPress={() => openHelp(h)} last={i === helps.length - 1 && !sent.length}
+                    {...(makes ? {} : {
+                      hold: { label: t('common.addNote'), onHold: () => noteHelp(h) },
+                      right: <View style={styles.rowRight}><NoteCount {...countOf(`help:${h.help}`)} /><Ico name="right" size={22} color={C.muted} /></View>
+                    })} />
+                  {sent.length ? <View style={styles.helpNotes}><NotesUnder ctx={ctx} p={v.p} notes={sent} onReply={replyOn} /></View> : null}
+                </HelpRow>
+              );
+            })}
           </Group>
         </>
       ) : null}
@@ -599,6 +665,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
             !makes && (evidence ? t('review.screen.retellingRecorded') : t('review.screen.retelling'))
           ])} help={t('review.screen.addDetailsHelp')} onPress={() => setSheet('details')} />
       ) : null}
+      {feedbackBox}
     </>
   );
 
@@ -670,7 +737,6 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         <LinkBtn label={t('review.capture.requiredLeft', { count: r.open })} help={t('review.screen.requiredLeftHelp')} style={{ alignSelf: 'center' }} onPress={() => goStage('questions')} />
       ) : null}
       {!logged && !played ? <Text style={[txt.smMuted, styles.center]}>{t('review.screen.notPlayedYet')}</Text> : null}
-      {goesWith}
       <DecideCard tone="green" label={t('review.screen.looksGood')} icon="check" busy={busy} disabled={openAt >= 0} onPress={looksGood} />
       <DecideCard tone="amber" label={t('review.screen.needsChanges')} icon="chat" disabled={openAt >= 0 || busy} onPress={() => setWhy(true)} />
       <DashedRow icon="chatDots" label={logged ? t('review.screen.whatHappened') : t('review.screen.saySomething')}
@@ -678,6 +744,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           : mine ? t('review.screen.onRecordWithAnswer') : t('review.screen.nameHearsWithAnswer', { name: translator }))}
         right={comment.trim() || feedback ? t('review.shared.change') : t('review.shared.optional')} done={!!comment.trim() || !!feedback}
         help={logged ? t('review.screen.whatHappenedHelp') : t('review.screen.saySomethingHelp')} onPress={() => setSheet('say')} />
+      {feedbackBox}
     </Centre>
   );
 
@@ -743,11 +810,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           {...(earlierFrom ? { earlierFrom } : {})}
           {...(bible ? { bible } : {})}
           onClose={() => { setSheet(null); setBible(null); }}
-          onOpenTerm={(termId) => afterSheet(() => ctx.go('key_term_detail', { termId, unitId: v.unitId, languageId: v.languageId }))}
-          onOpenStep={(stepId) => afterSheet(() => { if (guideItem) usage.open(guideItem); ctx.go('study_step', { unitId: v.unitId, languageId: v.languageId, stepId }); })}
-          onOpenStudy={() => afterSheet(() => { if (guideItem) usage.open(guideItem); ctx.go('study_guide', { unitId: v.unitId, languageId: v.languageId }); })}
           onMoreBibles={() => afterSheet(() => ctx.go('bible_explore', { unitId: v.unitId, languageId: v.languageId }))}
-          onNote={noteOn} onReply={replyOn} onAddNote={addNote} />
+          onReply={replyOn} onAddNote={addNote} />
       ) : null}
 
       {sheet === 'who' ? (
@@ -804,6 +868,11 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
       ) : null}
 
       <NotingSheet ctx={ctx} v={v} noting={noting} onClose={() => setNoting(null)} onAdd={addNote} />
+      {edited ? (
+        <EditNoteSheet ctx={ctx} note={edited} label={itemLabel(edited.anchor, look)} onClose={stopEditing}
+          onChange={(n) => setNotes((ns) => ns.map((x) => (x.id === n.id ? n : x)))}
+          onRemove={() => { setNotes((ns) => ns.filter((x) => x.id !== edited.id)); setEditing(null); }} />
+      ) : null}
 
       <ReasonSheet visible={skipFor !== null} title={t('review.screen.skipTitle')}
         sub={t('review.screen.skipSub')}
@@ -829,7 +898,9 @@ function helpRowHelp(h: CheckHelpRow): string {
 /** The background a reviewer may open, or null when the kind withholds it (REV-1, REV-4). */
 function backgroundFor(v: PassageView, kindId: string, takeId: string, guide: StudyGuide | null) {
   const { state, p } = v;
-  const terms = keyTermLinksFor(state, takeId).map((l) => l.term);
+  // The key words tied to this version, each with the translator's note on it for this version.
+  const links = keyTermLinksFor(state, takeId);
+  const terms = links.map((l) => l.term);
   // Notes and earlier reviews from the steps this check shows (decisions.md 130).
   const notesFrom = fromFilter(state, kindId, 'notes');
   const earlierFrom = fromFilter(state, kindId, 'earlier');
@@ -843,7 +914,7 @@ function backgroundFor(v: PassageView, kindId: string, takeId: string, guide: St
   const study = guide ? studyProgress(state, p, guide) : null;
   const compare = toCompareFor(p, v.kinds, kindId);
   const earlier = earlierReviews(p, v.kinds, kindId).filter((r) => earlierFrom(r.kindId));
-  return { terms, notes, anchor, olderVersion, study, compare, earlier };
+  return { terms, links, notes, anchor, olderVersion, study, compare, earlier };
 }
 
 // ---- Review by link (guest_review), as a preview ------------------------------------------------------
@@ -949,6 +1020,8 @@ const styles = StyleSheet.create({
   qFoot: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   headActions: { flexDirection: 'row', alignItems: 'center' },
   partRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: space.md },
+  rowRight: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  helpNotes: { paddingHorizontal: space.md, paddingBottom: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
   brand: { width: 32, height: 32, borderRadius: 10, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center' },
   voiceOff: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.md, paddingVertical: space.sm,
     borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: TINT.gray, opacity: 0.7 },

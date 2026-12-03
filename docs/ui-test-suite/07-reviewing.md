@@ -123,18 +123,19 @@ Preconditions:
 
 Steps:
 1. Open P-Q1 and tap "Do the peer check".
-2. Before playing, tap the player's "Note". In the sheet "A note at 0:00", type "Starts too quietly" under "Or type it" and tap "Add a note".
-3. Tap "Remove" on the note.
+2. Before playing, tap the player's "Note". In Part 1's sheet, type "Starts too quietly" under "Or type it" and tap "Add a note".
+3. Tap "Feedback · 1" at the bottom of Listen. Tap the pencil "Change your note: Part 1 · 0:00", then "Remove".
 4. Tap "Note" again, tap "Say it", speak for 4 seconds, stop, and tap "Add a note".
 
 Expected:
-- The sheet's sub reads "Say what you noticed here. {TRANS first name} hears it with your review."
-- Step 2: the toast "Added to your review."; a dashed amber box "With your review" under the player lists "Your note at 0:00" and the words. The parts are not listed (unless they have verses). Nothing is sent: the device's log is unchanged.
-- Step 3 removes it; the box goes when it is empty.
-- Step 4: the box lists "Your note at 0:00" with "Play note". Still nothing sent.
+- The sheet's sub reads "Say what you noticed here. {TRANS first name} hears it with your review."; the line under its title ends "Part 1 · 0:00".
+- Step 2: the toast "Added to your review."; Part 1's row shows an amber count 1. Nothing is sent: the device's log is unchanged.
+- Step 3: Feedback opens on "Recording · 1" with "Part 1 · 0:00" and the words; the pencil opens "Your note"; Remove takes it out, and Feedback reads "Feedback · 0".
+- Step 4: Feedback lists "Part 1 · 0:00" with "Play note". Still nothing sent.
 - The note keeps the part its moment falls in and the time in that part (decision 149), for REV-005's translator view.
 
 Changed (2026-10-20, decision 149): the player's Note can be typed too; whatever is noted in the review is listed together as part of it and sent with the verdict.
+Changed (2026-12-03, docs/decisions/2026-12-03-a-note-says-what-it-is-on.md): the note opens on the part playing, and the review's notes wait in Feedback at the bottom of Listen and Decide.
 
 ### REV-005 Needs changes, said and typed
 Roles: REV · Priority: P0 · Platforms: iOS, Android, Web · Run: Auto
@@ -143,7 +144,7 @@ Preconditions:
 - P-Q1's Version 1 has no review yet (REV-004 sends nothing).
 
 Steps:
-1. Open P-Q1's Peer check. Tap "Note", type "Slow down here", tap "Add a note". Tap "Next: decide".
+1. Open P-Q1's Peer check. Tap "Note", type "Slow down here", tap "Add a note". Tap "Next: decide": Decide shows "Feedback · 1".
 2. Tap "Needs changes".
 3. Tap "Tap and speak", speak for 5 seconds, tap to stop.
 4. Tap "Or type it", type "Verse 12 is too fast".
@@ -290,20 +291,20 @@ Preconditions:
 
 Steps:
 1. Tap "Background".
-2. Tap each chip: "Passage", "Guide", "Notes · N", "Key words · N", "Earlier · N".
+2. Tap each chip: "Passage", "Notes · N", "Earlier · N".
 3. On "Passage", select verse 18 and leave a note: tap "Note", type "Is 'heaven' clear here?" and tap "Add a note".
 4. On "Passage", open the Bible picker, tap "More Bibles", then come back.
 5. Close the sheet.
 
 Expected:
-- The Background row reads "The passage, the team's study, {TRANS first name}'s notes…".
+- Listen shows the team's study itself: "Study" with a row for each step the team answered, then "Open the study". The key words tied to the version are rows there too ("Key words · N"); none here.
+- The Background row reads "The passage, {TRANS first name}'s notes…". There is no "Guide" or "Key words" chip.
 - A sheet "Background" opens on "Passage": the Bible's player and verses, a Bible picker ("Choose a Bible, now {Bible}") and, in the picker, "More Bibles". The Bible's line reads "The source {TRANS first name} used" when the version records which Bible TRANS played (`v1.ReferencesUsed`), and the Bible's name otherwise.
-- "Guide" shows the team's study: "The team's study · {method}" with steps, answers and notes, and "Open the study".
-- Empty chips say so: "No notes on this passage yet.", "No key words were tied to this version.".
+- An empty chip says so: "No notes on this passage yet.".
 - "Earlier" lists every version of the passage and what was said about each (decision 91).
 - Step 3 shows the toast "Added to your review.": the verse note waits with the review and is sent with the verdict (decision 149); then TRANS sees it on the record.
 - Step 4 opens "More Bibles" (STUDY-033); Back returns to Review it, still on Listen, with the sheet closed or open as it was.
-- Step 5 returns to Listen. The verse note is listed under "With your review", with any note at a moment.
+- Step 5 returns to Listen. The verse note is listed in Feedback, with any note at a moment.
 - When the review is saved, what Background offered and what was opened goes on the record with it (`v1.ReferencesUsed`).
 
 ### REV-012 Questions, one per screen
@@ -1167,35 +1168,38 @@ Preconditions:
 
 Steps:
 1. REV: open the passage, tap "Do the peer check".
-2. Tap the note button beside "What to listen for" under "For peer check", type "Ask about the names too", tap "Add a note".
-3. Open Background, then Key words. Tap the note button beside "feast", type "Use the same word in every verse", tap "Add a note".
-4. Tap Notes. Tap "Reply" on TRANS's note, type "The names sound right", tap "Add a note". Close Background.
-5. Tap "Next: decide", then "Looks good".
+2. Hold "What to listen for" under "For Peer check", type "Ask about the names too", tap "Add a note".
+3. Hold "feast" under "Key words · 1", type "Use the same word in every verse", tap "Add a note".
+4. Open Background, then Notes. Tap "Reply" on TRANS's note, type "The names sound right", tap "Add a note". Close Background.
+5. Tap "Feedback · 3". Tap "Next: decide", then "Looks good".
 
 Expected:
-- Steps 2 to 4: each sheet says the note goes with the review; each add shows "Added to your review."; the reply's sheet is "Reply to Tom". Nothing is sent.
-- After step 4 the "With your review" box under the player lists "“What to listen for”", "Key term · feast" and "Reply to Tom" with their words.
-- Decide shows "3 notes go with your review".
+- Steps 2 to 4: each sheet says the note goes with the review; each add shows "Added to your review."; the sheets are "Note on What to listen for", "Key word · feast" (with "big meal", TRANS's word) and "Reply to Tom". Nothing is sent.
+- Step 5: Feedback lists "For Peer check · 1" with "What to listen for", "Key words · 1" with "feast" and "Replies · 1" with "Reply to Tom", each with its words. Decide shows "Feedback · 3".
 - Step 5 sends the review and the three notes together. On the server each note names the review (`reviewId`) and points at the help (`material:<id>`), the key word, and TRANS's note (`replyTo`).
 - Nothing is refused by the server.
 
-### REV-060 A note at a moment goes on a verse of the part, or on a key word, and opens there
+### REV-060 A hold on a part or a key word adds a note on it, listed in Feedback, and it opens there
 Roles: REV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions:
 - On a passage of one chapter nobody has recorded, TRANS added a key word "mercy" (their word "kind heart") and Version 1 (three parts), with "mercy" tied to it. Part 1 holds the passage's first two verses, Part 2 the third, Part 3 the rest.
+- REV has not held anything on Listen on this phone before.
 
 Steps:
 1. REV: open the passage, tap "Do the peer check".
-2. Before playing, tap the player's "Note". Tap the chip of the passage's second verse, type "A word is missing here", tap "Add a note".
-3. Tap "Note" again. Tap the chip "mercy", type "Is this the word the team uses?", tap "Add a note".
-4. Tap "Next: decide", "Needs changes", "Or type it", type "Check the first verses", tap "Send feedback".
-5. TRANS: open the passage, tap "Hear the feedback". Tap "mercy" on the key word's note, then Back.
-6. Tap "Part 1" on the first note.
+2. Hold "Part 1" until its sheet opens. Tap the chip of the passage's second verse, type "A word is missing here", tap "Add a note".
+3. Hold "mercy" under "Key words · 1" until its sheet opens. Type "Is this the word the team uses?", tap "Add a note".
+4. Tap "Feedback · 2" at the bottom of Listen.
+5. Tap "Next: decide", "Needs changes", "Or type it", type "Check the first verses", tap "Send feedback".
+6. TRANS: open the passage, tap "Hear the feedback". Tap "mercy" on the key word's note, then Back.
+7. Tap "Part 1" on the first note.
 
 Expected:
-- Step 2: the sheet "A note at 0:00" shows the chip "Part 1 · 0:00" on, then two verse chips; after the tap, that verse's chip is on and the line under the title reads "{passage} · Part 1 · 0:00 · Verse {n}" (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). "With your review" lists "Your note at 0:00 · Verse {n}".
-- Step 3: the line reads "{passage} · Key word · mercy"; the box lists "Key word · mercy".
-- Step 4: Decide shows "2 notes go with your review". On the server the notes point at the version's first part, at 0:00, with the verse ("{chapter}:{n}"), and at the key word.
-- Step 5: under "Notes from Peer check" the notes read "Part 1 · 0:00 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
-- Step 6: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
+- Step 1: above the parts, a dark line "Hold to add a note" points down at a finger that holds Part 1 again and again (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+- Step 2: the row fills while held; the sheet plays Part 1 and shows "Whole part" on and two verse chips. After the tap that verse's chip is on, and the line under the title reads "{passage} · Part 1 · Verse {n}". After the add, the dark line is gone for good and the small line "Hold anything to add a note" shows instead.
+- Step 3: the sheet is "Key word · mercy" and shows "Their word" with "kind heart" and "Open the key word".
+- Step 4: Feedback lists "Recording · 1" with "Part 1 · Verse {n}" and "Key words · 1" with "mercy", each with its words and a pencil.
+- Step 5: Decide shows the same Feedback. On the server the notes point at the version's first part with the verse ("{chapter}:{n}"), and at the key word.
+- Step 6: under "Notes from Peer check" the notes read "Part 1 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
+- Step 7: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
