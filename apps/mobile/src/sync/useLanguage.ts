@@ -239,14 +239,21 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
         orgId, languageId, actorId,
         upMeter: upMeter.current, downMeter: downMeter.current,
         onAnswered: heard,
-        onFiles: setFiles,
+        // Held before the first state is published, as useOrg holds its session before subscribing: React draws that
+        // state and runs the effects it starts in a microtask before this await resumes, and an effect that called
+        // `nearby()` then found no session. The quiet room gave up and shared nothing for minutes (2026-12-03).
+        onOpen: (session, files) => {
+          sessionRef.current = session;
+          filesRef.current = files;
+          setFiles(files);
+        },
         onChange: publish,
         onUrlReady: () => setUrlsReady((n) => n + 1)
       }, platform, () => cancelled);
       if (!language) return;
+      // Left before this await resumed: the cleanup had nothing to close.
+      if (cancelled) { language.close(); return; }
       opened = language;
-      sessionRef.current = language.session;
-      filesRef.current = language.files;
       // Finish any save a crash or kill interrupted; after the workers start, so the upload pass sees the recovered card.
       await recoverRecordings(language.session, language.files, { orgId, languageId, actorId }, appRecoveryEnv(), () => cancelled);
     })();

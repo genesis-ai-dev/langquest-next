@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import {
   canonicalJson, FIA_PERICOPES, foldOrg, libraryItemView, referencedDocs, templateUnits, validateEvent,
-  type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type TemplateDoc, type VersificationDoc
+  type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type StudyDoc, type StudyDoc2, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
-import { buildLibrary, onlyItems, seedEvents, SEED_ORG } from './library-seed';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { buildLibrary, fiaInputsMissing, onlyItems, publishedDoc, seedEvents, SEED_ORG } from './library-seed';
 
 const build = buildLibrary();
 const doc = (hash: string) => build.documents.find((d) => d.hash === hash)!.body;
@@ -156,6 +157,79 @@ describe('LangQuest library seed', { timeout: 60_000 }, () => {
     expect(eng.terms!.every((w) => w.links?.some((l) => 'ref' in l && l.ref === 'GEN 2:4-25'))).toBe(true);
     // Russian has word names but no meanings yet, so there is no Russian list.
     expect(build.items.some((i) => i.itemId === 'langquest.fia-words.rus')).toBe(false);
+  });
+
+  it("will not publish FIA's guides or key words to a hosted project from the one-passage sample", () => {
+    const both = fiaInputsMissing(build.items, { fiaDirs: [] });
+    expect(both).toMatch(/^langquest\.fia\.eng and \d+ more would be built from library\/fia alone .*give --fia-dir/);
+    expect(both).toMatch(/langquest\.fia-words\.\w+ (and \d+ more )?would be built from library\/fia\/terms\.sample\.json/);
+    expect(both).toContain('--only');
+    const words = fiaInputsMissing(build.items, { fiaDirs: ['../fia/output/pericopes-2026-12'] });
+    expect(words).not.toContain('--fia-dir');
+    expect(words).toContain('--fia-terms');
+    expect(fiaInputsMissing(onlyItems(build, ['langquest.fia.eng']).items, { fiaDirs: [] })).toMatch(/^langquest\.fia\.eng would be built/);
+    const full = { fiaDirs: ['../fia/output/pericopes-2026-12'], fiaTerms: 'terms.json' };
+    expect(fiaInputsMissing(build.items, { ...full, fiaFiles: '../fia/output/files' })).toBeNull();
+    // Publishing other items leaves FIA's alone, with nothing to give.
+    expect(fiaInputsMissing(onlyItems(build, ['langquest.flow.spoken_oral', 'langquest.versification.eng']).items, { fiaDirs: [] })).toBeNull();
+  });
+
+  // FIA deletes a step's recording when it publishes a newer version of it (Luke, 2026-12-02).
+  it("will not publish FIA's guides or key words to a hosted project without LangQuest's copies of their files", () => {
+    const full = { fiaDirs: ['../fia/output/pericopes-2026-12'], fiaTerms: 'terms.json' };
+    expect(fiaInputsMissing(build.items, full)).toMatch(/^langquest\.fia\.eng and \d+ more would name FIA's addresses alone.*give --fia-files/);
+    expect(fiaInputsMissing(build.items, full)).not.toContain('one passage');
+    expect(fiaInputsMissing(onlyItems(build, ['langquest.fia-words.eng']).items, full)).toMatch(/^langquest\.fia-words\.eng would name FIA's addresses alone/);
+  });
+
+  it("names each file of FIA's guides and key words by hash when LangQuest keeps it", () => {
+    const hashed = (url: string) => ({ hash: createHash('sha256').update(url).digest('hex'), format: url.endsWith('.mp3') ? 'mp3' : 'jpg' });
+    const kept = buildLibrary({ fiaFiles: hashed });
+    const keptDoc = (hash: string) => kept.documents.find((d) => d.hash === hash)!.body;
+    const guides = keptDoc(kept.items.find((i) => i.itemId === 'langquest.fia.eng')!.docHash) as CollectionDoc;
+    const guide = keptDoc(guides.entries[0]!.doc) as StudyDoc2;
+    expect(guide).toMatchObject({ format: 'study@2', license: 'CC-BY-SA-4.0' });
+    expect(guide.steps[0]!.audio).toMatchObject({ url: expect.stringMatching(/vbr6\.mp3$/), ...hashed(guide.steps[0]!.audio!.url!) });
+    const words = keptDoc(kept.items.find((i) => i.itemId === 'langquest.fia-words.eng')!.docHash) as MaterialDoc;
+    expect(words.terms!.every((w) => !w.audio || w.audio.hash === hashed(w.audio.url!).hash)).toBe(true);
+    // The demo's example guides are not FIA's, and stay as they were.
+    const examples = keptDoc(kept.items.find((i) => i.itemId === 'langquest.examples.eng')!.docHash) as CollectionDoc;
+    expect(examples.entries.every((e) => keptDoc(e.doc).format === 'study@1')).toBe(true);
+    // Everything else is the same document.
+    const others = (b: typeof build) => b.items.filter((i) => !/^langquest\.(fia|fia-words)\./.test(i.itemId)).map((i) => i.docHash);
+    expect(others(kept)).toEqual(others(build));
+  });
+
+  it("keeps a published guide whose verses FIA's material no longer covers, with LangQuest's copies of its files", () => {
+    // FIA's API errors on Numbers 5:5-10, 5:11-31 and 20:1-13 in every language (December 2026): the guides published before stay.
+    const hashed = (url: string) => ({ hash: createHash('sha256').update(url).digest('hex'), format: url.endsWith('.mp3') ? 'mp3' : 'jpg' });
+    const gen = doc((doc(item('langquest.fia.eng').docHash) as CollectionDoc).entries[0]!.doc) as StudyDoc;
+    const numbers: StudyDoc = { ...gen, ref: 'NUM 5:5-10', title: 'Numbers 5:5–10', versification: 'f'.repeat(64), deps: ['f'.repeat(64)] };
+    // One FIA's material covers again is left to FIA's own passage.
+    const covered: StudyDoc = { ...gen, ref: 'GEN 2:1-25', title: 'Genesis 2:1–25' };
+    const kept = buildLibrary({ fiaFiles: hashed, keep: new Map([['eng', [numbers, covered]]]) });
+    const keptDoc = (hash: string) => kept.documents.find((d) => d.hash === hash)!.body;
+    const guides = keptDoc(kept.items.find((i) => i.itemId === 'langquest.fia.eng')!.docHash) as CollectionDoc;
+    expect(guides.entries.map((e) => [e.ref, e.title])).toEqual([['GEN 2:4-25', 'Genesis 2:4–25'], ['NUM 5:5-10', 'Numbers 5:5–10']]);
+    const guide = keptDoc(guides.entries[1]!.doc) as StudyDoc2;
+    // Numbered in English as the rest, and its files kept by hash beside FIA's address.
+    expect(guide).toMatchObject({ format: 'study@2', ref: 'NUM 5:5-10', versification: item('langquest.versification.eng').docHash, license: 'CC-BY-SA-4.0' });
+    expect(guide.steps[0]!.audio).toMatchObject({ url: gen.steps[0]!.audio!.url, ...hashed(gen.steps[0]!.audio!.url!) });
+    // Other languages keep only their own.
+    expect(keptDoc(kept.items.find((i) => i.itemId === 'langquest.fia.fra')!.docHash)).toMatchObject({ entries: [{ ref: 'GEN 2:4-25' }] });
+  });
+
+  it('reads the version published now, however many documents it depends on', async () => {
+    // The API stops an answer at 1,000 rows (`max_rows`), and English's FIA collection names more guides than that (2026-12-03).
+    const current = { hash: 'c'.repeat(64), body: JSON.stringify({ format: 'collection@1', title: 'FIA study guides (English)' }), is_current: true };
+    const rows = [...Array.from({ length: 1626 }, (_, i) => ({ hash: String(i).padStart(64, '0'), body: '{}', is_current: false })), current];
+    type Row = (typeof rows)[number];
+    const answer = (keep: (r: Row) => boolean) => ({
+      eq: (column: 'is_current', value: boolean) => answer((r) => keep(r) && r[column] === value),
+      then: (done: (a: { data: Row[]; error: null }) => unknown) => done({ data: rows.filter(keep).slice(0, 1000), error: null })
+    });
+    const db = { rpc: () => answer(() => true) } as unknown as SupabaseClient;
+    expect(await publishedDoc(db, 'langquest.fia.eng')).toMatchObject({ format: 'collection@1', title: 'FIA study guides (English)' });
   });
 
   it('publishes through valid events whose ids do not depend on when it runs', () => {

@@ -376,4 +376,35 @@ do $$ begin
   end if;
 end $$;
 
+-- 9. Guide files. A member reads a file under any organization's guide files
+--    (`<org>/_org/<hash>.<ext>`) when a guide or key-word list one of their
+--    organizations may read names its hash in a MediaRef; a document's own
+--    hash in another's body is not a file (library_document_files,
+--    docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+select pg_temp.body('G', format('{"about":"","deps":["%s"],"format":"study@2","language":"eng","pattern":"FIA","ref":"GEN 1:1-5","resources":[{"kind":"media","media":[{"caption":"","file":{"hash":"%s","lowHash":"%s"},"id":"m1","kind":"map","title":"Map"}],"ref":"m1","title":"Map"}],"source":"test","steps":[{"audio":{"hash":"%s","url":"https://example.org/s1.mp3"},"id":"s1","text":"Listen.","title":"Listen"}],"terms":[],"title":"Files","versification":"%s"}',
+  pg_temp.h('V'), repeat('1', 64), repeat('2', 64), repeat('3', 64), pg_temp.h('V')));
+select pg_temp.body('K', format('{"deps":[],"format":"material@1","kind":"key_terms","terms":[{"audio":{"hash":"%s"},"gloss":"g","id":"t1","term":"word"}],"title":"Key words"}', repeat('4', 64)));
+select set_config('request.jwt.claim.sub', 'alice', false);
+select pg_temp.put('libA', 'G');
+select pg_temp.put('libA', 'K');
+select set_config('request.jwt.claim.sub', '', false);
+do $$ declare f text := 'libA/_org/'; begin
+  if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a guide file before the guide was given'; end if;
+  perform public._library_grant('libC', pg_temp.h('G'));
+  perform public._library_grant('libC', pg_temp.h('K'));
+  if not public._library_media_readable(f || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a given guide''s step audio'; end if;
+  if not public._library_media_readable(f || repeat('1', 64) || '.jpg', 'carol')
+     or not public._library_media_readable(f || repeat('2', 64) || '.jpg', 'carol') then raise exception 'a picture and its phone copy'; end if;
+  if not public._library_media_readable('langquest/_org/' || repeat('4', 64) || '.mp3', 'carol') then raise exception 'a key word''s recording'; end if;
+  if public._library_media_readable(f || repeat('5', 64) || '.mp3', 'carol') then raise exception 'a file no document names'; end if;
+  if public._library_media_readable(f || pg_temp.h('V') || '.mp3', 'carol') then raise exception 'a dependency read as a file'; end if;
+  if public._library_media_readable('libA/L1/' || repeat('3', 64) || '.mp3', 'carol') then raise exception 'a file outside guide files'; end if;
+  if public._library_media_readable(f || repeat('3', 64) || '.mp3', 'bob') then raise exception 'an organization the guide was not given to'; end if;
+  if not public._library_media_readable(f || repeat('5', 64) || '.mp3', 'alice') then raise exception 'a member reads their own guide files'; end if;
+  if has_table_privilege('authenticated', 'public.library_document_files', 'select')
+     or has_function_privilege('authenticated', 'public._library_document_files_put()', 'execute') then
+    raise exception 'the file index is reachable by a client';
+  end if;
+end $$;
+
 select 'library smoke ok' as result;

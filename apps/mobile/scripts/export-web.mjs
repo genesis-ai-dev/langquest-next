@@ -473,7 +473,17 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 5d8081cf in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), 5,621 bytes in the
 // org screens' chunk (New language's kept value, the check that a kept one is readable, and handing it back to each
 // step), and the 1,370-byte chunk that reads the kept page back when the app starts. 620 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 368 * 1024;
+// Raised by 3 KB with Bible Aquifer's open Bibles (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md), 1,818 bytes past it in production with main at
+// 704d77d2: the names of Ancient Greek, Gujarati and Hebrew and the hint of Add a Bible's field that finds a Bible in
+// each of the 16 catalogs, and in the reference chunk the From LangQuest list in the team's languages first and that
+// field, since LangQuest's ready Bibles go from 11 to 44; a Bible of a few books saying how many; and LangQuest's own
+// Bibles before Aquifer's where one is chosen for a team. 1,254 bytes are left.
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 229 bytes past it in production with main
+// at fa08e3f5 merged (603 bytes in all): the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is
+// all of it. 795 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 372 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -737,7 +747,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 368 * 1024;
 // effect that asks for the kept page once, and the navigator's whole-stack reset. Reading the kept page back
 // (shell/reopenTake.ts) loads only when the app starts; New language's own keeping is in the org screens' chunk.
 // 2,317 bytes past main at 5d8081cf in production; 1,019 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 216 * 1024;
+// Raised by 1 KB with LangQuest keeping the files its FIA guides name (Carl Sauder, 2026-12-03,
+// docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md), 67 bytes past it in production with main
+// at 57ed4822 merged (603 bytes in all): a guide file waiting for LangQuest's copy before FIA's address stands in, and
+// a key word's recording read from the blob store (study/useStudyFileUri.ts, keyTerms/useKeyWordAudio.ts), the study
+// files leaving out an address whose file the guide names by hash (study/studyFiles.ts, which the Map's download
+// buttons read), and the stored formats in a module of their own (storage/storedFormat.ts), so studyFiles.ts needs no
+// crypto. Moving kept files under their hashes is in a file only a phone loads (guideFilesAhead.native.ts). 957 bytes
+// are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 217 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

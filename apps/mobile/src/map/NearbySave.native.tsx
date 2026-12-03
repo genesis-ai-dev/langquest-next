@@ -5,7 +5,7 @@ import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
-import { SAVE_DOWNLOAD_WORDS, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer } from '../nearby/nearbySaveModel';
+import { bibleAudioLater, saveDownloadWords, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer } from '../nearby/nearbySaveModel';
 import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
 import { downloadSheetOpen } from '../sync/bookDownload';
@@ -13,6 +13,7 @@ import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownlo
 import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
 import { keptOfflineMap } from '../sync/offlineText';
+import { isOffline } from '../sync/uploadsModel';
 import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
 import { Group, Ico, MovingBar, Row, SmallBtn } from '../ui/kit';
@@ -62,8 +63,9 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
 
 /**
  * A save from a teammate's phone as a book's download (docs/book-download-plan.md): its sheet, with how much of each kind
- * of file is here and the result it ended with, which the book's progress bar opens again. Continue, where the teammate
- * went out of range or room ran out, saves the rest from the same phone.
+ * of file is here and the result it ended with, which the book's progress bar opens again, and that its Bible audio comes
+ * once the phone is online where it could not come from the teammate. Continue, where the teammate went out of range or
+ * room ran out, saves the rest from the same phone.
  */
 function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop: () => void; onDismiss: () => void }) {
   const { ctx, save } = props;
@@ -77,7 +79,8 @@ function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop:
   const state = downloadStateOf(save.phase);
   const name = holderName(ctx, save);
   const counts = parts === 'checking' ? { here: 0, total: 0 } : partsTotal(parts);
-  const w = SAVE_DOWNLOAD_WORDS[save.phase];
+  // Its Bible audio never comes from a phone: said once the save ends, so the downloads that follow online are expected.
+  const w = saveDownloadWords(save.phase, bibleAudioLater(save.unitIds, counted, isOffline(ctx.language.online)));
   const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: t(w.sub, { name, what: save.what, here: counts.here, total: counts.total }) };
   const done = () => { downloadSheetOpen(false); props.onDismiss(); };
   const again = () => {

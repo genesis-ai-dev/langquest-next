@@ -5,6 +5,8 @@
  *   npm run library:seed -- [--fia-dir <dir>]... [--fia-terms <file>] [--hosted]
  *   npm run library:seed -- --sources [--timings <dir>] [--bsb-text <file>] [--bsb-audio <file>]
  *   npm run library:seed -- --only <itemId>... [--dry-run | --hosted]
+ *   npm run library:seed -- ... [--compare] [--check-files]
+ *   npm run library:seed -- --fia-dir <dir> --fia-terms <file> --fia-files <dir> [--allow-missing-files]
  *
  * The official LangQuest organization (`langquest`) hosts the starters:
  * the six standard versifications, Bible and FIA templates, the standard
@@ -24,6 +26,28 @@
  * `library/bsb-audio.json` (or `--bsb-audio`; `npm run library:bsb-audio`
  * writes it). It needs the network, even with `--dry-run`.
  *
+ * `--compare` reads each guide collection's version published now at
+ * SUPABASE_URL and stops if the new one would leave a step that has a
+ * recording without one, or leave a passage out (`scripts/seed-compare.ts`).
+ * `--check-files` asks for every file the guides and key-word lists name
+ * before anything is published (`scripts/seed-files.ts`), and stops if any
+ * does not load. Both run with `--dry-run` too. With `--hosted`, FIA's guides and key words are published
+ * only from FIA's full material (`--fia-dir`, `--fia-terms`), never from the
+ * one-passage sample in `library/fia` (`fiaInputsMissing`), and only with
+ * LangQuest's copies of their files (`--fia-files`).
+ *
+ * `--fia-files <dir>` keeps FIA's files for LangQuest
+ * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md,
+ * `scripts/fia-files.ts`): every recording, picture and map the guides and key
+ * words name is downloaded once into the folder, named by its SHA-256, the
+ * guides become `study@2` naming each file by hash beside FIA's address, and
+ * before anything is published every file not in R2 yet is uploaded to
+ * `langquest/_org/` through the Worker at API_URL (`http://127.0.0.1:8787`
+ * locally, `npm run web:dev`) with the service-role key. A file that does not
+ * download stops the run, unless `--allow-missing-files` publishes it at
+ * FIA's address alone. With `--dry-run` the files download and nothing is
+ * uploaded.
+ *
  * Publishing goes through the service-role RPCs `library_seed_document`
  * (dependencies first) and `library_seed_events`, at SUPABASE_URL (local by
  * default, its key from `supabase status`) with SUPABASE_SERVICE_ROLE_KEY. A
@@ -31,18 +55,25 @@
  * and the owner's go-ahead (library/README.md).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 import {
   bookOrder, canonicalJson, convertWay, DEFAULT_KINDS, encodeHlc, FIA_PERICOPES, FLOWS, kindOfDoc, missingMappings, numberingOf, ORG_STREAM, paratextMappings, parseRef,
   USFM_BOOKS, usfmOf, validateDoc, withDeps,
-  type AnyEvent, type CollectionDoc, type FlowDoc, type LabelsDoc, type LibraryDoc, type LibraryKind, type NamesDoc, type StudyDoc,
+  type AnyEvent, type CollectionDoc, type FlowDoc, type LabelsDoc, type LibraryDoc, type LibraryKind, type NamesDoc, type StudyDoc, type StudyDoc2,
   type TemplateBook, type TemplateDocV1, type TemplateDocV2, type VersificationDoc
 } from '@langquest-next/core';
-import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc } from './fia-adapter';
+import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc, withFiaFiles } from './fia-adapter';
+import { fetchFiaFiles, fiaFileOf, FILES_ORG, uploadFiaFiles, type FiaFile, type FiaFileOf } from './fia-files';
 import { FIA_WORDS_ABOUT, fiaKeyWordList, fiaTermLanguages } from './fia-terms';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { compareCollections, compareReport, liveGuidesToRead, type CollectionChange, type CompareReport } from './seed-compare';
+import { workerBlobs } from '@langquest-next/sync/server';
+import { guidesToKeep, refsOverlap } from './seed-carry';
+import { checkFiles, filesReport, namedFiles } from './seed-files';
 import { sourcesFor } from './sources-seed';
 
 export const SEED_ORG = { id: 'langquest', name: 'LangQuest' } as const;
@@ -160,6 +191,32 @@ export function onlyItems(build: SeedBuild, itemIds: string[]): SeedBuild {
   return { documents: build.documents.filter((d) => needed.has(d.hash)), items };
 }
 
+/**
+ * Why a hosted run may not publish these items, or null. Without `--fia-dir` the FIA guides are
+ * built from the one passage in `library/fia` (Genesis 2:4-25), and without `--fia-terms` FIA's key
+ * words from its sample: either would be published as the next version of a collection that holds
+ * every passage, and the server would move each organization that follows it with automatic updates
+ * to that one passage.
+ */
+export function fiaInputsMissing(items: readonly { itemId: string }[], given: { fiaDirs: readonly string[]; fiaTerms?: string | undefined; fiaFiles?: string | undefined }): string | null {
+  const guides = items.filter((i) => i.itemId.startsWith('langquest.fia.')).map((i) => i.itemId);
+  const words = items.filter((i) => i.itemId.startsWith('langquest.fia-words.')).map((i) => i.itemId);
+  const named = (ids: string[]) => (ids.length > 1 ? `${ids[0]} and ${ids.length - 1} more` : ids[0]);
+  const sample = [
+    ...(guides.length && !given.fiaDirs.length ? [`${named(guides)} would be built from library/fia alone (one passage, Genesis 2:4-25); give --fia-dir with FIA's full download`] : []),
+    ...(words.length && !given.fiaTerms ? [`${named(words)} would be built from library/fia/terms.sample.json (Genesis 2:4-25's words); give --fia-terms with get_terms.py's file`] : [])
+  ];
+  // FIA deletes a file when it publishes a newer version, so guides that name only its addresses stop playing
+  // (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+  const both = [...guides, ...words];
+  const files = both.length && !given.fiaFiles
+    ? `${named(both)} would name FIA's addresses alone, which FIA deletes when it publishes a newer version; give --fia-files with a folder for LangQuest's copies`
+    : null;
+  if (!sample.length && !files) return null;
+  const said = sample.length ? `${sample.join('; ')}. Organizations that follow them would be moved to that one passage.` : '';
+  return [said, files ? `${files}.` : '', 'Or name only the items you mean to publish with --only.'].filter(Boolean).join(' ');
+}
+
 const readJson = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
 /** Copenhagen JSON writes verse counts as strings; documents carry numbers. */
@@ -187,8 +244,12 @@ function fiaFiles(dirs: string[]): Map<string, unknown> {
   return out;
 }
 
-/** Build every document and item. Deterministic: the same sources give the same hashes. */
-export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; examples?: boolean } = {}): SeedBuild {
+/**
+ * Build every document and item. Deterministic: the same sources give the same hashes. `keep`: published
+ * FIA guides by language, each kept in its language's collection when no passage of FIA's material covers
+ * any of its verses (scripts/seed-carry.ts).
+ */
+export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; examples?: boolean; fiaFiles?: FiaFileOf; keep?: ReadonlyMap<string, readonly (StudyDoc | StudyDoc2)[]> } = {}): SeedBuild {
   const documents = new Map<string, SeedDocument>();
   const items: SeedItem[] = [];
   const put = (doc: LibraryDoc): string => {
@@ -307,17 +368,27 @@ export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; exam
     } satisfies NamesDoc);
   }
 
-  // 5. FIA study guides, one collection per language.
+  // 5. FIA study guides, one collection per language: `study@2` naming each file by hash when
+  // LangQuest keeps FIA's files (`fiaFiles`), else `study@1` naming FIA's addresses.
   const guides = new Map<string, { name: string; entries: { ref: string; title: string; doc: string }[] }>();
-  const addGuide = (lang: string, langName: string, doc: StudyDoc) => {
+  const addGuide = (lang: string, langName: string, doc: StudyDoc | StudyDoc2) => {
     const g = guides.get(lang) ?? { name: langName, entries: [] };
-    g.entries.push({ ref: doc.ref, title: doc.title, doc: put(doc) });
+    g.entries.push({ ref: doc.ref!, title: doc.title, doc: put(doc) });
     guides.set(lang, g);
   };
   for (const json of fiaFiles([DEFAULT_FIA_DIR, ...(opts.fiaDirs ?? [])]).values()) {
     for (const lang of fiaLanguages(json)) {
       const doc = fiaStudyDoc(json, lang.id, eng);
-      if (doc) addGuide(lang.id, lang.name, doc);
+      if (doc) addGuide(lang.id, lang.name, opts.fiaFiles ? withFiaFiles(doc, opts.fiaFiles) : doc);
+    }
+  }
+  // A published guide FIA's material no longer gives (its API errored on the passage) stays, numbered
+  // in English as the rest and with LangQuest's copies of its files, unless FIA's material covers its verses.
+  for (const [lang, docs] of opts.keep ?? []) {
+    for (const published of docs) {
+      if (guides.get(lang)?.entries.some((e) => refsOverlap(e.ref, published.ref!))) continue;
+      const doc = { ...published, versification: eng, deps: [] };
+      addGuide(lang, guides.get(lang)?.name ?? lang, doc.format === 'study@1' && opts.fiaFiles ? withFiaFiles(doc, opts.fiaFiles) : doc);
     }
   }
   // The two guides written for the partner demo in FIA's format are not
@@ -353,7 +424,7 @@ export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; exam
   const passageAt = new Map(fiaPassageList().map((p, order) => [p.id, { ref: p.ref, order }]));
   const termsJson = readJson(opts.fiaTerms ?? DEFAULT_FIA_TERMS);
   for (const lang of fiaTermLanguages(termsJson)) {
-    const doc = fiaKeyWordList(termsJson, lang.id, eng, (id) => passageAt.get(id) ?? null);
+    const doc = fiaKeyWordList(termsJson, lang.id, eng, (id) => passageAt.get(id) ?? null, opts.fiaFiles);
     if (!doc) continue;
     publish(`langquest.fia-words.${lang.id}`, doc.title, `${FIA_WORDS_ABOUT} In ${lang.name}. ${FIA_ATTRIBUTION}.`, doc);
   }
@@ -545,6 +616,69 @@ export function seedEvents(build: SeedBuild, now: number): AnyEvent[] {
 
 // ---- publishing -----------------------------------------------------------------------
 
+/**
+ * The version of a LangQuest item the target publishes now, or null when it has none. Only its own
+ * row is asked for: the function answers every document the version depends on as well, and the
+ * API stops at 1,000 rows (`max_rows`), which English's FIA guides pass, so the version itself was
+ * cut off and `--compare` took English as not published (2026-12-03).
+ */
+export async function publishedDoc(db: SupabaseClient, itemId: string): Promise<LibraryDoc | null> {
+  const { data, error } = await db.rpc('library_docs_for_publisher', { p_org: SEED_ORG.id, p_item: itemId }).eq('is_current', true);
+  if (error) throw new Error(`reading ${itemId} as published: ${error.message}`);
+  const row = ((data ?? []) as { body: string; is_current: boolean }[]).find((r) => r.is_current);
+  return row ? (JSON.parse(row.body) as LibraryDoc) : null;
+}
+
+/** Published documents by hash, fifty to a request. */
+async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Promise<Map<string, LibraryDoc>> {
+  const out = new Map<string, LibraryDoc>();
+  for (let i = 0; i < hashes.length; i += 50) {
+    const { data, error } = await db.from('library_documents').select('hash, body').in('hash', hashes.slice(i, i + 50));
+    if (error) throw new Error(`reading published guides: ${error.message}`);
+    for (const r of (data ?? []) as { hash: string; body: string }[]) out.set(r.hash, JSON.parse(r.body) as LibraryDoc);
+  }
+  return out;
+}
+
+/**
+ * For each FIA guide collection the build would publish, the guides the version published now has
+ * and FIA's material does not give (scripts/seed-carry.ts), by language: `buildLibrary`'s `keep`.
+ */
+async function publishedGuidesToKeep(db: SupabaseClient, build: SeedBuild): Promise<Map<string, (StudyDoc | StudyDoc2)[]>> {
+  const byHash = new Map(build.documents.map((d) => [d.hash, d.body]));
+  const out = new Map<string, (StudyDoc | StudyDoc2)[]>();
+  for (const it of build.items.filter((i) => i.itemId.startsWith('langquest.fia.'))) {
+    const next = byHash.get(it.docHash);
+    const live = await publishedDoc(db, it.itemId);
+    if (next?.format !== 'collection@1' || live?.format !== 'collection@1') continue;
+    const entries = guidesToKeep(live, next.entries.map((e) => e.ref));
+    if (!entries.length) continue;
+    const docs = await publishedDocs(db, entries.map((e) => e.doc));
+    const guides = entries.map((e) => docs.get(e.doc)).filter((d): d is StudyDoc | StudyDoc2 => d?.format === 'study@1' || d?.format === 'study@2');
+    out.set(it.itemId.slice('langquest.fia.'.length), guides);
+    console.log(`${it.itemId}: keeps ${guides.length} published guide${guides.length === 1 ? '' : 's'} FIA's material lacks: ${entries.map((e) => e.ref).join(', ')}`);
+  }
+  return out;
+}
+
+/** Each guide collection the build would publish, against the version the target publishes now (`--compare`). */
+async function compareWithPublished(db: SupabaseClient, build: SeedBuild): Promise<CompareReport> {
+  const byHash = new Map(build.documents.map((d) => [d.hash, d.body]));
+  const changes: { itemId: string; change: CollectionChange | null }[] = [];
+  for (const it of build.items) {
+    const next = byHash.get(it.docHash);
+    if (next?.format !== 'collection@1') continue;
+    const live = await publishedDoc(db, it.itemId);
+    if (live?.format !== 'collection@1') {
+      changes.push({ itemId: it.itemId, change: null });
+      continue;
+    }
+    const liveGuides = await publishedDocs(db, liveGuidesToRead(live, next));
+    changes.push({ itemId: it.itemId, change: compareCollections(live, (h) => liveGuides.get(h), next, (h) => byHash.get(h)) });
+  }
+  return compareReport(changes);
+}
+
 function summary(build: SeedBuild, events: AnyEvent[]): string {
   const byFormat = new Map<string, number>();
   for (const d of build.documents) byFormat.set(d.body.format, (byFormat.get(d.body.format) ?? 0) + 1);
@@ -558,8 +692,67 @@ function summary(build: SeedBuild, events: AnyEvent[]): string {
 
 async function main(argv: string[]) {
   const values = (name: string) => argv.flatMap((a, i) => (a === `--${name}` && argv[i + 1] !== undefined ? [argv[i + 1]!] : []));
+  const fiaDirs = values('fia-dir');
+  const fiaTerms = values('fia-terms')[0];
+  const fiaFilesDir = values('fia-files')[0];
+  const only = values('only');
+  const listed = (name: string, tsv: string) => {
+    const list = join(tmpdir(), `langquest-seed-${name}-${Date.now()}.tsv`);
+    writeFileSync(list, tsv);
+    return list;
+  };
+  const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
+  let client: SupabaseClient | null = null;
+  const connect = async (): Promise<SupabaseClient> => {
+    if (client) return client;
+    if (!isLocalUrl(url) && !argv.includes('--hosted')) {
+      throw new Error(`${url} is not local; seeding a hosted project needs --hosted and the owner's go-ahead`);
+    }
+    const key = supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url);
+    const { createClient } = await import('@supabase/supabase-js');
+    client = createClient(url, key, { auth: { persistSession: false } });
+    return client;
+  };
+
   // The demo's example guides go to a hosted project only with --with-examples.
-  const all = buildLibrary({ fiaDirs: values('fia-dir'), ...(values('fia-terms')[0] ? { fiaTerms: values('fia-terms')[0]! } : {}), examples: !argv.includes('--hosted') || argv.includes('--with-examples') });
+  const options = { fiaDirs, ...(fiaTerms ? { fiaTerms } : {}), examples: !argv.includes('--hosted') || argv.includes('--with-examples') };
+  // The addresses the guides and key words would name by hash, found by building them without LangQuest's
+  // copies of FIA's files: the same guides `study@1`.
+  const asked = new Set<string>();
+  const probeOptions = { ...options, fiaFiles: (u: string) => { asked.add(u); return undefined; } };
+  let probe = buildLibrary(probeOptions);
+  // A guide FIA's material no longer gives stays as published (scripts/seed-carry.ts): read before building.
+  let keep = new Map<string, (StudyDoc | StudyDoc2)[]>();
+  const probed = only.length ? onlyItems(probe, only) : probe;
+  if (probed.items.some((i) => i.itemId.startsWith('langquest.fia.'))) {
+    try {
+      keep = await publishedGuidesToKeep(await connect(), probed);
+    } catch (e) {
+      if (!argv.includes('--dry-run')) throw e;
+      console.warn(`could not read the guides published now (${e instanceof Error ? e.message : String(e)}); this dry run keeps none of them`);
+    }
+    if (keep.size) probe = buildLibrary({ ...probeOptions, keep });
+  }
+  // LangQuest's copies of FIA's files (scripts/fia-files.ts), downloaded into the folder once.
+  let kept: { dir: string; index: Map<string, FiaFile> } | null = null;
+  // Files that did not download, published at FIA's address alone with --allow-missing-files: not asked for again.
+  const allowedMissing = new Set<string>();
+  if (fiaFilesDir) {
+    const urls = [...namedFiles((only.length ? onlyItems(probe, only) : probe).documents).keys()].filter((u) => asked.has(u));
+    const got = await fetchFiaFiles(urls, fiaFilesDir, { log: (l) => console.log(l) });
+    console.log(`fia files: ${got.fetched} downloaded, ${got.index.size} kept${got.failed.length ? `, ${got.failed.length} did not download` : ''}`);
+    if (got.failed.length) {
+      const list = listed('fia-files', got.failed.map((f) => `${f.answer}\t${f.url}\n`).join(''));
+      const said = `${got.failed.length} of FIA's files did not download (every one is in ${list})`;
+      if (!argv.includes('--allow-missing-files')) {
+        throw new Error(`${said}; nothing was published. Run again to try them again, or with --allow-missing-files to publish them at FIA's address alone.`);
+      }
+      console.warn(`${said}: published at FIA's address alone.`);
+      for (const f of got.failed) allowedMissing.add(f.url);
+    }
+    kept = { dir: fiaFilesDir, index: got.index };
+  }
+  const all = buildLibrary({ ...options, keep, ...(kept ? { fiaFiles: fiaFileOf(kept.index) } : {}) });
   if (argv.includes('--sources')) {
     const versifications = all.items.filter((it) => it.kind === 'versification').map((it) => {
       const body = all.documents.find((d) => d.hash === it.docHash)!.body as VersificationDoc;
@@ -572,19 +765,47 @@ async function main(argv: string[]) {
     all.documents.push(...sources.documents.filter((d) => !have.has(d.hash)));
     all.items.push(...sources.items);
   }
-  const only = values('only');
   const build = only.length ? onlyItems(all, only) : all;
+  const missing = argv.includes('--hosted') ? fiaInputsMissing(build.items, { fiaDirs, fiaTerms, fiaFiles: fiaFilesDir }) : null;
+  if (missing) throw new Error(missing);
   const events = seedEvents(build, Date.now());
   console.log(summary(build, events));
+
+  if (argv.includes('--compare')) {
+    const report = await compareWithPublished(await connect(), build);
+    console.log(report.text);
+    if (report.blocking) {
+      throw new Error(`${report.blocking} steps would lose their recording or passages be left out (every one is in ${listed('compare', report.tsv)}); nothing was published. Run again without --compare to publish anyway.`);
+    }
+  }
+  if (argv.includes('--check-files')) {
+    const named = namedFiles(build.documents);
+    for (const u of allowedMissing) named.delete(u);
+    console.log(`asking for the ${named.size} files the guides and key-word lists name${allowedMissing.size ? ` (not the ${allowedMissing.size} that did not download)` : ''}…`);
+    const report = filesReport(named, await checkFiles([...named.keys()]));
+    console.log(report.text);
+    if (report.failed.length) {
+      throw new Error(`${report.failed.length} of ${report.total} files did not load (every one is in ${listed('files', report.tsv)}); nothing was published. Run again without --check-files to publish anyway.`);
+    }
+  }
   if (argv.includes('--dry-run')) return;
 
-  const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
-  if (!isLocalUrl(url) && !argv.includes('--hosted')) {
-    throw new Error(`${url} is not local; seeding a hosted project needs --hosted and the owner's go-ahead`);
+  const db = await connect();
+
+  // FIA's files before the guides that name them, so a phone that finds a guide finds its files.
+  if (kept) {
+    const named = new Map<string, FiaFile>();
+    for (const u of namedFiles(build.documents).keys()) {
+      const f = kept.index.get(u);
+      if (f) named.set(f.sha256, f);
+    }
+    const api = process.env['API_URL'] ?? 'http://127.0.0.1:8787';
+    if (isLocalUrl(api) !== isLocalUrl(url)) {
+      throw new Error(`API_URL (${api}) must be the Worker in front of ${url}, where FIA's files go to ${FILES_ORG}/_org; nothing was published`);
+    }
+    const up = await uploadFiaFiles([...named.values()], kept.dir, workerBlobs(api, supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url)), { log: (l) => console.log(l) });
+    console.log(`fia files: ${up.uploaded} uploaded to ${FILES_ORG}/_org, ${up.had} there already`);
   }
-  const key = supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url);
-  const { createClient } = await import('@supabase/supabase-js');
-  const db = createClient(url, key, { auth: { persistSession: false } });
 
   // The server names a document by the SHA-256 of the text it is sent, so it is sent canonical.
   for (const d of build.documents) {

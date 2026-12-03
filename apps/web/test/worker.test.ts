@@ -4,7 +4,7 @@ import {
   type AnyEvent, type OrgReportsResponse, type ReportInputs
 } from '@langquest-next/core';
 import { handleApi, type ApiDeps } from '../worker/api';
-import { FOLD_ON_CATCH_UP_EVENTS, MemoryCache, OrgFolder, STATE_SAVE_EVERY, type Source } from '../worker/orgFolder';
+import { FOLD_ON_CATCH_UP_EVENTS, MemoryCache, OrgFolder, STATE_SAVE_EVERY, type Source, type StoredRead } from '../worker/orgFolder';
 import { SqlCache, splitText } from '../worker/sqlCache';
 
 /**
@@ -393,89 +393,52 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(report(caught).progress.total).toBe(2);
   });
 
-  describe('trips to the database one after another (LAN-319)', () => {
-    // Why: each trip from the object is 30 to 300 ms. Made one after another (heads, the organization's tail, the
-    // stored positions, then four languages' inputs and a fifth's), they made reports requests take 1 to 2 s.
-
-    /** The source with every trip traced as asked and answered, and the stored inputs also read many at once. */
-    function traced(log: FakeLog) {
-      const { source, store } = withInputs(log, ['din', 'nus']);
-      const trace: string[] = [];
-      const together: string[][] = [];
-      let alone = 0;
-      const step = async <R>(name: string, fn: () => Promise<R>): Promise<R> => {
-        trace.push(`${name} asked`);
-        await new Promise((r) => setTimeout(r, 1));
-        const out = await fn();
-        trace.push(`${name} answered`);
-        return out;
-      };
-      const { heads, reportHeads, reportInputs, pull } = source as Required<Source>;
-      source.heads = (org) => step('heads', () => heads(org));
-      source.reportHeads = (org) => step('stored', () => reportHeads(org));
-      source.pull = (org, stream, after, limit) => (stream === '_org' ? step('org', () => pull(org, stream, after, limit)) : pull(org, stream, after, limit));
-      source.reportInputs = async (org, id) => { alone += 1; return reportInputs(org, id); };
-      source.reportInputsOf = (org, ids) => step('inputs', async () => {
-        together.push(ids);
-        const out: Awaited<ReturnType<Required<Source>['reportInputsOf']>> = {};
-        for (const id of ids) {
-          const read = await reportInputs(org, id);
-          if (read) out[id] = read;
-        }
-        return out;
-      });
-      const reset = () => { trace.length = 0; together.length = 0; alone = 0; };
-      return { source, store, trace, together, alone: () => alone, reset };
-    }
-
-    it('asks the heads with the stored positions, then the organization\'s tail with every language\'s inputs in one read', async () => {
-      const log = orgLog();
-      const t = traced(log);
-      let now = at;
-      const folder = new OrgFolder(t.source, ORG, new MemoryCache(), () => now);
-      await folder.reportsFor('admin');
-      t.reset();
-      log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
-      now += 61_000;
-      const out = await folder.reportsFor('admin');
-      expect(report(out).name).toBe('Thuɔŋjäŋ');
-      expect(t.together).toEqual([['din', 'nus']]);
-      expect(t.alone()).toBe(0);
-      expect(t.trace.indexOf('stored asked')).toBeLessThan(t.trace.indexOf('heads answered'));
-      expect(t.trace.indexOf('inputs asked')).toBeLessThan(t.trace.indexOf('org answered'));
-      expect(languagePulls(log)).toEqual([]);
-    });
-
-    it('reads alone a language the organization\'s catch-up adds', async () => {
-      const log = orgLog();
-      const t = traced(log);
-      let now = at;
-      const folder = new OrgFolder(t.source, ORG, new MemoryCache(), () => now);
-      await folder.reportsFor('admin');
-      t.reset();
-      log.add('_org', 'v1.LanguageAdded', { languageId: 'bari', name: 'Bari', code: 'bfa', sourceCode: 'eng' });
-      log.add('bari', 'v1.UnitAdded', unit('b1'));
-      t.store('bari');
-      now += 61_000;
-      const out = await folder.reportsFor('admin');
-      expect(languages(out)).toEqual(['bari', 'din', 'nus']);
-      expect(t.together).toEqual([['din', 'nus']]);
-      expect(t.alone()).toBe(1);
-    });
-
-    it('reads each language alone when the one read fails', async () => {
-      const log = orgLog();
-      const t = traced(log);
-      let now = at;
-      const folder = new OrgFolder(t.source, ORG, new MemoryCache(), () => now);
-      await folder.reportsFor('admin');
-      t.reset();
-      t.source.reportInputsOf = async () => { throw new Error('timeout'); };
-      log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Naath' });
-      now += 61_000;
-      expect(report(await folder.reportsFor('admin'), 'nus').name).toBe('Naath');
-      expect(t.alone()).toBe(2);
-    });
+  it('asks for the heads and the stored positions at once, and reads the languages it renders in one query (LAN-319)', async () => {
+    // Why: each trip from the object to the database is 30 to 300 ms. One after another (the heads, the stored
+    // positions, then each language's inputs, four at a time), they made phones' polls of Reports take a second.
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const trace: string[] = [];
+    const traced = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => {
+      trace.push(`${name} asked`);
+      await new Promise((r) => setTimeout(r, 1));
+      const out = await fn(...a);
+      trace.push(`${name} answered`);
+      return out;
+    };
+    source.heads = traced('heads', source.heads!);
+    source.reportHeads = traced('stored', source.reportHeads!);
+    const one = source.reportInputs!;
+    let alone = 0;
+    source.reportInputs = async (org, id) => { alone += 1; return one(org, id); };
+    const together: string[][] = [];
+    source.reportInputsOf = async (org, ids) => {
+      together.push(ids);
+      const out: Record<string, StoredRead> = {};
+      for (const id of ids) {
+        const read = await one(org, id);
+        if (read) out[id] = read;
+      }
+      return out;
+    };
+    let now = at;
+    const folder = new OrgFolder(source, ORG, new MemoryCache(), () => now);
+    const out = await folder.reportsFor('admin');
+    expect(trace.indexOf('stored asked')).toBeLessThan(trace.indexOf('heads answered'));
+    expect(together).toEqual([['din', 'nus']]);
+    expect(alone).toBe(0);
+    // The same reports as when each language is read alone.
+    const each = await new OrgFolder(withInputs(orgLog(), ['din', 'nus']).source, ORG, new MemoryCache(), () => at).reportsFor('admin');
+    expect(out!.rows).toEqual(each!.rows);
+    // Nothing moved: nothing read. The organization changed: both again, in one query.
+    now += 61_000;
+    await folder.reportsFor('admin');
+    expect(together).toHaveLength(1);
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
+    expect(report(await folder.reportsFor('admin', true)).name).toBe('Thuɔŋjäŋ');
+    expect(together).toEqual([['din', 'nus'], ['din', 'nus']]);
+    expect(alone).toBe(0);
+    expect(languagePulls(log)).toEqual([]);
   });
 });
 
@@ -659,6 +622,42 @@ describe('the reports API', () => {
     const off = deps({ globalViewerOn: async () => false });
     expect((await handleApi(get('/api/orgs/someone-else/reports', 'good'), off)).status).toBe(403);
     expect(off.calls).toEqual([]);
+  });
+
+  it('asks for the memberships at the same time as the session check, and uses them only for a live session (LAN-319)', async () => {
+    // Why: the session check, then the memberships, were two trips to the database one after another before the
+    // organization's object was asked at all; in phones' polls of Reports they took up to 0.6 s.
+    const trace: string[] = [];
+    let live = true;
+    const d = deps({
+      profileOf: async (token, onPerson) => {
+        if (token !== 'good') return null;
+        onPerson?.('p1');
+        trace.push('session asked');
+        await new Promise((r) => setTimeout(r, 1));
+        trace.push('session answered');
+        return live ? 'p1' : null;
+      },
+      orgsOf: async (profileId) => { trace.push('memberships asked'); return profileId === 'p1' ? ['o'] : []; }
+    });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(200);
+    expect(trace.indexOf('memberships asked')).toBeLessThan(trace.indexOf('session answered'));
+    expect(trace.filter((t) => t === 'memberships asked')).toHaveLength(1);
+    // A session signed out since: refused, and the organization's object is not asked.
+    live = false;
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(401);
+    expect(d.calls).toHaveLength(1);
+    // Memberships that could not be read: a failure for a live session, nothing at all for a session signed out.
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const down = deps({
+      profileOf: async (_token, onPerson) => { onPerson?.('p1'); await Promise.resolve(); return live ? 'p1' : null; },
+      orgsOf: async () => { throw new Error('down'); }
+    });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), down)).status).toBe(401);
+    live = true;
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), down)).status).toBe(502);
+    expect(down.calls).toEqual([]);
+    err.mockRestore();
   });
 
   it('tells a stranger no, and a failure apart from a refusal', async () => {

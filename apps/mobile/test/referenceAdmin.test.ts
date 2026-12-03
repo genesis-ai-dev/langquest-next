@@ -11,7 +11,7 @@ import {
   biblebrainItemId, orgLevelCan, recActions, recLabel, recState, recUndo, recWrite, sourceFacts,
   sourceFromBible, sourceSummary, testamentLines, timingsNeeded, type Level
 } from '../src/reference/model';
-import { timingPublication, type TimingResultRow } from '@langquest-next/core';
+import { timingPublication, USFM_BOOKS, type TimingResultRow } from '@langquest-next/core';
 import { guideOffer, offeredGuideSources } from '../src/reference/offered';
 import type { BibleDetail } from '../src/sources/bibleBrain';
 
@@ -115,9 +115,16 @@ describe('a Bible Brain Bible as a source', () => {
     const doc = sourceFromBible(detail, ENG);
     const facts = sourceFacts(doc, () => null, detail);
     expect(testamentLines(facts).map((l) => `${l.testament}: ${l.line}`)).toEqual([
-      'OT: Text only, no audio', 'NT: Text and audio · no verse timings'
+      'OT: Text only, no audio · 1 book', 'NT: Text and audio · 2 books · no verse timings'
     ]);
-    expect(sourceSummary(facts)).toBe('Text whole Bible · audio NT · no timings · offline');
+    // Three books are not the whole Bible.
+    expect(sourceSummary(facts)).toBe('Text OT NT · 3 books · audio NT · no timings · offline');
+    const whole = sourceFromBible({ ...detail, books: USFM_BOOKS.slice(0, 66).map((book, i) => ({ book, name: book, chapters: 1, testament: i < 39 ? 'OT' : 'NT' })) }, ENG);
+    expect(sourceSummary(sourceFacts(whole, () => null, detail))).toMatch(/^Text whole Bible · audio NT · /);
+    // A licence the credit already names shows once; one it does not name shows on its own line.
+    expect(facts.copyright).toEqual(['© Alliance biblique', '℗ Hosanna']);
+    expect(sourceFacts({ ...doc, copyright: { text: '© 2019 BCS, CC BY-SA 4.0' }, license: 'CC BY-SA 4.0' }, () => null, detail).copyright).toEqual(['© 2019 BCS, CC BY-SA 4.0']);
+    expect(sourceFacts({ ...doc, license: 'CC BY 4.0' }, () => null, detail).copyright).toEqual(['© Alliance biblique', '℗ Hosanna', 'CC BY 4.0']);
     const need = timingsNeeded(doc, facts, detail);
     expect(need.requests).toEqual([{ testament: 'NT', bibleId: 'FRNPDC', audioFileset: 'FRNPDCN1DA', textFileset: 'FRNPDCN_ET', books: ['MAT', 'MRK'] }]);
     expect(need.reason).toBeNull();

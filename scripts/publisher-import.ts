@@ -4,9 +4,9 @@
 // for imports in the app, the app Worker builds them, and the admins publish.
 //
 //   npm run publisher-import -- list                       every importer, with its latest run
-//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs [--source BibleAquifer]
-//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs
-//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
+//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles [--source BibleAquifer]
+//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles
+//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -26,6 +26,7 @@ import { pathToFileURL } from 'node:url';
 import { AOSN_LANGUAGES } from '../server/aquiferNotes';
 import { UW_LANGUAGES } from '../server/aquiferUw';
 import { UBS_LANGUAGES } from '../server/aquiferUbs';
+import { BIBLE_LANGUAGES } from '../server/aquiferBibles';
 import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
@@ -72,6 +73,12 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
     source: 'BibleAquifer',
     what: 'the United Bible Societies\' Animals, Plants and Trees, and Human-made Things in the Bible, and UBS Images, from Bible Aquifer\'s GitHub repositories (UBSFaunaLexicon, UBSFloraLexicon, UBSRealiaLexicon, UBSImages)',
     languages: Object.keys(UBS_LANGUAGES),
+    langquestOnly: true
+  },
+  'aquifer-bibles': {
+    source: 'BibleAquifer',
+    what: 'open Bibles from Bible Aquifer\'s GitHub repositories, each a library source with its text and, where it has one, a recording of each chapter (those LangQuest offers already are left out)',
+    languages: Object.keys(BIBLE_LANGUAGES),
     langquestOnly: true
   }
 };

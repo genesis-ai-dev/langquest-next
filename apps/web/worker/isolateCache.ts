@@ -69,6 +69,11 @@ export type Identity = { profileId: string; aal?: string | undefined };
  * session is still live is asked on every call, cached or not
  * (`sessionLive`, decisions.md 118): remembering the token skips verifying
  * it again, never the check that it was signed out.
+ *
+ * `onPerson` is told the person as soon as the token is verified, before the
+ * session check, so work that needs only the person (their memberships) is
+ * asked at the same time as it rather than after it (LAN-319). The caller
+ * uses that work only when this answers the same person.
  */
 export function cachedIdentityOf(
   verify: (token: string) => Promise<Verified>,
@@ -76,7 +81,7 @@ export function cachedIdentityOf(
   sessionLive?: (sessionId: string) => Promise<boolean>
 ) {
   const cache = new TtlCache<NonNullable<Verified>>(MAX_ENTRIES, now);
-  return async (token: string): Promise<Identity | null> => {
+  return async (token: string, onPerson?: (profileId: string) => void): Promise<Identity | null> => {
     const key = await sha256Hex(token);
     let verified: Verified = cache.get(key) ?? null;
     if (!verified) {
@@ -85,6 +90,7 @@ export function cachedIdentityOf(
       const until = Math.min(now() + AUTH_TTL_MS, verified.exp !== undefined ? verified.exp * 1000 : Infinity);
       cache.set(key, verified, until);
     }
+    onPerson?.(verified.sub);
     if (verified.sessionId && sessionLive && !(await sessionLive(verified.sessionId))) return null;
     return { profileId: verified.sub, aal: verified.aal };
   };

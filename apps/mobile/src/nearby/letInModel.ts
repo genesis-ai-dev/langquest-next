@@ -187,9 +187,10 @@ export type LetInStage =
   /**
    * Sending the starting copy. `shown`: the bar's share, 0 to 1, once the inviter knows what the new
    * phone asks for (`copyShown`), else null. `rest`: the copy is whole, and the newest work and the
-   * guides' files follow on the same link (`join-exchange`), which no bar measures.
+   * guides' files follow on the same link (`join-exchange`), which no bar measures. `files`: the
+   * files sent on it so far (`letInFilesSent`), the count the new phone shows as received.
    */
-  | { t: 'copying'; name: string; parts: number; shown: number | null; rest: boolean }
+  | { t: 'copying'; name: string; parts: number; shown: number | null; rest: boolean; files: number }
   /** In. `guideFilesWent`: guide pictures and audio went to them on the link (`letInGuideFilesWent`), so none are said to come later. */
   | { t: 'done'; name: string; guideFilesWent?: true }
   | { t: 'ended'; why: LetInEnd; name: string | null };
@@ -231,8 +232,8 @@ export type LetInAction =
   | { t: 'connected' }
   | { t: 'asked'; name: string; pictures: [number, number] }
   | { t: 'answered'; yes: boolean }
-  /** How far the copy has gone, from the session's report: parts sent, the estimate in characters, and whether the copy is whole. */
-  | { t: 'copy'; parts: number; progress: { sent: number; total: number } | null; rest: boolean }
+  /** How far the copy has gone, from the session's report: parts sent, the estimate in characters, whether the copy is whole, and the files sent after it. */
+  | { t: 'copy'; parts: number; progress: { sent: number; total: number } | null; rest: boolean; files: number }
   /** `guideFilesWent`: the session said guide pictures and audio went (`letInGuideFilesWent`). */
   | { t: 'ended'; why: LetInEnd | 'done'; guideFilesWent?: boolean }
   | { t: 'turned-away' }
@@ -258,14 +259,15 @@ export function letInReducer(s: LetInState, a: LetInAction): LetInState {
       return stage.t === 'connected' || stage.t === 'showing' ? { ...s, stage: { t: 'asked', name: a.name, pictures: a.pictures } } : s;
     case 'answered':
       if (stage.t !== 'asked') return s;
-      return a.yes ? { ...s, stage: { t: 'copying', name: stage.name, parts: 0, shown: null, rest: false } } : { ...s, stage: { t: 'ended', why: 'said-no', name: stage.name } };
+      return a.yes ? { ...s, stage: { t: 'copying', name: stage.name, parts: 0, shown: null, rest: false, files: 0 } } : { ...s, stage: { t: 'ended', why: 'said-no', name: stage.name } };
     case 'copy': {
       if (stage.t !== 'copying') return s;
       const parts = Math.max(stage.parts, a.parts);
       const shown = copyShown(stage.shown, a.progress);
       const rest = stage.rest || a.rest;
+      const files = Math.max(stage.files, a.files);
       // The same screen when nothing it shows changed: the session reports every message.
-      return parts === stage.parts && shown === stage.shown && rest === stage.rest ? s : { ...s, stage: { ...stage, parts, shown, rest } };
+      return parts === stage.parts && shown === stage.shown && rest === stage.rest && files === stage.files ? s : { ...s, stage: { ...stage, parts, shown, rest, files } };
     }
     case 'ended': {
       if (stage.t === 'choose' || stage.t === 'done') return s;
@@ -294,6 +296,16 @@ export function copyShown(before: number | null, progress: { sent: number; total
   if (!progress || !(progress.total > 0)) return before;
   const now = Math.min(Math.floor((progress.sent / progress.total) * 200) / 200, COPY_SHOWN_MAX);
   return before === null ? now : Math.max(before, now);
+}
+
+/**
+ * The files this phone has sent on the join's link (Carl, 2026-12-03): the recordings and the
+ * guides' pictures and audio the steps after a whole copy serve. Each counts once it has gone
+ * whole, as the new phone counts each it has taken (`joinFilesGot`), so the two screens show the
+ * same number, but for one the new phone found broken or one still on its way.
+ */
+export function letInFilesSent(r: { files: { served: number }; libraryFiles: { served: number } | null }): number {
+  return r.files.served + (r.libraryFiles?.served ?? 0);
 }
 
 /**

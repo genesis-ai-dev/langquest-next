@@ -313,7 +313,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   sessionLive ??= liveSessions(sessionLiveCheck(serviceClient(env)));
   // A verified token is remembered for up to a minute (decisions.md 121); its session is asked about every time (118).
   const identityOf = identityOfCached ??= cachedIdentityOf(claimsVerifier(serviceClient(env)), Date.now, (sessionId) => sessionLive!(sessionId));
-  const profileOf = async (token: string) => (await identityOf(token))?.profileId ?? null;
+  const profileOf = async (token: string, onPerson?: (profileId: string) => void) => (await identityOf(token, onPerson))?.profileId ?? null;
   const recordBlob = async (orgId: string, streamId: string, hash: string, size: number) => {
     const { error } = await serviceClient(env).rpc('record_blob', { p_org: orgId, p_stream: streamId, p_hash: hash, p_size: size });
     if (error) throw new Error(`record_blob: ${error.message}`);
