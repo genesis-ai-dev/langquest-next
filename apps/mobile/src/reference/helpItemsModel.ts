@@ -4,8 +4,10 @@
 // words, decision 172), and what a search of the list finds. Pure, so it is
 // tested (test/helpItemsModel.test.ts); the screen's hook only gathers the
 // inputs.
-import type { LanguageState, LibraryDoc, LibraryItemView, OrgState } from '@langquest-next/core';
+import type { LanguageState, LibraryDoc, LibraryItemView, OrgState, SourceDoc } from '@langquest-next/core';
 import { t } from '../i18n';
+import type { BibleSummary } from '../sources/bibleBrain';
+import { providerName } from './biblesModel';
 import { languageLabel } from '../admin/adminModel';
 import { sourceLine, type SharedItem } from '../library/model';
 import { guideSets, isWordSet, originOf, patternOf, setKeyOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
@@ -28,6 +30,8 @@ export interface HelpItem {
   from: string | null;
   /** A guide set in several languages (FIA), chosen as one with its language (decision 84), and what of it reaches the team. */
   set?: { set: GuideSet; reach: SetMember[] };
+  /** A Bible Brain Bible not in the library yet: published there (Add a Bible's way) when turned on, as New language does (LAN-194). */
+  bibleBrain?: { bibleId: string };
   /**
    * Where it comes from and the method it follows ("langquest|FIA"): items
    * with the same family go together, as FIA's guides and FIA's key words
@@ -52,6 +56,23 @@ export interface HelpItemsInput {
   reader: string;
   /** Shared documents are still arriving. */
   guidesIncoming: boolean;
+  /** Bible Brain's Bibles in the team's languages, as far as it has answered: the same Bibles New language offers. */
+  bibleBrain?: readonly BibleSummary[];
+}
+
+/** A Bible Brain Bible as its listing: what it is called and has, before it is in the library. No books, so it is never read as one. */
+export function bibleBrainListing(b: BibleSummary): SourceDoc {
+  const only = (x: { OT?: string; NT?: string }) => ({ ...(x.OT ? { OT: x.OT } : {}), ...(x.NT ? { NT: x.NT } : {}) });
+  return {
+    format: 'source@1', name: b.name, abbreviation: b.abbreviation || b.bibleId, language: b.language, versification: '',
+    provider: { kind: 'biblebrain', bibleId: b.bibleId, text: only(b.text), audio: only(b.audio) },
+    offline: 'stream', copyright: {}, books: [], deps: []
+  };
+}
+
+/** The Bible Brain editions these documents are, by id. */
+function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
+  return new Set(docs.flatMap((d) => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : [])));
 }
 
 /**
@@ -120,6 +141,14 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
     out.push({ key: `shared:${s.org_id}/${s.item_id}`, itemId: null, shared: s, name: s.name, kind, doc, on: false, owner: t('getReady.helps.fromOrg', { org: s.org_name }), from: s.org_name, ...(family ? { family } : {}) });
   }
   out.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  // After the library's and the shared Bibles, Bible Brain's that neither has: the list holds every Bible New language offered (LAN-194).
+  const held = bibleBrainIdsOf([...i.items.map((it) => i.doc(it.current)), ...i.others.map((s) => i.doc(s.latest_hash))]);
+  for (const b of i.bibleBrain ?? []) {
+    if (held.has(b.bibleId)) continue;
+    held.add(b.bibleId);
+    out.push({ key: `biblebrain:${b.bibleId}`, itemId: null, shared: null, name: b.name, kind: 'source', doc: bibleBrainListing(b), on: false,
+      owner: providerName('biblebrain'), from: null, bibleBrain: { bibleId: b.bibleId } });
+  }
   return out;
 }
 
