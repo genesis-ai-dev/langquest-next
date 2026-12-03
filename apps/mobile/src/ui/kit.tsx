@@ -151,7 +151,7 @@ export function Screen(props: {
     if (page !== undefined) body.current?.scrollTo({ y: 0, animated: false });
   }, [page]);
   // A page longer than the screen shows a down arrow at its foot until the person scrolls (MoreBelow.tsx).
-  const more = useMoreBelow();
+  const more = useMoreBelow(body);
   return (
     <KeyboardSafe style={[styles.screen, helpOn && { paddingBottom: HELP_FOOT_ROOM }]}>
       {props.header}
@@ -164,7 +164,7 @@ export function Screen(props: {
             <ScrollHoldContext.Provider value={setHeld}>{props.children}</ScrollHoldContext.Provider>
           </ScrollView>
         )}
-        {props.fixed ? null : <MoreBelow show={more.show} />}
+        {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} />}
       </HelpClip>
       {props.footer ? (
         <View style={[styles.footer, { paddingBottom: space.md }]}

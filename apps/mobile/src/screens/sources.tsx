@@ -256,10 +256,11 @@ function BibleDetailView(props: {
       : <PrimaryBtn label={t('sources.explore.addToMyBibles')} icon="plus" busy={busy} help={t('sources.explore.addHelp')} onPress={() => void add()} />
   ) : undefined;
 
-  const more = useMoreBelow();
+  const page = useRef<ScrollViewInstance>(null);
+  const more = useMoreBelow(page);
   return (
     <Screen fixed header={props.header} footer={footer}>
-      <ScrollView {...more.scrollProps} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={page} {...more.scrollProps} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {!option ? (
           <EmptyState icon="book" title={problem || t('common.loading')} />
         ) : (
@@ -311,7 +312,7 @@ function BibleDetailView(props: {
           </>
         )}
       </ScrollView>
-      <MoreBelow show={more.show} />
+      <MoreBelow show={more.show} onPress={more.scrollDown} />
     </Screen>
   );
 }

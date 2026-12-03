@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Inapakia…",
+    "moreBelow": "Sogeza chini",
+    "moreBelowHelp": "Huonyesha sehemu iliyobaki ya ukurasa.",
     "done": "Nimemaliza",
     "save": "Hifadhi",
     "saving": "Inahifadhi…",

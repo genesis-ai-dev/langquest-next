@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "جارٍ التحميل…",
+    "moreBelow": "مرّر للأسفل",
+    "moreBelowHelp": "يعرض بقية الصفحة.",
     "done": "تم",
     "save": "حفظ",
     "saving": "جارٍ الحفظ…",

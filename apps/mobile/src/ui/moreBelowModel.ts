@@ -23,3 +23,11 @@ export function moreBelow(m: ScrollMeasure): boolean {
   if (m.view <= 0 || m.content <= 0) return false;
   return m.content - m.view > MORE_BELOW.minHidden && m.y < MORE_BELOW.topSlack;
 }
+
+/** How much of the window a tap on the arrow scrolls: the last lines stay in sight, so the person keeps their place. */
+export const SCROLL_STEP = 0.8;
+
+/** Where a tap on the arrow scrolls the page to: most of a window down, never past the end. */
+export function nextStop(m: ScrollMeasure): number {
+  return Math.max(0, Math.min(m.y + Math.round(m.view * SCROLL_STEP), m.content - m.view));
+}
