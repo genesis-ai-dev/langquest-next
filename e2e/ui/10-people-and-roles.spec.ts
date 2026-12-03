@@ -725,9 +725,7 @@ test('PEOPLE-022 Join requests offline', async ({ page }) => {
   try {
     await openAs(page, w, 'ADMIN');
     await expect(text(page, `${person.name} wants to join`)).toBeVisible({ timeout: 60_000 });
-    const bell = page.getByRole('button', { name: /^Updates, \d+ new$/ }).locator('visible=true').first();
-    await expect(bell).toBeVisible();
-    const before = await bell.getAttribute('aria-label');
+    await expect(page.getByRole('button', { name: /^Updates, \d+ new$/ }).locator('visible=true').first()).toBeVisible();
     await openInbox(page);
     await expect(text(page, asked(person.name))).toBeVisible();
     await page.context().setOffline(true);
@@ -747,7 +745,8 @@ test('PEOPLE-022 Join requests offline', async ({ page }) => {
     await tab(page, 'work').click();
     await expect(text(page, `${person.name} wants to join`)).toBeVisible();
     await expect(text(page, 'Connect to let them in')).toBeVisible();
-    await expect(bell).toHaveAttribute('aria-label', before!);
+    // The Inbox was seen before going offline, so the bell has no number, offline too (2026-12-03).
+    await expect(page.getByRole('button', { name: /^Updates$/ }).locator('visible=true').first()).toBeVisible();
     expect((await membership(person.id)).length).toBe(0);
   } finally {
     await page.context().setOffline(false);
