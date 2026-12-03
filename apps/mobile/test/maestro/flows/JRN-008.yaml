@@ -5,6 +5,8 @@ appId: com.frontierrnd.langquestnext
 name: "JRN-008 A language lead runs one language and meets their limits"
 tags:
   - jrn
+  # A language's checks screen, run alone with this tag (JRN-006 makes "jrn" run the whole order).
+  - setup
 ---
 - runFlow: ../common/launch.yaml
 - runFlow:
@@ -68,6 +70,17 @@ tags:
 # Alpha's checks: Review flow, then Edit (decision 138).
 - tapOn: "Review flow.*"
 - tapOn: "Edit"
+# The dashed "Add a check" under the checks shows its whole label: Android
+# drew only "Add a" (2026-12-03). The picture is the proof.
+- scrollUntilVisible:
+    element: "Add a check"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: JRN-008-add-a-check
+- scrollUntilVisible:
+    element: "1\\. Peer check"
+    direction: UP
+    timeout: 20000
 - tapOn: "1\\. Peer check"
 # A check's people are on a page of their own (decision 130).
 - tapOn: "People, .*"
