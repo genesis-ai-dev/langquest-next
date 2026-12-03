@@ -1247,7 +1247,8 @@
       "mya": "Kiburma",
       "tpi": "Kitok Pisin",
       "bis": "Kibislama",
-      "tgl": "Kitagalogi"
+      "tgl": "Kitagalogi",
+      "zlm": "Kimalei"
     },
     "helps": {
       "bibles_one": "Biblia ya {{languages}}",
@@ -6820,6 +6821,7 @@
       "guide": "Mwongozo wa kujifunza",
       "note": "Dokezo kwa watafsiri",
       "questions": "Seti ya maswali",
+      "pictures": "Picha",
       "other": "Nyenzo",
       "words": "Maneno muhimu"
     },
@@ -7210,9 +7212,14 @@
       "notesRowHelp": "Huchagua lugha hii kwa madokezo ya timu. Mstari wa maandishi unaonyesha ina madokezo mangapi.",
       "questionsGaps_one": "Kwa {{language}}, {{name}} ina swali {{count, number}}. Kila kifungu kinaonyesha maswali ya mistari yake.",
       "questionsGaps_other": "Kwa {{language}}, {{name}} ina maswali {{count, number}}. Kila kifungu kinaonyesha maswali ya mistari yake.",
+      "picturesGaps_one": "Kwa {{language}}, {{name}} ina picha {{count, number}}. Kila kifungu kinaonyesha picha za mistari yake.",
+      "picturesGaps_other": "Kwa {{language}}, {{name}} ina picha {{count, number}}. Kila kifungu kinaonyesha picha za mistari yake.",
       "questionsUseHelp": "Timu inapata maswali haya katika lugha hii.",
+      "picturesUseHelp": "Timu inapata picha hizi, na vichwa vyake katika lugha hii.",
       "questionsOffHelp": "Timu inaacha kupata maswali haya.",
-      "questionsRowHelp": "Huchagua lugha hii kwa maswali ya timu. Mstari wa maandishi unaonyesha ina maswali mangapi."
+      "picturesOffHelp": "Timu inaacha kupata picha hizi.",
+      "questionsRowHelp": "Huchagua lugha hii kwa maswali ya timu. Mstari wa maandishi unaonyesha ina maswali mangapi.",
+      "picturesRowHelp": "Huchagua lugha hii kwa vichwa vya picha za timu. Mstari wa maandishi unaonyesha ina picha ngapi."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7232,6 +7239,8 @@
       "notesSub_other": "Madokezo {{count, number}} katika kifungu hiki",
       "questionsSub_one": "Swali {{count, number}} katika kifungu hiki",
       "questionsSub_other": "Maswali {{count, number}} katika kifungu hiki",
+      "picturesSub_one": "Picha {{count, number}} katika kifungu hiki",
+      "picturesSub_other": "Picha {{count, number}} katika kifungu hiki",
       "wholePassage": "Kifungu kizima",
       "keyWords": "Maneno muhimu",
       "keyWordsSub_one": "{{count, number}} katika mistari hii",
@@ -7248,16 +7257,22 @@
     "words_other": "maneno {{count, number}}",
     "notesCount_one": "dokezo {{count, number}}",
     "notesCount_other": "madokezo {{count, number}}",
+    "picturesCount_one": "picha {{count, number}}",
+    "picturesCount_other": "picha {{count, number}}",
     "studyNotes": {
       "introduction": "Utangulizi",
       "none": "Hakuna madokezo kwenye mistari hii",
       "questionsNone": "Hakuna maswali kwenye mistari hii",
+      "picturesNone": "Hakuna picha kwenye mistari hii",
       "read_one": "Soma dokezo",
       "read_other": "Soma madokezo {{count, number}}",
       "readHelp": "Hufungua kila dokezo kwenye kifungu hiki, mstari kwa mstari.",
       "readQuestions_one": "Soma swali",
       "readQuestions_other": "Soma maswali {{count, number}}",
-      "readQuestionsHelp": "Hufungua kila swali kwenye kifungu hiki, mstari kwa mstari, kila moja na jibu lake."
+      "seePictures_one": "Tazama picha",
+      "seePictures_other": "Tazama picha {{count, number}}",
+      "readQuestionsHelp": "Hufungua kila swali kwenye kifungu hiki, mstari kwa mstari, kila moja na jibu lake.",
+      "seePicturesHelp": "Hufungua kila picha kwenye kifungu hiki, mstari kwa mstari, kila moja na kichwa chake. Picha zinatoka kwenye intaneti."
     }
   },
   "sources": {

@@ -1506,8 +1506,9 @@ function LibraryMaterialEditor({ ctx }: { ctx: Ctx }) {
           {doc.description ? <Text style={[txt.sm, { paddingHorizontal: space.xs }]}>{doc.description}</Text> : null}
           <SectionLabel label={withCount(t('config.libraryMaterial.books'), doc.books.length)} />
           <Capped items={doc.books} render={(b, last) => (
-            <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon="note" label={b.chapters ? `${bookNameOf(b.book)} ${b.chapters[0]}–${b.chapters[1]}` : bookNameOf(b.book)}
-              sub={helpsCount(doc.kind, b.rows)} last={last} />
+            // A book of pictures has a row for each run of verses a picture shows, so it counts none.
+            <Row key={`${b.book}-${b.chapters?.[0] ?? ''}`} icon={doc.kind === 'pictures' ? 'camera' : 'note'} label={b.chapters ? `${bookNameOf(b.book)} ${b.chapters[0]}–${b.chapters[1]}` : bookNameOf(b.book)}
+              {...(doc.kind === 'pictures' ? {} : { sub: helpsCount(doc.kind, b.rows) })} last={last} />
           )} />
         </>
       ) : null}

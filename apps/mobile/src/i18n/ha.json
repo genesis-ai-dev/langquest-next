@@ -1247,7 +1247,8 @@
       "mya": "Burmanci",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malayanci"
     },
     "helps": {
       "bibles_one": "Littafi Mai Tsarki na {{languages}}",
@@ -6820,6 +6821,7 @@
       "guide": "Jagorar nazari",
       "note": "Bayani ga masu fassara",
       "questions": "Rukunin tambayoyi",
+      "pictures": "Hotuna",
       "other": "Kaya",
       "words": "Muhimman kalmomi"
     },
@@ -7210,9 +7212,14 @@
       "notesRowHelp": "Yana zaɓar wannan harshe don bayanan tawagar. Layin yana faɗin bayanai nawa ne a cikinsa.",
       "questionsGaps_one": "A {{language}}, {{name}} yana da tambaya {{count, number}}. Kowane nassi yana nuna tambayoyi a kan ayoyinsa.",
       "questionsGaps_other": "A {{language}}, {{name}} yana da tambayoyi {{count, number}}. Kowane nassi yana nuna tambayoyi a kan ayoyinsa.",
+      "picturesGaps_one": "A {{language}}, {{name}} yana da hoto {{count, number}}. Kowane nassi yana nuna hotuna a kan ayoyinsa.",
+      "picturesGaps_other": "A {{language}}, {{name}} yana da hotuna {{count, number}}. Kowane nassi yana nuna hotuna a kan ayoyinsa.",
       "questionsUseHelp": "Tawagar tana samun waɗannan tambayoyi a wannan harshe.",
+      "picturesUseHelp": "Tawagar tana samun waɗannan hotuna, da sunayensu a wannan harshe.",
       "questionsOffHelp": "Tawagar ba za ta ƙara samun waɗannan tambayoyi ba.",
-      "questionsRowHelp": "Yana zaɓar wannan harshe don tambayoyin tawagar. Layin yana faɗin tambayoyi nawa ne a cikinsa."
+      "picturesOffHelp": "Tawagar ba za ta ƙara samun waɗannan hotuna ba.",
+      "questionsRowHelp": "Yana zaɓar wannan harshe don tambayoyin tawagar. Layin yana faɗin tambayoyi nawa ne a cikinsa.",
+      "picturesRowHelp": "Yana zaɓar wannan harshe don sunayen hotunan tawagar. Layin yana faɗin hotuna nawa ne a cikinsa."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7232,6 +7239,8 @@
       "notesSub_other": "Bayanai {{count, number}} a wannan nassi",
       "questionsSub_one": "Tambaya {{count, number}} a wannan nassi",
       "questionsSub_other": "Tambayoyi {{count, number}} a wannan nassi",
+      "picturesSub_one": "Hoto {{count, number}} a wannan nassi",
+      "picturesSub_other": "Hotuna {{count, number}} a wannan nassi",
       "wholePassage": "Dukan nassin",
       "keyWords": "Muhimman kalmomi",
       "keyWordsSub_one": "{{count, number}} a waɗannan ayoyi",
@@ -7248,16 +7257,22 @@
     "words_other": "kalmomi {{count, number}}",
     "notesCount_one": "bayani {{count, number}}",
     "notesCount_other": "bayanai {{count, number}}",
+    "picturesCount_one": "hoto {{count, number}}",
+    "picturesCount_other": "hotuna {{count, number}}",
     "studyNotes": {
       "introduction": "Gabatarwa",
       "none": "Babu bayani a kan waɗannan ayoyi",
       "questionsNone": "Babu tambaya a kan waɗannan ayoyi",
+      "picturesNone": "Babu hoto a kan waɗannan ayoyi",
       "read_one": "Karanta bayanin",
       "read_other": "Karanta bayanai {{count, number}}",
       "readHelp": "Yana buɗe kowane bayani a kan wannan nassi, aya bayan aya.",
       "readQuestions_one": "Karanta tambayar",
       "readQuestions_other": "Karanta tambayoyi {{count, number}}",
-      "readQuestionsHelp": "Yana buɗe kowace tambaya a kan wannan nassi, aya bayan aya, kowacce da amsarta."
+      "seePictures_one": "Duba hoton",
+      "seePictures_other": "Duba hotuna {{count, number}}",
+      "readQuestionsHelp": "Yana buɗe kowace tambaya a kan wannan nassi, aya bayan aya, kowacce da amsarta.",
+      "seePicturesHelp": "Yana buɗe kowane hoto a kan wannan nassi, aya bayan aya, kowanne da sunansa. Hotunan suna zuwa daga intanet."
     }
   },
   "sources": {

@@ -527,6 +527,7 @@ export function languageLabel(code: string | null | undefined): string {
     case 'ibo': return t('admin.languageNames.ibo');
     case 'rus': return t('admin.languageNames.rus');
     case 'ind': return t('admin.languageNames.ind');
+    case 'zlm': case 'zsm': case 'msa': return t('admin.languageNames.zlm');
     case 'tha': return t('admin.languageNames.tha');
     case 'vie': return t('admin.languageNames.vie');
     case 'din': return t('admin.languageNames.din');

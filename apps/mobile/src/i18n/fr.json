@@ -1275,7 +1275,8 @@
       "mya": "Birman",
       "tpi": "Tok pisin",
       "bis": "Bichelamar",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malais"
     },
     "helps": {
       "bibles_one": "Bible : {{languages}}",
@@ -7100,6 +7101,7 @@
       "guide": "Guide d’étude",
       "note": "Note pour les traducteurs",
       "questions": "Série de questions",
+      "pictures": "Images",
       "other": "Document",
       "words": "Mots clés"
     },
@@ -7514,9 +7516,15 @@
       "questionsGaps_one": "En {{language}}, {{name}} a {{count, number}} question. Chaque passage affiche les questions sur ses versets.",
       "questionsGaps_many": "En {{language}}, {{name}} a {{count, number}} questions. Chaque passage affiche les questions sur ses versets.",
       "questionsGaps_other": "En {{language}}, {{name}} a {{count, number}} questions. Chaque passage affiche les questions sur ses versets.",
+      "picturesGaps_one": "En {{language}}, {{name}} a {{count, number}} image. Chaque passage affiche les images sur ses versets.",
+      "picturesGaps_many": "En {{language}}, {{name}} a {{count, number}} d’images. Chaque passage affiche les images sur ses versets.",
+      "picturesGaps_other": "En {{language}}, {{name}} a {{count, number}} images. Chaque passage affiche les images sur ses versets.",
       "questionsUseHelp": "L’équipe reçoit ces questions dans cette langue.",
+      "picturesUseHelp": "L’équipe reçoit ces images, avec leurs titres dans cette langue.",
       "questionsOffHelp": "L’équipe ne reçoit plus ces questions.",
-      "questionsRowHelp": "Choisit cette langue pour les questions de l’équipe. La ligne indique combien de questions elle contient."
+      "picturesOffHelp": "L’équipe ne reçoit plus ces images.",
+      "questionsRowHelp": "Choisit cette langue pour les questions de l’équipe. La ligne indique combien de questions elle contient.",
+      "picturesRowHelp": "Choisit cette langue pour les titres des images de l’équipe. La ligne indique combien d’images elle contient."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7539,6 +7547,9 @@
       "questionsSub_one": "{{count, number}} question sur ce passage",
       "questionsSub_many": "{{count, number}} de questions sur ce passage",
       "questionsSub_other": "{{count, number}} questions sur ce passage",
+      "picturesSub_one": "{{count, number}} image sur ce passage",
+      "picturesSub_many": "{{count, number}} d’images sur ce passage",
+      "picturesSub_other": "{{count, number}} images sur ce passage",
       "wholePassage": "Tout le passage",
       "keyWords": "Mots clés",
       "keyWordsSub_one": "{{count, number}} dans ces versets",
@@ -7558,10 +7569,14 @@
     "notesCount_one": "{{count, number}} note",
     "notesCount_many": "{{count, number}} notes",
     "notesCount_other": "{{count, number}} notes",
+    "picturesCount_one": "{{count, number}} image",
+    "picturesCount_many": "{{count, number}} d’images",
+    "picturesCount_other": "{{count, number}} images",
     "studyNotes": {
       "introduction": "Introduction",
       "none": "Aucune note sur ces versets",
       "questionsNone": "Aucune question sur ces versets",
+      "picturesNone": "Aucune image sur ces versets",
       "read_one": "Lire la note",
       "read_many": "Lire les {{count, number}} notes",
       "read_other": "Lire les {{count, number}} notes",
@@ -7569,7 +7584,11 @@
       "readQuestions_one": "Lire la question",
       "readQuestions_many": "Lire les {{count, number}} questions",
       "readQuestions_other": "Lire les {{count, number}} questions",
-      "readQuestionsHelp": "Ouvre toutes les questions de ce passage, verset par verset, chacune avec sa réponse."
+      "seePictures_one": "Voir l’image",
+      "seePictures_many": "Voir les {{count, number}} images",
+      "seePictures_other": "Voir les {{count, number}} images",
+      "readQuestionsHelp": "Ouvre toutes les questions de ce passage, verset par verset, chacune avec sa réponse.",
+      "seePicturesHelp": "Ouvre toutes les images de ce passage, verset par verset, chacune avec son titre. Les images viennent d’internet."
     }
   },
   "sources": {

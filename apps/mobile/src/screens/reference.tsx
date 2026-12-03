@@ -782,7 +782,9 @@ export function PassageReference(ctx: Ctx) {
               <View style={{ flexDirection: 'row' }}>
                 {c.questions
                   ? <SmallBtn label={t('reference.studyNotes.readQuestions', { count: c.notes.length })} icon="note" help={t('reference.studyNotes.readQuestionsHelp')} onPress={() => setOpenedNotes(c.key)} />
-                  : <SmallBtn label={t('reference.studyNotes.read', { count: c.notes.length })} icon="note" help={t('reference.studyNotes.readHelp')} onPress={() => setOpenedNotes(c.key)} />}
+                  : c.pictures
+                    ? <SmallBtn label={t('reference.studyNotes.seePictures', { count: c.notes.length })} icon="camera" help={t('reference.studyNotes.seePicturesHelp')} onPress={() => setOpenedNotes(c.key)} />
+                    : <SmallBtn label={t('reference.studyNotes.read', { count: c.notes.length })} icon="note" help={t('reference.studyNotes.readHelp')} onPress={() => setOpenedNotes(c.key)} />}
               </View>
             ) : null}
           </HelpCard>
