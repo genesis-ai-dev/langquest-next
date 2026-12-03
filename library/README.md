@@ -139,7 +139,17 @@ else changed it counts: guides changed, recordings moved or gained, steps
 whose text changed. It reads with the service role key, so against a hosted
 project it needs `--hosted`, even with `--dry-run`. Run it again without
 `--compare` to publish anyway. Before a hosted FIA re-seed, run both on a
-dry run:
+dry run.
+
+A passage FIA's material lacks is not left out when a guide for it is
+published now: before building, the seed reads each FIA collection's
+published version at `SUPABASE_URL` and keeps every guide whose verses no
+passage of FIA's material covers (`scripts/seed-carry.ts`,
+docs/decisions/2026-12-03-the-seed-keeps-a-published-fia-guide-fias-api-cannot-give.md).
+FIA's API answered Numbers 5:5–10, 5:11–31 and 20:1–13 with an error in
+every language on 2026-12-02. The seed names each guide it keeps. A guide a
+passage of FIA's material overlaps gives way to FIA's own. A dry run that
+cannot reach the database says so and keeps none.
 
 ```sh
 npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --compare --check-files
@@ -162,7 +172,9 @@ read a guide that names it.
 A file that does not download (FIA answers 403 for a version it deleted)
 stops the run, with every such file listed in
 `$TMPDIR/langquest-seed-fia-files-<time>.tsv`; run it again to try them
-again. `--allow-missing-files` publishes those at FIA's address alone. With
+again. `--allow-missing-files` publishes those at FIA's address alone, and
+`--check-files` does not ask for them again (a kept guide may name a file
+FIA has since deleted, as Numbers 5:11–31 and 20:1–13 did). With
 `--dry-run` the files download and nothing is uploaded. One English passage
 is about 20 MB, mostly step and key-word recordings. With `--hosted` the
 seed will not publish FIA's guides or key words without `--fia-files`.
