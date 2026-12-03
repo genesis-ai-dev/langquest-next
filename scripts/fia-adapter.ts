@@ -202,8 +202,11 @@ export function fiaStudyDoc(json: unknown, lang: string, englishVersification: s
  * (`fileOf`) named by hash beside FIA's address, so a phone plays LangQuest's copy and FIA's
  * address stands in only when that cannot come. A file LangQuest does not keep, and a film, stay
  * at the address alone; a picture or map with no address at all is left out, as `study@2` names
- * every one by address or hash. FIA's licence and credit are said outright, as the guide editor
- * reads them (apps/mobile/src/guides/draftModel.ts).
+ * every one by address or hash. So is a key word FIA has not put into the guide's language, which
+ * has no word there (FIA's "israel" and "jews" in Chinese and Indonesian, "sacrifice" in French,
+ * December 2026): `study@2` names every row and every glossary entry, and a link to it in the text
+ * reads as plain words (apps/mobile/src/study/guideMatch.ts `glossaryEntryOf`). FIA's licence and
+ * credit are said outright, as the guide editor reads them (apps/mobile/src/guides/draftModel.ts).
  */
 export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf): StudyDoc2 {
   const ref = (url: string, seconds?: number): MediaRef => {
@@ -225,13 +228,13 @@ export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf): StudyDoc2 {
       id: s.id, title: s.title, ...(s.phase ? { phase: s.phase } : {}), ...(s.purpose !== undefined ? { purpose: s.purpose } : {}), text: s.text,
       ...(s.audio?.url ? { audio: ref(s.audio.url, s.audio.seconds) } : {})
     })),
-    resources: doc.resources.map((r) => ({
+    resources: doc.resources.filter((r) => r.title).map((r) => ({
       ref: r.ref, kind: r.kind, title: r.title, ...(r.description ? { description: r.description } : {}),
       ...(r.media ? {
         media: r.media.flatMap((m) => (m.url ? [{ id: m.id, kind: m.kind, title: m.title, caption: m.caption, file: m.kind === 'video' ? { url: m.url } : ref(m.url) }] : []))
       } : {})
     })),
-    terms: doc.terms.map((t) => ({ id: t.id, term: t.term, ...(t.hint ? { hint: t.hint } : {}), body: t.body, ...(t.audioUrl ? { audio: ref(t.audioUrl) } : {}) })),
+    terms: doc.terms.filter((t) => t.term).map((t) => ({ id: t.id, term: t.term, ...(t.hint ? { hint: t.hint } : {}), body: t.body, ...(t.audioUrl ? { audio: ref(t.audioUrl) } : {}) })),
     deps: []
   });
 }

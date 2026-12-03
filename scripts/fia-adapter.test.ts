@@ -122,4 +122,17 @@ describe('FIA guides with the files LangQuest keeps', () => {
     expect(out.resources).toEqual([{ ref: 'c1', kind: 'map', title: 'Map', media: [] }]);
     expect(validateDoc(out)).toBeNull();
   });
+
+  it('leaves out a key word FIA has not put into the guide\'s language, which study@2 cannot name', () => {
+    // FIA's "jews" (t77) has a Chinese translation with no word in it (December 2026): no title, no term, no body.
+    const untranslated = {
+      ...plain,
+      resources: [...plain.resources, { ref: 't77', kind: 'term' as const, title: '' }],
+      terms: [...plain.terms, { id: 't77', term: '', body: '', audioUrl: 'https://s3.amazonaws.com/cbbt-er.public/terms/audio/cmn/t77/v1/vbr4.mp3' }]
+    };
+    const out = withFiaFiles(untranslated, fileOf);
+    expect(out.resources.map((r) => r.ref)).toEqual(plain.resources.map((r) => r.ref));
+    expect(out.terms.map((t) => t.id)).toEqual(plain.terms.map((t) => t.id));
+    expect(validateDoc(out)).toBeNull();
+  });
 });
