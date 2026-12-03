@@ -346,4 +346,4 @@ export function syncChip(page: Page): Locator {
  * The sync icon's name when nothing waits to send and the server takes this device's work. Others'
  * recordings may still be coming down: the ring turns and the name says so, but nothing is to send.
  */
-export const SYNC_CLEAR = /^(Live|Connected)(, receiving recordings)?$/;
+export const SYNC_CLEAR = /^(Live|Connected)(, receiving files)?$/;
