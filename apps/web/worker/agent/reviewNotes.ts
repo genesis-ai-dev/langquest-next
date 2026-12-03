@@ -6,7 +6,7 @@
 // the review's batch, so the translator reads it in "Notes from <check>" as a note
 // made in the app; and each note of a review is read back the same way.
 import {
-  clockMs, encodeHlc, noteHelp, notePart, noteReview, partAt, recordedCard, replyOf,
+  clockMs, derivePartVerses, encodeHlc, libraryUnitRange, noteHelp, notePart, noteReview, partAt, partMarksFor, recordedCard, replyOf,
   type AnyEvent, type LanguageState, type NoteAnchor, type PassageNote, type PassageState, type Version
 } from '@langquest-next/core';
 import { parseVoiceNote, type VoiceNote } from './voice';
@@ -78,6 +78,20 @@ export function noteAnchorOf(state: LanguageState, version: Pick<Version, 'takeI
     case 'studyStep': return { kind: 'study', guideId: on.guideId, stepId: on.stepId };
     case 'passage': return { kind: 'passage' };
   }
+}
+
+/**
+ * The verses each part of a version holds ("15:20"), for the review page's chips under a voice clip. Only when the
+ * passage's id says its verses within one chapter (`<item>/LUK.15.11-32`): those read the same under any verse
+ * numbering, as the app counts them (recording/verseModel.ts). Otherwise, and for a part with no verses, none.
+ */
+export function partVersesOf(state: LanguageState, unitId: string, cardHashes: readonly string[]): string[][] {
+  const r = libraryUnitRange(unitId);
+  if (!r || r.start.chapter !== r.end.chapter || r.end.verse >= 999 || r.end.verse < r.start.verse) return cardHashes.map(() => []);
+  const keys: string[] = [];
+  for (let v = r.start.verse; v <= r.end.verse; v++) keys.push(`${r.start.chapter}:${v}`);
+  return derivePartVerses(partMarksFor(state, unitId, cardHashes, keys), keys.length).labels
+    .map((l) => (l && l.s >= 0 && l.e < keys.length && l.s <= l.e ? keys.slice(l.s, l.e + 1) : []));
 }
 
 /** The voice notes a review and its notes carry, for the check that each is new. */

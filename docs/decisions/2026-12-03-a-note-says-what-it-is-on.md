@@ -53,7 +53,13 @@ it is on (B), and a new verse-by-verse step (C). Caleb chose B:
   (`apps/web/worker/agent/reviewNotes.ts`). Each becomes a `v1.NoteAdded`
   with the review's id, in the review's batch, so the translator sees it as
   a note made in the app; a retry records it once. Reading a passage gives
-  each review's `notes` with what each is on (`docs/agent-api.md`).
+  each review's `notes` with what each is on (`docs/agent-api.md`). The
+  review link's page shows under each voice clip a chip for each verse of
+  the part it is in, as the app's sheet does, and a box for words; a clip
+  with a verse or words goes as such a note, a bare clip as before. The page
+  shows verses only when the passage's id names them within one chapter
+  (`partVersesOf`): a whole chapter, or a passage across chapters, counts its
+  verses by the language's verse numbering, which the link does not read.
 
 Cost: the sheet has one more row or two of chips; on a passage with many
 key words the chips wrap onto more lines. A study step is offered only when

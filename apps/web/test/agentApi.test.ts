@@ -1,4 +1,4 @@
-import { decodeHlc, encodeHlc, languageInfo, type AnyEvent } from '@langquest-next/core';
+import { decodeHlc, encodeHlc, languageInfo, type AnyEvent, type LanguageState } from '@langquest-next/core';
 import { MemoryStore as EventMemoryStore } from '@langquest-next/sync';
 import { handleAgentApi, type AgentDeps, type OrgStub } from '../worker/agent/http';
 import { AgentOrg, SLOW_READ_MS, V2_RECHECK_MS } from '../worker/agent/org';
@@ -6,6 +6,7 @@ import { WebhookDispatcher } from '../worker/agent/dispatch';
 import type { JobRun } from '../../../server/jobRuns';
 import { RETRY_AT_MS, signature } from '../worker/agent/webhooks';
 import { referenceOf } from '../worker/agent/view';
+import { partVersesOf } from '../worker/agent/reviewNotes';
 import { hashSecret } from '../worker/agent/tokens';
 import { sniffVoiceNote } from '../worker/agent/voice';
 import { MemoryCache, OrgFolder } from '../worker/orgFolder';
@@ -743,6 +744,28 @@ describe('review links', () => {
       reviewId: review['reviewId'], kindId: 'listener', text: 'Too fast here',
       anchor: { kind: 'version', takeId: 'take-d2', part: card('d2a').hash, at: '0:01', verse: '2:1' }
     });
+  });
+
+  it('gives the review page the verses each part holds, when the passage names them within one chapter', async () => {
+    const { call, log } = setup();
+    const unitId = 'bsb/LUK.2.1-7';
+    log.add('din', 'v1.UnitAdded', unit(unitId, 'Luke 2:1-7'));
+    const cards = [card('e1'), card('e2'), card('e3')];
+    log.add('din', 'v1.RecordingAdded', { recordingId: 'rec-luk2', unitId, kind: 'target', cards }, 'tr');
+    log.add('din', 'v1.TakeComposed', { takeId: 'take-luk2', unitId, cardHashes: cards.map((c) => c.hash), parentTakeId: null }, 'tr');
+    log.add('din', 'v1.TakeSubmitted', { takeId: 'take-luk2' }, 'tr');
+    log.add('din', 'v1.CardVerseSet', { unitId, hash: cards[0]!.hash, mark: 'set', from: '2:1', to: '2:3' }, 'tr');
+    log.add('din', 'v1.CardVerseSet', { unitId, hash: cards[1]!.hash, mark: 'next' }, 'tr');
+    const code = codeOf((await share(call, { unitId, counts: false })).body.url);
+    const page = await call('GET', `/api/v1/links/${code}`);
+    expect(page.body.audio.map((a: any) => a.verses)).toEqual([['2:1', '2:2', '2:3'], ['2:4'], undefined]);
+    // A whole chapter, or a passage across chapters, counts its verses by the language's verse numbering, which this does not read: none.
+    const empty = {} as LanguageState;
+    expect(partVersesOf(empty, 'bsb/LUK.2', ['x'])).toEqual([[]]);
+    expect(partVersesOf(empty, 'bsb/GEN.1.1-2.3', ['x'])).toEqual([[]]);
+    // Nor for a passage that does not name its verses.
+    const d2 = await call('GET', `/api/v1/links/${codeOf((await share(call, { counts: false })).body.url)}`);
+    expect(d2.body.audio.every((a: any) => a.verses === undefined)).toBe(true);
   });
 
   it('records a feedback link as listener feedback that never moves the step', async () => {

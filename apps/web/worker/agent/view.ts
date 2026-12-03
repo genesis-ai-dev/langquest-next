@@ -6,7 +6,7 @@ import {
 import { canRead, canReadValues, coversLanguage, sha256Hex, type Grant } from './tokens';
 import { canManage } from './adminView';
 import { parseVoiceNote, type VoiceNote } from './voice';
-import { noteEvents, parseNotes, reviewNotesOut, voiceNotesOf, type NoteInput, type NoteOnOut } from './reviewNotes';
+import { noteEvents, parseNotes, partVersesOf, reviewNotesOut, voiceNotesOf, type NoteInput, type NoteOnOut } from './reviewNotes';
 import { inSlices, positionIn, type LanguageRecords } from '../languageRecords';
 
 /**
@@ -1023,7 +1023,8 @@ export interface LinkView {
   kind: { id: string; name: string; description: string };
   counts: boolean;
   version: number;
-  audio: Omit<AudioCard, 'v2UploadedAt' | 'origin'>[];
+  /** Each part, with the verses it holds (`partVersesOf`) when there are any. */
+  audio: (Omit<AudioCard, 'v2UploadedAt' | 'origin'> & { verses?: string[] })[];
   expiresAt: string;
   open: boolean;
 }
@@ -1035,12 +1036,16 @@ export async function linkView(link: ReviewLink, org: OrgState, state: LanguageS
   if (!v) return refuse(404, 'gone', 'This passage is no longer here.');
   const open = linkIsOpen(link, org, now);
   const audio: LinkView['audio'] = [];
+  const verses = partVersesOf(state, link.unitId, v.cardHashes);
   // A closed link plays nothing: revoking it is how a sharer takes the audio back.
-  for (const hash of open ? v.cardHashes : []) {
+  for (const [i, hash] of (open ? v.cardHashes : []).entries()) {
     const card = recordedCard(state, hash);
     const format = card?.format ?? 'wav';
     const l = await sign(`${link.orgId}/${link.languageId}/${hash}.${format}`);
-    audio.push({ hash, format, durationMs: card?.durationMs ?? 0, url: l.url, expiresAt: new Date(l.expiresAt).toISOString(), uploadedAt: fileUploadedAt(state, hash) });
+    audio.push({
+      hash, format, durationMs: card?.durationMs ?? 0, url: l.url, expiresAt: new Date(l.expiresAt).toISOString(), uploadedAt: fileUploadedAt(state, hash),
+      ...(verses[i]?.length ? { verses: verses[i] } : {})
+    });
   }
   const kind = kindOf(state, link.kindId);
   return {

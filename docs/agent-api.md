@@ -198,6 +198,7 @@ Someone who may send work to reviewers, and may review or translate, shares a li
 - The page is one column with nothing else on it:
   - play, with a scrubber;
   - **Comment here**, which pauses and records a voice clip pinned to that moment (up to 10, shown as marks on the scrubber; tap one to jump there);
+  - under each clip, the verses of the part it is in, when the passage's id names its verses within one chapter (tap one to put the clip on that verse; it starts on the verse when the part holds only one), and a box for words. A clip with a verse or words is sent as a note on its part (`notes`, above); a bare clip as a voice note at its moment;
   - Good or Needs changes;
   - an optional written comment;
   - any name (the browser remembers it);

@@ -84,14 +84,18 @@ export function NoteOnChips(props: { on: NoteOnChoices; pick: NoteOnPick; onTap:
       <ChipWrap>
         <Chip label={on.part.label} icon={ON_ICON.part} on={pick.key === 'part'} onPress={() => props.onTap('part')} help={t('review.notesOn.onPartHelp')} />
         {on.part.verses.map((v) => (
-          <Chip key={v.key} label={v.label} on={pick.key === 'part' && pick.verse === v.key} onPress={() => props.onTap('part', v.key)}
-            accessibilityLabel={t('review.capture.anchor.verse', { verse: v.label })} help={t('review.notesOn.onVerseHelp')} />
+          <HelpRow key={v.key} of="note.onVerse">
+            <Chip label={v.label} on={pick.key === 'part' && pick.verse === v.key} onPress={() => props.onTap('part', v.key)}
+              accessibilityLabel={t('review.capture.anchor.verse', { verse: v.label })} help={t('review.notesOn.onVerseHelp')} />
+          </HelpRow>
         ))}
       </ChipWrap>
       <ChipWrap>
         {on.others.map((o) => (
-          <Chip key={o.key} label={o.label} icon={ON_ICON[o.kind]} on={pick.key === o.key} onPress={() => props.onTap(o.key)}
-            accessibilityLabel={pickedLabel(on, { key: o.key, verse: null })} help={t('review.notesOn.onThingHelp')} />
+          <HelpRow key={o.key} of="note.onThing">
+            <Chip label={o.label} icon={ON_ICON[o.kind]} on={pick.key === o.key} onPress={() => props.onTap(o.key)}
+              accessibilityLabel={pickedLabel(on, { key: o.key, verse: null })} help={t('review.notesOn.onThingHelp')} />
+          </HelpRow>
         ))}
       </ChipWrap>
     </View>
