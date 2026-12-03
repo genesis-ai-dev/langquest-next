@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "جارٍ التحميل…",
+    "moreBelow": "مرّر للأسفل",
+    "moreBelowHelp": "يعرض بقية الصفحة.",
     "done": "تم",
     "save": "حفظ",
     "saving": "جارٍ الحفظ…",
@@ -1357,7 +1359,11 @@
       "mya": "البورمية",
       "tpi": "توك بيسين",
       "bis": "البيسلامية",
-      "tgl": "التاغالوغية"
+      "tgl": "التاغالوغية",
+      "zlm": "الملايوية",
+      "grc": "اليونانية القديمة",
+      "guj": "الغوجاراتية",
+      "heb": "العبرية"
     },
     "helps": {
       "bibles_zero": "الكتاب المقدس باللغات {{languages}}",
@@ -3137,7 +3143,8 @@
       "removePartHelp": "يلغي ربطه.",
       "linkPartHelp": "اختر جزءًا من قالب: يحصل عليها المترجمون هناك، في كل لغة تستخدمه.",
       "useInReviewsHelp": "المراجعون الذين يقومون بـ {{kind}} في هذه اللغة يحصلون على هذه الأسئلة.",
-      "pickPartHelp": "يربط هذا الجزء: يحصل عليها المترجمون هناك."
+      "pickPartHelp": "يربط هذا الجزء: يحصل عليها المترجمون هناك.",
+      "books": "الأسفار"
     },
     "keyTerms": {
       "noLanguageRendering": "لا توجد كلمة بلغة {{language}} بعد",
@@ -4030,7 +4037,7 @@
         "offline": "لا يوجد اتصال. كل ما تفعله محفوظ على هذا الجهاز ويُرسل تلقائيًا عند عودتك إلى الاتصال.",
         "refused": "الخادم لا يقبل التغييرات من هذا الجهاز. عملك ما زال محفوظًا هنا.",
         "tooOld": "هذا التطبيق أقدم من أن يستلم تغييرات فريقك. حدّثه من المتجر.",
-        "toReceive": "تسجيلات من الآخرين ما زال هذا الجهاز ينزّلها.",
+        "toReceive": "ملفات ما زال هذا الجهاز ينزّلها لمقاطعه: تسجيلات وأدلة دراسة وصوت مرجعي.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "التفاصيل",
@@ -4062,6 +4069,12 @@
         "count_few": "{{count, number}} تسجيلات للاستلام",
         "count_many": "{{count, number}} تسجيلًا للاستلام",
         "count_other": "{{count, number}} تسجيل للاستلام",
+        "files_zero": "{{count, number}} ملف للاستلام",
+        "files_one": "{{count, number}} ملف للاستلام",
+        "files_two": "{{count, number}} ملف للاستلام",
+        "files_few": "{{count, number}} ملفات للاستلام",
+        "files_many": "{{count, number}} ملفًا للاستلام",
+        "files_other": "{{count, number}} ملف للاستلام",
         "offline": "يبحث عن عمل جديد عند عودتك إلى الاتصال"
       }
     },
@@ -4938,7 +4951,9 @@
       "editVersionHelp": "يبدأ مسودة جديدة من هذه النسخة. تبقى النسخة نفسها كما هي.",
       "partHelp": "يشغّل هذا الجزء وحده.",
       "deleteVersionHelp": "يحذف هذه النسخة للجميع. الفحوص التي تمّت عليها تبقى في السجل لكنها لم تعد تُحتسب.",
-      "doneHelp": "يفتح النظرة الأخيرة على هذه المسودة، لتُنهيها وترسلها إلى فحصها التالي."
+      "doneHelp": "يفتح النظرة الأخيرة على هذه المسودة، لتُنهيها وترسلها إلى فحصها التالي.",
+      "askForReview": "اطلب مراجعة",
+      "askForReviewHelp": "يرسل هذه النسخة إلى فحص. الفحص التالي لهذه النسخة مختار؛ يمكنك اختيار غيره."
     },
     "partNotes": {
       "title": "ملاحظات على {{part}}",
@@ -5021,7 +5036,7 @@
       "toSend_few": "{{count, number}} للإرسال",
       "toSend_many": "{{count, number}} للإرسال",
       "toSend_other": "{{count, number}} للإرسال",
-      "receiving": "يستقبل التسجيلات"
+      "receiving": "يستقبل الملفات"
     },
     "join": {
       "wantsToJoin": "{{name}} يريد الانضمام",
@@ -5262,6 +5277,10 @@
       "manage": {
         "title": "اختر ما تريد إدارته",
         "sub": "تُفتح لغة أو الأعضاء أو الإعداد هنا."
+      },
+      "keyWord": {
+        "title": "اختر كلمة",
+        "sub": "يُفتح معناها وروابطها هنا."
       }
     },
     "license": {
@@ -5352,7 +5371,7 @@
       "refused": "سحابة حمراء عليها تحذير: رفض الخادم شيئًا. اضغط لترى ما هو، وما يجب فعله.",
       "tooOld": "سحابة كهرمانية بسهم لأسفل: هذا التطبيق أقدم من أن يستلم تغييرات فريقك. انقر لتحديثه.",
       "withWaiting": "{{standing}} الرقم هو عدد الأشياء التي تنتظر الإرسال.",
-      "withReceiving": "{{standing}} تدور الحلقة بينما تُنزَّل تسجيلات الآخرين إلى هذا الجهاز. لا شيء ينتظر الإرسال."
+      "withReceiving": "{{standing}} تدور الحلقة بينما تُنزَّل الملفات إلى هذا الجهاز. لا شيء ينتظر الإرسال."
     }
   },
   "offline": {
@@ -7925,6 +7944,7 @@
       "guide": "دليل دراسة",
       "note": "ملاحظة للمترجمين",
       "questions": "مجموعة أسئلة",
+      "pictures": "صور",
       "other": "مادة",
       "words": "الكلمات الرئيسية"
     },
@@ -8001,6 +8021,8 @@
       "bibleHelp": "يعرض ما فيها قبل أن تضيفها.",
       "fromLangQuestHelp": "يعرض ترجمات الكتاب المقدس التي لدى LangQuest جاهزة للمتابعة.",
       "searchHelp": "اكتب اسم لغة أو رمزها لتجد ترجماتها.",
+      "readySearchPlaceholder": "اسم الترجمة أو اللغة",
+      "readySearchHelp": "اكتب اسم ترجمة، أو اسم لغة أو رمزها.",
       "listed": "تظهر فقط اللغات التي لها أناجيل في Bible Brain.",
       "noMatch": "لا توجد لغة بهذا الاسم لها كتاب مقدس في Bible Brain.",
       "unreachable": "يحتاج العثور على لغة إلى اتصال في المرة الأولى."
@@ -8395,7 +8417,34 @@
       "wordsGaps_two": "باللغة {{language}}، لدى {{name}} كلمتان. كل مقطع يعرض الكلمات التي يستخدمها.",
       "wordsGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمات. كل مقطع يعرض الكلمات التي يستخدمها.",
       "wordsGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمة. كل مقطع يعرض الكلمات التي يستخدمها.",
-      "wordsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمة. كل مقطع يعرض الكلمات التي يستخدمها."
+      "wordsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} كلمة. كل مقطع يعرض الكلمات التي يستخدمها.",
+      "notesGaps_zero": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
+      "notesGaps_one": "باللغة {{language}}، لدى {{name}} ملاحظة واحدة. كل مقطع يعرض الملاحظات على آياته.",
+      "notesGaps_two": "باللغة {{language}}، لدى {{name}} ملاحظتان. كل مقطع يعرض الملاحظات على آياته.",
+      "notesGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظات. كل مقطع يعرض الملاحظات على آياته.",
+      "notesGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
+      "notesGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} ملاحظة. كل مقطع يعرض الملاحظات على آياته.",
+      "notesUseHelp": "يحصل الفريق على هذه الملاحظات بهذه اللغة.",
+      "notesOffHelp": "يتوقف الفريق عن الحصول على هذه الملاحظات.",
+      "notesRowHelp": "يختار هذه اللغة لملاحظات الفريق. السطر يبيّن كم ملاحظة فيها.",
+      "questionsGaps_zero": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤال. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_one": "باللغة {{language}}، لدى {{name}} سؤال واحد. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_two": "باللغة {{language}}، لدى {{name}} سؤالان. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} أسئلة. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤالًا. كل مقطع يعرض الأسئلة على آياته.",
+      "questionsGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} سؤال. كل مقطع يعرض الأسئلة على آياته.",
+      "picturesGaps_zero": "باللغة {{language}}، لدى {{name}} {{count, number}} صورة. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_one": "باللغة {{language}}، لدى {{name}} صورة واحدة. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_two": "باللغة {{language}}، لدى {{name}} صورتان. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_few": "باللغة {{language}}، لدى {{name}} {{count, number}} صور. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_many": "باللغة {{language}}، لدى {{name}} {{count, number}} صورة. كل مقطع يعرض الصور على آياته.",
+      "picturesGaps_other": "باللغة {{language}}، لدى {{name}} {{count, number}} صورة. كل مقطع يعرض الصور على آياته.",
+      "questionsUseHelp": "يحصل الفريق على هذه الأسئلة بهذه اللغة.",
+      "picturesUseHelp": "يحصل الفريق على هذه الصور، بعناوينها بهذه اللغة.",
+      "questionsOffHelp": "يتوقف الفريق عن الحصول على هذه الأسئلة.",
+      "picturesOffHelp": "يتوقف الفريق عن الحصول على هذه الصور.",
+      "questionsRowHelp": "يختار هذه اللغة لأسئلة الفريق. السطر يبيّن كم سؤالًا فيها.",
+      "picturesRowHelp": "يختار هذه اللغة لعناوين صور الفريق. السطر يبيّن كم صورة فيها."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8421,6 +8470,18 @@
       "notesSub_few": "{{count, number}} ملاحظات على هذا المقطع",
       "notesSub_many": "{{count, number}} ملاحظة على هذا المقطع",
       "notesSub_other": "{{count, number}} ملاحظة على هذا المقطع",
+      "questionsSub_zero": "{{count, number}} سؤال على هذا المقطع",
+      "questionsSub_one": "سؤال واحد على هذا المقطع",
+      "questionsSub_two": "سؤالان على هذا المقطع",
+      "questionsSub_few": "{{count, number}} أسئلة على هذا المقطع",
+      "questionsSub_many": "{{count, number}} سؤالًا على هذا المقطع",
+      "questionsSub_other": "{{count, number}} سؤال على هذا المقطع",
+      "picturesSub_zero": "{{count, number}} صورة على هذا المقطع",
+      "picturesSub_one": "صورة واحدة على هذا المقطع",
+      "picturesSub_two": "صورتان على هذا المقطع",
+      "picturesSub_few": "{{count, number}} صور على هذا المقطع",
+      "picturesSub_many": "{{count, number}} صورة على هذا المقطع",
+      "picturesSub_other": "{{count, number}} صورة على هذا المقطع",
       "wholePassage": "المقطع كله",
       "keyWords": "الكلمات الرئيسية",
       "keyWordsSub_zero": "{{count, number}} في هذه الآيات",
@@ -8442,7 +8503,46 @@
     "words_two": "كلمتان",
     "words_few": "{{count, number}} كلمات",
     "words_many": "{{count, number}} كلمة",
-    "words_other": "{{count, number}} كلمة"
+    "words_other": "{{count, number}} كلمة",
+    "notesCount_zero": "{{count, number}} ملاحظة",
+    "notesCount_one": "ملاحظة واحدة",
+    "notesCount_two": "ملاحظتان",
+    "notesCount_few": "{{count, number}} ملاحظات",
+    "notesCount_many": "{{count, number}} ملاحظة",
+    "notesCount_other": "{{count, number}} ملاحظة",
+    "picturesCount_zero": "{{count, number}} صورة",
+    "picturesCount_one": "صورة واحدة",
+    "picturesCount_two": "صورتان",
+    "picturesCount_few": "{{count, number}} صور",
+    "picturesCount_many": "{{count, number}} صورة",
+    "picturesCount_other": "{{count, number}} صورة",
+    "studyNotes": {
+      "introduction": "مقدمة",
+      "none": "لا توجد ملاحظات على هذه الآيات",
+      "questionsNone": "لا توجد أسئلة على هذه الآيات",
+      "picturesNone": "لا توجد صور على هذه الآيات",
+      "read_zero": "اقرأ {{count, number}} ملاحظة",
+      "read_one": "اقرأ الملاحظة",
+      "read_two": "اقرأ الملاحظتين",
+      "read_few": "اقرأ الملاحظات الـ{{count, number}}",
+      "read_many": "اقرأ الملاحظات الـ{{count, number}}",
+      "read_other": "اقرأ الملاحظات الـ{{count, number}}",
+      "readHelp": "يفتح كل الملاحظات على هذا المقطع، آية بعد آية.",
+      "readQuestions_zero": "اقرأ {{count, number}} سؤال",
+      "readQuestions_one": "اقرأ السؤال",
+      "readQuestions_two": "اقرأ السؤالين",
+      "readQuestions_few": "اقرأ الأسئلة الـ{{count, number}}",
+      "readQuestions_many": "اقرأ الأسئلة الـ{{count, number}}",
+      "readQuestions_other": "اقرأ الأسئلة الـ{{count, number}}",
+      "seePictures_zero": "اعرض {{count, number}} صورة",
+      "seePictures_one": "اعرض الصورة",
+      "seePictures_two": "اعرض الصورتين",
+      "seePictures_few": "اعرض الصور الـ{{count, number}}",
+      "seePictures_many": "اعرض الصور الـ{{count, number}}",
+      "seePictures_other": "اعرض الصور الـ{{count, number}}",
+      "readQuestionsHelp": "يفتح كل الأسئلة على هذا المقطع، آية بعد آية، كل سؤال مع جوابه.",
+      "seePicturesHelp": "يفتح كل الصور على هذا المقطع، آية بعد آية، كل صورة مع عنوانها. الصور تأتي من الإنترنت."
+    }
   },
   "sources": {
     "listSeparator": "، ",
@@ -9049,6 +9149,39 @@
       "openPageHelp": "يفتح صفحة {{term}}، حيث يمكنك تغيير كلمتك.",
       "saidIn": "قيلت في {{where}}",
       "usedIn": "مستخدمة في {{where}}"
+    },
+    "marks": {
+      "label": "تغيّرت كلمة رئيسية",
+      "rowHelp": "المفتاح يعني أن كلمة رئيسية هنا لها كلمة جديدة، وأن أحدث نسخة أقدم منها. افتح المقطع للمقارنة.",
+      "passageHelp": "كلمة رئيسية هنا لها كلمة جديدة. هذه النسخة أقدم. اضغط للمقارنة.",
+      "before": "قبل",
+      "now": "الآن",
+      "saidWord": "كلمة منطوقة",
+      "playWord": "شغّل الكلمة",
+      "recordAgain": "سجّل مرة أخرى",
+      "recordAgainHelp": "يفتح المسجّل. سجّل نسخة جديدة بالكلمة الجديدة.",
+      "keep": "احتفظ بالنسخة {{n}}",
+      "keepHelp": "يحتفظ بهذه النسخة كما هي. تختفي علامة المفتاح. يمكنك أن تقول السبب.",
+      "keepConfirm": "احتفظ",
+      "keepConfirmHelp": "يحتفظ بالنسخة ويزيل علامة المفتاح. يُحفظ سببك على الكلمة الرئيسية كملاحظة.",
+      "kept": "تم الاحتفاظ بالنسخة {{n}}.",
+      "typeWhy": "أو اكتب السبب (اختياري)",
+      "instead": "بدلاً من",
+      "insteadHelp": "الكلمة الجديدة تحل محل هذه الكلمة. النسخ المسجّلة قبل الآن تحصل على علامة مفتاح.",
+      "asWell": "بالإضافة إلى",
+      "asWellHelp": "الفريق يستخدم الكلمتين. لا تحصل أي نسخة على علامة مفتاح.",
+      "olderWord": "كلمة أقدم {{n, number}}",
+      "olderWordHelp": "يعرض المقاطع التي أحدث نسخة منها أقدم من الكلمة الجديدة.",
+      "askAgain": "اطلب التسجيل مرة أخرى · {{n, number}}",
+      "askAgainHelp": "يطلب من شخص واحد أن يسجّل هذه المقاطع مرة أخرى بالكلمة الجديدة.",
+      "askTitle": "من يسجّلها مرة أخرى؟",
+      "askSub": "المقاطع: {{n, number}}",
+      "askPersonHelp": "يطلب من هذا الشخص أن يسجّل كل مقطع مرة أخرى.",
+      "asked": "طُلب من {{name}} التسجيل مرة أخرى. المقاطع: {{n, number}}.",
+      "askedBadge": "مطلوب · {{name}}",
+      "count": "علامات المفتاح: {{n, number}}",
+      "countHelp": "يبيّن المفتاح والرقم كم مقطعًا له نسخة أقدم من الكلمة الجديدة.",
+      "typeWhyHelp": "سبب احتفاظك بهذه النسخة. يُحفظ على الكلمة الرئيسية كملاحظة."
     }
   },
   "clusters": {
@@ -9330,7 +9463,6 @@
     "allForTeammates": "{{words}} (للزملاء)",
     "uploading": "جارٍ الرفع",
     "allUploaded": "تم رفع كل شيء",
-    "barHelp": "يفتح ما هو محفوظ على هذا الجهاز وينتظر الرفع، ومتى رُفعت الأشياء.",
     "savedHere": "محفوظ على هذا الجهاز",
     "lastUpload": "آخر رفع {{when}}",
     "waitingTitle": "بانتظار الرفع",
@@ -9484,7 +9616,13 @@
       "publish_other": "نشر العناصر: {{count, number}}",
       "publishHelp": "يضيفها إلى مكتبتك على أنها لمنظمتك، ومشاركة إن اخترت ذلك.",
       "setAside": "لا تنشر هذا الاستيراد",
-      "setAsideHelp": "يتخلص مما أعدّه هذا الاستيراد. تبقى مكتبتك كما هي."
+      "setAsideHelp": "يتخلص مما أعدّه هذا الاستيراد. تبقى مكتبتك كما هي.",
+      "people_zero": "{{count, number}} شخص",
+      "people_one": "شخص واحد",
+      "people_two": "شخصان",
+      "people_few": "{{count, number}} أشخاص",
+      "people_many": "{{count, number}} شخصًا",
+      "people_other": "{{count, number}} شخص"
     },
     "done": {
       "title_zero": "العناصر المنشورة: {{count, number}}",
@@ -9536,6 +9674,17 @@
       "title_many": "أدلة جديدة أو محدّثة: {{count, number}}",
       "title_other": "أدلة جديدة أو محدّثة: {{count, number}}",
       "body": "أضافها المصدر أو غيّرها منذ آخر استيراد لك. لغاتها محدّدة أدناه. استورد لجلبها."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "أدخِل Aquifer Open Study Notes إلى مكتبة {{org}} من Bible Aquifer حيث هي منشورة. هي ملاحظات على آيات كل سفر، مع مقدمة كل سفر وقائمة بأشخاص الكتاب المقدس. اختر اللغات. تُعِدّها LangQuest على خادمها، ثم تراجعها أنت وتنشرها.",
+      "languageHelp": "ضع علامة لإدخال ملاحظات الدراسة بهذه اللغة.",
+      "updateHelp": "هذه اللغة موجودة في مكتبتك. استيرادها مرة أخرى يجلب أحدث الملاحظات كإصدار جديد.",
+      "startHelp": "تبدأ LangQuest في إعداد الملاحظات. تأخذ كل لغة بضع دقائق، ويستمر العمل بعد أن تغلق هذا.",
+      "buildingBody": "تُعِدّ LangQuest الملاحظات على خادمها. يمكنك إغلاق هذا وسيستمر العمل. عُد لاحقًا لتنشرها.",
+      "newsTitle": "جديد في Bible Aquifer",
+      "rowNews": "جديد في Bible Aquifer منذ آخر استيراد",
+      "newsLine": "في مكتبتك · جديد في Bible Aquifer"
     }
   },
   "moves": {
@@ -9740,14 +9889,8 @@
       "help": "يفتح الكلمات الرئيسية التي تشاركها المنظمة، مثل قائمة بالإنجليزية وكلمات بالنيبالية. تربط كل لغة كلماتها بها."
     },
     "list": {
-      "sub": "كل اللغات",
       "search": "ابحث عن كلمة مشتركة",
-      "new": "كلمة مشتركة جديدة",
-      "newHelp": "يضيف كلمة رئيسية يمكن لكل لغة في المنظمة أن تربط بها.",
-      "empty": "لا توجد كلمات رئيسية مشتركة",
-      "emptySub": "أضف الكلمات التي تعمل بها المنظمة، مثل قائمة بالإنجليزية. ثم تربط كل لغة كلماتها بها.",
-      "emptySubView": "يضيفها شخص يضيف الكلمات الرئيسية للمنظمة كلها.",
-      "openHelp": "يفتح هذه الكلمة: معناها وروابطها والملاحظات عليها."
+      "new": "كلمة مشتركة جديدة"
     },
     "edit": {
       "title": "غيّر {{word}}",
@@ -9812,5 +9955,35 @@
       "unlinked": "أُزيل الرابط.",
       "noted": "حُفظت الملاحظة."
     }
+  },
+  "wordColumns": {
+    "orgList": "قائمة المنظمة",
+    "new": "جديد",
+    "newHelp": "يضيف كلمة مفتاحية بلغة {{language}}. يمكن لكل لغة في المنظمة أن ترتبط بها.",
+    "swap": "تبديل العمودين",
+    "swapHelp": "يضع لغة اليسار في اليمين، ولغة اليمين في اليسار.",
+    "leftTitle": "العمود الأيسر",
+    "rightTitle": "العمود الأيمن",
+    "leftHelp": "يختار لغة العمود الأيسر.",
+    "rightHelp": "يختار لغة العمود الأيمن.",
+    "languageHelp": "يعرض كلمات {{language}} في هذا العمود.",
+    "search": "البحث في الكلمات المفتاحية",
+    "all": "الكل",
+    "allHelp": "يعرض كل كلمة في العمود الأيسر.",
+    "noLink": "بلا رابط",
+    "noLinkHelp": "يعرض فقط الكلمات التي ليس لها كلمة {{language}} مرتبطة.",
+    "empty": "لا توجد كلمات مفتاحية بلغة {{language}}",
+    "allLinked": "لكل كلمة رابط.",
+    "openHelp": "يفتح هذه الكلمة: معناها وروابطها والملاحظات عليها.",
+    "plus": "ربط كلمة {{language}} بـ {{word}}",
+    "plusHelp": "يربط كلمة {{language}} بهذه الكلمة، أو يضيف كلمة جديدة.",
+    "pickSub": "{{left}} ← {{right}}",
+    "find": "ابحث عن كلمة",
+    "findOrAdd": "ابحث عن كلمة أو أضفها",
+    "linkHelp": "يربط هذه الكلمة بـ {{word}}.",
+    "unlinkHelp": "يزيل الرابط مع {{word}}.",
+    "add": "إضافة «{{word}}»",
+    "addHelp": "يضيف الكلمة بلغة {{language}} ويربطها بـ {{word}}.",
+    "noWords": "لا توجد كلمات {{language}} بعد."
   }
 }

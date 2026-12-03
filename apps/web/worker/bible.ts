@@ -19,6 +19,12 @@ const DBP = 'https://4.dbt.io/api';
 const CACHE_ROOT = 'https://bible-cache.langquest.internal/v1';
 const DAY = 86_400;
 const AUDIO_TTL = 3 * 3600;
+/**
+ * How long one call to FCBH may take, its body included, before the route answers 502. Its answers come in a
+ * second or two; a call that hangs would hold the phone's request until the app's own 2-minute limit
+ * (docs/decisions/2026-11-26-every-request-ends-and-a-network-change-stops-it.md).
+ */
+export const DBP_LIMIT_MS = 20_000;
 
 type Testament = 'OT' | 'NT';
 export type Testaments = { OT?: string; NT?: string };
@@ -302,7 +308,7 @@ class BibleBrain {
 
   // ---- upstream and cache --------------------------------------------------------------------
 
-  /** One call to FCBH. 200 gives the JSON; any other status is returned without its body. */
+  /** One call to FCBH, held to `DBP_LIMIT_MS`. 200 gives the JSON; any other status is returned without its body. */
   private async dbp(path: string, query: Record<string, string> = {}): Promise<{ status: number; body: unknown }> {
     const u = new URL(`${DBP}${path}`);
     u.searchParams.set('v', '4');
@@ -310,7 +316,7 @@ class BibleBrain {
     u.searchParams.set('key', this.key);
     let res: Response;
     try {
-      res = await this.fetchImpl(u.toString(), { headers: { accept: 'application/json' } });
+      res = await this.fetchImpl(u.toString(), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(DBP_LIMIT_MS) });
     } catch {
       throw upstreamFailed();
     }

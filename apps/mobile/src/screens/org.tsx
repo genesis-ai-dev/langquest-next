@@ -88,6 +88,7 @@ import { addedToast, backTarget, CHOOSE_STEPS, draftPlan, NEW_CLUSTER, pageOf, s
 import { appendOrgOps, linkLanguageCode, renameLanguage, renameOrg, setOrgLicense } from '../org/orgCommands';
 import { grantableRoles, membersByLanguage, mayInviteAt, mayInviteAtAll } from '../org/permissionsModel';
 import { useNewLanguage } from '../org/useNewLanguage';
+import { useNewLanguageKept } from '../org/useNewLanguageKept';
 import { useNewLanguageOffers } from '../org/useNewLanguageOffers';
 import type { SharedItem } from '../library/model';
 import { TranslateQuestion } from '../breakup/TranslateStep';
@@ -1570,12 +1571,13 @@ export function NewLanguage(ctx: Ctx) {
   const fromCluster = ctx.params['clusterId'] ?? null;
   // Opened as New cluster from Manage (LAN-140).
   const clusterFirst = ctx.params['cluster'] === 'new';
+  const wizard = useNewLanguage(fromCluster, clusterFirst);
   const {
     step, setStep, languagePage, setLanguagePage, name, setName, code, setCode, picked, setPicked, filled, setFilled, many, setMany, joins, setJoins, newCluster, setNewCluster,
     clusterTitle, setClusterTitle, batch, setBatch, existing, setExisting, madeRef, scope, setScope, chosenBooks, setChosenBooks,
     materialPage, setMaterialPage, ticked, setTicked, flowPage, setFlowPage, flowKey, setFlowKey, moreFlows, setMoreFlows,
     startAgain, setStartAgain, making, setMaking, created, setCreated, busy, setBusy, error, setError, readsPicked, setReadsPicked
-  } = useNewLanguage(fromCluster, clusterFirst);
+  } = wizard;
   // A name of the person's own with the picked language in it searches for that language, so Change finds it again (LAN-141).
   const search = useLanguoidSearch(languoidQuery(name, filled), !picked);
   const mayGroup = mayManageClusters(ctx.org.state, ctx.session.actorId);
@@ -1720,12 +1722,22 @@ export function NewLanguage(ctx: Ctx) {
   // Anything answered that leaving would lose: ✕ asks first then (decision 137 amended; UI audit, finding 45).
   const entered = !!name.trim() || !!clusterTitle.trim() || batch.length > 0 || Object.keys(ticked).length > 0
     || readsPicked !== null || flowKey !== null || (!!snap && draftChanged(snap.draft));
+  // Kept on this phone as it is set up: after an update's restart (or any other), it opens on the same page with the same answers.
+  const kept = useNewLanguageKept({
+    actorId: ctx.session.actorId, orgId: ctx.language.orgId, where: clusterFirst ? 'cluster' : fromCluster ?? 'one', w: wizard, entered,
+    translate: tq, checks: snap?.draft ?? null
+  });
+  // Leaving the invite page, the last step, finishes it: nothing is left to come back to.
+  const finished = useRef(false);
+  finished.current = !!created;
+  const { clear: clearKept } = kept;
+  useEffect(() => () => { if (finished.current) clearKept(); }, [clearKept]);
   const [leaving, setLeaving] = useState(false);
   function leave() {
     // Leaving while it is being added would leave it half made: ✕ says to wait until it is done.
     if (making) { ctx.toast(t('org.newLanguage.making.wait', { language: title })); return; }
     if (entered) setLeaving(true);
-    else ctx.back();
+    else { kept.clear(); ctx.back(); }
   }
   const header = (action?: ReactNode) => (
     <View style={{ backgroundColor: C.bg }}>
@@ -1736,7 +1748,7 @@ export function NewLanguage(ctx: Ctx) {
       <Sheet visible={leaving} title={t('org.newLanguage.leaveAsk', { language: title })} onClose={() => setLeaving(false)}
         footer={<>
           <PrimaryBtn label={t('org.newLanguage.keepGoing')} icon="right" help={t('org.newLanguage.keepGoingHelp')} onPress={() => setLeaving(false)} />
-          <GhostBtn label={t('org.newLanguage.leave')} tone="red" help={t('org.newLanguage.leaveHelp')} onPress={() => { setLeaving(false); ctx.back(); }} />
+          <GhostBtn label={t('org.newLanguage.leave')} tone="red" help={t('org.newLanguage.leaveHelp')} onPress={() => { setLeaving(false); kept.clear(); ctx.back(); }} />
         </>}>{null}</Sheet>
     </View>
   );
@@ -1759,6 +1771,9 @@ export function NewLanguage(ctx: Ctx) {
   const bodyStyle = { paddingHorizontal: 20, gap: 14 } as const;
   // Every page opens at its top, not as far down as the page before was scrolled.
   const page = pageOf(step, { languagePage, materialPage, flowPage }, tq.pageId, !!making);
+
+  // What was kept on this phone is read before the first page is drawn.
+  if (!kept.loaded) return <Loading title={t('org.home.newLanguage')} onBack={ctx.back} />;
 
   // The overview: the six stages, one after another, then Start.
   if (step === 0) {

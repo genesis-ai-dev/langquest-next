@@ -94,3 +94,12 @@ Amended (2026-11-30, Carl Sauder): the Teammates fold is gone from this screen.
 Each teammate is a row in Share nearby's one Teammates list, with what this
 phone holds of their work and, offline, until when it shares with them while
 LangQuest is open (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
+
+Amended (2026-12-03, Caleb Koster): Downloads counts every file of the kept
+passages that comes down now, as a book's download counter does: recordings,
+study files and reference audio ("N files to receive"; "N recordings to
+receive" while only recordings come). The packages scene and the sync icon's
+ring count and move for the same files. A passage kept because its person was
+asked to record it brought its recordings in seconds and its study files and
+Bible audio for a minute more, and the screen said "Up to date" the whole time
+while its book counted the files up (Caleb, 2026-12-03).

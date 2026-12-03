@@ -5,7 +5,7 @@ const disk = new Map<string, string>();
 const sizes = new Map<string, number>();
 const times = new Map<string, number>();
 const room = { free: 10 * 1024 * 1024 * 1024 };
-const net = { down: new Set<string>(), refused: new Map<string, number>(), fetched: [] as string[], hold: null as null | Promise<void> };
+const net = { down: new Set<string>(), refused: new Map<string, number>(), fetched: [] as string[], hold: null as null | Promise<void>, tallied: [] as string[] };
 // What the phone keeps between runs: each language's wish list, and when the lists were first kept.
 const kv = new Map<string, string>();
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -19,19 +19,15 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
-// What field diagnostics tallied for each failed download, as the real timedTransfer works it out.
-const tallied: string[] = [];
-vi.mock('../src/diagnostics/diagnostics', () => ({
-  timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>, classify?: (e: unknown) => string | undefined) => {
-    try {
-      return await run();
-    } catch (e) {
-      const { classifyTransferFailure } = await import('@langquest-next/sync');
-      tallied.push(classify?.(e) ?? classifyTransferFailure(e));
-      throw e;
+// Field diagnostics: what each failed download is tallied as, by the caller's own reading or the transfers' default one.
+vi.mock('../src/diagnostics/diagnostics', async () => {
+  const { classifyTransferFailure } = await vi.importActual<typeof import('@langquest-next/sync')>('@langquest-next/sync');
+  return {
+    timedTransfer: async (_dir: string, _where: unknown, run: () => Promise<unknown>, classify: (e: unknown) => string = classifyTransferFailure) => {
+      try { return await run(); } catch (e) { net.tallied.push(classify(e)); throw e; }
     }
-  }
-}));
+  };
+});
 vi.mock('expo-file-system', () => {
   class File {
     name: string;
@@ -79,7 +75,23 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 describe('study files kept for offline (decisions.md 61)', () => {
   beforeEach(() => {
     disk.clear(); sizes.clear(); times.clear(); kv.clear(); room.free = 10 * 1024 * 1024 * 1024;
-    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; vi.resetModules(); vi.useRealTimers();
+    net.down.clear(); net.refused.clear(); net.fetched = []; net.hold = null; net.tallied = []; vi.resetModules(); vi.useRealTimers();
+  });
+
+  // LAN-318: every download the ops dashboard called "refused for sign-in" was a study file its public source does not have.
+  it('tallies a study file its source refused as not there, never as a refused sign-in', async () => {
+    vi.useFakeTimers();
+    const f = await import('../src/study/studyFiles');
+    for (const [url, status] of [['https://x/gone.mp3', 403], ['https://x/locked.jpg', 401], ['https://x/missing.jpg', 404], ['https://x/busy.jpg', 503]] as const) {
+      net.refused.set(url, status);
+    }
+    net.down.add('https://x/offline.jpg');
+    const urls = ['https://x/gone.mp3', 'https://x/locked.jpg', 'https://x/missing.jpg', 'https://x/busy.jpg', 'https://x/offline.jpg'];
+    f.setStudyWanted(new Map([['mat13', urls]]), true, { orgId: 'o', languageId: 'alpha' }, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(net.tallied.sort()).toEqual(['http5xx', 'notFound', 'notFound', 'notFound', 'offline']);
+    expect(f.studyFailure(new Error('Unable to download a file: response has status 403'))).toBe('notFound');
+    expect(f.studyFailure(new Error('timed out'))).toBe('offline');
   });
 
   // Matthew 13 stayed amber at "Only 19 of 23 files": its guide named files FIA's file store answers 403 for (Carl, 2026-11-20).
@@ -149,21 +161,6 @@ describe('study files kept for offline (decisions.md 61)', () => {
     expect(f.refusedBy(new Error('Unable to download a file: response has status 403'))).toBe(true);
     expect(f.refusedBy(new Error('Unable to download a file: response has status: 500'))).toBe(false);
     expect(f.refusedBy(new Error('timed out'))).toBe(false);
-  });
-
-  // LAN-318: guides naming files FIA's store answers 403 for raised "refused for sign-in" on the ops dashboard every day.
-  it('tallies a file its source refuses as not there, never as a refused sign-in, and other failures by their words', async () => {
-    vi.useFakeTimers();
-    tallied.length = 0;
-    const f = await import('../src/study/studyFiles');
-    net.refused.set('https://x/gone.mp3', 403);
-    net.refused.set('https://x/busy.jpg', 503);
-    net.down.add('https://x/offline.jpg');
-    f.setStudyWanted(new Map([['mat13', ['https://x/gone.mp3', 'https://x/busy.jpg', 'https://x/offline.jpg']]]), true, { orgId: 'o', languageId: 'alpha' }, ['mat13']);
-    await vi.advanceTimersByTimeAsync(10);
-    expect(tallied.sort()).toEqual(['http5xx', 'notFound', 'offline']);
-    expect(f.studyFailure(new Error('Unable to download a file: response has status 401'))).toBe('notFound');
-    expect(f.studyFailure(new Error('timed out'))).toBeUndefined();
   });
 
   it('takes step audio, pictures and glossary audio along, but not films', async () => {

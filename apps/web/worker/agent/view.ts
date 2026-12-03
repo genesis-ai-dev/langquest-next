@@ -1,9 +1,10 @@
 import {
-  approvedVersion, buildIndexes, decodeHlc, derivePassage, encodeHlc, externalKeyError, kindOf, languageInfo, libraryUnitRange, LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork,
-  privilegesFor, recordedCard, releasesOf, stepAllowsLinks, validateEvent,
+  approvedVersion, buildIndexes, changedKeyTerms, decodeHlc, derivePassage, encodeHlc, externalKeyError, keyTermView, keyWordFlagOf, kindOf, languageInfo, libraryUnitRange,
+  LISTENER_KIND, mayViewLanguage, orgLanguages, passageWork, privilegesFor, recordedCard, releasesOf, stepAllowsLinks, validateEvent,
   type AnyEvent, type Card, type KindState, type LanguageState, type OrgState, type PassageState, type Version
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, sha256Hex, type Grant } from './tokens';
+import { canManage } from './adminView';
 import { inSlices, positionIn, type LanguageRecords } from '../languageRecords';
 
 /**
@@ -20,7 +21,11 @@ export interface LanguageView {
   code: string;
   country: string | null;
   /** What this token can do here, given its scopes and the person's privileges today. */
-  can: { read: 'all' | 'published' | null; review: boolean; release: boolean; externalValues: { read: boolean; write: boolean } };
+  can: {
+    read: 'all' | 'published' | null; review: boolean; release: boolean; externalValues: { read: boolean; write: boolean };
+    /** What it can change of the language's settings: it holds the `manage:` scope, and its person a privilege the scope needs (adminView.ts). */
+    manage: ReturnType<typeof canManage>;
+  };
 }
 
 export interface PassageSummary {
@@ -126,7 +131,7 @@ export interface PassageDetail extends PassageSummary {
    * the token's person, or to a review team they are in; a review of its
    * `kindId` answers it.
    */
-  requests?: { requestId: string; what: 'record' | 'review'; kindId?: string; kind?: string; forYou: boolean; team?: string; note?: string; askedAt: string; uploadedAt: string | null }[];
+  requests?: { requestId: string; what: 'record' | 'review'; kindId?: string; kind?: string; forYou: boolean; team?: string; note?: string; askedAt: string; versionN?: number; takeId?: string; uploadedAt: string | null }[];
   versions?: { n: number; takeId: string; submittedAt: string; uploadedAt: string | null; v2UploadedAt: string | null; origin: VersionOrigin }[];
   /**
    * With `read`: `approvedVersion`'s cards, so a listening app keeps playing what it
@@ -138,10 +143,47 @@ export interface PassageDetail extends PassageSummary {
    * an app can play any version, such as the one that answered its review.
    */
   takeAudio?: AudioCard[];
+  /**
+   * With `read`: key marks, each key word the team said a new word for,
+   * instead of an older one, after the newest version was recorded
+   * (docs/decisions/2026-12-02-key-word-change-flags.md).
+   */
+  keyWordFlags?: KeyWordFlagOut[];
+}
+
+/** A version older than a change of a key word's word: the two words, and when the team changed it. */
+export interface KeyWordFlagOut {
+  termId: string;
+  term: string;
+  takeId: string;
+  versionN: number;
+  wordId: string;
+  word: string;
+  replacedWordId: string;
+  replacedWord: string;
+  changedAt: string;
+}
+
+/** The passage's key marks: its newest version against every key word whose word changed after it. */
+function keyWordFlagsOut(state: LanguageState, s: PassageState): KeyWordFlagOut[] {
+  const v = s.latest;
+  if (!v) return [];
+  const out: KeyWordFlagOut[] = [];
+  for (const termId of changedKeyTerms(state)) {
+    const f = keyWordFlagOf(state, { unitId: s.unitId, termId, takeId: v.takeId, versionHlc: v.hlc });
+    if (!f) continue;
+    const term = keyTermView(state, termId);
+    const written = (id: string) => term?.renderings.find((r) => r.renderingId === id)?.rendering ?? '';
+    out.push({
+      termId, term: term?.term ?? '', takeId: v.takeId, versionN: v.n,
+      wordId: f.wordId, word: written(f.wordId), replacedWordId: f.replacedWordId, replacedWord: written(f.replacedWordId), changedAt: iso(f.hlc)
+    });
+  }
+  return out;
 }
 
 /** What a list may add to each passage, named as one passage's own fields. */
-export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio'] as const;
+export const PASSAGE_INCLUDES = ['audio', 'reviews', 'steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'] as const;
 export type PassageInclude = (typeof PASSAGE_INCLUDES)[number];
 
 /** A passage on the list: its summary, and what the caller included. */
@@ -283,7 +325,8 @@ function abilities(grant: Grant, org: OrgState, languageId: string): LanguageVie
     // Recorded like a check logged from outside the app: review or translate (core privilegeFor, via link).
     review: (privs.has('review') || privs.has('translate')) && grant.scopes.includes('review'),
     release: privs.has('assign_work') && grant.scopes.includes('release'),
-    externalValues: { read: canReadValues(grant), write: mayStoreValues(privs) && grant.scopes.includes('external_values') }
+    externalValues: { read: canReadValues(grant), write: mayStoreValues(privs) && grant.scopes.includes('external_values') },
+    manage: canManage(grant, org, languageId)
   };
 }
 
@@ -355,7 +398,7 @@ const visible = (grant: Grant, s: PassageState) => canRead(grant, true) || (canR
 
 export const API_STATUSES: readonly ApiStatus[] = ['not_started', 'drafting', 'in_review', 'feedback', 'approved'];
 /** The flow, the work asked for and older versions are the team's; read:published never gets them. */
-const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', 'approvedAudio'];
+const TEAM_ONLY: readonly PassageInclude[] = ['steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags'];
 /** Passages on a page when the caller does not say, and the most one page holds. */
 export const PASSAGES_PAGE = 100;
 export const PASSAGES_PAGE_MAX = 500;
@@ -505,6 +548,7 @@ async function passageOut(
   if (include.has('audio')) out.audio = await audioOf(v);
   if (include.has('approvedAudio')) out.approvedAudio = await audioOf(approvedVersion(s));
   if (taken) (out as PassageDetail).takeAudio = await audioOf(taken);
+  if (include.has('keyWordFlags')) out.keyWordFlags = keyWordFlagsOut(state, s);
   if (include.has('reviews')) {
     const all = canRead(grant, true);
     out.reviews = [];
@@ -557,6 +601,8 @@ async function passageOut(
         ...(r.kindId ? { kindId: r.kindId, kind: kindOf(state, r.kindId).name } : {}),
         forYou: r.profileId === grant.profileId || (r.team?.memberIds.includes(grant.profileId) ?? false),
         ...(r.team ? { team: r.team.name } : {}), ...(r.note ? { note: r.note } : {}),
+        // Asked about one version, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+        ...(r.versionN !== undefined && r.takeId ? { versionN: r.versionN, takeId: r.takeId } : {}),
         askedAt: iso(r.hlc), uploadedAt: null
       };
       arrivals.want(`request:${r.id}`, request);

@@ -2,7 +2,9 @@ import { languageInfo, languageName, privilegesFor, mayViewLanguage, orgLanguage
 import type { AppendResult } from '@langquest-next/sync';
 import type { OrgFolder } from '../orgFolder';
 import type { LanguageRecords } from '../languageRecords';
-import type { Grant } from './tokens';
+import { MANAGE_SCOPES, type Grant, type ManageScope } from './tokens';
+import { DOCUMENTS_PER_HOUR, runAdmin, type AdminCall, type AdminDeps } from './admin';
+import { SCOPE_NEEDS } from './adminScopes';
 import type { ChangePage, DeliveryOut, WebhookDispatcher } from './dispatch';
 import type { WebhookRecord } from './store';
 import {
@@ -30,8 +32,16 @@ export type Answer<T> = { ok: true; data: T } | (Refusal & { ok: false });
 export interface OrgAccess {
   orgId: string;
   name: string;
-  /** Languages the person may view, whether they may review there (what the review scope needs), and store values (the external_values scope). */
-  languages: { languageId: string; name: string; mayReview: boolean; mayStoreValues: boolean }[];
+  /**
+   * Languages the person may view, whether they may review there (what the review scope needs), store values (the
+   * external_values scope), and the `manage:` scopes they can use there (adminScopes.ts `SCOPE_NEEDS`).
+   */
+  languages: { languageId: string; name: string; mayReview: boolean; mayStoreValues: boolean; manage: ManageScope[] }[];
+  /**
+   * The `manage:` scopes the person can use across the whole organization. An organization with no
+   * language yet has nothing above to say so, and its admin needs a token to add the first one.
+   */
+  manage: ManageScope[];
 }
 
 /** Writes one token (or one review link) may make in an hour, across every language. */
@@ -98,6 +108,8 @@ export class AgentOrg {
       records(languageId: string, fresh: boolean): Promise<LanguageRecords>;
       /** When the server received these records of a language (`received_times`); keys as `Receipts` names them. */
       received(languageId: string, keys: readonly string[]): Promise<ReadonlyMap<string, string>>;
+      /** The database's doors for a token that changes settings (store.ts `adminStore`); without them the admin controls answer 503. */
+      admin?: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'documents'>;
     }
   ) {}
 
@@ -156,13 +168,18 @@ export class AgentOrg {
     // The organization stream alone: /connect asks every organization of a person, and must not fold their languages (decisions.md 140).
     const org = await this.folder.orgOnly();
     if (!org.members[profileId]) return null;
+    const everywhere = privilegesFor(org, profileId, undefined);
     return {
       orgId: this.orgId, name: org.org?.value.name ?? '',
+      manage: MANAGE_SCOPES.filter((scope) => SCOPE_NEEDS[scope].some((p) => everywhere.has(p))),
       languages: orgLanguages(org)
         .filter((l) => mayViewLanguage(org, profileId, l.languageId))
         .map((l) => {
           const privs = privilegesFor(org, profileId, l.languageId);
-          return { languageId: l.languageId, name: languageName(org, l.languageId), mayReview: privs.has('review') || privs.has('translate'), mayStoreValues: mayStoreValues(privs) };
+          return {
+            languageId: l.languageId, name: languageName(org, l.languageId), mayReview: privs.has('review') || privs.has('translate'), mayStoreValues: mayStoreValues(privs),
+            manage: MANAGE_SCOPES.filter((scope) => SCOPE_NEEDS[scope].some((p) => privs.has(p)))
+          };
         })
     };
   }
@@ -244,6 +261,23 @@ export class AgentOrg {
     if (w.data === null) return yes({ key: w.key, deleted: true as const });
     const value = after ? externalValueFor(after.records.shared, w.key) : null;
     return value && !isRefusal(value) ? yes(value) : no({ status: 502, code: 'unavailable', error: 'Stored, but it could not be read back just now. Read the key again.' });
+  }
+
+  /**
+   * An admin control (admin.ts, docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md): read settings, the
+   * library or key words, or change them as the token's person.
+   */
+  async admin(grant: Grant, call: AdminCall): Promise<Answer<unknown>> {
+    const doors = this.deps.admin;
+    if (!doors) return no({ status: 503, code: 'unavailable', error: 'The admin controls are not set up here.' });
+    return runAdmin({
+      ...doors,
+      orgState: (fresh) => this.folder.orgOnly(fresh),
+      records: (languageId, fresh) => this.deps.records(languageId, fresh),
+      now: () => this.now(),
+      allowWrite: (tokenId) => this.allowWrite(tokenId),
+      allowDocument: (tokenId) => this.allow(`document:${tokenId}`, DOCUMENTS_PER_HOUR)
+    }, grant, call);
   }
 
   // ---- the change feed and webhooks (decisions.md 101) --------------------------------

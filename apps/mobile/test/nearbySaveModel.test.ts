@@ -1,7 +1,8 @@
 import type { KeptOffline } from '../src/sync/offlineText';
 import {
-  askedLibraryOf, askedUnitsOf, bookOfferOf, holdersOf, inRangeNow, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter, saveComplete, saveNow,
-  saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer, type TransferRoomEvent
+  askedLibraryOf, askedUnitsOf, bookOfferOf, heardWithSession, holdersOf, inRangeNow, meetingWith, NEARBY_IN_RANGE_MS, NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS, NEARBY_TRANSFER_QUIET_MS, saveAfter,
+  saveAskDue, saveComplete, saveNow, saveProgressOf, stillComing, transferAfter, transferMoving, transferNow, transferShown, transferWords, type NearbySave, type TeammateTransfer,
+  type TransferRoomEvent
 } from '../src/nearby/nearbySaveModel';
 
 /**
@@ -73,12 +74,55 @@ describe('how much of a save is here', () => {
     expect(saveProgressOf(['MAT.1'], new Map([['MAT.1', kept({ reason: null })]]))).toBe('checking');
     expect(saveComplete('checking')).toBe(false);
   });
+
+  // Carl's offline test of 2026-12-02: a newcomer saved Matthew from the carrier's phone, its 38 recordings came, and the
+  // save said it was done; a moment later the phone had looked up Matthew's guides, and the book read 2 of 28 on this
+  // device, 300 to 400 study files short. Why: a passage whose guide or reference audio is not worked out counts none of
+  // their files, so a save must not call itself done until each of its passages is worked out, as the book does.
+  it('is still checking while a passage\'s study guide is not looked up or its reference audio not worked out', () => {
+    const recorded = kept({ audio: 2, here: 2, refHere: 0, refTotal: 0 });
+    expect(saveComplete(saveProgressOf(['MAT.2'], new Map([['MAT.2', recorded]])))).toBe(true);
+    expect(saveProgressOf(['MAT.2'], new Map([['MAT.2', { ...recorded, studyUnknown: true }]]))).toBe('checking');
+    expect(saveProgressOf(['MAT.2'], new Map([['MAT.2', { ...recorded, refUnknown: true }]]))).toBe('checking');
+  });
 });
 
 const save = (over: Partial<NearbySave> = {}): NearbySave => ({
-  orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW, ...over
+  orgId: 'o1', languageId: 'L1', key: 'sam', tag: 't-sam', profileId: 'p-sam', what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.2'], phase: 'waiting', at: NOW,
+  since: NOW, asked: NOW, ...over
 });
-const ended = (over: Partial<{ key: string | null; how: string; filesGot: number; noRoom: boolean }> = {}) => ({ t: 'ended' as const, key: 'sam', how: 'done', filesGot: 3, noRoom: false, ...over });
+const ended = (over: Partial<{ key: string | null; how: string; noRoom: boolean; sinceAsk: boolean }> = {}) =>
+  ({ t: 'ended' as const, key: 'sam', how: 'done', noRoom: false, sinceAsk: true, ...over });
+
+// Carl's offline test of 2026-12-02: the save met the carrier's phone at once, before this phone had looked up the guides
+// of the passages it had just kept, so its session asked for their recordings alone, and it ended "done" with 300 to 400
+// study files the carrier held never asked for. Why: a session asks for what the save names when it begins, so the room
+// is asked only once each passage is worked out, and a session that began before the ask does not decide how it ends.
+describe('a save asks a teammate only once this phone knows what its passages need', () => {
+  const holding = save({ asked: null });
+
+  it('holds its ask until every passage is worked out, or for at most a while', () => {
+    expect(saveAskDue(holding, new Set(['MAT.1']), NOW + 1_000)).toBe(false);
+    expect(saveAskDue(holding, new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(true);
+    // A passage this phone cannot work out offline does not hold the rest back for good.
+    expect(saveAskDue(holding, new Set(), NOW + NEARBY_SAVE_SETTLE_MS - 1)).toBe(false);
+    expect(saveAskDue(holding, new Set(), NOW + NEARBY_SAVE_SETTLE_MS)).toBe(true);
+  });
+
+  it('asks once, and never for a save that ended', () => {
+    expect(saveAskDue(save({ asked: NOW }), new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(false);
+    expect(saveAskDue(save({ asked: null, phase: 'moving' }), new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(true);
+    expect(saveAskDue(save({ asked: null, phase: 'partial' }), new Set(['MAT.1', 'MAT.2']), NOW + 1_000)).toBe(false);
+  });
+
+  it('a session that began before the ask waits on for one that asks for everything, unless every file came or room ran out', () => {
+    const moving = save({ phase: 'moving' });
+    expect(saveAfter(moving, ended({ sinceAsk: false }), NOW + 5, false)).toMatchObject({ phase: 'waiting', at: NOW + 5 });
+    expect(saveAfter(moving, ended({ sinceAsk: false, how: 'dropped' }), NOW, false).phase).toBe('waiting');
+    expect(saveAfter(moving, ended({ sinceAsk: false }), NOW, true).phase).toBe('done');
+    expect(saveAfter(moving, ended({ sinceAsk: false, noRoom: true }), NOW, false).phase).toBe('noRoom');
+  });
+});
 
 describe('a save, as the room\'s sessions go', () => {
   it('moves once a session with the teammate begins, or one with a phone not named yet', () => {
@@ -87,19 +131,33 @@ describe('a save, as the room\'s sessions go', () => {
     expect(saveAfter(save(), { t: 'session', tag: 't-ana' }, NOW + 5, false).phase).toBe('waiting');
   });
 
-  it('ends done when every file is here, short of room, short of files after a whole session, or gone mid-way', () => {
+  it('ends done when every file is here, short of room, or short of files after a whole session', () => {
     const moving = save({ phase: 'moving' });
     expect(saveAfter(moving, ended(), NOW, true).phase).toBe('done');
     expect(saveAfter(moving, ended({ noRoom: true }), NOW, false).phase).toBe('noRoom');
     expect(saveAfter(moving, ended(), NOW, false).phase).toBe('partial');
-    expect(saveAfter(moving, ended({ how: 'dropped' }), NOW, false).phase).toBe('gone');
   });
 
-  it('waits on, for the room to try again, after a session with nothing moved, another teammate\'s, or the room stopping', () => {
+  it('waits on, for the room to try again, after a session ended short of done, another teammate\'s, or the room stopping', () => {
     const moving = save({ phase: 'moving' });
-    expect(saveAfter(moving, ended({ how: 'said', filesGot: 0 }), NOW, false).phase).toBe('waiting');
+    expect(saveAfter(moving, ended({ how: 'said' }), NOW, false).phase).toBe('waiting');
     expect(saveAfter(moving, ended({ key: 'ana' }), NOW, false).phase).toBe('waiting');
     expect(saveAfter(moving, { t: 'stopped' }, NOW, false).phase).toBe('waiting');
+  });
+
+  // 2026-12-02, Carl's offline save of Matthew: mid-way the sheet said "Carl Sauder's phone went out of range" with the
+  // phones inches apart (the session was cut), and the files then came by themselves. A session that ended is no word on
+  // range: the teammate was there as it ended. Out of range is not heard for a while after it.
+  it('a session cut mid-way, after files moved, is not out of range: the save waits, and is gone only once the teammate goes unheard', () => {
+    const moving = save({ phase: 'moving', at: NOW });
+    for (const how of ['dropped', 'stalled', 'failed', 'heard', 'said']) {
+      expect(saveAfter(moving, ended({ how }), NOW + 60_000, false)).toMatchObject({ phase: 'waiting', at: NOW + 60_000 });
+    }
+    const cut = saveAfter(moving, ended({ how: 'dropped' }), NOW + 60_000, false);
+    // Heard again since the cut: it waits on, for the room's next session with them.
+    expect(saveNow(cut, NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false, NOW + 90_000)).toBe(cut);
+    // Not heard since the cut: out of range.
+    expect(saveNow(cut, NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false, NOW + 60_000)?.phase).toBe('gone');
   });
 
   it('an ended save hears nothing more', () => {
@@ -128,6 +186,36 @@ describe('a save, as time passes', () => {
   it('an outcome goes by itself once shown long enough', () => {
     expect(saveNow(save({ phase: 'gone' }), NOW + NEARBY_SAVE_SHOWN_MS - 1, false, null)?.phase).toBe('gone');
     expect(saveNow(save({ phase: 'gone' }), NOW + NEARBY_SAVE_SHOWN_MS, false, null)).toBeNull();
+  });
+});
+
+// 2026-12-02: the room stops scanning for a session and says nothing of who it hears meanwhile, so a save read its teammate as
+// last heard when the session began, and "went out of range" two minutes into a session still moving files.
+describe('a session under way is its teammate in range', () => {
+  const meeting = (over: Partial<TeammateTransfer> = {}): TeammateTransfer => ({ phase: 'meeting', key: 'sam', tag: 't-sam', profileId: 'p-sam', got: 3, lastFileAt: NOW, at: NOW, ...over });
+
+  it('a session with the teammate, under its key or tag or with a phone not named yet, is one a save is in', () => {
+    expect(meetingWith(meeting(), { key: 'sam', tag: 't-sam' })).toBe(true);
+    expect(meetingWith(meeting({ key: null }), { key: 'sam', tag: 't-sam' })).toBe(true);
+    expect(meetingWith(meeting({ key: null, tag: null }), { key: 'sam', tag: 't-sam' })).toBe(true);
+    expect(meetingWith(meeting({ key: 'ana', tag: 't-ana' }), { key: 'sam', tag: 't-sam' })).toBe(false);
+    expect(meetingWith(meeting({ phase: 'cut' }), { key: 'sam', tag: 't-sam' })).toBe(false);
+    expect(meetingWith(null, { key: 'sam', tag: 't-sam' })).toBe(false);
+  });
+
+  it('the teammate of a session under way is heard now, and back in range though it had gone from the list', () => {
+    const before = heard([['sam', 't-sam', NOW], ['ana', 't-ana', NOW]]);
+    const during = heardWithSession(before, meeting(), NOW + 5 * 60_000);
+    expect(during.get('sam')).toEqual({ tag: 't-sam', profileId: 'p-sam', at: NOW + 5 * 60_000 });
+    expect(during.get('ana')?.at).toBe(NOW);
+    expect(heardWithSession(heard([]), meeting(), NOW + 1).get('sam')).toEqual({ tag: 't-sam', profileId: 'p-sam', at: NOW + 1 });
+  });
+
+  it('nothing changes with no session under way, or one whose phone is not known yet', () => {
+    const before = heard([['sam', 't-sam', NOW]]);
+    expect(heardWithSession(before, null, NOW + 60_000)).toBe(before);
+    expect(heardWithSession(before, meeting({ phase: 'cut' }), NOW + 60_000)).toBe(before);
+    expect(heardWithSession(before, meeting({ key: null }), NOW + 60_000)).toBe(before);
   });
 });
 

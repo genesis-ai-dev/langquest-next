@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Memuat…",
+    "moreBelow": "Gulir ke bawah",
+    "moreBelowHelp": "Menampilkan sisa halaman.",
     "done": "Selesai",
     "save": "Simpan",
     "saving": "Menyimpan…",
@@ -1217,7 +1219,11 @@
       "mya": "Burma",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Melayu",
+      "grc": "Yunani Kuno",
+      "guj": "Gujarati",
+      "heb": "Ibrani"
     },
     "helps": {
       "bibles_other": "Alkitab {{languages}}",
@@ -2652,7 +2658,8 @@
       "removePartHelp": "Melepas tautannya.",
       "linkPartHelp": "Pilih satu bagian templat: penerjemah mendapatkannya di sana, di setiap bahasa yang memakai templat itu.",
       "useInReviewsHelp": "Pemeriksa yang melakukan {{kind}} dalam bahasa ini mendapat pertanyaan-pertanyaan ini.",
-      "pickPartHelp": "Menautkan bagian ini: penerjemah mendapatkannya di sana."
+      "pickPartHelp": "Menautkan bagian ini: penerjemah mendapatkannya di sana.",
+      "books": "Kitab"
     },
     "keyTerms": {
       "noLanguageRendering": "Belum ada kata dalam {{language}}",
@@ -3490,7 +3497,7 @@
         "offline": "Tidak ada koneksi. Semua yang Anda lakukan disimpan di perangkat ini dan terkirim sendiri saat Anda kembali daring.",
         "refused": "Server tidak menerima perubahan dari perangkat ini. Pekerjaan Anda tetap tersimpan di sini.",
         "tooOld": "Aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Perbarui dari toko aplikasi.",
-        "toReceive": "Rekaman dari orang lain yang masih diunduh perangkat ini.",
+        "toReceive": "File yang masih diunduh perangkat ini untuk perikopnya: rekaman, panduan studi, dan audio referensi.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Detail",
@@ -3512,6 +3519,7 @@
       },
       "down": {
         "count_other": "{{count, number}} rekaman akan diterima",
+        "files_other": "{{count, number}} file akan diterima",
         "offline": "Memeriksa pekerjaan baru saat Anda kembali daring"
       }
     },
@@ -4258,7 +4266,9 @@
       "editVersionHelp": "Memulai draf baru dari versi ini. Versi itu sendiri tetap apa adanya.",
       "partHelp": "Memutar bagian ini saja.",
       "deleteVersionHelp": "Menghapus versi ini untuk semua orang. Pemeriksaan yang sudah dilakukan tetap ada di riwayat, tetapi tidak dihitung lagi.",
-      "doneHelp": "Membuka draf ini untuk dilihat sekali lagi, lalu diselesaikan dan dikirim ke pemeriksaan berikutnya."
+      "doneHelp": "Membuka draf ini untuk dilihat sekali lagi, lalu diselesaikan dan dikirim ke pemeriksaan berikutnya.",
+      "askForReview": "Minta tinjauan",
+      "askForReviewHelp": "Mengirim versi ini ke pemeriksaan. Pemeriksaan berikutnya untuk versi ini sudah dipilih; Anda bisa memilih yang lain."
     },
     "partNotes": {
       "title": "Catatan pada {{part}}",
@@ -4316,7 +4326,7 @@
     },
     "sync": {
       "toSend_other": "{{count, number}} akan dikirim",
-      "receiving": "menerima rekaman"
+      "receiving": "menerima file"
     },
     "join": {
       "wantsToJoin": "{{name}} ingin bergabung",
@@ -4522,6 +4532,10 @@
       "manage": {
         "title": "Pilih yang akan dikelola",
         "sub": "Bahasa, anggota, atau pengaturan terbuka di sini."
+      },
+      "keyWord": {
+        "title": "Pilih kata",
+        "sub": "Arti dan tautannya terbuka di sini."
       }
     },
     "license": {
@@ -4607,7 +4621,7 @@
       "refused": "Awan merah dengan peringatan: server menolak sesuatu. Ketuk untuk melihat apa, dan apa yang harus dilakukan.",
       "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Ketuk untuk memperbaruinya.",
       "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu dikirim.",
-      "withReceiving": "{{standing}} Cincin berputar selama rekaman dari orang lain diunduh ke perangkat ini. Tidak ada yang menunggu dikirim."
+      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu dikirim."
     }
   },
   "offline": {
@@ -6530,6 +6544,7 @@
       "guide": "Panduan studi",
       "note": "Catatan untuk penerjemah",
       "questions": "Kumpulan pertanyaan",
+      "pictures": "Gambar",
       "other": "Bahan",
       "words": "Kata kunci"
     },
@@ -6606,6 +6621,8 @@
       "bibleHelp": "Menampilkan isinya sebelum Anda menambahkannya.",
       "fromLangQuestHelp": "Menampilkan Alkitab yang sudah disiapkan LangQuest untuk diikuti.",
       "searchHelp": "Ketik nama atau kode bahasa untuk menemukan Alkitabnya.",
+      "readySearchPlaceholder": "Nama Alkitab atau bahasa",
+      "readySearchHelp": "Ketik nama Alkitab, atau nama atau kode bahasa.",
       "listed": "Hanya bahasa yang punya Alkitab di Bible Brain yang ditampilkan.",
       "noMatch": "Tidak ada bahasa dengan nama itu yang punya Alkitab di Bible Brain.",
       "unreachable": "Mencari bahasa butuh koneksi untuk pertama kalinya."
@@ -6890,7 +6907,19 @@
       "wordsUseHelp": "Tim mendapatkan kata kunci ini dalam bahasa ini.",
       "wordsOffHelp": "Tim tidak lagi mendapatkan kata kunci ini.",
       "wordsRowHelp": "Memilih bahasa ini untuk kata kunci tim. Barisnya menyebutkan berapa kata yang ada.",
-      "wordsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} kata. Setiap perikop menampilkan kata yang dipakainya."
+      "wordsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} kata. Setiap perikop menampilkan kata yang dipakainya.",
+      "notesGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} catatan. Setiap perikop menampilkan catatan tentang ayat-ayatnya.",
+      "notesUseHelp": "Tim mendapatkan catatan ini dalam bahasa ini.",
+      "notesOffHelp": "Tim tidak lagi mendapatkan catatan ini.",
+      "notesRowHelp": "Memilih bahasa ini untuk catatan tim. Barisnya menyebutkan berapa catatan yang ada.",
+      "questionsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} pertanyaan. Setiap perikop menampilkan pertanyaan tentang ayat-ayatnya.",
+      "picturesGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} gambar. Setiap perikop menampilkan gambar untuk ayat-ayatnya.",
+      "questionsUseHelp": "Tim mendapatkan pertanyaan ini dalam bahasa ini.",
+      "picturesUseHelp": "Tim mendapatkan gambar ini, dengan judulnya dalam bahasa ini.",
+      "questionsOffHelp": "Tim tidak lagi mendapatkan pertanyaan ini.",
+      "picturesOffHelp": "Tim tidak lagi mendapatkan gambar ini.",
+      "questionsRowHelp": "Memilih bahasa ini untuk pertanyaan tim. Barisnya menyebutkan berapa pertanyaan yang ada.",
+      "picturesRowHelp": "Memilih bahasa ini untuk judul gambar tim. Barisnya menyebutkan berapa gambar yang ada."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6906,6 +6935,8 @@
       "step": "Langkah {{n, number}}",
       "steps_other": "{{count, number}} langkah",
       "notesSub_other": "{{count, number}} catatan di perikop ini",
+      "questionsSub_other": "{{count, number}} pertanyaan di perikop ini",
+      "picturesSub_other": "{{count, number}} gambar di perikop ini",
       "wholePassage": "Seluruh perikop",
       "keyWords": "Kata kunci",
       "keyWordsSub_other": "{{count, number}} di ayat-ayat ini",
@@ -6917,7 +6948,21 @@
       "fromLibrary": "Dari perpustakaan Anda",
       "fromOwn": "Dari perpustakaan organisasi Anda"
     },
-    "words_other": "{{count, number}} kata"
+    "words_other": "{{count, number}} kata",
+    "notesCount_other": "{{count, number}} catatan",
+    "picturesCount_other": "{{count, number}} gambar",
+    "studyNotes": {
+      "introduction": "Pendahuluan",
+      "none": "Tidak ada catatan pada ayat-ayat ini",
+      "questionsNone": "Tidak ada pertanyaan pada ayat-ayat ini",
+      "picturesNone": "Tidak ada gambar pada ayat-ayat ini",
+      "read_other": "Baca {{count, number}} catatan",
+      "readHelp": "Membuka semua catatan pada perikop ini, ayat demi ayat.",
+      "readQuestions_other": "Baca {{count, number}} pertanyaan",
+      "seePictures_other": "Lihat {{count, number}} gambar",
+      "readQuestionsHelp": "Membuka semua pertanyaan pada perikop ini, ayat demi ayat, masing-masing dengan jawabannya.",
+      "seePicturesHelp": "Membuka semua gambar pada perikop ini, ayat demi ayat, masing-masing dengan judulnya. Gambar-gambar ini datang dari internet."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -7404,6 +7449,39 @@
       "openPageHelp": "Membuka halaman {{term}}, tempat Anda bisa mengubah kata Anda.",
       "saidIn": "Diucapkan di {{where}}",
       "usedIn": "Dipakai di {{where}}"
+    },
+    "marks": {
+      "label": "Kata kunci berubah",
+      "rowHelp": "Kunci berarti sebuah kata kunci di sini punya kata baru, dan versi terbaru lebih lama. Buka perikop untuk membandingkan.",
+      "passageHelp": "Sebuah kata kunci di sini punya kata baru. Versi ini lebih lama. Ketuk untuk membandingkan.",
+      "before": "Sebelum",
+      "now": "Sekarang",
+      "saidWord": "Kata yang diucapkan",
+      "playWord": "Putar kata",
+      "recordAgain": "Rekam lagi",
+      "recordAgainHelp": "Membuka perekam. Rekam versi baru dengan kata baru.",
+      "keep": "Simpan Versi {{n}}",
+      "keepHelp": "Menyimpan versi ini apa adanya. Tanda kunci hilang. Anda bisa mengatakan alasannya.",
+      "keepConfirm": "Simpan",
+      "keepConfirmHelp": "Menyimpan versi dan menghapus tanda kunci. Alasan Anda masuk ke kata kunci sebagai catatan.",
+      "kept": "Versi {{n}} disimpan.",
+      "typeWhy": "Atau ketik alasannya (opsional)",
+      "instead": "Sebagai ganti",
+      "insteadHelp": "Kata baru menggantikan kata ini. Versi yang direkam sebelum sekarang mendapat tanda kunci.",
+      "asWell": "Selain",
+      "asWellHelp": "Tim memakai kedua kata. Tidak ada versi yang mendapat tanda kunci.",
+      "olderWord": "Kata lama {{n, number}}",
+      "olderWordHelp": "Menampilkan perikop yang versi terbarunya lebih lama daripada kata baru.",
+      "askAgain": "Minta rekam lagi · {{n, number}}",
+      "askAgainHelp": "Meminta satu orang merekam lagi perikop ini dengan kata baru.",
+      "askTitle": "Siapa yang merekamnya lagi?",
+      "askSub": "Perikop: {{n, number}}",
+      "askPersonHelp": "Meminta orang ini merekam lagi setiap perikop.",
+      "asked": "{{name}} diminta merekam lagi. Perikop: {{n, number}}.",
+      "askedBadge": "Diminta · {{name}}",
+      "count": "Tanda kunci: {{n, number}}",
+      "countHelp": "Kunci dan angka menunjukkan berapa perikop yang punya versi lebih lama daripada kata baru.",
+      "typeWhyHelp": "Alasan Anda menyimpan versi ini. Masuk ke kata kunci sebagai catatan."
     }
   },
   "clusters": {
@@ -7620,7 +7698,6 @@
     "allForTeammates": "{{words}} (untuk rekan tim)",
     "uploading": "Mengunggah",
     "allUploaded": "Semua sudah diunggah",
-    "barHelp": "Membuka apa yang tersimpan di perangkat ini dan menunggu diunggah, serta kapan semuanya diunggah.",
     "savedHere": "Tersimpan di perangkat ini",
     "lastUpload": "Unggahan terakhir {{when}}",
     "waitingTitle": "Menunggu diunggah",
@@ -7734,7 +7811,8 @@
       "publish_other": "Terbitkan {{count, number}} item",
       "publishHelp": "Menambahkannya ke perpustakaan sebagai milik organisasi Anda, dibagikan jika Anda memilihnya.",
       "setAside": "Jangan terbitkan impor ini",
-      "setAsideHelp": "Membuang hasil impor ini. Perpustakaan Anda tetap seperti sekarang."
+      "setAsideHelp": "Membuang hasil impor ini. Perpustakaan Anda tetap seperti sekarang.",
+      "people_other": "{{count, number}} tokoh"
     },
     "done": {
       "title_other": "{{count, number}} item diterbitkan",
@@ -7766,6 +7844,17 @@
     "news": {
       "title_other": "{{count, number}} panduan baru atau diperbarui",
       "body": "Sumbernya menambah atau mengubahnya sejak impor terakhir Anda. Bahasanya sudah dicentang di bawah. Impor untuk membawanya masuk."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Masukkan Aquifer Open Study Notes ke perpustakaan {{org}} dari Bible Aquifer, tempat catatan itu diterbitkan. Isinya catatan pada ayat-ayat setiap kitab, dengan pendahuluan setiap kitab dan daftar tokoh-tokoh Alkitab. Pilih bahasanya. LangQuest menyiapkannya di servernya, lalu Anda memeriksa dan menerbitkannya.",
+      "languageHelp": "Centang untuk memasukkan catatan studi dalam bahasa ini.",
+      "updateHelp": "Bahasa ini sudah ada di perpustakaan Anda. Mengimpor lagi membawa catatan terbaru sebagai versi baru.",
+      "startHelp": "LangQuest mulai menyiapkan catatan. Setiap bahasa butuh beberapa menit, dan prosesnya tetap berjalan setelah Anda menutup ini.",
+      "buildingBody": "LangQuest sedang menyiapkan catatan di servernya. Anda boleh menutup ini, prosesnya tetap berjalan. Kembali lagi untuk menerbitkannya.",
+      "newsTitle": "Ada yang baru di Bible Aquifer",
+      "rowNews": "Ada yang baru di Bible Aquifer sejak impor terakhir Anda",
+      "newsLine": "Di perpustakaan Anda · ada yang baru di Bible Aquifer"
     }
   },
   "moves": {
@@ -7965,14 +8054,8 @@
       "help": "Membuka kata kunci yang dibagikan organisasi, misalnya daftar bahasa Inggris dan kata bahasa Nepal. Setiap bahasa menautkan katanya sendiri ke kata itu."
     },
     "list": {
-      "sub": "Semua bahasa",
       "search": "Cari kata bersama",
-      "new": "Kata bersama baru",
-      "newHelp": "Menambah kata kunci yang dapat ditautkan oleh setiap bahasa di organisasi.",
-      "empty": "Belum ada kata kunci bersama",
-      "emptySub": "Tambahkan kata yang dipakai organisasi, misalnya daftar bahasa Inggris. Lalu setiap bahasa menautkan katanya sendiri ke kata itu.",
-      "emptySubView": "Orang yang menambah kata kunci untuk seluruh organisasi menambahkannya.",
-      "openHelp": "Membuka kata ini: artinya, tautannya, dan catatan tentang tautan itu."
+      "new": "Kata bersama baru"
     },
     "edit": {
       "title": "Ubah {{word}}",
@@ -8037,5 +8120,35 @@
       "unlinked": "Tautan sudah dihapus.",
       "noted": "Catatan sudah disimpan."
     }
+  },
+  "wordColumns": {
+    "orgList": "Daftar organisasi",
+    "new": "Baru",
+    "newHelp": "Menambahkan kata kunci dalam {{language}}. Setiap bahasa di organisasi dapat menautkannya.",
+    "swap": "Tukar kolom",
+    "swapHelp": "Memindahkan bahasa kiri ke kanan, dan bahasa kanan ke kiri.",
+    "leftTitle": "Kolom kiri",
+    "rightTitle": "Kolom kanan",
+    "leftHelp": "Memilih bahasa kolom kiri.",
+    "rightHelp": "Memilih bahasa kolom kanan.",
+    "languageHelp": "Menampilkan kata {{language}} di kolom ini.",
+    "search": "Cari kata kunci",
+    "all": "Semua",
+    "allHelp": "Menampilkan setiap kata di kolom kiri.",
+    "noLink": "Tanpa tautan",
+    "noLinkHelp": "Menampilkan hanya kata yang tidak punya kata {{language}} yang tertaut.",
+    "empty": "Tidak ada kata kunci dalam {{language}}",
+    "allLinked": "Setiap kata punya tautan.",
+    "openHelp": "Membuka kata ini: artinya, tautannya, dan catatannya.",
+    "plus": "Tautkan kata {{language}} ke {{word}}",
+    "plusHelp": "Menautkan kata {{language}} ke kata ini, atau menambahkan yang baru.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Cari kata",
+    "findOrAdd": "Cari atau tambah kata",
+    "linkHelp": "Menautkan kata ini ke {{word}}.",
+    "unlinkHelp": "Menghapus tautan ke {{word}}.",
+    "add": "Tambah \"{{word}}\"",
+    "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
+    "noWords": "Belum ada kata {{language}}."
   }
 }

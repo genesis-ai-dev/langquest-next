@@ -480,7 +480,8 @@
         "stepAllow": "Autorisez les installations depuis cette source, si le téléphone le demande.",
         "stepInstall": "Touchez Installer.",
         "stepJoin": "Ouvrez LangQuest. Il trouve tout seul le téléphone de votre coéquipier. Sinon, revenez sur cette page et touchez Rejoindre.",
-        "join": "Rejoindre"
+        "join": "Rejoindre",
+        "wait": "Le téléphone de votre coéquipier n'est pas encore prêt à vous faire entrer. Demandez-lui de toucher Faire entrer la personne, de choisir votre rôle et de toucher Montrer le code. Puis touchez à nouveau Rejoindre."
       },
       "ways": "Choisissez une façon de l’envoyer",
       "way": {

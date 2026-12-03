@@ -29,6 +29,8 @@ import { markedParts } from './textMatch';
 import { C, measure, onColor, radius, space, target, TINT, type as T } from './theme';
 import { useLayout, useOpenDetail } from './useLayout';
 import { useReduceMotion } from './useReduceMotion';
+import { MoreBelow } from './MoreBelow';
+import { useMoreBelow } from './useMoreBelow';
 import { useKeyboardCover } from './useKeyboardCover';
 import { kindIcon } from './kindIcon';
 import { txt } from './textStyles';
@@ -148,6 +150,8 @@ export function Screen(props: {
   useLayoutEffect(() => {
     if (page !== undefined) body.current?.scrollTo({ y: 0, animated: false });
   }, [page]);
+  // A page longer than the screen shows a down arrow at its foot until the person scrolls (MoreBelow.tsx).
+  const more = useMoreBelow(body);
   return (
     <KeyboardSafe style={[styles.screen, helpOn && { paddingBottom: HELP_FOOT_ROOM }]}>
       {props.header}
@@ -156,10 +160,11 @@ export function Screen(props: {
           <View style={[{ flex: 1 }, column, props.bodyStyle]}>{props.children}</View>
         ) : (
           <ScrollView ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
-            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held}>
+            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...more.scrollProps}>
             <ScrollHoldContext.Provider value={setHeld}>{props.children}</ScrollHoldContext.Provider>
           </ScrollView>
         )}
+        {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} />}
       </HelpClip>
       {props.footer ? (
         <View style={[styles.footer, { paddingBottom: space.md }]}

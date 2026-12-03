@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Loading…",
+    "moreBelow": "Scroll down",
+    "moreBelowHelp": "Shows the rest of the page.",
     "done": "Done",
     "save": "Save",
     "saving": "Saving…",
@@ -1245,7 +1247,11 @@
       "mya": "Burmese",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malay",
+      "grc": "Ancient Greek",
+      "guj": "Gujarati",
+      "heb": "Hebrew"
     },
     "helps": {
       "bibles_one": "{{languages}} Bible",
@@ -2749,7 +2755,8 @@
       "removePartHelp": "Unlinks it.",
       "linkPartHelp": "Pick a part of a template: translators get it there, in every language using it.",
       "useInReviewsHelp": "Reviewers doing {{kind}} in this language get these questions.",
-      "pickPartHelp": "Links this part: translators get it there."
+      "pickPartHelp": "Links this part: translators get it there.",
+      "books": "Books"
     },
     "keyTerms": {
       "noLanguageRendering": "No {{language}} word yet",
@@ -3598,7 +3605,7 @@
         "offline": "No connection. Everything you do is kept on this device and sends by itself when you are back online.",
         "refused": "The server is not accepting changes from this device. Your work is still kept here.",
         "tooOld": "This app is too old to receive your team’s changes. Update it from the store.",
-        "toReceive": "Recordings from others that this device is still downloading.",
+        "toReceive": "Files this device is still downloading for its passages: recordings, study guides and reference audio.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Details",
@@ -3622,6 +3629,8 @@
       "down": {
         "count_one": "{{count, number}} recording to receive",
         "count_other": "{{count, number}} recordings to receive",
+        "files_one": "1 file to receive",
+        "files_other": "{{count, number}} files to receive",
         "offline": "Checks for new work when back online"
       }
     },
@@ -4394,7 +4403,9 @@
       "editVersionHelp": "Starts a new draft from this version. The version itself stays as it is.",
       "partHelp": "Plays this part alone.",
       "deleteVersionHelp": "Deletes this version for everyone. Checks already made of it stay on the record but no longer count.",
-      "doneHelp": "Opens this draft's last look, to finish it and send it to its next check."
+      "doneHelp": "Opens this draft's last look, to finish it and send it to its next check.",
+      "askForReview": "Ask for review",
+      "askForReviewHelp": "Sends this version to a check. The next check for this version is picked; you can pick another."
     },
     "partNotes": {
       "title": "Notes on {{part}}",
@@ -4457,7 +4468,7 @@
     "sync": {
       "toSend_one": "{{count, number}} to send",
       "toSend_other": "{{count, number}} to send",
-      "receiving": "receiving recordings"
+      "receiving": "receiving files"
     },
     "join": {
       "wantsToJoin": "{{name}} wants to join",
@@ -4670,6 +4681,10 @@
       "manage": {
         "title": "Pick something to manage",
         "sub": "A language, members or setup opens here."
+      },
+      "keyWord": {
+        "title": "Pick a word",
+        "sub": "Its meaning and its links open here."
       }
     },
     "license": {
@@ -4756,7 +4771,7 @@
       "refused": "Red cloud with a warning: the server refused something. Tap to see what, and what to do.",
       "tooOld": "Amber cloud with a down arrow: this app is too old to receive your team’s changes. Tap to update it.",
       "withWaiting": "{{standing}} The number is how many things wait to send.",
-      "withReceiving": "{{standing}} The ring turns while recordings from others download to this device. Nothing waits to send."
+      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to send."
     }
   },
   "offline": {
@@ -6809,6 +6824,7 @@
       "guide": "Study guide",
       "note": "Note for translators",
       "questions": "Question set",
+      "pictures": "Pictures",
       "other": "Material",
       "words": "Key words"
     },
@@ -6885,6 +6901,8 @@
       "bibleHelp": "Shows what it has before you add it.",
       "fromLangQuestHelp": "Shows the Bibles LangQuest has ready to follow.",
       "searchHelp": "Type a language’s name or code to find its Bibles.",
+      "readySearchPlaceholder": "Bible name or language",
+      "readySearchHelp": "Type a Bible’s name, or a language’s name or code.",
       "listed": "Only languages with Bibles in Bible Brain are listed.",
       "noMatch": "No language by that name has a Bible in Bible Brain.",
       "unreachable": "Finding a language needs a connection the first time."
@@ -7191,7 +7209,22 @@
       "wordsGaps_other": "In {{language}}, {{name}} has {{count, number}} words. Each passage shows the ones it uses.",
       "wordsUseHelp": "The team gets these key words in this language.",
       "wordsOffHelp": "The team stops getting these key words.",
-      "wordsRowHelp": "Picks this language for the team’s key words. The line says how many words it has."
+      "wordsRowHelp": "Picks this language for the team’s key words. The line says how many words it has.",
+      "notesGaps_one": "In {{language}}, {{name}} has {{count, number}} note. Each passage shows the notes on its verses.",
+      "notesGaps_other": "In {{language}}, {{name}} has {{count, number}} notes. Each passage shows the notes on its verses.",
+      "notesUseHelp": "The team gets these notes in this language.",
+      "notesOffHelp": "The team stops getting these notes.",
+      "notesRowHelp": "Picks this language for the team’s notes. The line says how many notes it has.",
+      "questionsGaps_one": "In {{language}}, {{name}} has {{count, number}} question. Each passage shows the questions on its verses.",
+      "questionsGaps_other": "In {{language}}, {{name}} has {{count, number}} questions. Each passage shows the questions on its verses.",
+      "picturesGaps_one": "In {{language}}, {{name}} has {{count, number}} picture. Each passage shows the pictures on its verses.",
+      "picturesGaps_other": "In {{language}}, {{name}} has {{count, number}} pictures. Each passage shows the pictures on its verses.",
+      "questionsUseHelp": "The team gets these questions in this language.",
+      "picturesUseHelp": "The team gets these pictures, with their titles in this language.",
+      "questionsOffHelp": "The team stops getting these questions.",
+      "picturesOffHelp": "The team stops getting these pictures.",
+      "questionsRowHelp": "Picks this language for the team’s questions. The line says how many questions it has.",
+      "picturesRowHelp": "Picks this language for the titles of the team’s pictures. The line says how many pictures it has."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7209,6 +7242,10 @@
       "steps_other": "{{count, number}} steps",
       "notesSub_one": "{{count, number}} note on this passage",
       "notesSub_other": "{{count, number}} notes on this passage",
+      "questionsSub_one": "{{count, number}} question on this passage",
+      "questionsSub_other": "{{count, number}} questions on this passage",
+      "picturesSub_one": "{{count, number}} picture on this passage",
+      "picturesSub_other": "{{count, number}} pictures on this passage",
       "wholePassage": "Whole passage",
       "keyWords": "Key words",
       "keyWordsSub_one": "{{count, number}} in these verses",
@@ -7222,7 +7259,26 @@
       "fromOwn": "From your organization's library"
     },
     "words_one": "{{count, number}} word",
-    "words_other": "{{count, number}} words"
+    "words_other": "{{count, number}} words",
+    "notesCount_one": "{{count, number}} note",
+    "notesCount_other": "{{count, number}} notes",
+    "picturesCount_one": "{{count, number}} picture",
+    "picturesCount_other": "{{count, number}} pictures",
+    "studyNotes": {
+      "introduction": "Introduction",
+      "none": "No notes on these verses",
+      "questionsNone": "No questions on these verses",
+      "picturesNone": "No pictures on these verses",
+      "read_one": "Read the note",
+      "read_other": "Read the {{count, number}} notes",
+      "readHelp": "Opens every note on this passage, verse by verse.",
+      "readQuestions_one": "Read the question",
+      "readQuestions_other": "Read the {{count, number}} questions",
+      "seePictures_one": "See the picture",
+      "seePictures_other": "See the {{count, number}} pictures",
+      "readQuestionsHelp": "Opens every question on this passage, verse by verse, each with its answer.",
+      "seePicturesHelp": "Opens every picture on this passage, verse by verse, each with its title. The pictures come from the internet."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -7733,6 +7789,39 @@
       "openPageHelp": "Opens the page for {{term}}, where you can change your word.",
       "saidIn": "Said in {{where}}",
       "usedIn": "Used in {{where}}"
+    },
+    "marks": {
+      "label": "Key word changed",
+      "rowHelp": "The key means a key word here has a new word, and the newest version is older. Open the passage to compare.",
+      "passageHelp": "A key word here has a new word. This version is older. Tap to compare.",
+      "before": "Before",
+      "now": "Now",
+      "saidWord": "Said word",
+      "playWord": "Play the word",
+      "recordAgain": "Record again",
+      "recordAgainHelp": "Opens the recorder. Record a new version with the new word.",
+      "keep": "Keep Version {{n}}",
+      "keepHelp": "Keeps this version as it is. The key mark goes away. You can say why.",
+      "keepConfirm": "Keep",
+      "keepConfirmHelp": "Keeps the version and removes the key mark. Your reason goes on the key word as a note.",
+      "kept": "Version {{n}} is kept.",
+      "typeWhy": "Or type why (optional)",
+      "instead": "Instead of",
+      "insteadHelp": "The new word replaces this word. Versions recorded before now get a key mark.",
+      "asWell": "As well as",
+      "asWellHelp": "The team uses both words. No version gets a key mark.",
+      "olderWord": "Older word {{n, number}}",
+      "olderWordHelp": "Shows the passages whose newest version is older than the new word.",
+      "askAgain": "Ask to record again · {{n, number}}",
+      "askAgainHelp": "Asks one person to record these passages again with the new word.",
+      "askTitle": "Who records them again?",
+      "askSub": "Passages: {{n, number}}",
+      "askPersonHelp": "Asks this person to record each passage again.",
+      "asked": "Asked {{name}} to record again. Passages: {{n, number}}.",
+      "askedBadge": "Asked · {{name}}",
+      "count": "Key marks: {{n, number}}",
+      "countHelp": "The key and number show how many passages have a version older than the new word.",
+      "typeWhyHelp": "Why you keep this version. It goes on the key word as a note."
     }
   },
   "clusters": {
@@ -7962,7 +8051,6 @@
     "allForTeammates": "{{words}} (for teammates)",
     "uploading": "Uploading",
     "allUploaded": "All uploaded",
-    "barHelp": "Opens what is saved on this device and waiting to upload, and when things went up.",
     "savedHere": "Saved on this device",
     "lastUpload": "Last upload {{when}}",
     "waitingTitle": "Waiting to upload",
@@ -8084,7 +8172,9 @@
       "publish_other": "Publish {{count, number}} items",
       "publishHelp": "Adds these to your library as your organization's own, shared if you chose that.",
       "setAside": "Don't publish this import",
-      "setAsideHelp": "Throws away what this import made. Your library stays as it is."
+      "setAsideHelp": "Throws away what this import made. Your library stays as it is.",
+      "people_one": "{{count, number}} person",
+      "people_other": "{{count, number}} people"
     },
     "done": {
       "title_one": "Published {{count, number}} item",
@@ -8120,6 +8210,17 @@
       "title_one": "{{count, number}} new or updated guide",
       "title_other": "{{count, number}} new or updated guides",
       "body": "The source added or changed them since your last import. Their languages are ticked below. Import to bring them in."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Bring Aquifer Open Study Notes into {{org}}'s library from Bible Aquifer, where they are published. They are notes on the verses of every book, with each book's introduction and a list of the people of the Bible. Choose the languages. LangQuest builds them on its server, then you check them and publish them.",
+      "languageHelp": "Tick it to bring in the study notes in this language.",
+      "updateHelp": "This language is already in your library. Importing it again brings in the latest notes as a new version.",
+      "startHelp": "LangQuest starts building the notes. A language takes some minutes, and it goes on after you close this.",
+      "buildingBody": "LangQuest is building the notes on its server. You can close this, and it keeps going. Come back to publish them.",
+      "newsTitle": "New at Bible Aquifer",
+      "rowNews": "New at Bible Aquifer since your last import",
+      "newsLine": "In your library · new at Bible Aquifer"
     }
   },
   "moves": {
@@ -8320,14 +8421,8 @@
       "help": "Opens the key words that the organization shares, for example an English list and Nepali words. Each language links its own words to them."
     },
     "list": {
-      "sub": "Every language",
       "search": "Find a shared word",
-      "new": "New shared word",
-      "newHelp": "Adds a key word that each language in the organization can link to.",
-      "empty": "No shared key words",
-      "emptySub": "Add the words that the organization works from, for example an English list. Each language then links its own words to them.",
-      "emptySubView": "A person who adds key words for the whole organization adds them.",
-      "openHelp": "Opens this word: its meaning, its links and the notes on them."
+      "new": "New shared word"
     },
     "edit": {
       "title": "Change {{word}}",
@@ -8392,5 +8487,35 @@
       "unlinked": "The link is removed.",
       "noted": "The note is saved."
     }
+  },
+  "wordColumns": {
+    "orgList": "Organization list",
+    "new": "New",
+    "newHelp": "Adds a key word in {{language}}. Each language in the organization can link to it.",
+    "swap": "Swap the columns",
+    "swapHelp": "Puts the left language on the right, and the right language on the left.",
+    "leftTitle": "Left column",
+    "rightTitle": "Right column",
+    "leftHelp": "Chooses the language of the left column.",
+    "rightHelp": "Chooses the language of the right column.",
+    "languageHelp": "Shows the {{language}} words in this column.",
+    "search": "Search key words",
+    "all": "All",
+    "allHelp": "Shows every word of the left column.",
+    "noLink": "No link",
+    "noLinkHelp": "Shows only the words that have no linked {{language}} word.",
+    "empty": "No key words in {{language}}",
+    "allLinked": "Each word has a link.",
+    "openHelp": "Opens this word: its meaning, its links and the notes on them.",
+    "plus": "Link a {{language}} word to {{word}}",
+    "plusHelp": "Links a {{language}} word to this word, or adds a new one.",
+    "pickSub": "{{left}} → {{right}}",
+    "find": "Find a word",
+    "findOrAdd": "Find or add a word",
+    "linkHelp": "Links this word to {{word}}.",
+    "unlinkHelp": "Removes the link to {{word}}.",
+    "add": "Add \"{{word}}\"",
+    "addHelp": "Adds the word in {{language}} and links it to {{word}}.",
+    "noWords": "No {{language}} words yet."
   }
 }

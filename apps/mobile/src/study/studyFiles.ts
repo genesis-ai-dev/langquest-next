@@ -19,6 +19,7 @@
 // build kept those lists is never cleared, since a language not opened since
 // may need it and nothing on the phone says.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { classifyTransferFailure, type FailureClass } from '@langquest-next/sync';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
@@ -263,14 +264,14 @@ export function refusedBy(e: unknown): boolean {
 }
 
 /**
- * How field diagnostics tally a failed study download. The phone asks for
- * these public addresses with no sign-in, so a refusal (a 403 from FIA's
- * file store) says the file is not there, never that a sign-in was refused:
- * tallied as one, every guide naming a missing file raised the ops
- * dashboard's "refused for sign-in" (LAN-318). Anything else, by its words.
+ * Why a study download failed, for field diagnostics. A study address is a
+ * public file fetched with no sign-in, so a refusal (`refusedBy`, often 403)
+ * says the file is not there, never that a sign-in was refused: counted as
+ * one, it raised the ops dashboard's "refused for sign-in" alarm for files
+ * FIA's file store does not have (LAN-318).
  */
-export function studyFailure(e: unknown): 'notFound' | undefined {
-  return refusedBy(e) ? 'notFound' : undefined;
+export function studyFailure(e: unknown): FailureClass {
+  return refusedBy(e) ? 'notFound' : classifyTransferFailure(e);
 }
 
 export function studyWanted(): ReadonlyMap<string, string[]> {
@@ -287,6 +288,16 @@ export function studyWanted(): ReadonlyMap<string, string[]> {
 export function studyComing(unitId: string): boolean {
   if (!running || !online) return false;
   return (wanted.get(unitId) ?? []).some((url) => queued.has(url) || inFlight.has(url));
+}
+
+/**
+ * How many study files are coming down now, for every kept passage: waiting their turn in this
+ * download or being fetched, while the device is connected (as `studyComing` asks of one passage).
+ * Sync and offline counts them with the recordings coming (syncScreenModel.ts `downloadsNow`).
+ */
+export function studyComingCount(): number {
+  if (!running || !online) return 0;
+  return new Set([...queued, ...inFlight]).size;
 }
 
 /**

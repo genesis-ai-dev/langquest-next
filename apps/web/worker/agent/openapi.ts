@@ -1,7 +1,10 @@
 import { EXTERNAL_KEY_MAX, KIND_STATE_LABEL } from '@langquest-next/core';
 import { LINK_DAYS, LINK_MAX_DAYS } from './links';
 import { UPLOADS_PER_HOUR, WRITES_PER_HOUR } from './org';
-import { SCOPE_TEXT, SCOPES, TOKEN_PREFIX } from './tokens';
+import { ADMIN_TOKEN_DAYS, ADMIN_TOKEN_MAX_DAYS, SCOPE_TEXT, SCOPES, TOKEN_PREFIX } from './tokens';
+import { DOCUMENTS_PER_HOUR, EVENTS_PER_APPEND } from './admin';
+import { ADMIN_OPS, PATH_PARAMS, pathParams } from './adminOps';
+import { adminSchemas } from './adminSchemas';
 import {
   CHANGES_PAGE, CHANGES_PAGE_MAX, DELIVERIES_KEPT, DELIVERY_TIMEOUT_MS, SECRET_PREFIX, UNIT_IDS_PER_DELIVERY, WEBHOOK_EVENTS, WEBHOOKS_PER_TOKEN
 } from './webhooks';
@@ -82,7 +85,8 @@ function schemas(): Record<string, Schema> {
     steps: list(ref('Step'), 'The language\'s review flow and where the passage is in it. Needs read.'),
     requests: list(ref('Request'), 'Work asked for and not done yet, oldest first. Needs read.'),
     versions: list(obj({ n: int(), takeId: text(), submittedAt: time('By the phone\'s clock.'), uploadedAt: nullable(time(UPLOADED)), v2UploadedAt: nullable(time(`${V2_UPLOADED} For a version, when v2 had all of it: the newest time on its parts.`)), origin: text(`${ORIGIN} A version is mixed when it holds parts of both.`, { enum: ['app_recording', 'web_upload', 'mixed'] }) }), 'Every version, oldest first. Needs read.'),
-    approvedAudio: list(ref('AudioCard'), 'approvedVersion\'s cards in playing order, so a listening app keeps playing what it published while a newer version is in review; empty when nothing is approved. Needs read.')
+    approvedAudio: list(ref('AudioCard'), 'approvedVersion\'s cards in playing order, so a listening app keeps playing what it published while a newer version is in review; empty when nothing is approved. Needs read.'),
+    keyWordFlags: list(ref('KeyWordFlag'), 'Key marks: each key word the team said a new word for, instead of an older one, after the passage\'s newest version was recorded. Recording again or keeping the version in the app clears one. Needs read.')
   };
   const takeAudio = list(ref('AudioCard'), 'Only when the request names a takeId: that version\'s cards in playing order, so an app can play any version, such as the one that answered its review (answer.takeId). Needs read.');
   const passage = (optional: string[], description: string, extra: Record<string, Schema> = {}) => obj({ ...summary, ...includes, ...extra }, optional, description);
@@ -109,7 +113,9 @@ function schemas(): Record<string, Schema> {
       languageId: text(), name: text(), code: text(), country: nullable(text()),
       can: obj({
         read: nullable(text('all with read, published with read:published alone.', { enum: ['all', 'published'] })),
-        review: bool(), release: bool(), externalValues: obj({ read: bool(), write: bool() })
+        review: bool(), release: bool(), externalValues: obj({ read: bool(), write: bool() }),
+        manage: obj({ languages: bool(), templates: bool(), flows: bool(), reference: bool(), keyWords: bool() }, [],
+          'What it can change of the language\'s settings: it holds the manage: scope, and its person can make that change in the app.')
       }, [], 'What this token can do here, given its scopes and its person\'s privileges today.')
     }),
     Me: obj({ token: ref('Token'), org: obj({ id: text(), name: text() }, [], 'The organization the token belongs to.'), languages: list(ref('Language')) }),
@@ -196,10 +202,19 @@ function schemas(): Record<string, Schema> {
     Request: obj({
       requestId: text(), what: text(undefined, { enum: ['record', 'review'] }), kindId: text('A review of this kind answers it.'), kind: text(),
       forYou: bool('Asked of the token\'s person, or a team they are in.'), team: text(), note: text(), askedAt: time('By the asker\'s phone\'s clock.'),
+      versionN: int('The version the review is to hear, when it is not the latest: send that version\'s takeId with the review.'),
+      takeId: text('That version\'s takeId.'),
       uploadedAt: nullable(time(UPLOADED))
-    }, ['kindId', 'kind', 'team', 'note']),
+    }, ['kindId', 'kind', 'team', 'note', 'versionN', 'takeId']),
+    KeyWordFlag: obj({
+      termId: text('The key word.'), term: text(),
+      takeId: text('The version with the mark: the passage\'s newest.'), versionN: int(),
+      wordId: text('The word said now: a wayId of the key word, or a word only said in the app.'), word: text('As written; empty for a word only said.'),
+      replacedWordId: text('The word said before.'), replacedWord: text('As written; empty for a word only said.'),
+      changedAt: time('When the team said the new word instead, by the phone\'s clock.')
+    }, [], 'A version older than a change of a key word\'s word (docs/decisions/2026-12-02-key-word-change-flags.md).'),
     PassageListItem: passage([...PASSAGE_INCLUDES], 'A passage\'s summary, with the fields include named.'),
-    PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio', 'takeAudio'], 'Everything the token may see of one passage; steps, requests, versions, approvedAudio and takeAudio need read.', { takeAudio }),
+    PassageDetail: passage(['steps', 'requests', 'versions', 'approvedAudio', 'takeAudio', 'keyWordFlags'], 'Everything the token may see of one passage; steps, requests, versions, approvedAudio, takeAudio and keyWordFlags need read.', { takeAudio }),
     PassagePage: obj({
       passages: list(ref('PassageListItem')),
       nextAfter: nullable(text('Pass it as after for the next page; null when nothing more matches.'))
@@ -293,7 +308,7 @@ function paths(): Record<string, Schema> {
       get: {
         ...auth, operationId: 'listPassages',
         summary: 'Passages in display order, a page at a time.',
-        description: 'A token with read:published alone sees approved passages only. include adds fields of one passage to every passage on the page, and links are signed only for the page; steps, requests, versions and approvedAudio need read (403 scope otherwise).',
+        description: 'A token with read:published alone sees approved passages only. include adds fields of one passage to every passage on the page, and links are signed only for the page; steps, requests, versions, approvedAudio and keyWordFlags need read (403 scope otherwise).',
         parameters: [
           LANGUAGE_ID,
           { name: 'status', in: 'query', schema: ref('Status'), description: 'Only passages with this status.' },
@@ -469,6 +484,39 @@ const WEBHOOK_TEXT: Record<(typeof WEBHOOK_EVENTS)[number], string> = {
 };
 
 /** The document, with the address it is served from. */
+/** The tag on every admin control: settings, the library and key words (adminOps.ts). */
+export const ADMIN_TAG = 'Admin';
+
+const IDEMPOTENCY_KEY = {
+  name: 'Idempotency-Key', in: 'header', schema: text(undefined, { maxLength: 200 }),
+  description: 'A key you choose for this change, such as a UUID. The same request sent again with the same key writes nothing twice, so a request that timed out is safe to send again. Without one, every request is a new change.'
+};
+
+/** The admin controls, each made from its row in adminOps.ts, so the route, this document and the MCP tool cannot differ. */
+function adminPaths(): Record<string, Record<string, Schema>> {
+  const out: Record<string, Record<string, Schema>> = {};
+  for (const op of ADMIN_OPS) {
+    (out[op.path] ??= {})[op.method.toLowerCase()] = {
+      security: [{ token: [] }], operationId: op.id, tags: [ADMIN_TAG], summary: op.summary, ...(op.description ? { description: op.description } : {}),
+      parameters: [
+        ...pathParams(op.path).map((name) => ({ name, in: 'path', required: true, schema: text(), description: PATH_PARAMS[name] })),
+        ...Object.entries(op.query ?? {}).map(([name, schema]) => ({ name, in: 'query', schema })),
+        ...(op.write ? [IDEMPOTENCY_KEY] : [])
+      ],
+      ...(op.body ? { requestBody: body(ref(op.body)) } : {}),
+      responses: { 200: json(ref(op.result), op.write ? 'What it is now, whether anything changed, and how many events were written.' : 'What LangQuest holds.'), ...ERRORS }
+    };
+  }
+  return out;
+}
+
+/** Every route: the admin controls share some addresses with the rest (POST /languages beside GET /languages). */
+function allPaths(): Record<string, Schema> {
+  const out: Record<string, Schema> = paths();
+  for (const [path, item] of Object.entries(adminPaths())) out[path] = { ...(out[path] as Schema | undefined), ...item };
+  return out;
+}
+
 export function openApi(origin: string): Schema {
   return {
     openapi: '3.1.0',
@@ -484,9 +532,17 @@ export function openApi(origin: string): Schema {
       securitySchemes: {
         token: { type: 'http', scheme: 'bearer', description: `An access token, which starts with ${TOKEN_PREFIX}. Make one at /connect, or ask with the device flow. It can never do more than its person can do today.` }
       },
-      schemas: schemas()
+      schemas: { ...adminSchemas(), ...schemas() }
     },
-    paths: paths(),
+    tags: [{
+      name: ADMIN_TAG,
+      description: 'Settings, the library and key words: what an admin changes in the app. A read needs the read scope or any manage: scope. A change needs the manage: scope of its area, '
+        + 'and its person must be able to make that change in the app today (403 scope, reach or privilege otherwise). A change that is already so writes nothing (changed: false). '
+        + `A token with a manage: scope ends: after ${ADMIN_TOKEN_DAYS} days when no end is named, ${ADMIN_TOKEN_MAX_DAYS} at most. `
+        + `A token makes at most ${WRITES_PER_HOUR} changes and stores at most ${DOCUMENTS_PER_HOUR} library documents an hour (429 rate_limited). `
+        + `A change of more than ${EVENTS_PER_APPEND} events is written in parts (502 or 4xx partly_written says how to finish it).`
+    }],
+    paths: allPaths(),
     webhooks: Object.fromEntries(WEBHOOK_EVENTS.map((e) => [e, {
       post: {
         operationId: `on.${e}`, summary: WEBHOOK_TEXT[e],

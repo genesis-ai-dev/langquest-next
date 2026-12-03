@@ -480,7 +480,8 @@
         "stepAllow": "Ruhusu kusakinisha kutoka chanzo hiki, simu ikiuliza.",
         "stepInstall": "Gusa Sakinisha.",
         "stepJoin": "Fungua LangQuest. Itaipata simu ya mwenzako wa timu yenyewe. Isipoipata, rudi kwenye ukurasa huu na uguse Jiunge.",
-        "join": "Jiunge"
+        "join": "Jiunge",
+        "wait": "Simu ya mwenzako wa timu bado haiko tayari kukuruhusu uingie. Mwombe aguse Mruhusu aingie, achague jukumu lako na aguse Onyesha msimbo. Kisha uguse Jiunge tena."
       },
       "ways": "Chagua njia moja ya kuituma",
       "way": {

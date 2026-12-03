@@ -31,7 +31,7 @@ export interface PaneEmpty {
   readonly sub: string;
 }
 
-type PaneEmptyId = 'book' | 'chapter' | 'update' | 'member' | 'role' | 'flow' | 'template' | 'reference' | 'bible' | 'guide' | 'passage' | 'team' | 'term' | 'language' | 'manage';
+type PaneEmptyId = 'book' | 'chapter' | 'update' | 'member' | 'role' | 'flow' | 'template' | 'reference' | 'bible' | 'guide' | 'passage' | 'team' | 'term' | 'keyWord' | 'language' | 'manage';
 
 /** One object per split, so it stays the same between renders; its words are read when shown. */
 function emptyPane(icon: IconName, id: PaneEmptyId): PaneEmpty {
@@ -61,6 +61,8 @@ export const SPLITS: readonly SplitSpec[] = [
   { list: 'reference_guides', details: ['material_editor'], empty: emptyPane('sparkle', 'guide') },
   { list: 'reference_coverage', details: ['passage_reference'], empty: emptyPane('map', 'passage') },
   { list: 'key_terms', details: ['key_term_detail'], empty: emptyPane('book', 'term') },
+  // Key Words in two columns: a word opens beside the list (docs/decisions/2026-12-01-key-words-in-two-columns.md).
+  { list: 'shared_key_words', details: ['shared_key_word', 'key_term_detail'], empty: emptyPane('key', 'keyWord') },
   { list: 'org_home', details: ['language_home', 'cluster_home', 'members_list', 'roles_home', 'flows_home', 'templates_home', 'reference_home'],
     empty: emptyPane('settings', 'manage') },
   { list: 'language_home', details: ['members_list', 'edit_member', 'roles_home', 'flows_home', 'templates_home', 'reference_home'] }
