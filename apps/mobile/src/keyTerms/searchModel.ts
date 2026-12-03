@@ -16,9 +16,9 @@ export interface WordFound {
   by: 'word' | 'gloss' | 'meaning';
 }
 
-/** The full meaning without its markdown: "[mercy](#t91)" reads "mercy". */
+/** The full meaning without its markdown: "[mercy](#t91)" reads "mercy", and "## Definition:" "Definition:". */
 export function plainMeaning(body: string | undefined): string {
-  return (body ?? '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_]{1,2}([^*_]+)[*_]{1,2}/g, '$1');
+  return (body ?? '').replace(/^#{1,6}\s+/gm, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_]{1,2}([^*_]+)[*_]{1,2}/g, '$1');
 }
 
 /** What a search finds in the lists alone (`keyWordResults` searches the team's words with them). */
@@ -68,8 +68,12 @@ export type MeaningPart = { type: 'text'; text: string } | { type: 'bold'; text:
 
 /** A full meaning as paragraphs; a link to anything but a word of the list (`ids`) reads as plain text. */
 export function meaningParagraphs(body: string | undefined, ids: ReadonlySet<string>): MeaningPart[][] {
-  return (body ?? '').split(/\n\s*\n/).map((para) => para.trim()).filter(Boolean).map((para) =>
-    inlineParts(para).map((p): MeaningPart => (p.type !== 'link' ? p : ids.has(p.ref) ? { type: 'word', text: p.text, id: p.ref } : { type: 'text', text: p.text })));
+  return (body ?? '').split(/\n\s*\n/).map((para) => para.trim()).filter(Boolean).map((para) => {
+    // A heading (unfoldingWord's "## Definition:", Aquifer's profiles' "## Life") reads as a bold line.
+    const heading = /^#{1,6}\s+([^\n]+)$/.exec(para);
+    if (heading) return [{ type: 'bold', text: plainMeaning(heading[1]).trim() }];
+    return inlineParts(para).map((p): MeaningPart => (p.type !== 'link' ? p : ids.has(p.ref) ? { type: 'word', text: p.text, id: p.ref } : { type: 'text', text: p.text }));
+  });
 }
 
 /** The chips of the Key words screen after All and Ours: one per list, by its short name (its full name when two share one). */
