@@ -155,6 +155,8 @@
       "downloadFromHelp": "Ponsel {{name}}, di dekat Anda, punya file yang kurang di buku ini. Ini membawanya ke ponsel ini sekarang, tanpa internet, selama kedua ponsel tetap berdekatan.",
       "keepClose": "Jaga kedua ponsel tetap berdekatan, dengan LangQuest terbuka.",
       "partialSub": "{{here, number}} dari {{total, number}} file ada di sini. Sisanya datang dari rekan tim lain atau secara online.",
+      "doneBibleLaterSub": "Disimpan dari ponsel {{name}}. Audio Alkitab datang setelah ponsel ini online: audio itu tidak bisa dibagikan antarponsel.",
+      "partialBibleLaterSub": "{{here, number}} dari {{total, number}} file ada di sini. Sisanya datang dari rekan tim lain atau secara online. Audio Alkitab hanya datang secara online: audio itu tidak bisa dibagikan antarponsel.",
       "goneSub": "{{here, number}} dari {{total, number}} file ada di sini. Dekatkan kedua ponsel, lalu ketuk Lanjutkan.",
       "noRoomCountSub": "{{here, number}} dari {{total, number}} file ada di sini. Kosongkan ruang, lalu ketuk Lanjutkan."
     },

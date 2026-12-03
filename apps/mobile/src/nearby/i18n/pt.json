@@ -155,6 +155,8 @@
       "downloadFromHelp": "O celular de {{name}}, por perto, tem arquivos que faltam a este livro. Isto os traz para este celular agora, sem internet, enquanto os dois celulares ficarem perto.",
       "keepClose": "Mantenha os dois celulares perto, com o LangQuest aberto.",
       "partialSub": "{{here, number}} de {{total, number}} arquivos aqui. O resto vem de outro colega ou pela internet.",
+      "doneBibleLaterSub": "Recebido do celular de {{name}}. O áudio da Bíblia vem quando este celular tiver internet: ele não pode ser compartilhado entre celulares.",
+      "partialBibleLaterSub": "{{here, number}} de {{total, number}} arquivos aqui. O resto vem de outro colega ou pela internet. O áudio da Bíblia vem só pela internet: ele não pode ser compartilhado entre celulares.",
       "goneSub": "{{here, number}} de {{total, number}} arquivos aqui. Aproxime os celulares e toque em Continuar.",
       "noRoomCountSub": "{{here, number}} de {{total, number}} arquivos aqui. Libere espaço e toque em Continuar."
     },

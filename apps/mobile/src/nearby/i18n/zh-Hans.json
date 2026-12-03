@@ -155,6 +155,8 @@
       "downloadFromHelp": "附近{{name}}的手机上有这本书缺少的文件。只要两部手机保持靠近，就会立即把它们传到这部手机上，无需联网。",
       "keepClose": "让两部手机保持靠近，并保持 LangQuest 打开。",
       "partialSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。",
+      "doneBibleLaterSub": "已从{{name}}的手机上保存。圣经音频会在这部手机联网后下载：它不能在手机之间共享。",
+      "partialBibleLaterSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。圣经音频只能在线获取：它不能在手机之间共享。",
       "goneSub": "已有 {{here, number}}/{{total, number}} 个文件。让手机靠近，然后点按“继续”。",
       "noRoomCountSub": "已有 {{here, number}}/{{total, number}} 个文件。腾出一些空间，然后点按“继续”。"
     },

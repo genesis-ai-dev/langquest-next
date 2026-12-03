@@ -155,6 +155,8 @@
       "downloadFromHelp": "Simu ya {{name}}, iliyo karibu, ina faili ambazo kitabu hiki hakina. Hii inazileta kwenye simu hii sasa, bila intaneti, simu hizo mbili zikiwa karibu.",
       "keepClose": "Weka simu zote mbili karibu, LangQuest ikiwa wazi.",
       "partialSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni.",
+      "doneBibleLaterSub": "Imehifadhiwa kutoka kwenye simu ya {{name}}. Sauti ya Biblia itakuja simu hii ikiwa mtandaoni: haiwezi kushirikiwa kati ya simu.",
+      "partialBibleLaterSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Zilizobaki zitakuja kutoka kwa mwenzako mwingine au mtandaoni. Sauti ya Biblia inakuja mtandaoni tu: haiwezi kushirikiwa kati ya simu.",
       "goneSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Leta simu karibu, kisha gusa Endelea.",
       "noRoomCountSub": "Faili {{here, number}} kati ya {{total, number}} zipo hapa. Pata nafasi kwanza, kisha gusa Endelea."
     },
