@@ -213,6 +213,9 @@ describe('small words', () => {
   it('name people, languages and guides briefly', () => {
     expect(firstName('Deng Garang')).toBe('Deng');
     expect(languageLabel('amh')).toBe('Amharic');
+    // Bible Aquifer's codes for Chinese in each script.
+    expect(languageLabel('zhs')).toBe('Chinese (Simplified)');
+    expect(languageLabel('zht')).toBe('Chinese (Traditional)');
     expect(languageLabel('xyz')).toBe('XYZ');
     expect(joinAnd(['Amharic', 'English', 'English'])).toBe('Amharic and English');
     expect(guideShortName('FIA study guides (English)')).toBe('FIA');

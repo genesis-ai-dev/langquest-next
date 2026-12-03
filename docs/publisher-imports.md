@@ -18,6 +18,7 @@ npm run publisher-import -- grant <organization id> fia --hosted          # Bibl
 npm run publisher-import -- grant <organization id> fia --source <owner>  # another GitHub owner's copy
 npm run publisher-import -- grant langquest aquifer-notes --hosted        # Aquifer Open Study Notes, into LangQuest's library
 npm run publisher-import -- grant langquest aquifer-uw --hosted           # unfoldingWord's notes, words and questions, LangQuest's only
+npm run publisher-import -- grant langquest aquifer-ubs --hosted          # the UBS lexicons of animals, plants and human-made things, LangQuest's only
 npm run publisher-import -- list --hosted
 npm run publisher-import -- revoke <organization id> fia --hosted
 ```
@@ -31,6 +32,7 @@ each change.
 | `fia` | `github.com/<source>/FIATranslationGuide`, `FIAKeyTerms`, `FIAImages`, `FIAMaps` (raw files, no key) | one `collection@1` per language (`fia.<language>`, "FIA study guides (English)") listing a `study@1` guide per passage, with each step's audio, the key terms, pictures and maps its text points at |
 | `aquifer-notes` | `github.com/<source>/AquiferOpenStudyNotes`, `AquiferOpenStudyNotesBookIntros`, `AquiferOpenStudyNotesBookIntroSummaries`, `AquiferOpenStudyNotesProfiles` (raw files, one file a book), and Aquifer's catalog (`catalog.aquifer.bible/api/catalog`) | per language, a `helps@1` (`aosn.<language>`, "Aquifer Open Study Notes (English)") listing a `helpBook@1` per book: its summary and introduction, then its notes where each starts; and the people as a key-word list (`aosn-people.<language>`, `material@1` of kind `key_terms`, decision 172), each linked to the verses it cites. Every item's `source` carries Aquifer's licence and credit (CC BY-SA 4.0, adapted from Tyndale Open Study Notes) |
 | `aquifer-uw` (LangQuest only: the app has no page for it) | `github.com/<source>/UWTranslationNotes` and `UWTranslationQuestions` (one file a book), `UWTranslationWords` (one file a run of the alphabet), and Aquifer's catalog | per language, a `helps@1` (`uwtn.<language>`, "unfoldingWord® Translation Notes (English)") listing a `helpBook@1` per book, or per run of chapters when the book is over 600 KB: each book's and chapter's introduction, then each note where it starts, in unfoldingWord's order, with the words it is about as its `quote`; and the words as a key-word list (`uwtw.<language>`), each found by its forms, linked to the words it names and to its verses; and the questions as a `helps@1` of kind `questions` (`uwtq.<language>`) in the same way, each question over its answer, in unfoldingWord's order. Every item's `source` carries unfoldingWord's licence (CC BY-SA 4.0) and who adapted it into the language, from the catalog (decision 2026-12-03-unfoldingword-notes-come-from-aquifer) |
+| `aquifer-ubs` (LangQuest only: the app has no page for it) | `github.com/<source>/UBSFaunaLexicon`, `UBSFloraLexicon` and `UBSRealiaLexicon` (a folder a language), and Aquifer's catalog | per language, one lexicon a step, each a key-word list (`material@1` of kind `key_terms`, a set of its own: `ubs-fauna.<language>` "Animals in the Bible (English)", `ubs-flora.<language>` "Plants and Trees in the Bible", `ubs-realia.<language>` "Human-made Things in the Bible"): an entry a word, found by each of its names, its Hebrew, Aramaic and Greek words with their verses, what it is and how to translate it, linked to its verses (an entry only in the deuterocanonical books by its name alone) and to the lexicon's other entries. Each item's `source` carries the United Bible Societies' licence and credit (CC BY-SA 4.0, adapted from the UBS handbooks by Hope, Koops and Pritz) (decision 2026-12-03-ubs-lexicons-are-key-word-lists) |
 
 LangQuest brings Bible Aquifer's open collections in through its own
 organization, `langquest`, shared for every organization to follow (Caleb,
@@ -46,6 +48,7 @@ or publish them there. Staff ask from the script, after granting:
 ```sh
 npm run publisher-import -- request langquest aquifer-notes all --hosted       # or eng,fra
 npm run publisher-import -- request langquest aquifer-uw all --hosted          # unfoldingWord's notes, words and questions
+npm run publisher-import -- request langquest aquifer-ubs all --hosted         # the UBS lexicons, in English and Chinese
 npm run publisher-import -- list --hosted                                      # how far it has got
 ```
 

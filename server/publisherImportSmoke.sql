@@ -348,5 +348,12 @@ do $$ declare v jsonb; begin
   v := public.import_request_staff('langquest', 'aquifer-uw', '{"languages":["swh","eng","eng"]}', 'Staff');
   if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","swh"]'::jsonb then raise exception 'asking for unfoldingWord''s: %', v; end if;
 end $$;
+
+-- 15. A fourth, the United Bible Societies' lexicons, the same way.
+do $$ declare v jsonb; begin
+  if public.org_importer_grant('langquest', 'aquifer-ubs', 'BibleAquifer', 'Staff') <> 'granted' then raise exception 'granting LangQuest the UBS lexicons'' importer'; end if;
+  v := public.import_request_staff('langquest', 'aquifer-ubs', '{"languages":["zhs","eng"]}', 'Staff');
+  if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","zhs"]'::jsonb then raise exception 'asking for the UBS lexicons: %', v; end if;
+end $$;
 rollback;
 \echo 'publisher import smoke ok'

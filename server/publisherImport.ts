@@ -13,7 +13,9 @@
  * Aquifer Open Study Notes importer (`aquifer-notes`, server/aquiferNotes.ts)
  * builds a language a few books a step, then its set of notes and its people;
  * unfoldingWord's (`aquifer-uw`, server/aquiferUw.ts) its Translation Notes
- * the same way, a big book in parts, then its Translation Words.
+ * the same way, a big book in parts, then its Translation Words; the United
+ * Bible Societies' lexicons (`aquifer-ubs`, server/aquiferUbs.ts) a lexicon
+ * a step, each a key-word list.
  *
  * Once a day the same schedule looks at the source of each published import
  * (`checkImports`) and counts what is new since, for the importer's row in
@@ -23,7 +25,7 @@
  * runs from scripts/publisher-import.ts, and each schedule publishes the
  * ones that are ready (`publishStaffImports`).
  */
-import { canonicalJson, type HelpBookDoc, type LibraryDoc } from '@langquest-next/core';
+import { canonicalJson, type HelpBookDoc, type KeyWordDoc, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   BOOKS, contentFiles, fiaCollection, fiaGuide, guideArticles, guideIds, languageNameOf, picturesFrom, sourceChanges, termsFrom,
@@ -31,6 +33,7 @@ import {
 } from './fiaAquifer';
 import { AOSN_REPOS, bookFile, peopleList, studyNotesBook, studyNotesSet } from './aquiferNotes';
 import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
+import { ubsLexiconList, ubsTerms, UBS_LEXICONS, type UbsLexicon } from './aquiferUbs';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
 export interface OpenRun {
@@ -60,8 +63,8 @@ export interface Cursor {
   items?: ImportedItem[];
   missing?: string[];
   tries?: number;
-  /** unfoldingWord's questions keep their books apart from its notes (`questions`). */
-  at?: { part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null> };
+  /** unfoldingWord's questions keep their books apart from its notes (`questions`); the UBS lexicons each lexicon built so far, null for one with no entries (`lists`). */
+  at?: { part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null>; lists?: Record<string, ImportedItem | null> };
 }
 
 /** A book's documents as the cursor keeps them, one or in parts. */
@@ -76,7 +79,13 @@ export interface ImportDeps {
 }
 
 /** The importers there are, and what each is called where a person reads it. */
-export const IMPORTER_WORKS: Record<string, string> = { fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes, Words or Questions' };
+export const IMPORTER_WORKS: Record<string, string> = {
+  fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes, Words or Questions',
+  'aquifer-ubs': 'United Bible Societies lexicons of animals, plants or human-made things'
+};
+
+/** The UBS lexicons' repositories, in the order a language builds them. */
+const UBS_REPOS = (Object.keys(UBS_LEXICONS) as UbsLexicon[]).map((k) => UBS_LEXICONS[k].repo);
 
 /** How long a step holds its run: longer than one part takes, short enough that a dead step's run is soon taken up. */
 export const LEASE_SECONDS = 15 * 60;
@@ -369,6 +378,36 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
   return { items };
 }
 
+/**
+ * One language of the United Bible Societies' lexicons (animals, plants,
+ * human-made things): one lexicon a step, each a key-word list, for each
+ * lexicon Aquifer's catalog has in the language. Answers the items it made
+ * (none when Aquifer has none of them in that language), or where it got to.
+ */
+export async function importUbsLanguage(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string): Promise<{ items: ImportedItem[] } | { at: NonNullable<Cursor['at']> }> {
+  const editions = await catalog(deps);
+  if (!editions) throw new Error('Aquifer\'s catalog did not answer');
+  const keys = (Object.keys(UBS_LEXICONS) as UbsLexicon[]).filter((k) => editions.some((e) => e.resource_code === UBS_LEXICONS[k].repo && e.language === lang));
+  if (!keys.length) return { items: [] };
+  const docs = new RunDocs(sb, run.id);
+  const lists = { ...(run.cursor.at?.part === lang ? run.cursor.at.lists ?? {} : {}) };
+  const next = keys.find((k) => !(k in lists));
+  if (next) {
+    const versification = await englishVersification(sb, docs);
+    // A file of a lexicon at a time, kept only as its entries: English's human-made things are 6 MB of JSON in 145 files.
+    const terms: KeyWordDoc[] = [];
+    const lexicon = await folder(deps, run.source, UBS_LEXICONS[next].repo, lang);
+    if (lexicon) for await (const list of lexicon.articles()) terms.push(...ubsTerms(next, list));
+    const list = ubsLexiconList(next, lang, versification, terms);
+    lists[next] = list ? { itemId: list.itemId, kind: 'material', name: list.name, description: list.description, docHash: await docs.put(list.doc), count: list.doc.terms!.length, language: lang } : null;
+    await docs.flush();
+    if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
+  }
+  const items = keys.flatMap((k) => (lists[k] ? [lists[k]] : []));
+  if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, UBS_REPOS) });
+  return { items };
+}
+
 /** The parts of a run, in order: its languages. */
 const partsOf = (run: OpenRun) => (IMPORTER_WORKS[run.importer] ? [...(run.options.languages ?? [])] : []);
 
@@ -402,8 +441,9 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
     rpc<boolean>(sb, 'import_run_save', { p_run: run.id, p_cursor: c, p_done: n, p_total: parts.length, p_lease_seconds: lease });
   if (!await save({ ...cursor, tries: cursor.tries! + 1 }, done.size)) return null;
   try {
-    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw') {
-      const r = run.importer === 'aquifer-notes' ? await importNotesLanguage(sb, deps, { ...run, cursor }, next) : await importUwLanguage(sb, deps, { ...run, cursor }, next);
+    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs') {
+      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage }[run.importer];
+      const r = await by(sb, deps, { ...run, cursor }, next);
       if ('at' in r) {
         // Part of the language is built: the next step goes on from here, and the tries start again.
         const on: Cursor = { ...cursor, tries: 0, at: r.at };
@@ -481,11 +521,12 @@ export type Found = Record<string, { added: number; updated: number }>;
 /** What the source has now that the published imports did not take. A part the source no longer has finds nothing. */
 export async function sourceNews(deps: ImportDeps, job: CheckJob): Promise<Found> {
   const found: Found = {};
-  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw') {
+  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs') {
     const editions = await catalog(deps);
     if (!editions) throw new Error('Aquifer\'s catalog did not answer');
+    const repos = job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : job.importer === 'aquifer-ubs' ? UBS_REPOS : undefined;
     for (const [lang, before] of Object.entries(job.parts)) {
-      const c = releaseChanges(before, releaseIds(editions, lang, job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : undefined));
+      const c = releaseChanges(before, releaseIds(editions, lang, repos));
       if (c.added || c.updated) found[lang] = c;
     }
     return found;

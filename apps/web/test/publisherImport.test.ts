@@ -384,3 +384,70 @@ describe('publisher import steps: unfoldingWord Translation Notes, Words and Que
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-uw', p_found: { eng: { added: 1, updated: 1 } } });
   });
 });
+
+function fakeUbs() {
+  const asked: string[] = [];
+  const entry = (id: string, title: string, start: string, text: string) => ({
+    content_id: id, title, media_type: 'Text', index_reference: id.split(':')[1],
+    content: `<h1 class="thlex-title">${title}</h1><div class="thlex-language-sets"><div class="thlex-language-set"><span class="thlex-language">Hebrew</span> <span class="thlex-lemma">דֹּב</span><div class="thlex-refs">1SA 17:34</div></div></div><div class="thlex-paragraphs"><p>${text}</p></div>`,
+    associations: { passage: [{ start_ref: start, end_ref: start }] }
+  });
+  const lexicon = (repo: string, lang: string, list: unknown[]) => ({
+    [`BibleAquifer/${repo}/main/${lang}/metadata.json`]: { scripture_burrito: { ingredients: { 'json/01.content.json': {} } } },
+    [`BibleAquifer/${repo}/main/${lang}/json/01.content.json`]: list
+  });
+  const edition = (code: string, language: string, count: number) => ({ resource_code: code, language, release_tag: 'v2026-11-20', article_count: count, publisher_name: 'United Bible Societies' });
+  const files: Record<string, unknown> = {
+    ...lexicon('UBSFaunaLexicon', 'eng', [entry('FAUNA:2.6', 'Bear', '09017034', 'A bear.'), { content_id: 'FAUNA:0.1', title: 'Introduction', media_type: 'Text', content: '<p>About.</p>' }]),
+    ...lexicon('UBSFloraLexicon', 'eng', [entry('FLORA:1.1', 'Acacia', '02025010', 'A tree.')]),
+    ...lexicon('UBSRealiaLexicon', 'eng', [entry('REALIA:1.1.1', 'Yoke', '05021003', 'A bar.'), entry('REALIA:1.1.2', 'Goad', '07003031', 'A stick.')]),
+    ...lexicon('UBSFaunaLexicon', 'zhs', [entry('FAUNA:2.6', '标题：熊（bear）', '09017034', '熊。')]),
+    [AQUIFER_CATALOG]: { editions: [
+      edition('UBSFaunaLexicon', 'eng', 2), edition('UBSFloraLexicon', 'eng', 1), edition('UBSRealiaLexicon', 'eng', 2),
+      edition('UBSFaunaLexicon', 'zhs', 1), edition('UWTranslationWords', 'xyz', 3)
+    ] }
+  };
+  const fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    asked.push(url);
+    const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
+  }) as typeof globalThis.fetch;
+  return { fetch, asked };
+}
+
+describe('publisher import steps: the United Bible Societies\' lexicons', () => {
+  it('builds a language a lexicon a step, each a key-word list; a language with one lexicon takes one step, and one Aquifer lacks one look', async () => {
+    const db = fakeDb(null);
+    const ubs = fakeUbs();
+    let r: OpenRun | null = run({ importer: 'aquifer-ubs', orgId: 'langquest', options: { languages: ['eng', 'zhs', 'xyz'] } });
+    const steps: OpenRun[] = [];
+    while (r) {
+      r = await importStep(db.sb, { fetch: ubs.fetch }, r);
+      if (r) steps.push(r);
+    }
+    // English: animals, plants, then human-made things, which finish it.
+    expect(steps.slice(0, 3).map((s) => Object.keys(s.cursor.at?.lists ?? {}))).toEqual([['fauna'], ['fauna', 'flora'], []]);
+    expect(steps[2]!.cursor.items!.map((i) => [i.itemId, i.name, i.count])).toEqual([
+      ['ubs-fauna.eng', 'Animals in the Bible (English)', 1], ['ubs-flora.eng', 'Plants and Trees in the Bible (English)', 1],
+      ['ubs-realia.eng', 'Human-made Things in the Bible (English)', 2]
+    ]);
+    expect(db.calls.find((c) => c.fn === 'import_run_put_part')!.args).toEqual({
+      p_run: 'run-1', p_part: 'eng', p_ids: ['UBSFaunaLexicon@v2026-11-20#2', 'UBSFloraLexicon@v2026-11-20#1', 'UBSRealiaLexicon@v2026-11-20#2']
+    });
+    // Chinese has animals only: one step, and no look at the others.
+    expect(steps[3]!.cursor.items!.at(-1)).toMatchObject({ itemId: 'ubs-fauna.zhs', count: 1, language: 'zhs' });
+    expect(ubs.asked.some((u) => /UBS(Flora|Realia)Lexicon\/main\/zhs/.test(u))).toBe(false);
+    expect(steps[4]!.cursor.missing).toEqual(['xyz']);
+    const bodies = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => JSON.parse(b) as Record<string, unknown>);
+    expect(bodies.find((d) => d['pattern'] === 'UBS Animals' && d['language'] === 'zhs')).toMatchObject({ kind: 'key_terms', title: 'Animals in the Bible (Chinese (Simplified))' });
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['ubs-fauna.eng', 'ubs-flora.eng', 'ubs-realia.eng', 'ubs-fauna.zhs']);
+  });
+
+  it('counts what is new at the source from the catalog\'s lexicons', async () => {
+    const job: CheckJob = { orgId: 'langquest', importer: 'aquifer-ubs', source: 'BibleAquifer', parts: { eng: ['UBSFaunaLexicon@v2026-11-20#1', 'UBSFloraLexicon@v2026-11-20#1', 'UBSRealiaLexicon@v2026-11-01#2'] } };
+    const db = fakeDb(null, [job]);
+    expect(await checkImports(db.sb, { fetch: fakeUbs().fetch })).toEqual({ checked: 1, errors: 0 });
+    expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-ubs', p_found: { eng: { added: 1, updated: 1 } } });
+  });
+});

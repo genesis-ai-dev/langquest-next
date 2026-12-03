@@ -142,7 +142,7 @@ export function studyNotesSet(lang: string, versification: string, books: readon
 }
 
 /** "EXO 4:10" to "EXO 4:10", "LEV 16:1"–"LEV 16:34" to "LEV 16:1-34": a profile's verses as links. */
-function linkOf(p: { start_ref?: string; end_ref?: string }): { ref: string } | null {
+export function linkOf(p: { start_ref?: string; end_ref?: string }): { ref: string } | null {
   const s = verseOf(p.start_ref);
   if (!s || !s.chapter || !s.verse) return null;
   const e0 = verseOf(p.end_ref) ?? s;
@@ -155,7 +155,8 @@ function linkOf(p: { start_ref?: string; end_ref?: string }): { ref: string } | 
 /** The first sentence of a text, as a word's short meaning: at most about 200 characters, cut at a word. */
 export function firstSentence(markdown: string): string {
   const plain = markdown.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#+\s+.*$/gm, '').replace(/\s+/g, ' ').trim();
-  const m = /^(.+?[.!?।。])(\s|$)/u.exec(plain);
+  // Chinese and Japanese end a sentence with "。" and no space after it.
+  const m = /^(.+?(?:[.!?।](?=\s|$)|[。！？]))/u.exec(plain);
   const first = (m ? m[1]! : plain).trim();
   if (first.length <= 200) return first;
   const cut = first.slice(0, 199);
