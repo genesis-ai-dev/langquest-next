@@ -155,6 +155,8 @@
       "downloadFromHelp": "{{name}}'s phone, nearby, has files this book lacks. This brings them to this phone now, without internet, while the two phones stay close.",
       "keepClose": "Keep both phones close, with LangQuest open.",
       "partialSub": "{{here, number}} of {{total, number}} files here. The rest comes from another teammate or online.",
+      "doneBibleLaterSub": "Saved from {{name}}'s phone. Bible audio comes once this phone is online: it can't be shared between phones.",
+      "partialBibleLaterSub": "{{here, number}} of {{total, number}} files here. The rest comes from another teammate or online. Bible audio comes only online: it can't be shared between phones.",
       "goneSub": "{{here, number}} of {{total, number}} files here. Bring the phones together, then Continue.",
       "noRoomCountSub": "{{here, number}} of {{total, number}} files here. Free some space, then Continue."
     },
