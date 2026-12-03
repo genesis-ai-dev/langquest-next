@@ -34,7 +34,8 @@ import {
   alreadyThere, columnChoices, columnRows, columnWords, defaultColumns, linkIndex, pickColumn, pickOptions, sharedWord, TEAM,
   type ColumnFilter, type ColumnKey, type ColumnRow, type ColumnWord, type PickOption
 } from './columnsModel';
-import { SharedWordPlay } from './SharedWordPlay';
+import { SaidWord, SharedWordPlay } from './SharedWordPlay';
+import { wordName } from './sharedName';
 import { SharedWordSheet } from './SharedWordSheet';
 import { VoiceNote } from '../audio/voiceNote';
 import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
@@ -127,16 +128,16 @@ export function WordColumnsPage(props: { ctx: Ctx }) {
               <View testID={`kw-row-${row.left.termId}`} style={styles.row}>
                 <View style={styles.cell}>
                   <WordPill word={row.left} on={current(row.left)} status={showStatus} marks={marked(row.left)} onPress={() => open(row.left)} />
-                  {row.left.recording ? <SharedWordPlay ctx={ctx} word={row.left.label} recording={row.left.recording} testID={`kw-play-${row.left.termId}`} /> : null}
+                  {row.left.recording ? <SharedWordPlay ctx={ctx} word={nameOf(row.left)} recording={row.left.recording} testID={`kw-play-${row.left.termId}`} /> : null}
                 </View>
                 <View style={[styles.cell, styles.rightCell]}>
                   {row.right.map((w) => (
                     <HelpRow key={w.termId} of="wordColumns.linked">
                       <WordPill word={w} on={current(w)} status={showStatus} marks={marked(w)} onPress={() => open(w)} />
-                      {w.recording ? <SharedWordPlay ctx={ctx} word={w.label} recording={w.recording} testID={`kw-play-${w.termId}`} /> : null}
+                      {w.recording ? <SharedWordPlay ctx={ctx} word={nameOf(w)} recording={w.recording} testID={`kw-play-${w.termId}`} /> : null}
                     </HelpRow>
                   ))}
-                  {canLink ? <PlusPill word={row.left.label} language={name(columns[1])} testID={`kw-plus-${row.left.termId}`} onPress={() => setPickFor(row.left.termId)} /> : null}
+                  {canLink ? <PlusPill word={nameOf(row.left)} language={name(columns[1])} testID={`kw-plus-${row.left.termId}`} onPress={() => setPickFor(row.left.termId)} /> : null}
                 </View>
               </View>
             </HelpRow>
@@ -183,18 +184,22 @@ function ColumnSelect(props: { label: string; side: 0 | 1; onPress: () => void }
 }
 
 /** A word as a pill: a green star for its Preferred status, a red mark for Do not use. */
+/** What a word is called where only text fits: a shared word that is only said is named by its recording. */
+const nameOf = (w: ColumnWord) => wordName(w.label, w.recording);
+
 function WordPill(props: { word: ColumnWord; on: boolean; status: boolean; onPress: () => void; /** Passages with a key mark for the word. */ marks?: number }) {
   const { word } = props;
   const marks = props.marks ?? 0;
-  const spot = useHelpSpot(word.label, marks ? `${t('wordColumns.openHelp')} ${t('keyTerms.marks.countHelp')}` : t('wordColumns.openHelp'), props.onPress);
+  const spot = useHelpSpot(nameOf(word), marks ? `${t('wordColumns.openHelp')} ${t('keyTerms.marks.countHelp')}` : t('wordColumns.openHelp'), props.onPress);
   const mark = props.status && word.status === 'preferred' ? 'star' : props.status && word.status === 'doNotUse' ? 'block' : null;
   const markLabel = mark === 'star' ? t('keyWordFields.status.preferred') : mark ? t('keyWordFields.status.doNotUse') : '';
   return (
     <Pressable testID={`kw-word-${word.termId}`} onPress={spot.onPress} accessibilityRole="button"
-      accessibilityLabel={[word.label, markLabel, marks ? t('keyTerms.marks.count', { n: marks }) : ''].filter(Boolean).join(', ')}
+      accessibilityLabel={[nameOf(word), markLabel, marks ? t('keyTerms.marks.count', { n: marks }) : ''].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.pill, props.on && styles.pillOn, pressed && styles.pressed]}>
       {mark ? <Ico name={mark} size={16} color={props.on ? C.white : mark === 'star' ? C.green : C.red} fill={mark === 'star' ? (props.on ? C.white : C.green) : 'none'} /> : null}
-      <Text style={[styles.pillText, props.on && { color: C.white }]}>{word.label}</Text>
+      {word.label || !word.recording ? <Text style={[styles.pillText, props.on && { color: C.white }]}>{word.label}</Text>
+        : <SaidWord recording={word.recording} color={props.on ? C.white : C.dark} />}
       {marks ? <KeyMarkCount count={marks} /> : null}
       <HelpBadge spot={spot} />
     </Pressable>
@@ -244,20 +249,20 @@ function PickSheet(props: { ctx: Ctx; row: ColumnRow; rightKey: ColumnKey; leftN
     if (done) setQ('');
   }
   const option = (o: PickOption) => (
-    <Row key={o.word.termId} testID={`kw-pick-${o.word.termId}`} label={o.word.label} role="checkbox" checked={o.linked}
+    <Row key={o.word.termId} testID={`kw-pick-${o.word.termId}`} label={nameOf(o.word)} role="checkbox" checked={o.linked}
       leading={<View style={[styles.box, o.linked && styles.boxOn]}>{o.linked ? <Ico name="check" size={18} color={C.white} strokeWidth={3} /> : null}</View>} right={<View />}
-      {...(o.via.length ? { sub: t('sharedWords.word.through', { words: o.via.map((v) => v.label).join(', ') }) } : o.word.gloss ? { sub: o.word.gloss } : {})}
+      {...(o.via.length ? { sub: t('sharedWords.word.through', { words: o.via.map(nameOf).join(', ') }) } : o.word.gloss ? { sub: o.word.gloss } : {})}
       highlight={typed || undefined} disabled={busy}
-      help={o.linked ? t('wordColumns.unlinkHelp', { word: row.left.label }) : t('wordColumns.linkHelp', { word: row.left.label })}
+      help={o.linked ? t('wordColumns.unlinkHelp', { word: nameOf(row.left) }) : t('wordColumns.linkHelp', { word: nameOf(row.left) })}
       onPress={() => void toggle(o)} />
   );
   return (
-    <Sheet visible title={row.left.label} sub={t('wordColumns.pickSub', { left: props.leftName, right: props.rightName })} onClose={props.onClose}>
+    <Sheet visible title={nameOf(row.left)} sub={t('wordColumns.pickSub', { left: props.leftName, right: props.rightName })} onClose={props.onClose}>
       <SearchField value={q} onChangeText={setQ} placeholder={props.canAdd ? t('wordColumns.findOrAdd') : t('wordColumns.find')} testID="kw-find" />
       {props.canAdd ? (
         <Group>
           <Row testID="kw-say" icon="mic" label={t('sharedWords.say.newWord')} last disabled={busy}
-            help={t('sharedWords.say.newWordHelp', { language: props.rightName, word: row.left.label })} onPress={() => setSaying(true)} />
+            help={t('sharedWords.say.newWordHelp', { language: props.rightName, word: nameOf(row.left) })} onPress={() => setSaying(true)} />
         </Group>
       ) : null}
       {suggested.length ? (
@@ -277,7 +282,7 @@ function PickSheet(props: { ctx: Ctx; row: ColumnRow; rightKey: ColumnKey; leftN
       {canAddTyped && typed ? (
         <Group>
           <Row testID="kw-add" icon="plus" label={t('wordColumns.add', { word: typed })} last disabled={busy}
-            help={t('wordColumns.addHelp', { language: props.rightName, word: row.left.label })} onPress={() => void add()} />
+            help={t('wordColumns.addHelp', { language: props.rightName, word: nameOf(row.left) })} onPress={() => void add()} />
         </Group>
       ) : null}
       {!suggested.length && !rest.length && !(canAddTyped && typed) ? (
@@ -303,7 +308,7 @@ function setLink(ctx: Ctx, a: ColumnWord, b: ColumnWord, linked: boolean): Promi
     return linkOwn(ctx, own.termId, sharedKeyTerm(ctx.org.state?.sharedKeyTerms, other.termId), linked);
   }
   return inOrg(ctx, 'link shared key words', () => ctx.org.append('v1.OrgKeyTermLinked', { termId: a.termId, otherTermId: b.termId, linked }), // i18n-ignore: log label
-    linked ? t('sharedWords.toast.linked', { a: a.label, b: b.label }) : t('sharedWords.toast.unlinked'));
+    linked ? t('sharedWords.toast.linked', { a: nameOf(a), b: nameOf(b) }) : t('sharedWords.toast.unlinked'));
 }
 
 /**
@@ -317,7 +322,7 @@ async function addAndLink(ctx: Ctx, left: ColumnWord, rightKey: ColumnKey, typed
     const state = ctx.language.state;
     return inLanguage(ctx, 'add key word and link', () => { // i18n-ignore: log label
       const termId = `kt-${randomUUID()}`;
-      const input = defineTermInput(state!, { term: left.label, gloss: left.gloss, rendering: typed, context: '' }, undefined,
+      const input = defineTermInput(state!, { term: left.label || left.gloss || nameOf(left), gloss: left.gloss, rendering: typed, context: '' }, undefined,
         { commandId: newCommandId(ctx.session.actorId, randomUUID()), termId });
       // Said and not typed: its first note says so, as Add a key word's does (helps/reference.tsx).
       const define = commands(state!, indexesFor(state!)).defineKeyTerm({ ...input, ...(said ? { blobHash: said } : {}),
@@ -325,7 +330,7 @@ async function addAndLink(ctx: Ctx, left: ColumnWord, rightKey: ColumnKey, typed
       // The term is not in the state yet, so its link is written here, as linkSharedKeyTerm would write it.
       const link: EventSpec = { id: `${newCommandId(ctx.session.actorId, randomUUID())}:0`, type: 'v1.KeyTermSharedLinked', payload: { termId, sharedTermId: left.termId, linked: true } };
       return [...define, link];
-    }, t('sharedWords.toast.linked', { a: typed || left.label, b: left.label }));
+    }, t('sharedWords.toast.linked', { a: typed || nameOf(left), b: nameOf(left) }));
   }
   const word: SharedKeyTerm = { termId: `sk-${randomUUID()}`, language: rightKey, term: typed, gloss: '', archived: false };
   const added = await inOrg(ctx, 'add shared key word', () => ctx.org.append('v1.OrgKeyTermDefined', { termId: word.termId, language: word.language, term: word.term, gloss: '' }), // i18n-ignore: log label
@@ -351,8 +356,8 @@ function TeamWordSheet(props: { ctx: Ctx; left: ColumnWord; language: string; te
     props.onClose();
   }
   return (
-    <Sheet visible title={props.left.label} sub={props.language} onClose={props.onClose}
-      footer={<PrimaryBtn label={t('common.save')} help={t('wordColumns.addHelp', { language: props.language, word: props.left.label })} onPress={() => void save()} disabled={!ready} busy={busy} />}>
+    <Sheet visible title={nameOf(props.left)} sub={props.language} onClose={props.onClose}
+      footer={<PrimaryBtn label={t('common.save')} help={t('wordColumns.addHelp', { language: props.language, word: nameOf(props.left) })} onPress={() => void save()} disabled={!ready} busy={busy} />}>
       <VoiceNote ctx={ctx} label={t('reference.keyWords.sayItIn', { language: props.language })} hash={hash} onChange={(h) => setHash(h)} />
       <Field testID="kw-team-typed" value={typed} onChangeText={setTyped} placeholder={t('common.orTypeIt')} help={t('reference.keyWords.typeHelp', { language: props.language })} />
     </Sheet>

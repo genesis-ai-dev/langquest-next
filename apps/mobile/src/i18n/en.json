@@ -8493,7 +8493,8 @@
       "pause": "Pause {{word}}",
       "playHelp": "Plays the word as a person said it.",
       "newWord": "Say a new word",
-      "newWordHelp": "Adds a new {{language}} word with a recording, and links it to {{word}}."
+      "newWordHelp": "Adds a new {{language}} word with a recording, and links it to {{word}}.",
+      "name": "Recorded word {{length}}"
     }
   },
   "wordColumns": {

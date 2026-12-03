@@ -12,9 +12,19 @@ named this as its reason to reverse). So
 - **A recording is a register per word.** `v1.OrgKeyTermRecordingSet`
   `{ termId, blobHash, format, durationMs }`, in the organization stream,
   says the word's recording; the later clock wins, and an empty `blobHash`
-  takes it off. Typing the word stays required: a recording alone makes no
-  word (Caleb's choice of the two was asked on 2026-12-03). It is
-  `fill_reference` at org scope, as adding the word is.
+  takes it off. It is `fill_reference` at org scope, as adding the word is.
+- **A word may be only said.** Caleb (2026-12-03): "Because we're working
+  with some low-resource target languages that have no writing system, we
+  should allow recordings only." So `v1.OrgKeyTermDefined` now accepts an
+  empty `term`, and a word shows when it has a language and is typed or
+  said. Its fields and their types do not change, so this is not a new
+  version: an older phone folds such an event as it is and hides the word,
+  because its list needs a typed word, which is what a new version would
+  also give it. The server and core check that `term` is a string.
+  Where the word's text would show, a pill shows a waveform and the
+  recording's length; a title, a toast or a screen reader says "Recorded
+  word" and the length (`sharedName.ts`). An API that adds a word still
+  needs a typed one, because the API takes no recording.
 - **The file is the organization's.** It goes to `<org>/_org/<hash>.<ext>`,
   where the guide editor's files already live and where every member may read.
   `blob_access` and core `mayWriteFiles` let whoever holds `fill_reference`
@@ -35,5 +45,5 @@ named this as its reason to reverse). So
   (read only).
 Reverse if: shared words must play offline before anyone has played them
 (then a phone downloads the organization's recordings ahead, as it does a
-language's), or a word must be only a recording (then a new versioned
-`OrgKeyTermDefined` allows an empty word).
+language's), or an older phone must show a word that is only said (then the
+apps that do not show one are retired first).

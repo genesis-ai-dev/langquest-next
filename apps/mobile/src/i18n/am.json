@@ -8493,7 +8493,8 @@
       "pause": "{{word}} ለአፍታ አቁም",
       "playHelp": "ቃሉን አንድ ሰው እንደተናገረው ያጫውታል።",
       "newWord": "አዲስ ቃል ይናገሩ",
-      "newWordHelp": "አዲስ የ{{language}} ቃል ከቅጂ ጋር ያክላል፣ ከ{{word}} ጋርም ያገናኘዋል።"
+      "newWordHelp": "አዲስ የ{{language}} ቃል ከቅጂ ጋር ያክላል፣ ከ{{word}} ጋርም ያገናኘዋል።",
+      "name": "የተቀዳ ቃል {{length}}"
     }
   },
   "wordColumns": {

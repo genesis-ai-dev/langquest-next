@@ -8860,7 +8860,8 @@
       "pause": "Mettre {{word}} en pause",
       "playHelp": "Fait entendre le mot tel qu'une personne l'a dit.",
       "newWord": "Dites un nouveau mot",
-      "newWordHelp": "Ajoute un nouveau mot en {{language}} avec un enregistrement et le lie à {{word}}."
+      "newWordHelp": "Ajoute un nouveau mot en {{language}} avec un enregistrement et le lie à {{word}}.",
+      "name": "Mot enregistré {{length}}"
     }
   },
   "wordColumns": {

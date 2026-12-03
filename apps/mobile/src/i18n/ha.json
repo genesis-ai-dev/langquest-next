@@ -8493,7 +8493,8 @@
       "pause": "Dakatar da {{word}}",
       "playHelp": "Yana kunna kalmar kamar yadda wani ya faɗe ta.",
       "newWord": "Faɗi sabuwar kalma",
-      "newWordHelp": "Yana ƙara sabuwar kalmar {{language}} da rikodi, kuma ya haɗa ta da {{word}}."
+      "newWordHelp": "Yana ƙara sabuwar kalmar {{language}} da rikodi, kuma ya haɗa ta da {{word}}.",
+      "name": "Kalmar da aka nadi {{length}}"
     }
   },
   "wordColumns": {

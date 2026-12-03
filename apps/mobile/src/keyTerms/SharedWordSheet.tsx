@@ -1,5 +1,5 @@
-// A new shared word, or a change to one: its language, the word said and
-// typed, and what it means, or put it away
+// A new shared word, or a change to one: its language, the word said or
+// typed or both (a language with no writing has only the recording), and what it means, or put it away
 // (docs/decisions/2026-11-30-shared-key-words.md; its recording,
 // docs/decisions/2026-12-03-shared-key-words-are-recorded.md). Opened from a
 // shared word's page (SharedParts.tsx), and from New and + on the list in two
@@ -14,6 +14,7 @@ import { APP_CONTENT_LANGUAGES, readerLanguage } from '../reference/languages';
 import { VoiceNote } from '../audio/voiceNote';
 import { Chip, ChipWrap, Field, GhostBtn, PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { SharedWordClip } from './SharedWordPlay';
+import { sharedWordName, wordName } from './sharedName';
 import { sharedLanguageChoices } from './sharedModel';
 import { inOrg } from './sharedWrites';
 
@@ -39,7 +40,8 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
   const [busy, setBusy] = useState(false);
   const said = (recording?.blobHash ?? '') !== (word?.recording?.blobHash ?? '');
   const typed = !word || term.trim() !== word.term || gloss.trim() !== word.gloss;
-  const ready = !!term.trim() && (typed || said);
+  // Typed, said, or both: a word in a language with no writing is only said.
+  const ready = (!!term.trim() || !!recording) && (typed || said);
   async function save() {
     if (!ready || busy) return;
     setBusy(true);
@@ -49,7 +51,7 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
       if (typed) await ctx.org.append('v1.OrgKeyTermDefined', { termId, language: saved.language, term: saved.term, gloss: saved.gloss });
       // The file goes up with the organization's files (useSharedRecordingUploads.ts); none takes it off.
       if (said) await ctx.org.append('v1.OrgKeyTermRecordingSet', recording ? { termId, ...recording } : { termId, blobHash: '', format: 'm4a', durationMs: 0 });
-    }, word ? t('sharedWords.toast.saved', { word: saved.term }) : t('sharedWords.toast.added', { word: saved.term }));
+    }, word ? t('sharedWords.toast.saved', { word: sharedWordName(saved) }) : t('sharedWords.toast.added', { word: sharedWordName(saved) }));
     if (done && !word) await props.onAdded?.(saved);
     setBusy(false);
     if (done) props.onClose();
@@ -62,7 +64,7 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
     if (done) props.onClose();
   }
   return (
-    <Sheet visible title={word ? t('sharedWords.edit.title', { word: word.term }) : t('sharedWords.list.new')} sub={word ? languageLabel(word.language) : props.languageFixed ? languageLabel(language) : t('sharedWords.edit.newSub')}
+    <Sheet visible title={word ? t('sharedWords.edit.title', { word: sharedWordName(word) }) : t('sharedWords.list.new')} sub={word ? languageLabel(word.language) : props.languageFixed ? languageLabel(language) : t('sharedWords.edit.newSub')}
       onClose={props.onClose} footer={<PrimaryBtn label={t('common.save')} help={t('sharedWords.edit.saveHelp')} onPress={() => void save()} disabled={!ready} busy={busy} />}>
       {word || props.languageFixed ? null : (
         <>
@@ -76,7 +78,7 @@ export function SharedWordSheet(props: { ctx: Ctx; word: SharedKeyTerm | null; w
       )}
       <Field testID="shared-term" value={term} onChangeText={setTerm} placeholder={t('sharedWords.edit.word')} help={t('sharedWords.edit.wordHelp')} />
       <VoiceNote ctx={ctx} label={t('sharedWords.say.record')} hash={recording?.blobHash ?? null}
-        player={recording ? <SharedWordClip ctx={ctx} word={term.trim() || t('sharedWords.edit.word')} recording={recording} /> : undefined}
+        player={recording ? <SharedWordClip ctx={ctx} word={wordName(term.trim(), recording)} recording={recording} /> : undefined}
         onChange={(hash, card) => setRecording(hash && card ? { blobHash: hash, format: card.format, durationMs: Math.max(1, Math.min(30_000, Math.round(card.durationMs))) } : null)} />
       <Field testID="shared-gloss" value={gloss} onChangeText={setGloss} placeholder={t('sharedWords.edit.meaning')} help={t('sharedWords.edit.meaningHelp')} multiline autoCapitalize="sentences" />
       {word && props.putAway ? <GhostBtn label={t('sharedWords.edit.putAway')} icon="trash" tone="red" help={t('sharedWords.edit.putAwayHelp')} onPress={() => void putAway()} /> : null}

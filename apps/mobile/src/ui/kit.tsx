@@ -8,7 +8,7 @@ import type { LucideIcon } from './icons';
 import {
   ArrowLeftRight, ArrowRight, ArrowRightLeft, Ban, BookOpen, Briefcase, Building2, Camera, ChartColumn, Check, ChevronDown, ChevronLeft,
   ChevronRight, ChevronUp, CircleHelp, ClipboardList, Clock, Cloud, CloudCheck, CloudOff, Download, Filter, Flag, Folder, Globe, History,
-  House, Image, Inbox, LayoutTemplate, Link, Lock, LockOpen, Printer, Copy, MapIcon, MapPin, MessageCircle, MessageSquareText, Mic, Pause, Pencil,
+  House, Image, Inbox, LayoutTemplate, Link, Lock, LockOpen, Printer, Copy, MapIcon, MapPin, MessageCircle, MessageSquareText, Mic, AudioWaveform, Pause, Pencil,
   Play, Plus, QrCode, RotateCcw, Scissors, Search, Settings, Share2, SkipForward, Sparkles, Square, Star, StickyNote,
   ThumbsUp, Trash2, Undo2, Redo2, Upload, User, Users, Video, Volume2, Workflow, X, Bell, Headphones, Layers, Info,
   ArrowLeft, ArrowUp, ArrowDown, Send, KeyRound, List, Smartphone, GripVertical, SlidersHorizontal, CircleCheck, TriangleAlert,
@@ -66,7 +66,9 @@ const ICONS = {
   // A note on what a check shows, and an answer to one (decisions.md 149).
   noteOn: MessageCirclePlus, reply: Reply,
   // A part tried in Clean up and kept as recorded (decision 179).
-  ear: Ear
+  ear: Ear,
+  // A shared word that is only said, in a language with no writing (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+  wave: AudioWaveform
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 

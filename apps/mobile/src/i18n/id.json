@@ -8126,7 +8126,8 @@
       "pause": "Jeda {{word}}",
       "playHelp": "Memutar kata itu seperti yang diucapkan seseorang.",
       "newWord": "Ucapkan kata baru",
-      "newWordHelp": "Menambahkan kata baru dalam bahasa {{language}} dengan rekaman, dan menautkannya ke {{word}}."
+      "newWordHelp": "Menambahkan kata baru dalam bahasa {{language}} dengan rekaman, dan menautkannya ke {{word}}.",
+      "name": "Kata rekaman {{length}}"
     }
   },
   "wordColumns": {

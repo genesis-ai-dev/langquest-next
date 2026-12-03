@@ -111,7 +111,9 @@ begin
       if (p->>'fieldId') !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,80}$' then return 'fieldId may use letters, digits, _ and - only'; end if;
       if not public._is_bool(p->'shown') then return 'shown must be a boolean'; end if;
     when 'v1.OrgKeyTermDefined' then
-      if not (public._is_str(p->'termId') and public._is_str(p->'language') and public._is_str(p->'term')) then return 'termId, language, term must be non-empty strings'; end if;
+      if not (public._is_str(p->'termId') and public._is_str(p->'language')) then return 'termId, language must be non-empty strings'; end if;
+      -- The word may be empty: a word in a language with no writing is only said (v1.OrgKeyTermRecordingSet).
+      if jsonb_typeof(p->'term') is distinct from 'string' then return 'term must be a string'; end if;
       if (p->>'language') !~ '^[a-z0-9-]{2,40}$' then return 'language must be a language code'; end if;
       if jsonb_typeof(p->'gloss') is distinct from 'string' then return 'gloss must be a string'; end if;
     when 'v1.OrgKeyTermArchived' then

@@ -8860,7 +8860,8 @@
       "pause": "Pausar {{word}}",
       "playHelp": "Reproduce la palabra como una persona la dijo.",
       "newWord": "Diga una palabra nueva",
-      "newWordHelp": "Agrega una palabra nueva en {{language}} con una grabación y la vincula a {{word}}."
+      "newWordHelp": "Agrega una palabra nueva en {{language}} con una grabación y la vincula a {{word}}.",
+      "name": "Palabra grabada {{length}}"
     }
   },
   "wordColumns": {

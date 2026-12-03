@@ -106,6 +106,8 @@ describe('shared key words', () => {
     const ok = (type: EventType, payload: unknown) => validateEvent({ ...at({ id: 'e', type, payload } as EventSpec), streamId: type.startsWith('v1.Org') ? '_org' : 'L1' } as AnyEvent);
     expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'eng', term: 'spirit', gloss: '' })).toBeNull();
     expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'English', term: 'spirit', gloss: '' })).toMatch(/language/);
+    expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'eng', term: '', gloss: '' })).toBeNull();
+    expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'eng', gloss: '' })).toMatch(/term/);
     expect(ok('v1.OrgKeyTermLinked', { termId: 't', otherTermId: 't', linked: true })).toMatch(/another word/);
     expect(ok('v1.OrgKeyTermLinkNoted', { noteId: 'n', termId: 'a', otherTermId: 'b', text: '' })).toMatch(/text/);
     expect(ok('v1.KeyTermSharedLinked', { termId: 'a', sharedTermId: 'b', linked: 'yes' })).toMatch(/linked/);
@@ -158,6 +160,23 @@ describe('a shared word said aloud', () => {
     const s = foldOrg([org('r', 'v1.OrgKeyTermRecordingSet', { termId: 'lone', blobHash: H1, format: 'm4a', durationMs: 900 }, clock(1))], emptyOrgState()).sharedKeyTerms;
     expect(sharedKeyTerm(s, 'lone')).toBeNull();
     expect(sharedKeyTerms(s)).toEqual([]);
+  });
+
+  // Caleb (2026-12-03): some target languages have no writing, so a word may be only a recording.
+  it('a word with no writing is shown once it is said, and not while it is neither typed nor said', () => {
+    const unwritten = [
+      org('u1', 'v1.OrgKeyTermDefined', { termId: 'xyz-spirit', language: 'xyz', term: '', gloss: 'spirit' }, clock(1)),
+      org('u2', 'v1.OrgKeyTermRecordingSet', { termId: 'xyz-spirit', blobHash: H1, format: 'm4a', durationMs: 900 }, clock(2))
+    ];
+    for (const events of [unwritten, [...unwritten].reverse()]) {
+      const s = foldOrg(events, emptyOrgState()).sharedKeyTerms;
+      expect(sharedKeyTerm(s, 'xyz-spirit')).toMatchObject({ language: 'xyz', term: '', gloss: 'spirit', recording: { blobHash: H1 } });
+      expect(sharedKeyTerms(s).map((t) => t.termId)).toEqual(['xyz-spirit']);
+    }
+    const typedOnly = foldOrg(unwritten.slice(0, 1), emptyOrgState()).sharedKeyTerms;
+    expect(sharedKeyTerm(typedOnly, 'xyz-spirit')).toBeNull();
+    const takenOff = foldOrg([...unwritten, org('u3', 'v1.OrgKeyTermRecordingSet', { termId: 'xyz-spirit', blobHash: '', format: 'm4a', durationMs: 0 }, clock(3))], emptyOrgState()).sharedKeyTerms;
+    expect(sharedKeyTerms(takenOff)).toEqual([]);
   });
 
   it('the server says when the organization keeps the file, the later say standing', () => {

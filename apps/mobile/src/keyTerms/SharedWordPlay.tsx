@@ -11,7 +11,7 @@ import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatClock } from '../i18n/format';
-import { PlayGlyph } from '../ui/kit';
+import { Ico, PlayGlyph } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, radius, space, target, TINT } from '../ui/theme';
@@ -19,6 +19,16 @@ import { useKeyWordAudio } from './useKeyWordAudio';
 
 function useSharedAudio(ctx: Ctx, recording: SharedKeyTermRecording) {
   return useKeyWordAudio(ctx, { hash: recording.blobHash, format: recording.format, seconds: Math.max(1, Math.round(recording.durationMs / 1000)) });
+}
+
+/** A word that is only said, where its text would be: a waveform and the recording's length. */
+export function SaidWord(props: { recording: SharedKeyTermRecording; color: string }) {
+  return (
+    <View style={styles.said}>
+      <Ico name="wave" size={16} color={props.color} />
+      <Text style={[txt.sm, styles.saidText, { color: props.color }]}>{formatClock(props.recording.durationMs)}</Text>
+    </View>
+  );
 }
 
 /** ▶ for a shared word's recording, the size of a pill, beside it in the list. */
@@ -63,6 +73,8 @@ const styles = StyleSheet.create({
   },
   dot: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: C.green },
   text: { flex: 1, fontWeight: '600', color: TINT.greenText },
+  said: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  saidText: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   off: { opacity: 0.4 },
   pressed: { opacity: 0.7 }
 });

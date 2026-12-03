@@ -101,7 +101,9 @@ reference material review and design" (2026-10-05).
   (`docs/decisions/2026-12-03-shared-key-words-are-recorded.md`). New, and
   Say a new word under + on a row, have Say the word beside the typed word;
   a word's page has Say the word until it has a recording, then ▶. The list
-  shows ▶ beside each word said (`v1.OrgKeyTermRecordingSet`). The file is
+  shows ▶ beside each word said (`v1.OrgKeyTermRecordingSet`). A word in a
+  language with no writing may be only said: its pill shows a waveform and
+  the recording's length in place of the word. The file is
   the organization's (`<org>/_org/<hash>.<ext>`): the phone that recorded it
   sends it, and another phone fetches it on the first tap. With the open
   language on the right, Say a new word says or types the team's word for

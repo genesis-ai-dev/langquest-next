@@ -8493,7 +8493,8 @@
       "pause": "I-pause ang {{word}}",
       "playHelp": "Pinapatugtog ang salita gaya ng pagkakasabi ng isang tao.",
       "newWord": "Magsabi ng bagong salita",
-      "newWordHelp": "Nagdadagdag ng bagong salitang {{language}} na may recording, at iniuugnay ito sa {{word}}."
+      "newWordHelp": "Nagdadagdag ng bagong salitang {{language}} na may recording, at iniuugnay ito sa {{word}}.",
+      "name": "Nairekord na salita {{length}}"
     }
   },
   "wordColumns": {

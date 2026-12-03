@@ -28,7 +28,10 @@ import type { Register } from './state';
  */
 
 export interface SharedKeyTermOrgEvents {
-  /** A word the organization shares, in a language named by its code ("eng", "npi"). Language set once; word and meaning are registers. */
+  /**
+   * A word the organization shares, in a language named by its code ("eng", "npi"). Language set once; word and meaning are registers.
+   * The word is empty for a word that is only said, in a language with no writing (its v1.OrgKeyTermRecordingSet).
+   */
   'v1.OrgKeyTermDefined': { termId: string; language: string; term: string; gloss: string };
   /** Put a shared word away, or bring it back. Register per word. */
   'v1.OrgKeyTermArchived': { termId: string; archived: boolean };
@@ -198,6 +201,7 @@ export interface SharedKeyTerm {
   termId: string;
   /** Its language's code ("eng"). */
   language: string;
+  /** The word as typed; empty when it is only said (`recording`). */
   term: string;
   /** What it means, as the organization wrote it. */
   gloss: string;
@@ -249,10 +253,17 @@ export interface KeyTermLinkSuggestion {
 const byClock = <T extends { hlc: Hlc; eventId?: string }>(a: T, b: T) =>
   a.hlc < b.hlc ? -1 : a.hlc > b.hlc ? 1 : (a.eventId ?? '') < (b.eventId ?? '') ? -1 : 1;
 
+/**
+ * A word is defined when it has a language and is typed or said: a word in a
+ * language with no writing has only its recording (an empty `term`). An older
+ * app does not show such a word.
+ */
+const shown = (t: SharedKeyTermDef) => t.language.value !== '' && (t.term.value !== '' || recordingOf(t).recording !== undefined);
+
 /** Every shared word that has been defined, put away or not, in language then word order. */
 export function sharedKeyTerms(state: OrgSharedKeyTerms | undefined): SharedKeyTerm[] {
   return Object.entries(state?.terms ?? {})
-    .filter(([, t]) => t.language.value !== '' && t.term.value !== '')
+    .filter(([, t]) => shown(t))
     .map(([termId, t]) => ({ termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true, ...recordingOf(t) }))
     .sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : a.term < b.term ? -1 : a.term > b.term ? 1 : a.termId < b.termId ? -1 : 1));
 }
@@ -260,7 +271,7 @@ export function sharedKeyTerms(state: OrgSharedKeyTerms | undefined): SharedKeyT
 /** One shared word, or null when nobody defined it. */
 export function sharedKeyTerm(state: OrgSharedKeyTerms | undefined, termId: string): SharedKeyTerm | null {
   const t = state?.terms[termId];
-  if (!t || t.language.value === '' || t.term.value === '') return null;
+  if (!t || !shown(t)) return null;
   return { termId, language: t.language.value, term: t.term.value, gloss: t.gloss.value, archived: t.archived?.value === true, ...recordingOf(t) };
 }
 

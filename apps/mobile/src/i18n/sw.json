@@ -8493,7 +8493,8 @@
       "pause": "Sitisha {{word}}",
       "playHelp": "Hucheza neno kama mtu alivyolisema.",
       "newWord": "Sema neno jipya",
-      "newWordHelp": "Huongeza neno jipya la {{language}} lenye rekodi, na kuliunganisha na {{word}}."
+      "newWordHelp": "Huongeza neno jipya la {{language}} lenye rekodi, na kuliunganisha na {{word}}.",
+      "name": "Neno lililorekodiwa {{length}}"
     }
   },
   "wordColumns": {
