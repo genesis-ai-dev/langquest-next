@@ -1220,7 +1220,10 @@
       "tpi": "Tok Pisin",
       "bis": "Bislama",
       "tgl": "Tagalog",
-      "zlm": "Melayu"
+      "zlm": "Melayu",
+      "grc": "Yunani Kuno",
+      "guj": "Gujarati",
+      "heb": "Ibrani"
     },
     "helps": {
       "bibles_other": "Alkitab {{languages}}",

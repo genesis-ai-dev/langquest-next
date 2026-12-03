@@ -79,6 +79,10 @@ describe('the language reference material is in', () => {
     expect(languageLabel('apd')).toBe('Sudanese Arabic');
   });
 
+  it('has its own name for each language of Bible Aquifer’s open Bibles, since a phone may have no Intl.DisplayNames', () => {
+    expect(['grc', 'guj', 'heb', 'zhs', 'nep', 'swh'].map(languageLabel)).toEqual(['Ancient Greek', 'Gujarati', 'Hebrew', 'Chinese (Simplified)', 'Nepali', 'Swahili']);
+  });
+
   it('says a guide’s language in a language’s summary', () => {
     expect(helpsSummary(['English'], [{ name: 'FIA', language: 'French' }], 1)).toBe('English Bible · FIA guides in French · 1 note');
     expect(helpsSummary([], [{ name: 'FIA', language: 'French' }, { name: 'FIA', language: 'English' }, 'Examples'], 0))

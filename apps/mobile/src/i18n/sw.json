@@ -1248,7 +1248,10 @@
       "tpi": "Kitok Pisin",
       "bis": "Kibislama",
       "tgl": "Kitagalogi",
-      "zlm": "Kimalei"
+      "zlm": "Kimalei",
+      "grc": "Kigiriki cha Kale",
+      "guj": "Kigujarati",
+      "heb": "Kiebrania"
     },
     "helps": {
       "bibles_one": "Biblia ya {{languages}}",

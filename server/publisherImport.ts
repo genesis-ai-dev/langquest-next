@@ -35,6 +35,7 @@ import {
 } from './fiaAquifer';
 import { AOSN_REPOS, bookFile, peopleList, studyNotesBook, studyNotesSet } from './aquiferNotes';
 import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
+import { bibleBook, biblesIn, bibleSource, chapterAudio, lastVersesOfDoc, numberingOf, NUMBERINGS, timingBook, type BibleEdition, type BibleMeta, type Numbering } from './aquiferBibles';
 import { pictureOfRow, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, UBS_LEXICONS, UBS_PICTURES, type UbsLexicon, type UbsPicture } from './aquiferUbs';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
@@ -98,7 +99,8 @@ export interface ImportDeps {
 /** The importers there are, and what each is called where a person reads it. */
 export const IMPORTER_WORKS: Record<string, string> = {
   fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes, Words or Questions',
-  'aquifer-ubs': 'United Bible Societies lexicons of animals, plants or human-made things, or UBS Images'
+  'aquifer-ubs': 'United Bible Societies lexicons of animals, plants or human-made things, or UBS Images',
+  'aquifer-bibles': 'open Bibles'
 };
 
 /** UBS's repositories, in the order a language builds them: the lexicons, then the pictures. */
@@ -206,14 +208,24 @@ async function all(f: Awaited<ReturnType<typeof folder>>): Promise<AquiferArticl
   return out;
 }
 
+/** One of LangQuest's own versifications (`langquest.versification.<code>`), as published now; null when it has none. */
+async function libraryVersification(sb: SupabaseClient, code: string): Promise<{ hash: string; body: string } | null> {
+  const rows = await rpc<{ hash: string; body: string; is_current: boolean }[]>(sb, 'library_docs_for_publisher', { p_org: 'langquest', p_item: `langquest.versification.${code}` });
+  return (rows ?? []).find((r) => r.is_current) ?? null;
+}
+
+/** A versification the run keeps a copy of, by its hash. */
+async function keepVersification(docs: RunDocs, v: { hash: string; body: string }): Promise<string> {
+  const hash = await docs.put(JSON.parse(v.body) as LibraryDoc);
+  if (hash !== v.hash) throw new Error('a versification changed when copied');
+  return hash;
+}
+
 /** The English versification FIA numbers its passages by: LangQuest's own document, which the run keeps a copy of. */
 async function englishVersification(sb: SupabaseClient, docs: RunDocs): Promise<string> {
-  const rows = await rpc<{ hash: string; body: string; is_current: boolean }[]>(sb, 'library_docs_for_publisher', { p_org: 'langquest', p_item: 'langquest.versification.eng' });
-  const current = (rows ?? []).find((r) => r.is_current);
+  const current = await libraryVersification(sb, 'eng');
   if (!current) throw new ImportProblem('LangQuest has no English versification to number FIA\'s passages by.');
-  const hash = await docs.put(JSON.parse(current.body) as LibraryDoc);
-  if (hash !== current.hash) throw new Error('the English versification changed when copied');
-  return hash;
+  return keepVersification(docs, current);
 }
 
 /** One language of FIA: its guides, then the collection that lists them. Null when Aquifer has no FIA in that language. */
@@ -253,7 +265,7 @@ async function bookArticles(deps: ImportDeps, owner: string, repo: string, lang:
 }
 
 /** One catalog row: a resource in a language. */
-interface CatalogEdition { resource_code: string; language: string; release_tag?: string; article_count?: number; publisher_name?: string }
+interface CatalogEdition extends BibleEdition { resource_code: string; language: string; release_tag?: string; article_count?: number; publisher_name?: string }
 
 /** Aquifer's catalog, or null when it does not answer: what is new at the source is then looked at another day. */
 async function catalog(deps: ImportDeps): Promise<CatalogEdition[] | null> {
@@ -450,6 +462,81 @@ export async function importUbsLanguage(sb: SupabaseClient, deps: ImportDeps, ru
 }
 
 /**
+ * One language's open Bibles: one Bible a step, each a library source
+ * (`bibleSource`), for each open Bible Aquifer's catalog has in the language
+ * that LangQuest does not offer already (`biblesIn`). Answers the items it
+ * made (none when the language has no such Bible), or where it got to.
+ */
+export async function importBiblesLanguage(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string): Promise<{ items: ImportedItem[] } | { at: NonNullable<Cursor['at']> }> {
+  const editions = await catalog(deps);
+  if (!editions) throw new Error('Aquifer\'s catalog did not answer');
+  const bibles = biblesIn(editions, lang);
+  if (!bibles.length) return { items: [] };
+  const lists = { ...(run.cursor.at?.part === lang ? run.cursor.at.lists ?? {} : {}) };
+  const next = bibles.find((e) => !(e.resource_code in lists));
+  if (next) {
+    lists[next.resource_code] = await importBible(sb, deps, run, next);
+    if (bibles.some((e) => !(e.resource_code in lists))) return { at: { part: lang, books: {}, lists } };
+  }
+  const items = bibles.flatMap((e) => (lists[e.resource_code] ? [lists[e.resource_code]!] : []));
+  if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, bibles.map((e) => e.resource_code)) });
+  return { items };
+}
+
+/**
+ * One Bible: its books a file at a time, each chapter's recording from its
+ * book's timing file when it has one, numbered by the library versification
+ * its text fits. Null when its folder is gone, it has no verse, or its
+ * numbering is none of the library's (it is left out, and the log says so).
+ */
+async function importBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e: BibleEdition): Promise<ImportedItem | null> {
+  const f = await folder(deps, run.source, e.resource_code, e.language);
+  if (!f) return null;
+  const books: NonNullable<ReturnType<typeof bibleBook>>[] = [];
+  for await (const list of f.articles()) {
+    const b = bibleBook(list);
+    if (b) books.push(b);
+  }
+  if (!books.length) return null;
+  let withAudio = false;
+  if (e.has_audio) {
+    const timings = Object.keys(f.meta.scripture_burrito?.ingredients ?? {}).filter((k) => timingBook(k)).sort();
+    for (const file of timings) {
+      const b = books.find((x) => x.doc.book === timingBook(file));
+      if (!b) continue;
+      const audio = chapterAudio(await getJson<unknown>(deps, raw(run.source, e.resource_code, `${e.language}/${file}`)));
+      for (const c of b.doc.chapters) {
+        const a = audio.get(c.chapter);
+        if (a) { c.audio = { url: a.url, format: 'mp3', ...(a.durationMs ? { durationMs: a.durationMs } : {}) }; withAudio = true; }
+      }
+    }
+  }
+  const systems = {} as Record<Numbering, ReturnType<typeof lastVersesOfDoc>>;
+  const found = new Map<Numbering, { hash: string; body: string }>();
+  for (const n of NUMBERINGS) {
+    const v = await libraryVersification(sb, n);
+    if (v) found.set(n, v);
+    systems[n] = v ? lastVersesOfDoc(JSON.parse(v.body) as { maxVerses: Record<string, (string | number)[]> }) : {};
+  }
+  const numbering = numberingOf(books.map((b) => b.doc), systems);
+  const versification = numbering ? found.get(numbering) : undefined;
+  if (!versification) {
+    console.warn(`aquifer-bibles: ${e.resource_code} (${e.language}) fits none of the library's numberings; left out`);
+    return null;
+  }
+  const docs = new RunDocs(sb, run.id);
+  const v11n = await keepVersification(docs, versification);
+  const kept: { book: string; name: string; doc: string }[] = [];
+  // Each book is let go once kept, so a whole Bible is not held twice, as books and as the bodies RunDocs sends.
+  for (let b = books.shift(); b; b = books.shift()) kept.push({ book: b.doc.book, name: b.name, doc: await docs.put(b.doc) });
+  const meta = (f.meta as { resource_metadata?: BibleMeta }).resource_metadata ?? {};
+  const source = bibleSource(e, meta, v11n, kept, withAudio);
+  const docHash = await docs.put(source.doc);
+  await docs.flush();
+  return { itemId: source.itemId, kind: 'material', name: source.name, description: source.description, docHash, count: kept.length, language: e.language };
+}
+
+/**
  * One language's UBS pictures. The run reads Aquifer's English pictures
  * once, a file each (1,054), into the English set, and answers its hash
  * (`english`) for the next step to go on from; each language then takes the
@@ -559,8 +646,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
     rpc<boolean>(sb, 'import_run_save', { p_run: run.id, p_cursor: c, p_done: n, p_total: parts.length, p_lease_seconds: lease });
   if (!await save({ ...cursor, tries: cursor.tries! + 1 }, done.size)) return null;
   try {
-    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs') {
-      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage }[run.importer];
+    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles') {
+      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage }[run.importer];
       const r: Awaited<ReturnType<typeof by>> & { pictures?: string } = await by(sb, deps, { ...run, cursor }, next);
       if (r.pictures) cursor.pictures = r.pictures;
       if ('at' in r) {
@@ -640,12 +727,12 @@ export type Found = Record<string, { added: number; updated: number }>;
 /** What the source has now that the published imports did not take. A part the source no longer has finds nothing. */
 export async function sourceNews(deps: ImportDeps, job: CheckJob): Promise<Found> {
   const found: Found = {};
-  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs') {
+  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs' || job.importer === 'aquifer-bibles') {
     const editions = await catalog(deps);
     if (!editions) throw new Error('Aquifer\'s catalog did not answer');
     const repos = job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : job.importer === 'aquifer-ubs' ? UBS_REPOS : undefined;
     for (const [lang, before] of Object.entries(job.parts)) {
-      const c = releaseChanges(before, releaseIds(editions, lang, repos));
+      const c = releaseChanges(before, releaseIds(editions, lang, job.importer === 'aquifer-bibles' ? biblesIn(editions, lang).map((e) => e.resource_code) : repos));
       if (c.added || c.updated) found[lang] = c;
     }
     return found;

@@ -274,6 +274,14 @@ Bible Aquifer's server (`cdn.aquifer.bible`, over HTTPS) by plain links when
 someone opens a passage's pictures, as FIA's guide pictures do. That is
 content coming in, not data going out, so no Play Console answer changes.
 
+The open Bibles from Bible Aquifer
+(docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md) are library
+documents on our server, like LangQuest's other sources; the two with
+recordings name MP3 files on Bible Aquifer's server (`cdn.aquifer.bible`),
+which a phone downloads by plain links and a browser through our Worker, as
+openbible.com's. That is content coming in, not data going out, so no Play
+Console answer changes.
+
 Feedback from help mode (decisions.md 145): while help is on, Send feedback
 opens a sheet where someone types or says (a voice note) what is wrong or what
 would help. It goes to

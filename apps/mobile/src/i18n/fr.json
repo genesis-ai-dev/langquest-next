@@ -1276,7 +1276,10 @@
       "tpi": "Tok pisin",
       "bis": "Bichelamar",
       "tgl": "Tagalog",
-      "zlm": "Malais"
+      "zlm": "Malais",
+      "grc": "Grec ancien",
+      "guj": "Gujarati",
+      "heb": "Hébreu"
     },
     "helps": {
       "bibles_one": "Bible : {{languages}}",

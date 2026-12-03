@@ -1248,7 +1248,10 @@
       "tpi": "Tok Pisin",
       "bis": "Bislama",
       "tgl": "Tagalog",
-      "zlm": "Malay"
+      "zlm": "Malay",
+      "grc": "Ancient Greek",
+      "guj": "Gujarati",
+      "heb": "Hebrew"
     },
     "helps": {
       "bibles_one": "{{languages}} Bible",

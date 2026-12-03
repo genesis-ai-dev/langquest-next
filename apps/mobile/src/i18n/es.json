@@ -1276,7 +1276,10 @@
       "tpi": "Tok pisin",
       "bis": "Bislama",
       "tgl": "Tagalo",
-      "zlm": "Malayo"
+      "zlm": "Malayo",
+      "grc": "Griego antiguo",
+      "guj": "Guyaratí",
+      "heb": "Hebreo"
     },
     "helps": {
       "bibles_one": "Biblia en {{languages}}",

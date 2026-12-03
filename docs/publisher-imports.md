@@ -19,6 +19,7 @@ npm run publisher-import -- grant <organization id> fia --source <owner>  # anot
 npm run publisher-import -- grant langquest aquifer-notes --hosted        # Aquifer Open Study Notes, into LangQuest's library
 npm run publisher-import -- grant langquest aquifer-uw --hosted           # unfoldingWord's notes, words and questions, LangQuest's only
 npm run publisher-import -- grant langquest aquifer-ubs --hosted          # the UBS lexicons of animals, plants and human-made things, and UBS Images, LangQuest's only
+npm run publisher-import -- grant langquest aquifer-bibles --hosted       # Bible Aquifer's open Bibles, with their chapter recordings, LangQuest's only
 npm run publisher-import -- list --hosted
 npm run publisher-import -- revoke <organization id> fia --hosted
 ```
@@ -33,6 +34,7 @@ each change.
 | `aquifer-notes` | `github.com/<source>/AquiferOpenStudyNotes`, `AquiferOpenStudyNotesBookIntros`, `AquiferOpenStudyNotesBookIntroSummaries`, `AquiferOpenStudyNotesProfiles` (raw files, one file a book), and Aquifer's catalog (`catalog.aquifer.bible/api/catalog`) | per language, a `helps@1` (`aosn.<language>`, "Aquifer Open Study Notes (English)") listing a `helpBook@1` per book: its summary and introduction, then its notes where each starts; and the people as a key-word list (`aosn-people.<language>`, `material@1` of kind `key_terms`, decision 172), each linked to the verses it cites. Every item's `source` carries Aquifer's licence and credit (CC BY-SA 4.0, adapted from Tyndale Open Study Notes) |
 | `aquifer-uw` (LangQuest only: the app has no page for it) | `github.com/<source>/UWTranslationNotes` and `UWTranslationQuestions` (one file a book), `UWTranslationWords` (one file a run of the alphabet), and Aquifer's catalog | per language, a `helps@1` (`uwtn.<language>`, "unfoldingWord® Translation Notes (English)") listing a `helpBook@1` per book, or per run of chapters when the book is over 600 KB: each book's and chapter's introduction, then each note where it starts, in unfoldingWord's order, with the words it is about as its `quote`; and the words as a key-word list (`uwtw.<language>`), each found by its forms, linked to the words it names and to its verses; and the questions as a `helps@1` of kind `questions` (`uwtq.<language>`) in the same way, each question over its answer, in unfoldingWord's order. Every item's `source` carries unfoldingWord's licence (CC BY-SA 4.0) and who adapted it into the language, from the catalog (decision 2026-12-03-unfoldingword-notes-come-from-aquifer) |
 | `aquifer-ubs` (LangQuest only: the app has no page for it) | `github.com/<source>/UBSFaunaLexicon`, `UBSFloraLexicon`, `UBSRealiaLexicon` and `UBSImages` (a folder a language), and Aquifer's catalog | per language, one lexicon a step, then its pictures (below), each a key-word list (`material@1` of kind `key_terms`, a set of its own: `ubs-fauna.<language>` "Animals in the Bible (English)", `ubs-flora.<language>` "Plants and Trees in the Bible", `ubs-realia.<language>` "Human-made Things in the Bible"): an entry a word, found by each of its names, its Hebrew, Aramaic and Greek words with their verses, what it is and how to translate it, linked to its verses (an entry only in the deuterocanonical books by its name alone) and to the lexicon's other entries. Each item's `source` carries the United Bible Societies' licence and credit (CC BY-SA 4.0, adapted from the UBS handbooks by Hope, Koops and Pritz) (decision 2026-12-03-ubs-lexicons-are-key-word-lists). UBS Images become a set of pictures on verses a language (`helps@1` of kind `pictures`, `ubs-images.<language>` "UBS Images (French)", a row for each run of verses a picture shows, its title the row's text, the picture by its address on Aquifer's server): the run's first pictures step reads the English pictures once, a file each (1,054 files), and keeps them as the English set (`cursor.pictures`); each language's step reads them back (`import_run_documents`), eight books at a time so that it holds no more, and gives them that language's titles from the English folder's `metadata.json`. A schedule takes no new step past `IMPORT_REQUESTS` files (decision 2026-12-03-ubs-pictures-are-a-set-on-verses) |
+| `aquifer-bibles` (LangQuest only: the app has no page for it) | `github.com/<source>/<Bible>` for each Bible Aquifer's catalog lists in the language with an open licence (CC0, CC BY, CC BY-SA), except those LangQuest offers itself (`BIBLES_LANGQUEST_HAS`): its books (one file a book) and, where it has a recording, each book's timing file | one Bible a step, each a `source@1` (`aquifer-bible.<language>.<code>`, the code in lower case, "Indian Revised Version") listing a `sourceBook@1` per book: its verses by chapter, a bridge as one row, the book's name as the Bible writes it, and each chapter's recording by its address on Aquifer's server (`cdn.aquifer.bible`) with its length. Its numbering is the library numbering its text fits (every chapter's last verse and every book's chapter count, as decision 198's survey judges, allowing a few chapters that end up to three verses off); a Bible that fits none is left out and logged. It may be kept offline, and carries its licence and credit (decision 2026-12-03-open-bibles-come-from-aquifer) |
 
 LangQuest brings Bible Aquifer's open collections in through its own
 organization, `langquest`, shared for every organization to follow (Caleb,
@@ -49,6 +51,7 @@ or publish them there. Staff ask from the script, after granting:
 npm run publisher-import -- request langquest aquifer-notes all --hosted       # or eng,fra
 npm run publisher-import -- request langquest aquifer-uw all --hosted          # unfoldingWord's notes, words and questions
 npm run publisher-import -- request langquest aquifer-ubs all --hosted         # the UBS lexicons, in English and Chinese, and UBS Images, in 18 languages
+npm run publisher-import -- request langquest aquifer-bibles all --hosted      # 34 open Bibles in 19 languages
 npm run publisher-import -- list --hosted                                      # how far it has got
 ```
 
@@ -138,7 +141,8 @@ them. The server writes nothing into an organization's library (decisions.md
 library, which staff run (above).
 
 A run copies LangQuest's English versification (`langquest.versification.eng`)
-because FIA numbers its passages by it.
+because FIA numbers its passages by it. An open Bible's run copies the numbering
+its text fits (`langquest.versification.<code>`), which its source names.
 
 ## Sizes
 

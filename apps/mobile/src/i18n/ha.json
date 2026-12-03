@@ -1248,7 +1248,10 @@
       "tpi": "Tok Pisin",
       "bis": "Bislama",
       "tgl": "Tagalog",
-      "zlm": "Malayanci"
+      "zlm": "Malayanci",
+      "grc": "Tsohon Girkanci",
+      "guj": "Gujarati",
+      "heb": "Ibrananci"
     },
     "helps": {
       "bibles_one": "Littafi Mai Tsarki na {{languages}}",
