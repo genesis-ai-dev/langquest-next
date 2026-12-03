@@ -24,7 +24,8 @@ import { Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
 import { timedTransfer } from '../diagnostics/diagnostics';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
-import type { StudyGuide } from './guides';
+import { isStoredFormat } from '../storage/storedFormat';
+import type { StudyFile, StudyGuide } from './guides';
 import { studyEvictions } from './studyFilesModel';
 
 export const STUDY_FILES_OFFLINE = Platform.OS !== 'web';
@@ -215,13 +216,30 @@ export function hasStudyFile(url: string): boolean {
   return present.has(nameOf(url));
 }
 
-/** Every address a guide plays or shows that is worth taking along: step audio, glossary audio, pictures and maps. */
+/**
+ * Every address a guide plays or shows that is worth taking along: step audio, glossary audio,
+ * pictures and maps. Not one whose file the guide names by hash as well: that file comes into the
+ * blob store from LangQuest's copy (guideFilesAhead.ts), and FIA's address, which FIA moves when it
+ * publishes a new version, stands in only on a screen whose copy cannot come
+ * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+ */
 export function studyUrls(guide: StudyGuide): string[] {
   const out = new Set<string>();
-  for (const s of guide.steps) if (s.audio.url) out.add(s.audio.url);
-  for (const r of guide.resources) for (const m of r.media ?? []) if (m.url && m.kind !== 'video') out.add(m.url);
-  for (const g of Object.values(guide.glossary ?? {})) if (g.audioUrl) out.add(g.audioUrl);
+  const add = (url: string | undefined, file: StudyFile | undefined) => { if (url && !(file && isStoredFormat(file.format))) out.add(url); };
+  for (const s of guide.steps) add(s.audio.url, s.audio.file);
+  for (const r of guide.resources) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.url, m.file);
+  for (const g of Object.values(guide.glossary ?? {})) add(g.audioUrl, g.audioFile);
   return [...out];
+}
+
+/**
+ * Addresses whose kept file the download ahead may yet move under the hash a guide names beside
+ * them (guideFilesAhead.native.ts `adoptKept`): not cleared until it has looked, though no kept
+ * passage wants them by address any more.
+ */
+let movingSoon: () => Iterable<string> = () => [];
+export function keepUntilMoved(addresses: () => Iterable<string>): void {
+  movingSoon = addresses;
 }
 
 /** The files a kept passage's guide names by hash, counted with its study files (guideFilesAhead.ts tells them). */
@@ -343,6 +361,7 @@ async function sweep(): Promise<void> {
     load();
     const needed = new Set<string>();
     for (const urls of wanted.values()) for (const url of urls) needed.add(nameOf(url));
+    for (const url of movingSoon()) needed.add(nameOf(url));
     const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(WANTS_PREFIX));
     for (const [, raw] of await AsyncStorage.multiGet(keys)) {
       for (const name of JSON.parse(raw ?? '[]') as string[]) needed.add(name);

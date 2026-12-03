@@ -51,6 +51,8 @@ begin
      and c.column_name ~* '(token|secret|password|email|_hash$|^ip$|seed|user_code|^key$)'
      and c.column_name !~ '(_id|_at|_sent)$'
      and format('%s.%s', c.table_name, c.column_name) not in (
+       -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
+       'library_document_files.doc_hash', 'library_document_files.file_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
        'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key');
@@ -75,6 +77,8 @@ begin
           or c.column_name ~* '(display_name|shared_name|avatar|screenshot|^voice$|^picture$|^body$|^payload$|^message$|^details$)')
      and c.column_name !~ '(_id|_at|_sent)$'
      and format('%s.%s', c.table_name, c.column_name) not in (
+       -- a library document's hash, and a file's that it names (the index of LangQuest's copy of FIA's files)
+       'library_document_files.doc_hash', 'library_document_files.file_hash',
        'library_versions.doc_hash', 'monthly.key', 'hourly.key', 'daily.key', 'detail_filters.key',
        'ledger.key', 'stamps.key', 'languoid_property.key', 'region_property.key', 'region_staging.key',
        'languoid_property_staging.key', '_languoid_staged_property.key', 'user_issues.key', 'user_issue_logs.key',
