@@ -775,7 +775,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 388 * 1024;
 // core's v1.OrgKeyTermLanguageNamed, its fold and sharedLanguageName (core loads with every visit), and the app's own
 // language names split from languageLabel (admin/adminModel.ts, appLanguageName). The language search, the typed
 // language's code and the names kept for the organization load with Key Words in two columns (keyTerms/lazyShared.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 223 * 1024;
+// Raised by 2 KB with a ready language's Reference material listing Bible Brain's Bibles as New language does
+// (Caleb Koster, 2026-12-03, decision 146 amended), about 1 KB past it: Get ready is in every visit, and its list now
+// asks Bible Brain for the team's languages and publishes one turned on (reference/helpItemsModel.ts, screens/getReady.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 225 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
