@@ -1,7 +1,6 @@
 import { isItemId } from './library';
 import type { KindDef, QuestionSpec } from './record';
 import { parseRef, type VersificationDoc } from './versification';
-import { helpDocError, type HelpBookDoc, type HelpsDoc } from './helpDocs';
 
 /**
  * Library documents (docs/decisions.md 36).
@@ -445,7 +444,7 @@ export interface TimingDoc {
 }
 
 export type LibraryDoc = TemplateDocV1 | TemplateDocV2 | FlowDoc | StudyDoc | StudyDoc2 | CollectionDoc | MaterialDoc | SourceDoc | SourceBookDoc | TimingDoc | VersificationDoc
-  | NamesDoc | LabelsDoc | HelpsDoc | HelpBookDoc;
+  | NamesDoc | LabelsDoc;
 
 /** The library kind a document is published under. */
 export function kindOfDoc(doc: LibraryDoc): LibraryKind {
@@ -529,8 +528,6 @@ export function docHeadOf(doc: LibraryDoc): DocHead {
  * publisher in front; a team that chose one language of a set is not offered the others.
  */
 export function guideSetOf(doc: LibraryDoc): string | null {
-  // A set of notes or questions in one language of a work (`AOSN|notes`), chosen apart from its guides and words.
-  if (doc.format === 'helps@1') return doc.language && doc.pattern ? `${doc.pattern}|${doc.kind}` : null;
   const words = doc.format === 'material@1' && doc.kind === 'key_terms';
   if (doc.format !== 'collection@1' && !words) return null;
   if (!doc.language) return null;
@@ -585,10 +582,6 @@ export function referencedDocs(doc: LibraryDoc): string[] {
       for (const c of doc.chapters) if (c.timing) out.add(c.timing);
       break;
     case 'timing@1': out.add(doc.versification); break;
-    case 'helps@1':
-      out.add(doc.versification);
-      for (const b of doc.books) out.add(b.doc);
-      break;
     default: break;
   }
   return [...out].sort();
@@ -798,11 +791,6 @@ export function validateDoc(value: unknown): string | null {
       }
       const books = (d['books'] as { book: string }[]).map((b) => b.book);
       if (new Set(books).size !== books.length) return 'a book is named twice';
-      break;
-    }
-    case 'helps@1': case 'helpBook@1': {
-      const e = helpDocError(d);
-      if (e) return e;
       break;
     }
     case 'labels@1': {

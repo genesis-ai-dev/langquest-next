@@ -15,21 +15,6 @@ reference material review and design" (2026-10-05).
   verse timings (`timing@1`), guides (`study@1`, `study@2`, `collection@1`)
   and notes (`material@1`, kind `note`, plus the in-app materials of
   decision 26). Shapes and validation: `packages/core/src/libraryDocs.ts`.
-- **Notes on verses are a set of books**
-  (`docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`,
-  `packages/core/src/helpDocs.ts`). Study notes such as Aquifer Open Study
-  Notes are one item a language: a `helps@1` that lists a `helpBook@1` for
-  each book (a big book may come in parts by chapter), each book a list of
-  notes placed by verse (`"3:16"`, `"3:16-18"`, `"3:36-4:2"`, a chapter's or
-  the book's introduction). A phone holds the set and fetches only the book
-  a passage it opens is in, by its hash, and keeps it for offline. In the
-  app a set is a note for translators: it reaches every passage of a book it
-  has, it reaches a team only when chosen for it (like a key-word list), its
-  languages are one row with a language to choose (`AOSN|notes`), and on
-  What helps here its card shows the first note on the passage, how many
-  there are, and **Read the notes**, which lists them verse by verse with
-  the introduction first and the set's licence at the end
-  (`helps/NotesSheet.tsx`).
 - **Three levels decide what is offered** (`packages/core/src/references.ts`):
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or

@@ -2751,8 +2751,7 @@
       "removePartHelp": "Huondoa kiungo chake.",
       "linkPartHelp": "Chagua sehemu ya kiolezo: watafsiri wanaipata hapo, katika kila lugha inayokitumia.",
       "useInReviewsHelp": "Wakaguzi wanaofanya {{kind}} katika lugha hii wanapata maswali haya.",
-      "pickPartHelp": "Huunganisha sehemu hii: watafsiri wanaipata hapo.",
-      "books": "Vitabu"
+      "pickPartHelp": "Huunganisha sehemu hii: watafsiri wanaipata hapo."
     },
     "keyTerms": {
       "noLanguageRendering": "Bado hakuna neno la {{language}}",
@@ -7231,16 +7230,7 @@
       "fromOwn": "Kutoka maktaba ya shirika lako"
     },
     "words_one": "neno {{count, number}}",
-    "words_other": "maneno {{count, number}}",
-    "notesCount_one": "dokezo {{count, number}}",
-    "notesCount_other": "madokezo {{count, number}}",
-    "studyNotes": {
-      "introduction": "Utangulizi",
-      "none": "Hakuna madokezo kwenye mistari hii",
-      "read_one": "Soma dokezo",
-      "read_other": "Soma madokezo {{count, number}}",
-      "readHelp": "Hufungua kila dokezo kwenye kifungu hiki, mstari kwa mstari."
-    }
+    "words_other": "maneno {{count, number}}"
   },
   "sources": {
     "listSeparator": ", ",
@@ -8102,9 +8092,7 @@
       "publish_other": "Chapisha vipengele {{count, number}}",
       "publishHelp": "Inaviongeza kwenye maktaba yako kama vya shirika lako, vikishirikiwa ukichagua hivyo.",
       "setAside": "Usichapishe uletaji huu",
-      "setAsideHelp": "Inatupa kile uletaji huu ulichoandaa. Maktaba yako inabaki kama ilivyo.",
-      "people_one": "mtu {{count, number}}",
-      "people_other": "watu {{count, number}}"
+      "setAsideHelp": "Inatupa kile uletaji huu ulichoandaa. Maktaba yako inabaki kama ilivyo."
     },
     "done": {
       "title_one": "Kipengele {{count, number}} kimechapishwa",
@@ -8140,17 +8128,6 @@
       "title_one": "Mwongozo {{count, number}} mpya au uliosasishwa",
       "title_other": "Miongozo {{count, number}} mipya au iliyosasishwa",
       "body": "Chanzo kimeiongeza au kuibadilisha tangu uingizaji wako wa mwisho. Lugha zake zimewekwa alama hapa chini. Ingiza ili kuileta."
-    },
-    "notes": {
-      "name": "Aquifer Open Study Notes",
-      "intro": "Leta Aquifer Open Study Notes kwenye maktaba ya {{org}} kutoka Bible Aquifer, ambako imechapishwa. Ni madokezo kwenye mistari ya kila kitabu, pamoja na utangulizi wa kila kitabu na orodha ya watu wa Biblia. Chagua lugha. LangQuest inaiandaa kwenye seva yake, kisha wewe unaikagua na kuichapisha.",
-      "languageHelp": "Weka alama ili kuleta madokezo ya kujifunza katika lugha hii.",
-      "updateHelp": "Lugha hii tayari iko kwenye maktaba yako. Kuileta tena kunaleta madokezo mapya kama toleo jipya.",
-      "startHelp": "LangQuest inaanza kuandaa madokezo. Kila lugha huchukua dakika chache, na inaendelea baada ya wewe kufunga hapa.",
-      "buildingBody": "LangQuest inaandaa madokezo kwenye seva yake. Unaweza kufunga hapa, itaendelea. Rudi uyachapishe.",
-      "newsTitle": "Kuna kipya kwenye Bible Aquifer",
-      "rowNews": "Kuna kipya kwenye Bible Aquifer tangu uletaji wako wa mwisho",
-      "newsLine": "Kwenye maktaba yako · kuna kipya kwenye Bible Aquifer"
     }
   },
   "moves": {

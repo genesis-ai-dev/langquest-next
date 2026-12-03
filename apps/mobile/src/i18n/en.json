@@ -2751,8 +2751,7 @@
       "removePartHelp": "Unlinks it.",
       "linkPartHelp": "Pick a part of a template: translators get it there, in every language using it.",
       "useInReviewsHelp": "Reviewers doing {{kind}} in this language get these questions.",
-      "pickPartHelp": "Links this part: translators get it there.",
-      "books": "Books"
+      "pickPartHelp": "Links this part: translators get it there."
     },
     "keyTerms": {
       "noLanguageRendering": "No {{language}} word yet",
@@ -7231,16 +7230,7 @@
       "fromOwn": "From your organization's library"
     },
     "words_one": "{{count, number}} word",
-    "words_other": "{{count, number}} words",
-    "notesCount_one": "{{count, number}} note",
-    "notesCount_other": "{{count, number}} notes",
-    "studyNotes": {
-      "introduction": "Introduction",
-      "none": "No notes on these verses",
-      "read_one": "Read the note",
-      "read_other": "Read the {{count, number}} notes",
-      "readHelp": "Opens every note on this passage, verse by verse."
-    }
+    "words_other": "{{count, number}} words"
   },
   "sources": {
     "listSeparator": ", ",
@@ -8102,9 +8092,7 @@
       "publish_other": "Publish {{count, number}} items",
       "publishHelp": "Adds these to your library as your organization's own, shared if you chose that.",
       "setAside": "Don't publish this import",
-      "setAsideHelp": "Throws away what this import made. Your library stays as it is.",
-      "people_one": "{{count, number}} person",
-      "people_other": "{{count, number}} people"
+      "setAsideHelp": "Throws away what this import made. Your library stays as it is."
     },
     "done": {
       "title_one": "Published {{count, number}} item",
@@ -8140,17 +8128,6 @@
       "title_one": "{{count, number}} new or updated guide",
       "title_other": "{{count, number}} new or updated guides",
       "body": "The source added or changed them since your last import. Their languages are ticked below. Import to bring them in."
-    },
-    "notes": {
-      "name": "Aquifer Open Study Notes",
-      "intro": "Bring Aquifer Open Study Notes into {{org}}'s library from Bible Aquifer, where they are published. They are notes on the verses of every book, with each book's introduction and a list of the people of the Bible. Choose the languages. LangQuest builds them on its server, then you check them and publish them.",
-      "languageHelp": "Tick it to bring in the study notes in this language.",
-      "updateHelp": "This language is already in your library. Importing it again brings in the latest notes as a new version.",
-      "startHelp": "LangQuest starts building the notes. A language takes some minutes, and it goes on after you close this.",
-      "buildingBody": "LangQuest is building the notes on its server. You can close this, and it keeps going. Come back to publish them.",
-      "newsTitle": "New at Bible Aquifer",
-      "rowNews": "New at Bible Aquifer since your last import",
-      "newsLine": "In your library · new at Bible Aquifer"
     }
   },
   "moves": {

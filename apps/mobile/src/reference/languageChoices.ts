@@ -6,7 +6,7 @@
 // reference language page lists them so an admin sees, before choosing,
 // whether their team will have anything to read. Pure, so it is tested.
 import type { LibraryDoc } from '@langquest-next/core';
-import { setKindOf, type GuideSet, type SetMember } from './guideSets';
+import { isWordSet, type GuideSet, type SetMember } from './guideSets';
 import { docLanguage, sameCodes, sameLanguage } from './languages';
 
 export interface LanguageChoice {
@@ -19,7 +19,7 @@ export interface LanguageChoice {
   bibles: number;
   /** The Bible Brain editions among `bibles`, by id: each is counted once, here and beside Bible Brain's own. */
   bibleIds: string[];
-  /** Study guides and notes outside a set, and sets of notes on verses. */
+  /** Study guides and notes outside a set. */
   other: number;
   /** Whether the library names the Bible's books in it (decision 193). */
   names?: boolean;
@@ -44,11 +44,8 @@ export function languageChoices(sets: readonly GuideSet[], docs: readonly (Libra
   };
   for (const set of sets) {
     for (const m of set.members) {
-      const kind = setKindOf(set);
-      if (kind === 'words') at(m.language).words.push({ name: set.name, words: m.passages });
-      else if (kind === 'guide') at(m.language).sets.push({ name: set.name, passages: m.passages });
-      // A set of notes on verses (Aquifer Open Study Notes) counts as one more piece of material in its language.
-      else at(m.language).other++;
+      if (isWordSet(set)) at(m.language).words.push({ name: set.name, words: m.passages });
+      else at(m.language).sets.push({ name: set.name, passages: m.passages });
     }
   }
   for (const doc of docs) {

@@ -11,7 +11,7 @@ import { Banner, Group, LinkBtn, PrimaryBtn, ProgressBar, Row, SectionLabel, She
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { importedItemId, importedLine, importerName, importerTexts, importLanguageName, isOpen, languageChoices, newsIn, newsTexts, sourceNews, type Importer, type ImportRun } from './model';
+import { fiaLanguageChoices, importerName, importLanguageName, isOpen, newsIn, sourceNews, type Importer, type ImportRun } from './model';
 import type { PublishAnswer, StartAnswer } from './useImports';
 
 export interface ImportActions {
@@ -35,8 +35,7 @@ function problemText(answer: StartAnswer | PublishAnswer | 'stop'): string {
 export function ImportSheet(props: { visible: boolean; onClose: () => void; orgName: string; importer: Importer; run: ImportRun | null; actions: ImportActions }) {
   const { importer, run, actions } = props;
   const name = importerName(importer.importer);
-  const choices = useMemo(() => languageChoices(importer.importer), [importer.importer]);
-  const texts = importerTexts(importer.importer, props.orgName);
+  const choices = useMemo(() => fiaLanguageChoices(), []);
   const news = sourceNews(importer);
   // What is new at the source comes ticked; else English.
   const [picked, setPicked] = useState<Set<string>>(() => new Set(news.languages.length ? news.languages : ['eng']));
@@ -81,7 +80,7 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
 
   const footer = stage === 'choose'
     ? <PrimaryBtn label={picked.size ? t('imports.choose.start', { count: picked.size }) : t('imports.choose.pickOne')} icon="download" busy={busy}
-        disabled={!picked.size} help={texts.startHelp} onPress={() => void start()} />
+        disabled={!picked.size} help={t('imports.choose.startHelp')} onPress={() => void start()} />
     : stage === 'ready'
       ? <PrimaryBtn label={t('imports.ready.publish', { count: run!.manifest.length })} icon="check" busy={busy} help={t('imports.ready.publishHelp')} onPress={() => void publish()} />
       : undefined;
@@ -94,16 +93,16 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
         <View style={{ gap: space.md }}>
           {run?.state === 'failed' ? <Banner icon="flag" tone="amber" title={t('imports.failed.title')} body={t('imports.failed.body')} /> : null}
           {run?.state === 'failed' && run.failure ? <Text style={txt.smMuted}>{run.failure}</Text> : null}
-          {news.count ? <Banner icon="sparkle" tone="green" title={newsTexts(importer).title} body={t('imports.news.body')} /> : null}
-          <Text style={txt.body}>{texts.intro}</Text>
+          {news.count ? <Banner icon="sparkle" tone="green" title={t('imports.news.title', { count: news.count })} body={t('imports.news.body')} /> : null}
+          <Text style={txt.body}>{t('imports.fia.intro', { org: props.orgName })}</Text>
           <Text style={txt.smMuted}>{t('imports.fia.from', { source: `github.com/${importer.source}` })}</Text>
           <SectionLabel label={t('imports.choose.languages', { count: picked.size })} />
           <Group>
             {choices.map((c, i) => (
               <HelpRow key={c.code} of="imports.language">
                 <CheckRow label={c.name} checked={picked.has(c.code)} last={i === choices.length - 1}
-                  {...(actions.has(importedItemId(importer.importer, c.code)) ? { sub: newsIn(importer, c.code) ? newsTexts(importer, c.code).line : t('imports.choose.inLibrary') } : {})}
-                  detail={actions.has(importedItemId(importer.importer, c.code)) ? texts.updateHelp : texts.languageHelp} onToggle={() => toggle(c.code)} />
+                  {...(actions.has(`fia.${c.code}`) ? { sub: newsIn(importer, c.code) ? t('imports.choose.newsLine', { count: newsIn(importer, c.code) }) : t('imports.choose.inLibrary') } : {})}
+                  detail={actions.has(`fia.${c.code}`) ? t('imports.choose.updateHelp') : t('imports.choose.languageHelp')} onToggle={() => toggle(c.code)} />
               </HelpRow>
             ))}
           </Group>
@@ -113,7 +112,7 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
       {stage === 'building' && run ? (
         <View style={{ gap: space.md }}>
           <Banner icon="clock" tone="brand" title={run.state === 'waiting' ? t('imports.building.waiting') : t('imports.building.importing')}
-            body={texts.buildingBody} />
+            body={t('imports.building.body')} />
           <View style={{ gap: space.xs }}>
             <Text style={txt.sm}>{t('imports.building.progress', { done: run.done, total: run.total ?? run.options.languages?.length ?? 1 })}</Text>
             <ProgressBar value={(run.total ?? run.options.languages?.length ?? 1) ? run.done / (run.total ?? run.options.languages?.length ?? 1) : 0} />
@@ -129,7 +128,7 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
           <Group>
             {run.manifest.map((it, i) => (
               <Row key={it.itemId} icon="sparkle" label={it.name} last={i === run.manifest.length - 1}
-                sub={importedLine(it)}
+                sub={t('imports.ready.guides', { count: it.count })}
                 badge={actions.has(it.itemId) ? t('imports.ready.update') : t('imports.ready.new')} badgeTone={actions.has(it.itemId) ? 'amber' : 'green'} />
             ))}
           </Group>

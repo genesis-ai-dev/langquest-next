@@ -1,5 +1,5 @@
 // Which reference material reaches which passage (docs/reference-material.md,
-// "Coordinates place material on passages"): a source or a set of notes by its books, a guide
+// "Coordinates place material on passages"): a source by its books, a guide
 // or note by verse overlap through the versification engine (each side read
 // in its own numbering), or by a content template's node; then what an admin
 // placed or hid on one passage by hand. Pure: documents in, answers out.
@@ -78,9 +78,6 @@ function placementOf(doc: LibraryDoc | null, get: Get): Placement | null {
       break;
     }
     case 'material@1': linksOf(doc.links, v(doc.versification), p); break;
-    // A set of notes reaches every passage in a book it has: its rows are in each book's own document,
-    // which a phone fetches only for the passage it opens.
-    case 'helps@1': p.books = new Set(doc.books.map((b) => b.book)); break;
     default: return null;
   }
   return p;

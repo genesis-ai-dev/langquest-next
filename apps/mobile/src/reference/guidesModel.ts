@@ -2,7 +2,7 @@
 // docs/reference-material.md): the items it lists, its filters and their
 // count, the order the rows come in and each row's line. Pure: no React, so
 // it is tested.
-import { helpRowCount, type LanguageState, type Register } from '@langquest-next/core';
+import type { LanguageState, Register } from '@langquest-next/core';
 import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { sourceLine } from '../library/model';
@@ -69,8 +69,6 @@ export function guideLine(r: RefItem, reaches: number | null): string {
   if (doc?.format === 'collection@1') parts.push(t('reference.passages', { count: doc.entries.length }));
   // A key-word list says how many words it has; its words' verses span the Bible, so no books.
   else if (doc?.format === 'material@1' && doc.kind === 'key_terms') parts.push(t('reference.words', { count: doc.terms?.length ?? 0 }));
-  // A set of notes says how many notes it has; it has the whole Bible, or most of it.
-  else if (doc?.format === 'helps@1') parts.push(t('reference.notesCount', { count: helpRowCount(doc) }));
   else {
     const books = booksOf(doc);
     if (books.length) parts.push(books.length > 3 ? t('reference.guides.booksMore', { books: list(books.slice(0, 3)), more: formatNumber(books.length - 3) }) : list(books));

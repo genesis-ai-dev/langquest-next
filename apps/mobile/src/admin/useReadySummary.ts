@@ -62,8 +62,6 @@ export function useReadySummary(ctx: Ctx): ReadySummary {
       if (doc.format === 'source@1') { if (offered.has(id)) bibles.push(languageLabel((doc as SourceDoc).language)); }
       else if (doc.format === 'study@1' || doc.format === 'study@2' || doc.format === 'collection@1') guides.push(language ? { name: guideShortName(it.name), language: languageLabel(language) } : guideShortName(it.name));
       else if (doc.format === 'material@1' && doc.kind === 'note') notes++;
-      // A set of notes on verses reaches the team only when chosen for it (reference/helpItemsModel.ts `reachesWhenChosen`).
-      else if (doc.format === 'helps@1' && offered.has(id)) notes++;
     }
     const flow = state?.flow ? deriveFlow(state) : null;
     const team = translatorsOf(org, languageId);

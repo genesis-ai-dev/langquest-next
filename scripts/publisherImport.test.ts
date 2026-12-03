@@ -13,8 +13,6 @@ describe('npm run publisher-import (decisions.md 174)', () => {
   it('takes only an importer it knows, each with where it reads from', () => {
     expect(importerOf('fia')).toBe('fia');
     expect(IMPORTERS['fia']!.source).toBe('BibleAquifer');
-    expect(importerOf('aquifer-notes')).toBe('aquifer-notes');
-    expect(IMPORTERS['aquifer-notes']!.source).toBe('BibleAquifer');
     for (const bad of [undefined, 'door43', "fia'; drop table x; --"]) expect(() => importerOf(bad)).toThrow();
   });
 });
