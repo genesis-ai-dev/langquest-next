@@ -2095,6 +2095,31 @@ Expected:
 - The note shows on the link with toast "The note is saved.". Everything is
   sent, and nothing is refused.
 
+### SETUP-083 An update's restart opens New language again on the same page, with its answers
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+New language is kept on the phone as it is set up, and the update line's
+restart reopens the page that was open
+(docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md).
+
+Preconditions (in addition to the global ones):
+- A newer build of the app is waiting (on the web, `/version.json` names
+  another build).
+
+Steps:
+1. Org home → "New language" → Start. Type the name "Juliett {run}".
+   Continue, Continue.
+2. Tap "The Bible", then Continue.
+3. Tap the update line at the top.
+4. After the restart, tap Back.
+5. ✕, then "Leave". Open "New language" again.
+
+Expected:
+- After the restart: New language, "2 of 6 · Content", "Bibles number
+  verses differently", with "Juliett {run}" under its title.
+- Back: "What will Juliett {run} translate?", "The Bible" picked.
+- After Leave, New language opens on its six steps again.
+
 ---
 
 ## The guide editor
