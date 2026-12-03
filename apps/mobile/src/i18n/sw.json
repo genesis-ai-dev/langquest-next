@@ -4767,7 +4767,7 @@
       "refused": "Wingu jekundu lenye onyo: seva ilikataa kitu. Gusa uone ni nini, na la kufanya.",
       "tooOld": "Wingu la njano lenye mshale wa chini: programu hii ni ya zamani mno kupokea mabadiliko ya timu yako. Gusa ili kuisasisha.",
       "withWaiting": "{{standing}} Namba ni idadi ya vitu vinavyosubiri kutumwa.",
-      "withReceiving": "{{standing}} Pete inazunguka wakati faili zinapakuliwa kwenye kifaa hiki: rekodi, miongozo ya kujifunza na sauti ya marejeo. Hakuna kinachosubiri kutumwa."
+      "withReceiving": "{{standing}} Pete inazunguka wakati faili zinapakuliwa kwenye kifaa hiki. Hakuna kinachosubiri kutumwa."
     }
   },
   "offline": {

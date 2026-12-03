@@ -468,7 +468,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 1,303 bytes past it in
 // production with main at 2e43f07e: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the
 // reference chunk the card's questions line and button. 745 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 359 * 1024;
+// Raised by 1 KB with downloads on Sync and offline (Caleb Koster, 2026-12-03, docs/decisions/
+// 2026-11-18-sync-and-offline-one-screen.md, amended that day), 486 bytes past it in production with main at 9dc165be:
+// the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what). 538 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 360 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -730,7 +733,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 359 * 1024;
 // 2026-11-18-sync-and-offline-one-screen.md, amended that day): the sync icon in every header counts a kept passage's
 // study files and reference audio coming down with its recordings (useDownloadsNow), and the new and changed English
 // lines for them in the catalog every visit carries:
-// 931 bytes past it in production with main at 5d8081cf. 93 bytes are left.
+// 931 bytes past it in production with main at 5d8081cf; with main at 9dc165be merged and the ring's help line made
+// shorter, 25 bytes are left.
 const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 214 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));

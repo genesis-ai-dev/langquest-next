@@ -4767,7 +4767,7 @@
       "refused": "Red cloud with a warning: the server refused something. Tap to see what, and what to do.",
       "tooOld": "Amber cloud with a down arrow: this app is too old to receive your team’s changes. Tap to update it.",
       "withWaiting": "{{standing}} The number is how many things wait to send.",
-      "withReceiving": "{{standing}} The ring turns while files download to this device: recordings, study guides and reference audio. Nothing waits to send."
+      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to send."
     }
   },
   "offline": {

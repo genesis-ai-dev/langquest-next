@@ -4917,7 +4917,7 @@
       "refused": "Nuage rouge avec un avertissement : le serveur a refusé quelque chose. Touchez pour voir quoi, et que faire.",
       "tooOld": "Nuage orange avec une flèche vers le bas : cette application est trop ancienne pour recevoir les changements de votre équipe. Touchez pour la mettre à jour.",
       "withWaiting": "{{standing}} Le nombre indique combien d’éléments attendent d’être envoyés.",
-      "withReceiving": "{{standing}} L’anneau tourne pendant que des fichiers se téléchargent sur cet appareil : enregistrements, guides d’étude et audio de référence. Rien n’attend d’être envoyé."
+      "withReceiving": "{{standing}} L’anneau tourne pendant que des fichiers se téléchargent sur cet appareil. Rien n’attend d’être envoyé."
     }
   },
   "offline": {

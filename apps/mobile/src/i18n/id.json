@@ -4617,7 +4617,7 @@
       "refused": "Awan merah dengan peringatan: server menolak sesuatu. Ketuk untuk melihat apa, dan apa yang harus dilakukan.",
       "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Ketuk untuk memperbaruinya.",
       "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu dikirim.",
-      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini: rekaman, panduan studi, dan audio referensi. Tidak ada yang menunggu dikirim."
+      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu dikirim."
     }
   },
   "offline": {

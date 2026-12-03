@@ -4917,7 +4917,7 @@
       "refused": "Nube roja con una advertencia: el servidor rechazó algo. Toca para ver qué y qué hacer.",
       "tooOld": "Nube ámbar con una flecha hacia abajo: esta app es demasiado antigua para recibir los cambios de tu equipo. Toca para actualizarla.",
       "withWaiting": "{{standing}} El número indica cuántas cosas esperan para enviarse.",
-      "withReceiving": "{{standing}} El anillo gira mientras se descargan archivos en este dispositivo: grabaciones, guías de estudio y audio de referencia. No hay nada por enviar."
+      "withReceiving": "{{standing}} El anillo gira mientras se descargan archivos en este dispositivo. No hay nada por enviar."
     }
   },
   "offline": {
