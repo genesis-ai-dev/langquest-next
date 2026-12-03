@@ -3709,7 +3709,7 @@
         "offline": "Sin conexión. Todo lo que haga se guarda en este dispositivo y se envía solo cuando vuelva a tener conexión.",
         "refused": "El servidor no acepta cambios de este dispositivo. Su trabajo sigue guardado aquí.",
         "tooOld": "Esta app es demasiado antigua para recibir los cambios de tu equipo. Actualízala desde la tienda.",
-        "toReceive": "Grabaciones de otras personas que este dispositivo todavía está descargando.",
+        "toReceive": "Archivos que este dispositivo todavía está descargando para sus pasajes: grabaciones, guías de estudio y audio de referencia.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Detalles",
@@ -3735,6 +3735,9 @@
         "count_one": "{{count, number}} grabación por recibir",
         "count_many": "{{count, number}} grabaciones por recibir",
         "count_other": "{{count, number}} grabaciones por recibir",
+        "files_one": "1 archivo por recibir",
+        "files_many": "{{count, number}} archivos por recibir",
+        "files_other": "{{count, number}} archivos por recibir",
         "offline": "Busca trabajo nuevo cuando vuelvas a tener conexión"
       }
     },
@@ -4603,7 +4606,7 @@
       "toSend_one": "{{count, number}} por enviar",
       "toSend_many": "{{count, number}} por enviar",
       "toSend_other": "{{count, number}} por enviar",
-      "receiving": "recibiendo grabaciones"
+      "receiving": "recibiendo archivos"
     },
     "join": {
       "wantsToJoin": "{{name}} quiere unirse",
@@ -4914,7 +4917,7 @@
       "refused": "Nube roja con una advertencia: el servidor rechazó algo. Toca para ver qué y qué hacer.",
       "tooOld": "Nube ámbar con una flecha hacia abajo: esta app es demasiado antigua para recibir los cambios de tu equipo. Toca para actualizarla.",
       "withWaiting": "{{standing}} El número indica cuántas cosas esperan para enviarse.",
-      "withReceiving": "{{standing}} El anillo gira mientras las grabaciones de otros se descargan en este dispositivo. No hay nada por enviar."
+      "withReceiving": "{{standing}} El anillo gira mientras se descargan archivos en este dispositivo. No hay nada por enviar."
     }
   },
   "offline": {

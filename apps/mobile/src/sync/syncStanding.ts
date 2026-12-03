@@ -70,3 +70,17 @@ export function iconCounts(s: { work: WaitingWork; orgWork: number; pendingDown:
   const toSend = workCount(waitingHere(s, elsewhere));
   return { toSend, inFlight: toSend + s.pendingDown };
 }
+
+/**
+ * What comes down to this device now, counted as a book's download counts its files
+ * (offlineModel.ts `groupProgress`): the language's recordings the transfer worker still has to
+ * fetch (`pendingDown`), and the kept passages' study files and chapters of reference audio coming
+ * down now (study/studyFiles.ts, sources/referenceCounts.ts). A passage kept by being asked to
+ * record it brings all three, and the screen showed only the first: its recordings came in a few
+ * seconds, and the Downloads line said "Up to date" while its book counted the rest coming
+ * (Caleb, 2026-12-03). `moving`: a file is being fetched now, so the scene's packages come down.
+ */
+export function downloadsNow(o: { pendingDown: number; recordingsMoving: boolean; study: number; reference: number }): { recordings: number; files: number; moving: boolean } {
+  const files = o.pendingDown + o.study + o.reference;
+  return { recordings: o.pendingDown, files, moving: o.recordingsMoving || o.study + o.reference > 0 };
+}
