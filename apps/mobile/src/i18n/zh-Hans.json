@@ -2654,7 +2654,8 @@
       "removePartHelp": "取消链接。",
       "linkPartHelp": "选择模板中的某一部分：译者会在那里收到它，所有使用这个模板的语言都一样。",
       "useInReviewsHelp": "在这个语言中进行{{kind}}的审核人会收到这些问题。",
-      "pickPartHelp": "链接这个部分：译者会在那里收到它。"
+      "pickPartHelp": "链接这个部分：译者会在那里收到它。",
+      "books": "书卷"
     },
     "keyTerms": {
       "noLanguageRendering": "还没有{{language}}说法",
@@ -6925,7 +6926,14 @@
       "fromLibrary": "来自你的资料库",
       "fromOwn": "来自你所在机构的资料库"
     },
-    "words_other": "{{count, number}} 个词"
+    "words_other": "{{count, number}} 个词",
+    "notesCount_other": "{{count, number}} 条注释",
+    "studyNotes": {
+      "introduction": "引言",
+      "none": "这些经节没有注释",
+      "read_other": "阅读全部 {{count, number}} 条注释",
+      "readHelp": "逐节打开本经段的全部注释。"
+    }
   },
   "sources": {
     "listSeparator": "、",
@@ -7742,7 +7750,8 @@
       "publish_other": "发布 {{count, number}} 项",
       "publishHelp": "把它们作为您机构的内容加入资料库；如果您选择了共享，也会共享。",
       "setAside": "不发布这次导入",
-      "setAsideHelp": "丢弃这次导入生成的内容。资料库保持不变。"
+      "setAsideHelp": "丢弃这次导入生成的内容。资料库保持不变。",
+      "people_other": "{{count, number}} 个人物"
     },
     "done": {
       "title_other": "已发布 {{count, number}} 项",
@@ -7774,6 +7783,17 @@
     "news": {
       "title_other": "{{count, number}} 份新的或更新的指南",
       "body": "来源在您上次导入后添加或更改了这些指南。它们的语言已在下方勾选。导入即可带进来。"
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "从发布 Aquifer Open Study Notes 的 Bible Aquifer 把它导入 {{org}} 的资料库。它是对每卷书经节的注释，附有每卷书的引言和圣经人物列表。选择语言。LangQuest 在服务器上生成它，然后由您检查并发布。",
+      "languageHelp": "勾选后导入这种语言的研读注释。",
+      "updateHelp": "这种语言已在您的资料库中。再次导入会把最新的注释作为新版本带进来。",
+      "startHelp": "LangQuest 开始生成注释。每种语言需要几分钟，关闭此处后也会继续。",
+      "buildingBody": "LangQuest 正在服务器上生成注释。您可以关闭此处，导入会继续。之后回来发布。",
+      "newsTitle": "Bible Aquifer 有新内容",
+      "rowNews": "自您上次导入以来，Bible Aquifer 有新内容",
+      "newsLine": "已在您的资料库中 · Bible Aquifer 有新内容"
     }
   },
   "moves": {
