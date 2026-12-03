@@ -61,7 +61,7 @@ export function SyncStatus(ctx: Ctx) {
   const { work, moving: movingUp } = useUploadState(ctx);
   const lastSent = sync.sent.reduce((m, e) => Math.max(m, e.at), 0);
   const uploads = uploadsLine(uploadsSummary(work, movingUp, lastSent, Date.now()), offline);
-  // This person's own events of the language not yet accepted: the Waiting list's passages, counted as the bar counts them.
+  // This person's own events of the language not yet accepted: the Waiting list's passages, counted as the sync icon counts them.
   const ownWaiting = (ins?.pending ?? []).filter((l) => l.event.actorId === ctx.session.actorId).map((l) => l.event);
   const install = useInstallFile(ctx);
   // A newer install file is worth saying only while it can be downloaded (docs/decisions/2026-11-19-carried-build-refreshed-daily.md).
@@ -85,7 +85,7 @@ export function SyncStatus(ctx: Ctx) {
       )}>
       {/* The last try failing to reach the server outranks the live channel, which can take a minute to notice a lost network. */}
       <Card>
-        {/* Up is the work waiting, passages and things done, as the bar, the Uploads fold and the sync icon count it. */}
+        {/* Up is the work waiting, passages and things done, as the Uploads fold and the sync icon count it. */}
         <TransitScene up={workCount(work)} down={sync.pendingDown} link={stripLink(standing)}
           movingUp={movingUp} movingDown={!offline && sync.downloading.size > 0} />
         <View style={styles.profile} accessible accessibilityLabel={standingTitle(standing)}>

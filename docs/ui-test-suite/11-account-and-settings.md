@@ -123,7 +123,7 @@ Steps:
 Expected:
 - After step 2, "Sync and offline" has a count badge {n} (the work
   waiting, by passage: 1 for the note), and its sub-line says "{n}
-  passage(s) waiting to upload", in the upload bar's words (a recording on
+  passage(s) waiting to upload", in the Uploads fold's words (a recording on
   the same passage adds nothing; a change about no passage: "{n}
   passage(s) and {m} other change(s) waiting to upload", adding up to the
   badge).

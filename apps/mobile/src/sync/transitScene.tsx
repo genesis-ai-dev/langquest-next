@@ -1,6 +1,6 @@
 // Sync and offline's status picture: the packages scene of decision 166, back upright
 // (docs/decisions/2026-11-27-the-packages-scene-is-back.md). In a file of its own so it loads with
-// the screen, not with the upload bar on every screen. Motion is transforms and opacity on the
+// the screen, not with every screen. Motion is transforms and opacity on the
 // native driver, and stops under reduce motion.
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
