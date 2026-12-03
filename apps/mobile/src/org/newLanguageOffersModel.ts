@@ -3,6 +3,7 @@
 // languages. The hook in useNewLanguageOffers.ts gathers those; no rendering.
 import type { LibraryDoc, SourceDoc } from '@langquest-next/core';
 import type { BibleSummary } from '../sources/bibleBrain';
+import { fromAquifer } from '../sources/model';
 import { t } from '../i18n';
 import { guideShortName, languageLabel } from '../admin/adminModel';
 import type { SharedItem } from '../library/model';
@@ -18,8 +19,8 @@ export interface OwnMaterial { itemId: string; name: string; current: string | n
 
 /** Guide sets order FIA's first, examples last. */
 export const fiaRank = (n: string) => (/fia/i.test(n) ? 0 : /example/i.test(n) ? 2 : 1);
-/** The World English Bible first. */
-export const webRank = (n: string) => (/world english/i.test(n) ? 0 : 1);
+/** The World English Bible first, before another of its name (Bible Aquifer's World English Bible Updated). */
+export const webRank = (n: string) => (/^world english bible$/i.test(n.trim()) ? 0 : /world english/i.test(n) ? 1 : 2);
 
 export const sharedKey = (s: { org_id: string; item_id: string }) => `${s.org_id}/${s.item_id}`;
 
@@ -59,7 +60,8 @@ function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
 /**
  * Every offer, in the order shown (Bibles, guide sets, then the rest), and
  * the keys ticked until someone changes them: one Bible (the organization's
- * own first, the World English Bible first of those), one set of guides
+ * own first, the World English Bible first of those; of shared ones,
+ * LangQuest's own before Bible Aquifer's, a whole Bible first), one set of guides
  * (FIA's first) and the key words that go with it. After the library's
  * Bibles come Bible Brain's that the library does not have, so the list
  * holds every Bible the language page counted (decision 130 amended
@@ -110,7 +112,12 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
   const items = [...ownRows.filter((x) => x.kind === 'source'), ...sharedRows.filter((x) => x.kind === 'source'), ...brainRows, ...setRows,
     ...ownRows.filter((x) => x.kind !== 'source'), ...sharedRows.filter((x) => x.kind !== 'source')];
   const firstBy = (list: MaterialChoice[], rank: (n: string) => number) => [...list].sort((a, b) => rank(a.name) - rank(b.name))[0];
-  const bible = firstBy(ownRows.filter((x) => x.kind === 'source'), webRank) ?? firstBy(sharedRows.filter((x) => x.kind === 'source'), webRank);
+  // Of shared Bibles, the World English Bible first, then LangQuest's own before Bible Aquifer's, a whole Bible before a few books (orderOptions).
+  const aquifer = (x: MaterialChoice) => (x.shared && fromAquifer(x.shared.item_id) ? 1 : 0);
+  const books = (x: MaterialChoice) => { const d = x.shared ? input.doc(x.shared.latest_hash) : null; return d?.format === 'source@1' ? d.books.length : 0; };
+  const sharedBible = sharedRows.filter((x) => x.kind === 'source')
+    .sort((a, b) => webRank(a.name) - webRank(b.name) || aquifer(a) - aquifer(b) || books(b) - books(a))[0];
+  const bible = firstBy(ownRows.filter((x) => x.kind === 'source'), webRank) ?? sharedBible;
   const guide = setRows.find((x) => x.kind === 'guide') ?? firstBy(ownRows.filter((x) => x.kind === 'guide'), fiaRank) ?? firstBy(sharedRows.filter((x) => x.kind === 'guide'), fiaRank);
   // The key words that go with the guides suggested come ticked with them (decision 172).
   const words = guide?.set ? setRows.find((x) => x.set?.key === `${guide.set!.key}|words`) : undefined;

@@ -69,6 +69,13 @@ Its catalog lists 42 Bibles in 21 languages. What was chosen:
   Add a Bible's From LangQuest list puts those in the team's languages
   first, then the rest by language and name, and with more than eight a
   field finds one by its name or language, as pickers do.
+- **LangQuest's own Bibles stay the first choice.** A new language's team
+  gets one Bible ticked: the World English Bible still, not the World
+  English Bible Updated, and in another language LangQuest's own before one
+  from Aquifer, a whole Bible before a few books. A team that has chosen no
+  Bible is offered shared ones in the same order (`orderOptions`), so a
+  French team still opens Louis Segond first, not Aquifer's reference text.
+  LangQuest's own have verse timings; Aquifer's have none yet.
 - **The same scripts.** `aquifer-bibles` is an importer for LangQuest only:
   `npm run publisher-import -- request langquest aquifer-bibles all` asks
   for every language.

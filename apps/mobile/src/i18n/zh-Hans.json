@@ -6621,6 +6621,8 @@
       "bibleHelp": "在你添加之前，显示它包含什么。",
       "fromLangQuestHelp": "显示 LangQuest 准备好可以关注的圣经。",
       "searchHelp": "输入语言的名称或代码，查找它的圣经。",
+      "readySearchPlaceholder": "圣经名称或语言",
+      "readySearchHelp": "输入圣经的名称，或语言的名称或代码。",
       "listed": "只列出在 Bible Brain 中有圣经的语言。",
       "noMatch": "没有这个名称的语言在 Bible Brain 中有圣经。",
       "unreachable": "第一次查找语言需要联网。"

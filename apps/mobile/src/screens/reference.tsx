@@ -296,7 +296,7 @@ function AddBibleSheet(props: { ctx: Ctx; level: Level; shared: ReturnType<typeo
               : ready.length === 0 ? <Text style={txt.smMuted}>{shared.error ? t('reference.addBible.listNotLoaded') : t('reference.addBible.nothingMore')}</Text>
               : (
                 <>
-                  {ready.length > READY_SEARCH_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.searchPlaceholder')} help={t('reference.addBible.searchHelp')} /> : null}
+                  {ready.length > READY_SEARCH_FROM ? <SearchField value={readyQ} onChangeText={setReadyQ} placeholder={t('reference.addBible.readySearchPlaceholder')} help={t('reference.addBible.readySearchHelp')} /> : null}
                   {readyShown.length === 0 ? <Text style={txt.smMuted}>{t('common.nothingMatches', { query: readyQ.trim() })}</Text> : (
                     <Group>
                       {readyShown.map((s, i) => {

@@ -176,6 +176,19 @@ JSON and 8.8 seconds of CPU a schedule. Reading a book's notes and its
 questions at once ran out of memory on Psalms with a 64 MB heap; the step
 now reads one file at a time.
 
+Bible Aquifer's open Bibles, measured on a local stack (2026-12-03) as the
+Worker's schedules run them, with the heap held to 48 MB
+(`--max-old-space-size=48 --max-semi-space-size=4`): all 19 languages took
+35 steps over eight schedules, 315 MB of JSON (at most 52 MB a
+schedule) and at most 3.9 seconds of CPU a schedule. A Bible's step reads 10
+to 18 MB; the Van Dyck's fails with the heap held to 32 MB. The 33 Bibles
+made 1,601 `sourceBook@1` documents, 137 MB together, the biggest (a Psalms)
+0.69 MB; each `source@1` is at most 13 KB. A phone fetches a source's books
+one at a time, as a passage needs them. The figures above that say "a 64 MB
+heap" came from `node --max-heap-size=64`, which does not hold the heap in
+Node 24: they are what the steps used, not a limit they were tested under.
+Hold the heap as the Bibles' figures say.
+
 ## Trying it locally
 
 ```sh

@@ -6901,6 +6901,8 @@
       "bibleHelp": "ከማከልዎ በፊት ምን እንዳለው ያሳያል።",
       "fromLangQuestHelp": "LangQuest ለመከተል ያዘጋጃቸውን መጽሐፍ ቅዱሶች ያሳያል።",
       "searchHelp": "መጽሐፍ ቅዱሶቹን ለማግኘት የቋንቋውን ስም ወይም ኮድ ይጻፉ።",
+      "readySearchPlaceholder": "የመጽሐፍ ቅዱስ ስም ወይም ቋንቋ",
+      "readySearchHelp": "የመጽሐፍ ቅዱስ ስም፣ ወይም የቋንቋ ስም ወይም ኮድ ይጻፉ።",
       "listed": "በBible Brain መጽሐፍ ቅዱስ ያላቸው ቋንቋዎች ብቻ ይታያሉ።",
       "noMatch": "በዚህ ስም የሚጠራ ቋንቋ በBible Brain መጽሐፍ ቅዱስ የለውም።",
       "unreachable": "ቋንቋ ለመፈለግ በመጀመሪያ ጊዜ ግንኙነት ያስፈልጋል።"

@@ -6621,6 +6621,8 @@
       "bibleHelp": "Menampilkan isinya sebelum Anda menambahkannya.",
       "fromLangQuestHelp": "Menampilkan Alkitab yang sudah disiapkan LangQuest untuk diikuti.",
       "searchHelp": "Ketik nama atau kode bahasa untuk menemukan Alkitabnya.",
+      "readySearchPlaceholder": "Nama Alkitab atau bahasa",
+      "readySearchHelp": "Ketik nama Alkitab, atau nama atau kode bahasa.",
       "listed": "Hanya bahasa yang punya Alkitab di Bible Brain yang ditampilkan.",
       "noMatch": "Tidak ada bahasa dengan nama itu yang punya Alkitab di Bible Brain.",
       "unreachable": "Mencari bahasa butuh koneksi untuk pertama kalinya."

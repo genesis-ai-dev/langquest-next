@@ -6901,6 +6901,8 @@
       "bibleHelp": "Huonyesha ilicho nacho kabla hujaiongeza.",
       "fromLangQuestHelp": "Huonyesha Biblia ambazo LangQuest inazo tayari kufuatwa.",
       "searchHelp": "Andika jina au msimbo wa lugha ili kupata Biblia zake.",
+      "readySearchPlaceholder": "Jina la Biblia au lugha",
+      "readySearchHelp": "Andika jina la Biblia, au jina au msimbo wa lugha.",
       "listed": "Lugha zenye Biblia katika Bible Brain pekee ndizo zinaonyeshwa.",
       "noMatch": "Hakuna lugha kwa jina hilo yenye Biblia katika Bible Brain.",
       "unreachable": "Kupata lugha kunahitaji mtandao mara ya kwanza."
