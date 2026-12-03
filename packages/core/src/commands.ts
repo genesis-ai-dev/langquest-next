@@ -5,6 +5,7 @@ import type { FlowSelection, LanguageState } from './state';
 import { canDeleteVersion, derivePassage, latestDraftBy, type PassageState } from './passage';
 import type { UsedReference } from './references';
 import { languageLinksOf } from './sharedKeyTerms';
+import { keepKey, MAX_MARKED_PASSAGES, replacementKey } from './keyTermChanges';
 import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, keyTermFieldValues, type KeyTermFieldKind, type KeyTermFieldLanguageSay } from './keyTermFields';
 import { cardVerseEvents, type PartMark } from './verses';
 import { cleanUpOf, mayCleanUp } from './cards';
@@ -165,7 +166,15 @@ export interface Commands {
     rendering?: string; context?: string; note: string; blobHash?: string; duringTakeId?: string }): EventSpec[];
   /** Adjust a term or add a rendering (TERM-5): a why is required; the rendering is optional; ties to the draft when given. */
   adjustKeyTermRendering(c: { commandId: string; termId: string; rendering?: string; context?: string; note: string; blobHash?: string;
-    duringTakeId?: string; tieToTakeId?: string }): EventSpec[];
+    duringTakeId?: string; tieToTakeId?: string;
+    /** The older word the new one is said instead of (keyTermChanges.ts); left out, the new word is said as well. */
+    replacesWordId?: string;
+    /** With `replacesWordId`: the passages whose versions it marks (`usesWordBefore`). */
+    unitIds?: readonly string[] }): EventSpec[];
+  /** Say a key word's word instead of an older one from now on, or no longer (keyTermChanges.ts). Nothing when it is so already. */
+  replaceKeyWord(c: { commandId: string; termId: string; wordId: string; replacedWordId: string; replaced: boolean; unitIds?: readonly string[] }): EventSpec[];
+  /** Keep a version as it says a key word, though the team said `wordId` instead after it was published (keyTermChanges.ts). */
+  keepKeyWordUse(c: { commandId: string; takeId: string; termId: string; wordId: string }): EventSpec[];
   /** A word's value for a field that holds one (text, a choice, yes or no); '' clears it. Nothing when it already holds that value. */
   setKeyTermValue(c: { commandId: string; termId: string; fieldId: string; value: string }): EventSpec[];
   /** Put one item on a word's field that holds several (choices, linked words, other forms), or take it off. Nothing when it is already so. */
@@ -222,6 +231,10 @@ export type { QuestionSpec };
 
 /** One part's pick in Clean up (decisions.md 176): kept as recorded, or its cleaned file in its place. */
 export type CleanUpChoice = { hash: string; use: 'original' } | { hash: string; use: 'cleaned'; cleaned: { hash: string; format: 'wav' | 'm4a' } };
+
+/** The passages a key word change marks: each once, in the caller's order, the first MAX_MARKED_PASSAGES (keyTermChanges.ts). */
+const markedPassages = (unitIds: readonly string[] | undefined): string[] => [...new Set((unitIds ?? []).filter((u) => u))].slice(0, MAX_MARKED_PASSAGES);
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 export function commands(state: LanguageState, idx: Indexes = buildIndexes(state)): Commands {
   /**
@@ -578,7 +591,27 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       if (c.tieToTakeId && !state.keyTermLinks[c.tieToTakeId]?.[c.termId]) {
         out.push({ id: next(), type: 'v1.KeyTermLinked', payload: { takeId: c.tieToTakeId, termId: c.termId, adjustmentId } });
       }
+      // A new word, written or only said, may be said instead of an older one.
+      const wordId = c.rendering?.trim() ? `rendering:${c.commandId}` : c.blobHash ? adjustmentId : null;
+      if (c.replacesWordId && wordId && c.replacesWordId !== wordId) {
+        out.push({ id: next(), type: 'v1.KeyTermWordReplaced', payload: { termId: c.termId, wordId, replacedWordId: c.replacesWordId, replaced: true, unitIds: markedPassages(c.unitIds) } });
+      }
       return out;
+    },
+
+    replaceKeyWord(c) {
+      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (c.wordId === c.replacedWordId) throw new CommandError('A word cannot be said instead of itself.');
+      const now = state.keyTermChanges?.replacements[replacementKey(c.termId, c.wordId, c.replacedWordId)];
+      const unitIds = c.replaced ? markedPassages(c.unitIds) : [];
+      if ((now?.value ?? false) === c.replaced && (!c.replaced || sameSet(now?.unitIds ?? [], unitIds))) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermWordReplaced', payload: { termId: c.termId, wordId: c.wordId, replacedWordId: c.replacedWordId, replaced: c.replaced, unitIds } }];
+    },
+
+    keepKeyWordUse(c) {
+      if (!state.keyTerms[c.termId]?.term) throw new CommandError('That key term is not here.');
+      if (state.keyTermChanges?.kept[keepKey(c.takeId, c.termId, c.wordId)]) return [];
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermUseKept', payload: { takeId: c.takeId, termId: c.termId, wordId: c.wordId } }];
     },
 
     setKeyTermValue(c) {
