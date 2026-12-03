@@ -77,6 +77,7 @@ import { useHasPassword } from '../account/useHasPassword';
 import { useJoinRequests, useOpenReports, useServerInbox } from '../account/useInboxSources';
 import { useInviterName } from '../account/useInviterName';
 import { useOrganizations } from '../account/useOrganizations';
+import { RemovedOrgs, RemoveOrgCard } from '../org/lazyRemoval';
 import { useUnsent } from '../account/useUnsent';
 import { deleteThisAccount } from '../account/deleteThisAccount';
 import { reportLink } from '../passage/reportLinkModel';
@@ -433,7 +434,7 @@ export function SettingsHome(ctx: Ctx) {
         <LinkBtn label={t('account.more.openPhoneSettings')} help={t('account.more.openPhoneSettingsHelp')} onPress={notify.openSettings} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       {/* Switching, or starting a new organization; for everyone with an account (decision 71, amended 2026-12-01). */}
-      {local ? null : <Group><SwitchOrgRow ctx={ctx} orgName={orgName} several={orgs === null || inSeveral(orgs)} last /></Group>}
+      {local ? null : <Group><SwitchOrgRow ctx={ctx} orgName={orgName} several={orgs === null || inSeveral(orgs.filter((o) => !o.removed))} last /></Group>}
       <SectionLabel label={t('account.more.thisDevice')} />
       <Group>
         {/* Android only: a calculator or notepad in front of the app, opened with a code (decisions.md 171). */}
@@ -647,8 +648,11 @@ function BlockedPeople(props: { ctx: Ctx; onClose: () => void }) {
 // ---- Switch Organization (AUTH-8) --------------------------------------------------------------------------
 
 export function OrgSwitcher(ctx: Ctx) {
-  const { rows: listed, error: listError } = useOrganizations(ctx.session.actorId);
-  const rows = listed ?? [];
+  const { rows: listed, error: listError, reload } = useOrganizations(ctx.session.actorId);
+  // A removed organization is under Removed, not in the list (decision 2026-12-03, an admin removes an organization).
+  const rows = (listed ?? []).filter((r) => !r.removed);
+  const removed = (listed ?? []).filter((r) => !!r.removed);
+  const openOrg = (orgId: string) => void ctx.openOrganization(orgId).catch((e: unknown) => setError(failure('switch organization', e)));
   const [switchError, setError] = useState('');
   const error = switchError || listError;
   return (
@@ -660,19 +664,21 @@ export function OrgSwitcher(ctx: Ctx) {
           <HelpRow key={r.org_id} of="account.organization">
             <Card accessibilityLabel={active ? t('account.orgs.activeLabel', { name: r.name }) : r.name}
               help={active ? t('account.orgs.activeHelp') : t('account.orgs.openHelp')}
-              onPress={() => void ctx.openOrganization(r.org_id).catch((e: unknown) => setError(failure('switch organization', e)))}>
+              onPress={() => openOrg(r.org_id)}>
               <View style={styles.profile}>
                 <View style={styles.tile}><Ico name="building" size={24} color={active ? C.primary : C.muted} /></View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <OrgName name={r.name} orgId={r.org_id} style={[txt.body, { fontWeight: '600' }]} />
                 </View>
                 {active ? <View style={styles.check}><Ico name="check" size={16} color={C.white} strokeWidth={3} /></View> : null}
+                {/* An admin removes it from here too (decision 2026-12-03, an admin removes an organization). */}
+                {r.mayRestore ? <RemoveOrgCard row={r} onRemoved={reload} toast={ctx.toast} /> : null}
               </View>
             </Card>
           </HelpRow>
         );
       })}
-      {!rows.length && !error ? <EmptyState icon="building" title={t('account.orgs.loading')} /> : null}
+      {!rows.length && !removed.length && !error ? <EmptyState icon="building" title={t('account.orgs.loading')} /> : null}
       {/* App only: someone already in an organization joins another with this account, by its code or from the list (LAN-197). */}
       <OrgWay icon="qr" label={t('entry.intent.scanTitle')} sub={t('entry.intent.scanSub')} help={t('entry.intent.scanHelp')} onPress={() => ctx.go('scan_qr')} />
       <OrgWay icon="search" label={t('entry.intent.findTitle')} sub={t('entry.intent.findSub')} help={t('entry.intent.findHelp')} onPress={() => ctx.go('request_access', { from: 'org_switcher' })} />
@@ -686,6 +692,7 @@ export function OrgSwitcher(ctx: Ctx) {
           </View>
         </View>
       </Card>
+      <RemovedOrgs rows={removed} onOpen={openOrg} onRestored={reload} toast={ctx.toast} />
     </Screen>
   );
 }

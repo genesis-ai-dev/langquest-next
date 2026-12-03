@@ -8158,5 +8158,20 @@
     "add": "添加“{{word}}”",
     "addHelp": "用{{language}}添加这个词，并链接到 {{word}}。",
     "noWords": "还没有{{language}}词语。"
+  },
+  "orgRemove": {
+    "button": "移除组织",
+    "buttonHelp": "为所有成员移除此组织。不会删除任何内容。管理员可以恢复它。",
+    "ask": "移除 {{name}}？",
+    "done": "已移除 {{name}}",
+    "banner": "{{person}} 移除了 {{name}}",
+    "switchHelp": "打开你的组织列表，以打开另一个组织。",
+    "restore": "恢复",
+    "restoreHelp": "为所有成员恢复该组织，与之前一样。",
+    "restored": "已恢复 {{name}}",
+    "removed": "已移除",
+    "removedHelp": "管理员移除的组织。点按一个即可打开。管理员可以恢复它。",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

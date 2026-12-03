@@ -9,9 +9,8 @@
 -- so blob_access lets whoever holds fill_reference at org scope upload there
 -- too (core mayWriteFiles).
 --
--- validate_payload and event_privilege are restated whole from
--- 20261202233000_key_word_change_flags.sql, _org_event_types from
--- 20261130230000_shared_key_words.sql and blob_access from
+-- validate_payload, event_privilege and _org_event_types are restated whole
+-- from 20261203190000_org_removed.sql, and blob_access from
 -- 20261022210000_global_viewers.sql, each plus this.
 -- scripts/record-parity-sql.ts holds them to core.
 
@@ -35,6 +34,8 @@ begin
     -- ---- organization stream
     when 'v1.OrgCreated', 'v1.OrgRenamed' then
       if not public._is_str(p->'name') then return 'name must be a non-empty string'; end if;
+    when 'v1.OrgRemoved' then
+      if not public._is_bool(p->'removed') then return 'removed must be a boolean'; end if;
     when 'v1.RoleDefined' then
       if not (public._is_str(p->'roleId') and public._is_str(p->'name')) then return 'roleId, name must be non-empty strings'; end if;
       if not public._is_privilege_array(p->'privileges') then return 'privileges must be known privileges'; end if;
@@ -501,6 +502,7 @@ returns text language sql immutable as $$
     -- organization stream
     when 'v1.OrgCreated' then 'bootstrap'
     when 'v1.OrgRenamed' then 'manage_roles'
+    when 'v1.OrgRemoved' then 'manage_roles'
     when 'v1.RoleDefined' then 'manage_roles'
     when 'v1.RoleRetired' then 'manage_roles'
     when 'v1.MemberAdded' then 'invite_members'
@@ -598,7 +600,7 @@ $$;
 
 create or replace function public._org_event_types()
 returns text[] language sql immutable set search_path = '' as $$
-  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
+  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
 $$;
 
 create or replace function public.blob_access(p_name text, p_profile text, p_write boolean, p_aal text default null)

@@ -1,5 +1,5 @@
 import type { AnyEvent, EventEnvelope, EventType, Role } from './events';
-import type { Hlc } from './hlc';
+import { decodeHlc, type Hlc } from './hlc';
 import { applyOrgRecommendation, type ReferenceOrgEvents } from './references';
 import { applyOrgSharedKeyTermEvent, emptyOrgSharedKeyTerms, type OrgSharedKeyTerms, type SharedKeyTermOrgEvents } from './sharedKeyTerms';
 import { applyOrgKeyTermFieldEvent, emptyOrgKeyTermFields, type KeyTermFieldOrgEvents, type OrgKeyTermFields } from './keyTermFields';
@@ -28,6 +28,13 @@ export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, Key
   'v1.OrgCreated': { name: string };
   /** The organization's name from now on. Same register as `OrgCreated`'s name: the later clock wins. */
   'v1.OrgRenamed': { name: string };
+  /**
+   * The organization is removed (true) or restored (false). Register: the
+   * later clock wins. Nothing is deleted: its streams, people and work stay,
+   * and a restore brings it back as it was
+   * (docs/decisions/2026-12-03-an-admin-removes-an-organization.md).
+   */
+  'v1.OrgRemoved': { removed: boolean };
   /** A named privilege set. Scope is never on the role; it is on the membership (A38). */
   'v1.RoleDefined': { roleId: string; name: string; privileges: Privilege[] };
   'v1.RoleRetired': { roleId: string };
@@ -88,7 +95,7 @@ export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, Key
 }
 export type OrgEventType = keyof OrgEventPayloads;
 export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
-  'v1.OrgCreated', 'v1.OrgRenamed', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved',
+  'v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved',
   'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet',
   'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
@@ -112,6 +119,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   // Who the organization is to everyone, Request Access included: the
   // owner's, as the license is.
   'v1.OrgRenamed': 'manage_roles',
+  // Removing and restoring the organization is the owner's, as its name is.
+  'v1.OrgRemoved': 'manage_roles',
   'v1.RoleDefined': 'manage_roles',
   'v1.RoleRetired': 'manage_roles',
   'v1.MemberAdded': 'invite_members',
@@ -402,6 +411,8 @@ interface OrgCluster {
 export interface OrgState {
   /** The name, written by `OrgCreated` and `OrgRenamed`; the later clock wins (`orgName`). */
   org: Register<{ name: string }> | null;
+  /** `v1.OrgRemoved`, with who wrote it; the later clock wins (`orgRemoval`). Absent in states folded before it existed. */
+  removed?: Register<{ removed: boolean; by: string }> | null;
   roles: Record<string, OrgRoleState>;
   /** profileId -> scopeKey -> membership */
   members: Record<string, Record<string, OrgMembership>>;
@@ -490,6 +501,9 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
       // One register for both, by clock, as MemberAdded and MemberRemoved
       // share `removed`: a rename is always stamped after the creation it saw.
       state.org = set(state.org, event, { name: event.payload.name });
+      break;
+    case 'v1.OrgRemoved':
+      state.removed = set(state.removed, event, { removed: event.payload.removed, by: event.actorId });
       break;
     case 'v1.RoleDefined': {
       const r = (state.roles[event.payload.roleId] ??= { name: empty, privileges: empty, retired: false });
@@ -905,6 +919,21 @@ export function orgLicense(state: OrgState | null): License {
 /** The organization's name, as it was last set. */
 export function orgName(state: OrgState | null): string | undefined {
   return state?.org?.value.name;
+}
+
+/**
+ * Is the organization removed, by whom and when (ms)? Null when it is not:
+ * never removed, or restored since (`v1.OrgRemoved`).
+ */
+export function orgRemoval(state: OrgState | null): { by: string; atMs: number } | null {
+  const r = state?.removed;
+  if (!r || !r.value.removed) return null;
+  return { by: r.value.by, atMs: decodeHlc(r.hlc).wallMs };
+}
+
+/** May this person remove or restore the organization? The owner's, as its name is: manage_roles at org scope. */
+export function mayRemoveOrg(state: OrgState | null, profileId: string): boolean {
+  return mayRenameOrg(state, profileId);
 }
 
 /** May this person rename the organization? It needs manage_roles at org scope, as the license does. */

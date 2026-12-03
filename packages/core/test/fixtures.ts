@@ -443,6 +443,10 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('org-a', 'dB', '001800000991000:000000:dB', 'v1.OrgRenamed', { name: 'Wycliffe Associates Kenya' });
   raw('org-b', 'dC', '001800000991000:000000:dB', 'v1.OrgRenamed', { name: 'Wycliffe Kenya' });
   raw('org-c', 'dB', '001800000985000:000000:dB', 'v1.OrgRenamed', { name: 'An older name' });
+  // Removed, then restored from another device; a removal stamped before both from an admin who was offline.
+  raw('orm-a', 'dB', '001800000992000:000000:dB', 'v1.OrgRemoved', { removed: true });
+  raw('orm-b', 'dC', '001800000993000:000000:dC', 'v1.OrgRemoved', { removed: false });
+  raw('orm-c', 'dB', '001800000986000:000000:dB', 'v1.OrgRemoved', { removed: true });
 
   return events;
 }

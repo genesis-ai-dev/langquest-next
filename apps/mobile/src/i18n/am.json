@@ -8525,5 +8525,20 @@
     "add": "«{{word}}» አክል",
     "addHelp": "ቃሉን በ{{language}} ያክላል እና ከ{{word}} ጋር ያገናኘዋል።",
     "noWords": "እስካሁን የ{{language}} ቃላት የሉም።"
+  },
+  "orgRemove": {
+    "button": "ድርጅቱን አስወግድ",
+    "buttonHelp": "ይህን ድርጅት ለሁሉም አባላቱ ያስወግዳል። ምንም አይሰረዝም። አስተዳዳሪ መመለስ ይችላል።",
+    "ask": "{{name}} ይወገድ?",
+    "done": "{{name}} ተወግዷል",
+    "banner": "{{person}} {{name}}ን አስወገደ",
+    "switchHelp": "ሌላ ድርጅት ለመክፈት የድርጅቶችዎን ዝርዝር ይከፍታል።",
+    "restore": "መልስ",
+    "restoreHelp": "ድርጅቱን ለሁሉም አባላቱ እንደነበረ ይመልሳል።",
+    "restored": "{{name}} ተመልሷል",
+    "removed": "የተወገዱ",
+    "removedHelp": "አስተዳዳሪ ያስወገዳቸው ድርጅቶች። ለመክፈት አንዱን ይንኩ። አስተዳዳሪ መመለስ ይችላል።",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
   }
 }

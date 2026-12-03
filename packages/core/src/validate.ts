@@ -110,6 +110,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.OrgCreated':
     case 'v1.OrgRenamed':
       return str('name');
+    case 'v1.OrgRemoved':
+      return bool('removed');
     case 'v1.RoleDefined':
       return str('roleId', 'name') ??
         (Array.isArray(p['privileges']) && (p['privileges'] as unknown[]).every((x) => (PRIVILEGES as readonly unknown[]).includes(x)) ? null : 'privileges must be known privileges');
