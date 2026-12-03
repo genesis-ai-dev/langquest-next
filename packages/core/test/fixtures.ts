@@ -451,6 +451,10 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('orm-a', 'dB', '001800000992000:000000:dB', 'v1.OrgRemoved', { removed: true });
   raw('orm-b', 'dC', '001800000993000:000000:dC', 'v1.OrgRemoved', { removed: false });
   raw('orm-c', 'dB', '001800000986000:000000:dB', 'v1.OrgRemoved', { removed: true });
+  // A language removed, then restored from another device; a removal stamped before both from an admin who was offline.
+  raw('lrm-a', 'dB', '001800000994000:000000:dB', 'v1.LanguageRemoved', { languageId: 'L1', removed: true });
+  raw('lrm-b', 'dC', '001800000995000:000000:dC', 'v1.LanguageRemoved', { languageId: 'L1', removed: false });
+  raw('lrm-c', 'dB', '001800000987000:000000:dB', 'v1.LanguageRemoved', { languageId: 'L1', removed: true });
 
   return events;
 }

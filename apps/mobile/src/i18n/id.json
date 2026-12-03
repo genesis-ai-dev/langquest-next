@@ -8214,5 +8214,12 @@
     "removedHelp": "Organisasi yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Hapus bahasa",
+    "buttonHelp": "Menghapus bahasa ini untuk semua anggota organisasi. Tidak ada yang dihapus permanen. Admin dapat memulihkannya.",
+    "restoreHelp": "Mengembalikan bahasa untuk semua orang, seperti semula.",
+    "removedHelp": "Bahasa yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

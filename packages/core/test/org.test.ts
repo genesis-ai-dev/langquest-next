@@ -1,7 +1,7 @@
 import { encodeHlc } from '../src/hlc';
 import type { AnyEvent } from '../src/events';
 import {
-  adminScopeOf, clusterName, clustersOf, effectiveRole, emptyOrgState, foldOrg, languageInfo, mayManageClusters, orgClusters, languageName, languageOfOrgEvent, languagePeople, mayRemoveOrg, mayRenameLanguage, mayRenameOrg, orgLanguages, orgName, orgRemoval,
+  adminScopeOf, clusterName, clustersOf, effectiveRole, emptyOrgState, foldOrg, languageInfo, mayManageClusters, orgClusters, languageName, languageOfOrgEvent, languagePeople, languageRemoval, liveLanguages, mayRemoveLanguage, removedLanguages, mayRemoveOrg, mayRenameLanguage, mayRenameOrg, orgLanguages, orgName, orgRemoval,
   mayReadLanguage, mayWriteFiles, privilegeFor, privilegesFor, privilegesOfFixedRole, scopeCovers, SEED_ROLES, EVENT_PRIVILEGE
 } from '../src/org';
 import { mayViewLanguage } from '../src/reports';
@@ -194,6 +194,39 @@ describe('organization stream fold', () => {
     expect(mayRemoveOrg(canonical, 'coord')).toBe(false);
     expect(mayRemoveOrg(canonical, 'viewer')).toBe(false);
     expect(EVENT_PRIVILEGE['v1.OrgRemoved']).toBe('manage_roles');
+  });
+
+  it('an admin removes a language and restores it; the later clock stands, in any order', () => {
+    // Why: Caleb (2026-12-03) wants a language removed like an organization:
+    // reversible, nothing deleted, and every phone agrees who removed it.
+    const at = (ms: number, deviceId: string) => encodeHlc(1_700_000_000_000 + ms, 0, deviceId);
+    const ev = (id: string, ms: number, deviceId: string, removed: unknown, languageId = 'din') =>
+      ({ id, type: 'v1.LanguageRemoved', orgId: 'org1', streamId: '_org', actorId: 'lead', deviceId, hlc: at(ms, deviceId), payload: { languageId, removed } }) as AnyEvent;
+    expect(languageRemoval(canonical, 'din')).toBeNull();
+    const removed = [ev('y1', 600, 'dB', true)];
+    for (let seed = 1; seed <= 10; seed++) {
+      expect(languageRemoval(foldOrg(shuffle([...events, ...removed], seed)), 'din')).toEqual({ by: 'lead', atMs: 1_700_000_000_600 });
+    }
+    const folded = foldOrg([...events, ...removed]);
+    // It leaves the lists people pick from, and stays in the organization's own list with its name.
+    expect(liveLanguages(folded).map((l) => l.languageId)).not.toContain('din');
+    expect(orgLanguages(folded).map((l) => l.languageId)).toEqual(orgLanguages(canonical).map((l) => l.languageId));
+    expect(removedLanguages(folded).map((l) => [l.languageId, l.removal.by])).toEqual([['din', 'lead']]);
+    expect(languageName(folded, 'din')).toBe(languageName(canonical, 'din'));
+    // Restored from another phone, and a removal stamped before both by an admin who was offline.
+    const restored = [...removed, ev('y2', 700, 'dC', false), ev('y3', 550, 'dD', true)];
+    for (let seed = 1; seed <= 10; seed++) expect(languageRemoval(foldOrg(shuffle([...events, ...restored], seed)), 'din')).toBeNull();
+    expect(liveLanguages(foldOrg([...events, ...restored])).map((l) => l.languageId)).toContain('din');
+    // A payload that is not a yes or no is refused.
+    expect(foldOrg([...events, ev('y4', 800, 'dB', 'yes')]).invalidEvents['y4']).toBe('removed must be a boolean');
+  });
+
+  it('whoever may add a language removes or restores one; a language-scope role does not', () => {
+    expect(mayRemoveLanguage(canonical, 'lead')).toBe(true);
+    expect(mayRemoveLanguage(canonical, 'coord')).toBe(true);
+    expect(mayRemoveLanguage(canonical, 'viewer')).toBe(false);
+    expect(EVENT_PRIVILEGE['v1.LanguageRemoved']).toBe('manage_structure');
+    expect(languageOfOrgEvent({ ...events[0]!, type: 'v1.LanguageRemoved', payload: { languageId: 'din', removed: true } } as AnyEvent)).toBeUndefined();
   });
 
   it('whoever manages a language\'s structure renames it, at org scope or its own', () => {

@@ -8584,5 +8584,12 @@
     "removedHelp": "Ang mga organisasyong inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Alisin ang wika",
+    "buttonHelp": "Inaalis ang wikang ito para sa lahat sa organisasyon. Walang binubura. Maibabalik ito ng isang admin.",
+    "restoreHelp": "Ibinabalik ang wika sa lahat, gaya ng dati.",
+    "removedHelp": "Ang mga wikang inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

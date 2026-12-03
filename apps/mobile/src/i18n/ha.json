@@ -8584,5 +8584,12 @@
     "removedHelp": "Ƙungiyoyin da mai gudanarwa ya cire. Taɓa ɗaya don buɗe ta. Mai gudanarwa zai iya dawo da ita.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Cire harshe",
+    "buttonHelp": "Yana cire wannan harshen ga duk membobin ƙungiyar. Ba a goge komai ba. Mai gudanarwa zai iya dawo da shi.",
+    "restoreHelp": "Yana dawo da harshen ga kowa, kamar yadda yake.",
+    "removedHelp": "Harsunan da mai gudanarwa ya cire. Taɓa ɗaya don buɗe shi. Mai gudanarwa zai iya dawo da shi.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

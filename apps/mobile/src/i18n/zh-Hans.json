@@ -8214,5 +8214,12 @@
     "removedHelp": "管理员移除的组织。点按一个即可打开。管理员可以恢复它。",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "移除语言",
+    "buttonHelp": "为组织中的所有人移除此语言。不会删除任何内容。管理员可以恢复它。",
+    "restoreHelp": "为所有人恢复该语言，与之前一样。",
+    "removedHelp": "管理员移除的语言。点按一个即可打开。管理员可以恢复它。",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

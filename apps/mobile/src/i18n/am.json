@@ -8584,5 +8584,12 @@
     "removedHelp": "አስተዳዳሪ ያስወገዳቸው ድርጅቶች። ለመክፈት አንዱን ይንኩ። አስተዳዳሪ መመለስ ይችላል።",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "ቋንቋውን አስወግድ",
+    "buttonHelp": "ይህን ቋንቋ ለድርጅቱ አባላት ሁሉ ያስወግዳል። ምንም አይሰረዝም። አስተዳዳሪ መመለስ ይችላል።",
+    "restoreHelp": "ቋንቋውን ለሁሉም እንደነበረ ይመልሳል።",
+    "removedHelp": "አስተዳዳሪ ያስወገዳቸው ቋንቋዎች። ለመክፈት አንዱን ይንኩ። አስተዳዳሪ መመለስ ይችላል።",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

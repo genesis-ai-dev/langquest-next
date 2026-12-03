@@ -68,6 +68,13 @@ export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, Key
   /** A language's display name. Register per language. */
   'v1.LanguageRenamed': { languageId: string; name: string };
   /**
+   * A language is removed (true) or restored (false). Register per language:
+   * the later clock wins. Nothing is deleted: its stream, people and work
+   * stay, and a restore brings it back as it was
+   * (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+   */
+  'v1.LanguageRemoved': { languageId: string; removed: boolean };
+  /**
    * Which language in the world a language is: its code, and the languoid
    * (docs/languoids.md) it is linked to, or null when it is not linked to
    * the language list (typed in offline, or not in Glottolog yet). Register
@@ -97,7 +104,7 @@ export type OrgEventType = keyof OrgEventPayloads;
 export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
   'v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved',
   'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet',
-  'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
+  'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageRemoved', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
   'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
   'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed', ...LIBRARY_EVENT_TYPES
@@ -136,6 +143,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.LicenseSet': 'manage_roles',
   'v1.LanguageAdded': 'manage_structure',
   'v1.LanguageRenamed': 'manage_structure',
+  // Removing a language is whoever may add one: Manage structure at org scope (languageOfOrgEvent gives it none).
+  'v1.LanguageRemoved': 'manage_structure',
   'v1.LanguageCodeSet': 'manage_structure',
   'v1.LanguageCountrySet': 'manage_structure',
   'v1.LanguageTargetSet': 'manage_structure',
@@ -391,6 +400,8 @@ interface OrgLanguage {
   /** `v1.LanguageAdded`, earliest wins; null while only later events have arrived. */
   added: { name: string; code: string; sourceCode: string; hlc: Hlc; eventId: string } | null;
   renamed: Register<string> | null;
+  /** `v1.LanguageRemoved`, with who wrote it; the later clock wins (`languageRemoval`). Absent in states folded before it existed. */
+  removed?: Register<{ removed: boolean; by: string }> | null;
   /** `v1.LanguageCodeSet`; absent in states folded before it existed. */
   codeSet?: Register<{ code: string; languoidId: string | null }> | null;
   country: Register<string> | null;
@@ -582,6 +593,11 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
       l.renamed = set(l.renamed, event, event.payload.name);
       break;
     }
+    case 'v1.LanguageRemoved': {
+      const l = language(state, event.payload.languageId);
+      l.removed = set(l.removed, event, { removed: event.payload.removed, by: event.actorId });
+      break;
+    }
     case 'v1.LanguageCodeSet': {
       const { languageId, code, languoidId } = event.payload;
       const l = language(state, languageId);
@@ -704,6 +720,38 @@ export function orgLanguages(org: OrgState | null): LanguageInfo[] {
     .map((id) => languageInfo(org, id))
     .filter((l): l is LanguageInfo => l !== null)
     .sort((a, b) => a.name.localeCompare(b.name) || (a.languageId < b.languageId ? -1 : 1));
+}
+
+/**
+ * Is the language removed, by whom and when (ms)? Null when it is not:
+ * never removed, or restored since (`v1.LanguageRemoved`).
+ */
+export function languageRemoval(org: OrgState | null, languageId: string): { by: string; atMs: number } | null {
+  const r = org?.languages[languageId]?.removed;
+  if (!r || !r.value.removed) return null;
+  return { by: r.value.by, atMs: decodeHlc(r.hlc).wallMs };
+}
+
+/** The organization's languages that are not removed, sorted as `orgLanguages`: the lists people pick from. */
+export function liveLanguages(org: OrgState | null): LanguageInfo[] {
+  return orgLanguages(org).filter((l) => !languageRemoval(org, l.languageId));
+}
+
+/** The organization's removed languages, the latest removed first, each with who removed it and when. */
+export function removedLanguages(org: OrgState | null): (LanguageInfo & { removal: { by: string; atMs: number } })[] {
+  return orgLanguages(org)
+    .map((l) => ({ ...l, removal: languageRemoval(org, l.languageId) }))
+    .filter((l): l is LanguageInfo & { removal: { by: string; atMs: number } } => l.removal !== null)
+    .sort((a, b) => b.removal.atMs - a.removal.atMs || a.name.localeCompare(b.name));
+}
+
+/**
+ * May this person remove or restore a language? Whoever may add one: Manage
+ * structure at org scope (Organization Admin, Coordinator); a language-scope
+ * role does not reach it (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+ */
+export function mayRemoveLanguage(org: OrgState | null, profileId: string): boolean {
+  return !!org && privilegesFor(org, profileId).has('manage_structure');
 }
 
 /** A language's display name: its latest name, else its code in capitals, else its id. */

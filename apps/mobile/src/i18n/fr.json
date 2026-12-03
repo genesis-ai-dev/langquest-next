@@ -8954,5 +8954,12 @@
     "removedHelp": "Les organisations qu’un administrateur a retirées. Touchez-en une pour l’ouvrir. Un administrateur peut la restaurer.",
     "where": "{{switchOrg}} → {{removed}} → {{restore}}",
     "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Retirer la langue",
+    "buttonHelp": "Retire cette langue pour tous les membres de l’organisation. Rien n’est supprimé. Un administrateur peut la restaurer.",
+    "restoreHelp": "Rend la langue à tous, telle qu’elle était.",
+    "removedHelp": "Les langues qu’un administrateur a retirées. Touchez-en une pour l’ouvrir. Un administrateur peut la restaurer.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

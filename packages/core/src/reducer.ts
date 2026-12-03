@@ -431,6 +431,7 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.LanguageTargetSet':
     case 'v1.ClusterNamed':
     case 'v1.LanguageClusterSet':
+    case 'v1.LanguageRemoved':
     case 'v1.ReferenceRecommended':
     case 'v1.OrgKeyTermFieldDefined':
     case 'v1.OrgKeyTermFieldOptionSet':
