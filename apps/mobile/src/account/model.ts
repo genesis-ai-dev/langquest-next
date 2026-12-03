@@ -40,7 +40,7 @@ export function speed(bytesPerSecond: number): string {
  * nothing waiting may be hidden behind "Live".
  */
 export function syncSummary(p: { refused: string | null; work: WaitingWork; live: boolean; online: boolean | null; lastSync: string }): string {
-  // The same total the sync icon and the badges show (iconCounts), in the upload bar's words: passages and things done
+  // The same total the sync icon and the badges show (iconCounts), in the Uploads fold's words: passages and things done
   // (UI audit, finding 118; docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
   return p.refused ? t('account.more.syncRefused')
     : workCount(p.work) > 0 ? waitingWords(p.work)
@@ -79,10 +79,9 @@ export function remoteRowView(
 }
 
 /**
- * Someone known to be in more than one organization: Switch Organization is
- * on Me itself (decision 71, amended 2026-10-14). Unknown (never listed on
- * this device) or one: it stays under More settings, where it also starts a
- * new one.
+ * Someone known to be in more than one organization: Me's Switch Organization
+ * row says which is active. Known to be in one, it offers to start a new one
+ * (decision 71, amended 2026-10-14 and 2026-12-01).
  */
 export function inSeveral(orgs: readonly unknown[] | null): boolean {
   return orgs !== null && orgs.length > 1;

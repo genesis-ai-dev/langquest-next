@@ -1,4 +1,4 @@
-import { failedNow, guideFilesOf, studyEvictions, studySourceNow, type StudyFileHere } from '../src/study/studyFilesModel';
+import { failedNow, guideFilesOf, offlineRetryMs, studyEvictions, studySourceNow, type StudyFileHere } from '../src/study/studyFilesModel';
 
 const MB = 1024 * 1024;
 const file = (name: string, mb: number, at: number): StudyFileHere => ({ name, bytes: mb * MB, at });
@@ -64,5 +64,26 @@ describe('the files a team\'s own guide names by hash', () => {
       glossary: { t1: { audioFile: f('5', 'webm') }, t2: {} }
     };
     expect(guideFilesOf(guide).map((x) => x.hash[0])).toEqual(['1', '2', '4', '5']);
+  });
+
+  it('carries the address a guide gives beside a hash, from whichever place gives one', () => {
+    const f = (c: string, format = 'jpg') => ({ hash: c.repeat(64), format });
+    const guide = {
+      steps: [{ audio: { file: f('1', 'mp3') } }, { audio: { url: 'https://fia/1.mp3', file: f('1', 'mp3') } }],
+      resources: [{ media: [{ kind: 'photo', url: 'https://fia/2.jpg', file: f('2') }] }],
+      glossary: { t1: { audioFile: f('3', 'mp3') } }
+    };
+    expect(guideFilesOf(guide)).toEqual([
+      { hash: '1'.repeat(64), format: 'mp3', url: 'https://fia/1.mp3' },
+      { hash: '2'.repeat(64), format: 'jpg', url: 'https://fia/2.jpg' },
+      { hash: '3'.repeat(64), format: 'mp3' }
+    ]);
+  });
+});
+
+describe('waiting after a download finds no connection', () => {
+  it('waits half a minute, then two, then ten, as recordings back off', () => {
+    expect([0, 1, 2, 3, 9].map(offlineRetryMs)).toEqual([30_000, 120_000, 600_000, 600_000, 600_000]);
+    expect(offlineRetryMs(-1)).toBe(30_000);
   });
 });

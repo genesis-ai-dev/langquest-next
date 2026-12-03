@@ -39,6 +39,11 @@ tags:
 - tapOn:
     id: "sync-ready"
 - assertVisible: ".*All 12 kept passages are on this device\\..*"
+# Centred first: just under the footer's Sync now it counts as in sight, and the tap lands on Sync now.
+- scrollUntilVisible:
+    element: "What works offline"
+    direction: DOWN
+    centerElement: true
 - tapOn: "What works offline"
 - assertVisible: ".*Always on this device.*"
 # Under the fold on an iPhone 17, behind Sync now: the flow failed here without the scroll (2026-11-23).

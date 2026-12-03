@@ -64,7 +64,6 @@ try {
     },
     branded: (channel, brand, failed) => rpc<void>('ops_youtube_branded', { p_channel: channel.channelId, p_branded: brand, p_failed: failed }),
     held: (channel, count) => rpc<void>('ops_youtube_held', { p_channel: channel.channelId, p_count: count }),
-    home: (channelId, home) => rpc<void>('ops_youtube_home', { p_channel: channelId, p_home: home }),
     refreshToken: (channelId) => rpc<string | null>('ops_youtube_refresh', { p_channel: channelId }),
     file: async (video) => {
       const response = await fetch(`${apiUrl.replace(/\/+$/, '')}/api/tutorials/${video.language}/${video.tutorial}/${video.sha256}.mp4`);

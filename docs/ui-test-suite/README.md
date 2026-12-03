@@ -29,13 +29,13 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 02 | [02-no-organization.md](02-no-organization.md) | "Join your team", starting an organization, asking to join | `NOORG` | 28 |
 | 03 | [03-home-and-navigation.md](03-home-and-navigation.md) | Tabs per role, My Work, the bell, the Inbox, the viewer's overview, flow gates, the header's sync icon | `NAV` | 40 |
 | 04 | [04-map.md](04-map.md) | All languages, a language's map, books, chapters, search, filter | `MAP` | 22 |
-| 05 | [05-passage-record.md](05-passage-record.md) | The passage record, Something else?, Ask someone, Already happened, versions and history, set aside, checkpoints, Undo and Withdraw in History | `PASS` | 65 |
+| 05 | [05-passage-record.md](05-passage-record.md) | The passage record, Something else?, Ask someone, Already happened, versions and history, set aside, checkpoints, Undo and Withdraw in History | `PASS` | 66 |
 | 06 | [06-recording.md](06-recording.md) | The recording workspace, voice detection, parts, Done, interruptions | `REC` | 59 |
-| 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 58 |
+| 07 | [07-reviewing.md](07-reviewing.md) | Review it, questions, verdicts, feedback, back translation, answering feedback | `REV` | 59 |
 | 08 | [08-study-and-reference.md](08-study-and-reference.md) | The study, key words, Bibles beside a passage, reference for one passage | `STUDY` | 36 |
-| 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 72 |
+| 09 | [09-language-setup.md](09-language-setup.md) | New language and clusters, Get ready, templates, dividing books, review flows, reference material, the guide editor, licence | `SETUP` | 73 |
 | 10 | [10-people-and-roles.md](10-people-and-roles.md) | Members, invites, join requests, editing members, roles, review teams, the limits on granting | `PEOPLE` | 48 |
-| 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, More settings, profile, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
+| 11 | [11-account-and-settings.md](11-account-and-settings.md) | Me, Edit Account, notifications, switching organization, app language, help mode, signing out, deleting an account, Global Viewers, the app icon disguise, adding or changing an email | `ACCT` | 62 |
 | 12 | [12-sync-and-offline.md](12-sync-and-offline.md) | The Sync and offline screen, offline work, Ready for offline, handing over, two devices, refused work, the update banner | `SYNC` | 34 |
 | 13 | [13-moderation.md](13-moderation.md) | Reporting, blocking, hidden content, removal, reports in the Inbox | `MOD` | 24 |
 | 14 | [14-reports.md](14-reports.md) | The Reports section on wide windows | `RPT` | 22 |
@@ -43,7 +43,7 @@ screens follow the simple redesign (decision 71 and its amendments) and
 | 16 | [16-role-journeys.md](16-role-journeys.md) | Whole jobs per role, and the passage lifecycle across every role | `JRN` | 14 |
 | 17 | [17-accessibility-and-field-use.md](17-accessibility-and-field-use.md) | Screen readers, target sizes, text size, colour, RTL, outdoor and low-end use | `A11Y` | 24 |
 
-**708 tests in all.**
+**711 tests in all.**
 
 ## How a test is written
 
@@ -260,8 +260,8 @@ local persona accounts (`src/dev.ts`) may stand in where noted.
 | GUEST | Signed out | none | none |
 | NEW | A new address for each run, `ui-<run>-<n>@example.org` | Made by the test that needs it | none |
 
-Accounts made during a run are deleted at the end, from Me → More settings
-→ Delete account.
+Accounts made during a run are deleted at the end, from Me → the account
+card (Edit Account) → Delete account.
 
 ## Roles at a glance
 
@@ -401,9 +401,19 @@ npm run test:ui:phone -- --platform ios --voice --tags smoke
   within 20 s; a healthy cold start shows one in under 8 s.
 - On Android, airplane mode does not cut `adb reverse`, so the runner runs
   `adb root` and, while airplane mode is on, rejects the phone's loopback
-  traffic to the local stack (ports 54421 and 8787) with `iptables`. It
-  removes the rules when it exits; `adb shell iptables -L OUTPUT` should
-  show none afterwards.
+  traffic to the local stack (ports 54421 and 8787) with `iptables`. While
+  airplane mode is on it checks the rules every look and puts back one that
+  is missing, and waits for iptables' lock (`-w`), which Android's netd holds
+  as airplane mode comes on (LAN-349). It removes the rules when it exits;
+  `adb shell iptables -L OUTPUT` should show none afterwards.
+- On the iOS 26.5 simulator the keyboard's space key reads " ", and a tap on
+  a title does not close the keyboard. `common/dismiss-keyboard.yaml` closes
+  the Map's by putting the cursor in its search and pressing Search
+  (`common/close-map-keyboard.yaml`), so a row is tapped with the keyboard
+  away (LAN-337).
+- `scrollUntilVisible` centres its element (`centerElement: true`) only when
+  a tap on it follows. A card near the end of a list cannot reach the
+  middle, and the swipes that try ran past the wait (JRN-006, LAN-335).
 - iOS merges a card or row into one accessibility label, so flows match
   most text as `.*words.*`. A toast lives about 3.5 s on iOS, so a tap before a
   toast check uses `waitToSettleTimeoutMs: 0`, and a flow that only needs what
@@ -532,7 +542,7 @@ Which files exercise each role's jobs:
 | --- | --- |
 | GUEST | AUTH, NOORG (Explore), WEB, A11Y |
 | NOORG | NOORG, AUTH (joining), ACCT (Delete account), JRN-005 |
-| NEW | AUTH (creating an account, joining), ACCT (an email and a password on Edit Profile), JRN-001, JRN-005, JRN-007 |
+| NEW | AUTH (creating an account, joining), ACCT (an email and a password on Edit Account), JRN-001, JRN-005, JRN-007 |
 | TRANS | NAV, MAP, PASS, REC, REV (answering feedback), STUDY, SYNC, MOD, JRN-002, JRN-011, JRN-012, JRN-013 |
 | KEPT | AUTH (sign-in codes), ACCT (password, sign out), PEOPLE (helping someone sign in), JRN-014 |
 | REV | NAV, PASS, REV, STUDY, MOD, JRN-003, JRN-011 |

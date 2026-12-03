@@ -58,7 +58,8 @@ test('SYNC-001 The Sync screen, online', async ({ page }) => {
   expect(body).not.toMatch(/Waiting · \d/);
   expect(body).not.toMatch(/Refused · \d/);
   await expect(text(page, /^[\d,]+ events? on this device$/)).toBeVisible();
-  await expect(text(page, /^(store build|update [0-9a-f]{7}|update unknown)/)).toBeVisible();
+  // The running build is on Me now (ACCT-001), not in the details.
+  await expect(text(page, /^(store build|update [0-9a-f]{7}|update unknown|no update)/)).toHaveCount(0);
   await expect(button(page, 'Sync now')).toBeEnabled();
 });
 
@@ -343,10 +344,12 @@ test('SYNC-033 Offline, nothing claims a download, an upload or that nothing is 
   await page.waitForTimeout(800); // sleep: nothing observable says a tap did nothing
   await expect(line).toHaveAttribute('aria-label', 'Download needs a connection');
   await expect(page.getByTestId('toast').locator('visible=true')).toHaveCount(0);
-  // Recorded offline: the bar says it waits, offline; never "Uploading". P-Q4: no other test here records on it.
+  // Recorded offline: the sync cloud says it waits, offline; never "Uploading". P-Q4: no other test here records on it.
   await recordAndPublish(page, w, 'P-Q4', 1);
   await expect(byId(page, 'toast')).toContainText('Your team gets it when this device is connected.');
-  await expect(byId(page, 'upload-bar')).toHaveAttribute('aria-label', /waiting to upload, Offline$/);
+  await expect(byId(page, 'sync-indicator')).toHaveAttribute('aria-label', /^Offline, [\d,]+ to send$/);
+  // No bar above the screen says it too: the cloud alone says what waits (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
+  await expect(page.getByTestId('upload-bar')).toHaveCount(0);
   // Sync: what is new on the server cannot be known offline. Files this
   // device already knows it must fetch are counted; never "None".
   await openSync(page);

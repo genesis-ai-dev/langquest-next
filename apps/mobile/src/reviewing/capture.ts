@@ -225,13 +225,22 @@ export function clockMs(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Typed words, a clip said aloud, or both, as the record keeps them: the clip is recording `n` of the review. */
+function namedClip(typed: string | undefined, clip: VoiceAnswer, n: number): string {
+  // i18n-ignore: stored in the event log (decision 71 amendment); storedAnswerText shows it
+  const said = `Said aloud · ${clockMs(clip.durationMs)} · recording ${n}`;
+  const words = typed?.trim();
+  return words ? `${words} (${said.charAt(0).toLowerCase()}${said.slice(1)})` : said;
+}
+
 /**
  * What a review carries for its answers and clips. Answers stay words (the
  * record's `answers` are text); an answer said aloud is one of the review's
  * recordings, and its answer names it ("Said aloud · 0:14 · recording 1"),
- * so the record reads the same everywhere. Recordings go in a fixed order:
- * answers said aloud (question order), notes at moments (by time), then the
- * retelling.
+ * so the record reads the same everywhere. "Who is listening?" said aloud
+ * is named the same way in `place` (LAN-374). Recordings go in a fixed
+ * order: answers said aloud (question order), notes at moments (by time),
+ * the retelling, then who is listening.
  */
 export function reviewCapture(c: {
   questions: SourcedQuestion[];
@@ -239,28 +248,47 @@ export function reviewCapture(c: {
   voice: Record<string, VoiceAnswer>;
   moments: (VoiceAnswer & { atMs: number })[];
   evidence?: VoiceAnswer | null;
-}): { answers: Answers; artifacts: Card[] } {
+  place?: string;
+  whoSaid?: VoiceAnswer | null;
+}): { answers: Answers; artifacts: Card[]; place: string } {
   const artifacts: Card[] = [];
   const out: Answers = { ...c.answers };
   for (const q of c.questions) {
     const v = c.voice[q.q.id];
     if (!v) continue;
     artifacts.push({ hash: v.hash, durationMs: v.durationMs, format: v.format });
-    // i18n-ignore: stored in the event log as the answer (decision 71 amendment); storedAnswerText shows it
-    const said = `Said aloud · ${clockMs(v.durationMs)} · recording ${artifacts.length}`;
-    const typed = out[q.q.id]?.trim();
-    out[q.q.id] = typed ? `${typed} (${said.charAt(0).toLowerCase()}${said.slice(1)})` : said;
+    out[q.q.id] = namedClip(out[q.q.id], v, artifacts.length);
   }
   for (const m of [...c.moments].sort((a, b) => a.atMs - b.atMs)) {
     artifacts.push({ hash: m.hash, durationMs: m.durationMs, format: m.format, atMs: Math.max(0, Math.round(m.atMs)) });
   }
   if (c.evidence) artifacts.push({ hash: c.evidence.hash, durationMs: c.evidence.durationMs, format: c.evidence.format });
-  return { answers: out, artifacts };
+  let place = c.place?.trim() ?? '';
+  if (c.whoSaid) {
+    artifacts.push({ hash: c.whoSaid.hash, durationMs: c.whoSaid.durationMs, format: c.whoSaid.format });
+    place = namedClip(place, c.whoSaid, artifacts.length);
+  }
+  return { answers: out, artifacts, place };
 }
 
 const SAID_ALOUD = /^Said aloud · (\d+):(\d{2}) · recording (\d+)$/;
 const TYPED_AND_SAID = /^([\s\S]*) \(said aloud · (\d+):(\d{2}) · recording (\d+)\)$/;
 const clockOf = (m: string, s: string) => (Number(m) * 60 + Number(s)) * 1000;
+
+/** The review recording a stored text names ("... recording 3" is 3), counted from 1, or undefined when it names none. */
+export function namedRecording(stored: string | undefined): number | undefined {
+  if (!stored) return undefined;
+  const said = SAID_ALOUD.exec(stored);
+  if (said) return Number(said[3]);
+  const both = TYPED_AND_SAID.exec(stored);
+  return both ? Number(both[4]) : undefined;
+}
+
+/** The typed words of a stored text, without the recording it names: "" when it was only said aloud. */
+export function typedWords(stored: string | undefined): string {
+  if (!stored || SAID_ALOUD.test(stored)) return '';
+  return TYPED_AND_SAID.exec(stored)?.[1] ?? stored;
+}
 
 /**
  * A stored answer in the language showing: "Yes" and "No", and an answer

@@ -320,12 +320,27 @@ export function parseAction(input: unknown): Action | null {
   return null;
 }
 
-const NAMES: Record<'run' | 'youtube-start' | 'youtube-connect' | 'tutorials-publish' | 'tutorial-note', string> = {
+/**
+ * Every name a tap is logged under in ops.actions. Its check (actions_action_check) must allow each one: a
+ * name it does not allow refuses the log, and the tap fails with "It did not work (Error)" whatever it did.
+ * server/opsActionsSmoke.sql logs each name on the database, and apps/web/test/opsActions.test.ts holds its
+ * list to this one.
+ */
+export const ACTION_NAMES = [
+  'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
+  'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
+  'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
+  'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
+] as const;
+type ActionName = (typeof ACTION_NAMES)[number];
+
+const NAMES = {
   run: 'run_job', 'youtube-start': 'youtube_start', 'youtube-connect': 'youtube_connect', 'tutorials-publish': 'tutorials_publish', 'tutorial-note': 'tutorial_note'
-};
+} as const satisfies Record<'run' | 'youtube-start' | 'youtube-connect' | 'tutorials-publish' | 'tutorial-note', ActionName>;
 const DECIDED = { accept: 'accepted', reject: 'rejected', edit: 'edited' } as const;
 
-function nameOf(action: Action): { name: string; target: string } {
+function nameOf(action: Action): { name: ActionName; target: string } {
   switch (action.kind) {
     case 'feedback': return { name: `feedback_${action.status}`, target: action.id };
     case 'verification': return { name: `verification_${action.decision}`, target: action.id };

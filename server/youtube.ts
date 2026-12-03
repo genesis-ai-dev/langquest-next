@@ -280,46 +280,28 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
   return Array.from({ length: Math.ceil(all.length / Math.max(1, size)) }, (_, i) => all.slice(i * size, (i + 1) * size));
 };
 
-/** The rows a channel's home page should have, from its playlists by title (`playlistsOf`). */
-const homeRows = (language: ChannelLanguage, lists: Map<string, string>): Row[] => [
-  ...rowsOf((Object.keys(CHANNELS) as ChannelLanguage[]).filter((l) => l !== language).map((l) => CHANNELS[l]), CHANNEL_ROW)
-    .map((ids): Row => ({ type: 'multipleChannels', title: WORDS[language].otherChannels, ids })),
-  ...HOME_ORDER.flatMap((who): Row[] => {
-    const id = lists.get(PLAYLISTS[language][who]);
-    return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
-  })
-];
-
-/**
- * The rows a channel's home page should have, as one hash. The database
- * keeps the last one put on the channel (`ops_youtube_home`), so the publish
- * job lays the page out again only when the rows it should have change (a
- * new playlist, a new channel, new words), as it does for the channel's look
- * (`brandOf`). It cannot go by what YouTube answers: from late November 2026
- * the first run after each night's, with nothing due, no look to change and
- * nothing to tidy, spent the rest of the day's 10,000 units in under a
- * minute, and `setHome` is the only writer on that path; each later run that
- * day found the day spent (LAN-295).
- */
-export async function homeOf(language: ChannelLanguage, lists: Map<string, string>): Promise<string> {
-  return hex(await crypto.subtle.digest('SHA-256', text.encode(JSON.stringify(homeRows(language, lists)))));
-}
-
 /**
  * A channel's home page (decisions.md 191), laid out as BibleProject and other
  * channels lay out theirs: under the trailer, the other LangQuest channels in
  * the fewest even rows of at most CHANNEL_ROW, then a row for each of the channel's playlists in HOME_ORDER,
- * everyone's first. Only the rows that differ from YouTube's answer are put
- * or taken away; each costs 50 units of the day's 10,000. A playlist with no
- * video yet has no row until it has one. Rows people added by hand in Studio
- * give way to these. `lists` are the channel's playlists when the caller read
- * them already (the publish job, for `homeOf`); else they are read here.
+ * everyone's first. Only the rows that differ are put or taken away, so a
+ * channel already laid out costs 2 units of the day's 10,000; each row put
+ * or taken away costs 50. A playlist with no video yet has no row until it
+ * has one. Rows people added by hand in Studio give way to these.
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, lists?: Map<string, string>): Promise<'made' | 'updated'> {
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage): Promise<'made' | 'updated'> {
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
     .sort((a, b) => a.snippet.position - b.snippet.position);
-  const want = homeRows(language, lists ?? await playlistsOf(fetcher, token));
+  const lists = await playlistsOf(fetcher, token);
+  const want: Row[] = [
+    ...rowsOf((Object.keys(CHANNELS) as ChannelLanguage[]).filter((l) => l !== language).map((l) => CHANNELS[l]), CHANNEL_ROW)
+      .map((ids): Row => ({ type: 'multipleChannels', title: WORDS[language].otherChannels, ids })),
+    ...HOME_ORDER.flatMap((who): Row[] => {
+      const id = lists.get(PLAYLISTS[language][who]);
+      return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
+    })
+  ];
   const same = (row: Row, section: Section, position: number) =>
     section.snippet.type === row.type && section.snippet.position === position && (row.title === undefined || section.snippet.title === row.title) &&
     JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);

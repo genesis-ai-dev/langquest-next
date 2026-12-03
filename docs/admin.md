@@ -570,8 +570,10 @@ their ids are in `server/youtube.ts`.
   starts at once, after each intake, and at five past midnight in California
   while chosen videos wait: YouTube takes 100 uploads a day for all channels
   together, and fewer from one new channel (Arabic's stopped at 10), so a
-  channel at its own limit waits for the next run while the others go on. English goes first, then French, then the other
-  languages in turn (decision 180). A new version of a video already up takes
+  channel at its own limit waits for the next run while the others go on. A video not up yet goes first: English, then
+  French, then the other languages in turn (decision 180). New versions of
+  videos already up come after, the one whose version on YouTube is the
+  oldest first, so each language's take their turn. A new version of a video already up takes
   its place in the playlist, and the old one is unlisted with a link to the
   new. The job's runs are in Server jobs (`tutorial_publish`).
 - **How each channel looks** is the publish job's too: before any video,
@@ -579,13 +581,10 @@ their ids are in `server/youtube.ts`.
   `server/youtube.ts` says (`WORDS`, and the banners in
   `apps/mobile/public/youtube`, made by `npx tsx e2e/tutorials/banners.ts`)
   gets them, about 150 of the day's 10,000 units each. The channels table
-  shows "on" once it has them. Each run also lays out the home page's rows
-  (the other channels, then each playlist: `setHome`, decision 191) when
-  they differ from the ones it last put on (`homeOf`, kept as
-  `ops.youtube_channels.home`): 1 unit a channel when nothing changed, 50
-  for each row put or taken away. A row someone adds by hand in Studio
-  gives way to these the next time the rows change; to lay a channel's page
-  out again at once, set its `home` to null.
+  shows "on" once it has them. Each run also brings the home page's rows up
+  to date (the other channels, then each playlist: `setHome`, decision 191):
+  2 units a channel when nothing changed, 50 for each row put or taken
+  away. A row someone adds by hand in Studio gives way to these.
   A look YouTube refuses (`brandingValidationError`, Hausa's on 2026-10-29)
   is tried without its language, then without the channel's own settings
   (its keywords, its country); one still refused shows the field YouTube
@@ -959,8 +958,11 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   then the one that waits longest). Tell Claude what to do opens the issue's
   card on User issues, so each issue keeps one talk with Claude
   (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
-- **User issues**: tabs with counts (Waits on you, No fix yet, Merged,
-  Closed, All), then one card for each issue. `issueWay` places an issue from
+- **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
+  yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
+  Claimed by you holds each issue the admin claimed that is not closed, in
+  whatever other tab it is (`claimedWay`); it shows once the claims are read,
+  and the page never opens on it by itself. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
   a pull request that names it is open; the card then links that pull

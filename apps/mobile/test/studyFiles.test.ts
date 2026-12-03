@@ -145,6 +145,16 @@ describe('study files kept for offline (decisions.md 61)', () => {
       .toEqual(['https://x/a.mp3', 'https://x/p.jpg', 'https://x/t.mp3']);
   });
 
+  // FIA moves its files when it publishes a new version (Luke, 2026-12-02): an address beside a hash is not kept, the file comes from LangQuest's copy.
+  it('leaves out an address whose file the guide names by hash too, but not one in a format the store does not keep', async () => {
+    const { studyUrls } = await import('../src/study/studyFiles');
+    const g = guide({ step: 'https://x/a.mp3', photo: 'https://x/p.jpg', term: 'https://x/t.mp3' });
+    g.steps[0]!.audio.file = { hash: 'a'.repeat(64), format: 'mp3' };
+    g.resources[0]!.media![0]!.file = { hash: 'b'.repeat(64), format: 'tif' };
+    g.glossary!.t1!.audioFile = { hash: 'c'.repeat(64), format: 'mp3' };
+    expect(studyUrls(g)).toEqual(['https://x/p.jpg']);
+  });
+
   it('downloads what a kept passage wants while online, and plays the local copy after', async () => {
     const f = await import('../src/study/studyFiles');
     const urls = ['https://x/a.mp3', 'https://x/p.jpg'];
@@ -210,6 +220,58 @@ describe('study files kept for offline (decisions.md 61)', () => {
     net.down.clear();
     await vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 1010);
     expect(f.studyCounts('luke1').here).toBe(1);
+  });
+
+  // 2026-12-03: a new phone's 108 guide files all failed as offline within a second at 21:15:30, while the home
+  // connection was full, and then waited the five minutes a failed file waits: "Waiting to download your passages".
+  it('a moment without a connection stops the download, which goes on half a minute later', async () => {
+    vi.useFakeTimers();
+    const f = await import('../src/study/studyFiles');
+    const urls = Array.from({ length: 20 }, (_, i) => `https://x/${i}.jpg`);
+    for (const u of urls) net.down.add(u);
+    f.setStudyWanted(new Map([['mat1', urls]]), true, null, ['mat1']);
+    await vi.advanceTimersByTimeAsync(10);
+    // The two downloads under way failed; the other eighteen were not asked for.
+    expect(net.fetched).toHaveLength(2);
+    expect(f.studyComing('mat1')).toBe(false);
+    net.down.clear();
+    await vi.advanceTimersByTimeAsync(30_000 + 1010);
+    expect(f.studyCounts('mat1')).toEqual({ here: 20, total: 20, refused: 0 });
+  });
+
+  it('while the connection stays away it waits longer each time, and a file that comes starts the waits over', async () => {
+    vi.useFakeTimers();
+    const f = await import('../src/study/studyFiles');
+    net.down.add('https://x/a.jpg');
+    f.setStudyWanted(new Map([['mat1', ['https://x/a.jpg', 'https://x/b.jpg']]]), true, null, ['mat1']);
+    await vi.advanceTimersByTimeAsync(10);
+    const tries = () => net.fetched.filter((u) => u.endsWith('a.jpg')).length;
+    expect(tries()).toBe(1);
+    // b came beside it, so the first wait is half a minute.
+    await vi.advanceTimersByTimeAsync(30_000 + 1010);
+    expect(tries()).toBe(2);
+    // Nothing came then: two minutes next, then ten.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tries()).toBe(2);
+    await vi.advanceTimersByTimeAsync(60_000 + 1010);
+    expect(tries()).toBe(3);
+    await vi.advanceTimersByTimeAsync(9 * 60_000);
+    expect(tries()).toBe(3);
+    net.down.clear();
+    await vi.advanceTimersByTimeAsync(60_000 + 1010);
+    expect(f.studyCounts('mat1')).toEqual({ here: 2, total: 2, refused: 0 });
+  });
+
+  it('an address that failed so is asked for after the rest, so one host out of reach never holds them back', async () => {
+    vi.useFakeTimers();
+    const f = await import('../src/study/studyFiles');
+    const dead = ['https://gone.example/1.jpg', 'https://gone.example/2.jpg'];
+    for (const u of dead) net.down.add(u);
+    const ok = ['https://x/a.jpg', 'https://x/b.jpg', 'https://x/c.jpg', 'https://x/d.jpg'];
+    f.setStudyWanted(new Map([['mat1', [...dead, ...ok]]]), true, null, ['mat1']);
+    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(30_000 + 1010);
+    expect(f.studyCounts('mat1')).toEqual({ here: 4, total: 6, refused: 0 });
   });
 
   it('a download that never answers is given up, so the others still come', async () => {
@@ -415,6 +477,27 @@ describe('study files a phone clears (decision 2026-11-23-study-files-are-cleare
     expect(f.hasStudyFile(B)).toBe(false);
     expect(f.hasStudyFile(A)).toBe(true);
     expect(disk.size).toBe(1);
+  });
+
+  // FIA's guides came to name their files by hash beside FIA's address (2026-12-02): a book's worth kept by address
+  // is past the spare room, and clearing it before the download ahead moves it under its hash would bring it all again.
+  it('keeps a file kept by address while it may yet move under its hash, and clears it once it may not', async () => {
+    const f = await import('../src/study/studyFiles');
+    f.setStudyWanted(new Map([['luke1', [A, B]]]), true, alpha, ['luke1'], true);
+    await flush();
+    let moving = [B];
+    f.keepUntilMoved(() => moving);
+    room.free = 100 * MB;
+    // The guide now names B by hash: no kept passage wants it by address.
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(true);
+    moving = [];
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], false);
+    f.setStudyWanted(new Map([['luke1', [A]]]), true, alpha, ['luke1'], true);
+    await flush();
+    expect(f.hasStudyFile(B)).toBe(false);
+    expect(f.hasStudyFile(A)).toBe(true);
   });
 
   it('keeps them while the device has room and they fit the room spared for them, and clears them past it', async () => {

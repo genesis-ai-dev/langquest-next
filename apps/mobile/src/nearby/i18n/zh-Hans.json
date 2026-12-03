@@ -140,26 +140,25 @@
     },
     "save": {
       "teammate": "一位队友",
-      "offerTitle": "从{{name}}的手机上保存",
-      "offerSub": "{{what}}中这部手机缺少的经段：{{count, number}}",
-      "help": "附近一位队友的手机上有这部手机缺少的录音。“保存”会立即把它们传到这部手机上，不用互联网，只要两部手机保持靠近。",
       "passage": "从{{name}}的手机上保存{{what}}",
       "passageHelp": "{{name}}的手机就在附近，上面有这些录音。点一下，立即把它们保存到这部手机上。",
       "waitingTitle": "正在等{{name}}的手机",
-      "waitingSub": "让两部手机保持靠近，并开启“附近共享”。",
       "movingTitle": "正在从{{name}}的手机上保存{{what}}",
       "movingSub": "让两部手机保持靠近，直到完成。",
       "doneTitle": "{{what}}已在这部手机上",
       "doneSub": "已从{{name}}的手机上保存。",
       "partialTitle": "{{name}}的手机上没有完整的{{what}}",
       "goneTitle": "{{name}}的手机离得太远了",
-      "rest": "其余的会在你们下次见面时传来。",
       "noRoomTitle": "这部手机没有空间了",
       "noRoomSub": "请腾出一些空间，然后再保存一次。",
-      "stop": "停止",
-      "stopHelp": "停止保存，并不再保留这次要保存的经段。已经收到的会留下。",
-      "statusHelp": "从队友的手机上保存进行得怎样，以及最后结果如何。",
-      "closeHelp": "清除这一行。已保存的内容仍留在这部手机上。"
+      "downloadFrom": "从{{name}}的手机下载",
+      "downloadFromHelp": "附近{{name}}的手机上有这本书缺少的文件。只要两部手机保持靠近，就会立即把它们传到这部手机上，无需联网。",
+      "keepClose": "让两部手机保持靠近，并保持 LangQuest 打开。",
+      "partialSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。",
+      "doneBibleLaterSub": "已从{{name}}的手机上保存。圣经音频会在这部手机联网后下载：它不能在手机之间共享。",
+      "partialBibleLaterSub": "已有 {{here, number}}/{{total, number}} 个文件。其余的会从其他队友或在线获取。圣经音频只能在线获取：它不能在手机之间共享。",
+      "goneSub": "已有 {{here, number}}/{{total, number}} 个文件。让手机靠近，然后点按“继续”。",
+      "noRoomCountSub": "已有 {{here, number}}/{{total, number}} 个文件。腾出一些空间，然后点按“继续”。"
     },
     "transfer": {
       "meetingTitle": "正在与{{name}}的手机共享",
@@ -256,7 +255,7 @@
       "no": "不",
       "noHelp": "什么都不发送，并结束连接。",
       "copying": "正在给{{name}}发送初始副本… 已发送部分：{{n, number}}",
-      "copyRest": "{{name}}已收到初始副本。正在发送最新的工作，以及指南的图片和音频…",
+      "copyRest": "{{name}}已收到初始副本。正在发送最新的工作，以及指南的图片和音频… 已发送文件：{{n, number}}",
       "done": "{{name}}已加入",
       "doneLine": "他们现在可以工作了。当他们的手机，或带着他们工作的队友手机连上互联网时，会为他们创建账号。",
       "guideFiles": "指南的图片和音频稍后才会到达：他们第一次通过 Wi-Fi 与队友使用“附近共享”时就会收到。",
@@ -370,6 +369,7 @@
       "asked": "正在等待你的队友",
       "compare": "队友的手机会显示两张图片。如果和这里的一样，队友就会让你加入。",
       "copying": "你已加入。正在获取团队工作的初始副本… 部分：{{n, number}}",
+      "copyRest": "你已收到初始副本。正在获取最新的工作，以及指南的图片和音频… 已收到文件：{{n, number}}",
       "unfinished": "你已加入，但初始副本还不完整",
       "unfinishedLine": "任何打开“附近共享”、应用版本相同的队友都可以帮你完成。或者这部手机连上互联网后会自动完成。",
       "look": "查找队友",
@@ -483,7 +483,8 @@
         "stepAllow": "如果手机询问，请允许从这个来源安装。",
         "stepInstall": "点“安装”。",
         "stepJoin": "打开 LangQuest。它会自动找到队友的手机。如果没有找到，回到这个页面，点“加入”。",
-        "join": "加入"
+        "join": "加入",
+        "wait": "队友的手机还没准备好让你加入。请对方点“让对方加入”，选择你的角色，再点“显示码”。然后再点一次“加入”。"
       },
       "ways": "选择一种发送方式",
       "way": {
@@ -494,6 +495,53 @@
       },
       "wayHelp": "选择用这种方式发送安装文件。它的步骤和按钮显示在下方。",
       "wifiLine": "这部手机会建立自己的 Wi-Fi 网络。新手机用相机扫两个码：一个用来连接这个网络，一个用来下载 LangQuest。"
+    },
+    "wait": {
+      "near": "{{name}}的手机在附近，但没有这些 · {{here, number}}/{{total, number}}",
+      "comingFrom": "正在从{{name}}的手机传来 · {{here, number}}/{{total, number}}",
+      "passageComing_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在从{{name}}的手机传来",
+      "passageNear_other": "这里有 {{here, number}}/{{count, number}} 个文件 · {{name}}的手机在附近，但没有这些",
+      "passageNobody_other": "这里有 {{here, number}}/{{count, number}} 个文件 · 正在等待有这些内容的队友或网络连接",
+      "passageComingNone": "正在从{{name}}的手机传来",
+      "passageNearNone": "{{name}}的手机在附近，但没有这些",
+      "passageNobodyNone": "正在等待有这些内容的队友或网络连接"
+    }
+  },
+  "offline": {
+    "bookDownload": {
+      "movingTitle": "正在下载{{what}}",
+      "droppedTitle": "连接已断开",
+      "droppedSub": "已有 {{here, number}}/{{total, number}} 个文件。联网后会继续。",
+      "doneTitle": "{{what}}已在这部手机上",
+      "hide": "隐藏",
+      "hideHelp": "关闭此页。下载会继续，书的那一行会显示进度。",
+      "stop": "停止",
+      "stopHelp": "停止下载，并不再保留这次下载保留的经段。已收到的内容会留在这部手机上。",
+      "stopTitle": "停止下载{{what}}？",
+      "stopBody": "已收到的内容会留在这部手机上。",
+      "stopConfirm": "停止下载",
+      "keepGoing": "继续下载",
+      "keepGoingHelp": "返回，不停止下载。",
+      "continue": "继续",
+      "continueHelp": "继续获取仍缺少的文件。",
+      "doneHelp": "关闭此页。已收到的内容会留在这部手机上。",
+      "parts": {
+        "recordings": "录音",
+        "study": "学习图片和音频",
+        "reference": "参考音频",
+        "count": "{{here, number}}/{{total, number}}"
+      },
+      "cannot_other": "有 {{count, number}} 个文件现在无法传到这部手机",
+      "cannotSub": "每个经段都会说明是哪些，以及原因。",
+      "rowHelp": "这本书的下载进度，或它是如何结束的。点按查看详情。",
+      "oneAtATime": "{{what}}还在下载中。一次只能下载一本书。",
+      "finished": "{{what}}已下载完成。",
+      "finishedCannot_other": "{{what}}已下载完成。有 {{count, number}} 个文件只有联网时才能获取。",
+      "getWhenPossible": "有机会时获取",
+      "getWhenPossibleHelp": "把这本书保留在这部手机上。它的文件会从有这些文件的队友手机传来，或在联网时下载，完成后会通知你。"
+    },
+    "group": {
+      "statusNoTeammate": "正在等待有这些内容的队友或网络连接 · {{here, number}}/{{total, number}}"
     }
   }
 }

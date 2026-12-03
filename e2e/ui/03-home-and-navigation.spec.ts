@@ -803,7 +803,7 @@ test('NAV-095 The sync chip on My Work', async ({ page }) => {
   await page.context().setOffline(true);
   await syncNow(page).catch(() => undefined);
   // Others' recordings may still be coming down: the icon then says so after the state (decision 165).
-  await expect(button(page, /^Offline(, receiving recordings)?$/)).toBeVisible({ timeout: 60_000 });
+  await expect(button(page, /^Offline(, receiving files)?$/)).toBeVisible({ timeout: 60_000 });
   await button(page, /^\d+ more for you$/).click();
   await text(page, label('P-NEW')).click();
   await text(page, 'Something else?').click();

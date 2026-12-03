@@ -182,11 +182,6 @@ do $$ declare v jsonb := public.ops_youtube_channels(); begin
   perform public.ops_youtube_held('UC8Ry8oFIPWzDygngMwvkBLQ', 3);
   v := public.ops_youtube_channels();
   assert v->0->>'branded' = repeat('f', 64) and v->1->'branded' = 'null'::jsonb, 'English has its look, Spanish not yet: %', v;
-  -- The home page's rows last put on (migration *_youtube_channel_home.sql), so a run lays it out only when they change.
-  assert v->0->'home' = 'null'::jsonb, 'no home page laid out yet: %', v;
-  perform public.ops_youtube_home('UC8Ry8oFIPWzDygngMwvkBLQ', repeat('e', 64));
-  v := public.ops_youtube_channels();
-  assert v->0->>'home' = repeat('e', 64) and v->1->'home' = 'null'::jsonb, 'English has its home page, Spanish not yet: %', v;
 end $$;
 reset role;
 set local role diag_reader;
@@ -200,11 +195,6 @@ do $$ begin
   begin
     perform public.ops_youtube_branded('UC8Ry8oFIPWzDygngMwvkBLQ', repeat('0', 64), null);
     raise exception 'authenticated marked a channel branded';
-  exception when insufficient_privilege then null;
-  end;
-  begin
-    perform public.ops_youtube_home('UC8Ry8oFIPWzDygngMwvkBLQ', repeat('0', 64));
-    raise exception 'authenticated marked a home page laid out';
   exception when insufficient_privilege then null;
   end;
 end $$;
@@ -594,7 +584,8 @@ do $$ begin
 end $$;
 
 -- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan.
+-- then the other languages' videos in turn, by their place in the plan; a new version of a video
+-- already up after every video not up yet (migration *_tutorial_oldest_up_first.sql).
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -603,7 +594,8 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
+    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage',
+    'French, then the rest by place, then English''s new version of a video already up: %', v;
 end $$;
 reset role;
 
@@ -723,6 +715,24 @@ do $$ begin
   perform public.ops_tutorials_up();
   raise exception 'a signed-in person read what is up';
 exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- New versions of videos already up go up oldest first (migration *_tutorial_oldest_up_first.sql, LAN-295):
+-- English's video went up today, Spanish's two days ago, so Spanish's new version goes first. With English
+-- always first, a day's units went to English's new films each night and Spanish's and French's waited.
+update ops.tutorial_videos set published_at = now() - interval '2 days' where language = 'es' and sha256 = repeat('3', 64);
+set local role service_role;
+select public.ops_tutorial_made('record-a-passage', 'en', repeat('1', 64), 'Record a passage', 'How to record, once more.', 'Translators', 29, 77, 12200000, true);
+select public.ops_tutorial_made('find-your-way-around', 'es', repeat('2', 64), 'Ubícate', 'Por dónde ir, otra vez.', 'Todos', 1, 41, 4100000, true);
+do $$ declare v jsonb; en_at int; es_at int; first_at int; begin
+  v := public.ops_tutorials_due(500);
+  select n into en_at from jsonb_array_elements(v) with ordinality t(x, n) where x->>'sha256' = repeat('1', 64) and x->>'replaces' = 'N3wV3rs10n0';
+  select n into es_at from jsonb_array_elements(v) with ordinality t(x, n) where x->>'sha256' = repeat('2', 64) and x->>'replaces' = 'Ub1cat3_es0';
+  select max(n) into first_at from jsonb_array_elements(v) with ordinality t(x, n) where x->'replaces' = 'null'::jsonb;
+  assert en_at is not null and es_at is not null, 'both new versions are due: %', v;
+  assert es_at < en_at, 'Spanish''s video, up longer, is replaced before English''s: %', v;
+  assert first_at < es_at, 'a video not up yet goes before any new version: %', v;
 end $$;
 reset role;
 

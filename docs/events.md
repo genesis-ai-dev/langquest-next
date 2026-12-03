@@ -20,6 +20,7 @@ when the databases were reset (decision 63); nothing older survives.
 | Event | Shape | Merge rule |
 | --- | --- | --- |
 | `v1.OrgCreated` / `v1.OrgRenamed` | name | one register for both: later clock wins (decision 76) |
+| `v1.OrgRemoved` | removed | register: later clock wins; removed (true) or restored (false), nothing deleted (docs/decisions/2026-12-03-an-admin-removes-an-organization.md) |
 | `v1.RoleDefined` / `v1.RoleRetired` | roleId, name, privileges[] / roleId | register per role; retired is add-wins |
 | `v1.MemberAdded` / `v1.MemberRemoved` | profileId, roleId, scope / profileId, scope; scope is `{ level: 'org' }` or `{ level: 'language', languageId }` | register per (profile, scope); one role per scope |
 | `v1.InviteIssued` / `v1.InviteRedeemed` | inviteId, roleId, scope, expiresAt / inviteId, profileId | issue fields latest wins; redeemed is server-only |
@@ -36,6 +37,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.OrgKeyTermFieldDefined` / `v1.OrgKeyTermFieldOptionSet` / `v1.OrgKeyTermFieldShown` | fieldId, name, kind (text, choice, choices, words) / fieldId, optionId, label, removed / fieldId, shown | kind earliest wins, name a register / register per (field, choice) / register per field; a key-word field every language has, its choices, and whether it shows in every language (decision 2026-11-30-key-word-fields) |
 | `v1.OrgKeyTermDefined` / `v1.OrgKeyTermArchived` | termId, language (a code: eng, npi), term, gloss / termId, archived | language earliest wins, term and gloss registers / register per word; a key word the organization shares, which each language links its own words to (decision 2026-11-30-shared-key-words) |
 | `v1.OrgKeyTermLinked` / `v1.OrgKeyTermLinkNoted` | termId, otherTermId, linked / noteId, termId, otherTermId, text | register per pair of words, either order / grow-only by note id, earliest wins; a link between two shared words in two languages, and a written note on it |
+| `v1.OrgKeyTermLanguageNamed` | language (a code: one from the language list, or `x-` and a typed name), name | register per code: later clock wins; what the organization calls a shared words' language the app has no name for (docs/decisions/2026-12-03-shared-words-in-any-language.md) |
 | `v1.LibraryItemDefined` | itemId, kind (template, flow, material, versification, names, source, sourceBook, timing…), name, description, copiedFrom? | kind and copiedFrom earliest wins, name and description registers (docs/library.md) |
 | `v1.LibraryVersionPublished` | itemId, kind, docHash, note? | grow-only per (item, hash), earliest wins; numbered by clock |
 | `v1.LibrarySharingSet` / `v1.LibraryItemArchived` | itemId, kind, shared, subscribable / archived | register per item; subscribable implies shared |
@@ -67,6 +69,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.VersionReleased` | takeId, channel, live, url? | register per (version, channel); where a version is published, a fact not a verdict (decision 72) |
 | `v1.DepartureRecorded` / `v1.DepartureUndone` | departureId, unitId, type (skip, override, keep), kindId? / stepId? / reviewId?, reason, reasonBlobHash? / departureId | grow-only / add-wins undo |
 | `v1.RequestMade` / `v1.RequestWithdrawn` | requestId, unitId, what (record, review), kindId?, exactly one of profileId, guest, teamId, dueDate?, note?, noteBlobHash?, questions? / requestId | grow-only / add-wins; done is derived from the record; `dueDate` is no longer set or shown (decision 126), old events may still carry it |
+| `v2.RequestMade` | the v1 fields plus takeId: the version the check hears, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md) | grow-only by requestId, shared with v1; answered by a check of that version or a newer one; withdrawn when that version is deleted |
 | `v1.NoteAdded` | noteId, unitId, anchor (passage, version, verse, study, term; optional part and at on a version, help on the passage, replyTo on any, decision 149), text? / blobHash? / photoHash?, onTakeId?, kindId? (the step it was written at, decision 130) | grow-only |
 | `v1.ReviewWithdrawn` / `v1.NoteWithdrawn` | reviewId / noteId | add-wins; counts only from the review's or note's own author (decisions.md 111) |
 | `v1.StudyStepMarked` | unitId, guideId, stepId, done | register per (unit, guide, step) |
@@ -76,6 +79,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.KeyTermFieldDefined` / `v1.KeyTermFieldOptionSet` / `v1.KeyTermFieldShown` | fieldId, name, kind / fieldId, optionId, label, removed / fieldId, state (shown, hidden, inherit) | as the organization's; a key-word field the language adds, its choices, and the language's say on any field, built-in, the organization's or its own (decision 2026-11-30-key-word-fields) |
 | `v1.KeyTermValueSet` / `v1.KeyTermItemSet` | termId, fieldId, value / termId, fieldId, item, on | grow-only by event id, so a word keeps its history; the latest clock per (word, field), or per (word, field, item), is the value |
 | `v1.KeyTermSharedLinked` / `v1.KeyTermLinkNoted` | termId, sharedTermId, linked / noteId, termId, sharedTermId, text, blobHash? | register per (word, shared word) / grow-only by note id, earliest wins; the language's word linked to one of the organization's shared words, and a note on that link, written, spoken or both (decision 2026-11-30-shared-key-words) |
+| `v1.KeyTermWordReplaced` / `v1.KeyTermUseKept` | termId, wordId, replacedWordId, replaced, unitIds[] (at most 1000) / takeId, termId, wordId | register per (key word, word, older word), later clock wins / grow-only by (version, key word, word), earliest wins; a word said instead of an older one from now on, or no longer, and the passages whose versions it marks; a version kept as it says the key word after that (docs/decisions/2026-12-02-key-word-change-flags.md) |
 | `v1.ReferenceSet` | itemId, state (recommended, hidden, inherit) | register per item; the language's say on a library item (decision 62) |
 | `v1.ReferenceLanguageSet` | language | register; the language the team's reference material is in, before which `sourceCode` stands (decision 84) |
 | `v1.ReferenceLanguageAdded` | language, added | register per language; another language the team's reference material may be in, beside the main one (decision 130) |

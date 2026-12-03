@@ -136,7 +136,7 @@ export function useJoinOffline(): JoinOfflineHandle {
       const out = await joinWithCode(radio, held.code, name, worn, {
         pictures: (p) => { setPictures(p); dispatch({ t: 'asked', pictures: p }); },
         granted: () => dispatch({ t: 'granted' }),
-        progress: () => dispatch({ t: 'part' }),
+        progress: (p) => dispatch({ t: 'part', ...p }),
         still,
         onSession: (s) => { joining.current = s; }
       });

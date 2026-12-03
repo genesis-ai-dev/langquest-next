@@ -72,9 +72,10 @@ export function sourceAudioFile(bible: SourceBible, item: SourceChapter): string
  * The hosts a library source's audio may come from (decisions.md 201). A
  * browser cannot read them itself (the page's content security policy, and
  * OpenBible allows no other site's reads), so the Worker fetches a file for
- * it, and only from these.
+ * it, and only from these. Bible Aquifer's server holds the recordings of
+ * its open Bibles (docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md).
  */
-export const SOURCE_AUDIO_HOSTS: readonly string[] = ['openbible.com'];
+export const SOURCE_AUDIO_HOSTS: readonly string[] = ['openbible.com', 'cdn.aquifer.bible'];
 
 /** An https link on one of SOURCE_AUDIO_HOSTS, with no user name or password in it. */
 export function isSourceAudioUrl(url: string): boolean {

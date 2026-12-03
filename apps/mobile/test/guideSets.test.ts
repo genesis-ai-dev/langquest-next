@@ -7,7 +7,7 @@ import {
   type AnyEvent, type CollectionDoc, type LibraryDoc, type LibraryItemView, type MaterialDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { chooseSetLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
+import { chooseSetLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
 import { docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
 import { helpsSummary, languageLabel } from '../src/admin/adminModel';
@@ -79,6 +79,10 @@ describe('the language reference material is in', () => {
     expect(languageLabel('apd')).toBe('Sudanese Arabic');
   });
 
+  it('has its own name for each language of Bible Aquifer’s open Bibles, since a phone may have no Intl.DisplayNames', () => {
+    expect(['grc', 'guj', 'heb', 'zhs', 'nep', 'swh'].map(languageLabel)).toEqual(['Ancient Greek', 'Gujarati', 'Hebrew', 'Chinese (Simplified)', 'Nepali', 'Swahili']);
+  });
+
   it('says a guide’s language in a language’s summary', () => {
     expect(helpsSummary(['English'], [{ name: 'FIA', language: 'French' }], 1)).toBe('English Bible · FIA guides in French · 1 note');
     expect(helpsSummary([], [{ name: 'FIA', language: 'French' }, { name: 'FIA', language: 'English' }, 'Examples'], 0))
@@ -99,6 +103,13 @@ describe('a guide set in several languages', () => {
     expect(sets[0]!.members.map((m) => [m.language, m.passages, m.itemId ?? m.shared?.item_id])).toEqual([
       ['eng', 30, 'sub.langquest.langquest.fia.eng'], ['hin', 20, 'langquest.fia.hin'], ['fra', 12, 'sub.langquest.langquest.fia.fra']
     ]);
+  });
+
+  it('names a set without its language, a language with brackets in its name too', () => {
+    expect(setName('FIA study guides (French)')).toBe('FIA study guides');
+    expect(setName('Animals in the Bible (Chinese (Simplified))')).toBe('Animals in the Bible');
+    expect(setName('Aquifer Open Study Notes')).toBe('Aquifer Open Study Notes');
+    expect(setName('(English)')).toBe('(English)');
   });
 
   it('is no set with one language, nor for collections without a method or from another organization', () => {

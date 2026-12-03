@@ -104,3 +104,31 @@ describe('releasesOf', () => {
     expect(check({ takeId: 't1', channel: 'EL app' })).not.toBeNull();
   });
 });
+
+describe('the version that answered a review', () => {
+  // A partner's review stage, such as Every Bible's, says no to a version; the
+  // reading app looks for the version that answered it, round after round.
+  const v3: Extra[] = [
+    ['v1.TakeComposed', { takeId: 't3', unitId: 'u', cardHashes: ['c'.repeat(64)], parentTakeId: 't2' }],
+    ['v1.TakeSubmitted', { takeId: 't3' }]
+  ];
+
+  it('is the next version published after it', () => {
+    const { s } = fold(review('r1', 't1', 'peer', 'needs_changes', 'link'), ...v2);
+    expect(s.reviews[0]!.response).toMatchObject({ decision: 'revised', revisedTakeId: 't2' });
+  });
+
+  it('is never a version that was already out when the review was given', () => {
+    // v2 is out; the review of v1 arrives after it, so v2 did not answer it.
+    const { s } = fold(...v2, review('r1', 't1', 'peer', 'needs_changes', 'link'));
+    expect(s.reviews.find((r) => r.id === 'r1')!.response).toBeUndefined();
+    // The next version published answers it.
+    const later = fold(...v2, review('r1', 't1', 'peer', 'needs_changes', 'link'), ...v3);
+    expect(later.s.reviews.find((r) => r.id === 'r1')!.response).toMatchObject({ decision: 'revised', revisedTakeId: 't3' });
+  });
+
+  it('follows each round: no to v1 is answered by v2, no to v2 by v3', () => {
+    const { s } = fold(review('r1', 't1', 'peer', 'needs_changes', 'link'), ...v2, review('r2', 't2', 'peer', 'needs_changes', 'link'), ...v3);
+    expect(s.reviews.map((r) => [r.id, r.response?.revisedTakeId])).toEqual([['r1', 't2'], ['r2', 't3']]);
+  });
+});

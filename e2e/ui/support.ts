@@ -7,7 +7,7 @@
 // No toast offers Undo (decision 134): the way back is where the thing is.
 import { expect, test as base, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildWorld, browserStateFor, type UiWorld } from './fixture';
@@ -41,7 +41,10 @@ export function useWorld(opts: Parameters<typeof buildWorld>[0] = {}): () => UiW
     world = await buildWorld(opts);
     if (file) {
       mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify(world));
+      // Written whole, then named: under --repeat-each another worker of the same file reads it meanwhile, and read
+      // half a file (SyntaxError at JSON.parse).
+      writeFileSync(`${file}.${process.pid}`, JSON.stringify(world));
+      renameSync(`${file}.${process.pid}`, file);
     }
   });
   return () => {
@@ -191,21 +194,6 @@ export async function expectToast(page: Page, message: string | RegExp): Promise
 /** Whole visible text of the page, whitespace collapsed. */
 export async function screenText(page: Page): Promise<string> {
   return (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-}
-
-/**
- * The screen's visible text without the upload bar above it. The bar sits
- * above every screen and says "All uploaded" until the next one (decisions.md
- * 166), so a screen's heading need not start the page.
- */
-export async function screenBelowBar(page: Page): Promise<string> {
-  const [all, bar] = await page.evaluate(() => [
-    document.body.innerText,
-    (document.querySelector('[data-testid="upload-bar"]') as HTMLElement | null)?.innerText ?? ''
-  ]);
-  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
-  const [whole, above] = [squash(all), squash(bar)];
-  return above && whole.startsWith(above) ? whole.slice(above.length).trimStart() : whole;
 }
 
 /** Ask the app to sync now, as pulling down or Sync now does, through the same screen a person uses. */

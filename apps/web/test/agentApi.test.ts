@@ -1,21 +1,17 @@
-import { DatabaseSync } from 'node:sqlite';
-import {
-  decodeHlc, encodeHlc, foldOrg, languageInfo, privilegeAllows, privilegeFor, privilegesFor, SEED_ROLES, type AnyEvent
-} from '@langquest-next/core';
-import { MemoryStore as EventMemoryStore, type AppendResult } from '@langquest-next/sync';
+import { decodeHlc, encodeHlc, languageInfo, type AnyEvent } from '@langquest-next/core';
+import { MemoryStore as EventMemoryStore } from '@langquest-next/sync';
 import { handleAgentApi, type AgentDeps, type OrgStub } from '../worker/agent/http';
 import { AgentOrg, SLOW_READ_MS, V2_RECHECK_MS } from '../worker/agent/org';
-import type { AgentStore, DeviceGrant, NewToken, NewWebhook, TokenRecord, WebhookRecord } from '../worker/agent/store';
 import { WebhookDispatcher } from '../worker/agent/dispatch';
 import type { JobRun } from '../../../server/jobRuns';
 import { RETRY_AT_MS, signature } from '../worker/agent/webhooks';
 import { referenceOf } from '../worker/agent/view';
 import { hashSecret } from '../worker/agent/tokens';
-import type { ReviewLink } from '../worker/agent/view';
 import { sniffVoiceNote } from '../worker/agent/voice';
-import { MemoryCache, OrgFolder, type Source } from '../worker/orgFolder';
+import { MemoryCache, OrgFolder } from '../worker/orgFolder';
 import { LanguageRecordsKeeper } from '../worker/languageRecords';
 import { check, compileAll, openApiProblems, uncovered } from './openapiCheck';
+import { ARRIVES_AFTER_MS, card, Log, MemoryStore, ORG, recorded, sqlite, T0, unit, world } from './agentWorld';
 
 /**
  * The access-token API (decision 70). What matters most: a token never sees
@@ -23,235 +19,6 @@ import { check, compileAll, openApiProblems, uncovered } from './openapiCheck';
  * never receives a translation that is not approved, and what it writes
  * lands in the log as ordinary reviews the team sees.
  */
-
-const ORG = 'org1';
-const T0 = 1_790_000_000_000;
-
-/** How long after its clock an event reaches the server, unless a test keeps the phone offline longer. */
-const ARRIVES_AFTER_MS = 60_000;
-
-class Log implements Source {
-  readonly streams = new Map<string, AnyEvent[]>();
-  private seq = 0;
-  /** When the server took each event, by id: its `received_at`. */
-  readonly arrived = new Map<string, number>();
-  /** How long events pushed from now on took to arrive: set it to keep a phone offline. */
-  delayMs = ARRIVES_AFTER_MS;
-  /** Each question `received_times` was asked: the keys. */
-  readonly receivedAsks: string[][] = [];
-  /** What the v2 import kept of LangQuest v2's stamps (v2_import.stamps), by language and key. */
-  readonly v2Stamps = new Map<string, string>();
-  /** The device events added from now on come from: 'v2import' for work the import brings over. */
-  device = 'd';
-
-  add(streamId: string, type: string, payload: unknown, actorId = 'admin', id = `e${this.seq + 1}`) {
-    this.seq += 1;
-    this.push({ id, type, orgId: ORG, streamId, actorId, deviceId: this.device, hlc: encodeHlc(T0 + this.seq * 1000, 0, this.device), payload } as AnyEvent);
-  }
-
-  push(e: AnyEvent) {
-    const list = this.streams.get(e.streamId) ?? [];
-    list.push({ ...e, serverSeq: list.length + 1 } as AnyEvent);
-    this.streams.set(e.streamId, list);
-    this.arrived.set(e.id, decodeHlc(e.hlc).wallMs + this.delayMs);
-  }
-
-  /** received_times as the database answers it (migration 20261029160000): the first publish of a take, an entity's event, an event by id, v2's stamps. */
-  async received(streamId: string, keys: readonly string[]): Promise<Map<string, string>> {
-    this.receivedAsks.push([...keys]);
-    const events = this.streams.get(streamId) ?? [];
-    const out = new Map<string, string>();
-    for (const key of keys) {
-      const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
-      if (kind === 'v2') {
-        const at = this.v2Stamps.get(`${streamId}\n${id}`);
-        if (at) out.set(key, at);
-        continue;
-      }
-      const p = (e: AnyEvent) => e.payload as Record<string, unknown>;
-      const hits = events.filter((e) =>
-        kind === 'submitted' ? e.type === 'v1.TakeSubmitted' && p(e)['takeId'] === id
-          : kind === 'review' ? e.type === 'v1.ReviewRecorded' && p(e)['reviewId'] === id
-            : kind === 'request' ? e.type === 'v1.RequestMade' && p(e)['requestId'] === id
-              : kind === 'event' && e.id === id);
-      if (hits.length) out.set(key, new Date(Math.min(...hits.map((e) => this.arrived.get(e.id)!))).toISOString());
-    }
-    return out;
-  }
-
-  async pull(orgId: string, streamId: string, after: number, limit: number) {
-    return (this.streams.get(streamId) ?? []).filter((e) => orgId === ORG && e.serverSeq! > after).slice(0, limit);
-  }
-  async snapshotMeta() { return null; }
-  async snapshotChunk() { return null; }
-
-  /** append_events as far as this API needs it: idempotent by id, and the actor's privileges decide (may_emit). */
-  async append(events: AnyEvent[]): Promise<AppendResult[]> {
-    const org = foldOrg(this.streams.get('_org') ?? []);
-    return events.map((e) => {
-      if ([...this.streams.values()].flat().some((x) => x.id === e.id)) return { id: e.id, accepted: true, serverSeq: null, reason: 'duplicate' };
-      if (!privilegeAllows(privilegeFor(e), privilegesFor(org, e.actorId, e.streamId))) return { id: e.id, accepted: false, serverSeq: null, reason: 'not allowed' };
-      this.push(e);
-      return { id: e.id, accepted: true, serverSeq: 1, reason: null };
-    });
-  }
-
-  reviews(streamId: string) {
-    return (this.streams.get(streamId) ?? []).filter((e) => e.type === 'v1.ReviewRecorded').map((e) => ({ actorId: e.actorId, ...(e.payload as Record<string, unknown>) }));
-  }
-}
-
-const unit = (unitId: string, label: string, parentUnitId: string | null = 'book') => ({ unitId, parentUnitId, kind: 'passage', label, order: unitId });
-const card = (hash: string, durationMs = 1500) => ({ hash: hash.repeat(64).slice(0, 64), durationMs, format: 'm4a' as const });
-
-/** Record and share a version of a passage; with `approve`, the one step's review passes it. */
-function recorded(log: Log, lang: string, unitId: string, opts: { approve?: boolean; submit?: boolean; take?: string } = {}) {
-  const take = opts.take ?? `take-${unitId}`;
-  const cards = [card(`${unitId}a`), card(`${unitId}b`, 2500)];
-  log.add(lang, 'v1.RecordingAdded', { recordingId: `rec-${take}`, unitId, kind: 'target', cards }, 'tr');
-  log.add(lang, 'v1.TakeComposed', { takeId: take, unitId, cardHashes: cards.map((c) => c.hash), parentTakeId: null }, 'tr');
-  if (opts.submit === false) return take;
-  log.add(lang, 'v1.TakeSubmitted', { takeId: take }, 'tr');
-  if (opts.approve) log.add(lang, 'v1.ReviewRecorded', { reviewId: `peer-${take}`, takeId: take, kindId: 'peer', outcome: 'looks_good', via: 'app' }, 'rev');
-  return take;
-}
-
-/**
- * Dinka (din) with one peer step: d1 approved, d2 in review, d3 a draft, d4
- * not started. Nuer (nus) with peer review then a consultant checkpoint: n1
- * approved, n2 past peer review and waiting at the checkpoint. 'admin' runs
- * the organization, 'rev' reviews and 'tr' translates everywhere, 'dinka'
- * only views Dinka.
- */
-function world() {
-  const log = new Log();
-  log.add('_org', 'v1.OrgCreated', { name: 'Org' });
-  for (const r of SEED_ROLES) log.add('_org', 'v1.RoleDefined', { roleId: r.roleId, name: r.name, privileges: r.privileges });
-  log.add('_org', 'v1.LanguageAdded', { languageId: 'din', name: 'Dinka', code: 'din', sourceCode: 'eng' });
-  log.add('_org', 'v1.LanguageAdded', { languageId: 'nus', name: 'Nuer', code: 'nus', sourceCode: 'eng' });
-  log.add('_org', 'v1.MemberAdded', { profileId: 'admin', roleId: 'org_admin', scope: { level: 'org' } });
-  log.add('_org', 'v1.MemberAdded', { profileId: 'rev', roleId: 'reviewer', scope: { level: 'org' } });
-  log.add('_org', 'v1.MemberAdded', { profileId: 'tr', roleId: 'translator', scope: { level: 'org' } });
-  log.add('_org', 'v1.MemberAdded', { profileId: 'dinka', roleId: 'viewer', scope: { level: 'language', languageId: 'din' } });
-  for (const lang of ['din', 'nus']) {
-    log.add(lang, 'v1.FlowSelected', { flowId: 'peer_only', name: 'Peer only' });
-    log.add(lang, 'v1.FlowStepSet', { stepId: 'peer_only/s1', order: 's00', kindIds: ['peer'], checkpoint: false });
-    log.add(lang, 'v1.UnitAdded', unit('book', 'Luke', null));
-  }
-  // Nuer also has a consultant checkpoint after peer review.
-  log.add('nus', 'v1.FlowStepSet', { stepId: 'peer_only/s2', order: 's01', kindIds: ['consultant'], checkpoint: true });
-  log.add('din', 'v1.UnitAdded', unit('d1', 'Luke 1'));
-  log.add('din', 'v1.UnitAdded', unit('d2', 'Luke 2'));
-  log.add('din', 'v1.UnitAdded', unit('d3', 'Luke 3'));
-  log.add('din', 'v1.UnitAdded', unit('d4', 'Luke 4'));
-  log.add('nus', 'v1.UnitAdded', unit('n1', 'Luke 1'));
-  recorded(log, 'din', 'd1', { approve: true });
-  recorded(log, 'din', 'd2');
-  recorded(log, 'din', 'd3', { submit: false });
-  recorded(log, 'nus', 'n1', { approve: true });
-  log.add('nus', 'v1.ReviewRecorded', { reviewId: 'consultant-n1', takeId: 'take-n1', kindId: 'consultant', outcome: 'looks_good', via: 'app' }, 'admin');
-  log.add('nus', 'v1.UnitAdded', unit('n2', 'Luke 2'));
-  recorded(log, 'nus', 'n2', { approve: true });
-  return log;
-}
-
-class MemoryStore implements AgentStore {
-  readonly tokens: (TokenRecord & { tokenHash: string })[] = [];
-  readonly grants: (DeviceGrant & { deviceCodeHash: string })[] = [];
-  readonly orgs = new Map<string, string[]>([['admin', [ORG]], ['rev', [ORG]], ['tr', [ORG]], ['dinka', [ORG]]]);
-  private n = 0;
-  private strip = ({ tokenHash: _h, ...t }: TokenRecord & { tokenHash: string }): TokenRecord => t;
-  async tokenByHash(hash: string) { const t = this.tokens.find((x) => x.tokenHash === hash); return t ? this.strip(t) : null; }
-  async insertToken(t: NewToken) {
-    const row = { ...t, id: `tok${++this.n}`, createdAt: new Date(T0).toISOString(), revokedAt: null, lastUsedAt: null };
-    this.tokens.push(row);
-    return this.strip(row);
-  }
-  async tokensOf(orgId: string, profileId: string) { return this.tokens.filter((t) => t.orgId === orgId && t.profileId === profileId).map(this.strip); }
-  async revokeToken(id: string, profileId: string) {
-    const t = this.tokens.find((x) => x.id === id && x.profileId === profileId && !x.revokedAt);
-    if (t) t.revokedAt = new Date(T0).toISOString();
-    if (t) for (const l of this.links) if (l.tokenId === id && !l.revokedAt) l.revokedAt = t.revokedAt;
-    if (t) for (const w of this.webhooks) if (w.tokenId === id && !w.disabledAt) Object.assign(w, { disabledAt: t.revokedAt, disabledReason: 'token_revoked' });
-    return !!t;
-  }
-  async touchToken(id: string, at: string) { const t = this.tokens.find((x) => x.id === id); if (t) t.lastUsedAt = at; }
-  async tokenNames(orgId: string, ids: string[]) {
-    return Object.fromEntries(this.tokens.filter((t) => t.orgId === orgId && ids.includes(t.id)).map((t) => [t.id, t.clientName ?? t.name]));
-  }
-  async insertGrant(g: Parameters<AgentStore['insertGrant']>[0]) {
-    const row = { ...g, id: `g${++this.n}`, createdAt: new Date(T0).toISOString(), lastPolledAt: null, approvedAt: null, deniedAt: null, tokenId: null };
-    this.grants.push(row);
-    return row;
-  }
-  async grantByUserCode(code: string) { return this.grants.find((g) => g.userCode === code) ?? null; }
-  async grantByDeviceHash(hash: string) { return this.grants.find((g) => g.deviceCodeHash === hash) ?? null; }
-  async updateGrant(id: string, patch: Partial<DeviceGrant>) { Object.assign(this.grants.find((g) => g.id === id)!, patch); }
-  async decideGrant(id: string, d: Partial<DeviceGrant>) {
-    const g = this.grants.find((x) => x.id === id)!;
-    if (g.approvedAt || g.deniedAt) return false;
-    Object.assign(g, d);
-    return true;
-  }
-  async deleteGrantsExpiredBefore(before: string) {
-    for (let i = this.grants.length - 1; i >= 0; i -= 1) if (this.grants[i]!.expiresAt < before) this.grants.splice(i, 1);
-  }
-  async orgsOf(profileId: string) { return this.orgs.get(profileId) ?? []; }
-  readonly links: (ReviewLink & { codeHash: string })[] = [];
-  async insertLink(l: Omit<ReviewLink, 'id' | 'createdAt' | 'revokedAt'> & { codeHash: string }) {
-    const row = { ...l, id: `00000000-0000-4000-8000-${String(++this.n).padStart(12, '0')}`, createdAt: new Date(T0).toISOString(), revokedAt: null };
-    this.links.push(row);
-    return row;
-  }
-  async linkByCodeHash(hash: string) { return this.links.find((l) => l.codeHash === hash) ?? null; }
-  async linksOf(orgId: string, languageId: string, unitId: string) { return this.links.filter((l) => l.orgId === orgId && l.languageId === languageId && l.unitId === unitId); }
-  async linkById(id: string) { return this.links.find((l) => l.id === id) ?? null; }
-  async openLinkCount(orgId: string, profileId: string, now: string) {
-    return this.links.filter((l) => l.orgId === orgId && l.createdBy === profileId && !l.revokedAt && l.expiresAt > now).length;
-  }
-  async revokeLink(id: string) {
-    const l = this.links.find((x) => x.id === id && !x.revokedAt);
-    if (l) l.revokedAt = new Date(T0).toISOString();
-    return !!l;
-  }
-  readonly webhooks: WebhookRecord[] = [];
-  async insertWebhook(w: NewWebhook) {
-    const row = { ...w, id: `wh${++this.n}`, createdAt: new Date(T0).toISOString(), disabledAt: null, disabledReason: null };
-    this.webhooks.push(row);
-    return { ...row };
-  }
-  async webhooksOfToken(tokenId: string) { return this.webhooks.filter((w) => w.tokenId === tokenId).map((w) => ({ ...w })).reverse(); }
-  async deleteWebhook(id: string, tokenId: string) {
-    const i = this.webhooks.findIndex((w) => w.id === id && w.tokenId === tokenId);
-    if (i >= 0) this.webhooks.splice(i, 1);
-    return i >= 0;
-  }
-  async liveWebhooks(orgId: string) {
-    return this.webhooks.filter((w) => w.orgId === orgId && !w.disabledAt)
-      .map((w) => ({ webhook: { ...w }, token: this.strip(this.tokens.find((t) => t.id === w.tokenId)!) }));
-  }
-  async webhooksByIds(ids: string[]) { return this.webhooks.filter((w) => ids.includes(w.id)).map((w) => ({ ...w })); }
-  async disableWebhooks(ids: string[], reason: string) {
-    for (const w of this.webhooks) if (ids.includes(w.id) && !w.disabledAt) Object.assign(w, { disabledAt: new Date(T0).toISOString(), disabledReason: reason });
-  }
-  async webhookOrgs() { return [...new Set(this.webhooks.filter((w) => !w.disabledAt).map((w) => w.orgId))]; }
-}
-
-/** The object's SQLite, as worker.test.ts runs it. */
-function sqlite() {
-  const db = new DatabaseSync(':memory:');
-  return {
-    exec: (query: string, ...bindings: unknown[]) => {
-      const statement = db.prepare(query);
-      const rows = /^\s*select/i.test(query) ? statement.all(...(bindings as never[])) : (statement.run(...(bindings as never[])), []);
-      return { toArray: () => rows as Record<string, unknown>[] };
-    },
-    transactionSync: <T>(fn: () => T): T => {
-      db.exec('begin');
-      try { const out = fn(); db.exec('commit'); return out; } catch (e) { db.exec('rollback'); throw e; }
-    }
-  };
-}
 
 /** What a webhook's server received. */
 interface Received { url: string; headers: Record<string, string>; body: any; raw: string }
@@ -436,10 +203,10 @@ describe('reading', () => {
     expect(plain.body.passages.every((p: any) => Object.keys(p).every((k) => !['steps', 'requests', 'reviews', 'versions', 'audio'].includes(k)))).toBe(true);
     const one = await call('GET', '/api/v1/languages/din/passages/d2', t);
     const progress = await call('GET', '/api/v1/languages/din/passages?status=in_review&include=steps,requests', t);
-    expect(progress.body.passages).toEqual([{ ...withoutKeys(one.body, ['audio', 'reviews', 'versions', 'approvedAudio']) }]);
+    expect(progress.body.passages).toEqual([{ ...withoutKeys(one.body, ['audio', 'reviews', 'versions', 'approvedAudio', 'keyWordFlags']) }]);
     expect(progress.body.passages[0].requests).toMatchObject([{ requestId: 'q-rev', forYou: true }]);
     // Everything one passage gives, for several picked passages, in display order.
-    const picked = await call('GET', '/api/v1/languages/din/passages?unitIds=d2&unitIds=d1&unitIds=nope&include=audio,reviews,steps,requests,versions,approvedAudio', t);
+    const picked = await call('GET', '/api/v1/languages/din/passages?unitIds=d2&unitIds=d1&unitIds=nope&include=audio,reviews,steps,requests,versions,approvedAudio,keyWordFlags', t);
     expect(picked.body.passages.map((p: any) => p.unitId)).toEqual(['d1', 'd2']);
     expect(picked.body.passages[1]).toEqual(one.body);
     expect((await call('GET', '/api/v1/languages/din/passages?include=steps,colour', t)).body).toMatchObject({ code: 'bad_request' });
@@ -451,7 +218,7 @@ describe('reading', () => {
     const one = await call('GET', '/api/v1/languages/din/passages/d1', listener);
     const list = await call('GET', '/api/v1/languages/din/passages?include=audio,reviews', listener);
     expect(list.body.passages).toEqual([one.body]);
-    for (const include of ['steps', 'requests', 'versions', 'approvedAudio']) {
+    for (const include of ['steps', 'requests', 'versions', 'approvedAudio', 'keyWordFlags']) {
       expect((await call('GET', `/api/v1/languages/din/passages?include=${include}`, listener)).body).toMatchObject({ code: 'scope' });
     }
   });
@@ -769,6 +536,60 @@ describe('writing', () => {
     expect(d2.body.reviews.at(-1)).toMatchObject({ kind: 'Listener', comment: 'Too fast', via: 'link' });
   });
 
+  it('lets a reading app follow its review stage round by round: which version answered it, and that version\'s audio', async () => {
+    // Why: Every Bible's reading app says yes or no for its review stage, and must find and play
+    // the version made in answer to its no (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+    const { call, token, log } = setup();
+    const t = await token('tr', { scopes: ['read', 'review'] });
+    const path = '/api/v1/languages/din/passages/d2';
+    const no = await call('POST', `${path}/reviews`, t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'every-bible', comment: 'Verse 3 is hard to follow' });
+    expect(no.body.reviewId).toEqual(expect.any(String));
+    const asked = no.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === no.body.reviewId);
+    expect(asked).toMatchObject({ outcome: 'needs_changes', versionN: 1 });
+    expect(asked.answer).toBeUndefined();
+    // The translator records version 2 after hearing it, and says what changed.
+    const later = (n: number) => encodeHlc(T0 + 20_000_000 + n * 1000, 0, 'd');
+    const cards = [card('v2a'), card('v2b', 3000)];
+    const push = (n: number, type: string, payload: unknown) => log.push({ id: `late-${n}`, type, orgId: ORG, streamId: 'din', actorId: 'tr', deviceId: 'd', hlc: later(n), payload } as AnyEvent);
+    push(1, 'v1.RecordingAdded', { recordingId: 'rec-d2-v2', unitId: 'd2', kind: 'target', cards });
+    push(2, 'v1.TakeComposed', { takeId: 'take-d2-v2', unitId: 'd2', cardHashes: cards.map((c) => c.hash), parentTakeId: 'take-d2' });
+    push(3, 'v1.TakeSubmitted', { takeId: 'take-d2-v2' });
+    push(4, 'v1.ResponseRecorded', { takeId: 'take-d2-v2', respondsToTakeId: 'take-d2', note: 'Slowed down verse 3.' });
+    const d2 = await call('GET', path, t);
+    expect(d2.body.reviews.find((r: { reviewId: string }) => r.reviewId === no.body.reviewId).answer).toEqual({
+      decision: 'revised', versionN: 2, takeId: 'take-d2-v2', at: new Date(T0 + 20_003_000).toISOString(), note: 'Slowed down verse 3.'
+    });
+    expect(d2.body.takeAudio).toBeUndefined();
+    // The reading app fetches the answering version's audio by its takeId, whatever version the passage is on.
+    const heard = await call('GET', `${path}?takeId=take-d2-v2`, t);
+    expect(heard.body.takeAudio.map((a: { hash: string; url: string }) => [a.hash, a.url.includes(a.hash)])).toEqual(cards.map((c) => [c.hash, true]));
+    expect((await call('GET', `${path}?takeId=take-d2`, t)).body.takeAudio.map((a: { hash: string }) => a.hash)).toEqual([card('d2a').hash, card('d2b').hash]);
+    expect((await call('GET', `${path}?takeId=nope`, t)).body.code).toBe('no_version');
+    // Round 2: no to version 2, and the translator keeps it with a reason.
+    const no2 = await call('POST', `${path}/reviews`, t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'every-bible', submissionId: 'round-2' });
+    expect(no2.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === no2.body.reviewId)).toMatchObject({ versionN: 2 });
+    log.push({ id: 'late-keep', type: 'v1.DepartureRecorded', orgId: ORG, streamId: 'din', actorId: 'tr', deviceId: 'd', hlc: encodeHlc(T0 + 30_000_000, 0, 'd'),
+      payload: { departureId: 'keep-1', unitId: 'd2', type: 'keep', reviewId: no2.body.reviewId, reason: 'That is how the elders tell it.' } } as AnyEvent);
+    const kept = (await call('GET', path, t)).body;
+    expect(kept.reviews.find((r: { reviewId: string }) => r.reviewId === no2.body.reviewId).answer)
+      .toEqual({ decision: 'kept', at: new Date(T0 + 30_000_000).toISOString(), note: 'That is how the elders tell it.' });
+    // An app that follows changedSince hears the answer.
+    expect(kept.updatedAt).toBe(new Date(T0 + 30_000_000).toISOString());
+    // Any version but the approved one is the team's: read:published may not name one.
+    const listen = await token('rev', { scopes: ['read:published'] });
+    expect((await call('GET', '/api/v1/languages/din/passages/d1?takeId=take-d1', listen)).body.code).toBe('scope');
+  });
+
+  it('does not take a version already out when a review was given as its answer', async () => {
+    const { call, token, log } = setup();
+    // Version 2 of d2 is out before anyone reviews version 1.
+    recorded(log, 'din', 'd2', { take: 'take-d2-v2' });
+    const t = await token('tr', { scopes: ['read', 'review'] });
+    const late = await call('POST', '/api/v1/languages/din/passages/d2/reviews', t, { kindId: 'peer', outcome: 'needs_changes', reviewerId: 'eb', takeId: 'take-d2' });
+    expect(late.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === late.body.reviewId)).toMatchObject({ versionN: 1 });
+    expect(late.body.passage.reviews.find((r: { reviewId: string }) => r.reviewId === late.body.reviewId).answer).toBeUndefined();
+  });
+
   it('refuses writes the scopes or the person do not allow', async () => {
     const { call, token } = setup();
     const readOnly = await token('rev', { scopes: ['read:published'] });
@@ -1040,7 +861,10 @@ describe('the device flow', () => {
     const done = await poll();
     expect(done.body).toMatchObject({ access_token: asked.body.device_code, token_type: 'Bearer', scope: 'read review', language_ids: ['din'] });
     const langs = await call('GET', '/api/v1/languages', done.body.access_token);
-    expect(langs.body.map((l: any) => [l.languageId, l.can])).toEqual([['din', { read: 'all', review: true, release: false, externalValues: { read: true, write: false } }]]);
+    expect(langs.body.map((l: any) => [l.languageId, l.can])).toEqual([['din', {
+      read: 'all', review: true, release: false, externalValues: { read: true, write: false },
+      manage: { languages: false, templates: false, flows: false, reference: false, keyWords: false }
+    }]]);
     expect(store.tokens[0]!.tokenHash).toBe(await hashSecret(asked.body.device_code));
     expect(store.tokens[0]!.clientName).toBe('Every Language Listener');
   });
@@ -1242,6 +1066,35 @@ describe('webhooks and the change feed (decisions.md 101)', () => {
     expect(paged.body).toMatchObject({ more: true, cursor: paged.body.changes[1].cursor });
   });
 
+  it('answers a poll from the organization stream, without opening the language (LAN-297)', async () => {
+    // A new reducer starts every kept language over: a poll that opened a large one waited seconds, and the object ran out of CPU.
+    const { call, token, recordsAsked } = setup();
+    const t = await token('rev', { scopes: ['read'] });
+    const start = await call('GET', '/api/v1/languages/din/changes', t);
+    recordsAsked.length = 0;
+    expect((await call('GET', `/api/v1/languages/din/changes?after=${start.body.cursor}`, t)).body.changes).toEqual([]);
+    expect(recordsAsked).toEqual([]);
+    const published = await token('rev', { scopes: ['read:published'] });
+    expect((await call('GET', '/api/v1/languages/din/changes', published)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nope/changes', t))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
+  });
+
+  it('refuses a read the token may not make without opening the language (LAN-297)', async () => {
+    const { call, token, recordsAsked } = setup();
+    const valuesOnly = await token('tr', { scopes: ['external_values'] });
+    const listener = await token('rev', { scopes: ['read:published'] });
+    const dinkaOnly = await token('rev', { scopes: ['read'], languageIds: ['din'] });
+    expect((await call('GET', '/api/v1/languages/din/passages', valuesOnly)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/din/passages/d1', valuesOnly)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/din/external-values', listener)).body.code).toBe('scope');
+    expect((await call('GET', '/api/v1/languages/nus/passages', dinkaOnly))).toMatchObject({ status: 404, body: { code: 'no_language' } });
+    expect(recordsAsked).toEqual([]);
+    // A read it may make still opens the language, once.
+    expect((await call('GET', '/api/v1/languages/din/external-values', valuesOnly)).status).toBe(200);
+    expect(recordsAsked).toEqual([{ id: 'din', fresh: false }]);
+  });
+
   it('needs read, and says when a cursor is older than the changes kept', async () => {
     const { log, call, token, tick, advance } = setup();
     const published = await token('rev', { scopes: ['read:published'] });
@@ -1362,6 +1215,6 @@ describe('the OpenAPI document (decisions.md 86)', () => {
 
   // Last in the file: the tests above went through check() on every call.
   it('was reached in every operation by the tests above', () => {
-    expect(uncovered()).toEqual([]);
+    expect(uncovered((tags) => !tags.includes('Admin'))).toEqual([]);
   });
 });

@@ -42,8 +42,6 @@ export const SCREEN_IDS = [
   'bible_explore',
   // App only: the simple redesign (decision 71): microphone setup by ear, and getting a language ready
   'get_ready',
-  // App only: the simple redesign's Me keeps five rows; everything else Settings had is one tap deeper (decision 71)
-  'settings_more',
   // App only: one of a language's checks, with its people, questions and helps (decision 91)
   'check_editor',
   // App only: a cluster of languages, a name the organization puts on them (decision 108, demo ADR-045)
@@ -291,7 +289,7 @@ export const EDGES: Edge[] = [
   e('inbox_home', 'passage_record'), // tap update about a passage
   e('my_work', 'inbox_home'), // tap the bell (updates)
   e('settings_home', 'inbox_home'), // App only: the bell on Me too (2026-11-30)
-  e('settings_home', 'profile_edit'), // tap Edit Profile
+  e('settings_home', 'profile_edit'), // tap Edit Profile (the account card, opening Edit Account)
   e('settings_home', 'org_switcher'), // tap Switch Organization
   e('org_switcher', 'create_org'), // App only: tap New organization
   e('create_org', 'org_switcher', 'back'),
@@ -322,10 +320,10 @@ export const EDGES: Edge[] = [
   e('org_home', 'new_language'),
   e('org_home', 'language_home'),
   e('new_language', 'org_home', 'back'),
-  e('settings_home', 'delete_account'),
+  e('profile_edit', 'delete_account'), // Edit Account's Delete account (decision 71, amended 2026-12-01)
   e('intent_chooser', 'delete_account'),
   e('delete_account', 'sign_in', 'reset'),
-  e('delete_account', 'settings_home', 'back'),
+  e('delete_account', 'profile_edit', 'back'),
   e('delete_account', 'intent_chooser', 'back'),
   e('reports_home', 'reports_language'),
   e('reports_language', 'map_home'), // tap Feedback to answer / Open requests: the map, filtered to them
@@ -387,12 +385,6 @@ export const EDGES: Edge[] = [
   // App only: the simple redesign's Home and Me (decision 71, demo ADR-032)
   e('my_work', 'edit_member', undefined, 'assigner'),
   e('edit_member', 'my_work', 'back'),
-  e('settings_home', 'settings_more'),
-  e('settings_more', 'settings_home', 'back'),
-  e('settings_more', 'org_switcher'),
-  e('org_switcher', 'settings_more', 'back'),
-  e('settings_more', 'delete_account'),
-  e('delete_account', 'settings_more', 'back'),
   // App only: the four questions, one screen each, and where each answer is made in full (decision 71, demo ADR-039)
   e('get_ready', 'get_ready'),
   e('get_ready', 'template_editor', undefined, 'manageTemplates'),
@@ -500,7 +492,10 @@ export const EDGES: Edge[] = [
   e('shared_key_words', 'shared_key_word'), // tap a shared word
   e('shared_key_word', 'shared_key_words', 'back'), // tap Back
   e('key_term_detail', 'shared_key_word'), // a link's sheet: tap Open
-  e('shared_key_word', 'key_term_detail', 'back') // tap Back
+  e('shared_key_word', 'key_term_detail', 'back'), // tap Back
+  // App only: Key Words in two columns, a language's own word as a pill (docs/decisions/2026-12-01-key-words-in-two-columns.md)
+  e('shared_key_words', 'key_term_detail'), // tap a word of the language
+  e('key_term_detail', 'shared_key_words', 'back') // tap Back
 ];
 
 /**

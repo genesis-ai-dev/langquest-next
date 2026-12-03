@@ -15,6 +15,14 @@ appId: com.frontierrnd.langquestnext
       platform: iOS
     commands:
       - tapOn: ${LABEL}
+      # A title does not close the keyboard (the screen keeps taps for its
+      # rows), and on the iOS 26.5 simulator the space key reads " ", so the
+      # look for "space" below never finds it: the Map's search kept the
+      # keyboard up and the cursor while the flow tapped a row, and once the
+      # passage did not open (P0-viewer-done, iOS nightly 2026-11-25, LAN-337).
+      # On the Map the flow puts the cursor in the search and presses Search,
+      # which closes it (close-map-keyboard.yaml).
+      - runFlow: close-map-keyboard.yaml
       # A title does not dismiss it on every screen: if the keyboard is still
       # up, Return closes a single-line field.
       - runFlow:

@@ -28,7 +28,7 @@ import {
   unitByLabel, untouchedPassage, recordedFor, useRunWorld, visible
 } from './reviewing-helpers';
 import { clientAs, send } from './fixture';
-import { checkHelpSpecs, commands } from '@langquest-next/core';
+import { checkHelpSpecs, commands, derivePassage } from '@langquest-next/core';
 import { randomUUID } from 'node:crypto';
 import { caughtUp, keepOnDevice, openSyncDetails } from './sync-helpers';
 import { en, say as words } from './account-helpers';
@@ -294,6 +294,34 @@ test('REV-009 Who is listening', async ({ page }) => {
   const review = p.reviews.find((r) => r.kindId === 'peer');
   expect(review?.people).toBe(2);
   expect(review?.place).toBe('Bor church');
+});
+
+test('REV-059 Who is listening, said aloud (LAN-374)', async ({ page }) => {
+  const w = world();
+  const label = await untouchedPassage(w, [JOHN]);
+  await publishVersion(w, 'TRANS', { label });
+  await open(page, w, 'REV');
+  await openLabel(page, label);
+  await doCheck(page, 'peer').click();
+  await expect(text(page, /^Version 1 · recorded by /)).toBeVisible();
+  await button(page, 'Who is listening?, optional').click();
+  await button(page, 'One more person').click();
+  await button(page, 'One more person').click();
+  await speakInto(page, 'Say who is listening and where');
+  await expect(button(page, /^Play voice note/)).toBeVisible();
+  await field(page, 'Where — e.g. Bor church, after service').fill('Bor church');
+  await button(page, 'Done').click();
+  await expect(button(page, 'Who is listening?, 2 people · Bor church · Said aloud, Change')).toBeVisible();
+  await primary(page).click();
+  await button(page, 'Looks good').click();
+  await sawToast(page, `Looks good · sent to ${TOM}`);
+  await expectSent(page, w);
+  const s = (await langAs(w, 'REV')).getState();
+  const review = derivePassage(s, unitByLabel(s, label)).reviews.find((r) => r.kindId === 'peer');
+  expect(review?.people).toBe(2);
+  // The clip is the review's last recording, and where names it, as an answer said aloud does (decision 71).
+  expect(review?.place).toMatch(/^Bor church \(said aloud · \d+:\d\d · recording 1\)$/);
+  expect(review?.artifacts?.length).toBe(1);
 });
 
 test('REV-010 What changed in a later version', async ({ page }) => {

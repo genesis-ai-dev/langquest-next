@@ -61,6 +61,10 @@ describe('the passage path (decision 71)', () => {
     // Back translation is two rows, make it and check it, and neither is a peer review (LAN-234).
     expect(team.map((t) => t.part)).toEqual([undefined, 'make', 'check', undefined, undefined, undefined]);
     expect(team[4]!.checkpoint).toBe(true);
+    // "Check it" is on the consultant's step and kind, as the consultant check's own row is, yet each row is
+    // named once in the list: React warned of two children with the same key (2026-12-01).
+    expect(team[2]).toMatchObject({ stepId: team[4]!.stepId, kindId: 'consultant' });
+    expect(new Set(team.map((t) => t.key)).size).toBe(team.length);
   });
 
   it('a study guide with steps comes first, and stays lit until it is done or someone records', () => {

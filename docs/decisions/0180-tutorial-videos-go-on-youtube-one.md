@@ -71,3 +71,21 @@ each video's newest version in its playlist in the plan's order, no older
 version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
+
+Amended (2026-12-03, draft fix for LAN-295, for a developer to confirm): a
+video not up yet still goes first, English, then French, then the others in
+turn; a new version of a video already up comes after them, the one whose
+version on YouTube is the oldest first (migration
+`*_tutorial_oldest_up_first.sql`). Reason: every video was up in every
+language by 2026-11-30, so all that is due are new films, and the filming
+makes about 50 a language on a night the app's screens changed (2026-12-01,
+2026-12-03). A day of YouTube's units puts up about 23 new versions, and
+with English always first they all went to English: from 2026-12-01 to
+2026-12-03 the job put up 69 English versions of 41 videos, many of them
+twice, and no French or Spanish one, whose videos kept the screens of late
+November.
+What changes: an English new film can wait a day or more behind French and
+Spanish ones that waited longer. Rejected: English first for new versions
+too (French and Spanish wait as long as English is filmed again most
+nights). Reverse if: English must always be the newest, whatever the others
+show.

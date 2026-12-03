@@ -1,5 +1,5 @@
 import { canonicalJson, type LanguageState, type LibraryDoc, type OrgState } from '@langquest-next/core';
-import { bytesToHex, nearbyDocHeadOf, utf8Encode } from '@langquest-next/core/nearby';
+import { bytesToHex, nearbyDocHeadOf, utf8Encode, type WantedFile } from '@langquest-next/core/nearby';
 import type { NearbyDocs, NearbyLibrary } from '../src/nearbyCopy';
 import { nearbyLibraryKeyOf } from '../src/nearbyKeep';
 import { LIBRARY_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySession';
@@ -151,6 +151,50 @@ describe.each(STORES)('library files between two members, on the %s store', (_na
     expect(rb.ended).toEqual({ how: 'done' });
     expect(rb.libraryFiles).toMatchObject({ theirs: 2, got: 0, short: 2 });
     expect(rb.files.noRoom).toBe(false);
+  });
+
+  // Carl, 2026-12-02: a phone let in offline failed 258 of its teammate's library files, and a later session 228 and then
+  // ended in a protocol error, with 15 GB free. The room for library files no kept passage needs was nearly used, so each
+  // was bigger than the room left: the radio refused each, and the teammate's no to the last came after the files step.
+  describe('a library file bigger than the room left for it', () => {
+    async function refusedEach(tooBig: (f: WantedFile) => Promise<boolean>) {
+      const a = await testPhone(server, make(), ana, shelf);
+      const b = await testPhone(server, make(), sam, shelf);
+      const pictures = ['one', 'two'].map((n) => { const x = fileHash(n); shelf.set(`${ana.deviceId}/${x}`, bytesOf(n)); a.files.here.add(x); return x; });
+      const guide = guideNaming(...pictures);
+      withLibraryFiles(a, shelf, new Set());
+      withLibraryFiles(b, shelf, new Set());
+      // Less room left than either picture takes.
+      const fetchFile = b.files.fetchFile.bind(b.files);
+      b.files.fetchFile = async (f) => (f.group === 'reference' ? { ...(await fetchFile(f))!, maxBytes: 4 } : fetchFile(f));
+      const told: string[] = [];
+      b.files.tooBig = async (f) => { told.push(f.hash); return tooBig(f); };
+      // As a phone's radio does, the teammate hears each refusal a moment later and answers the ask no.
+      const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct', refusalHeardAfterMs: 20 });
+      const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+        sessionFor(a, 'i', pair.a, time, { library: libraryOf(guide) }).run(),
+        sessionFor(b, 'r', pair.b, time, { library: libraryOf(guide) }).run());
+      return { ra, rb, told, pictures };
+    }
+
+    it('waits for room, as one that found none does, and the teammate\'s no that comes after the files step ends nothing', async () => {
+      const { ra, rb, told, pictures } = await refusedEach(async () => true);
+      expect(rb.ended).toEqual({ how: 'done' });
+      expect(ra.ended).toEqual({ how: 'done' });
+      expect(told).toEqual([...pictures].sort());
+      expect(rb.libraryFiles).toMatchObject({ theirs: 2, got: 0, short: 2 });
+      expect(rb.files.failed).toBe(0);
+      // The teammate heard each refusal and answered each ask no.
+      expect(ra.files.answeredNo).toBe(2);
+    });
+
+    it('is a failed file when it is over the most any file may be, and the session still ends done', async () => {
+      const { ra, rb } = await refusedEach(async () => false);
+      expect(rb.ended).toEqual({ how: 'done' });
+      expect(ra.ended).toEqual({ how: 'done' });
+      expect(rb.libraryFiles).toMatchObject({ got: 0, short: 0 });
+      expect(rb.files.failed).toBe(2);
+    });
   });
 
   it('a source\'s chapter audio comes last, after backups', async () => {

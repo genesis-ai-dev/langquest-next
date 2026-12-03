@@ -1,5 +1,5 @@
 import {
-  accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, homeOf, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
+  accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
   removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
 } from './youtube';
 
@@ -16,11 +16,9 @@ import {
  * yet look as it should (its description, language and banner: youtube.ts
  * `brandChannel`) is brought up to date, its home page gets a row for each
  * playlist it has and one of the other channels (`setHome`, decisions.md
- * 191) when those rows changed since they were last put on (`homeOf`, so a
- * page already laid out costs one read), and the comments YouTube holds for
- * review on each are counted for the dashboard. A channel that got a new
- * playlist during the run gets its row at the end of the same run
- * (decisions.md 192). Each channel's
+ * 191), and the comments YouTube holds for review on each are counted for
+ * the dashboard. A channel that got a new playlist during the run gets its
+ * row at the end of the same run (decisions.md 192). Each channel's
  * playlists are put in order too (`tidyChannel`): what an upload left undone,
  * its playlist place or its old version unlisted, is done on the next run.
  *
@@ -66,8 +64,6 @@ export interface Channel {
   branded: string | null;
   /** The YouTube video the language's newest trailer became, once one is up (decisions.md 189). */
   trailer?: string | null;
-  /** The home page's rows last put on the channel (youtube.ts `homeOf`); null before any. */
-  home?: string | null;
 }
 
 export interface PublisherDeps {
@@ -80,8 +76,6 @@ export interface PublisherDeps {
   branded(channel: Channel, brand: string | null, failed: string | null): Promise<void>;
   /** How many comments the channel holds for review. */
   held(channel: Channel, count: number): Promise<void>;
-  /** The home page's rows now on the channel (youtube.ts `homeOf`). */
-  home(channelId: string, home: string): Promise<void>;
   due(limit: number): Promise<Due[]>;
   /** Every video up, on every connected channel. */
   up(): Promise<Up[]>;
@@ -131,7 +125,7 @@ export const failureCode = (e: unknown) => (e instanceof YouTubeError ? e.code :
  * day's uploads are tried.
  */
 export async function publishTutorials(deps: PublisherDeps, report: PublishReport): Promise<PublishReport> {
-  const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map(), homes: new Map() };
+  const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map() };
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
     const due = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId));
@@ -141,7 +135,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
     try {
-      await layOutHome(deps, run, await tokenFor(deps, run, channelId), channelId, language);
+      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);
@@ -163,24 +157,6 @@ interface Run {
   full: Set<string>;
   /** The channels that got a playlist this run, whose home pages want its row. */
   newPlaylists: Map<string, ChannelLanguage>;
-  /** Per channel: the home page's rows last put on it (`homeOf`). */
-  homes: Map<string, string | null>;
-}
-
-/**
- * A channel's home page laid out again (`setHome`) only when the rows it
- * should have differ from the ones last put on it: a page already laid out
- * costs one read (its playlists), not a write of each row. YouTube's answer
- * cannot tell, as it never matched the rows as sent (LAN-295: every run wrote
- * every row on every channel again, and spent YouTube's day).
- */
-async function layOutHome(deps: PublisherDeps, run: Run, token: string, channelId: string, language: ChannelLanguage): Promise<void> {
-  const lists = await playlistsOf(deps.fetcher, token);
-  const home = await homeOf(language, lists);
-  if (home === (run.homes.get(channelId) ?? null)) return;
-  await setHome(deps.fetcher, token, language, lists);
-  await deps.home(channelId, home);
-  run.homes.set(channelId, home);
 }
 
 /** A channel's access token for this run: asked again past 45 minutes, and never again once Google refused it. */
@@ -217,9 +193,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
   } catch (e) {
     report.firstError ??= failureCode(e);
   }
-  const channels = await deps.channels();
-  for (const channel of channels) run.homes.set(channel.channelId, channel.home ?? null);
-  for (const channel of channels) {
+  for (const channel of await deps.channels()) {
     if (deps.stopping() || report.outOfQuota) return;
     let token: string;
     try {
@@ -249,7 +223,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       if (report.outOfQuota) return;
     }
     try {
-      await layOutHome(deps, run, token, channel.channelId, channel.language);
+      await setHome(deps.fetcher, token, channel.language);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);

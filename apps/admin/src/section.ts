@@ -41,6 +41,12 @@ export interface Alert {
    * resolved at one measure comes back at twice it (pageResolve.ts resolveBack).
    */
   measure?: number;
+  /**
+   * How many issues the line is about, when one line names several that an admin looks at one by one
+   * (20 open user issues, 3 failed tests, 4 suggestions): the menu and the page count each of them
+   * (pageShell.ts lineCount). Absent for one, and for a size of one problem (installs, events, times).
+   */
+  count?: number;
 }
 
 export interface Section<T = unknown> {
@@ -54,6 +60,9 @@ export interface Section<T = unknown> {
   error?: string;
   checkedAt: string;
 }
+
+/** An alert's count, set only when the line names more than one issue (Alert count). */
+export const many = (n: number): { count?: number } => (Number.isFinite(n) && n > 1 ? { count: Math.floor(n) } : {});
 
 export const ok = <T>(data: T, alerts: Alert[] = []): Section<T> =>
   ({ state: 'ok', alerts: sortAlerts(alerts), data, checkedAt: new Date().toISOString() });
@@ -88,12 +97,18 @@ export async function settle(name: string, run: () => Promise<Section>, ms = 20_
   }
 }
 
+/** A provider's answer that was not 2xx, with its status, so a source can tell a server error from a refusal. */
+export class HttpError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) { super(message); this.name = 'HttpError'; this.status = status; }
+}
+
 /** A JSON answer from a provider's API, or an error naming the endpoint and status (never the token). */
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const response = await fetcher(url, { ...init, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) {
     const hint = response.status === 401 || response.status === 403 ? ' (the token is refused or lacks a permission)' : '';
-    throw new Error(`${what}: HTTP ${response.status}${hint}`);
+    throw new HttpError(`${what}: HTTP ${response.status}${hint}`, response.status);
   }
   return (await response.json()) as T;
 }

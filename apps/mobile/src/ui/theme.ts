@@ -92,3 +92,6 @@ export function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
+/** A part of a control while it is pressed (a chapter tile's two parts): a shade over its own ground, so it shows how far the part reaches. */
+export const pressedShade = withAlpha(C.dark, 0.06);
+

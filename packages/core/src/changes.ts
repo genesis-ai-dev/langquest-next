@@ -110,6 +110,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
       return d ? touched({ units: [d.unitId] }) : NOTHING;
     }
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
       return state.requests[event.payload.requestId] ? 'all' : touched({ requests: [event.payload.requestId] });
     case 'v1.RequestWithdrawn': {
       const r = state.requests[event.payload.requestId];
@@ -143,6 +144,8 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermItemSet':
     case 'v1.KeyTermSharedLinked':
     case 'v1.KeyTermLinkNoted':
+    case 'v1.KeyTermWordReplaced':
+    case 'v1.KeyTermUseKept':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.PassageReferenceLinked':
@@ -153,6 +156,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     // Organization-stream events: the language fold ignores them.
     case 'v1.OrgCreated':
     case 'v1.OrgRenamed':
+    case 'v1.OrgRemoved':
     case 'v1.RoleDefined':
     case 'v1.RoleRetired':
     case 'v1.MemberAdded':
@@ -176,6 +180,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.OrgKeyTermArchived':
     case 'v1.OrgKeyTermLinked':
     case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermLanguageNamed':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':
