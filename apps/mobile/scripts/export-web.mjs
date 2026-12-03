@@ -451,7 +451,7 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 21 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
 // 20.7 KB past it in production with main at 56e673a1, merged with the raise above: the first visit's 12 KB below, the key mark's sheets
 // (KeyMarkSheets.tsx, its own chunk, loaded when a key mark is first opened), and "Instead of / As well as" and
-// "Ask to record again" in the key word page's chunk (config). 265 bytes are left.
+// "Ask to record again" in the key word page's chunk (config). 290 bytes are left with main at 95ef84c3.
 const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 343 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
@@ -687,12 +687,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 343 * 1024;
 // docs/decisions/2026-12-02-ask-for-review-on-any-version.md), about 2 KB past it in production with main at 1e46bbf2:
 // core's versionChecks and the request that names a version (core loads with every visit), and the two English
 // lines of the Versions page's button in the catalog every visit carries.
-// Raised by 13 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
+// Raised by 14 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
 // 12,359 bytes past it in production with main at 56e673a1: core's two events and the marks they make (core loads with
 // every visit), the amber key and its count in the Map, My Work and Key Words, the passage's amber rows and the hook
 // that reads the marks once for every list, and 31 English lines in the catalog every visit carries. The sheets the
-// rows open load when first opened (lazySheets.tsx), which took it from 15 KB over to this. 953 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 203 * 1024;
+// rows open load when first opened (lazySheets.tsx), which took it from 15 KB over to this. 953 bytes were left; with
+// main at 95ef84c3 merged (reference audio that never waits for ever) and the Key Words pill that wraps, it was 18 bytes
+// over, so 14 KB in all. 1,006 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 204 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
