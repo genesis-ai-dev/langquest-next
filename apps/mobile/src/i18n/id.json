@@ -2654,7 +2654,8 @@
       "removePartHelp": "Melepas tautannya.",
       "linkPartHelp": "Pilih satu bagian templat: penerjemah mendapatkannya di sana, di setiap bahasa yang memakai templat itu.",
       "useInReviewsHelp": "Pemeriksa yang melakukan {{kind}} dalam bahasa ini mendapat pertanyaan-pertanyaan ini.",
-      "pickPartHelp": "Menautkan bagian ini: penerjemah mendapatkannya di sana."
+      "pickPartHelp": "Menautkan bagian ini: penerjemah mendapatkannya di sana.",
+      "books": "Kitab"
     },
     "keyTerms": {
       "noLanguageRendering": "Belum ada kata dalam {{language}}",
@@ -6925,7 +6926,14 @@
       "fromLibrary": "Dari perpustakaan Anda",
       "fromOwn": "Dari perpustakaan organisasi Anda"
     },
-    "words_other": "{{count, number}} kata"
+    "words_other": "{{count, number}} kata",
+    "notesCount_other": "{{count, number}} catatan",
+    "studyNotes": {
+      "introduction": "Pendahuluan",
+      "none": "Tidak ada catatan pada ayat-ayat ini",
+      "read_other": "Baca {{count, number}} catatan",
+      "readHelp": "Membuka semua catatan pada perikop ini, ayat demi ayat."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -7775,7 +7783,8 @@
       "publish_other": "Terbitkan {{count, number}} item",
       "publishHelp": "Menambahkannya ke perpustakaan sebagai milik organisasi Anda, dibagikan jika Anda memilihnya.",
       "setAside": "Jangan terbitkan impor ini",
-      "setAsideHelp": "Membuang hasil impor ini. Perpustakaan Anda tetap seperti sekarang."
+      "setAsideHelp": "Membuang hasil impor ini. Perpustakaan Anda tetap seperti sekarang.",
+      "people_other": "{{count, number}} tokoh"
     },
     "done": {
       "title_other": "{{count, number}} item diterbitkan",
@@ -7807,6 +7816,17 @@
     "news": {
       "title_other": "{{count, number}} panduan baru atau diperbarui",
       "body": "Sumbernya menambah atau mengubahnya sejak impor terakhir Anda. Bahasanya sudah dicentang di bawah. Impor untuk membawanya masuk."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Masukkan Aquifer Open Study Notes ke perpustakaan {{org}} dari Bible Aquifer, tempat catatan itu diterbitkan. Isinya catatan pada ayat-ayat setiap kitab, dengan pendahuluan setiap kitab dan daftar tokoh-tokoh Alkitab. Pilih bahasanya. LangQuest menyiapkannya di servernya, lalu Anda memeriksa dan menerbitkannya.",
+      "languageHelp": "Centang untuk memasukkan catatan studi dalam bahasa ini.",
+      "updateHelp": "Bahasa ini sudah ada di perpustakaan Anda. Mengimpor lagi membawa catatan terbaru sebagai versi baru.",
+      "startHelp": "LangQuest mulai menyiapkan catatan. Setiap bahasa butuh beberapa menit, dan prosesnya tetap berjalan setelah Anda menutup ini.",
+      "buildingBody": "LangQuest sedang menyiapkan catatan di servernya. Anda boleh menutup ini, prosesnya tetap berjalan. Kembali lagi untuk menerbitkannya.",
+      "newsTitle": "Ada yang baru di Bible Aquifer",
+      "rowNews": "Ada yang baru di Bible Aquifer sejak impor terakhir Anda",
+      "newsLine": "Di perpustakaan Anda · ada yang baru di Bible Aquifer"
     }
   },
   "moves": {

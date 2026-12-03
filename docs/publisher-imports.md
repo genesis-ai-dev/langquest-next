@@ -16,6 +16,7 @@ Staff check that the organization owns the material the importer reads
 ```sh
 npm run publisher-import -- grant <organization id> fia --hosted          # Bible Aquifer's FIA
 npm run publisher-import -- grant <organization id> fia --source <owner>  # another GitHub owner's copy
+npm run publisher-import -- grant langquest aquifer-notes --hosted        # Aquifer Open Study Notes, into LangQuest's library
 npm run publisher-import -- list --hosted
 npm run publisher-import -- revoke <organization id> fia --hosted
 ```
@@ -27,6 +28,13 @@ each change.
 | Importer | Reads | Makes |
 | --- | --- | --- |
 | `fia` | `github.com/<source>/FIATranslationGuide`, `FIAKeyTerms`, `FIAImages`, `FIAMaps` (raw files, no key) | one `collection@1` per language (`fia.<language>`, "FIA study guides (English)") listing a `study@1` guide per passage, with each step's audio, the key terms, pictures and maps its text points at |
+| `aquifer-notes` | `github.com/<source>/AquiferOpenStudyNotes`, `AquiferOpenStudyNotesBookIntros`, `AquiferOpenStudyNotesBookIntroSummaries`, `AquiferOpenStudyNotesProfiles` (raw files, one file a book), and Aquifer's catalog (`catalog.aquifer.bible/api/catalog`) | per language, a `helps@1` (`aosn.<language>`, "Aquifer Open Study Notes (English)") listing a `helpBook@1` per book: its summary and introduction, then its notes where each starts; and the people as a key-word list (`aosn-people.<language>`, `material@1` of kind `key_terms`, decision 172), each linked to the verses it cites. Every item's `source` carries Aquifer's licence and credit (CC BY-SA 4.0, adapted from Tyndale Open Study Notes) |
+
+LangQuest brings Bible Aquifer's open collections in through its own
+organization, `langquest`, shared for every organization to follow (Caleb,
+2026-12-02). When a publisher later keeps its material in an organization
+of its own, the items move there (decisions.md 175) and followers keep
+following them.
 
 ## Importing
 
@@ -42,7 +50,13 @@ The sheet:
    builds open runs for up to eight minutes (`server/publisherImport.ts`):
    `import_run_next` hands it the oldest run no step holds and holds it for
    15 minutes; each step builds one language and saves where it got to
-   (`import_run_save`). A step that dies leaves the run to the next schedule,
+   (`import_run_save`). Aquifer's notes are bigger: a step builds 12 books
+   of a language (`BOOKS_PER_STEP`) and saves the books built so far in the
+   run's cursor (`at`); the step after the last book builds the language's
+   set and its people. A language Aquifer's catalog does not have is passed
+   over with no file read. A schedule takes no new step once it has read
+   40 MB of the source's JSON (`IMPORT_BYTES`): parsing and converting it is
+   most of a step's CPU, and a Worker's CPU is limited. A step that dies leaves the run to the next schedule,
    which builds that language again (documents are named by their content,
    so nothing is kept twice); a language that fails three times fails the
    run. The sheet asks again every 15 seconds and may be closed.
@@ -67,6 +81,13 @@ a new version. The app reads that with `org_importers`: the importer's row
 says "16 new or updated guides since your last import" with a **New** badge,
 and its sheet ticks those languages. Publishing a run makes its lists the
 ones the next look compares with, and clears what they took from the count.
+
+Aquifer's notes are looked at in Aquifer's catalog instead (its English notes'
+`metadata.json` is 12 MB): a language keeps each resource's release and size
+(`AquiferOpenStudyNotes@v2026-11-30#16923`), and a look counts articles
+added and resources at a new release (`releaseChanges`). The catalog does not
+say which notes changed, so the row says "New at Bible Aquifer since your
+last import" and gives no count.
 
 Importing a language again rebuilds it whole. Unchanged guides come out as
 the same documents, named by their content, so nothing is kept twice, and
@@ -94,10 +115,19 @@ Measured on a local stack (2026-10-26): English FIA is 1,523 guides and
 47 MB of documents, built in 48 seconds; French took 27 seconds, about
 6 seconds of CPU and a 57 MB heap, inside a Worker's limits.
 
+Aquifer Open Study Notes, measured on a local stack (2026-12-02), English
+and French in one run: 13 steps over two schedules (the first stopped once
+it had read 47 MB of JSON), about 3.5 seconds of CPU in all and a heap of
+30 MB at most. Each language is about 17,000 notes in 66 books, and the two
+made 132 `helpBook@1` documents, 13 MB together, the biggest 403 KB, well
+under the 4 MB limit; each `helps@1` set is about 12 KB, and the list of the 124 people of the
+Bible is 425 KB in English. A phone keeps the set and only the books its
+passages need.
+
 ## Trying it locally
 
 ```sh
-npm run publisher-import -- grant <organization id> fia --workdir <stack>
+npm run publisher-import -- grant <organization id> fia --workdir <stack>   # or aquifer-notes
 # ask for a run in the app (Setup → Reference Material → Import from FIA), then build it now:
 SUPABASE_URL=http://127.0.0.1:<api port> SUPABASE_SERVICE_ROLE_KEY=<local key> npm run publisher-import -- step
 # after publishing it, look at the source for what is new:

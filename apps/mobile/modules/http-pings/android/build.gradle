@@ -1,0 +1,43 @@
+apply plugin: 'com.android.library'
+
+group = 'expo.modules.httppings'
+version = '1.0.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useExpoPublishing()
+
+// The app's SDK versions, as nearby-link reads them.
+buildscript {
+  ext.safeExtGet = { prop, fallback ->
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+  }
+}
+project.android {
+  compileSdkVersion safeExtGet("compileSdkVersion", 36)
+  defaultConfig {
+    minSdkVersion safeExtGet("minSdkVersion", 24)
+    targetSdkVersion safeExtGet("targetSdkVersion", 36)
+  }
+}
+
+android {
+  namespace "expo.modules.httppings"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  // Lint is one of the android-native job's checks: an error fails it.
+  lint {
+    abortOnError true
+    checkReleaseBuilds false
+  }
+}
+
+dependencies {
+  // React Native's network client (OkHttpClientProvider) and the OkHttp it is built on, as expo-file-system names it.
+  implementation 'com.facebook.react:react-android'
+  testImplementation 'junit:junit:4.13.2'
+}

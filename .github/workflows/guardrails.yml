@@ -19,8 +19,9 @@
 #           projection pass in its job container (docs/testing.md),
 #           in four shards of two browsers each (see ui-web below).
 # android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link)
-#           compiled in the Android project that `expo prebuild` makes, its
-#           JUnit tests and Android lint; only when the module, the app's
+#           and the http-pings module's (apps/mobile/modules/http-pings)
+#           compiled in the Android project that `expo prebuild` makes, their
+#           JUnit tests and Android lint; only when a module, the app's
 #           package.json or the root lockfile changes (docs/nearby-sync-plan.md
 #           section 7).
 # ios-native: the nearby link's Swift: its pure parts' XCTest cases against
@@ -462,9 +463,12 @@ jobs:
       - name: The Android project (expo prebuild)
         working-directory: apps/mobile
         run: npx expo prebuild -p android --no-install
-      - name: Compile the nearby module, run its JUnit tests and lint it
+      # The http-pings module too (Android only, decision
+      # 2026-12-02-android-requests-ping-their-connection): nothing else
+      # compiles its Kotlin before a store build either.
+      - name: Compile the nearby and http-pings modules, run their JUnit tests and lint them
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug
+        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -473,6 +477,8 @@ jobs:
           path: |
             apps/mobile/modules/nearby-link/android/build/reports
             apps/mobile/modules/nearby-link/android/build/test-results
+            apps/mobile/modules/http-pings/android/build/reports
+            apps/mobile/modules/http-pings/android/build/test-results
           if-no-files-found: ignore
 
   ios-native:

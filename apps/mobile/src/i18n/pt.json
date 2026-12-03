@@ -2848,7 +2848,8 @@
       "removePartHelp": "Desfaz a ligação.",
       "linkPartHelp": "Escolha uma parte de um modelo: os tradutores recebem lá, em todos os idiomas que usam o modelo.",
       "useInReviewsHelp": "Os revisores que fazem {{kind}} neste idioma recebem estas perguntas.",
-      "pickPartHelp": "Liga esta parte: os tradutores recebem lá."
+      "pickPartHelp": "Liga esta parte: os tradutores recebem lá.",
+      "books": "Livros"
     },
     "keyTerms": {
       "noLanguageRendering": "Ainda sem palavra em {{language}}",
@@ -7535,7 +7536,18 @@
     },
     "words_one": "{{count, number}} palavra",
     "words_many": "{{count, number}} de palavras",
-    "words_other": "{{count, number}} palavras"
+    "words_other": "{{count, number}} palavras",
+    "notesCount_one": "{{count, number}} nota",
+    "notesCount_many": "{{count, number}} de notas",
+    "notesCount_other": "{{count, number}} notas",
+    "studyNotes": {
+      "introduction": "Introdução",
+      "none": "Nenhuma nota nestes versículos",
+      "read_one": "Ler a nota",
+      "read_many": "Ler as {{count, number}} de notas",
+      "read_other": "Ler as {{count, number}} notas",
+      "readHelp": "Abre todas as notas desta passagem, versículo por versículo."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -8475,7 +8487,10 @@
       "publish_other": "Publicar {{count, number}} itens",
       "publishHelp": "Adiciona estes à sua biblioteca como da sua organização, compartilhados se você escolheu isso.",
       "setAside": "Não publicar esta importação",
-      "setAsideHelp": "Descarta o que esta importação preparou. Sua biblioteca fica como está."
+      "setAsideHelp": "Descarta o que esta importação preparou. Sua biblioteca fica como está.",
+      "people_one": "{{count, number}} pessoa",
+      "people_many": "{{count, number}} de pessoas",
+      "people_other": "{{count, number}} pessoas"
     },
     "done": {
       "title_one": "{{count, number}} item publicado",
@@ -8515,6 +8530,17 @@
       "title_many": "{{count, number}} guias novos ou atualizados",
       "title_other": "{{count, number}} guias novos ou atualizados",
       "body": "A fonte os adicionou ou mudou desde a sua última importação. Os idiomas deles estão marcados abaixo. Importe para trazê-los."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Traga as Aquifer Open Study Notes para a biblioteca de {{org}} a partir da Bible Aquifer, onde estão publicadas. São notas sobre os versículos de cada livro, com a introdução de cada livro e uma lista das pessoas da Bíblia. Escolha os idiomas. O LangQuest as prepara no servidor; depois você as confere e publica.",
+      "languageHelp": "Marque para trazer as notas de estudo neste idioma.",
+      "updateHelp": "Este idioma já está na sua biblioteca. Importar de novo traz as notas mais recentes como uma versão nova.",
+      "startHelp": "O LangQuest começa a preparar as notas. Cada idioma leva alguns minutos, e continua depois que você fechar isto.",
+      "buildingBody": "O LangQuest está preparando as notas no servidor. Você pode fechar isto e ele continua. Volte para publicá-las.",
+      "newsTitle": "Novidades na Bible Aquifer",
+      "rowNews": "Novidades na Bible Aquifer desde a sua última importação",
+      "newsLine": "Na sua biblioteca · novidades na Bible Aquifer"
     }
   },
   "moves": {
