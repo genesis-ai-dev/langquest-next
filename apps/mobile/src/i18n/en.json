@@ -3602,7 +3602,7 @@
         "offline": "No connection. Everything you do is kept on this device and sends by itself when you are back online.",
         "refused": "The server is not accepting changes from this device. Your work is still kept here.",
         "tooOld": "This app is too old to receive your team’s changes. Update it from the store.",
-        "toReceive": "Recordings from others that this device is still downloading.",
+        "toReceive": "Files this device is still downloading for its passages: recordings, study guides and reference audio.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Details",
@@ -3626,6 +3626,8 @@
       "down": {
         "count_one": "{{count, number}} recording to receive",
         "count_other": "{{count, number}} recordings to receive",
+        "files_one": "1 file to receive",
+        "files_other": "{{count, number}} files to receive",
         "offline": "Checks for new work when back online"
       }
     },
@@ -4463,7 +4465,7 @@
     "sync": {
       "toSend_one": "{{count, number}} to send",
       "toSend_other": "{{count, number}} to send",
-      "receiving": "receiving recordings"
+      "receiving": "receiving files"
     },
     "join": {
       "wantsToJoin": "{{name}} wants to join",
@@ -4766,7 +4768,7 @@
       "refused": "Red cloud with a warning: the server refused something. Tap to see what, and what to do.",
       "tooOld": "Amber cloud with a down arrow: this app is too old to receive your team’s changes. Tap to update it.",
       "withWaiting": "{{standing}} The number is how many things wait to send.",
-      "withReceiving": "{{standing}} The ring turns while recordings from others download to this device. Nothing waits to send."
+      "withReceiving": "{{standing}} The ring turns while files download to this device. Nothing waits to send."
     }
   },
   "offline": {

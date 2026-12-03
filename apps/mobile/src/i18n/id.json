@@ -3494,7 +3494,7 @@
         "offline": "Tidak ada koneksi. Semua yang Anda lakukan disimpan di perangkat ini dan terkirim sendiri saat Anda kembali daring.",
         "refused": "Server tidak menerima perubahan dari perangkat ini. Pekerjaan Anda tetap tersimpan di sini.",
         "tooOld": "Aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Perbarui dari toko aplikasi.",
-        "toReceive": "Rekaman dari orang lain yang masih diunduh perangkat ini.",
+        "toReceive": "File yang masih diunduh perangkat ini untuk perikopnya: rekaman, panduan studi, dan audio referensi.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Detail",
@@ -3516,6 +3516,7 @@
       },
       "down": {
         "count_other": "{{count, number}} rekaman akan diterima",
+        "files_other": "{{count, number}} file akan diterima",
         "offline": "Memeriksa pekerjaan baru saat Anda kembali daring"
       }
     },
@@ -4322,7 +4323,7 @@
     },
     "sync": {
       "toSend_other": "{{count, number}} akan dikirim",
-      "receiving": "menerima rekaman"
+      "receiving": "menerima file"
     },
     "join": {
       "wantsToJoin": "{{name}} ingin bergabung",
@@ -4617,7 +4618,7 @@
       "refused": "Awan merah dengan peringatan: server menolak sesuatu. Ketuk untuk melihat apa, dan apa yang harus dilakukan.",
       "tooOld": "Awan kuning dengan panah ke bawah: aplikasi ini terlalu lama untuk menerima perubahan tim Anda. Ketuk untuk memperbaruinya.",
       "withWaiting": "{{standing}} Angkanya menunjukkan berapa banyak yang menunggu dikirim.",
-      "withReceiving": "{{standing}} Cincin berputar selama rekaman dari orang lain diunduh ke perangkat ini. Tidak ada yang menunggu dikirim."
+      "withReceiving": "{{standing}} Cincin berputar selama file diunduh ke perangkat ini. Tidak ada yang menunggu dikirim."
     }
   },
   "offline": {

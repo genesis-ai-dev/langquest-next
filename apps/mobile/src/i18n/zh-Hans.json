@@ -3494,7 +3494,7 @@
         "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动发送。",
         "refused": "服务器不接受本设备的更改。你的工作仍保存在这里。",
         "tooOld": "这个应用版本太旧，收不到团队的更改。请到应用商店更新。",
-        "toReceive": "本设备仍在下载的他人录音。",
+        "toReceive": "本设备仍在为其经文段落下载的文件：录音、学习指南和参考音频。",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "详细信息",
@@ -3516,6 +3516,7 @@
       },
       "down": {
         "count_other": "{{count, number}} 段录音待接收",
+        "files_other": "{{count, number}} 个文件待接收",
         "offline": "重新联网后会检查新工作"
       }
     },
@@ -4322,7 +4323,7 @@
     },
     "sync": {
       "toSend_other": "{{count, number}} 项待发送",
-      "receiving": "正在接收录音"
+      "receiving": "正在接收文件"
     },
     "join": {
       "wantsToJoin": "{{name}}想加入",
@@ -4617,7 +4618,7 @@
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
       "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，收不到团队的更改。点按即可更新。",
       "withWaiting": "{{standing}}数字表示有多少项等待发送。",
-      "withReceiving": "{{standing}} 他人的录音下载到此设备时，圆环会转动。没有等待发送的内容。"
+      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待发送的内容。"
     }
   },
   "offline": {
