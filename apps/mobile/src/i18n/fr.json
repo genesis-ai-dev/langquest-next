@@ -3709,7 +3709,7 @@
         "offline": "Pas de connexion. Tout ce que vous faites est gardé sur cet appareil et part tout seul quand vous êtes de nouveau en ligne.",
         "refused": "Le serveur n’accepte pas les modifications de cet appareil. Votre travail reste gardé ici.",
         "tooOld": "Cette application est trop ancienne pour recevoir les changements de votre équipe. Mettez-la à jour depuis le store.",
-        "toReceive": "Enregistrements d’autres personnes que cet appareil télécharge encore.",
+        "toReceive": "Fichiers que cet appareil télécharge encore pour ses passages : enregistrements, guides d’étude et audio de référence.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Détails",
@@ -3735,6 +3735,9 @@
         "count_one": "{{count, number}} enregistrement à recevoir",
         "count_many": "{{count, number}} enregistrements à recevoir",
         "count_other": "{{count, number}} enregistrements à recevoir",
+        "files_one": "1 fichier à recevoir",
+        "files_many": "{{count, number}} fichiers à recevoir",
+        "files_other": "{{count, number}} fichiers à recevoir",
         "offline": "Cherche du nouveau travail quand vous êtes de nouveau en ligne"
       }
     },
@@ -4603,7 +4606,7 @@
       "toSend_one": "{{count, number}} à envoyer",
       "toSend_many": "{{count, number}} à envoyer",
       "toSend_other": "{{count, number}} à envoyer",
-      "receiving": "réception d’enregistrements"
+      "receiving": "réception de fichiers"
     },
     "join": {
       "wantsToJoin": "{{name}} veut rejoindre",
@@ -4914,7 +4917,7 @@
       "refused": "Nuage rouge avec un avertissement : le serveur a refusé quelque chose. Touchez pour voir quoi, et que faire.",
       "tooOld": "Nuage orange avec une flèche vers le bas : cette application est trop ancienne pour recevoir les changements de votre équipe. Touchez pour la mettre à jour.",
       "withWaiting": "{{standing}} Le nombre indique combien d’éléments attendent d’être envoyés.",
-      "withReceiving": "{{standing}} L’anneau tourne pendant que les enregistrements des autres se téléchargent sur cet appareil. Rien n’attend d’être envoyé."
+      "withReceiving": "{{standing}} L’anneau tourne pendant que des fichiers se téléchargent sur cet appareil. Rien n’attend d’être envoyé."
     }
   },
   "offline": {
