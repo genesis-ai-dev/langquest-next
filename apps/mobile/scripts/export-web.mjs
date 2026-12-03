@@ -493,7 +493,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // word, ▶ and Say a new word in each of the 16 catalogs, in the shared key words chunk the sheet that says a new word
 // and the team's word for a row, the ▶ beside a word and on its page, the sending of a recording in a chunk of its own,
 // and the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what).
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 393 * 1024;
+// Raised by 2 KB more when main's Bible Brain list on Reference material merged in (its first-visit growth, which
+// every chunk counts too, raised only the first visit's budget): a few hundred bytes past in production.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 395 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
