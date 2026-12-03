@@ -327,16 +327,17 @@ function PickLink(props: { label: string; help: string; onPress: () => void }) {
  * words take the row's whole width, not just what they measured: Android
  * drew "Add a check" as "Add a" (2026-12-03, decision 139), because a label
  * as wide as its words can come out a pixel narrower and its last word
- * wraps onto a line nobody sees. Centred, the icon sits in the words' line,
- * so it stays beside them.
+ * wraps onto a line nobody sees. In a centred row the icon sits in the
+ * words' line, so it stays beside them.
  */
 export function DashedRow(props: { icon: AdminIcon; label: string; onPress: () => void; detail?: string; centred?: boolean }) {
   const spot = useHelpSpot(props.label, props.detail, props.onPress);
+  const icon = <Glyph name={props.icon} size={20} />;
   return (
-    <Pressable onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={props.label} style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}>
-      {props.centred ? null : <Glyph name={props.icon} size={20} />}
+    <Pressable onPress={spot.onPress} accessibilityRole="button" style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}>
+      {!props.centred && icon}
       <Text style={[txt.body, styles.dashedLabel, props.centred && { textAlign: 'center' }]}>
-        {props.centred ? <View style={styles.dashedIcon}><Glyph name={props.icon} size={20} /></View> : null}
+        {props.centred && <View style={styles.dashedIcon}>{icon}</View>}
         {props.label}
       </Text>
       <HelpBadge spot={spot} />

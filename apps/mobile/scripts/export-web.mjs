@@ -726,7 +726,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 359 * 1024;
 // with main at 2e43f07e (unfoldingWord's notes, merged that day, took the rest): a set of questions' row, count and
 // language sheet in Get ready's first screens, and their 13 English lines in the catalog every visit carries. 264 bytes
 // are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 213 * 1024;
+// Raised by 1 KB with the dashed add button's words that Android cut to "Add a" (Caleb Koster, 2026-12-03,
+// docs/decisions/0139-words-are-never-cut-off-a.md, amended that day), under 512 bytes past it with main at
+// 5d8081cf: the words take the row's width and, in a centred row, the icon goes inside the words' line. The
+// button is in the admin kit the first screens share.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 214 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
