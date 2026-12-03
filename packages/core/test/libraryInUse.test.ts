@@ -265,7 +265,7 @@ describe('mayGoInStartingCopy: an allowlist that fails closed', () => {
   });
 
   it('takes every format this build reads, publishers\' and sources\' among them (Carl, 2026-11-24)', () => {
-    expect([...STARTING_COPY_FORMATS].sort()).toEqual(['collection@1', 'flow@1', 'labels@1', 'material@1', 'names@1', 'source@1', 'sourceBook@1', 'study@1', 'study@2', 'template@1', 'template@2', 'timing@1', 'versification@1']);
+    expect([...STARTING_COPY_FORMATS].sort()).toEqual(['collection@1', 'flow@1', 'helpBook@1', 'helps@1', 'labels@1', 'material@1', 'names@1', 'source@1', 'sourceBook@1', 'study@1', 'study@2', 'template@1', 'template@2', 'timing@1', 'versification@1']);
   });
 
   it('refuses a format made up for the test, and nothing at all', () => {

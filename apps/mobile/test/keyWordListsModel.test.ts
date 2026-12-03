@@ -187,6 +187,7 @@ describe('a word’s meaning and links', () => {
   it('reads the full meaning without markdown', () => {
     expect(plainMeaning('God has [mercy](#t91) on **all** of __them__.')).toBe('God has mercy on all of them.');
     expect(plainMeaning(undefined)).toBe('');
+    expect(plainMeaning('## Definition:\n\nAaron was Moses’ older brother.')).toBe('Definition:\n\nAaron was Moses’ older brother.');
   });
 
   it('splits the full meaning into paragraphs, linking only the list’s own words', () => {
@@ -197,6 +198,15 @@ describe('a word’s meaning and links', () => {
       [{ type: 'text', text: 'See the ' }, { type: 'text', text: 'map' }, { type: 'text', text: '.' }]
     ]);
     expect(meaningParagraphs('', ids)).toEqual([]);
+  });
+
+  it('reads a heading of the meaning (unfoldingWord\'s "## Definition:") as a bold line, not its marks', () => {
+    const paras = meaningParagraphs('## Definition:\n\nAaron was Moses’ older brother.\n\n### **Translation** suggestions', new Set());
+    expect(paras).toEqual([
+      [{ type: 'bold', text: 'Definition:' }],
+      [{ type: 'text', text: 'Aaron was Moses’ older brother.' }],
+      [{ type: 'bold', text: 'Translation suggestions' }]
+    ]);
   });
 
   it('counts the passages a word is linked to, and their books', () => {

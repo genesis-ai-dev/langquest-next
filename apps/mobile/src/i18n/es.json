@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Cargando…",
+    "moreBelow": "Desplazar hacia abajo",
+    "moreBelowHelp": "Muestra el resto de la página.",
     "done": "Listo",
     "save": "Guardar",
     "saving": "Guardando…",
@@ -1273,7 +1275,11 @@
       "mya": "Birmano",
       "tpi": "Tok pisin",
       "bis": "Bislama",
-      "tgl": "Tagalo"
+      "tgl": "Tagalo",
+      "zlm": "Malayo",
+      "grc": "Griego antiguo",
+      "guj": "Guyaratí",
+      "heb": "Hebreo"
     },
     "helps": {
       "bibles_one": "Biblia en {{languages}}",
@@ -2846,7 +2852,8 @@
       "removePartHelp": "La desvincula.",
       "linkPartHelp": "Elige una parte de una plantilla: los traductores lo reciben ahí, en todos los idiomas que la usan.",
       "useInReviewsHelp": "Los revisores que hacen {{kind}} en este idioma reciben estas preguntas.",
-      "pickPartHelp": "Vincula esta parte: los traductores lo reciben ahí."
+      "pickPartHelp": "Vincula esta parte: los traductores lo reciben ahí.",
+      "books": "Libros"
     },
     "keyTerms": {
       "noLanguageRendering": "Todavía no hay palabra en {{language}}",
@@ -3706,7 +3713,7 @@
         "offline": "Sin conexión. Todo lo que haga se guarda en este dispositivo y se envía solo cuando vuelva a tener conexión.",
         "refused": "El servidor no acepta cambios de este dispositivo. Su trabajo sigue guardado aquí.",
         "tooOld": "Esta app es demasiado antigua para recibir los cambios de tu equipo. Actualízala desde la tienda.",
-        "toReceive": "Grabaciones de otras personas que este dispositivo todavía está descargando.",
+        "toReceive": "Archivos que este dispositivo todavía está descargando para sus pasajes: grabaciones, guías de estudio y audio de referencia.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Detalles",
@@ -3732,6 +3739,9 @@
         "count_one": "{{count, number}} grabación por recibir",
         "count_many": "{{count, number}} grabaciones por recibir",
         "count_other": "{{count, number}} grabaciones por recibir",
+        "files_one": "1 archivo por recibir",
+        "files_many": "{{count, number}} archivos por recibir",
+        "files_other": "{{count, number}} archivos por recibir",
         "offline": "Busca trabajo nuevo cuando vuelvas a tener conexión"
       }
     },
@@ -4530,7 +4540,9 @@
       "editVersionHelp": "Empieza un borrador nuevo a partir de esta versión. La versión se queda como está.",
       "partHelp": "Reproduce solo esta parte.",
       "deleteVersionHelp": "Borra esta versión para todos. Las revisiones que ya se hicieron quedan en el historial, pero ya no cuentan.",
-      "doneHelp": "Abre este borrador para darle un último vistazo, terminarlo y enviarlo a su siguiente verificación."
+      "doneHelp": "Abre este borrador para darle un último vistazo, terminarlo y enviarlo a su siguiente verificación.",
+      "askForReview": "Pedir revisión",
+      "askForReviewHelp": "Envía esta versión a una verificación. Se elige la próxima verificación de esta versión; puede elegir otra."
     },
     "partNotes": {
       "title": "Notas en {{part}}",
@@ -4598,7 +4610,7 @@
       "toSend_one": "{{count, number}} por enviar",
       "toSend_many": "{{count, number}} por enviar",
       "toSend_other": "{{count, number}} por enviar",
-      "receiving": "recibiendo grabaciones"
+      "receiving": "recibiendo archivos"
     },
     "join": {
       "wantsToJoin": "{{name}} quiere unirse",
@@ -4909,7 +4921,7 @@
       "refused": "Nube roja con una advertencia: el servidor rechazó algo. Toca para ver qué y qué hacer.",
       "tooOld": "Nube ámbar con una flecha hacia abajo: esta app es demasiado antigua para recibir los cambios de tu equipo. Toca para actualizarla.",
       "withWaiting": "{{standing}} El número indica cuántas cosas esperan para enviarse.",
-      "withReceiving": "{{standing}} El anillo gira mientras las grabaciones de otros se descargan en este dispositivo. No hay nada por enviar."
+      "withReceiving": "{{standing}} El anillo gira mientras se descargan archivos en este dispositivo. No hay nada por enviar."
     }
   },
   "offline": {
@@ -7092,6 +7104,7 @@
       "guide": "Guía de estudio",
       "note": "Nota para traductores",
       "questions": "Grupo de preguntas",
+      "pictures": "Imágenes",
       "other": "Material",
       "words": "Palabras clave"
     },
@@ -7168,6 +7181,8 @@
       "bibleHelp": "Muestra lo que tiene antes de que la agregues.",
       "fromLangQuestHelp": "Muestra las Biblias que LangQuest tiene listas para seguir.",
       "searchHelp": "Escribe el nombre o el código de un idioma para encontrar sus Biblias.",
+      "readySearchPlaceholder": "Nombre de la Biblia o idioma",
+      "readySearchHelp": "Escribe el nombre de una Biblia, o el nombre o el código de un idioma.",
       "listed": "Solo aparecen los idiomas con Biblias en Bible Brain.",
       "noMatch": "Ningún idioma con ese nombre tiene una Biblia en Bible Brain.",
       "unreachable": "Para buscar un idioma la primera vez se necesita conexión."
@@ -7496,7 +7511,25 @@
       "wordsRowHelp": "Elige este idioma para las palabras clave del equipo. La línea dice cuántas palabras tiene.",
       "wordsGaps_one": "En {{language}}, {{name}} tiene {{count, number}} palabra. Cada pasaje muestra las que usa.",
       "wordsGaps_many": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa.",
-      "wordsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa."
+      "wordsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} palabras. Cada pasaje muestra las que usa.",
+      "notesGaps_one": "En {{language}}, {{name}} tiene {{count, number}} nota. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesGaps_many": "En {{language}}, {{name}} tiene {{count, number}} notas. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesGaps_other": "En {{language}}, {{name}} tiene {{count, number}} notas. Cada pasaje muestra las notas sobre sus versículos.",
+      "notesUseHelp": "El equipo recibe estas notas en este idioma.",
+      "notesOffHelp": "El equipo deja de recibir estas notas.",
+      "notesRowHelp": "Elige este idioma para las notas del equipo. La línea dice cuántas notas tiene.",
+      "questionsGaps_one": "En {{language}}, {{name}} tiene {{count, number}} pregunta. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "questionsGaps_many": "En {{language}}, {{name}} tiene {{count, number}} preguntas. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "questionsGaps_other": "En {{language}}, {{name}} tiene {{count, number}} preguntas. Cada pasaje muestra las preguntas sobre sus versículos.",
+      "picturesGaps_one": "En {{language}}, {{name}} tiene {{count, number}} imagen. Cada pasaje muestra las imágenes sobre sus versículos.",
+      "picturesGaps_many": "En {{language}}, {{name}} tiene {{count, number}} de imágenes. Cada pasaje muestra las imágenes sobre sus versículos.",
+      "picturesGaps_other": "En {{language}}, {{name}} tiene {{count, number}} imágenes. Cada pasaje muestra las imágenes sobre sus versículos.",
+      "questionsUseHelp": "El equipo recibe estas preguntas en este idioma.",
+      "picturesUseHelp": "El equipo recibe estas imágenes, con sus títulos en este idioma.",
+      "questionsOffHelp": "El equipo deja de recibir estas preguntas.",
+      "picturesOffHelp": "El equipo deja de recibir estas imágenes.",
+      "questionsRowHelp": "Elige este idioma para las preguntas del equipo. La línea dice cuántas preguntas tiene.",
+      "picturesRowHelp": "Elige este idioma para los títulos de las imágenes del equipo. La línea dice cuántas imágenes tiene."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7516,6 +7549,12 @@
       "notesSub_one": "{{count, number}} nota en este pasaje",
       "notesSub_many": "{{count, number}} de notas en este pasaje",
       "notesSub_other": "{{count, number}} notas en este pasaje",
+      "questionsSub_one": "{{count, number}} pregunta en este pasaje",
+      "questionsSub_many": "{{count, number}} de preguntas en este pasaje",
+      "questionsSub_other": "{{count, number}} preguntas en este pasaje",
+      "picturesSub_one": "{{count, number}} imagen en este pasaje",
+      "picturesSub_many": "{{count, number}} de imágenes en este pasaje",
+      "picturesSub_other": "{{count, number}} imágenes en este pasaje",
       "wholePassage": "Todo el pasaje",
       "keyWords": "Palabras clave",
       "keyWordsSub_one": "{{count, number}} en estos versículos",
@@ -7531,7 +7570,31 @@
     },
     "words_one": "{{count, number}} palabra",
     "words_many": "{{count, number}} palabras",
-    "words_other": "{{count, number}} palabras"
+    "words_other": "{{count, number}} palabras",
+    "notesCount_one": "{{count, number}} nota",
+    "notesCount_many": "{{count, number}} notas",
+    "notesCount_other": "{{count, number}} notas",
+    "picturesCount_one": "{{count, number}} imagen",
+    "picturesCount_many": "{{count, number}} de imágenes",
+    "picturesCount_other": "{{count, number}} imágenes",
+    "studyNotes": {
+      "introduction": "Introducción",
+      "none": "No hay notas sobre estos versículos",
+      "questionsNone": "No hay preguntas sobre estos versículos",
+      "picturesNone": "No hay imágenes sobre estos versículos",
+      "read_one": "Leer la nota",
+      "read_many": "Leer las {{count, number}} notas",
+      "read_other": "Leer las {{count, number}} notas",
+      "readHelp": "Abre todas las notas de este pasaje, versículo por versículo.",
+      "readQuestions_one": "Leer la pregunta",
+      "readQuestions_many": "Leer las {{count, number}} preguntas",
+      "readQuestions_other": "Leer las {{count, number}} preguntas",
+      "seePictures_one": "Ver la imagen",
+      "seePictures_many": "Ver las {{count, number}} imágenes",
+      "seePictures_other": "Ver las {{count, number}} imágenes",
+      "readQuestionsHelp": "Abre todas las preguntas de este pasaje, versículo por versículo, cada una con su respuesta.",
+      "seePicturesHelp": "Abre todas las imágenes de este pasaje, versículo por versículo, cada una con su título. Las imágenes vienen de internet."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -8066,6 +8129,39 @@
       "openPageHelp": "Abre la página de {{term}}, donde puedes cambiar tu palabra.",
       "saidIn": "Dicha en {{where}}",
       "usedIn": "Usada en {{where}}"
+    },
+    "marks": {
+      "label": "Palabra clave cambiada",
+      "rowHelp": "La llave significa que una palabra clave de aquí tiene una palabra nueva y que la versión más reciente es anterior. Abra el pasaje para comparar.",
+      "passageHelp": "Una palabra clave de aquí tiene una palabra nueva. Esta versión es anterior. Toque para comparar.",
+      "before": "Antes",
+      "now": "Ahora",
+      "saidWord": "Palabra dicha",
+      "playWord": "Reproducir la palabra",
+      "recordAgain": "Grabar de nuevo",
+      "recordAgainHelp": "Abre la grabadora. Grabe una versión nueva con la palabra nueva.",
+      "keep": "Conservar la versión {{n}}",
+      "keepHelp": "Conserva esta versión tal como está. La marca de llave desaparece. Puede decir por qué.",
+      "keepConfirm": "Conservar",
+      "keepConfirmHelp": "Conserva la versión y quita la marca de llave. Su motivo queda en la palabra clave como nota.",
+      "kept": "La versión {{n}} se conserva.",
+      "typeWhy": "O escriba por qué (opcional)",
+      "instead": "En lugar de",
+      "insteadHelp": "La palabra nueva reemplaza esta palabra. Las versiones grabadas antes de ahora reciben una marca de llave.",
+      "asWell": "Además de",
+      "asWellHelp": "El equipo usa las dos palabras. Ninguna versión recibe una marca de llave.",
+      "olderWord": "Palabra anterior {{n, number}}",
+      "olderWordHelp": "Muestra los pasajes cuya versión más reciente es anterior a la palabra nueva.",
+      "askAgain": "Pedir grabar de nuevo · {{n, number}}",
+      "askAgainHelp": "Pide a una persona que grabe de nuevo estos pasajes con la palabra nueva.",
+      "askTitle": "¿Quién los graba de nuevo?",
+      "askSub": "Pasajes: {{n, number}}",
+      "askPersonHelp": "Pide a esta persona que grabe de nuevo cada pasaje.",
+      "asked": "Se pidió a {{name}} grabar de nuevo. Pasajes: {{n, number}}.",
+      "askedBadge": "Pedido · {{name}}",
+      "count": "Marcas de llave: {{n, number}}",
+      "countHelp": "La llave y el número muestran cuántos pasajes tienen una versión anterior a la palabra nueva.",
+      "typeWhyHelp": "Por qué conserva esta versión. Queda en la palabra clave como nota."
     }
   },
   "clusters": {
@@ -8308,7 +8404,6 @@
     "allForTeammates": "{{words}} (para compañeros)",
     "uploading": "Subiendo",
     "allUploaded": "Todo subido",
-    "barHelp": "Abre lo que está guardado en este dispositivo esperando para subir, y cuándo se subió cada cosa.",
     "savedHere": "Guardado en este dispositivo",
     "lastUpload": "Última subida: {{when}}",
     "waitingTitle": "Esperando para subir",
@@ -8438,7 +8533,10 @@
       "publish_other": "Publicar {{count, number}} elementos",
       "publishHelp": "Los añade a su biblioteca como propios de su organización, compartidos si lo eligió.",
       "setAside": "No publicar esta importación",
-      "setAsideHelp": "Descarta lo que preparó esta importación. Su biblioteca queda igual."
+      "setAsideHelp": "Descarta lo que preparó esta importación. Su biblioteca queda igual.",
+      "people_one": "{{count, number}} persona",
+      "people_many": "{{count, number}} personas",
+      "people_other": "{{count, number}} personas"
     },
     "done": {
       "title_one": "Se publicó {{count, number}} elemento",
@@ -8478,6 +8576,17 @@
       "title_many": "{{count, number}} guías nuevas o actualizadas",
       "title_other": "{{count, number}} guías nuevas o actualizadas",
       "body": "La fuente las añadió o cambió desde su última importación. Sus idiomas están marcados abajo. Importe para traerlas."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Traiga Aquifer Open Study Notes a la biblioteca de {{org}} desde Bible Aquifer, donde están publicadas. Son notas sobre los versículos de cada libro, con la introducción de cada libro y una lista de las personas de la Biblia. Elija los idiomas. LangQuest las prepara en su servidor; luego usted las revisa y las publica.",
+      "languageHelp": "Márquelo para traer las notas de estudio en este idioma.",
+      "updateHelp": "Este idioma ya está en su biblioteca. Importarlo de nuevo trae las notas más recientes como una versión nueva.",
+      "startHelp": "LangQuest empieza a preparar las notas. Cada idioma tarda unos minutos, y sigue después de que cierre esto.",
+      "buildingBody": "LangQuest está preparando las notas en su servidor. Puede cerrar esto y seguirá. Vuelva para publicarlas.",
+      "newsTitle": "Novedades en Bible Aquifer",
+      "rowNews": "Novedades en Bible Aquifer desde su última importación",
+      "newsLine": "En su biblioteca · novedades en Bible Aquifer"
     }
   },
   "moves": {

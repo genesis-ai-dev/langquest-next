@@ -1,6 +1,6 @@
 import type { NearbyRoomEvent, NearbySessionReport } from '@langquest-next/sync/nearby';
 import type { NearbyLanguage } from '../src/sync/useLanguage';
-import { NEARBY_SAVE_SHOWN_MS } from '../src/nearby/nearbySaveModel';
+import { NEARBY_SAVE_SETTLE_MS, NEARBY_SAVE_SHOWN_MS, NEARBY_SAVE_WAIT_MS } from '../src/nearby/nearbySaveModel';
 
 /**
  * The store the Map reads for a book still waiting for its files (2026-11-30, Carl's offline test
@@ -73,11 +73,169 @@ describe('what the quiet room is doing for this phone\'s files, as the Map reads
     expect(store.nearbyTransferFor('o1', 'L1')).toBeNull();
   });
 
+  // 2026-12-02, Carl's offline save of Matthew: a session cut mid-way, after files moved, read "Carl Sauder's phone went out
+  // of range" with the phones inches apart. The save waits on and the room is asked to meet them again; out of range is the
+  // teammate not heard for a while.
+  it('a save whose session was cut after files moved waits on, asks the room again, and is gone only once the teammate goes unheard', async () => {
+    const asked: (string | null)[] = [];
+    await store.nearbySaveRoomStarted({ ask: (key) => { asked.push(key); }, letGo: () => undefined }, open, 'o1', 'L1');
+    store.nearbySaveStart({ orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'] });
+    // The passage is worked out, so the save asks the room at once.
+    store.nearbyLibraryNeedsAre(new Map(), new Set(['MAT.1']));
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    expect(store.nearbySaveState().save?.phase).toBe('moving');
+    asked.length = 0;
+    vi.setSystemTime(NOW + 60_000);
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'said', reason: 'protocol' }, got: 7, lib: 30 }) });
+    expect(store.nearbySaveState().save).toMatchObject({ phase: 'waiting', at: NOW + 60_000 });
+    expect(asked).toEqual(['sam']);
+    // Heard again a minute later: still waiting once two minutes have passed since the cut.
+    vi.setSystemTime(NOW + 120_000);
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+    store.nearbySaveTick(NOW + 60_000 + NEARBY_SAVE_WAIT_MS, false);
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    // Not heard for two minutes: out of range.
+    store.nearbySaveTick(NOW + 120_000 + NEARBY_SAVE_WAIT_MS, false);
+    expect(store.nearbySaveState().save?.phase).toBe('gone');
+  });
+
+  it('a save whose session ended with nothing moved waits on without asking again: the room still holds the ask', async () => {
+    const asked: (string | null)[] = [];
+    await store.nearbySaveRoomStarted({ ask: (key) => { asked.push(key); }, letGo: () => undefined }, open, 'o1', 'L1');
+    store.nearbySaveStart({ orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1'] });
+    // The passage is worked out, so the save asks the room at once.
+    store.nearbyLibraryNeedsAre(new Map(), new Set(['MAT.1']));
+    asked.length = 0;
+    await heard({ t: 'ended', tag: 't-sam', report: report({ ended: { how: 'heard', reason: 'busy' }, got: 0 }) });
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    expect(asked).toEqual([]);
+  });
+
   it('a session that used its share while LangQuest is open says the rest waits', async () => {
     await heard({ t: 'session', tag: 't-sam', role: 'i' });
     const capped = report({ got: 30 });
     capped.files.capped = true;
     await heard({ t: 'ended', tag: 't-sam', report: capped });
     expect(store.nearbyTransferFor('o1', 'L1')).toMatchObject({ phase: 'capped', got: 30, key: 'sam' });
+  });
+});
+
+// Carl's offline test of 2026-12-02: a newcomer saved Matthew from the carrier's phone, and the room met that phone before
+// this one had looked up the guides of the passages just kept. The session asked for their recordings alone, the save said
+// it was done, and the book read 2 of 28 on this device, 300 to 400 study files short, which the carrier held. Why: the
+// save must ask the room only once it knows what its passages need, and a session that began before then must not end it.
+describe('a save asks the room only once this phone knows what its passages need', () => {
+  let store: Store;
+  const asks: (string | null)[] = [];
+  const askingRoom = { ask: (key: string | null) => { asks.push(key); }, letGo: () => undefined };
+  const heard = (e: NearbyRoomEvent) => store.nearbySaveHeard(e, names, open, 'o1', 'L1');
+  const start = () => store.nearbySaveStart({
+    orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1', 'MAT.2'], added: ['MAT.1', 'MAT.2']
+  });
+
+  beforeEach(async () => {
+    asks.length = 0;
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.resetModules();
+    store = await import('../src/nearby/nearbySave.native');
+    await store.nearbySaveRoomStarted(askingRoom, open, 'o1', 'L1');
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+  });
+
+  afterEach(() => {
+    store.nearbySaveRoomStopped();
+    vi.useRealTimers();
+  });
+
+  it('asks once every passage is worked out, for the library files they lack', () => {
+    start();
+    expect(asks).toEqual([]);
+    store.nearbyLibraryNeedsAre(new Map([['MAT.1', ['k1']]]), new Set(['MAT.1']));
+    expect(asks).toEqual([]);
+    store.nearbyLibraryNeedsAre(new Map([['MAT.1', ['k1']], ['MAT.2', ['k2', 'k3']]]), new Set(['MAT.1', 'MAT.2']));
+    expect(asks).toEqual(['sam']);
+    expect(store.askedLibraryFor('o1', 'L1')).toEqual(new Set(['k1', 'k2', 'k3']));
+  });
+
+  it('asks after a while with what it knows, so a passage it cannot work out does not hold back the rest', () => {
+    start();
+    vi.advanceTimersByTime(NEARBY_SAVE_SETTLE_MS - 1);
+    expect(asks).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(asks).toEqual(['sam']);
+  });
+
+  it('a session that began before the ask leaves the save waiting and the room asked again; the next one ends it', async () => {
+    start();
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    vi.setSystemTime(NOW + 1_000);
+    store.nearbyLibraryNeedsAre(new Map([['MAT.2', ['k2']]]), new Set(['MAT.1', 'MAT.2']));
+    expect(asks).toEqual(['sam']);
+    vi.setSystemTime(NOW + 5_000);
+    await heard({ t: 'ended', tag: 't-sam', report: report({ got: 38 }) });
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    // The room lets an ask go once a session with that teammate moves a file: it is asked again.
+    expect(asks).toEqual(['sam', 'sam']);
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    await heard({ t: 'ended', tag: 't-sam', report: report({ lib: 300 }) });
+    expect(store.nearbySaveState().save?.phase).toBe('partial');
+  });
+});
+
+// 2026-12-02: the save's "out of range" clock read the last time the room's list of teammates changed, or a session ended,
+// not the last time the teammate was heard. A save left waiting while its teammate stayed in range, or tapped while a
+// session with that teammate was already moving files, read "went out of range" two minutes on, the files still coming.
+describe('a save hears its teammate for as long as the room does', () => {
+  let store: Store;
+  const heard = (e: NearbyRoomEvent) => store.nearbySaveHeard(e, names, open, 'o1', 'L1');
+  const start = () => store.nearbySaveStart({
+    orgId: 'o1', languageId: 'L1', holder: { key: 'sam', tag: 't-sam', profileId: 'p-sam' }, what: 'Matthew', unitIds: ['MAT.1'], added: ['MAT.1']
+  });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.resetModules();
+    store = await import('../src/nearby/nearbySave.native');
+    await store.nearbySaveRoomStarted(room, open, 'o1', 'L1');
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+  });
+
+  afterEach(() => {
+    store.nearbySaveRoomStopped();
+    vi.useRealTimers();
+  });
+
+  it('the same list said again is the teammate heard again: a waiting save stays, and goes once they are not', async () => {
+    start();
+    for (let t = 30_000; t <= 4 * 60_000; t += 30_000) {
+      vi.setSystemTime(NOW + t);
+      await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }] });
+      store.nearbySaveTick(NOW + t, false);
+    }
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
+    expect(store.nearbySaveState().heard.has('sam')).toBe(true);
+    store.nearbySaveTick(NOW + 4 * 60_000 + NEARBY_SAVE_WAIT_MS, false);
+    expect(store.nearbySaveState().save?.phase).toBe('gone');
+  });
+
+  it('a save tapped while a session with that teammate moves files is moving, and a session under way is the teammate heard', async () => {
+    await heard({ t: 'session', tag: 't-sam', role: 'i' });
+    store.nearbySaveProgress(report({ lib: 40 }));
+    vi.setSystemTime(NOW + 10_000);
+    start();
+    expect(store.nearbySaveState().save?.phase).toBe('moving');
+    // The room stops scanning for the session and its list goes quiet: four minutes on, it is still the teammate there.
+    for (let t = 15_000; t <= 4 * 60_000; t += 15_000) store.nearbySaveTick(NOW + t, false);
+    expect(store.nearbySaveState().save?.phase).toBe('moving');
+    expect(store.nearbySaveState().heard.get('sam')?.at).toBe(NOW + 4 * 60_000);
+  });
+
+  it('a save tapped while a session with another teammate is under way waits for its own', async () => {
+    await heard({ t: 'teammates', seen: [{ tag: 't-sam', key: 'sam', older: false }, { tag: 't-ana', key: 'ana', older: false }] });
+    await heard({ t: 'session', tag: 't-ana', role: 'i' });
+    start();
+    expect(store.nearbySaveState().save?.phase).toBe('waiting');
   });
 });

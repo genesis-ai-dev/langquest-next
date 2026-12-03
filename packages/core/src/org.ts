@@ -184,6 +184,7 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.DepartureRecorded': 'by_kind',
   'v1.DepartureUndone': ['translate', 'review', 'assign_work', 'override_checkpoints'],
   'v1.RequestMade': ['send_to_reviewers', 'assign_work'],
+  'v2.RequestMade': ['send_to_reviewers', 'assign_work'],
   'v1.RequestWithdrawn': ['send_to_reviewers', 'assign_work'],
   'v1.NoteAdded': ['translate', 'review', 'fill_reference'],
   // Taking back your own review or note: whoever may record one, and only its author (may_emit, decisions.md 111).
@@ -207,6 +208,9 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   // A language's links to the organization's shared words, and notes on them.
   'v1.KeyTermSharedLinked': 'fill_reference',
   'v1.KeyTermLinkNoted': 'fill_reference',
+  // Saying a word is said instead of another is the key words' work; keeping a version as it is, the translator's.
+  'v1.KeyTermWordReplaced': 'fill_reference',
+  'v1.KeyTermUseKept': 'translate',
   'v1.ReferenceSet': 'manage_reference',
   'v1.ReferenceLanguageAdded': 'manage_reference',
   'v1.ReferenceLanguageSet': 'manage_reference',

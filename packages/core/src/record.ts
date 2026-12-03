@@ -149,6 +149,13 @@ export type RecordEvents = {
   'v1.ReviewWithdrawn': { reviewId: string };
   /** A record of asking (ADR-007, ADR-020, ADR-029): who, for what, by when. Nobody needs one to act. Grow-only by requestId. */
   'v1.RequestMade': RequestPayload;
+  /**
+   * A request about one version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md):
+   * the same as v1, plus the version it asks about. The check hears that
+   * version, not the passage's latest. Grow-only by requestId, shared with v1.
+   * An older app skips it, so it never shows the request on the wrong version.
+   */
+  'v2.RequestMade': RequestPayload & { takeId: string };
   /** Undo of a request. Add-wins. */
   'v1.RequestWithdrawn': { requestId: string };
   /** An anchored note: text, voice, or a photo. `onTakeId` is the version it was made on. Grow-only. */
@@ -210,6 +217,8 @@ export interface Departure extends Omit<RecordEvents['v1.DepartureRecorded'], 'd
 
 export interface PassageRequest extends Omit<RecordEvents['v1.RequestMade'], 'requestId'> {
   id: string;
+  /** The version it asks about (v2.RequestMade); none for a v1 request, which follows the latest version. */
+  takeId?: string;
   by: string;
   hlc: Hlc;
   eventId: string;

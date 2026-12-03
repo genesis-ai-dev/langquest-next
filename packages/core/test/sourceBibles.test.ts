@@ -50,4 +50,9 @@ describe('organization source Bibles', () => {
       'https://user:pw@openbible.com/a.mp3', 'https://openbible.com:8443/a.mp3', 'https://sub.openbible.com/a.mp3', 'not a link'
     ]) expect(isSourceAudioUrl(url)).toBe(false);
   });
+
+  it('takes Bible Aquifer\'s server for its open Bibles\' recordings', () => {
+    expect(isSourceAudioUrl('https://cdn.aquifer.bible/aquifer-content/scripture/HIN/IRV/audio/mp3/HIN_IRV_08_001.mp3')).toBe(true);
+    expect(isSourceAudioUrl('https://aquifer.bible/a.mp3')).toBe(false);
+  });
 });

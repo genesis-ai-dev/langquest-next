@@ -12,6 +12,14 @@ import type { BibleDetail } from './bibleBrain';
 
 // ---- the options ---------------------------------------------------------------------
 
+/**
+ * A Bible LangQuest brings in from Bible Aquifer (`aquifer-bible.<language>.<code>`,
+ * decision 2026-12-03-open-bibles-come-from-aquifer), by its item id or a follower's
+ * (`sub.langquest.aquifer-bible.…`). Shared Bibles offer LangQuest's own first: they
+ * have verse timings.
+ */
+export const fromAquifer = (itemId: string): boolean => /(^|\.)aquifer-bible\./.test(itemId);
+
 /** Where a source comes from: the library, Bible Brain explored outside it, or the text the app carries as a last resort. */
 type SourceKind = 'library' | 'biblebrain' | 'builtin';
 
@@ -38,14 +46,20 @@ export interface SourceOption {
 
 const FROM_ORDER: Record<SourceFrom, number> = { language: 0, organization: 1, passage: 2, mine: 3, shared: 4, builtin: 5 };
 
-/** Recommended first (the language's own, then the organization's), then linked here, then the person's own, then shared and built in. One entry per item. */
+/**
+ * Recommended first (the language's own, then the organization's), then linked here, then the person's own, then shared
+ * (LangQuest's own before Bible Aquifer's, a whole Bible before a few books) and built in. One entry per item.
+ */
 export function orderOptions(list: SourceOption[]): SourceOption[] {
   const best = new Map<string, SourceOption>();
   for (const o of list) {
     const prior = best.get(o.itemId);
     if (!prior || FROM_ORDER[o.from] < FROM_ORDER[prior.from]) best.set(o.itemId, prior ? { ...prior, ...o, doc: o.doc ?? prior.doc, bible: o.bible ?? prior.bible } : o);
   }
-  return [...best.values()].sort((a, b) => FROM_ORDER[a.from] - FROM_ORDER[b.from] || a.abbreviation.localeCompare(b.abbreviation) || (a.itemId < b.itemId ? -1 : 1));
+  const aquifer = (o: SourceOption) => (o.from === 'shared' && fromAquifer(o.itemId) ? 1 : 0);
+  const books = (o: SourceOption) => (o.from === 'shared' ? o.doc?.books.length ?? 0 : 0);
+  return [...best.values()].sort((a, b) => FROM_ORDER[a.from] - FROM_ORDER[b.from] || aquifer(a) - aquifer(b) || books(b) - books(a)
+    || a.abbreviation.localeCompare(b.abbreviation) || (a.itemId < b.itemId ? -1 : 1));
 }
 
 /** Whether phones may keep a source's files (library documents say so; Bible Brain says so per fileset). */

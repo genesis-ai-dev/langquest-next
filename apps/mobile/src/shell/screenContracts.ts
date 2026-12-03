@@ -43,11 +43,11 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // Send to … (ADR-029) asks the usual reviewer or review team in one tap.
   // Versions deletes a draft; its Undo composes it again (decisions.md 83).
   // Your own review or note is taken back from its check or the history (decisions.md 111).
-  passage_record: { emits:['v1.DepartureRecorded','v1.DepartureUndone','v1.RequestMade','v1.RequestWithdrawn','v1.NoteAdded','v1.NoteWithdrawn','v1.ReviewWithdrawn','v1.TakeArchived','v1.TakeComposed'],
+  passage_record: { emits:['v1.DepartureRecorded','v1.DepartureUndone','v1.RequestMade','v2.RequestMade','v1.RequestWithdrawn','v1.NoteAdded','v1.NoteWithdrawn','v1.ReviewWithdrawn','v1.TakeArchived','v1.TakeComposed','v1.KeyTermUseKept'],
     reads:['derivePassage','recordTimeline','reviewGrid','studyMarksFor','earlierSections','library'],rpcs:[...REPORTS,'library_get_documents'] },
   version_detail: { reads:['derivePassage','keyTermLinksFor'],rpcs:REPORTS },
   review_detail: { emits:['v1.DepartureRecorded','v1.DepartureUndone','v1.ReviewWithdrawn'],reads:['derivePassage','questionsForKind'],rpcs:REPORTS },
-  ask_someone: { emits:['v1.RequestMade','v1.RequestWithdrawn'],reads:['derivePassage','questionsForKind'] },
+  ask_someone: { emits:['v1.RequestMade','v2.RequestMade','v1.RequestWithdrawn'],reads:['derivePassage','questionsForKind'] },
   // Background's Bible takes a note on a verse (simple/review.tsx); a note at a moment of the version is a review artifact.
   review_capture: { emits:['v1.ReviewRecorded','v1.ReviewWithdrawn','v1.ReferencesUsed','v1.NoteAdded','v1.NoteWithdrawn'],reads:['derivePassage','questionsForKind','recommendedFor'],rpcs:REPORTS },
   add_record: { emits:['v1.ReviewRecorded','v1.ReviewWithdrawn','v1.ReferencesUsed','v1.NoteAdded'],reads:['derivePassage','questionsForKind','recommendedFor'] },
@@ -114,7 +114,8 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   passage_reference: { emits:['v1.PassageReferenceLinked'],reads:['library','recommendedFor','passageLink','linkedTo','materialsFor','derivePassage','keyTermsForUnit'],rpcs:['library_get_documents'] },
   key_terms: { emits:['v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['keyTermsFor'] },
   // On a passage: its verses with the word, and other languages' words for it from their logs on this phone (demo ADR-042).
-  key_term_detail: { emits:['v1.KeyTermAdjusted','v1.KeyTermLinked','v1.KeyTermRenderingAdded','v1.KeyTermAudioRenderingAdded','v1.KeyTermValueSet','v1.KeyTermItemSet','v1.KeyTermSharedLinked','v1.KeyTermLinkNoted'],reads:['keyTermView','keyTermsFor','keyTermFieldsFor','languageLinksOf','linkNotesOf'] },
+  // A word said instead of an older one, and "Ask to record again" (docs/decisions/2026-12-02-key-word-change-flags.md).
+  key_term_detail: { emits:['v1.KeyTermAdjusted','v1.KeyTermLinked','v1.KeyTermRenderingAdded','v1.KeyTermAudioRenderingAdded','v1.KeyTermValueSet','v1.KeyTermItemSet','v1.KeyTermSharedLinked','v1.KeyTermLinkNoted','v1.KeyTermWordReplaced','v1.RequestMade'],reads:['keyTermView','keyTermsFor','keyTermFieldsFor','languageLinksOf','linkNotesOf'] },
   // Which fields a key word holds (docs/decisions/2026-11-30-key-word-fields.md): the organization's in its stream, a language's in its own.
   // The organization's shared key words, the links between them and notes (its stream); a language's links to them and notes (its own).
   // Key Words in two columns: links made from + and words added there (docs/decisions/2026-12-01-key-words-in-two-columns.md).

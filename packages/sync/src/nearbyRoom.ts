@@ -93,6 +93,11 @@ export interface NearbyRoomTunables {
   formSaltsMax: number;
   /** A phone not heard for this long has left. */
   heardForMs: number;
+  /**
+   * The teammates heard are said again after this though the list is the same, while anyone is on it (2026-12-02): who
+   * reads it learns they are still heard, and a save waiting on one does not read "went out of range" with them in range.
+   */
+  seenAgainMs: number;
   /** After this with no echo, the screen offers a tap. */
   tapAfterMs: number;
   /**
@@ -129,7 +134,7 @@ export interface NearbyRoomTunables {
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, tapAfterMs: 60_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
+  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
   partnerGapMs: 150_000, cutAgainMax: 3
 };
 
@@ -386,6 +391,7 @@ export class NearbyRoom {
   private peers: readonly NearbyPeerRecord[] = [];
   private keyOfTag = new Map<string, string>();
   private shown = '[]';
+  private shownAt = -Infinity;
   private ticking = false;
   private unsubscribe: (() => void)[] = [];
   /** Releases the salt a responder's open pipe holds. */
@@ -805,8 +811,9 @@ export class NearbyRoom {
   private showTeammates(): void {
     const seen = [...this.heard.values()].filter((h) => h.echoed || h.tapped).map((h) => ({ tag: h.seen.tag, key: this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`) ?? null, older: h.seen.scan > 0 }));
     const text = JSON.stringify(seen);
-    if (text === this.shown) return;
+    if (text === this.shown && (seen.length === 0 || this.now - this.shownAt < this.tune.seenAgainMs)) return;
     this.shown = text;
+    this.shownAt = this.now;
     this.opt.report({ t: 'teammates', seen });
   }
 

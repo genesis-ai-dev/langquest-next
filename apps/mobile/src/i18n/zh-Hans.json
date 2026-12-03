@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "正在加载……",
+    "moreBelow": "向下滚动",
+    "moreBelowHelp": "显示页面的其余部分。",
     "done": "完成",
     "save": "保存",
     "saving": "正在保存……",
@@ -1217,7 +1219,11 @@
       "mya": "缅甸语",
       "tpi": "托克皮辛语",
       "bis": "比斯拉马语",
-      "tgl": "他加禄语"
+      "tgl": "他加禄语",
+      "zlm": "马来语",
+      "grc": "古希腊语",
+      "guj": "古吉拉特语",
+      "heb": "希伯来语"
     },
     "helps": {
       "bibles_other": "{{languages}}圣经",
@@ -2652,7 +2658,8 @@
       "removePartHelp": "取消链接。",
       "linkPartHelp": "选择模板中的某一部分：译者会在那里收到它，所有使用这个模板的语言都一样。",
       "useInReviewsHelp": "在这个语言中进行{{kind}}的审核人会收到这些问题。",
-      "pickPartHelp": "链接这个部分：译者会在那里收到它。"
+      "pickPartHelp": "链接这个部分：译者会在那里收到它。",
+      "books": "书卷"
     },
     "keyTerms": {
       "noLanguageRendering": "还没有{{language}}说法",
@@ -3490,7 +3497,7 @@
         "offline": "没有网络连接。你所做的一切都保存在本设备上，重新联网后会自动发送。",
         "refused": "服务器不接受本设备的更改。你的工作仍保存在这里。",
         "tooOld": "这个应用版本太旧，收不到团队的更改。请到应用商店更新。",
-        "toReceive": "本设备仍在下载的他人录音。",
+        "toReceive": "本设备仍在为其经文段落下载的文件：录音、学习指南和参考音频。",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "详细信息",
@@ -3512,6 +3519,7 @@
       },
       "down": {
         "count_other": "{{count, number}} 段录音待接收",
+        "files_other": "{{count, number}} 个文件待接收",
         "offline": "重新联网后会检查新工作"
       }
     },
@@ -4258,7 +4266,9 @@
       "editVersionHelp": "根据这个版本开始一份新草稿。这个版本本身保持不变。",
       "partHelp": "单独播放这一段。",
       "deleteVersionHelp": "为所有人删除这个版本。已经做过的检查仍留在记录里，但不再计算。",
-      "doneHelp": "打开这份草稿最后看一遍，完成它并送去下一项检查。"
+      "doneHelp": "打开这份草稿最后看一遍，完成它并送去下一项检查。",
+      "askForReview": "请求审阅",
+      "askForReviewHelp": "把这个版本送去检查。已选好这个版本的下一项检查；你可以选别的。"
     },
     "partNotes": {
       "title": "{{part}}的备注",
@@ -4316,7 +4326,7 @@
     },
     "sync": {
       "toSend_other": "{{count, number}} 项待发送",
-      "receiving": "正在接收录音"
+      "receiving": "正在接收文件"
     },
     "join": {
       "wantsToJoin": "{{name}}想加入",
@@ -4611,7 +4621,7 @@
       "refused": "带警告的红色云：服务器拒绝了某些内容。点按查看是什么，以及该怎么做。",
       "tooOld": "琥珀色带向下箭头的云：这个应用版本太旧，收不到团队的更改。点按即可更新。",
       "withWaiting": "{{standing}}数字表示有多少项等待发送。",
-      "withReceiving": "{{standing}} 他人的录音下载到此设备时，圆环会转动。没有等待发送的内容。"
+      "withReceiving": "{{standing}} 文件下载到此设备时，圆环会转动。没有等待发送的内容。"
     }
   },
   "offline": {
@@ -6534,6 +6544,7 @@
       "guide": "学习指南",
       "note": "译者注释",
       "questions": "问题集",
+      "pictures": "图片",
       "other": "资料",
       "words": "关键词"
     },
@@ -6610,6 +6621,8 @@
       "bibleHelp": "在你添加之前，显示它包含什么。",
       "fromLangQuestHelp": "显示 LangQuest 准备好可以关注的圣经。",
       "searchHelp": "输入语言的名称或代码，查找它的圣经。",
+      "readySearchPlaceholder": "圣经名称或语言",
+      "readySearchHelp": "输入圣经的名称，或语言的名称或代码。",
       "listed": "只列出在 Bible Brain 中有圣经的语言。",
       "noMatch": "没有这个名称的语言在 Bible Brain 中有圣经。",
       "unreachable": "第一次查找语言需要联网。"
@@ -6894,7 +6907,19 @@
       "wordsUseHelp": "团队会收到这个语言的这些关键词。",
       "wordsOffHelp": "团队不再收到这些关键词。",
       "wordsRowHelp": "为团队的关键词选择这个语言。那一行说明它有多少个词。",
-      "wordsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个词。每个经段会显示它用到的词。"
+      "wordsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个词。每个经段会显示它用到的词。",
+      "notesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 条注释。每个经段会显示其经节的注释。",
+      "notesUseHelp": "团队会收到这个语言的这些注释。",
+      "notesOffHelp": "团队不再收到这些注释。",
+      "notesRowHelp": "为团队的注释选择这个语言。那一行说明它有多少条注释。",
+      "questionsGaps_other": "{{name}}的{{language}}版有 {{count, number}} 个问题。每个经段会显示其经节的问题。",
+      "picturesGaps_other": "{{name}}的{{language}}版有 {{count, number}} 张图片。每个经段会显示其经节的图片。",
+      "questionsUseHelp": "团队会收到这个语言的这些问题。",
+      "picturesUseHelp": "团队会收到这些图片，标题是这个语言。",
+      "questionsOffHelp": "团队不再收到这些问题。",
+      "picturesOffHelp": "团队不再收到这些图片。",
+      "questionsRowHelp": "为团队的问题选择这个语言。那一行说明它有多少个问题。",
+      "picturesRowHelp": "为团队图片的标题选择这个语言。那一行说明它有多少张图片。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6910,6 +6935,8 @@
       "step": "第 {{n, number}} 步",
       "steps_other": "{{count, number}} 个步骤",
       "notesSub_other": "这个经段上有 {{count, number}} 条备注",
+      "questionsSub_other": "这个经段上有 {{count, number}} 个问题",
+      "picturesSub_other": "这个经段上有 {{count, number}} 张图片",
       "wholePassage": "整个经段",
       "keyWords": "关键词",
       "keyWordsSub_other": "这些经节中有 {{count, number}} 个",
@@ -6921,7 +6948,21 @@
       "fromLibrary": "来自你的资料库",
       "fromOwn": "来自你所在机构的资料库"
     },
-    "words_other": "{{count, number}} 个词"
+    "words_other": "{{count, number}} 个词",
+    "notesCount_other": "{{count, number}} 条注释",
+    "picturesCount_other": "{{count, number}} 张图片",
+    "studyNotes": {
+      "introduction": "引言",
+      "none": "这些经节没有注释",
+      "questionsNone": "这些经节没有问题",
+      "picturesNone": "这些经节没有图片",
+      "read_other": "阅读全部 {{count, number}} 条注释",
+      "readHelp": "逐节打开本经段的全部注释。",
+      "readQuestions_other": "阅读全部 {{count, number}} 个问题",
+      "seePictures_other": "查看全部 {{count, number}} 张图片",
+      "readQuestionsHelp": "逐节打开本经段的全部问题，每个问题都附有答案。",
+      "seePicturesHelp": "逐节打开本经段的全部图片，每张图片都附有标题。图片来自互联网。"
+    }
   },
   "sources": {
     "listSeparator": "、",
@@ -7408,6 +7449,39 @@
       "openPageHelp": "打开{{term}}的页面，你可以在那里修改你的说法。",
       "saidIn": "说于{{where}}",
       "usedIn": "用于{{where}}"
+    },
+    "marks": {
+      "label": "关键词已更改",
+      "rowHelp": "钥匙表示这里的一个关键词有了新词，而最新版本更早。打开经文段落进行比较。",
+      "passageHelp": "这里的一个关键词有了新词。这个版本更早。点按进行比较。",
+      "before": "之前",
+      "now": "现在",
+      "saidWord": "说出的词",
+      "playWord": "播放这个词",
+      "recordAgain": "重新录音",
+      "recordAgainHelp": "打开录音器。用新词录一个新版本。",
+      "keep": "保留第 {{n}} 版",
+      "keepHelp": "按原样保留这个版本。钥匙标记会消失。你可以说明原因。",
+      "keepConfirm": "保留",
+      "keepConfirmHelp": "保留这个版本并去掉钥匙标记。你的原因会作为备注放在关键词上。",
+      "kept": "第 {{n}} 版已保留。",
+      "typeWhy": "或输入原因（可选）",
+      "instead": "代替",
+      "insteadHelp": "新词代替这个词。现在之前录制的版本会得到钥匙标记。",
+      "asWell": "同时使用",
+      "asWellHelp": "团队两个词都用。没有版本会得到钥匙标记。",
+      "olderWord": "旧词 {{n, number}}",
+      "olderWordHelp": "显示最新版本早于新词的经文段落。",
+      "askAgain": "请人重新录音 · {{n, number}}",
+      "askAgainHelp": "请一个人用新词重新录制这些经文段落。",
+      "askTitle": "谁来重新录音？",
+      "askSub": "经文段落：{{n, number}}",
+      "askPersonHelp": "请这个人重新录制每个经文段落。",
+      "asked": "已请 {{name}} 重新录音。经文段落：{{n, number}}。",
+      "askedBadge": "已请 · {{name}}",
+      "count": "钥匙标记：{{n, number}}",
+      "countHelp": "钥匙和数字显示有多少经文段落的版本早于新词。",
+      "typeWhyHelp": "你为什么保留这个版本。它会作为备注放在关键词上。"
     }
   },
   "clusters": {
@@ -7624,7 +7698,6 @@
     "allForTeammates": "{{words}}（为队友）",
     "uploading": "正在上传",
     "allUploaded": "已全部上传",
-    "barHelp": "打开保存在本设备上等待上传的内容，以及各项上传的时间。",
     "savedHere": "已保存在本设备上",
     "lastUpload": "上次上传：{{when}}",
     "waitingTitle": "等待上传",
@@ -7738,7 +7811,8 @@
       "publish_other": "发布 {{count, number}} 项",
       "publishHelp": "把它们作为您机构的内容加入资料库；如果您选择了共享，也会共享。",
       "setAside": "不发布这次导入",
-      "setAsideHelp": "丢弃这次导入生成的内容。资料库保持不变。"
+      "setAsideHelp": "丢弃这次导入生成的内容。资料库保持不变。",
+      "people_other": "{{count, number}} 个人物"
     },
     "done": {
       "title_other": "已发布 {{count, number}} 项",
@@ -7770,6 +7844,17 @@
     "news": {
       "title_other": "{{count, number}} 份新的或更新的指南",
       "body": "来源在您上次导入后添加或更改了这些指南。它们的语言已在下方勾选。导入即可带进来。"
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "从发布 Aquifer Open Study Notes 的 Bible Aquifer 把它导入 {{org}} 的资料库。它是对每卷书经节的注释，附有每卷书的引言和圣经人物列表。选择语言。LangQuest 在服务器上生成它，然后由您检查并发布。",
+      "languageHelp": "勾选后导入这种语言的研读注释。",
+      "updateHelp": "这种语言已在您的资料库中。再次导入会把最新的注释作为新版本带进来。",
+      "startHelp": "LangQuest 开始生成注释。每种语言需要几分钟，关闭此处后也会继续。",
+      "buildingBody": "LangQuest 正在服务器上生成注释。您可以关闭此处，导入会继续。之后回来发布。",
+      "newsTitle": "Bible Aquifer 有新内容",
+      "rowNews": "自您上次导入以来，Bible Aquifer 有新内容",
+      "newsLine": "已在您的资料库中 · Bible Aquifer 有新内容"
     }
   },
   "moves": {

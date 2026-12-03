@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
+import { newReport, publishTutorials, type Channel, type Due, type Up } from '../../../server/tutorialPublisher';
 import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, homeRows: 0, outOfQuota: false, channelsFull: 0, firstError: null });
+const fresh = newReport;
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
@@ -232,7 +232,7 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, homeRows: 3 });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, home: { added: 3, renumbered: 0 } });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
       'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
@@ -251,10 +251,24 @@ describe('the publish job', () => {
 
     // The next run changes nothing on the channel, and counts again.
     const again = youtube({ sections: rows });
-    expect(await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).toMatchObject({ homeRows: 0 });
+    expect((await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).home).toEqual({ added: 0, removed: 0, type: 0, title: 0, ids: 0, renumbered: 0 });
     expect(again.calls).toEqual([
       'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
+  });
+
+  it('writes no home page row again when YouTube answers the rows in their order with other numbers (LAN-300)', async () => {
+    const rows: Section[] = [];
+    const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) };
+    await publishTutorials(deps([], youtube({ sections: rows }), undefined, [es]).deps, fresh());
+    expect(rows).toHaveLength(3);
+    // Numbered from 1, as when a row YouTube does not answer comes first. Each run wrote all 8 rows of
+    // all 16 channels again: about 6,400 of the day's 10,000 units, so only 23 new versions went up a day.
+    const renumbered = rows.map((r) => ({ ...r, snippet: { ...r.snippet, position: r.snippet.position + 1 } }));
+    const again = youtube({ sections: renumbered });
+    const report = await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
+    expect(again.calls.filter((c) => c.endsWith('/channelSections') && !c.startsWith('GET'))).toEqual([]);
+    expect(report.home).toEqual({ added: 0, removed: 0, type: 0, title: 0, ids: 0, renumbered: 3 });
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

@@ -115,19 +115,28 @@ describe('Connect', () => {
     expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
     sections.push({ id: 's30', snippet: { type: 'singlePlaylist', position: 4 }, contentDetails: { playlists: ['PLother'] } });
     f.calls.length = 0;
-    let wrote = 0;
-    await setHome(f, 'at', 'es', () => { wrote += 1; });
+    const saw: string[] = [];
+    await setHome(f, 'at', 'es', (why) => saw.push(why));
     expect(f.calls.filter((c) => c.method !== 'GET')).toMatchObject([{ method: 'DELETE', url: expect.stringContaining('/channelSections?id=s30') }]);
-    expect(wrote).toBe(1);
+    expect(saw).toEqual(['removed']);
 
-    // Laid out, with position numbers that do not start at 0 (a row YouTube does not answer comes first):
-    // nothing is written. Every row went again on every run, 6,000 of the day's 10,000 units (LAN-300).
+    // In their order, numbered from 1 (a row YouTube does not answer comes first): nothing is written,
+    // and each is counted as renumbered. Every row went again on every run (LAN-300).
     sections = sections.slice(0, 4).map((s) => ({ ...s, snippet: { ...s.snippet, position: s.snippet.position + 1 } }));
     f.calls.length = 0;
-    wrote = 0;
-    expect(await setHome(f, 'at', 'es', () => { wrote += 1; })).toBe('updated');
+    saw.length = 0;
+    expect(await setHome(f, 'at', 'es', (why) => saw.push(why))).toBe('updated');
     expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET']);
-    expect(wrote).toBe(0);
+    expect(saw).toEqual(['renumbered', 'renumbered', 'renumbered', 'renumbered']);
+
+    // A row that does differ is written, and says why.
+    sections[0] = { ...sections[0]!, snippet: { ...sections[0]!.snippet, title: 'Otro título' } };
+    sections[2] = { ...sections[2]!, contentDetails: { playlists: ['PLtrad'] } };
+    f.calls.length = 0;
+    saw.length = 0;
+    await setHome(f, 'at', 'es', (why) => saw.push(why));
+    expect(f.calls.map((c) => c.method)).toEqual(['GET', 'GET', 'PUT', 'PUT']);
+    expect(saw).toEqual(['title', 'renumbered', 'ids', 'renumbered']);
   });
 });
 

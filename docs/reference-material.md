@@ -15,6 +15,27 @@ reference material review and design" (2026-10-05).
   verse timings (`timing@1`), guides (`study@1`, `study@2`, `collection@1`)
   and notes (`material@1`, kind `note`, plus the in-app materials of
   decision 26). Shapes and validation: `packages/core/src/libraryDocs.ts`.
+- **Notes on verses are a set of books**
+  (`docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`,
+  `packages/core/src/helpDocs.ts`). Study notes such as Aquifer Open Study
+  Notes are one item a language: a `helps@1` that lists a `helpBook@1` for
+  each book (a big book may come in parts by chapter), each book a list of
+  notes placed by verse (`"3:16"`, `"3:16-18"`, `"3:36-4:2"`, a chapter's or
+  the book's introduction). A phone holds the set and fetches only the book
+  a passage it opens is in, by its hash, and keeps it for offline. In the
+  app a set is a note for translators: it reaches every passage of a book it
+  has, it reaches a team only when chosen for it (like a key-word list), its
+  languages are one row with a language to choose (`AOSN|notes`), and on
+  What helps here its card shows the first note on the passage, how many
+  there are, and **Read the notes**, which lists them verse by verse with
+  the introduction first and the set's licence at the end
+  (`helps/NotesSheet.tsx`). A set of questions shows each question over its
+  answer. A set of pictures (UBS Images,
+  `docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md`) has a row
+  for each run of verses a picture shows, the picture by its web address: its
+  card says how many pictures the passage has and what they show, and **See
+  the pictures** shows each picture once, whole, over its title. The pictures
+  load from the web when the sheet opens; they are not kept for offline.
 - **Three levels decide what is offered** (`packages/core/src/references.ts`):
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or
@@ -76,6 +97,18 @@ reference material review and design" (2026-10-05).
   Link to a shared word. A link opens a sheet with its notes, written or, on
   a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
   Add note and Remove link.
+- **A new word said instead of an older one marks the versions recorded
+  before it** (`docs/decisions/2026-12-02-key-word-change-flags.md`, core
+  `keyTermChanges.ts`, `apps/mobile/src/keyTerms/keyMarksModel.ts`). A
+  written word added beside older ones says "Instead of" one of them or
+  "As well as" (`v1.KeyTermWordReplaced`, with the passages the word's page
+  lists whose newest version may say the older word). Each such passage's
+  newest version, while older than the change, has a key mark: the amber
+  key in the book list and My Work, and an amber row on the passage that
+  opens Before, Now (with why) and the version, with Record again or Keep
+  Version N (`v1.KeyTermUseKept`, an optional reason kept as a note on the
+  key word). The word's page filters "Older word" and asks one teammate to
+  record them again; Key Words counts them on the team's word.
 - **Timings join any text to any recording.** A `timing@1` names the
   recording by SHA-256 and lists each verse's start and end, so any text in
   the same versification can be highlighted against it. Order of preference
@@ -92,6 +125,27 @@ reference material review and design" (2026-10-05).
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the
   organization (decision 38).
+
+## Bibles from Bible Aquifer
+
+Bible Aquifer's open Bibles (CC0, CC BY, CC BY-SA) are library sources in
+LangQuest's own library, shared for every organization to follow, brought
+in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
+`server/aquiferBibles.ts`,
+`docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md`): 33 Bibles in
+19 languages, the seven LangQuest offers itself left out. What we hold to:
+
+- Each is a `source@1` with a `sourceBook@1` a book, its numbering found in
+  its own text, and its licence and credit shown with its text and audio.
+- Text and recordings may be kept offline, as their licences allow.
+- A chapter's recording is an MP3 on Aquifer's server
+  (`cdn.aquifer.bible`), kept by its address: a phone fetches it when a
+  passage plays or is kept; a browser plays it through the Worker
+  (`/api/source-audio`, decision 201). Verse timings are not made yet.
+- Add a Bible's **From LangQuest** list shows the Bibles in the team's
+  languages first, then the rest by language and name; with more than eight,
+  a field finds one by its name, language or language code
+  (`reference/biblesModel.ts`).
 
 ## Bible Brain
 
@@ -145,6 +199,10 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
   answers 200 for our key (403 when it does not), probed once with the first
   chapter of its testament (or with the chapter asked for, on the audio
   route) and cached a day.
+- **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
+  included; a call that takes longer answers 502, like any other FCBH
+  failure. The app's client holds each request to its own 2-minute limit
+  (`limitedFetch`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
   copyright and the offline probe; up to three hours for an audio link

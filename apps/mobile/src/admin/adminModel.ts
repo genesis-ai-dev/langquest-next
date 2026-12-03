@@ -507,6 +507,9 @@ export function languageLabel(code: string | null | undefined): string {
     case 'spa': return t('admin.languageNames.spa');
     case 'hin': return t('admin.languageNames.hin');
     case 'cmn': case 'zho': return t('admin.languageNames.cmn');
+    // Bible Aquifer's own codes for Chinese in each script (its key words, notes and lexicons).
+    case 'zhs': return t('imports.languages.zhs');
+    case 'zht': return t('imports.languages.zht');
     case 'arb': case 'ara': case 'arz': return t('admin.languageNames.arb');
     case 'apd': return t('admin.languageNames.apd');
     case 'swh': case 'swa': return t('admin.languageNames.swa');
@@ -524,10 +527,14 @@ export function languageLabel(code: string | null | undefined): string {
     case 'ibo': return t('admin.languageNames.ibo');
     case 'rus': return t('admin.languageNames.rus');
     case 'ind': return t('admin.languageNames.ind');
+    case 'zlm': case 'zsm': case 'msa': return t('admin.languageNames.zlm');
     case 'tha': return t('admin.languageNames.tha');
     case 'vie': return t('admin.languageNames.vie');
     case 'din': return t('admin.languageNames.din');
     case 'nus': return t('admin.languageNames.nus');
+    case 'grc': return t('admin.languageNames.grc');
+    case 'guj': return t('admin.languageNames.guj');
+    case 'heb': return t('admin.languageNames.heb');
     default: return displayName(code) ?? code.toUpperCase();
   }
 }
