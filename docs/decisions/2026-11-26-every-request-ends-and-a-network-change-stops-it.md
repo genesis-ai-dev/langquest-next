@@ -63,3 +63,20 @@ Reverse if: field diagnostics show the 2-minute stop on requests that would
 have answered (many `no_answer` counts on good links, or a snapshot piece
 that never finishes on a slow one), or a network change stopping requests
 costs more syncs than it saves.
+
+Amended (2026-12-02, Carl Sauder): the app's Bible Brain client was left
+out, and its requests still had no limit. On 2026-12-02 a phone downloading
+Acts asked for the link to chapter 20 while its Wi-Fi blinked. The request
+never answered, and the download of the book's reference audio stood at "18
+of 28" with chapters 17 and 20 to 28 shown coming until the app was closed.
+The client now goes through `limitedFetch` too (`sources/store.ts`), and the
+Worker's own calls to Bible Brain end after 20 seconds with a 502
+(`DBP_LIMIT_MS`, `apps/web/worker/bible.ts`). A request this limit ends must
+also leave its work to be tried again. So a chapter of reference audio whose
+connection dropped stays to come, not failed for the session, and the pass
+that fetches it runs again 30 seconds later (`sources/passRunner.ts`): on a
+quiet language nothing else would start it. After three drops in a session
+it counts as failed until the app restarts, as a failed link does, so a host
+that is down cannot keep a download waiting for ever. A Bible Brain chapter
+that fails in any other way is named as one that cannot come now, so a
+book's download ends rather than waiting on it.
