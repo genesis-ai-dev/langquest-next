@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Chargement…",
+    "moreBelow": "Faire défiler vers le bas",
+    "moreBelowHelp": "Affiche la suite de la page.",
     "done": "Terminé",
     "save": "Sauvegarder",
     "saving": "Sauvegarde…",

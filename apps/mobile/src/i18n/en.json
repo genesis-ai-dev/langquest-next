@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Loading…",
+    "moreBelow": "Scroll down",
+    "moreBelowHelp": "Shows the rest of the page.",
     "done": "Done",
     "save": "Save",
     "saving": "Saving…",

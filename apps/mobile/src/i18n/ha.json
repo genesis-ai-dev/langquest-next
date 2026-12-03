@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Ana lodawa…",
+    "moreBelow": "Gungura ƙasa",
+    "moreBelowHelp": "Yana nuna sauran shafin.",
     "done": "An gama",
     "save": "Ajiye",
     "saving": "Ana ajiyewa…",

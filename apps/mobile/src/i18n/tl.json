@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Naglo-load…",
+    "moreBelow": "Mag-scroll pababa",
+    "moreBelowHelp": "Ipinapakita ang natitirang bahagi ng pahina.",
     "done": "Tapos na",
     "save": "I-save",
     "saving": "Sine-save…",
