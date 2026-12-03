@@ -44,10 +44,8 @@ Not chosen:
   is never to drop data without asking, and a restore must give it all back.
 - Locking work in a removed organization: it adds a refusal on every write
   for a state that is meant to be rare and short.
-- The API and MCP tools: the Organization area of the API waits
-  (docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md, People and
-  Organization later); its `manage:` scope list does not reach
-  `manage_roles` events yet.
+- The API and MCP tools: the Organization area of the API waits (People and
+  Organization later).
 
 Reverse if: removed organizations pile up and members keep working in them,
 or someone needs one gone for good (then a later step deletes after asking);
