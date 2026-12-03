@@ -63,7 +63,7 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
   },
   'aquifer-uw': {
     source: 'BibleAquifer',
-    what: 'unfoldingWord® Translation Notes and Translation Words from Bible Aquifer\'s GitHub repositories (UWTranslationNotes, UWTranslationWords)',
+    what: 'unfoldingWord® Translation Notes, Translation Words and Translation Questions from Bible Aquifer\'s GitHub repositories (UWTranslationNotes, UWTranslationWords, UWTranslationQuestions)',
     languages: Object.keys(UW_LANGUAGES),
     langquestOnly: true
   }

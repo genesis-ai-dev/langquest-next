@@ -108,6 +108,10 @@ export function recMessage(name: string, action: RecAction, level: Level, before
 
 // ---- what kind of reference an item is -------------------------------------------
 
+/** "16,923 notes" or "15,882 questions": how much a set of notes on verses, or of questions, holds. */
+export const helpsCount = (kind: 'notes' | 'questions', count: number): string =>
+  (kind === 'questions' ? t('config.questions.count', { count }) : t('reference.notesCount', { count }));
+
 export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'words' | 'other';
 
 /** What a document is to a translator: a Bible, a guide, a note, a question set, a key-word list (decision 172) or other material. */

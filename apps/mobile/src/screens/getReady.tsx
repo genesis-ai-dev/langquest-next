@@ -36,7 +36,7 @@ import { txt } from '../ui/textStyles';
 import { sourceLine, type SharedItem } from '../library/model';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel, mayGrantAt, type LanguageScope } from '../org/orgAdmin';
-import { recState, refKindOf, sourceFacts, type RefKind } from '../reference/model';
+import { helpsCount, recState, refKindOf, sourceFacts, type RefKind } from '../reference/model';
 import { useRecommend } from '../reference/useReference';
 import {
   guidesArriving, helpItems, helpSections, inLibrary, matchesWords, reachesWhenChosen, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
@@ -584,10 +584,10 @@ function wordsLine(x: HelpItem): string {
   return count ? t('reference.words', { count }) : '';
 }
 
-/** "16,923 notes": a set of notes', in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
+/** "16,923 notes" or "15,882 questions": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
 function notesLine(x: HelpItem): string {
   const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpRowCount(x.doc) : 0;
-  return count ? t('reference.notesCount', { count }) : '';
+  return count ? helpsCount(x.kind === 'questions' ? 'questions' : 'notes', count) : '';
 }
 
 function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLanguage: () => void }) {

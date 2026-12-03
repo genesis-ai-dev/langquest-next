@@ -464,7 +464,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // "Ask to record again" in the key word page's chunk (config). With main at 7c3dff45 merged (the down arrow's touch
 // square) 25 bytes were left, so 22 KB in all. With main at 00cf4ba5 merged (notes on verses, raised 12 KB above),
 // 1,575 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 357 * 1024;
+// Raised by 2 KB with unfoldingWord's Translation Questions (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 1,303 bytes past it in
+// production with main at 2e43f07e: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the
+// reference chunk the card's questions line and button. 745 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 359 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -717,7 +721,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 357 * 1024;
 // main at 95ef84c3 merged (reference audio that never waits for ever) and the Key Words pill that wraps, it was 18 bytes
 // over, so 14 KB in all. With main at 00cf4ba5 merged (the down arrow's touch square and notes on verses, raised
 // above), 1,431 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 212 * 1024;
+// Raised by 1 KB with unfoldingWord's Translation Questions (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 760 bytes past it in production
+// with main at 2e43f07e (unfoldingWord's notes, merged that day, took the rest): a set of questions' row, count and
+// language sheet in Get ready's first screens, and their 13 English lines in the catalog every visit carries. 264 bytes
+// are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 213 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

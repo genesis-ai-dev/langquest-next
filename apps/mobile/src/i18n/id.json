@@ -6903,7 +6903,11 @@
       "notesGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} catatan. Setiap perikop menampilkan catatan tentang ayat-ayatnya.",
       "notesUseHelp": "Tim mendapatkan catatan ini dalam bahasa ini.",
       "notesOffHelp": "Tim tidak lagi mendapatkan catatan ini.",
-      "notesRowHelp": "Memilih bahasa ini untuk catatan tim. Barisnya menyebutkan berapa catatan yang ada."
+      "notesRowHelp": "Memilih bahasa ini untuk catatan tim. Barisnya menyebutkan berapa catatan yang ada.",
+      "questionsGaps_other": "Dalam bahasa {{language}}, {{name}} memiliki {{count, number}} pertanyaan. Setiap perikop menampilkan pertanyaan tentang ayat-ayatnya.",
+      "questionsUseHelp": "Tim mendapatkan pertanyaan ini dalam bahasa ini.",
+      "questionsOffHelp": "Tim tidak lagi mendapatkan pertanyaan ini.",
+      "questionsRowHelp": "Memilih bahasa ini untuk pertanyaan tim. Barisnya menyebutkan berapa pertanyaan yang ada."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6919,6 +6923,7 @@
       "step": "Langkah {{n, number}}",
       "steps_other": "{{count, number}} langkah",
       "notesSub_other": "{{count, number}} catatan di perikop ini",
+      "questionsSub_other": "{{count, number}} pertanyaan di perikop ini",
       "wholePassage": "Seluruh perikop",
       "keyWords": "Kata kunci",
       "keyWordsSub_other": "{{count, number}} di ayat-ayat ini",
@@ -6935,8 +6940,11 @@
     "studyNotes": {
       "introduction": "Pendahuluan",
       "none": "Tidak ada catatan pada ayat-ayat ini",
+      "questionsNone": "Tidak ada pertanyaan pada ayat-ayat ini",
       "read_other": "Baca {{count, number}} catatan",
-      "readHelp": "Membuka semua catatan pada perikop ini, ayat demi ayat."
+      "readHelp": "Membuka semua catatan pada perikop ini, ayat demi ayat.",
+      "readQuestions_other": "Baca {{count, number}} pertanyaan",
+      "readQuestionsHelp": "Membuka semua pertanyaan pada perikop ini, ayat demi ayat, masing-masing dengan jawabannya."
     }
   },
   "sources": {

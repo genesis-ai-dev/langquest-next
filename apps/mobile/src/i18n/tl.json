@@ -7205,7 +7205,12 @@
       "notesGaps_other": "Sa {{language}}, may {{count, number}} tala ang {{name}}. Ipinapakita ng bawat sipi ang mga tala sa mga talata nito.",
       "notesUseHelp": "Matatanggap ng pangkat ang mga talang ito sa wikang ito.",
       "notesOffHelp": "Hindi na matatanggap ng pangkat ang mga talang ito.",
-      "notesRowHelp": "Pinipili ang wikang ito para sa mga tala ng pangkat. Sinasabi ng linya kung ilang tala ang mayroon ito."
+      "notesRowHelp": "Pinipili ang wikang ito para sa mga tala ng pangkat. Sinasabi ng linya kung ilang tala ang mayroon ito.",
+      "questionsGaps_one": "Sa {{language}}, may {{count, number}} tanong ang {{name}}. Ipinapakita ng bawat sipi ang mga tanong sa mga talata nito.",
+      "questionsGaps_other": "Sa {{language}}, may {{count, number}} tanong ang {{name}}. Ipinapakita ng bawat sipi ang mga tanong sa mga talata nito.",
+      "questionsUseHelp": "Matatanggap ng pangkat ang mga tanong na ito sa wikang ito.",
+      "questionsOffHelp": "Hindi na matatanggap ng pangkat ang mga tanong na ito.",
+      "questionsRowHelp": "Pinipili ang wikang ito para sa mga tanong ng pangkat. Sinasabi ng linya kung ilang tanong ang mayroon ito."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7223,6 +7228,8 @@
       "steps_other": "{{count, number}} hakbang",
       "notesSub_one": "{{count, number}} tala sa siping ito",
       "notesSub_other": "{{count, number}} tala sa siping ito",
+      "questionsSub_one": "{{count, number}} tanong sa siping ito",
+      "questionsSub_other": "{{count, number}} tanong sa siping ito",
       "wholePassage": "Buong sipi",
       "keyWords": "Mahahalagang salita",
       "keyWordsSub_one": "{{count, number}} sa mga talatang ito",
@@ -7242,9 +7249,13 @@
     "studyNotes": {
       "introduction": "Panimula",
       "none": "Walang tala sa mga talatang ito",
+      "questionsNone": "Walang tanong sa mga talatang ito",
       "read_one": "Basahin ang tala",
       "read_other": "Basahin ang {{count, number}} tala",
-      "readHelp": "Binubuksan ang bawat tala sa siping ito, talata bawat talata."
+      "readHelp": "Binubuksan ang bawat tala sa siping ito, talata bawat talata.",
+      "readQuestions_one": "Basahin ang tanong",
+      "readQuestions_other": "Basahin ang {{count, number}} tanong",
+      "readQuestionsHelp": "Binubuksan ang bawat tanong sa siping ito, talata bawat talata, kasama ang sagot nito."
     }
   },
   "sources": {
