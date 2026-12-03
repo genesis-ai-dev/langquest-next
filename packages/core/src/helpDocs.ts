@@ -1,9 +1,11 @@
 /**
- * Notes and questions placed on verses, as library documents
+ * Notes, questions and pictures placed on verses, as library documents
  * (docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md,
  * docs/reference-material.md): study notes, translation notes, a book's
- * introduction. A set is one library item whose version is a `helps@1`
- * listing its books, the way a `source@1` lists its `sourceBook@1`s, and each
+ * introduction, the United Bible Societies' pictures
+ * (docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md). A set
+ * is one library item whose version is a `helps@1` listing its books, the
+ * way a `source@1` lists its `sourceBook@1`s, and each
  * book is a `helpBook@1` of rows placed by verse. A phone reads the set, then
  * fetches only the book (or the part of a big book) that a passage needs, by
  * its hash: English study notes are 16,923 notes in 66 books.
@@ -16,7 +18,7 @@
  */
 import { mapRange, type VerseRange, type VersificationDoc } from './versification';
 
-/** One note or question, on one place in a book. */
+/** One note, question or picture, on one place in a book. */
 export interface HelpRow {
   /** The publisher's id for it (stable across their versions), else one made from its place. */
   id: string;
@@ -25,10 +27,12 @@ export interface HelpRow {
   title?: string;
   /** The words it is about, as the publisher quoted them. */
   quote?: string;
-  /** A note's text, or a question. Markdown, as a guide step's text is (`# heading`, `**bold**`, `- item`). */
+  /** A note's text, a question, or a picture's title. Markdown, as a guide step's text is (`# heading`, `**bold**`, `- item`). */
   text: string;
   /** A question's answer: what someone who understood the passage would say. */
   answer?: string;
+  /** A picture's web address (`https://`): a set of pictures has a row for each run of verses a picture shows, its title the row's text. */
+  picture?: string;
 }
 
 /** One book of a set, or one part of a big book (a run of its chapters). */
@@ -40,11 +44,11 @@ export interface HelpBookDoc {
   deps: string[];
 }
 
-export type HelpsKind = 'notes' | 'questions';
-export const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions'];
+export type HelpsKind = 'notes' | 'questions' | 'pictures';
+export const HELPS_KINDS: readonly HelpsKind[] = ['notes', 'questions', 'pictures'];
 
 /**
- * A set of notes or questions, book by book, placed in `versification`. Each
+ * A set of notes, questions or pictures, book by book, placed in `versification`. Each
  * book lists its document and how many rows it holds; a big book comes in
  * parts by chapter (`chapters`, first and last; the book's introduction is in
  * its first part), so a phone fetches only the chapters a passage is in.
@@ -62,6 +66,8 @@ export interface HelpsDoc {
   source: string;
   versification: string;
   books: { book: string; doc: string; rows: number; chapters?: [number, number] }[];
+  /** A set of pictures: how many pictures it has, since a picture on verses far apart has a row for each. */
+  pictures?: number;
   deps: string[];
 }
 
@@ -164,6 +170,10 @@ export function rowsByVerse(rows: readonly PlacedRow[]): [string, HelpRow[]][] {
 /** How many rows the set holds in all. */
 export const helpRowCount = (set: Pick<HelpsDoc, 'books'>): number => set.books.reduce((n, b) => n + b.rows, 0);
 
+/** How many notes, questions or pictures the set holds: a picture on verses far apart has a row for each, so a set of pictures says how many. */
+export const helpsSize = (set: Pick<HelpsDoc, 'books' | 'kind' | 'pictures'>): number =>
+  (set.kind === 'pictures' && set.pictures !== undefined ? set.pictures : helpRowCount(set));
+
 // ---- validation ----------------------------------------------------------------
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -183,6 +193,7 @@ export function helpDocError(d: Record<string, unknown>): string | null {
       if (!isObj(r) || !str(r['id']) || !str(r['ref']) || typeof r['text'] !== 'string') return 'each row needs an id, a place and its text';
       if (!helpPlace(r['ref'] as string)) return `row ${String(r['id'])} has a place that does not read: ${String(r['ref'])}`;
       if (!optStr(r['title']) || !optStr(r['quote']) || !optStr(r['answer'])) return 'a row\'s title, quote and answer are text';
+      if (r['picture'] !== undefined && !(typeof r['picture'] === 'string' && /^https:\/\/\S+$/.test(r['picture']))) return `row ${String(r['id'])} names its picture by an https address`;
       if (ids.has(r['id'] as string)) return `row ${String(r['id'])} is repeated`;
       ids.add(r['id'] as string);
     }
@@ -193,6 +204,7 @@ export function helpDocError(d: Record<string, unknown>): string | null {
   if (!str(d['language'])) return 'a set of helps names its language';
   if (!str(d['source'])) return 'a set of helps says who it is from';
   if (!optStr(d['description']) || !optStr(d['pattern'])) return 'description and pattern are text';
+  if (d['pictures'] !== undefined && !count(d['pictures'])) return 'a set of pictures counts its pictures';
   if (!isHash(d['versification'])) return 'a set of helps names its versification';
   if (!Array.isArray(d['books'])) return 'a set of helps lists its books';
   for (const b of d['books'] as unknown[]) {

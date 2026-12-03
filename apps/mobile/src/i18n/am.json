@@ -1247,7 +1247,8 @@
       "mya": "በርምኛ",
       "tpi": "ቶክ ፒሲን",
       "bis": "ቢስላማ",
-      "tgl": "ታጋሎግኛ"
+      "tgl": "ታጋሎግኛ",
+      "zlm": "ማሌይኛ"
     },
     "helps": {
       "bibles_one": "{{languages}} መጽሐፍ ቅዱስ",
@@ -6820,6 +6821,7 @@
       "guide": "የጥናት መመሪያ",
       "note": "ለተርጓሚዎች ማስታወሻ",
       "questions": "የጥያቄ ስብስብ",
+      "pictures": "ሥዕሎች",
       "other": "ጽሑፍ",
       "words": "ዋና ቃላት"
     },
@@ -7210,9 +7212,14 @@
       "notesRowHelp": "ለቡድኑ ማስታወሻዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ማስታወሻዎች እንዳሉት ይናገራል።",
       "questionsGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ጥያቄ አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ጥያቄዎች ያሳያል።",
       "questionsGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ጥያቄዎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ጥያቄዎች ያሳያል።",
+      "picturesGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ሥዕል አለው። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ሥዕሎች ያሳያል።",
+      "picturesGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ሥዕሎች አሉት። እያንዳንዱ ክፍል በቁጥሮቹ ላይ ያሉትን ሥዕሎች ያሳያል።",
       "questionsUseHelp": "ቡድኑ እነዚህን ጥያቄዎች በዚህ ቋንቋ ያገኛል።",
+      "picturesUseHelp": "ቡድኑ እነዚህን ሥዕሎች ርዕሶቻቸው በዚህ ቋንቋ ሆነው ያገኛል።",
       "questionsOffHelp": "ቡድኑ እነዚህን ጥያቄዎች ማግኘቱን ያቆማል።",
-      "questionsRowHelp": "ለቡድኑ ጥያቄዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ጥያቄዎች እንዳሉት ይናገራል።"
+      "picturesOffHelp": "ቡድኑ እነዚህን ሥዕሎች ማግኘቱን ያቆማል።",
+      "questionsRowHelp": "ለቡድኑ ጥያቄዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ጥያቄዎች እንዳሉት ይናገራል።",
+      "picturesRowHelp": "ለቡድኑ ሥዕሎች ርዕሶች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ሥዕሎች እንዳሉት ይናገራል።"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7232,6 +7239,8 @@
       "notesSub_other": "በዚህ ክፍል ላይ {{count, number}} ማስታወሻዎች",
       "questionsSub_one": "በዚህ ክፍል ላይ {{count, number}} ጥያቄ",
       "questionsSub_other": "በዚህ ክፍል ላይ {{count, number}} ጥያቄዎች",
+      "picturesSub_one": "በዚህ ክፍል ላይ {{count, number}} ሥዕል",
+      "picturesSub_other": "በዚህ ክፍል ላይ {{count, number}} ሥዕሎች",
       "wholePassage": "ሙሉ ክፍሉ",
       "keyWords": "ዋና ቃላት",
       "keyWordsSub_one": "በእነዚህ ቁጥሮች {{count, number}}",
@@ -7248,16 +7257,22 @@
     "words_other": "{{count, number}} ቃላት",
     "notesCount_one": "{{count, number}} ማስታወሻ",
     "notesCount_other": "{{count, number}} ማስታወሻዎች",
+    "picturesCount_one": "{{count, number}} ሥዕል",
+    "picturesCount_other": "{{count, number}} ሥዕሎች",
     "studyNotes": {
       "introduction": "መግቢያ",
       "none": "በእነዚህ ቁጥሮች ላይ ማስታወሻ የለም",
       "questionsNone": "በእነዚህ ቁጥሮች ላይ ጥያቄ የለም",
+      "picturesNone": "በእነዚህ ቁጥሮች ላይ ሥዕል የለም",
       "read_one": "ማስታወሻውን አንብብ",
       "read_other": "{{count, number}}ቱን ማስታወሻዎች አንብብ",
       "readHelp": "በዚህ ክፍል ያሉትን ማስታወሻዎች ሁሉ ቁጥር በቁጥር ይከፍታል።",
       "readQuestions_one": "ጥያቄውን አንብብ",
       "readQuestions_other": "{{count, number}}ቱን ጥያቄዎች አንብብ",
-      "readQuestionsHelp": "በዚህ ክፍል ያሉትን ጥያቄዎች ሁሉ ቁጥር በቁጥር ከመልሶቻቸው ጋር ይከፍታል።"
+      "seePictures_one": "ሥዕሉን እይ",
+      "seePictures_other": "{{count, number}}ቱን ሥዕሎች እይ",
+      "readQuestionsHelp": "በዚህ ክፍል ያሉትን ጥያቄዎች ሁሉ ቁጥር በቁጥር ከመልሶቻቸው ጋር ይከፍታል።",
+      "seePicturesHelp": "በዚህ ክፍል ያሉትን ሥዕሎች ሁሉ ቁጥር በቁጥር ከርዕሶቻቸው ጋር ይከፍታል። ሥዕሎቹ ከኢንተርኔት ይመጣሉ።"
     }
   },
   "sources": {
