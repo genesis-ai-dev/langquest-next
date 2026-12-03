@@ -4,7 +4,7 @@ import {
   type CollectionDoc, type FlowDoc, type LabelsDoc, type MaterialDoc, type StudyDoc, type StudyDoc2, type TemplateDoc, type VersificationDoc
 } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { buildLibrary, fiaInputsMissing, onlyItems, publishedDoc, seedEvents, SEED_ORG } from './library-seed';
+import { buildLibrary, fiaInputsMissing, keepFromVersions, onlyItems, publishedDoc, publishedGuidesToKeep, seedEvents, SEED_ORG } from './library-seed';
 
 const build = buildLibrary();
 const doc = (hash: string) => build.documents.find((d) => d.hash === hash)!.body;
@@ -230,6 +230,48 @@ describe('LangQuest library seed', { timeout: 60_000 }, () => {
     });
     const db = { rpc: () => answer(() => true) } as unknown as SupabaseClient;
     expect(await publishedDoc(db, 'langquest.fia.eng')).toMatchObject({ format: 'collection@1', title: 'FIA study guides (English)' });
+  });
+
+  it('keeps the guides of an earlier version named with --keep-from, once a version without them is published', async () => {
+    // English was published on 2026-12-03 by a seed from before keeping, without Numbers 5:5-10: the
+    // version published now no longer has the guide, the one before it does.
+    const eng = onlyItems(build, ['langquest.fia.eng']);
+    const gen = (doc(item('langquest.fia.eng').docHash) as CollectionDoc).entries[0]!;
+    const numbers: StudyDoc = { ...(doc(gen.doc) as StudyDoc), ref: 'NUM 5:5-10', title: 'Numbers 5:5–10' };
+    const numbersHash = 'b'.repeat(64);
+    const collection = (entries: CollectionDoc['entries']): CollectionDoc => ({ ...(doc(item('langquest.fia.eng').docHash) as CollectionDoc), entries });
+    const [before, now, french] = ['1', '2', '3'].map((c) => c.repeat(64)) as [string, string, string];
+    const bodies = new Map<string, unknown>([
+      [before, collection([gen, { ref: 'NUM 5:5-10', title: 'Numbers 5:5–10', doc: numbersHash }])], [now, collection([gen])], [numbersHash, numbers], [gen.doc, doc(gen.doc)]
+    ]);
+    type Row = Record<string, unknown>;
+    const query = (rows: Row[]) => ({
+      select: () => query(rows),
+      eq: (column: string, value: unknown) => query(rows.filter((r) => r[column] === value)),
+      in: (column: string, values: unknown[]) => query(rows.filter((r) => values.includes(r[column]))),
+      then: (done: (a: { data: Row[]; error: null }) => unknown) => done({ data: rows, error: null })
+    });
+    const tables: Record<string, Row[]> = {
+      library_documents: [...bodies].map(([hash, body]) => ({ hash, body: JSON.stringify(body) })),
+      library_versions: [
+        { org_id: SEED_ORG.id, item_id: 'langquest.fia.eng', doc_hash: before }, { org_id: SEED_ORG.id, item_id: 'langquest.fia.eng', doc_hash: now },
+        { org_id: SEED_ORG.id, item_id: 'langquest.fia.fra', doc_hash: french }
+      ]
+    };
+    const db = {
+      from: (table: string) => query(tables[table] ?? []),
+      rpc: (_fn: string, args: { p_item: string }) => query(args.p_item === 'langquest.fia.eng' ? [{ hash: now, body: JSON.stringify(bodies.get(now)), is_current: true }] : [])
+    } as unknown as SupabaseClient;
+
+    // The version published now gives nothing to keep.
+    expect((await publishedGuidesToKeep(db, eng)).get('eng') ?? []).toEqual([]);
+    // The version named does.
+    const from = await keepFromVersions(db, [before], eng);
+    expect([...from]).toEqual([['langquest.fia.eng', before]]);
+    expect((await publishedGuidesToKeep(db, eng, from)).get('eng')).toEqual([numbers]);
+    // A hash that is no version of a collection this run builds stops the run.
+    await expect(keepFromVersions(db, ['f'.repeat(64)], eng)).rejects.toThrow(/not a published version/);
+    await expect(keepFromVersions(db, [french], eng)).rejects.toThrow(/not a published version/);
   });
 
   it('publishes through valid events whose ids do not depend on when it runs', () => {
