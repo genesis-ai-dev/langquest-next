@@ -7200,7 +7200,12 @@
       "wordsOffHelp": "Timu inaacha kupata maneno muhimu haya.",
       "wordsRowHelp": "Huchagua lugha hii kwa maneno muhimu ya timu. Mstari wa maandishi unaonyesha ina maneno mangapi.",
       "wordsGaps_one": "Kwa {{language}}, {{name}} ina neno {{count, number}}. Kila kifungu kinaonyesha yale kinayotumia.",
-      "wordsGaps_other": "Kwa {{language}}, {{name}} ina maneno {{count, number}}. Kila kifungu kinaonyesha yale kinayotumia."
+      "wordsGaps_other": "Kwa {{language}}, {{name}} ina maneno {{count, number}}. Kila kifungu kinaonyesha yale kinayotumia.",
+      "notesGaps_one": "Kwa {{language}}, {{name}} ina dokezo {{count, number}}. Kila kifungu kinaonyesha madokezo ya mistari yake.",
+      "notesGaps_other": "Kwa {{language}}, {{name}} ina madokezo {{count, number}}. Kila kifungu kinaonyesha madokezo ya mistari yake.",
+      "notesUseHelp": "Timu inapata madokezo haya katika lugha hii.",
+      "notesOffHelp": "Timu inaacha kupata madokezo haya.",
+      "notesRowHelp": "Huchagua lugha hii kwa madokezo ya timu. Mstari wa maandishi unaonyesha ina madokezo mangapi."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, MAX_TRIES, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, MAX_TRIES, publishStaffImports, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
@@ -218,6 +218,15 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     const at = { part: 'eng', books: { GEN: { doc: 'a'.repeat(64), rows: 1 } } };
     await expect(importStep(db.sb, { fetch: fakeAquifer({ fail: true }).fetch }, notesRun({ cursor: { at } }))).rejects.toThrow(/HTTP 503/);
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1, at } });
+  });
+
+  it('publishes LangQuest\'s ready runs that staff asked for, and says how many', async () => {
+    const answers = [2, null];
+    const sb = { rpc: async (fn: string) => ({ data: fn === 'import_publish_staff_runs' ? answers.shift() : null, error: null }) } as unknown as SupabaseClient;
+    expect(await publishStaffImports(sb)).toBe(2);
+    expect(await publishStaffImports(sb)).toBe(0);
+    const failing = { rpc: async () => ({ data: null, error: { message: 'event x: bad payload' } }) } as unknown as SupabaseClient;
+    await expect(publishStaffImports(failing)).rejects.toThrow('import_publish_staff_runs: event x: bad payload');
   });
 
   it('stops taking steps once a schedule has read its share of the source', async () => {
