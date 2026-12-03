@@ -70,6 +70,7 @@ import { requestIsMine, sendToInput, teamNameIn } from '../passage/sendTarget';
 import { feedbackSource, isJustNow, kindInSentence, outcomeText, passageCrumbs, versionTitle, viaText, when, type PassageView } from '../passage/passageView';
 import { usePassage } from '../passage/usePassage';
 import { PassageOfflineBar } from '../sync/offline';
+import { PassageKeyMarks } from '../keyTerms/KeyMarks';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
@@ -628,6 +629,8 @@ export function PassageRecord(ctx: Ctx) {
     <Screen page={page} header={<Header title={v.title} sub={v.language} onBack={ctx.back} />} footer={footer}>
       {/* Whether this passage comes along without a connection, and the button that takes it along, first (decisions.md 61, 166). */}
       <PassageOfflineBar ctx={ctx} unitId={unitId} />
+      {/* A key word here has a new word, said after the newest version (docs/decisions/2026-12-02-key-word-change-flags.md). */}
+      <PassageKeyMarks ctx={ctx} v={v} {...(can.record ? { onRecord: recordOrPick } : {})} />
       {waiting ? <Text style={[txt.sm, { color: TINT.amberText }]}>{waiting}</Text> : null}
       {held ? (
         <View style={{ gap: space.sm }}>

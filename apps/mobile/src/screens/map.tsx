@@ -38,6 +38,8 @@ import { useForYou, useNextPassage } from '../map/useMapLanguage';
 import { NumberingNote } from '../breakup/parts';
 import { useVerseNumbering } from '../breakup/useBreakup';
 import { ChangedMark } from '../breakup/earlier';
+import { KeyMark } from '../keyTerms/KeyMarks';
+import { useKeyMarks } from '../keyTerms/useKeyMarks';
 import { useEarlierSections } from '../breakup/useEarlierSections';
 import { BookBar, BookColumn, ChapterTileView, FullKey, NextLink, Pills, QuietIconLink, ShortKey } from '../map/mapParts';
 import { NearbySaveBar, PassageSaveButton } from '../map/NearbySave';
@@ -101,7 +103,7 @@ function PassageDisc(props: { s: PassageGlance }) {
 }
 
 /** What a passage's row says in help mode: it opens, and what each mark on it means (rule 3). */
-function rowHelp(s: PassageGlance, o: { mine: boolean; changed: boolean }): string {
+function rowHelp(s: PassageGlance, o: { mine: boolean; changed: boolean; keyMark: boolean }): string {
   const disc = s.done ? t('map.row.doneHelp')
     : !s.recorded ? (s.drafting ? t('map.row.draftingHelp') : t('map.row.notRecordedHelp'))
     : s.awaitingResponse.length > 0 ? t('map.row.feedbackHelp')
@@ -110,11 +112,14 @@ function rowHelp(s: PassageGlance, o: { mine: boolean; changed: boolean }): stri
     t('map.row.openHelp'), disc,
     o.mine ? t('map.row.forYouHelp') : null,
     o.changed ? t('map.marks.changedHelp') : null,
+    o.keyMark ? t('keyTerms.marks.rowHelp') : null,
     s.recorded && s.steps.length > 0 ? t('map.marks.stepsHelp') : null
   ].filter(Boolean).join(' ');
 }
 
-function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e: Entry; mine: boolean; last: boolean; onPress: () => void; changed?: boolean }) {
+function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e: Entry; mine: boolean; last: boolean; onPress: () => void; changed?: boolean;
+  /** A key word here has a new word, said after its newest version (docs/decisions/2026-12-02-key-word-change-flags.md). */
+  keyMark?: boolean }) {
   const { e, ctx } = props;
   const me = ctx.session.actorId;
   const title = unitTitle(props.state, e.unitId);
@@ -126,9 +131,10 @@ function PassageRow(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; e
   const badgeBelow = !!props.mine && marks;
   return (
     <Row testID={`row-${e.unitId}`} label={title} sub={summary} last={props.last} onPress={props.onPress}
-      help={rowHelp(e.s, { mine: props.mine, changed: !!props.changed })}
+      help={rowHelp(e.s, { mine: props.mine, changed: !!props.changed, keyMark: !!props.keyMark })}
+      {...(props.keyMark ? { afterLabel: <KeyMark size={24} inline /> } : {})}
       current={beside?.screen === 'passage_record' && beside.params['unitId'] === e.unitId}
-      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), offlineWords(offline)])}
+      accessibilityLabel={sentences([title, summary, ...(props.mine ? [t('map.forYou')] : []), ...(props.changed ? [t('map.changedSinceRecorded')] : []), ...(props.keyMark ? [t('keyTerms.marks.label')] : []), offlineWords(offline)])}
       {...(props.mine && !badgeBelow ? { badge: t('map.forYou'), badgeTone: 'amber' as const } : {})}
       {...(badgeBelow ? { below: <View style={{ alignSelf: 'flex-start', maxWidth: '100%' }}><Badge label={t('map.forYou')} tone="amber" /></View> } : {})}
       leading={(
@@ -476,6 +482,7 @@ export function MapHome(ctx: Ctx) {
   const numbering = useVerseNumbering(ctx);
   // Sections whose divisions changed since work was recorded on them (decision 80).
   const earlier = useEarlierSections(ctx, state);
+  const keyMarks = useKeyMarks(ctx);
   const counts = useMemo(() => countFilters(entries.map((e) => e.s)), [entries]);
   const progress = useMemo(() => (state ? progressOf(ctx.language.lines, indexesFor(state).passages, state) : null), [state, ctx.language.lines]);
   const kinds = useMemo(() => (state ? deriveKinds(state) : []), [state]);
@@ -596,7 +603,7 @@ export function MapHome(ctx: Ctx) {
               <Group>
                 {passageHits.slice(0, limit).map((e, i, shown) => (
                   <HelpRow key={e.unitId} of="map.passage">
-                    <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === shown.length - 1} changed={earlier.over.has(e.unitId)}
+                    <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === shown.length - 1} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)}
                       onPress={() => ctx.openPassage(e.unitId, languageId)} />
                   </HelpRow>
                 ))}
@@ -683,6 +690,7 @@ export function BookMap(ctx: Ctx) {
   const [limit, setLimit] = useState(PAGE);
   const forYou = useForYou(ctx, state);
   const earlier = useEarlierSections(ctx, state);
+  const keyMarks = useKeyMarks(ctx);
   const layout = useLayout();
   const beside = useOpenDetail();
   const book = canonBook(bookId);
@@ -783,7 +791,7 @@ export function BookMap(ctx: Ctx) {
           <Group>
             {shown.slice(0, limit).map((e, i, list) => (
               <HelpRow key={e.unitId} of="map.passage">
-                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === list.length - 1} onPress={() => open(e)} changed={earlier.over.has(e.unitId)} />
+                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === list.length - 1} onPress={() => open(e)} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)} />
               </HelpRow>
             ))}
           </Group>
@@ -807,7 +815,7 @@ export function BookMap(ctx: Ctx) {
             {/* 25 at a time, as decision 166 says, so a book of hundreds of passages does not draw them all at once (UI audit, finding 122). */}
             {shown.slice(0, limit).map((e, i, list) => (
               <HelpRow key={e.unitId} of="map.passage">
-                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === list.length - 1} onPress={() => open(e)} changed={earlier.over.has(e.unitId)} />
+                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === list.length - 1} onPress={() => open(e)} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)} />
               </HelpRow>
             ))}
           </Group>
@@ -852,7 +860,7 @@ export function BookMap(ctx: Ctx) {
           <Group>
             {sheet.list.map((e, i) => (
               <HelpRow key={e.unitId} of="map.passage">
-                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === sheet.list.length - 1} changed={earlier.over.has(e.unitId)}
+                <PassageRow ctx={ctx} state={state} kinds={kinds} e={e} mine={forYou.has(e.unitId)} last={i === sheet.list.length - 1} changed={earlier.over.has(e.unitId)} keyMark={keyMarks.has(e.unitId)}
                   onPress={() => { setOpenChapter(null); open(e); }} />
               </HelpRow>
             ))}
