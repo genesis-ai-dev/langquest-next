@@ -1,6 +1,6 @@
 import {
   checkHelps, checkShows, clustersOf, deriveFlow, deriveKinds, keyTermDefinition, keyTermFieldsFor, keyTermsFor, keyTermView, languageInfo, languageLinksOf,
-  libraryItems, libraryItemView, linkNotesOf, materialView, orgClusters, privilegesFor, RECORD_STEP, recommendedFor, sharedKeyTerm, sharedKeyTerms, sharedLinksOf,
+  libraryItems, libraryItemView, linkNotesOf, materialView, orgClusters, privilegesFor, RECORD_STEP, recommendedFor, replacementsOf, sharedKeyTerm, sharedKeyTerms, sharedLinksOf,
   stepAllowsLinks, type ClusterInfo, type KeyTermField, type KeyTermLinkNote, type KeyTermView, type LanguageState, type LibraryItemView, type MaterialView,
   type OrgState, type SharedKeyTerm
 } from '@langquest-next/core';
@@ -59,10 +59,13 @@ export const fieldsOut = (org: OrgState, state: LanguageState | null) => keyTerm
 
 const noteOut = (n: KeyTermLinkNote & { noteId: string }) => ({ noteId: n.noteId, text: n.text, by: n.actorId, at: iso(n.hlc) });
 
+/** The older words a way is said instead of (docs/decisions/2026-12-02-key-word-change-flags.md). */
+const insteadOf = (state: LanguageState, termId: string, wayId: string) => replacementsOf(state, termId).filter((r) => r.wordId === wayId).map((r) => r.replacedWordId);
+
 export function keyWordOut(state: LanguageState, v: KeyTermView) {
   return {
     termId: v.termId, term: v.term, meaning: keyTermDefinition(v), unitIds: [...v.unitScope],
-    ways: v.renderings.map((r) => ({ wayId: r.renderingId, way: r.rendering, context: r.context })),
+    ways: v.renderings.map((r) => ({ wayId: r.renderingId, way: r.rendering, context: r.context, insteadOf: insteadOf(state, v.termId, r.renderingId) })),
     recordings: v.audioRenderings.length,
     notes: v.adjustments.map((a) => ({ noteId: a.adjustmentId, text: a.note, by: a.actorId, at: iso(a.hlc) })),
     values: Object.entries(v.fields.values).sort(([a], [b]) => byId(a, b)).map(([fieldId, x]) => ({ fieldId, value: x.value })),

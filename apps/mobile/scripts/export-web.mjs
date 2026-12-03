@@ -452,7 +452,34 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 189 bytes past it in production with main at 56e673a1: the arrow's button, its help line and screen reader name in
 // each of the 16 catalogs, and the rule for how far a tap scrolls. A first visit stays under its own budget (361 bytes
 // left). 835 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 323 * 1024;
+// Raised by 12 KB with notes on verses and the importer of Aquifer Open Study Notes (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md), 11,027 bytes past it in production with main at
+// 7c3dff45: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what);
+// in the reference chunk, the notes sheet and the model that finds the notes on a passage in the books a phone fetched;
+// in the config chunk, a set's page (its books and how many notes each holds) and the import sheet's lines for a second
+// importer. 1,261 bytes are left.
+// Raised by 22 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
+// 20.7 KB past it in production with main at 56e673a1, merged with the raise above: the first visit's 12 KB below, the key mark's sheets
+// (KeyMarkSheets.tsx, its own chunk, loaded when a key mark is first opened), and "Instead of / As well as" and
+// "Ask to record again" in the key word page's chunk (config). With main at 7c3dff45 merged (the down arrow's touch
+// square) 25 bytes were left, so 22 KB in all. With main at 00cf4ba5 merged (notes on verses, raised 12 KB above),
+// 1,575 bytes are left.
+// Raised by 2 KB with unfoldingWord's Translation Questions (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 1,303 bytes past it in
+// production with main at 2e43f07e: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the
+// reference chunk the card's questions line and button. 745 bytes are left.
+// Raised by 9 KB with an update's restart reopening the page and New language kept on the phone (Caleb Koster,
+// 2026-12-03, docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md), 9,341 bytes past main at
+// 5d8081cf in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), 5,621 bytes in the
+// org screens' chunk (New language's kept value, the check that a kept one is readable, and handing it back to each
+// step), and the 1,370-byte chunk that reads the kept page back when the app starts. 620 bytes are left.
+// Raised by 3 KB with Bible Aquifer's open Bibles (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md), 1,818 bytes past it in production with main at
+// 704d77d2: the names of Ancient Greek, Gujarati and Hebrew and the hint of Add a Bible's field that finds a Bible in
+// each of the 16 catalogs, and in the reference chunk the From LangQuest list in the team's languages first and that
+// field, since LangQuest's ready Bibles go from 11 to 44; a Bible of a few books saying how many; and LangQuest's own
+// Bibles before Aquifer's where one is chosen for a team. 1,254 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 371 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -691,7 +718,32 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 323 * 1024;
 // docs/decisions/2026-12-02-down-arrow-on-long-pages.md, amended), 749 bytes past it in production with main at
 // 95ef84c3 merged: the arrow's button with its help line in every Screen, and its two English lines in the catalog
 // every visit carries. 275 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 191 * 1024;
+// Raised by 7 KB with notes on verses and the importer of Aquifer Open Study Notes (Caleb Koster, 2026-12-02,
+// docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md), 6,311 bytes past it in production with main at
+// 7c3dff45: core's helpDocs (the set's and book's shapes, their validation and
+// placing a row on a passage; core loads with every visit), the guide sets' and helps' lines for a set of notes, which
+// Get ready's first screens share, and the importer's and the notes' English lines in the catalog every visit carries.
+// The notes sheet itself is in the reference chunk. 857 bytes are left.
+// Raised by 14 KB with key marks (Caleb Koster, 2026-12-02, docs/decisions/2026-12-02-key-word-change-flags.md),
+// 12,359 bytes past it in production with main at 56e673a1: core's two events and the marks they make (core loads with
+// every visit), the amber key and its count in the Map, My Work and Key Words, the passage's amber rows and the hook
+// that reads the marks once for every list, and 31 English lines in the catalog every visit carries. The sheets the
+// rows open load when first opened (lazySheets.tsx), which took it from 15 KB over to this. 953 bytes were left; with
+// main at 95ef84c3 merged (reference audio that never waits for ever) and the Key Words pill that wraps, it was 18 bytes
+// over, so 14 KB in all. With main at 00cf4ba5 merged (the down arrow's touch square and notes on verses, raised
+// above), 1,431 bytes are left.
+// Raised by 1 KB with unfoldingWord's Translation Questions (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-unfoldingword-notes-come-from-aquifer.md, amended that day), 760 bytes past it in production
+// with main at 2e43f07e (unfoldingWord's notes, merged that day, took the rest): a set of questions' row, count and
+// language sheet in Get ready's first screens, and their 13 English lines in the catalog every visit carries. 264 bytes
+// are left.
+// Raised by 3 KB with an update's restart reopening the page and New language kept on the phone (Caleb Koster,
+// 2026-12-03, docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md): the web update line's reload
+// writing waiting drafts and keeping the open screens first (shell/reopen.ts, drafts/flushDrafts.ts), the routing
+// effect that asks for the kept page once, and the navigator's whole-stack reset. Reading the kept page back
+// (shell/reopenTake.ts) loads only when the app starts; New language's own keeping is in the org screens' chunk.
+// 2,317 bytes past main at 5d8081cf in production; 1,019 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 216 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

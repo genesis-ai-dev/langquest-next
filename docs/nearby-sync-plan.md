@@ -1045,8 +1045,8 @@ protocol version.
   `blur` event and on going to the background, and on a phone with no disguise they resume
   from the vector. The hotspot's join dialog counts as leaving the app, so the hook ignores
   that one pause, as the recorder's `askingForMicrophone` does, or the fallback would cancel
-  itself. A disguised phone never sees that dialog and ignores no pause. The upload bar is
-  hidden on this screen, since its tap would push Sync over it.
+  itself. A disguised phone never sees that dialog and ignores no pause. The upload bar was
+  hidden on this screen, since its tap would push Sync over it; since 2026-12-03 there is no upload bar.
 - **A start has 20 seconds** (`NEARBY_START_MS`). Reading this phone's summary waits on the
   language's turn, and a turn held by work that never settled left "Starting…" up with no
   button on two emulators (2026-11-09; what held it was not found). Past the deadline the

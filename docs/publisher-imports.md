@@ -16,6 +16,10 @@ Staff check that the organization owns the material the importer reads
 ```sh
 npm run publisher-import -- grant <organization id> fia --hosted          # Bible Aquifer's FIA
 npm run publisher-import -- grant <organization id> fia --source <owner>  # another GitHub owner's copy
+npm run publisher-import -- grant langquest aquifer-notes --hosted        # Aquifer Open Study Notes, into LangQuest's library
+npm run publisher-import -- grant langquest aquifer-uw --hosted           # unfoldingWord's notes, words and questions, LangQuest's only
+npm run publisher-import -- grant langquest aquifer-ubs --hosted          # the UBS lexicons of animals, plants and human-made things, and UBS Images, LangQuest's only
+npm run publisher-import -- grant langquest aquifer-bibles --hosted       # Bible Aquifer's open Bibles, with their chapter recordings, LangQuest's only
 npm run publisher-import -- list --hosted
 npm run publisher-import -- revoke <organization id> fia --hosted
 ```
@@ -27,6 +31,43 @@ each change.
 | Importer | Reads | Makes |
 | --- | --- | --- |
 | `fia` | `github.com/<source>/FIATranslationGuide`, `FIAKeyTerms`, `FIAImages`, `FIAMaps` (raw files, no key) | one `collection@1` per language (`fia.<language>`, "FIA study guides (English)") listing a `study@1` guide per passage, with each step's audio, the key terms, pictures and maps its text points at |
+| `aquifer-notes` | `github.com/<source>/AquiferOpenStudyNotes`, `AquiferOpenStudyNotesBookIntros`, `AquiferOpenStudyNotesBookIntroSummaries`, `AquiferOpenStudyNotesProfiles` (raw files, one file a book), and Aquifer's catalog (`catalog.aquifer.bible/api/catalog`) | per language, a `helps@1` (`aosn.<language>`, "Aquifer Open Study Notes (English)") listing a `helpBook@1` per book: its summary and introduction, then its notes where each starts; and the people as a key-word list (`aosn-people.<language>`, `material@1` of kind `key_terms`, decision 172), each linked to the verses it cites. Every item's `source` carries Aquifer's licence and credit (CC BY-SA 4.0, adapted from Tyndale Open Study Notes) |
+| `aquifer-uw` (LangQuest only: the app has no page for it) | `github.com/<source>/UWTranslationNotes` and `UWTranslationQuestions` (one file a book), `UWTranslationWords` (one file a run of the alphabet), and Aquifer's catalog | per language, a `helps@1` (`uwtn.<language>`, "unfoldingWord® Translation Notes (English)") listing a `helpBook@1` per book, or per run of chapters when the book is over 600 KB: each book's and chapter's introduction, then each note where it starts, in unfoldingWord's order, with the words it is about as its `quote`; and the words as a key-word list (`uwtw.<language>`), each found by its forms, linked to the words it names and to its verses; and the questions as a `helps@1` of kind `questions` (`uwtq.<language>`) in the same way, each question over its answer, in unfoldingWord's order. Every item's `source` carries unfoldingWord's licence (CC BY-SA 4.0) and who adapted it into the language, from the catalog (decision 2026-12-03-unfoldingword-notes-come-from-aquifer) |
+| `aquifer-ubs` (LangQuest only: the app has no page for it) | `github.com/<source>/UBSFaunaLexicon`, `UBSFloraLexicon`, `UBSRealiaLexicon` and `UBSImages` (a folder a language), and Aquifer's catalog | per language, one lexicon a step, then its pictures (below), each a key-word list (`material@1` of kind `key_terms`, a set of its own: `ubs-fauna.<language>` "Animals in the Bible (English)", `ubs-flora.<language>` "Plants and Trees in the Bible", `ubs-realia.<language>` "Human-made Things in the Bible"): an entry a word, found by each of its names, its Hebrew, Aramaic and Greek words with their verses, what it is and how to translate it, linked to its verses (an entry only in the deuterocanonical books by its name alone) and to the lexicon's other entries. Each item's `source` carries the United Bible Societies' licence and credit (CC BY-SA 4.0, adapted from the UBS handbooks by Hope, Koops and Pritz) (decision 2026-12-03-ubs-lexicons-are-key-word-lists). UBS Images become a set of pictures on verses a language (`helps@1` of kind `pictures`, `ubs-images.<language>` "UBS Images (French)", a row for each run of verses a picture shows, its title the row's text, the picture by its address on Aquifer's server): the run's first pictures step reads the English pictures once, a file each (1,054 files), and keeps them as the English set (`cursor.pictures`); each language's step reads them back (`import_run_documents`), eight books at a time so that it holds no more, and gives them that language's titles from the English folder's `metadata.json`. A schedule takes no new step past `IMPORT_REQUESTS` files (decision 2026-12-03-ubs-pictures-are-a-set-on-verses) |
+| `aquifer-bibles` (LangQuest only: the app has no page for it) | `github.com/<source>/<Bible>` for each Bible Aquifer's catalog lists in the language with an open licence (CC0, CC BY, CC BY-SA), except those LangQuest offers itself (`BIBLES_LANGQUEST_HAS`): its books (one file a book) and, where it has a recording, each book's timing file | one Bible a step, each a `source@1` (`aquifer-bible.<language>.<code>`, the code in lower case, "Indian Revised Version") listing a `sourceBook@1` per book: its verses by chapter, a bridge as one row, the book's name as the Bible writes it, and each chapter's recording by its address on Aquifer's server (`cdn.aquifer.bible`) with its length. Its numbering is the library numbering its text fits (every chapter's last verse and every book's chapter count, as decision 198's survey judges, allowing a few chapters that end up to three verses off); a Bible that fits none is left out and logged. It may be kept offline, and carries its licence and credit (decision 2026-12-03-open-bibles-come-from-aquifer) |
+
+LangQuest brings Bible Aquifer's open collections in through its own
+organization, `langquest`, shared for every organization to follow (Caleb,
+2026-12-02). When a publisher later keeps its material in an organization
+of its own, the items move there (decisions.md 175) and followers keep
+following them.
+
+## LangQuest's own imports
+
+Nobody administers `langquest` in the app, so nobody could ask for its runs
+or publish them there. Staff ask from the script, after granting:
+
+```sh
+npm run publisher-import -- request langquest aquifer-notes all --hosted       # or eng,fra
+npm run publisher-import -- request langquest aquifer-uw all --hosted          # unfoldingWord's notes, words and questions
+npm run publisher-import -- request langquest aquifer-ubs all --hosted         # the UBS lexicons, in English and Chinese, and UBS Images, in 18 languages
+npm run publisher-import -- request langquest aquifer-bibles all --hosted      # 34 open Bibles in 19 languages
+npm run publisher-import -- list --hosted                                      # how far it has got
+```
+
+`request` (`import_request_staff`, service role) takes only `langquest`,
+checks the languages as the app's sheet does, and puts "staff: " and your
+`git config user.name` on the run; `all` is every language the importer
+offers. The Worker's schedule builds it as any run, and once it is ready the
+same schedule publishes it (`publishStaffImports`, `import_publish_staff_runs`):
+the documents become LangQuest's, and for each item the server appends, as
+`service`, its name when new or changed, the new version, and sharing for
+every organization to follow, named by the run and the item so nothing is
+appended twice. That is what an admin's **Publish** does with **Share with
+other organizations** on, and how the Worker already publishes the verse
+timings asked for LangQuest's sources (decisions.md 62). Another
+organization's runs stay its admins' to ask for and to publish. To bring in
+what is new at Aquifer, ask again.
 
 ## Importing
 
@@ -42,7 +83,13 @@ The sheet:
    builds open runs for up to eight minutes (`server/publisherImport.ts`):
    `import_run_next` hands it the oldest run no step holds and holds it for
    15 minutes; each step builds one language and saves where it got to
-   (`import_run_save`). A step that dies leaves the run to the next schedule,
+   (`import_run_save`). Aquifer's notes are bigger: a step builds 12 books
+   of a language (`BOOKS_PER_STEP`) and saves the books built so far in the
+   run's cursor (`at`); the step after the last book builds the language's
+   set and its people. A language Aquifer's catalog does not have is passed
+   over with no file read. A schedule takes no new step once it has read
+   40 MB of the source's JSON (`IMPORT_BYTES`): parsing and converting it is
+   most of a step's CPU, and a Worker's CPU is limited. A step that dies leaves the run to the next schedule,
    which builds that language again (documents are named by their content,
    so nothing is kept twice); a language that fails three times fails the
    run. The sheet asks again every 15 seconds and may be closed.
@@ -68,6 +115,13 @@ says "16 new or updated guides since your last import" with a **New** badge,
 and its sheet ticks those languages. Publishing a run makes its lists the
 ones the next look compares with, and clears what they took from the count.
 
+Aquifer's notes and unfoldingWord's are looked at in Aquifer's catalog
+instead (its English notes' `metadata.json` is 12 MB, unfoldingWord's 40 MB): a language keeps each resource's release and size
+(`AquiferOpenStudyNotes@v2026-11-30#16923`), and a look counts articles
+added and resources at a new release (`releaseChanges`). The catalog does not
+say which notes changed, so the row says "New at Bible Aquifer since your
+last import" and gives no count.
+
 Importing a language again rebuilds it whole. Unchanged guides come out as
 the same documents, named by their content, so nothing is kept twice, and
 organizations following it get the new version as an update.
@@ -83,10 +137,12 @@ any organization's (format, size, and that what a document depends on is the
 run's too), and nobody can read them: no person is a member of that key.
 Publishing moves the rows to the organization; withdrawing or failing drops
 them. The server writes nothing into an organization's library (decisions.md
-62); the events that publish are the admin's.
+62); the events that publish are the admin's, except in LangQuest's own
+library, which staff run (above).
 
 A run copies LangQuest's English versification (`langquest.versification.eng`)
-because FIA numbers its passages by it.
+because FIA numbers its passages by it. An open Bible's run copies the numbering
+its text fits (`langquest.versification.<code>`), which its source names.
 
 ## Sizes
 
@@ -94,24 +150,69 @@ Measured on a local stack (2026-10-26): English FIA is 1,523 guides and
 47 MB of documents, built in 48 seconds; French took 27 seconds, about
 6 seconds of CPU and a 57 MB heap, inside a Worker's limits.
 
+Aquifer Open Study Notes, measured on a local stack (2026-12-02), English
+and French in one run: 13 steps over two schedules (the first stopped once
+it had read 47 MB of JSON), about 3.5 seconds of CPU in all and a heap of
+30 MB at most. Each language is about 17,000 notes in 66 books, and the two
+made 132 `helpBook@1` documents, 13 MB together, the biggest 403 KB, well
+under the 4 MB limit; each `helps@1` set is about 12 KB, and the list of the 124 people of the
+Bible is 425 KB in English. A phone keeps the set and only the books its
+passages need.
+
+unfoldingWord's notes and words, measured on a local stack (2026-12-03) as
+the Worker's schedules run them, with a 64 MB heap limit: English took 10
+steps over four schedules, read 152 MB of JSON (at most 54 MB a schedule),
+and used about 25 seconds of CPU in all (at most 9.5 a schedule). Its 91,778
+notes made 104 `helpBook@1` documents in 61 books, 38 MB together, the
+biggest 596 KB (Psalms is 7 parts); the set is 20 KB, and the 953 words are
+2.6 MB. The words step once ran out of memory while it kept every article
+whole; it now keeps only what the list takes (`wordArticle`). Indonesian (8,371
+notes and its words) and Swahili's words took one schedule. All ten languages'
+notes and eleven languages' words come to about 200 MB of documents.
+With the questions, English's 15,882 made 66 more `helpBook@1` documents,
+3.1 MB together, the biggest 301 KB, and a 12 KB set; a run of English,
+Indonesian and Nepali took 23 steps over five schedules, at most 45 MB of
+JSON and 8.8 seconds of CPU a schedule. Reading a book's notes and its
+questions at once ran out of memory on Psalms with a 64 MB heap; the step
+now reads one file at a time.
+
+Bible Aquifer's open Bibles, measured on a local stack (2026-12-03) as the
+Worker's schedules run them, with the heap held to 48 MB
+(`--max-old-space-size=48 --max-semi-space-size=4`): all 19 languages took
+35 steps over eight schedules, 315 MB of JSON (at most 52 MB a
+schedule) and at most 3.9 seconds of CPU a schedule. A Bible's step reads 10
+to 18 MB; the Van Dyck's fails with the heap held to 32 MB. The 33 Bibles
+made 1,601 `sourceBook@1` documents, 137 MB together, the biggest (a Psalms)
+0.69 MB; each `source@1` is at most 13 KB. A phone fetches a source's books
+one at a time, as a passage needs them. The figures above that say "a 64 MB
+heap" came from `node --max-heap-size=64`, which does not hold the heap in
+Node 24: they are what the steps used, not a limit they were tested under.
+Hold the heap as the Bibles' figures say.
+
 ## Trying it locally
 
 ```sh
-npm run publisher-import -- grant <organization id> fia --workdir <stack>
+npm run publisher-import -- grant <organization id> fia --workdir <stack>   # or aquifer-notes
 # ask for a run in the app (Setup → Reference Material → Import from FIA), then build it now:
 SUPABASE_URL=http://127.0.0.1:<api port> SUPABASE_SERVICE_ROLE_KEY=<local key> npm run publisher-import -- step
+# LangQuest's own: ask from here; `step` also publishes it once it is ready
+npm run publisher-import -- request langquest aquifer-notes eng   # or aquifer-uw
 # after publishing it, look at the source for what is new:
 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run publisher-import -- check
 ```
 
 `server/publisherImportSmoke.sql` holds the server's side: who may ask,
 what only the Worker may do, that nobody reads a run's documents early,
-publishing, what is new at the source, withdrawing and revoking.
+publishing, what is new at the source, withdrawing and revoking, and
+LangQuest's own runs, which staff ask for and the Worker publishes.
 
 ## Not yet
 
-- Door43 (unfoldingWord): its converters are on branch
-  `claude/project-thread-ipwajx`; its 450 MB of documents come from zip files
-  and need the job container (decisions.md 141), not the Worker.
+- unfoldingWord's Translation Academy, which the notes point at: a note
+  keeps its pointer's words. Door43's zip files (converters on branch
+  `claude/project-thread-ipwajx`) would need the job container (decisions.md
+  141); Aquifer's JSON copies do not.
+- A passage's Translation Questions in a request for review: the questions
+  show only under "What helps here".
 - LangQuest's own copies of FIA, which teams follow: what happens to them
   once Word Collective publishes its own is Caleb's call.

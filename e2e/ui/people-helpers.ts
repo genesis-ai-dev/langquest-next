@@ -196,12 +196,20 @@ export async function orgMembers(page: Page, world: UiWorld): Promise<void> {
   await expect(text(page, /^Organization members · /)).toBeVisible();
 }
 
-/** Alpha's page: Org home → Alpha, or straight from Manage for LADMIN. */
+/**
+ * Alpha's page: Org home → Alpha, or straight from Manage for LADMIN. Org home has a People section too, so "People"
+ * alone never said Alpha's page opened: a tap on Alpha lost while the page redraws left Org home showing, and the next
+ * tap on "People" opened nothing (PEOPLE-003 on CI, 2026-11-21 and 2026-12-03). Tapped until Back shows, as
+ * setup-helpers.ts `languagePage` does.
+ */
 export async function alphaPage(page: Page, world: UiWorld, opts: { lead?: boolean } = {}): Promise<void> {
   await tab(page, 'manage').click();
   if (!opts.lead) {
     await expect(text(page, world.orgName)).toBeVisible();
-    await page.getByRole('button', { name: /^Alpha / }).locator('visible=true').first().click();
+    await expect(async () => {
+      if (!(await back(page).isVisible())) await page.getByRole('button', { name: /^Alpha / }).locator('visible=true').first().click({ timeout: 5_000 });
+      await expect(back(page)).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 60_000 });
   }
   await expect(text(page, 'People')).toBeVisible();
 }

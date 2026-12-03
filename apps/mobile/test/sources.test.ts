@@ -140,6 +140,17 @@ describe('version chips', () => {
     expect(ordered.map((x) => `${x.itemId}:${x.from}`)).toEqual(['lang:language', 'bsb:organization', 'mine1:mine', 'b:builtin']);
   });
 
+  it('offer a team that chose no Bible LangQuest’s own shared ones first, then Bible Aquifer’s, a whole Bible before a few books', () => {
+    const o = (itemId: string, from: SourceOption['from'], abbreviation: string, books: number): SourceOption =>
+      ({ itemId, from, abbreviation, name: abbreviation, kind: 'library', language: 'hin', doc: { books: Array.from({ length: books }, () => ({ book: 'GEN', doc: 'h' })) } as unknown as SourceOption['doc'] });
+    const ordered = orderOptions([
+      o('sub.langquest.aquifer-bible.hin.gatewayliteraltexthindi', 'shared', 'GLTH', 29), o('sub.langquest.aquifer-bible.hin.indianrevisedversion', 'shared', 'IRV', 66),
+      o('sub.langquest.langquest.source.hinohc', 'shared', 'OHCV', 66), o('sub.langquest.aquifer-bible.hin.gatewayliteraltexthindi', 'language', 'GLTH', 29)
+    ]);
+    expect(ordered.map((x) => x.abbreviation)).toEqual(['GLTH', 'OHCV', 'IRV']);
+    expect(ordered[0]!.from).toBe('language');
+  });
+
   it('read filesets by testament: New Testament audio only means no audio for Genesis', () => {
     const esv: SourceOption = { itemId: 'biblebrain.ENGESV', kind: 'biblebrain', from: 'mine', name: 'ESV', abbreviation: 'ESV', language: 'eng', bible: esvBible };
     expect(filesetsFor(esv, 'GEN')).toEqual({ text: 'ENGESVO_ET', audio: null });

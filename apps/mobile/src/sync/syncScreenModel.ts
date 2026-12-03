@@ -36,10 +36,15 @@ export function joined(a: string, b: string | null): string {
 /**
  * Downloads' line. Offline, what is new on the server cannot be known: never "Up to date" then,
  * only the files this device already knows it must fetch (decisions.md 166). The speed shows
- * while something comes down.
+ * while something comes down. Only recordings: "recordings to receive"; with study files or
+ * reference audio among them, "files to receive", the word a book's download counter uses.
  */
-export function downloadsLine(o: { online: boolean | null; pendingDown: number; rate: string | null }): string {
-  if (o.pendingDown > 0) return joined(t('account.sync.down.count', { count: o.pendingDown }), o.online === false ? null : o.rate);
+export function downloadsLine(o: { online: boolean | null; down: { recordings: number; files: number }; rate: string | null }): string {
+  const { recordings, files } = o.down;
+  if (files > 0) {
+    const count = files === recordings ? t('account.sync.down.count', { count: files }) : t('account.sync.down.files', { count: files });
+    return joined(count, o.online === false ? null : o.rate);
+  }
   return o.online === false ? t('account.sync.down.offline') : t('account.more.syncUpToDate');
 }
 
@@ -97,7 +102,7 @@ export function refusedLine(count: number): string {
 
 /**
  * Which folds are open as the screen arrives: Refused whenever there is something refused, since
- * it is the one thing to act on, and the fold a link asked for (the upload bar and Sign out's
+ * it is the one thing to act on, and the fold a link asked for (Sign out's
  * "See what is waiting" ask for Uploads). Nothing else: the screen starts short.
  */
 export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {

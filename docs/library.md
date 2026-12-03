@@ -18,7 +18,7 @@ An item is one of six kinds:
 | --- | --- | --- |
 | `template` | `template@1`, `template@2` (a Bible broken up book by book, decision 74) | Manage Content Templates |
 | `flow` | `flow@1` | Manage Review Flows |
-| `material` | `study@1`, `study@2`, `collection@1`, `material@1` (a key-word list is `material@1` of kind `key_terms`, decision 172) | Manage Reference Material (guides: Write a guide) |
+| `material` | `study@1`, `study@2`, `collection@1`, `material@1` (a key-word list is `material@1` of kind `key_terms`, decision 172), `helps@1` with a `helpBook@1` per book (notes on verses, `docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`) | Manage Reference Material (guides: Write a guide) |
 | `versification` | `versification@1` (Copenhagen Alliance JSON) | Manage Content Templates |
 | `names` | `names@1` (a language's names for the Bible's books, decision 193) | Manage Content Templates |
 | `labels` | `labels@1` (what an organization's items are called in one language, decision 195) | Manage Org Structure |

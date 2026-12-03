@@ -297,6 +297,16 @@ export function studyComing(unitId: string): boolean {
 }
 
 /**
+ * How many study files are coming down now, for every kept passage: waiting their turn in this
+ * download or being fetched, while the device is connected (as `studyComing` asks of one passage).
+ * Sync and offline counts them with the recordings coming (syncScreenModel.ts `downloadsNow`).
+ */
+export function studyComingCount(): number {
+  if (!running || !online) return 0;
+  return new Set([...queued, ...inFlight]).size;
+}
+
+/**
  * Has this passage's guide been looked up, so that `studyCounts` is the
  * whole answer? Until it has, a kept passage is not called ready: its guide
  * may bring files this device does not have (decisions.md 166). Always on

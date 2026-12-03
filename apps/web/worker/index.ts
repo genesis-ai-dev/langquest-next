@@ -9,7 +9,7 @@ import { r2ExportBucket, supabaseExportStore } from './orgExports';
 import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
-import { checkImports, runImports } from '../../../server/publisherImport';
+import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { PLAN_TRIES } from '../../../server/userIssues';
@@ -156,7 +156,7 @@ export default {
       return;
     }
     const startedAt = Date.now();
-    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importSteps: 0, importFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
     const errors: unknown[] = [];
     const failed = (key: keyof typeof n, what: string) => (e: unknown) => {
       n[key] = 1;
@@ -172,7 +172,12 @@ export default {
     const imports = runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }, IMPORT_BUDGET_MS).then((r) => {
       n.importSteps = r.steps;
       if (r.errors) throw new Error(`${r.errors} import step failed`);
-    }).catch(failed('importFailed', 'imports'));
+    }).catch(failed('importFailed', 'imports'))
+      // Then LangQuest's own runs that staff asked for, once ready: its organization has no admin in the app to publish them.
+      .then(() => publishStaffImports(serviceClient(env))).then((published) => {
+        n.importsPublished = published;
+        if (published) console.log(`imports: ${published} of LangQuest's runs published`);
+      }).catch(failed('importPublishFailed', 'import publish'));
     // What is new at the sources of published imports, once a day each, for the importers' rows in the app.
     const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((r) => {
       n.importChecks = r.checked;

@@ -38,7 +38,7 @@ export const ADMIN_EVENT_SCOPE: Readonly<Record<string, ManageScope | typeof BY_
   'v1.OrgKeyTermFieldShown': 'manage:key_words',
   'v1.KeyTermDefined': 'manage:key_words', 'v1.KeyTermRenderingAdded': 'manage:key_words', 'v1.KeyTermAdjusted': 'manage:key_words',
   'v1.KeyTermValueSet': 'manage:key_words', 'v1.KeyTermItemSet': 'manage:key_words', 'v1.KeyTermSharedLinked': 'manage:key_words',
-  'v1.KeyTermLinkNoted': 'manage:key_words', 'v1.KeyTermFieldDefined': 'manage:key_words', 'v1.KeyTermFieldOptionSet': 'manage:key_words',
+  'v1.KeyTermLinkNoted': 'manage:key_words', 'v1.KeyTermWordReplaced': 'manage:key_words', 'v1.KeyTermFieldDefined': 'manage:key_words', 'v1.KeyTermFieldOptionSet': 'manage:key_words',
   'v1.KeyTermFieldShown': 'manage:key_words'
 };
 

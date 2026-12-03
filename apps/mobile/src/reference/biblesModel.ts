@@ -10,6 +10,7 @@ import type { SharedItem } from '../library/model';
 import { recState, type Level, type RefKind } from './model';
 import { namesOf, type OfferedLanguage } from './offeredLanguagesModel';
 import { languageLabel } from '../admin/adminModel';
+import { sameLanguage } from './languageCodesModel';
 
 /** A list of short things ("GEN, EXO"), with the language's separator. */
 export const list = (items: string[]) => items.join(t('reference.listSeparator'));
@@ -42,13 +43,31 @@ export function bibleBrainIds(rows: { doc: LibraryDoc | null }[]): string {
   return rows.flatMap((r) => (r.doc?.format === 'source@1' && r.doc.provider.kind === 'biblebrain' ? [r.doc.provider.bibleId] : [])).sort().join(',');
 }
 
-/** LangQuest's ready sources this library has not followed yet (an active subscription hides one). */
+/**
+ * LangQuest's ready sources this library has not followed yet (an active
+ * subscription hides one): those in the team's languages first, in their
+ * order, then the rest by language and name, since LangQuest has dozens.
+ */
 export function readySources(
   shared: SharedItem[], docs: { get(hash: string): LibraryDoc | null | undefined },
-  followed: readonly Pick<LibraryItemView, 'subscription'>[]
+  followed: readonly Pick<LibraryItemView, 'subscription'>[], languages: readonly string[] = []
 ): SharedItem[] {
+  const languageOf = (s: SharedItem) => { const d = docs.get(s.latest_hash); return d?.format === 'source@1' ? d.language ?? '' : ''; };
+  const rank = (s: SharedItem) => { const i = languages.findIndex((l) => sameLanguage(l, languageOf(s))); return i < 0 ? languages.length : i; };
   return shared.filter((s) => docs.get(s.latest_hash)?.format === 'source@1')
-    .filter((s) => !followed.some((it) => it.subscription?.sourceItemId === s.item_id && it.subscription.sourceOrgId === s.org_id && it.subscription.active));
+    .filter((s) => !followed.some((it) => it.subscription?.sourceItemId === s.item_id && it.subscription.sourceOrgId === s.org_id && it.subscription.active))
+    .sort((a, b) => rank(a) - rank(b) || languageLabel(languageOf(a)).localeCompare(languageLabel(languageOf(b))) || a.name.localeCompare(b.name));
+}
+
+/** Ready sources whose name, language or language code has what was typed. */
+export function findReady(ready: SharedItem[], docs: { get(hash: string): LibraryDoc | null | undefined }, typed: string): SharedItem[] {
+  const q = typed.trim().toLowerCase();
+  if (!q) return ready;
+  return ready.filter((s) => {
+    const d = docs.get(s.latest_hash);
+    const code = d?.format === 'source@1' ? d.language ?? '' : '';
+    return [s.name, code, languageLabel(code)].some((x) => x.toLowerCase().includes(q));
+  });
 }
 
 /**

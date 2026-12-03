@@ -260,7 +260,10 @@ export function adminSchemas(): Record<string, Schema> {
       termId: text(), term: text(),
       meaning: text('Its definition: the Definition field when set, else what was written when the word was added.'),
       unitIds: list(text(), 'The books or passages it matters in. Empty: everywhere.'),
-      ways: list(obj({ wayId: text(), way: text(), context: text() }), 'The ways the team says it, in writing, oldest first.'),
+      ways: list(obj({
+        wayId: text(), way: text(), context: text(),
+        insteadOf: list(text(), 'The older words it is said instead of (wayIds, or a word only said in the app). Versions recorded before that get a key mark until recorded again or kept.')
+      }), 'The ways the team says it, in writing, oldest first.'),
       recordings: int('How many spoken examples it has. The API does not add these.'),
       notes: list(note(), 'Why it was added or changed, oldest first.'),
       values: list(obj({ fieldId: text(), value: text() }), 'Fields that hold one value.'),
@@ -279,7 +282,11 @@ export function adminSchemas(): Record<string, Schema> {
       note: text('Why it is added. "Added through the API." when left out.', LONG)
     }, ['meaning', 'unitIds', 'way', 'context', 'note']),
     KeyWordPatch: patch({
-      ways: entries(obj({ way: text(undefined, NAME), context: text(undefined, LONG) }, ['context']), 'Ways to add.'),
+      ways: entries(obj({
+        way: text(undefined, NAME), context: text(undefined, LONG),
+        insteadOf: text('The wayId of an older way this one is said instead of. Left out, it is said as well, and no version gets a key mark.', ID),
+        unitIds: list(text(undefined, ID), 'With insteadOf: the passages whose newest version gets a key mark (the API does not search the passages). Each passage of the language; at most 1000.', { maxItems: 1000, uniqueItems: true })
+      }, ['context', 'insteadOf', 'unitIds']), 'Ways to add, or a way already there to say instead of an older one.'),
       note: text('Why. With ways, it is their reason; alone, it is a note on the word.', LONG),
       values: entries(obj({ fieldId: text(undefined, FIELD_ID), value: text('Empty clears it.', LONG) }), 'Fields that hold one value, such as definition, properNoun (yes or no) and status (preferred, inUse or doNotUse).'),
       items: entries(obj({ fieldId: text(undefined, FIELD_ID), item: text(undefined, NAME), on: bool() }), 'One item of a field that holds several, such as otherForms, put on or taken off.'),
