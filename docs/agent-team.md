@@ -219,6 +219,25 @@ them in `ops.user_issue_steps` (migration
 `20261124193000_user_issue_steps.sql`), so the team's scripts write nothing
 more (docs/decisions/2026-11-24-each-issue-card-shows-its-steps.md).
 
+### The team learns from the admins' answers
+
+When an admin tells Claude what to do on an issue, the manager writes one
+general rule from those words (`lesson` in `fix.json`). The Worker keeps it
+in `ops.agent_lessons`. Every later run of the manager starts with `choices`
+in `issue.json`: the newest rules, the last instructions on any issue with
+Claude's answers, and the issues an admin closed on the dashboard. The
+manager predicts the admin's choice from them, and says "I chose …, because
+you …". The Issues page lists the rules under "What Claude learned from your
+answers", with Remove on each. A rule never makes a change merge without a
+person (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md).
+
+### Outside sources
+
+The manager checks a cause against the source a screen reads, through the log
+gate: `--logs bible-brain` reads Bible Brain, as our route gives it to a
+phone and, with `raw=true`, as Bible Brain holds it (docs/production-reads.md,
+Outside sources). The team has no open web.
+
 ## Every try ends with a result
 
 The job `open` writes one record for each try, so the card's last step is
@@ -244,6 +263,14 @@ hear about these. Claude tries to get the fix into main, up to 3 times;
 only then does the pull request wait for a developer (Caleb Koster,
 2026-11-20). This applies only to a pull request that merges without a
 person, which the gate let through.
+
+A new commit on a fix's branch (a change after an instruction, or one to get
+the fix into main) always holds the change on main as it is at the push:
+the script fetches main again and merges the change with it (`onMainNow`).
+On 2026-12-04 a commit built on the main its job had checked out, older than
+the main a person had merged into the branch, took PR 923 out of main when
+the LAN-220 fix merged. When the change does not merge with main as it is
+now, nothing is pushed, and the try ends as one that failed.
 
 ```mermaid
 flowchart TD
