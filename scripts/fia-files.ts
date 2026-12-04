@@ -9,7 +9,7 @@
  * each address to its hash, so a second run downloads only what is new. The guides and key words
  * then name each file by hash beside FIA's address, and the seed uploads it through the Worker
  * to `langquest/_org/<sha256>.<format>`, where the Worker finds it for a person whose
- * organization may read a guide that names it (apps/web/worker/blobs.ts `whereKept`).
+ * organization may read a guide that names it (apps/web/worker/blobs.ts `readable`).
  *
  * Films are left at FIA's address: phones show them from there and never keep them.
  */

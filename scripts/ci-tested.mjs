@@ -50,12 +50,20 @@ export function testedCommit(checkRuns, runs, sha) {
   return null;
 }
 
-/** A GitHub REST client on the run's token. */
-export function githubApi(env = process.env) {
+/**
+ * A GitHub REST client on the run's token, or with none where there is no
+ * token (an EAS job, scripts/deploy-tested.mjs): the repository is public.
+ */
+export function githubApi(env = process.env, fetchImpl = fetch) {
   const base = env.GITHUB_API_URL ?? 'https://api.github.com';
   return async (path) => {
-    const res = await fetch(`${base}${path}`, {
-      headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' }
+    const res = await fetchImpl(`${base}${path}`, {
+      headers: {
+        ...(env.GITHUB_TOKEN ? { authorization: `Bearer ${env.GITHUB_TOKEN}` } : {}),
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28'
+      },
+      signal: AbortSignal.timeout(30_000)
     });
     if (!res.ok) throw new Error(`GitHub answered ${res.status} for ${path}`);
     return res.json();

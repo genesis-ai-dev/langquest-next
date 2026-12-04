@@ -850,7 +850,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // Main's 2 KB (removing a language) and this branch's 14 KB, added when both merged again, and 1 KB more: the two
 // together were 349 bytes past that in production with main at 4ffd1546, the 168 bytes this branch had left being
 // less than what the merge added. 675 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 247 * 1024;
+// Raised by 1 KB with More Bibles listing every team language and each Bible saying what it holds (Caleb Koster,
+// 2026-12-04, LAN-381, decision 84 amended), a few bytes past it in production: the Bible lists' line by testament now in
+// the shared sources model (sources/model.ts) that Get ready reads in every visit, and the line for a Bible with nothing
+// for the passage in the catalog every visit carries; Get ready's 7 old media lines went out of the catalog.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 248 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

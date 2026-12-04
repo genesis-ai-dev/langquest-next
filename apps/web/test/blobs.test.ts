@@ -276,43 +276,36 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     expect(asked).not.toContain(theirs);
   });
 
-  it('asks R2 about both names while the database answers, not after it (LAN-376)', async () => {
-    // Why: one after another, the check, two lookups and the copy's check took about 1.2 s per guide file.
+  it("asks whether the person may read the file and where each copy is kept at once, not one after another (LAN-376)", async () => {
+    // Why: from phones on another continent each question to the file store or the database took about a
+    // quarter of a second, and four in a row made 95% of guide file links take a second or more.
     const { bucket, deps } = library(true);
     await put(deps, theirs, map, SERVICE);
-    const steps: string[] = [];
-    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
-    const ask = deps.mayUse;
-    deps.mayUse = async (k, profileId, write, aal) => {
-      steps.push(`ask ${k}`);
-      await tick();
-      steps.push(`answered ${k}`);
-      return ask(k, profileId, write, aal);
+    let open = 0;
+    let most = 0;
+    const trip = async <T>(answer: () => Promise<T>): Promise<T> => {
+      open++;
+      most = Math.max(most, open);
+      await new Promise((r) => setTimeout(r, 5));
+      open--;
+      return answer();
     };
     const head = bucket.head.bind(bucket);
-    bucket.head = async (k) => {
-      steps.push(`head ${k}`);
-      await tick();
-      return head(k);
-    };
-    for (const path of ['/api/blob-urls/', '/api/blobs/']) {
-      steps.length = 0;
-      const res = await handleBlobs(new Request(`${ORIGIN}${path}${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
-      expect(res.status).toBe(200);
-      const answered = steps.indexOf(`answered ${mine}`);
-      expect(steps.indexOf(`head ${mine}`)).toBeLessThan(answered);
-      expect(steps.indexOf(`head ${theirs}`)).toBeLessThan(answered);
-      expect(steps).toContain(`ask ${theirs}`);
-    }
+    bucket.head = (k: string) => trip(() => head(k));
+    const mayUse = deps.mayUse;
+    deps.mayUse = (...a) => trip(() => mayUse(...a));
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${theirs}?expires=`)).toBe(true);
+    expect(most).toBe(3);
   });
 
-  it("a person who may not read the name asked for is never asked about LangQuest's copy", async () => {
-    const { deps, asked } = library(true);
+  it('refuses whoever may not read the file asked for, even when they may read LangQuest\'s copy', async () => {
+    const { deps } = library(true);
     await put(deps, theirs, map, SERVICE);
-    asked.length = 0;
-    const res = await handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-viewer' } }), deps);
+    const mayUse = deps.mayUse;
+    deps.mayUse = async (k, ...rest) => k !== mine && mayUse(k, ...rest);
+    const res = await handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
     expect(res.status).toBe(403);
-    expect(asked).toEqual([mine]);
   });
 
   it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {

@@ -1,7 +1,7 @@
 import { OfflineError, SupabaseTransport } from '@langquest-next/sync';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { accessTokenFresh, afterAuthEvent, savedSession } from '../src/session/authState';
-import { answerAtOnceWhileOffline, answerWithin, ANSWER_WITHIN_MS, isStoppedRequest, listenToRenewals, listenToStops, NETWORK_CHANGED, NO_ANSWER, NOT_RENEWED, renewalChanges, sessionSafeFetch, stopRequestsInFlight, transferLimitMs, type RenewalChange, type RenewalWatch, type StopReason } from '../src/server/sessionSafeFetch';
+import { answerAtOnceWhileOffline, answerWithin, ANSWER_WITHIN_MS, isStoppedRequest, listenToRenewals, listenToStops, NETWORK_CHANGED, NO_ANSWER, NOT_RENEWED, renewalChanges, sessionSafeFetch, SLEPT_MS, stopRequestsInFlight, transferLimitMs, type RenewalChange, type RenewalWatch, type StopReason } from '../src/server/sessionSafeFetch';
 import { signOutThisDevice } from '../src/server/signOut';
 import { signOutChosen, takeRefusal } from '../src/session/signOutCause';
 
@@ -406,6 +406,44 @@ describe('a request that gets no answer (sessionSafeFetch.ts answerWithin)', () 
     const off = listenToStops((why) => { told.push(why); });
     try {
       const answer = answerWithin(silent({ stopped: false }) as typeof fetch, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/rpc/x').catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS);
+      expect(isStoppedRequest(await answer)).toBe(true);
+      expect(told).toEqual(['no_answer']);
+    } finally {
+      off();
+    }
+  });
+
+  it('a request out while the app slept is stopped when it wakes, and told as asleep, not no_answer (LAN-350)', async () => {
+    // Why: a phone stops running an app in the background, and its time
+    // limits fire at once when it comes back. After the count fix, the
+    // stops left came as iPhones came back after 10 minutes to 2 hours
+    // away, one with a sync open for 25 minutes: they counted as requests
+    // that got no answer on a link, which is what the 2026-11-26 decision
+    // reads to judge the 2-minute limit.
+    const told: StopReason[] = [];
+    const off = listenToStops((why) => { told.push(why); });
+    try {
+      const answer = answerWithin(silent({ stopped: false }) as typeof fetch, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/rpc/x').catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(1000);
+      // Asleep for 20 minutes: the clock moves, and no timer runs.
+      vi.setSystemTime(Date.now() + 20 * 60_000);
+      await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS);
+      const failed = await answer;
+      expect(isStoppedRequest(failed)).toBe(true);
+      expect((failed as Error).message).toBe(NO_ANSWER);
+      expect(told).toEqual(['asleep']);
+    } finally {
+      off();
+    }
+  });
+
+  it('a limit a hidden tab throttles by under a minute still counts as no_answer', async () => {
+    const told: StopReason[] = [];
+    const off = listenToStops((why) => { told.push(why); });
+    try {
+      const answer = answerWithin(silent({ stopped: false }) as typeof fetch, ANSWER_WITHIN_MS)('https://abcdefgh.supabase.co/rest/v1/rpc/x').catch((e: unknown) => e);
+      vi.setSystemTime(Date.now() + SLEPT_MS - 5000);
       await vi.advanceTimersByTimeAsync(ANSWER_WITHIN_MS);
       expect(isStoppedRequest(await answer)).toBe(true);
       expect(told).toEqual(['no_answer']);
