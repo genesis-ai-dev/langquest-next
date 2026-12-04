@@ -455,6 +455,12 @@ describe('the cards', () => {
     expect(shown).toContain('<figcaption>Before the fix</figcaption><img alt="The screen before the fix" data-fixpic="LAN-9" data-what="before">');
     expect(shown).toContain('<figcaption>After the fix</figcaption><img alt="The screen after the fix" data-fixpic="LAN-9" data-what="after">');
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5, beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-fixpic');
+    // A change that merges by itself has no Merge button; one that waits on a developer, with its two pictures, has one (2026-12-04).
+    expect(shown).not.toContain('data-issuemerge');
+    const approve = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ beforeAfter: true, decision: 'waits', reason: 'decision', why: 'A screen change waits on a developer.' }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
+    expect(approve).toContain('<button type="button" class="primary" data-issuemerge="LAN-9">Merge</button>');
+    expect(approve).toContain('data-what="after"');
+    expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ decision: 'waits', reason: 'decision', why: 'A screen change waits on a developer.' }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-issuemerge');
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');

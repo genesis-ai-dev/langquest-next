@@ -81,7 +81,19 @@ export interface Stage {
   unseen?: string;
 }
 
-export interface StoreLane { id: 'ios' | 'android'; title: string; stages: Stage[]; notes: string[] }
+export interface StoreLane {
+  id: 'ios' | 'android'; title: string; stages: Stage[]; notes: string[];
+  /** The newest finished run of the hourly step that sends this platform's builds to review, when it could be read. */
+  step?: StepRun;
+}
+
+/**
+ * One finished run of the hourly App Store step's iPhone job
+ * (apps/mobile/.eas/workflows/app-store-review.yml): when it ended, whether it
+ * passed, and the word it gave as its output `action` (scripts/app-store-review.mjs,
+ * stepOutput): null from a run made before the step gave one.
+ */
+export interface StepRun { at: string; ok: boolean; action: string | null }
 
 export interface Pipeline { lanes: StoreLane[]; activeDays: number; repo: string }
 
@@ -106,6 +118,8 @@ export interface PipelineInputs {
   playLive: string | null;
   installs: InstallCount[] | null;
   notes: { ios: string[]; android: string[] };
+  /** The newest finished run of the hourly App Store step; null or absent when EAS did not say. */
+  iosStep?: StepRun | null;
 }
 
 // ---- the stages ------------------------------------------------------------------------
@@ -178,7 +192,7 @@ export function iosLane(i: PipelineInputs): StoreLane {
       else if (s.status === 'FINISHED') stage(stages, 'waiting').cards.push(buildCard(s.build, s.version, 'uploaded to TestFlight', 'wait', s.doneAt ?? s.at));
       else if (s.status === 'ERRORED') stage(stages, 'waiting').cards.push(buildCard(s.build, s.version, 'upload to TestFlight failed', 'bad', s.doneAt ?? s.at));
     }
-    return { id: 'ios', title: 'iPhone store builds', stages, notes };
+    return { id: 'ios', title: 'iPhone store builds', stages, notes, ...(i.iosStep ? { step: i.iosStep } : {}) };
   }
   // Versions from the newest down to the one on the App Store; older ones are behind it.
   const versions = i.apple.versions;
@@ -218,7 +232,7 @@ export function iosLane(i: PipelineInputs): StoreLane {
     waiting.cards.push(buildCard(failedUpload.build, failedUpload.version, 'upload to TestFlight failed', 'bad', failedUpload.doneAt ?? failedUpload.at));
   }
   if (waiting.cards.filter((c) => c.tone === 'wait').length > 1) notes.push('Only the newest build in TestFlight goes to review; the older ones are passed over.');
-  return { id: 'ios', title: 'iPhone store builds', stages, notes };
+  return { id: 'ios', title: 'iPhone store builds', stages, notes, ...(i.iosStep ? { step: i.iosStep } : {}) };
 }
 
 /**
@@ -423,10 +437,32 @@ export function attachUpdates(i: PipelineInputs, lanes: StoreLane[]): void {
 /** How long a build may wait with nothing ahead of it before it is worth a look. */
 export const STUCK_HOURS = 3;
 
+/** How long the hourly step's last run counts: it runs at 7 past each hour, so an older one means the schedule missed a run. */
+export const STEP_FRESH_MIN = 90;
+
+/** What a run of the step did when the review ahead was still on its way, or when it sent a build itself. */
+const STEP_ON_ITS_WAY = new Set(['wait', 'submit', 'cancel', 'replace']);
+
+/**
+ * Whether the step's last run holds back the line about a build that waits
+ * with nothing in review (LAN-356). Apple gives no time at which the review
+ * ahead ended, so a build that waited behind it showed as stuck from that
+ * moment until the next hourly run sent it. A recent run that passed and
+ * waited for that review, or sent a build, says the next run sends it. A
+ * run that failed, said there was nothing to send, waits for a person, has
+ * no key, gave no word, or is too old does not hold the line back.
+ */
+export function stepHolds(step: StepRun | undefined, now = Date.now()): boolean {
+  if (!step?.ok || !step.action || !STEP_ON_ITS_WAY.has(step.action)) return false;
+  const hours = hoursAgo(step.at, now);
+  return hours !== null && hours * 60 <= STEP_FRESH_MIN;
+}
+
 /**
  * A build that waits in TestFlight or internal testing while nothing of its
  * platform is in review or approved: the step that sends it is not working
- * (no key, or a failure), or it waits for a person.
+ * (no key, or a failure), or it waits for a person. Not while the step's
+ * last run waited for the review that just ended (stepHolds).
  */
 export function pipelineAlerts(p: Pipeline, now = Date.now()): Alert[] {
   const out: Alert[] = [];
@@ -435,7 +471,7 @@ export function pipelineAlerts(p: Pipeline, now = Date.now()): Alert[] {
     const ahead = lane.stages.filter((s) => s.id === 'review' || s.id === 'approved').some((s) => s.cards.length > 0 || s.unseen);
     const waiting = stage(lane.stages, 'waiting').cards.find((c) => c.tone === 'wait');
     const hours = hoursAgo(waiting?.at, now);
-    if (!waiting || ahead || hours === null || hours < STUCK_HOURS) continue;
+    if (!waiting || ahead || hours === null || hours < STUCK_HOURS || stepHolds(lane.step, now)) continue;
     const where = lane.id === 'ios' ? 'TestFlight' : 'internal testing';
     const fix = lane.id === 'ios'
       ? 'Check the hourly App Store step (app-store-review.yml) on EAS.'
@@ -547,6 +583,37 @@ export function expoInputs(answer: ExpoAnswer): Pick<PipelineInputs, 'builds' | 
   return { builds, submissions, updates };
 }
 
+/**
+ * The last runs of each EAS workflow, newest first, with each job's output.
+ * Expo filters workflows by nothing but a git ref, so the step's file is
+ * found in the answer. Asked on its own: when it fails, the page still shows
+ * the pipeline, and the line about a waiting build works as it did before.
+ */
+export const STEP_QUERY = `query ($id: String!) {
+  app { byId(appId: $id) {
+    workflows { fileName runsPaginated(first: 3) { edges { node { createdAt jobs { key status outputs updatedAt } } } } }
+  } }
+}`;
+
+export interface StepAnswer {
+  data?: { app?: { byId?: { workflows?: {
+    fileName?: string | null;
+    runsPaginated?: { edges?: { node?: { createdAt: string; jobs?: { key?: string | null; status: string; outputs?: Record<string, unknown> | null; updatedAt?: string | null }[] | null } | null }[] | null } | null;
+  }[] | null } | null } | null };
+  errors?: { message: string }[];
+}
+
+/** The newest finished run of the iPhone job of the hourly App Store step, or null when EAS lists none. */
+export function stepRunFrom(answer: StepAnswer, file = 'app-store-review.yml', job = 'review_ios'): StepRun | null {
+  const runs = answer.data?.app?.byId?.workflows?.find((w) => w.fileName === file)?.runsPaginated?.edges ?? [];
+  const finished = runs.map((e) => ({ at: e.node?.createdAt ?? '', job: e.node?.jobs?.find((j) => j.key === job) }))
+    .filter((r) => r.job && (r.job.status === 'SUCCESS' || r.job.status === 'FAILURE'))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+  if (!finished?.job) return null;
+  const action = finished.job.outputs?.['action'];
+  return { at: finished.job.updatedAt ?? finished.at, ok: finished.job.status === 'SUCCESS', action: typeof action === 'string' && action ? action : null };
+}
+
 interface Resource<A> { id: string; type?: string; attributes?: A; relationships?: Record<string, { data?: { id: string; type: string } | null }> }
 
 export function appleInputs(
@@ -647,12 +714,13 @@ export async function pipelineSection(
       return null;
     }
   };
-  const [answer, apple, play, playLive, installs] = await Promise.all([
-    getJson<ExpoAnswer>(fetcher, 'https://api.expo.dev/graphql', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${env.ADMIN_EXPO_TOKEN}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ query: PIPELINE_QUERY, variables: { id: env.EXPO_PROJECT_ID } })
-    }, 'Expo'),
+  const expo = <T>(query: string, what: string) => getJson<T>(fetcher, 'https://api.expo.dev/graphql', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.ADMIN_EXPO_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ query, variables: { id: env.EXPO_PROJECT_ID } })
+  }, what);
+  const [answer, apple, play, playLive, installs, iosStep] = await Promise.all([
+    expo<ExpoAnswer>(PIPELINE_QUERY, 'Expo'),
     appleRead(),
     playRead(),
     playLiveVersion(env.GOOGLE_PLAY_PACKAGE, fetcher).catch((e) => { notes.android.push(why(e)); return null; }),
@@ -661,10 +729,13 @@ export async function pipelineSection(
         for (const n of [notes.ios, notes.android]) n.push(`Phones on each update could not be counted (${why(e)}).`);
         return null;
       })
-      : Promise.resolve(null)
+      : Promise.resolve(null),
+    expo<StepAnswer>(STEP_QUERY, 'Expo workflows')
+      .then((a) => (a.errors?.length ? null : stepRunFrom(a)))
+      .catch(() => null)
   ]);
   if (answer.errors?.length) throw new Error(`Expo: ${answer.errors[0]!.message.slice(0, 200)}`);
-  const inputs = { ...expoInputs(answer), apple, play, playLive, installs, notes };
+  const inputs = { ...expoInputs(answer), apple, play, playLive, installs, notes, iosStep };
   const p = pipelineFrom(inputs, env.GITHUB_REPO);
   // An update whose message does not name its pull request: GitHub's pull request for its merge commit, a few at most.
   const commitOf = new Map(inputs.updates.filter((u) => u.commit).map((u) => [u.id, u.commit!]));

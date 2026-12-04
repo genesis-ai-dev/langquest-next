@@ -44,6 +44,14 @@ describe('what the workflow sends back', () => {
     expect(() => one({ decision: 'merge' })).toThrow(/reason/);
     expect(() => one({ decision: 'none' })).toThrow(/pr/);
     expect(() => one({ why: 'Write to a@b.org' })).toThrow();
+    // The manager's card (2026-12-04, LAN-381): kept as sent, null when none; it needs what is wrong and the fix.
+    const card = { title: 'Swahili Bibles missing', context: 'The Kabwa team opens More Bibles.', problem: 'The list shows only English Bibles.', known: null, solution: 'Show the Bibles of each team language.' };
+    expect(one({ card }).card).toEqual(card);
+    expect(one({}).card).toBeNull();
+    expect(() => one({ card: { ...card, solution: null } })).toThrow(/solution/);
+    expect(() => one({ card: { ...card, problem: 'x'.repeat(301) } })).toThrow(/at most 300/);
+    expect(() => one({ card: { ...card, context: 'Ask a@b.org' } })).toThrow(/no address/);
+    expect(() => one({ card: 'a card' })).toThrow(/an object/);
   });
 
   it('takes new issues, known ones, noise and grown kinds', () => {
