@@ -20,14 +20,14 @@
 // for its runs here (`request`), and the Worker's schedule publishes each
 // one, shared for every organization to follow, once it is ready; `list`
 // shows how far it has got. Another organization's admins ask in the app.
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { AOSN_LANGUAGES } from '../server/aquiferNotes';
 import { UW_LANGUAGES } from '../server/aquiferUw';
 import { UBS_LANGUAGES } from '../server/aquiferUbs';
 import { BIBLE_LANGUAGES } from '../server/aquiferBibles';
-import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
+import { checkImports, publishStaffImports, runImports, type ImportDeps } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 
@@ -149,12 +149,27 @@ function localWorker(args: Args, what: string) {
   return createClient(url, supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url), { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/**
+ * What `step` does: every waiting import built to its end, then LangQuest's
+ * own ready runs published. It stands for all the Worker's import ticks at
+ * once. A tick stops at the source's share a Worker may read (`IMPORT_BYTES`,
+ * `IMPORT_REQUESTS`) and leaves the run to the next tick, a minute later; here
+ * no next tick comes, so nothing stops it but the time. English FIA reads past
+ * `IMPORT_BYTES` in its one step: with the tick's limit, `step` left the run
+ * built but not finished, and the tutorial "Bring in your own material" waited
+ * for a Publish button that never came (LAN-295).
+ */
+export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promise<{ steps: number; errors: number; published: number }> {
+  const r = await runImports(sb, deps, 30 * 60_000, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+  if (r.errors) return { ...r, published: 0 };
+  return { ...r, published: await publishStaffImports(sb) };
+}
+
 async function step(args: Args): Promise<string> {
-  const sb = localWorker(args, 'builds imports every ten minutes');
-  const r = await runImports(sb, { fetch }, 30 * 60_000);
+  const sb = localWorker(args, 'builds imports every minute');
+  const r = await buildWaiting(sb, { fetch });
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
-  const published = await publishStaffImports(sb);
-  return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;
+  return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${r.published ? ` ${r.published} of LangQuest's runs published.` : ''}`;
 }
 
 /** What `import_request_staff` answers when it does not start a run, in words. */
@@ -175,7 +190,7 @@ function request(args: Args): string {
     `select public.import_request_staff(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${options}'::jsonb, ${quoted(operator(), 'your name', 200)}) as answer`, args);
   const answer = typeof row?.answer === 'string' ? JSON.parse(row.answer) as { ok: boolean; reason?: string } : row?.answer;
   if (!answer?.ok) throw new Error(REQUEST_REFUSED[answer?.reason ?? ''] ?? answer?.reason ?? 'No answer.');
-  return `Asked for ${languages.join(', ')}. The app Worker builds it every ten minutes and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
+  return `Asked for ${languages.join(', ')}. The app Worker builds it every minute and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
 }
 
 async function check(args: Args): Promise<string> {

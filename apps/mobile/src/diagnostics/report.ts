@@ -1,4 +1,5 @@
 import { CommandError } from '@langquest-next/core';
+import { errorCode } from '@langquest-next/sync';
 import { commandErrorText } from '../i18n/coreText';
 import { diagnostics } from './diagnostics';
 import { t } from '../i18n';
@@ -21,19 +22,9 @@ function errorId(): string {
   return `E-${t}${counter.toString(36).toUpperCase().padStart(2, '0')}`;
 }
 
-/**
- * A fixed code for an error, never its message: Supabase Auth's and
- * PostgREST's `code` (`invalid_credentials`, `42501`, `PGRST301`), an HTTP
- * `status` as `http<status>`, or `offline` for our transport's OfflineError.
- */
-export function errorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined;
-  const e = error as { code?: unknown; status?: unknown; name?: unknown };
-  if (typeof e.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(e.code)) return e.code;
-  if (typeof e.status === 'number' && e.status >= 100 && e.status < 600) return `http${e.status}`;
-  if (e.name === 'OfflineError') return 'offline';
-  return undefined;
-}
+// A fixed code for an error, never its message: in sync, beside the
+// transfer failures' codes that use it.
+export { errorCode };
 
 /** `where` as a diagnostics tag: code-written, but kept to the token alphabet so it is never dropped. */
 function tagOf(where: string): string {

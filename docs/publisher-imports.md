@@ -79,8 +79,9 @@ The sheet:
    language already in the library says so, and importing it again makes a
    new version. **Import** asks for a run (`import_request`); an
    organization has one open run per importer.
-2. **Importing.** The app Worker's ten-minute schedule (`apps/web/worker/index.ts`)
-   builds open runs for up to eight minutes (`server/publisherImport.ts`):
+2. **Importing.** The app Worker's import tick, every minute (`IMPORT_TICK`,
+   `apps/web/worker/index.ts`), builds open runs for up to eight minutes
+   (`server/publisherImport.ts`):
    `import_run_next` hands it the oldest run no step holds and holds it for
    15 minutes; each step builds one language and saves where it got to
    (`import_run_save`). Aquifer's notes are bigger: a step builds 12 books
@@ -175,6 +176,12 @@ Indonesian and Nepali took 23 steps over five schedules, at most 45 MB of
 JSON and 8.8 seconds of CPU a schedule. Reading a book's notes and its
 questions at once ran out of memory on Psalms with a 64 MB heap; the step
 now reads one file at a time.
+The 4 MB limit is in UTF-8 bytes, and Gujarati and Hindi letters take three
+each: on production (2026-12-04) Gujarati's 1,011 words were 4.04 MB and its
+last step failed. An article no longer starts with its title (the list shows
+the word above it), which makes Gujarati's 3.98 MB and Hindi's 3.46 MB; a
+list still over the limit is left out with a warning in the Worker's log, so
+the language's notes and questions still come in.
 
 Bible Aquifer's open Bibles, measured on a local stack (2026-12-03) as the
 Worker's schedules run them, with the heap held to 48 MB
@@ -200,6 +207,12 @@ npm run publisher-import -- request langquest aquifer-notes eng   # or aquifer-u
 # after publishing it, look at the source for what is new:
 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run publisher-import -- check
 ```
+
+`step` builds every waiting run to its end at once, as all the Worker's
+ticks would: it has no 40 MB or request limit, since no next tick comes to
+finish what it left. English FIA reads past 40 MB in its one step, and the
+tutorial "Bring in your own material" calls `step` once and waits for
+Publish (LAN-295).
 
 `server/publisherImportSmoke.sql` holds the server's side: who may ask,
 what only the Worker may do, that nobody reads a run's documents early,

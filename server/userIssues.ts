@@ -190,7 +190,23 @@ export interface IssueNotes {
    * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). Absent before migration 20261124023000.
    */
   claimed?: boolean;
+  /**
+   * How the admins decide, for every run of the manager: the newest rules the manager learned from their answers,
+   * and the newest instructions on any issue with Claude's answers
+   * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
+   */
+  choices?: AgentChoices;
 }
+
+export interface AgentChoices {
+  lessons: { at: string; issue: string | null; text: string }[];
+  answers: { at: string; issue: string; text: string; result: NoteResult; answer: string | null }[];
+  /** Issues an admin closed on the dashboard (`closed`: `state:<status>` as Linear set it), with what the team had said of each. */
+  handled?: { at: string; issue: string; closed: string | null; decision: string | null; reason: string | null; verdict: string | null }[];
+}
+
+/** The longest rule the manager may learn from an admin's answer (ops.agent_lessons.text). */
+export const LESSON_MAX = 300;
 
 /** What a run did with an instruction: changed the draft fix (or wrote one), answered in words only, or neither. */
 export const NOTE_RESULTS = ['changed', 'answered', 'none'] as const;
@@ -249,7 +265,15 @@ export interface FixRecord {
    * base64. Both are a display fix's proof; `before` alone shows the problem of an issue with no fix. Never `after` alone.
    */
   before: string | null; after: string | null;
+  /**
+   * The issue's card, as the manager writes it once it knows the cause (2026-12-04, LAN-381): a title and the
+   * four lines. They replace the lines the watch wrote when it filed the issue, before anyone looked, on the
+   * dashboard and in Linear. The writer that read the code wins. Null keeps the card as it is.
+   */
+  card: IssueCard | null;
 }
+/** An issue's title and its four lines (`context`, `problem`, `known`, `solution`), each at most LINE_MAX characters. */
+export interface IssueCard { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
  * is not proven yet"): `next` in a sentence, all the `steps`, in how many hours the watch hands the issue
@@ -260,7 +284,7 @@ export interface PlanRecord { issue: string; next: string | null; steps: string 
 /** The reads of production a plan may name, run before the next try's Claude starts (scripts/agent-team.mjs READS_LIMITS). */
 export const PLAN_READS = { count: 6, sql: 1500 } as const;
 /** A log a plan reads, as prod-read.mjs takes it: `--logs <source> name=value ...` (scripts/agent-team.mjs READS_LOGS). */
-export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
 /** The longest of a plan's words, and its hours (scripts/agent-team.mjs NEXT_LIMITS and NEXT_HOURS). */
 export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 } as const;
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
@@ -380,7 +404,7 @@ export interface Looked {
    * An admin's instructions this run has: `taken` when the run starts on one, then what it did (`result`),
    * Claude's answer (never an address) and the draft fix's pull request.
    */
-  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null })[];
+  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null })[];
   /** What the agent team did with each issue this run wrote a fix for. Absent from a run before the team. */
   fixes: FixRecord[];
   /** What the research team found this run. Absent from every other run. */
@@ -528,6 +552,15 @@ function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', whe
   return v;
 }
 
+/** The manager's card for an issue: a title and the four lines, or null when it sent none. A card needs `problem` and `solution`. */
+function cardOf(v: unknown, where: string): IssueCard | null {
+  if (absent(v)) return null;
+  if (!isObj(v)) throw new LookedError(`${where}: an object`);
+  const card = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
+  return card;
+}
+
 function oneOf<T extends string>(o: Obj, field: string, values: readonly T[], where: string): T | null {
   const v = o[field];
   if (absent(v)) return null;
@@ -672,7 +705,10 @@ export function parseLooked(input: unknown): Looked {
     if (typeof result !== 'string' || !(NOTE_RESULTS as readonly string[]).includes(result)) throw new LookedError(`${where}.result: one of ${NOTE_RESULTS.join(', ')}, or taken: true`);
     const answer = absent(x['answer']) || x['answer'] === '' ? null : x['answer'];
     if (answer !== null && (typeof answer !== 'string' || answer.length > ANSWER_MAX || EMAIL.test(answer))) throw new LookedError(`${where}.answer: at most ${ANSWER_MAX} characters, no address`);
-    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where) };
+    // One general rule the manager learned from the admin's words, for later runs (ops.agent_lessons).
+    const lesson = absent(x['lesson']) || x['lesson'] === '' ? null : x['lesson'];
+    if (lesson !== null && (typeof lesson !== 'string' || lesson.length > LESSON_MAX || EMAIL.test(lesson))) throw new LookedError(`${where}.lesson: at most ${LESSON_MAX} characters, no address`);
+    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null };
   });
   const fixed = new Set<string>();
   const fixes = list(input, 'fixes', LOOKED_MAX.fixes).map((f, n): FixRecord => {
@@ -700,7 +736,8 @@ export function parseLooked(input: unknown): Looked {
       before, after,
       issue, decision, reason, why: words(f, 'why', where), pr: number, verdict: oneOf(f, 'verdict', FIX_VERDICTS, where),
       model: oneOf(f, 'model', FIX_MODELS, where), effort: oneOf(f, 'effort', FIX_EFFORTS, where),
-      summary: words(f, 'summary', where), cause: words(f, 'cause', where), proof: words(f, 'proof', where), review: words(f, 'review', where), twins: words(f, 'twins', where)
+      summary: words(f, 'summary', where), cause: words(f, 'cause', where), proof: words(f, 'proof', where), review: words(f, 'review', where), twins: words(f, 'twins', where),
+      card: cardOf(f['card'], `${where}.card`)
     };
   });
   const tags = new Set<string>();

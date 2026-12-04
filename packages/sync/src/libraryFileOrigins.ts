@@ -1,4 +1,4 @@
-import type { SqlDriver } from './sqliteStore';
+import { inTransaction, type SqlDriver } from './sqliteStore';
 
 /**
  * The library files this phone knows came from the library (docs/nearby-sync-plan.md 5.12, Library
@@ -24,7 +24,7 @@ export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
   private constructor(private readonly db: SqlDriver) {}
 
   static async open(db: SqlDriver): Promise<SqliteLibraryFileOrigins> {
-    await db.run(`create table if not exists library_files (hash text primary key)`);
+    await inTransaction(db, (tx) => tx.run(`create table if not exists library_files (hash text primary key)`));
     return new SqliteLibraryFileOrigins(db);
   }
 
@@ -40,9 +40,12 @@ export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
 
   async add(hashes: readonly string[]): Promise<void> {
     const all = [...new Set(hashes.filter((h) => HASH.test(h)))];
-    for (let i = 0; i < all.length; i += CHUNK) {
-      await this.db.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
-    }
+    if (!all.length) return;
+    await inTransaction(this.db, async (tx) => {
+      for (let i = 0; i < all.length; i += CHUNK) {
+        await tx.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
+      }
+    });
   }
 }
 
@@ -56,3 +59,4 @@ export class MemoryLibraryFileOrigins implements LibraryFileOrigins {
     for (const h of hashes) if (HASH.test(h)) this.hashes.add(h);
   }
 }
+

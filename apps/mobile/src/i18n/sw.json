@@ -1365,14 +1365,7 @@
       "keepItHelp": "Hubaki na wanachotafsiri sasa, na hurudi."
     },
     "media": {
-      "both": "Sauti na maandishi",
-      "audio": "Sauti",
-      "text": "Maandishi",
-      "listed": "Imeorodheshwa",
-      "bothInline": "sauti na maandishi",
-      "audioInline": "sauti",
-      "textInline": "maandishi",
-      "listedInline": "imeorodheshwa"
+      "listed": "Imeorodheshwa"
     },
     "helps": {
       "fromOrg": "Kutoka {{org}}",
@@ -7331,7 +7324,8 @@
       "offline": "nje ya mtandao ✓",
       "audioStreams": "sauti mtandaoni",
       "needsConnection": "inahitaji mtandao",
-      "builtIn": "imejengewa ndani"
+      "builtIn": "imejengewa ndani",
+      "nothingHere": "hakuna kitu kwa kifungu hiki"
     },
     "player": {
       "couldNotPlay": "Sauti haikuweza kucheza."
@@ -7451,6 +7445,7 @@
       "notRemoved": "Haijaondolewa. Jaribu tena.",
       "addHelp": "Huiongeza kwenye Biblia zako mwenyewe za lugha hii, kwenye kifaa hiki.",
       "bibleHelp": "Huifungua ili usome na usikie sura, kabla hujaiongeza.",
+      "languageHelp": "Inaonyesha Biblia katika lugha hii.",
       "bookHelp": "Huonyesha sura ya kitabu hiki.",
       "chapterHelp": "Huonyesha sura ya {{n, number}} ili usome na usikie.",
       "nextChapterHelp": "Husoma na kucheza sura inayofuata.",

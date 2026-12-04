@@ -1,4 +1,4 @@
-import { failedNow, guideFilesOf, offlineRetryMs, studyEvictions, studySourceNow, type StudyFileHere } from '../src/study/studyFilesModel';
+import { failedNow, failsEveryFile, guideFilesOf, offlineRetryMs, studyEvictions, studySourceNow, type StudyFileHere } from '../src/study/studyFilesModel';
 
 const MB = 1024 * 1024;
 const file = (name: string, mb: number, at: number): StudyFileHere => ({ name, bytes: mb * MB, at });
@@ -85,5 +85,13 @@ describe('waiting after a download finds no connection', () => {
   it('waits half a minute, then two, then ten, as recordings back off', () => {
     expect([0, 1, 2, 3, 9].map(offlineRetryMs)).toEqual([30_000, 120_000, 600_000, 600_000, 600_000]);
     expect(offlineRetryMs(-1)).toBe(30_000);
+  });
+});
+
+describe('a download failure every file would meet now', () => {
+  it('is no connection or no sign-in the server takes; the rest are about the file', () => {
+    expect((['offline', 'auth'] as const).map(failsEveryFile)).toEqual([true, true]);
+    const own = ['notFound', 'hash', 'http4xx', 'http5xx', 'disk', 'other', 'gone', 'tooLarge', 'badDigest'] as const;
+    expect(own.map(failsEveryFile)).toEqual(own.map(() => false));
   });
 });

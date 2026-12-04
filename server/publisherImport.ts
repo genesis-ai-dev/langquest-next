@@ -114,6 +114,12 @@ export const CHECK_EVERY_SECONDS = 24 * 60 * 60;
 const CHECKS_PER_SCHEDULE = 5;
 /** A part that fails this many times fails the run. */
 export const MAX_TRIES = 3;
+/**
+ * How long a run waits after GitHub answers "too many requests" (HTTP 429):
+ * the try is not counted, since nothing is wrong with the run, and the import
+ * tick comes every minute (decision 174, amended 2026-12-04).
+ */
+export const RATE_LIMIT_WAIT_SECONDS = 10 * 60;
 /** Documents per call (import_run_put_documents takes 500; a guide is 10–40 KB). */
 const BATCH = 40;
 /** Or this many bytes, whichever comes first: a big book's parts are about 600 KB each. */
@@ -136,6 +142,9 @@ export const AQUIFER_CATALOG = 'https://catalog.aquifer.bible/api/catalog';
 /** A source answered in a way that will not change by trying again: the run fails with this, in words for the admin. */
 export class ImportProblem extends Error {}
 
+/** The source said "too many requests" (HTTP 429): try again later, as if no try was made. */
+export class SourceBusy extends Error {}
+
 async function rpc<T>(sb: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
   if (error) throw new Error(`${fn}: ${error.message}`);
@@ -146,6 +155,12 @@ async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+
+/** The most a document may be, in UTF-8 bytes: `import_run_put_documents` refuses a larger one. */
+export const MAX_DOC_BYTES = 4 * 1024 * 1024;
+
+/** Whether the server keeps this document: it is no larger than MAX_DOC_BYTES. */
+export const docFits = (doc: LibraryDoc) => new TextEncoder().encode(canonicalJson(doc)).length <= MAX_DOC_BYTES;
 
 /** Keeps a run's documents, a batch at a time, checking the server named each as we did. */
 class RunDocs {
@@ -175,6 +190,7 @@ class RunDocs {
 async function getJson<T>(deps: ImportDeps, url: string): Promise<T | null> {
   const res = await deps.fetch(url, { headers: { accept: 'application/json' } });
   if (res.status === 404) return null;
+  if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const text = await res.text();
   if (deps.meter) {
@@ -410,7 +426,9 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
   const wordsFolder = wordsEd ? await folder(deps, run.source, UW_REPOS.words, lang) : null;
   if (wordsFolder) for await (const list of wordsFolder.articles()) articles.push(...list.map(wordArticle));
   const words = wordsEd ? uwWordsList(lang, versification, uwCredit('Translation Words', lang, wordsEd.publisher_name), articles) : null;
-  if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(words.doc), count: words.doc.terms!.length, language: lang });
+  // A list the server would refuse is left out, so the language's notes and questions still come in.
+  if (words && !docFits(words.doc)) console.warn(`${words.itemId}: the list is over ${MAX_DOC_BYTES} bytes; left out`);
+  else if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(words.doc), count: words.doc.terms!.length, language: lang });
   await docs.flush();
   if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, Object.values(UW_REPOS)) });
   return { items };
@@ -667,6 +685,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
       await rpc(sb, 'import_run_fail', { p_run: run.id, p_failure: e.message });
       return null;
     }
+    // The try is given back, and the run waits longer than a failed step's hold.
+    if (e instanceof SourceBusy) await save(cursor, done.size, RATE_LIMIT_WAIT_SECONDS);
     throw e;
   }
   cursor.tries = 0;
@@ -679,11 +699,11 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
  * schedule runs. A run keeps its step until it is over or time is up; then
  * it is let go, for the next schedule to take up.
  */
-export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number }> {
+export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES, budgetRequests = IMPORT_REQUESTS): Promise<{ steps: number; errors: number }> {
   const now = deps.now ?? Date.now;
   const until = now() + budgetMs;
   const metered: ImportDeps = { ...deps, meter: deps.meter ?? { bytes: 0 } };
-  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= IMPORT_REQUESTS;
+  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= budgetRequests;
   let steps = 0, errors = 0;
   while (!spent()) {
     let run = await rpc<OpenRun | null>(sb, 'import_run_next', { p_lease_seconds: LEASE_SECONDS });

@@ -1365,14 +1365,7 @@
       "keepItHelp": "Yana riƙe abin da suke fassarawa yanzu, ya koma baya."
     },
     "media": {
-      "both": "Sauti da rubutu",
-      "audio": "Sauti",
-      "text": "Rubutu",
-      "listed": "An lissafa",
-      "bothInline": "sauti da rubutu",
-      "audioInline": "sauti",
-      "textInline": "rubutu",
-      "listedInline": "an lissafa"
+      "listed": "An lissafa"
     },
     "helps": {
       "fromOrg": "Daga {{org}}",
@@ -7331,7 +7324,8 @@
       "offline": "ba intanet ✓",
       "audioStreams": "sauti ta intanet",
       "needsConnection": "yana buƙatar intanet",
-      "builtIn": "na ciki"
+      "builtIn": "na ciki",
+      "nothingHere": "babu komai don wannan nassi"
     },
     "player": {
       "couldNotPlay": "An kasa kunna sautin."
@@ -7451,6 +7445,7 @@
       "notRemoved": "Ba a cire ba. Ku sake gwadawa.",
       "addHelp": "Yana ƙara shi a Littattafai Masu Tsarki naku don wannan harshe, a wannan na'ura.",
       "bibleHelp": "Yana buɗe shi don karantawa da jin babi, kafin ku ƙara shi.",
+      "languageHelp": "Yana nuna Littattafai Masu Tsarki a wannan harshe.",
       "bookHelp": "Yana nuna babi na wannan littafi.",
       "chapterHelp": "Yana nuna babi na {{n, number}} don karantawa da ji.",
       "nextChapterHelp": "Yana nunawa da kunna babin da ke bayan wannan.",
