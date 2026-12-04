@@ -1,6 +1,6 @@
 import {
   accessToken, addToPlaylist, brandChannel, brandOf, channelFull, entriesOf, heldComments, outOfQuota, placeInPlaylist, playlistFor, playlistsOf, publicOf,
-  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch, type HomeRowWhy
+  removeEntry, retire, setHome, TRAILER, uploadVideo, YouTubeError, type ChannelLanguage, type Client, type Fetch
 } from './youtube';
 
 /**
@@ -103,12 +103,6 @@ export interface PublishReport {
   incomplete: number;
   /** Put right on the channels: a video put in its playlist, an old version's entry taken out or the old version unlisted. */
   tidied: number;
-  /**
-   * The channels' home page rows (youtube.ts `setHome`), by why each was put or
-   * taken away, 50 units each; `renumbered` were in their place and not
-   * written. A run that finds the home pages laid out writes none.
-   */
-  home: Record<HomeRowWhy, number>;
   /** Out of the day's uploads or units: the rest wait for tomorrow. */
   outOfQuota: boolean;
   /** Channels that reached their own day's limit: their videos wait, the others went on. */
@@ -116,12 +110,6 @@ export interface PublishReport {
   /** The first failure's code, for the job run. */
   firstError: string | null;
 }
-
-/** A report with nothing counted yet. */
-export const newReport = (): PublishReport => ({
-  branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0,
-  home: { added: 0, removed: 0, type: 0, title: 0, ids: 0, renumbered: 0 }, outOfQuota: false, channelsFull: 0, firstError: null
-});
 
 /** Most a run takes on: YouTube's day of uploads. */
 export const DAY_UPLOADS = 100;
@@ -147,7 +135,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   for (const [channelId, language] of run.newPlaylists) {
     if (report.outOfQuota) break;
     try {
-      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language, sawHome(report));
+      await setHome(deps.fetcher, await tokenFor(deps, run, channelId), language);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);
@@ -155,11 +143,6 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   }
   return report;
 }
-
-/** Counts each home page row `setHome` put, took away or found renumbered. */
-const sawHome = (report: PublishReport) => (why: HomeRowWhy) => {
-  report.home[why] += 1;
-};
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
 
@@ -240,7 +223,7 @@ async function tendChannels(deps: PublisherDeps, run: Run, report: PublishReport
       if (report.outOfQuota) return;
     }
     try {
-      await setHome(deps.fetcher, token, channel.language, sawHome(report));
+      await setHome(deps.fetcher, token, channel.language);
     } catch (e) {
       report.firstError ??= failureCode(e);
       report.outOfQuota ||= outOfQuota(e);

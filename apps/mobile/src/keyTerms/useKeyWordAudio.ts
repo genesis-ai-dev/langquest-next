@@ -29,6 +29,8 @@ export function useKeyWordAudio(ctx: Ctx, audio: MediaRef | undefined): {
   waiting: boolean;
   toggle: () => void;
   pause: () => void;
+  /** Back to the start, as a stopped word is. */
+  rewind: () => void;
 } {
   const [asked, setAsked] = useState(false);
   // From the blob store when the list names it by hash: a copy already here at once, else fetched once asked for.
@@ -53,6 +55,6 @@ export function useKeyWordAudio(ctx: Ctx, audio: MediaRef | undefined): {
   const length = audio?.seconds ?? (!player.simulated && player.duration > 0 ? player.duration : null);
   return {
     has: !!(audio?.url || audio?.hash), playing: player.playing, time: player.time, length,
-    failed: player.failed || notHere, waiting: asked && waiting, toggle, pause
+    failed: player.failed || notHere, waiting: asked && waiting, toggle, pause, rewind: () => player.seek(0)
   };
 }

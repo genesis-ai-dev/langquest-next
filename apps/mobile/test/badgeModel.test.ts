@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { badgeShape, badgeTotal } from '../src/shell/badgeModel';
+import { SEEN_CAP, badgeShape, badgeTotal, seeAll } from '../src/shell/badgeModel';
 import { syncStanding } from '../src/sync/syncStanding';
 import { tabsFor } from '../src/shell/session';
 import { roleSession } from './sessions';
 
 // LAN-221: an Inbox badge must not look certain when its count could not be refreshed.
 describe('Inbox badge when a count cannot load', () => {
+  const none = new Set<string>();
   it('adds the last counts and is stale when any read failed', () => {
-    expect(badgeTotal(2, [{ count: 3, stale: false }, { count: 1, stale: false }])).toEqual({ total: 6, stale: false });
-    expect(badgeTotal(2, [{ count: 3, stale: false }, { count: 1, stale: true }])).toEqual({ total: 6, stale: true });
+    expect(badgeTotal(['u1', 'u2'], [{ ids: ['r1', 'r2', 'r3'], stale: false }, { ids: ['j1'], stale: false }], none)).toMatchObject({ total: 6, waiting: 6, stale: false });
+    expect(badgeTotal(['u1', 'u2'], [{ ids: ['r1', 'r2', 'r3'], stale: false }, { ids: ['j1'], stale: true }], none)).toMatchObject({ total: 6, stale: true });
   });
   it('shows a number, a grey number, a grey dot, or nothing', () => {
     expect(badgeShape(0, false)).toEqual({ kind: 'none' });
@@ -20,6 +21,28 @@ describe('Inbox badge when a count cannot load', () => {
     const viewer = roleSession('viewer');
     expect(tabsFor(viewer, { forYou: 0, unread: 0, unreadStale: true }).find((t) => t.id === 'inbox')?.badgeStale).toBe(true);
     expect(tabsFor(viewer, { forYou: 0, unread: 0 }).find((t) => t.id === 'inbox')?.badgeStale).toBe(false);
+  });
+});
+
+// Caleb 2026-12-03: the bell's number goes away once the Inbox is seen, as in most apps.
+describe('the bell counts what is new since the Inbox was seen', () => {
+  it('counts nothing that was showing when the Inbox was last seen, but still knows what waits', () => {
+    const seen = new Set(seeAll(new Set(), ['u1', 'report:a:1', 'join:j1']));
+    expect(badgeTotal(['u1'], [{ ids: ['report:a:1'], stale: false }, { ids: ['join:j1'], stale: false }], seen)).toMatchObject({ total: 0, waiting: 3 });
+  });
+  it('counts what arrived after', () => {
+    const seen = new Set(['u1', 'report:a:1']);
+    // A new update, and a new report on a thing already reported (its latest report moved).
+    expect(badgeTotal(['u1', 'u2'], [{ ids: ['report:a:2'], stale: false }], seen).total).toBe(2);
+  });
+  it('adds only new ids, keeps the newest, and says when nothing is new', () => {
+    expect(seeAll(new Set(['a']), ['a'])).toBeNull();
+    expect(seeAll(new Set(['a']), ['a', 'b', 'b'])).toEqual(['a', 'b']);
+    const full = new Set(Array.from({ length: SEEN_CAP }, (_, i) => `old${i}`));
+    const next = seeAll(full, ['new'])!;
+    expect(next).toHaveLength(SEEN_CAP);
+    expect(next.at(-1)).toBe('new');
+    expect(next).not.toContain('old0');
   });
 });
 

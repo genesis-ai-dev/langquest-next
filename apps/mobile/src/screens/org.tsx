@@ -13,7 +13,7 @@
 import {
   newCommandId, clusterName, mayManageClusters, orgClusters,
   commands, decodeHlc, deriveFlow, emptyLanguageState, goesWith, isMoreOpen, keyTermsFor, languageInfo, languageName, progressOf as linesProgress,
-  leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayGrantRole, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
+  languagePeople, languageRemoval, leavesNoRoleManager, libraryItems, libraryItemView, materialsFor, mayChangeLicense, mayChangeMembership, mayGrantRole, mayRenameLanguage, mayRenameOrg, orgLanguages, orgLicense, orgName, privilegesFor, SEED_ROLES,
   subscriptionItemId, templateBooks, type EventSpec, type LanguageProgress, type LibraryDoc, type LibraryKind, type License, type Scope, type ScopeLevel, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -54,6 +54,8 @@ import { noteExpected, reportError, failureMessage } from '../diagnostics/report
 import { LicenseRow, LicenseSheet } from '../org/licenseSheet';
 import { ExportSheet } from '../org/ExportSheet';
 import { RemoveOrgButton } from '../org/RemoveOrgButton';
+import { RemoveLanguageButton } from '../org/RemoveLanguageButton';
+import { RemovedLanguages } from '../org/lazyRemoval';
 import { canExport } from '../org/orgExports';
 import { appendToLanguage } from '../sync/languageWriter';
 import { createLanguages, newLanguageParts, type Making, type MaterialChoice, type NewOne } from '../org/newLanguage';
@@ -111,7 +113,7 @@ import { usePendingRequests, usePlainRoles, useReadySummary } from '../admin/use
 import { personLook } from '../ui/people';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
-import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, newClusterId, ungroupEvents, type LanguageGroup } from '../clusters/model';
+import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, liveClusterLanguages, newClusterId, ungroupEvents, type LanguageGroup } from '../clusters/model';
 import { ClusterTile, LanguageClustersChip, LanguageGroupCard } from '../clusters/parts';
 import { appendClusterEvents } from '../clusters/clusterActions';
 
@@ -139,7 +141,8 @@ function useOrgView(ctx: Ctx) {
     if (state && openId) out.set(openId, linesProgress(ctx.language.lines, indexesFor(state).passages, state));
     return out;
   }, [state, ctx.language.lines, openId]);
-  const languages = useMemo(() => ctx.languages.map((l) => l.languageId), [ctx.languages]);
+  // A removed language is under Manage's Removed, not in its lists (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+  const languages = useMemo(() => ctx.languages.map((l) => l.languageId).filter((id) => !languageRemoval(org, id)), [ctx.languages, org]);
   // The open language from this phone's fold, the others from the app's Worker (decision 44).
   const progress = useMemo(() => new Map([...languageFigures(languages, local, summary)].map(([id, f]) => [id, f.progress])), [languages, local, summary]);
   const orgName = org?.org?.value.name ?? t('org.home.title');
@@ -382,6 +385,8 @@ export function OrgHome(ctx: Ctx) {
           <ShowMore remaining={v.languages.length - shown} step={20} onMore={() => setShown((n) => n + 20)} />
         </>
       )}
+      <RemovedLanguages org={ctx.org} actorId={ctx.session.actorId} name={ctx.name} toast={ctx.toast}
+        onOpen={(languageId) => ctx.go('language_home', { languageId })} />
       <PeopleRows ctx={ctx} level="org" {...(firstLanguage && invite ? { invite } : {})} />
       <HomeSetup ctx={ctx} from="org_home" level="org" />
     </Screen>
@@ -459,9 +464,11 @@ export function ClusterHome(ctx: Ctx) {
     );
   }
   const may = mayManageClusters(v.org, ctx.session.actorId);
+  // A removed language is under Manage's Removed, not on its cluster's page.
+  const ids = liveClusterLanguages(v.org, clusterId);
   const others = v.languages.filter((id) => !c.languageIds.includes(id));
-  const known = c.languageIds.every((id) => v.progressOf(id));
-  const together = known ? sumProgress(c.languageIds.map((id) => v.progressOf(id)!)) : null;
+  const known = ids.every((id) => v.progressOf(id));
+  const together = known && ids.length ? sumProgress(ids.map((id) => v.progressOf(id)!)) : null;
   const close = () => { setSheet(null); setError(''); };
   async function run(what: string, events: Parameters<typeof appendClusterEvents>[1], done: string, after?: () => void) {
     if (busy) return;
@@ -479,7 +486,7 @@ export function ClusterHome(ctx: Ctx) {
     }
   }
   return (
-    <Screen header={<Header title={c.name} sub={t('clusters.home.sub', { count: c.languageIds.length })} onBack={ctx.back} />}
+    <Screen header={<Header title={c.name} sub={t('clusters.home.sub', { count: ids.length })} onBack={ctx.back} />}
       footer={may ? (
         <>
           <PrimaryBtn label={t('clusters.home.add')} icon="plus" onPress={() => { setAdding(new Set()); setSheet('add'); }} />
@@ -496,9 +503,9 @@ export function ClusterHome(ctx: Ctx) {
         </Card>
       ) : null}
       <HomeSection label={t('clusters.home.itsLanguages')}>
-        {c.languageIds.map((languageId, i) => (
+        {ids.map((languageId, i) => (
           <HelpRow key={languageId} of="cluster.language">
-            <LanguageListRow ctx={ctx} v={v} languageId={languageId} bar last={i === c.languageIds.length - 1} />
+            <LanguageListRow ctx={ctx} v={v} languageId={languageId} bar last={i === ids.length - 1} />
           </HelpRow>
         ))}
       </HomeSection>
@@ -540,7 +547,7 @@ export function ClusterHome(ctx: Ctx) {
             onPress={() => void run('ungroup cluster', ungroupEvents(v.org, clusterId), t('clusters.ungroup.done', { cluster: c.name }), ctx.back)} />
           <QuietLinks items={[{ label: t('clusters.ungroup.keep'), icon: 'close', help: t('clusters.ungroup.keepHelp'), onPress: close }]} />
         </>}>
-        <Text style={txt.body}>{t('clusters.ungroup.body', { count: c.languageIds.length })}</Text>
+        <Text style={txt.body}>{t('clusters.ungroup.body', { count: ids.length })}</Text>
         {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
       </Sheet>
     </Screen>
@@ -801,6 +808,9 @@ export function LanguageHome(ctx: Ctx) {
     // A language lead's Manage tab opens here, with no Back: the organization is one tap up, where Back would be.
     ...(atRoot ? { up: { label: v.orgName, help: t('org.language.upHelp'), onPress: () => ctx.go('org_home') } } : {}),
     ...(mayRename ? { rename: { label: t('org.rename.languageTitle', { name }), help: t('org.rename.rowHelp'), onPress: () => setRenaming(true) } } : {}),
+    // Removing it is whoever may add a language (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+    titleExtra: <RemoveLanguageButton org={ctx.org} actorId={ctx.session.actorId} languageId={languageId} name={name} toast={ctx.toast}
+      sub={[v.progressOf(languageId) ? progressLine(v.progressOf(languageId)!) : '', t('org.home.members', { count: languagePeople(v.org, languageId).size })].filter(Boolean).join(' · ')} />,
     below: <LanguageClustersChip ctx={ctx} languageId={languageId} language={name} />
   };
   const renameSheet = (
@@ -910,7 +920,7 @@ export function MembersList(ctx: Ctx) {
   const mayInvite = ctx.session.can('invite_members');
   const entries = useMemo(() => memberEntries(v.org), [v.org]);
   // The list last read stays shown offline; with none saved, the screen says it needs a connection rather than that nobody asked (UI audit, finding 85).
-  const joins = useJoinRequestList(ctx.language.orgId, mayInvite, ctx.inbox.unread);
+  const joins = useJoinRequestList(ctx.language.orgId, mayInvite, ctx.inbox.waiting);
   const decided = v.org?.joinDecisions ?? {};
   const requests = joins.rows.filter((r) => !decided[r.id]);
   const [shown, setShown] = useState(30);

@@ -905,14 +905,41 @@ export function studyNotesFor(s: PassageState, guideId: string, stepId?: string)
 
 // ---- notes on what a check shows (decisions.md 149) ---------------------------------
 
+/** "0:14", as the record writes a time (stored answers and note anchors); screens show their own clock. */
+export function clockMs(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 /**
- * The part of a recording a note is on, and how far into it: from the
- * anchor's `part` and `at`, when they are strings (the server checks only a
- * note's kind and takeId, so anything else may arrive and is ignored).
+ * The part playing `ms` into a version whose parts last `lengths` (in order),
+ * and how far into that part: where a note at a moment goes (decisions.md
+ * 149). Past the end is the last part; lengths not known yet put it on the first.
  */
-export function notePart(anchor: NoteAnchor): { takeId: string; part: string; at?: string } | null {
+export function partAt(lengths: readonly number[], ms: number): { index: number; atMs: number } {
+  if (lengths.length === 0 || lengths.every((l) => !(l > 0))) return { index: 0, atMs: Math.max(0, ms) };
+  let start = 0;
+  for (let i = 0; i < lengths.length; i++) {
+    const end = start + Math.max(0, lengths[i] ?? 0);
+    if (ms < end || i === lengths.length - 1) return { index: i, atMs: Math.max(0, Math.min(ms, end) - start) };
+    start = end;
+  }
+  return { index: 0, atMs: 0 };
+}
+
+/**
+ * The part of a recording a note is on, how far into it, and which of its
+ * verses: from the anchor's `part`, `at` and `verse`, when they are strings
+ * (the server checks only a note's kind and takeId, so anything else may
+ * arrive and is ignored; docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+ */
+export function notePart(anchor: NoteAnchor): { takeId: string; part: string; at?: string; verse?: string } | null {
   if (anchor.kind !== 'version' || typeof anchor.part !== 'string' || !anchor.part) return null;
-  return { takeId: anchor.takeId, part: anchor.part, ...(typeof anchor.at === 'string' && anchor.at ? { at: anchor.at } : {}) };
+  return {
+    takeId: anchor.takeId, part: anchor.part,
+    ...(typeof anchor.at === 'string' && anchor.at ? { at: anchor.at } : {}),
+    ...(typeof anchor.verse === 'string' && anchor.verse ? { verse: anchor.verse } : {})
+  };
 }
 
 /** The review a note was sent with, when it names one as a string (decisions.md 149). */

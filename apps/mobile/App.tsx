@@ -18,7 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Ctx } from './src/shell/ctx';
 import { DevMenu } from './src/shell/DevMenu';
 import { UpdateBanner } from './src/shell/UpdateBanner';
-import { OrgRemovedBanner } from './src/org/lazyRemoval';
+import { LanguageRemovedBanner, OrgRemovedBanner } from './src/org/lazyRemoval';
 import { useFirstLaunchUpdate } from './src/shell/useFirstLaunchUpdate';
 import { useUpdateAtStart } from './src/shell/useUpdateAtStart';
 import { AppVersionPrompt } from './src/appVersion/AppVersionPrompt';
@@ -577,8 +577,8 @@ function OrgWork(props: Who & {
   const acceptTerms = useCallback((actorId = props.actorId) => recordUserEvent(actorId, 'v1.TermsAccepted'), [props.actorId]);
   const openDev = useCallback(() => setDevOpen(true), []);
   const inboxView = useMemo(
-    () => ({ updates: inbox.updates, unread: inbox.unread, unreadStale: inbox.unreadStale, isRead: inbox.isRead, markRead: inbox.markRead }),
-    [inbox.updates, inbox.unread, inbox.unreadStale, inbox.isRead, inbox.markRead]
+    () => ({ updates: inbox.updates, unread: inbox.unread, unreadStale: inbox.unreadStale, waiting: inbox.waiting, isRead: inbox.isRead, markRead: inbox.markRead, seeAll: inbox.seeAll }),
+    [inbox.updates, inbox.unread, inbox.unreadStale, inbox.waiting, inbox.isRead, inbox.markRead, inbox.seeAll]
   );
   const { data: welcomeData, refresh: refreshWelcome } = welcomeBack;
   const welcomeView = useMemo(() => (hasWelcome(welcomeData) ? { data: welcomeData, refresh: refreshWelcome } : null), [welcomeData, refreshWelcome]);
@@ -730,6 +730,8 @@ function OrgWork(props: Who & {
             {/* The open organization is removed: who did it, Switch Organization and Restore, above every tab's screen
                 (docs/decisions/2026-12-03-an-admin-removes-an-organization.md). */}
             {showTabs ? <OrgRemovedBanner org={ctx.org} actorId={props.actorId} name={ctx.name} onSwitch={() => openChrome('org_switcher')} toast={ctx.toast} /> : null}
+            {/* The open language is removed: who did it, and Restore (docs/decisions/2026-12-03-an-admin-removes-a-language.md). */}
+            {showTabs ? <LanguageRemovedBanner org={ctx.org} languageId={ctx.language.languageId} actorId={props.actorId} name={ctx.name} toast={ctx.toast} /> : null}
             <NavigationContainer ref={navRef} onReady={nav.onReady} onStateChange={nav.onStateChange}
               documentTitle={{ formatter: (_options, route) => (route ? titleFor(route.name as ScreenId) : 'LangQuest') }}>
               <Stack.Navigator

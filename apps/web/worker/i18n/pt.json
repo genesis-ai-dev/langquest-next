@@ -35,6 +35,8 @@
     "stopAt": "■ Parar · em {{at}} · {{length}}",
     "clipAt": "🎙 Em {{at}} · {{seconds}} s",
     "removeClip": "Remover o áudio em {{at}}",
+    "verse": "Versículo {{verse}}",
+    "clipComment": "Comentário sobre o áudio em {{at}}",
     "chooseFirst": "Primeiro escolha Bom ou Precisa de mudanças.",
     "nameFirst": "Primeiro digite o seu nome. Qualquer nome serve.",
     "sendingClip": "Enviando o áudio {{n}} de {{total}}…",

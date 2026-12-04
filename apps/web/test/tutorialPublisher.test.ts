@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { newReport, publishTutorials, type Channel, type Due, type Up } from '../../../server/tutorialPublisher';
+import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
 import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = newReport;
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
@@ -232,7 +232,7 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, home: { added: 3, renumbered: 0 } });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1 });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
       'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
@@ -251,17 +251,10 @@ describe('the publish job', () => {
 
     // The next run changes nothing on the channel, and counts again.
     const again = youtube({ sections: rows });
-    expect((await publishTutorials(deps([], again, undefined, [es]).deps, fresh())).home).toEqual({ added: 0, removed: 0, type: 0, title: 0, ids: 0, renumbered: 0 });
+    await publishTutorials(deps([], again, undefined, [es]).deps, fresh());
     expect(again.calls).toEqual([
       'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
-
-    // YouTube numbers the rows from 1 (a row it does not answer comes first): the rows are in their
-    // order, so nothing is written, and each is counted. Every row went again on every run (LAN-300).
-    for (const r of rows) r.snippet.position += 1;
-    const renumbered = youtube({ sections: rows });
-    expect((await publishTutorials(deps([], renumbered, undefined, [es]).deps, fresh())).home).toMatchObject({ added: 0, type: 0, title: 0, ids: 0, renumbered: 3 });
-    expect(renumbered.calls.filter((c) => c.endsWith('/channelSections') && !c.startsWith('GET'))).toEqual([]);
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

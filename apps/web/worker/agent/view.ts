@@ -5,6 +5,8 @@ import {
 } from '@langquest-next/core';
 import { canRead, canReadValues, coversLanguage, sha256Hex, type Grant } from './tokens';
 import { canManage } from './adminView';
+import { parseVoiceNote, type VoiceNote } from './voice';
+import { noteEvents, parseNotes, partVersesOf, reviewNotesOut, voiceNotesOf, type NoteInput, type NoteOnOut } from './reviewNotes';
 import { inSlices, positionIn, type LanguageRecords } from '../languageRecords';
 
 /**
@@ -110,6 +112,11 @@ export interface ReviewOut {
   givenBy?: string;
   /** Voice notes, each with where in the version it is about (`atMs`) when the reviewer said, and when the server stored its file. */
   voiceNotes?: { url: string; expiresAt: string; durationMs: number; atMs?: number; uploadedAt: string | null }[];
+  /**
+   * The notes sent with it, each on what it is about: a part of the version (and one of its verses), a key word, a study
+   * step, a help, a Bible verse or the whole passage (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+   */
+  notes?: { noteId: string; on: NoteOnOut; replyTo?: string; text?: string; voiceNote?: { url: string; expiresAt: string; uploadedAt: string | null } }[];
   /** With `read`, on `needs_changes`: how the translator answered it. Absent while nobody has. */
   answer?: ReviewAnswer;
 }
@@ -571,6 +578,13 @@ async function passageOut(
           review.voiceNotes.push({ ...(await link(n.hash, n.format ?? 'wav')), durationMs: n.durationMs, ...(n.atMs !== undefined ? { atMs: n.atMs } : {}), uploadedAt: fileUploadedAt(state, n.hash) });
         }
       }
+      const noted = reviewNotesOut(state, s, r.id);
+      if (noted.length) {
+        review.notes = [];
+        for (const { voiceNote, ...n } of noted) {
+          review.notes.push({ ...n, ...(voiceNote ? { voiceNote: { ...(await link(voiceNote.hash, voiceNote.format)), uploadedAt: fileUploadedAt(state, voiceNote.hash) } } : {}) });
+        }
+      }
       // How it was answered is the team's work, as older versions are: read:published sees only listener feedback on its own version anyway.
       const a = all ? r.response : undefined;
       if (a) {
@@ -623,14 +637,7 @@ async function passageOut(
 
 // ---- writes ------------------------------------------------------------------------
 
-/** A voice note just uploaded (PUT …/voice-notes): AAC in MP4, or WAV from a browser that cannot record MP4. */
-export interface VoiceNote {
-  hash: string;
-  format: 'm4a' | 'wav';
-  durationMs: number;
-  /** Where in the version it is about, ms from the start; absent for the whole version. */
-  atMs?: number;
-}
+export type { VoiceNote } from './voice';
 
 /** Clips one review may carry: enough for a careful listener, not a channel for files. */
 export const MAX_VOICE_NOTES = 10;
@@ -641,6 +648,8 @@ export interface ReviewInput {
   outcome: 'looks_good' | 'needs_changes';
   comment?: string;
   voiceNotes?: VoiceNote[];
+  /** Notes, each on a part (a moment, a part, one of its verses), a key word, a study step or the whole passage. */
+  notes?: NoteInput[];
   /** The caller's own id for whoever gave it (a listener, a device). Only a hash reaches the log. */
   reviewerId: string;
   /** Shown to the team as who gave it. */
@@ -671,14 +680,6 @@ interface WriteContext {
 const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const optStr = (v: unknown, max: number) => v === undefined || str(v, max);
 
-function parseVoiceNote(v: unknown): VoiceNote | null {
-  const o = (v ?? {}) as Record<string, unknown>;
-  if (typeof o['hash'] !== 'string' || !/^[0-9a-f]{64}$/.test(o['hash']) || (o['format'] !== 'm4a' && o['format'] !== 'wav')) return null;
-  if (o['atMs'] !== undefined && !(Number.isInteger(o['atMs']) && (o['atMs'] as number) >= 0)) return null;
-  const durationMs = typeof o['durationMs'] === 'number' && o['durationMs'] >= 0 ? Math.round(o['durationMs']) : 0;
-  return { hash: o['hash'], format: o['format'], durationMs, ...(o['atMs'] !== undefined ? { atMs: o['atMs'] as number } : {}) };
-}
-
 /** `voiceNotes`: what PUT …/voice-notes returned, each with `atMs` if it is about a moment. Undefined when none; null when malformed. */
 export function parseVoiceNotes(v: unknown): VoiceNote[] | null | undefined {
   if (v === undefined) return undefined;
@@ -696,11 +697,15 @@ export function parseReview(body: unknown): ReviewInput | Refusal {
   }
   const voiceNotes = parseVoiceNotes(b['voiceNotes']);
   if (voiceNotes === null) return refuse(400, 'bad_request', `voiceNotes is a list of at most ${MAX_VOICE_NOTES}, each what PUT …/voice-notes returned, with atMs (a whole number) if it is about a moment.`);
+  const notes = parseNotes(b['notes']);
+  if (typeof notes === 'string') return refuse(400, 'bad_request', notes);
+  const clips = voiceNotesOf(voiceNotes, notes);
+  if (new Set(clips.map((n) => n.hash)).size !== clips.length) return refuse(400, 'bad_request', 'Each voice note goes with the review once: in voiceNotes or in one note.');
   const pick = (k: string) => (b[k] !== undefined ? { [k]: b[k] as string } : {});
   return {
     outcome: b['outcome'], reviewerId: b['reviewerId'] as string,
     ...pick('kindId'), ...pick('takeId'), ...pick('comment'), ...pick('reviewerName'), ...pick('submissionId'),
-    ...(voiceNotes?.length ? { voiceNotes } : {})
+    ...(voiceNotes?.length ? { voiceNotes } : {}), ...(notes?.length ? { notes } : {})
   };
 }
 
@@ -773,7 +778,7 @@ function envelope(orgId: string, languageId: string, actorId: string, device: st
  * kind and outcome (or submissionId), so a double tap or a retry records it
  * once and one reviewer cannot pile up answers on a version.
  */
-export async function reviewEvent(ctx: WriteContext, input: ReviewInput): Promise<AnyEvent | Refusal> {
+export async function reviewEvent(ctx: WriteContext, input: ReviewInput): Promise<AnyEvent[] | Refusal> {
   const { grant, org, records, languageId, unitId } = ctx;
   if (!grant.scopes.includes('review')) return refuse(403, 'scope', 'This token was not given the "review" scope.');
   const can = languageAccess(grant, org, languageId);
@@ -793,12 +798,30 @@ export async function reviewEvent(ctx: WriteContext, input: ReviewInput): Promis
   const kindId = input.kindId ?? LISTENER_KIND;
   // A review from outside is given by link: where its step takes no links it is kept but completes nothing (passage.ts, decisions.md 77).
   if (!reviewableKinds(state, unitId).has(kindId)) return refuse(400, 'no_kind', `kindId must be "${LISTENER_KIND}" or a kind in this language's flow.`);
-  if (!(await fresh(records, input.voiceNotes, ctx.now))) return refuse(400, 'bad_request', 'voiceNotes must be ones you just uploaded.');
+  if (!(await fresh(records, voiceNotesOf(input.voiceNotes, input.notes), ctx.now))) return refuse(400, 'bad_request', 'voiceNotes must be ones you just uploaded.');
   const reviewer = (await sha256Hex(`${grant.tokenId}\n${input.reviewerId}`)).slice(0, 16);
   const reviewId = `${kindId === LISTENER_KIND ? LISTENER_KIND : 'review'}-${(await sha256Hex([grant.tokenId, takeId, reviewer, kindId, input.submissionId ?? input.outcome].join('\n'))).slice(0, 32)}`;
   const givenBy = input.reviewerName?.trim() || `Listener ${reviewer.slice(0, 6)}`;
-  return checked(envelope(grant.orgId, languageId, grant.profileId, deviceOf(grant.tokenId), ctx.now, 'v1.ReviewRecorded', `api-${reviewId}`,
+  const review = checked(envelope(grant.orgId, languageId, grant.profileId, deviceOf(grant.tokenId), ctx.now, 'v1.ReviewRecorded', `api-${reviewId}`,
     reviewPayload(input, takeId, kindId, givenBy, reviewId)));
+  if (isRefusal(review)) return review;
+  return withNotes(review, {
+    state, version: s.versions.find((v) => v.takeId === takeId)!, notes: input.notes ?? [], unitId, kindId, reviewId,
+    orgId: grant.orgId, languageId, actorId: grant.profileId, deviceId: deviceOf(grant.tokenId), now: ctx.now
+  });
+}
+
+/** The review, then its notes' events, each checked as the server will; or why one cannot go. */
+function withNotes(review: AnyEvent, o: Parameters<typeof noteEvents>[0]): AnyEvent[] | Refusal {
+  const notes = noteEvents(o);
+  if (typeof notes === 'string') return refuse(400, 'bad_request', notes);
+  const out = [review];
+  for (const e of notes) {
+    const ok = checked(e);
+    if (isRefusal(ok)) return ok;
+    out.push(ok);
+  }
+  return out;
 }
 
 /** Live or taken down on a channel. Going live needs the approved version; anything may be taken down. */
@@ -1000,7 +1023,8 @@ export interface LinkView {
   kind: { id: string; name: string; description: string };
   counts: boolean;
   version: number;
-  audio: Omit<AudioCard, 'v2UploadedAt' | 'origin'>[];
+  /** Each part, with the verses it holds (`partVersesOf`) when there are any. */
+  audio: (Omit<AudioCard, 'v2UploadedAt' | 'origin'> & { verses?: string[] })[];
   expiresAt: string;
   open: boolean;
 }
@@ -1012,12 +1036,16 @@ export async function linkView(link: ReviewLink, org: OrgState, state: LanguageS
   if (!v) return refuse(404, 'gone', 'This passage is no longer here.');
   const open = linkIsOpen(link, org, now);
   const audio: LinkView['audio'] = [];
+  const verses = partVersesOf(state, link.unitId, v.cardHashes);
   // A closed link plays nothing: revoking it is how a sharer takes the audio back.
-  for (const hash of open ? v.cardHashes : []) {
+  for (const [i, hash] of (open ? v.cardHashes : []).entries()) {
     const card = recordedCard(state, hash);
     const format = card?.format ?? 'wav';
     const l = await sign(`${link.orgId}/${link.languageId}/${hash}.${format}`);
-    audio.push({ hash, format, durationMs: card?.durationMs ?? 0, url: l.url, expiresAt: new Date(l.expiresAt).toISOString(), uploadedAt: fileUploadedAt(state, hash) });
+    audio.push({
+      hash, format, durationMs: card?.durationMs ?? 0, url: l.url, expiresAt: new Date(l.expiresAt).toISOString(), uploadedAt: fileUploadedAt(state, hash),
+      ...(verses[i]?.length ? { verses: verses[i] } : {})
+    });
   }
   const kind = kindOf(state, link.kindId);
   return {
@@ -1034,6 +1062,8 @@ export interface LinkReviewInput {
   name: string;
   comment?: string;
   voiceNotes?: VoiceNote[];
+  /** Notes on a part (a moment, one of its verses) or the whole passage, as the review page writes them. */
+  notes?: NoteInput[];
   /** Random, kept by the browser: tells one person's answers apart on a shared link. */
   browserId: string;
   /** Random per press of Send, so a retry records once and a changed mind records again. */
@@ -1048,9 +1078,13 @@ export function parseLinkReview(body: unknown): LinkReviewInput | Refusal {
   if (!optStr(b['comment'], 4000)) return refuse(400, 'bad_request', 'A comment can be at most 4000 characters.');
   const voiceNotes = parseVoiceNotes(b['voiceNotes']);
   if (voiceNotes === null) return refuse(400, 'bad_request', `Send at most ${MAX_VOICE_NOTES} voice notes, each uploaded here.`);
+  const notes = parseNotes(b['notes']);
+  if (typeof notes === 'string') return refuse(400, 'bad_request', notes);
+  const clips = voiceNotesOf(voiceNotes, notes);
+  if (new Set(clips.map((n) => n.hash)).size !== clips.length) return refuse(400, 'bad_request', 'Each voice note goes with the review once.');
   return {
     outcome: b['outcome'], name: (b['name'] as string).trim(), browserId: b['browserId'] as string, submissionId: b['submissionId'] as string,
-    ...(b['comment'] !== undefined ? { comment: b['comment'] as string } : {}), ...(voiceNotes?.length ? { voiceNotes } : {})
+    ...(b['comment'] !== undefined ? { comment: b['comment'] as string } : {}), ...(voiceNotes?.length ? { voiceNotes } : {}), ...(notes?.length ? { notes } : {})
   };
 }
 
@@ -1061,14 +1095,14 @@ export function parseLinkReview(body: unknown): LinkReviewInput | Refusal {
  * answer from a browser is the one that stands, and the counts below come
  * from the log itself, so they survive the object's evictions.
  */
-export async function linkReviewEvent(link: ReviewLink, org: OrgState, records: LanguageRecords, input: LinkReviewInput, now: number): Promise<AnyEvent | Refusal> {
+export async function linkReviewEvent(link: ReviewLink, org: OrgState, records: LanguageRecords, input: LinkReviewInput, now: number): Promise<AnyEvent[] | Refusal> {
   if (!linkIsOpen(link, org, now)) return refuse(410, 'closed', 'This review link has closed. Ask whoever sent it for a new one.');
   if (positionIn(records.passages, link.unitId) < 0) return refuse(404, 'gone', 'This passage is no longer here.');
   // Every review on the link is of its version, so the link's passage holds them all.
   const state = await records.view([link.unitId]);
   const s = derivePassage(state, link.unitId);
   if (!s.versions.some((v) => v.takeId === link.takeId)) return refuse(404, 'gone', 'This passage is no longer here.');
-  if (!(await fresh(records, input.voiceNotes, now))) return refuse(400, 'bad_request', 'A voice note was not uploaded here. Record it again.');
+  if (!(await fresh(records, voiceNotesOf(input.voiceNotes, input.notes), now))) return refuse(400, 'bad_request', 'A voice note was not uploaded here. Record it again.');
   const linkKey = link.id.replace(/-/g, '').slice(0, 12);
   const browser = (await sha256Hex(`${link.id}\n${input.browserId}`)).slice(0, 12);
   const prefix = `link-${linkKey}-`;
@@ -1078,6 +1112,11 @@ export async function linkReviewEvent(link: ReviewLink, org: OrgState, records: 
   const reviewId = `${prefix}${browser}-${(await sha256Hex(input.submissionId)).slice(0, 16)}`;
   // A counting link whose step stopped taking links since it was shared records feedback instead.
   const kindId = link.counts && kindTakesLinks(state, s, link.kindId) ? link.kindId : LISTENER_KIND;
-  return checked(envelope(link.orgId, link.languageId, link.createdBy, `api-link-${linkKey}`, now, 'v1.ReviewRecorded', `api-${reviewId}`,
+  const review = checked(envelope(link.orgId, link.languageId, link.createdBy, `api-link-${linkKey}`, now, 'v1.ReviewRecorded', `api-${reviewId}`,
     reviewPayload(input, link.takeId, kindId, input.name, reviewId)));
+  if (isRefusal(review)) return review;
+  return withNotes(review, {
+    state, version: s.versions.find((v) => v.takeId === link.takeId)!, notes: input.notes ?? [], unitId: link.unitId, kindId, reviewId,
+    orgId: link.orgId, languageId: link.languageId, actorId: link.createdBy, deviceId: `api-link-${linkKey}`, now
+  });
 }

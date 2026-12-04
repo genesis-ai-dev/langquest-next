@@ -3,7 +3,7 @@
 // content-addressed store and is named only by the note, review or reason
 // that uses it (docs/decisions.md 30); that event is what uploads it. A
 // voice note someone records and then abandons never reaches the log.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { AudioClip } from './audioClip';
@@ -24,6 +24,8 @@ export function VoiceNote(props: {
   hash: string | null;
   /** The hash, and the card's length and format for events that keep them (review artifacts). */
   onChange: (hash: string | null, card?: { durationMs: number; format: 'wav' | 'm4a' }) => void;
+  /** What plays a note already made, when its file is not the open language's (a shared key word's is the organization's). */
+  player?: ReactNode;
 }) {
   const latest = useRef(props);
   latest.current = props;
@@ -47,7 +49,7 @@ export function VoiceNote(props: {
     return (
       <View style={[styles.box, { backgroundColor: TINT.green, borderColor: `${C.green}55` }]}>
         <View style={{ flex: 1 }}>
-          <AudioClip language={props.ctx.language} hashes={[props.hash]} label={t('recording.voiceNote.play')} />
+          {props.player ?? <AudioClip language={props.ctx.language} hashes={[props.hash]} label={t('recording.voiceNote.play')} />}
         </View>
         <IconBtn name="trash" label={t('recording.voiceNote.delete')} help={t('recording.voiceNote.deleteHelp')} onPress={() => props.onChange(null)} bg="transparent" color={TINT.greenText} />
       </View>

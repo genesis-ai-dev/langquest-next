@@ -6,7 +6,7 @@
 // team languages never face each other, as a link never joins them
 // (docs/decisions/2026-11-30-shared-key-words.md). Pure: no React, so it is
 // tested (test/columnsModel.test.ts).
-import type { KeyTermView, LanguageSharedLinks, OrgSharedKeyTerms, SharedKeyTerm } from '@langquest-next/core';
+import type { KeyTermView, LanguageSharedLinks, OrgSharedKeyTerms, SharedKeyTerm, SharedKeyTermRecording } from '@langquest-next/core';
 import { sameLanguage } from '../reference/languageCodesModel';
 import { ourWord } from './model';
 
@@ -25,6 +25,8 @@ export interface ColumnWord {
   team: boolean;
   /** A team word's status (keyTermFields.ts): 'preferred', 'inUse', 'doNotUse', or ''. */
   status: string;
+  /** A shared word said aloud (docs/decisions/2026-12-03-shared-key-words-are-recorded.md). */
+  recording?: SharedKeyTermRecording;
 }
 
 /** A row: a word of the left language, and the words of the right language linked to it. */
@@ -100,7 +102,7 @@ export function columnWords(key: ColumnKey, words: readonly SharedKeyTerm[], tea
   return out.sort((a, b) => compare(a.label, b.label));
 }
 
-export const sharedWord = (w: SharedKeyTerm): ColumnWord => ({ termId: w.termId, label: w.term, gloss: w.gloss, team: false, status: '' });
+export const sharedWord = (w: SharedKeyTerm): ColumnWord => ({ termId: w.termId, label: w.term, gloss: w.gloss, team: false, status: '', ...(w.recording ? { recording: w.recording } : {}) });
 
 export function teamWord(term: KeyTermView): ColumnWord {
   const word = ourWord(term);

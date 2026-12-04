@@ -2,7 +2,7 @@
 // some of its languages. Nothing here touches a language's stream, people
 // or setup; a cluster is two kinds of organization event, a name and a tag
 // per (language, cluster). Pure: the screens append what this returns.
-import { clusterName, clustersOf, orgClusters, type ClusterInfo, type EventPayloads, type OrgState } from '@langquest-next/core';
+import { clusterName, clustersOf, languageRemoval, orgClusters, type ClusterInfo, type EventPayloads, type OrgState } from '@langquest-next/core';
 
 export type ClusterEvent =
   | { type: 'v1.ClusterNamed'; payload: EventPayloads['v1.ClusterNamed'] }
@@ -35,6 +35,17 @@ export function clusterEvents(org: OrgState | null, change: { clusterId: string;
     if (inCluster(org, change.clusterId, languageId)) out.push({ type: 'v1.LanguageClusterSet', payload: { languageId, clusterId: change.clusterId, inCluster: false } });
   }
   return out;
+}
+
+/**
+ * A cluster's languages as its page and its counts show them: a removed one
+ * is left out, as Manage and Map leave it out
+ * (docs/decisions/2026-12-03-an-admin-removes-a-language.md). It stays in
+ * the cluster, so a restore lists it there again.
+ */
+export function liveClusterLanguages(org: OrgState | null, clusterId: string): string[] {
+  const c = orgClusters(org).find((x) => x.clusterId === clusterId);
+  return c ? c.languageIds.filter((id) => !languageRemoval(org, id)) : [];
 }
 
 /** Ungrouping a cluster: every language taken out of it. The languages stay as they are; the cluster is gone (`orgClusters`). */

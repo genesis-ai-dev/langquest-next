@@ -12,6 +12,8 @@ const kv = new Map<string, string>();
 const stored = new Set<string>();
 const fetched: string[] = [];
 const noted: string[] = [];
+/** Files whose fetch finds no connection. */
+const down = new Set<string>();
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -27,7 +29,11 @@ vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_d: str
 vi.mock('../src/recording/recorderState', () => ({ isRecording: () => false }));
 vi.mock('../src/library/libraryOrigins', () => ({ noteLibraryFiles: (h: string[]) => { noted.push(...h); } }));
 vi.mock('../src/study/guideFileFetch', () => ({
-  fetchGuideFile: async (_org: string, ref: { hash: string }) => { fetched.push(ref.hash); stored.add(ref.hash); }
+  fetchGuideFile: async (_org: string, ref: { hash: string }) => {
+    fetched.push(ref.hash);
+    if (down.has(ref.hash)) throw new Error('Network request failed');
+    stored.add(ref.hash);
+  }
 }));
 vi.mock('expo-file-system', () => {
   class File {
@@ -79,7 +85,7 @@ const guide = (hashes: { map?: string; step?: string }): StudyGuide => ({
 
 describe('files a phone kept by FIA\'s address move under their hash', () => {
   beforeEach(() => {
-    disk.clear(); content.clear(); kv.clear(); stored.clear(); fetched.length = 0; noted.length = 0; vi.resetModules();
+    disk.clear(); content.clear(); kv.clear(); stored.clear(); fetched.length = 0; noted.length = 0; down.clear(); vi.resetModules(); vi.useRealTimers();
     content.set(MAP, map);
     content.set(STEP, audio);
   });
@@ -123,5 +129,45 @@ describe('files a phone kept by FIA\'s address move under their hash', () => {
     await settle();
     expect(fetched).toEqual([newer]);
     expect(ahead.guideFileCounts('luke1')).toEqual({ here: 2, total: 2 });
+  });
+});
+
+// 2026-12-03: a new phone's guide files all failed as offline within a second while the home connection was full.
+// Here they were tried again only when the kept passages or their guides changed, which on a quiet language is never.
+describe('guide files after a moment without a connection', () => {
+  beforeEach(() => {
+    disk.clear(); content.clear(); kv.clear(); stored.clear(); fetched.length = 0; noted.length = 0; down.clear(); vi.resetModules();
+    vi.useFakeTimers();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+  const files = Array.from({ length: 10 }, (_, i) => ({ hash: sha(new TextEncoder().encode(`file ${i}`)), format: 'jpg' as const }));
+
+  it('stop at the first failure and go on half a minute later, though nothing else changes', async () => {
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    for (const f of files) down.add(f.hash);
+    ahead.setGuideFilesWanted(new Map([['mat1', files]]), true, 'org1');
+    await vi.advanceTimersByTimeAsync(10);
+    // The two fetches under way failed; the other eight were not asked for.
+    expect(fetched).toHaveLength(2);
+    down.clear();
+    await vi.advanceTimersByTimeAsync(30_000 + 1010);
+    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 10, total: 10 });
+  });
+
+  it('wait longer each time the connection stays away, and start over once one comes', async () => {
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    down.add(files[0]!.hash);
+    ahead.setGuideFilesWanted(new Map([['mat1', files.slice(0, 1)]]), true, 'org1');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(fetched).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(30_000 + 1010);
+    expect(fetched).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetched).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(60_000 + 1010);
+    expect(fetched).toHaveLength(3);
+    down.clear();
+    await vi.advanceTimersByTimeAsync(10 * 60_000 + 1010);
+    expect(ahead.guideFileCounts('mat1')).toEqual({ here: 1, total: 1 });
   });
 });

@@ -597,6 +597,25 @@ do $$ declare v jsonb; begin
 end $$;
 reset role;
 
+-- A video that has waited since an earlier day goes up before one chosen today, whatever its language
+-- (migration *_tutorial_due_oldest_wait_first.sql, LAN-300): each night's new English versions went
+-- first, so a day's uploads went to English only and French and Spanish waited for days. A newer
+-- version filmed since keeps the day its video began to wait.
+update ops.tutorial_videos set chosen_at = now() - interval '2 days', made_at = now() - interval '2 days'
+  where tutorial = 'record-a-passage' and language = 'es' and sha256 = repeat('b', 64);
+set local role service_role;
+do $$ declare v jsonb; begin
+  v := public.ops_tutorials_due(10);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'es record-a-passage, en record-a-passage, fr record-a-passage, es key-words', 'the longest wait first, then English, then French: %', v;
+  assert public.ops_tutorial_made('record-a-passage', 'es', repeat('8', 64), 'Grabar un pasaje', 'Cómo grabar.', 'Traductores', 29, 80, 13000000, true),
+    'tonight''s film is new';
+  v := public.ops_tutorials_due(10);
+  assert v->0->>'tutorial' = 'record-a-passage' and v->0->>'language' = 'es' and v->0->>'sha256' = repeat('8', 64)
+    and jsonb_array_length(v) = 4, 'the newest version goes up in the old one''s place in the line: %', v;
+end $$;
+reset role;
+
 -- Only a video's newest version goes up (migration *_tutorial_newest_due.sql, decisions.md 191): a chosen
 -- version not up yet waits no longer once a newer one is made, and the newer one goes up once it is chosen.
 update ops.tutorial_videos set made_at = now() - interval '1 day' where sha256 = repeat('f', 64);
