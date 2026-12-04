@@ -112,24 +112,36 @@ describe.each([
 // 2026-12-04: once FIA's guides named their files by hash, phones fetching them noted where 38 of them came from in
 // vain ("library files: where they came from", ERR_INTERNAL_SQLITE_ERROR): the note was written on the main
 // connection, which waits for no lock, while the next file's download held the write connection's.
-it('notes where a file came from while a download is writing the ledger, as on a phone', async () => {
+it('makes its record and notes where a file came from while a download is writing the ledger, as on a phone', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'library-origins-'));
   const { driver, close } = phoneDriver(join(dir, 'langquest-files.db'));
   try {
     await SqliteFileLedger.open(driver);
-    const origins = await SqliteLibraryFileOrigins.open(driver);
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
-    // A download marks its file kept: the write connection holds its lock until it commits.
-    const marking = driver.transaction!(async (tx) => {
-      await tx.run(`insert into kept_files (hash, format) values (?, ?)`, [hash(1), 'jpg']);
-      await held;
-    });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const noting = origins.add([hash(2)]);
-    release();
-    await Promise.all([marking, noting]);
-    expect(await origins.has([hash(1), hash(2)])).toEqual(new Set([hash(2)]));
+    /** A download marks its file kept: the write connection holds its lock until `release`. */
+    const marking = (n: number) => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      const done = driver.transaction!(async (tx) => {
+        await tx.run(`insert into kept_files (hash, format) values (?, ?)`, [hash(n), 'jpg']);
+        await held;
+      });
+      return { release, done };
+    };
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    // A new phone's first note makes the record's table while a download writes.
+    const first = marking(1);
+    await tick();
+    const opening = SqliteLibraryFileOrigins.open(driver);
+    first.release();
+    await first.done;
+    const origins = await opening;
+    // The next note, while the next download writes.
+    const second = marking(2);
+    await tick();
+    const noting = origins.add([hash(3)]);
+    second.release();
+    await Promise.all([second.done, noting]);
+    expect(await origins.has([hash(1), hash(2), hash(3)])).toEqual(new Set([hash(3)]));
   } finally {
     close();
     rmSync(dir, { recursive: true, force: true });
