@@ -6,7 +6,7 @@ import { NOTHING_TO_CARRY, type CarrySeen } from '../src/nearby/readyToCarryMode
 import { nearbyRowShown } from '../src/nearby/nearbyRowModel';
 import {
   connectHelp, endedWords, linesShown, NEARBY_BUTTON_WHY_WORDS, NEARBY_BUTTON_WORDS, nearbyButtonLookOf, nearbyButtonOf, nearbyRowWords, sameNearbyButton, PERMISSION_WORDS, PHONE_WORDS, phoneWords, RADIO_WORDS, SEEN_WORDS, stageOf, STOP_WORDS, SWITCH_WORDS,
-  runShownOf, SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
+  permissionWordsOf, runShownOf, SWITCH_PERMISSION_WORDS, switchLineOf, switchNeedOf, teammateRowsOf, teammatesShown, TEAMMATE_WORDS, WHY_NOT_WORDS, type SwitchFacts
 } from '../src/nearby/shareNearbyModel';
 
 // Share nearby's states (docs/nearby-sync-plan.md 5.8, section 8): tested through the model, since
@@ -375,5 +375,14 @@ describe('the Share nearby button in every header', () => {
     for (const key of [...Object.values(SWITCH_PERMISSION_WORDS), 'nearby.switchNeed.allow', 'nearby.switchNeed.joined']) expect(has(en, key), key).toBe(true);
     // Share nearby's own words are for its screen; the switch's must not say "while this screen is open".
     for (const key of Object.values(SWITCH_PERMISSION_WORDS)) expect(words(key), key).not.toMatch(/this screen/);
+  });
+
+  it('Share nearby asks with the switch\'s words on a phone with no cover, since it asks only once the switch is on (2026-12-04)', () => {
+    // Off comes before any question there, and once on the switch uses the permission on every screen.
+    const offView = { whyNot: null, worn: false, switchOn: false, permissions: { step: { t: 'explain', reason: 'nearby-devices', permissions: [] } } } as unknown as NearbyView;
+    expect(stageOf(offView).t).toBe('off');
+    expect(permissionWordsOf(false)).toBe(SWITCH_PERMISSION_WORDS);
+    // A phone that wears a cover has no switch and shares only from the screen, after a press (decision 231).
+    expect(permissionWordsOf(true)).toBe(PERMISSION_WORDS);
   });
 });

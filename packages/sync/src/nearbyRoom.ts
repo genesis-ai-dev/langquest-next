@@ -225,8 +225,9 @@ export interface NearbyRoomOptions {
   levelPause?: { onMs: number; everyMs: number };
   /**
    * The one switch's timings (`NearbyCadence`): given, they decide the scan's bursts and the
-   * pauses at "Up to date", and `levelScan` and `levelPause` are not read. Left out, those two
-   * decide, as on Share nearby, which passes none of the three.
+   * pauses at "Up to date", and `levelScan` and `levelPause` are not read. Share nearby's page
+   * passes them too on a phone with no cover (2026-12-04). Left out, those two decide, as on a
+   * phone that wears a cover, which passes none of the three.
    */
   cadence?: NearbyCadence;
   /** Which way the room runs, for its record when it stops: on Share nearby, or quietly while LangQuest is open. */

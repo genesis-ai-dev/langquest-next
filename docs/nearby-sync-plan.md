@@ -1103,7 +1103,8 @@ protocol version.
   calls `stopAll`, releases keep-awake and shows Look again. That stop latches: going to the
   background and back does not restart the radios, and only Look again or reopening the
   screen does, or on a disguised phone only a press. A latecomer asks a teammate to tap it, and
-  the stopped screen says so. Let
+  the stopped screen says so. (Since 2026-12-04 only a disguised phone stops this way: a phone
+  with no cover keeps the switch's timing and lets the screen sleep after its meetup, 15.22.) Let
   someone in has the same limit, taking down the group and hiding the QR unless a join is
   under way. So a phone pocketed with its screen on does not broadcast through a market, and
   the screen can time out, which brings back the background stop and decision 171's lock.
@@ -4924,12 +4925,12 @@ owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
 | --- | --- | --- |
 | Starts | On opening (on a disguised phone, on a press) | By itself, when the gate opens |
 | Asks for permissions | Yes, after a line saying why | Never |
-| Keeps the screen awake | From Find on | Never: the screen going off ends it |
+| Keeps the screen awake | From Find on; with no cover since 2026-12-04, through the meetup and while it shares (15.22) | While it shares with a teammate, up to ten minutes a session (since 2026-12-04, 15.22); else never, and the screen going off ends it |
 | Taps ("A teammate may be nearby") | Yes | Never. Two iPhones, which only meet by a tap, wait for Share nearby |
 | Hotspot | Hosts, and joins after a system dialog | Neither: Wi-Fi Direct only, or events over Bluetooth |
-| An iPhone joins Wi-Fi | After a system prompt | Never: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`) |
-| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes) | Keeps advertising; scans in short bursts; no idle stop |
-| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct; otherwise events only |
+| An iPhone joins Wi-Fi | After a system prompt | Never an Android's: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`). Two iPhones use Apple's direct Wi-Fi once such a link came up on the phone (since 2026-12-04, 15.22) |
+| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes); with no cover since 2026-12-04, the switch's timing and no idle stop (15.22) | Keeps advertising; scans in short bursts; no idle stop |
+| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct, and two iPhones on Apple's Wi-Fi once answered (15.22); otherwise events only. About 100 MB of files a session on battery, no limit on power (since 2026-12-04) |
 | A starting copy (2026-11-24, review items 6 and 26) | Given on Android, to a teammate whose read gate passes; taken whenever this person's copy is missing, short or lost | The same: an Android gives one only to a phone that asks, and a person let in offline takes one whenever theirs is missing, short or lost |
 | Shows | Progress, teammates, What was shared | Nothing while it runs; section 15.4's fold after |
 
@@ -4943,7 +4944,9 @@ owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
   how a teammate who arrives finds it, and scans in bursts (a starting guess of 6 seconds a
   minute, an argument from JavaScript like every other tunable). The idle limit exists on the
   screen so a pocketed phone with its screen kept on stops broadcasting; here the screen is never
-  kept on, so the screen going off is the limit.
+  kept on, so the screen going off is the limit. (Since 2026-12-04 it is kept on while a session
+  runs, ten minutes at most, and Share nearby with no cover lets the screen sleep after its
+  meetup in place of its idle limit: 15.22.)
 - **A session cut short resumes.** If the screen goes off during a transfer, the room stops as
   it does on `blur`, and the next run resumes from the vector. Needed files and files open for
   review go first, so what matters most moves in the shortest meetings.
@@ -5626,6 +5629,48 @@ reference chapter, which came from Bible Brain, and some for FIA study files the
 - **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
   restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
   (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
+
+### 15.22 The switch and Share nearby differ less (2026-12-04)
+
+The decision is `docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md`. An audit
+that day listed how the switch's room and Share nearby's page differed (15.6's table), with
+nothing telling a person. Four differences went, the words say what is left, and two untrue
+statements were fixed.
+
+- **Share nearby keeps the switch's timing.** `roomLimitsFor(false)` gives the page's room on a
+  phone with no cover `NEARBY_OPEN_CADENCE` and no idle stop, with its taps. Keep-awake follows
+  `screenKeptAwake(cadenceStep, sharing)`, read at each tick and at each session's start and end
+  (`useNearby.native.ts`): on through the meetup and while a session runs, off once it is steady
+  or asleep with nothing moving, so the phone's own screen timeout ends the room as the screen
+  going off ends the switch's. A worn phone's limits are as they were (`runLimitMs`,
+  `stopWhenLevel`, the idle limit, keep-awake from start to stop).
+- **The switch keeps the screen on while it shares.** `useNearbyWhileOpen.native.ts` keeps the
+  screen awake under its own tag from a room's `session` event to its `ended`, and for
+  `NEARBY_OPEN_AWAKE_MS` (ten minutes) at most (`openKeptAwake`, read at each tick), and lets go
+  at every stop.
+- **No file limit on power.** `nearbyBattery.native.ts` keeps whether the phone was on power as
+  last heard (`nearbyPluggedNow`), from each reading and from `expo-battery`'s state events; each
+  of the switch's sessions takes `fileBytes` from `openFileBytesOf`, none on power. A phone that
+  cannot say counts as on battery.
+- **Apple's direct Wi-Fi under the switch.** Any session whose link was `awdl` writes the phone's
+  `nearbyAwdl` flag (`noteAwdlLink`, in `nearbyRoomOf`'s report, so both rooms write it). The
+  switch's room reads it as it starts and passes `radiosFor` `{ awdlAnswered }`: with it, an
+  iPhone's `arrange` says `awdl`, so two iPhones that both have it move files over Apple's Wi-Fi.
+  It never says `joinDirect` or a hotspot. The flag is the phone's own (no time, no teammate).
+- **Words.** `nearby.switch.help` names the recordings that still wait for Share nearby and says
+  the screen stays on while it shares; `nearby.withTeammatesLine` says the page's phones can
+  join each other's Wi-Fi; `nearby.transfer.cappedSub` says the limit holds off the charger. All
+  16 catalogs.
+- **Untrue statements.** Share nearby's permission banner uses `permissionWordsOf(worn)`: the
+  switch's words on a phone with no cover, which reaches the question only with the switch on
+  (`stageOf`), the page's own on a worn one. The privacy policy's Sharing nearby paragraph
+  (`apps/mobile/public/privacy.html`) says iPhones share too, when the radios run, and what a
+  phone keeps of its meetings, and no longer names Hold teammates' recordings.
+- **Still different, on purpose:** the hotspot and an iPhone joining an Android's Wi-Fi only on
+  the page, taps only on the page, and the 14-day window renewed only there (15.8).
+- **Tests.** `nearbyRunModel.test.ts` holds the page's limits, both keep-awake rules, the file
+  limit and `radiosFor` with and without the flag; `shareNearbyModel.test.ts` the banner's words;
+  `savedKeysInventory.test.ts` the new key. Nothing was run on a phone.
 
 ## 16. Sources
 

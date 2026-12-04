@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Experimental",
     "withTeammates": "Con tus compañeros",
-    "withTeammatesLine": "Los teléfonos que ya tienen LangQuest se ponen al día entre sí.",
+    "withTeammatesLine": "Los teléfonos que ya tienen LangQuest se ponen al día entre sí. Aquí también pueden unirse al Wi-Fi del otro, para que pueda pasar cada grabación.",
     "newPerson": "Una persona nueva",
     "newPersonLine": "Dale la app a una persona nueva y luego déjala unirse al equipo desde este teléfono.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "El teléfono de {{name}} tiene una fecha muy en el futuro. Su trabajo espera hasta llegar al servidor.",
     "olderFromServer": "El trabajo más antiguo llegará desde el servidor.",
     "switch": {
-      "help": "Actívalo para compartir el trabajo con los teléfonos de tus compañeros cercanos mientras este teléfono no tiene internet. Comparte mientras LangQuest está abierto y se detiene cuando la pantalla se apaga. Con internet no hace nada. Durante los primeros minutos busca compañeros a menudo, y luego menos, para ahorrar batería. Algunas grabaciones pueden esperar hasta que abran Compartir cerca juntos. Si pasas más de dos semanas sin internet, abran Compartir cerca juntos al menos cada dos semanas para que siga funcionando.",
+      "help": "Actívalo para compartir el trabajo con los teléfonos de tus compañeros cercanos mientras este teléfono no tiene internet. Con internet no hace nada. Comparte mientras LangQuest está abierto y se detiene cuando la pantalla se apaga, pero mantiene la pantalla encendida mientras comparte con un compañero, hasta diez minutos. Durante los primeros minutos busca compañeros a menudo, y luego menos, para ahorrar batería. Algunas grabaciones esperan hasta que abran Compartir cerca juntos, donde los teléfonos pueden unirse al Wi-Fi del otro: entre un iPhone y un teléfono Android, entre dos iPhone hasta que cada uno haya compartido grabaciones allí una vez, y entre teléfonos Android cuyo Wi-Fi Direct no se conecta. Si pasas más de dos semanas sin internet, abran Compartir cerca juntos al menos cada dos semanas para que siga funcionando.",
       "off": "Desactivado. Actívalo para compartir el trabajo con los teléfonos de tus compañeros cercanos.",
       "offOnline": "Desactivado. Solo comparte mientras este teléfono no tiene internet.",
       "permission": "Activado, pero aún no puede compartir. Da permiso ahora.",
@@ -167,7 +167,7 @@
       "cutTitle": "Se dejó de compartir con el teléfono de {{name}}",
       "cutSub": "Este teléfono vuelve a intentarlo solo mientras los dos estén cerca.",
       "cappedTitle": "El resto llegará en el próximo encuentro con el teléfono de {{name}}",
-      "cappedSub": "Con LangQuest abierto, cada encuentro trae unos 100 MB. Intentar de nuevo trae el resto ahora.",
+      "cappedSub": "Con LangQuest abierto y el teléfono sin cargar, cada encuentro trae unos 100 MB. Intentar de nuevo trae el resto ahora.",
       "help": "Si los archivos de este libro están llegando ahora desde el teléfono de un compañero cercano y cuándo llegó el último, o por qué se detuvieron.",
       "retryHelp": "Pide ahora al teléfono de {{name}} el resto de este libro, sin límite, mientras los dos teléfonos sigan cerca.",
       "coming": "Llegando del teléfono de un compañero · {{here, number}} de {{total, number}}"

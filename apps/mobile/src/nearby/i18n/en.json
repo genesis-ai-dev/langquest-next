@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Experimental",
     "withTeammates": "With teammates",
-    "withTeammatesLine": "Phones that already have LangQuest bring each other up to date.",
+    "withTeammatesLine": "Phones that already have LangQuest bring each other up to date. Here they can also join each other's Wi-Fi, so every recording can come across.",
     "newPerson": "A new person",
     "newPersonLine": "Give a new person the app, then let them join the team from this phone.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "{{name}}'s phone has a date far in the future. Their work waits until it reaches the server.",
     "olderFromServer": "Older work will come from the server.",
     "switch": {
-      "help": "Turn on to share work with teammates' phones near you while this phone has no internet. It shares while LangQuest is open and stops when the screen goes off. With internet it does nothing. For the first minutes it looks for teammates often, then less, to save the battery. Some recordings may wait until you open Share nearby together. Without internet for longer than two weeks, open Share nearby together at least every two weeks to keep it going.",
+      "help": "Turn on to share work with teammates' phones near you while this phone has no internet. With internet it does nothing. It shares while LangQuest is open and stops when the screen goes off, but it keeps the screen on while it shares with a teammate, for up to ten minutes. For the first minutes it looks for teammates often, then less, to save the battery. Some recordings wait until you open Share nearby together, where phones can join each other's Wi-Fi: between an iPhone and an Android phone, between two iPhones until each has shared recordings there once, and between Android phones whose Wi-Fi Direct does not connect. Without internet for longer than two weeks, open Share nearby together at least every two weeks to keep it going.",
       "off": "Off. Turn it on to share work with teammates' phones near you.",
       "offOnline": "Off. It shares only while this phone has no internet.",
       "permission": "On, but it cannot share yet. Give permission now.",
@@ -167,7 +167,7 @@
       "cutTitle": "Stopped sharing with {{name}}'s phone",
       "cutSub": "This phone tries again by itself while the two are close.",
       "cappedTitle": "The rest comes at the next meeting with {{name}}'s phone",
-      "cappedSub": "While LangQuest is open, one meeting brings about 100 MB. Try again brings the rest now.",
+      "cappedSub": "While LangQuest is open and the phone is not charging, one meeting brings about 100 MB. Try again brings the rest now.",
       "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
       "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
       "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"

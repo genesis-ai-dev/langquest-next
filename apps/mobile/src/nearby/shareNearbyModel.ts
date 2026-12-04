@@ -295,6 +295,16 @@ export const SWITCH_PERMISSION_WORDS = {
 } as const satisfies Record<PermissionReason, string>;
 
 /**
+ * Why the phone will ask, on Share nearby's own screen (2026-12-04). On a phone with no cover the screen asks only once
+ * the switch is on (`stageOf`), and the switch shares on every screen, so a line saying the permission is used "only
+ * while this screen is open" was untrue there: it says what the switch's card says. A phone that wears a cover has no
+ * switch and shares only from this screen after a press (decision 231), so its line still says this screen.
+ */
+export function permissionWordsOf(worn: boolean): typeof PERMISSION_WORDS | typeof SWITCH_PERMISSION_WORDS {
+  return worn ? PERMISSION_WORDS : SWITCH_PERMISSION_WORDS;
+}
+
+/**
  * Words that name the phone's own question, its settings, or what only Android offers: Android's,
  * and an iPhone's, which never names Android or the install file (section 7's phase 5). The
  * screen's first line is the same on both, since its two headings say what each phone can do.

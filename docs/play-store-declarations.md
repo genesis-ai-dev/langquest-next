@@ -191,8 +191,11 @@ changes.
 
 `expo-keep-awake` (decisions.md 106) keeps the screen on while the
 microphone is recording, so a hands-free session is not ended by the
-screen timeout. It sets a flag on the app's window; it needs no Android
-permission and collects or sends nothing, so no Play Console answer changes.
+screen timeout. Share nearby uses it too: its page while it looks for
+teammates and shares, and the switch while it shares with a teammate, ten
+minutes at most (`docs/nearby-sync-plan.md` 15.22). It sets a flag on the
+app's window; it needs no Android permission and collects or sends nothing,
+so no Play Console answer changes.
 
 `expo-secure-store` (decisions.md 60, amended 2026-10-15) keeps the
 signed-in session, and sessions kept for a shared phone's hand-overs, in the
@@ -548,7 +551,8 @@ phone with no internet shares with teammates nearby while LangQuest is open and 
 unless the person turned "Share while LangQuest is open" off on Share nearby. Since 2026-11-29
 (docs/nearby-sync-plan.md 15.15) the one feature `nearby` covers it, and it runs where the person
 turned the Share nearby switch on (off until then, except on a phone let in offline). It uses only the
-permissions Share nearby was already granted and never asks, keeps no screen awake, runs no
+permissions Share nearby was already granted and never asks, keeps the screen awake only while
+it shares with a teammate, ten minutes at most (since 2026-12-04, 15.22), runs no
 service and shows no notification, stops when the screen goes off, never hosts or joins a
 hotspot, and never runs on a phone that wears a disguise or behind the app lock; it shares only
 with teammates whose certificate was renewed within the last two weeks, or whom this phone met

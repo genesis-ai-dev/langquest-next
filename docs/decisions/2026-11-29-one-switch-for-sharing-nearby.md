@@ -88,3 +88,11 @@ the sync status, which is in every header too; Work has no Share nearby card,
 and Sync and offline has a Share nearby row and a Give LangQuest to a new
 person row in place of the switch row
 (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+
+Amended (2026-12-04, Carl Sauder): Share nearby's page on a phone with no
+cover keeps the switch's meetup, steady and sleep timing and no longer stops
+after five minutes "Up to date"; it keeps the screen awake through the meetup
+and while it shares, then lets it sleep. The switch's room keeps the screen on
+while it shares, up to ten minutes a session, asks for files with no limit on
+power, and lets two iPhones use Apple's direct Wi-Fi once such a link has come
+up on the phone (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).

@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Sinusubukan pa",
     "withTeammates": "Kasama ang mga kasamahan",
-    "withTeammatesLine": "Nagpapanahon sa isa't isa ang mga teleponong may LangQuest na.",
+    "withTeammatesLine": "Nagpapanahon sa isa't isa ang mga teleponong may LangQuest na. Dito, nakakasali rin sila sa Wi-Fi ng isa't isa, kaya makakalipat ang bawat rekording.",
     "newPerson": "Isang bagong tao",
     "newPersonLine": "Bigyan ng app ang isang bagong tao, saka siya pasalihin sa pangkat mula sa teleponong ito.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "Malayo sa hinaharap ang petsa sa telepono ni {{name}}. Maghihintay ang kanilang gawa hanggang makarating ito sa server.",
     "olderFromServer": "Manggagaling sa server ang mas lumang gawa.",
     "switch": {
-      "help": "I-on para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo habang walang internet ang teleponong ito. Nagbabahagi ito habang bukas ang LangQuest at humihinto kapag namatay ang screen. Kapag may internet, wala itong ginagawa. Sa mga unang minuto, madalas itong naghahanap ng mga kasamahan, saka mas madalang, para makatipid sa baterya. Maaaring maghintay ang ilang rekording hanggang buksan ninyo nang magkasama ang Ibahagi sa malapit. Kapag walang internet nang higit sa dalawang linggo, buksan nang magkasama ang Ibahagi sa malapit kahit tuwing dalawang linggo para magpatuloy ito.",
+      "help": "I-on para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo habang walang internet ang teleponong ito. Kapag may internet, wala itong ginagawa. Nagbabahagi ito habang bukas ang LangQuest at humihinto kapag namatay ang screen, pero pinananatili nitong bukas ang screen habang nagbabahagi sa isang kasamahan, nang hanggang sampung minuto. Sa mga unang minuto, madalas itong naghahanap ng mga kasamahan, saka mas madalang, para makatipid sa baterya. Naghihintay ang ilang rekording hanggang buksan ninyo nang magkasama ang Ibahagi sa malapit, kung saan nakakasali ang mga telepono sa Wi-Fi ng isa't isa: sa pagitan ng isang iPhone at isang Android na telepono, sa pagitan ng dalawang iPhone hanggang makapagbahagi ng rekording doon nang minsan ang bawat isa, at sa pagitan ng mga Android na teleponong hindi nakakakonekta ang Wi-Fi Direct. Kapag walang internet nang higit sa dalawang linggo, buksan nang magkasama ang Ibahagi sa malapit kahit tuwing dalawang linggo para magpatuloy ito.",
       "off": "Naka-off. I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo.",
       "offOnline": "Naka-off. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
       "permission": "Naka-on, pero hindi pa ito makapagbahagi. Magbigay ng pahintulot ngayon.",
@@ -167,7 +167,7 @@
       "cutTitle": "Huminto ang pagbabahagi sa telepono ni {{name}}",
       "cutSub": "Kusang susubok muli ang teleponong ito habang magkalapit ang dalawa.",
       "cappedTitle": "Darating ang iba pa sa susunod na pagkikita sa telepono ni {{name}}",
-      "cappedSub": "Habang bukas ang LangQuest, mga 100 MB ang dala ng bawat pagkikita. Dinadala ng Subukang muli ang iba pa ngayon.",
+      "cappedSub": "Habang bukas ang LangQuest at hindi nagcha-charge ang telepono, mga 100 MB ang dala ng bawat pagkikita. Dinadala ng Subukang muli ang iba pa ngayon.",
       "help": "Kung dumarating ngayon ang mga file ng aklat na ito mula sa telepono ng isang kasamahang malapit at kailan dumating ang huli, o kung bakit huminto.",
       "retryHelp": "Hinihingi ngayon sa telepono ni {{name}} ang natitira sa aklat na ito, walang limitasyon, habang magkalapit ang dalawang telepono.",
       "coming": "Dumarating mula sa telepono ng isang kasamahan · {{here, number}} sa {{total, number}}"

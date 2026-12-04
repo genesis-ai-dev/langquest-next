@@ -38,7 +38,7 @@ import { useNearby, useQuietUntil } from '../nearby/useNearby';
 import type { NearbyActions, NearbySessionLine, NearbyView, TeammateState } from '../nearby/nearbyRunModel';
 import type { ReadyToCarry } from '../nearby/readyToCarryModel';
 import {
-  connectHelp, endedWords, linesShown, PERMISSION_WORDS, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
+  connectHelp, endedWords, linesShown, PERMISSION_WORDS, permissionWordsOf, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
   type NearbyStage
 } from '../nearby/shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
@@ -194,7 +194,7 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
         </Card>
       );
     case 'permission':
-      return <Banner icon="info" title={t(PERMISSION_WORDS[stage.reason])} />;
+      return <Banner icon="info" title={t(permissionWordsOf(view.worn)[stage.reason])} />;
     case 'settings':
       return <Banner icon="lock" tone="amber" title={t(phoneWords(view).settings)} />;
     case 'stopped': {

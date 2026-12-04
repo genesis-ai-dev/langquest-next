@@ -122,3 +122,9 @@ Amended (2026-11-30, Carl Sauder): until when this phone shares with each
 teammate, and the nudge from three days before, are a line under that
 teammate's row in Share nearby's Teammates list, not in a fold on Sync and
 offline (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
+
+Amended (2026-12-04, Carl Sauder): the room now keeps the screen awake while it
+shares with a teammate, up to ten minutes a session, and two iPhones use
+Apple's direct Wi-Fi once such a link has come up on the phone, which asks
+nothing more; an iPhone still joins no Android's Wi-Fi
+(docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).

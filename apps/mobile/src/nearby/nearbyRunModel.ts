@@ -17,7 +17,10 @@ import type { ReadyToCarry } from './readyToCarryModel';
 
 // ---- what the room is told to do ----------------------------------------------------------
 
-/** "Up to date" this long with nobody new stops the radios (5.8; a starting guess). */
+/**
+ * "Up to date" this long with nobody new stops the radios (5.8; a starting guess), on a phone that wears a cover. A
+ * phone with no cover keeps the switch's timing on Share nearby instead (`roomLimitsFor`, 2026-12-04).
+ */
 export const NEARBY_IDLE_LIMIT_MS = 5 * 60_000;
 /** Waiting on a busy teammate with something to swap: a longer backstop (a starting guess). */
 export const NEARBY_WAIT_LIMIT_MS = 30 * 60_000;
@@ -144,7 +147,11 @@ export const NEARBY_OPEN_CADENCE: CadenceLike = {
  * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). While
  * LangQuest is open there is no idle stop and no run limit, since the screen going off is the
  * limit, no tap, and the radios keep the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`,
- * 15.6, 15.8); a worn phone never runs that way.
+ * 15.6, 15.8); a worn phone never runs that way. Share nearby on a phone with no cover keeps the
+ * same timing and offers its taps (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md):
+ * it scans all the time through the meetup, then hands over to the switch's bursts and pauses
+ * rather than stopping after five minutes "Up to date", and lets the screen sleep then
+ * (`screenKeptAwake`), which ends it.
  */
 export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLimits {
   if (mode === 'open') {
@@ -152,7 +159,42 @@ export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLim
   }
   return worn
     ? { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, runLimitMs: NEARBY_RUN_LIMIT_MS, stopWhenLevel: true }
-    : { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false };
+    : { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, cadence: NEARBY_OPEN_CADENCE };
+}
+
+/** sync's `NearbyCadenceStep`, by shape. */
+export type CadenceStepLike = 'meetup' | 'steady' | 'sleep';
+
+/**
+ * Whether Share nearby keeps the screen awake now (2026-12-04). A room with no cadence (a phone that wears a cover)
+ * keeps it from start to stop, as before. One with the switch's timing keeps it through the meetup and while it shares
+ * with a teammate, then lets the screen sleep: the screen going off stops the room, as it stops the switch's, so a
+ * phone left in a pocket on this screen goes off the air after the phone's own screen timeout.
+ */
+export function screenKeptAwake(step: CadenceStepLike | null, sharing: boolean): boolean {
+  return step === null || step === 'meetup' || sharing;
+}
+
+/**
+ * While LangQuest is open, the screen stays on while the switch's room shares with a teammate, up to this long from
+ * the session's start (2026-12-04; a starting guess), so a screen timing out does not cut it. Past it, the phone's own
+ * timeout may end the session, which the next run picks up again.
+ */
+export const NEARBY_OPEN_AWAKE_MS = 10 * 60_000;
+
+/** Whether the switch's room keeps the screen awake now: while a session that began at `sharingSince` is under way, up to `NEARBY_OPEN_AWAKE_MS`. */
+export function openKeptAwake(sharingSince: number | null, now: number): boolean {
+  return sharingSince !== null && now - sharingSince < NEARBY_OPEN_AWAKE_MS;
+}
+
+/**
+ * The most file bytes one of the switch's sessions asks for (`NearbySession`'s `fileBytes`): sync's
+ * `NEARBY_OPEN_FILE_BYTES` on battery, and no limit on power (2026-12-04), as on Share nearby, since the limit is
+ * there for the battery (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). Read as each
+ * session opens. A phone that cannot say counts as on battery.
+ */
+export function openFileBytesOf(limit: number, plugged: boolean): number | undefined {
+  return plugged ? undefined : limit;
 }
 
 export interface RadiosLike {
@@ -178,16 +220,27 @@ export interface RadioTunables {
 
 export const NEARBY_RADIO_TUNABLES: RadioTunables = { joinDirect: true };
 
+/** While LangQuest is open (`radiosFor`'s `quiet`): whether this iPhone's Local Network question was answered yes. */
+export interface QuietRadios {
+  /** An Apple direct Wi-Fi link came up on this phone before (`nearbyAwdl`), so a new one asks nothing. */
+  awdlAnswered: boolean;
+}
+
 /**
  * What `arrange` says: what the phone can do, except that a worn phone never joins a hotspot, whose
  * system dialog names the application (it may still host), and `joinDirect` only while the tunable
  * allows it. `awdl` and `joinDirect` go only when the phone says them, so an Android's `arrange`
  * is as it was. While LangQuest is open (`quiet`, 15.6) it neither hosts nor joins a hotspot, whose
- * server listens on every network and whose join shows a dialog, and an iPhone joins no Wi-Fi at
- * all: Wi-Fi Direct between two Androids, else events over Bluetooth while audio waits.
+ * server listens on every network and whose join shows a dialog, and an iPhone joins no Android's
+ * Wi-Fi, which asks each time: Wi-Fi Direct between two Androids, else events over Bluetooth while
+ * audio waits. Two iPhones use Apple's direct Wi-Fi there too once one link has come up on this
+ * phone (`awdlAnswered`, 2026-12-04): iOS asks its Local Network question once, and only a yes lets
+ * a link come up, so after one nothing more is asked.
  */
-export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunables = NEARBY_RADIO_TUNABLES, quiet = false): RadiosLike {
-  if (quiet) return { directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false };
+export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunables = NEARBY_RADIO_TUNABLES, quiet: QuietRadios | null = null): RadiosLike {
+  if (quiet) {
+    return { directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false, ...(caps.awdl === true && quiet.awdlAnswered ? { awdl: true } : {}) };
+  }
   return {
     directByName: caps.directByName, band5: caps.band5, hotspot: caps.hotspot, joinHotspot: caps.joinHotspot && !worn,
     ...(caps.awdl === true ? { awdl: true } : {}),

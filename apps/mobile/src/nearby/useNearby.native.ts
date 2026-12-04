@@ -31,7 +31,8 @@ import {
 } from './nearbyPermissionsModel';
 import { nearbyDiagFor, nearbyNamesOf, nearbyOfferedFor, nearbyPiecesFor, nearbyRoomOf } from './nearbyRun.native';
 import {
-  NEARBY_OPEN_FRESH_MS, NEARBY_PROGRESS_MS, NEARBY_RUN_START, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, nearbyRunReducer, nearbyViewOf, startWithin, type NearbyHandle, type NearbyWhyNot
+  NEARBY_OPEN_FRESH_MS, NEARBY_PROGRESS_MS, NEARBY_RUN_START, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, nearbyRunReducer, nearbyViewOf, screenKeptAwake, startWithin, type NearbyHandle,
+  type NearbyWhyNot
 } from './nearbyRunModel';
 import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './quietUntilModel';
 import { readyToCarryOf } from './readyToCarryModel';
@@ -47,7 +48,9 @@ import { screenRunReported } from './screenRunNow';
  * after each await. A `blur` or the background stops it; on a phone with no cover it resumes from
  * the vector, and on one that wears a cover the lock clears the press, so only a new press restarts
  * it. The room's own stops (idle, the run limit, "Up to date" on a worn phone) latch until Look
- * again, reopening the screen, or a press. Keep-awake follows the room, under its own tag. Progress
+ * again, reopening the screen, or a press. Keep-awake follows the room, under its own tag: on a
+ * phone that wears a cover from start to stop, otherwise through the meetup and while it shares
+ * (`screenKeptAwake`). Progress
  * stays in this hook's state, read by Share nearby alone, never in `ctx`. It hands the screen plain
  * data and draws nothing. The permission rules are the phone's own (nearbyPermissions.android.ts,
  * nearbyPermissions.ios.ts), and only Android serves a newcomer's starting copy (nearbyCopySource).
@@ -56,8 +59,11 @@ import { screenRunReported } from './screenRunNow';
  * together (15.6). Its room runs only while the Share nearby switch is on and the phone is
  * offline, as the quiet room's does, and it shows and sets that switch
  * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md); a phone that wears a cover has no
- * switch and runs after a press, offline too. Here, with the person watching, it keeps the screen
- * awake, offers Connect and the hotspot, and moves files with no limit.
+ * switch and runs after a press, offline too. Here, with the person watching, it offers Connect and
+ * the hotspot, an iPhone joins an Android's Wi-Fi, and it moves files with no limit. On a phone with
+ * no cover its radios keep the switch's timing, and the screen may sleep once the meetup is over and
+ * nothing moves, which stops the room as it stops the switch's
+ * (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
  */
 
 const KEEP_AWAKE = 'nearby-share';
@@ -185,15 +191,25 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const attempt = useRef(0);
   const names = useRef<ReadonlyMap<string, string>>(new Map());
   const lastProgress = useRef(0);
+  /** A session with a teammate is under way, so the screen stays on (`screenKeptAwake`). */
+  const sharing = useRef(false);
+  const awake = useRef(false);
+  const keepAwake = useCallback((on: boolean) => {
+    if (awake.current === on) return;
+    awake.current = on;
+    if (on) activateKeepAwakeAsync(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+    else deactivateKeepAwake(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+  }, []);
 
   const release = useCallback((room: NearbyRoom | null) => {
     const h = held.current;
     if (!h || (room && h.room !== room)) return null;
     held.current = null;
     if (h.ticker) clearInterval(h.ticker);
-    deactivateKeepAwake(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+    sharing.current = false;
+    keepAwake(false);
     return h.room;
-  }, []);
+  }, [keepAwake]);
 
   const stop = useCallback(async () => {
     attempt.current += 1;
@@ -229,6 +245,11 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       const report = (e: NearbyRoomEvent) => {
         // The radios' state for the header's button, whichever room says it (radiosNow.ts).
         if (e.t === 'radios') radiosReported(e.on);
+        // The screen stays on while a session is under way (`screenKeptAwake`).
+        if (e.t === 'session' || e.t === 'ended') {
+          sharing.current = e.t === 'session';
+          if (room && held.current?.room === room) keepAwake(screenKeptAwake(room.cadenceStep, sharing.current));
+        }
         dispatch({ t: 'room', report: e, worn, names: names.current });
         if (e.t === 'ended') void nearbyNamesOf(open, orgId).then((n) => { names.current = n; }).catch(() => undefined);
         // Someone let in offline, met before the server knows them: their chain names them (14.1, 5).
@@ -289,16 +310,21 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       }
       if (!room.isRunning) { release(room); return; }
       dispatch({ t: 'started' });
-      activateKeepAwakeAsync(KEEP_AWAKE).catch((e: unknown) => noteExpected('nearby: keep awake', e));
+      keepAwake(screenKeptAwake(room.cadenceStep, sharing.current));
       const ticking = room;
-      held.current.ticker = setInterval(() => { void ticking.tick(Date.now()).catch((e: unknown) => noteExpected('nearby: tick', e)); }, NEARBY_TICK_MS);
+      held.current.ticker = setInterval(() => {
+        void ticking.tick(Date.now())
+          // Through the meetup and while sharing; then the screen may sleep, which ends the room (2026-12-04).
+          .then(() => { if (held.current?.room === ticking) keepAwake(screenKeptAwake(ticking.cadenceStep, sharing.current)); })
+          .catch((e: unknown) => noteExpected('nearby: tick', e));
+      }, NEARBY_TICK_MS);
     } catch (e) {
       noteExpected('nearby: start', e, e instanceof NearbyStartHeld ? e.at : undefined);
       const room = release(null);
       if (room) await nearbyOwner.turn(() => room.stop()).catch(() => undefined);
       if (mine === attempt.current) dispatch({ t: 'failed' });
     }
-  }, [radio, nearbyLanguage, actorId, orgId, languageId, worn, release, readCarry]);
+  }, [radio, nearbyLanguage, actorId, orgId, languageId, worn, release, readCarry, keepAwake]);
 
   // Runs while the gate is open, and stops when it closes, when the language or person changes, and on leaving.
   useEffect(() => {

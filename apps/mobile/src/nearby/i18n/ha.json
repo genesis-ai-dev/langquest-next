@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Na gwaji",
     "withTeammates": "Tare da abokan aiki",
-    "withTeammatesLine": "Wayoyin da tuni suke da LangQuest suna sabunta juna.",
+    "withTeammatesLine": "Wayoyin da tuni suke da LangQuest suna sabunta juna. A nan kuma za su iya shiga Wi-Fi na juna, don kowane naɗi ya iya wucewa.",
     "newPerson": "Sabon mutum",
     "newPersonLine": "Ka ba sabon mutum manhajar, sannan ka bar shi ya shiga tawagar daga wannan waya.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "Wayar {{name}} tana da kwanan wata mai nisa a nan gaba. Aikinsu zai jira har sai ya iso sabar.",
     "olderFromServer": "Tsohon aiki zai zo daga sabar.",
     "switch": {
-      "help": "Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai yayin da wannan waya ba ta da intanet. Yana raba yayin da LangQuest ke buɗe, kuma yana tsayawa idan allon ya kashe. Idan akwai intanet, ba ya yin komai. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Wasu naɗe-naɗe na iya jira har sai kun buɗe Raba da na kusa tare. Idan ba ku da intanet fiye da makonni biyu, ku buɗe Raba da na kusa tare aƙalla duk bayan makonni biyu don ya ci gaba.",
+      "help": "Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai yayin da wannan waya ba ta da intanet. Idan akwai intanet, ba ya yin komai. Yana raba yayin da LangQuest ke buɗe kuma yana tsayawa idan allon ya kashe, amma yana barin allon a kunne yayin da yake raba da abokin aiki, har zuwa mintuna goma. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Wasu naɗe-naɗe suna jira har sai kun buɗe Raba da na kusa tare, inda wayoyi za su iya shiga Wi-Fi na juna: tsakanin iPhone da wayar Android, tsakanin iPhone biyu har sai kowanne ya raba naɗe-naɗe a can sau ɗaya, da kuma tsakanin wayoyin Android waɗanda Wi-Fi Direct ɗinsu ba ya haɗuwa. Idan ba ku da intanet fiye da makonni biyu, ku buɗe Raba da na kusa tare aƙalla duk bayan makonni biyu don ya ci gaba.",
       "off": "A kashe. Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai.",
       "offOnline": "A kashe. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
       "permission": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini yanzu.",
@@ -167,7 +167,7 @@
       "cutTitle": "An daina rabawa da wayar {{name}}",
       "cutSub": "Wannan wayar za ta sake gwadawa da kanta muddin wayoyin biyu suna kusa.",
       "cappedTitle": "Sauran za su zo a haɗuwa ta gaba da wayar {{name}}",
-      "cappedSub": "Idan LangQuest a buɗe yake, kowace haɗuwa tana kawo kusan 100 MB. Sake gwadawa yana kawo sauran yanzu.",
+      "cappedSub": "Idan LangQuest a buɗe yake kuma ba a caji wayar, kowace haɗuwa tana kawo kusan 100 MB. Sake gwadawa yana kawo sauran yanzu.",
       "help": "Ko fayilolin wannan littafi suna zuwa yanzu daga wayar wani abokin aiki da ke kusa da kuma lokacin da na ƙarshe ya zo, ko dalilin da suka tsaya.",
       "retryHelp": "Yana roƙon wayar {{name}} sauran wannan littafi yanzu, ba tare da iyaka ba, muddin wayoyin biyu suna kusa.",
       "coming": "Yana zuwa daga wayar abokin aiki · {{here, number}} cikin {{total, number}}"

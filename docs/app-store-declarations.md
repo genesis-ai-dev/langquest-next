@@ -34,9 +34,11 @@ No background modes: the radios run only while LangQuest is open and in
 front and the phone is offline, with the Share nearby switch on (since
 2026-11-29, off until the person turns it on): on Share nearby, or quietly
 elsewhere (`docs/nearby-sync-plan.md` 15.6, 15.15). Quietly, an iPhone joins no
-Wi-Fi and moves only the team's changes over Bluetooth, so neither the local
-network prompt nor the hotspot join comes up, and no App Store Connect answer
-changes.
+Android's Wi-Fi and moves only the team's changes over Bluetooth with one, so
+the hotspot join never comes up. Since 2026-12-04 two iPhones quietly use
+Apple's own direct Wi-Fi once such a link has come up on the phone before
+(15.22), so the local network question was already answered yes and does not
+come up either. No App Store Connect answer changes.
 
 ## Capabilities
 

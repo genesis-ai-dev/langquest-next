@@ -75,3 +75,9 @@ recordings their people would rather not hold.
 Amended (2026-11-30, Carl Sauder): the Teammates fold does not stay. Sync and
 offline keeps its two rows, and each teammate is a row in Share nearby's one
 Teammates list (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
+
+Amended (2026-12-04, Carl Sauder): Share nearby's own page no longer says
+"while this screen is open" on a phone with no cover. It asks only once the
+switch is on, and the switch uses the permission on every screen, so it says
+the switch's words; a phone with a cover keeps the page's
+(docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).

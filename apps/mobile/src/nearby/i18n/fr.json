@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Expérimental",
     "withTeammates": "Avec vos coéquipiers",
-    "withTeammatesLine": "Les téléphones qui ont déjà LangQuest se mettent à jour entre eux.",
+    "withTeammatesLine": "Les téléphones qui ont déjà LangQuest se mettent à jour entre eux. Ici, ils peuvent aussi rejoindre le Wi-Fi l’un de l’autre, pour que chaque enregistrement puisse passer.",
     "newPerson": "Une nouvelle personne",
     "newPersonLine": "Donnez l’application à une nouvelle personne, puis laissez-la rejoindre l’équipe depuis ce téléphone.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
     "switch": {
-      "help": "Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité quand ce téléphone n’a pas Internet. Il partage pendant que LangQuest est ouvert et s’arrête quand l’écran s’éteint. Avec Internet, il ne fait rien. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Certains enregistrements peuvent attendre que vous ouvriez Partager à proximité ensemble. Sans Internet pendant plus de deux semaines, ouvrez Partager à proximité ensemble au moins toutes les deux semaines pour que cela continue.",
+      "help": "Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité quand ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il partage pendant que LangQuest est ouvert et s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Certains enregistrements attendent que vous ouvriez Partager à proximité ensemble, où les téléphones peuvent rejoindre le Wi-Fi l’un de l’autre : entre un iPhone et un téléphone Android, entre deux iPhone jusqu’à ce que chacun y ait partagé des enregistrements une fois, et entre des téléphones Android dont le Wi-Fi Direct ne se connecte pas. Sans Internet pendant plus de deux semaines, ouvrez Partager à proximité ensemble au moins toutes les deux semaines pour que cela continue.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "permission": "Activé, mais il ne peut pas encore partager. Donnez l’autorisation maintenant.",
@@ -167,7 +167,7 @@
       "cutTitle": "Partage interrompu avec le téléphone de {{name}}",
       "cutSub": "Ce téléphone réessaie de lui-même tant que les deux sont proches.",
       "cappedTitle": "Le reste viendra à la prochaine rencontre avec le téléphone de {{name}}",
-      "cappedSub": "Quand LangQuest est ouvert, chaque rencontre apporte environ 100 Mo. Réessayer apporte le reste maintenant.",
+      "cappedSub": "Quand LangQuest est ouvert et que le téléphone n’est pas en charge, chaque rencontre apporte environ 100 Mo. Réessayer apporte le reste maintenant.",
       "help": "Indique si les fichiers de ce livre arrivent maintenant du téléphone d’un coéquipier à proximité, quand le dernier est arrivé, ou pourquoi ils se sont arrêtés.",
       "retryHelp": "Demande maintenant au téléphone de {{name}} le reste de ce livre, sans limite, tant que les deux téléphones restent proches.",
       "coming": "Arrive du téléphone d’un coéquipier · {{here, number}} sur {{total, number}}"

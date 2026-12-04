@@ -3,7 +3,7 @@ import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
   nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, libraryWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
-  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS,
+  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS, NEARBY_OPEN_AWAKE_MS, openFileBytesOf, openKeptAwake, screenKeptAwake,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
 
@@ -101,8 +101,25 @@ describe('a phone with no cover', () => {
     expect(gateOf(away)).toBe(true);
   });
 
+  it('keeps the switch\'s timing and never stops "Up to date", so it does less than the switch never (2026-12-04)', () => {
+    expect(roomLimitsFor(false)).toEqual({
+      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, cadence: NEARBY_OPEN_CADENCE
+    });
+    // Its taps stay: only the switch's room passes a phone that never echoed over.
+    expect(roomLimitsFor(false).taps).toBeUndefined();
+  });
+
+  it('keeps the screen awake through the meetup and while sharing, then lets it sleep (2026-12-04)', () => {
+    expect(screenKeptAwake('meetup', false)).toBe(true);
+    expect(screenKeptAwake('steady', true)).toBe(true);
+    expect(screenKeptAwake('sleep', true)).toBe(true);
+    expect(screenKeptAwake('steady', false)).toBe(false);
+    expect(screenKeptAwake('sleep', false)).toBe(false);
+    // A room with no cadence (a phone that wears a cover): from start to stop, as before.
+    expect(screenKeptAwake(null, false)).toBe(true);
+  });
+
   it('a stop by itself latches through the background, and Look again or reopening the screen restarts it', () => {
-    expect(roomLimitsFor(false)).toEqual({ idleLimitMs: 300_000, waitLimitMs: 1_800_000, stopWhenLevel: false });
     for (const why of ['idle', 'wait', 'no-key'] as const) {
       const idle = run({ t: 'started' }, { t: 'room', report: { t: 'stopped', why }, worn });
       expect(idle.stopped).toBe(why);
@@ -361,15 +378,38 @@ describe('the room while LangQuest is open', () => {
     expect(NEARBY_OPEN_PAUSE.onMs / NEARBY_OPEN_PAUSE.everyMs).toBe(30 / 40);
     expect(NEARBY_OPEN_PAUSE.everyMs % NEARBY_OPEN_SCAN.everyMs).toBe(0);
     expect([NEARBY_OPEN_REST_MS, NEARBY_OPEN_FRESH_MS]).toEqual([60_000, 14 * 86_400_000]);
-    // Share nearby's own are as they were.
+    // Share nearby's own timing is the same, with its taps (2026-12-04).
     expect(roomLimitsFor(false)).toEqual(roomLimitsFor(false, 'screen'));
+    expect(roomLimitsFor(false).cadence).toBe(roomLimitsFor(false, 'open').cadence);
   });
 
-  it('never offers a hotspot, a hotspot join, a Wi-Fi Direct join as a client or Apple\'s Wi-Fi: Wi-Fi Direct between Androids, else Bluetooth', () => {
+  it('never offers a hotspot, a hotspot join or a Wi-Fi Direct join as a client: Wi-Fi Direct between Androids, else Bluetooth', () => {
     const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
     const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
-    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, true)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
-    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, true)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false });
+    const unanswered = { awdlAnswered: false };
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false });
+  });
+
+  it('two iPhones use Apple\'s Wi-Fi once a link came up on this phone, so iOS asks nothing (2026-12-04)', () => {
+    const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, awdl: true });
+    // Never an Android's Wi-Fi, which asks each time, and nothing an Android cannot do.
+    const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
+  });
+
+  it('keeps the screen awake only while it shares, up to ten minutes a session (2026-12-04)', () => {
+    expect(NEARBY_OPEN_AWAKE_MS).toBe(10 * 60_000);
+    expect(openKeptAwake(null, 1_000)).toBe(false);
+    expect(openKeptAwake(1_000, 1_000)).toBe(true);
+    expect(openKeptAwake(1_000, 1_000 + NEARBY_OPEN_AWAKE_MS - 1)).toBe(true);
+    expect(openKeptAwake(1_000, 1_000 + NEARBY_OPEN_AWAKE_MS)).toBe(false);
+  });
+
+  it('moves files with no limit on power, as Share nearby does (2026-12-04)', () => {
+    expect(openFileBytesOf(100, false)).toBe(100);
+    expect(openFileBytesOf(100, true)).toBeUndefined();
   });
 
   it('a room stopped as a cover goes on writes no record, read at the moment it is written', () => {

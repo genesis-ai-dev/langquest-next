@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Uji coba",
     "withTeammates": "Dengan rekan tim",
-    "withTeammatesLine": "Ponsel yang sudah memiliki LangQuest saling memperbarui.",
+    "withTeammatesLine": "Ponsel yang sudah memiliki LangQuest saling memperbarui. Di sini ponsel juga bisa bergabung ke Wi-Fi satu sama lain, agar setiap rekaman bisa berpindah.",
     "newPerson": "Orang baru",
     "newPersonLine": "Berikan aplikasi kepada orang baru, lalu izinkan mereka bergabung dengan tim dari ponsel ini.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "Ponsel {{name}} memakai tanggal yang jauh di masa depan. Pekerjaannya menunggu sampai tiba di server.",
     "olderFromServer": "Pekerjaan yang lebih lama akan datang dari server.",
     "switch": {
-      "help": "Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda saat ponsel ini tidak ada internet. Ini berbagi selama LangQuest terbuka dan berhenti saat layar mati. Jika ada internet, ini tidak melakukan apa-apa. Pada menit-menit pertama, ini sering mencari rekan tim, lalu lebih jarang, untuk menghemat baterai. Beberapa rekaman mungkin menunggu sampai Anda membuka Berbagi di sekitar bersama. Jika tanpa internet lebih dari dua minggu, buka Berbagi di sekitar bersama setidaknya setiap dua minggu agar tetap berjalan.",
+      "help": "Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda saat ponsel ini tidak ada internet. Jika ada internet, ini tidak melakukan apa-apa. Ini berbagi selama LangQuest terbuka dan berhenti saat layar mati, tetapi menjaga layar tetap menyala selama berbagi dengan rekan tim, hingga sepuluh menit. Pada menit-menit pertama, ini sering mencari rekan tim, lalu lebih jarang, untuk menghemat baterai. Beberapa rekaman menunggu sampai Anda membuka Berbagi di sekitar bersama, tempat ponsel bisa bergabung ke Wi-Fi satu sama lain: antara iPhone dan ponsel Android, antara dua iPhone sampai masing-masing pernah berbagi rekaman di sana sekali, dan antara ponsel Android yang Wi-Fi Direct-nya tidak tersambung. Jika tanpa internet lebih dari dua minggu, buka Berbagi di sekitar bersama setidaknya setiap dua minggu agar tetap berjalan.",
       "off": "Mati. Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda.",
       "offOnline": "Mati. Hanya berbagi saat ponsel ini tidak ada internet.",
       "permission": "Aktif, tetapi belum bisa berbagi. Berikan izin sekarang.",
@@ -167,7 +167,7 @@
       "cutTitle": "Berhenti berbagi dengan ponsel {{name}}",
       "cutSub": "Ponsel ini mencoba lagi sendiri selama keduanya berdekatan.",
       "cappedTitle": "Sisanya datang pada pertemuan berikutnya dengan ponsel {{name}}",
-      "cappedSub": "Saat LangQuest terbuka, setiap pertemuan membawa sekitar 100 MB. Coba lagi membawa sisanya sekarang.",
+      "cappedSub": "Saat LangQuest terbuka dan ponsel tidak sedang diisi daya, setiap pertemuan membawa sekitar 100 MB. Coba lagi membawa sisanya sekarang.",
       "help": "Apakah file buku ini sedang datang dari ponsel rekan tim di dekat Anda dan kapan file terakhir datang, atau mengapa berhenti.",
       "retryHelp": "Meminta sisa buku ini dari ponsel {{name}} sekarang, tanpa batas, selama kedua ponsel tetap berdekatan.",
       "coming": "Datang dari ponsel rekan tim · {{here, number}} dari {{total, number}}"

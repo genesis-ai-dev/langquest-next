@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Majaribio",
     "withTeammates": "Na wenzako wa timu",
-    "withTeammatesLine": "Simu ambazo tayari zina LangQuest zinasasishana.",
+    "withTeammatesLine": "Simu ambazo tayari zina LangQuest zinasasishana. Hapa zinaweza pia kujiunga na Wi-Fi ya nyingine, ili kila rekodi iweze kupita.",
     "newPerson": "Mtu mpya",
     "newPersonLine": "Mpe mtu mpya programu, kisha umruhusu ajiunge na timu kupitia simu hii.",
     "step": "{{n}}. {{label}}",
@@ -104,7 +104,7 @@
     "farAhead": "Simu ya {{name}} ina tarehe ya mbali sana mbeleni. Kazi yake inasubiri hadi ifike kwenye seva.",
     "olderFromServer": "Kazi ya zamani zaidi itakuja kutoka kwenye seva.",
     "switch": {
-      "help": "Washa ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe wakati simu hii haina intaneti. Hushiriki LangQuest ikiwa wazi, na husimama skrini inapozimika. Kukiwa na intaneti, haifanyi chochote. Katika dakika za kwanza hutafuta wenzako mara nyingi, kisha mara chache, ili kuokoa betri. Baadhi ya rekodi zinaweza kusubiri hadi mfungue Shiriki karibu pamoja. Mkikaa bila intaneti zaidi ya wiki mbili, fungueni Shiriki karibu pamoja angalau kila wiki mbili ili iendelee.",
+      "help": "Washa ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe wakati simu hii haina intaneti. Kukiwa na intaneti, haifanyi chochote. Hushiriki LangQuest ikiwa wazi na husimama skrini inapozimika, lakini huiacha skrini ikiwaka inaposhiriki na mwenzako, hadi dakika kumi. Katika dakika za kwanza hutafuta wenzako mara nyingi, kisha mara chache, ili kuokoa betri. Baadhi ya rekodi husubiri hadi mfungue Shiriki karibu pamoja, ambapo simu zinaweza kujiunga na Wi-Fi ya nyingine: kati ya iPhone na simu ya Android, kati ya iPhone mbili hadi kila moja iwe imeshiriki rekodi huko mara moja, na kati ya simu za Android ambazo Wi-Fi Direct yake haiunganishi. Mkikaa bila intaneti zaidi ya wiki mbili, fungueni Shiriki karibu pamoja angalau kila wiki mbili ili iendelee.",
       "off": "Imezimwa. Iwashe ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe.",
       "offOnline": "Imezimwa. Hushiriki tu wakati simu hii haina intaneti.",
       "permission": "Imewashwa, lakini bado haiwezi kushiriki. Toa ruhusa sasa.",
@@ -167,7 +167,7 @@
       "cutTitle": "Imeacha kushiriki na simu ya {{name}}",
       "cutSub": "Simu hii inajaribu tena yenyewe simu hizi mbili zikiwa karibu.",
       "cappedTitle": "Zilizobaki zitakuja mtakapokutana tena na simu ya {{name}}",
-      "cappedSub": "LangQuest ikiwa wazi, kila mkutano huleta karibu 100 MB. Jaribu tena huleta zilizobaki sasa.",
+      "cappedSub": "LangQuest ikiwa wazi na simu haichajiwi, kila mkutano huleta karibu 100 MB. Jaribu tena huleta zilizobaki sasa.",
       "help": "Kama faili za kitabu hiki zinakuja sasa kutoka kwenye simu ya mwenzako aliye karibu na lini ya mwisho ilikuja, au kwa nini zilisimama.",
       "retryHelp": "Inaomba simu ya {{name}} sehemu iliyobaki ya kitabu hiki sasa, bila kikomo, simu hizi mbili zikiwa karibu.",
       "coming": "Inakuja kutoka kwenye simu ya mwenzako · {{here, number}} kati ya {{total, number}}"
