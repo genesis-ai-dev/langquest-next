@@ -5,6 +5,7 @@
 // ten minutes.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noteExpected } from '../diagnostics/report';
+import { currentSession, onAuthChange } from '../server/auth';
 import { orgBadges } from '../server/verification';
 
 export interface OrgBadge { domain: string; grantedAt: string }
@@ -19,6 +20,7 @@ let version = 0;
 let restored: Promise<void> | null = null;
 const wanted = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
+let waitingForSignIn: (() => void) | null = null;
 
 function changed() {
   version++;
@@ -44,6 +46,18 @@ async function ask() {
   const ids = [...wanted];
   wanted.clear();
   if (!ids.length) return;
+  // The server answers only a signed-in person (org_badges is granted to authenticated):
+  // asking before sign-in finishes is refused (LAN-375). Keep the names, ask once signed in.
+  if (!(await currentSession())) {
+    for (const id of ids) wanted.add(id);
+    waitingForSignIn ??= onAuthChange((_event, session) => {
+      if (!session) return;
+      waitingForSignIn?.();
+      waitingForSignIn = null;
+      if (wanted.size && !timer) timer = setTimeout(() => void ask(), 0);
+    });
+    return;
+  }
   const { data, error } = await orgBadges(ids);
   if (error) { noteExpected('org badges', error); return; }
   const now = Date.now();
