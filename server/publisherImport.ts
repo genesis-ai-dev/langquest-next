@@ -115,6 +115,12 @@ export const CHECK_EVERY_SECONDS = 24 * 60 * 60;
 const CHECKS_PER_SCHEDULE = 5;
 /** A part that fails this many times fails the run. */
 export const MAX_TRIES = 3;
+/**
+ * How long a run waits after GitHub answers "too many requests" (HTTP 429):
+ * the try is not counted, since nothing is wrong with the run, and the import
+ * tick comes every minute (decision 174, amended 2026-12-04).
+ */
+export const RATE_LIMIT_WAIT_SECONDS = 10 * 60;
 /** Documents per call (import_run_put_documents takes 500; a guide is 10–40 KB). */
 const BATCH = 40;
 /** Or this many bytes, whichever comes first: a big book's parts are about 600 KB each. */
@@ -136,6 +142,9 @@ export const AQUIFER_CATALOG = 'https://catalog.aquifer.bible/api/catalog';
 
 /** A source answered in a way that will not change by trying again: the run fails with this, in words for the admin. */
 export class ImportProblem extends Error {}
+
+/** The source said "too many requests" (HTTP 429): try again later, as if no try was made. */
+export class SourceBusy extends Error {}
 
 async function rpc<T>(sb: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
@@ -177,6 +186,7 @@ class RunDocs {
 async function getJson<T>(deps: ImportDeps, url: string): Promise<T | null> {
   const res = await deps.fetch(url, { headers: { accept: 'application/json' } });
   if (res.status === 404) return null;
+  if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const text = await res.text();
   if (deps.meter) {
@@ -669,6 +679,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
       await rpc(sb, 'import_run_fail', { p_run: run.id, p_failure: e.message });
       return null;
     }
+    // The try is given back, and the run waits longer than a failed step's hold.
+    if (e instanceof SourceBusy) await save(cursor, done.size, RATE_LIMIT_WAIT_SECONDS);
     throw e;
   }
   cursor.tries = 0;

@@ -79,8 +79,9 @@ The sheet:
    language already in the library says so, and importing it again makes a
    new version. **Import** asks for a run (`import_request`); an
    organization has one open run per importer.
-2. **Importing.** The app Worker's ten-minute schedule (`apps/web/worker/index.ts`)
-   builds open runs for up to eight minutes (`server/publisherImport.ts`):
+2. **Importing.** The app Worker's import tick, every minute (`IMPORT_TICK`,
+   `apps/web/worker/index.ts`), builds open runs for up to eight minutes
+   (`server/publisherImport.ts`):
    `import_run_next` hands it the oldest run no step holds and holds it for
    15 minutes; each step builds one language and saves where it got to
    (`import_run_save`). Aquifer's notes are bigger: a step builds 12 books

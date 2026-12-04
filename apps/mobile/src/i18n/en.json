@@ -1365,14 +1365,7 @@
       "keepItHelp": "Keeps what they translate now, and goes back."
     },
     "media": {
-      "both": "Audio and text",
-      "audio": "Audio",
-      "text": "Text",
-      "listed": "Listed",
-      "bothInline": "audio and text",
-      "audioInline": "audio",
-      "textInline": "text",
-      "listedInline": "listed"
+      "listed": "Listed"
     },
     "helps": {
       "fromOrg": "From {{org}}",
@@ -7331,7 +7324,8 @@
       "offline": "offline ✓",
       "audioStreams": "audio streams",
       "needsConnection": "needs connection",
-      "builtIn": "built in"
+      "builtIn": "built in",
+      "nothingHere": "nothing for this passage"
     },
     "player": {
       "couldNotPlay": "Audio could not play."

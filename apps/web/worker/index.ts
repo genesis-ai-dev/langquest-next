@@ -54,6 +54,44 @@ async function startJobs(env: Env, scheduledTime: number): Promise<JobRun> {
 /** How long a schedule spends on imports: well inside a scheduled run's 15 minutes. */
 const IMPORT_BUDGET_MS = 8 * 60_000;
 
+/**
+ * The import tick (wrangler.jsonc triggers): every minute, so an import goes
+ * on as soon as the last turn let it go. A turn stops at IMPORT_BYTES of
+ * the source's JSON, about a minute of work, so the Worker's memory and CPU
+ * per turn are as before; at ten minutes the imports waited nine of every
+ * ten (Caleb Koster, 2026-12-04, decision 174 amended).
+ */
+// Not exported: the Worker's entry module may export only handlers and classes (workerd refuses a string).
+const IMPORT_TICK = '* * * * *';
+
+/**
+ * One import turn: steps until the budget is spent, then LangQuest's own runs
+ * that are ready are published. A turn with nothing to do leaves no job run,
+ * so the record holds a row a minute only while an import is building.
+ */
+async function importTurn(env: Env): Promise<JobRun | null> {
+  const startedAt = Date.now();
+  const n = { importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0 };
+  const errors: unknown[] = [];
+  // Organizations' imports of their own material (decisions.md 174).
+  await runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }, IMPORT_BUDGET_MS).then((r) => {
+    n.importSteps = r.steps;
+    // The first step's own error, so the run names what failed (its SQLSTATE, a source's status), not "Error".
+    if (r.errors) throw r.firstError ?? new Error(`${r.errors} import step failed`);
+  }).catch((e: unknown) => { n.importFailed = 1; errors.push(e); console.error('imports', e); });
+  // Then LangQuest's own runs that staff asked for, once ready: its organization has no admin in the app to publish them.
+  await publishStaffImports(serviceClient(env)).then((published) => {
+    n.importsPublished = published;
+    if (published) console.log(`imports: ${published} of LangQuest's runs published`);
+  }).catch((e: unknown) => { n.importPublishFailed = 1; errors.push(e); console.error('import publish', e); });
+  if (!errors.length && !n.importSteps && !n.importsPublished) return null;
+  return {
+    job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
+    outcome: errors.length === 0 ? 'ok' : n.importSteps || n.importsPublished ? 'partial' : 'error',
+    ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
+  };
+}
+
 /** Compared by digest, so the time taken says nothing about the secret. */
 async function sameSecret(given: string, expected: string): Promise<boolean> {
   const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(expected)]);
@@ -137,22 +175,31 @@ export default {
   // The Worker's crons (wrangler.jsonc). The job tick, every five minutes,
   // starts the server's heavy jobs in their container (jobs.ts, decisions.md
   // 141): the projection pass each time, the v2 import every 15 minutes. The
+  // import tick, every minute, builds organizations' imports (importTurn). The
   // other, every ten, publishes verse timings asked for LangQuest's own
-  // sources (worker/timings.ts), deletes expired device grants, catches up
+  // sources (worker/timings.ts), looks at published imports' sources for what
+  // is new, deletes expired device grants, catches up
   // webhooks, and once an hour records the app version live in the stores
   // (worker/storeReleases.ts). Each part's failure is caught on its own, so one does not stop
   // the others, and each tick leaves a job run (diag.jobs `job_starts`,
-  // `worker_cron`) saying which failed and how.
+  // `worker_cron`) saying which failed and how; an import tick only when it built,
+  // published or failed.
   async scheduled(event, env, ctx) {
     if (event.cron === JOB_TICK) {
       ctx.waitUntil(startJobs(env, event.scheduledTime).then(jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY)));
       flushTally(env, ctx);
       return;
     }
+    if (event.cron === IMPORT_TICK) {
+      const sink = jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+      ctx.waitUntil(importTurn(env).then((run) => (run ? sink(run) : undefined)));
+      flushTally(env, ctx);
+      return;
+    }
     const startedAt = Date.now();
-    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
+    const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
     // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
-    const PARTS = ['timingsFailed', 'importFailed', 'importPublishFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed'] as const;
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed'] as const;
     const failures = new Map<number, unknown>();
     const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
@@ -164,17 +211,7 @@ export default {
       n.timingsPublished = r.published;
       if (r.jobs) console.log(`timings: ${r.published} of ${r.jobs} jobs published`);
     }).catch(failed('timingsFailed', 'timings'));
-    // Organizations' imports of their own material (decisions.md 174): a few minutes of steps, the rest at the next schedule.
-    const imports = runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }, IMPORT_BUDGET_MS).then((r) => {
-      n.importSteps = r.steps;
-      // The first step's own error, so the run names what failed (its SQLSTATE, a source's status), not "Error".
-      if (r.errors) throw r.firstError ?? new Error(`${r.errors} import step failed`);
-    }).catch(failed('importFailed', 'imports'))
-      // Then LangQuest's own runs that staff asked for, once ready: its organization has no admin in the app to publish them.
-      .then(() => publishStaffImports(serviceClient(env))).then((published) => {
-        n.importsPublished = published;
-        if (published) console.log(`imports: ${published} of LangQuest's runs published`);
-      }).catch(failed('importPublishFailed', 'import publish'));
+    // Organizations' imports are built by the import tick, every minute (importTurn).
     // What is new at the sources of published imports, once a day each, for the importers' rows in the app.
     const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((r) => {
       n.importChecks = r.checked;
@@ -198,7 +235,7 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    const run = Promise.all([timings, imports, checks, cleanup, catchUp, stores]).then((): JobRun => {
+    const run = Promise.all([timings, checks, cleanup, catchUp, stores]).then((): JobRun => {
       const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
       return {
         job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,

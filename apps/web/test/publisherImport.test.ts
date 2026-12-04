@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { BOOKS } from '../../../server/fiaAquifer';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
@@ -53,7 +53,7 @@ const article = (lang: string) => [
 ];
 
 /** GitHub as Aquifer's repositories answer: English and French guides, English terms only. */
-function fakeGitHub(opts: { fail?: boolean } = {}) {
+function fakeGitHub(opts: { fail?: boolean; status?: number } = {}) {
   const asked: string[] = [];
   const files: Record<string, unknown> = {
     'BibleAquifer/FIATranslationGuide/main/eng/metadata.json': {
@@ -67,7 +67,7 @@ function fakeGitHub(opts: { fail?: boolean } = {}) {
   const fetch = (async (input: RequestInfo | URL) => {
     const url = String(input);
     asked.push(url);
-    if (opts.fail) return new Response('down', { status: 503 });
+    if (opts.fail || opts.status) return new Response('down', { status: opts.status ?? 503 });
     const body = files[url.replace('https://raw.githubusercontent.com/', '')];
     return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
   }) as typeof globalThis.fetch;
@@ -115,6 +115,15 @@ describe('publisher import steps', () => {
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
     expect(await importStep(db.sb, { fetch: fakeGitHub().fetch }, run({ cursor: { tries: MAX_TRIES } }))).toBeNull();
     expect(db.last('import_run_fail')).toMatchObject({ p_failure: `The import stopped at eng after ${MAX_TRIES} tries.` });
+  });
+
+  it('gives the try back and waits ten minutes when GitHub says too many requests', async () => {
+    const db = fakeDb(run({ cursor: { tries: 2 } }));
+    const out = await runImports(db.sb, { fetch: fakeGitHub({ status: 429 }).fetch }, 60_000);
+    // The step's own error comes back with the count, so the run is named by it (a 429 here).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 429$/) }) });
+    expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 2 }, p_lease_seconds: RATE_LIMIT_WAIT_SECONDS });
+    expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
   });
 
   it('keeps a run going while time is left, and lets it go when time is up', async () => {
