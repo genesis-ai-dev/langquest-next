@@ -140,8 +140,23 @@ export const NO_ANSWER = 'Network request failed: no answer in time';
 /** The message of a request stopped because the network went or came back (`stopRequestsInFlight`). */
 export const NETWORK_CHANGED = 'Network request failed: the network changed';
 
-/** Why the app stopped a request: no answer in time, or the network changed. For field diagnostics (`listenToStops`). */
-export type StopReason = 'no_answer' | 'network_changed';
+/**
+ * Why the app stopped a request, for field diagnostics (`listenToStops`):
+ * no answer in time, the network changed, or `asleep`: its time limit fired
+ * late because the app slept through the wait (SLEPT_MS).
+ */
+export type StopReason = 'no_answer' | 'network_changed' | 'asleep';
+
+/**
+ * A time limit that fires this much later than it was set for fired after
+ * the app slept. A phone stops running an app in the background, and a
+ * browser freezes a hidden tab; when it runs again, every limit that passed
+ * meanwhile fires at once. Its request waited on a connection the sleep
+ * took, not on a link that gave no answer, so it is not counted as one
+ * (LAN-350). Longer than a hidden tab's one-minute timer throttle, so a
+ * throttled tab's real wait still counts.
+ */
+export const SLEPT_MS = 60_000;
 
 const stopListeners = new Set<(why: StopReason) => void>();
 
@@ -220,7 +235,10 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
         told(why);
       };
     });
-    timer = setTimeout(() => request.stop(new TypeError(NO_ANSWER), 'no_answer'), ms);
+    timer = setTimeout(() => {
+      const slept = Date.now() - request.startedAt >= ms + SLEPT_MS;
+      request.stop(new TypeError(NO_ANSWER), slept ? 'asleep' : 'no_answer');
+    }, ms);
     if (opts.listed !== false) inFlight.add(request);
     // A `base` that throws at once fails this request too, and its timer goes with it.
     const sent = new Promise<Response>((resolve) => resolve(base(input, { ...init, signal: halt.signal })));

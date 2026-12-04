@@ -8,7 +8,7 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, PREFIX, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, PROBE_MAX, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, maskLine, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW
 } from './user-issues.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
@@ -83,8 +83,9 @@ describe('user-issues.mjs', () => {
     for (const job of ['watch', 'fix', 'check', 'picture', 'vet']) expect(jobs[job]!.match(/actions\/checkout@/g)?.length, job).toBe(jobs[job]!.match(/persist-credentials: false/g)?.length);
     const fix = jobs['fix']!.split(/\n {6}- /);
     const claude = fix.find((s) => s.includes('anthropics/claude-code-action'))!;
-    // The issue manager starts its workers with the Agent tool; they have its tools and no more.
-    expect(claude).toContain('--allowedTools "Read,Glob,Grep,Edit,Write,Agent,Task,Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*)"');
+    // The issue manager starts its workers with the Agent tool; they have its tools and no more. It checks its card's words itself.
+    expect(claude).toContain('--allowedTools "Read,Glob,Grep,Edit,Write,Agent,Task,Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(node /home/runner/work/_temp/watch/prod-read.mjs:*),Bash(node /home/runner/work/_temp/watch/card-words.mjs:*)"');
+    expect(claude).toContain('card-words.mjs .user-issues/fix.json');
     expect(claude).not.toMatch(/LINEAR_API_KEY|show_full_output|display_report/);
     // The key reads the issue before Claude; the patch is taken with the scripts and repository copied before it.
     expect(fix.findIndex((s) => s.includes('LINEAR_API_KEY'))).toBeLessThan(fix.indexOf(claude));
@@ -618,8 +619,17 @@ describe('a draft fix for each new issue', () => {
   });
 
   it('takes Claude\'s summary or its reason for none, cut and without addresses, and only fixed words from the checks', () => {
-    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, ended: false });
+    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, ended: false });
     expect(checkFix({ summary: 'S', askFirst: true }).askFirst).toBe(true);
+    // The manager's card (2026-12-04, LAN-381): a title and the four lines, addresses out; none without what is wrong and the fix.
+    const card = { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles. Ask a@b.org', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' };
+    expect(checkFix({ summary: 'S', card }).card).toEqual({ ...card, context: 'The Kabwa team opens More Bibles. Ask [address]' });
+    expect(cardOf({ ...card, solution: '' })).toBeNull();
+    expect(cardOf('a card')).toBeNull();
+    expect(cardOf({ ...card, title: '', known: 'x'.repeat(400) })).toMatchObject({ title: null, known: expect.stringMatching(new RegExp(`^x{1,${LIMITS.line}}…?$`)) });
+    expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S', card })).card).toMatchObject({ problem: card.problem });
+    expect(fixRecord('LAN-9', { decision: 'none', reason: 'unconfirmed' }, { ...checkFix({ summary: 'S', card }), ended: true })).not.toHaveProperty('card');
+    expect(fixRecord('LAN-9', { decision: 'waits', reason: 'review', pr: 7 }, checkFix({ summary: 'S' }))).not.toHaveProperty('card');
     expect(checkFix({ summary: 'S', answer: ' I moved the wait.  \r\n\n\n\n1. Ask a@b.org ' }).answer).toBe('I moved the wait.\n\n1. Ask [address]');
     expect(checkFix({ summary: 'S', answer: 'x'.repeat(2000) }).answer).toHaveLength(FIX_LIMITS.answer);
     expect(checkFix({ noFix: 'Needs a store build.' }).noFix).toBe('Needs a store build.');
@@ -630,6 +640,22 @@ describe('a draft fix for each new issue', () => {
     expect(checkResults({ typecheck: 'passed **really**', tests: 1 })).toEqual({ typecheck: 'not run', tests: 'not run' });
     expect(FIX_MAX).toBe(3);
     expect(fixBranch('LAN-230')).toBe('user-issue/lan-230');
+  });
+
+  it('puts the manager\'s card on an issue the watch filed: the title, and the card in place of the watch\'s summary', () => {
+    const card = checkFix({ summary: 'S', card: { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles.', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' } }).card;
+    const description = issueDescription({ summary: 'A first guess.' }, [], RUN);
+    const issue = { id: 'x', identifier: 'LAN-381', title: `${PREFIX}Swahili Bible missing`, description };
+    const out = cardInLinear(issue, card);
+    expect(out?.title).toBe(`${PREFIX}Swahili Bibles missing from More Bibles`);
+    expect(out?.description).toMatch(/^\*\*Who and where:\*\* The Kabwa team opens More Bibles\.\n\n\*\*What is wrong:\*\* The list shows only English Bibles\.\n\n\*\*The cause:\*\* .+\n\n\*\*The fix:\*\* Show the Bibles of each team language\.\n\n/);
+    expect(out?.description).not.toContain('A first guess.');
+    expect(out?.description.slice(out.description.indexOf(WATCH_SAW))).toBe(description.slice(description.indexOf(WATCH_SAW)));
+    // The same card again changes nothing; an issue a person filed keeps the person's words; no card, no change.
+    expect(cardInLinear({ ...issue, ...out }, card)).toBeNull();
+    expect(cardInLinear({ ...issue, title: 'Bibles are missing' }, card)).toBeNull();
+    expect(cardInLinear({ ...issue, description: 'A person wrote this.' }, card)).toBeNull();
+    expect(cardInLinear(issue, null)).toBeNull();
   });
 
   it('opens a pull request that links the issue, says what ran and that its checks wait for a person, and tells the issue', () => {

@@ -520,6 +520,15 @@ function fixPictures(fix, issue, shown, steps) {
     (p.screenshot ? '<p><button type="button" class="link" data-shot="' + esc(p.id) + '" data-what="screenshot">Show screenshot</button></p>' : '') +
     (p.picture ? '<p><button type="button" class="link" data-shot="' + esc(p.id) + '" data-what="picture">Show picture</button></p>' : '')).join('');
 }
+/**
+ * Merge, on the card of an issue whose fix by Claude's agent team waits on a developer and came with the screen
+ * before and after it: the developer looks at the two pictures and approves with one tap, which sends "merge it"
+ * (Caleb Koster, 2026-12-04: a screen change waits on a developer; the card shows the pictures and awaits the yes).
+ */
+function mergeButton(issue, way, fix) {
+  return issue && way.tab === 'you' && fix && fix.pr && fix.decision === 'waits' && fix.beforeAfter
+    ? '<button type="button" class="primary" data-issuemerge="' + esc(issue) + '">Merge</button>' : '';
+}
 function userIssueCard(r, way, tab, notes, fixes, diagrams) {
   const record = r.issue && fixes ? fixes[r.issue] || null : null;
   const source = issueSource(r.keys);
@@ -560,7 +569,9 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         ['Known', r.known ? '<p>' + esc(r.known) + '</p>' : ''],
         ['Next', next]
       ],
-      bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button dark') : '') +
+      // A change of Claude's that waits on a developer, with the screen before and after it: one tap approves it (mergeButton).
+      bar: claimButton(r.issue, !!r.closedAt) + closeButton(r.issue, !!r.closedAt) + mergeButton(r.issue, way, fixFor(record, pr)) +
+        (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (mergeButton(r.issue, way, fixFor(record, pr)) ? '' : ' dark')) : '') +
         (way.tab === 'claude' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
         (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : ''),
       more: (pics ? '<div class="ipics">' + pics + '</div>' : '') + '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +

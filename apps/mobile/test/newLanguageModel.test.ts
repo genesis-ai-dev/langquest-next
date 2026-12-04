@@ -127,7 +127,7 @@ describe('newLanguageOffers', () => {
     expect(r.items.map((x) => x.key)).toContain('langquest/fra');
   });
   it("lists Bible Brain's Bibles after the library's, once each, none ticked, leaving out ones the library has (LAN-194)", () => {
-    const brain = (bibleId: string, name: string) => ({ bibleId, name, abbreviation: bibleId, language: 'eng', languageName: 'English' }) as never;
+    const brain = (bibleId: string, name: string) => ({ bibleId, name, abbreviation: bibleId, language: 'eng', languageName: 'English', text: { NT: `${bibleId}N_ET` }, audio: {} }) as never;
     const linked = { ...docs, h1: doc('source@1', 'Berean', 'eng', { provider: { kind: 'biblebrain', bibleId: 'ENGBSB' } }) };
     const r = newLanguageOffers({ own, others, doc: (h) => linked[h] ?? null, sets, readsAll: ['eng'],
       bibleBrain: [brain('ENGBSB', 'Berean Standard Bible'), brain('ENGNIV', 'New International Version'), brain('ENGNIV', 'New International Version')] });
@@ -135,6 +135,13 @@ describe('newLanguageOffers', () => {
     expect(keys.slice(0, 4)).toEqual(['bsb', 'web', 'langquest/web', 'biblebrain:ENGNIV']);
     expect(r.items.find((x) => x.key === 'biblebrain:ENGNIV')).toMatchObject({ kind: 'source', itemId: null, shared: null, bibleBrain: { bibleId: 'ENGNIV' } });
     expect([...r.suggested].sort()).toEqual(['set:fia', 'web']);
+  });
+  it("says what each Bible Brain Bible holds, so an admin does not choose a New Testament Bible for Exodus (LAN-381)", () => {
+    const swahili = (bibleId: string, name: string, audio: object) => ({ bibleId, name, abbreviation: bibleId.slice(3), language: 'swh', languageName: 'Kiswahili', text: {}, audio }) as never;
+    const r = newLanguageOffers({ own: [], others: [], doc: () => null, sets: [], readsAll: ['eng', 'swa'],
+      bibleBrain: [swahili('SWHBTK', 'Bible Society of Tanzania and Bible Society of Kenya', { OT: 'SWHBTKO1DA' }), swahili('SWHSUV', 'Biblia Habari Njema (Interconfessional)', { NT: 'SWAHNVN2DA' })] });
+    expect(r.items.find((x) => x.key === 'biblebrain:SWHBTK')?.sub).toMatch(/Audio only · Old Testament only$/);
+    expect(r.items.find((x) => x.key === 'biblebrain:SWHSUV')?.sub).toMatch(/Audio only · New Testament only$/);
   });
 });
 
