@@ -525,7 +525,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 1 KB and this branch's 10 KB, added when both merged.
 // Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
 // production with main at 4ffd1546.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 8 bytes
+// past it: the same code as the first visit's raise, below.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 440 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
