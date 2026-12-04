@@ -20,6 +20,7 @@
 // may need it and nothing on the phone says.
 import { classifyTransferFailure } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { classifyTransferFailure, type FailureClass } from '@langquest-next/sync';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
@@ -298,6 +299,17 @@ export function refusedBy(e: unknown): boolean {
   return status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
+/**
+ * Why a study download failed, for field diagnostics. A study address is a
+ * public file fetched with no sign-in, so a refusal (`refusedBy`, often 403)
+ * says the file is not there, never that a sign-in was refused: counted as
+ * one, it raised the ops dashboard's "refused for sign-in" alarm for files
+ * FIA's file store does not have (LAN-318).
+ */
+export function studyFailure(e: unknown): FailureClass {
+  return refusedBy(e) ? 'notFound' : classifyTransferFailure(e);
+}
+
 export function studyWanted(): ReadonlyMap<string, string[]> {
   return wanted;
 }
@@ -500,7 +512,7 @@ async function fetchOne(url: string): Promise<void> {
   };
   const where = tallyAs;
   try {
-    const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
+    const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download, studyFailure) : download());
     present.set(name, uri);
     failedAt.delete(url);
     offlineFailed.delete(url);
