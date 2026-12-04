@@ -24,7 +24,7 @@ export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
   private constructor(private readonly db: SqlDriver) {}
 
   static async open(db: SqlDriver): Promise<SqliteLibraryFileOrigins> {
-    await write(db, (tx) => tx.run(`create table if not exists library_files (hash text primary key)`));
+    await db.run(`create table if not exists library_files (hash text primary key)`);
     return new SqliteLibraryFileOrigins(db);
   }
 
@@ -40,12 +40,9 @@ export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
 
   async add(hashes: readonly string[]): Promise<void> {
     const all = [...new Set(hashes.filter((h) => HASH.test(h)))];
-    if (!all.length) return;
-    await write(this.db, async (tx) => {
-      for (let i = 0; i < all.length; i += CHUNK) {
-        await tx.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
-      }
-    });
+    for (let i = 0; i < all.length; i += CHUNK) {
+      await this.db.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
+    }
   }
 }
 
@@ -58,16 +55,4 @@ export class MemoryLibraryFileOrigins implements LibraryFileOrigins {
   async add(hashes: readonly string[]): Promise<void> {
     for (const h of hashes) if (HASH.test(h)) this.hashes.add(h);
   }
-}
-
-/**
- * Every write in a transaction, as the ledger and the nearby marks write: on a phone that is the database's
- * write connection, which waits its turn. A statement outside one runs on the main connection, which waits
- * for no lock, and failed as "database is locked" whenever a download was marking its file kept: the
- * record's table on a new phone's first note, and each note after (LAN-377, 2026-12-04, once FIA's guides
- * named their files by hash). A driver with no transaction writes in place.
- */
-async function write(db: SqlDriver, fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
-  if (db.transaction) await db.transaction(fn);
-  else await fn(db);
 }
