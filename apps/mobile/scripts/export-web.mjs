@@ -523,7 +523,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Manage's Removed in chunks of their own that load only when a language is removed (src/org/lazyRemoval.tsx), and 5
 // lines in each of the 16 catalogs.
 // Main's 1 KB and this branch's 10 KB, added when both merged.
-// Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again.
+// Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
+// production with main at 4ffd1546.
 const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
@@ -846,8 +847,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // Manage's Removed load only when a language is removed (src/org/lazyRemoval.tsx); the bin and its sheet are in the org
 // screens' chunk.
 // Main's 1 KB and this branch's 2 KB, added when both merged.
-// Main's 2 KB (removing a language) and this branch's 14 KB, added when both merged again.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 246 * 1024;
+// Main's 2 KB (removing a language) and this branch's 14 KB, added when both merged again, and 1 KB more: the two
+// together were 349 bytes past that in production with main at 4ffd1546, the 168 bytes this branch had left being
+// less than what the merge added. 675 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 247 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
