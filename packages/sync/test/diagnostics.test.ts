@@ -2,7 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { HlcClock } from '@langquest-next/core';
 import {
   classifyTransferFailure,
+  DIAG_TOKEN,
   Diagnostics,
+  nativeFailureName,
   MemoryDiagStore,
   sanitizeContext,
   sanitizeDiag,
@@ -96,6 +98,30 @@ describe('classifyTransferFailure', () => {
     expect(classifyTransferFailure(new Error('Download failed (500)'))).toBe('http5xx');
     // A hash in the text is not a status.
     expect(classifyTransferFailure(new Error('hash mismatch for 413abc: got 404def'))).toBe('hash');
+  });
+});
+
+describe('nativeFailureName', () => {
+  // LAN-220: two Android phones each lost two chapters of reference audio to a failure counted only as `other`.
+  it("names the native exception an Android rejection carries, by its short class name", () => {
+    expect(nativeFailureName(new Error('java.net.SocketTimeoutException: timeout'))).toBe('SocketTimeoutException');
+    expect(nativeFailureName(new Error("Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: okhttp3.internal.http2.StreamResetException: stream was reset: INTERNAL_ERROR"))).toBe('StreamResetException');
+    expect(nativeFailureName(new Error('java.io.IOException: unexpected end of stream on https://cdn.example.org/a/b.mp3?sig=x'))).toBe('IOException');
+    // Expo's wrapper is passed over for the exception it wraps.
+    expect(nativeFailureName(new Error('expo.modules.kotlin.exception.CodedException$Unexpected: kotlin.KotlinNullPointerException'))).toBe('KotlinNullPointerException');
+  });
+
+  it('takes nothing from a message that names no native class, nor from a link or a path', () => {
+    expect(nativeFailureName(new Error('Download failed (404)'))).toBeNull();
+    expect(nativeFailureName(new Error('stream was reset: CANCEL'))).toBeNull();
+    expect(nativeFailureName(new Error('could not open https://x.example.org/files/a.MyError'))).toBeNull();
+    expect(nativeFailureName('java.io.IOException')).toBeNull();
+    expect(nativeFailureName(undefined)).toBeNull();
+  });
+
+  it('answers a name a diagnostics tag keeps', () => {
+    const name = nativeFailureName(new Error(`java.lang.${'A'.repeat(200)}Exception: x`));
+    expect(name === null || DIAG_TOKEN.test(name)).toBe(true);
   });
 });
 

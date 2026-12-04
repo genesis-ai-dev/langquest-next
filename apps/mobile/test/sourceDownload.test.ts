@@ -15,6 +15,10 @@ const fake = vi.hoisted(() => {
     served: new Map<string, string>(),
     /** URLs whose download stops coming, as Android's file download says when its 10 seconds pass. */
     dropped: new Set<string>(),
+    /** URLs whose download fails with this message. */
+    failWith: new Map<string, string>(),
+    /** What the pass noted as expected failures: where, and the code counted. */
+    noted: [] as { where: string; code?: string }[],
     staged: new Map<string, { content: string; deleted: boolean; movedTo?: string }>(),
     events: [] as string[],
     /** Library documents the server sends, and those this phone holds; `away`: the server cannot be asked. */
@@ -45,6 +49,8 @@ vi.mock('expo-file-system', () => {
     constructor(_dir: unknown, name: string) { this.name = name; }
     static async downloadFileAsync(url: string, f: File) {
       if (fake.dropped.has(url)) throw new Error('java.net.SocketTimeoutException: timeout');
+      const failure = fake.failWith.get(url);
+      if (failure !== undefined) throw new Error(failure);
       const content = fake.served.get(url);
       if (content === undefined) throw new Error(`no such file ${url}`);
       fake.staged.set(f.name, { content, deleted: false });
@@ -66,7 +72,13 @@ vi.mock('../src/library/docStore', () => ({
   },
   heldDoc: async (h: string) => fake.held.get(h) ?? null
 }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({
+  noteExpected: (where: string, _e: unknown, code?: string) => { fake.noted.push({ where, code }); },
+  errorCode: (e: unknown) => {
+    const code = (e as { code?: unknown } | null)?.code;
+    return typeof code === 'string' ? code : undefined;
+  }
+}));
 vi.mock('../src/diagnostics/diagnostics', () => ({
   diagnostics: { record: () => undefined, audio: () => undefined, expected: () => undefined },
   flushDiagnostics: async () => undefined,
@@ -116,6 +128,8 @@ beforeEach(() => {
   fake.storage.clear();
   fake.served.clear();
   fake.dropped.clear();
+  fake.failWith.clear();
+  fake.noted.length = 0;
   fake.staged.clear();
   fake.docs.clear();
   fake.held.clear();
@@ -377,6 +391,27 @@ describe("the pass says what each kept passage's reference audio is", () => {
     fake.away = true;
     await o.pass(language(store, false) as never, org as never, session as never);
     expect(r.referenceCounts(BOTH)).toEqual({ here: 1, total: 1, full: 0, unavailable: 1 });
+  });
+
+  // LAN-220, 2026-12-04: two Android phones each lost two chapters to a failure the records called only `other`.
+  // Such a failure is now counted under the platform's own name for it; one with none is still `other`.
+  it("a failure no class places is counted under the native exception's name, never the message's words", async () => {
+    serveAll();
+    fake.failWith.set('https://x/gen1.mp3', 'java.io.IOException: unexpected end of stream on https://x/gen1.mp3');
+    fake.served.delete('https://x/gen2.mp3');
+    await run();
+    expect(fake.noted).toEqual([
+      { where: 'sources offline: download', code: 'IOException' },
+      { where: 'sources offline: download', code: 'other' }
+    ]);
+  });
+
+  it('a dropped connection is still counted as offline', async () => {
+    serveAll();
+    fake.dropped.add('https://x/gen1.mp3');
+    const o = await offline();
+    expect(await o.pass(language(fakeStore()) as never, org as never, session as never)).toBe('later');
+    expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'offline' }]);
   });
 
   // 2026-12-01: a newcomer let in offline, its reference Bible the World English Bible, whose audio comes from Bible

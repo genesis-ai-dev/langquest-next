@@ -397,6 +397,19 @@ export function classifyTransferFailure(error: unknown): FailureClass {
   return 'other';
 }
 
+/**
+ * The platform's own name for a failure `classifyTransferFailure` cannot place (`other`): the short class name of
+ * the native exception a native module's rejection names, as Android's file download names
+ * `java.net.SocketTimeoutException`. Null when the message names none. Only the class name is taken, never the
+ * message's own words (a link, a path), and it fits a diagnostics tag. LAN-220: Android phones lost chapters of
+ * reference audio to an `other` that the records could not name.
+ */
+export function nativeFailureName(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : '';
+  const m = /(?:^|[^\w.$/])(?:[a-z][a-z0-9_]*\.)+([A-Z][A-Za-z0-9_]{0,60}(?:Exception|Error))(?![\w$])/.exec(message);
+  return m?.[1] ?? null;
+}
+
 interface Tally {
   opened: number;
   kind: 'transfer' | 'audio' | 'expected';
