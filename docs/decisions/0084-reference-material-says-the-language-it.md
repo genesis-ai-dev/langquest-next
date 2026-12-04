@@ -99,3 +99,20 @@ languages right after the language's name (decision 193), so template
 choices in New language and Get ready are narrowed as flows are: templates
 in the team's languages or saying none, and the one in use, the rest one
 tap away.
+
+Amended (2026-12-04, Caleb Koster): More Bibles lists Bible Brain's
+Bibles in every one of the team's reference languages: the one the
+person reads the app in first when it is one of them, then the main one,
+then each one the team added (decision 130's `teamLanguages`),
+each language asked by every code it is written with (`sameCodes`: FIA's
+`swa`, Bible Brain's `swh`). Before, More Bibles opened on the main
+language only, and a team's added language took a search. LAN-381: a
+Kabwa team that reads English and Swahili, on Exodus 1, saw only English
+Bibles there, and its one Swahili Bible (Biblia Habari Njema) has New
+Testament audio only. Bible Brain has a Swahili Bible with Old Testament
+audio (Bible Society of Tanzania and Kenya), and no Swahili Old Testament
+text. So every list of Bibles to choose from (New language, Get ready,
+the reference material page, More Bibles) says what each Bible holds by
+testament ("Audio only · Old Testament only"), and a passage's Bible list
+says "nothing for this passage" for a Bible with nothing for the book,
+where it said "no audio · needs connection".
