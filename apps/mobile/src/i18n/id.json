@@ -8221,5 +8221,12 @@
     "restoreHelp": "Mengembalikan bahasa untuk semua orang, seperti semula.",
     "removedHelp": "Bahasa yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "reading": {
+    "row": "Bahasa yang saya baca",
+    "help": "Bantuan dan Alkitab dalam bahasa ini muncul lebih dulu saat Anda meninjau.",
+    "chipHelp": "Ketuk untuk menambahkan bahasa ini atau menghapusnya.",
+    "other": "Bahasa lain",
+    "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya baca."
   }
 }

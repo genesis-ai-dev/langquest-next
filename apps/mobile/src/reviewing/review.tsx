@@ -9,6 +9,9 @@
 // the passage's verses with the team's notes marked in amber with their
 // author. Built from kit.tsx and theme tokens; every press goes through the
 // kit or useHelpSpot (with its HelpBadge) so help mode explains it.
+import { useReadingLanguages } from '../account/useReadingLanguages';
+import { firstToRead, readsFirst } from '../reference/readingModel';
+import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
 import { commands, replyOf, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -245,7 +248,11 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const [openVerse, setOpenVerse] = useState<string | null>(null);
   // A verse tapped where audio can't jump to it: Note then notes that verse.
   const [picked, setPicked] = useState<string | null>(null);
-  const option = passage.options.find((o) => o.itemId === (chosen ?? theirs)) ?? passage.options[0];
+  // The reader's languages first (Me → Languages I read): the translator's Bible when the reader reads it, else one they read.
+  const { reads } = useReadingLanguages(ctx.session.actorId);
+  const byReading = useMemo(() => readsFirst(passage.options, (o) => o.language, reads), [passage.options, reads]);
+  const [otherBibles, setOtherBibles] = useState(false);
+  const option = (chosen ? passage.options.find((o) => o.itemId === chosen) : undefined) ?? firstToRead(passage.options, theirs, reads);
   const src = usePassageSource(ctx, option, passage);
   const plan = src?.plan ?? null;
   const signature = `${option?.itemId ?? ''}:${passage.ref}:${plan?.parts.length ?? 0}`;
@@ -275,6 +282,14 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const note = useHelpSpot(t('review.simple.note'), t('review.simple.noteHelp'), noteHere);
   const pick = useHelpSpot(t('review.simple.chooseBible'), t('review.simple.chooseBibleHelp'), () => setPicking((x) => !x));
 
+  const bibleRow = (o: (typeof passage.options)[number]) => (
+    <HelpRow key={o.itemId} of="review.bible">
+      <Row label={o.abbreviation} role="radio" selected={o.itemId === option?.itemId}
+        sub={o.itemId !== theirs ? o.name : props.translatorIsYou ? t('review.simple.youUsedIt', { bible: o.name }) : t('review.simple.nameUsedIt', { bible: o.name, name: props.translator })}
+        right={o.itemId === option?.itemId ? <Ico name="check" size={20} color={C.primary} /> : <View />} help={t('review.simple.bibleRowHelp')}
+        onPress={() => { setChosen(o.itemId); usage.open(o.itemId); setPicking(false); }} />
+    </HelpRow>
+  );
   if (!passage.range) {
     return <Text style={[txt.smMuted, styles.empty]}>{t('review.simple.noVerses')}</Text>;
   }
@@ -308,14 +323,9 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
         </View>
         {picking ? (
           <View style={styles.pickList}>
-            {passage.options.map((o, i) => (
-              <HelpRow key={o.itemId} of="review.bible">
-                <Row label={o.abbreviation} role="radio" selected={o.itemId === option?.itemId}
-                  sub={o.itemId !== theirs ? o.name : props.translatorIsYou ? t('review.simple.youUsedIt', { bible: o.name }) : t('review.simple.nameUsedIt', { bible: o.name, name: props.translator })}
-                  right={o.itemId === option?.itemId ? <Ico name="check" size={20} color={C.primary} /> : <View />} help={t('review.simple.bibleRowHelp')}
-                  onPress={() => { setChosen(o.itemId); usage.open(o.itemId); setPicking(false); }} />
-              </HelpRow>
-            ))}
+            {byReading.mine.map(bibleRow)}
+            {byReading.other.length ? <OtherLanguagesRow count={byReading.other.length} open={otherBibles} onPress={() => setOtherBibles((x) => !x)} /> : null}
+            {otherBibles ? byReading.other.map(bibleRow) : null}
             {read ? <Row icon="plus" label={t('review.simple.moreBibles')} sub={t('review.simple.moreBiblesSub')} onPress={props.onMoreBibles} last /> : null}
           </View>
         ) : null}

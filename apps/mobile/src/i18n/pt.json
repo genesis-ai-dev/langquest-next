@@ -8961,5 +8961,12 @@
     "restoreHelp": "Devolve o idioma a todos, como estava.",
     "removedHelp": "Os idiomas que um administrador removeu. Toque em um para abri-lo. Um administrador pode restaurá-lo.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "reading": {
+    "row": "Idiomas que leio",
+    "help": "Ajudas e Bíblias nestes idiomas aparecem primeiro quando você revisa.",
+    "chipHelp": "Toque para adicionar este idioma ou removê-lo.",
+    "other": "Outros idiomas",
+    "otherHelp": "Ajudas e Bíblias em idiomas que você não escolheu em Eu → Idiomas que leio."
   }
 }

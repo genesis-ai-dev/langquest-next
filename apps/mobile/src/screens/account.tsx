@@ -70,6 +70,7 @@ import { PersonAvatar } from '../ui/UserChip';
 import { waitingHere, workCount } from '../sync/uploadsModel';
 import { useWaitingElsewhere } from '../sync/useWaitingElsewhere';
 import { LanguageRow } from '../account/uiLanguage';
+import { ReadingRow } from '../account/ReadingLanguages';
 import { inSeveral, remoteRowView } from '../account/model';
 import { useDiagnosticsSwitch } from '../account/useDiagnosticsSwitch';
 import { useNotificationSwitch } from '../account/useNotificationSwitch';
@@ -427,7 +428,9 @@ export function SettingsHome(ctx: Ctx) {
         {/* What is sent, and what comes along to the field, seen before a trip (decisions.md 61, docs/decisions/2026-11-18-sync-and-offline-one-screen.md). */}
         <Row icon="cloud" label={t('account.sync.title')} sub={onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')} onPress={() => ctx.go('sync_status')}
           {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
-        <LanguageRow last={!notifications} />
+        <LanguageRow />
+        {/* The languages this person reads: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}
+        <ReadingRow ctx={ctx} last={!notifications} />
         {/* A switch that shows its state and turns off too (UI audit, finding 114). */}
         {notifications ? (
           <Row icon="notif" label={t('account.more.notifications')}

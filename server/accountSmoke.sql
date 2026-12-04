@@ -56,10 +56,23 @@ do $$ begin
   if not (public.get_user_state()->>'visionSeen')::boolean then raise exception 'vision missing'; end if;
   if (select count(*) from public.events where id='audit-stranger:vision') <> 1 then raise exception 'duplicate user event'; end if;
 end $$;
+-- Languages I read (20261204053000): the latest list comes back; the same list again is done; a bad code is refused.
+select public.record_user_event('audit-stranger:reads:1','v1.ReadingLanguagesSet','{"languages":["eng","fra"]}');
+select public.record_user_event('audit-stranger:reads:2','v1.ReadingLanguagesSet','{"languages":["eng","fra"]}');
+select public.record_user_event('audit-stranger:reads:3','v1.ReadingLanguagesSet','{"languages":["hau"]}');
+do $$ begin
+  if public.get_user_state()->'readingLanguages' <> '["hau"]'::jsonb then raise exception 'reading languages not read back'; end if;
+  if exists (select 1 from public.events where id='audit-stranger:reads:2') then raise exception 'same reading languages kept twice'; end if;
+  begin
+    perform public.record_user_event('audit-stranger:reads:4','v1.ReadingLanguagesSet','{"languages":["Not A Code"]}');
+    raise exception 'bad reading language kept';
+  exception when sqlstate '22023' then null; end;
+end $$;
 select set_config('request.jwt.claim.sub','audit-outsider',true);
 set local role authenticated;
 do $$ begin
   if (public.get_user_state()->>'visionSeen')::boolean then raise exception 'private state leaked'; end if;
+  if public.get_user_state()->'readingLanguages' <> 'null'::jsonb then raise exception 'reading languages leaked'; end if;
   if exists(select 1 from public.profiles where id='audit-stranger') then raise exception 'profile leaked'; end if;
   begin
     perform public._append_event_as('forged','audit-test-org','_org','v1.MemberAdded','service','server','{}');
