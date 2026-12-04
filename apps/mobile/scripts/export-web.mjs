@@ -525,7 +525,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 1 KB and this branch's 10 KB, added when both merged.
 // Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
 // production with main at 4ffd1546.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
+// Raised by 7 KB with Languages I know (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), 5 KB past it in the development export: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
+// (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 446 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -854,7 +858,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // 2026-12-04, LAN-381, decision 84 amended), a few bytes past it in production: the Bible lists' line by testament now in
 // the shared sources model (sources/model.ts) that Get ready reads in every visit, and the line for a Bible with nothing
 // for the passage in the catalog every visit carries; Get ready's 7 old media lines went out of the catalog.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 248 * 1024;
+// Raised by 5 KB with Languages I know (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), about 4 KB past it in the development export:
+// Me's row and the list kept on the phone and sent to the person's stream (account/KnownLanguages.tsx,
+// knownLanguages.ts, useKnownLanguages.ts), the sort that puts the reader's helps and Bibles first and the Other
+// languages row in the review every visit can open (reference/knownModel.ts, OtherLanguagesRow.tsx), and 5 English
+// lines in the catalog every visit carries. The sheet that chooses the languages loads when opened
+// (account/KnownSheet.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 253 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

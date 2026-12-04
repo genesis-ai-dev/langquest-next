@@ -8585,5 +8585,12 @@
     "restoreHelp": "Brings the language back for everyone, as it was.",
     "removedHelp": "The languages an admin removed. Tap one to open it. An admin can restore it.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Languages I know",
+    "help": "Helps and Bibles in these languages come first when you review.",
+    "chipHelp": "Tap to add this language or take it away.",
+    "other": "Other languages",
+    "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   }
 }
