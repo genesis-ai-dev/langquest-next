@@ -78,8 +78,9 @@ export async function openLanguage(
   // One random id per install, persisted. Every device must differ or
   // clocks can tie and the fold becomes order-dependent.
   const deviceId = await ensureDeviceId(store, platform.newId);
+  // i18n-ignore: the places named here are for diagnostics (`reportError`), never shown.
   const nearby = await withoutIfFailed(platform, 'nearby: language', () => platform.nearby?.(orgId, actorId));
-  // Only with the client's nearby half: holdings live in its meta rows.
+  // Only with the client's nearby half: holdings live in its meta rows (i18n-ignore, as above).
   const nearbyFiles = nearby ? await withoutIfFailed(platform, 'nearby: language files', () => platform.nearbyFiles?.(orgId, actorId, languageId, files)) : undefined;
   const where = { orgId, streamId: languageId };
   const session = await LanguageSession.open({
