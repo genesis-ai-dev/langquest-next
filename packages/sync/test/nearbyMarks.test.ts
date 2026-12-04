@@ -147,3 +147,35 @@ it('makes its record and notes where a file came from while a download is writin
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// 2026-12-04: new phones stuck on "Loading…" after signing in. Opening a language opens the nearby marks while the
+// library record makes its table in a transaction, and the marks' table was made on the main connection, which waits
+// for no lock: "database is locked", the language never opened, and the table was never made, so it failed again on
+// every launch. The ledger's own tables were made the same way.
+it('a new phone makes the ledger’s and the marks’ tables while another write holds the database', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'file-ledger-open-'));
+  const { driver, close } = phoneDriver(join(dir, 'langquest-files.db'));
+  try {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    // The library record makes its table, holding the write connection's lock until `release`.
+    const recording = driver.transaction!(async (tx) => {
+      await tx.run(`create table if not exists library_files (hash text primary key)`);
+      await held;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const ledger = SqliteFileLedger.open(driver);
+    const marks = SqliteNearbyMarks.open(driver);
+    const settled = Promise.allSettled([ledger, marks]);
+    release();
+    await recording;
+    expect((await settled).map((r) => (r.status === 'rejected' ? String(r.reason) : r.status))).toEqual(['fulfilled', 'fulfilled']);
+    await (await marks).put([mark(1)]);
+    await (await ledger).keep([{ hash: hash(1), format: 'm4a' }]);
+    expect(await (await marks).all()).toEqual([mark(1)]);
+    expect(await (await ledger).kept()).toEqual(new Map([[hash(1), 'm4a']]));
+  } finally {
+    close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

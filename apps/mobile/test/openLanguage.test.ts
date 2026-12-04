@@ -1,7 +1,7 @@
 import { MemoryStore } from '@langquest-next/sync';
 import { nearbyClient, type NearbyPort } from '@langquest-next/sync/nearby';
 import { FakeServer } from '../../../packages/sync/src/testing/fakeServer';
-import { openLanguage, type LanguagePlatform, type OpenLanguageInput } from '../src/sync/openLanguage';
+import { keepOpening, openLanguage, reopenDelay, type LanguagePlatform, type OpenLanguageInput } from '../src/sync/openLanguage';
 import { RateMeter } from '../src/sync/rate';
 
 function fakeFiles() {
@@ -19,6 +19,7 @@ function setup() {
   const server = new FakeServer();
   const files = fakeFiles();
   const probes = new Set<string>();
+  const reported: string[] = [];
   let ids = 0;
   const platform = {
     store: new MemoryStore(), files, transport: server.transportFor(), budget: undefined,
@@ -28,14 +29,15 @@ function setup() {
     send: async () => {}, fetch: async () => {},
     timedTransfer: async (_dir: 'up' | 'down', _where: unknown, run: (t: never) => Promise<number>) => run({} as never),
     registerProbe: (name: string) => { probes.add(name); return () => { probes.delete(name); }; },
-    settled: () => {}
+    settled: () => {},
+    reportError: (where: string, error: unknown) => { reported.push(`${where}: ${error instanceof Error ? error.message : String(error)}`); }
   } as unknown as LanguagePlatform;
   const seen = { changes: 0, opens: 0 };
   const input: OpenLanguageInput = {
     orgId: 'org1', languageId: 'luke', actorId: 'akol', upMeter: new RateMeter(), downMeter: new RateMeter(),
     onAnswered: () => {}, onOpen: () => { seen.opens += 1; }, onChange: () => { seen.changes += 1; }, onUrlReady: () => {}
   };
-  return { platform, input, probes, seen, files };
+  return { platform, input, probes, seen, files, reported };
 }
 
 describe('openLanguage: the language session wired without React', () => {
@@ -97,5 +99,75 @@ describe('openLanguage: the language session wired without React', () => {
     const again = await openLanguage(plain.input, plain.platform);
     expect(again).not.toBeNull();
     again?.close();
+  });
+
+  // 2026-12-04: the nearby marks' table failed to open on new phones ("database is locked"), openLanguage rejected,
+  // and the person was left on "Loading…" after signing in.
+  it('opens without nearby files when they fail to open, and reports it', async () => {
+    const { platform, input, reported, seen } = setup();
+    (platform as { nearby?: unknown }).nearby = async () => nearbyClient();
+    (platform as { nearbyFiles?: unknown }).nearbyFiles = async () => { throw new Error('database is locked'); };
+    const opened = await openLanguage(input, platform);
+    expect(opened).not.toBeNull();
+    expect(seen.opens).toBe(1);
+    expect(reported).toEqual(['nearby: language files: database is locked']);
+    opened?.close();
+  });
+
+  it('opens without sharing nearby at all when its half fails to open, and reports it', async () => {
+    const { platform, input, reported } = setup();
+    let filesAsked = false;
+    (platform as { nearby?: unknown }).nearby = async () => { throw new Error('no meta'); };
+    (platform as { nearbyFiles?: unknown }).nearbyFiles = async () => { filesAsked = true; return {}; };
+    const opened = await openLanguage(input, platform);
+    expect(opened).not.toBeNull();
+    expect(filesAsked).toBe(false);
+    expect(reported).toEqual(['nearby: language: no meta']);
+    opened?.close();
+  });
+});
+
+// 2026-12-04: a failed open was never tried again, and a new phone stayed on "Loading…" after signing in.
+describe('keepOpening: a language that failed to open is opened again', () => {
+  it('waits one second, doubling, at most thirty', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 20].map(reopenDelay)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+  });
+
+  it('tries until it opens, reporting the first failure only', async () => {
+    const waits: number[] = [];
+    const reported: unknown[] = [];
+    let tries = 0;
+    const opened = await keepOpening(async () => {
+      tries += 1;
+      if (tries < 3) throw new Error('database is locked');
+      return 'open';
+    }, () => false, (e) => reported.push(e), async (ms) => { waits.push(ms); });
+    expect(opened).toBe('open');
+    expect(tries).toBe(3);
+    expect(waits).toEqual([1000, 2000]);
+    expect(reported).toHaveLength(1);
+  });
+
+  it('stops once the caller leaves, and opens nothing more', async () => {
+    let cancelled = false;
+    let tries = 0;
+    const opened = await keepOpening(async () => { tries += 1; throw new Error('database is locked'); }, () => cancelled, () => {}, async () => { cancelled = true; });
+    expect(opened).toBeNull();
+    expect(tries).toBe(1);
+  });
+
+  it('closes a session that failed after it opened, so the next try does not sync beside it', async () => {
+    const { platform, input } = setup();
+    let session: { close: () => void } | null = null;
+    let closed = 0;
+    input.onOpen = (s) => {
+      session = s;
+      const close = s.close.bind(s);
+      s.close = () => { closed += 1; close(); };
+    };
+    (platform as { registerProbe: unknown }).registerProbe = () => { throw new Error('no probe'); };
+    await expect(openLanguage(input, platform)).rejects.toThrow('no probe');
+    expect(session).not.toBeNull();
+    expect(closed).toBe(1);
   });
 });

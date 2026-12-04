@@ -525,7 +525,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 1 KB and this branch's 10 KB, added when both merged.
 // Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
 // production with main at 4ffd1546.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 8 bytes
+// past it: the same code as the first visit's raise, below.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 440 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -854,7 +856,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // 2026-12-04, LAN-381, decision 84 amended), a few bytes past it in production: the Bible lists' line by testament now in
 // the shared sources model (sources/model.ts) that Get ready reads in every visit, and the line for a Bible with nothing
 // for the passage in the catalog every visit carries; Get ready's 7 old media lines went out of the catalog.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 248 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 273
+// bytes past it: `keepOpening` and its wait, opening without sharing nearby when that fails, and the one transaction
+// helper every write to the file ledger's database goes through, all in what opens a language on every visit.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 249 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

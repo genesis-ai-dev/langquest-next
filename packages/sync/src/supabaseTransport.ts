@@ -1,5 +1,5 @@
 import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type { AppendResult, KnownEvent, RowCursor, SnapshotHead, SnapshotMeta, SnapshotRowsPage, Transport, WatchHandlers } from './types';
 import { ClientTooOldError, NotAuthorizedError, OfflineError, ServerError, UNRENEWED_TEXT, UnrenewedError } from './types';
 
@@ -134,33 +134,40 @@ export class SupabaseTransport implements Transport {
    * (20261016090000_private_pokes.sql), since even a bare poke says when a
    * language is working. The events themselves come through the RPC.
    *
-   * The join waits for the realtime client to hold the sign-in. Its first
-   * connect fetches the session's token without waiting, and a channel that
-   * subscribes meanwhile joins with no token: the server reads it as the
-   * anonymous key and refuses the private channel, so the phone counts the
-   * channel as down until a rejoin (LAN-324). `setAuth()` with no token asks
-   * supabase-js for the session's token, as the client's own connect does.
-   * When it fails, the channel joins as before.
+   * The join carries the token the live connection holds when it is sent.
+   * When the app starts, supabase-js reads the saved sign-in from storage
+   * later than that, and the live connection is told of it only when the
+   * token is renewed, so the first join went as no one and the server
+   * refused it (LAN-324). Hand the live connection the sign-in first.
    */
   watch(orgId: string, streamId: string, handlers: WatchHandlers): () => void {
+    let channel: RealtimeChannel | null = null;
     let stopped = false;
-    let channel: ReturnType<SupabaseClient['channel']> | null = null;
-    void Promise.resolve()
-      .then(() => this.supabase.realtime.setAuth())
-      .catch(() => {
-        /* join as before; the client's own connect sets the token for the rejoin */
-      })
-      .then(() => {
-        if (stopped) return;
-        channel = this.supabase
-          .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
-          .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
-          .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
-      });
+    void this.liveSignIn().then(() => {
+      if (stopped) return;
+      channel = this.supabase
+        .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
+        .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
+        .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+    });
     return () => {
       stopped = true;
       if (channel) void this.supabase.removeChannel(channel);
     };
+  }
+
+  /**
+   * `setAuth()` with no token asks the client for its sign-in (supabase-js's
+   * `auth.getSession()`, which waits for the saved one), or the anonymous key
+   * when there is none. It is not a token set by hand, so renewals still
+   * reach the live connection as before.
+   */
+  private async liveSignIn(): Promise<void> {
+    try {
+      await this.supabase.realtime.setAuth();
+    } catch {
+      /* join as before: a refused join is retried by the channel itself */
+    }
   }
 
   /**
