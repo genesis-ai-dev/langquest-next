@@ -530,7 +530,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // fb1d0502: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is nearly all of it, and the
 // plays and waits counted by the players in the screens' own chunks (the source reader, the review's chips, study and
 // key-word audio, live parts). 1,694 bytes are left.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 457 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 8 bytes
+// past it: the same code as the first visit's raise, below.
+// Main's 1 KB (opening a language again) and this branch's 18 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 458 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -870,7 +873,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 457 * 1024;
 // (server/sessionSafeFetch.ts) and a token that says a sign-in was not renewed (server/accessToken.ts); and the drafts'
 // and recorder's expected failures. 1,058 bytes are left.
 // Main's 1 KB and this branch's 18 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 266 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 273
+// bytes past it: `keepOpening` and its wait, opening without sharing nearby when that fails, and the one transaction
+// helper every write to the file ledger's database goes through, all in what opens a language on every visit.
+// Main's 1 KB (opening a language again) and this branch's 18 KB, added when both merged again.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 267 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
