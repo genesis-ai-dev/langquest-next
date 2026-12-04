@@ -110,6 +110,14 @@ dev."
 | Repairs what is plainly wrong on a screen: words cut off, parts that overlap, text out of its box | It can merge without a person |
 | Changes the appearance as designed, the user experience, the navigation, or what the words say | It waits for a developer |
 
+A change that waits for a developer still comes as the change the manager
+recommends, with the screen before and after it. The issue's card shows the
+two pictures and a **Merge** button: the developer looks, and one tap
+approves the change ("merge it"). Caleb Koster, 2026-12-04: keep the rule
+above, and "a dashboard card should show the before and after images and
+await approval from a dev"
+(docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+
 A display bug has no unit test, so its proof is a picture of the screen
 before the fix and one after it. The manager cannot run the app. It writes
 the steps to the screen as one Playwright test (`picture.spec.ts`, beside
@@ -184,6 +192,23 @@ pull request: never what a person wrote.
 
 A pull request that merges without a person carries the label `agent-merge`;
 one that waits, `agent-waits`.
+
+### The manager writes the card
+
+The watch writes an issue's card (its title and the lines Wrong, Known and
+Next) when it files the issue, before anyone reads the code. The manager
+writes the card again once it knows the cause (`card` in `fix.json`), in
+the order of a report: who saw what and where (`context`), what is wrong and
+what they expected (`problem`), the cause (`known`), and the fix
+(`solution`). Its card replaces the watch's lines on the dashboard
+(`withCards`) and, on an issue the watch filed, the watch's summary and
+title in Linear. The fix record keeps the newest card (column `card`,
+migration `20261204170000_user_issue_fix_card.sql`): a record with none
+keeps the last. Caleb Koster, 2026-12-04, on
+[LAN-381](https://linear.app/frontierrandd/issue/LAN-381): "the general
+description overall makes no sense and assumes I know what the issue is
+before explaining it"
+(docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
 
 Each card also shows its **Steps**, the oldest first: the watch filed it,
 each try (with the reads of the field diagnostics, the production database

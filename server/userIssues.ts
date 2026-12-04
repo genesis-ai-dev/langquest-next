@@ -249,7 +249,15 @@ export interface FixRecord {
    * base64. Both are a display fix's proof; `before` alone shows the problem of an issue with no fix. Never `after` alone.
    */
   before: string | null; after: string | null;
+  /**
+   * The issue's card, as the manager writes it once it knows the cause (2026-12-04, LAN-381): a title and the
+   * four lines. They replace the lines the watch wrote when it filed the issue, before anyone looked, on the
+   * dashboard and in Linear. The writer that read the code wins. Null keeps the card as it is.
+   */
+  card: IssueCard | null;
 }
+/** An issue's title and its four lines (`context`, `problem`, `known`, `solution`), each at most LINE_MAX characters. */
+export interface IssueCard { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null }
 /**
  * What the manager does next on an issue whose cause it did not prove yet (docs/agent-team.md "When the cause
  * is not proven yet"): `next` in a sentence, all the `steps`, in how many hours the watch hands the issue
@@ -528,6 +536,15 @@ function lineOf(o: Obj, field: 'context' | 'problem' | 'known' | 'solution', whe
   return v;
 }
 
+/** The manager's card for an issue: a title and the four lines, or null when it sent none. A card needs `problem` and `solution`. */
+function cardOf(v: unknown, where: string): IssueCard | null {
+  if (absent(v)) return null;
+  if (!isObj(v)) throw new LookedError(`${where}: an object`);
+  const card = { title: titleOf(v, where), context: lineOf(v, 'context', where), problem: lineOf(v, 'problem', where), known: lineOf(v, 'known', where), solution: lineOf(v, 'solution', where) };
+  if (!card.problem || !card.solution) throw new LookedError(`${where}: at least what is wrong (problem) and what fixes it (solution)`);
+  return card;
+}
+
 function oneOf<T extends string>(o: Obj, field: string, values: readonly T[], where: string): T | null {
   const v = o[field];
   if (absent(v)) return null;
@@ -700,7 +717,8 @@ export function parseLooked(input: unknown): Looked {
       before, after,
       issue, decision, reason, why: words(f, 'why', where), pr: number, verdict: oneOf(f, 'verdict', FIX_VERDICTS, where),
       model: oneOf(f, 'model', FIX_MODELS, where), effort: oneOf(f, 'effort', FIX_EFFORTS, where),
-      summary: words(f, 'summary', where), cause: words(f, 'cause', where), proof: words(f, 'proof', where), review: words(f, 'review', where), twins: words(f, 'twins', where)
+      summary: words(f, 'summary', where), cause: words(f, 'cause', where), proof: words(f, 'proof', where), review: words(f, 'review', where), twins: words(f, 'twins', where),
+      card: cardOf(f['card'], `${where}.card`)
     };
   });
   const tags = new Set<string>();

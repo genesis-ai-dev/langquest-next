@@ -582,7 +582,11 @@ names it, and a problem sent from help mode about it is marked done. An
 issue opened again in Linear is open for the watch again. A fixed kind, by
 Claude or by Linear, comes back only for people who hit it more than a day
 after the fix (time for browsers to reload and phones to take the update),
-at least twice as many as when it was last looked at and at least two.
+at least twice as many as when it was last looked at and at least two. A
+close counts the people from 0 again, so two people bring a closed kind
+back; a kind of a failure the app handles and counts (`expected`) keeps its
+people at the close and comes back only when more people hit it after the
+fix than before (`docs/decisions/2026-12-04-a-handled-failure-comes-back-only-with-more-people.md`).
 Claude then compares the builds they ran with the fix: builds from before
 it leave it closed; builds that have it mean the fix did not hold, and the
 script comments on the issue and moves it back to Todo. A build is a

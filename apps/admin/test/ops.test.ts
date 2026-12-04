@@ -6,7 +6,7 @@ import { containerAlerts, containerSection } from '../src/sources/container';
 import { lookup } from '../src/sources/diag';
 import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
-  FLEET_SQL, currentFixes, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
+  FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
   tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
   type Tutorials, type UserIssues
 } from '../src/sources/ops';
@@ -591,6 +591,17 @@ describe('the watch for user issues (decisions.md 202)', () => {
     expect(currentFixes(fixes, {})).toEqual(fixes);
     const s = await opsSections(fakeQuery([['ops_user_issues', issues({ issues: [closed], closed: 1 })], ['ops_user_issue_fixes', fixes], ['ops_user_issue_steps', steps]]));
     expect(Object.keys((s.userissues.data as UserIssues).fixes ?? {}).sort()).toEqual(['LAN-220', 'LAN-221']);
+  });
+
+  // docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md: the manager's card, written once it knew the cause, replaces the watch's first words.
+  it('shows the card the issue manager wrote in place of the lines the watch wrote first', () => {
+    const row = { issue: 'LAN-381', issueUrl: null, title: 'T', verdict: 'filed' as const, state: null, closedAt: null, fixedBy: null, fixedAt: null, keys: [], people: 1, firstAt: hoursAgo(5), lookedAt: hoursAgo(1),
+      context: 'The watch\'s first guess.', problem: 'The watch\'s problem.', known: 'The watch\'s known.', solution: 'The watch\'s fix.' };
+    const rec = { decision: 'waits' as const, reason: 'review', why: null, pr: 923, verdict: 'review', model: null, effort: null, summary: null, cause: null, proof: null, review: null, twins: null, runUrl: null, at: hoursAgo(1), pictures: [] };
+    const card = { title: null, context: 'The Kabwa team opens More Bibles.', problem: 'The list shows only English Bibles.', known: null, solution: 'Show the Bibles of each team language.' };
+    expect(withCards([row], { 'LAN-381': { ...rec, card } })[0]).toMatchObject({ ...card, title: 'T', known: 'The watch\'s known.' });
+    expect(withCards([row], { 'LAN-381': rec })[0]).toBe(row);
+    expect(withCards([{ ...row, issue: null }], { 'LAN-381': { ...rec, card } })[0]?.problem).toBe('The watch\'s problem.');
   });
 });
 
