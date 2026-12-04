@@ -413,6 +413,15 @@ begin
   v := diag.ops_user_issue_fixes()->'LAN-300';
   assert v->>'decision' = 'waits' and v->>'reason' = 'stalled' and v->>'cause' = 'save() closes the file first.' and v->>'verdict' = 'fix', 'the decision changes, the reasoning stays: %', v;
   assert (v->>'beforeAfter')::boolean, 'and its pictures';
+  -- The manager's card (migration *_user_issue_fix_card.sql): kept with the record; a record with none keeps the last.
+  perform public.ops_user_issue_fixes_done(jsonb_build_object('runUrl', run, 'fixes', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-300', 'decision', 'waits', 'reason', 'stalled', 'why', 'Its checks failed.', 'pr', 560,
+      'card', jsonb_build_object('title', null, 'context', 'A person records a part.', 'problem', 'The part is gone after the app closes.', 'known', null, 'solution', 'Save the part first.')))));
+  assert diag.ops_user_issue_fixes()->'LAN-300'->'card'->>'problem' = 'The part is gone after the app closes.', 'the card as sent';
+  perform public.ops_user_issue_fixes_done(jsonb_build_object('runUrl', run, 'fixes', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-300', 'decision', 'waits', 'reason', 'stalled', 'why', 'Its checks failed again.', 'pr', 560))));
+  assert diag.ops_user_issue_fixes()->'LAN-300'->'card'->>'solution' = 'Save the part first.', 'a record with no card keeps the last one';
+  assert diag.ops_user_issue_fixes()->'LAN-12'->'card' = 'null'::jsonb, 'no card, none';
   -- Another pull request for the issue: the pictures of the first one go.
   perform public.ops_user_issue_fixes_done(jsonb_build_object('runUrl', run, 'fixes', jsonb_build_array(
     jsonb_build_object('issue', 'LAN-300', 'decision', 'waits', 'reason', 'review', 'why', 'A second fix.', 'pr', 561))));
