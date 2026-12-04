@@ -12,7 +12,7 @@ import {
   issueInvite, newAccount, openFresh, openNew, paste, projectListing, quiet, settled, signInWithForm, type Fresh
 } from './auth-helpers';
 import { signIn } from './fixture';
-import { back, button, byId, expect, expectSyncIdle, expectToast, field, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
+import { back, button, byId, expect, expectSyncIdle, expectToast, field, languageArrived, primary, screenText, tab, tabsShown, test, text, useWorld } from './support';
 
 const world = useWorld();
 test.beforeEach(async ({ context }) => { await quiet(context); });
@@ -587,6 +587,9 @@ test('NOORG-020 A request that is not sent', async ({ page }) => {
 
 /** Open "{name} wants to join" on an admin's My Work, behind "n more for you" when other requests come first. */
 async function openRequest(page: Page, name: string) {
+  // A fresh device draws My Work before its language has arrived, and the card above this list comes when the
+  // pull lands. A tap on the row during that redraw was lost on a busy runner: My Work stayed open (LAN-326).
+  await languageArrived(page);
   const row = text(page, `${name} wants to join`);
   const more = text(page, /^\d+ more for you$/);
   await expect(row.or(more)).toBeVisible({ timeout: 90_000 });
