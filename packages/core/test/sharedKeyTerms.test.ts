@@ -1,11 +1,11 @@
 import { CommandError, commands, type EventSpec } from '../src/commands';
 import type { AnyEvent, EventPayloads, EventType } from '../src/events';
-import { EVENT_PRIVILEGE, emptyOrgState, foldOrg, ORG_EVENT_TYPES } from '../src/org';
+import { EVENT_PRIVILEGE, emptyOrgState, foldOrg, mayWriteFiles, ORG_EVENT_TYPES } from '../src/org';
 import { referencedBlobs } from '../src/blobs';
 import { filesNamedBy } from '../src/nearbyFilesNamed';
 import { foldLanguage } from '../src/reducer';
 import {
-  languageLinksOf, languageWordsLinkedTo, linkNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, suggestedSharedLinks
+  languageLinksOf, languageWordsLinkedTo, linkNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsToSend, suggestedSharedLinks
 } from '../src/sharedKeyTerms';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { validateEvent } from '../src/validate';
@@ -106,6 +106,8 @@ describe('shared key words', () => {
     const ok = (type: EventType, payload: unknown) => validateEvent({ ...at({ id: 'e', type, payload } as EventSpec), streamId: type.startsWith('v1.Org') ? '_org' : 'L1' } as AnyEvent);
     expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'eng', term: 'spirit', gloss: '' })).toBeNull();
     expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'English', term: 'spirit', gloss: '' })).toMatch(/language/);
+    expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'eng', term: '', gloss: '' })).toBeNull();
+    expect(ok('v1.OrgKeyTermDefined', { termId: 't', language: 'eng', gloss: '' })).toMatch(/term/);
     expect(ok('v1.OrgKeyTermLinked', { termId: 't', otherTermId: 't', linked: true })).toMatch(/another word/);
     expect(ok('v1.OrgKeyTermLinkNoted', { noteId: 'n', termId: 'a', otherTermId: 'b', text: '' })).toMatch(/text/);
     expect(ok('v1.KeyTermSharedLinked', { termId: 'a', sharedTermId: 'b', linked: 'yes' })).toMatch(/linked/);
@@ -135,7 +137,7 @@ describe('shared key words', () => {
   });
 
   it('shared words are the organization stream\'s and need fill_reference', () => {
-    for (const type of ['v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed'] as const) {
+    for (const type of ['v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed'] as const) {
       expect(ORG_EVENT_TYPES).toContain(type);
       expect(EVENT_PRIVILEGE[type]).toBe('fill_reference');
     }
@@ -143,5 +145,99 @@ describe('shared key words', () => {
       expect(ORG_EVENT_TYPES).not.toContain(type);
       expect(EVENT_PRIVILEGE[type]).toBe('fill_reference');
     }
+  });
+});
+
+/**
+ * Why: Caleb (2026-12-03, LAN-373) asked for audio input when a new word is
+ * added to the shared key words list. The recording is a register per word:
+ * the latest says, offline on many phones in any order; an empty hash takes
+ * it off. Its file is the organization's, so whoever adds shared words may
+ * upload it, and the phone knows it is up from the server's BlobStored on the
+ * organization stream.
+ */
+describe('a shared word said aloud', () => {
+  const H1 = 'c'.repeat(64);
+  const H2 = 'd'.repeat(64);
+  const said = [
+    ...words,
+    org('r1', 'v1.OrgKeyTermRecordingSet', { termId: 'eng-spirit', blobHash: H1, format: 'm4a', durationMs: 900 }, clock(7)),
+    org('r2', 'v1.OrgKeyTermRecordingSet', { termId: 'eng-spirit', blobHash: H2, format: 'wav', durationMs: 1100 }, clock(8)),
+    org('r3', 'v1.OrgKeyTermRecordingSet', { termId: 'eng-wind', blobHash: H1, format: 'm4a', durationMs: 900 }, clock(9)),
+    org('r4', 'v1.OrgKeyTermRecordingSet', { termId: 'eng-wind', blobHash: '', format: 'm4a', durationMs: 0 }, clock(10))
+  ];
+
+  it('the latest recording stands, in any order, and an empty one takes it off', () => {
+    for (const events of [said, [...said].reverse()]) {
+      const s = foldOrg(events, emptyOrgState()).sharedKeyTerms;
+      expect(sharedKeyTerm(s, 'eng-spirit')?.recording).toEqual({ blobHash: H2, format: 'wav', durationMs: 1100 });
+      expect(sharedKeyTerm(s, 'eng-wind')?.recording).toBeUndefined();
+      expect(sharedKeyTerms(s).find((t) => t.termId === 'eng-spirit')?.recording?.blobHash).toBe(H2);
+      expect(sharedRecordings(s)).toEqual([{ termId: 'eng-spirit', blobHash: H2, format: 'wav', durationMs: 1100 }]);
+    }
+  });
+
+  it('a recording alone does not make a word', () => {
+    const s = foldOrg([org('r', 'v1.OrgKeyTermRecordingSet', { termId: 'lone', blobHash: H1, format: 'm4a', durationMs: 900 }, clock(1))], emptyOrgState()).sharedKeyTerms;
+    expect(sharedKeyTerm(s, 'lone')).toBeNull();
+    expect(sharedKeyTerms(s)).toEqual([]);
+  });
+
+  // Caleb (2026-12-03): some target languages have no writing, so a word may be only a recording.
+  it('a word with no writing is shown once it is said, and not while it is neither typed nor said', () => {
+    const unwritten = [
+      org('u1', 'v1.OrgKeyTermDefined', { termId: 'xyz-spirit', language: 'xyz', term: '', gloss: 'spirit' }, clock(1)),
+      org('u2', 'v1.OrgKeyTermRecordingSet', { termId: 'xyz-spirit', blobHash: H1, format: 'm4a', durationMs: 900 }, clock(2))
+    ];
+    for (const events of [unwritten, [...unwritten].reverse()]) {
+      const s = foldOrg(events, emptyOrgState()).sharedKeyTerms;
+      expect(sharedKeyTerm(s, 'xyz-spirit')).toMatchObject({ language: 'xyz', term: '', gloss: 'spirit', recording: { blobHash: H1 } });
+      expect(sharedKeyTerms(s).map((t) => t.termId)).toEqual(['xyz-spirit']);
+    }
+    const typedOnly = foldOrg(unwritten.slice(0, 1), emptyOrgState()).sharedKeyTerms;
+    expect(sharedKeyTerm(typedOnly, 'xyz-spirit')).toBeNull();
+    const takenOff = foldOrg([...unwritten, org('u3', 'v1.OrgKeyTermRecordingSet', { termId: 'xyz-spirit', blobHash: '', format: 'm4a', durationMs: 0 }, clock(3))], emptyOrgState()).sharedKeyTerms;
+    expect(sharedKeyTerms(takenOff)).toEqual([]);
+  });
+
+  it('the server says when the organization keeps the file, the later say standing', () => {
+    const blob = (id: string, type: 'v1.BlobStored' | 'v1.BlobInvalidated', k: number) =>
+      ({ id, type, payload: type === 'v1.BlobStored' ? { hash: H2, size: 10 } : { hash: H2 }, orgId: 'o', streamId: '_org', actorId: 'server', deviceId: 'server', hlc: clock(k) }) as AnyEvent;
+    const stored = foldOrg([blob('s1', 'v1.BlobStored', 20)], emptyOrgState());
+    expect(stored.files?.[H2]?.value).toBe(true);
+    const lost = foldOrg([blob('s1', 'v1.BlobStored', 20), blob('s2', 'v1.BlobInvalidated', 21)].reverse(), emptyOrgState());
+    expect(lost.files?.[H2]?.value).toBe(false);
+  });
+
+  it('a phone sends the recordings it holds that the server does not keep yet', () => {
+    const s = foldOrg(said, emptyOrgState()).sharedKeyTerms;
+    // H1 is no longer any word's recording; H2 is spirit's.
+    expect(sharedRecordingsToSend(s, undefined, () => true)).toEqual([{ hash: H2, format: 'wav' }]);
+    expect(sharedRecordingsToSend(s, undefined, () => false)).toEqual([]);
+    expect(sharedRecordingsToSend(s, { [H2]: { value: true, hlc: clock(30), eventId: 's' } }, () => true)).toEqual([]);
+    // Found missing on the server: sent again.
+    expect(sharedRecordingsToSend(s, { [H2]: { value: false, hlc: clock(30), eventId: 's' } }, () => true)).toEqual([{ hash: H2, format: 'wav' }]);
+  });
+
+  it('checks the recording at the door', () => {
+    const ok = (payload: unknown) => validateEvent({ ...org('e', 'v1.OrgKeyTermRecordingSet', payload as EventPayloads['v1.OrgKeyTermRecordingSet'], clock(1)) } as AnyEvent);
+    expect(ok({ termId: 't', blobHash: H1, format: 'm4a', durationMs: 900 })).toBeNull();
+    expect(ok({ termId: 't', blobHash: '', format: 'm4a', durationMs: 0 })).toBeNull();
+    expect(ok({ termId: 't', blobHash: 'nothex', format: 'm4a', durationMs: 900 })).toMatch(/blobHash/);
+    expect(ok({ termId: 't', blobHash: H1, format: 'mp3', durationMs: 900 })).toMatch(/format/);
+    expect(ok({ termId: 't', blobHash: H1, format: 'm4a', durationMs: 0 })).toMatch(/durationMs/);
+    expect(ok({ termId: 't', blobHash: '', format: 'm4a', durationMs: 900 })).toMatch(/durationMs/);
+    expect(ok({ termId: 't', blobHash: H1, format: 'm4a', durationMs: 30_001 })).toMatch(/durationMs/);
+  });
+
+  it('whoever fills in reference material at org scope may upload the organization\'s files', () => {
+    const state = foldOrg([
+      org('o1', 'v1.RoleDefined', { roleId: 'filler', name: 'Filler', privileges: ['fill_reference'] }, clock(1)),
+      org('o2', 'v1.RoleDefined', { roleId: 'translator', name: 'Translator', privileges: ['translate'] }, clock(2)),
+      org('o3', 'v1.MemberAdded', { profileId: 'f', roleId: 'filler', scope: { level: 'org' } }, clock(3)),
+      org('o4', 'v1.MemberAdded', { profileId: 't', roleId: 'translator', scope: { level: 'org' } }, clock(4))
+    ], emptyOrgState());
+    expect(mayWriteFiles(state, 'f', '_org')).toBe(true);
+    expect(mayWriteFiles(state, 't', '_org')).toBe(false);
   });
 });

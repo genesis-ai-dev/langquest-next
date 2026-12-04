@@ -719,20 +719,25 @@ end $$;
 reset role;
 
 -- New versions of videos already up go up oldest first (migration *_tutorial_oldest_up_first.sql, LAN-295):
--- English's video went up today, Spanish's two days ago, so Spanish's new version goes first. With English
--- always first, a day's units went to English's new films each night and Spanish's and French's waited.
+-- English's video went up today and Spanish's two days ago, and both have a new film, so Spanish's new
+-- version goes first. With English always first, each day's units went to English's new films, filmed
+-- again each night, and the Spanish and French videos kept their old screens.
 update ops.tutorial_videos set published_at = now() - interval '2 days' where language = 'es' and sha256 = repeat('3', 64);
 set local role service_role;
-select public.ops_tutorial_made('record-a-passage', 'en', repeat('1', 64), 'Record a passage', 'How to record, once more.', 'Translators', 29, 77, 12200000, true);
-select public.ops_tutorial_made('find-your-way-around', 'es', repeat('2', 64), 'Ubícate', 'Por dónde ir, otra vez.', 'Todos', 1, 41, 4100000, true);
-do $$ declare v jsonb; en_at int; es_at int; first_at int; begin
+do $$ declare v jsonb; begin
+  assert public.ops_tutorial_made('record-a-passage', 'en', repeat('1', 64), 'Record a passage', 'How to record, today.', 'Translators', 29, 77, 12200000, true), 'new';
+  assert public.ops_tutorial_made('find-your-way-around', 'es', repeat('2', 64), 'Ubícate', 'Por dónde ir, hoy.', 'Todos', 1, 41, 4100000, true), 'new';
   v := public.ops_tutorials_due(500);
-  select n into en_at from jsonb_array_elements(v) with ordinality t(x, n) where x->>'sha256' = repeat('1', 64) and x->>'replaces' = 'N3wV3rs10n0';
-  select n into es_at from jsonb_array_elements(v) with ordinality t(x, n) where x->>'sha256' = repeat('2', 64) and x->>'replaces' = 'Ub1cat3_es0';
-  select max(n) into first_at from jsonb_array_elements(v) with ordinality t(x, n) where x->'replaces' = 'null'::jsonb;
-  assert en_at is not null and es_at is not null, 'both new versions are due: %', v;
-  assert es_at < en_at, 'Spanish''s video, up longer, is replaced before English''s: %', v;
-  assert first_at < es_at, 'a video not up yet goes before any new version: %', v;
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n)
+          where x->>'replaces' is not null) = 'es find-your-way-around, en record-a-passage',
+    'the version up longest is replaced first, whatever its language: %', v;
+  assert (select x->>'replaces' from jsonb_array_elements(v) x where x->>'sha256' = repeat('2', 64)) = 'Ub1cat3_es0', 'it replaces the Spanish one up: %', v;
+  assert (select x->>'replaces' from jsonb_array_elements(v) x where x->>'sha256' = repeat('1', 64)) = 'N3wV3rs10n0', 'it replaces the English one up: %', v;
+  -- A video not up yet still goes before every new version.
+  assert (select bool_and(x->>'replaces' is null) from jsonb_array_elements(v) with ordinality t(x, n)
+          where n < (select min(m) from jsonb_array_elements(v) with ordinality u(y, m) where y->>'replaces' is not null)),
+    'every video not up yet comes before the new versions: %', v;
+  assert exists (select 1 from jsonb_array_elements(v) x where x->>'replaces' is null), 'some video not up yet is due: %', v;
 end $$;
 reset role;
 

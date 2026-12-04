@@ -35,6 +35,8 @@
     "stopAt": "■ Acha · kwenye {{at}} · {{length}}",
     "clipAt": "🎙 Kwenye {{at}} · sekunde {{seconds}}",
     "removeClip": "Ondoa kipande kwenye {{at}}",
+    "verse": "Mstari {{verse}}",
+    "clipComment": "Maoni kuhusu kipande kwenye {{at}}",
     "chooseFirst": "Chagua Nzuri au Inahitaji marekebisho kwanza.",
     "nameFirst": "Andika jina lako kwanza. Jina lolote linafaa.",
     "sendingClip": "Inatuma kipande cha sauti {{n}} kati ya {{total}}…",

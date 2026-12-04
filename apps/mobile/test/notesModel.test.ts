@@ -21,5 +21,20 @@ describe('notes on a check', () => {
     expect(look.help?.('h')).toBe('Help');
     expect(look.author?.('n1')).toBe('Ann');
     expect(look.author?.('nope')).toBeUndefined();
+    // No verses or study given: neither is named.
+    expect(look.verse?.('15:20')).toBeUndefined();
+    expect(look.step?.('g', 's1')).toBeUndefined();
+  });
+
+  it('names a verse as the passage counts it, and a study step by its title', () => {
+    const look = anchorLookFor({
+      p: { versions: [], notes: [] } as never, keyTerms: {} as never, helps: [], nameOf: () => '',
+      verses: ['15:31', '15:32', '16:1'], guide: { id: 'g', steps: [{ id: 's1', title: 'Hear it' }] }
+    });
+    expect(look.verse?.('15:32')).toBe('32');
+    expect(look.verse?.('16:1')).toBe('16:1');
+    expect(look.verse?.('17:1')).toBeUndefined();
+    expect(look.step?.('g', 's1')).toBe('Hear it');
+    expect(look.step?.('other', 's1')).toBeUndefined();
   });
 });

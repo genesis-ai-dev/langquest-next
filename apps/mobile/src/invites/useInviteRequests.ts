@@ -1,7 +1,7 @@
 // Requests to join, as screens follow them (invites/invites.ts makes the calls).
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { RETRY_MS, type BadgeCount } from '../shell/badgeModel';
+import { NO_BADGE, RETRY_MS, type BadgeCount } from '../shell/badgeModel';
 import { noteExpected } from '../diagnostics/report';
 import { requestOutcome, type RequestOutcome } from './requestOutcome';
 import { myOrganizations } from '../server/account';
@@ -9,23 +9,24 @@ import * as server from '../server/invites';
 import { requestListeners } from './invites';
 
 /**
- * How many people are asking to join, for the Inbox badge (the tab, or My
- * Work's bell): read when the app comes forward, every minute (as often as
- * pushes go, decisions.md 68), and after someone decides; when a read fails the
- * last count stays, marked stale, and is read again soon (LAN-221). A count only, no rows. Only org-wide Invite can read
- * requests (`join_requests_read`).
+ * Who is asking to join, for the Inbox badge (the tab, or My Work's bell):
+ * read when the app comes forward, every minute (as often as pushes go,
+ * decisions.md 68), and after someone decides; when a read fails the last ids
+ * stay, marked stale, and are read again soon (LAN-221). Ids only, so the
+ * badge counts only requests not yet seen in the Inbox (badgeModel.ts). Only
+ * org-wide Invite can read requests (`join_requests_read`).
  */
 export function usePendingRequestCount(orgId: string, enabled: boolean): BadgeCount {
-  const [state, setState] = useState<BadgeCount>({ count: 0, stale: false });
+  const [state, setState] = useState<BadgeCount>(NO_BADGE);
   useEffect(() => {
-    if (!enabled) { setState({ count: 0, stale: false }); return; }
+    if (!enabled) { setState(NO_BADGE); return; }
     let active = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
       void (async () => {
-        const { count: open, error } = await server.joinRequestCount(orgId);
+        const { data, error } = await server.joinRequestIds(orgId);
         if (error) throw new Error(error.message);
-        if (active) { setState({ count: open ?? 0, stale: false }); clearTimeout(retry); }
+        if (active) { setState({ ids: (data ?? []).map((r) => `join:${r.id}`), stale: false }); clearTimeout(retry); }
       })().catch((e: unknown) => { noteExpected('pending request count', e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
     load();

@@ -11,7 +11,7 @@
 // list: the map is books (grouped, with progress), then a chapter grid per
 // book, plus search and filters that narrow to counts first (ADR-009).
 // Progress is several counts, never one number (ADR-004).
-import { bookNameOf, languageName, libraryItemView, percent, progressOf, unitTitle, usfmOf, type KindDef, type LanguageProgress, type PassageGlance, type LanguageState } from '@langquest-next/core';
+import { bookNameOf, languageName, languageRemoval, libraryItemView, percent, progressOf, unitTitle, usfmOf, type KindDef, type LanguageProgress, type PassageGlance, type LanguageState } from '@langquest-next/core';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -267,7 +267,8 @@ export function StatusHome(ctx: Ctx) {
   // Only languages this person may open (a role at the organization or that
   // language's scope): opening one they hold nothing in would leave them with
   // no privileges at all, so no tabs and no home (NAV-042).
-  const allLanguages = ctx.languages;
+  // A removed language is left out (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+  const allLanguages = useMemo(() => ctx.languages.filter((l) => !languageRemoval(ctx.org.state, l.languageId)), [ctx.languages, ctx.org.state]);
   const orgNow = ctx.org.state;
   const actorNow = ctx.session.actorId;
   const readsAll = ctx.session.readOnly;
@@ -450,7 +451,9 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
 
 /** Languages this person may open: those a role of theirs covers, at org scope or the language's own (simple/mapModel.ts). */
 function openableLanguages(ctx: Ctx): { languageId: string; name: string }[] {
-  return openableIn(ctx.org.state, ctx.session.actorId, ctx.languages, ctx.session.readOnly);
+  // A removed language only while it is the open one (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+  const languages = ctx.languages.filter((l) => l.languageId === ctx.language.languageId || !languageRemoval(ctx.org.state, l.languageId));
+  return openableIn(ctx.org.state, ctx.session.actorId, languages, ctx.session.readOnly);
 }
 
 /**

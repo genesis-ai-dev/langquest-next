@@ -18,7 +18,7 @@ import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { Text } from '../ui/text';
 import { C, radius, space, target, TINT, type as T } from '../ui/theme';
-import { clusterEvents, clusterNamed, newClusterId, type ClusterEvent, type LanguageGroup } from './model';
+import { clusterEvents, clusterNamed, liveClusterLanguages, newClusterId, type ClusterEvent, type LanguageGroup } from './model';
 import { appendClusterEvents } from './clusterActions';
 import { a11yState } from '../ui/a11yModel';
 
@@ -133,7 +133,7 @@ export function LanguageClustersChip(props: { ctx: Ctx; languageId: string; lang
           <View>
             {all.map((c, i) => (
               <HelpRow key={c.clusterId} of="clusters.cluster">
-                <CheckRow label={c.name} sub={t('clusters.language.count', { count: c.languageIds.length })} checked={picked.has(c.clusterId)}
+                <CheckRow label={c.name} sub={t('clusters.language.count', { count: liveClusterLanguages(org, c.clusterId).length })} checked={picked.has(c.clusterId)}
                   last={i === all.length - 1} detail={picked.has(c.clusterId) ? t('clusters.language.inHelp') : t('clusters.language.outHelp')}
                   onToggle={() => setPicked((cur) => { const next = new Set(cur); if (next.has(c.clusterId)) next.delete(c.clusterId); else next.add(c.clusterId); return next; })} />
               </HelpRow>
