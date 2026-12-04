@@ -4425,6 +4425,7 @@
       "noReviews": "Todavía no hay revisiones de este pasaje.",
       "madeInto": "La {{what}} ({{into}})",
       "playRecording": "Reproducir la grabación",
+      "playWho": "Quién escucha",
       "parts_one": "{{count, number}} parte",
       "parts_many": "{{count, number}} partes",
       "parts_other": "{{count, number}} partes",
@@ -6586,6 +6587,7 @@
         "version": "Versión {{n}}",
         "aVersion": "Una versión",
         "study": "Estudio",
+        "studyStep": "Estudio · {{step}}",
         "replyTo": "Respuesta a {{name}}",
         "reply": "Una respuesta",
         "aPart": "Una parte",
@@ -6726,6 +6728,10 @@
       "removeRetelling": "Quitar el recuento",
       "recordListenerRetelling": "Grabar el recuento de un oyente",
       "whoSheetSub": "Opcional. Queda en el registro con esta revisión.",
+      "sayWhoListens": "Diga quién escucha y dónde",
+      "sayWhoListened": "Diga quién escuchó y dónde",
+      "sayWhoReviewed": "Diga quién lo revisó y dónde",
+      "whoRecorded": "Dicho en voz alta",
       "whoMadeIt": "Quién la hizo; p. ej., Okello Joseph",
       "whoReviewedIt": "Quién la revisó; p. ej., Peter Lual",
       "wherePlaceholder": "Dónde; p. ej., iglesia de Bor, después del culto",
@@ -6741,7 +6747,6 @@
       "recordSummary": "Grabar un resumen",
       "retellSub": "Pide a alguien que escuchó que lo vuelva a contar con sus propias palabras. Va con tu revisión.",
       "tapRecordRetelling": "Toca y graba el recuento",
-      "noteAt": "Una nota en {{time}}",
       "noteAtSubMine": "Di lo que notaste aquí. Queda en el registro con tu revisión.",
       "noteAtSub": "Di lo que notaste aquí. {{name}} lo escucha con tu revisión.",
       "skipTitle": "¿Dejar esta pregunta sin responder?",
@@ -6820,27 +6825,21 @@
       "needsChangesHelp": "Luego dices qué debería cambiar.",
       "bgLine": {
         "passage": "El pasaje",
-        "study": "el estudio del equipo",
         "notes": "notas",
         "yourNotes": "tus notas",
         "theirNotes": "las notas de {{name}}",
-        "keyWords": "palabras clave",
         "earlier": "verificaciones anteriores"
       },
       "chips": {
         "passage": "Pasaje",
-        "guide": "Guía",
         "notes": "Notas",
         "terms": "Palabras clave",
         "earlier": "Antes",
         "passageHelp": "Muestra el pasaje en la Biblia que usó el traductor.",
-        "guideHelp": "Muestra el estudio del equipo sobre este pasaje.",
         "notesHelp": "Muestra las notas que se dejaron en este pasaje.",
-        "termsHelp": "Muestra las palabras clave ligadas a esta versión.",
         "earlierHelp": "Muestra cada versión y lo que se dijo sobre cada una."
       },
       "noNotes": "Todavía no hay notas en este pasaje.",
-      "noTerms": "No se ligó ninguna palabra clave a esta versión.",
       "theirWord": "Su palabra: {{word}}",
       "noWordYet": "Todavía no tienen su palabra",
       "noAudioChapter": "No hay audio para este capítulo.",
@@ -6935,18 +6934,53 @@
       "gripHelp": "Desliza hacia arriba o hacia abajo para mover este paso."
     },
     "notesOn": {
-      "addOn": "Agregar una nota sobre {{what}}",
-      "addOnHelp": "Agrega una nota sobre esto, hablada o escrita. Va con tu revisión.",
       "noteOn": "Nota sobre {{what}}",
       "reply": "Responder",
       "replyHelp": "Responde a la nota de {{name}}. Tu respuesta aparece debajo.",
       "replyTitle": "Responder a {{name}}",
-      "withReview": "Con tu revisión",
-      "removeFrom": "Quitar tu nota: {{what}}",
       "goWith_one": "{{count, number}} nota va con tu revisión",
       "goWith_many": "{{count, number}} notas van con tu revisión",
       "goWith_other": "{{count, number}} notas van con tu revisión",
-      "added": "Se agregó a tu revisión."
+      "added": "Se agregó a tu revisión.",
+      "onPartHelp": "Pone la nota en esta parte de la grabación.",
+      "onVerseHelp": "Pone la nota en este versículo de la parte. Tócalo otra vez para ponerla en toda la parte.",
+      "openHelp": "Abre aquello sobre lo que es la nota."
+    },
+    "hold": {
+      "tip": "Mantén presionado para agregar una nota",
+      "tipHelp": "Mantén presionada una fila para agregar una nota sobre ella. Toca aquí para quitar esto.",
+      "line": "Mantén presionado cualquier cosa para agregar una nota",
+      "lineHelp": "Mantener presionada una parte, una palabra clave, un paso del estudio o cualquier otra cosa aquí agrega una nota sobre ella. Tus notas van con tu revisión.",
+      "andHold": "{{help}} Mantenlo presionado para agregar una nota sobre él.",
+      "changeHelp": "Agrega una nota sobre lo que cambió. Va con tu revisión.",
+      "wholePart": "Toda la parte",
+      "showAllWords_one": "Mostrar las {{count, number}} palabras clave",
+      "showAllWords_many": "Mostrar las {{count, number}} palabras clave",
+      "showAllWords_other": "Mostrar las {{count, number}} palabras clave",
+      "findWord": "Buscar una palabra clave",
+      "noWordFound": "Ninguna palabra clave tiene «{{q}}»",
+      "studyAnswered_one": "Estudio · {{count, number}} paso respondido",
+      "studyAnswered_many": "Estudio · {{count, number}} pasos respondidos",
+      "studyAnswered_other": "Estudio · {{count, number}} pasos respondidos",
+      "theirWord": "Su palabra",
+      "saysIt": "{{name}} lo dice",
+      "openWord": "Abrir la palabra clave",
+      "openStep": "Abrir el paso"
+    },
+    "feedback": {
+      "title": "Comentarios",
+      "toggleHelp": "Muestra u oculta todas las notas que hiciste en esta revisión. Van con tu revisión.",
+      "recording": "Grabación",
+      "study": "Estudio",
+      "change": "Qué cambió",
+      "replies": "Respuestas",
+      "groupCount": "{{group}} {{count, number}}",
+      "edit": "Cambiar tu nota: {{what}}",
+      "editHelp": "Abre tu nota para cambiarla o quitarla.",
+      "editTitle": "Tu nota",
+      "countLabel_one": "{{count, number}} nota en tu revisión",
+      "countLabel_many": "{{count, number}} notas en tu revisión",
+      "countLabel_other": "{{count, number}} notas en tu revisión"
     }
   },
   "backTranslation": {
@@ -8853,6 +8887,27 @@
       "linked": "{{a}} y {{b}} están enlazadas.",
       "unlinked": "Se quitó el enlace.",
       "noted": "Se guardó la nota."
+    },
+    "language": {
+      "find": "Buscar un idioma",
+      "findHelp": "Escriba el nombre de un idioma. Primero aparecen los idiomas en uso y después la lista de idiomas.",
+      "unlisted": "¿No está en la lista? Añada el nombre que escribió.",
+      "unreachable": "Para buscar se necesita conexión. Elija un idioma de arriba o añada el nombre que escribió.",
+      "addTyped": "Añadir «{{name}}» como idioma",
+      "addTypedHelp": "Añade un idioma con el nombre que escribió. Úselo cuando la lista de idiomas no lo tenga.",
+      "anotherHelp": "Busca cualquier idioma en la lista de idiomas o añade un nombre que usted escriba."
+    },
+    "say": {
+      "record": "Diga la palabra",
+      "play": "Reproducir {{word}}",
+      "pause": "Pausar {{word}}",
+      "playHelp": "Reproduce la palabra como una persona la dijo.",
+      "newWord": "Diga una palabra nueva",
+      "newWordHelp": "Agrega una palabra nueva en {{language}} con una grabación y la vincula a {{word}}.",
+      "name": "Palabra grabada {{length}}",
+      "stop": "Detener {{word}}",
+      "pillHelp": "Reproduce la palabra. Toque otra vez para detenerla. Mantenga pulsado para abrir la palabra.",
+      "open": "Abrir {{word}}"
     }
   },
   "wordColumns": {
@@ -8884,5 +8939,27 @@
     "add": "Agregar «{{word}}»",
     "addHelp": "Agrega la palabra en {{language}} y la enlaza con {{word}}.",
     "noWords": "Todavía no hay palabras en {{language}}."
+  },
+  "orgRemove": {
+    "button": "Quitar organización",
+    "buttonHelp": "Quita esta organización para todos sus miembros. No se borra nada. Un administrador puede restaurarla.",
+    "ask": "¿Quitar {{name}}?",
+    "done": "{{name}} quitada",
+    "banner": "{{person}} quitó {{name}}",
+    "switchHelp": "Abre la lista de tus organizaciones para abrir otra.",
+    "restore": "Restaurar",
+    "restoreHelp": "Devuelve la organización a todos sus miembros, tal como estaba.",
+    "restored": "{{name}} restaurada",
+    "removed": "Quitadas",
+    "removedHelp": "Las organizaciones que un administrador quitó. Toca una para abrirla. Un administrador puede restaurarla.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Quitar idioma",
+    "buttonHelp": "Quita este idioma para todos en la organización. No se borra nada. Un administrador puede restaurarlo.",
+    "restoreHelp": "Devuelve el idioma a todos, tal como estaba.",
+    "removedHelp": "Los idiomas que un administrador quitó. Toca uno para abrirlo. Un administrador puede restaurarlo.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

@@ -35,6 +35,8 @@
     "stopAt": "■ Berhenti · di {{at}} · {{length}}",
     "clipAt": "🎙 Di {{at}} · {{seconds}} dtk",
     "removeClip": "Hapus klip di {{at}}",
+    "verse": "Ayat {{verse}}",
+    "clipComment": "Komentar untuk klip di {{at}}",
     "chooseFirst": "Pilih dulu Baik atau Perlu perubahan.",
     "nameFirst": "Ketik nama Anda dulu. Nama apa saja boleh.",
     "sendingClip": "Mengirim klip suara {{n}} dari {{total}}…",

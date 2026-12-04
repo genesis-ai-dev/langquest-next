@@ -4159,6 +4159,7 @@
       "noReviews": "Belum ada pemeriksaan untuk perikop ini.",
       "madeInto": "{{what}} ({{into}})",
       "playRecording": "Putar rekaman",
+      "playWho": "Siapa yang mendengarkan",
       "parts_other": "{{count, number}} bagian",
       "madeRecorded": "{{what}} direkam",
       "recordFix": "Rekam perbaikan",
@@ -6056,6 +6057,7 @@
         "version": "Versi {{n}}",
         "aVersion": "Sebuah versi",
         "study": "Studi",
+        "studyStep": "Studi · {{step}}",
         "replyTo": "Balasan untuk {{name}}",
         "reply": "Sebuah balasan",
         "aPart": "Sebuah bagian",
@@ -6184,6 +6186,10 @@
       "removeRetelling": "Hapus cerita ulang",
       "recordListenerRetelling": "Rekam cerita ulang pendengar",
       "whoSheetSub": "Tidak wajib. Ini masuk ke riwayat bersama pemeriksaan ini.",
+      "sayWhoListens": "Katakan siapa yang mendengarkan dan di mana",
+      "sayWhoListened": "Katakan siapa yang mendengarkan dan di mana",
+      "sayWhoReviewed": "Katakan siapa yang memeriksanya dan di mana",
+      "whoRecorded": "Diucapkan",
       "whoMadeIt": "Siapa yang membuatnya — misalnya Yosef Manurung",
       "whoReviewedIt": "Siapa yang memeriksanya — misalnya Petrus Lado",
       "wherePlaceholder": "Di mana — misalnya gereja di Kupang, setelah ibadah",
@@ -6199,7 +6205,6 @@
       "recordSummary": "Rekam ringkasan",
       "retellSub": "Minta seseorang yang mendengarkan untuk menceritakannya kembali dengan kata-katanya sendiri. Ini disertakan dengan pemeriksaan Anda.",
       "tapRecordRetelling": "Ketuk dan rekam cerita ulangnya",
-      "noteAt": "Catatan di {{time}}",
       "noteAtSubMine": "Sebutkan apa yang Anda perhatikan di sini. Ini masuk ke riwayat bersama pemeriksaan Anda.",
       "noteAtSub": "Sebutkan apa yang Anda perhatikan di sini. {{name}} mendengarnya bersama pemeriksaan Anda.",
       "skipTitle": "Biarkan pertanyaan ini tidak dijawab?",
@@ -6278,27 +6283,21 @@
       "needsChangesHelp": "Lalu Anda menyebutkan apa yang perlu diubah.",
       "bgLine": {
         "passage": "Perikop",
-        "study": "studi tim",
         "notes": "catatan",
         "yourNotes": "catatan Anda",
         "theirNotes": "catatan {{name}}",
-        "keyWords": "kata kunci",
         "earlier": "pemeriksaan sebelumnya"
       },
       "chips": {
         "passage": "Perikop",
-        "guide": "Panduan",
         "notes": "Catatan",
         "terms": "Kata kunci",
         "earlier": "Sebelumnya",
         "passageHelp": "Menampilkan perikop dalam Alkitab yang dipakai penerjemah.",
-        "guideHelp": "Menampilkan studi tim atas perikop ini.",
         "notesHelp": "Menampilkan catatan yang ditinggalkan pada perikop ini.",
-        "termsHelp": "Menampilkan kata kunci yang dikaitkan dengan versi ini.",
         "earlierHelp": "Menampilkan setiap versi dan apa yang dikatakan tentang masing-masing."
       },
       "noNotes": "Belum ada catatan untuk perikop ini.",
-      "noTerms": "Tidak ada kata kunci yang dikaitkan dengan versi ini.",
       "theirWord": "Kata mereka: {{word}}",
       "noWordYet": "Belum ada kata dari mereka",
       "noAudioChapter": "Tidak ada audio untuk pasal ini.",
@@ -6387,16 +6386,45 @@
       "gripHelp": "Tarik ke atas atau ke bawah untuk memindahkan tahap ini."
     },
     "notesOn": {
-      "addOn": "Tambah catatan pada {{what}}",
-      "addOnHelp": "Menambah catatan pada hal ini, diucapkan atau diketik. Catatan ini disertakan dengan pemeriksaan Anda.",
       "noteOn": "Catatan pada {{what}}",
       "reply": "Balas",
       "replyHelp": "Membalas catatan {{name}}. Balasan Anda muncul di bawahnya.",
       "replyTitle": "Balas {{name}}",
-      "withReview": "Bersama pemeriksaan Anda",
-      "removeFrom": "Hapus catatan Anda: {{what}}",
       "goWith_other": "{{count, number}} catatan disertakan dengan pemeriksaan Anda",
-      "added": "Ditambahkan ke pemeriksaan Anda."
+      "added": "Ditambahkan ke pemeriksaan Anda.",
+      "onPartHelp": "Menaruh catatan pada bagian rekaman ini.",
+      "onVerseHelp": "Menaruh catatan pada ayat ini dari bagian tersebut. Ketuk lagi untuk menaruhnya pada seluruh bagian.",
+      "openHelp": "Membuka hal yang dibahas catatan."
+    },
+    "hold": {
+      "tip": "Tahan untuk menambah catatan",
+      "tipHelp": "Tahan sebuah baris untuk menambah catatan padanya. Ketuk di sini untuk menyimpan ini.",
+      "line": "Tahan apa saja untuk menambah catatan",
+      "lineHelp": "Menahan sebuah bagian, kata kunci, langkah studi, atau apa pun di sini menambah catatan padanya. Catatan Anda disertakan dengan pemeriksaan Anda.",
+      "andHold": "{{help}} Tahan untuk menambah catatan padanya.",
+      "changeHelp": "Menambah catatan tentang apa yang berubah. Catatan ini disertakan dengan pemeriksaan Anda.",
+      "wholePart": "Seluruh bagian",
+      "showAllWords_other": "Tampilkan semua {{count, number}} kata kunci",
+      "findWord": "Cari kata kunci",
+      "noWordFound": "Tidak ada kata kunci yang berisi “{{q}}”",
+      "studyAnswered_other": "Studi · {{count, number}} langkah dijawab",
+      "theirWord": "Kata mereka",
+      "saysIt": "{{name}} mengucapkannya",
+      "openWord": "Buka kata kunci",
+      "openStep": "Buka langkah"
+    },
+    "feedback": {
+      "title": "Masukan",
+      "toggleHelp": "Menampilkan atau menyembunyikan semua catatan yang Anda buat dalam pemeriksaan ini. Catatan ini disertakan dengan pemeriksaan Anda.",
+      "recording": "Rekaman",
+      "study": "Studi",
+      "change": "Apa yang berubah",
+      "replies": "Balasan",
+      "groupCount": "{{group}} {{count, number}}",
+      "edit": "Ubah catatan Anda: {{what}}",
+      "editHelp": "Membuka catatan Anda untuk diubah atau dihapus.",
+      "editTitle": "Catatan Anda",
+      "countLabel_other": "{{count, number}} catatan dalam pemeriksaan Anda"
     }
   },
   "backTranslation": {
@@ -8119,6 +8147,27 @@
       "linked": "{{a}} dan {{b}} sudah tertaut.",
       "unlinked": "Tautan sudah dihapus.",
       "noted": "Catatan sudah disimpan."
+    },
+    "language": {
+      "find": "Cari bahasa",
+      "findHelp": "Ketik nama bahasa. Bahasa yang dipakai tampil lebih dulu, lalu daftar bahasa.",
+      "unlisted": "Tidak ada di daftar? Tambahkan nama yang Anda ketik.",
+      "unreachable": "Pencarian memerlukan koneksi. Pilih bahasa di atas, atau tambahkan nama yang Anda ketik.",
+      "addTyped": "Tambahkan “{{name}}” sebagai bahasa",
+      "addTypedHelp": "Menambahkan bahasa dengan nama yang Anda ketik. Gunakan bila daftar bahasa tidak memilikinya.",
+      "anotherHelp": "Mencari bahasa apa pun di daftar bahasa, atau menambahkan nama yang Anda ketik."
+    },
+    "say": {
+      "record": "Ucapkan kata itu",
+      "play": "Putar {{word}}",
+      "pause": "Jeda {{word}}",
+      "playHelp": "Memutar kata itu seperti yang diucapkan seseorang.",
+      "newWord": "Ucapkan kata baru",
+      "newWordHelp": "Menambahkan kata baru dalam bahasa {{language}} dengan rekaman, dan menautkannya ke {{word}}.",
+      "name": "Kata rekaman {{length}}",
+      "stop": "Hentikan {{word}}",
+      "pillHelp": "Memutar kata. Ketuk lagi untuk berhenti. Tekan lama untuk membuka kata.",
+      "open": "Buka {{word}}"
     }
   },
   "wordColumns": {
@@ -8150,5 +8199,27 @@
     "add": "Tambah \"{{word}}\"",
     "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
     "noWords": "Belum ada kata {{language}}."
+  },
+  "orgRemove": {
+    "button": "Hapus organisasi",
+    "buttonHelp": "Menghapus organisasi ini untuk semua anggotanya. Tidak ada yang dihapus permanen. Admin dapat memulihkannya.",
+    "ask": "Hapus {{name}}?",
+    "done": "{{name}} dihapus",
+    "banner": "{{person}} menghapus {{name}}",
+    "switchHelp": "Membuka daftar organisasi Anda untuk membuka yang lain.",
+    "restore": "Pulihkan",
+    "restoreHelp": "Mengembalikan organisasi untuk semua anggotanya, seperti semula.",
+    "restored": "{{name}} dipulihkan",
+    "removed": "Dihapus",
+    "removedHelp": "Organisasi yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Hapus bahasa",
+    "buttonHelp": "Menghapus bahasa ini untuk semua anggota organisasi. Tidak ada yang dihapus permanen. Admin dapat memulihkannya.",
+    "restoreHelp": "Mengembalikan bahasa untuk semua orang, seperti semula.",
+    "removedHelp": "Bahasa yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

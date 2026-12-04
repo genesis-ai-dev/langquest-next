@@ -228,12 +228,14 @@ export class AgentOrg {
     if (!held) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
     if (w.op === 'externalValue') return this.storeValue(grant, held, w);
     const ctx = { grant, org: held.org, records: held.records, languageId: w.languageId, unitId: w.unitId, now: this.now() };
-    const event = w.op === 'review' ? await reviewEvent(ctx, w.input) : await releaseEvent(ctx, w.input);
-    if (isRefusal(event)) return no(event);
+    // A review comes with its notes' events after it (reviewNotes.ts); its own is the first.
+    const events = w.op === 'review' ? await reviewEvent(ctx, w.input) : await releaseEvent(ctx, w.input);
+    if (isRefusal(events)) return no(events);
+    const event = Array.isArray(events) ? events[0]! : events;
     if (!this.allowWrite(grant.tokenId)) {
       return no({ status: 429, code: 'rate_limited', error: `This token has made ${WRITES_PER_HOUR} writes in the last hour. Try again later.` });
     }
-    const appended = await this.append(event);
+    const appended = await this.append(Array.isArray(events) ? events : [events]);
     if (!appended.ok) return appended;
     // Read it back so the answer already shows it. It is written either way: a read-back that fails answers null, never an error a client would retry.
     const after = await this.language(w.languageId, true);
@@ -255,7 +257,7 @@ export class AgentOrg {
     if (!this.allowWrite(grant.tokenId)) {
       return no({ status: 429, code: 'rate_limited', error: `This token has made ${WRITES_PER_HOUR} writes in the last hour. Try again later.` });
     }
-    const appended = await this.append(event);
+    const appended = await this.append([event]);
     if (!appended.ok) return appended;
     const after = await this.language(w.languageId, true);
     if (w.data === null) return yes({ key: w.key, deleted: true as const });
@@ -358,20 +360,22 @@ export class AgentOrg {
   async linkReview(link: ReviewLink, input: LinkReviewInput): Promise<Answer<{ duplicate: boolean }>> {
     const held = await this.language(link.languageId, true);
     if (!held) return no({ status: 404, code: 'gone', error: 'This passage is no longer here.' });
-    const event = await linkReviewEvent(link, held.org, held.records, input, this.now());
-    if (isRefusal(event)) return no(event);
+    const events = await linkReviewEvent(link, held.org, held.records, input, this.now());
+    if (isRefusal(events)) return no(events);
     if (!this.allowWrite(`link:${link.id}`)) return no({ status: 429, code: 'rate_limited', error: 'This review link is busy. Try again in a while.' });
-    const appended = await this.append(event);
+    const appended = await this.append(events);
     if (!appended.ok) return appended;
     // Pull it now: the per-link counts read the log, and the next answer from this browser must see this one.
     await this.language(link.languageId, true);
     return yes({ duplicate: appended.data });
   }
 
-  private async append(event: AnyEvent): Promise<Answer<boolean>> {
-    const [result] = await this.deps.append([event]);
-    if (!result?.accepted) return no({ status: 403, code: 'refused', error: `The server refused it: ${result?.reason ?? 'no answer'}.` });
-    return yes(result.reason === 'duplicate');
+  /** One write's events in one batch: a review and its notes go together. It is a duplicate when its first event is. */
+  private async append(events: AnyEvent[]): Promise<Answer<boolean>> {
+    const results = await this.deps.append(events);
+    const at = events.findIndex((_, i) => !results[i]?.accepted);
+    if (at >= 0) return no({ status: 403, code: 'refused', error: `The server refused it: ${results[at]?.reason ?? 'no answer'}.` });
+    return yes(results[0]?.reason === 'duplicate');
   }
 
   private allowWrite(key: string): boolean {

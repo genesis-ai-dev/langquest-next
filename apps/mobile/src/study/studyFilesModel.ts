@@ -56,21 +56,43 @@ export function failedNow(failedFor: string | undefined, shown: string | undefin
   return failedFor !== undefined && failedFor === shown;
 }
 
+/** A file a guide names by hash, and the address it gives beside it (FIA's), when it gives one. */
+export interface GuideFile { hash: string; format: string; url?: string }
+
 /**
  * The files a team's own guide names by hash (`study@2`, the guide editor's): each step's audio,
  * each picture and map (never a film, which phones show from its address), and each glossary
  * entry's audio, once each. What a kept passage's guide needs on the phone, besides its addresses
- * (2026-11-24 review, item 20).
+ * (2026-11-24 review, item 20). FIA's guides name their files by hash too, with FIA's address
+ * beside each: a file this phone kept by that address moves under the hash
+ * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
  */
 export function guideFilesOf(guide: {
-  steps: readonly { audio: { file?: { hash: string; format: string } } }[];
-  resources: readonly { media?: readonly { kind: string; file?: { hash: string; format: string } }[] }[];
-  glossary?: Record<string, { audioFile?: { hash: string; format: string } }>;
-}): { hash: string; format: string }[] {
-  const out = new Map<string, { hash: string; format: string }>();
-  const add = (f: { hash: string; format: string } | undefined) => { if (f && !out.has(f.hash)) out.set(f.hash, { hash: f.hash, format: f.format }); };
-  for (const s of guide.steps) add(s.audio.file);
-  for (const r of guide.resources) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.file);
-  for (const g of Object.values(guide.glossary ?? {})) add(g.audioFile);
+  steps: readonly { audio: { url?: string; file?: { hash: string; format: string } } }[];
+  resources: readonly { media?: readonly { kind: string; url?: string; file?: { hash: string; format: string } }[] }[];
+  glossary?: Record<string, { audioUrl?: string; audioFile?: { hash: string; format: string } }>;
+}): GuideFile[] {
+  const out = new Map<string, GuideFile>();
+  const add = (f: { hash: string; format: string } | undefined, url: string | undefined) => {
+    if (!f) return;
+    const had = out.get(f.hash);
+    if (!had) out.set(f.hash, { hash: f.hash, format: f.format, ...(url ? { url } : {}) });
+    else if (!had.url && url) had.url = url;
+  };
+  for (const s of guide.steps) add(s.audio.file, s.audio.url);
+  for (const r of guide.resources) for (const m of r.media ?? []) if (m.kind !== 'video') add(m.file, m.url);
+  for (const g of Object.values(guide.glossary ?? {})) add(g.audioFile, g.audioUrl);
   return [...out.values()];
+}
+
+/**
+ * How long the study and guide file downloads wait after one fails for want of a connection, by how
+ * many times in a row they have stopped so: half a minute, two, then ten, as recordings back off
+ * (transferWorker's `backoffMs`). A file that comes starts the waits over. A download stops at that
+ * failure rather than going on: on 2026-12-03 a new phone's 108 study files all failed so within a
+ * second while the home connection was full, and then waited the five minutes a failed file waits.
+ */
+export function offlineRetryMs(stopsInARow: number): number {
+  const waits = [30_000, 2 * 60_000, 10 * 60_000];
+  return waits[Math.min(Math.max(stopsInARow, 0), waits.length - 1)]!;
 }

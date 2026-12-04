@@ -1,5 +1,5 @@
 import type { AnyEvent, EventEnvelope, EventType, Role } from './events';
-import type { Hlc } from './hlc';
+import { decodeHlc, type Hlc } from './hlc';
 import { applyOrgRecommendation, type ReferenceOrgEvents } from './references';
 import { applyOrgSharedKeyTermEvent, emptyOrgSharedKeyTerms, type OrgSharedKeyTerms, type SharedKeyTermOrgEvents } from './sharedKeyTerms';
 import { applyOrgKeyTermFieldEvent, emptyOrgKeyTermFields, type KeyTermFieldOrgEvents, type OrgKeyTermFields } from './keyTermFields';
@@ -28,6 +28,13 @@ export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, Key
   'v1.OrgCreated': { name: string };
   /** The organization's name from now on. Same register as `OrgCreated`'s name: the later clock wins. */
   'v1.OrgRenamed': { name: string };
+  /**
+   * The organization is removed (true) or restored (false). Register: the
+   * later clock wins. Nothing is deleted: its streams, people and work stay,
+   * and a restore brings it back as it was
+   * (docs/decisions/2026-12-03-an-admin-removes-an-organization.md).
+   */
+  'v1.OrgRemoved': { removed: boolean };
   /** A named privilege set. Scope is never on the role; it is on the membership (A38). */
   'v1.RoleDefined': { roleId: string; name: string; privileges: Privilege[] };
   'v1.RoleRetired': { roleId: string };
@@ -61,6 +68,13 @@ export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, Key
   /** A language's display name. Register per language. */
   'v1.LanguageRenamed': { languageId: string; name: string };
   /**
+   * A language is removed (true) or restored (false). Register per language:
+   * the later clock wins. Nothing is deleted: its stream, people and work
+   * stay, and a restore brings it back as it was
+   * (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+   */
+  'v1.LanguageRemoved': { languageId: string; removed: boolean };
+  /**
    * Which language in the world a language is: its code, and the languoid
    * (docs/languoids.md) it is linked to, or null when it is not linked to
    * the language list (typed in offline, or not in Glottolog yet). Register
@@ -88,12 +102,12 @@ export interface OrgEventPayloads extends LibraryEvents, ReferenceOrgEvents, Key
 }
 export type OrgEventType = keyof OrgEventPayloads;
 export const ORG_EVENT_TYPES: readonly OrgEventType[] = [
-  'v1.OrgCreated', 'v1.OrgRenamed', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved',
+  'v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved',
   'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet',
-  'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
+  'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageRemoved', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet',
   'v1.ClusterNamed', 'v1.LanguageClusterSet',
   'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown',
-  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', ...LIBRARY_EVENT_TYPES
+  'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermLanguageNamed', ...LIBRARY_EVENT_TYPES
 ];
 
 /**
@@ -112,6 +126,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   // Who the organization is to everyone, Request Access included: the
   // owner's, as the license is.
   'v1.OrgRenamed': 'manage_roles',
+  // Removing and restoring the organization is the owner's, as its name is.
+  'v1.OrgRemoved': 'manage_roles',
   'v1.RoleDefined': 'manage_roles',
   'v1.RoleRetired': 'manage_roles',
   'v1.MemberAdded': 'invite_members',
@@ -127,6 +143,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.LicenseSet': 'manage_roles',
   'v1.LanguageAdded': 'manage_structure',
   'v1.LanguageRenamed': 'manage_structure',
+  // Removing a language is whoever may add one: Manage structure at org scope (languageOfOrgEvent gives it none).
+  'v1.LanguageRemoved': 'manage_structure',
   'v1.LanguageCodeSet': 'manage_structure',
   'v1.LanguageCountrySet': 'manage_structure',
   'v1.LanguageTargetSet': 'manage_structure',
@@ -143,6 +161,8 @@ export const EVENT_PRIVILEGE: Record<EventType, EventPrivilege | 'by_kind'> = {
   'v1.OrgKeyTermArchived': 'fill_reference',
   'v1.OrgKeyTermLinked': 'fill_reference',
   'v1.OrgKeyTermLinkNoted': 'fill_reference',
+  'v1.OrgKeyTermRecordingSet': 'fill_reference',
+  'v1.OrgKeyTermLanguageNamed': 'fill_reference',
   'v1.LibraryItemDefined': 'by_kind',
   'v1.LibraryVersionPublished': 'by_kind',
   'v1.LibrarySharingSet': 'by_kind',
@@ -380,6 +400,8 @@ interface OrgLanguage {
   /** `v1.LanguageAdded`, earliest wins; null while only later events have arrived. */
   added: { name: string; code: string; sourceCode: string; hlc: Hlc; eventId: string } | null;
   renamed: Register<string> | null;
+  /** `v1.LanguageRemoved`, with who wrote it; the later clock wins (`languageRemoval`). Absent in states folded before it existed. */
+  removed?: Register<{ removed: boolean; by: string }> | null;
   /** `v1.LanguageCodeSet`; absent in states folded before it existed. */
   codeSet?: Register<{ code: string; languoidId: string | null }> | null;
   country: Register<string> | null;
@@ -401,6 +423,8 @@ interface OrgCluster {
 export interface OrgState {
   /** The name, written by `OrgCreated` and `OrgRenamed`; the later clock wins (`orgName`). */
   org: Register<{ name: string }> | null;
+  /** `v1.OrgRemoved`, with who wrote it; the later clock wins (`orgRemoval`). Absent in states folded before it existed. */
+  removed?: Register<{ removed: boolean; by: string }> | null;
   roles: Record<string, OrgRoleState>;
   /** profileId -> scopeKey -> membership */
   members: Record<string, Record<string, OrgMembership>>;
@@ -429,6 +453,14 @@ export interface OrgState {
   keyTermFields?: OrgKeyTermFields;
   /** The organization's shared key words, their links and notes (sharedKeyTerms.ts); absent until one is set, and in older states. */
   sharedKeyTerms?: OrgSharedKeyTerms;
+  /**
+   * The server's latest word on each of the organization's own files
+   * (`<org>/_org/<hash>.<ext>`): true once stored (`v1.BlobStored`), false
+   * when it was found missing (`v1.BlobInvalidated`). Absent until the first,
+   * and in older states. A phone uploads a shared word's recording until this
+   * says it is stored (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+   */
+  files?: Record<string, Register<boolean>>;
 }
 
 export function emptyOrgState(): OrgState {
@@ -481,6 +513,9 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
       // One register for both, by clock, as MemberAdded and MemberRemoved
       // share `removed`: a rename is always stamped after the creation it saw.
       state.org = set(state.org, event, { name: event.payload.name });
+      break;
+    case 'v1.OrgRemoved':
+      state.removed = set(state.removed, event, { removed: event.payload.removed, by: event.actorId });
       break;
     case 'v1.RoleDefined': {
       const r = (state.roles[event.payload.roleId] ??= { name: empty, privileges: empty, retired: false });
@@ -558,6 +593,11 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
       l.renamed = set(l.renamed, event, event.payload.name);
       break;
     }
+    case 'v1.LanguageRemoved': {
+      const l = language(state, event.payload.languageId);
+      l.removed = set(l.removed, event, { removed: event.payload.removed, by: event.actorId });
+      break;
+    }
     case 'v1.LanguageCodeSet': {
       const { languageId, code, languoidId } = event.payload;
       const l = language(state, languageId);
@@ -598,11 +638,21 @@ export function applyOrgEvent(state: OrgState, event: AnyEvent): OrgState {
     case 'v1.OrgKeyTermArchived':
     case 'v1.OrgKeyTermLinked':
     case 'v1.OrgKeyTermLinkNoted':
+    case 'v1.OrgKeyTermRecordingSet':
+    case 'v1.OrgKeyTermLanguageNamed':
       applyOrgSharedKeyTermEvent((state.sharedKeyTerms ??= emptyOrgSharedKeyTerms()), event);
       break;
     case 'v1.Redacted':
       state.redactions[event.payload.eventId] = true;
       break;
+    case 'v1.BlobStored':
+    case 'v1.BlobInvalidated': {
+      // A language's files are its own fold's; only the organization stream's are the organization's.
+      if (event.streamId !== ORG_STREAM) break;
+      const files = (state.files ??= {});
+      files[event.payload.hash] = set(files[event.payload.hash], event, event.type === 'v1.BlobStored');
+      break;
+    }
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':
@@ -670,6 +720,38 @@ export function orgLanguages(org: OrgState | null): LanguageInfo[] {
     .map((id) => languageInfo(org, id))
     .filter((l): l is LanguageInfo => l !== null)
     .sort((a, b) => a.name.localeCompare(b.name) || (a.languageId < b.languageId ? -1 : 1));
+}
+
+/**
+ * Is the language removed, by whom and when (ms)? Null when it is not:
+ * never removed, or restored since (`v1.LanguageRemoved`).
+ */
+export function languageRemoval(org: OrgState | null, languageId: string): { by: string; atMs: number } | null {
+  const r = org?.languages[languageId]?.removed;
+  if (!r || !r.value.removed) return null;
+  return { by: r.value.by, atMs: decodeHlc(r.hlc).wallMs };
+}
+
+/** The organization's languages that are not removed, sorted as `orgLanguages`: the lists people pick from. */
+export function liveLanguages(org: OrgState | null): LanguageInfo[] {
+  return orgLanguages(org).filter((l) => !languageRemoval(org, l.languageId));
+}
+
+/** The organization's removed languages, the latest removed first, each with who removed it and when. */
+export function removedLanguages(org: OrgState | null): (LanguageInfo & { removal: { by: string; atMs: number } })[] {
+  return orgLanguages(org)
+    .map((l) => ({ ...l, removal: languageRemoval(org, l.languageId) }))
+    .filter((l): l is LanguageInfo & { removal: { by: string; atMs: number } } => l.removal !== null)
+    .sort((a, b) => b.removal.atMs - a.removal.atMs || a.name.localeCompare(b.name));
+}
+
+/**
+ * May this person remove or restore a language? Whoever may add one: Manage
+ * structure at org scope (Organization Admin, Coordinator); a language-scope
+ * role does not reach it (docs/decisions/2026-12-03-an-admin-removes-a-language.md).
+ */
+export function mayRemoveLanguage(org: OrgState | null, profileId: string): boolean {
+  return !!org && privilegesFor(org, profileId).has('manage_structure');
 }
 
 /** A language's display name: its latest name, else its code in capitals, else its id. */
@@ -768,13 +850,16 @@ export function mayReadLanguage(org: OrgState, profileId: string, languageId: st
  * May this person write files (blobs) under a stream? The write branch of
  * the SQL `blob_access`. Never in a person stream; in the organization
  * stream (`_org`) with a manage privilege for templates, flows, reference
- * or structure at org scope; in a language the organization lists, with
- * any privilege on it other than `view_status`.
+ * or structure at org scope, or Fill in reference material there, which
+ * records shared key words
+ * (docs/decisions/2026-12-03-shared-key-words-are-recorded.md); in a
+ * language the organization lists, with any privilege on it other than
+ * `view_status`.
  */
 export function mayWriteFiles(org: OrgState, profileId: string, streamId: string): boolean {
   if (streamId === ORG_STREAM) {
     const mine = privilegesFor(org, profileId);
-    return (['manage_templates', 'manage_flows', 'manage_reference', 'manage_structure'] as const).some((p) => mine.has(p));
+    return (['manage_templates', 'manage_flows', 'manage_reference', 'manage_structure', 'fill_reference'] as const).some((p) => mine.has(p));
   }
   if (!org.languages[streamId]?.added) return false;
   return [...privilegesFor(org, profileId, streamId)].some((p) => p !== 'view_status');
@@ -884,6 +969,21 @@ export function orgLicense(state: OrgState | null): License {
 /** The organization's name, as it was last set. */
 export function orgName(state: OrgState | null): string | undefined {
   return state?.org?.value.name;
+}
+
+/**
+ * Is the organization removed, by whom and when (ms)? Null when it is not:
+ * never removed, or restored since (`v1.OrgRemoved`).
+ */
+export function orgRemoval(state: OrgState | null): { by: string; atMs: number } | null {
+  const r = state?.removed;
+  if (!r || !r.value.removed) return null;
+  return { by: r.value.by, atMs: decodeHlc(r.hlc).wallMs };
+}
+
+/** May this person remove or restore the organization? The owner's, as its name is: manage_roles at org scope. */
+export function mayRemoveOrg(state: OrgState | null, profileId: string): boolean {
+  return mayRenameOrg(state, profileId);
 }
 
 /** May this person rename the organization? It needs manage_roles at org scope, as the license does. */

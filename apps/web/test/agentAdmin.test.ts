@@ -384,6 +384,18 @@ describe('A. languages', () => {
     expect((await s.call('PATCH', '/languages/xxx', admin, { name: 'X' })).body).toEqual({ code: 'no_language', error: 'This token cannot open that language.' });
   });
 
+  it('removes a language and restores it, as the bin on its page does, and writes only what differs', async () => {
+    // Why: Caleb (2026-12-03) wants a language removed as an organization is, and the API to do what the app does.
+    const s = setup();
+    const admin = await s.token('admin', { scopes: ALL });
+    const before = s.events('_org').length;
+    expect((await s.ok('PATCH', '/languages/din', admin, { removed: true })).settings).toMatchObject({ languageId: 'din', removed: true });
+    expect(await s.ok('PATCH', '/languages/din', admin, { removed: true })).toMatchObject({ changed: false, events: 0 });
+    expect((await s.ok('PATCH', '/languages/din', admin, { removed: false })).settings.removed).toBe(false);
+    expect(s.events('_org').slice(before).map((e) => [e.type, (e.payload as { removed: boolean }).removed])).toEqual([['v1.LanguageRemoved', true], ['v1.LanguageRemoved', false]]);
+    expect((await s.call('PATCH', '/languages/din', admin, { removed: 'yes' })).body.code).toBe('bad_request');
+  });
+
   it('a change wins over what it read, though a phone\'s clock ran ahead', async () => {
     const s = setup();
     const admin = await s.token('admin', { scopes: ALL });

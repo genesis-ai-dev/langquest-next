@@ -144,7 +144,8 @@ export function adminSchemas(): Record<string, Schema> {
       code: text(undefined, { minLength: 1, maxLength: 40 }),
       languoidId: nullable(text('Null takes the link to the language list off.', { pattern: '^[0-9a-fA-F-]{36}$' })),
       country: text('ISO 3166-1 alpha-2, such as SS.', { pattern: '^[A-Z]{2}$' }),
-      target: ref('LanguageTarget')
+      target: ref('LanguageTarget'),
+      removed: bool('True removes the language for everyone in the organization; false restores it. Nothing is deleted. Needs whoever may add a language.')
     }),
     LanguageTarget: obj({
       scope: text('What the team aims to record.', { enum: [...TARGET_SCOPES] }),
@@ -213,6 +214,7 @@ export function adminSchemas(): Record<string, Schema> {
       languageId: text(), name: text(), code: text(),
       languoidId: nullable(text()), readsIn: text('The language its reference material is in.'), country: nullable(text()),
       target: nullable(ref('LanguageTarget')),
+      removed: bool('True while an admin has removed it. Its work stays, and it can be restored.'),
       clusters: list(obj({ clusterId: text(), name: text() })),
       template: nullable(obj({
         itemId: text(), docHash: text(), version: nullable(int('Null when the library no longer lists that version.')), name: text(),
@@ -297,6 +299,8 @@ export function adminSchemas(): Record<string, Schema> {
     SharedKeyWord: obj({
       termId: text(), language: text('The code of the language the word is in, such as eng.'), term: text(), meaning: text(),
       archived: bool('Put away.'),
+      recording: nullable(obj({ hash: text('SHA-256 of the file.'), format: text('m4a or wav.'), durationMs: int() },
+        [], 'The word said aloud: the organization\'s file <orgId>/_org/<hash>.<format>. Null when nobody recorded it.')),
       links: list(obj({ termId: text(), notes: list(note()) }), 'Shared words in other languages it is linked to.')
     }, [], 'A key word the organization shares with all its languages.'),
     SharedKeyWordList: obj({ keyWords: list(ref('SharedKeyWord')), fields: list(ref('KeyWordField'), 'The fields every language\'s key words have, as the organization set them.') }),

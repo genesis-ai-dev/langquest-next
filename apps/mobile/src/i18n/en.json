@@ -4292,6 +4292,7 @@
       "noReviews": "No reviews on this passage yet.",
       "madeInto": "The {{what}} ({{into}})",
       "playRecording": "Play the recording",
+      "playWho": "Who is listening",
       "parts_one": "{{count, number}} part",
       "parts_other": "{{count, number}} parts",
       "madeRecorded": "{{what}} recorded",
@@ -6321,6 +6322,7 @@
         "version": "Version {{n}}",
         "aVersion": "A version",
         "study": "Study",
+        "studyStep": "Study · {{step}}",
         "replyTo": "Reply to {{name}}",
         "reply": "A reply",
         "aPart": "A part",
@@ -6455,6 +6457,10 @@
       "removeRetelling": "Remove the retelling",
       "recordListenerRetelling": "Record a listener retelling",
       "whoSheetSub": "Optional. It goes on the record with this review.",
+      "sayWhoListens": "Say who is listening and where",
+      "sayWhoListened": "Say who listened and where",
+      "sayWhoReviewed": "Say who reviewed it and where",
+      "whoRecorded": "Said aloud",
       "whoMadeIt": "Who made it — e.g. Okello Joseph",
       "whoReviewedIt": "Who reviewed it — e.g. Peter Lual",
       "wherePlaceholder": "Where — e.g. Bor church, after service",
@@ -6470,7 +6476,6 @@
       "recordSummary": "Record a summary",
       "retellSub": "Ask someone who listened to tell it back in their own words. It goes with your review.",
       "tapRecordRetelling": "Tap and record the retelling",
-      "noteAt": "A note at {{time}}",
       "noteAtSubMine": "Say what you noticed here. It goes on the record with your review.",
       "noteAtSub": "Say what you noticed here. {{name}} hears it with your review.",
       "skipTitle": "Leave this question unanswered?",
@@ -6549,27 +6554,21 @@
       "needsChangesHelp": "Then you say what should change.",
       "bgLine": {
         "passage": "The passage",
-        "study": "the team's study",
         "notes": "notes",
         "yourNotes": "your notes",
         "theirNotes": "{{name}}'s notes",
-        "keyWords": "key words",
         "earlier": "earlier checks"
       },
       "chips": {
         "passage": "Passage",
-        "guide": "Guide",
         "notes": "Notes",
         "terms": "Key words",
         "earlier": "Earlier",
         "passageHelp": "Shows the passage in the Bible the translator used.",
-        "guideHelp": "Shows the team's study of this passage.",
         "notesHelp": "Shows the notes left on this passage.",
-        "termsHelp": "Shows the key words tied to this version.",
         "earlierHelp": "Shows every version and what was said about each."
       },
       "noNotes": "No notes on this passage yet.",
-      "noTerms": "No key words were tied to this version.",
       "theirWord": "Their word: {{word}}",
       "noWordYet": "No word of theirs yet",
       "noAudioChapter": "No audio for this chapter.",
@@ -6661,17 +6660,49 @@
       "gripHelp": "Drag up or down to move this step."
     },
     "notesOn": {
-      "addOn": "Add a note on {{what}}",
-      "addOnHelp": "Adds a note on this, said or typed. It goes with your review.",
       "noteOn": "Note on {{what}}",
       "reply": "Reply",
       "replyHelp": "Answers {{name}}'s note. Your reply shows under it.",
       "replyTitle": "Reply to {{name}}",
-      "withReview": "With your review",
-      "removeFrom": "Remove your note: {{what}}",
       "goWith_one": "{{count, number}} note goes with your review",
       "goWith_other": "{{count, number}} notes go with your review",
-      "added": "Added to your review."
+      "added": "Added to your review.",
+      "onPartHelp": "Puts the note on this part of the recording.",
+      "onVerseHelp": "Puts the note on this verse of the part. Tap it again to put the note on the whole part.",
+      "openHelp": "Opens what the note is on."
+    },
+    "hold": {
+      "tip": "Hold to add a note",
+      "tipHelp": "Hold a row to add a note on it. A tap here puts this away.",
+      "line": "Hold anything to add a note",
+      "lineHelp": "A hold on a part, a key word, a study step or anything else here adds a note on it. Your notes go with your review.",
+      "andHold": "{{help}} Hold it to add a note on it.",
+      "changeHelp": "Adds a note on what changed. It goes with your review.",
+      "wholePart": "Whole part",
+      "showAllWords_one": "Show all {{count, number}} key words",
+      "showAllWords_other": "Show all {{count, number}} key words",
+      "findWord": "Find a key word",
+      "noWordFound": "No key word has “{{q}}”",
+      "studyAnswered_one": "Study · {{count, number}} step answered",
+      "studyAnswered_other": "Study · {{count, number}} steps answered",
+      "theirWord": "Their word",
+      "saysIt": "{{name}} says it",
+      "openWord": "Open the key word",
+      "openStep": "Open the step"
+    },
+    "feedback": {
+      "title": "Feedback",
+      "toggleHelp": "Shows or hides every note you made in this review. They go with your review.",
+      "recording": "Recording",
+      "study": "Study",
+      "change": "What changed",
+      "replies": "Replies",
+      "groupCount": "{{group}} {{count, number}}",
+      "edit": "Change your note: {{what}}",
+      "editHelp": "Opens your note to change or remove it.",
+      "editTitle": "Your note",
+      "countLabel_one": "{{count, number}} note in your review",
+      "countLabel_other": "{{count, number}} notes in your review"
     }
   },
   "backTranslation": {
@@ -8486,6 +8517,27 @@
       "linked": "{{a}} and {{b}} are linked.",
       "unlinked": "The link is removed.",
       "noted": "The note is saved."
+    },
+    "language": {
+      "find": "Find a language",
+      "findHelp": "Type the name of a language. The languages in use show first, then the language list.",
+      "unlisted": "Not in the list? Add the name you typed.",
+      "unreachable": "Searching needs a connection. Pick a language above, or add the name you typed.",
+      "addTyped": "Add \"{{name}}\" as a language",
+      "addTypedHelp": "Adds a language with the name you typed. Use it when the language list does not have the language.",
+      "anotherHelp": "Finds any language in the language list, or adds a name you type."
+    },
+    "say": {
+      "record": "Say the word",
+      "play": "Play {{word}}",
+      "pause": "Pause {{word}}",
+      "playHelp": "Plays the word as a person said it.",
+      "newWord": "Say a new word",
+      "newWordHelp": "Adds a new {{language}} word with a recording, and links it to {{word}}.",
+      "name": "Recorded word {{length}}",
+      "stop": "Stop {{word}}",
+      "pillHelp": "Plays the word. Tap again to stop. Press and hold to open the word.",
+      "open": "Open {{word}}"
     }
   },
   "wordColumns": {
@@ -8517,5 +8569,27 @@
     "add": "Add \"{{word}}\"",
     "addHelp": "Adds the word in {{language}} and links it to {{word}}.",
     "noWords": "No {{language}} words yet."
+  },
+  "orgRemove": {
+    "button": "Remove organization",
+    "buttonHelp": "Removes this organization for everyone in it. Nothing is deleted. An admin can restore it.",
+    "ask": "Remove {{name}}?",
+    "done": "{{name}} removed",
+    "banner": "{{person}} removed {{name}}",
+    "switchHelp": "Opens the list of your organizations, so you can open another one.",
+    "restore": "Restore",
+    "restoreHelp": "Brings the organization back for everyone in it, as it was.",
+    "restored": "{{name}} restored",
+    "removed": "Removed",
+    "removedHelp": "The organizations an admin removed. Tap one to open it. An admin can restore it.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Remove language",
+    "buttonHelp": "Removes this language for everyone in the organization. Nothing is deleted. An admin can restore it.",
+    "restoreHelp": "Brings the language back for everyone, as it was.",
+    "removedHelp": "The languages an admin removed. Tap one to open it. An admin can restore it.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

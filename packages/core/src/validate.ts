@@ -4,7 +4,7 @@ import { LIBRARY_KINDS } from './libraryDocs';
 import { ORG_STREAM, PRIVILEGES, TARGET_SCOPES } from './orgTerms';
 import { isLicense, LICENSES } from './license';
 import { MAX_KEY_TERM_AUDIO_MS } from './materials';
-import { SHARED_LANGUAGE_CODE } from './sharedKeyTerms';
+import { MAX_SHARED_RECORDING_MS, SHARED_LANGUAGE_CODE, SHARED_RECORDING_FORMATS } from './sharedKeyTerms';
 import { KEY_TERM_FIELD_ID, KEY_TERM_FIELD_KINDS, RESERVED_KEY_TERM_FIELD_IDS } from './keyTermFields';
 
 /**
@@ -110,6 +110,8 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.OrgCreated':
     case 'v1.OrgRenamed':
       return str('name');
+    case 'v1.OrgRemoved':
+      return bool('removed');
     case 'v1.RoleDefined':
       return str('roleId', 'name') ??
         (Array.isArray(p['privileges']) && (p['privileges'] as unknown[]).every((x) => (PRIVILEGES as readonly unknown[]).includes(x)) ? null : 'privileges must be known privileges');
@@ -148,6 +150,8 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('clusterId', 'name') ?? clusterId();
     case 'v1.LanguageClusterSet':
       return str('languageId', 'clusterId') ?? clusterId() ?? bool('inCluster');
+    case 'v1.LanguageRemoved':
+      return str('languageId') ?? bool('removed');
     case 'v1.ReferenceRecommended':
       return str('itemId') ?? bool('recommended');
     case 'v1.OrgKeyTermFieldDefined':
@@ -157,14 +161,23 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.OrgKeyTermFieldShown':
       return str('fieldId') ?? fieldIds('fieldId') ?? bool('shown');
     case 'v1.OrgKeyTermDefined':
-      return str('termId', 'language', 'term') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code') ??
+      // The word may be empty: a word in a language with no writing is only said (v1.OrgKeyTermRecordingSet).
+      return str('termId', 'language') ?? (typeof p['term'] === 'string' ? null : 'term must be a string') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code') ??
         (typeof p['gloss'] === 'string' ? null : 'gloss must be a string');
+    case 'v1.OrgKeyTermLanguageNamed':
+      return str('language', 'name') ?? (SHARED_LANGUAGE_CODE.test(p['language'] as string) ? null : 'language must be a language code');
     case 'v1.OrgKeyTermArchived':
       return str('termId') ?? bool('archived');
     case 'v1.OrgKeyTermLinked':
       return twoWords('termId', 'otherTermId') ?? bool('linked');
     case 'v1.OrgKeyTermLinkNoted':
       return str('noteId', 'text') ?? twoWords('termId', 'otherTermId');
+    case 'v1.OrgKeyTermRecordingSet':
+      // A recording, or none: an empty hash takes it off, with a duration of 0.
+      return str('termId') ?? (p['blobHash'] === '' || hash(p['blobHash']) ? null : 'blobHash must be a SHA-256 hex digest or empty') ??
+        oneOf('format', SHARED_RECORDING_FORMATS) ??
+        (typeof p['durationMs'] === 'number' && Number.isInteger(p['durationMs']) && p['durationMs'] >= 0 && p['durationMs'] <= MAX_SHARED_RECORDING_MS &&
+          (p['blobHash'] === '') === (p['durationMs'] === 0) ? null : 'durationMs must be a whole number of milliseconds up to 30000, and 0 only with no recording');
     case 'v1.LibraryItemDefined':
       return libraryItem() ?? str('name') ?? (typeof p['description'] === 'string' ? null : 'description must be a string') ??
         (p['copiedFrom'] === undefined || (isObject(p['copiedFrom']) && nonEmptyIn(p['copiedFrom'], 'orgId', 'orgName', 'itemId') && hash(p['copiedFrom']['docHash']))

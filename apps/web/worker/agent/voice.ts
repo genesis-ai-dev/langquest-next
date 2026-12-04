@@ -1,4 +1,20 @@
-import type { VoiceNote } from './view';
+/** A voice note just uploaded (PUT …/voice-notes): AAC in MP4, or WAV from a browser that cannot record MP4. */
+export interface VoiceNote {
+  hash: string;
+  format: 'm4a' | 'wav';
+  durationMs: number;
+  /** Where in the version it is about, ms from the start; absent for the whole version. */
+  atMs?: number;
+}
+
+/** What PUT …/voice-notes returned, with `atMs` if it is about a moment; null when malformed. */
+export function parseVoiceNote(v: unknown): VoiceNote | null {
+  const o = (v ?? {}) as Record<string, unknown>;
+  if (typeof o['hash'] !== 'string' || !/^[0-9a-f]{64}$/.test(o['hash']) || (o['format'] !== 'm4a' && o['format'] !== 'wav')) return null;
+  if (o['atMs'] !== undefined && !(Number.isInteger(o['atMs']) && (o['atMs'] as number) >= 0)) return null;
+  const durationMs = typeof o['durationMs'] === 'number' && o['durationMs'] >= 0 ? Math.round(o['durationMs']) : 0;
+  return { hash: o['hash'], format: o['format'], durationMs, ...(o['atMs'] !== undefined ? { atMs: o['atMs'] as number } : {}) };
+}
 
 /**
  * Voice notes from outside the app (a listening app, a review link). Phones

@@ -1,5 +1,5 @@
 import {
-  checkHelps, checkShows, clustersOf, deriveFlow, deriveKinds, keyTermDefinition, keyTermFieldsFor, keyTermsFor, keyTermView, languageInfo, languageLinksOf,
+  checkHelps, checkShows, clustersOf, deriveFlow, deriveKinds, keyTermDefinition, keyTermFieldsFor, keyTermsFor, keyTermView, languageInfo, languageLinksOf, languageRemoval,
   libraryItems, libraryItemView, linkNotesOf, materialView, orgClusters, privilegesFor, RECORD_STEP, recommendedFor, replacementsOf, sharedKeyTerm, sharedKeyTerms, sharedLinksOf,
   stepAllowsLinks, type ClusterInfo, type KeyTermField, type KeyTermLinkNote, type KeyTermView, type LanguageState, type LibraryItemView, type MaterialView,
   type OrgState, type SharedKeyTerm
@@ -92,6 +92,8 @@ export function keyWordsPage(state: LanguageState, after: number, limit: number)
 export function sharedKeyWordOut(org: OrgState, t: SharedKeyTerm) {
   return {
     termId: t.termId, language: t.language, term: t.term, meaning: t.gloss, archived: t.archived,
+    // The word said aloud: the organization's file <org>/_org/<hash>.<format> (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+    recording: t.recording ? { hash: t.recording.blobHash, format: t.recording.format, durationMs: t.recording.durationMs } : null,
     links: sharedLinksOf(org.sharedKeyTerms, t.termId).map((l) => ({ termId: l.termId, notes: linkNotesOf(org.sharedKeyTerms?.notes, t.termId, l.termId).map(noteOut) }))
   };
 }
@@ -135,6 +137,7 @@ export function settingsOut(grant: Grant, org: OrgState, languageId: string, sta
   ]);
   return {
     languageId, name: info.name, code: info.code, languoidId: info.languoidId, readsIn: info.sourceCode, country: info.country, target: info.target,
+    removed: !!languageRemoval(org, languageId),
     clusters: clustersOf(org, languageId).map((c) => ({ clusterId: c.clusterId, name: c.name })),
     template: sel ? {
       itemId: sel.itemId, docHash: sel.docHash, version: item?.versions.find((v) => v.docHash === sel.docHash)?.n ?? null, name: item?.name ?? sel.itemId,

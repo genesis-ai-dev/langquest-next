@@ -87,7 +87,13 @@ reference material review and design" (2026-10-05).
   a language on each side (a shared language, or, from a language's helps
   page, its own words), Swap, Search, All and No link, one row for each word
   on the left with the linked words of the right as pills, and + on every
-  row to link a word, accept a suggestion or add a new word. Whoever fills
+  row to link a word, accept a suggestion or add a new word. A side's
+  language box finds a language by name: the languages in use, any other in
+  the language list (online), or a name typed in as a language of its own
+  (`docs/decisions/2026-12-03-shared-words-in-any-language.md`); New's
+  Another language does the same. The first word saved in a language the
+  app has no name for names it for the organization
+  (`v1.OrgKeyTermLanguageNamed`). Whoever fills
   in key words for the whole organization adds a shared word with New
   (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A shared word's page shows its meaning, its links
   to shared words in other languages (`v1.OrgKeyTermLinked`) and, with a
@@ -97,6 +103,18 @@ reference material review and design" (2026-10-05).
   Link to a shared word. A link opens a sheet with its notes, written or, on
   a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
   Add note and Remove link.
+- **A shared word can be said aloud**
+  (`docs/decisions/2026-12-03-shared-key-words-are-recorded.md`). New, and
+  Say a new word under + on a row, have Say the word beside the typed word;
+  a word's page has Say the word until it has a recording, then ▶
+  (`v1.OrgKeyTermRecordingSet`). A word in a language with no writing may be
+  only said: its pill in the list shows a waveform and the recording's length
+  in place of the word, plays on a tap (■ stops it and goes back to the
+  start), and opens the word's page when pressed and held. The file is
+  the organization's (`<org>/_org/<hash>.<ext>`): the phone that recorded it
+  sends it, and another phone fetches it on the first tap. With the open
+  language on the right, Say a new word says or types the team's word for
+  the row instead.
 - **A new word said instead of an older one marks the versions recorded
   before it** (`docs/decisions/2026-12-02-key-word-change-flags.md`, core
   `keyTermChanges.ts`, `apps/mobile/src/keyTerms/keyMarksModel.ts`). A

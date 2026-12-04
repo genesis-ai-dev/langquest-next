@@ -11,6 +11,7 @@ import {
 import {
   API_STATUSES, EXTERNAL_DATA_MAX_BYTES, EXTERNAL_VALUES_PAGE, MAX_VOICE_NOTES, PASSAGE_INCLUDES, PASSAGES_PAGE, PASSAGES_PAGE_MAX
 } from './view';
+import { MAX_NOTES } from './reviewNotes';
 
 /**
  * The access-token API as OpenAPI 3.1 (decisions.md 86), served at
@@ -182,8 +183,20 @@ function schemas(): Record<string, Schema> {
       v2UploadedAt: nullable(time(`${V2_UPLOADED} For a review, the newest of its votes.`)),
       comment: text(), givenBy: text(),
       voiceNotes: list(obj({ url: text(), expiresAt: time(), durationMs: int(), atMs: int('Where in the version it is about.'), uploadedAt: nullable(time(FILE_UPLOADED)) }, ['atMs'])),
+      notes: list(obj({
+        noteId: text(), on: ref('NoteOn'), replyTo: text('The note it answers, when it is a reply.'), text: text(),
+        voiceNote: obj({ url: text(), expiresAt: time(), uploadedAt: nullable(time(FILE_UPLOADED)) }, [], 'The note said aloud.')
+      }, ['replyTo', 'text', 'voiceNote']), 'The notes sent with the review, each on what it is about (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).'),
       answer: ref('ReviewAnswer')
-    }, ['comment', 'givenBy', 'voiceNotes', 'answer']),
+    }, ['comment', 'givenBy', 'voiceNotes', 'notes', 'answer']),
+    NoteOn: obj({
+      kind: text('part: a part of a version, at a time in it and on one of its verses or not. keyWord, studyStep, help (one of the check\'s helps), bibleVerse (a verse of a Bible in Background), version, passage.',
+        { enum: ['part', 'version', 'keyWord', 'studyStep', 'help', 'bibleVerse', 'passage'] }),
+      takeId: text('part and version.'), part: nullable(int('part: from 1, in that version; null when the version no longer holds it.')),
+      at: text('part: how far into the part, such as "0:04".'), verse: text('part: chapter:verse, such as "15:20"; bibleVerse: the verse.'),
+      termId: text('keyWord.'), term: nullable(text('keyWord: the word.')), guideId: text('studyStep.'), stepId: text('studyStep.'),
+      help: text('help: item:<id> or material:<id>.'), translation: text('bibleVerse.')
+    }, ['takeId', 'part', 'at', 'verse', 'termId', 'term', 'guideId', 'stepId', 'help', 'translation'], 'What a note is on.'),
     ReviewAnswer: obj({
       decision: text('revised: a version published after the review answered it. kept: the translator kept the version as it is.', { enum: ['revised', 'kept'] }),
       versionN: int('revised only: the version that answered it.'), takeId: text('revised only: the version that answered it. Get its audio with GET …/passages/{unitId}?takeId=.'),
@@ -233,8 +246,20 @@ function schemas(): Record<string, Schema> {
       voiceNotes: list(obj({
         hash: text(undefined, { pattern: '^[0-9a-f]{64}$' }), format: text(undefined, { enum: ['m4a', 'wav'] }),
         durationMs: { type: 'number', minimum: 0 }, atMs: int('Where in the version it is about, ms from the start.', { minimum: 0 })
-      }, ['durationMs', 'atMs']), 'What PUT …/voice-notes returned, each attached within six hours of its upload.', { maxItems: MAX_VOICE_NOTES, uniqueItems: true })
-    }, ['kindId', 'takeId', 'comment', 'reviewerName', 'submissionId', 'voiceNotes']),
+      }, ['durationMs', 'atMs']), 'What PUT …/voice-notes returned, each attached within six hours of its upload.', { maxItems: MAX_VOICE_NOTES, uniqueItems: true }),
+      notes: list(obj({
+        on: obj({
+          kind: text('What the note is on.', { enum: ['part', 'keyWord', 'studyStep', 'passage'] }),
+          part: int('part: the part, from 1. Send part or atMs, not both.', { minimum: 1 }),
+          atMs: int('part: a moment, ms from the start of the version, as a voice note\'s atMs; the part it falls in is found.', { minimum: 0 }),
+          verse: text('part: one of the part\'s verses, chapter:verse such as "15:20".', { pattern: '^\\d{1,3}:\\d{1,3}$' }),
+          termId: text('keyWord: a key word of the language.'), guideId: text('studyStep.'), stepId: text('studyStep.')
+        }, ['part', 'atMs', 'verse', 'termId', 'guideId', 'stepId']),
+        text: text(undefined, { minLength: 1, maxLength: 4000 }),
+        voiceNote: ref('VoiceNote')
+      }, ['text', 'voiceNote'], 'Text, a voiceNote (what PUT …/voice-notes returned, without atMs) or both.'),
+      'Notes, each on what it is about: the translator sees each on its part and verse, key word or study step, as notes made in the app (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).', { maxItems: MAX_NOTES })
+    }, ['kindId', 'takeId', 'comment', 'reviewerName', 'submissionId', 'voiceNotes', 'notes']),
     ReleaseInput: obj({
       live: bool('true: it is published there; false: it was taken down.'),
       channel: text('Where, such as "Every Language app".', { minLength: 1, maxLength: 60 }),

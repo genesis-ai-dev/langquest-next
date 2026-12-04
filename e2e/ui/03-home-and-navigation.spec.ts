@@ -572,6 +572,10 @@ test('NAV-030 The bell\'s count and the Inbox, from My Work @p0', async ({ page 
   expect(all).not.toMatch(/Tom Translator (asked|published|recorded|approved|made)/);
   await back(page).click();
   await expect.poll(() => headerTitle(page)).toBe('My Work');
+  // Looking at the Inbox clears the bell's number, as in most apps (2026-12-03); the rows stay unread.
+  await expect(button(page, /^Updates$/)).toBeVisible();
+  await button(page, /^Updates$/).click();
+  await expect(text(page, `Unread (${n})`)).toBeVisible();
 });
 
 // docs/decisions/2026-11-30-share-nearby-in-every-header.md: the bell on Me as on My Work, for someone with a My Work.
@@ -601,8 +605,9 @@ test('NAV-031 An update opens its passage and is marked read', async ({ page }) 
   const all = await screen(page);
   expect(all.indexOf(`Feedback on ${label('P-NEEDS')}`), 'under Earlier').toBeGreaterThan(all.search(/Earlier/i));
   await back(page).click();
-  await expect(button(page, `Updates, ${unread - 1} new`)).toBeVisible();
-  // Read state is kept per device: TRANS's second device still counts it.
+  // The Inbox was seen, so the bell has no number (2026-12-03).
+  await expect(button(page, /^Updates$/)).toBeVisible();
+  // Read and seen are kept per device: TRANS's second device still counts it.
   const other = await device(page.context().browser()!, 'TRANS');
   await expect(button(other.page, `Updates, ${unread} new`)).toBeVisible();
   await other.context.close();

@@ -4292,6 +4292,7 @@
       "noReviews": "Wala pang pagrepaso sa siping ito.",
       "madeInto": "Ang {{what}} ({{into}})",
       "playRecording": "I-play ang rekording",
+      "playWho": "Sino ang nakikinig",
       "parts_one": "{{count, number}} bahagi",
       "parts_other": "{{count, number}} bahagi",
       "madeRecorded": "Na-record ang {{what}}",
@@ -6321,6 +6322,7 @@
         "version": "Bersiyon {{n}}",
         "aVersion": "Isang bersiyon",
         "study": "Pag-aaral",
+        "studyStep": "Pag-aaral · {{step}}",
         "replyTo": "Sagot kay {{name}}",
         "reply": "Isang sagot",
         "aPart": "Isang bahagi",
@@ -6455,6 +6457,10 @@
       "removeRetelling": "Alisin ang muling pagsasalaysay",
       "recordListenerRetelling": "Mag-record ng muling pagsasalaysay ng tagapakinig",
       "whoSheetSub": "Opsiyonal. Mapupunta ito sa tala kasama ng pagrepasong ito.",
+      "sayWhoListens": "Sabihin kung sino ang nakikinig at saan",
+      "sayWhoListened": "Sabihin kung sino ang nakinig at saan",
+      "sayWhoReviewed": "Sabihin kung sino ang nagsuri at saan",
+      "whoRecorded": "Sinabi nang malakas",
       "whoMadeIt": "Sino ang gumawa nito — hal. Okello Joseph",
       "whoReviewedIt": "Sino ang nagrepaso nito — hal. Peter Lual",
       "wherePlaceholder": "Saan — hal. simbahan sa Bor, pagkatapos ng pagsamba",
@@ -6470,7 +6476,6 @@
       "recordSummary": "Mag-record ng buod",
       "retellSub": "Hilingin sa isang nakinig na isalaysay itong muli sa sarili nilang salita. Kasama ito ng iyong pagrepaso.",
       "tapRecordRetelling": "I-tap at i-record ang muling pagsasalaysay",
-      "noteAt": "Isang tala sa {{time}}",
       "noteAtSubMine": "Sabihin ang napansin mo rito. Mapupunta ito sa tala kasama ng iyong pagrepaso.",
       "noteAtSub": "Sabihin ang napansin mo rito. Maririnig ito ni {{name}} kasama ng iyong pagrepaso.",
       "skipTitle": "Iwanang hindi sinagot ang tanong na ito?",
@@ -6549,27 +6554,21 @@
       "needsChangesHelp": "Saka mo sasabihin kung ano ang dapat baguhin.",
       "bgLine": {
         "passage": "Ang sipi",
-        "study": "ang pag-aaral ng pangkat",
         "notes": "mga tala",
         "yourNotes": "ang iyong mga tala",
         "theirNotes": "mga tala ni {{name}}",
-        "keyWords": "mahahalagang salita",
         "earlier": "mga naunang pagsusuri"
       },
       "chips": {
         "passage": "Sipi",
-        "guide": "Gabay",
         "notes": "Mga tala",
         "terms": "Mahahalagang salita",
         "earlier": "Dati",
         "passageHelp": "Ipinapakita ang sipi sa Bibliyang ginamit ng tagasalin.",
-        "guideHelp": "Ipinapakita ang pag-aaral ng pangkat sa siping ito.",
         "notesHelp": "Ipinapakita ang mga talang iniwan sa siping ito.",
-        "termsHelp": "Ipinapakita ang mahahalagang salitang nakaugnay sa bersiyong ito.",
         "earlierHelp": "Ipinapakita ang bawat bersiyon at ang sinabi tungkol sa bawat isa."
       },
       "noNotes": "Wala pang tala sa siping ito.",
-      "noTerms": "Walang mahahalagang salitang nakaugnay sa bersiyong ito.",
       "theirWord": "Ang salita nila: {{word}}",
       "noWordYet": "Wala pa silang salita",
       "noAudioChapter": "Walang audio para sa kabanatang ito.",
@@ -6661,17 +6660,49 @@
       "gripHelp": "I-drag pataas o pababa para ilipat ang hakbang na ito."
     },
     "notesOn": {
-      "addOn": "Magdagdag ng tala sa {{what}}",
-      "addOnHelp": "Nagdaragdag ng tala rito, sinabi o tinype. Kasama ito ng iyong pagrepaso.",
       "noteOn": "Tala sa {{what}}",
       "reply": "Sumagot",
       "replyHelp": "Sinasagot ang tala ni {{name}}. Lalabas ang sagot mo sa ilalim nito.",
       "replyTitle": "Sagot kay {{name}}",
-      "withReview": "Kasama ng iyong pagrepaso",
-      "removeFrom": "Alisin ang iyong tala: {{what}}",
       "goWith_one": "{{count, number}} tala ang kasama ng iyong pagrepaso",
       "goWith_other": "{{count, number}} tala ang kasama ng iyong pagrepaso",
-      "added": "Naidagdag sa iyong pagrepaso."
+      "added": "Naidagdag sa iyong pagrepaso.",
+      "onPartHelp": "Inilalagay ang tala sa bahaging ito ng recording.",
+      "onVerseHelp": "Inilalagay ang tala sa talatang ito ng bahagi. I-tap ulit para sa buong bahagi.",
+      "openHelp": "Binubuksan ang tinutukoy ng tala."
+    },
+    "hold": {
+      "tip": "Pindutin nang matagal para magdagdag ng tala",
+      "tipHelp": "Pindutin nang matagal ang isang hanay para magdagdag ng tala rito. Pindutin ito para itago.",
+      "line": "Pindutin nang matagal ang kahit ano para magdagdag ng tala",
+      "lineHelp": "Ang matagal na pagpindot sa isang bahagi, mahalagang salita, hakbang ng pag-aaral, o anupaman dito ay nagdaragdag ng tala rito. Kasama ng iyong pagrepaso ang iyong mga tala.",
+      "andHold": "{{help}} Pindutin ito nang matagal para magdagdag ng tala rito.",
+      "changeHelp": "Nagdaragdag ng tala tungkol sa nagbago. Kasama ito ng iyong pagrepaso.",
+      "wholePart": "Buong bahagi",
+      "showAllWords_one": "Ipakita ang lahat ng {{count, number}} mahahalagang salita",
+      "showAllWords_other": "Ipakita ang lahat ng {{count, number}} mahahalagang salita",
+      "findWord": "Maghanap ng mahalagang salita",
+      "noWordFound": "Walang mahalagang salita na may “{{q}}”",
+      "studyAnswered_one": "Pag-aaral · {{count, number}} hakbang ang nasagot",
+      "studyAnswered_other": "Pag-aaral · {{count, number}} hakbang ang nasagot",
+      "theirWord": "Ang salita nila",
+      "saysIt": "Sinasabi ito ni {{name}}",
+      "openWord": "Buksan ang mahalagang salita",
+      "openStep": "Buksan ang hakbang"
+    },
+    "feedback": {
+      "title": "Puna",
+      "toggleHelp": "Ipinapakita o itinatago ang lahat ng talang ginawa mo sa pagrepasong ito. Kasama ang mga ito ng iyong pagrepaso.",
+      "recording": "Recording",
+      "study": "Pag-aaral",
+      "change": "Ang nagbago",
+      "replies": "Mga sagot",
+      "groupCount": "{{group}} {{count, number}}",
+      "edit": "Baguhin ang iyong tala: {{what}}",
+      "editHelp": "Binubuksan ang iyong tala para baguhin o alisin.",
+      "editTitle": "Ang iyong tala",
+      "countLabel_one": "{{count, number}} tala sa iyong pagrepaso",
+      "countLabel_other": "{{count, number}} tala sa iyong pagrepaso"
     }
   },
   "backTranslation": {
@@ -8486,6 +8517,27 @@
       "linked": "Nakaugnay na ang {{a}} at {{b}}.",
       "unlinked": "Naalis ang ugnay.",
       "noted": "Na-save ang tala."
+    },
+    "language": {
+      "find": "Maghanap ng wika",
+      "findHelp": "I-type ang pangalan ng wika. Unang lalabas ang mga wikang ginagamit, saka ang listahan ng mga wika.",
+      "unlisted": "Wala sa listahan? Idagdag ang pangalang na-type mo.",
+      "unreachable": "Kailangan ng koneksyon sa paghahanap. Pumili ng wika sa itaas, o idagdag ang pangalang na-type mo.",
+      "addTyped": "Idagdag ang “{{name}}” bilang wika",
+      "addTypedHelp": "Nagdadagdag ng wika na may pangalang na-type mo. Gamitin ito kapag wala ito sa listahan ng mga wika.",
+      "anotherHelp": "Naghahanap ng anumang wika sa listahan ng mga wika, o nagdadagdag ng pangalang ita-type mo."
+    },
+    "say": {
+      "record": "Sabihin ang salita",
+      "play": "I-play ang {{word}}",
+      "pause": "I-pause ang {{word}}",
+      "playHelp": "Pinapatugtog ang salita gaya ng pagkakasabi ng isang tao.",
+      "newWord": "Magsabi ng bagong salita",
+      "newWordHelp": "Nagdadagdag ng bagong salitang {{language}} na may recording, at iniuugnay ito sa {{word}}.",
+      "name": "Nairekord na salita {{length}}",
+      "stop": "Ihinto ang {{word}}",
+      "pillHelp": "Pinapatugtog ang salita. I-tap ulit para ihinto. Pindutin nang matagal para buksan ang salita.",
+      "open": "Buksan ang {{word}}"
     }
   },
   "wordColumns": {
@@ -8517,5 +8569,27 @@
     "add": "Idagdag ang \"{{word}}\"",
     "addHelp": "Idinadagdag ang salita sa {{language}} at nili-link ito sa {{word}}.",
     "noWords": "Wala pang salitang {{language}}."
+  },
+  "orgRemove": {
+    "button": "Alisin ang organisasyon",
+    "buttonHelp": "Inaalis ang organisasyong ito para sa lahat ng kasapi nito. Walang binubura. Maibabalik ito ng isang admin.",
+    "ask": "Alisin ang {{name}}?",
+    "done": "Inalis ang {{name}}",
+    "banner": "Inalis ni {{person}} ang {{name}}",
+    "switchHelp": "Binubuksan ang listahan ng iyong mga organisasyon para magbukas ng iba.",
+    "restore": "Ibalik",
+    "restoreHelp": "Ibinabalik ang organisasyon sa lahat ng kasapi nito, gaya ng dati.",
+    "restored": "Naibalik ang {{name}}",
+    "removed": "Inalis",
+    "removedHelp": "Ang mga organisasyong inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Alisin ang wika",
+    "buttonHelp": "Inaalis ang wikang ito para sa lahat sa organisasyon. Walang binubura. Maibabalik ito ng isang admin.",
+    "restoreHelp": "Ibinabalik ang wika sa lahat, gaya ng dati.",
+    "removedHelp": "Ang mga wikang inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
   }
 }

@@ -8,6 +8,7 @@ import type { Ctx } from '../shell/ctx';
 import { failureMessage } from '../diagnostics/report';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
+import { nameOrNone } from './sharedName';
 
 /** May this person change the organization's shared words: fill_reference at org scope, in a session that may change things. */
 export function mayEditShared(ctx: Ctx): boolean {
@@ -19,7 +20,7 @@ export function linkOwn(ctx: Ctx, termId: string, shared: SharedKeyTerm | null, 
   const own = ctx.language.state?.keyTerms[termId]?.term ?? '';
   return inLanguage(ctx, 'link key word', () => commands(ctx.language.state!, indexesFor(ctx.language.state!)).linkSharedKeyTerm({ // i18n-ignore: log label
     commandId: newCommandId(ctx.session.actorId, randomUUID()), termId, sharedTermId: shared?.termId ?? '', linked
-  }), linked ? t('sharedWords.toast.linked', { a: own, b: shared?.term ?? '' }) : t('sharedWords.toast.unlinked'));
+  }), linked ? t('sharedWords.toast.linked', { a: own, b: nameOrNone(shared) }) : t('sharedWords.toast.unlinked'));
 }
 
 export async function inLanguage(ctx: Ctx, where: string, build: () => EventSpec[], message: string): Promise<boolean> {
@@ -51,3 +52,4 @@ export async function inOrg(ctx: Ctx, where: string, write: () => Promise<void>,
   ctx.toast(message);
   return true;
 }
+
