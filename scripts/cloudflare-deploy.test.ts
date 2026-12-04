@@ -97,6 +97,8 @@ describe('cloudflare deploy', () => {
     }
     // The job tick starts the jobs; preview never imports from v2.
     expect(config.triggers.crons).toContain('*/5 * * * *');
+    // The import tick (worker/index.ts IMPORT_TICK). Why: at ten minutes, imports worked about one minute in ten (2026-12-04).
+    expect(config.triggers.crons).toContain('* * * * *');
     expect(wranglerFor(config, 'production').vars?.V2_IMPORT_ENABLED).toBe('true');
     expect(wranglerFor(config, 'preview').vars?.V2_IMPORT_ENABLED).toBe('false');
     for (const env of ['production', 'preview']) expect(wranglerFor(config, env).vars?.API_URL, env).toBe(`https://${wranglerFor(config, env).routes[0].pattern}`);
