@@ -101,8 +101,9 @@ in the team's languages or saying none, and the one in use, the rest one
 tap away.
 
 Amended (2026-12-04, Caleb Koster): More Bibles lists Bible Brain's
-Bibles in every one of the team's reference languages, the main one
-first, then each one the team added (decision 130's `teamLanguages`),
+Bibles in every one of the team's reference languages: the one the
+person reads the app in first when it is one of them, then the main one,
+then each one the team added (decision 130's `teamLanguages`),
 each language asked by every code it is written with (`sameCodes`: FIA's
 `swa`, Bible Brain's `swh`). Before, More Bibles opened on the main
 language only, and a team's added language took a search. LAN-381: a

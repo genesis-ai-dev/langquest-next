@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { sameCodes, teamLanguages } from '../reference/languages';
+import { readerFirst, readerLanguage, sameCodes, teamLanguages } from '../reference/languages';
 import { languageLabel } from '../admin/adminModel';
 import { screenTitle } from '../shell/flow';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -53,9 +53,9 @@ export function BibleExplore(ctx: Ctx) {
   const languageId = ctx.params['languageId'] ?? ctx.languageId ?? null;
   const unitId = ctx.params['unitId'];
   const mine = useMyBibles(ctx.session.actorId, ctx.language.orgId, languageId);
-  // Bibles are explored in the team's reference languages, the main one first, then each one the team added (decision 84, LAN-381):
-  // a Kabwa team that reads English and Swahili sees Swahili Bibles without a search.
-  const team = teamLanguages(ctx.org.state, languageId === ctx.language.languageId ? state : null, languageId);
+  // Bibles are explored in the team's reference languages, the one this person reads the app in first, then the main one,
+  // then each one the team added (decision 84, LAN-381): a Kabwa team that reads English and Swahili sees Swahili Bibles without a search.
+  const team = readerFirst(teamLanguages(ctx.org.state, languageId === ctx.language.languageId ? state : null, languageId), readerLanguage());
   // A language found by a search shows alone.
   const [lang, setLang] = useState<{ code: string; name: string } | null>(() => (ctx.params['lang'] ? { code: ctx.params['lang'], name: '' } : null));
   const [query, setQuery] = useState('');

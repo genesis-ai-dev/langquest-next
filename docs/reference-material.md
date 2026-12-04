@@ -41,8 +41,9 @@ reference material review and design" (2026-10-05).
   organization stream); a language admin recommends more, hides some, or
   follows the organization (`v1.ReferenceSet`); translators choose for
   themselves on their device and may explore any Bible online. More Bibles
-  lists the Bibles of each of the team's reference languages, the main one
-  first, then each one the team added, by every code the language is written
+  lists the Bibles of each of the team's reference languages: the app's
+  language first when it is one of them, then the main one, then each one
+  the team added, by every code the language is written
   with (Swahili: `swa` and `swh`). Every option says whether it has audio
   and whether it can be kept offline, and every list of Bibles to choose from
   says what each Bible holds by testament ("Audio only · Old Testament
