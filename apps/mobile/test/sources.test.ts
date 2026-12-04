@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SourceDoc, TimingDoc, UsedReference } from '@langquest-next/core';
 import { BibleBrainClient, BibleError, CACHE_PREFIX, type BibleDetail, type JsonCache } from '../src/sources/bibleBrain';
 import {
-  bibleNotOnDevice, chipMarks, emptyBibleText, mediaLine, mergeBibles, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
+  bibleNotOnDevice, chipMarks, emptyBibleText, filesetsFor, isOfferedSourceId, madeWithLine, sourceEvictions, offersFor, orderOptions, passageRows, playPlan, refText, resolveTiming, rowAt, seekTargetFor, sourceUsed,
   unitCoordinates, usedItems, type SourceOption
 } from '../src/sources/model';
 
@@ -130,22 +130,7 @@ describe('version chips', () => {
     expect(chipMarks({ text: true, audio: true, offlineAllowed: true, textOnPhone: true, audioOnPhone: true })).toEqual(['offline ✓']);
     expect(chipMarks({ text: true, audio: true, offlineAllowed: false, textOnPhone: true, audioOnPhone: false })).toEqual(['audio streams']);
     expect(chipMarks({ text: true, audio: true, offlineAllowed: false, textOnPhone: false, audioOnPhone: false })).toEqual(['needs connection']);
-    // A Bible with nothing for the passage's book (a New Testament Bible on Exodus, LAN-381): a connection gives nothing more.
-    expect(chipMarks({ text: false, audio: false, offlineAllowed: false, textOnPhone: false, audioOnPhone: false })).toEqual(['nothing for this passage']);
-  });
-
-  it('say what each Bible holds, by testament, so a New Testament Bible is not chosen for Exodus (LAN-381)', () => {
-    expect(mediaLine({ text: {}, audio: { NT: 'SWAHNVN2DA' } })).toBe('Audio only · New Testament only');
-    expect(mediaLine({ text: {}, audio: { OT: 'SWHBTKO1DA' } })).toBe('Audio only · Old Testament only');
-    expect(mediaLine({ text: { OT: true, NT: true }, audio: { OT: true, NT: true } })).toBe('Text and audio · whole Bible');
-    expect(mediaLine({ text: { OT: true, NT: true }, audio: { NT: true } })).toBe('Text · whole Bible. Audio · New Testament only');
-    expect(mediaLine({ text: { NT: true }, audio: {} })).toBe('Text only · New Testament only');
-    expect(mediaLine({ text: {}, audio: {} })).toBe('Nothing to read or hear yet');
-  });
-
-  it("merge one language's lists under each of its codes, each Bible once", () => {
-    const b = (bibleId: string, language: string) => ({ bibleId, name: bibleId, abbreviation: bibleId.slice(3), language, languageName: 'Kiswahili', text: {}, audio: {}, timestamps: { OT: false, NT: false } });
-    expect(mergeBibles([[], [b('SWHBTK', 'swh'), b('SWHSUV', 'swh')], [b('SWHSUV', 'swh')]]).map((x) => x.bibleId)).toEqual(['SWHBTK', 'SWHSUV']);
+    expect(chipMarks({ text: false, audio: false, offlineAllowed: false, textOnPhone: false, audioOnPhone: false })).toEqual(['no audio', 'needs connection']);
   });
 
   it('put recommended sources first, one per item', () => {

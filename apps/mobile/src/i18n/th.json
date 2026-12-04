@@ -1333,7 +1333,14 @@
       "keepItHelp": "คงสิ่งที่พวกเขาแปลอยู่ไว้ แล้วย้อนกลับ"
     },
     "media": {
-      "listed": "มีรายชื่อ"
+      "both": "เสียงและข้อความ",
+      "audio": "เสียง",
+      "text": "ข้อความ",
+      "listed": "มีรายชื่อ",
+      "bothInline": "เสียงและข้อความ",
+      "audioInline": "เสียง",
+      "textInline": "ข้อความ",
+      "listedInline": "มีรายชื่อ"
     },
     "helps": {
       "fromOrg": "จาก {{org}}",
@@ -7005,8 +7012,7 @@
       "offline": "ออฟไลน์ ✓",
       "audioStreams": "เสียงแบบสตรีม",
       "needsConnection": "ต้องเชื่อมต่อ",
-      "builtIn": "มีในแอป",
-      "nothingHere": "ไม่มีสำหรับข้อพระคัมภีร์ตอนนี้"
+      "builtIn": "มีในแอป"
     },
     "player": {
       "couldNotPlay": "เล่นเสียงไม่ได้"

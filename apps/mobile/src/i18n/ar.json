@@ -1493,7 +1493,14 @@
       "keepItHelp": "يُبقي ما يترجمونه الآن، ويعود."
     },
     "media": {
-      "listed": "مُدرج"
+      "both": "صوت ونص",
+      "audio": "صوت",
+      "text": "نص",
+      "listed": "مُدرج",
+      "bothInline": "صوت ونص",
+      "audioInline": "صوت",
+      "textInline": "نص",
+      "listedInline": "مُدرج"
     },
     "helps": {
       "fromOrg": "من {{org}}",
@@ -8600,8 +8607,7 @@
       "offline": "بدون اتصال ✓",
       "audioStreams": "صوت يُبث مباشرة",
       "needsConnection": "يحتاج إلى اتصال",
-      "builtIn": "مدمج",
-      "nothingHere": "لا شيء لهذا المقطع"
+      "builtIn": "مدمج"
     },
     "player": {
       "couldNotPlay": "تعذّر تشغيل الصوت."

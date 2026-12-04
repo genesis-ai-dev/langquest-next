@@ -3,7 +3,7 @@
 // languages. The hook in useNewLanguageOffers.ts gathers those; no rendering.
 import type { LibraryDoc, SourceDoc } from '@langquest-next/core';
 import type { BibleSummary } from '../sources/bibleBrain';
-import { fromAquifer, mediaLine } from '../sources/model';
+import { fromAquifer } from '../sources/model';
 import { t } from '../i18n';
 import { guideShortName, languageLabel } from '../admin/adminModel';
 import type { SharedItem } from '../library/model';
@@ -107,7 +107,7 @@ export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[];
     .filter((b, i, all) => !held.has(b.bibleId) && all.findIndex((x) => x.bibleId === b.bibleId) === i)
     .map((b) => ({
       key: `biblebrain:${b.bibleId}`, kind: 'source' as const, itemId: null, shared: null, bibleBrain: { bibleId: b.bibleId }, name: b.name,
-      label: bibleOffer(b.name), sub: [languagesLine([b.language]), providerName('biblebrain'), mediaLine(b)].join(' · ')
+      label: bibleOffer(b.name), sub: [languagesLine([b.language]), providerName('biblebrain')].join(' · ')
     }));
   const items = [...ownRows.filter((x) => x.kind === 'source'), ...sharedRows.filter((x) => x.kind === 'source'), ...brainRows, ...setRows,
     ...ownRows.filter((x) => x.kind !== 'source'), ...sharedRows.filter((x) => x.kind !== 'source')];

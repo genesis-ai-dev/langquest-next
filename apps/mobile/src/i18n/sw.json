@@ -1365,7 +1365,14 @@
       "keepItHelp": "Hubaki na wanachotafsiri sasa, na hurudi."
     },
     "media": {
-      "listed": "Imeorodheshwa"
+      "both": "Sauti na maandishi",
+      "audio": "Sauti",
+      "text": "Maandishi",
+      "listed": "Imeorodheshwa",
+      "bothInline": "sauti na maandishi",
+      "audioInline": "sauti",
+      "textInline": "maandishi",
+      "listedInline": "imeorodheshwa"
     },
     "helps": {
       "fromOrg": "Kutoka {{org}}",
@@ -7324,8 +7331,7 @@
       "offline": "nje ya mtandao ✓",
       "audioStreams": "sauti mtandaoni",
       "needsConnection": "inahitaji mtandao",
-      "builtIn": "imejengewa ndani",
-      "nothingHere": "hakuna kitu kwa kifungu hiki"
+      "builtIn": "imejengewa ndani"
     },
     "player": {
       "couldNotPlay": "Sauti haikuweza kucheza."

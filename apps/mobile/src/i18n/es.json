@@ -1397,7 +1397,14 @@
       "keepItHelp": "Deja lo que traducen ahora y vuelve atrás."
     },
     "media": {
-      "listed": "En la lista"
+      "both": "Audio y texto",
+      "audio": "Audio",
+      "text": "Texto",
+      "listed": "En la lista",
+      "bothInline": "audio y texto",
+      "audioInline": "audio",
+      "textInline": "texto",
+      "listedInline": "en la lista"
     },
     "helps": {
       "fromOrg": "De {{org}}",
@@ -7643,8 +7650,7 @@
       "offline": "sin conexión ✓",
       "audioStreams": "audio en línea",
       "needsConnection": "necesita conexión",
-      "builtIn": "incluida",
-      "nothingHere": "nada para este pasaje"
+      "builtIn": "incluida"
     },
     "player": {
       "couldNotPlay": "No se pudo reproducir el audio."

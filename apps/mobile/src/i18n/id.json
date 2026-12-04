@@ -1333,7 +1333,14 @@
       "keepItHelp": "Tetap pada apa yang mereka terjemahkan sekarang, lalu kembali."
     },
     "media": {
-      "listed": "Tercantum"
+      "both": "Audio dan teks",
+      "audio": "Audio",
+      "text": "Teks",
+      "listed": "Tercantum",
+      "bothInline": "audio dan teks",
+      "audioInline": "audio",
+      "textInline": "teks",
+      "listedInline": "tercantum"
     },
     "helps": {
       "fromOrg": "Dari {{org}}",
@@ -7005,8 +7012,7 @@
       "offline": "offline ✓",
       "audioStreams": "audio diputar online",
       "needsConnection": "perlu koneksi",
-      "builtIn": "bawaan",
-      "nothingHere": "tidak ada untuk perikop ini"
+      "builtIn": "bawaan"
     },
     "player": {
       "couldNotPlay": "Audio tidak dapat diputar."

@@ -167,9 +167,11 @@ function agentNotes(kinds, cause, run) {
   ].join('\n');
 }
 
+/** The heading that starts the watch's facts in an issue's description: what is above it is Claude's summary (describedBy). */
+export const WATCH_SAW = '**What the watch saw**';
 /** A new issue's description: Claude's summary, the watch's facts, then the agent notes. */
 export function issueDescription(entry, kinds, run) {
-  return [cut(entry.summary, LIMITS.summary), '', '**What the watch saw**', '', kinds.map(factsOf).join('\n\n'), '', agentNotes(kinds, entry.cause, run)].join('\n');
+  return [cut(entry.summary, LIMITS.summary), '', WATCH_SAW, '', kinds.map(factsOf).join('\n\n'), '', agentNotes(kinds, entry.cause, run)].join('\n');
 }
 
 /** A comment on an issue the team already had, for kinds it covers that were not on it yet. */
@@ -485,7 +487,38 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), ended: o.ended === true };
+}
+
+/**
+ * The issue's card as the manager writes it once it knows the cause (`card` in fix.json; 2026-12-04, LAN-381):
+ * a title and the four lines in the order of a report (who saw what and where, what is wrong, the cause, the fix),
+ * each cut to its limit, addresses out. It replaces the card the watch wrote before anyone read the code, on the
+ * dashboard and in Linear. Null when the manager wrote none, or one without what is wrong and what fixes it.
+ */
+export function cardOf(raw) {
+  if (!isObj(raw)) return null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - PREFIX.length) || null, ...linesOf(raw) };
+  return card.problem && card.solution ? card : null;
+}
+
+/** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
+export function cardText(card) {
+  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['The fix', card.solution]]
+    .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
+}
+
+/**
+ * The changes in Linear that put the manager's card on an issue the watch filed: the title, and the card in place
+ * of the summary the watch wrote above its facts. An issue a person filed keeps the person's words (null).
+ */
+export function cardInLinear(issue, card) {
+  const d = String(issue?.description ?? '');
+  const at = d.indexOf(WATCH_SAW);
+  if (!card || at < 0 || !String(issue?.title ?? '').startsWith(PREFIX)) return null;
+  const out = { description: `${cardText(card)}\n\n${d.slice(at)}` };
+  if (card.title && `${PREFIX}${card.title}` !== issue.title) out.title = `${PREFIX}${card.title}`;
+  return out.description === d && !out.title ? null : out;
 }
 
 /** check.json from the job with no key: only its fixed words, since the patch's own code ran there. */
@@ -571,7 +604,9 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
     // The screen without the change and, when there is a change, with it (base64 JPEG), as the picture job made them.
     ...(pictures?.before ? { before: pictures.before.toString('base64'), ...(pictures.after ? { after: pictures.after.toString('base64') } : {}) } : {}),
     issue, decision, reason, why: word(why, 600), pr, verdict: fix.ended ? null : fix.verdict ?? null, model: plan.model ?? null, effort: plan.effort ?? null,
-    summary: word(fix.summary, 1000), cause: word(fix.cause, 600), proof: word(fix.proof, 400), review: word(vet?.why, 1000), twins: word(fix.twins, 1000)
+    summary: word(fix.summary, 1000), cause: word(fix.cause, 600), proof: word(fix.proof, 400), review: word(vet?.why, 1000), twins: word(fix.twins, 1000),
+    // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
+    ...(fix.card && !fix.ended ? { card: fix.card } : {})
   };
 }
 
@@ -1660,12 +1695,12 @@ function fixPatch(dir) {
   // This repository is public: a change or fix.json that carries what was sent is not kept.
   const privPath = process.env.FIX_PRIVATE;
   const priv = privPath && existsSync(privPath) ? readJson(privPath) : null;
-  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? [])].join('\n'), priv)) {
+  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? []), ...Object.values(fix.card ?? {})].join('\n'), priv)) {
     fix.noFix = 'Claude\'s change carried part of what was sent (the person\'s words or an id), and this repository is public, so it was not kept.';
     fix.summary = '';
     fix.tests = '';
     fix.answer = '';
-    Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', next: null });
+    Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', next: null, card: null });
     patch = '';
   }
   // The same for each change in Linear with words of Claude's (a title, a comment): one that carries what was sent is dropped.
@@ -1832,6 +1867,13 @@ async function fixOpen(dir, id) {
   const shots = { before: pictureOf(join(dir, 'picture', PICTURES.before)), after: pictureOf(join(dir, 'picture', PICTURES.after)) };
   const decision = gate({ mode: modeHere(), ...input, app: Boolean(process.env.PR_TOKEN) });
   const team = { decision, vet: input.vet };
+  // The manager knows the cause now: its card replaces the watch's first words in Linear, as on the dashboard.
+  const carded = fix.ended ? null : cardInLinear(issue, fix.card);
+  if (carded) {
+    await api.update(issue.id, carded).then(() => console.log(`${id}: the manager's card is on the issue in Linear`))
+      .catch((e) => console.log(`${id}: Linear did not take the manager's card (${String(e instanceof Error ? e.message : e).slice(0, 200)})`));
+    if (carded.title) issue.title = carded.title;
+  }
   /** One message to the Worker: the record of the fix, and Claude's answer to the instructions. */
   // What the manager's probe printed on main (the job `check` ran it), for its next try.
   const probePath = join(dir, 'check', 'probe.txt');
