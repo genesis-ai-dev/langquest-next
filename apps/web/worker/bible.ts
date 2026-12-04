@@ -510,12 +510,16 @@ class BibleBrain {
   private async bibles(lang: string): Promise<BibleSummary[]> {
     if (!/^[a-z]{3}$/.test(lang)) throw new Answer(400, 'Name a language by its ISO 639-3 code (fra).');
     return this.cached(`bibles/${lang}`, DAY, async () => {
-      const stamped = new Set(await this.timestamped());
+      // The list of timed filesets is asked at the same time as the first page, not before it (LAN-382): where it is
+      // not cached yet, FCBH takes about 6 s for it and 2 s for the page, and in a row the list waited 8.7 s.
+      const stampedList = this.timestamped();
+      stampedList.catch(() => undefined); // awaited below; a page that fails first must not leave it unhandled
       const out: BibleSummary[] = [];
       for (let page = 1; page <= 5; page++) {
         const r = await this.dbp('/bibles', { language_code: lang, limit: '100', page: String(page) });
         if (r.status === 404) break;
         if (r.status !== 200) throw upstreamFailed();
+        const stamped = new Set(await stampedList);
         const body = r.body as { data?: unknown; meta?: { pagination?: { last_page?: number; total_pages?: number } } };
         for (const b of arr(body.data)) {
           const s = await this.summaryOf(b, stamped);

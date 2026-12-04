@@ -232,6 +232,28 @@ describe('the Bible routes', () => {
     ]);
   });
 
+  it('asks for a language\'s Bibles while the list of timed filesets comes, not after it (LAN-382)', async () => {
+    const up = bibleBrain();
+    const order: string[] = [];
+    let release = () => {};
+    // Held until the first page is asked, or 200 ms: asked in a row, the page waits for the whole list.
+    const held = new Promise<void>((r) => { release = r; setTimeout(r, 200); });
+    const fetch: NonNullable<BibleDeps['fetch']> = async (raw, init) => {
+      const path = new URL(raw).pathname.replace(/^\/api/, '');
+      if (path === '/timestamps') { await held; order.push('timestamps answered'); }
+      if (path === '/bibles') { order.push('page asked'); release(); }
+      return up.fetch(raw, init);
+    };
+    const deps: ApiDeps = { profileOf: async () => 'p1', reports: async () => null, bible: { key: KEY, fetch, cache: new MemoryCache(), now: () => NOW } };
+    const res = await handleApi(new Request('https://next.langquest.org/api/bible/bibles?lang=eng', { headers: { authorization: 'Bearer good' } }), deps);
+    const text = await res.text();
+    seen.push(text);
+    expect(res.status).toBe(200);
+    expect(order).toEqual(['page asked', 'timestamps answered']);
+    // The timed filesets still mark each Bible.
+    expect(JSON.parse(text).bibles.map((b: { timestamps: unknown }) => b.timestamps)).toEqual([{ OT: true, NT: false }, { OT: false, NT: true }]);
+  });
+
   it('finds Bibles by name, language or id with the numbering the survey found, without asking Bible Brain', async () => {
     const { up, call } = setup();
     const kjv = await call('/api/bible/numbered?q=ENGKJV');
