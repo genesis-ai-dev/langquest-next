@@ -45,3 +45,7 @@ it does not, and adds why (`notMerging`).
 Considered: giving the manager WebFetch (refused for the reason above);
 learning rules from every fix a developer merged (the admins' words say more
 than a merge does, and a merge has no reason attached).
+
+Reverse if: the rules lead the manager to choices the admins undo more often
+than they keep (then stop handing `choices` on, and keep the list for
+reading), or Bible Brain's terms forbid reads that no phone asked for.

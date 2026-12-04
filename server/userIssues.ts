@@ -284,7 +284,7 @@ export interface PlanRecord { issue: string; next: string | null; steps: string 
 /** The reads of production a plan may name, run before the next try's Claude starts (scripts/agent-team.mjs READS_LIMITS). */
 export const PLAN_READS = { count: 6, sql: 1500 } as const;
 /** A log a plan reads, as prod-read.mjs takes it: `--logs <source> name=value ...` (scripts/agent-team.mjs READS_LOGS). */
-export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
 /** The longest of a plan's words, and its hours (scripts/agent-team.mjs NEXT_LIMITS and NEXT_HOURS). */
 export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 } as const;
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
