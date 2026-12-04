@@ -185,6 +185,23 @@ pull request: never what a person wrote.
 A pull request that merges without a person carries the label `agent-merge`;
 one that waits, `agent-waits`.
 
+### The manager writes the card
+
+The watch writes an issue's card (its title and the lines Wrong, Known and
+Next) when it files the issue, before anyone reads the code. The manager
+writes the card again once it knows the cause (`card` in `fix.json`), in
+the order of a report: who saw what and where (`context`), what is wrong and
+what they expected (`problem`), the cause (`known`), and the fix
+(`solution`). Its card replaces the watch's lines on the dashboard
+(`withCards`) and, on an issue the watch filed, the watch's summary and
+title in Linear. The fix record keeps the newest card (column `card`,
+migration `20261204170000_user_issue_fix_card.sql`): a record with none
+keeps the last. Caleb Koster, 2026-12-04, on
+[LAN-381](https://linear.app/frontierrandd/issue/LAN-381): "the general
+description overall makes no sense and assumes I know what the issue is
+before explaining it"
+(docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+
 Each card also shows its **Steps**, the oldest first: the watch filed it,
 each try (with the reads of the field diagnostics, the production database
 and the logs it ran first), each plan, the fix and the reviewer, the merge

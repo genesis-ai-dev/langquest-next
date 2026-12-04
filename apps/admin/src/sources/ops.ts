@@ -617,6 +617,8 @@ export interface UserIssueRow {
    * 20261118070000_user_issue_words.sql, and null for an issue filed before it.
    */
   context?: string | null; problem?: string | null; solution?: string | null;
+  /** What the records show and what they do not (migration 20261121231500_user_issue_known.sql), or the cause the manager found (withCards). */
+  known?: string | null;
 }
 
 /**
@@ -682,6 +684,23 @@ export interface UserIssueFix {
   beforeAfter?: boolean;
   /** What Claude does next to prove the cause, and when (withPlans). */
   plan?: UserIssuePlan;
+  /**
+   * The card the issue manager wrote once it knew the cause (server/userIssues.ts IssueCard). It replaces the
+   * watch's first words on the card (withCards). Absent before migration 20261204170000_user_issue_fix_card.sql.
+   */
+  card?: { title: string | null; context: string | null; problem: string | null; known: string | null; solution: string | null } | null;
+}
+
+/**
+ * Each issue's row with the card its manager wrote once it knew the cause, in place of the lines the watch wrote
+ * when it filed the issue, before anyone read the code (docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+ * The title stays Linear's: the manager's title goes to Linear, and comes back from there.
+ */
+export function withCards(rows: UserIssueRow[], fixes: Record<string, UserIssueFix>): UserIssueRow[] {
+  return rows.map((r) => {
+    const c = r.issue ? fixes[r.issue]?.card : null;
+    return c ? { ...r, context: c.context ?? r.context ?? null, problem: c.problem ?? r.problem ?? null, known: c.known ?? r.known ?? null, solution: c.solution ?? r.solution ?? null } : r;
+  });
 }
 
 /** One step of an issue's diagram (server/userIssues.ts DiagramStep): where, what happens, and whether it goes wrong. */
@@ -942,6 +961,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     userissues: build([userissues], USER_ISSUES_MIGRATION, () => {
       // Before its migration the cards show without the box, and without the agent team's record.
       const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: currentFixes(withPlans(userfixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}) };
+      if (u.fixes) u.issues = withCards(u.issues, u.fixes);
       return ok(u, userIssueAlerts(u));
     }),
     // No line of its own: each open report is a user issue already, and the User issues part has the lines (alertKinds.ts).
