@@ -1365,7 +1365,14 @@
       "keepItHelp": "Pinananatili ang isinasalin nila ngayon, at bumabalik."
     },
     "media": {
-      "listed": "Nakalista"
+      "both": "Audio at teksto",
+      "audio": "Audio",
+      "text": "Teksto",
+      "listed": "Nakalista",
+      "bothInline": "audio at teksto",
+      "audioInline": "audio",
+      "textInline": "teksto",
+      "listedInline": "nakalista"
     },
     "helps": {
       "fromOrg": "Mula sa {{org}}",
@@ -7324,8 +7331,7 @@
       "offline": "offline ✓",
       "audioStreams": "nag-i-stream ang audio",
       "needsConnection": "kailangan ng koneksiyon",
-      "builtIn": "nakapaloob na",
-      "nothingHere": "walang laman para sa talatang ito"
+      "builtIn": "nakapaloob na"
     },
     "player": {
       "couldNotPlay": "Hindi mapatugtog ang audio."

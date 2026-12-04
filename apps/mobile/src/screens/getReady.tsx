@@ -37,7 +37,6 @@ import { sourceLine, type SharedItem } from '../library/model';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel, mayGrantAt, type LanguageScope } from '../org/orgAdmin';
 import { helpsCount, recState, refKindOf, sourceFacts, type RefKind } from '../reference/model';
-import { mediaLine } from '../sources/model';
 import { useRecommend } from '../reference/useReference';
 import {
   guidesArriving, helpItems, helpSections, inLibrary, matchesWords, reachesWhenChosen, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
@@ -415,18 +414,31 @@ function useSetSheet(h: ReturnType<typeof useHelpItems>, team: string) {
   return { open: (x: HelpItem) => setOpen(x.key), sheet };
 }
 
-/**
- * What a Bible holds, by testament: "Audio only · Old Testament only" (LAN-381), so
- * a New Testament Bible is not taken for an Old Testament passage. A Bible Brain
- * Bible not in the library yet is its listing, with no books: what it has is what
- * Bible Brain says. "Listed" when nothing is known yet.
- */
-function holdsLine(doc: SourceDoc, get: (h: string | null | undefined) => LibraryDoc | null): string {
-  const media = doc.provider.kind === 'biblebrain' && doc.books.length === 0
-    ? { text: doc.provider.text ?? {}, audio: doc.provider.audio ?? {} }
-    : sourceFacts(doc, get);
-  const any = !!(media.text.OT || media.text.NT || media.audio.OT || media.audio.NT);
-  return any ? mediaLine(media) : t('getReady.media.listed');
+type Media = 'both' | 'audio' | 'text' | 'listed';
+
+/** What a Bible has: audio and text, one of them, or only its listing. */
+function mediaOf(doc: SourceDoc, get: (h: string | null | undefined) => LibraryDoc | null): Media {
+  // A Bible Brain Bible not in the library yet is its listing, with no books: what it has is what Bible Brain says.
+  if (doc.provider.kind === 'biblebrain' && doc.books.length === 0) {
+    const { text: tx = {}, audio: au = {} } = doc.provider;
+    const text = !!(tx.OT || tx.NT);
+    const audio = !!(au.OT || au.NT);
+    return text && audio ? 'both' : audio ? 'audio' : text ? 'text' : 'listed';
+  }
+  const f = sourceFacts(doc, get);
+  const text = f.text.OT || f.text.NT;
+  const audio = f.audio.OT || f.audio.NT;
+  return text && audio ? 'both' : audio ? 'audio' : text ? 'text' : 'listed';
+}
+
+/** "Audio and text", "Audio", "Text"; `inline` for after a language: "English · audio and text". */
+function mediaText(media: Media, inline = false): string {
+  switch (media) {
+    case 'both': return inline ? t('getReady.media.bothInline') : t('getReady.media.both');
+    case 'audio': return inline ? t('getReady.media.audioInline') : t('getReady.media.audio');
+    case 'text': return inline ? t('getReady.media.textInline') : t('getReady.media.text');
+    case 'listed': return inline ? t('getReady.media.listedInline') : t('getReady.media.listed');
+  }
 }
 
 /**
@@ -612,7 +624,7 @@ function HelpsList({ ctx, lang, header, next, onLanguage }: StepProps & { onLang
     const doc = b.doc as SourceDoc;
     return (
       <HelpRow key={b.key} of="getReady.bible">
-        <CheckRow label={`${languageLabel(doc.language)} · ${doc.abbreviation}`} sub={holdsLine(doc, h.get)} checked={b.on} highlight={search.query} last={last}
+        <CheckRow label={`${languageLabel(doc.language)} · ${doc.abbreviation}`} sub={mediaText(mediaOf(doc, h.get))} checked={b.on} highlight={search.query} last={last}
           disabled={!h.may || h.busy} onToggle={() => void h.toggle(b)} playLabel={t('admin.checkRow.hear', { name: b.name })} playHelp={t('getReady.helps.openBibleHelp')}
           {...(b.itemId ? { onPlay: () => ctx.go('bible_explore', { itemId: b.itemId!, languageId }) } : {})} />
       </HelpRow>
@@ -729,7 +741,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
   };
   const bibleRow = (b: HelpItem, last: boolean) => {
     const doc = b.doc as SourceDoc;
-    return switchRow(b, last, `${languageLabel(doc.language)} · ${holdsLine(doc, h.get)}`);
+    return switchRow(b, last, `${languageLabel(doc.language)} · ${mediaText(mediaOf(doc, h.get), true)}`);
   };
   const guideRow = (g: HelpItem, last: boolean) => {
     // A set counts the passages of the languages chosen; off, none.

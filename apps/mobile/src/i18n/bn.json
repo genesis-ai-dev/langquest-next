@@ -1365,7 +1365,14 @@
       "keepItHelp": "তারা এখন যা অনুবাদ করেন তা-ই রাখে, এবং ফিরে যায়।"
     },
     "media": {
-      "listed": "তালিকাভুক্ত"
+      "both": "অডিও ও লেখা",
+      "audio": "অডিও",
+      "text": "লেখা",
+      "listed": "তালিকাভুক্ত",
+      "bothInline": "অডিও ও লেখা",
+      "audioInline": "অডিও",
+      "textInline": "লেখা",
+      "listedInline": "তালিকাভুক্ত"
     },
     "helps": {
       "fromOrg": "{{org}} থেকে",
@@ -7324,8 +7331,7 @@
       "offline": "অফলাইন ✓",
       "audioStreams": "অডিও অনলাইনে চলে",
       "needsConnection": "সংযোগ লাগে",
-      "builtIn": "অ্যাপে আছে",
-      "nothingHere": "এই অংশের জন্য কিছু নেই"
+      "builtIn": "অ্যাপে আছে"
     },
     "player": {
       "couldNotPlay": "অডিও চালানো যায়নি।"

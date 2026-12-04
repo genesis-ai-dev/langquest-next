@@ -1397,7 +1397,14 @@
       "keepItHelp": "Garde ce qu’ils traduisent maintenant, et revient en arrière."
     },
     "media": {
-      "listed": "Répertorié"
+      "both": "Audio et texte",
+      "audio": "Audio",
+      "text": "Texte",
+      "listed": "Répertorié",
+      "bothInline": "audio et texte",
+      "audioInline": "audio",
+      "textInline": "texte",
+      "listedInline": "répertorié"
     },
     "helps": {
       "fromOrg": "De {{org}}",
@@ -7643,8 +7650,7 @@
       "offline": "hors ligne ✓",
       "audioStreams": "audio en ligne",
       "needsConnection": "connexion nécessaire",
-      "builtIn": "intégré",
-      "nothingHere": "rien pour ce passage"
+      "builtIn": "intégré"
     },
     "player": {
       "couldNotPlay": "Impossible de lire l’audio."
