@@ -23,8 +23,7 @@ test.afterAll(async () => { await new Promise((r) => (dbl ? dbl.close(r) : r(nul
 
 /** A picture of the screen with `ring` circled, kept with the test's results. */
 async function shot(page: Page, name: string, ring?: Locator): Promise<void> {
-  // A sheet slides in: the picture waits for it to stop.
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800); // sleep: a sheet slides in, and the picture waits for it to stop
   const box = ring ? await ring.boundingBox() : null;
   if (box) {
     await page.evaluate((b) => {
