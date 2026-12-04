@@ -1,7 +1,8 @@
-import { NotAuthorizedError, OfflineError } from '@langquest-next/sync';
+import { NotAuthorizedError, OfflineError, UNRENEWED_TEXT, UnrenewedError } from '@langquest-next/sync';
 import { Platform } from 'react-native';
+import { accessToken } from './accessToken';
 import { isStoppedRequest, limitedFetch } from './sessionSafeFetch';
-import { supabase } from './supabase';
+import { hasSavedSignIn, supabase } from './supabase';
 
 /**
  * Nearby sync's calls to the app's Worker (docs/nearby-sync-plan.md 5.10, 5.12 "The server's
@@ -15,14 +16,19 @@ const apiUrl = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || (Platform.
 
 /**
  * A bearer-token POST to the Worker; `OfflineError` when it cannot be reached or does not answer
- * in time (`limitedFetch`). Read its body with `bodyOf`.
+ * in time (`limitedFetch`), or while a saved sign-in waits to renew (accessToken.ts). Read its
+ * body with `bodyOf`.
  */
 export async function post(path: string, body: unknown): Promise<Response> {
   if (apiUrl === null) throw new Error('No Worker is set up for this build (EXPO_PUBLIC_API_URL).');
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw new Error(error.message);
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Not signed in.');
+  let token: string;
+  try {
+    token = await accessToken(supabase, () => hasSavedSignIn(supabase));
+  } catch (e) {
+    // Offline for every caller, which reads `OfflineError` as no connection.
+    if (e instanceof TypeError && UNRENEWED_TEXT.test(e.message)) throw new UnrenewedError(e.message);
+    throw e;
+  }
   try {
     return await limitedFetch(`${apiUrl}${path}`, {
       method: 'POST',
@@ -45,11 +51,14 @@ export async function bodyOf(res: Response): Promise<unknown> {
   }
 }
 
-/** The Worker answered and did not give what was asked; its status says why. */
+/**
+ * The Worker answered and did not give what was asked; its status says why. `code` says what a
+ * status cannot: `bad_body` for a 200 whose body was not the answer (errorCode reads it first).
+ */
 export class NearbyCallError extends Error {
   override name = 'NearbyCallError';
   // i18n-ignore: the error's message, for logs and diagnostics; no screen shows it
-  constructor(readonly status: number) { super(`The nearby call failed (${status}).`); }
+  constructor(readonly status: number, readonly code?: string) { super(`The nearby call failed (${status}).`); }
 }
 
 export interface CertificateRequest {
@@ -97,7 +106,7 @@ export async function attestPulled(orgId: string, streamId: string, afterSeq: nu
   const body = await bodyOf(res);
   if (body === null) return null;
   const { text, kid, sig } = (typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  if (!isText(text, 1_000_000) || !isText(kid, 64) || !isText(sig, 200)) throw new NearbyCallError(res.status);
+  if (!isText(text, 1_000_000) || !isText(kid, 64) || !isText(sig, 200)) throw new NearbyCallError(res.status, 'bad_body');
   return { text, kid, sig };
 }
 

@@ -256,6 +256,8 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
       const ch = src?.chapters.find((c) => c.chapter === part?.chapter);
       return ch ? ch.resolve() : Promise.reject(new Error(t('review.simple.noAudioChapter')));
     },
+    local: (i) => !!src?.chapters.find((c) => c.chapter === plan?.parts[i]?.chapter)?.local,
+    language: { orgId: ctx.language.orgId, languageId: v.languageId },
     onPlayed: () => { if (option) usage.open(option.itemId); }
   });
   const verseNotes = useMemo(() => {

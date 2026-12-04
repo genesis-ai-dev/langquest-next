@@ -20,6 +20,7 @@ import { onWake } from './wake';
 import { stateCopier } from './publishedState';
 import { NO_LANGUAGE_STATUS, StatusStore, type LanguageStatusStore, type LanguageSyncStatus } from './syncStatusStore';
 import { t } from '../i18n';
+import { noteExpected, reportError } from '../diagnostics/report';
 
 /** The open language's session as Share nearby uses it, and nothing else of it. */
 export interface NearbyLanguage {
@@ -200,8 +201,12 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   // the server refused for want of one may be accepted now (NOT_MEMBER).
   useEffect(() => {
     if (membershipEpoch === 0) return;
-    void sessionRef.current?.membershipChanged().catch(() => {});
+    void sessionRef.current?.membershipChanged().catch((e: unknown) => noteExpected('membership change requeue', e));
   }, [membershipEpoch]);
+
+  // A language that would not open (its store, its files) goes to the error boundary with its id,
+  // rather than leaving every screen loading with nothing said (`open language`).
+  const [openFailed, setOpenFailed] = useState<Error | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -256,7 +261,14 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
       opened = language;
       // Finish any save a crash or kill interrupted; after the workers start, so the upload pass sees the recovered card.
       await recoverRecordings(language.session, language.files, { orgId, languageId, actorId }, appRecoveryEnv(), () => cancelled);
-    })();
+    })().catch((e: unknown) => {
+      // Left meanwhile (a sign-out closing the store, another language): nothing waits on it.
+      if (cancelled) { noteExpected('open language', e); return; }
+      // Open already, it was finishing a save a crash cut short: the language stands.
+      if (opened) { reportError('recording recovery', e); return; }
+      reportError('open language', e);
+      setOpenFailed(e instanceof Error ? e : new Error('open language failed'));
+    });
     return () => {
       cancelled = true;
       opened?.close();
@@ -339,7 +351,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const total = status.fill?.total;
   const fill = useMemo(() => (filled === undefined || total === undefined ? null : { filled, total }), [filled, total]);
   // One object until something it shows changes, so `ctx` can be one too.
-  return useMemo(
+  const handle = useMemo(
     () => ({
       orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
       lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync
@@ -347,6 +359,9 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     [orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
       lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync]
   );
+  // To the nearest error boundary, which says so with an id to read to support, rather than every screen loading for ever.
+  if (openFailed) throw openFailed;
+  return handle;
 }
 
 /** Whether nothing that changes slowly differs between two statuses (the ticking fields are not compared). */

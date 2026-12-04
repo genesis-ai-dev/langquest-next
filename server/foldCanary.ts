@@ -18,7 +18,8 @@ import { listStreams } from '@langquest-next/sync/server';
 import { SupabaseTransport } from '@langquest-next/sync';
 import { languageLinesOf, NO_UNIT } from '@langquest-next/sync/server';
 import { check } from './dbError';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { compareFold, pickCanaryLanguages, type CanaryComparison } from './foldCanaryModel';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
@@ -27,11 +28,12 @@ if (!key) {
   console.error('SUPABASE_SERVICE_ROLE_KEY is required');
   process.exit(1);
 }
-const record = process.env['LANGQUEST_JOB'] === 'fold-canary' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'fold-canary' ? recordCrashes('fold_canary', url, key, started) : noJobRuns;
 const service = createClient(url, key, { auth: { persistSession: false } });
 const transport = new SupabaseTransport(service);
 
-const started = Date.now();
 // Stopped from outside: finish the language in hand, record, exit 75 (as server/projections.ts).
 let stopping = false;
 process.once('SIGTERM', () => {
@@ -112,18 +114,30 @@ async function sizes(client: SupabaseClient): Promise<Record<string, number>> {
   }
 }
 
-const streams = (await listStreams(service)).map((s) => ({ orgId: s.org_id, streamId: s.stream_id, events: Number(s.next_seq) - 1 }));
-const picked = pickCanaryLanguages(streams, { sunday: new Date().getUTCDay() === 0 });
 let languages = 0;
 let eventCount = 0;
 let failed = 0;
-let firstError: { error: unknown; orgId: string; streamId: string } | undefined;
+let noSnapshot = 0;
+let picked: { orgId: string; streamId: string }[] = [];
+let firstError: { error: unknown; orgId: string | null; streamId: string | null } | undefined;
 const mismatches: CanaryComparison[] = [];
+try {
+  // Inside the try: a list that fails is this run's error, with its row, not a crash without one.
+  const streams = (await listStreams(service)).map((s) => ({ orgId: s.org_id, streamId: s.stream_id, events: Number(s.next_seq) - 1 }));
+  picked = pickCanaryLanguages(streams, { sunday: new Date().getUTCDay() === 0 });
+} catch (error) {
+  failed += 1;
+  firstError = { error, orgId: null, streamId: null };
+  console.error(`list_streams failed: ${error instanceof Error ? error.message : String(error)}`);
+}
 for (const { orgId, streamId } of picked) {
   if (stopping) break;
   try {
     const done = await checkLanguage(orgId, streamId);
-    if (!done) continue;
+    if (!done) {
+      noSnapshot += 1;
+      continue;
+    }
     languages += 1;
     eventCount += done.events;
     if (!done.result.ok) {
@@ -138,14 +152,17 @@ for (const { orgId, streamId } of picked) {
 }
 
 const first = mismatches[0];
+// Nothing compared (no language had a snapshot at this reducer version, or none was there): not a pass that checked anything.
+const nothingChecked = languages === 0 && !stopping;
 await record({
   job: 'fold_canary', startedAt: started, ms: Date.now() - started,
-  outcome: first || (failed > 0 && languages === 0) ? 'error' : failed > 0 || stopping ? 'partial' : 'ok',
-  n: { languages, events: eventCount, mismatched: mismatches.length, ...(failed ? { failed } : {}), ...(await sizes(service)) },
+  outcome: first || (failed > 0 && languages === 0) ? 'error' : failed > 0 || stopping || nothingChecked ? 'partial' : 'ok',
+  n: { languages, events: eventCount, mismatched: mismatches.length, noSnapshot, ...(failed ? { failed } : {}), ...(await sizes(service)) },
   ...(first ? { errorClass: 'mismatch', orgId: first.orgId, streamId: first.streamId }
     : firstError ? { errorClass: errorClassOf(firstError.error), orgId: firstError.orgId, streamId: firstError.streamId }
-    : stopping ? { errorClass: 'sigterm' } : {})
+    : stopping ? { errorClass: 'sigterm' }
+    : nothingChecked ? { errorClass: noSnapshot ? 'no_snapshot' : 'no_languages' } : {})
 });
-console.log(`fold canary: ${languages} languages, ${eventCount} events, ${mismatches.length} mismatched, ${failed} failed, ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`fold canary: ${languages} languages, ${eventCount} events, ${mismatches.length} mismatched, ${noSnapshot} without a snapshot, ${failed} failed, ${Math.round((Date.now() - started) / 1000)} s`);
 if (stopping) process.exit(75);
 if (mismatches.length || failed) process.exit(1);

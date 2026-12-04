@@ -8,6 +8,7 @@ import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
 import { serverTransport } from './serverTransport';
 import { diagnostics, flushDiagnostics } from '../diagnostics/diagnostics';
+import { noteExpected, reportError } from '../diagnostics/report';
 import { watchLocalStore } from './storeProbe';
 import { StatusStore, type OrgStatusStore } from './syncStatusStore';
 
@@ -55,6 +56,9 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   const [state, setState] = useState<OrgState | null>(null);
   const [status, setStatus] = useState<OrgStatus>(NOTHING_YET);
   const syncStatus = useMemo<OrgStatusStore>(() => new StatusStore({ pending: 0, work: 0 }), []);
+  // A stream that would not open (the store, the device id) goes to the error boundary with its id,
+  // rather than "Opening the organization" for ever with nothing said.
+  const [openFailed, setOpenFailed] = useState<Error | null>(null);
 
   // Back on screen or back online: sync now rather than at the end of a backoff.
   useEffect(() => onWake(() => sessionRef.current?.wake()), []);
@@ -94,7 +98,12 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
         syncStatus.set({ pending: now.pending, work: now.work });
       });
       session.start();
-    })();
+    })().catch((e: unknown) => {
+      // Left meanwhile (a sign-out closing the store, another organization): nothing waits on it.
+      if (cancelled) { noteExpected('open organization stream', e); return; }
+      reportError('open organization stream', e);
+      setOpenFailed(e instanceof Error ? e : new Error('open organization stream failed'));
+    });
     return () => {
       cancelled = true;
       stop();
@@ -110,8 +119,11 @@ export function useOrg(orgId: string | null, actorId: string): OrgHandle {
   const inspect = useCallback(() => sessionRef.current?.inspect() ?? Promise.resolve(null), []);
   const client = useCallback(() => sessionRef.current?.client ?? null, []);
   const { live, pulled, settled, membershipEpoch } = status;
-  return useMemo(
+  const handle = useMemo(
     () => ({ state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client }),
     [state, syncStatus, append, sync, live, inspect, pulled, settled, membershipEpoch, client]
   );
+  // To the nearest error boundary, which says so with an id to read to support.
+  if (openFailed) throw openFailed;
+  return handle;
 }

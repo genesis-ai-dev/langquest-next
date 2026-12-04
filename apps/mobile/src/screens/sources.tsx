@@ -16,6 +16,8 @@ import { teamLanguage } from '../reference/languages';
 import { screenTitle } from '../shell/flow';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { noteExpected, reportError } from '../diagnostics/report';
+import { writeFailureCode } from '../drafts/draftFailure';
 import { formatNumber } from '../i18n/format';
 import { Badge, Card, Chip, EmptyState, Group, Header, LinkBtn, PrimaryBtn, Row, Screen, SearchField, SectionLabel } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
@@ -178,6 +180,13 @@ function LitInView(props: { lit: string | null; keys: string[]; children: (key: 
   );
 }
 
+/** My Bibles could not be kept on this device: a full phone is expected; anything else is a fault. The toast says it either way. */
+function myBiblesFailed(where: string, e: unknown): void {
+  const code = writeFailureCode(e);
+  if (code === 'nospace') noteExpected(where, e, code);
+  else reportError(where, e, false, code);
+}
+
 /** One Bible: what it has, any chapter to read and hear, and Add to My Bibles. */
 function BibleDetailView(props: {
   ctx: Ctx; picked: Picked; lib: { itemId: string; doc: SourceDoc; hash: string } | undefined; languageId: string | null; unitId: string | undefined;
@@ -236,7 +245,8 @@ function BibleDetailView(props: {
       await mine.add(entry(option));
       ctx.toast(t('sources.explore.added', { abbr: option.abbreviation }));
       ctx.back();
-    } catch {
+    } catch (e) {
+      myBiblesFailed('my bibles: add', e); // i18n-ignore: log label
       ctx.toast(t('sources.explore.notAdded'), 'problem');
     } finally { setBusy(false); }
   }
@@ -246,7 +256,8 @@ function BibleDetailView(props: {
     try {
       await mine.remove(option.itemId);
       ctx.toast(t('sources.explore.removed', { abbr: option.abbreviation }));
-    } catch {
+    } catch (e) {
+      myBiblesFailed('my bibles: remove', e); // i18n-ignore: log label
       ctx.toast(t('sources.explore.notRemoved'), 'problem');
     }
   }

@@ -27,6 +27,7 @@ const SMOKES = [
   'server/smoke.sql',
   'server/library-smoke.sql',
   'server/diag-smoke.sql',
+  'server/jobRunsSmoke.sql',
   'server/delete-account-smoke.sql',
   'server/feedback-smoke.sql',
   'server/opsDashboardSmoke.sql',

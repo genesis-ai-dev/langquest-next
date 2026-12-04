@@ -109,7 +109,8 @@ describe('publisher import steps', () => {
   it('counts a try before making it, leaves a failing part for later, and fails the run after three', async () => {
     const db = fakeDb(run());
     const out = await runImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch }, 60_000);
-    expect(out).toEqual({ steps: 1, errors: 1 });
+    // The first failure itself, for the Worker's run to name (worker_cron).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 503/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
     expect(await importStep(db.sb, { fetch: fakeGitHub().fetch }, run({ cursor: { tries: MAX_TRIES } }))).toBeNull();
@@ -138,7 +139,7 @@ describe('publisher import steps', () => {
 
   it('counts a look that fails, and goes on to the next', async () => {
     const db = fakeDb(null, [{ orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', parts: { eng: [] } }]);
-    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
     expect(db.calls.some((c) => c.fn === 'import_check_save')).toBe(false);
   });
 });
@@ -258,7 +259,7 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-notes', p_found: { eng: { added: 1, updated: 1 } } });
     // A catalog that does not answer is a failed look, tried again another day.
     const down = fakeDb(null, [job({ eng: [] })]);
-    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
   });
 });
 

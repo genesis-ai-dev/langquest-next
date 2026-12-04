@@ -471,6 +471,11 @@ export interface NearbySessionReport {
   fallbacks: number;
   /** The nearby module's code on the error it ended on, for diagnostics; null for any other end. */
   code: NearbyDiagCode | null;
+  /**
+   * The nearby module's code of the last attempt at Wi-Fi Direct, a hotspot or awdl that would not come up while it was the
+   * one tried, for diagnostics (2026-12-04): a session that fell back to Bluetooth says why. Null when none failed with a code.
+   */
+  upCode: NearbyDiagCode | null;
   signed: NearbySigned | null;
   got: { pages: number; events: number; refused: number; droppedPages: number; overBudget: number; counted: number };
   sent: { batches: number; claims: number; events: number; skipped: number };
@@ -480,7 +485,13 @@ export interface NearbySessionReport {
   holdings: { taken: number; dropped: number; sent: number };
   /** A sender said it could not send all it knows of: older work will come from the server. */
   older: boolean;
+  /** Every author whose newest stamp on a page was far ahead, as this phone's client has kept them since it opened, for the screen's line. */
   farAhead: readonly { actorId: string; hlc: string }[];
+  /**
+   * Of them, the authors this session took work from stamped far ahead: new to that list, or a newer stamp on it, for
+   * diagnostics (2026-12-04). The list is the client's running total, which every later session repeated.
+   */
+  farAheadTaken: number;
   /** A newer generation came and held. The room restarts Find when this ends. */
   handedKey: DiscoveryKey | null;
   handedKeyRefused: number;
@@ -528,12 +539,12 @@ export interface NearbySessionReport {
 }
 
 const emptyReport = (role: NearbyRole): NearbySessionReport => ({
-  role, ended: { how: 'dropped' }, peer: null, names: [], refusedTag: null, newerAppNeeded: false, clockOff: false, linkKind: null, fallbacks: 0, code: null, signed: null,
+  role, ended: { how: 'dropped' }, peer: null, names: [], refusedTag: null, newerAppNeeded: false, clockOff: false, linkKind: null, fallbacks: 0, code: null, upCode: null, signed: null,
   got: { pages: 0, events: 0, refused: 0, droppedPages: 0, overBudget: 0, counted: 0 },
   sent: { batches: 0, claims: 0, events: 0, skipped: 0 },
   files: { got: 0, served: 0, answeredNo: 0, toldNo: 0, failed: 0, noRoom: false, cutBackups: false, capped: false },
   holdings: { taken: 0, dropped: 0, sent: 0 },
-  older: false, farAhead: [], handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: false,
+  older: false, farAhead: [], farAheadTaken: 0, handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: false,
   join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, topUp: null,
   libraryFiles: null, docsAgain: false
 });
@@ -792,6 +803,8 @@ export class NearbySession {
   }
 
   async run(): Promise<NearbySessionReport> {
+    // The client's list of authors stamped far ahead as this session began: diagnostics count only what it adds (2026-12-04).
+    const aheadBefore = new Map(this.opt.port.nearbyFarAhead.map((f) => [f.actorId, f.hlc]));
     try {
       if (await this.open()) {
         void this.watch();
@@ -803,6 +816,7 @@ export class NearbySession {
     } finally {
       this.over = true;
       this.report.farAhead = [...this.opt.port.nearbyFarAhead];
+      this.report.farAheadTaken = this.report.farAhead.filter((f) => aheadBefore.get(f.actorId) !== f.hlc).length;
       await this.closeQuietly(this.link);
     }
     return this.report;
@@ -1815,6 +1829,12 @@ export class NearbySession {
     this.report.handedKey = handed;
   }
 
+  /** An attempt at a faster link failed: its module code, when it carries one, is the session's `upCode`, the last one kept. */
+  private noteUpFailed(err: unknown): void {
+    const code = nearbyCodeOf(err);
+    if (code) this.report.upCode = code;
+  }
+
   /**
    * The next attempt's host moves on when the one before has had its time: with no `ready`
    * by the deadline it sends `host` with the next kind. The plan ends with the pipe, which
@@ -1865,7 +1885,9 @@ export class NearbySession {
         if (hosting && !finished && attempt === at) await link.send(ready);
         if (finished || attempt !== at) throw new OfflineError('a later attempt took over');
         return { t: 'up', at: attempt, link };
-      } catch {
+      } catch (err) {
+        // Why it would not come up, while it was the attempt tried: not a group this phone took down for a later one (2026-12-04).
+        if (!finished && attempt === at) this.noteUpFailed(err);
         if (link) await this.closeQuietly(link);
         return { t: 'no-link', at: attempt };
       }
@@ -1948,8 +1970,9 @@ export class NearbySession {
       let hosted: Awaited<ReturnType<NearbyArrangeOptions['radio']['host']>> | null = null;
       try {
         hosted = await opt.arrange!.radio.host(kind, kind === 'wifi-direct' ? wifiDirectOptions(this.crypto, band5) : kind === 'awdl' ? awdlOptions(this.crypto) : { band5 });
-      } catch {
+      } catch (err) {
         // Its radio would not host. When the next turn is its own it moves straight on, and otherwise the other's time runs out.
+        this.noteUpFailed(err);
         const turn = myNext(attempt);
         return turn === attempt + 1 ? begin(turn) : null;
       }

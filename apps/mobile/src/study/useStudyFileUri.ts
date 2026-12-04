@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { getBlobStore, type BlobStore } from '../sync/blobs';
 import { isStoredFormat, type StoredFile } from '../storage/storedFile';
 import { noteExpected } from '../diagnostics/report';
-import { fetchGuideFile } from './guideFileFetch';
+import { fetchGuideFile, GuideFileHeld } from './guideFileFetch';
 import type { StudyFile } from './guides';
 
 /** The blob store's name for a guide file, or null when its format is not one the store keeps. */
@@ -57,7 +57,8 @@ export function useStudyFileUri(orgId: string | null | undefined, file: StudyFil
     let live = true;
     fetchGuideFile(orgId, ref, store).catch((e: unknown) => {
       // Offline, or a file another organization keeps: the URL (or a stand-in) is shown instead.
-      noteExpected('guide file: fetch', e, classifyTransferFailure(e));
+      // One held back after a failure was noted when it failed, not again by every screen showing it.
+      if (!(e instanceof GuideFileHeld)) noteExpected('guide file: fetch', e, classifyTransferFailure(e));
       if (live) setFailed(true);
     });
     return () => { live = false; };

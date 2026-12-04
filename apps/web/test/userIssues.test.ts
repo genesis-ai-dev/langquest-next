@@ -288,10 +288,10 @@ describe('/api/user-issues', () => {
     expect(runs[0]!.n).toMatchObject({ notesTaken: 0, notesAnswered: 1 });
   });
 
-  it('records a watch the database could not answer as failed', async () => {
+  it('records a watch the database could not answer as failed, by what failed (errorClassOf)', async () => {
     const { d, runs } = deps({ watch: async () => { throw new Error('ops_user_issue_watch: timeout'); } });
     await expect(handleUserIssues(req('GET', 'good'), d)).rejects.toThrow('timeout');
-    expect(runs).toEqual([{ job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'watch_failed' }]);
+    expect(runs).toEqual([{ job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_user_issue_watch' }]);
   });
 
   it('takes what was done, with counts by verdict', async () => {
@@ -301,6 +301,20 @@ describe('/api/user-issues', () => {
     expect(await res.json()).toEqual({ looked: 3, grew: 1 });
     expect(sent).toHaveLength(1);
     expect(runs).toEqual([{ job: 'user_issue_look', startedAt: NOW, ms: 0, outcome: 'ok', n: { looked: 3, filed: 1, known: 1, noise: 1, fixed: 0, grew: 1, closed: 0, reopened: 0, notesTaken: 0, notesAnswered: 0, fixes: 0, research: 0, handed: 0, tried: 0 } }]);
+  });
+
+  it('records a watch or a look the database failed, by its class and code, never its message', async () => {
+    const dbFailure = Object.assign(new Error('ops_user_issues_looked: canceling statement'), { name: 'DbError', op: 'ops_user_issues_looked', code: '57014' });
+    const { d, runs } = deps({
+      watch: async () => { throw Object.assign(new Error('ops_user_issue_watch: x'), { name: 'DbError', op: 'ops_user_issue_watch', code: '53300' }); },
+      looked: async () => { throw dbFailure; }
+    });
+    await expect(handleUserIssues(req('GET', 'good'), d)).rejects.toThrow();
+    await expect(handleUserIssues(req('POST', 'good', looked()), d)).rejects.toBe(dbFailure);
+    expect(runs).toEqual([
+      { job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_user_issue_watch:53300' },
+      { job: 'user_issue_look', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_user_issues_looked:57014' }
+    ]);
   });
 
   it('refuses what is wrong, names another run or is too big, and records the wrong one', async () => {

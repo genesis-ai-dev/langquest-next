@@ -2,6 +2,7 @@ import { fetchOrgReports, ReportsError } from '@langquest-next/sync';
 import type { LanguageRow } from '@langquest-next/core';
 import { useEffect, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
+import { noteExpected, reportError } from '../diagnostics/report';
 import { reportsServer } from './reportsServer';
 
 /**
@@ -69,6 +70,9 @@ function loadReports(orgId: string, fresh = false): Promise<void> {
       }
     } catch (err) {
       const offline = err instanceof ReportsError && err.offline;
+      // The server's answer (offline, signed out, busy) is expected and said; anything else is a fault.
+      if (err instanceof ReportsError) noteExpected('reports: load', err, offline ? 'offline' : `http${err.status}`);
+      else reportError('reports: load', err);
       const message = offline ? t('reports.errors.offline') : failureText(err);
       // Keep what is showing; only a first load turns into an error.
       if (e.state.status === 'ready') set(e, { ...e.state, refreshing: false });
