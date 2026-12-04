@@ -487,7 +487,38 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), ended: o.ended === true };
+}
+
+/** The longest rule the manager may learn from an admin's answer (server/userIssues.ts LESSON_MAX). */
+export const LESSON_MAX = 300;
+
+/**
+ * The one general rule the manager learned from an admin's instruction (`lesson` in fix.json; 2026-12-04): one
+ * line, addresses out, cut to LESSON_MAX. Kept only in a run with an instruction (fixOpen), for later runs.
+ */
+export function lessonOf(raw) {
+  const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
+  return one ? cut(one, LESSON_MAX) : null;
+}
+
+/** How many of each the manager starts with (migration 20261204180000 ops_agent_choices holds the same). */
+export const CHOICES = { lessons: 40, answers: 12, handled: 12 };
+
+/**
+ * How the admins decide, for issue.json `choices` (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md):
+ * the rules the manager learned from their answers, their last instructions on any issue with Claude's answers,
+ * and the issues they closed on the dashboard with what the team had said. Words redacted. Null when there are none.
+ */
+export function choicesOf(raw) {
+  const o = isObj(raw) ? raw : {};
+  const list = (v, n) => (Array.isArray(v) ? v.filter(isObj).slice(0, n) : []);
+  const word = (v, max) => cut(redact(text(v)).replace(/\s+/g, ' ').trim(), max) || null;
+  const lessons = list(o.lessons, CHOICES.lessons).map((l) => ({ rule: word(l.text, LESSON_MAX), issue: ISSUE_ID.test(text(l.issue)) ? l.issue : null })).filter((l) => l.rule);
+  const answers = list(o.answers, CHOICES.answers).map((a) => ({ issue: ISSUE_ID.test(text(a.issue)) ? a.issue : null, at: text(a.at) || null, admin: word(a.text, 600), claude: word(a.answer, 600) })).filter((a) => a.admin);
+  const handled = list(o.handled, CHOICES.handled).filter((h) => ISSUE_ID.test(text(h.issue)))
+    .map((h) => ({ issue: h.issue, at: text(h.at) || null, closedAs: text(h.closed).replace(/^state:/, '') || null, teamSaid: [text(h.verdict), text(h.reason)].filter(Boolean).join(', ') || null }));
+  return lessons.length || answers.length || handled.length ? { lessons, answers, handled } : null;
 }
 
 /**
@@ -766,6 +797,23 @@ export function repairOf(raw, id) {
  * What the card shows under the admin's words: Claude's answer, or fixed words when it wrote none,
  * then what the workflow adds (why a change did not go on). At most the Worker's limit, no address.
  */
+/**
+ * Why a draft fix does not merge though the admin said "merge it", for the end of the answer on the card: '' when
+ * the admin did not say it, or it merges. On LAN-220 the claimer said "merge it", Claude's answer said the fix merges
+ * when its checks pass, and nothing merged: a claimed issue never merges by itself (decision of 2026-11-24).
+ */
+export function notMerging(notes) {
+  if (notes?.saysMerge !== true || notes?.approved === true) return '';
+  if (notes?.claimed === true) return 'A developer claimed this issue, so the draft fix does not merge by itself. Merge it on GitHub.';
+  return 'The draft fix did not merge, because Claude did not find it ready to merge as it is. Read the answer above.';
+}
+
+/** Claude's answer without each sentence that says the fix merges: kept only when it does (notMerging). */
+export function dropMergeClaims(answer) {
+  return String(answer ?? '').split('\n').map((line) => line.split(/(?<=[.!?])\s+/).filter((x) => !/\b(merges?|merging|will merge)\b/i.test(x) || /\b(not|never|cannot|does not|did not)\b/i.test(x)).join(' '))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function noteAnswer(fix, result, extra = '') {
   const own = fix.answer || (result === 'changed' ? 'Claude changed the draft fix.' : result === 'answered' ? 'Claude changed nothing.' : '');
   const all = cut([own, redact(extra).replace(/\s+/g, ' ').trim()].filter(Boolean).join('\n\n'), FIX_LIMITS.answer);
@@ -1653,7 +1701,10 @@ async function fixContext(dir, id) {
     writeFileSync(join(dir, 'reads.json'), JSON.stringify(answers, null, 2));
     console.log(`${id}: ${answers.filter((a) => !a.error).length} of ${answers.length} production reads of the plan answered, in reads.json for Claude`);
   }
-  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}) }, null, 2));
+  // How the admins decide, so the manager chooses as they would (CHOICES).
+  const choices = choicesOf(notes?.choices);
+  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}) }, null, 2));
+  if (choices) console.log(`${id}: with ${plural(choices.lessons.length, 'rule')} learned from the admins' answers, ${plural(choices.answers.length, 'answered instruction')} and ${plural(choices.handled.length, 'issue')} they closed`);
   console.log(`${id}: handed to Claude for a draft fix${waiting.length ? `, with ${plural(waiting.length, 'instruction')} from the ops dashboard${instructed.draft.branch ? ` and its draft fix (${instructed.draft.applied ? 'applied' : 'not applied'})` : ''}` : ''}`);
 }
 
@@ -1754,7 +1805,7 @@ function fixPatch(dir) {
   }
   // `go`, `askFirst` and `claimed` as fixContext read them before Claude: the gate reads them (gateInput).
   if (noteIds.length || notes?.go === true || notes?.claimed === true) {
-    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, linear, go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
+    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, saysMerge: notes?.saysMerge === true, linear, go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
   }
   // A pull request handed back by the job `follow`: which, and whether Claude changed its change.
   if (Number.isInteger(notes?.repair?.pr)) writeFileSync(join(out, 'repair.json'), JSON.stringify({ pr: notes.repair.pr, changed: Boolean(patch) && notes.repair.draft !== worktreeHash(dir) }));
@@ -1903,7 +1954,8 @@ async function fixOpen(dir, id) {
   // Whether the Worker has this try's result: every try ends with one on its card.
   let told = false;
   const tell = async ({ record = null, result = null, pr = null, extra = '', planFix = null }) => {
-    const answers = noteIds.length && result ? noteIds.map((n) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr })) : [];
+    // The rule the manager learned from the admin's words goes with the first answer, once (ops.agent_lessons).
+    const answers = noteIds.length && result ? noteIds.map((n, i) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr, ...(i === 0 && fix.lesson ? { lesson: fix.lesson } : {}) })) : [];
     if (!record && !answers.length) return;
     // Each record also says what Claude does next when the cause is not proven yet, or removes the old plan.
     const plans = record ? [planRecord(id, planFix ?? fix, probe, record.reason)] : [];
@@ -1995,7 +2047,10 @@ A fix Claude wrote for the watch for user issues: ${run}
         return;
       }
       if (noteIds.length && notes.changed !== true) {
-        await tell({ result: 'answered' });
+        // The admin said to merge it, and it does not merge: the card says why, whatever Claude wrote (LAN-220).
+        const why = notMerging(notes);
+        if (why) fix.answer = dropMergeClaims(fix.answer);
+        await tell({ result: 'answered', extra: why });
         console.log(`${id}: Claude answered and left the draft fix as it is`);
         return;
       }

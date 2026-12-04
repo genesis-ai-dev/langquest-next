@@ -1397,14 +1397,7 @@
       "keepItHelp": "Deja lo que traducen ahora y vuelve atrás."
     },
     "media": {
-      "both": "Audio y texto",
-      "audio": "Audio",
-      "text": "Texto",
-      "listed": "En la lista",
-      "bothInline": "audio y texto",
-      "audioInline": "audio",
-      "textInline": "texto",
-      "listedInline": "en la lista"
+      "listed": "En la lista"
     },
     "helps": {
       "fromOrg": "De {{org}}",
@@ -7650,7 +7643,8 @@
       "offline": "sin conexión ✓",
       "audioStreams": "audio en línea",
       "needsConnection": "necesita conexión",
-      "builtIn": "incluida"
+      "builtIn": "incluida",
+      "nothingHere": "nada para este pasaje"
     },
     "player": {
       "couldNotPlay": "No se pudo reproducir el audio."
@@ -7772,6 +7766,7 @@
       "notRemoved": "No se quitó. Inténtalo de nuevo.",
       "addHelp": "La agrega a tus propias Biblias para este idioma, en este dispositivo.",
       "bibleHelp": "La abre para leer y escuchar un capítulo, antes de agregarla.",
+      "languageHelp": "Muestra las Biblias en este idioma.",
       "bookHelp": "Muestra un capítulo de este libro.",
       "chapterHelp": "Muestra el capítulo {{n, number}} para leer y escuchar.",
       "nextChapterHelp": "Muestra el texto y reproduce el capítulo siguiente.",
