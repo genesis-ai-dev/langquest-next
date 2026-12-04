@@ -18,7 +18,8 @@ import { isStoredFormat, type StoredFile } from '../storage/storedFormat';
 import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
-import { fetchGuideFile } from './guideFileFetch';
+import { onAuthChange } from '../server/auth';
+import { failedLately, fetchGuideFile } from './guideFileFetch';
 import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
 import { guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
@@ -61,6 +62,25 @@ let stopsInARow = 0;
 let resume: ReturnType<typeof setTimeout> | null = null;
 /** Files whose last fetch found no connection: asked for after the rest. */
 const offlineFailed = new Set<string>();
+/**
+ * A fetch found no one signed in, or the server would not let this person read the files: nothing is
+ * fetched until a sign-in (LAN-379). Before, a pass under way when the person signed out on a shared
+ * phone asked for each of hundreds of files, each refused at once, and the next passes met each one's
+ * minute of wait. Files kept by address still move meanwhile.
+ */
+let notSignedIn = false;
+let listening = false;
+
+function waitForSignIn(): void {
+  notSignedIn = true;
+  if (listening) return;
+  listening = true;
+  onAuthChange((_event, session) => {
+    if (!session || !notSignedIn) return;
+    notSignedIn = false;
+    void drain();
+  });
+}
 
 /** A guide's files the blob store keeps (`guideFilesOf`), as the store names them, each with the address beside it. */
 export function guideStoredFiles(guide: StudyGuide): GuideFile[] {
@@ -185,7 +205,8 @@ async function drain(): Promise<void> {
         if (!f || isRecording()) return;
         // Kept by address already: moved, online or not.
         if (await adoptKept(f, s)) { studyFolder.changed(); continue; }
-        if (!online || orgId === null) continue;
+        // A file refused less than a minute ago waits for a later pass, rather than failing again unasked.
+        if (!online || orgId === null || notSignedIn || failedLately(f.hash)) continue;
         try {
           await fetchGuideFile(orgId, f, s);
           offlineFailed.delete(f.hash);
@@ -200,6 +221,7 @@ async function drain(): Promise<void> {
             offlineFailed.add(f.hash);
             noConnection = true;
           }
+          if (failure === 'auth') waitForSignIn();
         }
       }
     };

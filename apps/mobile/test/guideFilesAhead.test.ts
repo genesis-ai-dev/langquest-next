@@ -14,6 +14,12 @@ const fetched: string[] = [];
 const noted: string[] = [];
 /** Files whose fetch finds no connection. */
 const down = new Set<string>();
+/** Files whose last fetch failed less than a minute ago. */
+const lately = new Set<string>();
+/** What the pass noted as expected failures, by class. */
+const failures: string[] = [];
+let signedIn = true;
+let authListener: ((event: string, session: unknown) => void) | null = null;
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -24,13 +30,17 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     multiGet: async (keys: string[]) => keys.map((k) => [k, kv.get(k) ?? null])
   }
 }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => {} }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: (_where: string, _e: unknown, code?: string) => { if (code) failures.push(code); } }));
+vi.mock('../src/server/auth', () => ({ onAuthChange: (l: (event: string, session: unknown) => void) => { authListener = l; return () => {}; } }));
 vi.mock('../src/diagnostics/diagnostics', () => ({ timedTransfer: async (_d: string, _w: unknown, run: () => Promise<unknown>) => run() }));
 vi.mock('../src/recording/recorderState', () => ({ isRecording: () => false }));
 vi.mock('../src/library/libraryOrigins', () => ({ noteLibraryFiles: (h: string[]) => { noted.push(...h); } }));
 vi.mock('../src/study/guideFileFetch', () => ({
+  failedLately: (hash: string) => lately.has(hash),
   fetchGuideFile: async (_org: string, ref: { hash: string }) => {
     fetched.push(ref.hash);
+    if (lately.has(ref.hash)) throw new Error('Not available yet.');
+    if (!signedIn) throw new Error('Not signed in.');
     if (down.has(ref.hash)) throw new Error('Network request failed');
     stored.add(ref.hash);
   }
@@ -169,5 +179,43 @@ describe('guide files after a moment without a connection', () => {
     down.clear();
     await vi.advanceTimersByTimeAsync(10 * 60_000 + 1010);
     expect(ahead.guideFileCounts('mat1')).toEqual({ here: 1, total: 1 });
+  });
+});
+
+// LAN-379: on shared phones a pass under way when the person signed out asked for every file, each
+// refused at once, and later passes met each file's minute of wait, thousands of failures an hour.
+describe('guide files while no one is signed in', () => {
+  beforeEach(() => {
+    disk.clear(); content.clear(); kv.clear(); stored.clear(); fetched.length = 0; noted.length = 0; down.clear();
+    lately.clear(); failures.length = 0; signedIn = true; authListener = null; vi.resetModules(); vi.useRealTimers();
+  });
+  const files = Array.from({ length: 10 }, (_, i) => ({ hash: sha(new TextEncoder().encode(`page ${i}`)), format: 'jpg' as const }));
+
+  it('stop asking at the first refusal, and fetch the rest once someone signs in', async () => {
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    signedIn = false;
+    ahead.setGuideFilesWanted(new Map([['mrk1', files]]), true, 'org1');
+    await settle();
+    // The two fetches under way were refused; the other eight were not asked for.
+    expect(fetched).toHaveLength(2);
+    // A list that changes while signed out asks for nothing.
+    ahead.setGuideFilesWanted(new Map([['mrk1', files]]), true, 'org1');
+    await settle();
+    expect(fetched).toHaveLength(2);
+    expect(failures).toEqual(['auth', 'auth']);
+    signedIn = true;
+    authListener?.('SIGNED_IN', { user: { id: 'p1' } });
+    await settle();
+    expect(ahead.guideFileCounts('mrk1')).toEqual({ here: 10, total: 10 });
+  });
+
+  it('skip a file refused less than a minute ago, without counting it as a failure', async () => {
+    const ahead = await import('../src/study/guideFilesAhead.native');
+    lately.add(files[0]!.hash);
+    ahead.setGuideFilesWanted(new Map([['mrk1', files.slice(0, 3)]]), true, 'org1');
+    await settle();
+    expect(fetched).not.toContain(files[0]!.hash);
+    expect(failures).toEqual([]);
+    expect(ahead.guideFileCounts('mrk1')).toEqual({ here: 2, total: 3 });
   });
 });
