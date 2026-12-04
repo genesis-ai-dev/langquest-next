@@ -41,6 +41,7 @@ import { refuseBoardRequest, TOKEN_HEADER } from './v2Guard';
 import { ffmpegConverter } from './audioConvert';
 import { foldLanguage, foldOrg, ORG_STREAM, subscriptionItemId, validateEvent } from '@langquest-next/core';
 import { errorClassOf, jobRunSink, noJobRuns, type JobRun } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { bucketName, boardData, closeCopy, mapProject, parseRecommendations, reconcile, restReader, supabaseTarget, sync, WAYS, LIBRARY_ORG, type ChosenRole, type CopiedFile, type SavedPlacement, type PlanOrg, type TemplateRef } from '@langquest-next/v2-import';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -186,7 +187,10 @@ if (command === 'sync') {
   // The scheduled passes leave a job run (diag.jobs, docs/diagnostics.md):
   // counts over the projects read, never a project's name. One for chosen
   // projects, by hand, would hide whether the schedule still runs.
-  const record = projects.length ? noJobRuns : jobRunSink(url, serviceKey);
+  // In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+  const record = projects.length ? noJobRuns
+    : process.env['LANGQUEST_JOB'] ? recordCrashes('v2_import', url, serviceKey, startedAt)
+    : jobRunSink(url, serviceKey);
   // In the job container (LANGQUEST_JOB), a stop from outside (a deploy's
   // container rollout, the time limit) gets 15 minutes before SIGKILL: the
   // pass finishes the project in hand, leaves the rest for the next pass,

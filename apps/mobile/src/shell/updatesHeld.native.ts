@@ -1,6 +1,6 @@
 import { startingCopyHeldIn } from '@langquest-next/sync';
 import * as Updates from 'expo-updates';
-import { noteExpected } from '../diagnostics/report';
+import { noteExpected, reportError } from '../diagnostics/report';
 import { readLocalPerson } from '../server/localPerson';
 import { membershipOf } from '../session/localPersonModel';
 import { getStore } from '../storage/store';
@@ -48,4 +48,19 @@ export async function lookForUpdate(): Promise<void> {
 export async function lookAtStart(): Promise<void> {
   if (!Updates.isEnabled || Updates.isEmergencyLaunch || updatesLookByThemselves(Updates.checkAutomatically)) return;
   await lookForUpdate();
+}
+
+let emergencyNoted = false;
+
+/**
+ * An update crashed at launch and expo-updates fell back to the store build's own bundle
+ * (`isEmergencyLaunch`): a fault, reported once a run (`emergency_launch`), so support hears that
+ * an update is broken on phones before anyone says the fix never came. Its reason is
+ * expo-updates' words, never recorded.
+ */
+export function noteEmergencyLaunch(): void {
+  if (emergencyNoted || !Updates.isEmergencyLaunch) return;
+  emergencyNoted = true;
+  // i18n-ignore: the error's message, for logs; never shown or recorded
+  reportError('update emergency launch', new Error('emergency launch'), false, 'emergency_launch');
 }

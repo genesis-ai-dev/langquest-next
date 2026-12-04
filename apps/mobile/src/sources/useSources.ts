@@ -17,7 +17,7 @@ import { inLanguages, teamLanguages } from '../reference/languages';
 import { t } from '../i18n';
 import { useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { carriedBible, readingsForRange } from '../passage/scripture';
-import { bibleErrorText, type BibleDetail } from './bibleBrain';
+import { BibleError, bibleErrorText, type BibleDetail } from './bibleBrain';
 import {
   bibleNotOnDevice, bookOffers, catalogVerses, chaptersOf, chipMarks, filesetsFor, inSourceNumbering, isOfferedSourceId, offersFor, offlineAllowed, orderOptions, passageRows, playPlan,
   refText, resolveTiming, unitCoordinates, type PlayPlan, type SourceFrom, type SourceOption, type Timing, type TimingSource, type VerseRow
@@ -222,7 +222,7 @@ async function bibleBrainAudio(store: ReturnType<typeof storeOf>, fileset: strin
     const uri = await playableUri(store, kept);
     if (uri) return uri;
   }
-  if (!bibleBrain) throw new PlayError(t('sources.text.noBibleBrain'));
+  if (!bibleBrain) throw new PlayError(t('sources.text.noBibleBrain'), 'unavailable');
   const key = `${fileset}:${book}:${chapter}`;
   const held = audioLinks.get(key);
   if (held && held.expires > Date.now() + 60_000) return held.url;
@@ -231,7 +231,7 @@ async function bibleBrainAudio(store: ReturnType<typeof storeOf>, fileset: strin
     audioLinks.set(key, { url: link.url, expires: Date.parse(link.expiresAt) || Date.now() + 10 * 60_000 });
     return link.url;
   } catch (e) {
-    throw new PlayError(bibleErrorText(e));
+    throw new PlayError(bibleErrorText(e), e instanceof BibleError ? e.kind : 'failed');
   }
 }
 
@@ -327,7 +327,7 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
           resolve: async () => {
             if (ref && store?.has(ref.hash)) { const uri = await playableUri(store, ref); if (uri) return uri; }
             if (a.url) return a.url;
-            throw new PlayError(t('sources.text.recordingNotHere'));
+            throw new PlayError(t('sources.text.recordingNotHere'), 'not_here');
           }
         });
       }

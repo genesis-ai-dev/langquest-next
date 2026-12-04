@@ -23,7 +23,8 @@ import { formatNumber } from '../i18n/format';
 import { Ico, PlayGlyph } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { noteExpected, reportError } from '../diagnostics/report';
-import { countAudio } from './audioTally';
+import { classifyTransferFailure } from '@langquest-next/sync';
+import { countAudio, countLoadFail, noteRefused } from './audioTally';
 import { PlayWait } from './playWait';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
@@ -153,7 +154,7 @@ export function ClipPlayer(props: {
       uri = (ref && language.blobs.uriFor(ref)) || undefined;
       if (!uri && ref && language.state && isStored(language.state, hash)) {
         try { uri = await (wait.current ? wait.current.link(language.blobs.streamUri(ref)) : language.blobs.streamUri(ref)); } catch (err) {
-          noteExpected('clip player stream', err);
+          noteExpected('clip player stream', err, classifyTransferFailure(err));
           countAudio(language, 'streamFail');
           if (generation.current === run) { wants.current = false; setPlaying(false); setError(t('common.audioCouldNotLoad')); }
           return;
@@ -173,11 +174,11 @@ export function ClipPlayer(props: {
         if (status.error) {
           wants.current = false; p.remove(); player.current = null; setPlaying(false); clearNowPlaying(owner);
           setError(t('common.audioCouldNotLoad'));
-          countAudio(language, 'playFail');
+          countLoadFail(language, 'clip player load', status); // i18n-ignore: log label
           return;
         }
         // The browser would not start it without a tap: it waits there, for Play to go on from it.
-        if (status.refused) { wants.current = false; setPlaying(false); tellNowPlaying(owner, hash, { ...status, playing: false }); countAudio(language, 'playFail'); return; }
+        if (status.refused) { wants.current = false; setPlaying(false); tellNowPlaying(owner, hash, { ...status, playing: false }); noteRefused('clip player refused'); return; } // i18n-ignore: log label
         if (status.playing) {
           setSounding(true);
           wait.current?.heard(language);

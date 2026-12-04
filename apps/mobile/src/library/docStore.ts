@@ -202,6 +202,15 @@ export async function keepFetchedDoc(hash: string, text: string, checked = false
   return true;
 }
 
+/**
+ * The server's refusal as an error that keeps PostgREST's `code` and the
+ * response's `status`, so diagnostics name the cause (`errorCode`,
+ * `uploadRefusal`) where the English message is never kept.
+ */
+function serverError(error: { message: string; code?: string }, status?: number): Error {
+  return Object.assign(new Error(error.message), { ...(error.code ? { code: error.code } : {}), ...(status ? { status } : {}) });
+}
+
 /** Keep a document made here, and queue it for the server. */
 export async function keepNewDoc(orgId: string, text: string, hash: string): Promise<void> {
   if (!(await admit(hash, text))) throw new Error('The document did not match its name.');
@@ -231,8 +240,8 @@ export async function flushOutbox(orgId: string): Promise<number> {
     if (sent.has(h) || !docs.has(h)) return;
     const { doc, text } = docs.get(h)!;
     for (const d of doc.format === 'versification@1' ? [] : doc.deps) await send(d);
-    const { data, error } = await server.putDocument(orgId, text);
-    if (error) throw new Error(error.message);
+    const { data, error, status } = await server.putDocument(orgId, text);
+    if (error) throw serverError(error, status);
     if (data !== h) throw new Error('The server named the document differently.');
     sent.add(h);
   };
@@ -277,8 +286,8 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
     for (let i = 0; i < missing.length && !failed; i += 100) {
       let rows: { hash: string; body: string }[];
       try {
-        const { data, error } = await server.getDocuments(orgId, missing.slice(i, i + 100));
-        if (error) throw new Error(error.message);
+        const { data, error, status } = await server.getDocuments(orgId, missing.slice(i, i + 100));
+        if (error) throw serverError(error, status);
         rows = (data ?? []) as { hash: string; body: string }[];
       } catch (e) {
         failed ??= e instanceof Error ? e : new Error(String(e));

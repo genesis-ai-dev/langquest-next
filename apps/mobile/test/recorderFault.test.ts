@@ -3,7 +3,7 @@
 // microphone module's texts. A text that stops matching turns every fault of
 // its kind into `other`, and support can no longer tell a full phone from a
 // refused microphone.
-import { faultCounter, recorderFaultCode } from '../src/recording/recorderFaultModel';
+import { expectedRecorderCode, faultCounter, recorderFaultCode } from '../src/recording/recorderFaultModel';
 
 /** An error as expo-modules hands a rejection to JS: a message, and on Android the reject code. */
 const native = (message: string, code?: string) => Object.assign(new Error(message), code ? { code } : {});
@@ -57,6 +57,20 @@ describe('what a fault counts as on the audio tally', () => {
     expect(faultCounter('write', 'stopFail')).toBe('stopFail');
     expect(faultCounter('nospace', 'saveFail')).toBe('saveFail');
     expect(faultCounter('engine', null)).toBeNull();
+  });
+
+  it('another app or a call taking the audio session is counted as interrupted, not as the recorder failing', () => {
+    expect(faultCounter('interrupted', 'startFail')).toBe('interrupted');
+    expect(faultCounter('interrupted', 'stopFail')).toBe('interrupted');
+    expect(faultCounter('interrupted', null)).toBe('interrupted');
+    // The module's own report of it: counted where the recording was cut short, not again here.
+    expect(faultCounter('interrupted', 'native')).toBeNull();
+  });
+
+  it('a refusal and an interruption are expected, not faults to report', () => {
+    expect(expectedRecorderCode('perm')).toBe(true);
+    expect(expectedRecorderCode('interrupted')).toBe(true);
+    for (const code of ['engine', 'write', 'nospace', 'encode', 'other'] as const) expect(expectedRecorderCode(code)).toBe(false);
   });
 
   it("the module's own reports count only a part lost to the disk; a failed start or refusal is counted where it rejects", () => {

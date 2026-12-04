@@ -19,7 +19,7 @@ export async function relayBatches(orgId: string, streamId: string, batches: Rel
   if (res.status !== 200) throw new NearbyCallError(res.status);
   const body = await bodyOf(res);
   const list = typeof body === 'object' && body !== null ? (body as { batches?: unknown }).batches : undefined;
-  if (!Array.isArray(list) || !list.every(isAnswer)) throw new NearbyCallError(res.status);
+  if (!Array.isArray(list) || !list.every(isAnswer)) throw new NearbyCallError(res.status, 'bad_body');
   return list;
 }
 

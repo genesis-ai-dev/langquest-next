@@ -81,7 +81,7 @@ export function GuideStep(props: {
   const sections = useMemo(() => studySections(step.text), [step.text]);
   const hasAudio = !!(step.audio.url || step.audio.file);
   const { uri: audioUri, failed: notHere } = useStudyFileUri(ctx.language.orgId, step.audio.file, step.audio.url);
-  const audio = useStudyAudio(audioUri, step.audio.seconds);
+  const audio = useStudyAudio(audioUri, step.audio.seconds, ctx.language);
   const [selected, setSelected] = useState<string | null>(null);
   // A note or answer being added. Its draft is kept per part of the step, and one for the step's moments (whichever moment it is noted at).
   const [adding, setAdding] = useState<{ sectionId?: string; at?: string; quote: string; answer: boolean } | null>(null);

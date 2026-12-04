@@ -525,9 +525,15 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 1 KB and this branch's 10 KB, added when both merged.
 // Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
 // production with main at 4ffd1546.
+// Raised by 18 KB with an audit of what field diagnostics record (Carl Sauder, 2026-12-04,
+// docs/decisions/2026-12-04-diag-reports-judge-what-people-wait-on.md), 16,738 bytes past it in production with main at
+// fb1d0502: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is nearly all of it, and the
+// plays and waits counted by the players in the screens' own chunks (the source reader, the review's chips, study and
+// key-word audio, live parts). 1,694 bytes are left.
 // Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 8 bytes
 // past it: the same code as the first visit's raise, below.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 440 * 1024;
+// Main's 1 KB (opening a language again) and this branch's 18 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 458 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -856,10 +862,22 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 440 * 1024;
 // 2026-12-04, LAN-381, decision 84 amended), a few bytes past it in production: the Bible lists' line by testament now in
 // the shared sources model (sources/model.ts) that Get ready reads in every visit, and the line for a Bible with nothing
 // for the passage in the catalog every visit carries; Get ready's 7 old media lines went out of the catalog.
+// Raised by 18 KB with an audit of what field diagnostics record (Carl Sauder, 2026-12-04,
+// docs/decisions/2026-12-04-diag-reports-judge-what-people-wait-on.md), 17,374 bytes past it in production with main at
+// fb1d0502: what every visit needs to say what went wrong, so none of it can wait for a screen. The reporter's handlers
+// for promises nobody caught, an error's code and class (diagnostics/report.ts, errorCode.ts), the tallies closed on a
+// timer and when the page is hidden (diagnostics/diagnostics.ts); the sync client's records of failed fills and
+// checkpoints, snapshots cut short or moved, opens across sessions and the time calls were out (packages/sync:
+// syncClient.ts, requestLimit.ts, diagnostics.ts); a player's cause and the plays and waits each player counts
+// (audio/playerErrorModel.ts, audioTally.ts, the clip and recording players); a download's time limit by its size
+// (server/sessionSafeFetch.ts) and a token that says a sign-in was not renewed (server/accessToken.ts); and the drafts'
+// and recorder's expected failures. 1,058 bytes are left.
+// Main's 1 KB and this branch's 18 KB, added when both merged.
 // Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 273
 // bytes past it: `keepOpening` and its wait, opening without sharing nearby when that fails, and the one transaction
 // helper every write to the file ledger's database goes through, all in what opens a language on every visit.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 249 * 1024;
+// Main's 1 KB (opening a language again) and this branch's 18 KB, added when both merged again.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 267 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

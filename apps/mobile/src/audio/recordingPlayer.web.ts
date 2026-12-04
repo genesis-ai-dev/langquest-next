@@ -9,6 +9,7 @@
 // says it is playing once sound has come (the element's 'playing'), not at
 // play(): a player shows a spinner until then.
 import type { RecordingPlayer, RecordingStatus } from './recordingPlayer';
+import { mediaErrorCode, playRejectionCode } from './playerErrorModel';
 
 let shared: HTMLAudioElement | null = null;
 let holder: WebRecordingPlayer | null = null;
@@ -60,7 +61,7 @@ class WebRecordingPlayer implements RecordingPlayer {
     };
     el.onended = () => { if (mine()) this.emit({ didJustFinish: true, playing: false }); };
     // i18n-ignore: for the error report; the players show their own words (common.audioCouldNotLoad)
-    el.onerror = () => { if (mine()) this.emit({ error: `Playback error (code ${el.error?.code ?? 0})`, playing: false }); };
+    el.onerror = () => { if (mine()) this.emit({ error: `Playback error (code ${el.error?.code ?? 0})`, errorCode: mediaErrorCode(el.error?.code), playing: false }); };
     if (this.at > 0) this.seekWhenLoaded = this.at;
     sounding = false;
     el.src = this.uri;
@@ -84,7 +85,7 @@ class WebRecordingPlayer implements RecordingPlayer {
       // Another src or a pause before it started is not a failure.
       if (e instanceof DOMException && e.name === 'AbortError') return;
       if (e instanceof DOMException && e.name === 'NotAllowedError') { this.emit({ refused: true, playing: false }); return; }
-      this.emit({ error: e instanceof Error ? e.message : String(e), playing: false });
+      this.emit({ error: e instanceof Error ? e.message : String(e), errorCode: playRejectionCode(e instanceof Error ? e.name : undefined), playing: false });
     });
   }
 

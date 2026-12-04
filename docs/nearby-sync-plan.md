@@ -4015,7 +4015,11 @@ it does today (decision 54).
      never who (decision 235). The inviter's record goes with the rest of its queue; the
      newcomer's waits in its queue until its person is set and it is online. A quiet room's
      finished session that moved a copy writes its own record rather than adding to the room's
-     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`).
+     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`). From 2026-12-04 a join
+     that ended before Hello still says `granted` 0, one between apps on other versions says
+     `copyNo` `versions`, and one this phone stopped before the grant says why as a `refusal`:
+     `used-up`, `said-no` or `no-tap`. A newcomer never let in writes no record, having no
+     organization to file it under; the inviter's says why.
 
    `adoptStartingCopy` writes it in one commit with the cursor at 0, a marker,
    `startingCopy:<org>/<stream>` (section 5.1), and `nearbyClaimed` set to the copy's
@@ -4990,6 +4994,15 @@ mode; Share nearby stays.
 **Diagnostics** (decision 235). The room's record gains `mode: 'screen' | 'open'` and, for
 `open`, the minutes the gate was open and the minutes spent scanning, with no teammate named.
 That is what tells us in the field what the mode costs and whether it meets anyone.
+
+From 2026-12-04 (decision 235 as amended) the mode also says what an audit found it left out.
+Find failing natively writes a `find` record with its code and `mode` `open`, at most once an
+hour for each code in a language (`findRecordDue`), since each failure rests the room a minute
+and it tries again; the room it stopped carries the code. Its finished sessions' sums also hold
+what a session's own record says beside what moved (`refused`, `overBudget`, `keyRefused`,
+`farAhead`, `noRoom`, `clockOff`, `older`, `cutBackups`), so a full phone or a teammate's wrong
+clock shows in this mode too, and the room keeps the last `upCode`, why Wi-Fi Direct did not
+come up. A start that failed says `stop` `failed` with the module's code.
 
 **As built** (phase 10, 2026-11-23). Where the code differs from the draft above:
 
