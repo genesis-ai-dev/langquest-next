@@ -903,4 +903,55 @@ end $$;
 reset role;
 rollback to savepoint ordered;
 
+-- Migration 20261204163000_user_issue_expected_back_on_more_people.sql: a closed issue of a failure the app
+-- handles and counts (family expected) keeps its people, and comes back only when more people hit it after the
+-- fix than before; an error closed with it still comes back with two.
+savepoint expected_back;
+delete from diag.records;
+update diag.feedback set done_at = now() where done_at is null;
+delete from ops.user_issues;
+delete from diag.job_runs where job in ('blob_reconcile', 'worker_requests');
+insert into ops.user_issues (key, verdict, issue, issue_url, people, n, looked_at) values
+  ('expected:smoke:Stopped:no_answer', 'known', 'LAN-970', 'https://linear.app/x/issue/LAN-970', 3, 40, now() - interval '3 days'),
+  ('error:Smoke@x:-', 'known', 'LAN-970', 'https://linear.app/x/issue/LAN-970', 3, 3, now() - interval '3 days');
+set local role service_role;
+do $$ begin
+  perform public.ops_user_issue_states(jsonb_build_object('states', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-970', 'state', 'Live', 'closed', true, 'closedAt', now()))));
+end $$;
+reset role;
+do $$ begin
+  assert (select people = 3 and verdict = 'fixed' from ops.user_issues where key = 'expected:smoke:Stopped:no_answer'), 'the handled failure keeps its 3 people';
+  assert (select people = 0 and verdict = 'fixed' from ops.user_issues where key = 'error:Smoke@x:-'), 'the error is counted from 0 as before';
+end $$;
+update ops.user_issues set fixed_at = now() - interval '2 days', closed_at = now() - interval '2 days' where issue = 'LAN-970';
+-- Three people after the fix, as many as before: each counted 5 stops and hit the error once.
+insert into diag.records (id, install_id, delivered_by, kind, at, received_at, n, t)
+select 'eb-' || k || i, 'ui-a', 'ui-pe' || i, k, now(), now() - interval '1 hour',
+  case when k = 'expected' then '{"count":5}'::jsonb else '{}'::jsonb end,
+  case when k = 'expected' then '{"where":"smoke","name":"Stopped","code":"no_answer"}'::jsonb else '{"name":"Smoke","where":"x"}'::jsonb end
+from generate_series(1, 3) i, unnest(array['expected', 'error']) k;
+set local role service_role;
+do $$
+declare v jsonb := public.ops_user_issue_watch();
+begin
+  assert not exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'expected:smoke:Stopped:no_answer'),
+    'as many people as before the fix: not back: %', v->'look';
+  assert exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'error:Smoke@x:-' and (e->>'peopleAfterFix')::int = 3),
+    'the error is back with two or more: %', v->'look';
+end $$;
+reset role;
+insert into diag.records (id, install_id, delivered_by, kind, at, received_at, n, t)
+values ('eb-expected4', 'ui-b', 'ui-pe4', 'expected', now(), now() - interval '1 hour', '{"count":5}', '{"where":"smoke","name":"Stopped","code":"no_answer"}');
+set local role service_role;
+do $$
+declare v jsonb := public.ops_user_issue_watch(); x jsonb;
+begin
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'expected:smoke:Stopped:no_answer';
+  assert (x->>'peopleAfterFix')::int = 4 and (x->'before'->>'people')::int = 3 and x->'before'->>'issue' = 'LAN-970',
+    'one person more than before the fix: back: %', v->'look';
+end $$;
+reset role;
+rollback to savepoint expected_back;
+
 rollback;

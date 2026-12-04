@@ -15,7 +15,7 @@ import { statusClass, type JobRun } from '../../../server/jobRuns';
  */
 export type RouteClass =
   | 'blobs_put' | 'blobs_get' | 'blob_access' | 'r2_put' | 'record_blob'
-  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'ops' | 'other';
+  | 'reports' | 'agent_api' | 'agent_list' | 'mcp' | 'webhook' | 'device' | 'links' | 'nearby' | 'tutorials' | 'jobs' | 'bible' | 'ops' | 'other';
 
 /**
  * The doors only the team's own GitHub workflows use, each with the job's OIDC token: the watch for user
@@ -47,6 +47,10 @@ export function routeClass(method: string, path: string): RouteClass | null {
   // The tutorial videos: people play them, and the intake job asks for each film whether it is stored.
   if (path.startsWith('/api/tutorials/')) return 'tutorials';
   if (JOB_DOORS.some((door) => path === door || path.startsWith(door + '/'))) return 'jobs';
+  // Bible Brain through our server (bible.ts): an answer not yet in the cache waits on Faith Comes By Hearing,
+  // 0.4 to 8 s a call, and a Bible's details or the list of languages take several calls. Timed in `other`, a
+  // person keeping a book's audio offline or looking through Bibles made people's pages look slow (LAN-328).
+  if (path.startsWith('/api/bible/')) return 'bible';
   if (path.startsWith('/api/') || path === '/connect' || path.startsWith('/r/') || path.startsWith('/v/') || path.startsWith('/apk/') || path === '/videos' || path === '/roadmap' || path.startsWith('/roadmap/')) return 'other';
   return null;
 }
