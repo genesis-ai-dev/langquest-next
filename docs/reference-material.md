@@ -40,8 +40,16 @@ reference material review and design" (2026-10-05).
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or
   follows the organization (`v1.ReferenceSet`); translators choose for
-  themselves on their device and may explore any Bible online. Every option
-  says whether it has audio and whether it can be kept offline.
+  themselves on their device and may explore any Bible online. More Bibles
+  lists the Bibles of the team's reference languages, one language at a
+  time: a chip for each at the top, the app's language first when it is one
+  of them, then the main one, then each one the team added. The first chip
+  shows first. Each language is asked by every code it is written
+  with (Swahili: `swa` and `swh`). Every option says whether it has audio
+  and whether it can be kept offline, and every list of Bibles to choose from
+  says what each Bible holds by testament ("Audio only · Old Testament
+  only"). In a passage's Bible list, a Bible with nothing for the passage's
+  book says "nothing for this passage" (LAN-381).
 - **Coordinates place material on passages.** A passage's verse range comes
   from its unit id (`libraryUnitRange`), never its label; material lines up
   through the versification engine, or by template node for outline

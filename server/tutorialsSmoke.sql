@@ -584,7 +584,8 @@ do $$ begin
 end $$;
 
 -- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan.
+-- then the other languages' videos in turn, by their place in the plan; a new version of a video
+-- already up after every first version (migration *_tutorial_replacements_take_turns.sql).
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -593,26 +594,7 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
-end $$;
-reset role;
-
--- A video that has waited since an earlier day goes up before one chosen today, whatever its language
--- (migration *_tutorial_due_oldest_wait_first.sql, LAN-300): each night's new English versions went
--- first, so a day's uploads went to English only and French and Spanish waited for days. A newer
--- version filmed since keeps the day its video began to wait.
-update ops.tutorial_videos set chosen_at = now() - interval '2 days', made_at = now() - interval '2 days'
-  where tutorial = 'record-a-passage' and language = 'es' and sha256 = repeat('b', 64);
-set local role service_role;
-do $$ declare v jsonb; begin
-  v := public.ops_tutorials_due(10);
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'es record-a-passage, en record-a-passage, fr record-a-passage, es key-words', 'the longest wait first, then English, then French: %', v;
-  assert public.ops_tutorial_made('record-a-passage', 'es', repeat('8', 64), 'Grabar un pasaje', 'Cómo grabar.', 'Traductores', 29, 80, 13000000, true),
-    'tonight''s film is new';
-  v := public.ops_tutorials_due(10);
-  assert v->0->>'tutorial' = 'record-a-passage' and v->0->>'language' = 'es' and v->0->>'sha256' = repeat('8', 64)
-    and jsonb_array_length(v) = 4, 'the newest version goes up in the old one''s place in the line: %', v;
+    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage', 'French, then the rest by place, then English''s new version: %', v;
 end $$;
 reset role;
 
@@ -757,6 +739,29 @@ do $$ begin
   perform public.ops_tutorial_filming_set('tl', true, null);
   raise exception 'a signed-in person moved a switch';
 exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- New versions of videos already up take turns (migration *_tutorial_replacements_take_turns.sql, decisions.md
+-- 180 amended, LAN-300): every first version goes before them, then the one whose version on YouTube is
+-- oldest, whatever its language. English's new version waits behind Spanish's, up three days longer.
+update ops.tutorial_videos set made_at = now() - interval '1 day' where sha256 in (repeat('e', 64), repeat('3', 64));
+update ops.tutorial_videos set published_at = now() - interval '1 hour' where sha256 = repeat('e', 64);
+update ops.tutorial_videos set published_at = now() - interval '3 days' where sha256 = repeat('3', 64);
+set local role service_role;
+select public.ops_tutorial_made('record-a-passage', 'en', repeat('8', 64), 'Record a passage', 'How to record, once more.', 'Translators', 29, 76, 12200000, true);
+select public.ops_tutorial_made('find-your-way-around', 'es', repeat('2', 64), 'Ubícate', 'Por dónde ir, otra vez.', 'Todos', 1, 41, 4100000, true);
+do $$ declare v jsonb; begin
+  v := public.ops_tutorials_due(500);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial') || ' ' || (x->>'replaces'), ', ' order by n)
+          from jsonb_array_elements(v) with ordinality t(x, n) where x->'replaces' <> 'null'::jsonb)
+    = 'es find-your-way-around Ub1cat3_es0, en record-a-passage N3wV3rs10n0', 'the oldest on YouTube is replaced first: %', v;
+  assert (select max(n) from jsonb_array_elements(v) with ordinality t(x, n) where x->'replaces' = 'null'::jsonb)
+       < (select min(n) from jsonb_array_elements(v) with ordinality t(x, n) where x->'replaces' <> 'null'::jsonb),
+    'every first version goes up before a new version: %', v;
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n)
+          from jsonb_array_elements(v) with ordinality t(x, n) where x->'replaces' = 'null'::jsonb)
+    = 'fr record-a-passage, es join-your-team, es key-words, es record-a-passage', 'first versions keep English, French, then the plan''s place: %', v;
 end $$;
 reset role;
 

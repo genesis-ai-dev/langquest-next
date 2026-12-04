@@ -71,3 +71,16 @@ each video's newest version in its playlist in the plan's order, no older
 version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
+
+Amended (2026-12-04, Caleb Koster): English first, then French, holds for a
+video's first version in a language; a new version of a video already up
+waits its turn behind them, the one whose version on YouTube went up longest
+ago first (migration `*_tutorial_replacements_take_turns.sql`, LAN-300).
+From 2026-12-01 English, Spanish and French were filmed again each night,
+about 35 new versions a language a day, and YouTube's units ran out after
+about 23 replacements each morning. All of them were English: no French or
+Spanish video went up for four days, English's last videos in the plan
+waited too, and the dashboard counted 46 videos stuck. In turn, each channel
+gets part of each day, and a new version waits at most about as many days
+as the line holds. Reverse if: YouTube gives the project more units a day,
+so every new version goes up the day it is filmed.
