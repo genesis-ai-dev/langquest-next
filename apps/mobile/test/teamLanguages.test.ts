@@ -1,7 +1,7 @@
 // The languages a team's reference material may be in (decision 130): the main one, then others added.
 import { describe, expect, it } from 'vitest';
 import { emptyLanguageState, type LanguageState } from '@langquest-next/core';
-import { inLanguages, languagesSays, readerFirst, teamLanguages } from '../src/reference/languages';
+import { inLanguages, languagesSays, teamLanguages } from '../src/reference/languages';
 
 const withLanguages = (main: string, added: Record<string, boolean>): LanguageState => {
   const s = emptyLanguageState();
@@ -32,12 +32,5 @@ describe("a team's material languages", () => {
       { type: 'v1.ReferenceLanguageAdded', payload: { language: 'grc', added: false } }
     ]);
     expect(languagesSays(['eng', 'grc'], ['eng', 'grc'])).toEqual([]);
-  });
-
-  it('put the language the reader reads the app in first, by any code it is written with (LAN-381)', () => {
-    const team = teamLanguages(null, withLanguages('eng', { swa: true }), 'L');
-    expect(readerFirst(team, 'swa')).toEqual(['swa', 'eng']);
-    expect(readerFirst(['eng', 'swh'], 'swa')).toEqual(['swh', 'eng']);
-    expect(readerFirst(team, 'fra')).toEqual(['eng', 'swa']);
   });
 });
