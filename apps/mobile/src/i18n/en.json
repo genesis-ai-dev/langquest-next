@@ -7445,6 +7445,7 @@
       "notRemoved": "Not removed. Try again.",
       "addHelp": "Adds it to your own Bibles for this language, on this device.",
       "bibleHelp": "Opens it to read and hear a chapter, before you add it.",
+      "languageHelp": "Shows the Bibles in this language.",
       "bookHelp": "Shows a chapter of this book.",
       "chapterHelp": "Shows chapter {{n, number}} to read and hear.",
       "nextChapterHelp": "Reads and plays the chapter after this one.",
