@@ -326,9 +326,9 @@ export const APP_DONE_HOURS = 24;
 /** What happens next at each stage of a fix in the app, and what happens if the admin does nothing. */
 export const APP_NEXT: Record<AppStage, string> = {
   filing: 'Claude files it in Linear, then its agent team changes the app. When the ops dashboard has no Linear key, the comments job files it at midnight Pacific. Nothing waits on you.',
-  queued: 'Claude\'s agent team starts within 15 minutes (it runs every 15 minutes). It changes the app, not the video. Nothing waits on you.',
+  queued: 'Claude\'s agent team starts within 15 minutes (the team runs every 15 minutes). The team changes the app, not the video. Nothing waits on you.',
   writing: 'Claude\'s agent team writes the fix now. Then a second Claude reads the change and the checks run. Nothing waits on you.',
-  checks: 'The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to 3 times. Then it asks you here. Nothing waits on you.',
+  checks: 'The fix merges by itself when its checks pass. If a check fails, Claude tries again, up to 3 times. Then Claude asks you here. Nothing waits on you.',
   yours: 'Merge it, or tell Claude what to change. Nothing happens until you answer.',
   none: 'Read Claude\'s answer. Tell Claude what to do instead, or leave the issue in Linear for a person. Nothing happens until you answer.',
   merged: 'The fix is in main. Claude\'s next fix run, within 30 minutes, films the video again. Nothing waits on you.',
