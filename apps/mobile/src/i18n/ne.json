@@ -1365,14 +1365,7 @@
       "keepItHelp": "उनीहरूले अहिले अनुवाद गर्ने कुरा नै राख्छ, र पछाडि जान्छ।"
     },
     "media": {
-      "both": "अडियो र पाठ",
-      "audio": "अडियो",
-      "text": "पाठ",
-      "listed": "सूचीमा मात्र",
-      "bothInline": "अडियो र पाठ",
-      "audioInline": "अडियो",
-      "textInline": "पाठ",
-      "listedInline": "सूचीमा मात्र"
+      "listed": "सूचीमा मात्र"
     },
     "helps": {
       "fromOrg": "{{org}}बाट",
@@ -7331,7 +7324,8 @@
       "offline": "अफलाइन ✓",
       "audioStreams": "अडियो इन्टरनेटबाट चल्छ",
       "needsConnection": "इन्टरनेट चाहिन्छ",
-      "builtIn": "एपमै भएको"
+      "builtIn": "एपमै भएको",
+      "nothingHere": "यो खण्डका लागि केही छैन"
     },
     "player": {
       "couldNotPlay": "अडियो बज्न सकेन।"

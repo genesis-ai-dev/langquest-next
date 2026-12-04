@@ -1397,14 +1397,7 @@
       "keepItHelp": "Mantém o que eles traduzem agora, e volta."
     },
     "media": {
-      "both": "Áudio e texto",
-      "audio": "Áudio",
-      "text": "Texto",
-      "listed": "Na lista",
-      "bothInline": "áudio e texto",
-      "audioInline": "áudio",
-      "textInline": "texto",
-      "listedInline": "na lista"
+      "listed": "Na lista"
     },
     "helps": {
       "fromOrg": "De {{org}}",
@@ -7650,7 +7643,8 @@
       "offline": "sem internet ✓",
       "audioStreams": "áudio online",
       "needsConnection": "precisa de conexão",
-      "builtIn": "já vem no aplicativo"
+      "builtIn": "já vem no aplicativo",
+      "nothingHere": "nada para esta passagem"
     },
     "player": {
       "couldNotPlay": "Não foi possível tocar o áudio."
