@@ -105,8 +105,17 @@ describe('SupabaseTransport.knownEvents', () => {
 });
 
 describe('SupabaseTransport.watch', () => {
+  /** Lets the wait for the sign-in finish. */
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
   function realtime() {
-    const state: { name?: string; config?: unknown; onBroadcast?: () => void; onStatus?: (s: string) => void; removed: unknown[] } = { removed: [] };
+    const state: {
+      name?: string; config?: unknown; onBroadcast?: () => void; onStatus?: (s: string) => void; removed: unknown[];
+      /** The token the live connection holds, as realtime-js keeps it: the one a join carries. */
+      token: string | null; joinedWith: (string | null)[]; signIn: () => void;
+    } = { removed: [], token: null, joinedWith: [], signIn: () => undefined };
+    // The saved sign-in is read from storage later than the app asks for its channels.
+    const saved = new Promise<void>((resolve) => { state.signIn = resolve; });
     const channel = {
       on: (_kind: string, filter: { event: string }, cb: () => void) => {
         expect(filter).toEqual({ event: 'appended' });
@@ -115,10 +124,13 @@ describe('SupabaseTransport.watch', () => {
       },
       subscribe: (cb: (s: string) => void) => {
         state.onStatus = cb;
+        state.joinedWith.push(state.token);
         return channel;
       }
     };
     const supabase = {
+      // setAuth() with no token asks the client for its sign-in (auth.getSession(), which waits for the saved one).
+      realtime: { setAuth: async () => { await saved; state.token = 'person'; } },
       channel: (name: string, config: unknown) => {
         state.name = name;
         state.config = config;
@@ -129,10 +141,33 @@ describe('SupabaseTransport.watch', () => {
     return { transport: new SupabaseTransport(supabase), state, channel };
   }
 
-  it('listens on the stream channel, passes pokes and connection state on, and leaves the channel when stopped', () => {
+  it('joins with the person\'s sign-in, not as no one, when the app starts before the saved sign-in is read', async () => {
+    // Why: a join as no one is refused for a private channel (LAN-324: about 60 a day), and pokes wait for the channel's retry.
+    const { transport, state } = realtime();
+    transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
+    await settle();
+    expect(state.joinedWith).toEqual([]);
+    state.signIn();
+    await settle();
+    expect(state.joinedWith).toEqual(['person']);
+  });
+
+  it('joins nothing when stopped before the sign-in is read', async () => {
+    const { transport, state } = realtime();
+    const stop = transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
+    stop();
+    state.signIn();
+    await settle();
+    expect(state.joinedWith).toEqual([]);
+    expect(state.removed).toEqual([]);
+  });
+
+  it('listens on the stream channel, passes pokes and connection state on, and leaves the channel when stopped', async () => {
     const { transport, state, channel } = realtime();
     const seen: (string | boolean)[] = [];
+    state.signIn();
     const stop = transport.watch('o', 's', { onPoke: () => seen.push('poke'), onStatus: (up) => seen.push(up) });
+    await settle();
     expect(state.name).toBe('events:o/s');
     // Private: only someone who may read the stream hears its pokes (decisions.md 117).
     expect(state.config).toEqual({ config: { private: true } });
