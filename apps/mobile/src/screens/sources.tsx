@@ -1,8 +1,9 @@
 // More Bibles (`bible_explore`): app-only, not in the partner demo
 // (docs/reference-material.md; the drift log in test/specParity.test.ts
 // names its edges). Translators choose for themselves: from the source
-// reader beside a passage, they see Bible Brain's Bibles in each of the
-// team's reference languages (the main one first, then each one added) or
+// reader beside a passage, they see Bible Brain's Bibles in the team's
+// reference languages, one language at a time with a chip for each (the
+// reader's language first, then the main one, then each one added), or
 // search another language, read and listen to any chapter, and
 // add a Bible to My Bibles, which is kept on this phone for this language.
 // Sources in the organization's library that nobody recommended can be
@@ -21,7 +22,7 @@ import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { writeFailureCode } from '../drafts/draftFailure';
 import { formatNumber } from '../i18n/format';
-import { Badge, Card, Chip, EmptyState, Group, Header, LinkBtn, PrimaryBtn, Row, Screen, SearchField, SectionLabel } from '../ui/kit';
+import { Badge, Card, Chip, ChipWrap, EmptyState, Group, Header, LinkBtn, PrimaryBtn, Row, Screen, SearchField, SectionLabel } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
 import { useLibraryDocs } from '../library/useLibrary';
@@ -58,10 +59,14 @@ export function BibleExplore(ctx: Ctx) {
   // Bibles are explored in the team's reference languages, the one this person reads the app in first, then the main one,
   // then each one the team added (decision 84, LAN-381): a Kabwa team that reads English and Swahili sees Swahili Bibles without a search.
   const team = readerFirst(teamLanguages(ctx.org.state, languageId === ctx.language.languageId ? state : null, languageId), readerLanguage());
-  // A language found by a search shows alone.
+  // One language's Bibles at a time, chosen with a chip for each team language at the top (Caleb Koster, 2026-12-04):
+  // a long list of English Bibles never buries the Swahili ones. The reader's language comes first and shows first.
+  // A language found by a search gets a chip of its own and shows.
   const [lang, setLang] = useState<{ code: string; name: string } | null>(() => (ctx.params['lang'] ? { code: ctx.params['lang'], name: '' } : null));
+  const [chosen, setChosen] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const shownKey = (lang ? [lang.code] : team).join(',');
+  const shownKey = lang ? lang.code : chosen !== null && team.includes(chosen) ? chosen : team[0]!;
+  const chips = lang && !team.includes(lang.code) ? [...team, lang.code] : team;
   const [sections, setSections] = useState<{ code: string; bibles: BibleSummary[]; problem: string }[] | null>(null);
   // Opened on one of the library's Bibles (Get ready's play button, UI audit finding 57): that Bible, and Back leaves.
   const opened = ctx.params['itemId'];
@@ -120,9 +125,19 @@ export function BibleExplore(ctx: Ctx) {
           <LanguoidPicker search={search} picked={null} onPick={(h) => { if (h) { setLang({ code: h.code, name: h.name }); setQuery(''); } }}
             detail={(h) => (opens.has(h.code) ? t('referenceLanguage.bibles', { count: opens.get(h.code)!.length }) : null)}
             unlisted={t('reference.addBible.listed')} noMatch={t('reference.addBible.noMatch')} unreachable={t('reference.addBible.unreachable')} />
+          {chips.length > 1 ? (
+            <ChipWrap>
+              {chips.map((code) => (
+                <HelpRow key={code} of="sources.language">
+                  <Chip label={lang && code === lang.code && !team.includes(code) ? lang.name || code : languageLabel(code)} on={code === shownKey}
+                    help={t('sources.explore.languageHelp')} onPress={() => { setChosen(code); if (lang && code !== lang.code) setLang(null); }} />
+                </HelpRow>
+              ))}
+            </ChipWrap>
+          ) : null}
           {sections === null ? (
             <>
-              <SectionLabel label={t('sources.explore.biblesIn', { language: lang ? lang.name || lang.code : languageLabel(team[0]!) })} />
+              <SectionLabel label={t('sources.explore.biblesIn', { language: lang ? lang.name || lang.code : languageLabel(shownKey) })} />
               <Text style={txt.smMuted}>{t('common.loading')}</Text>
             </>
           ) : sections.map(({ code, bibles, problem }) => (

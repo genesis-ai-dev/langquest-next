@@ -100,9 +100,12 @@ describe('what the workflow sends back', () => {
     const OTHER = '0d000000-0000-4000-8000-0000000000a2';
     const notes = [{ id: NOTE, taken: true }, { id: OTHER, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }];
     expect(parseLooked({ sha: SHA, runUrl: RUN, notes }).notes).toEqual([
-      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }
+      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512, lesson: null }
     ]);
-    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null }]);
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null, lesson: null }]);
+    // The rule the manager learned from the admin's words (ops.agent_lessons).
+    const lesson = 'A Bible list shows every language of the team, not only the language open now.';
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'answered', answer: 'Yes.', lesson }] }).notes[0]).toMatchObject({ lesson });
     const wrong: [unknown[], string][] = [
       [[{ id: 'LAN-9', taken: true }], "notes[0].id: an instruction's id, once"],
       [[{ id: NOTE, taken: true }, { id: NOTE, taken: true }], "notes[1].id: an instruction's id, once"],
@@ -111,6 +114,8 @@ describe('what the workflow sends back', () => {
       [[{ id: NOTE, result: 'answered', answer: 'Ask someone@example.org.' }], 'notes[0].answer: at most 1000 characters, no address'],
       [[{ id: NOTE, result: 'answered', answer: 'x'.repeat(1001) }], 'notes[0].answer: at most 1000 characters, no address'],
       [[{ id: NOTE, result: 'changed', pr: 0 }], "notes[0].pr: a pull request's number"],
+      [[{ id: NOTE, result: 'answered', lesson: 'Ask someone@example.org first.' }], 'notes[0].lesson: at most 300 characters, no address'],
+      [[{ id: NOTE, result: 'answered', lesson: 'x'.repeat(301) }], 'notes[0].lesson: at most 300 characters, no address'],
       [Array.from({ length: LOOKED_MAX.notes + 1 }, () => ({ id: NOTE, taken: true })), 'notes: a list of at most 60']
     ];
     for (const [list, message] of wrong) expect(() => parseLooked({ sha: SHA, runUrl: RUN, notes: list }), message).toThrow(new LookedError(message));

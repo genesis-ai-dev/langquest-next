@@ -777,8 +777,16 @@ export interface CardRecord {
 export interface IssueStep { at: string; kind: string; detail: Record<string, unknown>; pr: number | null; run: string | null }
 
 /** diag.ops_user_issues(): the last 90 days, open issues first; counts; the last look; each dashboard line's decision. */
+/** One rule the issue manager learned from an admin's answer (diag.ops_agent_lessons). */
+export interface AgentLesson { id: string; at: string; issue: string | null; text: string }
+
 export interface UserIssues {
   issues: UserIssueRow[];
+  /**
+   * diag.ops_agent_lessons(): the rules the issue manager learned from the admins' answers, the newest first
+   * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
+   */
+  lessons?: AgentLesson[];
   /** diag.ops_user_issue_notes(): each issue's last instructions, the oldest first. Absent before migration 20261118073000_user_issue_notes.sql. */
   notes?: Record<string, UserIssueNote[]>;
   /** diag.ops_user_issue_fixes(): each issue's fix record. Absent before migration 20261119234117_user_issue_fix_record.sql. */
@@ -854,7 +862,7 @@ export interface OpsSections {
 /** Every section above in one answer (db.ts withDiag); each statement fails alone, and a missing function turns off only its section. */
 export async function opsSections(query: Query): Promise<OpsSections> {
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -891,7 +899,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<UserIssueOrdered[]>(query, `select diag.ops_user_issue_order() as v`),
     part<UserReports>(query, `select diag.ops_user_reports() as v`),
     part<Nearby>(query, `select diag.ops_nearby() as v`),
-    part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`)
+    part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
+    part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`)
   ]);
 
   const routes = workerTotals.ok ? routeRows(workerTotals.value) : [];
@@ -960,7 +969,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     }),
     userissues: build([userissues], USER_ISSUES_MIGRATION, () => {
       // Before its migration the cards show without the box, and without the agent team's record.
-      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: currentFixes(withPlans(userfixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}) };
+      const u = { ...userIssuesOf(val(userissues)), ...(usernotes.ok ? { notes: usernotes.value } : {}), ...(userfixes.ok ? { fixes: currentFixes(withPlans(userfixes.value, plans.ok ? plans.value : {}), steps.ok && steps.value ? steps.value : {}) } : {}), ...(diagrams.ok ? { diagrams: diagrams.value } : {}), ...(records.ok ? { records: records.value } : {}), ...(tries.ok ? { tries: tries.value } : {}), ...(steps.ok ? { steps: steps.value } : {}), ...(order.ok && Array.isArray(order.value) ? { order: order.value } : {}), ...(lessons.ok && Array.isArray(lessons.value) ? { lessons: lessons.value } : {}) };
       if (u.fixes) u.issues = withCards(u.issues, u.fixes);
       return ok(u, userIssueAlerts(u));
     }),

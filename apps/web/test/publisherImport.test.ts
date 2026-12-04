@@ -1,10 +1,10 @@
 import { canonicalJson, validateDoc, type SourceBookDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BOOKS } from '../../../server/fiaAquifer';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
@@ -273,7 +273,7 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
 });
 
 /** unfoldingWord's works as Aquifer's repositories and catalog answer: English notes on Genesis and Jude, questions on Jude and words; Swahili words only. */
-function fakeUw(opts: { catalogDown?: boolean } = {}) {
+function fakeUw(opts: { catalogDown?: boolean; bigSwahili?: boolean } = {}) {
   const asked: string[] = [];
   const a = (id: string, index: string, html: string, title = id, referenceId?: number) => ({
     content_id: id, reference_id: referenceId ?? id, title, media_type: 'Text', index_reference: index, content: html,
@@ -297,7 +297,8 @@ function fakeUw(opts: { catalogDown?: boolean } = {}) {
       a('26275', 'aaron', '<p>Aaron was Moses’ older brother. He was a <data class="resource-ref" data-content-id="26979" data-resource-code="UWTranslationWords">priest</data>.</p>', 'Aaron'),
       a('26979', 'priest priesthood', '<p>A priest offered sacrifices.</p>', 'priest, priesthood')
     ]),
-    ...words('swh', [a('9001', 'haruni', '<p>Haruni alikuwa kaka wa Musa.</p>', 'Haruni')]),
+    // Gujarati letters are 3 bytes each: 1.5 million of them are over the server's 4 MB, though fewer characters.
+    ...words('swh', [a('9001', 'haruni', `<p>Haruni alikuwa kaka wa Musa.${opts.bigSwahili ? 'ગ'.repeat(1_500_000) : ''}</p>`, 'Haruni')]),
     'BibleAquifer/UWTranslationQuestions/main/eng/json/65.content.json': [
       a('q2', '65001001', '<p><strong>Who was the brother of Jude?</strong></p><p>James was the brother of Jude.</p>', 'Jude 1:1 (#2)', 128550),
       a('q1', '65001001', '<p><strong>Of whom was Jude a servant?</strong></p><p>Jude was a servant of Jesus Christ.</p>', 'Jude 1:1 (#1)', 128549)
@@ -377,6 +378,19 @@ describe('publisher import steps: unfoldingWord Translation Notes, Words and Que
     expect(uw.asked.slice(before2)).toEqual([AQUIFER_CATALOG]);
     expect(await importStep(db.sb, { fetch: uw.fetch }, xyz!)).toBeNull();
     expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['uwtn.eng', 'uwtq.eng', 'uwtw.eng', 'uwtw.swh']);
+  });
+
+  it('leaves out a words list larger than the server keeps, and goes on', async () => {
+    const db = fakeDb(null);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const r = await importStep(db.sb, { fetch: fakeUw({ bigSwahili: true }).fetch }, uwRun({ options: { languages: ['swh', 'xyz'] } }));
+    expect(r!.cursor.items ?? []).toEqual([]);
+    expect(r!.cursor.tries ?? 0).toBe(0);
+    const sizes = db.calls.filter((c) => c.fn === 'import_run_put_documents').flatMap((c) => c.args['p_bodies'] as string[]).map((b) => new TextEncoder().encode(b).length);
+    expect(sizes.every((n) => n <= MAX_DOC_BYTES)).toBe(true);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('uwtw.swh'));
+    expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
+    warn.mockRestore();
   });
 
   it('takes up a run whose notes were built before questions came in: it reads only the questions', async () => {

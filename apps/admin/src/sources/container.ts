@@ -17,6 +17,8 @@ export interface JobStatusRpc {
     objects: { key: string; size: number; uploaded: string; type: string | null }[];
     missing: string[]; truncated: boolean; cursor: string | null; error?: string;
   }>;
+  /** Bible Brain, read only and without its key (the log gate's `bible-brain`; apps/web/worker/bible.ts bibleRead). */
+  bible?(ask: { path: string; raw?: boolean; query?: Record<string, string> }): Promise<{ status: number; body: unknown }>;
 }
 
 export function containerAlerts(jobs: JobState[], now = Date.now()): Alert[] {

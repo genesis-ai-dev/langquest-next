@@ -7124,6 +7124,7 @@
       "notRemoved": "Tidak dihapus. Coba lagi.",
       "addHelp": "Menambahkannya ke Alkitab Anda sendiri untuk bahasa ini, di perangkat ini.",
       "bibleHelp": "Membukanya untuk membaca dan mendengar satu pasal, sebelum Anda menambahkannya.",
+      "languageHelp": "Menampilkan Alkitab dalam bahasa ini.",
       "bookHelp": "Menampilkan satu pasal dari kitab ini.",
       "chapterHelp": "Menampilkan pasal {{n, number}} untuk dibaca dan didengar.",
       "nextChapterHelp": "Menampilkan dan memutar pasal sesudah ini.",

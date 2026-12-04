@@ -150,7 +150,7 @@ describe('unfoldingWord Translation Words', () => {
   });
   const twRef = (id: string, words: string) => `<data class="resource-ref" data-content-id="${id}" data-resource-code="UWTranslationWords" data-language="eng">${words}</data>`;
   const aaron = word('26275', 'Aaron', 'aaron', [
-    '<h2>Definition:</h2><p>Aaron was Moses’ older brother. God chose Aaron to be the first high priest.</p>',
+    '<h1>Aaron</h1><h2>Definition:</h2><p>Aaron was Moses’ older brother. God chose Aaron to be the first high priest.</p>',
     `<p>(See also: ${twRef('26979', 'priest')}, ${twRef('99999', 'unknown')})</p>`,
     '<h2>Examples from the Bible stories:</h2><ul><li><strong>9:15</strong> God warned Moses and <strong>Aaron</strong>.</li><li><strong>13:9</strong> God chose Aaron.</li></ul>',
     '<h2>Word Data:</h2><ul><li>Strong’s: H0175</li></ul>'
@@ -193,6 +193,8 @@ describe('unfoldingWord Translation Words', () => {
     expect(list.doc.terms!.map((t) => t.term)).toEqual(['Aaron', 'generation', 'generation', 'priest, priesthood']);
     const a = byId.get('aaron')!;
     expect(a.gloss).toBe('Aaron was Moses’ older brother.');
+    // The article's title is the word, shown above it: not again at its top.
+    expect(a.body.startsWith('## Definition:')).toBe(true);
     // A word it names links to that word; one not in the list stays plain; the Bible stories go.
     expect(a.body).toContain('(See also: [priest](#priest-priesthood), unknown)');
     expect(a.body).not.toContain('Bible stories');
