@@ -893,8 +893,12 @@ const entryScripts = [...fs.readFileSync(path.join(dist, 'index.html'), 'utf8').
 if (entryScripts.length === 0) throw new Error('dist/index.html loads no script: the first-visit budget has nothing to measure');
 const entryBytes = entryScripts.reduce((n, src) => n + fs.statSync(path.join(dist, src)).size, 0);
 const mb = (n) => (n / 1048576).toFixed(2);
+// NO_WEB_BUDGET=1 leaves the budget to another build: the guardrails ui-web shards build the development export
+// with it, since web-smoke's production export, the bigger one, holds the budget, so a bundle over it fails one job
+// and not five. Every other build, here and in CI, holds it.
+const budgeted = process.env.NO_WEB_BUDGET !== '1';
 for (const [what, bytes, budget] of [['a first visit', entryBytes, FIRST_VISIT_BUDGET_BYTES], ['all chunks', scriptBytes, TOTAL_BUDGET_BYTES]]) {
-  if (bytes > budget) {
+  if (budgeted && bytes > budget) {
     console.error(`x the web app's JavaScript for ${what} is ${mb(bytes)} MB, over its ${mb(budget)} MB budget by ${((bytes - budget) / 1024).toFixed(0)} KB (scripts/export-web.mjs). Trim it, load the screen that grew when it is opened (src/shell/lazyScreens.tsx), or raise the budget in the same change and say why.`);
     process.exit(1);
   }

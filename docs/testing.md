@@ -229,6 +229,11 @@ browsers (`scripts/ci-background.sh`, `e2e/export-web.sh`).
   the retry script retries that error too.
 - **Load.** Each UI job logs `nproc` and `free -m` and samples `vmstat` and the
   busiest processes (`scripts/ci-load.sh`) into its results artifact.
+- **The bundle budget fails one job.** Only `web-smoke`'s production export
+  holds the JavaScript budget in CI; the `ui-web` shards build the smaller
+  development export with `NO_WEB_BUDGET=1`, so a bundle over it fails one
+  job, and the shards still say whether the tests pass (decision 150,
+  amended 2026-12-04).
 - **Concurrency.** A pull request or push run is cancelled by a newer one for
   the same ref; the scheduled and manual runs are a group of their own and
   neither cancel nor are cancelled.

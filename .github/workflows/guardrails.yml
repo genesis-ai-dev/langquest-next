@@ -401,8 +401,12 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+      # Without the size budget: web-smoke's production export holds it, and
+      # is the bigger of the two, so a bundle over it fails one job there
+      # instead of these four shards as well, and the shards still say
+      # whether the tests pass.
       - name: Build the web export in the background
-        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
+        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 NO_WEB_BUDGET=1 npm run export:web -w mobile -- development
       - uses: ./.github/actions/playwright
         with: { browsers: chromium }
       - name: Wait for the web export
@@ -465,10 +469,13 @@ jobs:
         run: npx expo prebuild -p android --no-install
       # The http-pings module too (Android only, decision
       # 2026-12-02-android-requests-ping-their-connection): nothing else
-      # compiles its Kotlin before a store build either.
-      - name: Compile the nearby and http-pings modules, run their JUnit tests and lint them
+      # compiles its Kotlin before a store build either. And the microphone
+      # module's Kotlin (the recording pipeline), which has no JUnit tests
+      # yet: compiled only, so a change to it fails here and not first in the
+      # store build after merge (decisions.md 150, amended 2026-12-04).
+      - name: Compile the nearby, http-pings and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug
+        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
