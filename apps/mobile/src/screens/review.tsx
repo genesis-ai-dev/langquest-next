@@ -456,7 +456,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           ...(people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {}), ...(artifacts.length ? { artifacts } : {}),
           ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
         });
-        const name = toName;
+        // The toast names the person in full, as before: the back translator when the fix goes to them, else the translator.
+        const name = ctx.name(fixing && outcome === 'needs_changes' ? fixing.by : version.by);
         // Offline nothing has reached them yet: it says when it will (decisions.md 166).
         const offline = ctx.language.online === false;
         message = outcome === 'looks_good'

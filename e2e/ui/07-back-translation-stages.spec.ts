@@ -152,7 +152,7 @@ test('REV-062 Needs changes goes to the translator, or to whoever made the back 
   await button(page, 'Or type it').click();
   await page.getByTestId('feedback-text').locator('visible=true').last().fill('Verse 3 is missing in the English.');
   await button(page, 'Send feedback').click();
-  await sawToast(page, 'Feedback sent to Rita');
+  await sawToast(page, 'Feedback sent to Rita Reviewer');
   await expectNothingRefused(page, w);
 
   // On the server the review names the English back translation; the translator has nothing to answer.
