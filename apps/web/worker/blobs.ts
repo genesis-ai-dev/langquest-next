@@ -261,12 +261,25 @@ export const LIBRARY_ORG = 'langquest';
  * allowed for its own name: being a member of the organization asked under never opens LangQuest's
  * files, only a document the person may read that names the hash does (_library_media_readable).
  * The service always gets the name it asked for, so the reconciler sees what is stored where.
+ *
+ * `may` is the answer for the name asked for, still on its way: R2 is asked about both names while
+ * the database answers, and the copy is asked about only for a person who may read the name and
+ * has no file stored under it. One after another, the four questions crossed the network for
+ * about 1.2 s on each guide file a phone fetched (LAN-376).
  */
-async function whereKept(who: Who, b: BlobKey, deps: BlobDeps): Promise<BlobKey> {
+async function whereKept(who: Who, b: BlobKey, may: Promise<boolean>, deps: BlobDeps): Promise<BlobKey> {
   if ('service' in who || b.streamId !== '_org' || b.orgId === LIBRARY_ORG) return b;
-  if (await deps.bucket.head(b.key)) return b;
   const copy: BlobKey = { key: `${LIBRARY_ORG}/_org/${b.hash}.${b.ext}`, orgId: LIBRARY_ORG, streamId: '_org', hash: b.hash, ext: b.ext };
-  return (await deps.bucket.head(copy.key)) && (await allowed(who, copy.key, false, deps)) ? copy : b;
+  const [own, theirs] = await Promise.all([deps.bucket.head(b.key), deps.bucket.head(copy.key)]);
+  if (own || !theirs || !(await may)) return b;
+  return (await allowed(who, copy.key, false, deps)) ? copy : b;
+}
+
+/** Where to read `b` for this person (whereKept), or null when they may not read it. */
+async function readableAt(who: Who, b: BlobKey, deps: BlobDeps): Promise<BlobKey | null> {
+  const may = allowed(who, b.key, false, deps);
+  const [mayRead, kept] = await Promise.all([may, whereKept(who, b, may, deps)]);
+  return mayRead ? kept : null;
 }
 
 /** The event a PUT names with `x-named-by`, and whether it lets this person upload this file. R2 still checks the bytes against the name. */
@@ -295,8 +308,9 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
     if (!b) return json(404, { error: 'Not a stored file name.' });
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });
-    if (!(await allowed(who, b.key, false, deps))) return json(403, { error: 'You may not open this file.' });
-    return json(200, await readPath((await whereKept(who, b, deps)).key, deps));
+    const at = await readableAt(who, b, deps);
+    if (!at) return json(403, { error: 'You may not open this file.' });
+    return json(200, await readPath(at.key, deps));
   }
 
   if (url.pathname === '/api/blobs' || url.pathname === '/api/blobs/') {
@@ -318,8 +332,9 @@ async function answer(request: Request, deps: BlobDeps): Promise<Response> {
     }
     const who = await caller(request, deps);
     if (!who) return json(401, { error: 'Sign in again.' });
-    if (!(await allowed(who, b.key, false, deps))) return json(403, { error: 'You may not open this file.' });
-    return read(request, await whereKept(who, b, deps), deps);
+    const at = await readableAt(who, b, deps);
+    if (!at) return json(403, { error: 'You may not open this file.' });
+    return read(request, at, deps);
   }
   if (method === 'PUT') {
     const who = await caller(request, deps);

@@ -276,6 +276,45 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     expect(asked).not.toContain(theirs);
   });
 
+  it('asks R2 about both names while the database answers, not after it (LAN-376)', async () => {
+    // Why: one after another, the check, two lookups and the copy's check took about 1.2 s per guide file.
+    const { bucket, deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    const steps: string[] = [];
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const ask = deps.mayUse;
+    deps.mayUse = async (k, profileId, write, aal) => {
+      steps.push(`ask ${k}`);
+      await tick();
+      steps.push(`answered ${k}`);
+      return ask(k, profileId, write, aal);
+    };
+    const head = bucket.head.bind(bucket);
+    bucket.head = async (k) => {
+      steps.push(`head ${k}`);
+      await tick();
+      return head(k);
+    };
+    for (const path of ['/api/blob-urls/', '/api/blobs/']) {
+      steps.length = 0;
+      const res = await handleBlobs(new Request(`${ORIGIN}${path}${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+      expect(res.status).toBe(200);
+      const answered = steps.indexOf(`answered ${mine}`);
+      expect(steps.indexOf(`head ${mine}`)).toBeLessThan(answered);
+      expect(steps.indexOf(`head ${theirs}`)).toBeLessThan(answered);
+      expect(steps).toContain(`ask ${theirs}`);
+    }
+  });
+
+  it("a person who may not read the name asked for is never asked about LangQuest's copy", async () => {
+    const { deps, asked } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    asked.length = 0;
+    const res = await handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-viewer' } }), deps);
+    expect(res.status).toBe(403);
+    expect(asked).toEqual([mine]);
+  });
+
   it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {
     const { deps } = library(true);
     await put(deps, theirs, map, SERVICE);
