@@ -650,6 +650,40 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     session.close();
   });
 
+  // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every library file after it, each one an ask.
+  it('once a spare library file is bigger than the room left, that room takes no more this session; a kept passage\'s still come', async () => {
+    const { session, moves, files, origins } = await setUp({ guideFilesWanted: () => new Set([H('4')]), libraryFilesKept: () => new Set([H('4')]) });
+    files.put(H('6'), LIBRARY_SPARE_BYTES - MB);
+    await origins.add([H('6')]);
+    moves.reference!.lacking([]);
+    const spare: WantedFile = { hash: H('5'), format: 'jpg', group: 'reference' };
+    expect((await moves.fetchFile(spare))!.maxBytes).toBe(MB);
+    expect(await moves.tooBig!(spare)).toBe(true);
+    expect(await moves.fetchFile({ hash: H('3'), format: 'jpg', group: 'reference' })).toBeNull();
+    // One a kept passage needs may be as large as any file: over that is no room's doing.
+    const needed: WantedFile = { hash: H('4'), format: 'jpg', group: 'reference' };
+    expect(await moves.fetchFile(needed)).not.toBeNull();
+    expect(await moves.tooBig!(needed)).toBe(false);
+    // The next session works the room out again from the files here.
+    moves.reference!.lacking([]);
+    expect((await moves.fetchFile({ hash: H('3'), format: 'jpg', group: 'reference' }))!.maxBytes).toBe(MB);
+    session.close();
+  });
+
+  it('a spare library file over the most any file may be leaves the spare room as it was, and an address asks the study folder', async () => {
+    const said: string[] = [];
+    const { session, moves } = await setUp({
+      libraryFilesKept: () => new Set(),
+      studyLinks: { held: () => [], lacking: () => [], serve: () => null, stage: () => null, adopt: async () => {}, tooBig: (url) => { said.push(url); return true; } }
+    });
+    moves.reference!.lacking([]);
+    expect(await moves.tooBig!({ hash: H('5'), format: 'jpg', group: 'reference' })).toBe(false);
+    expect(await moves.fetchFile({ hash: H('3'), format: 'jpg', group: 'reference' })).not.toBeNull();
+    expect(await moves.tooBig!({ hash: H('2'), format: 'mp3', group: 'link', url: 'https://fia.bible/a.mp3' })).toBe(true);
+    expect(said).toEqual(['https://fia.bible/a.mp3']);
+    session.close();
+  });
+
   it('a phone that cannot say which library files it keeps treats none as spare', async () => {
     const { session, moves, files, origins } = await setUp({ libraryFilesKept: () => null });
     files.put(H('6'), LIBRARY_SPARE_BYTES + MB);

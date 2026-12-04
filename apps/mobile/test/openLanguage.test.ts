@@ -30,24 +30,39 @@ function setup() {
     registerProbe: (name: string) => { probes.add(name); return () => { probes.delete(name); }; },
     settled: () => {}
   } as unknown as LanguagePlatform;
-  const seen = { changes: 0, files: 0 };
+  const seen = { changes: 0, opens: 0 };
   const input: OpenLanguageInput = {
     orgId: 'org1', languageId: 'luke', actorId: 'akol', upMeter: new RateMeter(), downMeter: new RateMeter(),
-    onAnswered: () => {}, onFiles: () => { seen.files += 1; }, onChange: () => { seen.changes += 1; }, onUrlReady: () => {}
+    onAnswered: () => {}, onOpen: () => { seen.opens += 1; }, onChange: () => { seen.changes += 1; }, onUrlReady: () => {}
   };
   return { platform, input, probes, seen, files };
 }
 
 describe('openLanguage: the language session wired without React', () => {
-  it('opens, hands over the files, publishes once started and registers its probe', async () => {
+  it('opens, hands over the session and files, publishes once started and registers its probe', async () => {
     const { platform, input, probes, seen } = setup();
     const opened = await openLanguage(input, platform);
     expect(opened).not.toBeNull();
-    expect(seen).toEqual({ changes: expect.any(Number), files: 1 });
+    expect(seen).toEqual({ changes: expect.any(Number), opens: 1 });
     expect(seen.changes).toBeGreaterThan(0);
     expect([...probes]).toEqual(['language:org1/luke']);
     opened?.close();
     expect(probes.size).toBe(0);
+  });
+
+  // React may draw the first state, and run the effects that call the handle, before `openLanguage` resolves: the quiet
+  // room started then found no session, gave up, and shared nothing for minutes on a phone just let in offline (2026-12-03).
+  it('hands over the session and its files before the first change it publishes', async () => {
+    const { platform, input, files } = setup();
+    const order: string[] = [];
+    let held: { session: unknown; files: unknown } | null = null;
+    input.onOpen = (session, f) => { held = { session, files: f }; order.push('open'); };
+    input.onChange = (session) => { order.push(held?.session === session ? 'change' : 'change before open'); };
+    const opened = await openLanguage(input, platform);
+    expect(order[0]).toBe('open');
+    expect(order).not.toContain('change before open');
+    expect(held).toEqual({ session: opened?.session, files });
+    opened?.close();
   });
 
   it('close stops the url subscription too', async () => {
@@ -62,7 +77,7 @@ describe('openLanguage: the language session wired without React', () => {
     const { platform, input, probes, seen } = setup();
     expect(await openLanguage(input, platform, () => true)).toBeNull();
     expect(probes.size).toBe(0);
-    expect(seen).toEqual({ changes: 0, files: 0 });
+    expect(seen).toEqual({ changes: 0, opens: 0 });
   });
 
   it('gives the client the nearby half the platform has for this person and organization, and none without one', async () => {

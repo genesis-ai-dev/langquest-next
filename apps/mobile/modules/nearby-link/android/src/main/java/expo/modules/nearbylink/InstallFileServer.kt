@@ -35,8 +35,11 @@ import java.util.concurrent.atomic.AtomicLong
  * address). So a tap on Download before the refresh, a reload, or Chrome restoring the tab does
  * not start a second download, whose "download multiple files?" a Block would hold against every
  * session's address for good. `GET /join` is the join link JavaScript set (`setJoin`, `GiveJoin`)
- * as a `302` to it, so the new phone's LangQuest finds it and the page's Join link opens it; 404
- * while there is none. Paths are matched as exact strings and never normalised, so nothing else
+ * as a `302` to it, so the new phone's LangQuest finds it and the page's Join link opens it. While
+ * there is none it is a `303` to `/#wait`, the page with its note saying the carrier has not shown
+ * the code yet, so a Join tapped too early says what to do rather than "Not found" (2026-12-02);
+ * the new phone's LangQuest takes only a 302 to a join link, so it finds nothing there. Paths are
+ * matched as exact strings and never normalised, so nothing else
  * on the phone is ever reachable: any other path is 404, any other method 405, and a request line
  * and headers over 8 KiB, or malformed, 400. Every answer closes its connection.
  *
@@ -46,7 +49,7 @@ import java.util.concurrent.atomic.AtomicLong
  * timer holds each connection to `Limits` (its whole life, and a floor on how fast an answer
  * moves), and stops serving altogether once the session's time is up or the group has gone
  * (`stillThere`), calling `onStopped`. Only requests for the page, the file and the join link
- * (once one is set: a 404 there is a new phone looking too early) count as asked, so other
+ * (once one is set: a 303 there is a new phone looking too early) count as asked, so other
  * requests cannot keep a session alive. The phones that asked for the
  * file are remembered by address, at most `MAX_ASKERS`, the oldest forgotten first, for the
  * session's life. It logs nothing. Pure Kotlin on `java.*`, so
@@ -85,7 +88,7 @@ class InstallFileServer(
   private val page = page.copyOf()
   private val filePath = "/$name"
   private val autoPath = "/$name?auto=1"
-  /** What `/join` redirects to; null answers 404. */
+  /** What `/join` redirects to; null sends the browser to the page's note (`WAIT`). */
   @Volatile private var joinLink: String? = null
   /** The addresses that asked for the file this session, oldest first (`askedFileBefore`). */
   private val fileAskers = LinkedHashSet<InetAddress>()
@@ -120,7 +123,7 @@ class InstallFileServer(
 
   fun status(): Status = Status(accepting && !closed, sentBytes.get(), total, downloadsDone.get(), askedCount.get(), lastAsked.get())
 
-  /** What `/join` answers from now on: a 302 to `link`, or 404 for null. Only a link `GiveJoin.ok` passes. */
+  /** What `/join` answers from now on: a 302 to `link`, or a 303 to the page's note for null. Only a link `GiveJoin.ok` passes. */
   fun setJoin(link: String?) {
     require(link == null || GiveJoin.ok(link)) { "a join link" }
     joinLink = link
@@ -344,8 +347,10 @@ class InstallFileServer(
       "/join" -> {
         val link = joinLink
         if (link == null) {
-          // Not asked: a new phone looking every few seconds before there is a link must not keep the session alive.
-          answer(out, 404, "Not Found", emptyList(), text("Not found"), head)
+          // The page again, at its note: the carrier has not shown the code yet. Not asked: a new phone
+          // looking every few seconds before there is a link must not keep the session alive (the
+          // browser's own request for the page that follows is asked, as any other).
+          answer(out, 303, "See Other", listOf("Location" to WAIT), Body(TEXT, ByteArray(0)), head)
         } else {
           asked()
           answer(out, 302, "Found", listOf("Location" to link), Body(TEXT, ByteArray(0)), head)
@@ -489,6 +494,11 @@ class InstallFileServer(
     private const val CHUNK = 64 * 1024
     private const val ACCEPT_BACKOFF_MS = 250L
     private const val REFUSE_LINGER_MS = 200L
+    /**
+     * Where `/join` sends a browser while there is no join link: the page, at the note JavaScript
+     * wrote under `id="wait"`, which shows only as the address's target (`pageHtml`).
+     */
+    const val WAIT = "/#wait"
     private const val APK = "application/vnd.android.package-archive"
     private const val TEXT = "text/plain; charset=utf-8"
     private val COMMON = listOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff", "Connection" to "close")

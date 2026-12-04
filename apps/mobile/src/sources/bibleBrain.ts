@@ -98,7 +98,14 @@ export class BibleBrainClient {
     } catch {
       throw new BibleError(t('sources.bibleBrain.noConnection'), 'offline');
     }
-    const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+    let body: (T & { error?: string }) | null;
+    try {
+      body = (await res.json()) as T & { error?: string };
+    } catch (e) {
+      // A body that stopped coming (the connection went, or the app's time limit stopped it) is no connection, not a bad answer.
+      if (e instanceof TypeError) throw new BibleError(t('sources.bibleBrain.noConnection'), 'offline');
+      body = null;
+    }
     if (res.status === 503) throw new BibleError(t('sources.bibleBrain.notSetUp'), 'unavailable', 503);
     if (res.status === 404) {
       // A route that is not deployed answers 404 without our JSON shape; an empty chapter answers with it.

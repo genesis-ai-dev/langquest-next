@@ -1,11 +1,15 @@
--- A reinstall is not a phone gone quiet (LAN-315; decision 162, amended 2026-12-02). Each
--- reinstall, a cleared app or a new store build put on a test phone by hand starts a new install,
--- and the old one stops reporting. diag.ops_quiet_accounts counted every old one: on 2026-12-02
--- all 34 installs behind the "Phones went quiet" warning were one account's reinstalls on the same
--- phones, and the warning stayed on for days. An install that a later install of the same account
--- on the same kind of device (system and model) replaced is left out: the new install first
--- reported at or after the old one's last report. A second phone of the same model that runs at
--- the same time still counts when it goes quiet. The rest of the function is unchanged.
+-- A reinstall is not a quiet phone (LAN-315). The warning "installs went quiet for 3 days while
+-- another device of the same person still reports" counted every old install of an account that
+-- has a newer one. Removing the app, or clearing its data, gives the same phone a new install id
+-- (packages/sync/src/device.ts keeps it in the app's database), so each reinstall left one more
+-- "quiet" install behind, though the phone reports under its new id. In early December nearly all
+-- of the warning's installs were team accounts' reinstalls of test builds on the same phones.
+--
+-- An install is now left out when a later install of the same account, on the same system and
+-- model, first reported after it last did: that is the same phone again, or the person's new one
+-- of the same kind (an iPhone sends no model, so any later iPhone install). A phone that stops
+-- while another device of the person keeps reporting is still counted, and a mark
+-- (ops.quiet_accounts_ok, decisions.md 162) still takes an account out.
 
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -16,10 +20,11 @@ language sql stable security definer set search_path = '' as $$
       and coalesce(i.context->>'os', '') <> 'web'
       and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
-      and not exists (select 1 from diag.installs r where r.profile_id = i.profile_id and r.install_id <> i.install_id
-                      and coalesce(r.context->>'os', '') = coalesce(i.context->>'os', '')
-                      and coalesce(r.context->>'model', '') = coalesce(i.context->>'model', '')
-                      and r.first_seen >= i.last_seen)
+      -- Replaced: the same kind of phone came back under a new install id after this one's last report.
+      and not exists (select 1 from diag.installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
+                      and n.first_seen >= i.last_seen
+                      and coalesce(n.context->>'os', '') = coalesce(i.context->>'os', '')
+                      and coalesce(n.context->>'model', '') = coalesce(i.context->>'model', ''))
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (

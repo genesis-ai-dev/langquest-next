@@ -207,6 +207,13 @@ export async function purgeFileset(store: BlobStore, fileset: string): Promise<n
 const checkedFilesets = new Set<string>();
 /** Links that failed this session; not tried again until the app restarts. */
 const failedLinks = new Set<string>();
+/**
+ * Chapters whose connection dropped this session, and how often. A drop leaves its chapter to come, but after
+ * `DROPS_ALLOWED` the chapter is taken as failed until the app restarts, as a failed link is: a link that only ever
+ * drops (its host down) would otherwise keep a book's download waiting, asked again every 30 seconds.
+ */
+const drops = new Map<string, number>();
+export const DROPS_ALLOWED = 3;
 /** Filesets the Worker said this session may be streamed only: nothing of them is wanted on the phone. */
 const streamOnly = new Set<string>();
 
@@ -256,16 +263,29 @@ export async function restoreReference(orgId: string, languageId: string, store:
 }
 
 /**
+ * What a pass left to fetch: files for the next pass at once (`more`, past `PER_PASS`), files a dropped connection
+ * left for a pass a little later (`later`, sources/passRunner.ts), or nothing it can fetch now (`done`).
+ */
+export type PassLeft = 'more' | 'later' | 'done';
+
+/**
+ * The connection dropped while a chapter came: its link got no answer (the app's time limit, a network change), or
+ * its download stopped coming. Nothing is wrong with the chapter, so it is still to come.
+ */
+function connectionDropped(e: unknown): boolean {
+  return e instanceof BibleError ? e.kind === 'offline' : classifyTransferFailure(e) === 'offline';
+}
+
+/**
  * Keep the chapters of reference audio that the passages kept with their
  * reference material want, and say which they are (`referenceCounts.ts`).
  * What is wanted is worked out every time, offline too, from what this
  * device holds; fetching waits for a connection and for the microphone to
- * close. Answers whether files are still to fetch that this pass left for
- * the next.
+ * close. Answers what it left for a later pass (`PassLeft`).
  */
-export async function pass(language: LanguageHandle, org: OrgHandle, session: Session): Promise<boolean> {
+export async function pass(language: LanguageHandle, org: OrgHandle, session: Session): Promise<PassLeft> {
   const state = language.state;
-  if (!state || !language.languageId) return false;
+  if (!state || !language.languageId) return 'done';
   const fetching = language.online !== false && !isRecording();
   const store = language.blobs.store ?? (await getBlobStore());
   const idx = await loadIndex();
@@ -342,7 +362,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   const before = referenceState().missing;
   const offline = language.online === false;
   for (const w of toFetch) {
-    if (w.url && failedLinks.has(w.url)) missing.set(w.key, 'unavailable');
+    if ((w.url && failedLinks.has(w.url)) || (drops.get(w.key) ?? 0) >= DROPS_ALLOWED) missing.set(w.key, 'unavailable');
     else if (w.fileset && (!bibleBrain || offline)) missing.set(w.key, 'unavailable');
     else if (total >= SOURCE_CACHE_BYTES) missing.set(w.key, 'full');
     else if (!fetching && before.get(w.key) === 'unavailable') missing.set(w.key, 'unavailable');
@@ -351,7 +371,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   wantedHashes = new Set(toFetch.filter((w) => w.hash && missing.get(w.key) !== 'full').map((w) => w.hash!));
   tell(coming);
   await save();
-  if (!fetching) return false;
+  if (!fetching) return 'done';
 
   // Once a session, ask again about filesets with files here: FCBH may have withdrawn offline use.
   if (bibleBrain) {
@@ -371,7 +391,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   }
 
   let fetched = 0;
-  let more = false;
+  let left: PassLeft = 'done';
   // Tallied for field diagnostics as `source` downloads of the language they are kept for.
   const fetchChapter = (key: string, url: string, opts: Parameters<typeof download>[3]) =>
     timedTransfer('down', { orgId: language.orgId, streamId: languageId, src: 'source' }, () => download(store, key, url, opts));
@@ -381,7 +401,7 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
   };
   for (const w of toFetch) {
     if (!coming.has(w.key)) continue;
-    if (fetched >= PER_PASS) { more = true; break; }
+    if (fetched >= PER_PASS) { left = 'more'; break; }
     if (isRecording()) break;
     if (total >= SOURCE_CACHE_BYTES) { stop(w.key, 'full'); continue; }
     if (w.fileset && streamOnly.has(w.fileset)) { stop(w.key, null); continue; }
@@ -395,7 +415,11 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
     try {
       if (w.url) {
         try { await fetchChapter(w.key, w.url, { ...(w.hash ? { expectHash: w.hash } : {}), format: w.format ?? 'mp3' }); }
-        catch (e) { failedLinks.add(w.url); stop(w.key, 'unavailable'); throw e; }
+        catch (e) {
+          // A link that failed cannot give its chapter this session; one whose connection dropped is still to come.
+          if (!connectionDropped(e)) { failedLinks.add(w.url); stop(w.key, 'unavailable'); }
+          throw e;
+        }
       } else if (w.fileset && bibleBrain) {
         const link = await bibleBrain.audio(w.fileset, w.book, w.chapter, { offline: true });
         // Stream only from now on: nothing of it stays on the phone, and it is no longer wanted.
@@ -413,20 +437,33 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
       referenceArrived(w.key);
       coming.delete(w.key);
     } catch (e) {
-      // Offline, the rest are still to come once connected.
-      if (e instanceof BibleError && e.kind === 'offline') break;
+      if (!(e instanceof BibleError)) noteExpected('sources offline: download', e, classifyTransferFailure(e));
+      // The connection dropped: this chapter and the rest are still to come, in a pass a little later or once
+      // connected again. Asking on would only wait out each one's time limit.
+      if (connectionDropped(e)) {
+        const n = (drops.get(w.key) ?? 0) + 1;
+        drops.set(w.key, n);
+        if (n >= DROPS_ALLOWED) stop(w.key, 'unavailable');
+        left = 'later';
+        break;
+      }
       // With no service to send them, or signed out of it, the Bible Brain chapters cannot come now (the next pass
       // asks again); the library's still can.
       if (e instanceof BibleError && (e.kind === 'unavailable' || e.kind === 'signed_out')) {
         for (const k of [...coming]) if (k.startsWith('bb:')) stop(k, 'unavailable');
         continue;
       }
-      noteExpected('sources offline: download', e, e instanceof BibleError ? e.kind : classifyTransferFailure(e));
+      if (e instanceof BibleError) noteExpected('sources offline: download', e, e.kind);
+      // A Bible Brain chapter that failed otherwise (no audio for it, a server error, a refused file) cannot come
+      // now, and says so: left "to come", the book's download would wait on it with nothing moving (the next pass
+      // asks again).
+      if (w.fileset) stop(w.key, 'unavailable');
     }
   }
-  if (!more) coming.clear();
+  // Nothing is coming now unless the next pass follows at once.
+  if (left !== 'more') coming.clear();
   tell(coming);
   record.wanted = [...wanted];
   await save();
-  return more;
+  return left;
 }

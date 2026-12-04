@@ -35,6 +35,8 @@
     "stopAt": "■ Stop · at {{at}} · {{length}}",
     "clipAt": "🎙 At {{at}} · {{seconds}} s",
     "removeClip": "Remove the clip at {{at}}",
+    "verse": "Verse {{verse}}",
+    "clipComment": "Comment on the clip at {{at}}",
     "chooseFirst": "Choose Good or Needs changes first.",
     "nameFirst": "Type your name first. Any name will do.",
     "sendingClip": "Sending voice clip {{n}} of {{total}}…",
@@ -81,6 +83,7 @@
     "in30": "In 30 days",
     "in90": "In 90 days",
     "inYear": "In a year",
+    "mustEnd": "A token that can change settings ends after a year at most.",
     "copyNow": "Copy this token now.",
     "notShownAgain": "It is not shown again.",
     "copyToken": "Copy token",
@@ -117,7 +120,7 @@
     "unverified": "unverified",
     "selfNamed": "That is what the app calls itself. LangQuest cannot check it, so approve only an app you just asked to connect.",
     "itAsks": "It asks to",
-    "writesUnticked": "Anything that writes as you (reviews, releases, external values) starts unticked: tick it only if the app needs it.",
+    "writesUnticked": "Anything that writes as you (reviews, releases, external values, settings) starts unticked: tick it only if the app needs it.",
     "approve": "Approve",
     "deny": "Deny",
     "denied": "Denied. The app gets nothing.",
@@ -130,7 +133,12 @@
       "read": "Read every passage shared for review, with its versions and reviews",
       "review": "Record reviews as you: listener feedback, or a review step in the flow, with a comment or a voice note",
       "release": "Say where a version is published (live in an app or on a site), or taken down",
-      "externalValues": "Store the app's own values with your languages, as you. LangQuest keeps them and never acts on them"
+      "externalValues": "Store the app's own values with your languages, as you. LangQuest keeps them and never acts on them",
+      "manageLanguages": "Add languages, change a language's name, code, country and target, and put languages in clusters, as you",
+      "manageTemplates": "Make and change content templates, and choose the content template of a language, as you",
+      "manageFlows": "Make and change review flows, and change the checks of a language, as you",
+      "manageReference": "Add and change reference material, and choose what each language's team is offered, as you",
+      "manageKeyWords": "Add and change key words, their fields, the organization's shared key words and the links between words, as you"
     }
   },
   "videos": {

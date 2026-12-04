@@ -10,8 +10,9 @@ const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ?
 
 /**
  * A book's side of nearby, offline (docs/book-download-plan.md): the download from a teammate's phone in range that holds
- * what the book lacks, as the book's button ("Download from Sam's phone"); and why its kept passages wait, for its line:
- * files coming from a teammate's phone now, a teammate in range whose phone has none of them, or nobody in range.
+ * what the book lacks, as the book's button ("Download from Sam's phone"), which keeps the whole book and saves all of it
+ * that phone holds (`bookOfferOf`); and why its kept passages wait, for its line: files coming from a teammate's phone
+ * now, a teammate in range whose phone has none of them, or nobody in range.
  */
 export function useBookTeammate(ctx: Ctx, languageId: string, unitIds: readonly string[], what: string): {
   offer: { label: string; help: string; onPress: () => void } | null; wait: WaitReason | null | undefined; openDownload: (() => void) | null;

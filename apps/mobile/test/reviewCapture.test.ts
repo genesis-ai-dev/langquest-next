@@ -6,6 +6,7 @@ import {
 import {
   canLeave, cleanAnswers, cleanSkips, clockMs, earlierReviews, firstOpenAt, footHint, isGroupKind, kindLabel, listenLine,
   clockToMs, momentIn, noteAnchorText, nextLabel, openRequired, partAt, questionSource, readiness, replyAnchor, requestFor, reviewCapture, reviewStages,
+  namedRecording, typedWords,
   reviewUnheard, stageAt, stageBack, stageShown, summaryLine, toCompareFor, verdictQuestion, versionFor
 } from '../src/reviewing/capture';
 
@@ -256,7 +257,25 @@ describe('one question per screen (SIMPLE-10)', () => {
 
   it('nothing said aloud adds nothing', () => {
     expect(reviewCapture({ questions: [q('a', false)], answers: { a: 'ok' }, voice: {}, moments: [], evidence: null }))
-      .toEqual({ answers: { a: 'ok' }, artifacts: [] });
+      .toEqual({ answers: { a: 'ok' }, artifacts: [], place: '' });
+  });
+
+  it('"Who is listening?" said aloud is the last recording, and where names it (LAN-374)', () => {
+    const who = { hash: 'w1', durationMs: 9000, format: 'm4a' as const };
+    const base = { questions: [q('a', false)], answers: {}, voice: { a: clip }, moments: [], evidence: { hash: 'r1', durationMs: 30_000, format: 'm4a' as const } };
+    const said = reviewCapture({ ...base, place: '  ', whoSaid: who });
+    expect(said.artifacts.map((c) => c.hash)).toEqual(['h1', 'r1', 'w1']);
+    expect(said.place).toBe('Said aloud · 0:09 · recording 3');
+    const both = reviewCapture({ ...base, place: ' Bor church ', whoSaid: who });
+    expect(both.place).toBe('Bor church (said aloud · 0:09 · recording 3)');
+    expect(reviewCapture({ ...base, place: ' Bor church ' }).place).toBe('Bor church');
+    for (const p of [said.place, both.place]) expect(namedRecording(p)).toBe(3);
+    expect(namedRecording('Bor church')).toBeUndefined();
+    expect(namedRecording(undefined)).toBeUndefined();
+    expect(typedWords(said.place)).toBe('');
+    expect(typedWords(both.place)).toBe('Bor church');
+    expect(typedWords('Bor church')).toBe('Bor church');
+    expect(typedWords(undefined)).toBe('');
   });
 });
 
@@ -278,6 +297,17 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     expect(noteAnchorText({ kind: 'passage', help: 'material:m' }, look)).toBe('“What to listen for”');
     expect(noteAnchorText({ kind: 'term', termId: 'k', replyTo: 'note:n' }, look)).toBe('Reply to Akol');
     expect(noteAnchorText({ kind: 'version', takeId: 't' }, look)).toBe('Version 2');
+  });
+
+  it('says the verse of a part and the study step a note is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)', () => {
+    const named = { ...look, verse: (k: string) => (k === '15:20' ? '20' : undefined), step: (g: string, s: string) => (g === 'g' && s === 's1' ? 'Step 1' : undefined) };
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', at: '0:04', verse: '15:20' }, named)).toBe('Part 2 · 0:04 · Verse 20');
+    // A verse the passage does not name reads as stored; with no lookup at all, too.
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', at: '0:04', verse: '16:1' }, named)).toBe('Part 2 · 0:04 · Verse 16:1');
+    expect(noteAnchorText({ kind: 'version', takeId: 't', part: 'c2', verse: '15:20' }, look)).toBe('Part 2 · Verse 15:20');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, named)).toBe('Study · Step 1');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 'gone' }, named)).toBe('Study');
+    expect(noteAnchorText({ kind: 'study', guideId: 'g', stepId: 's1' }, look)).toBe('Study');
   });
 
   it('a note on a part reads back as the moment in the whole version the reviewer heard', () => {

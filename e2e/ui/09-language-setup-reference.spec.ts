@@ -275,28 +275,35 @@ test('SETUP-082 Shared key words: add two, link them, link a word of Alpha\'s, n
   await setup(page);
   await text(page, 'Reference material').click();
   await text(page, 'Shared key words').click();
+  await expectOnScreen(page, 'Key Words', 'Organization list');
   // Two shared words, English and Nepali.
-  await primary(page).click();
+  await button(page, 'New').click();
   await field(page, 'Word').fill(english);
   await field(page, 'What it means').fill('The Spirit of God');
   await button(page, 'Save').click();
   await expectToast(page, `${english} is added.`);
-  await primary(page).click();
+  await button(page, 'New').click();
   await button(page, 'More languages').click();
   await button(page, 'Nepali').click();
   await field(page, 'Word').fill(nepali);
   await button(page, 'Save').click();
   await expectToast(page, `${nepali} is added.`);
+  // Two columns, English and Nepali; + on the English word's row links the Nepali word.
   await expectOnScreen(page, 'English', 'Nepali');
-  // Linked from the Nepali word's page.
-  await text(page, nepali).click();
-  await button(page, 'Link to a shared word').click();
-  await picked(english).click();
-  await expectToast(page, `${nepali} and ${english} are linked.`);
+  await button(page, `Link a Nepali word to ${english}`).click();
+  await page.getByTestId(/^kw-pick-/).filter({ hasText: nepali }).locator('visible=true').last().click();
+  await expectToast(page, `${english} and ${nepali} are linked.`);
+  await closeSheet(page);
+  const row = page.getByTestId(/^kw-row-/).filter({ hasText: english }).locator('visible=true').last();
+  await expect(row.getByText(nepali, { exact: true })).toBeVisible();
+  // + stays on the row once it has a link.
+  await expect(button(page, `Link a Nepali word to ${english}`)).toBeVisible();
+  // The Nepali word opens its page, with the link.
+  await row.getByText(nepali, { exact: true }).click();
   await expect(linkRow(english)).toBeVisible();
   await expectOrgSent(page, w);
   // Back to the organization's page, where the tabs are.
-  await goBack(page, 'Shared key words');
+  await goBack(page, 'Organization list');
   await goBack(page, 'Reference material');
   await goBack(page, w.orgName);
 

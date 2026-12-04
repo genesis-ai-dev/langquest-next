@@ -153,3 +153,20 @@ waiting to upload", and how many of the passages are teammates' held here.
 Sync's Uploads fold, its Waiting to upload rows and the packages scene's
 count say the same
 (docs/decisions/2026-12-01-sync-counts-work-by-passage.md).
+
+Amended (2026-12-02, Carl Sauder): a chapter's tile keeps its download
+button, but no longer inside the tile's own button. The tile is one card with
+two buttons side by side: the number opens the chapter, and a strip under
+it, with a ground and a line of its own, is the download button from edge to
+edge, the same round disc in its middle (`ChapterTileView`). Inside the tile,
+the two looked like one, a tap just beside the disc opened the chapter, and
+VoiceOver could not reach the disc. Each part now shows its own press.
+Considered: taking the button off the tiles for a mark, with a chapter kept
+from its passage's own bar or the book's; it would undo this decision's
+button on every tile, and Carl chose to keep it.
+
+Amended (2026-12-03, Caleb Koster): the upload bar is gone. A translator's
+"All uploaded" stayed on the Record page until the screen changed, and Caleb
+said long-term upload status belongs in the header's sync cloud, which
+already shows the same number, the ring while work goes up and offline
+(docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).

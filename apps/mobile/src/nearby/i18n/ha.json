@@ -155,6 +155,8 @@
       "downloadFromHelp": "Wayar {{name}} da ke kusa tana da fayilolin da wannan littafin ba shi da su. Wannan yana kawo su wannan wayar yanzu, ba tare da intanet ba, muddin wayoyin biyu suna kusa da juna.",
       "keepClose": "Ka bar wayoyin biyu kusa da juna, LangQuest a buɗe.",
       "partialSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet.",
+      "doneBibleLaterSub": "An ajiye daga wayar {{name}}. Sautin Littafi Mai Tsarki zai zo idan wannan wayar ta samu intanet: ba za a iya raba shi tsakanin wayoyi ba.",
+      "partialBibleLaterSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Sauran za su zo daga wani abokin aiki ko ta intanet. Sautin Littafi Mai Tsarki yana zuwa ta intanet kawai: ba za a iya raba shi tsakanin wayoyi ba.",
       "goneSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Kawo wayoyin kusa, sannan ka taɓa Ci gaba.",
       "noRoomCountSub": "Fayiloli {{here, number}} cikin {{total, number}} suna nan. Ka ba da wuri, sannan ka taɓa Ci gaba."
     },
@@ -253,7 +255,7 @@
       "no": "A'a",
       "noHelp": "Ba ya aika masa komai, kuma yana yanke haɗin.",
       "copying": "Ana aika wa {{name}} kwafin farko… Sassan da aka aika: {{n, number}}",
-      "copyRest": "{{name}} ya samu kwafin farko. Ana aika sabon aiki, da hotuna da sautukan jagorori…",
+      "copyRest": "{{name}} ya samu kwafin farko. Ana aika sabon aiki, da hotuna da sautukan jagorori… Fayilolin da aka aika: {{n, number}}",
       "done": "{{name}} ya shiga",
       "doneLine": "Zai iya aiki yanzu. Za a buɗe asusunsa idan wayarsa, ko ta abokin aikin da ke ɗauke da aikinsa, ta sami intanet.",
       "guideFiles": "Hotuna da sautukan jagorori za su iso masa daga baya, a karon farko da ya yi amfani da Raba da na kusa tare da abokin aiki ta Wi-Fi.",
@@ -367,6 +369,7 @@
       "asked": "Ana jiran abokin aikinka",
       "compare": "Wayar abokin aikinka tana nuna hotuna biyu. Idan iri ɗaya ne da waɗannan, abokin aikinka zai shigar da kai.",
       "copying": "Ka shiga. Ana samun kwafin farko na aikin tawagar… Sassa: {{n, number}}",
+      "copyRest": "Ka samu kwafin farko. Ana samun sabon aiki, da hotuna da sautukan jagorori… Fayilolin da aka karɓa: {{n, number}}",
       "unfinished": "Ka shiga, amma kwafin farko bai cika ba",
       "unfinishedLine": "Duk abokin aikin da ya buɗe Raba da na kusa a sigar manhaja iri ɗaya zai iya kammala shi. Ko kuma zai kammala da kansa idan wannan wayar ta samu intanet.",
       "look": "Nemo abokan aiki",
@@ -480,7 +483,8 @@
         "stepAllow": "Ka yarda a girka daga wannan wuri, idan wayar ta tambaya.",
         "stepInstall": "Taɓa Girka.",
         "stepJoin": "Buɗe LangQuest. Zai sami wayar abokin aikinka da kansa. Idan bai samu ba, koma wannan shafin ka taɓa Shiga.",
-        "join": "Shiga"
+        "join": "Shiga",
+        "wait": "Wayar abokin aikinka ba ta shirya ta shigar da kai ba tukuna. Ka roƙe shi ya taɓa Shigar da shi, ya zaɓi matsayinka, sannan ya taɓa Nuna lambar. Sa'an nan ka sake taɓa Shiga."
       },
       "ways": "Zaɓi hanya ɗaya ta aika shi",
       "way": {

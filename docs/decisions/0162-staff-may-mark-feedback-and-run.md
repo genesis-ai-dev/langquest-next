@@ -72,18 +72,6 @@ problem on a marked account's phone is still a problem. It changes only this
 count, never an organization's work. The page shows the account's id and no
 name or email, as diagnostics do (38); its Look up opens the account's installs.
 
-Amended (2026-12-02, LAN-315, drafted by the watch for user issues; the
-developer who merges it confirms): a reinstall no longer counts as a quiet
-install. The warning stayed on from 2026-11-29: all 34 installs behind it
-were one account putting builds on the same phones again and again, each
-leaving its old install quiet, which is neither diagnostics off nor
-delivery broken. `diag.ops_quiet_accounts` (migration
-`20261202190000_quiet_installs_leave_reinstalls.sql`) now leaves out an
-install when a later install of the same account on the same kind of
-device (system and model) first reported at or after its last report. A
-second phone of the same model that ran alongside it still counts when it
-goes quiet. The mark stays for what is left.
-
 Amended (2026-11-18, Caleb Koster): staff may also tell Claude what to do
 with a user issue from its card (`user-issue-note`, logged as
 `user_issue_note` with the issue and the note's id, never the words). The

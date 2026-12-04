@@ -86,6 +86,8 @@ import { SavedMark } from '../ui/SavedMark';
 import { MoveItem, MoveSheet } from '../moves/MoveItem';
 import { MoveOffers } from '../moves/MoveOffers';
 import { useLibraryMoves } from '../moves/useLibraryMoves';
+import { MoreBelow } from '../ui/MoreBelow';
+import { useMoreBelow } from '../ui/useMoreBelow';
 
 /**
  * What to say when something fails (error-tracking): a command's own reason,
@@ -1015,6 +1017,7 @@ export function BookStructure(ctx: Ctx) {
       translation={data.translation.get(c) ?? sourceName} recorded={data.recorded} />
   ) : null), [book, data, fia, textOf, partWord, sourceName]);
 
+  const more = useMoreBelow(list);
   if (!state) return <Loading title={t('content.book.title')} onBack={ctx.back} />;
   if (!book || !data || !languageId) {
     return (
@@ -1057,7 +1060,7 @@ export function BookStructure(ctx: Ctx) {
           ))}
         </ChipRow>
       </View>
-      <FlatList
+      <FlatList {...more.scrollProps}
         ref={list}
         data={chapters}
         keyExtractor={chapterKey}
@@ -1081,6 +1084,7 @@ export function BookStructure(ctx: Ctx) {
         }
         renderItem={renderChapter}
       />
+      <MoreBelow show={more.show} onPress={more.scrollDown} />
       <Sheet visible={picking} title={data.label} sub={t('content.book.jump')} onClose={() => setPicking(false)}>
         <View style={styles.grid}>
           {chapters.map((c) => (

@@ -2,7 +2,7 @@ import { emptyOrgState } from '@langquest-next/core';
 import { GIVE_IDLE_MS } from '../src/nearby/giveAppModel';
 import { NEARBY_PASS_USED_UP } from '@langquest-next/sync/nearby';
 import {
-  codeLeft, codeShown, COPY_SHOWN_MAX, copyShown, LET_IN_CODE_MS, LET_IN_GIVE_CODE_MS, LET_IN_START, LET_IN_USED_UP, letInCodeMs, letInEndOf, letInGuideFilesLine, letInGuideFilesWent, letInReducer, letInRoles,
+  codeLeft, codeShown, COPY_SHOWN_MAX, copyShown, LET_IN_CODE_MS, LET_IN_GIVE_CODE_MS, LET_IN_START, LET_IN_USED_UP, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesLine, letInGuideFilesWent, letInReducer, letInRoles,
   letInWhyNot, type LetInAction, type LetInCopyReady, type LetInState
 } from '../src/nearby/letInModel';
 import { letInPermit } from '../src/nearby/letInPermitModel';
@@ -192,18 +192,18 @@ describe('the screen', () => {
   });
 
   it('a yes copies, and the session says done or that the copy is left to a teammate', () => {
-    const yes = [...up, { t: 'answered', yes: true } as LetInAction, { t: 'copy', parts: 1, progress: null, rest: false } as LetInAction];
-    expect(run(...yes).stage).toEqual({ t: 'copying', name: 'Nyibol', parts: 1, shown: null, rest: false });
+    const yes = [...up, { t: 'answered', yes: true } as LetInAction, { t: 'copy', parts: 1, progress: null, rest: false, files: 0 } as LetInAction];
+    expect(run(...yes).stage).toEqual({ t: 'copying', name: 'Nyibol', parts: 1, shown: null, rest: false, files: 0 });
     expect(run(...yes, { t: 'ended', why: 'done' }).stage).toEqual({ t: 'done', name: 'Nyibol' });
     expect(run(...yes, { t: 'ended', why: 'dropped-after' }).stage).toEqual({ t: 'ended', why: 'dropped-after', name: 'Nyibol' });
   });
 
   // Carl, 2026-11-25: a bar beside the parts sent, so the inviter sees how long is left.
   it('the bar follows the inviter\'s estimate, never back, short of the end until the copy is whole, and then the rest goes unmeasured', () => {
-    const copy = (parts: number, sent: number, total: number, rest = false): LetInAction => ({ t: 'copy', parts, progress: { sent, total }, rest });
+    const copy = (parts: number, sent: number, total: number, rest = false, files = 0): LetInAction => ({ t: 'copy', parts, progress: { sent, total }, rest, files });
     const yes = [...up, { t: 'answered', yes: true } as LetInAction];
     const stage = (...more: LetInAction[]) => run(...yes, ...more).stage;
-    expect(stage({ t: 'copy', parts: 3, progress: null, rest: false })).toMatchObject({ parts: 3, shown: null, rest: false });
+    expect(stage({ t: 'copy', parts: 3, progress: null, rest: false, files: 0 })).toMatchObject({ parts: 3, shown: null, rest: false, files: 0 });
     expect(stage(copy(3, 25, 100))).toMatchObject({ shown: 0.25 });
     // The estimate grew: the bar stays where it was.
     expect(stage(copy(3, 25, 100), copy(4, 26, 200))).toMatchObject({ parts: 4, shown: 0.25 });
@@ -214,6 +214,26 @@ describe('the screen', () => {
     expect(letInReducer(before, copy(3, 25.1, 100))).toBe(before);
     // Not while asking or after.
     expect(run(...up, copy(1, 1, 2)).stage.t).toBe('asked');
+  });
+
+  // Carl, 2026-12-03: once the copy is whole the bar says how many files went, as the new phone's screen says how many came.
+  it('counts the files sent once the copy is whole, never back, and leaves the state as it was when none went', () => {
+    const copy = (parts: number, rest: boolean, files: number): LetInAction => ({ t: 'copy', parts, progress: { sent: 100, total: 100 }, rest, files });
+    const yes = [...up, { t: 'answered', yes: true } as LetInAction];
+    const stage = (...more: LetInAction[]) => run(...yes, ...more).stage;
+    expect(stage(copy(10, true, 0))).toMatchObject({ parts: 10, rest: true, files: 0 });
+    expect(stage(copy(10, true, 1), copy(10, true, 4))).toMatchObject({ parts: 10, rest: true, files: 4 });
+    expect(stage(copy(10, true, 4), copy(10, true, 3))).toMatchObject({ files: 4 });
+    const sending = run(...yes, copy(10, true, 2));
+    expect(letInReducer(sending, copy(10, true, 2))).toBe(sending);
+    expect(run(...up, copy(10, true, 2)).stage.t).toBe('asked');
+  });
+
+  it('counts the recordings and the guides\' pictures and audio sent, as the new phone counts those taken', () => {
+    expect(letInFilesSent({ files: { served: 3 }, libraryFiles: { served: 5 } })).toBe(8);
+    // An older phone on either side: no library files step.
+    expect(letInFilesSent({ files: { served: 3 }, libraryFiles: null })).toBe(3);
+    expect(letInFilesSent({ files: { served: 0 }, libraryFiles: { served: 0 } })).toBe(0);
   });
 
   it('the bar\'s share moves in half-percent steps, and only once there is an estimate', () => {

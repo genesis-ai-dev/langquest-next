@@ -17,6 +17,7 @@ import { t } from '../i18n';
 import { formatNumber } from '../i18n/format';
 import { Text } from '../ui/text';
 import { useSignInBlocked } from './useSignInBlocked';
+import { useDownloadsNow } from './useDownloadsNow';
 import { useSyncStatus } from './useSyncStatus';
 import { useWaitingElsewhere } from './useWaitingElsewhere';
 import { syncStanding, standingIcon, standingTitle, type SyncStanding, previewCount, previewListeners, iconCounts } from './syncStanding';
@@ -46,10 +47,12 @@ export function SyncIndicator(props: { ctx: Ctx; language: Ctx['language']; org:
   const { language: project, org } = props;
   const preview = usePreview();
   const status = useSyncStatus();
-  // The organization's other languages' work waits here too: the number is the upload bar's (decisions.md 166).
+  // The organization's other languages' work waits here too: the number counts them (decisions.md 166). It alone says what waits over the screens: there is no upload bar (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
   const elsewhere = useWaitingElsewhere(props.ctx);
-  // The number and the name count the work that goes up; the ring turns for recordings coming down as well (iconCounts).
-  const counts = preview === null ? iconCounts(status, elsewhere) : { toSend: preview, inFlight: preview };
+  // The number and the name count the work that goes up; the ring turns for files coming down as well (iconCounts): recordings,
+  // and the kept passages' study files and reference audio, as the Sync screen counts them (useDownloadsNow).
+  const down = useDownloadsNow(status, project.online !== false);
+  const counts = preview === null ? iconCounts({ ...status, pendingDown: down.files }, elsewhere) : { toSend: preview, inFlight: preview };
   const pending = counts.toSend;
   const receiving = counts.inFlight > pending;
   const ring = useRing(counts.inFlight);
