@@ -8,7 +8,7 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, PREFIX, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, PROBE_MAX, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, maskLine, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, onMainNow
 } from './user-issues.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
@@ -891,6 +891,46 @@ describe('Claude changes an issue in Linear from an admin\'s instruction (docs/d
     expect(statusFor(states, 'canceled')?.name).toBe('Canceled');
     expect(statusFor(states, 'todo')?.name).toBe('Todo');
     expect(statusFor(states, 'Shipped')).toBeNull();
+  });
+});
+
+// 2026-12-04: the LAN-220 fix's last commit was built on the main its job checked out, older than the main a person had
+// merged into its branch, and its merge took PR 923 out of main. A fix's commit holds the change on main as it is now.
+describe('a new commit on a fix\'s branch', () => {
+  const sh = (cwd: string) => (args: string[], input?: string) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.org', ...args], { cwd, encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] });
+  const world = () => {
+    const root = mkdtempSync(join(tmpdir(), 'fix-branch-'));
+    const origin = join(root, 'origin.git'), person = join(root, 'person'), job = join(root, 'job');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    execFileSync('git', ['clone', '-q', origin, person], { stdio: 'pipe' });
+    writeFileSync(join(person, 'a.txt'), 'one\ntwo\n');
+    sh(person)(['add', '.']); sh(person)(['commit', '-q', '-m', 'main 1']); sh(person)(['push', '-q', 'origin', 'HEAD:main']);
+    // The job checks out main, then main moves on: another pull request merges.
+    execFileSync('git', ['clone', '-q', origin, job], { stdio: 'pipe' });
+    writeFileSync(join(person, 'b.txt'), 'pull request 923\n');
+    sh(person)(['add', '.']); sh(person)(['commit', '-q', '-m', 'main 2']); sh(person)(['push', '-q', 'origin', 'HEAD:main']);
+    return { root, person, job };
+  };
+
+  it('holds main as it is now and the change, with main as it is now for a parent', () => {
+    const { root, person, job } = world();
+    writeFileSync(join(job, 'c.txt'), 'the fix\n');
+    sh(job)(['add', '.']);
+    const now = onMainNow(sh(job));
+    expect(now.main).toBe(sh(person)(['rev-parse', 'HEAD']).trim());
+    expect(sh(job)(['ls-tree', '--name-only', now.tree]).trim().split('\n').sort()).toEqual(['a.txt', 'b.txt', 'c.txt']);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('pushes nothing when the change does not merge with main as it is now', () => {
+    const { root, person, job } = world();
+    writeFileSync(join(person, 'a.txt'), 'one\nTWO on main\n');
+    sh(person)(['commit', '-qam', 'main 3']); sh(person)(['push', '-q', 'origin', 'HEAD:main']);
+    writeFileSync(join(job, 'a.txt'), 'one\nTWO in the fix\n');
+    sh(job)(['add', '.']);
+    expect(() => onMainNow(sh(job))).toThrow(/does not merge with main as it is now/);
+    rmSync(root, { recursive: true, force: true });
   });
 });
 

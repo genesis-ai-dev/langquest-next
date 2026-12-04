@@ -220,6 +220,14 @@ only then does the pull request wait for a developer (Caleb Koster,
 2026-11-20). This applies only to a pull request that merges without a
 person, which the gate let through.
 
+A new commit on a fix's branch (a change after an instruction, or one to get
+the fix into main) always holds the change on main as it is at the push:
+the script fetches main again and merges the change with it (`onMainNow`).
+On 2026-12-04 a commit built on the main its job had checked out, older than
+the main a person had merged into the branch, took PR 923 out of main when
+the LAN-220 fix merged. When the change does not merge with main as it is
+now, nothing is pushed, and the try ends as one that failed.
+
 ```mermaid
 flowchart TD
   F["Job follow, each 15 minutes, first in the run<br/>open pull requests with agent-merge"] --> Q{What is wrong?}
