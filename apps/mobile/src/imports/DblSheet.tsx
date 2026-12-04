@@ -148,8 +148,8 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
         <View style={{ gap: space.md }}>
           <Text style={txt.body}>{t('imports.dbl.keyIntro', { org: props.orgName })}</Text>
           <Text style={txt.smMuted}>{t('imports.dbl.keyWhere')}</Text>
-          <Field label={t('imports.dbl.token')} value={token} onChangeText={setToken} secure autoCapitalize="none" testID="dbl-token" help={t('imports.dbl.tokenHelp')} />
-          <Field label={t('imports.dbl.secret')} value={secret} onChangeText={setSecret} secure autoCapitalize="none" testID="dbl-secret" help={t('imports.dbl.secretHelp')}
+          <Field label={t('imports.dbl.token')} value={token} onChangeText={(v) => { setToken(v); setProblem(null); }} secure autoCapitalize="none" testID="dbl-token" help={t('imports.dbl.tokenHelp')} />
+          <Field label={t('imports.dbl.secret')} value={secret} onChangeText={(v) => { setSecret(v); setProblem(null); }} secure autoCapitalize="none" testID="dbl-secret" help={t('imports.dbl.secretHelp')}
             onSubmit={() => { if (token.trim() && secret.trim()) void saveKey(); }} />
           {changing ? <LinkBtn label={t('imports.dbl.keepKey')} help={t('imports.dbl.keepKeyHelp')} color={C.muted} onPress={() => setChanging(false)} /> : null}
         </View>
