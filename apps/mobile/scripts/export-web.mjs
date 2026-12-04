@@ -508,13 +508,24 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 1 KB with the bell's number going away once the Inbox is seen (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 944 bytes past it in production:
 // the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too.
+// Raised by 8 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 6,386 bytes past it in production with main at ff1f3879: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which is all of it. 1,806 bytes are left.
+// Raised by 19 KB more when Caleb asked for a hold on anything on Listen and Feedback at the bottom of Listen and
+// Decide (2026-12-03, the same decision), 18,158 bytes past it in production with main at 47e6fcac: the first visit's
+// growth (below), the key word and study rows, what changed, the note sheets' tops and Feedback, which load when a
+// review shows them (reviewing/lazyListen.tsx), and, against main, 33 lines added and 11 taken out in each of the 16
+// catalogs. 1,298 bytes are left.
+// Main's 12 KB and this branch's 27 KB, added when both merged: 1,044 bytes left in production with main at f35e4aa4.
 // Raised by 10 KB with an admin removing a language and restoring it (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-an-admin-removes-a-language.md), about 8 KB past it in production: the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), the bin and its sheet in the org screens' chunk, the banner and
 // Manage's Removed in chunks of their own that load only when a language is removed (src/org/lazyRemoval.tsx), and 5
 // lines in each of the 16 catalogs.
 // Main's 1 KB and this branch's 10 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 412 * 1024;
+// Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
+// production with main at 4ffd1546.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -814,6 +825,21 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 412 * 1024;
 // docs/decisions/2026-12-03-the-bell-counts-what-is-new-since-the-inbox-was-seen.md), 401 bytes past it in production:
 // the Inbox's seen ids and the badge read from them (shell/useInbox.ts, shell/badgeModel.ts; the shell is in every
 // visit), and the join requests read as ids in place of a count (invites/useInviteRequests.ts). 623 bytes are left.
+// Raised by 6 KB with a reviewer's note saying what it is on (Caleb Koster, 2026-12-03,
+// docs/decisions/2026-12-03-a-note-says-what-it-is-on.md), 5,000 bytes past it in production with main at ff1f3879: the
+// note sheet's chips for the part that played, its verses, the key words, the study's steps, the helps and the whole
+// passage, and the choosing between them (reviewing/noteOnModel.ts, notesOn.tsx), in the review every visit can open;
+// the verse and the study step in what a note says it is on (reviewing/capture.ts); the translator's Open on each
+// note and the workspace choosing the noted part (passage/checkNotes.tsx, screens/translate.tsx), in the passage's
+// screens; and 5 English lines in the catalog every visit carries. 1,144 bytes are left.
+// Raised by 8 KB more when Caleb asked for a hold on anything on Listen (2026-12-03, the same decision), 6,926 bytes
+// past it in production with main at 47e6fcac: the hold and its fill on kit's Row and on the parts (ui/useHold.ts,
+// ui/hold.tsx, passage/versionParts.tsx), the first-time line and its finger, the count of notes on each row, the
+// review's handlers for each thing held and the grouping that Feedback and the counts read (reviewing/feedbackModel.ts),
+// and, against main, 33 English lines added and 11 taken out in the catalog every visit carries (the 5 above among
+// them). The rows, the sheets' tops and Feedback itself load when a review shows them (reviewing/lazyListen.tsx).
+// 1,266 bytes are left.
+// Main's 4 KB and this branch's 14 KB, added when both merged: 168 bytes left in production with main at f35e4aa4.
 // Raised by 2 KB with an admin removing a language and restoring it (Caleb Koster, 2026-12-03,
 // docs/decisions/2026-12-03-an-admin-removes-a-language.md), about 1 KB past it in production: core's
 // v1.LanguageRemoved and its reading (core loads with every visit), the phone's choice of which language opens, Manage's
@@ -821,7 +847,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 412 * 1024;
 // Manage's Removed load only when a language is removed (src/org/lazyRemoval.tsx); the bin and its sheet are in the org
 // screens' chunk.
 // Main's 1 KB and this branch's 2 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 232 * 1024;
+// Main's 2 KB (removing a language) and this branch's 14 KB, added when both merged again, and 1 KB more: the two
+// together were 349 bytes past that in production with main at 4ffd1546, the 168 bytes this branch had left being
+// less than what the merge added. 675 bytes are left.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 247 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

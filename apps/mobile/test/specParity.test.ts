@@ -128,7 +128,9 @@ const APP_ONLY: Record<string, string> = {
   'get_ready->shared_key_words': "a language's Reference material has Shared key words beside the team's key words (docs/decisions/2026-11-30-shared-key-words.md)",
   'shared_key_words->shared_key_word': 'one shared word: its meaning, its links to shared words in other languages and the notes on them (docs/decisions/2026-11-30-shared-key-words.md)',
   'key_term_detail->shared_key_word': "a link's sheet on a word's page opens the shared word it links to (docs/decisions/2026-11-30-shared-key-words.md)",
-  'shared_key_words->key_term_detail': "Key Words in two columns: a pill of the language's own words opens that word (docs/decisions/2026-12-01-key-words-in-two-columns.md)"
+  'shared_key_words->key_term_detail': "Key Words in two columns: a pill of the language's own words opens that word (docs/decisions/2026-12-01-key-words-in-two-columns.md)",
+  'review_detail->key_term_detail': 'a note sent with a review on a key word opens that word (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)',
+  'review_detail->study_step': 'a note sent with a review on a step of the study opens that step (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)'
 };
 
 /** App-only reference screens (docs/reference-material.md). */

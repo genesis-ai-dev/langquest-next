@@ -35,6 +35,8 @@
     "stopAt": "■ Ihinto · sa {{at}} · {{length}}",
     "clipAt": "🎙 Sa {{at}} · {{seconds}} s",
     "removeClip": "Alisin ang clip sa {{at}}",
+    "verse": "Talata {{verse}}",
+    "clipComment": "Komento sa clip sa {{at}}",
     "chooseFirst": "Piliin muna ang Maayos o Kailangang baguhin.",
     "nameFirst": "I-type muna ang iyong pangalan. Kahit anong pangalan.",
     "sendingClip": "Ipinapadala ang voice clip {{n}} sa {{total}}…",
