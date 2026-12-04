@@ -76,14 +76,16 @@ export const need = (token: string | undefined, name: string, what: string): str
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
 /**
- * The gate's status when a provider refuses a path or query the asker chose.
- * A 4xx about the request itself (no such run or job, a malformed query) is
- * the asker's mistake and keeps its status. A refused key (401, 403), a rate
- * limit (429) or the provider's own failure is the gate's trouble: 502. Every
- * refusal was a 502 before, so the agent teams' wrong guesses at GitHub paths
- * counted as server errors of the ops dashboard (LAN-327).
+ * The gate's status when a provider refuses what the caller asked. A 4xx
+ * about the ask itself (a job, run or path the provider does not have, a
+ * query it cannot parse) goes back as it is: the caller asked wrong, as with
+ * SQL that fails (read.ts answers 400). Answered 502, each wrong guess an
+ * agent made counted as the Worker's server error on the ops paths
+ * (requestTally.ts) and raised a false alarm (LAN-327). A refused key (401,
+ * 403), a rate limit (429) and the provider's own failures stay 502: the
+ * gate's setup or the provider fails, not the ask.
  */
-export function providerStatus(status: number): number {
+export function upstreamStatus(status: number): number {
   return status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429 ? status : 502;
 }
 
@@ -92,7 +94,7 @@ export async function getJson<T>(fetcher: typeof fetch, url: string, init: Reque
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the token is refused or lacks a permission)' : '';
     const detail = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, 502);
+    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, upstreamStatus(res.status));
   }
   return (await res.json()) as T;
 }

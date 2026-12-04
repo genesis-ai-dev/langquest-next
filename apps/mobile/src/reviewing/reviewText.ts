@@ -14,17 +14,15 @@ export interface BackgroundData {
 
 /**
  * The Background row's line: what there is, in the translator's name ("The
- * passage, Deng's notes, key words, earlier checks"). `you` when the
- * translator is the person looking ("your notes").
+ * passage, Deng's notes, earlier checks"). `you` when the translator is the
+ * person looking ("your notes"). The key words and the study are on Listen.
  */
 export function backgroundLine(d: BackgroundData, translator: { id: string; name: string; you: boolean }): string {
   const parts = [t('review.simple.bgLine.passage')];
-  if (d.study) parts.push(t('review.simple.bgLine.study'));
   if (d.notes.length) {
     parts.push(!d.notes.every((n) => n.by === translator.id) ? t('review.simple.bgLine.notes')
       : translator.you ? t('review.simple.bgLine.yourNotes') : t('review.simple.bgLine.theirNotes', { name: translator.name }));
   }
-  if (d.terms.length) parts.push(t('review.simple.bgLine.keyWords'));
   if (d.earlier.length) parts.push(t('review.simple.bgLine.earlier'));
   return parts.join(', ');
 }

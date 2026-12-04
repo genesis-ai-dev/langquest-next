@@ -22,6 +22,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { AudioClip } from '../audio/audioClip';
+import { nameOrNone, sharedWordName } from './sharedName';
 import { VoiceNote } from '../audio/voiceNote';
 import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
@@ -31,6 +32,7 @@ import { C, space } from '../ui/theme';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { linkChoices, sharedWordLinks, wordLinks, type LinkRow, type SuggestionRow } from './sharedModel';
+import { SharedWordClip } from './SharedWordPlay';
 import { SharedWordSheet } from './SharedWordSheet';
 import { sharedLanguageLabel } from './sharedLanguageNames';
 import { inLanguage, inOrg, linkOwn, mayEditShared } from './sharedWrites';
@@ -78,13 +80,21 @@ export function SharedWordPage(props: { ctx: Ctx }) {
     return <Screen header={<Header title={t('screens.shared_key_word')} onBack={ctx.back} />}><EmptyState icon="key" title={org ? t('sharedWords.word.gone') : t('common.loading')} /></Screen>;
   }
   const link = (other: string, linked: boolean) => inOrg(ctx, 'link shared key words', () => ctx.org.append('v1.OrgKeyTermLinked', { termId, otherTermId: other, linked }), // i18n-ignore: log label
-    linked ? t('sharedWords.toast.linked', { a: word.term, b: sharedKeyTerm(org?.sharedKeyTerms, other)?.term ?? '' }) : t('sharedWords.toast.unlinked'));
+    linked ? t('sharedWords.toast.linked', { a: sharedWordName(word), b: nameOrNone(sharedKeyTerm(org?.sharedKeyTerms, other)) }) : t('sharedWords.toast.unlinked'));
   const termName = (id: string) => ownTerms.find((x) => x.termId === id)?.term ?? '';
   return (
-    <Screen header={<Header title={word.term} sub={sharedLanguageLabel(org, word.language)} onBack={ctx.back} />}>
+    <Screen header={<Header title={sharedWordName(word)} sub={sharedLanguageLabel(org, word.language)} onBack={ctx.back} />}>
       <Card onPress={canEdit ? () => setEditing(true) : undefined} accessibilityLabel={t('sharedWords.edit.meaning')} help={canEdit ? t('sharedWords.word.editHelp') : undefined}>
         <Text style={word.gloss ? txt.body : txt.smMuted}>{word.gloss || t('sharedWords.word.noMeaning')}</Text>
       </Card>
+      {/* The word said aloud (docs/decisions/2026-12-03-shared-key-words-are-recorded.md): ▶, or Say the word for whoever may change it. */}
+      {word.recording ? <SharedWordClip ctx={ctx} word={sharedWordName(word)} recording={word.recording} />
+        : canEdit ? <VoiceNote ctx={ctx} label={t('sharedWords.say.record')} hash={null} onChange={(hash, card) => {
+          if (!hash || !card) return;
+          void inOrg(ctx, 'record shared key word', () => ctx.org.append('v1.OrgKeyTermRecordingSet', { // i18n-ignore: log label
+            termId, blobHash: hash, format: card.format, durationMs: Math.max(1, Math.min(30_000, Math.round(card.durationMs)))
+          }), t('sharedWords.toast.saved', { word: sharedWordName(word) }));
+        }} /> : null}
 
       <SectionLabel label={t('sharedWords.word.links')} />
       <LinkRows ctx={ctx} links={links} suggestions={suggestions} canEdit={canEdit} empty={t('sharedWords.word.noLinks')}
@@ -109,17 +119,17 @@ export function SharedWordPage(props: { ctx: Ctx }) {
 
       {editing ? <SharedWordSheet ctx={ctx} word={word} words={words} onClose={() => setEditing(false)} putAway={async () => {
         const done = await inOrg(ctx, 'put away shared key word', () => ctx.org.append('v1.OrgKeyTermArchived', { termId: word.termId, archived: true }), // i18n-ignore: log label
-          t('sharedWords.toast.putAway', { word: word.term }));
+          t('sharedWords.toast.putAway', { word: sharedWordName(word) }));
         if (done) ctx.back();
         return done;
       }} /> : null}
       {picking === 'shared' ? (
         <PickShared org={org} words={linkChoices(words, { except: [termId, ...links.map((l) => l.termId)], notLanguage: word.language, query: '' })}
-          title={t('sharedWords.pick.title', { word: word.term })} onClose={() => setPicking(null)}
+          title={t('sharedWords.pick.title', { word: sharedWordName(word) })} onClose={() => setPicking(null)}
           onPick={(w) => { setPicking(null); void link(w.termId, true); }} />
       ) : null}
       {picking === 'own' ? (
-        <PickOwn terms={ownTerms.filter((x) => !ownLinked.some((l) => l.termId === x.termId))} language={language} title={t('sharedWords.pick.title', { word: word.term })}
+        <PickOwn terms={ownTerms.filter((x) => !ownLinked.some((l) => l.termId === x.termId))} language={language} title={t('sharedWords.pick.title', { word: sharedWordName(word) })}
           onClose={() => setPicking(null)} onPick={(x) => { setPicking(null); void linkOwn(ctx, x.termId, word, true); }} />
       ) : null}
       {open ? <LinkSheet ctx={ctx} a={open.a} b={open.b} own={open.own} onClose={() => setOpen(null)} /> : null}
@@ -136,14 +146,14 @@ function LinkRows(props: { ctx: Ctx; links: readonly LinkRow[]; suggestions: rea
     <Group>
       {/* help-each: each row is another linked word */}
       {links.map((l, i) => (
-        <Row key={l.termId} testID={`link-${l.termId}`} icon="link" label={l.word.term} sub={`${wordSub(ctx.org.state, l.word)} · ${ctx.name(l.actorId)}, ${when(l.hlc)}`}
+        <Row key={l.termId} testID={`link-${l.termId}`} icon="link" label={sharedWordName(l.word)} sub={`${wordSub(ctx.org.state, l.word)} · ${ctx.name(l.actorId)}, ${when(l.hlc)}`}
           last={i === links.length - 1 && !suggestions.length} help={t('sharedWords.word.openLinkHelp')} onPress={() => props.onOpen(l)} />
       ))}
       {/* help-each: each row is another suggested word */}
       {suggestions.map((s, i) => (
-        <Row key={s.word.termId} testID={`suggest-${s.word.termId}`} icon="sparkle" label={s.word.term} badge={t('sharedWords.word.suggested')} badgeTone="amber"
-          sub={`${sharedLanguageLabel(ctx.org.state, s.word.language)} · ${t('sharedWords.word.through', { words: s.via.map((v) => v.term).join(', ') })}`} last={i === suggestions.length - 1}
-          action={props.canEdit ? <SmallBtn label={t('sharedWords.word.accept')} icon="link" help={t('sharedWords.word.acceptHelp', { word: s.word.term })} onPress={() => props.onAccept(s)} /> : undefined} />
+        <Row key={s.word.termId} testID={`suggest-${s.word.termId}`} icon="sparkle" label={sharedWordName(s.word)} badge={t('sharedWords.word.suggested')} badgeTone="amber"
+          sub={`${sharedLanguageLabel(ctx.org.state, s.word.language)} · ${t('sharedWords.word.through', { words: s.via.map(sharedWordName).join(', ') })}`} last={i === suggestions.length - 1}
+          action={props.canEdit ? <SmallBtn label={t('sharedWords.word.accept')} icon="link" help={t('sharedWords.word.acceptHelp', { word: sharedWordName(s.word) })} onPress={() => props.onAccept(s)} /> : undefined} />
       ))}
     </Group>
   );
@@ -158,8 +168,8 @@ function PickShared(props: { org: OrgState | null | undefined; words: readonly S
       <SearchField value={q} onChangeText={setQ} placeholder={t('sharedWords.list.search')} />
       {shown.length ? (
         <Capped items={shown} render={(w, last) => (
-          <Row key={w.termId} testID={`pick-${w.termId}`} icon="key" label={w.term} sub={wordSub(props.org, w)} highlight={q.trim() || undefined} last={last}
-            help={t('sharedWords.pick.help', { word: w.term })} onPress={() => props.onPick(w)} />
+          <Row key={w.termId} testID={`pick-${w.termId}`} icon="key" label={sharedWordName(w)} sub={wordSub(props.org, w)} highlight={q.trim() || undefined} last={last}
+            help={t('sharedWords.pick.help', { word: sharedWordName(w) })} onPress={() => props.onPick(w)} />
         )} />
       ) : <Card><Text style={txt.smMuted}>{q.trim() ? t('common.nothingMatches', { query: q.trim() }) : t('sharedWords.pick.none')}</Text></Card>}
     </Sheet>
@@ -223,7 +233,7 @@ function LinkSheet(props: { ctx: Ctx; a: string; b: string; own: boolean; onClos
   const org = ctx.org.state;
   const state = ctx.language.state;
   const shared = sharedKeyTerm(org?.sharedKeyTerms, b);
-  const left = own ? (state?.keyTerms[a]?.term ?? '') : (sharedKeyTerm(org?.sharedKeyTerms, a)?.term ?? '');
+  const left = own ? (state?.keyTerms[a]?.term ?? '') : nameOrNone(sharedKeyTerm(org?.sharedKeyTerms, a));
   const notes = linkNotesOf(own ? state?.sharedLinks?.notes : org?.sharedKeyTerms?.notes, a, b);
   // Notes on links show where the language (or, between two shared words, the organization) shows them.
   const fields = keyTermFieldsFor(org?.keyTermFields, own ? state?.keyTermFields : null);
@@ -256,10 +266,10 @@ function LinkSheet(props: { ctx: Ctx; a: string; b: string; own: boolean; onClos
   }
   const sharedSub = shared ? sharedLanguageLabel(org, shared.language) : '';
   return (
-    <Sheet visible title={t('sharedWords.link.title', { a: left, b: shared?.term ?? '' })} sub={sharedSub} onClose={props.onClose}
+    <Sheet visible title={t('sharedWords.link.title', { a: left, b: nameOrNone(shared) })} sub={sharedSub} onClose={props.onClose}
       footer={canEdit && showNotes ? <PrimaryBtn label={t('sharedWords.link.addNote')} help={t('sharedWords.link.addNoteHelp')} onPress={() => void addNote()} disabled={!ready} busy={busy} /> : undefined}>
       {shared && shared.gloss ? <Text style={txt.sm}>{shared.gloss}</Text> : null}
-      {own && shared ? <SmallBtn label={t('sharedWords.link.open', { word: shared.term })} icon="right" help={t('sharedWords.link.openHelp')}
+      {own && shared ? <SmallBtn label={t('sharedWords.link.open', { word: sharedWordName(shared) })} icon="right" help={t('sharedWords.link.openHelp')}
         onPress={() => { props.onClose(); ctx.go('shared_key_word', { termId: shared.termId, ...(ctx.language.languageId ? { languageId: ctx.language.languageId } : {}) }); }} /> : null}
       {showNotes ? (
         <>

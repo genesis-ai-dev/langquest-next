@@ -63,8 +63,13 @@ export interface Ctx {
    * behind "Show" on this account's phones; their work still counts.
    */
   blocks: Blocks;
-  /** Record-derived updates for the Inbox and which of them this device has shown. */
-  inbox: { updates: Update[]; unread: number; unreadStale: boolean; isRead: (id: string) => boolean; markRead: (ids: string[]) => void };
+  /**
+   * Record-derived updates for the Inbox and which of them this device has
+   * shown. `unread` is the bell's number: what is new since the Inbox was
+   * last seen, which `seeAll` marks. `waiting` counts everything that still
+   * wants something, seen or not: lists read again when it moves.
+   */
+  inbox: { updates: Update[]; unread: number; unreadStale: boolean; waiting: number; isRead: (id: string) => boolean; markRead: (ids: string[]) => void; seeAll: () => void };
 
   /**
    * Someone who came from LangQuest v2 and has not been welcomed yet: what

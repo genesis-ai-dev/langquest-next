@@ -20,7 +20,7 @@ import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
 import { fetchGuideFile } from './guideFileFetch';
 import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
-import { guideFilesOf } from './studyFilesModel';
+import { guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
 
 /** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
@@ -50,6 +50,17 @@ let online = false;
 let store: BlobStore | null = null;
 let running = false;
 let again = false;
+/**
+ * A fetch failed for want of a connection: the pass takes no more, and goes on after `offlineRetryMs` by
+ * itself. Before, every file failed within a second and none was asked for again until the kept passages
+ * or their guides changed, which on a quiet language is never (2026-12-03).
+ */
+let noConnection = false;
+/** How many times in a row the pass stopped so; a file that comes sets it back to none. */
+let stopsInARow = 0;
+let resume: ReturnType<typeof setTimeout> | null = null;
+/** Files whose last fetch found no connection: asked for after the rest. */
+const offlineFailed = new Set<string>();
 
 /** A guide's files the blob store keeps (`guideFilesOf`), as the store names them, each with the address beside it. */
 export function guideStoredFiles(guide: StudyGuide): GuideFile[] {
@@ -166,25 +177,42 @@ async function drain(): Promise<void> {
       const had = byHash.get(f.hash);
       if (!had || (!had.url && f.url)) byHash.set(f.hash, f);
     }
-    const todo = [...byHash.values()].filter((f) => !s.has(f.hash));
+    const due = [...byHash.values()].filter((f) => !s.has(f.hash));
+    const todo = [...due.filter((f) => !offlineFailed.has(f.hash)), ...due.filter((f) => offlineFailed.has(f.hash))];
     const worker = async () => {
-      for (let f = todo.shift(); f; f = todo.shift()) {
-        if (isRecording()) return;
+      while (!noConnection) {
+        const f = todo.shift();
+        if (!f || isRecording()) return;
         // Kept by address already: moved, online or not.
         if (await adoptKept(f, s)) { studyFolder.changed(); continue; }
         if (!online || orgId === null) continue;
         try {
           await fetchGuideFile(orgId, f, s);
+          offlineFailed.delete(f.hash);
+          stopsInARow = 0;
           studyFolder.changed();
         } catch (e) {
-          // Offline, or not there yet: tried again the next time the wish list changes, after a minute's wait.
-          noteExpected('guide files ahead', e, classifyTransferFailure(e));
+          // Not there yet: tried again the next time the wish list changes, after a minute's wait. No
+          // connection: the pass stops, and goes on by itself (`offlineRetryMs`), this file after the rest.
+          const failure = classifyTransferFailure(e);
+          noteExpected('guide files ahead', e, failure);
+          if (failure === 'offline') {
+            offlineFailed.add(f.hash);
+            noConnection = true;
+          }
         }
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   } finally {
     running = false;
-    if (again) { again = false; void drain(); }
+    const stopped = noConnection;
+    if (noConnection) {
+      noConnection = false;
+      if (resume) clearTimeout(resume);
+      resume = setTimeout(() => { resume = null; void drain(); }, offlineRetryMs(stopsInARow++));
+    }
+    // A list that changed meanwhile waits for that too, rather than meeting the same missing connection at once.
+    if (again) { again = false; if (!stopped) void drain(); }
   }
 }

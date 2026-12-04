@@ -495,7 +495,12 @@ export const EDGES: Edge[] = [
   e('shared_key_word', 'key_term_detail', 'back'), // tap Back
   // App only: Key Words in two columns, a language's own word as a pill (docs/decisions/2026-12-01-key-words-in-two-columns.md)
   e('shared_key_words', 'key_term_detail'), // tap a word of the language
-  e('key_term_detail', 'shared_key_words', 'back') // tap Back
+  e('key_term_detail', 'shared_key_words', 'back'), // tap Back
+  // App only: a review's note opens what it is on (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)
+  e('review_detail', 'key_term_detail'), // tap a note's key word
+  e('key_term_detail', 'review_detail', 'back'), // tap Back
+  e('review_detail', 'study_step'), // tap a note's study step
+  e('study_step', 'review_detail', 'back') // tap Back
 ];
 
 /**

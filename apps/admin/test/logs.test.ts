@@ -59,22 +59,6 @@ describe('who reads logs', () => {
     }
   });
 
-  it('answers a GitHub path that is not there with GitHub\'s 4xx, and only a refused key or GitHub\'s own failure with 502 (LAN-327)', async () => {
-    const d = await deps(() => ({}));
-    const statusFor = async (github: number) => {
-      d.fetcher = (async () => new Response('{"message":"Not Found"}', { status: github, headers: { 'content-type': 'application/json' } })) as typeof fetch;
-      const res = await handleLogs(post({ source: 'github-api', path: 'actions/runs/1/jobs' }, TOKEN), d);
-      expect((await res.json()).error).toContain(`HTTP ${github}`);
-      return res.status;
-    };
-    expect(await statusFor(404)).toBe(404);
-    expect(await statusFor(422)).toBe(422);
-    expect(await statusFor(401)).toBe(502);
-    expect(await statusFor(403)).toBe(502);
-    expect(await statusFor(429)).toBe(502);
-    expect(await statusFor(500)).toBe(502);
-  });
-
   it('says which key the Worker lacks', async () => {
     const d = await deps(() => ({}), { ADMIN_CLOUDFLARE_LOGS_TOKEN: undefined });
     const res = await handleLogs(post({ source: 'worker-logs' }, TOKEN), d);
@@ -177,6 +161,22 @@ describe('EAS and GitHub', () => {
     const answer = await (await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d)).json();
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
+  });
+
+  // LAN-327: a job or path GitHub does not have was answered 502, so each wrong guess counted as the Worker's server error.
+  it('answers a provider\'s refusal of the ask as the caller\'s error, and a refused key or the provider\'s failure as 502', async () => {
+    let status = 404;
+    const d = await deps(() => ({}));
+    d.fetcher = (async () => new Response('{"message":"Not Found"}', { status, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+    const asks = [{ source: 'github-job-log', job: '123' }, { source: 'github-api', path: 'actions/runs/1/jobs' }, { source: 'eas-builds' }];
+    for (const ask of asks) {
+      for (const [upstream, answered] of [[404, 404], [422, 422], [401, 502], [403, 502], [429, 502], [500, 502], [503, 502]] as const) {
+        status = upstream;
+        const res = await handleLogs(post(ask, TOKEN), d);
+        expect(res.status, `${ask.source} after HTTP ${upstream}`).toBe(answered);
+        expect((await res.json()).error).toContain(`HTTP ${upstream}`);
+      }
+    }
   });
 });
 

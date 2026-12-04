@@ -84,3 +84,15 @@ export function guideFilesOf(guide: {
   for (const g of Object.values(guide.glossary ?? {})) add(g.audioFile, g.audioUrl);
   return [...out.values()];
 }
+
+/**
+ * How long the study and guide file downloads wait after one fails for want of a connection, by how
+ * many times in a row they have stopped so: half a minute, two, then ten, as recordings back off
+ * (transferWorker's `backoffMs`). A file that comes starts the waits over. A download stops at that
+ * failure rather than going on: on 2026-12-03 a new phone's 108 study files all failed so within a
+ * second while the home connection was full, and then waited the five minutes a failed file waits.
+ */
+export function offlineRetryMs(stopsInARow: number): number {
+  const waits = [30_000, 2 * 60_000, 10 * 60_000];
+  return waits[Math.min(Math.max(stopsInARow, 0), waits.length - 1)]!;
+}

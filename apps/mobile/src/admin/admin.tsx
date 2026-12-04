@@ -76,6 +76,8 @@ export function BigTop(props: {
   onBack?: () => void; over?: string; title: string; status?: string; statusTone?: 'green' | 'amber' | 'muted';
   /** A pencil beside the title that opens its rename: the name is changed where it is shown. */
   rename?: { label: string; help: string; onPress: () => void };
+  /** After the pencil: what else changes the thing itself, such as a language's bin. */
+  titleExtra?: ReactNode;
   /** Under the title, before the status: what it belongs to, such as its clusters. */
   below?: ReactNode;
   /** Where Back would be on a tab's root: the page above it (a language lead's language, up to the organization). */
@@ -124,6 +126,7 @@ export function BigTop(props: {
             <HelpBadge spot={pencil} />
           </Pressable>
         ) : null}
+        {props.titleExtra}
       </View>
       {props.below}
       {props.status ? <Text style={[styles.status, { color: tone }]}>{props.status}</Text> : null}

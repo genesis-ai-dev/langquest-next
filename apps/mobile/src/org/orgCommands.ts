@@ -26,6 +26,11 @@ export function setOrgRemoved(org: Org, removed: boolean): Promise<void> {
   return org.append('v1.OrgRemoved', { removed });
 }
 
+/** Remove a language (true) or restore it (false). Nothing is deleted. */
+export function setLanguageRemoved(org: Org, languageId: string, removed: boolean): Promise<void> {
+  return org.append('v1.LanguageRemoved', { languageId, removed });
+}
+
 export function renameLanguage(org: Org, languageId: string, name: string): Promise<void> {
   return org.append('v1.LanguageRenamed', { languageId, name });
 }
