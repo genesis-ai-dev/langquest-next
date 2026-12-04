@@ -647,7 +647,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         // A developer's claim on it: the fix team assists and never merges. Before its migration is there, none.
         const claim = await serviceClient(env).rpc('ops_issue_claimed', { p_issue: issue });
         if (claim.error) console.error(`ops_issue_claimed: ${claim.error.code ?? 'unknown'}`);
-        return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true };
+        // How the admins decide: the rules learned from their answers, and their last instructions. Before its migration is there, none.
+        const choices = await serviceClient(env).rpc('ops_agent_choices');
+        if (choices.error) console.error(`ops_agent_choices: ${choices.error.code ?? 'unknown'}`);
+        return { ...data, plan: plan.error ? null : plan.data ?? null, claimed: claim.error ? false : claim.data === true, ...(choices.error || !choices.data ? {} : { choices: choices.data }) };
       },
       media: async (id) => {
         const { data, error } = await serviceClient(env).rpc('ops_user_issue_media', { p_id: id });
@@ -685,6 +688,10 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         if (!notes.length) return { ...data, ...recorded };
         const done = await serviceClient(env).rpc('ops_user_issue_notes_done', { p: { runUrl: looked.runUrl, notes } });
         if (done.error) throw new Error(`ops_user_issue_notes_done: ${done.error.message}`);
+        // The rule the manager learned from each answered instruction. Before its migration is there, the run goes on without it.
+        const lessons = notes.flatMap((n) => (!n.taken && n.lesson ? [{ text: n.lesson, note: n.id }] : []));
+        const learned = lessons.length ? await serviceClient(env).rpc('ops_agent_lessons_done', { p: { runUrl: looked.runUrl, lessons } }) : null;
+        if (learned?.error) console.error(`ops_agent_lessons_done: ${learned.error.code ?? 'unknown'}`);
         return { ...data, ...done.data, ...recorded };
       },
       record: jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY),

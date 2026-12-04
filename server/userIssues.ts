@@ -190,7 +190,23 @@ export interface IssueNotes {
    * (docs/decisions/2026-11-24-claim-issues-and-see-claudes-replies.md). Absent before migration 20261124023000.
    */
   claimed?: boolean;
+  /**
+   * How the admins decide, for every run of the manager: the newest rules the manager learned from their answers,
+   * and the newest instructions on any issue with Claude's answers
+   * (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md). Absent before migration 20261204180000.
+   */
+  choices?: AgentChoices;
 }
+
+export interface AgentChoices {
+  lessons: { at: string; issue: string | null; text: string }[];
+  answers: { at: string; issue: string; text: string; result: NoteResult; answer: string | null }[];
+  /** Issues an admin closed on the dashboard (`closed`: `state:<status>` as Linear set it), with what the team had said of each. */
+  handled?: { at: string; issue: string; closed: string | null; decision: string | null; reason: string | null; verdict: string | null }[];
+}
+
+/** The longest rule the manager may learn from an admin's answer (ops.agent_lessons.text). */
+export const LESSON_MAX = 300;
 
 /** What a run did with an instruction: changed the draft fix (or wrote one), answered in words only, or neither. */
 export const NOTE_RESULTS = ['changed', 'answered', 'none'] as const;
@@ -388,7 +404,7 @@ export interface Looked {
    * An admin's instructions this run has: `taken` when the run starts on one, then what it did (`result`),
    * Claude's answer (never an address) and the draft fix's pull request.
    */
-  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null })[];
+  notes: ({ id: string; taken: true } | { id: string; taken: false; result: NoteResult; answer: string | null; pr: number | null; lesson: string | null })[];
   /** What the agent team did with each issue this run wrote a fix for. Absent from a run before the team. */
   fixes: FixRecord[];
   /** What the research team found this run. Absent from every other run. */
@@ -689,7 +705,10 @@ export function parseLooked(input: unknown): Looked {
     if (typeof result !== 'string' || !(NOTE_RESULTS as readonly string[]).includes(result)) throw new LookedError(`${where}.result: one of ${NOTE_RESULTS.join(', ')}, or taken: true`);
     const answer = absent(x['answer']) || x['answer'] === '' ? null : x['answer'];
     if (answer !== null && (typeof answer !== 'string' || answer.length > ANSWER_MAX || EMAIL.test(answer))) throw new LookedError(`${where}.answer: at most ${ANSWER_MAX} characters, no address`);
-    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where) };
+    // One general rule the manager learned from the admin's words, for later runs (ops.agent_lessons).
+    const lesson = absent(x['lesson']) || x['lesson'] === '' ? null : x['lesson'];
+    if (lesson !== null && (typeof lesson !== 'string' || lesson.length > LESSON_MAX || EMAIL.test(lesson))) throw new LookedError(`${where}.lesson: at most ${LESSON_MAX} characters, no address`);
+    return { id, taken: false, result: result as NoteResult, answer: answer as string | null, pr: pr(x, 'pr', where), lesson: lesson as string | null };
   });
   const fixed = new Set<string>();
   const fixes = list(input, 'fixes', LOOKED_MAX.fixes).map((f, n): FixRecord => {
