@@ -19,12 +19,18 @@ export interface LibraryFileOrigins {
 const CHUNK = 400;
 const HASH = /^[0-9a-f]{64}$/;
 
-/** In the file ledger's database, beside the nearby marks. */
+/**
+ * In the file ledger's database, beside the nearby marks. Every write goes through the driver's
+ * transaction: on a phone that is the database's write connection, which waits its turn behind the
+ * file ledger's commits. A write on the read connection, which has no busy wait, was refused at
+ * once while the ledger wrote down a file that had just arrived (LAN-377), so new phones fetching
+ * many guide files lost where those files came from.
+ */
 export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
   private constructor(private readonly db: SqlDriver) {}
 
   static async open(db: SqlDriver): Promise<SqliteLibraryFileOrigins> {
-    await db.run(`create table if not exists library_files (hash text primary key)`);
+    await write(db, (tx) => tx.run(`create table if not exists library_files (hash text primary key)`));
     return new SqliteLibraryFileOrigins(db);
   }
 
@@ -40,10 +46,19 @@ export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
 
   async add(hashes: readonly string[]): Promise<void> {
     const all = [...new Set(hashes.filter((h) => HASH.test(h)))];
-    for (let i = 0; i < all.length; i += CHUNK) {
-      await this.db.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
-    }
+    if (all.length === 0) return;
+    await write(this.db, async (tx) => {
+      for (let i = 0; i < all.length; i += CHUNK) {
+        await tx.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
+      }
+    });
   }
+}
+
+/** On the driver's write connection when it has one (above); a driver with no transaction writes in place. */
+async function write(db: SqlDriver, fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
+  if (db.transaction) await db.transaction(fn);
+  else await fn(db);
 }
 
 /** The record in memory, for tests. */
