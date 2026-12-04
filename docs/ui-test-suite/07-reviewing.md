@@ -1204,7 +1204,7 @@ Expected:
 - Step 6: under "Notes from Peer check" the notes read "Part 1 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
 - Step 7: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
 
-### REV-070 A reviewer who reads French sees French helps and the French Bible first
+### REV-070 A reviewer who knows French sees French helps and the French Bible first
 Roles: REV, COORD, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Decided 2026-12-04 (docs/decisions/2026-12-04-each-person-sees-their-languages-first.md): each person's own helps and Bibles come first; the others wait under Other languages; nothing is hidden.
@@ -1214,7 +1214,7 @@ Preconditions:
 - P-SUBMITTED is asked of REV for the Peer check.
 
 Steps:
-1. REV: open Me. Tap "Languages I read".
+1. REV: open Me. Tap "Languages I know".
 2. Tap "French", tap "English", tap "Done".
 3. Open P-SUBMITTED, tap "Do the peer check".
 4. Tap "Other languages".
@@ -1227,14 +1227,14 @@ Expected:
 - Step 4: "Translation notes" and "Maelezo ya tafsiri" show under it.
 - Step 5: Background opens on "Bible de test" (BDT); its list shows BDT first, then "Other languages".
 
-### REV-071 A reviewer of the same check who reads Swahili sees Swahili first
+### REV-071 A reviewer of the same check who knows Swahili sees Swahili first
 Roles: TREV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions:
 - As REV-070. TREV is one of the Peer check's people.
 
 Steps:
-1. TREV: open Me, tap "Languages I read", tap "Swahili", tap "English", tap "Done".
+1. TREV: open Me, tap "Languages I know", tap "Swahili", tap "English", tap "Done".
 2. Open P-SUBMITTED, tap "Do the peer check", then "Background".
 
 Expected:
@@ -1248,5 +1248,5 @@ Steps:
 2. Sign in as REV on another device (after REV-070).
 
 Expected:
-- Step 1: "Languages I read" reads "English".
-- Step 2: the account's languages are French: the server's `get_user_state` gives `readingLanguages` ["fra"], which a new phone keeps.
+- Step 1: "Languages I know" reads "English".
+- Step 2: the account's languages are French: the server's `get_user_state` gives `languagesKnown` ["fra"], which a new phone keeps.

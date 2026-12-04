@@ -84,8 +84,8 @@ import { contractsFor } from '../shell/screenContracts';
 import { AgainBtn, BigMic, DashedRow, PlayChip, SpeakBtn } from '../reviewing/reviewVoice';
 import { checkName } from '../admin/adminModel';
 import { useCheckHelpRows, type HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
-import { useReadingLanguages } from '../account/useReadingLanguages';
-import { readsFirst } from '../reference/readingModel';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { knownFirst } from '../reference/knownModel';
 import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
 import { BackgroundSheet, BigChoices, Centre, DecideCard, MomentList, OutcomePill, QuestionCard, QuestionDots, SkipBtn, StepStrip } from '../reviewing/review';
 import { backgroundLine } from '../reviewing/reviewText';
@@ -189,9 +189,9 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const hint = useHoldHint(actorId);
   // The check's helps (decision 91), and a Bible one of them opens in Background.
   const helps = useCheckHelpRows(ctx, v?.state, kindId);
-  // The reader's languages first (Me → Languages I read); the rest wait under Other languages.
-  const { reads } = useReadingLanguages(actorId);
-  const helpsByReading = useMemo(() => readsFirst(helps, (h) => h.language, reads), [helps, reads]);
+  // The languages the reviewer knows first (Me → Languages I know); the rest wait under Other languages.
+  const { knows } = useKnownLanguages(actorId);
+  const helpsByKnown = useMemo(() => knownFirst(helps, (h) => h.language, knows), [helps, knows]);
   const [otherHelps, setOtherHelps] = useState(false);
   const [bible, setBible] = useState<string | null>(null);
   // A key-word list on the check (decision 172): its words on the passage, and how many the team has a word for.
@@ -655,12 +655,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         <>
           <SectionLabel label={t('checks.forCheck', { check })} />
           <Group>
-            {/* The reader's languages first; the others wait under Other languages (2026-12-04-each-person-sees-their-languages-first). */}
-            {helpsByReading.mine.map((h, i) => helpRow(h, i === helpsByReading.mine.length - 1 && !helpsByReading.other.length))}
-            {helpsByReading.other.length ? (
-              <OtherLanguagesRow count={helpsByReading.other.length} open={otherHelps} onPress={() => setOtherHelps((x) => !x)} last={!otherHelps} />
+            {/* The languages the reviewer knows first; the others wait under Other languages (2026-12-04-each-person-sees-their-languages-first). */}
+            {helpsByKnown.mine.map((h, i) => helpRow(h, i === helpsByKnown.mine.length - 1 && !helpsByKnown.other.length))}
+            {helpsByKnown.other.length ? (
+              <OtherLanguagesRow count={helpsByKnown.other.length} open={otherHelps} onPress={() => setOtherHelps((x) => !x)} last={!otherHelps} />
             ) : null}
-            {otherHelps ? helpsByReading.other.map((h, i) => helpRow(h, i === helpsByReading.other.length - 1)) : null}
+            {otherHelps ? helpsByKnown.other.map((h, i) => helpRow(h, i === helpsByKnown.other.length - 1)) : null}
           </Group>
         </>
       ) : null}

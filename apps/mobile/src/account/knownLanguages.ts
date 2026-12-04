@@ -1,20 +1,20 @@
-// Me → Languages I read (docs/decisions/2026-12-04-each-person-sees-their-languages-first.md):
+// Me → Languages I know (docs/decisions/2026-12-04-each-person-sees-their-languages-first.md):
 // kept on this phone at once, so a review sorts by it offline. The sheet
-// (ReadingSheet.tsx) also sends it to the person's own stream, so a new phone
-// brings it back here (`get_user_state`'s readingLanguages).
+// (KnownSheet.tsx) also sends it to the person's own stream, so a new phone
+// brings it back here (`get_user_state`'s languagesKnown).
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { cleanReading } from '../reference/readingModel';
+import { cleanKnown } from '../reference/knownModel';
 import { userState } from '../server/account';
 
-const key = (actorId: string) => `reading-languages:${actorId}`;
+const key = (actorId: string) => `languages-known:${actorId}`;
 const asked = new Set<string>();
 const listeners = new Set<(actorId: string, list: string[]) => void>();
 
 /** The person's languages as kept on this phone; null when none was ever kept here. */
-export async function keptReading(actorId: string): Promise<string[] | null> {
+export async function keptKnown(actorId: string): Promise<string[] | null> {
   const raw = await AsyncStorage.getItem(key(actorId));
   if (raw === null) return null;
-  try { return cleanReading(JSON.parse(raw) as string[]); } catch { return null; }
+  try { return cleanKnown(JSON.parse(raw) as string[]); } catch { return null; }
 }
 
 async function keep(actorId: string, list: string[]) {
@@ -23,8 +23,8 @@ async function keep(actorId: string, list: string[]) {
 }
 
 /** Keep the person's languages on this phone (an empty list means the app's language); the sheet also sends them (`recordUserSetting`). */
-export async function keepReading(actorId: string, codes: readonly string[]): Promise<string[]> {
-  const list = cleanReading(codes);
+export async function keepKnown(actorId: string, codes: readonly string[]): Promise<string[]> {
+  const list = cleanKnown(codes);
   await keep(actorId, list);
   return list;
 }
@@ -33,17 +33,17 @@ export async function keepReading(actorId: string, codes: readonly string[]): Pr
  * On a phone that has kept no list for this person, the list their account
  * holds, if any. A list kept here (sent or still waiting to send) stays.
  */
-export async function bringReading(actorId: string): Promise<void> {
+export async function bringKnown(actorId: string): Promise<void> {
   // Asked once a run: every screen that sorts uses the hook.
-  if (asked.has(actorId) || await keptReading(actorId) !== null) return;
+  if (asked.has(actorId) || await keptKnown(actorId) !== null) return;
   asked.add(actorId);
   const { data, error } = await userState().then((r) => r, (e: unknown) => ({ data: null, error: e }));
   if (error) { asked.delete(actorId); return; }
-  const list = (data as { readingLanguages?: unknown } | null)?.readingLanguages;
-  if (Array.isArray(list) && await keptReading(actorId) === null) await keep(actorId, cleanReading(list.filter((x): x is string => typeof x === 'string')));
+  const list = (data as { languagesKnown?: unknown } | null)?.languagesKnown;
+  if (Array.isArray(list) && await keptKnown(actorId) === null) await keep(actorId, cleanKnown(list.filter((x): x is string => typeof x === 'string')));
 }
 
-export function onReading(listener: (actorId: string, list: string[]) => void): () => void {
+export function onKnown(listener: (actorId: string, list: string[]) => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }

@@ -8592,11 +8592,11 @@
     "removedHelp": "Harsunan da mai gudanarwa ya cire. Taɓa ɗaya don buɗe shi. Mai gudanarwa zai iya dawo da shi.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
   },
-  "reading": {
-    "row": "Harsunan da nake karantawa",
+  "known": {
+    "row": "Harsunan da na sani",
     "help": "Taimako da Littafi Mai Tsarki a waɗannan harsuna suna fara bayyana idan kana dubawa.",
     "chipHelp": "Taɓa don ƙara wannan harshe ko cire shi.",
     "other": "Wasu harsuna",
-    "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da nake karantawa."
+    "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   }
 }

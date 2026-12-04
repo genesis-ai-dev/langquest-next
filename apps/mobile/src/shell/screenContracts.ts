@@ -2,7 +2,7 @@ import { privilegeAllows, privilegeFor, type AnyEvent, type EventType } from '@l
 import { SCREEN_IDS, type ScreenId } from './flow';
 import type { Session } from './session';
 
-type ScreenEvent = EventType | 'v1.TermsAccepted' | 'v1.VisionSeen' | 'v1.WalkthroughDone' | 'v1.ReadingLanguagesSet';
+type ScreenEvent = EventType | 'v1.TermsAccepted' | 'v1.VisionSeen' | 'v1.WalkthroughDone' | 'v1.LanguagesKnownSet';
 interface ScreenContract {
   emits: readonly ScreenEvent[];
   reads: readonly string[];
@@ -141,8 +141,8 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // A Global Viewer's tab (decision 158): their access, and every organization.
   global_viewer: { rpcs:['get_user_state','global_viewer_organizations'] },
   // Me holds every setting (decision 71, amended 2026-12-01): notifications, Blocked people and Switch Organization.
-  // Languages I read: kept in the person's own stream, read back on a new phone (2026-12-04-each-person-sees-their-languages-first).
-  settings_home: { emits:['v1.ReadingLanguagesSet'],reads:['offlineSummary','user_blocks'],rpcs:['my_organizations_v2','register_push_token','set_blocked','record_user_event','get_user_state'] },
+  // Languages I know: kept in the person's own stream, read back on a new phone (2026-12-04-each-person-sees-their-languages-first).
+  settings_home: { emits:['v1.LanguagesKnownSet'],reads:['offlineSummary','user_blocks'],rpcs:['my_organizations_v2','register_push_token','set_blocked','record_user_event','get_user_state'] },
   // What Settings had beyond Me's five rows (decision 71). Its lost-phone row asks password-reset for a link, no RPC (decision 200).
   sign_out_confirm: { rpcs:['unregister_push_token'] },
   // Share nearby (docs/nearby-sync-plan.md 5.8): no event, no call; it reads who is on the language for Ready to carry.

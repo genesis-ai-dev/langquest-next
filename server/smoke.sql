@@ -989,24 +989,24 @@ do $$ declare n int; begin
   if public.get_user_state()->>'termsVersion' <> '2026-10' then raise exception 'person stream not read back'; end if;
   if not exists (select 1 from public.events where org_id = '_person' and stream_id = 'akol') then raise exception 'person stream row missing'; end if;
 end $$;
--- Languages I read (20261204053000): each change kept, the latest read back, the same list again done, a bad code refused.
+-- Languages I know (20261204053000): each change kept, the latest read back, the same list again done, a bad code refused.
 do $$ begin
-  if public.get_user_state()->'readingLanguages' <> 'null'::jsonb then raise exception 'reading languages before any choice'; end if;
-  perform public.record_user_event('akol:reads:1', 'v1.ReadingLanguagesSet', '{"languages":["eng","fra"]}'::jsonb);
-  perform public.record_user_event('akol:reads:2', 'v1.ReadingLanguagesSet', '{"languages":["eng","fra"]}'::jsonb);
-  perform public.record_user_event('akol:reads:3', 'v1.ReadingLanguagesSet', '{"languages":["hau","stan1293"]}'::jsonb);
-  perform public.record_user_event('akol:reads:3', 'v1.ReadingLanguagesSet', '{"languages":["hau","stan1293"]}'::jsonb);
-  if public.get_user_state()->'readingLanguages' <> '["hau","stan1293"]'::jsonb then raise exception 'reading languages not read back'; end if;
-  if (select count(*) from public.events where org_id = '_person' and stream_id = 'akol' and type = 'v1.ReadingLanguagesSet') <> 2 then
-    raise exception 'reading languages should be kept once a change';
+  if public.get_user_state()->'languagesKnown' <> 'null'::jsonb then raise exception 'known languages before any choice'; end if;
+  perform public.record_user_event('akol:reads:1', 'v1.LanguagesKnownSet', '{"languages":["eng","fra"]}'::jsonb);
+  perform public.record_user_event('akol:reads:2', 'v1.LanguagesKnownSet', '{"languages":["eng","fra"]}'::jsonb);
+  perform public.record_user_event('akol:reads:3', 'v1.LanguagesKnownSet', '{"languages":["hau","stan1293"]}'::jsonb);
+  perform public.record_user_event('akol:reads:3', 'v1.LanguagesKnownSet', '{"languages":["hau","stan1293"]}'::jsonb);
+  if public.get_user_state()->'languagesKnown' <> '["hau","stan1293"]'::jsonb then raise exception 'known languages not read back'; end if;
+  if (select count(*) from public.events where org_id = '_person' and stream_id = 'akol' and type = 'v1.LanguagesKnownSet') <> 2 then
+    raise exception 'known languages should be kept once a change';
   end if;
   begin
-    perform public.record_user_event('akol:reads:4', 'v1.ReadingLanguagesSet', '{"languages":["Not A Code"]}'::jsonb);
-    raise exception 'a bad reading language was kept';
+    perform public.record_user_event('akol:reads:4', 'v1.LanguagesKnownSet', '{"languages":["Not A Code"]}'::jsonb);
+    raise exception 'a bad known language was kept';
   exception when sqlstate '22023' then null; end;
   begin
-    perform public.record_user_event('akol:reads:5', 'v1.ReadingLanguagesSet', '{"languages":["eng"],"more":1}'::jsonb);
-    raise exception 'reading languages with more fields was kept';
+    perform public.record_user_event('akol:reads:5', 'v1.LanguagesKnownSet', '{"languages":["eng"],"more":1}'::jsonb);
+    raise exception 'known languages with more fields was kept';
   exception when sqlstate '22023' then null; end;
 end $$;
 do $$ declare r record; begin

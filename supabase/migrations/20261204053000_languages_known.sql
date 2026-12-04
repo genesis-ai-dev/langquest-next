@@ -1,8 +1,8 @@
--- The languages a person reads (Me -> Languages I read,
+-- The languages a person knows (Me -> Languages I know,
 -- docs/decisions/2026-12-04-each-person-sees-their-languages-first.md). A
--- person's stream takes one event more, `v1.ReadingLanguagesSet` with
+-- person's stream takes one event more, `v1.LanguagesKnownSet` with
 -- { languages: [codes] }, and get_user_state gives the latest list back as
--- `readingLanguages`, so a new phone brings it back. Builds before this one
+-- `languagesKnown`, so a new phone brings it back. Builds before this one
 -- never send the event and read only the fields they know (decisions.md
 -- 151, 152).
 --
@@ -20,15 +20,15 @@ begin
   if p_id is null or length(p_id) > 256 or p_id not like v_actor || ':%' then
     raise exception 'invalid event id' using errcode = '22023';
   end if;
-  if p_type not in ('v1.TermsAccepted','v1.VisionSeen','v1.WalkthroughDone','v1.ReadingLanguagesSet')
+  if p_type not in ('v1.TermsAccepted','v1.VisionSeen','v1.WalkthroughDone','v1.LanguagesKnownSet')
     or p_type is null or jsonb_typeof(p_payload) is distinct from 'object' then
     raise exception 'invalid user event' using errcode = '22023';
   end if;
   if p_type = 'v1.TermsAccepted' and (
     not public._is_str(p_payload->'version') or length(p_payload->>'version') > 100 or p_payload - 'version' <> '{}'::jsonb
   ) then raise exception 'terms version required' using errcode = '22023'; end if;
-  if p_type = 'v1.ReadingLanguagesSet' then
-    -- At most 20 codes, each an ISO 639 code or a glottocode, lower case (readingModel.ts).
+  if p_type = 'v1.LanguagesKnownSet' then
+    -- At most 20 codes, each an ISO 639 code or a glottocode, lower case (knownModel.ts).
     if not public._is_str_array(p_payload->'languages') or jsonb_array_length(p_payload->'languages') > 20
       or p_payload - 'languages' <> '{}'::jsonb
       or exists (select 1 from jsonb_array_elements_text(p_payload->'languages') c where c !~ '^[a-z0-9-]{2,16}$') then
@@ -65,7 +65,7 @@ begin
 end $$;
 
 -- Restated from 20261112080000_nearby_revoked_seq.sql with one field more:
--- `readingLanguages`, the latest list, or null when the person never chose one.
+-- `languagesKnown`, the latest list, or null when the person never chose one.
 create or replace function public.get_user_state()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -76,9 +76,9 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       and stream_id = public.caller_id() and type = 'v1.VisionSeen'),
     'walkthroughDone', exists(select 1 from public.events where org_id = '_person'
       and stream_id = public.caller_id() and type = 'v1.WalkthroughDone'),
-    'readingLanguages', (select payload->'languages' from public.events
+    'languagesKnown', (select payload->'languages' from public.events
       where org_id = '_person' and stream_id = public.caller_id()
-        and type = 'v1.ReadingLanguagesSet' order by server_seq desc limit 1),
+        and type = 'v1.LanguagesKnownSet' order by server_seq desc limit 1),
     'globalViewer', public._gv_state(public.caller_id()),
     'orgFeatures', coalesce((
       select jsonb_object_agg(o.org_id, o.features) from (

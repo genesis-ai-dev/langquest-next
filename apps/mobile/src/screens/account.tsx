@@ -70,7 +70,7 @@ import { PersonAvatar } from '../ui/UserChip';
 import { waitingHere, workCount } from '../sync/uploadsModel';
 import { useWaitingElsewhere } from '../sync/useWaitingElsewhere';
 import { LanguageRow } from '../account/uiLanguage';
-import { ReadingRow } from '../account/ReadingLanguages';
+import { KnownRow } from '../account/KnownLanguages';
 import { inSeveral, remoteRowView } from '../account/model';
 import { useDiagnosticsSwitch } from '../account/useDiagnosticsSwitch';
 import { useNotificationSwitch } from '../account/useNotificationSwitch';
@@ -429,8 +429,8 @@ export function SettingsHome(ctx: Ctx) {
         <Row icon="cloud" label={t('account.sync.title')} sub={onlyHere?.line ?? syncLine} help={onlyHere?.help ?? t('account.sync.rowHelp')} onPress={() => ctx.go('sync_status')}
           {...(waiting > 0 ? { badge: formatNumber(waiting) } : {})} />
         <LanguageRow />
-        {/* The languages this person reads: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}
-        <ReadingRow ctx={ctx} last={!notifications} />
+        {/* The languages this person knows: their helps and Bibles come first in a review (2026-12-04-each-person-sees-their-languages-first). */}
+        <KnownRow ctx={ctx} last={!notifications} />
         {/* A switch that shows its state and turns off too (UI audit, finding 114). */}
         {notifications ? (
           <Row icon="notif" label={t('account.more.notifications')}

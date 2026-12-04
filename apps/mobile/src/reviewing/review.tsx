@@ -9,8 +9,8 @@
 // the passage's verses with the team's notes marked in amber with their
 // author. Built from kit.tsx and theme tokens; every press goes through the
 // kit or useHelpSpot (with its HelpBadge) so help mode explains it.
-import { useReadingLanguages } from '../account/useReadingLanguages';
-import { firstToRead, readsFirst } from '../reference/readingModel';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { firstKnown, knownFirst } from '../reference/knownModel';
 import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
 import { commands, replyOf, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -248,11 +248,11 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const [openVerse, setOpenVerse] = useState<string | null>(null);
   // A verse tapped where audio can't jump to it: Note then notes that verse.
   const [picked, setPicked] = useState<string | null>(null);
-  // The reader's languages first (Me → Languages I read): the translator's Bible when the reader reads it, else one they read.
-  const { reads } = useReadingLanguages(ctx.session.actorId);
-  const byReading = useMemo(() => readsFirst(passage.options, (o) => o.language, reads), [passage.options, reads]);
+  // The languages the reviewer knows first (Me → Languages I know): the translator's Bible when the reviewer knows its language, else one they know.
+  const { knows } = useKnownLanguages(ctx.session.actorId);
+  const byKnown = useMemo(() => knownFirst(passage.options, (o) => o.language, knows), [passage.options, knows]);
   const [otherBibles, setOtherBibles] = useState(false);
-  const option = (chosen ? passage.options.find((o) => o.itemId === chosen) : undefined) ?? firstToRead(passage.options, theirs, reads);
+  const option = (chosen ? passage.options.find((o) => o.itemId === chosen) : undefined) ?? firstKnown(passage.options, theirs, knows);
   const src = usePassageSource(ctx, option, passage);
   const plan = src?.plan ?? null;
   const signature = `${option?.itemId ?? ''}:${passage.ref}:${plan?.parts.length ?? 0}`;
@@ -323,9 +323,9 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
         </View>
         {picking ? (
           <View style={styles.pickList}>
-            {byReading.mine.map(bibleRow)}
-            {byReading.other.length ? <OtherLanguagesRow count={byReading.other.length} open={otherBibles} onPress={() => setOtherBibles((x) => !x)} /> : null}
-            {otherBibles ? byReading.other.map(bibleRow) : null}
+            {byKnown.mine.map(bibleRow)}
+            {byKnown.other.length ? <OtherLanguagesRow count={byKnown.other.length} open={otherBibles} onPress={() => setOtherBibles((x) => !x)} /> : null}
+            {otherBibles ? byKnown.other.map(bibleRow) : null}
             {read ? <Row icon="plus" label={t('review.simple.moreBibles')} sub={t('review.simple.moreBiblesSub')} onPress={props.onMoreBibles} last /> : null}
           </View>
         ) : null}

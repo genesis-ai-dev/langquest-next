@@ -105,8 +105,8 @@ Diagnostics → Performance Data as Play lists App info and performance →
 Diagnostics (collected, used for App Functionality and Analytics, not for
 tracking) before the first iPhone build with it goes to review.
 
-From 2026-12-04 the account also keeps the languages a person says they read
-(Me → Languages I read), so their reviews show helps and Bibles in those
+From 2026-12-04 the account also keeps the languages a person says they know
+(Me → Languages I know), so their reviews show helps and Bibles in those
 languages first
 (docs/decisions/2026-12-04-each-person-sees-their-languages-first.md). Play
 lists it under App activity → Other user-generated content, which was already

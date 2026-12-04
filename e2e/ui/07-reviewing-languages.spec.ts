@@ -1,6 +1,6 @@
-// 07 · Reviewing, Languages I read (docs/ui-test-suite/07-reviewing.md, REV-070 to 072;
+// 07 · Reviewing, Languages I know (docs/ui-test-suite/07-reviewing.md, REV-070 to 072;
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md): two
-// reviewers of the same check, who read different languages, each see the
+// reviewers of the same check, who know different languages, each see the
 // check's helps and the Bibles in their own languages first, and the others
 // under Other languages. With SHOTS=<folder> it also saves a screenshot of
 // each step, the parts that matter ringed.
@@ -88,16 +88,24 @@ const centre = (l: ReturnType<Page['locator']>) => l.evaluate((el) => el.scrollI
 
 const chip = (page: Page, name: string) => visible(sheet(page).getByRole('button', { name, exact: true })).first();
 
-/** Me → Languages I read: tap each of `on` and each of `off`, then Done. */
+/** Me → Languages I know: tap each of `on` and each of `off`, then Done. */
 async function chooseLanguages(page: Page, who: string, on: string[], off: string[]): Promise<void> {
   await toTabs(page);
   await tab(page, 'me').click();
-  const row = button(page, /^Languages I read/);
+  const row = button(page, /^Languages I know/);
   await expect(row).toContainText('English');
   await shot(page, `${who}-1-me`, row);
   await row.click();
   await expect(chip(page, 'English')).toHaveAttribute('aria-pressed', 'true');
   await shot(page, `${who}-2-sheet-before`, sheet(page).getByRole('button', { name: 'English', exact: true }));
+  // One button finds any other language: it adds the common languages and a search.
+  const another = chip(page, 'Another language');
+  await another.click();
+  await expect(chip(page, 'Spanish')).toBeVisible();
+  await expect(visible(sheet(page).getByRole('textbox'))).toBeVisible();
+  await shot(page, `${who}-2b-another`, sheet(page).getByRole('button', { name: 'Another language', exact: true }), sheet(page).getByRole('textbox'));
+  await another.click();
+  await expect(chip(page, 'Spanish')).toBeHidden();
   for (const name of on) {
     await chip(page, name).click();
     await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'true');
@@ -112,7 +120,7 @@ async function chooseLanguages(page: Page, who: string, on: string[], off: strin
   await shot(page, `${who}-4-me-after`, row);
 }
 
-test('REV-070 A reviewer who reads French sees French helps and the French Bible first', async ({ page }) => {
+test('REV-070 A reviewer who knows French sees French helps and the French Bible first', async ({ page }) => {
   const w = world();
   await open(page, w, 'REV');
   await chooseLanguages(page, 'rita', ['French'], ['English']);
@@ -144,7 +152,7 @@ test('REV-070 A reviewer who reads French sees French helps and the French Bible
   await shot(page, 'rita-9-bibles-open', visible(page.getByRole('radio', { name: new RegExp(`^(${BIBLES.eng[1]}|${BIBLES.swh[1]})`) })));
 });
 
-test('REV-071 A reviewer of the same check who reads Swahili sees Swahili first', async ({ page }) => {
+test('REV-071 A reviewer of the same check who knows Swahili sees Swahili first', async ({ page }) => {
   const w = world();
   await open(page, w, 'TREV');
   await chooseLanguages(page, 'trevor', ['Swahili'], ['English']);
@@ -168,8 +176,8 @@ test('REV-072 A reviewer who chose no language sees the app language first, and 
   await open(page, w, 'COORD');
   await toTabs(page);
   await tab(page, 'me').click();
-  await expect(button(page, /^Languages I read/)).toContainText('English');
+  await expect(button(page, /^Languages I know/)).toContainText('English');
   // REV's choice went to the account: a fresh device reads it back.
   const { sb } = await signIn(w, 'REV');
-  await expect.poll(async () => ((await sb.rpc('get_user_state')).data as { readingLanguages?: string[] } | null)?.readingLanguages).toEqual(['fra']);
+  await expect.poll(async () => ((await sb.rpc('get_user_state')).data as { languagesKnown?: string[] } | null)?.languagesKnown).toEqual(['fra']);
 });

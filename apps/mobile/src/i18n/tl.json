@@ -8592,11 +8592,11 @@
     "removedHelp": "Ang mga wikang inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
   },
-  "reading": {
-    "row": "Mga wikang nababasa ko",
+  "known": {
+    "row": "Mga wikang alam ko",
     "help": "Unang lumalabas ang mga tulong at Bibliya sa mga wikang ito kapag nagrerepaso ka.",
     "chipHelp": "I-tap para idagdag ang wikang ito o alisin ito.",
     "other": "Ibang mga wika",
-    "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang nababasa ko."
+    "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
   }
 }

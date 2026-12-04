@@ -27,13 +27,13 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, label: string) => button(page, new RegExp(`^${esc(label)}`));
 /** The screen's title. */
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name, exact: typeof name === 'string' }).locator('visible=true').first();
-/** Me's Language row, not Languages I read under it. */
+/** Me's Language row, not Languages I know under it. */
 const LANGUAGE_ROW = /^Language(?!s)/;
 /** A sheet's ✕ (the last Close on screen: the sheet is drawn over the screen). */
 const closeSheet = (page: Page) => button(page, 'Close');
 
 /** Me, top to bottom, on the web (no notifications) for an account with its own email (decision 71, amended 2026-12-01). */
-const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English', 'Languages I read', 'English',
+const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English', 'Languages I know', 'English',
   'Switch Organization', 'Send diagnostics', 'A phone of mine was lost or taken', 'Sign out'];
 /** The running build, last on Me: a browser has the update line alone. */
 const BUILD = /^(update [0-9a-f]{7}|update unknown|no update)/;

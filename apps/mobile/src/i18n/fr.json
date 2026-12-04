@@ -8962,11 +8962,11 @@
     "removedHelp": "Les langues qu’un administrateur a retirées. Touchez-en une pour l’ouvrir. Un administrateur peut la restaurer.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
   },
-  "reading": {
-    "row": "Langues que je lis",
+  "known": {
+    "row": "Langues que je connais",
     "help": "Les aides et les Bibles dans ces langues viennent en premier quand vous vérifiez.",
     "chipHelp": "Touchez pour ajouter cette langue ou la retirer.",
     "other": "Autres langues",
-    "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je lis."
+    "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
   }
 }
