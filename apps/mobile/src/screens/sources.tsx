@@ -1,8 +1,9 @@
 // More Bibles (`bible_explore`): app-only, not in the partner demo
 // (docs/reference-material.md; the drift log in test/specParity.test.ts
 // names its edges). Translators choose for themselves: from the source
-// reader beside a passage, they search Bible Brain by language (the
-// language's source language first), read and listen to any chapter, and
+// reader beside a passage, they see Bible Brain's Bibles in each of the
+// team's reference languages (the main one first, then each one added) or
+// search another language, read and listen to any chapter, and
 // add a Bible to My Bibles, which is kept on this phone for this language.
 // Sources in the organization's library that nobody recommended can be
 // added the same way. Every Bible says whether it has audio and whether it
@@ -12,7 +13,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { teamLanguage } from '../reference/languages';
+import { sameCodes, teamLanguages } from '../reference/languages';
+import { languageLabel } from '../admin/adminModel';
 import { screenTitle } from '../shell/flow';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
@@ -23,7 +25,7 @@ import { txt } from '../ui/textStyles';
 import { useLibraryDocs } from '../library/useLibrary';
 import { contractsFor } from '../shell/screenContracts';
 import { bibleErrorText, type BibleDetail, type BibleLanguage, type BibleSummary } from '../sources/bibleBrain';
-import { offersFor, offlineAllowed, refText, unitCoordinates, type SourceOption } from '../sources/model';
+import { mediaLine, mergeBibles, offersFor, offlineAllowed, refText, unitCoordinates, type SourceOption } from '../sources/model';
 import { SourceView } from '../sources/SourceReader';
 import { bibleBrain, type MyBible } from '../sources/store';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
@@ -36,16 +38,6 @@ import { useMyBibles } from '../sources/useMyBibles';
 import { C, space } from '../ui/theme';
 import { MoreBelow } from '../ui/MoreBelow';
 import { useMoreBelow } from '../ui/useMoreBelow';
-
-/** "Audio: New Testament only", "Text and audio", "Text only". */
-function mediaLine(b: Pick<BibleSummary, 'text' | 'audio'>): string {
-  const text = [b.text.OT && 'OT', b.text.NT && 'NT'].filter(Boolean);
-  const audio = [b.audio.OT && 'OT', b.audio.NT && 'NT'].filter(Boolean);
-  const span = (x: unknown[]) => (x.length === 2 ? t('sources.media.wholeBible') : x[0] === 'OT' ? t('sources.media.otOnly') : t('sources.media.ntOnly'));
-  if (audio.length === 0) return text.length ? t('sources.media.textOnly', { span: span(text) }) : t('sources.media.nothing');
-  if (text.length === 0) return t('sources.media.audioOnly', { span: span(audio) });
-  return audio.length === text.length && audio.join() === text.join() ? t('sources.media.both', { span: span(audio) }) : t('sources.media.mixed', { text: span(text), audio: span(audio) });
-}
 
 /** The language most of these Bibles name ("English" from "English: USA", "English: Aboriginal"). */
 function languageOf(bibles: BibleSummary[] | null): string {
@@ -61,25 +53,33 @@ export function BibleExplore(ctx: Ctx) {
   const languageId = ctx.params['languageId'] ?? ctx.languageId ?? null;
   const unitId = ctx.params['unitId'];
   const mine = useMyBibles(ctx.session.actorId, ctx.language.orgId, languageId);
-  // Bibles are explored first in the team's reference language (decision 84).
-  const sourceLanguage = teamLanguage(ctx.org.state, languageId === ctx.language.languageId ? state : null, languageId);
-  const [lang, setLang] = useState<{ code: string; name: string }>({ code: ctx.params['lang'] ?? sourceLanguage, name: '' });
+  // Bibles are explored in the team's reference languages, the main one first, then each one the team added (decision 84, LAN-381):
+  // a Kabwa team that reads English and Swahili sees Swahili Bibles without a search.
+  const team = teamLanguages(ctx.org.state, languageId === ctx.language.languageId ? state : null, languageId);
+  // A language found by a search shows alone.
+  const [lang, setLang] = useState<{ code: string; name: string } | null>(() => (ctx.params['lang'] ? { code: ctx.params['lang'], name: '' } : null));
   const [query, setQuery] = useState('');
-  const [bibles, setBibles] = useState<BibleSummary[] | null>(null);
-  const [problem, setProblem] = useState('');
+  const shownKey = (lang ? [lang.code] : team).join(',');
+  const [sections, setSections] = useState<{ code: string; bibles: BibleSummary[]; problem: string }[] | null>(null);
   // Opened on one of the library's Bibles (Get ready's play button, UI audit finding 57): that Bible, and Back leaves.
   const opened = ctx.params['itemId'];
   const [picked, setPicked] = useState<Picked | null>(() => (opened ? { kind: 'library', itemId: opened } : null));
 
-  // Bibles in the chosen language.
+  // Bibles in each language shown, by every code the language is written with (Swahili: FIA's `swa`, Bible Brain's `swh`).
   useEffect(() => {
-    if (!bibleBrain) return;
+    const client = bibleBrain;
+    if (!client) return;
     let live = true;
-    setBibles(null);
-    setProblem('');
-    bibleBrain.bibles(lang.code).then((b) => { if (live) setBibles(b); }).catch((e: unknown) => { if (live) { setBibles([]); setProblem(bibleErrorText(e)); } });
+    setSections(null);
+    void Promise.all(shownKey.split(',').map(async (code) => {
+      try {
+        return { code, bibles: mergeBibles(await Promise.all(sameCodes(code).map((c) => client.bibles(c)))), problem: '' };
+      } catch (e: unknown) {
+        return { code, bibles: [], problem: bibleErrorText(e) };
+      }
+    })).then((s) => { if (live) setSections(s); });
     return () => { live = false; };
-  }, [lang.code]);
+  }, [shownKey]);
 
   // Typing finds another language among only those Bible Brain has Bibles in (useOfferedLanguageSearch).
   const bibleLanguages = useBibleBrainLanguages(!!bibleBrain && query.trim().length > 0);
@@ -118,20 +118,29 @@ export function BibleExplore(ctx: Ctx) {
           <LanguoidPicker search={search} picked={null} onPick={(h) => { if (h) { setLang({ code: h.code, name: h.name }); setQuery(''); } }}
             detail={(h) => (opens.has(h.code) ? t('referenceLanguage.bibles', { count: opens.get(h.code)!.length }) : null)}
             unlisted={t('reference.addBible.listed')} noMatch={t('reference.addBible.noMatch')} unreachable={t('reference.addBible.unreachable')} />
-          <SectionLabel label={t('sources.explore.biblesIn', { language: lang.name || languageOf(bibles) || lang.code })} />
-          {bibles === null ? <Text style={txt.smMuted}>{t('common.loading')}</Text> : bibles.length === 0 ? (
-            <Card><Text style={txt.smMuted}>{problem || t('sources.explore.noBibles')}</Text></Card>
-          ) : (
-            <Group>
-              {bibles.map((b, i) => (
-                <HelpRow key={b.bibleId} of="sources.bible">
-                  <Row label={`${b.abbreviation} · ${b.name}`} sub={mediaLine(b)} help={t('sources.explore.bibleHelp')}
-                    {...(mine.has(`biblebrain.${b.bibleId}`) ? { badge: t('sources.explore.myBible'), badgeTone: 'brand' as const } : {})}
-                    onPress={() => setPicked({ kind: 'biblebrain', bibleId: b.bibleId })} last={i === bibles.length - 1} />
-                </HelpRow>
-              ))}
-            </Group>
-          )}
+          {sections === null ? (
+            <>
+              <SectionLabel label={t('sources.explore.biblesIn', { language: lang ? lang.name || lang.code : languageLabel(team[0]!) })} />
+              <Text style={txt.smMuted}>{t('common.loading')}</Text>
+            </>
+          ) : sections.map(({ code, bibles, problem }) => (
+            <View key={code}>
+              <SectionLabel label={t('sources.explore.biblesIn', { language: lang ? lang.name || languageOf(bibles) || lang.code : languageLabel(code) })} />
+              {bibles.length === 0 ? (
+                <Card><Text style={txt.smMuted}>{problem || t('sources.explore.noBibles')}</Text></Card>
+              ) : (
+                <Group>
+                  {bibles.map((b, i) => (
+                    <HelpRow key={b.bibleId} of="sources.bible">
+                      <Row label={`${b.abbreviation} · ${b.name}`} sub={mediaLine(b)} help={t('sources.explore.bibleHelp')}
+                        {...(mine.has(`biblebrain.${b.bibleId}`) ? { badge: t('sources.explore.myBible'), badgeTone: 'brand' as const } : {})}
+                        onPress={() => setPicked({ kind: 'biblebrain', bibleId: b.bibleId })} last={i === bibles.length - 1} />
+                    </HelpRow>
+                  ))}
+                </Group>
+              )}
+            </View>
+          ))}
         </>
       )}
       {librarySources.length > 0 ? (

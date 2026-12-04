@@ -1365,14 +1365,7 @@
       "keepItHelp": "አሁን የሚተረጉሙትን እንዳለ ያቆያል፣ ይመለሳልም።"
     },
     "media": {
-      "both": "ድምፅና ጽሑፍ",
-      "audio": "ድምፅ",
-      "text": "ጽሑፍ",
-      "listed": "በዝርዝር ውስጥ",
-      "bothInline": "ድምፅና ጽሑፍ",
-      "audioInline": "ድምፅ",
-      "textInline": "ጽሑፍ",
-      "listedInline": "በዝርዝር ውስጥ"
+      "listed": "በዝርዝር ውስጥ"
     },
     "helps": {
       "fromOrg": "ከ{{org}}",
@@ -7331,7 +7324,8 @@
       "offline": "ከመስመር ውጭ ✓",
       "audioStreams": "ድምፅ በመስመር ላይ ይጫወታል",
       "needsConnection": "ግንኙነት ያስፈልገዋል",
-      "builtIn": "አብሮ የተሠራ"
+      "builtIn": "አብሮ የተሠራ",
+      "nothingHere": "ለዚህ ክፍል ምንም የለም"
     },
     "player": {
       "couldNotPlay": "ድምፁ መጫወት አልቻለም።"
