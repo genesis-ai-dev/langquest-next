@@ -168,7 +168,11 @@ function makesBackTranslation(k: KindDef): boolean {
  * Check), at the top as the material to compare with the source, warned
  * when it was made from an older version (REV-5, ADR-015).
  */
-export function CompareCard(props: { ctx: Ctx; review: ReviewView; kind: KindDef; version: Version }) {
+export function CompareCard(props: {
+  ctx: Ctx; review: ReviewView; kind: KindDef; version: Version;
+  /** The content it was made from, and that content's language: the Swahili an English back translation was said from (docs/decisions/2026-12-04-back-translation-in-stages.md). */
+  madeFrom?: { review: ReviewView; language: string };
+}) {
   const r = props.review;
   const k = props.kind;
   const recordings = (r.artifacts ?? []).map((c) => c.hash);
@@ -189,9 +193,17 @@ export function CompareCard(props: { ctx: Ctx; review: ReviewView; kind: KindDef
       ) : null}
       <Authored ctx={props.ctx} by={r.by}>
         {recordings.length ? (
-          <AudioClip language={props.ctx.language} hashes={recordings}
-            label={k.produces?.what ? t('review.parts.playThe', { what: k.produces.what }) : t('review.parts.playTheRecording')} />
+          <ClipNamed name={props.madeFrom ? into : null}>
+            <AudioClip language={props.ctx.language} hashes={recordings}
+              label={k.produces?.what ? t('review.parts.playThe', { what: k.produces.what }) : t('review.parts.playTheRecording')} />
+          </ClipNamed>
         ) : <Text style={txt.xs}>{t('review.parts.noRecording')}</Text>}
+        {props.madeFrom?.review.artifacts?.length ? (
+          <ClipNamed name={props.madeFrom.language}>
+            <AudioClip language={props.ctx.language} hashes={props.madeFrom.review.artifacts.map((c) => c.hash)}
+              label={t('review.parts.playMadeFrom', { language: props.madeFrom.language })} />
+          </ClipNamed>
+        ) : null}
         {r.comment || r.commentBlobHash ? (
           <View style={styles.inset}>
             <Text style={txt.xsStrong}>{bt ? t('review.parts.btNote') : t('review.parts.theirNote')}</Text>
@@ -201,6 +213,17 @@ export function CompareCard(props: { ctx: Ctx; review: ReviewView; kind: KindDef
         ) : null}
       </Authored>
     </Card>
+  );
+}
+
+/** A clip with its language beside it, when the card plays two (what it was made from too); else the clip alone. */
+function ClipNamed(props: { name: string | null; children: ReactNode }) {
+  if (!props.name) return <>{props.children}</>;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      {props.children}
+      <Text style={[txt.sm, { fontWeight: '700', flexShrink: 1 }]}>{props.name}</Text>
+    </View>
   );
 }
 

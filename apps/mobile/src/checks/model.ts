@@ -3,6 +3,7 @@
 // flow step that holds two kinds, like Peer check and back translation).
 // The list is what the Checks screen shows and edits; `stepsOf` turns it
 // back into the flow steps `saveFlowSteps` writes. Pure, so tests hold it.
+import type { KindDef } from '@langquest-next/core';
 
 export interface CheckRow {
   kindId: string;
@@ -151,4 +152,55 @@ export function setSameTime(rows: readonly CheckRow[], i: number, others: readon
   });
   rest.splice(at, 0, ...step);
   return rest;
+}
+
+/**
+ * Another back translation and a check of its own
+ * (docs/decisions/2026-12-04-back-translation-in-stages.md): made into
+ * `into`, from the last step in the list that makes something (Kabwa to
+ * Swahili, then Swahili to English), and put right after it (and after its
+ * own check, when that comes next), before any check that must pass; at the
+ * end, made from the version, when none makes something. The check hears what it makes beside the version. Ids are new
+ * beside every kind there is.
+ */
+export function newBackTranslation(o: {
+  into: string;
+  kinds: readonly KindDef[];
+  rows: readonly CheckRow[];
+  /** In the words of whoever adds it: "Back translation into Swahili", "Swahili check", "back translation", "Back-translate it". */
+  names: { step: string; check: string; what: string; action: string };
+}): { kinds: KindDef[]; rows: CheckRow[] } {
+  const taken = [...o.kinds.map((k) => k.id), ...o.rows.map((r) => r.kindId)];
+  const stepId = freshId(`bt_${o.into}`, taken);
+  const checkId = freshId(`${stepId}_check`, [...taken, stepId]);
+  const at = o.rows.map((r) => !!o.kinds.find((k) => k.id === r.kindId)?.produces).lastIndexOf(true);
+  const from = at >= 0 ? o.rows[at]!.kindId : undefined;
+  // After the step that row is in (the rows done at the same time as it stay together), and after its own check
+  // when that comes next.
+  let end = at < 0 ? o.rows.length : at + 1;
+  const pastStep = () => { while (end < o.rows.length && o.rows[end]!.together) end++; };
+  pastStep();
+  const checkedBy = from ? o.kinds.find((k) => k.id === from)?.produces?.checkedBy : undefined;
+  if (checkedBy && o.rows[end]?.kindId === checkedBy) { end++; pastStep(); }
+  const step: KindDef = {
+    id: stepId, name: o.names.step, description: '', usualReviewer: '',
+    produces: { what: o.names.what, into: o.into, action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
+  };
+  const check: KindDef = { id: checkId, name: o.names.check, description: '', usualReviewer: '' };
+  return {
+    kinds: [step, check],
+    rows: [
+      ...o.rows.slice(0, end).map((r) => ({ ...r })),
+      { kindId: stepId, together: false, checkpoint: false }, { kindId: checkId, together: false, checkpoint: false },
+      ...o.rows.slice(end).map((r) => ({ ...r }))
+    ]
+  };
+}
+
+/** A kind id from a name: its letters and digits, numbered past any taken (config/model.ts newKindId, kept pure here). */
+function freshId(name: string, taken: readonly string[]): string {
+  const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'bt';
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}_${n}`)) return `${base}_${n}`;
 }

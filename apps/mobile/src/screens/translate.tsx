@@ -55,7 +55,7 @@
 // listen to the latest version and what you save is content for the next
 // check, not a version.
 import {
-  newCommandId, checkShows, cleanUpOf, commands, decodeHlc, derivePartVerses, derivePassage, draftsBy, keyTermsForUnit, partMarksFor, RECORD_STEP, skippedVerses, versesInChapter, type PartLabel,
+  newCommandId, checkShows, cleanUpOf, commands, decodeHlc, derivePartVerses, derivePassage, draftsBy, keyTermsForUnit, madeFromStep, newestContent, partMarksFor, RECORD_STEP, skippedVerses, versesInChapter, type PartLabel,
   type CleanUpChoice, type EventSpec, type KeyWordDoc, type KindDef, type LanguageState, type PartMark, type PassageNote, type Version
 } from '@langquest-next/core';
 import type { KeyWordList } from '../keyTerms/listsModel';
@@ -915,8 +915,16 @@ export function BackTranslation(ctx: Ctx) {
   if (!v) return <Missing ctx={ctx} title={screenTitle('back_translation')} />;
   const kind = v.kind(kindId);
   if (!v.p.latest || !kind.produces) return <Missing ctx={ctx} title={screenTitle('back_translation')} text={t('backTranslation.noRecording')} />;
+  // Made from another step's content (docs/decisions/2026-12-04-back-translation-in-stages.md): the newest it made,
+  // with the version that content was made from; nothing to say back until that step has made something.
+  const fromStep = madeFromStep(v.kinds, kind.id);
+  const source = fromStep ? newestContent(v.p, fromStep) : undefined;
+  const of = source ? v.p.versions.find((x) => x.n === source.versionN) : v.p.latest;
+  if (fromStep && (!source || !of)) {
+    return <Missing ctx={ctx} title={screenTitle('back_translation')} text={t('backTranslation.noSource', { language: v.kind(fromStep).produces?.into ?? checkName(fromStep, v.kinds) })} />;
+  }
   // The same split workspace, with only the version being back-translated on top (simple/btWorkspace.tsx).
-  return <NoteStepContext.Provider value={kind.id}><BackTranslationBody key={`${v.unitId}:${v.languageId}:${kindId}`} ctx={ctx} v={v} kind={kind} of={v.p.latest} /></NoteStepContext.Provider>;
+  return <NoteStepContext.Provider value={kind.id}><BackTranslationBody key={`${v.unitId}:${v.languageId}:${kindId}`} ctx={ctx} v={v} kind={kind} of={of!} {...(source ? { source } : {})} /></NoteStepContext.Provider>;
 }
 
 const styles = StyleSheet.create({
