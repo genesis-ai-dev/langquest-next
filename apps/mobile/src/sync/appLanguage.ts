@@ -50,6 +50,7 @@ export async function appLanguagePlatform(): Promise<LanguagePlatform> {
     timedTransfer,
     registerProbe: registerDeviceProbe,
     settled: (f, blobsWanted) => { void flushDiagnostics({ blobCacheBytes: f.totalBytes(), blobsWanted }).catch(() => {}); },
+    reportError: (where, error) => { reportError(where, error); },
     // A phone's file gives each person and organization one nearby half; on the web there is none.
     nearby: nearbyMakerFor,
     nearbyFiles: nearbyFilesFor
