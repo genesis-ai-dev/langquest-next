@@ -615,7 +615,7 @@ test('WEB-023 Signing out forgets this browser @p0', async ({ page }) => {
   await caughtUp(page, w, 'TRANS');
   // Español, picked on this browser (the app reloads into it).
   await toTab(page, 'me');
-  await button(page, /^Language/).click();
+  await button(page, /^Language(?!s)/).click(); // not Languages I read under it
   await page.getByText('Español', { exact: false }).locator('visible=true').first().click();
   await expect(tab(page, 'me')).toContainText('Yo', { timeout: 60_000 });
   await waitForApp(page);

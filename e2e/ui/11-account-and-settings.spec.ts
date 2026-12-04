@@ -27,11 +27,13 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, label: string) => button(page, new RegExp(`^${esc(label)}`));
 /** The screen's title. */
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name, exact: typeof name === 'string' }).locator('visible=true').first();
+/** Me's Language row, not Languages I read under it. */
+const LANGUAGE_ROW = /^Language(?!s)/;
 /** A sheet's ✕ (the last Close on screen: the sheet is drawn over the screen). */
 const closeSheet = (page: Page) => button(page, 'Close');
 
 /** Me, top to bottom, on the web (no notifications) for an account with its own email (decision 71, amended 2026-12-01). */
-const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English',
+const ME_ROWS = ['How LangQuest works', 'Listen to a short tour', 'Sync and offline', 'Language', 'English', 'Languages I read', 'English',
   'Switch Organization', 'Send diagnostics', 'A phone of mine was lost or taken', 'Sign out'];
 /** The running build, last on Me: a browser has the update line alone. */
 const BUILD = /^(update [0-9a-f]{7}|update unknown|no update)/;
@@ -139,7 +141,7 @@ test('ACCT-003 Each row on Me opens its screen, and Back returns', async ({ page
   await expect(text(page, /^1 of \d+$/)).toBeVisible();
   await back(page).click();
   await backToMe();
-  await row(page, 'Language').click();
+  await button(page, LANGUAGE_ROW).click();
   await expect(text(page, 'Choose the language LangQuest speaks to you in.')).toBeVisible();
   await expect(heading(page, 'Me')).toBeVisible();
   await closeSheet(page).click();
@@ -534,7 +536,7 @@ const LANGUAGES: [string, string | null][] = UI_LANGUAGES.map((l) => [
 
 async function openLanguageSheet(page: Page) {
   await openMe(page);
-  await row(page, 'Language').click();
+  await button(page, LANGUAGE_ROW).click();
   await expect(text(page, 'Choose the language LangQuest speaks to you in.')).toBeVisible();
 }
 
@@ -648,7 +650,7 @@ test('ACCT-032 On the web, the page reloads in the language and sets its directi
   expect(all).not.toMatch(/account\.me\.|\{\{/);
   await expectNoCrash(page);
   await page.unroute(french);
-  await row(page, 'Language').click();
+  await button(page, LANGUAGE_ROW).click();
   await page.getByRole('radio', { name: /^Same as this browser/ }).click();
   await page.waitForLoadState('load');
   await waitForApp(page);
