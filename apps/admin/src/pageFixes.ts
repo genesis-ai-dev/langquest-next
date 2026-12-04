@@ -93,7 +93,8 @@ function rowFor(key, ud) {
  * 'merged' (a fix merged, the line waits for its check), 'stuck' (still there
  * after that check), 'open' (a fix waits on its merge), 'issue' (a Linear issue,
  * no fix yet), 'noise' (the watch found nothing to fix), 'person' (a person acts
- * on the page) or 'none' (no Linear issue yet). The line is on the page, so the
+ * on the page), 'unreadable' (a "Could not read" kind: the watch files no issue
+ * for it) or 'none' (no Linear issue yet). The line is on the page, so the
  * problem is there now: an issue Linear closed is 'closing' until the line's
  * check ran after the close (or after the fix that closed it), then 'back', the
  * problem shows again (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
@@ -144,7 +145,7 @@ function lineFix(a, kinds, ud, prs, now) {
   if (open.length) return Object.assign(base, { state: 'open', pr: open[0], at: clearsAt(r, now) });
   if (issues.length) return Object.assign(base, { state: 'issue' });
   if (row && row.verdict === 'noise') return Object.assign(base, { state: 'noise' });
-  return Object.assign(base, { state: kind.person ? 'person' : 'none' });
+  return Object.assign(base, { state: kind.person ? 'person' : kind.unread ? 'unreadable' : 'none' });
 }
 
 /**
@@ -269,6 +270,8 @@ function fixHtml(a, compact) {
   // "Could not read" is about the page's own call; "user issues open" counts Linear issues itself.
   if (!a || !a.key || a.key === 'unreadable' || a.key === 'user-issues-open' || a.key === 'user-issues-waiting') return '';
   const f = fixOf(a);
+  // A "Could not read" kind with no Linear issue (a job's object that did not answer) has no way to a fix either.
+  if (f.state === 'unreadable') return '';
   // A line with several issues lists each issue's own fix under its first row (not when compact).
   const each = f.each && !compact
     ? '<span class="each">' + f.each.map((e) => '<span>' + icon(e.state) + linearChip(e) + '<span>' + fixSays(e, true) + '</span></span>').join('') + '</span>'

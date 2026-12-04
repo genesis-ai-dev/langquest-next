@@ -80,7 +80,8 @@ function lineWay(f, byClaude, asked) {
     closing: { pill: ['Closed in Linear', ''], at: 5 },
     back: { pill: ['Claude looks again', 'claude'], at: 3, steps: steps.slice(0, 2).concat([['Fix written', 'the problem shows again after its close']], steps.slice(3)) },
     noise: { pill: ['Claude found nothing to fix', ''], at: 0 },
-    person: { pill: ['Waits on you', 'you'], at: 0 }
+    person: { pill: ['Waits on you', 'you'], at: 0 },
+    unreadable: { pill: ['Could not read', ''], at: 0 }
   }[f.state] || { pill: ['', ''], at: 0 };
   const out = { pill: way.pill, at: way.at, steps: way.steps || steps };
   return asked && f.issues && f.issues.length === 1 ? { ...out, pill: ['Claude acts next', 'claude'] } : out;
