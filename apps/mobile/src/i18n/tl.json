@@ -5203,7 +5203,8 @@
       "keptBy": "Sinubukan ni {{name}} ang Linisin noong {{date}} at pinanatili ang rekording nang ganito.",
       "noisy": "Maraming ingay sa paligid",
       "noisyLabel": "{{part}}: maraming ingay sa paligid",
-      "noisyHelp": "Maraming ingay sa paligid ang bahaging ito. I-tap para makita ito at para linisin ang bahagi."
+      "noisyHelp": "Maraming ingay sa paligid ang bahaging ito. I-tap para makita ito at para linisin ang bahagi.",
+      "needsConnection": "Kailangan ng koneksiyon sa unang paglinis. Subukan ulit kapag may koneksiyon na."
     },
     "quoted": "“{{text}}”",
     "listening": "Nakikinig… {{time}}",

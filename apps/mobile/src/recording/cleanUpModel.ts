@@ -111,3 +111,14 @@ export function buttonLabel(picks: readonly CleanUpPick[]): string {
   if (!cleaned) return t('recording.cleanUp.useAllOriginal', { count: original });
   return t('recording.cleanUp.useBoth', { cleaned, original });
 }
+
+/**
+ * Whether a part that failed needs a connection, said to the person and not
+ * reported as a fault: a browser fetches Clean up's files on first use
+ * (decision 179), and one could not come (`notLoaded`) while the language
+ * or the browser was offline. Online, the same failure is a fault (a file
+ * gone from the server).
+ */
+export function needsConnection(notLoaded: boolean, languageOnline: boolean | null, browserOnline: boolean | undefined): boolean {
+  return notLoaded && (languageOnline === false || browserOnline === false);
+}

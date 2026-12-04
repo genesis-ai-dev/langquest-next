@@ -5203,7 +5203,8 @@
       "keptBy": "{{name}} ya gwada Tsaftace a ranar {{date}} kuma ya bar rikodin yadda yake.",
       "noisy": "Hayaniyar baya da yawa",
       "noisyLabel": "{{part}}: hayaniyar baya da yawa",
-      "noisyHelp": "Wannan sashe yana da hayaniyar baya da yawa. Taɓa don ganinta da kuma tsaftace sashen."
+      "noisyHelp": "Wannan sashe yana da hayaniyar baya da yawa. Taɓa don ganinta da kuma tsaftace sashen.",
+      "needsConnection": "Tsaftace yana buƙatar intanet a karon farko. Sake gwadawa idan kana da intanet."
     },
     "quoted": "“{{text}}”",
     "listening": "Ana saurara… {{time}}",

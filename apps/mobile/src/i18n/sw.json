@@ -5203,7 +5203,8 @@
       "keptBy": "{{name}} alijaribu Safisha tarehe {{date}} na akaiacha rekodi kama ilivyo.",
       "noisy": "Kelele nyingi za nyuma",
       "noisyLabel": "{{part}}: kelele nyingi za nyuma",
-      "noisyHelp": "Sehemu hii ina kelele nyingi za nyuma. Gusa kuziona na kusafisha sehemu."
+      "noisyHelp": "Sehemu hii ina kelele nyingi za nyuma. Gusa kuziona na kusafisha sehemu.",
+      "needsConnection": "Kusafisha kunahitaji mtandao mara ya kwanza. Jaribu tena ukiwa na mtandao."
     },
     "quoted": "“{{text}}”",
     "listening": "Inasikiliza… {{time}}",
