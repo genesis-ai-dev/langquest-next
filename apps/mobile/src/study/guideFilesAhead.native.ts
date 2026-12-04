@@ -10,7 +10,7 @@
 // the files (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md). A file
 // this phone kept by that address before (studyFiles.ts) moves under its hash once its bytes
 // hash to it, online or not, rather than coming again (`adoptKept`).
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File } from 'expo-file-system';
 import { BlobStore, getBlobStore } from '../sync/blobs';
@@ -199,7 +199,7 @@ async function drain(): Promise<void> {
           // Not there yet: tried again the next time the wish list changes, after a minute's wait. No
           // connection or no sign-in: the pass stops, and goes on by itself (`offlineRetryMs`), this file after the rest.
           const failure = classifyTransferFailure(e);
-          noteExpected('guide files ahead', e, failure);
+          noteExpected('guide files ahead', e, transferFailureCode(e));
           if (failsEveryFile(failure)) {
             haltedOn.add(f.hash);
             halted = true;

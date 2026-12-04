@@ -8,7 +8,7 @@
 // recorded yet is only shown as words, and the browser reads it aloud on the
 // web.
 import { ORG_STREAM } from '@langquest-next/core';
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
@@ -174,7 +174,7 @@ async function localCopy(language: string, hash: string): Promise<string> {
     const orgId = tallyOrg;
     return (await (orgId ? timedTransfer('down', { orgId, streamId: ORG_STREAM, src: 'help' }, fetchLine) : fetchLine())).uri;
   } catch (e) {
-    noteExpected('help audio download', e, classifyTransferFailure(e));
+    noteExpected('help audio download', e, transferFailureCode(e));
     return url;
   }
 }
