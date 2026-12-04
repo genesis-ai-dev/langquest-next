@@ -20,7 +20,7 @@ async function shot(page: Page, name: string, ...rings: Locator[]): Promise<void
   if (!SHOTS) return;
   if (rings[0]) await rings[0].first().scrollIntoViewIfNeeded();
   // Sheets and toasts finish moving first.
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800); // sleep: lets a sheet or toast finish moving before a picture for the pull request
   const boxes = (await Promise.all(rings.map((r) => r.first().boundingBox()))).filter((b) => b !== null);
   await page.evaluate((all) => {
     for (const b of all) {
@@ -82,7 +82,7 @@ async function backTranslate(w: UiWorld, c: SyncClient<LanguageState>, who: stri
 }
 
 test('REV-061 Another back translation is made from the one before it, part by part', async ({ page, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(300_000); // ceiling: publishes, uploads voices and back-translates through the real server before the screens
   const w = world();
   await intoSwahili(w);
   const label = await untouchedPassage(w);
@@ -121,7 +121,7 @@ test('REV-061 Another back translation is made from the one before it, part by p
 });
 
 test('REV-062 Needs changes goes to the translator, or to whoever made the back translation', async ({ page, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(300_000); // ceiling: publishes, uploads voices and back-translates through the real server before the screens
   const w = world();
   await intoEnglishToo(w);
   const label = await untouchedPassage(w);
