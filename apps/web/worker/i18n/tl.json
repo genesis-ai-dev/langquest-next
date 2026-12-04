@@ -35,6 +35,8 @@
     "stopAt": "■ Ihinto · sa {{at}} · {{length}}",
     "clipAt": "🎙 Sa {{at}} · {{seconds}} s",
     "removeClip": "Alisin ang clip sa {{at}}",
+    "verse": "Talata {{verse}}",
+    "clipComment": "Komento sa clip sa {{at}}",
     "chooseFirst": "Piliin muna ang Maayos o Kailangang baguhin.",
     "nameFirst": "I-type muna ang iyong pangalan. Kahit anong pangalan.",
     "sendingClip": "Ipinapadala ang voice clip {{n}} sa {{total}}…",
@@ -81,6 +83,7 @@
     "in30": "Sa loob ng 30 araw",
     "in90": "Sa loob ng 90 araw",
     "inYear": "Sa loob ng isang taon",
+    "mustEnd": "Mag-e-expire sa loob ng isang taon ang token na kayang magbago ng mga setting.",
     "copyNow": "Kopyahin ngayon ang token na ito.",
     "notShownAgain": "Hindi na ito ipapakita ulit.",
     "copyToken": "Kopyahin ang token",
@@ -117,7 +120,7 @@
     "unverified": "hindi beripikado",
     "selfNamed": "Iyan ang tawag ng app sa sarili nito. Hindi ito masusuri ng LangQuest, kaya aprubahan lang ang app na kahihiling mo lang ikonekta.",
     "itAsks": "Hinihiling nitong",
-    "writesUnticked": "Nagsisimulang walang tsek ang anumang sumusulat bilang ikaw (mga pagrepaso, release, external value): lagyan lang ito ng tsek kung kailangan ito ng app.",
+    "writesUnticked": "Nagsisimulang walang tsek ang anumang sumusulat bilang ikaw (mga pagrepaso, release, external value, setting): lagyan lang ito ng tsek kung kailangan ito ng app.",
     "approve": "Aprubahan",
     "deny": "Tanggihan",
     "denied": "Tinanggihan. Walang matatanggap ang app.",
@@ -130,7 +133,12 @@
       "read": "Basahin ang bawat siping ibinahagi para sa pagrepaso, kasama ang mga bersiyon at pagrepaso nito",
       "review": "Magtala ng mga pagrepaso bilang ikaw: puna ng tagapakinig, o isang hakbang ng pagrepaso sa daloy, na may komento o voice note",
       "release": "Sabihin kung saan na-publish ang isang bersiyon (live sa isang app o site), o kung ibinaba ito",
-      "externalValues": "Itago ang sariling mga value ng app kasama ng iyong mga wika, bilang ikaw. Pinapanatili ito ng LangQuest at hindi kailanman ginagamit"
+      "externalValues": "Itago ang sariling mga value ng app kasama ng iyong mga wika, bilang ikaw. Pinapanatili ito ng LangQuest at hindi kailanman ginagamit",
+      "manageLanguages": "Magdagdag ng mga wika, baguhin ang pangalan, code, bansa at target ng isang wika, at ilagay ang mga wika sa mga kumpol, bilang ikaw",
+      "manageTemplates": "Gumawa at magbago ng mga template ng nilalaman, at piliin ang template ng nilalaman ng isang wika, bilang ikaw",
+      "manageFlows": "Gumawa at magbago ng mga daloy ng pagrepaso, at baguhin ang mga pagsusuri ng isang wika, bilang ikaw",
+      "manageReference": "Magdagdag at magbago ng sanggunian, at piliin ang iniaalok sa team ng bawat wika, bilang ikaw",
+      "manageKeyWords": "Magdagdag at magbago ng mahahalagang salita, ng mga field nito, ng mga pinagsasaluhang susing salita ng organisasyon at ng mga ugnay sa pagitan ng mga salita, bilang ikaw"
     }
   },
   "videos": {

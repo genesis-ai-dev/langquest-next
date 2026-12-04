@@ -2,7 +2,9 @@ import { languageInfo, languageName, privilegesFor, mayViewLanguage, orgLanguage
 import type { AppendResult } from '@langquest-next/sync';
 import type { OrgFolder } from '../orgFolder';
 import type { LanguageRecords } from '../languageRecords';
-import type { Grant } from './tokens';
+import { MANAGE_SCOPES, type Grant, type ManageScope } from './tokens';
+import { DOCUMENTS_PER_HOUR, runAdmin, type AdminCall, type AdminDeps } from './admin';
+import { SCOPE_NEEDS } from './adminScopes';
 import type { ChangePage, DeliveryOut, WebhookDispatcher } from './dispatch';
 import type { WebhookRecord } from './store';
 import {
@@ -30,8 +32,16 @@ export type Answer<T> = { ok: true; data: T } | (Refusal & { ok: false });
 export interface OrgAccess {
   orgId: string;
   name: string;
-  /** Languages the person may view, whether they may review there (what the review scope needs), and store values (the external_values scope). */
-  languages: { languageId: string; name: string; mayReview: boolean; mayStoreValues: boolean }[];
+  /**
+   * Languages the person may view, whether they may review there (what the review scope needs), store values (the
+   * external_values scope), and the `manage:` scopes they can use there (adminScopes.ts `SCOPE_NEEDS`).
+   */
+  languages: { languageId: string; name: string; mayReview: boolean; mayStoreValues: boolean; manage: ManageScope[] }[];
+  /**
+   * The `manage:` scopes the person can use across the whole organization. An organization with no
+   * language yet has nothing above to say so, and its admin needs a token to add the first one.
+   */
+  manage: ManageScope[];
 }
 
 /** Writes one token (or one review link) may make in an hour, across every language. */
@@ -98,6 +108,8 @@ export class AgentOrg {
       records(languageId: string, fresh: boolean): Promise<LanguageRecords>;
       /** When the server received these records of a language (`received_times`); keys as `Receipts` names them. */
       received(languageId: string, keys: readonly string[]): Promise<ReadonlyMap<string, string>>;
+      /** The database's doors for a token that changes settings (store.ts `adminStore`); without them the admin controls answer 503. */
+      admin?: Pick<AdminDeps, 'appendForToken' | 'putDocument' | 'documents'>;
     }
   ) {}
 
@@ -156,13 +168,18 @@ export class AgentOrg {
     // The organization stream alone: /connect asks every organization of a person, and must not fold their languages (decisions.md 140).
     const org = await this.folder.orgOnly();
     if (!org.members[profileId]) return null;
+    const everywhere = privilegesFor(org, profileId, undefined);
     return {
       orgId: this.orgId, name: org.org?.value.name ?? '',
+      manage: MANAGE_SCOPES.filter((scope) => SCOPE_NEEDS[scope].some((p) => everywhere.has(p))),
       languages: orgLanguages(org)
         .filter((l) => mayViewLanguage(org, profileId, l.languageId))
         .map((l) => {
           const privs = privilegesFor(org, profileId, l.languageId);
-          return { languageId: l.languageId, name: languageName(org, l.languageId), mayReview: privs.has('review') || privs.has('translate'), mayStoreValues: mayStoreValues(privs) };
+          return {
+            languageId: l.languageId, name: languageName(org, l.languageId), mayReview: privs.has('review') || privs.has('translate'), mayStoreValues: mayStoreValues(privs),
+            manage: MANAGE_SCOPES.filter((scope) => SCOPE_NEEDS[scope].some((p) => privs.has(p)))
+          };
         })
     };
   }
@@ -211,12 +228,14 @@ export class AgentOrg {
     if (!held) return no({ status: 404, code: 'no_language', error: 'This token cannot open that language.' });
     if (w.op === 'externalValue') return this.storeValue(grant, held, w);
     const ctx = { grant, org: held.org, records: held.records, languageId: w.languageId, unitId: w.unitId, now: this.now() };
-    const event = w.op === 'review' ? await reviewEvent(ctx, w.input) : await releaseEvent(ctx, w.input);
-    if (isRefusal(event)) return no(event);
+    // A review comes with its notes' events after it (reviewNotes.ts); its own is the first.
+    const events = w.op === 'review' ? await reviewEvent(ctx, w.input) : await releaseEvent(ctx, w.input);
+    if (isRefusal(events)) return no(events);
+    const event = Array.isArray(events) ? events[0]! : events;
     if (!this.allowWrite(grant.tokenId)) {
       return no({ status: 429, code: 'rate_limited', error: `This token has made ${WRITES_PER_HOUR} writes in the last hour. Try again later.` });
     }
-    const appended = await this.append(event);
+    const appended = await this.append(Array.isArray(events) ? events : [events]);
     if (!appended.ok) return appended;
     // Read it back so the answer already shows it. It is written either way: a read-back that fails answers null, never an error a client would retry.
     const after = await this.language(w.languageId, true);
@@ -238,12 +257,29 @@ export class AgentOrg {
     if (!this.allowWrite(grant.tokenId)) {
       return no({ status: 429, code: 'rate_limited', error: `This token has made ${WRITES_PER_HOUR} writes in the last hour. Try again later.` });
     }
-    const appended = await this.append(event);
+    const appended = await this.append([event]);
     if (!appended.ok) return appended;
     const after = await this.language(w.languageId, true);
     if (w.data === null) return yes({ key: w.key, deleted: true as const });
     const value = after ? externalValueFor(after.records.shared, w.key) : null;
     return value && !isRefusal(value) ? yes(value) : no({ status: 502, code: 'unavailable', error: 'Stored, but it could not be read back just now. Read the key again.' });
+  }
+
+  /**
+   * An admin control (admin.ts, docs/decisions/2026-12-01-a-token-can-do-an-admins-work.md): read settings, the
+   * library or key words, or change them as the token's person.
+   */
+  async admin(grant: Grant, call: AdminCall): Promise<Answer<unknown>> {
+    const doors = this.deps.admin;
+    if (!doors) return no({ status: 503, code: 'unavailable', error: 'The admin controls are not set up here.' });
+    return runAdmin({
+      ...doors,
+      orgState: (fresh) => this.folder.orgOnly(fresh),
+      records: (languageId, fresh) => this.deps.records(languageId, fresh),
+      now: () => this.now(),
+      allowWrite: (tokenId) => this.allowWrite(tokenId),
+      allowDocument: (tokenId) => this.allow(`document:${tokenId}`, DOCUMENTS_PER_HOUR)
+    }, grant, call);
   }
 
   // ---- the change feed and webhooks (decisions.md 101) --------------------------------
@@ -324,20 +360,22 @@ export class AgentOrg {
   async linkReview(link: ReviewLink, input: LinkReviewInput): Promise<Answer<{ duplicate: boolean }>> {
     const held = await this.language(link.languageId, true);
     if (!held) return no({ status: 404, code: 'gone', error: 'This passage is no longer here.' });
-    const event = await linkReviewEvent(link, held.org, held.records, input, this.now());
-    if (isRefusal(event)) return no(event);
+    const events = await linkReviewEvent(link, held.org, held.records, input, this.now());
+    if (isRefusal(events)) return no(events);
     if (!this.allowWrite(`link:${link.id}`)) return no({ status: 429, code: 'rate_limited', error: 'This review link is busy. Try again in a while.' });
-    const appended = await this.append(event);
+    const appended = await this.append(events);
     if (!appended.ok) return appended;
     // Pull it now: the per-link counts read the log, and the next answer from this browser must see this one.
     await this.language(link.languageId, true);
     return yes({ duplicate: appended.data });
   }
 
-  private async append(event: AnyEvent): Promise<Answer<boolean>> {
-    const [result] = await this.deps.append([event]);
-    if (!result?.accepted) return no({ status: 403, code: 'refused', error: `The server refused it: ${result?.reason ?? 'no answer'}.` });
-    return yes(result.reason === 'duplicate');
+  /** One write's events in one batch: a review and its notes go together. It is a duplicate when its first event is. */
+  private async append(events: AnyEvent[]): Promise<Answer<boolean>> {
+    const results = await this.deps.append(events);
+    const at = events.findIndex((_, i) => !results[i]?.accepted);
+    if (at >= 0) return no({ status: 403, code: 'refused', error: `The server refused it: ${results[at]?.reason ?? 'no answer'}.` });
+    return yes(results[0]?.reason === 'duplicate');
   }
 
   private allowWrite(key: string): boolean {

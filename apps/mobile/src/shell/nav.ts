@@ -34,7 +34,7 @@ const moveListeners = new Set<(to: string) => void>();
  * the entry now on top, in the same turn as the dispatch, so what it changes
  * React draws together with the move. For what sits around the navigator and
  * must change with the screens, not a draw or two after them, as `useNav`'s
- * mirror does (the upload bar, sync/useJustEmptied.ts). A move the phone
+ * mirror does. A move the phone
  * starts (an iPhone's swipe back) is not heard here. Returns how to stop.
  */
 export function onMove(listener: (to: string) => void): () => void {

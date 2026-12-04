@@ -44,3 +44,14 @@ The recording screen's part rows and its footer are 136's: they were being
 rebuilt alongside this, and its Done and one-line bar now fit their words.
 Reverse if: a screen needs a fixed-size label to stay readable at a glance
 (a tab bar), and wrapping makes it worse than an abbreviation would.
+
+Amended (2026-12-03, Caleb Koster): weight 600 is not enough. On Caleb's
+Android phone the dashed "Add a check" under a language's checks (New
+language, step 5) still showed "Add a", drawn at 600. A label exactly as
+wide as its words can come out a pixel narrower than the words once the
+layout is put on whole pixels, and Android then wraps the last word onto a
+line below the label's height, where nobody sees it. So a short label beside
+an icon takes the row's whole width (`flex: 1`), not just what it measured,
+as Preview on a way of dividing books already did. Where the row is centred
+(`DashedRow` with `centred`), the icon goes inside the words' line, so it
+stays beside the words and the words still get the whole width.

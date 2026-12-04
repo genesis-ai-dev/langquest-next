@@ -377,18 +377,19 @@ test('MOD-010 A blocked person\'s updates leave the Inbox', async ({ page }) => 
     await toTabs(page);
     await tab(page, 'work').click();
     const bell = async () => Number(/(\d+) new/.exec(await button(page, /^Updates/).getAttribute('aria-label') ?? '')?.[1] ?? 0);
+    // The Inbox was just seen, so the bell counts nothing that was in it (2026-12-03).
     const blockedCount = await bell();
-    // Unblock TRANS (MOD-011): the updates show, unread, and the bell counts them.
+    // Unblock TRANS (MOD-011): the bell counts the updates, new to this person, and they show, unread.
     await goPassage(page, 'P-SUBMITTED');
     await text(page, 'Version 1', false).click();
     await flagOf(page, 'TRANS').click();
     await row(page, `Unblock ${nameOf('TRANS')}`).click();
-    await openBell(page);
-    await expect(page.getByRole('button', { name: fromTrans }).locator('visible=true').first()).toBeVisible();
-    await expect(text(page, /^Unread \(\d+\)$/i)).toBeVisible();
     await toTabs(page);
     await tab(page, 'work').click();
     await expect.poll(bell).toBeGreaterThan(blockedCount);
+    await openBell(page);
+    await expect(page.getByRole('button', { name: fromTrans }).locator('visible=true').first()).toBeVisible();
+    await expect(text(page, /^Unread \(\d+\)$/i)).toBeVisible();
     // P-SUBMITTED's state is the same either way.
     expect(await standing()).toEqual(before);
     await expectAccountSent(page, w.accounts.REV.id);
@@ -685,14 +686,14 @@ test('MOD-020 A moderator acts on a content report', async ({ page, browser }) =
   await expect(text(page, 'Something else?')).toBeVisible();
   await openBell(page);
   await tab(page, 'work').click();
-  const before = Number(/(\d+) new/.exec(await button(page, /^Updates/).getAttribute('aria-label') ?? '')?.[1] ?? 0);
   await button(page, /^Updates/).click();
   await row(page, 'A version was reported').click();
   await button(page, 'Keep it').click();
   await expectToast(page, 'Kept. The report is closed.');
   await expect(page.getByRole('button', { name: /^A version was reported/ })).toHaveCount(0);
   await back(page).click();
-  await expect.poll(async () => Number(/(\d+) new/.exec(await button(page, /^Updates/).getAttribute('aria-label') ?? '')?.[1] ?? 0)).toBe(before - 1);
+  // The report was seen in the Inbox before it was closed, so the bell has no number for it (2026-12-03).
+  await expect(button(page, /^Updates$/)).toBeVisible();
   // The note's report: removing asks once more, as from the flag.
   await button(page, /^Updates/).click();
   await row(page, 'A note was reported').click();

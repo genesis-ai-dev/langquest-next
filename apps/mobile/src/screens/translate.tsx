@@ -614,6 +614,17 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
     const n = rowsRef.current.find((r) => r.kind === 'part' && r.index === to.index)?.n ?? to.index + 1;
     setAim({ kind: 'over', hash, n, ...(mark ? { mark } : {}) });
   };
+  // A review note's Open names the part it is on: the workspace opens with that part chosen, once, so what is
+  // said next records over it (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+  const notedPart = ctx.params['part'];
+  const aimedAtNote = useRef(false);
+  useEffect(() => {
+    if (aimedAtNote.current || !notedPart || blocked || locked) return;
+    const index = list.indexOf(notedPart);
+    if (index < 0) return;
+    aimedAtNote.current = true;
+    choose({ kind: 'over', index });
+  }, [notedPart, list, blocked, locked]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the noted part is in the list: choose reads the rows as drawn then
   const unitTerms = useMemo(() => keyTermsForUnit(state, unitId), [state, unitId]);
   const tied = useMemo(() => tiedTermIds(state, draft?.takeId ?? startFrom), [state, draft?.takeId, startFrom]);
   // Tying a term is reference work (KeyTermLinked needs fill_reference), so

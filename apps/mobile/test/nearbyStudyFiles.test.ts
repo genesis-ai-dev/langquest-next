@@ -226,6 +226,28 @@ describe('study files from a teammate\'s phone', () => {
     expect(links.stage(need[64]!)).toBeNull();
   });
 
+  // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after it, each one an ask.
+  it('once one is bigger than the room left, that room takes no more until a session works it out again', async () => {
+    const { folder, links } = await load();
+    const spare = Array.from({ length: 32 }, (_, i) => `https://fia.bible/x${i}.jpg`);
+    const need = ['https://fia.bible/n0.jpg'];
+    folder.setStudyWanted(new Map([['luke1', need]]), false, null, ['luke1']);
+    links.lacking([...spare, ...need, 'https://fia.bible/y.jpg', 'https://fia.bible/z.jpg']);
+    // 31 of 8 MB and one of 7: one MB of the spare room is left.
+    for (const url of spare.slice(0, 31)) expect(await give(links, url, 8 * MB)).toBe(true);
+    expect(await give(links, spare[31]!, 7 * MB)).toBe(true);
+    expect(links.stage('https://fia.bible/y.jpg')!.maxBytes).toBe(MB);
+    expect(links.tooBig!('https://fia.bible/y.jpg')).toBe(true);
+    expect(links.stage('https://fia.bible/z.jpg')).toBeNull();
+    // A kept passage's own room is as it was, and a file over the most one may be is no room's doing.
+    expect(links.stage(need[0]!)!.maxBytes).toBe(8 * MB);
+    expect(links.tooBig!(need[0]!)).toBe(false);
+    expect(await give(links, need[0]!, MB)).toBe(true);
+    // The next session works the room out again from the files here.
+    links.lacking(['https://fia.bible/z.jpg']);
+    expect(links.stage('https://fia.bible/z.jpg')!.maxBytes).toBe(MB);
+  });
+
   // The 2026-11-24 review (item 23): the count is worked out from the files here, so one the folder's clearing deleted no longer counts.
   it('counts only the teammates\' files still here, so room comes back once the folder clears one', async () => {
     const { folder, links } = await load();

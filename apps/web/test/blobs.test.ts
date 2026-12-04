@@ -227,6 +227,67 @@ describe('blob reads', () => {
   });
 });
 
+describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md)', () => {
+  const map = new TextEncoder().encode('a FIA map, as JPEG bytes');
+  const h = sha(map);
+  const mine = `org1/_org/${h}.jpg`;
+  const theirs = `langquest/_org/${h}.jpg`;
+  // tok-lead is a member of org1, so may read anything under org1; LangQuest's copy only when a
+  // document org1 may read names the hash (`namesIt`), as _library_media_readable answers.
+  function library(namesIt: boolean) {
+    const { bucket, deps } = world();
+    const asked: string[] = [];
+    deps.mayUse = async (k, profileId, write) => {
+      asked.push(k);
+      if (write || profileId !== 'lead') return false;
+      return k.startsWith('org1/') || (k === theirs && namesIt);
+    };
+    return { bucket, deps, asked };
+  }
+
+  it("a link for a guide file not kept under the organization asked serves LangQuest's copy", async () => {
+    // Why: a phone asks for a followed guide's file under its own organization (guideFileFetch.ts).
+    const { deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${theirs}?expires=`)).toBe(true);
+    expect(new Uint8Array(await (await handleBlobs(new Request(url), deps)).arrayBuffer())).toEqual(map);
+    const direct = await handleBlobs(new Request(`${ORIGIN}/api/blobs/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    expect(direct.status).toBe(200);
+    expect(new Uint8Array(await direct.arrayBuffer())).toEqual(map);
+  });
+
+  it("membership of the organization asked never opens LangQuest's files: only a document naming the hash does", async () => {
+    const { deps } = library(false);
+    await put(deps, theirs, map, SERVICE);
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${mine}?expires=`)).toBe(true);
+    expect((await handleBlobs(new Request(url), deps)).status).toBe(404);
+    const direct = await handleBlobs(new Request(`${ORIGIN}/api/blobs/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    expect(direct.status).toBe(404);
+  });
+
+  it("the organization's own copy comes first, and LangQuest's is never asked about", async () => {
+    const { deps, asked } = library(true);
+    await put(deps, mine, map, SERVICE);
+    await put(deps, theirs, map, SERVICE);
+    const { url } = await linkFor(deps, mine);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${mine}?expires=`)).toBe(true);
+    expect(asked).not.toContain(theirs);
+  });
+
+  it('only guide files, and never for the service: the reconciler sees what is stored under each name', async () => {
+    const { deps } = library(true);
+    await put(deps, theirs, map, SERVICE);
+    const service = await handleBlobs(new Request(`${ORIGIN}/api/blobs/${mine}`, { headers: { authorization: `Bearer ${SERVICE}` } }), deps);
+    expect(service.status).toBe(404);
+    // A recording in a language stream is not looked for under LangQuest.
+    await put(deps, `langquest/L1/${hash}.wav`, audio, SERVICE);
+    const { url } = await linkFor(deps, key);
+    expect(url.startsWith(`${ORIGIN}/api/blobs/${key}?expires=`)).toBe(true);
+  });
+});
+
 describe('the service paths (the reconciler, the copy from Supabase)', () => {
   it('lists, reads and removes with the service key, and nobody else may', async () => {
     const { deps } = world();

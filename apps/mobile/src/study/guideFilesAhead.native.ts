@@ -2,24 +2,39 @@
 // Guides the guide editor wrote name their files by hash (study@2); before this they came only when a
 // screen showed them while online, and a passage said ready without them. The prefetcher
 // (StudyPrefetch.tsx) hands over each kept passage's files; while online they are fetched into the
-// blob store from the organization's guide files, one at a time; a passage is ready only once they
+// blob store from the organization's guide files, two at a time; a passage is ready only once they
 // are here (they count among its study files, `countStoredStudyFiles`); and a teammate's phone is
 // asked for them first (nearby's `guideFilesWanted`).
-import { classifyTransferFailure } from '@langquest-next/sync';
+//
+// FIA's guides name their files by hash too, with FIA's address beside each, and LangQuest keeps
+// the files (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md). A file
+// this phone kept by that address before (studyFiles.ts) moves under its hash once its bytes
+// hash to it, online or not, rather than coming again (`adoptKept`).
+import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getBlobStore, type BlobStore } from '../sync/blobs';
-import { isStoredFormat, type StoredFile } from '../storage/storedFile';
+import { File } from 'expo-file-system';
+import { BlobStore, getBlobStore } from '../sync/blobs';
+import { isStoredFormat, type StoredFile } from '../storage/storedFormat';
 import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
-import { fetchGuideFile } from './guideFileFetch';
-import { countStoredStudyFiles, studyFolder } from './studyFiles';
-import { guideFilesOf } from './studyFilesModel';
+import { noteLibraryFiles } from '../library/libraryOrigins';
+import { fetchGuideFile, guideFileWaiting } from './guideFileFetch';
+import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
+import { failsEveryFile, guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
+
+/** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
+export type GuideFile = StoredFile & { url?: string };
+
+/** As many at a time as studyFiles.ts fetches addresses: a book's FIA guides name over a thousand files. */
+const CONCURRENCY = 2;
 
 /** Each language's last whole list of its kept passages' guide files, by hash: `guide-files:wants:<org>/<language>`. */
 const WANTS_PREFIX = 'guide-files:wants:';
 
-let wanted = new Map<string, StoredFile[]>();
+let wanted = new Map<string, GuideFile[]>();
+/** Files kept by address whose bytes are not what the guide names: not read again this run. */
+const notTheSame = new Set<string>();
 /** Every language's saved list, read once a run; null until read, or when it cannot be. */
 let elsewhere: Set<string> | null = null;
 void (async () => {
@@ -35,10 +50,22 @@ let online = false;
 let store: BlobStore | null = null;
 let running = false;
 let again = false;
+/**
+ * A fetch failed for want of a connection or a sign-in (`failsEveryFile`): the pass takes no more, and goes
+ * on after `offlineRetryMs` by itself. Before, every file failed within a second and none was asked for
+ * again until the kept passages or their guides changed, which on a quiet language is never (2026-12-03);
+ * and a phone whose app was locked asked for all 900 it still lacked, each refused at once (2026-12-04).
+ */
+let halted = false;
+/** How many times in a row the pass stopped so; a file that comes sets it back to none. */
+let stopsInARow = 0;
+let resume: ReturnType<typeof setTimeout> | null = null;
+/** Files whose last fetch stopped the pass: asked for after the rest. */
+const haltedOn = new Set<string>();
 
-/** A guide's files the blob store keeps (`guideFilesOf`), as the store names them. */
-export function guideStoredFiles(guide: StudyGuide): StoredFile[] {
-  return guideFilesOf(guide).flatMap((f) => (isStoredFormat(f.format) ? [{ hash: f.hash, format: f.format }] : []));
+/** A guide's files the blob store keeps (`guideFilesOf`), as the store names them, each with the address beside it. */
+export function guideStoredFiles(guide: StudyGuide): GuideFile[] {
+  return guideFilesOf(guide).flatMap((f) => (isStoredFormat(f.format) ? [{ hash: f.hash, format: f.format, ...(f.url ? { url: f.url } : {}) }] : []));
 }
 
 /**
@@ -47,7 +74,7 @@ export function guideStoredFiles(guide: StudyGuide): StoredFile[] {
  * as the language's, for nearby in any language to keep (`guideFilesKeptAnywhere`).
  */
 export function setGuideFilesWanted(
-  next: Map<string, StoredFile[]>, isOnline: boolean, org: string | null, language?: { orgId: string; languageId: string } | null, complete = false
+  next: Map<string, GuideFile[]>, isOnline: boolean, org: string | null, language?: { orgId: string; languageId: string } | null, complete = false
 ): void {
   wanted = next;
   online = isOnline;
@@ -79,6 +106,13 @@ export function guideFileCounts(unitId: string): { here: number; total: number }
 }
 countStoredStudyFiles(guideFileCounts);
 
+// A file kept by the guide's address is not cleared while it may yet move under its hash (`adoptKept`).
+keepUntilMoved(function* () {
+  for (const f of [...wanted.values()].flat()) {
+    if (f.url && !store?.has(f.hash) && !notTheSame.has(studyFolder.nameOf(f.url))) yield f.url;
+  }
+});
+
 /** A kept passage's guide files by hash that are not on this phone: what a teammate's phone holding them could bring (2026-12-01). */
 export function guideFilesLacking(unitId: string): string[] {
   const files = wanted.get(unitId) ?? [];
@@ -99,28 +133,90 @@ export function guideFilesKeptAnywhere(): ReadonlySet<string> | null {
   return elsewhere ? new Set([...elsewhere, ...guideFilesWanted()]) : null;
 }
 
+/**
+ * A file this phone kept by the guide's address (studyFiles.ts) moves into the blob store under the
+ * hash the guide names, when its bytes hash to it: FIA's file, which LangQuest keeps the same bytes
+ * of. Answers whether the file is here now. One whose bytes differ (FIA changed the file at that
+ * address) is left where it is, and the copy comes.
+ */
+async function adoptKept(f: GuideFile, s: BlobStore): Promise<boolean> {
+  if (s.has(f.hash)) return true;
+  if (!f.url) return false;
+  const dir = studyFolder.dir();
+  const name = studyFolder.nameOf(f.url);
+  if (!dir || !studyFolder.present.has(name) || notTheSame.has(name)) return false;
+  try {
+    const kept = new File(dir, name);
+    const bytes = await kept.bytes();
+    if ((await BlobStore.hashOf(bytes)) !== f.hash) { notTheSame.add(name); return false; }
+    if (s.has(f.hash)) kept.delete();
+    else {
+      const dest = s.fileFor(f);
+      if (dest.exists) kept.delete();
+      else kept.move(dest);
+      s.markPresent(f.hash, bytes.byteLength, f.format);
+    }
+    studyFolder.present.delete(name);
+    // The library's file: a teammate may be given it, as one fetched from the organization's guide files.
+    noteLibraryFiles([f.hash]);
+    return true;
+  } catch (e) {
+    noteExpected('guide files ahead: kept by address', e);
+    return false;
+  }
+}
+
 async function drain(): Promise<void> {
   if (running) { again = true; return; }
-  if (!online || !orgId || !store) return;
+  if (!store) return;
   running = true;
   try {
     const s = store;
-    const seen = new Set<string>();
+    // Once each, with the address a guide gives beside it if any does.
+    const byHash = new Map<string, GuideFile>();
     for (const f of [...wanted.values()].flat()) {
-      if (!online || orgId === null) break;
-      if (isRecording()) break;
-      if (seen.has(f.hash) || s.has(f.hash)) continue;
-      seen.add(f.hash);
-      try {
-        await fetchGuideFile(orgId, f, s);
-        studyFolder.changed();
-      } catch (e) {
-        // Offline, or not there yet: tried again the next time the wish list changes, after a minute's wait.
-        noteExpected('guide files ahead', e, classifyTransferFailure(e));
-      }
+      const had = byHash.get(f.hash);
+      if (!had || (!had.url && f.url)) byHash.set(f.hash, f);
     }
+    const due = [...byHash.values()].filter((f) => !s.has(f.hash));
+    const todo = [...due.filter((f) => !haltedOn.has(f.hash)), ...due.filter((f) => haltedOn.has(f.hash))];
+    const worker = async () => {
+      while (!halted) {
+        const f = todo.shift();
+        if (!f || isRecording()) return;
+        // Kept by address already: moved, online or not.
+        if (await adoptKept(f, s)) { studyFolder.changed(); continue; }
+        if (!online || orgId === null) continue;
+        // Refused less than a minute ago for a reason of its own: not asked for, nor noted, again. Each change to
+        // the language starts a pass, and on 2026-12-04 the passes of one minute noted 7,161 such refusals.
+        if (guideFileWaiting(f.hash)) continue;
+        try {
+          await fetchGuideFile(orgId, f, s);
+          haltedOn.delete(f.hash);
+          stopsInARow = 0;
+          studyFolder.changed();
+        } catch (e) {
+          // Not there yet: tried again the next time the wish list changes, after a minute's wait. No
+          // connection or no sign-in: the pass stops, and goes on by itself (`offlineRetryMs`), this file after the rest.
+          const failure = classifyTransferFailure(e);
+          noteExpected('guide files ahead', e, transferFailureCode(e));
+          if (failsEveryFile(failure)) {
+            haltedOn.add(f.hash);
+            halted = true;
+          }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   } finally {
     running = false;
-    if (again) { again = false; void drain(); }
+    const stopped = halted;
+    if (halted) {
+      halted = false;
+      if (resume) clearTimeout(resume);
+      resume = setTimeout(() => { resume = null; void drain(); }, offlineRetryMs(stopsInARow++));
+    }
+    // A list that changed meanwhile waits for that too, rather than meeting the same missing connection at once.
+    if (again) { again = false; if (!stopped) void drain(); }
   }
 }

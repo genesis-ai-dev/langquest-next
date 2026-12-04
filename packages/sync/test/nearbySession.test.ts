@@ -643,6 +643,20 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(rb.files.toldNo).toBe(1);
     });
 
+    // 2026-12-02, Carl's offline save of Matthew: the newcomer refused the last file it asked for (too big for the room left),
+    // said `files-done` and moved on; Carl's phone heard the refusal a moment later and answered `file-no`, which came in
+    // step 8 and ended the session with `bye` `protocol`, read on the Map as "went out of range".
+    it('a teammate\'s no to a file this phone refused, coming after its files-done, does not end the session', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      b.files.fetchFile = async (file) => ({ stagingUri: `${sam.deviceId}/${file.hash}.${file.format}.nearby.part`, maxBytes: 1, minFreeBytes: 0 });
+      const [ra, rb] = await run(a, b, pairOf({ refusalHeardAfterMs: 5_000 }));
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.files.failed).toBe(1);
+      expect(ra.files.answeredNo).toBe(1);
+      expect(b.files.here.size).toBe(0);
+    });
+
     it('a phone with no room stops asking, and says so', async () => {
       const [a, b] = await two();
       await record(a, shelf, 'ra');

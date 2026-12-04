@@ -617,6 +617,10 @@ describe('notes on what a check shows (decisions.md 149)', () => {
     expect(notePart(odd)).toBeNull();
     expect(replyOf(odd)).toBeNull();
     expect(notePart({ kind: 'version', takeId: 't', part: 'h', at: 7 } as never)).toEqual({ takeId: 't', part: 'h' });
+    // A verse on a part (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md): read only when it is text.
+    expect(notePart({ kind: 'version', takeId: 't', part: 'h', at: '0:13', verse: '15:20' })).toEqual({ takeId: 't', part: 'h', at: '0:13', verse: '15:20' });
+    expect(notePart({ kind: 'version', takeId: 't', part: 'h', verse: 20 } as never)).toEqual({ takeId: 't', part: 'h' });
+    expect(validateEvent({ id: 'e', type: 'v1.NoteAdded', orgId: 'o', streamId: 's', actorId: 'a', deviceId: 'a', hlc: '0', payload: { noteId: 'n', unitId: 'u', anchor: { kind: 'version', takeId: 't', part: 'h', at: '0:04', verse: '15:20' }, text: 'x' } } as never)).toBeNull();
     // The server's check of a note is unchanged: these are valid events.
     expect(validateEvent({ id: 'e', type: 'v1.NoteAdded', orgId: 'o', streamId: 's', actorId: 'a', deviceId: 'a', hlc: '0', payload: { noteId: 'n', unitId: 'u', anchor: { kind: 'version', takeId: 't', part: 'h', at: '0:04' }, text: 'x' } } as never)).toBeNull();
   });

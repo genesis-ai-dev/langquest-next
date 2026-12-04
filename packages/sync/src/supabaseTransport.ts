@@ -133,14 +133,33 @@ export class SupabaseTransport implements Transport {
    * server lets only someone who may read the stream hear it
    * (20261016090000_private_pokes.sql), since even a bare poke says when a
    * language is working. The events themselves come through the RPC.
+   *
+   * The join waits for the realtime client to hold the sign-in. Its first
+   * connect fetches the session's token without waiting, and a channel that
+   * subscribes meanwhile joins with no token: the server reads it as the
+   * anonymous key and refuses the private channel, so the phone counts the
+   * channel as down until a rejoin (LAN-324). `setAuth()` with no token asks
+   * supabase-js for the session's token, as the client's own connect does.
+   * When it fails, the channel joins as before.
    */
   watch(orgId: string, streamId: string, handlers: WatchHandlers): () => void {
-    const channel = this.supabase
-      .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
-      .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
-      .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+    let stopped = false;
+    let channel: ReturnType<SupabaseClient['channel']> | null = null;
+    void Promise.resolve()
+      .then(() => this.supabase.realtime.setAuth())
+      .catch(() => {
+        /* join as before; the client's own connect sets the token for the rejoin */
+      })
+      .then(() => {
+        if (stopped) return;
+        channel = this.supabase
+          .channel(`events:${orgId}/${streamId}`, { config: { private: true } })
+          .on('broadcast', { event: 'appended' }, () => handlers.onPoke())
+          .subscribe((status) => handlers.onStatus(status === 'SUBSCRIBED'));
+      });
     return () => {
-      void this.supabase.removeChannel(channel);
+      stopped = true;
+      if (channel) void this.supabase.removeChannel(channel);
     };
   }
 

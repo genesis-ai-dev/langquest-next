@@ -6,7 +6,7 @@ import type { Ctx } from '../shell/ctx';
 import { useLibraryDocs } from '../library/useLibrary';
 import { QUIZ } from './numberingGuide';
 import { useRecordChoices } from '../admin/useChoices';
-import { baseWay, WAY_ITEMS, wayOf, type WayRow } from './model';
+import { baseWay, WAY_ITEMS, wayOf, type TranslateAnswers, type WayRow } from './model';
 import { useWays } from './useBreakup';
 import { adoptWay } from './breakupActions';
 import { docLanguage, inLanguages } from '../reference/languages';
@@ -99,12 +99,25 @@ export function useTranslate(ctx: Ctx, forLanguage: string | null, languages?: r
     if (page === 'find' || page === 'quiz' || page === 'list') { setPage('how'); return true; }
     return false;
   };
+  /** What has been answered, for New language to keep on the phone (org/newLanguageDraftModel.ts). */
+  const answers: TranslateAnswers = { numberingCode, everyLanguage, what, key, outlineKey, page, found, quizTrail };
+  const restoreAnswers = (a: TranslateAnswers) => {
+    setNumberingCode(a.numberingCode);
+    setEveryLanguage(a.everyLanguage);
+    setWhat(a.what);
+    setKey(a.key);
+    setOutlineKey(a.outlineKey);
+    setPage(isTranslatePage(a.page) ? a.page : 'what');
+    setFound(a.found);
+    setQuizTrail(a.quizTrail.length ? a.quizTrail : [QUIZ.start]);
+  };
   const canContinue = page === 'what' ? (shownWhat === 'bible' || (shownWhat === 'else' && !!outline))
     : page === 'why' ? true : page === 'numbered' ? !!numbering : page === 'ways' ? ready : false;
   return {
     ways, rec, what: shownWhat, setWhat, row, setKey, outlines, outline, setOutlineKey, empty, doc, v11n, resolve, languages,
     hiddenLanguages, showEveryLanguage: () => setEveryLanguage(true),
     numbering, setNumbering: (c: string) => { setNumberingCode(c); setKey(null); }, numberingChanged: !!hereCode && !!code && code !== hereCode,
+    answers, restoreAnswers,
     ready, page, found, choose, advance, retreat, canContinue, quizTrail, setQuizTrail,
     /** The page on screen, down to the quiz's question: the screen holding the question opens each new one at its top. */
     pageId: page === 'quiz' ? `quiz ${quizTrail[quizTrail.length - 1] ?? ''}` : page,
@@ -116,4 +129,8 @@ export function useTranslate(ctx: Ctx, forLanguage: string | null, languages?: r
   };
 }
 
-export type TranslatePage = 'what' | 'why' | 'how' | 'find' | 'quiz' | 'list' | 'numbered' | 'ways';
+const TRANSLATE_PAGES = ['what', 'why', 'how', 'find', 'quiz', 'list', 'numbered', 'ways'] as const;
+export type TranslatePage = typeof TRANSLATE_PAGES[number];
+function isTranslatePage(x: string): x is TranslatePage {
+  return (TRANSLATE_PAGES as readonly string[]).includes(x);
+}

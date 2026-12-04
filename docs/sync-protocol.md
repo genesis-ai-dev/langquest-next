@@ -52,8 +52,16 @@ below is the contract they satisfy; a Workers front end can wrap them later.
   150 seconds (`packages/sync/src/requestLimit.ts`) and counts it on the
   `expected` tally (`sync request`, the call, `no_answer`); the app counts
   its own 2-minute stops there too (`request stopped`, `TypeError`,
-  `no_answer`). A failed call is offline: the next sync sends it again, and
-  every call is safe to repeat.
+  `no_answer`), but not a stop whose limit fired over a minute late: the
+  app slept through that wait in the background, so it says nothing of the
+  link (`asleep`, `SLEPT_MS`). A failed call is offline: the next sync sends it again, and
+  every call is safe to repeat. On Android, React Native's client also
+  pings each connection every 15 seconds (`apps/mobile/modules/http-pings`,
+  `docs/decisions/2026-12-02-android-requests-ping-their-connection.md`). A
+  connection that went dead without a word then fails, with every request
+  on it, within 30 seconds, and OkHttp sends those requests again on a new
+  one. Without the ping, a stopped request's next try waits on the same
+  dead connection.
 
 Migration option: this protocol can be served by PowerSync syncing a single
 immutable `events` table bucketed by stream, with the upload queue as the

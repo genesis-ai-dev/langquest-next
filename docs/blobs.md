@@ -85,7 +85,11 @@ below was earned in production there.
     (`sources/referenceCounts.ts`), and a chapter that cannot come (no room
     left in the 1 GB kept for reference audio, or not downloadable now) is
     named on the passage's line instead of keeping it amber, as a study file
-    its source refuses is. It says first how much its recordings are
+    its source refuses is. A chapter whose connection dropped (its link got
+    no answer in time, or its download stopped coming) is still to come:
+    the pass stops asking, shows nothing coming, and runs again 30 seconds
+    later (`sources/passRunner.ts`); after three drops in a session it
+    cannot come until the app restarts. It says first how much its recordings are
     (`offlineCost`, on its button and in the sheet that asks before it runs;
     reference material's size is not known before it comes), and does not
     run when that would not fit in what is free above the 500 MB kept for

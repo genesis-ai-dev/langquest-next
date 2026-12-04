@@ -548,7 +548,7 @@ function sayAt(button, text, tone) {
 const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…' };
 /** The parts a tap changes, read again from their source when it is done (page.ts reread). */
 const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['videos', 'ops'], 'tutorial-fix': ['videos', 'ops'], 'tutorial-reply': ['videos', 'ops'], 'tutorial-filming': ['videos', 'ops'], 'tutorials-publish': ['videos', 'ops'],
-  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'quiet-account': ['ops'], verification: ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
+  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], verification: ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
 /** Each part of the page a message to Claude shows on, drawn again from what the page holds. */
 function redrawSends() { for (const id of ['videos', 'userissues', 'research']) if (results[id]) show(id, results[id]); redrawAsks(); }
 /**
@@ -578,6 +578,7 @@ async function perform(action, button, opts) {
       : action.kind === 'line-show' ? 'It shows again.'
       : action.kind === 'issue-claim' ? (body.result === 'claimed' ? 'You claimed ' + action.issue + '.' : 'You released ' + action.issue + '.')
       : action.kind === 'issue-close' ? 'You closed ' + action.issue + ' in Linear. It is ' + body.result + ' there now.'
+      : action.kind === 'agent-lesson-remove' ? 'Removed. Claude no longer follows that rule.'
       : action.kind === 'quiet-account' ? (action.ok ? 'Marked not an issue. Its quiet installs no longer count in the warning.' : 'Its quiet installs count in the warning again.')
       : action.kind === 'tutorial-filming' ? languageName(action.language) + (body.result === 'on' ? ' is filmed from the next filming at 20:10 UTC.' : ' is paused. Its videos on YouTube stay as they are.')
       : action.kind === 'tutorial-reply' ? (body.result === 'posted' ? 'Marked as posted.' : body.result === 'none' ? 'Marked: no reply needed.' : 'The reply waits again.')
@@ -694,6 +695,10 @@ document.addEventListener('click', (e) => {
   // Merge on an app fix's card: the instruction "merge it" on its issue, as on a user issue's card.
   const mg = e.target.closest && e.target.closest('[data-appmerge]');
   if (mg && confirm('Merge Claude\'s app fix? Claude merges the pull request when its checks pass.')) perform({ kind: 'user-issue-note', issue: mg.dataset.appmerge, text: 'merge it' }, mg);
+  // Merge on a user issue's card: the developer looked at the screen before and after Claude's change, and approves it
+  // (Caleb Koster, 2026-12-04: a screen change waits on a developer; the card shows the pictures and awaits the yes).
+  const im = e.target.closest && e.target.closest('[data-issuemerge]');
+  if (im && confirm('Merge Claude\'s change? Claude merges the pull request when its checks pass.')) perform({ kind: 'user-issue-note', issue: im.dataset.issuemerge, text: 'merge it' }, im);
   const note = e.target.closest && e.target.closest('[data-note]');
   if (note) {
     const text = ($('note-text') || {}).value || '';

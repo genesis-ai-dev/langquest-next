@@ -50,3 +50,8 @@ Amended (2026-10-15, Caleb Koster): the workspace has no Save any more; a
 saved mark in its header turns from a spinner to a check as each part is
 kept, and Publish is Done, which asks for the next check in the same tap
 (decision 127).
+
+Amended (2026-12-02, Caleb Koster): the "Open" line is answered. A request
+for a check may name a version (`v2.RequestMade`), and every published
+version has "Ask for review"
+(docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
