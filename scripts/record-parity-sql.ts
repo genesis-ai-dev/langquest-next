@@ -123,6 +123,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.ReviewTeamKindSet':
       variants.push({ ...p, kindId: ['peer'] });
       break;
+    case 'v1.LibrarySharingSet':
+      // A Bible from the Digital Bible Library is never shared; taking back a share is.
+      variants.push({ ...p, itemId: 'dbl.swh.0123456789abcdef', shared: true }, { ...p, itemId: 'dbl.swh.0123456789abcdef', shared: false, subscribable: false });
+      break;
     case 'v1.FlowStepLinksSet':
       variants.push({ ...p, allowed: 'yes' }, { ...p, stepId: '' });
       break;
