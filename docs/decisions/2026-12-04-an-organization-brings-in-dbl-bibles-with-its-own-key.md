@@ -33,7 +33,10 @@ bundle by hand. What was chosen:
   whose DBL revision has grown.
 - **Never shared.** The licence is the organization's, so the DBL sheet
   publishes into its own library and has no "Share with other
-  organizations" switch. The Bible may be kept offline (`offline:
+  organizations" switch, and the server refuses a `v1.LibrarySharingSet`
+  that shares an item whose id starts with `dbl.` (core's
+  `validatePayload` and `validate_payload`), so the Library's own share
+  switch cannot share one either. The Bible may be kept offline (`offline:
   allowed`): the organization's licence is its own, and its teams work
   offline.
 - **Text first.** Audio Bibles from DBL, and eBible.org's open Bibles for

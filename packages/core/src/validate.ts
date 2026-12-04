@@ -185,7 +185,10 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.LibraryVersionPublished':
       return libraryItem() ?? (hash(p['docHash']) ? null : 'docHash must be a SHA-256 hex digest') ?? optStr('note');
     case 'v1.LibrarySharingSet':
-      return libraryItem() ?? bool('shared') ?? bool('subscribable');
+      // A Bible from the Digital Bible Library is licensed to its organization alone
+      // (docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
+      return libraryItem() ?? bool('shared') ?? bool('subscribable') ??
+        (p['shared'] === true && String(p['itemId']).startsWith('dbl.') ? 'a Bible from the Digital Bible Library is licensed to its organization alone and cannot be shared' : null);
     case 'v1.LibraryItemArchived':
       return libraryItem() ?? bool('archived');
     case 'v1.LibrarySubscribed':
