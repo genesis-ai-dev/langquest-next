@@ -19,7 +19,7 @@
 // (it was Publish) puts them in one core produceContent, in part order, and
 // in the same tap asks whoever usually does the check that comes next.
 import {
-  newCommandId, checkPeople, checkShows, commands, DEFAULT_KINDS, keyTermsForUnit, RECORD_STEP, type EventSpec, type KindDef, type KindStatus, type PassageNote, type Version
+  newCommandId, checkPeople, checkShows, commands, DEFAULT_KINDS, keyTermsForUnit, RECORD_STEP, type EventSpec, type KindDef, type KindStatus, type PassageNote, type ReviewView, type Version
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -87,9 +87,19 @@ import { SilenceSwitch } from './silenceSwitch';
 /** No part to say: nothing to ask the file store about. */
 const NO_PARTS: readonly string[] = [];
 
-export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: PassageView; kind: KindDef; of: Version }) {
+export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
+  ctx: Ctx; v: PassageView; kind: KindDef; of: Version;
+  /**
+   * The content it is made from, when its step is made from another step's (a Swahili back translation
+   * for the English one, docs/decisions/2026-12-04-back-translation-in-stages.md): each part plays what
+   * that content said for it, in its language. `of` is then the version that content was made from.
+   */
+  source?: ReviewView;
+}) {
   const { state, unitId, languageId, p } = v;
   const produces = kind.produces!;
+  // What is heard on top, and in which language: the version, or the content it is made from.
+  const heardLanguage = made ? (v.kind(made.kindId).produces?.into ?? v.language) : v.language;
   const shipped = shippedBackTranslation(kind);
   const me = ctx.session.actorId;
   // One name for a check on every screen (decision 91): "The Consultant check listens to it next."
@@ -104,6 +114,10 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
   const partVerses = usePartVerses(ctx, state, unitId, of.cardHashes);
   const verseOf = (i: number) => { const l = partVerses.rows[i]?.label; return l ? spanName(partVerses.verses, l.s, l.e) : null; };
   const parts = useMemo(() => backParts(source, unsaved), [source, unsaved]);
+  // What the content it is made from said for each part, by part.
+  const heardParts = useMemo(() => (made ? backParts(source, made.artifacts ?? []) : null), [made, source]);
+  // Feedback on what this step made, for whoever made it, who answers by making it again.
+  const feedback = useMemo(() => p.madeFeedback.filter((r) => r.about?.kindId === kind.id && r.about.by === me), [p.madeFeedback, kind.id, me]);
   const madeFrom = drafts.draft && unsaved.length > 0 && drafts.draft.fromTakeId !== of.takeId
     ? p.versions.find((x) => x.takeId === drafts.draft!.fromTakeId) : undefined;
   const requestId = ctx.params['requestId'];
@@ -121,7 +135,7 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
   const passageNotes = useMemo<PassageNote[]>(() => p.notes.filter((n) => n.anchor.kind !== 'study' && notesFrom(n.kindId ?? RECORD_STEP)), [p.notes, notesFrom]);
   type TopChip = 'version' | 'bible' | 'guide' | 'terms' | 'notes' | 'earlier';
   const topChips: ChipItem<TopChip>[] = [
-    { id: 'version', label: t('backTranslation.chips.version', { n: of.n }), icon: 'mic' },
+    { id: 'version', label: made ? heardLanguage : t('backTranslation.chips.version', { n: of.n }), icon: 'mic' },
     ...(bible.hasVerses && (shows.bibleAudio || shows.bibleText) ? [{ id: 'bible' as const, label: t('translate.chips.bible'), icon: 'book' as const, hint: t('translate.chips.bibleHint') }] : []),
     ...(study && (shows.guideAudio || shows.guideText) ? [{ id: 'guide' as const, label: t('translate.chips.guide'), icon: 'star' as const, hint: t('translate.chips.guideHint') }] : []),
     ...(shows.terms ? [{ id: 'terms' as const, label: t('translate.chips.terms'), icon: 'key' as const, hint: t('translate.chips.termsHint') }] : []),
@@ -141,7 +155,8 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
   // A part that cannot be heard on this device is not said back from here (LAN-317,
   // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md): Record and Note wait, and the footer says why.
   // What was said before stays, and Done still sends it.
-  const partUnheard = unheardOf(useClipsReach(ctx.language, part ? [part.hash] : NO_PARTS));
+  const heardHashes = useMemo<string[]>(() => (part ? (heardParts ? heardParts[part.index]?.cards.map((c) => c.hash) ?? [] : [part.hash]) : []), [part, heardParts]);
+  const partUnheard = unheardOf(useClipsReach(ctx.language, heardHashes));
   const focusRef = useRef(focus);
   focusRef.current = focus;
   const sourceRef = useRef(source);
@@ -263,7 +278,7 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
       const c = commands(state, indexesFor(state));
       specs = c.produceContent({
         commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), fromTakeId: of.takeId, kindId: kind.id, cards: pieces,
-        ...(note ? { note } : {}), ...(noteHash ? { noteBlobHash: noteHash } : {}), ...(request ? { requestId: request.id } : {})
+        ...(note ? { note } : {}), ...(noteHash ? { noteBlobHash: noteHash } : {}), ...(request ? { requestId: request.id } : {}), ...(made ? { of: made.id } : {})
       });
       if (ask && 'kindId' in ask && sendTo) {
         const asked = c.ask(sendToInput({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), unitId, kindId: ask.kindId, target: sendTo }));
@@ -304,14 +319,14 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
   const partN = part ? part.index + 1 : null;
   const partVerse = part ? verseOf(part.index) : null;
   const partLabel = partN ? [t('backTranslation.part', { n: partN }), partVerse].filter(Boolean).join(' · ') : '';
-  const playerTitle = partN ? [t('backTranslation.barTitle', { language: v.language, n: of.n, part: partN }), partVerse].filter(Boolean).join(' · ') : t('backTranslation.barTitleNoPart', { language: v.language, n: of.n });
+  const playerTitle = partN ? [t('backTranslation.barTitle', { language: heardLanguage, n: of.n, part: partN }), partVerse].filter(Boolean).join(' · ') : t('backTranslation.barTitleNoPart', { language: heardLanguage, n: of.n });
 
   // The silence switch sits where Done is while a session is open (decision 194).
   const silence = <SilenceSwitch on={rec.silence} onToggle={() => rec.setSilence(!rec.silence)} />;
   return (
     <Screen fixed
       header={wide
-        ? <Header title={shipped ? t('backTranslation.title') : capitalize(produces.what)} sub={t('backTranslation.fromInto', { from: v.language, into: produces.into })}
+        ? <Header title={shipped ? t('backTranslation.title') : capitalize(produces.what)} sub={t('backTranslation.fromInto', { from: heardLanguage, into: produces.into })}
           crumbs={passageCrumbs(ctx, v, screenTitle('back_translation'))} onBack={ctx.back} close action={<SavedMark status={savedStatus} help={t('saved.draftHelp')} />} />
         : <Header title={v.title} sub={shipped ? t('backTranslation.subInto', { into: produces.into }) : t('backTranslation.whatInto', { what: capitalize(produces.what), into: produces.into })}
           onBack={ctx.back} close action={<SavedMark status={savedStatus} help={t('saved.draftHelp')} />} />}
@@ -345,7 +360,7 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
         topStyle={styles.topPane} bottomStyle={styles.bottomPane}
         top={({ compact, open }) => compact ? (
           <PaneBar icon="listen" oneLine onPress={open} text={playerTitle} help={t('backTranslation.openVersionHelp')}
-            label={partN ? t('backTranslation.openPart', { language: v.language, n: of.n, part: partN }) : t('backTranslation.openVersion', { language: v.language, n: of.n })} />
+            label={partN ? t('backTranslation.openPart', { language: heardLanguage, n: of.n, part: partN }) : t('backTranslation.openVersion', { language: heardLanguage, n: of.n })} />
         ) : (
           <View style={{ flex: 1 }}>
             <RefChips items={topChips} value={top} onChange={setTop} />
@@ -370,17 +385,18 @@ export function BackTranslationBody({ ctx, v, kind, of }: { ctx: Ctx; v: Passage
                   <EarlierPane ctx={ctx} v={v} from={earlierFrom} />
                 ) : (
                   <>
+                    {feedback.map((r) => <HelpRow key={r.id} of="backTranslation.feedback"><FeedbackBanner ctx={ctx} v={v} review={r} /></HelpRow>)}
                     {request && (request.note || request.noteBlobHash) ? <RequestBanner ctx={ctx} request={request} /> : null}
                     {madeFrom ? (
                       <Banner icon="history" tone="amber" title={t('backTranslation.madeFrom', { n: madeFrom.n })}
                         body={t('backTranslation.madeFromBody', { n: of.n, what: produces.what })} />
                     ) : null}
-                    {part ? (
-                      <ClipPlayer language={ctx.language} hashes={[part.hash]} listen={loop.hooks}
+                    {part && heardHashes.length ? (
+                      <ClipPlayer language={ctx.language} hashes={heardHashes} listen={loop.hooks}
                         title={playerTitle}
-                        sub={mine ? t('backTranslation.youDrag') : t('backTranslation.nameDrag', { name: who })}
+                        sub={made ? t('backTranslation.nameDrag', { name: ctx.name(made.by).split(' ')[0] ?? ctx.name(made.by) }) : mine ? t('backTranslation.youDrag') : t('backTranslation.nameDrag', { name: who })}
                         onNote={(s) => setNoteAt(Math.round(s * 1000))} />
-                    ) : null}
+                    ) : part ? <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t('backTranslation.nothingForPart', { language: heardLanguage })}</Text> : null}
                   </>
                 )}
               </ScrollView>
@@ -609,6 +625,20 @@ function PublishSheet(props: {
         </View>
       ) : null}
     </Sheet>
+  );
+}
+
+/**
+ * Feedback on what this step made, from a check of it (docs/decisions/2026-12-04-back-translation-in-stages.md):
+ * what the checker said and their voice note, above the part being said again.
+ */
+function FeedbackBanner({ ctx, v, review }: { ctx: Ctx; v: PassageView; review: ReviewView }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <Banner icon="chat" tone="amber" title={t('backTranslation.feedbackFrom', { check: checkName(review.kindId, v.kinds), name: ctx.name(review.by) })}
+        {...(review.comment ? { body: review.comment } : {})} />
+      {review.commentBlobHash ? <AudioClip language={ctx.language} hashes={[review.commentBlobHash]} label={t('review.parts.playTheirNote')} /> : null}
+    </View>
   );
 }
 

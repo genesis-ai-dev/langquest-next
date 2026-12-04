@@ -1203,3 +1203,44 @@ Expected:
 - Step 5: Decide shows the same Feedback. On the server the notes point at the version's first part with the verse ("{chapter}:{n}"), and at the key word.
 - Step 6: under "Notes from Peer check" the notes read "Part 1 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
 - Step 7: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
+
+### REV-061 Another back translation is made from the one before it, part by part
+Roles: COORD, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- Alpha's back translation says into Swahili.
+- On a passage nobody has recorded, TRANS published Version 1 (three parts), and TREV made its Swahili back translation, one piece for each part.
+
+Steps:
+1. COORD: open Alpha, then its checks, and tap "Edit".
+2. Tap "Add a check", then "Another back translation", then "English".
+3. Tap "Back translation into English".
+4. REV: open the passage, tap "Back translation into English · make it", then "Back-translate it".
+
+Expected:
+- Step 2: "2. Back translation into English", whose card says it is made from "Back translation", and "3. English check" come right after the step with Back translation, so "Community check" is 4 (docs/decisions/2026-12-04-back-translation-in-stages.md).
+- Step 3: the check's page has "Made from" with "Back translation" under "Language".
+- Step 4: the player above the parts reads "Swahili · Version 1 · part 1" and plays the Swahili piece for part 1, with "Trevor · drag back and forth as often as you like".
+- Nothing is refused by the server.
+
+### REV-062 Needs changes goes to the translator, or to whoever made the back translation
+Roles: TREV, REV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- Alpha's back translation says into Swahili, then a back translation into English is made from it, with an "English check" after it, both right after the step with Back translation.
+- On a passage nobody has recorded, TRANS published Version 1 (three parts). TREV made the Swahili back translation and REV made the English one from it.
+
+Steps:
+1. TREV: open the passage, tap "English check", then "Review it now".
+2. Go on to Decide and tap "Needs changes".
+3. Tap "Goes to Tom".
+4. Tap "Rita Reviewer". Tap "Or type it", type "Verse 3 is missing in the English.", tap "Send feedback".
+5. REV: open the passage and tap "Back-translate it again".
+
+Expected:
+- Step 1: Listen has "Play the back translation" and "Play the Swahili it was made from".
+- Step 2: "What should change?" reads "Say it in your words. Tom will hear it." and has the small link "Goes to Tom".
+- Step 3: the sheet "Who changes it?" has "Tom Translator" (Version 1) on, and "Rita Reviewer" (Back translation into English).
+- Step 4: the line reads "Say it in your words. Rita will hear it." and the link "Goes to Rita". Sending shows "Feedback sent to Rita". On the server the review names the English back translation (`of`), and TRANS has no feedback to answer.
+- Step 5: the workspace shows "Trevor Both asks for changes · English check" with "Verse 3 is missing in the English." above the parts, which still play the Swahili.
+- Nothing is refused by the server.

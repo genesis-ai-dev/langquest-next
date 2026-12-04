@@ -4,7 +4,7 @@
 // 'language'`, or New language's draft with `draft: '1'`); `CheckEditor` is
 // one check. Every change saves as it is made; the list's header Undo takes a
 // save back, one made here too, and removing a check asks first (decision 134).
-import { newCommandId, checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, checkShows, checkShowsSpecs, commands, deriveFlow, formatQuestionField, kindOf, languageName, languagePeople, materialsFor, membershipsOf, questionsForKind, RECORD_STEP, scopeCovers, shownFrom, type CheckHelp, type EventSpec, type LanguageState, type OrgState, type LibraryDoc, type QuestionSpec, type ShownWhat } from '@langquest-next/core';
+import { newCommandId, checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, checkShows, checkShowsSpecs, commands, deriveFlow, formatQuestionField, kindOf, languageName, languagePeople, madeFromStep, materialsFor, membershipsOf, questionsForKind, RECORD_STEP, scopeCovers, shownFrom, type CheckHelp, type EventSpec, type LanguageState, type OrgState, type LibraryDoc, type QuestionSpec, type ShownWhat } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -143,6 +143,7 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
   const [together, setTogether] = useState<string[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [choosingInto, setChoosingInto] = useState(false);
+  const [choosingFrom, setChoosingFrom] = useState(false);
   const [removing, setRemoving] = useState(false);
   const items = lib.items('material').filter((it) => it.current && !it.archived);
   const docs = useLibraryDocs(lib.orgId, items.map((it) => it.current), { deps: false });
@@ -214,7 +215,21 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
     });
     void ctx.act(specs, t('checks.into.saved', { check: name, language: into })).catch(() => {});
   }
+  /** What this step makes from (docs/decisions/2026-12-04-back-translation-in-stages.md): the version, or the content of a step before it. */
+  function setFrom(from: string | null) {
+    const s = ctx.language.state;
+    if (!s || !kind.produces || (madeFromStep(known, kindId) ?? null) === from) return;
+    const { from: _was, ...rest } = kind.produces;
+    const specs = commands(s, indexesFor(s)).defineKind({
+      commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId, name: kind.name, description: kind.description, usualReviewer: kind.usualReviewer,
+      ...(kind.withholdsContext ? { withholdsContext: true } : {}), produces: from ? { ...rest, from } : rest
+    });
+    void ctx.act(specs, from ? t('checks.madeFrom.saved', { check: name, what: checkName(from, known) }) : t('checks.madeFrom.savedVersion', { check: name })).catch(() => {});
+  }
   const checkers = rows.filter((r, j) => j !== i && !kindOf(state, r.kindId).produces);
+  // Steps before this one that make something: what it may be made from.
+  const sources = rows.slice(0, i).map((r) => r.kindId).filter((id) => id !== kindId && !!kindOf(state, id).produces);
+  const fromId = kind.produces ? madeFromStep(known, kindId) : undefined;
   const checkedByName = kind.produces ? checkName(kind.produces.checkedBy, known) : '';
 
   // What can be linked: the language's own notes, and the organization's notes, guides and Bibles.
@@ -237,8 +252,12 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
         <Row icon="chat" label={t('checks.questions')} sub={questions.length ? t('checks.questionsCount', { count: questions.length }) : t('checks.noQuestions')}
           help={t('checks.questionsOpenHelp')} onPress={() => open('questions')} last={!kind.produces} />
         {kind.produces ? (
-          <Row icon="globe" label={t('checks.into.row')} sub={kind.produces.into} help={t('checks.into.rowHelp')} last
+          <Row icon="globe" label={t('checks.into.row')} sub={kind.produces.into} help={t('checks.into.rowHelp')}
             {...(mayFlows ? { onPress: () => setChoosingInto(true) } : {})} />
+        ) : null}
+        {kind.produces ? (
+          <Row icon="arrowL" label={t('checks.madeFrom.row')} sub={fromId ? checkName(fromId, known) : t('checks.madeFrom.version')} help={t('checks.madeFrom.rowHelp')} last
+            {...(mayFlows ? { onPress: () => setChoosingFrom(true) } : {})} />
         ) : null}
       </Group>
 
@@ -313,6 +332,21 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
         <IntoSheet visible={choosingInto} check={name} current={kind.produces.into} languages={teamLanguages(ctx.org.state, state, languageId)}
           onClose={() => setChoosingInto(false)} onPick={(into) => { setChoosingInto(false); setInto(into); }} />
       ) : null}
+
+      <Sheet visible={choosingFrom} title={t('checks.madeFrom.row')} sub={name} onClose={() => setChoosingFrom(false)}>
+        <Group>
+          {[null, ...sources].map((id, j, all) => {
+            const on = (fromId ?? null) === id;
+            return (
+              <HelpRow key={id ?? 'version'} of="checks.madeFrom">
+                <Row {...(id ? { leading: <KindIcon kindId={id} size={40} /> } : { icon: 'mic' as const })} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                  role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : undefined} help={t('checks.madeFrom.pickHelp')}
+                  last={j === all.length - 1} onPress={() => { setChoosingFrom(false); setFrom(id); }} />
+              </HelpRow>
+            );
+          })}
+        </Group>
+      </Sheet>
 
       <Sheet visible={checking} title={t('checks.checkedAt')} sub={name} onClose={() => setChecking(false)}>
         <Group>

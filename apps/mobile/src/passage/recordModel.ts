@@ -166,9 +166,14 @@ export function recordModel(o: {
     return { id: 'check', kindId, produces, ...(requestId ? { requestId } : {}), ...button };
   };
 
+  // Feedback on a back translation this person made: they make it again (docs/decisions/2026-12-04-back-translation-in-stages.md).
+  const remake = can.review ? p.madeFeedback.find((r) => r.about?.by === me)?.about : undefined;
+
   let main: RecordMain | null = null;
   if (answersMine && feedbackReview) {
     main = { id: 'hearFeedback', label: t('passage.page.main.hearFeedback'), icon: 'listen', reviewId: feedbackReview.id };
+  } else if (remake) {
+    main = { id: 'check', kindId: remake.kindId, produces: true, label: t('passage.page.main.backTranslateAgain'), icon: 'globe' };
   } else if (myCheck) {
     main = check(myCheck.k.kindId, myCheck.k.request?.id);
   } else if (lit?.kind === 'study') {

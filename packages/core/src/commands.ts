@@ -2,7 +2,7 @@ import type { Card, EventPayloads, EventType } from './events';
 import { buildIndexes, type Indexes } from './indexes';
 import { MAX_KEY_TERM_AUDIO_MS, TG_MATERIAL_ID } from './materials';
 import type { FlowSelection, LanguageState } from './state';
-import { canDeleteVersion, derivePassage, latestDraftBy, type PassageState } from './passage';
+import { canDeleteVersion, derivePassage, latestDraftBy, withdrawnBy, type PassageState } from './passage';
 import type { UsedReference } from './references';
 import { languageLinksOf } from './sharedKeyTerms';
 import { keepKey, MAX_MARKED_PASSAGES, replacementKey } from './keyTermChanges';
@@ -129,6 +129,8 @@ export interface Commands {
     commandId: string; takeIds: string[]; kindId: string; outcome: Exclude<ReviewOutcome, 'recorded'>; via: ReviewVia;
     comment?: string; commentBlobHash?: string; answers?: Record<string, string>; skipped?: Record<string, string>;
     people?: number; place?: string; givenBy?: string; requestId?: string; artifacts?: Card[];
+    /** Feedback on a back translation, not on the version: its review id (record.ts `of`). */
+    of?: string;
   }): EventSpec[];
   /**
    * Save what a producing kind made (a back translation, REV-5): its cards,
@@ -138,6 +140,11 @@ export interface Commands {
   produceContent(c: {
     commandId: string; fromTakeId: string; kindId: string; cards: Card[]; via?: ReviewVia; note?: string; noteBlobHash?: string;
     givenBy?: string; people?: number; place?: string; answers?: Record<string, string>; skipped?: Record<string, string>; requestId?: string;
+    /**
+     * Made from another step's content (a back translation of a back translation): its review id
+     * (record.ts `of`). `fromTakeId` is then the version that content was made from.
+     */
+    of?: string;
   }): EventSpec[];
   /** Comply or explain: set a step aside, move past a checkpoint, keep a version despite feedback. */
   depart(c: { commandId: string; unitId: string; type: DepartureType; kindId?: string; stepId?: string; reviewId?: string; reason: string; reasonBlobHash?: string }): EventSpec[];
@@ -417,6 +424,13 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       if (c.takeIds.length === 0) throw new CommandError('Pick the version that was heard.');
       for (const t of c.takeIds) if (!state.submissions[t]) throw new CommandError('Only a published version can be reviewed.');
       if (c.outcome === 'needs_changes' && !c.comment?.trim() && !c.commentBlobHash) throw new CommandError('Say what to change.');
+      if (c.of !== undefined) {
+        const content = state.kindReviews[c.of];
+        if (c.outcome !== 'needs_changes' || c.takeIds.length !== 1 || !content || content.outcome !== 'recorded'
+          || content.takeId !== c.takeIds[0] || withdrawnBy(state.withdrawnReviews, c.of, content)) {
+          throw new CommandError('That back translation is not on the record.');
+        }
+      }
       const next = ids(c.commandId);
       const { commandId: _c, takeIds, ...rest } = c;
       return takeIds.map((takeId, i) => ({
@@ -429,13 +443,19 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
     produceContent(c) {
       if (c.cards.length === 0) throw new CommandError('Record something before saving.');
       if (!state.submissions[c.fromTakeId]) throw new CommandError('Only a published version can be back-translated.');
+      if (c.of !== undefined) {
+        const source = state.kindReviews[c.of];
+        if (!source || source.outcome !== 'recorded' || source.takeId !== c.fromTakeId || withdrawnBy(state.withdrawnReviews, c.of, source)) {
+          throw new CommandError('What it is made from is not on the record.');
+        }
+      }
       const note = c.note?.trim();
       return [{
         id: ids(c.commandId)(), type: 'v1.ReviewRecorded', payload: {
           reviewId: `review:${c.commandId}`, takeId: c.fromTakeId, kindId: c.kindId, outcome: 'recorded', via: c.via ?? 'app',
           artifacts: c.cards.map((x) => ({ hash: x.hash, durationMs: x.durationMs, ...(x.format ? { format: x.format } : {}), ...(x.atMs !== undefined ? { atMs: Math.max(0, Math.round(x.atMs)) } : {}) })),
           ...(note ? { comment: note } : {}), ...(c.noteBlobHash ? { commentBlobHash: c.noteBlobHash } : {}),
-          ...clean({ givenBy: c.givenBy, people: c.people, place: c.place, answers: c.answers, skipped: c.skipped, requestId: c.requestId })
+          ...clean({ givenBy: c.givenBy, people: c.people, place: c.place, answers: c.answers, skipped: c.skipped, requestId: c.requestId, of: c.of })
         }
       }];
     },

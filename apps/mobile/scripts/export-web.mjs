@@ -525,7 +525,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 1 KB and this branch's 10 KB, added when both merged.
 // Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
 // production with main at 4ffd1546.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
+// Raised by 12 KB with back translation in stages (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-back-translation-in-stages.md), about 9 KB past it in development: the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), Another back translation and Made from on the Checks screens, the back
+// translation workspace playing what it is made from and the feedback above its parts, and 20 lines in each of the 16
+// catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 451 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -850,7 +855,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // Main's 2 KB (removing a language) and this branch's 14 KB, added when both merged again, and 1 KB more: the two
 // together were 349 bytes past that in production with main at 4ffd1546, the 168 bytes this branch had left being
 // less than what the merge added. 675 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 247 * 1024;
+// Raised by 9 KB with back translation in stages (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-back-translation-in-stages.md), about 7 KB past it in development: core's step made from
+// another step's content and feedback that names the back translation to fix (passage.ts, commands.ts, validate.ts;
+// core loads with every visit), the review's "Goes to" link and its sheet and the second clip of what a back
+// translation was made from (screens/review.tsx, reviewing/parts.tsx, in the review every visit can open), and 20
+// English lines in the catalog every visit carries.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 256 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
