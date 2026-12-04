@@ -163,6 +163,12 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The most a document may be, in UTF-8 bytes: `import_run_put_documents` refuses a larger one. */
+export const MAX_DOC_BYTES = 4 * 1024 * 1024;
+
+/** Whether the server keeps this document: it is no larger than MAX_DOC_BYTES. */
+export const docFits = (doc: LibraryDoc) => new TextEncoder().encode(canonicalJson(doc)).length <= MAX_DOC_BYTES;
+
 /** Keeps a run's documents, a batch at a time, checking the server named each as we did. */
 class RunDocs {
   private pending: { text: string; hash: string }[] = [];
@@ -427,7 +433,9 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
   const wordsFolder = wordsEd ? await folder(deps, run.source, UW_REPOS.words, lang) : null;
   if (wordsFolder) for await (const list of wordsFolder.articles()) articles.push(...list.map(wordArticle));
   const words = wordsEd ? uwWordsList(lang, versification, uwCredit('Translation Words', lang, wordsEd.publisher_name), articles) : null;
-  if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(words.doc), count: words.doc.terms!.length, language: lang });
+  // A list the server would refuse is left out, so the language's notes and questions still come in.
+  if (words && !docFits(words.doc)) console.warn(`${words.itemId}: the list is over ${MAX_DOC_BYTES} bytes; left out`);
+  else if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(words.doc), count: words.doc.terms!.length, language: lang });
   await docs.flush();
   if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, Object.values(UW_REPOS)) });
   return { items };

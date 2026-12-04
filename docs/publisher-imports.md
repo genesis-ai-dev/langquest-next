@@ -185,6 +185,12 @@ Indonesian and Nepali took 23 steps over five schedules, at most 45 MB of
 JSON and 8.8 seconds of CPU a schedule. Reading a book's notes and its
 questions at once ran out of memory on Psalms with a 64 MB heap; the step
 now reads one file at a time.
+The 4 MB limit is in UTF-8 bytes, and Gujarati and Hindi letters take three
+each: on production (2026-12-04) Gujarati's 1,011 words were 4.04 MB and its
+last step failed. An article no longer starts with its title (the list shows
+the word above it), which makes Gujarati's 3.98 MB and Hindi's 3.46 MB; a
+list still over the limit is left out with a warning in the Worker's log, so
+the language's notes and questions still come in.
 
 Bible Aquifer's open Bibles, measured on a local stack (2026-12-03) as the
 Worker's schedules run them, with the heap held to 48 MB
