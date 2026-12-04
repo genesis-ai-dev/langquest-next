@@ -35,6 +35,8 @@
     "stopAt": "■ Arrêter · à {{at}} · {{length}}",
     "clipAt": "🎙 À {{at}} · {{seconds}} s",
     "removeClip": "Retirer le message vocal à {{at}}",
+    "verse": "Verset {{verse}}",
+    "clipComment": "Commentaire sur le message vocal à {{at}}",
     "chooseFirst": "Choisissez d’abord C’est bon ou À modifier.",
     "nameFirst": "Tapez d’abord votre nom. N’importe quel nom convient.",
     "sendingClip": "Envoi du message vocal {{n}} sur {{total}}…",

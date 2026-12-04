@@ -1,4 +1,5 @@
 import type { OrgState } from '@langquest-next/core';
+import { useSharedRecordingUploads } from '../keyTerms/useSharedRecordingUploads';
 import { useLabelsLoad } from '../library/useLabels';
 import { useLibraryUpload } from '../library/useLibraryFollow';
 import { useNearbyIdentity } from '../nearby/useNearbyIdentity';
@@ -20,6 +21,8 @@ export function SyncEffects(props: {
   useLibraryUpload(props.orgId, props.orgPulled);
   // What LangQuest's templates and flows are called in the language showing (decision 195).
   useLabelsLoad(props.orgId);
+  // Shared key words said on this phone, sent to the organization's files (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+  useSharedRecordingUploads(props.orgId, props.org, props.orgPulled);
   // Nearby sync's key, certificates and discovery keys, after each organization pull (Android only; docs/nearby-sync-plan.md 5.10).
   useNearbyIdentity({ actorId: props.actorId, signedIn: props.signedIn, orgId: props.orgId, orgPulled: props.orgPulled, org: props.org, languageId: props.languageId });
   return null;

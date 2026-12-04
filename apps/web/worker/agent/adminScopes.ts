@@ -22,7 +22,7 @@ export type ApiLibraryKind = (typeof API_LIBRARY_KINDS)[number];
 const BY_KIND = 'by_kind';
 
 export const ADMIN_EVENT_SCOPE: Readonly<Record<string, ManageScope | typeof BY_KIND>> = {
-  'v1.LanguageAdded': 'manage:languages', 'v1.LanguageRenamed': 'manage:languages', 'v1.LanguageCodeSet': 'manage:languages',
+  'v1.LanguageAdded': 'manage:languages', 'v1.LanguageRenamed': 'manage:languages', 'v1.LanguageRemoved': 'manage:languages', 'v1.LanguageCodeSet': 'manage:languages',
   'v1.LanguageCountrySet': 'manage:languages', 'v1.LanguageTargetSet': 'manage:languages',
   'v1.ClusterNamed': 'manage:languages', 'v1.LanguageClusterSet': 'manage:languages',
   'v1.LibraryItemDefined': BY_KIND, 'v1.LibraryVersionPublished': BY_KIND, 'v1.LibrarySharingSet': BY_KIND, 'v1.LibraryItemArchived': BY_KIND,
@@ -35,7 +35,7 @@ export const ADMIN_EVENT_SCOPE: Readonly<Record<string, ManageScope | typeof BY_
   'v1.MaterialDefined': 'manage:reference', 'v1.MaterialFieldSet': 'manage:reference', 'v1.MaterialLocked': 'manage:reference',
   'v1.OrgKeyTermDefined': 'manage:key_words', 'v1.OrgKeyTermArchived': 'manage:key_words', 'v1.OrgKeyTermLinked': 'manage:key_words',
   'v1.OrgKeyTermLinkNoted': 'manage:key_words', 'v1.OrgKeyTermFieldDefined': 'manage:key_words', 'v1.OrgKeyTermFieldOptionSet': 'manage:key_words',
-  'v1.OrgKeyTermFieldShown': 'manage:key_words',
+  'v1.OrgKeyTermFieldShown': 'manage:key_words', 'v1.OrgKeyTermLanguageNamed': 'manage:key_words',
   'v1.KeyTermDefined': 'manage:key_words', 'v1.KeyTermRenderingAdded': 'manage:key_words', 'v1.KeyTermAdjusted': 'manage:key_words',
   'v1.KeyTermValueSet': 'manage:key_words', 'v1.KeyTermItemSet': 'manage:key_words', 'v1.KeyTermSharedLinked': 'manage:key_words',
   'v1.KeyTermLinkNoted': 'manage:key_words', 'v1.KeyTermWordReplaced': 'manage:key_words', 'v1.KeyTermFieldDefined': 'manage:key_words', 'v1.KeyTermFieldOptionSet': 'manage:key_words',

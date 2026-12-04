@@ -40,7 +40,7 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'text:': { server: 'Bible Brain text is streamed under its licence and never passed on' },
   'biblebrain:': { server: 'Bible Brain\'s answers are its own and never passed on' },
   // The person's own, which every new phone starts without.
-  'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'language:': 'own',
+  'my-bibles:': 'own', 'source-choice:': 'own', 'home:': 'own', 'recent:': 'own', 'inbox-read:': 'own', 'inbox-seen:': 'own', 'language:': 'own',
   'hand-overs': 'own', 'hand-over-session:': 'own', 'held-ask': 'own', 'held-invite': 'own', 'feedback-before-sign-in': 'own',
   'guide-draft:v1:': 'own', 'locked-find-keys:': 'own', 'app-lock-people': 'own', 'disguise-code': 'own', 'disguise-look': 'own',
   'disguise-notes': 'own', 'ui-language:v1': 'own', 'key-words:ours-in-bible': 'own', 'loudness:v1:': 'own', 'bars:v1:': 'own',

@@ -118,3 +118,40 @@ export function sharedWordLinks(org: OrgState | null | undefined, termId: string
 export function linkChoices(words: readonly SharedKeyTerm[], c: { except: readonly string[]; notLanguage?: string; query: string }): SharedKeyTerm[] {
   return words.filter((w) => !w.archived && !c.except.includes(w.termId) && !(c.notLanguage && sameLanguage(w.language, c.notLanguage)) && sharedMatches(w, c.query));
 }
+
+// ---- a shared words' language from the whole language list, or typed in ----
+// (docs/decisions/2026-12-03-shared-words-in-any-language.md)
+
+/** Folded for comparing names: no accents, no case, one space between words. */
+const nameKey = (s: string) => fold(s).replace(/\s+/g, ' ').trim();
+
+/** Does a language's name hold what was typed? Nothing typed matches all. */
+export function languageNameMatches(name: string, query: string): boolean {
+  const q = nameKey(query);
+  return !q || nameKey(name).includes(q);
+}
+
+/** The language in `choices` whose name is what was typed, once accents and case are set aside. */
+export function sameNamedLanguage(choices: readonly string[], name: (code: string) => string, typed: string): string | null {
+  const key = nameKey(typed);
+  return key ? choices.find((c) => nameKey(name(c)) === key) ?? null : null;
+}
+
+/**
+ * The code of a language someone typed in, not in the language list: "x-"
+ * and its name in Latin letters ("x-rasuwa-tamang"), else a number from its
+ * name ("x-1k2j3h"). One name gives one code on every phone, so two people
+ * who type the same name offline add words to one language.
+ */
+export function typedLanguageCode(name: string): string {
+  const key = nameKey(name);
+  const slug = key.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 38).replace(/-+$/, '');
+  if (slug.length >= 2) return `x-${slug}`;
+  // FNV-1a over the name's UTF-16 units: short, and the same on every phone.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `x-${h.toString(36)}`;
+}

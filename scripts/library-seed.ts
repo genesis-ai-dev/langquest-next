@@ -6,7 +6,14 @@
  *   npm run library:seed -- --sources [--timings <dir>] [--bsb-text <file>] [--bsb-audio <file>]
  *   npm run library:seed -- --only <itemId>... [--dry-run | --hosted]
  *   npm run library:seed -- ... [--compare] [--check-files]
- *   npm run library:seed -- --fia-dir <dir> --fia-terms <file> --fia-files <dir> [--allow-missing-files]
+ *   npm run library:seed -- --fia-dir <dir> --fia-terms <file> --fia-files <dir> [--allow-missing-files] [--keep-from <version>]...
+ *
+ * An option it does not know stops it before it reads or publishes anything, and it publishes to a
+ * hosted project only from a checkout with every change main has made to what it builds or
+ * publishes (`scripts/seed-guards.ts`): on 2026-12-03 a seed from before `--fia-files` ignored it.
+ *
+ * A guide FIA's material lacks stays as the version published now has it (`scripts/seed-carry.ts`);
+ * `--keep-from <hash>` keeps an FIA collection's guides from that earlier version of it instead.
  *
  * The official LangQuest organization (`langquest`) hosts the starters:
  * the six standard versifications, Bible and FIA templates, the standard
@@ -54,6 +61,7 @@
  * non-local URL needs `--hosted`,
  * and the owner's go-ahead (library/README.md).
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -74,6 +82,7 @@ import { compareCollections, compareReport, liveGuidesToRead, type CollectionCha
 import { workerBlobs } from '@langquest-next/sync/server';
 import { guidesToKeep, refsOverlap } from './seed-carry';
 import { checkFiles, filesReport, namedFiles } from './seed-files';
+import { argsProblem, seedBehindMain } from './seed-guards';
 import { sourcesFor } from './sources-seed';
 
 export const SEED_ORG = { id: 'langquest', name: 'LangQuest' } as const;
@@ -643,20 +652,47 @@ async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Pro
 /**
  * For each FIA guide collection the build would publish, the guides the version published now has
  * and FIA's material does not give (scripts/seed-carry.ts), by language: `buildLibrary`'s `keep`.
+ * `from` names, by item id, an earlier published version to keep them from instead (`--keep-from`).
  */
-async function publishedGuidesToKeep(db: SupabaseClient, build: SeedBuild): Promise<Map<string, (StudyDoc | StudyDoc2)[]>> {
+export async function publishedGuidesToKeep(db: SupabaseClient, build: SeedBuild, from: ReadonlyMap<string, string> = new Map()): Promise<Map<string, (StudyDoc | StudyDoc2)[]>> {
   const byHash = new Map(build.documents.map((d) => [d.hash, d.body]));
   const out = new Map<string, (StudyDoc | StudyDoc2)[]>();
   for (const it of build.items.filter((i) => i.itemId.startsWith('langquest.fia.'))) {
     const next = byHash.get(it.docHash);
-    const live = await publishedDoc(db, it.itemId);
+    const named = from.get(it.itemId);
+    const live = named ? (await publishedDocs(db, [named])).get(named) : await publishedDoc(db, it.itemId);
     if (next?.format !== 'collection@1' || live?.format !== 'collection@1') continue;
     const entries = guidesToKeep(live, next.entries.map((e) => e.ref));
     if (!entries.length) continue;
     const docs = await publishedDocs(db, entries.map((e) => e.doc));
     const guides = entries.map((e) => docs.get(e.doc)).filter((d): d is StudyDoc | StudyDoc2 => d?.format === 'study@1' || d?.format === 'study@2');
     out.set(it.itemId.slice('langquest.fia.'.length), guides);
-    console.log(`${it.itemId}: keeps ${guides.length} published guide${guides.length === 1 ? '' : 's'} FIA's material lacks: ${entries.map((e) => e.ref).join(', ')}`);
+    const version = named ? `version ${named.slice(0, 12)}…'s` : 'published';
+    console.log(`${it.itemId}: keeps ${guides.length} ${version} guide${guides.length === 1 ? '' : 's'} FIA's material lacks: ${entries.map((e) => e.ref).join(', ')}`);
+  }
+  return out;
+}
+
+/**
+ * `--keep-from`: for each version hash named, the FIA guide collection this run builds that it is a
+ * published version of, by item id. The seed keeps that collection's guides from it instead of from
+ * the version published now: after a run that dropped guides FIA's material lacks (English on
+ * 2026-12-03, from a seed that predated keeping), the version published now no longer has them.
+ */
+export async function keepFromVersions(db: SupabaseClient, hashes: readonly string[], build: SeedBuild): Promise<Map<string, string>> {
+  const building = build.items.map((i) => i.itemId).filter((id) => id.startsWith('langquest.fia.'));
+  const out = new Map<string, string>();
+  for (const hash of hashes) {
+    const { data, error } = await db.from('library_versions').select('item_id').eq('org_id', SEED_ORG.id).eq('doc_hash', hash);
+    if (error) throw new Error(`reading version ${hash}: ${error.message}`);
+    const items = [...new Set(((data ?? []) as { item_id: string }[]).map((r) => r.item_id))].filter((id) => building.includes(id));
+    if (!items.length) {
+      throw new Error(`--keep-from ${hash} is not a published version of an FIA guide collection this run builds (${building.join(', ') || 'none'}); nothing was published`);
+    }
+    for (const id of items) {
+      if (out.has(id)) throw new Error(`--keep-from names two versions of ${id}; nothing was published`);
+      out.set(id, hash);
+    }
   }
   return out;
 }
@@ -691,11 +727,14 @@ function summary(build: SeedBuild, events: AnyEvent[]): string {
 }
 
 async function main(argv: string[]) {
+  const problem = argsProblem(argv);
+  if (problem) throw new Error(problem);
   const values = (name: string) => argv.flatMap((a, i) => (a === `--${name}` && argv[i + 1] !== undefined ? [argv[i + 1]!] : []));
   const fiaDirs = values('fia-dir');
   const fiaTerms = values('fia-terms')[0];
   const fiaFilesDir = values('fia-files')[0];
   const only = values('only');
+  const keepFrom = values('keep-from');
   const listed = (name: string, tsv: string) => {
     const list = join(tmpdir(), `langquest-seed-${name}-${Date.now()}.tsv`);
     writeFileSync(list, tsv);
@@ -713,6 +752,18 @@ async function main(argv: string[]) {
     client = createClient(url, key, { auth: { persistSession: false } });
     return client;
   };
+  // A hosted project takes only what main's seed would publish (scripts/seed-guards.ts).
+  if (!isLocalUrl(url) && !argv.includes('--dry-run')) {
+    let behind: string[];
+    try {
+      behind = seedBehindMain((args) => execFileSync('git', args, { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+    } catch (e) {
+      throw new Error(`could not see whether this checkout has main's seed (${e instanceof Error ? e.message.split('\n')[0] : String(e)}); nothing was published`);
+    }
+    if (behind.length) {
+      throw new Error(`this checkout lacks ${behind.length} change${behind.length === 1 ? '' : 's'} main has made to what the seed builds or publishes (${behind.slice(0, 5).join('; ')}${behind.length > 5 ? '; …' : ''}); nothing was published. Publish from main, up to date.`);
+    }
+  }
 
   // The demo's example guides go to a hosted project only with --with-examples.
   const options = { fiaDirs, ...(fiaTerms ? { fiaTerms } : {}), examples: !argv.includes('--hosted') || argv.includes('--with-examples') };
@@ -724,11 +775,15 @@ async function main(argv: string[]) {
   // A guide FIA's material no longer gives stays as published (scripts/seed-carry.ts): read before building.
   let keep = new Map<string, (StudyDoc | StudyDoc2)[]>();
   const probed = only.length ? onlyItems(probe, only) : probe;
+  if (keepFrom.length && !probed.items.some((i) => i.itemId.startsWith('langquest.fia.'))) {
+    throw new Error('--keep-from names a version of an FIA guide collection, and this run builds none; nothing was published');
+  }
   if (probed.items.some((i) => i.itemId.startsWith('langquest.fia.'))) {
     try {
-      keep = await publishedGuidesToKeep(await connect(), probed);
+      const db = await connect();
+      keep = await publishedGuidesToKeep(db, probed, await keepFromVersions(db, keepFrom, probed));
     } catch (e) {
-      if (!argv.includes('--dry-run')) throw e;
+      if (!argv.includes('--dry-run') || keepFrom.length) throw e;
       console.warn(`could not read the guides published now (${e instanceof Error ? e.message : String(e)}); this dry run keeps none of them`);
     }
     if (keep.size) probe = buildLibrary({ ...probeOptions, keep });

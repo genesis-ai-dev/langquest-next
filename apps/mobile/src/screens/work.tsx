@@ -99,12 +99,12 @@ function readyFor(ctx: Ctx, summary: ReadySummary): Readiness | null {
  * People asking to join, for those who may let them in (the existing Assign
  * role & accept, in Edit Member). The list last read from the server stays
  * shown offline (useJoinRequestList), with `offline` saying letting them in
- * waits for a connection. Read again when the bell's count moves, which it
- * does when someone asks or is decided.
+ * waits for a connection. Read again when what waits in the Inbox moves,
+ * which it does when someone asks or is decided.
  */
 function useJoinRequests(ctx: Ctx): { rows: PendingRequest[]; offline: boolean } {
   const may = ctx.session.can('invite_members') && canGo(ctx, 'edit_member');
-  const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.unread);
+  const { rows, offline } = useJoinRequestList(ctx.language.orgId, may, ctx.inbox.waiting);
   const decided = ctx.org.state?.joinDecisions ?? {};
   return { rows: undecided(rows, decided), offline };
 }
@@ -119,8 +119,8 @@ function useElsewhere(ctx: Ctx): { rows: { languageId: string; count: number; id
   const me = ctx.session.actorId;
   const orgId = ctx.language.orgId;
   const open = ctx.languageId;
-  // Read again whenever the Inbox count moves.
-  const { remote, seen: read, markSeen } = useServerInbox(me, ctx.inbox.unread);
+  // Read again whenever what waits in the Inbox moves.
+  const { remote, seen: read, markSeen } = useServerInbox(me, ctx.inbox.waiting);
   const rows = useMemo(() => elsewhereCounts(remote, read, orgId, open), [remote, read, orgId, open]);
   return { rows, markSeen };
 }

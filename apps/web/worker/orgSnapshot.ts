@@ -257,14 +257,6 @@ export class OrgSnapshot extends DurableObject<Env> {
           if (error) throw new Error(`language_report_inputs: ${error.message}`);
           const row = data as { seq: number; updated_at: string; inputs: ReportInputs } | null;
           return row ? { seq: Number(row.seq), at: Date.parse(row.updated_at), inputs: row.inputs } : null;
-        },
-        // The languages a pass renders again, in one query rather than one each (LAN-319).
-        reportInputsOf: async (org: string, languageIds: string[]) => {
-          const { data, error } = await service.from('language_report_inputs').select('language_id,seq,updated_at,inputs')
-            .eq('org_id', org).eq('report_version', REPORT_VERSION).in('language_id', languageIds);
-          if (error) throw new Error(`language_report_inputs: ${error.message}`);
-          return Object.fromEntries(((data ?? []) as { language_id: string; seq: number; updated_at: string; inputs: ReportInputs }[])
-            .map((r) => [r.language_id, { seq: Number(r.seq), at: Date.parse(r.updated_at), inputs: r.inputs }]));
         }
       };
       const storage = this.ctx.storage;

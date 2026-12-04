@@ -149,6 +149,19 @@ curl -X POST -H "$T" -H 'content-type: application/json' \
   1. `PUT …/languages/LANG/voice-notes` for each, with the audio as the body and a `Content-Length`. It must be AAC in MP4 (`.m4a`) or WAV, up to 20 MB, and counts as an upload. It returns `{ "voiceNote": { hash, format, durationMs } }`. Attach it within six hours: audio the server stored earlier, or audio already in the language, is refused.
   2. Send them as `"voiceNotes": [{ …voiceNote, "durationMs": 4200, "atMs": 41500 }]`. `atMs` is where in the version the note is about, in whole milliseconds from the start; leave it out for the whole version.
 - Reading a passage, each review's `voiceNotes` come back in order, each with a playable `url`, `durationMs` and `atMs` if it has one.
+- Notes, up to 20, each on what it is about (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). The translator sees each one on its part and verse, key word or study step, as a note made in the app, with a button that opens it. Each note has `on` and `text`, a `voiceNote` (from `PUT …/voice-notes`, without `atMs`), or both:
+  ```json
+  "notes": [
+    { "on": { "kind": "part", "atMs": 41500, "verse": "15:20" }, "text": "\"ran to him\" is missing" },
+    { "on": { "kind": "part", "part": 2 }, "voiceNote": { "hash": "…", "format": "m4a", "durationMs": 3100 } },
+    { "on": { "kind": "keyWord", "termId": "kt-…" }, "text": "Is this the team's word?" },
+    { "on": { "kind": "studyStep", "guideId": "…", "stepId": "…" }, "text": "This answer fits" },
+    { "on": { "kind": "passage" }, "text": "Clear overall" }
+  ]
+  ```
+  - `part`: a moment (`atMs`, from the start of the version; LangQuest finds the part it falls in and how far into it) or a part (`part`, from 1), not both, with one of its verses (`verse`, chapter:verse) or not.
+  - `keyWord`: a `termId` of the language's key words. `studyStep`: the study guide's and step's ids.
+  - Reading a passage, each review's `notes` come back with `on` (`part` with `takeId`, `part`, `at` and `verse`; `keyWord` with `term`; `studyStep`; `help`; `bibleVerse`; `version`; or `passage`), `text`, a playable `voiceNote`, and `replyTo` for a reply to another note.
 - The answer has the review's `reviewId`, as `reviewId` in the passage's `reviews`, beside `eventId`, `duplicate` and the `passage`.
 
 ### Following your review stage, round by round
@@ -185,6 +198,7 @@ Someone who may send work to reviewers, and may review or translate, shares a li
 - The page is one column with nothing else on it:
   - play, with a scrubber;
   - **Comment here**, which pauses and records a voice clip pinned to that moment (up to 10, shown as marks on the scrubber; tap one to jump there);
+  - under each clip, the verses of the part it is in, when the passage's id names its verses within one chapter (tap one to put the clip on that verse; it starts on the verse when the part holds only one), and a box for words. A clip with a verse or words is sent as a note on its part (`notes`, above); a bare clip as a voice note at its moment;
   - Good or Needs changes;
   - an optional written comment;
   - any name (the browser remembers it);

@@ -1,5 +1,5 @@
 // Who this person has blocked, and reports waiting, as screens follow them (moderation/moderationData.ts).
-import { RETRY_MS, type BadgeCount } from '../shell/badgeModel';
+import { NO_BADGE, RETRY_MS, type BadgeCount } from '../shell/badgeModel';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
@@ -51,18 +51,19 @@ export function useBlocks(actorId: string): Blocks {
 }
 
 /**
- * How many things have open reports this person may act on, for the Inbox
- * badge. Read when the app comes forward, every five minutes, and after a
+ * The things with open reports this person may act on, for the Inbox badge:
+ * one id for each thing and its latest report, so a new report on it is new
+ * to the badge again (badgeModel.ts). Read when the app comes forward, every five minutes, and after a
  * moderator acts; when a read fails the last count stays and is marked stale, and it is read again soon (badgeModel.ts).
  */
 export function useOpenReportCount(orgId: string, enabled: boolean): BadgeCount {
-  const [state, setState] = useState<BadgeCount>({ count: 0, stale: false });
+  const [state, setState] = useState<BadgeCount>(NO_BADGE);
   useEffect(() => {
-    if (!enabled) { setState({ count: 0, stale: false }); return; }
+    if (!enabled) { setState(NO_BADGE); return; }
     let active = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const load = () => {
-      openReports(orgId).then((rows) => { if (active) { setState({ count: groupReports(orgId, rows).length, stale: false }); clearTimeout(retry); } })
+      openReports(orgId).then((rows) => { if (active) { setState({ ids: groupReports(orgId, rows).map((g) => `report:${g.key}:${g.latest}`), stale: false }); clearTimeout(retry); } })
         .catch((e: unknown) => { noteExpected('open report count', e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
     load();

@@ -95,23 +95,6 @@ describe('cachedIdentityOf', () => {
     expect(await identityOf('tok')).toEqual({ profileId: 'p1', aal: 'aal2' });
     expect(calls).toBe(1);
   });
-
-  it('tells onPerson the person before the session check answers, from the cache too, and never for a bad token (LAN-319)', async () => {
-    // Why: the route asks for the person's memberships at the same time as the session check, not after it.
-    const trace: string[] = [];
-    const identityOf = cachedIdentityOf(async (tok) => (tok === 'good' ? { sub: 'p1', sessionId: 's1' } : null), () => 0, async () => {
-      trace.push('session asked');
-      await new Promise((r) => setTimeout(r, 1));
-      trace.push('session answered');
-      return true;
-    });
-    const onPerson = (id: string) => { trace.push(`person ${id}`); };
-    expect(await identityOf('good', onPerson)).toEqual({ profileId: 'p1' });
-    expect(await identityOf('good', onPerson)).toEqual({ profileId: 'p1' });
-    expect(trace).toEqual(['person p1', 'session asked', 'session answered', 'person p1', 'session asked', 'session answered']);
-    expect(await identityOf('bad', onPerson)).toBeNull();
-    expect(trace.filter((t) => t.startsWith('person'))).toHaveLength(2);
-  });
 });
 
 describe('cachedBlobAccess', () => {
