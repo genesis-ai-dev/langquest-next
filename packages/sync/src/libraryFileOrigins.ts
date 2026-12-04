@@ -38,11 +38,22 @@ export class SqliteLibraryFileOrigins implements LibraryFileOrigins {
     return out;
   }
 
+  /**
+   * In a transaction, as the ledger and the nearby marks write: on a phone that is the database's write
+   * connection, which waits its turn. A statement outside one runs on the main connection, which waits for
+   * no lock, and failed as "database is locked" whenever a download was marking its file kept
+   * (2026-12-04, once FIA's guides named their files by hash).
+   */
   async add(hashes: readonly string[]): Promise<void> {
     const all = [...new Set(hashes.filter((h) => HASH.test(h)))];
-    for (let i = 0; i < all.length; i += CHUNK) {
-      await this.db.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
-    }
+    if (!all.length) return;
+    const write = async (tx: SqlDriver) => {
+      for (let i = 0; i < all.length; i += CHUNK) {
+        await tx.run(`insert or ignore into library_files (hash) select value from json_each(?)`, [JSON.stringify(all.slice(i, i + CHUNK))]);
+      }
+    };
+    if (this.db.transaction) await this.db.transaction(write);
+    else await write(this.db);
   }
 }
 

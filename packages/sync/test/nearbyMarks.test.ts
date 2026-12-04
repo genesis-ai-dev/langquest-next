@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { NearbyMark } from '@langquest-next/core/nearby';
 import { MemoryLibraryFileOrigins, SqliteLibraryFileOrigins, type LibraryFileOrigins } from '../src/libraryFileOrigins';
@@ -18,6 +21,35 @@ function nodeDriver(): SqlDriver {
     }
   };
   return driver;
+}
+
+/**
+ * The phone's driver for the file ledger's database (`writeConnectionDriver` in apps/mobile/src/storage/store.ts):
+ * statements on the main connection, which waits for no lock, and transactions one at a time on a write
+ * connection of their own, which waits up to five seconds.
+ */
+function phoneDriver(file: string): { driver: SqlDriver; close: () => void } {
+  const main = new DatabaseSync(file);
+  const writer = new DatabaseSync(file, { timeout: 5000 });
+  writer.exec('pragma journal_mode = wal');
+  const on = (db: DatabaseSync): SqlDriver => ({
+    run: async (sql, params = []) => { db.prepare(sql).run(...(params as never[])); },
+    all: async <T,>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as never[])) as T[]
+  });
+  const tx = on(writer);
+  let queue: Promise<unknown> = Promise.resolve();
+  const driver: SqlDriver = {
+    ...on(main),
+    transaction: (fn) => {
+      const next = queue.then(async () => {
+        writer.exec('begin immediate');
+        try { await fn(tx); writer.exec('commit'); } catch (e) { writer.exec('rollback'); throw e; }
+      });
+      queue = next.catch(() => {});
+      return next;
+    }
+  };
+  return { driver, close: () => { main.close(); writer.close(); } };
 }
 
 const hash = (n: number) => n.toString(16).padStart(64, '0');
@@ -75,4 +107,31 @@ describe.each([
     expect(await o.has([a, b])).toEqual(new Set([a, b]));
     expect(await o.has([])).toEqual(new Set());
   });
+});
+
+// 2026-12-04: once FIA's guides named their files by hash, phones fetching them noted where 38 of them came from in
+// vain ("library files: where they came from", ERR_INTERNAL_SQLITE_ERROR): the note was written on the main
+// connection, which waits for no lock, while the next file's download held the write connection's.
+it('notes where a file came from while a download is writing the ledger, as on a phone', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'library-origins-'));
+  const { driver, close } = phoneDriver(join(dir, 'langquest-files.db'));
+  try {
+    await SqliteFileLedger.open(driver);
+    const origins = await SqliteLibraryFileOrigins.open(driver);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    // A download marks its file kept: the write connection holds its lock until it commits.
+    const marking = driver.transaction!(async (tx) => {
+      await tx.run(`insert into kept_files (hash, format) values (?, ?)`, [hash(1), 'jpg']);
+      await held;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const noting = origins.add([hash(2)]);
+    release();
+    await Promise.all([marking, noting]);
+    expect(await origins.has([hash(1), hash(2)])).toEqual(new Set([hash(2)]));
+  } finally {
+    close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
