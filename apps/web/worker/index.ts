@@ -80,7 +80,7 @@ async function importTurn(env: Env): Promise<JobRun | null> {
   const n = { importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0 };
   const errors: unknown[] = [];
   // Organizations' imports of their own material (decisions.md 174).
-  await runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }, IMPORT_BUDGET_MS).then((r) => {
+  await runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { dblBase: env.DBL_API_URL } : {}) }, IMPORT_BUDGET_MS).then((r) => {
     n.importSteps = r.steps;
     if (r.errors) throw new Error(`${r.errors} import step failed`);
   }).catch((e: unknown) => { n.importFailed = 1; errors.push(e); console.error('imports', e); });
@@ -216,7 +216,7 @@ export default {
     }).catch(failed('timingsFailed', 'timings'));
     // Organizations' imports are built by the import tick, every minute (importTurn).
     // What is new at the sources of published imports, once a day each, for the importers' rows in the app.
-    const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((r) => {
+    const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { dblBase: env.DBL_API_URL } : {}) }).then((r) => {
       n.importChecks = r.checked;
       if (r.errors) throw new Error(`${r.errors} import check failed`);
     }).catch(failed('importCheckFailed', 'import checks'));
@@ -448,6 +448,27 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         await recordBlob(orgId, languageId, hash, size);
         return hash;
       }
+    },
+    // The Digital Bible Library (dbl.ts): an organization's own key, kept in Vault, and the Bibles it opens.
+    dbl: {
+      profileOf,
+      mayImport: async (orgId, profileId) => {
+        const { data, error } = await serviceClient(env).rpc('org_privileges', { p_org: orgId, p_profile: profileId, p_language: null });
+        if (error) throw new Error(`org_privileges: ${error.message}`);
+        return Array.isArray(data) && data.includes('manage_reference');
+      },
+      keyOf: async (orgId) => {
+        const { data, error } = await serviceClient(env).rpc('dbl_key_for', { p_org: orgId });
+        if (error) throw new Error(`dbl_key_for: ${error.message}`);
+        const key = data as { token?: unknown; secret?: unknown } | null;
+        return key && typeof key.token === 'string' && typeof key.secret === 'string' ? { token: key.token, secret: key.secret } : null;
+      },
+      saveKey: async (orgId, profileId, key) => {
+        const { data, error } = await serviceClient(env).rpc('dbl_key_put', { p_org: orgId, p_by: profileId, p_token: key.token, p_secret: key.secret });
+        if (error) throw new Error(`dbl_key_put: ${error.message}`);
+        return String((data as { keyEnd?: unknown } | null)?.keyEnd ?? '');
+      },
+      dbl: { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { base: env.DBL_API_URL } : {}) }
     },
     // The organization export (orgExports.ts, decisions.md 206): an admin asks, the job container builds one zip in R2.
     orgExports: {
