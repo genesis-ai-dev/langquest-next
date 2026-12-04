@@ -30,6 +30,11 @@ go to the agent team (`.agents/skills/user-issues/SKILL.md`):
    install, time and screen show the link. Otherwise the card leaves it out.
 3. A `decision` about a screen comes with the change the manager
    recommends, as a draft pull request, with pictures before and after.
+   Caleb Koster kept the rule of 2026-11-19 (a change to how a screen looks
+   or works waits on a developer), and asked that the card "show the before
+   and after images and await approval from a dev". The issue's card shows
+   the two pictures and a Merge button, which sends "merge it"
+   (`mergeButton` in `apps/admin/src/pageIssues.ts`).
 
 Reverse if: the watch's first card proves as clear as the manager's (then the
 second write costs a run for nothing), or admins want to see the watch's

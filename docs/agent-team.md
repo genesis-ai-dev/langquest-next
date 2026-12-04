@@ -110,6 +110,14 @@ dev."
 | Repairs what is plainly wrong on a screen: words cut off, parts that overlap, text out of its box | It can merge without a person |
 | Changes the appearance as designed, the user experience, the navigation, or what the words say | It waits for a developer |
 
+A change that waits for a developer still comes as the change the manager
+recommends, with the screen before and after it. The issue's card shows the
+two pictures and a **Merge** button: the developer looks, and one tap
+approves the change ("merge it"). Caleb Koster, 2026-12-04: keep the rule
+above, and "a dashboard card should show the before and after images and
+await approval from a dev"
+(docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+
 A display bug has no unit test, so its proof is a picture of the screen
 before the fix and one after it. The manager cannot run the app. It writes
 the steps to the screen as one Playwright test (`picture.spec.ts`, beside

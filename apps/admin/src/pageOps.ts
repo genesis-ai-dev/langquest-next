@@ -694,6 +694,10 @@ document.addEventListener('click', (e) => {
   // Merge on an app fix's card: the instruction "merge it" on its issue, as on a user issue's card.
   const mg = e.target.closest && e.target.closest('[data-appmerge]');
   if (mg && confirm('Merge Claude\'s app fix? Claude merges the pull request when its checks pass.')) perform({ kind: 'user-issue-note', issue: mg.dataset.appmerge, text: 'merge it' }, mg);
+  // Merge on a user issue's card: the developer looked at the screen before and after Claude's change, and approves it
+  // (Caleb Koster, 2026-12-04: a screen change waits on a developer; the card shows the pictures and awaits the yes).
+  const im = e.target.closest && e.target.closest('[data-issuemerge]');
+  if (im && confirm('Merge Claude\'s change? Claude merges the pull request when its checks pass.')) perform({ kind: 'user-issue-note', issue: im.dataset.issuemerge, text: 'merge it' }, im);
   const note = e.target.closest && e.target.closest('[data-note]');
   if (note) {
     const text = ($('note-text') || {}).value || '';
