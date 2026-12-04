@@ -1,4 +1,4 @@
-import type { SqlDriver } from './sqliteStore';
+import { inTransaction, type SqlDriver } from './sqliteStore';
 
 /** A file the store keeps: its name on disk is `<hash>.<format>`. */
 export interface KeptFile {
@@ -59,14 +59,16 @@ export class SqliteFileLedger implements FileLedger {
   private constructor(private readonly db: SqlDriver) {}
 
   static async open(db: SqlDriver): Promise<SqliteFileLedger> {
-    await db.run(`create table if not exists kept_files (hash text primary key, format text not null)`);
-    await db.run(`create table if not exists lost_files (hash text primary key, format text not null, at integer not null)`);
+    // Through the write connection, as every write here (`inTransaction`).
+    await inTransaction(db, async (tx) => {
+      await tx.run(`create table if not exists kept_files (hash text primary key, format text not null)`);
+      await tx.run(`create table if not exists lost_files (hash text primary key, format text not null, at integer not null)`);
+    });
     return new SqliteFileLedger(db);
   }
 
-  private async atomically(fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
-    if (this.db.transaction) await this.db.transaction(fn);
-    else await fn(this.db);
+  private atomically(fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
+    return inTransaction(this.db, fn);
   }
 
   async kept(): Promise<Map<string, string>> {
