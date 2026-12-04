@@ -17,7 +17,8 @@ import { toggleReading, uniqueCodes } from '../reference/readingModel';
 import type { Ctx } from '../shell/ctx';
 import { Chip, ChipWrap, PrimaryBtn, SearchField, Sheet } from '../ui/kit';
 import { space } from '../ui/theme';
-import { setReading } from './readingLanguages';
+import { keepReading } from './readingLanguages';
+import { recordUserSetting } from './accountData';
 import { useReadingLanguages } from './useReadingLanguages';
 
 export function ReadingSheet(props: { ctx: Ctx; onClose: () => void }) {
@@ -46,7 +47,10 @@ export function ReadingSheet(props: { ctx: Ctx; onClose: () => void }) {
     ...(more ? APP_CONTENT_LANGUAGES : []),
     ...reads
   ]);
-  const toggle = (code: string) => { void setReading(actorId, toggleReading(reads, code)); };
+  // Kept here at once, and sent to the person's own stream when connected.
+  const toggle = (code: string) => {
+    void keepReading(actorId, toggleReading(reads, code)).then((languages) => recordUserSetting(actorId, 'v1.ReadingLanguagesSet', { languages }));
+  };
   return (
     <Sheet visible title={t('reading.row')} onClose={props.onClose} noClose
       footer={<PrimaryBtn label={t('common.done')} help={t('help.details.done')} onPress={props.onClose} />}>

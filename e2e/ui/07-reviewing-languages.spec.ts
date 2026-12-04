@@ -79,7 +79,7 @@ async function shot(page: Page, name: string, ...ring: ReturnType<Page['locator'
   if (!dir) return;
   mkdirSync(dir, { recursive: true });
   for (const r of ring) await r.evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.outline = '4px solid #e5322d'; (el as HTMLElement).style.outlineOffset = '-4px'; (el as HTMLElement).style.borderRadius = '10px'; }));
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // sleep: the ring's outline paints before the screenshot; nothing else signals it
   await page.screenshot({ path: path.join(dir, `${name}.png`) });
   for (const r of ring) await r.evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.outline = ''; }));
 }
