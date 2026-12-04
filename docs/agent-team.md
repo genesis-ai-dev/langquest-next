@@ -219,6 +219,25 @@ them in `ops.user_issue_steps` (migration
 `20261124193000_user_issue_steps.sql`), so the team's scripts write nothing
 more (docs/decisions/2026-11-24-each-issue-card-shows-its-steps.md).
 
+### The team learns from the admins' answers
+
+When an admin tells Claude what to do on an issue, the manager writes one
+general rule from those words (`lesson` in `fix.json`). The Worker keeps it
+in `ops.agent_lessons`. Every later run of the manager starts with `choices`
+in `issue.json`: the newest rules, the last instructions on any issue with
+Claude's answers, and the issues an admin closed on the dashboard. The
+manager predicts the admin's choice from them, and says "I chose …, because
+you …". The Issues page lists the rules under "What Claude learned from your
+answers", with Remove on each. A rule never makes a change merge without a
+person (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md).
+
+### Outside sources
+
+The manager checks a cause against the source a screen reads, through the log
+gate: `--logs bible-brain` reads Bible Brain, as our route gives it to a
+phone and, with `raw=true`, as Bible Brain holds it (docs/production-reads.md,
+Outside sources). The team has no open web.
+
 ## Every try ends with a result
 
 The job `open` writes one record for each try, so the card's last step is

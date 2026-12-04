@@ -37,6 +37,8 @@ export const ISSUE_CSS = String.raw`
 .ipics figure { margin: 0 0 10px; } .ipics figcaption { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 0 0 4px; }
 .ipics figure img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-height: 60px; }
 .iresearch { margin-top: 28px; } .iresearch h3 { margin: 0 0 4px; }
+ul.lsn { list-style: none; margin: 0 0 8px; padding: 0; } ul.lsn li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+ul.lsn li p { margin: 0; font-size: 14px; } ul.lsn li small { grid-column: 1; } ul.lsn li button { grid-row: 1 / span 2; grid-column: 2; min-height: 48px; }
 .ifix p { margin: 0 0 6px; } .ifix b { font-weight: 600; } .ifix details { margin-top: 2px; } .ifix details[open] > summary { margin-bottom: 4px; }
 .ifixpics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 10px; }
 .ifixpics figure { margin: 0; min-width: 0; } .ifixpics figcaption { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 0 0 4px; }
@@ -640,8 +642,24 @@ function userIssuesHtml(raw) {
       '<button type="button" data-itab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
     // Claimed by you with no claim: the page never opens on it (issueTabs), so it says so only when the admin taps it.
     (claims ? '<p class="muted" data-inone hidden>You have claimed no open issue. Tap Claim on an issue\'s card, and it shows here.</p>' : '') +
-    '<div class="icards">' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + researchPointer();
+    '<div class="icards">' + rows.map((x) => userIssueCard(x.r, x.way, t.tab, d.notes, d.fixes, d.diagrams)).join('') + '</div></div>' + lessonsHtml(d.lessons) + researchPointer();
 }
+/**
+ * The rules Claude learned from the admins' answers (sources/ops.ts AgentLesson): every run of the issue manager
+ * starts with them, so an admin reads them here and removes a wrong one.
+ */
+function lessonsHtml(lessons) {
+  if (!Array.isArray(lessons)) return '';
+  return '<details class="resolved lessons"><summary><b>What Claude learned from your answers</b><span class="muted">' + (lessons.length ? num(lessons.length) + (lessons.length === 1 ? ' rule' : ' rules') : 'none yet') + '</span></summary>' +
+    (lessons.length ? '<ul class="lsn">' + lessons.map((l) => '<li><p>' + esc(l.text) + '</p><small class="muted">' + when(l.at) + (l.issue ? ' · from ' + esc(l.issue) : '') + '</small>' +
+      '<button type="button" data-lessonoff="' + esc(l.id) + '">Remove</button></li>').join('') + '</ul>'
+      : '<p class="muted">When you tell Claude what to do on an issue, Claude writes one rule from your words here, and follows it on later issues.</p>') + '</details>';
+}
+// Remove on a rule Claude learned: later runs no longer start with it.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-lessonoff]');
+  if (b) perform({ kind: 'agent-lesson-remove', id: b.dataset.lessonoff }, b);
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-itab]');
   const box = b && b.closest('.issues');

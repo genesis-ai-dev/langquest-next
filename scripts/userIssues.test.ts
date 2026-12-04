@@ -8,7 +8,8 @@ import {
   linearAsked, linearChanges, statusFor, withoutLinearClaims, noFixComment, noteAnswer, noteIdsOf, notesToTake, oldPathsOf, pathsOf, phoneFacts, PREFIX, privateOf, redact, statesToSend, updateComment, when, withEvidence,
   repairOf, repairsOf, planRecord, planReads, READ_ROWS, dueToTake, PROBE_MAX, fixRecord, orderToTake, whyInOrder, prioritiesToSend, OPEN_AGAIN, refusedWhy,
   backComment, kindLogs, LOGS_KINDS, logsPlan, logsSearchOf, maskLine, MOMENT_READS, savedRead, saveLogs,
-  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW
+  buildReads, closedWithNotes, noteReopenComment, openState, quotedBySomeone, cardOf, cardInLinear, WATCH_SAW,
+  lessonOf, choicesOf, CHOICES, LESSON_MAX, notMerging, dropMergeClaims
 } from './user-issues.mjs';
 import { USER_ISSUES_PATH, USER_ISSUES_RULE } from '../apps/web/worker/userIssues';
 import * as model from '../server/userIssues';
@@ -619,7 +620,7 @@ describe('a draft fix for each new issue', () => {
   });
 
   it('takes Claude\'s summary or its reason for none, cut and without addresses, and only fixed words from the checks', () => {
-    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, ended: false });
+    expect(checkFix({ summary: 'Saves the part before closing. Ask a@b.org', tests: 'recorder.test.ts' })).toEqual({ summary: 'Saves the part before closing. Ask [address]', tests: 'recorder.test.ts', noFix: '', answer: '', linear: [], verdict: 'review', cause: '', proof: '', why: '', twins: '', display: false, askFirst: false, next: null, card: null, lesson: null, ended: false });
     expect(checkFix({ summary: 'S', askFirst: true }).askFirst).toBe(true);
     // The manager's card (2026-12-04, LAN-381): a title and the four lines, addresses out; none without what is wrong and the fix.
     const card = { title: 'Swahili Bibles missing from More Bibles', context: 'The Kabwa team opens More Bibles. Ask a@b.org', problem: 'The list shows only English Bibles.', known: 'The list reads only the main reference language.', solution: 'Show the Bibles of each team language.' };
@@ -1059,5 +1060,43 @@ describe('the logs of the moment', () => {
 
   it('says a failure that came back is why an issue goes first', () => {
     expect(whyInOrder({ back: true, priority: 4 })).toBe('The failure came back · Low');
+  });
+});
+
+describe('the team learns from the admins\' answers', () => {
+  it('keeps one line of the rule, addresses out, cut to its limit', () => {
+    expect(lessonOf('  A Bible list shows every\n language of the team. ')).toBe('A Bible list shows every language of the team.');
+    expect(lessonOf('Ask someone@example.org first.')).not.toContain('@example.org');
+    expect(lessonOf('x'.repeat(400))!.length).toBeLessThanOrEqual(LESSON_MAX);
+    expect(lessonOf('')).toBeNull();
+    expect(checkFix({ summary: 'A change.', lesson: 'Show the screen before and after.' }).lesson).toBe('Show the screen before and after.');
+    expect(checkFix({ summary: 'A change.' }).lesson).toBeNull();
+  });
+
+  it('hands the manager the rules, the answers and the issues the admins closed', () => {
+    const c = choicesOf({
+      lessons: [{ text: 'Keep the 11-19 rule: a screen change waits for a developer.', issue: 'LAN-381' }, { text: '' }, 'no'],
+      answers: [{ issue: 'LAN-381', at: '2026-12-04T16:48:00Z', text: 'Keep the 11-19 rule. Mail me at a@b.org', answer: 'I kept it.' }],
+      handled: [{ issue: 'LAN-12', at: '2026-12-03T10:00:00Z', closed: 'state:Canceled', decision: 'waits', reason: 'unconfirmed', verdict: 'unconfirmed' }, { issue: 'nope' }]
+    });
+    expect(c!.lessons).toEqual([{ rule: 'Keep the 11-19 rule: a screen change waits for a developer.', issue: 'LAN-381' }]);
+    expect(c!.answers[0]).toMatchObject({ issue: 'LAN-381', claude: 'I kept it.' });
+    expect(c!.answers[0]!.admin).not.toContain('a@b.org');
+    expect(c!.handled).toEqual([{ issue: 'LAN-12', at: '2026-12-03T10:00:00Z', closedAs: 'Canceled', teamSaid: 'unconfirmed, unconfirmed' }]);
+    expect(choicesOf({ lessons: Array.from({ length: 60 }, (_, i) => ({ text: `Rule ${i}.` })) })!.lessons).toHaveLength(CHOICES.lessons);
+    expect(choicesOf(null)).toBeNull();
+    expect(choicesOf({ lessons: [], answers: [], handled: [] })).toBeNull();
+  });
+});
+
+describe('"merge it" on a fix that does not merge (LAN-220)', () => {
+  it('says why on the card, and drops Claude\'s words that say it merges', () => {
+    expect(notMerging({ saysMerge: true, approved: false, claimed: true })).toMatch(/claimed this issue.*Merge it on GitHub/);
+    expect(notMerging({ saysMerge: true, approved: false })).toMatch(/did not merge/);
+    expect(notMerging({ saysMerge: true, approved: true })).toBe('');
+    expect(notMerging({ saysMerge: false, claimed: true })).toBe('');
+    const answer = 'I merge the draft fix as it is on its branch.\n\nI changed nothing. The checkout matches the branch.\n\nThe draft fix merges when its checks pass.';
+    expect(dropMergeClaims(answer)).toBe('I changed nothing. The checkout matches the branch.');
+    expect(dropMergeClaims('It does not merge by itself. I changed nothing.')).toBe('It does not merge by itself. I changed nothing.');
   });
 });

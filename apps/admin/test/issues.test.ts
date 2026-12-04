@@ -553,3 +553,17 @@ describe("Claude's answer in the talk", () => {
     expect(html).not.toMatch(/<img|<b>|<script/);
   });
 });
+
+describe('what Claude learned from your answers', () => {
+  it('lists each rule with where it came from and Remove, and says when there is none yet', () => {
+    const lessons = [{ id: '0d000000-0000-4000-8000-00000000c0de', at: '2026-12-04T17:00:00Z', issue: 'LAN-381', text: 'Keep the 11-19 rule: a screen change waits for a developer <with pictures>.' }];
+    const html = draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, lessons });
+    expect(html).toContain('What Claude learned from your answers');
+    expect(html).toContain('&#60;with pictures&#62;');
+    expect(html).toContain('from LAN-381');
+    expect(html).toContain('data-lessonoff="0d000000-0000-4000-8000-00000000c0de"');
+    expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, lessons: [] })).toContain('none yet');
+    // Before the migration, no list.
+    expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('What Claude learned');
+  });
+});
