@@ -420,7 +420,8 @@ export function classifyTransferFailure(error: unknown, o: { unrenewed?: boolean
   const name = error instanceof Error ? error.name : '';
   const message = error instanceof Error ? error.message : '';
   if (name === 'UnrenewedError' || UNRENEWED_TEXT.test(message)) return o.unrenewed ? 'unrenewed' : 'offline';
-  // Safari's "Load failed" is Chrome's "Failed to fetch"; `\b` keeps our "Download failed (404)" out.
+  // Safari's "Load failed" is Chrome's "Failed to fetch"; `\b` keeps our "Download failed (404)" out. Android's
+  // OkHttp says "unexpected end of stream" and "stream was reset" for a connection that dropped mid-answer (LAN-220).
   if (name === 'OfflineError' || /network|fetch failed|failed to fetch|\bload failed\b|timed out|timeout|unable to resolve|offline|hostname could not be found|could not connect|failed to connect|connection (?:was lost|reset|refused|abort)|internet connection|unexpected end of stream|stream was reset|socket (?:is )?closed|\bcancell?ed\b/i.test(message)) return 'offline';
   if (/is gone from this device|no bytes for .* in this browser/i.test(message)) return 'gone';
   if (/hash mismatch/i.test(message)) return 'hash';
@@ -434,6 +435,45 @@ export function classifyTransferFailure(error: unknown, o: { unrenewed?: boolean
   if (status !== null) return 'http4xx';
   if (/not signed in/i.test(message)) return 'auth';
   return 'other';
+}
+
+/**
+ * The platform's own name for a failure `classifyTransferFailure` cannot place (`other`): the short class name of
+ * the native exception a native module's rejection names, as Android's file download names
+ * `java.net.SocketTimeoutException`. Null when the message names none. Only the class name is taken, never the
+ * message's own words: the name must start the message or follow a space, as Expo writes "→ Caused by: java.…", so
+ * nothing inside a link or a path counts. It fits a diagnostics tag. LAN-220: Android phones lost chapters of
+ * reference audio to an `other` that the records could not name.
+ */
+export function nativeFailureName(error: unknown): string | null {
+  const message = error instanceof Error ? error.message : '';
+  const m = /(?:^|\s)(?:[a-z][a-z0-9_]*\.)+([A-Z][A-Za-z0-9_]{0,60}(?:Exception|Error))(?![\w$])/.exec(message);
+  return m?.[1] ?? null;
+}
+
+/**
+ * A fixed code for an error, never its message: Supabase Auth's and
+ * PostgREST's `code` (`invalid_credentials`, `42501`, `PGRST301`), Expo's
+ * (`ERR_UNEXPECTED`), an HTTP `status` as `http<status>`, or `offline` for
+ * our transport's OfflineError.
+ */
+export function errorCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const e = error as { code?: unknown; status?: unknown; name?: unknown };
+  if (typeof e.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(e.code)) return e.code;
+  if (typeof e.status === 'number' && e.status >= 100 && e.status < 600) return `http${e.status}`;
+  if (e.name === 'OfflineError') return 'offline';
+  return undefined;
+}
+
+/**
+ * The code a failed transfer is counted under on an `expected` tally: its class (`classifyTransferFailure`), or for
+ * one no class places the platform's own name for it (`nativeFailureName`), else the error's own code, else `other`
+ * (LAN-220).
+ */
+export function transferFailureCode(error: unknown): string {
+  const why = classifyTransferFailure(error);
+  return why === 'other' ? (nativeFailureName(error) ?? errorCode(error) ?? why) : why;
 }
 
 interface Tally {

@@ -855,6 +855,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 457 * 1024;
 // Main's 2 KB (removing a language) and this branch's 14 KB, added when both merged again, and 1 KB more: the two
 // together were 349 bytes past that in production with main at 4ffd1546, the 168 bytes this branch had left being
 // less than what the merge added. 675 bytes are left.
+// Raised by 1 KB with More Bibles listing every team language and each Bible saying what it holds (Caleb Koster,
+// 2026-12-04, LAN-381, decision 84 amended), a few bytes past it in production: the Bible lists' line by testament now in
+// the shared sources model (sources/model.ts) that Get ready reads in every visit, and the line for a Bible with nothing
+// for the passage in the catalog every visit carries; Get ready's 7 old media lines went out of the catalog.
 // Raised by 18 KB with an audit of what field diagnostics record (Carl Sauder, 2026-12-04,
 // docs/decisions/2026-12-04-diag-reports-judge-what-people-wait-on.md), 17,374 bytes past it in production with main at
 // fb1d0502: what every visit needs to say what went wrong, so none of it can wait for a screen. The reporter's handlers
@@ -865,7 +869,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 457 * 1024;
 // (audio/playerErrorModel.ts, audioTally.ts, the clip and recording players); a download's time limit by its size
 // (server/sessionSafeFetch.ts) and a token that says a sign-in was not renewed (server/accessToken.ts); and the drafts'
 // and recorder's expected failures. 1,058 bytes are left.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 265 * 1024;
+// Main's 1 KB and this branch's 18 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 266 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

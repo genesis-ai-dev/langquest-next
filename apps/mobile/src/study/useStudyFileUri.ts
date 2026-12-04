@@ -6,7 +6,7 @@
 // FIA's). The URL stands in only once that fetch failed: FIA moves its files
 // when it publishes a new version, so its address may be gone while our copy
 // is not (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { transferFailureCode } from '@langquest-next/sync';
 import { useEffect, useState } from 'react';
 import { getBlobStore, type BlobStore } from '../sync/blobs';
 import { isStoredFormat, type StoredFile } from '../storage/storedFile';
@@ -58,7 +58,7 @@ export function useStudyFileUri(orgId: string | null | undefined, file: StudyFil
     fetchGuideFile(orgId, ref, store).catch((e: unknown) => {
       // Offline, or a file another organization keeps: the URL (or a stand-in) is shown instead.
       // One held back after a failure was noted when it failed, not again by every screen showing it.
-      if (!(e instanceof GuideFileHeld)) noteExpected('guide file: fetch', e, classifyTransferFailure(e));
+      if (!(e instanceof GuideFileHeld)) noteExpected('guide file: fetch', e, transferFailureCode(e));
       if (live) setFailed(true);
     });
     return () => { live = false; };

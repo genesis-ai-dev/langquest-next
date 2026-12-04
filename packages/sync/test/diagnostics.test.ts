@@ -2,11 +2,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { HlcClock } from '@langquest-next/core';
 import {
   classifyTransferFailure,
+  DIAG_TOKEN,
   Diagnostics,
+  errorCode,
+  nativeFailureName,
   MemoryDiagStore,
   sanitizeContext,
   sanitizeDiag,
   stackFrames,
+  transferFailureCode,
   type DiagRecord,
   type DiagStore
 } from '../src/diagnostics';
@@ -121,6 +125,65 @@ describe('classifyTransferFailure', () => {
     diag.closeTallies();
     await diag.settle();
     expect(store.records[0]!.n).toMatchObject({ count: 1, failUnrenewed: 1 });
+  });
+
+  // LAN-220: Android's OkHttp names a connection that dropped mid-answer so, and the chapter was given up as `other`
+  // instead of asked for again once the connection was back.
+  it("reads OkHttp's dropped connection as offline", () => {
+    const rejected = "Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: ";
+    expect(classifyTransferFailure(new Error(`${rejected}java.io.IOException: unexpected end of stream on https://cdn.example.org/a.mp3`))).toBe('offline');
+    expect(classifyTransferFailure(new Error(`${rejected}java.net.ProtocolException: unexpected end of stream`))).toBe('offline');
+    expect(classifyTransferFailure(new Error(`${rejected}okhttp3.internal.http2.StreamResetException: stream was reset: INTERNAL_ERROR`))).toBe('offline');
+    expect(classifyTransferFailure(new Error(`${rejected}java.io.IOException: closed`))).toBe('other');
+  });
+});
+
+describe('nativeFailureName', () => {
+  // LAN-220: two Android phones each lost two chapters of reference audio to a failure counted only as `other`.
+  it("names the native exception an Android rejection carries, by its short class name", () => {
+    expect(nativeFailureName(new Error('java.net.SocketTimeoutException: timeout'))).toBe('SocketTimeoutException');
+    expect(nativeFailureName(new Error("Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: okhttp3.internal.http2.StreamResetException: stream was reset: INTERNAL_ERROR"))).toBe('StreamResetException');
+    expect(nativeFailureName(new Error('java.io.IOException: unexpected end of stream on https://cdn.example.org/a/b.mp3?sig=x'))).toBe('IOException');
+    // Expo's wrapper is passed over for the exception it wraps.
+    expect(nativeFailureName(new Error('expo.modules.kotlin.exception.CodedException$Unexpected: kotlin.KotlinNullPointerException'))).toBe('KotlinNullPointerException');
+  });
+
+  it('takes nothing from a message that names no native class, nor from a link or a path', () => {
+    expect(nativeFailureName(new Error('Download failed (404)'))).toBeNull();
+    expect(nativeFailureName(new Error('stream was reset: CANCEL'))).toBeNull();
+    expect(nativeFailureName(new Error('could not open https://x.example.org/files/a.MyError'))).toBeNull();
+    expect(nativeFailureName(new Error('could not open https://x.example.org/a?file=org.example.TrackError&sig=1'))).toBeNull();
+    expect(nativeFailureName('java.io.IOException')).toBeNull();
+    expect(nativeFailureName(undefined)).toBeNull();
+  });
+
+  it('answers a name a diagnostics tag keeps, and none longer', () => {
+    const longest = nativeFailureName(new Error(`java.lang.${'A'.repeat(61)}Exception: x`));
+    expect(longest).toBe(`${'A'.repeat(61)}Exception`);
+    expect(DIAG_TOKEN.test(longest!)).toBe(true);
+    expect(nativeFailureName(new Error(`java.lang.${'A'.repeat(62)}Exception: x`))).toBeNull();
+  });
+});
+
+describe('transferFailureCode', () => {
+  const coded = (message: string, code: string) => Object.assign(new Error(message), { code });
+
+  it('counts a failure by its class, and one no class places by the most the error says of itself', () => {
+    expect(transferFailureCode(new Error('Download failed (404)'))).toBe('notFound');
+    expect(transferFailureCode(new Error('java.net.SocketTimeoutException: timeout'))).toBe('offline');
+    // Expo's code for a native exception goes behind the exception's own name.
+    expect(transferFailureCode(coded('→ Caused by: java.io.IOException: closed', 'ERR_UNEXPECTED'))).toBe('IOException');
+    expect(transferFailureCode(coded('Unable to download a file: the destination file already exists', 'ERR_DESTINATION_ALREADY_EXISTS'))).toBe('ERR_DESTINATION_ALREADY_EXISTS');
+    expect(transferFailureCode(Object.assign(new Error('refused'), { status: 409 }))).toBe('http409');
+    expect(transferFailureCode(new Error('something else'))).toBe('other');
+    expect(transferFailureCode('x')).toBe('other');
+  });
+
+  it('takes an error code only when it is a code', () => {
+    expect(errorCode(coded('x', 'PGRST301'))).toBe('PGRST301');
+    expect(errorCode(coded('x', 'not a code: it has words'))).toBeUndefined();
+    expect(errorCode(Object.assign(new Error('x'), { status: 503 }))).toBe('http503');
+    expect(errorCode(null)).toBeUndefined();
   });
 });
 
