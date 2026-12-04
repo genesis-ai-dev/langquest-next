@@ -8,7 +8,7 @@ import {
   type RecommendationSource, type SourceDoc, type SourceBookDoc, type TimingDoc, type UsedReference, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
-import type { BibleDetail } from './bibleBrain';
+import type { BibleDetail, BibleSummary } from './bibleBrain';
 
 // ---- the options ---------------------------------------------------------------------
 
@@ -137,6 +137,33 @@ export function bookOffers(book: SourceBookDoc, chapters: number[]): { text: boo
   };
 }
 
+/** Which testaments a Bible has text and audio for, as Bible Brain lists it or the library's facts say. */
+export interface BibleMedia {
+  text: { OT?: unknown; NT?: unknown };
+  audio: { OT?: unknown; NT?: unknown };
+}
+
+/**
+ * What a Bible holds, for whoever chooses one: "Audio only · Old Testament
+ * only", "Text and audio · whole Bible", "Text only · New Testament only".
+ * Every list of Bibles to choose from says it, so a New Testament Bible is not
+ * chosen for Old Testament work by mistake (LAN-381).
+ */
+export function mediaLine(b: BibleMedia): string {
+  const text = [b.text.OT && 'OT', b.text.NT && 'NT'].filter(Boolean);
+  const audio = [b.audio.OT && 'OT', b.audio.NT && 'NT'].filter(Boolean);
+  const span = (x: unknown[]) => (x.length === 2 ? t('sources.media.wholeBible') : x[0] === 'OT' ? t('sources.media.otOnly') : t('sources.media.ntOnly'));
+  if (audio.length === 0) return text.length ? t('sources.media.textOnly', { span: span(text) }) : t('sources.media.nothing');
+  if (text.length === 0) return t('sources.media.audioOnly', { span: span(audio) });
+  return audio.length === text.length && audio.join() === text.join() ? t('sources.media.both', { span: span(audio) }) : t('sources.media.mixed', { text: span(text), audio: span(audio) });
+}
+
+/** Bible Brain's lists for the codes one language is written with (`swa`, `swh`), as one list: each Bible once, in the order found. */
+export function mergeBibles(lists: readonly (readonly BibleSummary[])[]): BibleSummary[] {
+  const seen = new Set<string>();
+  return lists.flat().filter((b) => !seen.has(b.bibleId) && !!seen.add(b.bibleId));
+}
+
 // ---- chips ------------------------------------------------------------------------------
 
 interface ChipFacts {
@@ -152,11 +179,15 @@ interface ChipFacts {
 
 /**
  * What a version chip says about this passage, so nobody is surprised in
- * the field: "no audio" when there is nothing to hear; then where it works,
+ * the field: "nothing for this passage" when the Bible has neither text nor
+ * audio for its book (a New Testament Bible on Exodus, LAN-381), not "no
+ * audio · needs connection", since a connection gives nothing more; else
+ * "no audio" when there is nothing to hear; then where it works,
  * "offline ✓" when all of it is on the phone, "audio streams" when only the text
  * is (the audio streams), "needs connection" otherwise.
  */
 export function chipMarks(f: ChipFacts): string[] {
+  if (!f.text && !f.audio) return [t('sources.chip.nothingHere')];
   const out: string[] = [];
   if (!f.audio) out.push(t('sources.chip.noAudio'));
   const textOk = !f.text || f.textOnPhone;
