@@ -15,8 +15,8 @@ const fake = vi.hoisted(() => {
     served: new Map<string, string>(),
     /** URLs whose download stops coming, as Android's file download says when its 10 seconds pass. */
     dropped: new Set<string>(),
-    /** URLs whose download fails with this message. */
-    failWith: new Map<string, string>(),
+    /** URLs whose download fails with this error. */
+    failWith: new Map<string, Error>(),
     /** What the pass noted as expected failures: where, and the code counted. */
     noted: [] as { where: string; code?: string }[],
     staged: new Map<string, { content: string; deleted: boolean; movedTo?: string }>(),
@@ -50,7 +50,7 @@ vi.mock('expo-file-system', () => {
     static async downloadFileAsync(url: string, f: File) {
       if (fake.dropped.has(url)) throw new Error('java.net.SocketTimeoutException: timeout');
       const failure = fake.failWith.get(url);
-      if (failure !== undefined) throw new Error(failure);
+      if (failure) throw failure;
       const content = fake.served.get(url);
       if (content === undefined) throw new Error(`no such file ${url}`);
       fake.staged.set(f.name, { content, deleted: false });
@@ -73,11 +73,7 @@ vi.mock('../src/library/docStore', () => ({
   heldDoc: async (h: string) => fake.held.get(h) ?? null
 }));
 vi.mock('../src/diagnostics/report', () => ({
-  noteExpected: (where: string, _e: unknown, code?: string) => { fake.noted.push({ where, code }); },
-  errorCode: (e: unknown) => {
-    const code = (e as { code?: unknown } | null)?.code;
-    return typeof code === 'string' ? code : undefined;
-  }
+  noteExpected: (where: string, _e: unknown, code?: string) => { fake.noted.push({ where, code }); }
 }));
 vi.mock('../src/diagnostics/diagnostics', () => ({
   diagnostics: { record: () => undefined, audio: () => undefined, expected: () => undefined },
@@ -394,16 +390,37 @@ describe("the pass says what each kept passage's reference audio is", () => {
   });
 
   // LAN-220, 2026-12-04: two Android phones each lost two chapters to a failure the records called only `other`.
-  // Such a failure is now counted under the platform's own name for it; one with none is still `other`.
+  // Such a failure is now counted under the platform's own name for it, else the error's own code; one with neither is
+  // still `other`.
+  const rejected = "Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: ";
   it("a failure no class places is counted under the native exception's name, never the message's words", async () => {
     serveAll();
-    fake.failWith.set('https://x/gen1.mp3', 'java.io.IOException: unexpected end of stream on https://x/gen1.mp3');
+    fake.failWith.set('https://x/gen1.mp3', Object.assign(new Error(`${rejected}java.io.IOException: closed`), { code: 'ERR_UNEXPECTED' }));
     fake.served.delete('https://x/gen2.mp3');
     await run();
     expect(fake.noted).toEqual([
       { where: 'sources offline: download', code: 'IOException' },
       { where: 'sources offline: download', code: 'other' }
     ]);
+  });
+
+  it("a failure that names no native exception is counted under the error's own code", async () => {
+    serveAll();
+    fake.failWith.set('https://x/gen1.mp3', Object.assign(new Error(`${rejected}Unable to download a file: the destination already exists`), { code: 'ERR_DESTINATION_ALREADY_EXISTS' }));
+    await run();
+    expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'ERR_DESTINATION_ALREADY_EXISTS' }]);
+  });
+
+  // LAN-220: OkHttp's "unexpected end of stream" is a connection that dropped mid-answer, not a link that failed: the
+  // chapter is still to come, and the pass asks to run again a little later.
+  it("OkHttp's end of stream is a dropped connection: the chapter is still to come", async () => {
+    serveAll();
+    fake.failWith.set('https://x/gen1.mp3', new Error(`${rejected}java.io.IOException: unexpected end of stream on https://x/gen1.mp3`));
+    const o = await offline();
+    const r = await import('../src/sources/referenceCounts');
+    expect(await o.pass(language(fakeStore()) as never, org as never, session as never)).toBe('later');
+    expect(fake.noted).toEqual([{ where: 'sources offline: download', code: 'offline' }]);
+    expect(r.referenceCounts(BOTH)).toEqual({ here: 0, total: 2, full: 0, unavailable: 0 });
   });
 
   it('a dropped connection is still counted as offline', async () => {
