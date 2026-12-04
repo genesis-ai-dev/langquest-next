@@ -1616,6 +1616,28 @@ async function file(dir) {
 
 const git = (args, input) => execFileSync('git', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
 
+/**
+ * A new commit on a fix's branch holds the change on main as it is now, never on the main this job checked out
+ * (HEAD), which can be hours old. On 2026-12-04 the branch of LAN-220 held a newer main, with PR 923, that a person
+ * had merged into it; a commit whose tree was the job's older main with the change took PR 923 out of main when the
+ * branch merged. So: main is fetched again, the change (HEAD with the patch in the index) is merged with it, and
+ * main as it is now is the commit's second parent. Returns the tree and that parent; throws when the change does not
+ * merge with main as it is now, and nothing is pushed. `run` runs git in the checkout.
+ */
+export function onMainNow(run = git) {
+  const author = ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`];
+  const mine = run([...author, 'commit-tree', run(['write-tree']).trim(), '-p', 'HEAD', '-m', 'The change, on main as the job checked it out']).trim();
+  run(['fetch', '-q', '--depth=1', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  const main = run(['rev-parse', 'refs/remotes/origin/main']).trim();
+  let tree;
+  try {
+    tree = run(['merge-tree', '--write-tree', '--merge-base=HEAD', mine, main]).trim().split('\n')[0];
+  } catch {
+    throw new Error('The change does not merge with main as it is now.');
+  }
+  return { tree, main };
+}
+
 /** The issue Claude writes a draft fix for: its title and description (what people wrote, addresses out). */
 async function fixContext(dir, id) {
   if (!ISSUE_ID.test(id ?? '')) throw new Error(`not an issue: ${id}`);
@@ -2040,11 +2062,12 @@ A fix Claude wrote for the watch for user issues: ${run}
       }
       const patchPath = existsSync(checkedPath) ? checkedPath : ownPath;
       try {
-        // One commit on the branch with the change as it is now on main: the branch's head and main are its parents.
+        // One commit on the branch with the change on main as it is now (onMainNow): the branch's head and main are its parents.
         const ref = `refs/remotes/origin/${branch}`;
         git(['fetch', '-q', '--depth=1', 'origin', `+refs/heads/${branch}:${ref}`]);
         git(['apply', '--index', patchPath]);
-        const commit = git([...author, 'commit-tree', git(['write-tree']).trim(), '-p', git(['rev-parse', ref]).trim(), '-p', 'HEAD', '-F', '-'], message).trim();
+        const now = onMainNow();
+        const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
         git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
       } catch (e) {
         if (noteIds.length) await tell({ result: 'none', pr: pr.number, extra: 'The workflow could not put the change on the draft fix (see the run).' });
@@ -2150,12 +2173,13 @@ ${fix.summary}
 
 Claude changed the fix to get it into main, try ${tries.count} (the watch for user issues): ${run}
 `;
-  // One commit on the branch with the change as it is now on main: the branch's head and main are its parents.
+  // One commit on the branch with the change on main as it is now (onMainNow): the branch's head and main are its parents.
   const ref = `refs/remotes/origin/${branch}`;
   git(['fetch', '-q', '--depth=1', 'origin', `+refs/heads/${branch}:${ref}`]);
   git(['apply', '--index', ownPath]);
   const author = ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`];
-  const commit = git([...author, 'commit-tree', git(['write-tree']).trim(), '-p', git(['rev-parse', ref]).trim(), '-p', 'HEAD', '-F', '-'], message).trim();
+  const now = onMainNow();
+  const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
   if (!decision.merge || !process.env.PR_TOKEN) {
     // The developer reads the change Claude made, on the draft.
     git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
