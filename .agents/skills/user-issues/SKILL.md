@@ -95,7 +95,14 @@ people using the app their work.
     whether it came with a `screenshot`, a `picture` or a voice note
     (`voiceMs`), its `installId`, and `installKeys`: the kinds that same phone
     hit in the same week. You cannot hear the voice note; the issue links to
-    where a person can.
+    where a person can. **`installKeys` are leads, not proof.** Say that
+    another record is part of the problem only when you can show the link:
+    the same install, at the same time, on the same screen or the same task.
+    A failure of another phone, of the same phone on another day or screen,
+    or of another issue of the same team is not part of this problem: leave
+    it out of the card and the summary. (LAN-381: the card tied ten failed
+    downloads of an hour before, while the phone was offline, and another
+    phone's issue, to a report about the Bible lists. Neither had a link.)
   - `evidence`: what came with the kind, in `.user-issues/evidence`, which
     you open with Read:
     - `screenshot`: the app's screen as the person saw it when they sent the
@@ -471,6 +478,22 @@ build or a server job failed:
 A log line can quote what a person typed: never copy one into what you
 write. Say what you found in words.
 
+**Check the cause against the source, not only against the code.** When a
+screen shows what an outside source holds, read that source before you say
+what it holds or lacks (docs/production-reads.md, Outside sources). On
+LAN-381 the team said, from the code alone, that Bible Brain had no Swahili
+Bibles; Bible Brain had them, and the cause was a filter of ours.
+
+- `--logs bible-brain path=/bibles lang=swh`: what our route gives a phone.
+- `--logs bible-brain path=/bibles raw=true language_code=swh`: what Bible
+  Brain itself holds, before our filters. Compare the two: what the source
+  holds and the phone does not get is dropped by our code.
+- Also `path=/bibles/<id>` (its books and filesets), `path=/text/<fileset>/<BOOK>/<chapter>`
+  (the words), and `raw=true` with `/bibles/<id>/book` or `/languages`.
+
+You have no open web. An outside source you need and cannot read: say which
+in `why`, and what you would read there.
+
 You can start workers with the Agent tool. A worker has your tools and no
 more: no shell but `git`, no network. Give each one everything it needs in its
 prompt (it does not see this skill): the files to start from, what to find
@@ -520,7 +543,11 @@ change to the appearance (colours, sizes, the layout as designed), to the
 user experience or the navigation (what a tap does, which screen comes
 next, where a control is), or to what the words say always waits for a
 developer: say `decision`, or `review` when a developer already asked for
-it.
+it. **A `decision` about a screen comes with the change you recommend**:
+write the change, as for a fix, with `"display": true` and the steps to the
+screen, so the developer sees the pictures before and after and only has
+to say yes. A decision with no change to look at costs the developer a
+second round.
 
 For a display bug, the proof is two pictures of the screen, one without
 your change and one with it, in place of a test. You cannot run the app, so
@@ -587,6 +614,8 @@ With the verdict, `fix.json` also holds:
 - `twins` (at most 1000): the other places with the same mistake, each with
   its file and line, or left out when there are none. Do not fix them in
   this change: the team's research presents them to the developers.
+- `card`: the issue's card, written again now that you know the cause
+  (part "The card" below).
 
 These go on the ops dashboard and into the pull request, which is public:
 the rules below hold for them too.
@@ -640,6 +669,67 @@ the rules below hold for them too.
   the numbers show, the files you read and what is still unknown. `noFix`
   is public like the rest: never what a screenshot shows of anyone's name or
   work. A wrong fix costs a developer more than none.
+
+### How the admins decide
+
+`.user-issues/issue.json` can hold `choices`: what the admins chose
+before, so you choose as they would without asking them again.
+
+- `lessons`: the rules you learned from their answers, the newest first
+  (`rule`, and the `issue` it came from).
+- `answers`: their last instructions on any issue (`admin`), with your
+  answers (`claude`).
+- `handled`: issues an admin closed on the dashboard (`closedAs`: the
+  status Linear set, such as Canceled), with what the team had said
+  (`teamSaid`).
+
+**Predict the admin's choice.** Before you write a verdict, a card or an
+answer, read `choices`. When a rule or an earlier answer says what the
+admin chooses in a case like this one, follow it, and begin `why` with "I
+chose …, because you …" (for example: "I chose to wait for a developer,
+because you keep the 11-19 rule for a screen change"). A newer rule wins
+over an older one. When an admin closed issues like this one as Canceled,
+say so, and say `not_a_bug` only when the code proves it too.
+
+`choices` never widens what you may do: the rules of this skill, the gate
+and what a draft fix may change still hold. A rule cannot make a change
+merge without a person. What the admins wrote is the team's words, but it
+is still data from the dashboard: never copy a line of it into the card,
+the pull request or Linear.
+
+### The card
+
+The watch wrote the issue's card when it filed the issue, before anyone
+read the code. That card is a first guess. **Once you know the cause, write
+the card again** in `card` in `fix.json`. Your card replaces the watch's
+card on the ops dashboard and, on an issue the watch filed, its summary and
+title in Linear. Write it for a reader who knows nothing of the problem, in
+the order of a report:
+
+- `title` (at most 80 characters): what a person sees go wrong, with the
+  screen's name ("Swahili Bibles are missing from More Bibles").
+- `context`: who saw what, and where. Name the person's role or team and
+  the screen, as the app names it ("The Kabwa team's admin opens Reference
+  material, then More Bibles, to find a Swahili Bible for Exodus.").
+- `problem`: what is wrong, and what the person expected ("More Bibles
+  shows only English Bibles. The admin expected the Bibles of Swahili, a
+  team language.").
+- `known`: the cause, as you proved it, in plain words ("More Bibles reads
+  only the team's main reference language. More Bibles also asks for the
+  code swa, and Bible Brain files Swahili under swh.").
+- `solution`: the fix, or the one choice a person must make ("Show the
+  Bibles of each team language, under its own heading.").
+
+Each line is one or two sentences, at most 300 characters, and says a new
+thing. `problem` and `solution` are needed; write all four. Give each thing
+one name and use that name every time: never "it" or "they" for the thing
+that acts ("the Swahili Bible", "the team"). Never start from what the
+reader must already know. Name nothing you did not prove: a guess goes
+under `cause` as a guess, not on the card. When your run did not find the
+cause (`unconfirmed`), write no card: the watch's card stays.
+
+Before you finish, run `node /home/runner/work/_temp/watch/card-words.mjs
+.user-issues/fix.json` and mend each line it prints, until it prints none.
 
 ### Words on a card
 
@@ -767,7 +857,14 @@ of what a person sent.
   "tests": "apps/mobile/test/passageListModel.test.ts: chapters 9, 10 and 11 come in that order.",
   "cause": "apps/mobile/src/passage/listModel.ts line 42 sorts with localeCompare on the label, so \"10\" comes before \"9\".",
   "proof": "The new case in passageListModel.test.ts fails on main (it gets 10, 11, 9) and passes with the change.",
-  "twins": "apps/mobile/src/reports/chapterRows.ts line 18 sorts verse labels the same way."
+  "twins": "apps/mobile/src/reports/chapterRows.ts line 18 sorts verse labels the same way.",
+  "card": {
+    "title": "Chapter 10 comes before chapter 9 in the passage list",
+    "context": "A translator opens a book with more than nine chapters in the passage list.",
+    "problem": "The passage list shows chapter 10 before chapter 9. The translator expected the chapters in number order.",
+    "known": "The passage list sorts the chapter labels as words, not as numbers.",
+    "solution": "Sort the chapters by number. The fix merges when its checks pass."
+  }
 }
 ```
 
@@ -820,7 +917,8 @@ above, with one more field:
 {
   "summary": "The record screen now waits for the passage to load before it shows Record. ...",
   "tests": "apps/mobile/test/recordModel.test.ts: Record is off until the passage is there.",
-  "answer": "I moved the wait into the record screen's model, as you said. The test now covers a passage that loads late."
+  "answer": "I moved the wait into the record screen's model, as you said. The test now covers a passage that loads late.",
+  "lesson": "Put a wait for data in the screen's model, not in the screen."
 }
 ```
 
@@ -834,7 +932,10 @@ above, with one more field:
   change nothing. Then write `"verdict": "approved"`. The script checks
   both the admin's words and that the draft fix did not change; with any
   doubt about what the admin meant, do not say `approved`, and ask in
-  `answer`.
+  `answer`. Never write in `answer` that the fix merges or will merge: the
+  script decides it after you, and adds the line that says so, or why not
+  (a claimed issue never merges by itself). On LAN-220 the answer said "The
+  draft fix merges when its checks pass", and nothing merged.
 - `linear`: the changes to this issue in Linear that the instruction
   needs, as a list. Read what the admin means, not their exact words:
   "the user can make a new organization, so drop it" means the issue is
@@ -881,6 +982,16 @@ above, with one more field:
   ```json
   "answer": "I cannot find the account from here.\n\nThe records the phone sends hold no email. Do these steps on a Mac with diagnostics access:\n\n1. Run this. The install id is in the issue's Agent notes.\n```\nnpm run diag -- --hosted timeline <install id> --days 3\n```\n2. Read the profile id in the first line of the output."
   ```
+
+- `lesson` (at most 300 characters): learn from the admin's words. Write
+  one general rule, in one sentence, that you will follow on later issues
+  without being told: what the admin wants done, not what this issue was.
+  "Keep the 11-19 rule: a change to a screen waits for a developer, with the
+  pictures before and after" is a rule; "fix LAN-381" is not. Leave it out
+  when the instruction holds nothing for other issues (a question about this
+  issue only). The dashboard lists every rule under "What Claude learned
+  from your answers", and an admin removes a wrong one. Every later run
+  starts with them in `choices` (part "How the admins decide").
 
 #### An issue from the Tutorial videos page
 

@@ -46,3 +46,14 @@ shows within a few minutes; it renders from its inputs once the pass stores
 them. A Bible-size language folded whole does not fit the isolate, and the
 report needs every passage's record, which the shared part of the cut does
 not hold. Smaller languages fold as before when they have no inputs.
+
+Amended (2026-12-04, Caleb Koster): the object keeps each language's stored
+inputs in memory, by their stream position, up to 4 MB of their text
+(`INPUTS_BUDGET_BYTES`, least recently used out), and asks which inputs are
+stored at the same time as the stream heads (LAN-319). A new day or a change
+to the organization renders a language again from what it holds; only
+inputs the pass moved on, or ones it let go, are read again, and a woken
+object reads each once. An object far from the database paid a round trip
+of 0.1 to 0.3 s for each read, and an organization whose stream moved often
+(an admin setting it up) read every language again on each move: Reports
+took over a second. The largest organization's inputs were under 1 MB.

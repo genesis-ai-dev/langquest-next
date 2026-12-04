@@ -124,7 +124,7 @@ export const READS_LIMITS = { count: 6, sql: 1500 };
  * job's token (claude-code-action removes it), and the gate is what holds a read to reading.
  */
 /** A log the plan reads: `--logs <source> name=value ...` (prod-read.mjs, docs/production-reads.md "Logs"). */
-export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z]{1,20}=[^\s;]{1,200}){0,8}$/;
+export const READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
 
 export function readsOf(raw) {
   if (!Array.isArray(raw)) return [];

@@ -16,8 +16,13 @@ import { handleRelay, RELAY_PATH, type RelayDeps } from './relay';
 import { handleJoin, JOIN_PATH, type JoinDeps } from './nearbyJoin';
 
 export interface ApiDeps {
-  /** The profile a Supabase access token belongs to, or null when it is not valid. */
-  profileOf(token: string): Promise<string | null>;
+  /**
+   * The profile a Supabase access token belongs to, or null when it is not
+   * valid. `alongside`, when given, is told the token's person as soon as the
+   * token is verified, while its session is still being checked
+   * (isolateCache.ts `cachedIdentityOf`).
+   */
+  profileOf(token: string, alongside?: (profileId: string) => void): Promise<string | null>;
   /** The organizations a profile is an active member of (agent/store.ts). */
   orgsOf(profileId: string): Promise<string[]>;
   /**
@@ -141,7 +146,16 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     return json(400, { error: 'That organization id is not valid.' });
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  const profileId = token ? await deps.profileOf(token) : null;
+  // The membership read starts while the session is checked, not after it: from a Worker far from the database
+  // (East Africa) each is a round trip of about a third of a second (LAN-319). Its answer is used only once
+  // the session is known to be live, for that same person.
+  const early: { profileId?: string; orgs?: Promise<string[]> } = {};
+  const profileId = token ? await deps.profileOf(token, (id) => {
+    early.profileId = id;
+    early.orgs = deps.orgsOf(id);
+    // Awaited below when it is used; a failure there answers 502, and an unused one is not left unhandled.
+    early.orgs.catch(() => undefined);
+  }) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
   let out: OrgReportsResponse | null;
   try {
@@ -150,7 +164,8 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
     // fresh=1, by naming it.
     // A Global Viewer whose access is on reads every organization's, every language of it (decisions.md 158).
     const fresh = url.searchParams.get('fresh') === '1';
-    out = (await deps.orgsOf(profileId)).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
+    const orgs = early.orgs && early.profileId === profileId ? early.orgs : deps.orgsOf(profileId);
+    out = (await orgs).includes(orgId) ? await deps.reports(orgId, profileId, fresh)
       : (await deps.globalViewerOn?.(token!)) ? await deps.reports(orgId, profileId, fresh, true)
       : null;
   } catch (e) {

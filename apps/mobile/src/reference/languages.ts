@@ -61,6 +61,11 @@ export function teamLanguages(org: OrgState | null | undefined, state: LanguageS
   return [main, ...added];
 }
 
+/** The team's languages with the one the reader reads the app in first, when it is one of them; the rest keep their order (LAN-381). */
+export function readerFirst(languages: readonly string[], reader: string): string[] {
+  return [...languages.filter((l) => sameLanguage(l, reader)), ...languages.filter((l) => !sameLanguage(l, reader))];
+}
+
 /** Is a piece of material, by the language it says it is in, in one of the team's languages? Material that says none is. */
 export function inLanguages(language: string | null | undefined, languages: readonly string[]): boolean {
   return !language || languages.some((l) => sameLanguage(l, language));
