@@ -18,9 +18,9 @@ import { isStoredFormat, type StoredFile } from '../storage/storedFormat';
 import { noteExpected } from '../diagnostics/report';
 import { isRecording } from '../recording/recorderState';
 import { noteLibraryFiles } from '../library/libraryOrigins';
-import { fetchGuideFile } from './guideFileFetch';
+import { fetchGuideFile, guideFileWaiting } from './guideFileFetch';
 import { countStoredStudyFiles, keepUntilMoved, studyFolder } from './studyFiles';
-import { guideFilesOf, offlineRetryMs } from './studyFilesModel';
+import { failsEveryFile, guideFilesOf, offlineRetryMs } from './studyFilesModel';
 import type { StudyGuide } from './guides';
 
 /** A guide file as the blob store names it, and the address the guide gives beside it, if any. */
@@ -51,16 +51,17 @@ let store: BlobStore | null = null;
 let running = false;
 let again = false;
 /**
- * A fetch failed for want of a connection: the pass takes no more, and goes on after `offlineRetryMs` by
- * itself. Before, every file failed within a second and none was asked for again until the kept passages
- * or their guides changed, which on a quiet language is never (2026-12-03).
+ * A fetch failed for want of a connection or a sign-in (`failsEveryFile`): the pass takes no more, and goes
+ * on after `offlineRetryMs` by itself. Before, every file failed within a second and none was asked for
+ * again until the kept passages or their guides changed, which on a quiet language is never (2026-12-03);
+ * and a phone whose app was locked asked for all 900 it still lacked, each refused at once (2026-12-04).
  */
-let noConnection = false;
+let halted = false;
 /** How many times in a row the pass stopped so; a file that comes sets it back to none. */
 let stopsInARow = 0;
 let resume: ReturnType<typeof setTimeout> | null = null;
-/** Files whose last fetch found no connection: asked for after the rest. */
-const offlineFailed = new Set<string>();
+/** Files whose last fetch stopped the pass: asked for after the rest. */
+const haltedOn = new Set<string>();
 
 /** A guide's files the blob store keeps (`guideFilesOf`), as the store names them, each with the address beside it. */
 export function guideStoredFiles(guide: StudyGuide): GuideFile[] {
@@ -178,27 +179,30 @@ async function drain(): Promise<void> {
       if (!had || (!had.url && f.url)) byHash.set(f.hash, f);
     }
     const due = [...byHash.values()].filter((f) => !s.has(f.hash));
-    const todo = [...due.filter((f) => !offlineFailed.has(f.hash)), ...due.filter((f) => offlineFailed.has(f.hash))];
+    const todo = [...due.filter((f) => !haltedOn.has(f.hash)), ...due.filter((f) => haltedOn.has(f.hash))];
     const worker = async () => {
-      while (!noConnection) {
+      while (!halted) {
         const f = todo.shift();
         if (!f || isRecording()) return;
         // Kept by address already: moved, online or not.
         if (await adoptKept(f, s)) { studyFolder.changed(); continue; }
         if (!online || orgId === null) continue;
+        // Refused less than a minute ago for a reason of its own: not asked for, nor noted, again. Each change to
+        // the language starts a pass, and on 2026-12-04 the passes of one minute noted 7,161 such refusals.
+        if (guideFileWaiting(f.hash)) continue;
         try {
           await fetchGuideFile(orgId, f, s);
-          offlineFailed.delete(f.hash);
+          haltedOn.delete(f.hash);
           stopsInARow = 0;
           studyFolder.changed();
         } catch (e) {
           // Not there yet: tried again the next time the wish list changes, after a minute's wait. No
-          // connection: the pass stops, and goes on by itself (`offlineRetryMs`), this file after the rest.
+          // connection or no sign-in: the pass stops, and goes on by itself (`offlineRetryMs`), this file after the rest.
           const failure = classifyTransferFailure(e);
           noteExpected('guide files ahead', e, failure);
-          if (failure === 'offline') {
-            offlineFailed.add(f.hash);
-            noConnection = true;
+          if (failsEveryFile(failure)) {
+            haltedOn.add(f.hash);
+            halted = true;
           }
         }
       }
@@ -206,9 +210,9 @@ async function drain(): Promise<void> {
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   } finally {
     running = false;
-    const stopped = noConnection;
-    if (noConnection) {
-      noConnection = false;
+    const stopped = halted;
+    if (halted) {
+      halted = false;
       if (resume) clearTimeout(resume);
       resume = setTimeout(() => { resume = null; void drain(); }, offlineRetryMs(stopsInARow++));
     }
