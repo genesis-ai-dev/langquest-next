@@ -116,3 +116,9 @@ the reference material page, More Bibles) says what each Bible holds by
 testament ("Audio only · Old Testament only"), and a passage's Bible list
 says "nothing for this passage" for a Bible with nothing for the book,
 where it said "no audio · needs connection".
+
+Amended (2026-12-04, Caleb Koster): More Bibles shows one language's Bibles
+at a time, with a chip for each team language at the top, in the same order,
+in place of one section under the other. Bible Brain has dozens of English
+Bibles, and a section for each language put the Swahili ones below a long
+English list. A language found by a search gets a chip of its own.

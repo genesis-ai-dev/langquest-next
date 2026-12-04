@@ -7766,6 +7766,7 @@
       "notRemoved": "Não foi removida. Tente de novo.",
       "addHelp": "Adiciona às suas próprias Bíblias deste idioma, neste aparelho.",
       "bibleHelp": "Abre para ler e ouvir um capítulo, antes de você adicionar.",
+      "languageHelp": "Mostra as Bíblias neste idioma.",
       "bookHelp": "Mostra um capítulo deste livro.",
       "chapterHelp": "Mostra o capítulo {{n, number}} para ler e ouvir.",
       "nextChapterHelp": "Lê e toca o capítulo seguinte.",
