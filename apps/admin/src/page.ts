@@ -35,6 +35,7 @@ import { MINE_CSS, MINE_HTML, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
 import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks';
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
+import { SESSION_LOGIC } from './pageSession';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
 import { KINDS } from './alertKinds';
@@ -371,14 +372,22 @@ function borrowed() {
   } catch { return null; }
 }
 
-/** A live access token: this tab's own, renewed with its refresh token when it is about to run out, else the app's while it lasts. */
-async function token() {
-  const s = session();
-  if (!s) return borrowed();
-  if ((s.expires_at || 0) * 1000 > Date.now() + 60000) return s.access_token;
-  try { return (await auth('refresh_token', { refresh_token: s.refresh_token })).access_token; }
-  catch { sessionStorage.removeItem(KEY); return null; }
-}
+// ---- one renewal of the sign-in at a time (pageSession.ts) ----
+${SESSION_LOGIC}
+/**
+ * A live access token: this tab's own, renewed with its refresh token when it is about to run out
+ * (once, however many reads ask at the same time), else the app's while it lasts.
+ */
+const token = sessionTokens({
+  read: session, borrowed, keep, now: () => Date.now(),
+  drop: () => sessionStorage.removeItem(KEY),
+  post: async (refreshToken) => {
+    const res = await fetch(CFG.supabaseUrl + '/auth/v1/token?grant_type=refresh_token', {
+      method: 'POST', headers: { apikey: CFG.anonKey, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    return { status: res.status, body: await res.json().catch(() => ({})) };
+  }
+});
 
 async function api(path) {
   const t = await token();
