@@ -1333,14 +1333,7 @@
       "keepItHelp": "保持他们现在翻译的内容不变，然后返回。"
     },
     "media": {
-      "both": "音频和文字",
-      "audio": "音频",
-      "text": "文字",
-      "listed": "仅列出",
-      "bothInline": "音频和文字",
-      "audioInline": "音频",
-      "textInline": "文字",
-      "listedInline": "仅列出"
+      "listed": "仅列出"
     },
     "helps": {
       "fromOrg": "来自{{org}}",
@@ -7012,7 +7005,8 @@
       "offline": "可离线 ✓",
       "audioStreams": "在线音频",
       "needsConnection": "需要联网",
-      "builtIn": "内置"
+      "builtIn": "内置",
+      "nothingHere": "此段落没有内容"
     },
     "player": {
       "couldNotPlay": "音频无法播放。"
@@ -7130,6 +7124,7 @@
       "notRemoved": "未移除。请重试。",
       "addHelp": "在本设备上，把它添加到你在这个语言中自己的圣经。",
       "bibleHelp": "在添加之前，打开它读一章、听一章。",
+      "languageHelp": "显示这种语言的圣经。",
       "bookHelp": "显示这卷书的一章。",
       "chapterHelp": "显示第 {{n, number}} 章，可以读和听。",
       "nextChapterHelp": "阅读和播放下一章。",

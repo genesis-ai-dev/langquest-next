@@ -76,25 +76,22 @@ export const need = (token: string | undefined, name: string, what: string): str
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
 /**
- * The gate's status when a provider refuses what the caller asked. A 4xx
- * about the ask itself (a job, run or path the provider does not have, a
- * query it cannot parse) goes back as it is: the caller asked wrong, as with
- * SQL that fails (read.ts answers 400). Answered 502, each wrong guess an
- * agent made counted as the Worker's server error on the ops paths
- * (requestTally.ts) and raised a false alarm (LAN-327). A refused key (401,
- * 403), a rate limit (429) and the provider's own failures stay 502: the
- * gate's setup or the provider fails, not the ask.
+ * The gate's status when a provider refuses a path or job the reader chose.
+ * A thing that is not there (404, 410) or an ask the provider cannot take
+ * (400, 422) is the reader's mistake, passed on as that 4xx. A refused key
+ * (401, 403), a rate limit or the provider's own failure is the gate's: 502.
+ * The request tally counts every 5xx on /ops/api/* as the ops dashboard's
+ * server errors; agents asking GitHub for a run that is not there made the
+ * watch file LAN-327.
  */
-export function upstreamStatus(status: number): number {
-  return status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 429 ? status : 502;
-}
+export const providerStatus = (status: number): number => ([400, 404, 410, 422].includes(status) ? status : 502);
 
 export async function getJson<T>(fetcher: typeof fetch, url: string, init: RequestInit, what: string): Promise<T> {
   const res = await fetcher(url, { ...init, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the token is refused or lacks a permission)' : '';
     const detail = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, upstreamStatus(res.status));
+    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, 502);
   }
   return (await res.json()) as T;
 }

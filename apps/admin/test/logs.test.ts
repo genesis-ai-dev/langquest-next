@@ -163,19 +163,17 @@ describe('EAS and GitHub', () => {
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
   });
 
-  // LAN-327: a job or path GitHub does not have was answered 502, so each wrong guess counted as the Worker's server error.
-  it('answers a provider\'s refusal of the ask as the caller\'s error, and a refused key or the provider\'s failure as 502', async () => {
+  it('answers a path or job the provider has not got with that 4xx, and only its own or a key\'s failure with 502 (LAN-327)', async () => {
     let status = 404;
-    const d = await deps(() => ({}));
+    const d = await deps(() => '');
     d.fetcher = (async () => new Response('{"message":"Not Found"}', { status, headers: { 'content-type': 'application/json' } })) as typeof fetch;
-    const asks = [{ source: 'github-job-log', job: '123' }, { source: 'github-api', path: 'actions/runs/1/jobs' }, { source: 'eas-builds' }];
-    for (const ask of asks) {
-      for (const [upstream, answered] of [[404, 404], [422, 422], [401, 502], [403, 502], [429, 502], [500, 502], [503, 502]] as const) {
-        status = upstream;
-        const res = await handleLogs(post(ask, TOKEN), d);
-        expect(res.status, `${ask.source} after HTTP ${upstream}`).toBe(answered);
-        expect((await res.json()).error).toContain(`HTTP ${upstream}`);
-      }
+    for (const [given, answered] of [[404, 404], [422, 422], [400, 400], [403, 502], [401, 502], [429, 502], [500, 502], [503, 502]] as [number, number][]) {
+      status = given;
+      const api = await handleLogs(post({ source: 'github-api', path: 'actions/runs/1' }, AGENT_JWT), d);
+      expect(api.status, `github-api ${given}`).toBe(answered);
+      expect((await api.json()).error).toContain(`HTTP ${given}`);
+      expect((await handleLogs(post({ source: 'cloudflare-api', path: 'workers/scripts/x' }, AGENT_JWT), d)).status, `cloudflare-api ${given}`).toBe(answered);
+      expect((await handleLogs(post({ source: 'github-job-log', job: '9' }, AGENT_JWT), d)).status, `github-job-log ${given}`).toBe(answered);
     }
   });
 });

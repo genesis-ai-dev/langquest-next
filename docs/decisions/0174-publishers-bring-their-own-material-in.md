@@ -76,3 +76,15 @@ for every organization to follow (`import_publish_staff_runs`), as it
 already publishes the verse timings asked for LangQuest's sources (decision
 62). Another organization's runs stay its admins' to ask for and publish
 (`docs/publisher-imports.md`, LangQuest's own imports).
+
+Amended (2026-12-04, Caleb Koster): imports are built by an import tick of
+their own, every minute (`IMPORT_TICK` in `apps/web/worker/index.ts`), not
+by the ten-minute schedule. A turn stops at `IMPORT_BYTES` of the source's
+JSON, about a minute of work, so at ten minutes an import waited nine
+minutes of every ten: LangQuest's four Aquifer imports would have taken five
+to seven hours. Each turn keeps the same limits, so the Worker's memory and
+CPU per turn are as before; a turn with nothing to do reads one row and
+records no job run. Since turns now come every minute, a source that answers
+"too many requests" (HTTP 429) holds its run ten minutes and the try is not
+counted (`RATE_LIMIT_WAIT_SECONDS`): nothing is wrong with the run. The
+once-a-day look for what is new stays on the ten-minute schedule.

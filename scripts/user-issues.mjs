@@ -167,9 +167,11 @@ function agentNotes(kinds, cause, run) {
   ].join('\n');
 }
 
+/** The heading that starts the watch's facts in an issue's description: what is above it is Claude's summary (describedBy). */
+export const WATCH_SAW = '**What the watch saw**';
 /** A new issue's description: Claude's summary, the watch's facts, then the agent notes. */
 export function issueDescription(entry, kinds, run) {
-  return [cut(entry.summary, LIMITS.summary), '', '**What the watch saw**', '', kinds.map(factsOf).join('\n\n'), '', agentNotes(kinds, entry.cause, run)].join('\n');
+  return [cut(entry.summary, LIMITS.summary), '', WATCH_SAW, '', kinds.map(factsOf).join('\n\n'), '', agentNotes(kinds, entry.cause, run)].join('\n');
 }
 
 /** A comment on an issue the team already had, for kinds it covers that were not on it yet. */
@@ -485,7 +487,69 @@ export function checkFix(raw) {
   // `ended`: the manager wrote no fix.json, or one that does not read (fixPatch), so it gave no verdict (ENDED).
   // `linear`: the changes to the issue in Linear that Claude chose from an admin's instruction (linearChanges).
   const linear = linearChanges(o.linear);
-  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, ended: o.ended === true };
+  return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), ended: o.ended === true };
+}
+
+/** The longest rule the manager may learn from an admin's answer (server/userIssues.ts LESSON_MAX). */
+export const LESSON_MAX = 300;
+
+/**
+ * The one general rule the manager learned from an admin's instruction (`lesson` in fix.json; 2026-12-04): one
+ * line, addresses out, cut to LESSON_MAX. Kept only in a run with an instruction (fixOpen), for later runs.
+ */
+export function lessonOf(raw) {
+  const one = redact(text(raw)).replace(/\s+/g, ' ').trim();
+  return one ? cut(one, LESSON_MAX) : null;
+}
+
+/** How many of each the manager starts with (migration 20261204180000 ops_agent_choices holds the same). */
+export const CHOICES = { lessons: 40, answers: 12, handled: 12 };
+
+/**
+ * How the admins decide, for issue.json `choices` (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md):
+ * the rules the manager learned from their answers, their last instructions on any issue with Claude's answers,
+ * and the issues they closed on the dashboard with what the team had said. Words redacted. Null when there are none.
+ */
+export function choicesOf(raw) {
+  const o = isObj(raw) ? raw : {};
+  const list = (v, n) => (Array.isArray(v) ? v.filter(isObj).slice(0, n) : []);
+  const word = (v, max) => cut(redact(text(v)).replace(/\s+/g, ' ').trim(), max) || null;
+  const lessons = list(o.lessons, CHOICES.lessons).map((l) => ({ rule: word(l.text, LESSON_MAX), issue: ISSUE_ID.test(text(l.issue)) ? l.issue : null })).filter((l) => l.rule);
+  const answers = list(o.answers, CHOICES.answers).map((a) => ({ issue: ISSUE_ID.test(text(a.issue)) ? a.issue : null, at: text(a.at) || null, admin: word(a.text, 600), claude: word(a.answer, 600) })).filter((a) => a.admin);
+  const handled = list(o.handled, CHOICES.handled).filter((h) => ISSUE_ID.test(text(h.issue)))
+    .map((h) => ({ issue: h.issue, at: text(h.at) || null, closedAs: text(h.closed).replace(/^state:/, '') || null, teamSaid: [text(h.verdict), text(h.reason)].filter(Boolean).join(', ') || null }));
+  return lessons.length || answers.length || handled.length ? { lessons, answers, handled } : null;
+}
+
+/**
+ * The issue's card as the manager writes it once it knows the cause (`card` in fix.json; 2026-12-04, LAN-381):
+ * a title and the four lines in the order of a report (who saw what and where, what is wrong, the cause, the fix),
+ * each cut to its limit, addresses out. It replaces the card the watch wrote before anyone read the code, on the
+ * dashboard and in Linear. Null when the manager wrote none, or one without what is wrong and what fixes it.
+ */
+export function cardOf(raw) {
+  if (!isObj(raw)) return null;
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - PREFIX.length) || null, ...linesOf(raw) };
+  return card.problem && card.solution ? card : null;
+}
+
+/** The card as the top of the issue's description in Linear: the same four lines, each under its name. */
+export function cardText(card) {
+  return [['Who and where', card.context], ['What is wrong', card.problem], ['The cause', card.known], ['The fix', card.solution]]
+    .filter(([, v]) => v).map(([k, v]) => `**${k}:** ${v}`).join('\n\n');
+}
+
+/**
+ * The changes in Linear that put the manager's card on an issue the watch filed: the title, and the card in place
+ * of the summary the watch wrote above its facts. An issue a person filed keeps the person's words (null).
+ */
+export function cardInLinear(issue, card) {
+  const d = String(issue?.description ?? '');
+  const at = d.indexOf(WATCH_SAW);
+  if (!card || at < 0 || !String(issue?.title ?? '').startsWith(PREFIX)) return null;
+  const out = { description: `${cardText(card)}\n\n${d.slice(at)}` };
+  if (card.title && `${PREFIX}${card.title}` !== issue.title) out.title = `${PREFIX}${card.title}`;
+  return out.description === d && !out.title ? null : out;
 }
 
 /** check.json from the job with no key: only its fixed words, since the patch's own code ran there. */
@@ -571,7 +635,9 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
     // The screen without the change and, when there is a change, with it (base64 JPEG), as the picture job made them.
     ...(pictures?.before ? { before: pictures.before.toString('base64'), ...(pictures.after ? { after: pictures.after.toString('base64') } : {}) } : {}),
     issue, decision, reason, why: word(why, 600), pr, verdict: fix.ended ? null : fix.verdict ?? null, model: plan.model ?? null, effort: plan.effort ?? null,
-    summary: word(fix.summary, 1000), cause: word(fix.cause, 600), proof: word(fix.proof, 400), review: word(vet?.why, 1000), twins: word(fix.twins, 1000)
+    summary: word(fix.summary, 1000), cause: word(fix.cause, 600), proof: word(fix.proof, 400), review: word(vet?.why, 1000), twins: word(fix.twins, 1000),
+    // The manager's card replaces the watch's first words on the dashboard (cardOf); a run with none keeps them.
+    ...(fix.card && !fix.ended ? { card: fix.card } : {})
   };
 }
 
@@ -731,6 +797,23 @@ export function repairOf(raw, id) {
  * What the card shows under the admin's words: Claude's answer, or fixed words when it wrote none,
  * then what the workflow adds (why a change did not go on). At most the Worker's limit, no address.
  */
+/**
+ * Why a draft fix does not merge though the admin said "merge it", for the end of the answer on the card: '' when
+ * the admin did not say it, or it merges. On LAN-220 the claimer said "merge it", Claude's answer said the fix merges
+ * when its checks pass, and nothing merged: a claimed issue never merges by itself (decision of 2026-11-24).
+ */
+export function notMerging(notes) {
+  if (notes?.saysMerge !== true || notes?.approved === true) return '';
+  if (notes?.claimed === true) return 'A developer claimed this issue, so the draft fix does not merge by itself. Merge it on GitHub.';
+  return 'The draft fix did not merge, because Claude did not find it ready to merge as it is. Read the answer above.';
+}
+
+/** Claude's answer without each sentence that says the fix merges: kept only when it does (notMerging). */
+export function dropMergeClaims(answer) {
+  return String(answer ?? '').split('\n').map((line) => line.split(/(?<=[.!?])\s+/).filter((x) => !/\b(merges?|merging|will merge)\b/i.test(x) || /\b(not|never|cannot|does not|did not)\b/i.test(x)).join(' '))
+    .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function noteAnswer(fix, result, extra = '') {
   const own = fix.answer || (result === 'changed' ? 'Claude changed the draft fix.' : result === 'answered' ? 'Claude changed nothing.' : '');
   const all = cut([own, redact(extra).replace(/\s+/g, ' ').trim()].filter(Boolean).join('\n\n'), FIX_LIMITS.answer);
@@ -1533,6 +1616,28 @@ async function file(dir) {
 
 const git = (args, input) => execFileSync('git', args, { encoding: 'utf8', input, maxBuffer: 64 * 1024 * 1024 });
 
+/**
+ * A new commit on a fix's branch holds the change on main as it is now, never on the main this job checked out
+ * (HEAD), which can be hours old. On 2026-12-04 the branch of LAN-220 held a newer main, with PR 923, that a person
+ * had merged into it; a commit whose tree was the job's older main with the change took PR 923 out of main when the
+ * branch merged. So: main is fetched again, the change (HEAD with the patch in the index) is merged with it, and
+ * main as it is now is the commit's second parent. Returns the tree and that parent; throws when the change does not
+ * merge with main as it is now, and nothing is pushed. `run` runs git in the checkout.
+ */
+export function onMainNow(run = git) {
+  const author = ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`];
+  const mine = run([...author, 'commit-tree', run(['write-tree']).trim(), '-p', 'HEAD', '-m', 'The change, on main as the job checked it out']).trim();
+  run(['fetch', '-q', '--depth=1', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  const main = run(['rev-parse', 'refs/remotes/origin/main']).trim();
+  let tree;
+  try {
+    tree = run(['merge-tree', '--write-tree', '--merge-base=HEAD', mine, main]).trim().split('\n')[0];
+  } catch {
+    throw new Error('The change does not merge with main as it is now.');
+  }
+  return { tree, main };
+}
+
 /** The issue Claude writes a draft fix for: its title and description (what people wrote, addresses out). */
 async function fixContext(dir, id) {
   if (!ISSUE_ID.test(id ?? '')) throw new Error(`not an issue: ${id}`);
@@ -1596,7 +1701,10 @@ async function fixContext(dir, id) {
     writeFileSync(join(dir, 'reads.json'), JSON.stringify(answers, null, 2));
     console.log(`${id}: ${answers.filter((a) => !a.error).length} of ${answers.length} production reads of the plan answered, in reads.json for Claude`);
   }
-  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}) }, null, 2));
+  // How the admins decide, so the manager chooses as they would (CHOICES).
+  const choices = choicesOf(notes?.choices);
+  writeFileSync(join(dir, 'issue.json'), JSON.stringify({ identifier: issue.identifier, url: issue.url, title: issue.title, description: redact(issue.description), evidence, ...instructed, ...(lastPlan ? { plan: lastPlan } : {}), ...(go ? { fixIt: { askFirst } } : {}), ...(claimed ? { claimed: true } : {}), ...(choices ? { choices } : {}) }, null, 2));
+  if (choices) console.log(`${id}: with ${plural(choices.lessons.length, 'rule')} learned from the admins' answers, ${plural(choices.answers.length, 'answered instruction')} and ${plural(choices.handled.length, 'issue')} they closed`);
   console.log(`${id}: handed to Claude for a draft fix${waiting.length ? `, with ${plural(waiting.length, 'instruction')} from the ops dashboard${instructed.draft.branch ? ` and its draft fix (${instructed.draft.applied ? 'applied' : 'not applied'})` : ''}` : ''}`);
 }
 
@@ -1660,12 +1768,12 @@ function fixPatch(dir) {
   // This repository is public: a change or fix.json that carries what was sent is not kept.
   const privPath = process.env.FIX_PRIVATE;
   const priv = privPath && existsSync(privPath) ? readJson(privPath) : null;
-  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? [])].join('\n'), priv)) {
+  if (priv && leaks([patch, fix.summary, fix.tests, fix.noFix, fix.answer, fix.cause, fix.proof, fix.why, fix.twins, fix.next?.do, fix.next?.steps, ...(fix.next?.reads ?? []), ...Object.values(fix.card ?? {})].join('\n'), priv)) {
     fix.noFix = 'Claude\'s change carried part of what was sent (the person\'s words or an id), and this repository is public, so it was not kept.';
     fix.summary = '';
     fix.tests = '';
     fix.answer = '';
-    Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', next: null });
+    Object.assign(fix, { verdict: 'review', cause: '', proof: '', why: '', twins: '', next: null, card: null });
     patch = '';
   }
   // The same for each change in Linear with words of Claude's (a title, a comment): one that carries what was sent is dropped.
@@ -1697,7 +1805,7 @@ function fixPatch(dir) {
   }
   // `go`, `askFirst` and `claimed` as fixContext read them before Claude: the gate reads them (gateInput).
   if (noteIds.length || notes?.go === true || notes?.claimed === true) {
-    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, linear, go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
+    writeFileSync(join(out, 'notes.json'), JSON.stringify({ ids: noteIds, changed: changed && Boolean(patch), approved, saysMerge: notes?.saysMerge === true, linear, go: notes?.go === true, askFirst: notes?.askFirst === true, claimed: notes?.claimed === true }));
   }
   // A pull request handed back by the job `follow`: which, and whether Claude changed its change.
   if (Number.isInteger(notes?.repair?.pr)) writeFileSync(join(out, 'repair.json'), JSON.stringify({ pr: notes.repair.pr, changed: Boolean(patch) && notes.repair.draft !== worktreeHash(dir) }));
@@ -1832,6 +1940,13 @@ async function fixOpen(dir, id) {
   const shots = { before: pictureOf(join(dir, 'picture', PICTURES.before)), after: pictureOf(join(dir, 'picture', PICTURES.after)) };
   const decision = gate({ mode: modeHere(), ...input, app: Boolean(process.env.PR_TOKEN) });
   const team = { decision, vet: input.vet };
+  // The manager knows the cause now: its card replaces the watch's first words in Linear, as on the dashboard.
+  const carded = fix.ended ? null : cardInLinear(issue, fix.card);
+  if (carded) {
+    await api.update(issue.id, carded).then(() => console.log(`${id}: the manager's card is on the issue in Linear`))
+      .catch((e) => console.log(`${id}: Linear did not take the manager's card (${String(e instanceof Error ? e.message : e).slice(0, 200)})`));
+    if (carded.title) issue.title = carded.title;
+  }
   /** One message to the Worker: the record of the fix, and Claude's answer to the instructions. */
   // What the manager's probe printed on main (the job `check` ran it), for its next try.
   const probePath = join(dir, 'check', 'probe.txt');
@@ -1839,7 +1954,8 @@ async function fixOpen(dir, id) {
   // Whether the Worker has this try's result: every try ends with one on its card.
   let told = false;
   const tell = async ({ record = null, result = null, pr = null, extra = '', planFix = null }) => {
-    const answers = noteIds.length && result ? noteIds.map((n) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr })) : [];
+    // The rule the manager learned from the admin's words goes with the first answer, once (ops.agent_lessons).
+    const answers = noteIds.length && result ? noteIds.map((n, i) => ({ id: n, result, answer: noteAnswer(fix, result, extra) || null, pr, ...(i === 0 && fix.lesson ? { lesson: fix.lesson } : {}) })) : [];
     if (!record && !answers.length) return;
     // Each record also says what Claude does next when the cause is not proven yet, or removes the old plan.
     const plans = record ? [planRecord(id, planFix ?? fix, probe, record.reason)] : [];
@@ -1931,7 +2047,10 @@ A fix Claude wrote for the watch for user issues: ${run}
         return;
       }
       if (noteIds.length && notes.changed !== true) {
-        await tell({ result: 'answered' });
+        // The admin said to merge it, and it does not merge: the card says why, whatever Claude wrote (LAN-220).
+        const why = notMerging(notes);
+        if (why) fix.answer = dropMergeClaims(fix.answer);
+        await tell({ result: 'answered', extra: why });
         console.log(`${id}: Claude answered and left the draft fix as it is`);
         return;
       }
@@ -1943,11 +2062,12 @@ A fix Claude wrote for the watch for user issues: ${run}
       }
       const patchPath = existsSync(checkedPath) ? checkedPath : ownPath;
       try {
-        // One commit on the branch with the change as it is now on main: the branch's head and main are its parents.
+        // One commit on the branch with the change on main as it is now (onMainNow): the branch's head and main are its parents.
         const ref = `refs/remotes/origin/${branch}`;
         git(['fetch', '-q', '--depth=1', 'origin', `+refs/heads/${branch}:${ref}`]);
         git(['apply', '--index', patchPath]);
-        const commit = git([...author, 'commit-tree', git(['write-tree']).trim(), '-p', git(['rev-parse', ref]).trim(), '-p', 'HEAD', '-F', '-'], message).trim();
+        const now = onMainNow();
+        const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
         git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
       } catch (e) {
         if (noteIds.length) await tell({ result: 'none', pr: pr.number, extra: 'The workflow could not put the change on the draft fix (see the run).' });
@@ -2053,12 +2173,13 @@ ${fix.summary}
 
 Claude changed the fix to get it into main, try ${tries.count} (the watch for user issues): ${run}
 `;
-  // One commit on the branch with the change as it is now on main: the branch's head and main are its parents.
+  // One commit on the branch with the change on main as it is now (onMainNow): the branch's head and main are its parents.
   const ref = `refs/remotes/origin/${branch}`;
   git(['fetch', '-q', '--depth=1', 'origin', `+refs/heads/${branch}:${ref}`]);
   git(['apply', '--index', ownPath]);
   const author = ['-c', `user.name=${FIX_BOT.name}`, '-c', `user.email=${FIX_BOT.email}`];
-  const commit = git([...author, 'commit-tree', git(['write-tree']).trim(), '-p', git(['rev-parse', ref]).trim(), '-p', 'HEAD', '-F', '-'], message).trim();
+  const now = onMainNow();
+  const commit = git([...author, 'commit-tree', now.tree, '-p', git(['rev-parse', ref]).trim(), '-p', now.main, '-F', '-'], message).trim();
   if (!decision.merge || !process.env.PR_TOKEN) {
     // The developer reads the change Claude made, on the draft.
     git(['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);

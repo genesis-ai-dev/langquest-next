@@ -18,7 +18,7 @@
 // waits while the microphone is open and while offline. A browser gets the
 // files through the Worker (throughWorker.ts, decisions.md 201).
 import type { SourceDoc } from '@langquest-next/core';
-import { classifyTransferFailure } from '@langquest-next/sync';
+import { classifyTransferFailure, transferFailureCode } from '@langquest-next/sync';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
@@ -437,7 +437,8 @@ export async function pass(language: LanguageHandle, org: OrgHandle, session: Se
       referenceArrived(w.key);
       coming.delete(w.key);
     } catch (e) {
-      if (!(e instanceof BibleError)) noteExpected('sources offline: download', e, classifyTransferFailure(e));
+      // A failure no class places is counted under the platform's own name for it, so the records say what it was (LAN-220).
+      if (!(e instanceof BibleError)) noteExpected('sources offline: download', e, transferFailureCode(e));
       // The connection dropped: this chapter and the rest are still to come, in a pass a little later or once
       // connected again. Asking on would only wait out each one's time limit.
       if (connectionDropped(e)) {
