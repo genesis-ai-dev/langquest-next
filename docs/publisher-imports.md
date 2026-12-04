@@ -208,6 +208,12 @@ npm run publisher-import -- request langquest aquifer-notes eng   # or aquifer-u
 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run publisher-import -- check
 ```
 
+`step` builds every waiting run to its end at once, as all the Worker's
+ticks would: it has no 40 MB or request limit, since no next tick comes to
+finish what it left. English FIA reads past 40 MB in its one step, and the
+tutorial "Bring in your own material" calls `step` once and waits for
+Publish (LAN-295).
+
 `server/publisherImportSmoke.sql` holds the server's side: who may ask,
 what only the Worker may do, that nobody reads a run's documents early,
 publishing, what is new at the source, withdrawing and revoking, and

@@ -699,11 +699,11 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
  * schedule runs. A run keeps its step until it is over or time is up; then
  * it is let go, for the next schedule to take up.
  */
-export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number }> {
+export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES, budgetRequests = IMPORT_REQUESTS): Promise<{ steps: number; errors: number }> {
   const now = deps.now ?? Date.now;
   const until = now() + budgetMs;
   const metered: ImportDeps = { ...deps, meter: deps.meter ?? { bytes: 0 } };
-  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= IMPORT_REQUESTS;
+  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= budgetRequests;
   let steps = 0, errors = 0;
   while (!spent()) {
     let run = await rpc<OpenRun | null>(sb, 'import_run_next', { p_lease_seconds: LEASE_SECONDS });
