@@ -46,3 +46,11 @@ Not chosen:
 Reverse if: removed languages pile up and their people keep working in
 them, or someone needs one gone for good (then a later step deletes after
 asking).
+
+Amended (2026-12-04, Caleb Koster): a cluster's page leaves a removed
+language out too, of its list, its count and its progress together, and so
+does the count beside each cluster on a language's cluster sheet
+(`liveClusterLanguages`, `apps/mobile/src/clusters/model.ts`). Removing a
+language does not take it out of its clusters, so a restore lists it on its
+cluster's page again. Caleb asked for this on 2026-12-04, after PR 909's
+thread found the cluster's page still listed a removed language.

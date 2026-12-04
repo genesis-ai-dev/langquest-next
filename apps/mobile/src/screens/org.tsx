@@ -113,7 +113,7 @@ import { usePendingRequests, usePlainRoles, useReadySummary } from '../admin/use
 import { personLook } from '../ui/people';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
-import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, newClusterId, ungroupEvents, type LanguageGroup } from '../clusters/model';
+import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, liveClusterLanguages, newClusterId, ungroupEvents, type LanguageGroup } from '../clusters/model';
 import { ClusterTile, LanguageClustersChip, LanguageGroupCard } from '../clusters/parts';
 import { appendClusterEvents } from '../clusters/clusterActions';
 
@@ -464,9 +464,11 @@ export function ClusterHome(ctx: Ctx) {
     );
   }
   const may = mayManageClusters(v.org, ctx.session.actorId);
+  // A removed language is under Manage's Removed, not on its cluster's page.
+  const ids = liveClusterLanguages(v.org, clusterId);
   const others = v.languages.filter((id) => !c.languageIds.includes(id));
-  const known = c.languageIds.every((id) => v.progressOf(id));
-  const together = known ? sumProgress(c.languageIds.map((id) => v.progressOf(id)!)) : null;
+  const known = ids.every((id) => v.progressOf(id));
+  const together = known && ids.length ? sumProgress(ids.map((id) => v.progressOf(id)!)) : null;
   const close = () => { setSheet(null); setError(''); };
   async function run(what: string, events: Parameters<typeof appendClusterEvents>[1], done: string, after?: () => void) {
     if (busy) return;
@@ -484,7 +486,7 @@ export function ClusterHome(ctx: Ctx) {
     }
   }
   return (
-    <Screen header={<Header title={c.name} sub={t('clusters.home.sub', { count: c.languageIds.length })} onBack={ctx.back} />}
+    <Screen header={<Header title={c.name} sub={t('clusters.home.sub', { count: ids.length })} onBack={ctx.back} />}
       footer={may ? (
         <>
           <PrimaryBtn label={t('clusters.home.add')} icon="plus" onPress={() => { setAdding(new Set()); setSheet('add'); }} />
@@ -501,9 +503,9 @@ export function ClusterHome(ctx: Ctx) {
         </Card>
       ) : null}
       <HomeSection label={t('clusters.home.itsLanguages')}>
-        {c.languageIds.map((languageId, i) => (
+        {ids.map((languageId, i) => (
           <HelpRow key={languageId} of="cluster.language">
-            <LanguageListRow ctx={ctx} v={v} languageId={languageId} bar last={i === c.languageIds.length - 1} />
+            <LanguageListRow ctx={ctx} v={v} languageId={languageId} bar last={i === ids.length - 1} />
           </HelpRow>
         ))}
       </HomeSection>
@@ -545,7 +547,7 @@ export function ClusterHome(ctx: Ctx) {
             onPress={() => void run('ungroup cluster', ungroupEvents(v.org, clusterId), t('clusters.ungroup.done', { cluster: c.name }), ctx.back)} />
           <QuietLinks items={[{ label: t('clusters.ungroup.keep'), icon: 'close', help: t('clusters.ungroup.keepHelp'), onPress: close }]} />
         </>}>
-        <Text style={txt.body}>{t('clusters.ungroup.body', { count: c.languageIds.length })}</Text>
+        <Text style={txt.body}>{t('clusters.ungroup.body', { count: ids.length })}</Text>
         {error ? <Banner icon="flag" tone="amber" title={t('clusters.home.notSaved')} body={error} /> : null}
       </Sheet>
     </Screen>
