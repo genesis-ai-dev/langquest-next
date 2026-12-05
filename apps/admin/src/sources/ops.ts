@@ -581,7 +581,7 @@ export interface Feedback {
   suggestions: Suggestion[];
   /** Not looked at yet, and those looked at in the last 30 days with nothing to suggest (at most 300), newest first. */
   inputs: FeedbackInput[];
-  /** Inputs not looked at yet; suggestions waiting; accepted code changes not in Linear yet. */
+  /** Inputs not looked at yet; suggestions waiting; accepted code changes and Fix it requests not in Linear yet (as the comments job files them). */
   waiting: number; open: number; unfiled: number;
   last: { at: string; sha: string; runUrl: string; looked: number; suggested: number; code: number } | null;
   /** Each video's English title, for a note. */
