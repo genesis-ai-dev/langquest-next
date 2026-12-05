@@ -298,13 +298,6 @@ films itself counts as none, so no tall film goes up as a Short unless a
 person chooses it again. Connecting the channels and publishing are in `docs/admin.md`
 ("Tutorial videos on YouTube").
 
-YouTube's day of units holds about 23 new versions (each is an upload, its
-playlist place and the old version unlisted), and the nightly filming makes
-far more. So a video's first version in a language goes up first (English,
-French, then the rest by the plan's place), and a new version of a video
-already up waits its turn: the one whose version on YouTube is oldest goes
-first (decision 180, amended 2026-12-04; LAN-300).
-
 Every video is wide (16:9), never tall (decision 191): YouTube makes a tall
 video under three minutes a Short, whose links cannot be clicked and which a
 channel lists apart from its videos. A video's description is read at a
@@ -370,6 +363,13 @@ next day. A playlist YouTube will not take in the channel's language
 (Hausa) is made without one. The links under a channel's name can only
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
+
+The publish job puts up a video with nothing on YouTube yet first: English,
+then French, then the rest in the plan's order. New films of videos already
+up then take turns across the languages, each language's longest-waiting one
+first (`ops_tutorials_due`, decision 180 amended 2026-12-05). YouTube's units
+let about 23 videos go up a day, and the nightly filming can make more new
+English films than that, which had kept French and Spanish off YouTube.
 
 ## The trailer
 
