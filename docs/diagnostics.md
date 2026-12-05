@@ -143,10 +143,11 @@ A server job run that acts for one account names it in
 `diag.job_runs.profile_id`: the reset, invite and code emails (since
 2026-12-01, `docs/decisions/2026-12-01-job-runs-name-the-account.md`).
 `diag.jobs`, which the watch and the ops dashboard read, leaves out the runs
-of the accounts in `ops.watch_ignored`. The robot's nine refused reset
-emails from before that got the review account afterwards
-(`20261205020000_robot_reset_runs_name_the_account.sql`), so the job no
-longer shows as failing for them. Other runs hold no account and no
+of the accounts in `ops.watch_ignored`. The nine refused reset emails of
+2026-11-30 and 2026-12-01 came before the column; matched in time to the
+robot's installs, they got the review account's id afterwards
+(`20261205140000_robot_reset_email_runs.sql`), so the reset email stopped
+showing as failing. Other runs hold no account and no
 install: compare a run's time with the installs active then (the review
 account's installs from `first_seen` to `last_seen` plus a few minutes, for
 example). Say what you matched, and say "a person" only when no own account,
