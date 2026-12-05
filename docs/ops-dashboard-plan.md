@@ -285,7 +285,9 @@ New:
   install ids, each opening its timeline.
 - **Silent phones**: installs that were active and have not been heard from
   in 3 days while their person's events still arrive from elsewhere
-  (diagnostics off, or delivery broken).
+  (diagnostics off, or delivery broken). A reinstall whose newer install on
+  the same kind of phone reports, and a build off the production channel,
+  are left out (decision 162, amended 2026-12-05).
 - **Snapshot copies** (Sync and data safety): how many copies exist per
   reducer version and for the languages holding the most
   (`diag.ops_snapshot_copies`, decisions.md 88, 204).
