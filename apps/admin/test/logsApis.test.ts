@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { API_READERS, jsonLines, scrub, type ApisDeps } from '../src/logsApis';
-import { maskPersonal } from '../src/logsShared';
+import { maskPersonal, Refused } from '../src/logsShared';
 
 /** The provider APIs behind the log gate (src/logsApis.ts, docs/production-reads.md, "Provider APIs"). */
 
@@ -22,6 +22,7 @@ function deps(answer: (url: string, init?: RequestInit) => unknown, env: Partial
       const url = String(input);
       calls.push({ url, init });
       const body = answer(url, init);
+      if (body instanceof Response) return body;
       return typeof body === 'string' ? new Response(body, { headers: { 'content-type': 'text/plain' } }) : Response.json(body);
     }) as typeof fetch,
     now: () => NOW
@@ -57,6 +58,28 @@ describe('GET APIs', () => {
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/runs?per_page=5');
     await expect(API_READERS['github-api'](d, { path: '../../users/x' })).rejects.toThrow('..');
     await expect(API_READERS['github-api'](d, { path: 'https://evil.example/x' })).rejects.toThrow();
+  });
+
+  it('answers a run that is not there as not found, and only the provider\'s or the key\'s trouble as a server error', async () => {
+    const statusFor = async (status: number) => {
+      const d = deps(() => Response.json({ message: 'x' }, { status }));
+      const e = await API_READERS['github-api'](d, { path: 'actions/runs/1/jobs' }).catch((err: unknown) => err);
+      expect(e).toBeInstanceOf(Refused);
+      return (e as Refused).status;
+    };
+    expect(await statusFor(404)).toBe(404);
+    expect(await statusFor(422)).toBe(422);
+    expect(await statusFor(401)).toBe(502);
+    expect(await statusFor(403)).toBe(502);
+    expect(await statusFor(429)).toBe(502);
+    expect(await statusFor(500)).toBe(502);
+    expect(await statusFor(503)).toBe(502);
+  });
+
+  it('gives a JSON provider\'s not found as not found too', async () => {
+    const d = deps(() => Response.json({ errors: [{ message: 'not found' }] }, { status: 404 }));
+    const e = await API_READERS['cloudflare-graphql'](d, { query: 'query { viewer { n } }' }).catch((err: unknown) => err);
+    expect((e as Refused).status).toBe(404);
   });
 
   it('refuses App Store Connect\'s lists of people before it signs anything', async () => {

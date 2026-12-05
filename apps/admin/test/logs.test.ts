@@ -26,6 +26,7 @@ async function deps(answer: (url: string, init?: RequestInit) => unknown, over: 
       const url = String(input);
       calls.push({ url, init });
       const body = answer(url, init);
+      if (body instanceof Response) return body;
       return typeof body === 'string' ? new Response(body) : Response.json(body);
     }) as typeof fetch,
     tokenSha256: await sha256(TOKEN),
@@ -161,6 +162,15 @@ describe('EAS and GitHub', () => {
     const answer = await (await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d)).json();
     expect(answer.lines).toEqual(['step 1', 'step 2']);
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
+  });
+
+  it('answers a job that is not there as not found, not as its own failure', async () => {
+    const d = await deps(() => new Response('{"message":"Not Found"}', { status: 404 }));
+    const res = await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toContain('HTTP 404');
+    const broken = await deps(() => new Response('', { status: 500 }));
+    expect((await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), broken)).status).toBe(502);
   });
 });
 
