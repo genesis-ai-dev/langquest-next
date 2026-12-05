@@ -150,7 +150,7 @@ function localWorker(args: Args, what: string) {
 }
 
 async function step(args: Args): Promise<string> {
-  const sb = localWorker(args, 'builds imports every ten minutes');
+  const sb = localWorker(args, 'builds imports every minute');
   const r = await runImports(sb, { fetch }, 30 * 60_000);
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
   const published = await publishStaffImports(sb);
@@ -175,7 +175,7 @@ function request(args: Args): string {
     `select public.import_request_staff(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${options}'::jsonb, ${quoted(operator(), 'your name', 200)}) as answer`, args);
   const answer = typeof row?.answer === 'string' ? JSON.parse(row.answer) as { ok: boolean; reason?: string } : row?.answer;
   if (!answer?.ok) throw new Error(REQUEST_REFUSED[answer?.reason ?? ''] ?? answer?.reason ?? 'No answer.');
-  return `Asked for ${languages.join(', ')}. The app Worker builds it every ten minutes and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
+  return `Asked for ${languages.join(', ')}. The app Worker builds it every minute and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
 }
 
 async function check(args: Args): Promise<string> {

@@ -85,3 +85,16 @@ which a person posts on YouTube themselves (decision 186, amended
 recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
+
+Amended (2026-12-05, the developer who reviews LAN-315): Silent phones
+leaves out two kinds of install by itself, so a mark is needed only for
+what is left. The warning came back at 34 to 41 installs from 2026-12-01,
+and all of them were one account's: reinstalls on two phones, whose newer
+install on the same phone still reported, and a development build. A quiet
+install now counts only on the production channel (another channel is a
+developer, `docs/diagnostics.md` "Who hit it"), and only when no newer
+install of the same account on the same kind of phone (the same system and
+model, or the same system and version where the phone gives no model, as
+iOS does) started after it stopped, give or take a day, and still reports.
+Two phones of one model in use at the same time still count. Migration
+`20261205060000_quiet_installs_leave_out_reinstalls.sql`.

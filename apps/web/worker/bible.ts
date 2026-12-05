@@ -210,6 +210,54 @@ export async function handleBible(request: Request, deps: BibleDeps): Promise<Re
   }
 }
 
+/**
+ * What the agent teams may read of Bible Brain, through the ops dashboard's
+ * log gate (`bible-brain`, apps/admin/src/logsApis.ts) and the JobStatus
+ * entrypoint (jobStatus.ts): to check a cause against the source (LAN-381:
+ * which Bibles Bible Brain holds for a language, and which of them More Bibles
+ * shows). Read only, no sign-in, and never the key.
+ *
+ * - `path` alone: one of our own routes above, as a phone gets it (`/bibles`
+ *   with `lang`, `/bibles/<id>`, `/languages`, `/text/<fileset>/<book>/<ch>`),
+ *   but not audio: its answers are signed links to a file.
+ * - `raw: true`: the same GET on Bible Brain's own API (`/bibles`,
+ *   `/bibles/<id>`, `/bibles/<id>/book`, `/bibles/filesets/<id>/<book>/<ch>`,
+ *   `/languages`, `/languages/<id>`, `/countries`), before our filters.
+ */
+export interface BibleReadAsk {
+  path: string;
+  raw?: boolean;
+  query?: Record<string, string>;
+}
+
+export const BIBLE_RAW_PATH = /^\/(languages(\/[A-Za-z0-9_-]{1,40})?|countries|bibles(\/[A-Za-z0-9_-]{2,40}(\/book)?)?|bibles\/filesets\/[A-Za-z0-9_-]{2,40}\/[A-Z0-9]{3}\/\d{1,3})$/;
+const QUERY_NAME = /^[a-z_]{1,30}$/;
+const QUERY_VALUE = /^[A-Za-z0-9_.,: -]{0,80}$/;
+
+export async function bibleRead(ask: BibleReadAsk, deps: Omit<BibleDeps, 'profileOf'>): Promise<{ status: number; body: unknown }> {
+  const key = deps.key?.trim();
+  if (!key) return { status: 503, body: { error: 'Bible Brain is not set up on this server (BIBLE_BRAIN_ACCESS_KEY).' } };
+  const path = typeof ask?.path === 'string' ? ask.path : '';
+  const query: Record<string, string> = {};
+  for (const [k, v] of Object.entries(ask?.query ?? {}).slice(0, 8)) {
+    if (!QUERY_NAME.test(k) || k === 'key' || k === 'v' || typeof v !== 'string' || !QUERY_VALUE.test(v)) return { status: 400, body: { error: `query ${k}: a name of letters and a short plain value` } };
+    query[k] = v;
+  }
+  const bible = new BibleBrain(key, { ...deps, profileOf: async () => null });
+  try {
+    if (ask.raw === true) {
+      if (!BIBLE_RAW_PATH.test(path)) return { status: 400, body: { error: 'raw path: /bibles, /bibles/<id>, /bibles/<id>/book, /bibles/filesets/<id>/<BOOK>/<chapter>, /languages, /languages/<id> or /countries' } };
+      return bible.checked(await bible.raw(path, query));
+    }
+    const route = matchRoute(path);
+    if (!route || route.name === 'file' || route.name === 'audio') return { status: 400, body: { error: 'path: /languages, /languages/all, /bibles (lang=), /numbered (q=), /bibles/<id>, /text/<fileset>/<BOOK>/<chapter> or /timestamps/<fileset>/<BOOK>/<chapter>' } };
+    return bible.checked({ status: 200, body: (await bible.answer(route, new URLSearchParams(query))).body });
+  } catch (e) {
+    if (e instanceof Answer) return { status: e.status, body: { error: e.message } };
+    return { status: 502, body: { error: 'Bible Brain did not answer just now.' } };
+  }
+}
+
 type Route =
   | { name: 'languages' }
   | { name: 'allLanguages' }
@@ -272,6 +320,17 @@ class BibleBrain {
     const text = JSON.stringify(body);
     if (leaks(text, this.key)) return json(502, { error: 'Bible Brain answered with something we cannot pass on.' });
     return json(status, body, maxAge);
+  }
+
+  /** An answer for the agent teams (bibleRead), checked as `respond` checks one. */
+  checked(a: { status: number; body: unknown }): { status: number; body: unknown } {
+    return leaks(JSON.stringify(a.body), this.key) ? { status: 502, body: { error: 'Bible Brain answered with something we cannot pass on.' } } : a;
+  }
+
+  /** One GET on Bible Brain's own API, for bibleRead: its JSON, or its status with no body. */
+  async raw(path: string, query: Record<string, string>): Promise<{ status: number; body: unknown }> {
+    const r = await this.dbp(path, query);
+    return r.status === 200 ? r : { status: r.status, body: { error: `Bible Brain answered HTTP ${r.status}.` } };
   }
 
   async answer(route: Route, q: URLSearchParams): Promise<{ body: unknown; maxAge: number }> {

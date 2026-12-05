@@ -1,16 +1,18 @@
--- A reinstall is not a quiet phone (LAN-315). The warning "installs went quiet for 3 days while
--- another device of the same person still reports" counted every old install of an account that
--- has a newer one. Removing the app, or clearing its data, gives the same phone a new install id
--- (packages/sync/src/device.ts keeps it in the app's database), so each reinstall left one more
--- "quiet" install behind, though the phone reports under its new id. In early December nearly all
--- of the warning's installs were team accounts' reinstalls of test builds on the same phones.
+-- Phones went quiet (LAN-315): the warning counted reinstalls and developers' builds as silent
+-- phones. On 2026-12-05 all 41 quiet installs behind it were one account's: 36 old installs on two
+-- phones whose newer install of the app on the same phone still reported, 3 on a development build
+-- (no update channel), and 2 others. A reinstall (or a cleared app) starts a new install id
+-- (packages/sync/src/device.ts), so the old one goes quiet while the phone itself still reports;
+-- and a build off the production channel is a developer (docs/diagnostics.md, "Who hit it").
+-- Neither is diagnostics off or delivery broken, which is what the warning is for.
 --
--- An install is now left out when a later install of the same account, on the same system and
--- model, first reported after it last did: that is the same phone again, or the person's new one
--- of the same kind (an iPhone sends no model, so any later iPhone install). A phone that stops
--- while another device of the person keeps reporting is still counted, and a mark
--- (ops.quiet_accounts_ok, decisions.md 162) still takes an account out.
-
+-- A quiet install now also needs:
+-- - the production channel; and
+-- - no newer install of the same account on the same kind of phone (the same system and model, or
+--   the same system and version where the phone gives no model, as iOS does) that started after it
+--   stopped, give or take a day, and still reports. Two phones of one model in use at the same time
+--   still count: the other started before this one stopped.
+-- The rest of the function is as in 20261114070000_quiet_accounts_ok.sql.
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
   with quiet as (
@@ -18,13 +20,14 @@ language sql stable security definer set search_path = '' as $$
     from diag.installs i
     where i.last_seen < now() - interval '3 days' and i.last_seen > now() - interval '30 days' and i.profile_id is not null
       and coalesce(i.context->>'os', '') <> 'web'
+      and i.context->>'channel' = 'production'
       and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
-      -- Replaced: the same kind of phone came back under a new install id after this one's last report.
-      and not exists (select 1 from diag.installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
-                      and n.first_seen >= i.last_seen
-                      and coalesce(n.context->>'os', '') = coalesce(i.context->>'os', '')
-                      and coalesce(n.context->>'model', '') = coalesce(i.context->>'model', ''))
+      and not exists (select 1 from diag.installs r where r.profile_id = i.profile_id and r.install_id <> i.install_id
+                  and r.last_seen > now() - interval '3 days' and r.first_seen > i.last_seen - interval '1 day'
+                  and r.context->>'os' = i.context->>'os'
+                  and coalesce(nullif(r.context->>'model', ''), r.context->>'osVersion', '')
+                    = coalesce(nullif(i.context->>'model', ''), i.context->>'osVersion', ''))
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (
