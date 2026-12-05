@@ -72,17 +72,14 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-05, Caleb Koster): English first, then French, now holds
-only for a video with nothing on YouTube yet. A new film of a video already
-up takes turns across the languages: each language's longest-waiting new
-film, then each one's next (migration `*_tutorial_new_films_take_turns.sql`).
-YouTube's units let about 23 videos go up a day, and the nightly filming made
-20 to 60 English new films a night, so from 2026-12-01 to 12-04 every upload
-was English and no French or Spanish film went up (LAN-300). A video waits
-from the choice of its first film not up, so a film made again each night
-keeps its place. Rejected: the longest wait across all languages first (one
-night's films go up language by language, in the minute each intake chose
-them, so a channel can still wait days); asking Google for more units (a
-person's request, and it does not keep one language from taking the day).
-Reverse if: an English or French new film matters more than a channel's
-first new film in days.
+Amended (2026-12-05, the developer who reviews LAN-300's fix): English
+first, then French, holds only for a video not on YouTube yet. Once the
+first set was up, the nightly filming made a new film of most videos in each
+language (20 to 60 a night), and YouTube's units let the project put up
+about 23 a day. The order put every English film first, so from 2026-12-01
+to 12-04 each day's 23 were English, and no French or Spanish film went up;
+the dashboard's line for chosen videos not on YouTube showed 34 to 46. Now a
+new film of a video already up comes after every video not up yet, and the
+languages take turns: each language's oldest choice first, one from each
+language in each turn, English, then French, then the others within a turn
+(migration `*_tutorial_publish_turns.sql`).

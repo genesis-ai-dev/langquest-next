@@ -364,13 +364,6 @@ next day. A playlist YouTube will not take in the channel's language
 be set in YouTube Studio. Comments that may be inappropriate are held for review, and the ops
 dashboard counts them for each channel.
 
-The publish job puts up a video with nothing on YouTube yet first: English,
-then French, then the rest in the plan's order. New films of videos already
-up then take turns across the languages, each language's longest-waiting one
-first (`ops_tutorials_due`, decision 180 amended 2026-12-05). YouTube's units
-let about 23 videos go up a day, and the nightly filming can make more new
-English films than that, which had kept French and Spanish off YouTube.
-
 ## The trailer
 
 Each channel greets people who have not subscribed with a 48-second film of
