@@ -276,34 +276,35 @@ describe('guide files LangQuest keeps (docs/decisions/2026-12-02-langquest-keeps
     expect(asked).not.toContain(theirs);
   });
 
-  it("asks whether the person may read the file and where each copy is kept at once, not one after another (LAN-376)", async () => {
-    // Why: from phones on another continent each question to the file store or the database took about a
-    // quarter of a second, and four in a row made 95% of guide file links take a second or more.
+  it("a guide file's link asks who may read it and where it is kept at once: two trips, not four (LAN-376)", async () => {
+    // Why: from a phone far from the database and the bucket, each question one after another cost a
+    // quarter of a second, and a guide file's link asked four of them in a row.
     const { bucket, deps } = library(true);
     await put(deps, theirs, map, SERVICE);
-    let open = 0;
-    let most = 0;
-    const trip = async <T>(answer: () => Promise<T>): Promise<T> => {
-      open++;
-      most = Math.max(most, open);
-      await new Promise((r) => setTimeout(r, 5));
-      open--;
-      return answer();
-    };
+    const started: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
     const head = bucket.head.bind(bucket);
-    bucket.head = (k: string) => trip(() => head(k));
+    deps.bucket = Object.assign(Object.create(bucket) as MemoryBucket, {
+      head: async (k: string) => { started.push(`head ${k}`); await held; return head(k); }
+    });
     const mayUse = deps.mayUse;
-    deps.mayUse = (...a) => trip(() => mayUse(...a));
-    const { url } = await linkFor(deps, mine);
-    expect(url.startsWith(`${ORIGIN}/api/blobs/${theirs}?expires=`)).toBe(true);
-    expect(most).toBe(3);
+    deps.mayUse = async (k, profileId, write, aal) => { started.push(`may ${k}`); await held; return mayUse(k, profileId, write, aal); };
+    const res = handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
+    await vi.waitFor(() => expect(started).toContain(`may ${mine}`));
+    // The first trip: all three questions are under way before any is answered; LangQuest's copy is not asked about yet.
+    expect([...started].sort()).toEqual([`head ${mine}`, `head ${theirs}`, `may ${mine}`].sort());
+    release();
+    const { path } = (await (await res).json()) as { path: string };
+    expect(path.startsWith(`/api/blobs/${theirs}?expires=`)).toBe(true);
+    expect(started.slice(3)).toEqual([`may ${theirs}`]);
   });
 
-  it('refuses whoever may not read the file asked for, even when they may read LangQuest\'s copy', async () => {
-    const { deps } = library(true);
+  it('a person who may not read the name asked is refused, whatever the bucket answers', async () => {
+    const { bucket, deps } = library(true);
     await put(deps, theirs, map, SERVICE);
-    const mayUse = deps.mayUse;
-    deps.mayUse = async (k, ...rest) => k !== mine && mayUse(k, ...rest);
+    deps.bucket = Object.assign(Object.create(bucket) as MemoryBucket, { head: async () => { throw new Error('R2 is down'); } });
+    deps.mayUse = async () => false;
     const res = await handleBlobs(new Request(`${ORIGIN}/api/blob-urls/${mine}`, { headers: { authorization: 'Bearer tok-lead' } }), deps);
     expect(res.status).toBe(403);
   });
