@@ -584,7 +584,8 @@ do $$ begin
 end $$;
 
 -- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan.
+-- then the other languages' videos in turn, by their place in the plan. A video with nothing up goes
+-- before a new film of one already up (migration *_tutorial_new_films_take_turns.sql), so English's new film waits.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -593,7 +594,7 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
+    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage', 'French, then the rest by place, then the new film: %', v;
 end $$;
 reset role;
 
@@ -738,6 +739,33 @@ do $$ begin
   perform public.ops_tutorial_filming_set('tl', true, null);
   raise exception 'a signed-in person moved a switch';
 exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+-- New films of videos already up take turns across the languages (migration *_tutorial_new_films_take_turns.sql,
+-- decisions.md 180 amended 2026-12-05): a video with nothing up still goes first, English, then French, then the
+-- rest; then each language's longest-waiting new film, then each one's next. A film made again keeps its place.
+delete from ops.tutorial_videos;
+insert into ops.tutorial_videos (tutorial, language, sha256, title, description, playlist, position, seconds, bytes, made_at, chosen_at, youtube_id, published_at)
+select t, l, lpad(s::text, 64, '0'), 'Video', 'About it.', 'Everyone', p, 60, 1000000, now() - made, now() - made, y,
+  case when y is not null then now() - made + interval '1 day' end
+from (values
+  ('a-one', 'en', 1, 1, interval '5 days', 'UpEnOne0001'), ('a-two', 'en', 2, 2, interval '5 days', 'UpEnTwo0002'),
+  ('a-one', 'fr', 3, 1, interval '5 days', 'UpFrOne0003'), ('a-one', 'es', 4, 1, interval '5 days', 'UpEsOne0004'),
+  ('a-one', 'en', 5, 1, interval '2 hours', null), ('a-two', 'en', 6, 2, interval '3 days', null), ('a-two', 'en', 7, 2, interval '1 hour', null),
+  ('a-one', 'fr', 8, 1, interval '3 hours', null), ('a-one', 'es', 9, 1, interval '2 hours', null),
+  ('a-four', 'en', 10, 4, interval '1 hour', null), ('a-three', 'es', 11, 3, interval '1 hour', null)
+) r(t, l, s, p, made, y);
+set local role service_role;
+do $$ declare v jsonb; begin
+  v := public.ops_tutorials_due(10);
+  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
+    = 'en a-four, es a-three, en a-two, fr a-one, es a-one, en a-one', 'new videos first, then new films in turns: %', v;
+  assert (select x->>'sha256' from jsonb_array_elements(v) x where x->>'tutorial' = 'a-two') = lpad('7', 64, '0'), 'the newest film goes up: %', v;
+  assert (select x->>'replaces' from jsonb_array_elements(v) x where x->>'tutorial' = 'a-one' and x->>'language' = 'fr') = 'UpFrOne0003',
+    'a new film replaces the video up: %', v;
+  v := public.ops_tutorials_due(3);
+  assert jsonb_array_length(v) = 3 and v->2->>'tutorial' = 'a-two', 'the limit keeps the order: %', v;
 end $$;
 reset role;
 

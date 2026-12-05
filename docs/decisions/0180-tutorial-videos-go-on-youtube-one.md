@@ -71,3 +71,18 @@ each video's newest version in its playlist in the plan's order, no older
 version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
+
+Amended (2026-12-05, Caleb Koster): English first, then French, now holds
+only for a video with nothing on YouTube yet. A new film of a video already
+up takes turns across the languages: each language's longest-waiting new
+film, then each one's next (migration `*_tutorial_new_films_take_turns.sql`).
+YouTube's units let about 23 videos go up a day, and the nightly filming made
+20 to 60 English new films a night, so from 2026-12-01 to 12-04 every upload
+was English and no French or Spanish film went up (LAN-300). A video waits
+from the choice of its first film not up, so a film made again each night
+keeps its place. Rejected: the longest wait across all languages first (one
+night's films go up language by language, in the minute each intake chose
+them, so a channel can still wait days); asking Google for more units (a
+person's request, and it does not keep one language from taking the day).
+Reverse if: an English or French new film matters more than a channel's
+first new film in days.
