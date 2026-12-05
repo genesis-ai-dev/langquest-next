@@ -480,7 +480,12 @@ class BibleBrain {
     });
   }
 
-  /** Every fileset FCBH has timestamps for (`GET /timestamps`), cached a day. */
+  /**
+   * Every fileset FCBH has timestamps for (`GET /timestamps`), cached a day. Not cached yet, it is FCBH's
+   * slowest answer (2 to 6 s on 2026-12-04 and 05), and the cache is per data centre, so each data centre waits
+   * for it once a day: a route that needs it asks for it with its own first call (`timestampedNow`), never
+   * before (LAN-382).
+   */
   private timestamped(): Promise<string[]> {
     return this.cached('timestamped', DAY, async () => {
       const r = await this.dbp('/timestamps');
@@ -488,6 +493,16 @@ class BibleBrain {
       const list = Array.isArray(r.body) ? r.body : arr((r.body as { data?: unknown })?.data);
       return (list as unknown[]).map((x) => (typeof x === 'string' ? x : (x as { fileset_id?: unknown })?.fileset_id)).filter((x): x is string => typeof x === 'string');
     });
+  }
+
+  /**
+   * `timestamped()` started now, to be awaited after the route's own call to FCBH: the two calls run
+   * together. When the route fails first, nobody awaits it, so its failure is caught here.
+   */
+  private timestampedNow(): Promise<Set<string>> {
+    const stamped = this.timestamped().then((ids) => new Set(ids));
+    stamped.catch(() => undefined);
+    return stamped;
   }
 
   private async summaryOf(b: Record<string, unknown>, stamped: Set<string>): Promise<BibleSummary | null> {
@@ -510,12 +525,13 @@ class BibleBrain {
   private async bibles(lang: string): Promise<BibleSummary[]> {
     if (!/^[a-z]{3}$/.test(lang)) throw new Answer(400, 'Name a language by its ISO 639-3 code (fra).');
     return this.cached(`bibles/${lang}`, DAY, async () => {
-      const stamped = new Set(await this.timestamped());
+      const stampedSoon = this.timestampedNow();
       const out: BibleSummary[] = [];
       for (let page = 1; page <= 5; page++) {
         const r = await this.dbp('/bibles', { language_code: lang, limit: '100', page: String(page) });
         if (r.status === 404) break;
         if (r.status !== 200) throw upstreamFailed();
+        const stamped = await stampedSoon;
         const body = r.body as { data?: unknown; meta?: { pagination?: { last_page?: number; total_pages?: number } } };
         for (const b of arr(body.data)) {
           const s = await this.summaryOf(b, stamped);
@@ -530,10 +546,11 @@ class BibleBrain {
 
   private async bible(bibleId: string): Promise<BibleDetail> {
     return this.cached(`bible/${bibleId}`, DAY, async () => {
+      const stampedSoon = this.timestampedNow();
       const data = await this.dbpData(`/bibles/${encodeURIComponent(bibleId)}`);
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw notFound();
       const b = data as Record<string, unknown>;
-      const summary = await this.summaryOf({ ...b, abbr: b['abbr'] ?? bibleId }, new Set(await this.timestamped()));
+      const summary = await this.summaryOf({ ...b, abbr: b['abbr'] ?? bibleId }, await stampedSoon);
       if (!summary) throw notFound();
       // FCBH marks the deuterocanon 'AP'; it is listed with the Old Testament.
       const listed = arr(b['books']).flatMap((x) => {
