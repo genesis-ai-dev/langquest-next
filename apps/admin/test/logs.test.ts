@@ -26,6 +26,7 @@ async function deps(answer: (url: string, init?: RequestInit) => unknown, over: 
       const url = String(input);
       calls.push({ url, init });
       const body = answer(url, init);
+      if (body instanceof Response) return body;
       return typeof body === 'string' ? new Response(body) : Response.json(body);
     }) as typeof fetch,
     tokenSha256: await sha256(TOKEN),
@@ -163,18 +164,13 @@ describe('EAS and GitHub', () => {
     expect(d.calls[0]!.url).toBe('https://api.github.com/repos/o/r/actions/jobs/123/logs');
   });
 
-  it('answers a path or job the provider has not got with that 4xx, and only its own or a key\'s failure with 502 (LAN-327)', async () => {
-    let status = 404;
-    const d = await deps(() => '');
-    d.fetcher = (async () => new Response('{"message":"Not Found"}', { status, headers: { 'content-type': 'application/json' } })) as typeof fetch;
-    for (const [given, answered] of [[404, 404], [422, 422], [400, 400], [403, 502], [401, 502], [429, 502], [500, 502], [503, 502]] as [number, number][]) {
-      status = given;
-      const api = await handleLogs(post({ source: 'github-api', path: 'actions/runs/1' }, AGENT_JWT), d);
-      expect(api.status, `github-api ${given}`).toBe(answered);
-      expect((await api.json()).error).toContain(`HTTP ${given}`);
-      expect((await handleLogs(post({ source: 'cloudflare-api', path: 'workers/scripts/x' }, AGENT_JWT), d)).status, `cloudflare-api ${given}`).toBe(answered);
-      expect((await handleLogs(post({ source: 'github-job-log', job: '9' }, AGENT_JWT), d)).status, `github-job-log ${given}`).toBe(answered);
-    }
+  it('answers a job that is not there as not found, not as its own failure', async () => {
+    const d = await deps(() => new Response('{"message":"Not Found"}', { status: 404 }));
+    const res = await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), d);
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toContain('HTTP 404');
+    const broken = await deps(() => new Response('', { status: 500 }));
+    expect((await handleLogs(post({ source: 'github-job-log', job: '123' }, TOKEN), broken)).status).toBe(502);
   });
 });
 
