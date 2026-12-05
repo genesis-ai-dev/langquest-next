@@ -12,11 +12,12 @@ import type { BlobFile, BlobStore } from './blobs';
 import { streamUrl } from '../server/blobTransport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RateMeter } from './rate';
-import { openLanguage, type OpenedLanguage } from './openLanguage';
+import { keepOpening, openLanguage, type OpenedLanguage } from './openLanguage';
 import { recoverRecordings } from './recoverRecordings';
 import { appLanguagePlatform, appRecoveryEnv } from './appLanguage';
 import { onGateOpen } from './firstContactGate';
 import { onWake } from './wake';
+import { reportError } from '../diagnostics/report';
 import { stateCopier } from './publishedState';
 import { NO_LANGUAGE_STATUS, StatusStore, type LanguageStatusStore, type LanguageSyncStatus } from './syncStatusStore';
 import { t } from '../i18n';
@@ -234,22 +235,25 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
       return;
     }
     (async () => {
-      const platform = await appLanguagePlatform();
-      const language = await openLanguage({
-        orgId, languageId, actorId,
-        upMeter: upMeter.current, downMeter: downMeter.current,
-        onAnswered: heard,
-        // Held before the first state is published, as useOrg holds its session before subscribing: React draws that
-        // state and runs the effects it starts in a microtask before this await resumes, and an effect that called
-        // `nearby()` then found no session. The quiet room gave up and shared nothing for minutes (2026-12-03).
-        onOpen: (session, files) => {
-          sessionRef.current = session;
-          filesRef.current = files;
-          setFiles(files);
-        },
-        onChange: publish,
-        onUrlReady: () => setUrlsReady((n) => n + 1)
-      }, platform, () => cancelled);
+      // Opened again until it opens: a failed open left the person on "Loading…" (2026-12-04).
+      const language = await keepOpening(async () => {
+        const platform = await appLanguagePlatform();
+        return openLanguage({
+          orgId, languageId, actorId,
+          upMeter: upMeter.current, downMeter: downMeter.current,
+          onAnswered: heard,
+          // Held before the first state is published, as useOrg holds its session before subscribing: React draws that
+          // state and runs the effects it starts in a microtask before this await resumes, and an effect that called
+          // `nearby()` then found no session. The quiet room gave up and shared nothing for minutes (2026-12-03).
+          onOpen: (session, files) => {
+            sessionRef.current = session;
+            filesRef.current = files;
+            setFiles(files);
+          },
+          onChange: publish,
+          onUrlReady: () => setUrlsReady((n) => n + 1)
+        }, platform, () => cancelled);
+      }, () => cancelled, (error) => { reportError('language: open', error); });
       if (!language) return;
       // Left before this await resumed: the cleanup had nothing to close.
       if (cancelled) { language.close(); return; }

@@ -47,7 +47,7 @@ them. A Bible-size language folded whole does not fit the isolate, and the
 report needs every passage's record, which the shared part of the cut does
 not hold. Smaller languages fold as before when they have no inputs.
 
-Amended (2026-12-04, Caleb Koster): the object keeps each language's stored
+Amended (2026-12-05, Caleb Koster): the object keeps each language's stored
 inputs in memory, by their stream position, up to 4 MB of their text
 (`INPUTS_BUDGET_BYTES`, least recently used out), and asks which inputs are
 stored at the same time as the stream heads (LAN-319). A new day or a change
