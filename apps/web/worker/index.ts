@@ -117,7 +117,7 @@ function flushTally(env: Env, ctx: ExecutionContext): void {
 /** One per isolate, so its answers outlive a request. */
 let sessionLive: ((sessionId: string) => Promise<boolean>) | null = null;
 /** This isolate's token and file-access caches (isolateCache.ts); an isolate's secrets do not change, so the first request's env serves them all. */
-let identityOfCached: ((token: string) => Promise<Identity | null>) | null = null;
+let identityOfCached: ((token: string, alongside?: (profileId: string) => void) => Promise<Identity | null>) | null = null;
 let globalViewerOnCached: ((profileId: string, aal: string | undefined) => Promise<boolean>) | null = null;
 let orgsOfCached: ((profileId: string) => Promise<string[]>) | null = null;
 const tokenCache = new TtlCache<TokenRecord>(MAX_ENTRIES);
@@ -350,7 +350,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
   sessionLive ??= liveSessions(sessionLiveCheck(serviceClient(env)));
   // A verified token is remembered for up to a minute (decisions.md 121); its session is asked about every time (118).
   const identityOf = identityOfCached ??= cachedIdentityOf(claimsVerifier(serviceClient(env)), Date.now, (sessionId) => sessionLive!(sessionId));
-  const profileOf = async (token: string) => (await identityOf(token))?.profileId ?? null;
+  const profileOf = async (token: string, alongside?: (profileId: string) => void) => (await identityOf(token, alongside))?.profileId ?? null;
   const recordBlob = async (orgId: string, streamId: string, hash: string, size: number) => {
     const { error } = await serviceClient(env).rpc('record_blob', { p_org: orgId, p_stream: streamId, p_hash: hash, p_size: size });
     if (error) throw new Error(`record_blob: ${error.message}`);

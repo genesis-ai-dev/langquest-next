@@ -95,6 +95,20 @@ describe('cachedIdentityOf', () => {
     expect(await identityOf('tok')).toEqual({ profileId: 'p1', aal: 'aal2' });
     expect(calls).toBe(1);
   });
+
+  it('tells `alongside` the verified person before the session check, and never for a token that fails (LAN-319)', async () => {
+    const order: string[] = [];
+    const identityOf = cachedIdentityOf(
+      async (token) => (token === 'tok' ? { sub: 'p1', sessionId: 's1' } : null),
+      () => 0,
+      async () => { order.push('session'); return false; }
+    );
+    // The session is signed out: the person is still told to `alongside` first, and the answer is no.
+    expect(await identityOf('tok', (id) => order.push(`alongside ${id}`))).toBeNull();
+    expect(order).toEqual(['alongside p1', 'session']);
+    expect(await identityOf('forged', (id) => order.push(`alongside ${id}`))).toBeNull();
+    expect(order).toHaveLength(2);
+  });
 });
 
 describe('cachedBlobAccess', () => {

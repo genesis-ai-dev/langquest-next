@@ -324,9 +324,12 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(languagePulls(log).map((p) => p.streamId).sort()).toEqual(['din', 'nus']);
   });
 
-  it('renders again when the day turns or the organization changes, reading the inputs and never the stream', async () => {
+  it('renders again when the day turns or the organization changes, from the inputs it read, and never the stream', async () => {
+    // Why (LAN-319): an object far from the database pays a round trip for each read. While an admin sets up an
+    // organization its stream moves often, and each move read every language's inputs again, 4 at a time:
+    // Reports took 0.5 to 2 s. Inputs at the same stream position are the same; only a move of theirs is read.
     const log = orgLog();
-    const { source, reads } = withInputs(log, ['din', 'nus']);
+    const { source, store, reads } = withInputs(log, ['din', 'nus']);
     const cache = new MemoryCache();
     let now = at;
     const folder = new OrgFolder(source, ORG, cache, () => now);
@@ -337,12 +340,55 @@ describe('OrgFolder with the report inputs the projection pass stored (decision 
     expect(reads()).toBe(2);
     log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
     expect(report(await folder.reportsFor('admin', true)).name).toBe('Thuɔŋjäŋ');
-    expect(reads()).toBe(4);
+    expect(reads()).toBe(2);
     now += 86_400_000;
     const tomorrow = await folder.reportsFor('admin');
-    expect(reads()).toBe(6);
+    expect(reads()).toBe(2);
     expect(report(tomorrow).activity.at(-1)!.weekStart <= '2026-10-20').toBe(true);
+    // Inputs the pass moved on are read again, that language's alone.
+    log.add('din', 'v1.UnitAdded', unit('d2'));
+    store('din');
+    now += 61_000;
+    expect(report(await folder.reportsFor('admin')).progress.total).toBe(2);
+    expect(reads()).toBe(3);
+    // A woken object holds no inputs: it reads each language's once.
+    const woken = new OrgFolder(source, ORG, cache, () => now);
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Naath' });
+    await woken.reportsFor('admin');
+    expect(reads()).toBe(5);
+    now += 61_000;
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'nus', name: 'Nuer' });
+    await woken.reportsFor('admin');
+    expect(reads()).toBe(5);
     expect(languagePulls(log)).toEqual([]);
+  });
+
+  it('holds stored inputs only up to its budget, and reads again a language it let go', async () => {
+    const log = orgLog();
+    const { source, reads } = withInputs(log, ['din', 'nus']);
+    let now = at;
+    // A budget smaller than one language's inputs: only the newest is held, so a new render reads the other again.
+    const folder = new OrgFolder(source, ORG, new MemoryCache(), () => now, undefined, { inputsBudgetBytes: 1 });
+    await folder.reportsFor('admin');
+    expect(reads()).toBe(2);
+    log.add('_org', 'v1.LanguageRenamed', { languageId: 'din', name: 'Thuɔŋjäŋ' });
+    now += 61_000;
+    expect(report(await folder.reportsFor('admin')).name).toBe('Thuɔŋjäŋ');
+    expect(reads()).toBe(3);
+    expect(languagePulls(log)).toEqual([]);
+  });
+
+  it('asks which inputs are stored at the same time as the stream heads, not after them', async () => {
+    // Why (LAN-319): each is a round trip to the database; from an object far from it, 0.1 to 0.3 s.
+    const log = orgLog();
+    const { source } = withInputs(log, ['din', 'nus']);
+    const order: string[] = [];
+    const heads = source.heads!;
+    const reportHeads = source.reportHeads!;
+    source.heads = async (org) => { order.push('heads asked'); await Promise.resolve(); order.push('heads answered'); return heads(org); };
+    source.reportHeads = async (org) => { order.push('stored asked'); return reportHeads(org); };
+    expect(languages(await new OrgFolder(source, ORG, new MemoryCache(), () => at).reportsFor('admin'))).toEqual(['din', 'nus']);
+    expect(order).toEqual(['heads asked', 'stored asked', 'heads answered']);
   });
 
   it('a catch-up folds a small language whose stored inputs are behind, and a plain read after it keeps the newer figures', async () => {
@@ -574,6 +620,39 @@ describe('the reports API', () => {
     const off = deps({ globalViewerOn: async () => false });
     expect((await handleApi(get('/api/orgs/someone-else/reports', 'good'), off)).status).toBe(403);
     expect(off.calls).toEqual([]);
+  });
+
+  it('reads the memberships while the session is checked, and uses them only once the session is live (LAN-319)', async () => {
+    // Why: far from the database (East Africa) the session check and the memberships are a third of a second each.
+    const order: string[] = [];
+    let live = true;
+    const d = deps({
+      profileOf: async (token, alongside) => {
+        if (token !== 'good') return null;
+        alongside?.('p1');
+        order.push('session checked');
+        await Promise.resolve();
+        return live ? 'p1' : null;
+      },
+      orgsOf: async (profileId) => { order.push('memberships asked'); return profileId === 'p1' ? ['o'] : []; }
+    });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(200);
+    expect(order).toEqual(['memberships asked', 'session checked']);
+    expect(d.calls).toEqual([['o', 'p1', false]]);
+    // Signed out since: no answer from the memberships read, and no organization woken.
+    live = false;
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), d)).status).toBe(401);
+    expect(d.calls).toHaveLength(1);
+    // A memberships read that fails is still a failure, not a refusal.
+    live = true;
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failing = deps({
+      profileOf: async (token, alongside) => { alongside?.('p1'); return token === 'good' ? 'p1' : null; },
+      orgsOf: async () => { throw new Error('down'); }
+    });
+    expect((await handleApi(get('/api/orgs/o/reports', 'good'), failing)).status).toBe(502);
+    expect(failing.calls).toEqual([]);
+    err.mockRestore();
   });
 
   it('tells a stranger no, and a failure apart from a refusal', async () => {
