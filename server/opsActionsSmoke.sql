@@ -83,35 +83,29 @@ end $$;
 reset role;
 
 -- Quiet installs by account: an account with two quiet phones and one that still reports, one with
--- a browser gone quiet (left out), one with no other device that reports, and one that nothing reports for.
--- And left out (LAN-315): a reinstall, whose newer install on the same phone still reports; a
--- developer's build, off the production channel. Two phones of one model in use at once still count.
+-- a browser gone quiet (left out), one with no other device that reports, one that nothing reports for,
+-- and one whose quiet installs are a reinstall and a development build (LAN-315: both left out).
 insert into auth.users (id, email) values
   ('0d000000-0000-0000-0000-00000000000a', 'quiet-a@example.org'),
   ('0d000000-0000-0000-0000-00000000000b', 'quiet-b@example.org');
 insert into diag.installs (install_id, profile_id, context, first_seen, last_seen) values
   ('qa-1', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro","channel":"production"}', now() - interval '20 days', now() - interval '5 days'),
   ('qa-2', '0d000000-0000-0000-0000-00000000000a', '{"os":"ios","channel":"production"}', now() - interval '20 days', now() - interval '6 days'),
-  ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"Pixel 7","channel":"production"}', now() - interval '2 days', now() - interval '1 hour'),
+  -- A second phone of the same kind, used beside qa-1 since before it stopped: qa-1 still counts.
+  ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro","channel":"production"}', now() - interval '20 days', now() - interval '1 hour'),
   ('qa-old', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","channel":"production"}', now() - interval '50 days', now() - interval '40 days'),
   ('qb-1', '0d000000-0000-0000-0000-00000000000b', '{"os":"android","model":"Pixel 5","channel":"production"}', now() - interval '20 days', now() - interval '4 days'),
   ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web","channel":"web"}', now() - interval '20 days', now() - interval '1 hour'),
   ('qb-web', '0d000000-0000-0000-0000-00000000000b', '{"os":"web","channel":"web"}', now() - interval '20 days', now() - interval '4 days'),
   ('qc-1', 'quiet-alone', '{"os":"android","channel":"production"}', now() - interval '20 days', now() - interval '4 days'),
-  ('qr-1', 'quiet-reinstalled', '{"os":"android","model":"Pixel 7","channel":"production"}', now() - interval '20 days', now() - interval '6 days'),
-  ('qr-2', 'quiet-reinstalled', '{"os":"android","model":"Pixel 7","channel":"production"}', now() - interval '6 days', now() - interval '1 hour'),
-  ('qr-ios-1', 'quiet-reinstalled', '{"os":"ios","osVersion":"26.1","channel":"production"}', now() - interval '20 days', now() - interval '5 days'),
-  ('qr-ios-2', 'quiet-reinstalled', '{"os":"ios","osVersion":"26.1","channel":"production"}', now() - interval '5 days', now() - interval '1 hour'),
-  ('qd-1', 'quiet-developer', '{"os":"android","model":"sdk_gphone64_arm64"}', now() - interval '20 days', now() - interval '4 days'),
-  ('qd-2', 'quiet-developer', '{"os":"web","channel":"web"}', now() - interval '20 days', now() - interval '1 hour'),
-  ('qt-1', 'quiet-twin', '{"os":"android","model":"Pixel 5","channel":"production"}', now() - interval '20 days', now() - interval '4 days'),
-  ('qt-2', 'quiet-twin', '{"os":"android","model":"Pixel 5","channel":"production"}', now() - interval '10 days', now() - interval '1 hour');
+  -- The app installed again on the same phone: the new install was first seen after the old one's last report.
+  ('qr-1', 'quiet-reinstall', '{"os":"android","model":"Pixel 7","channel":"production"}', now() - interval '12 days', now() - interval '5 days'),
+  ('qr-2', 'quiet-reinstall', '{"os":"android","model":"Pixel 7","channel":"production"}', now() - interval '4 days', now() - interval '1 hour'),
+  -- A development build carries no channel.
+  ('qr-dev', 'quiet-reinstall', '{"os":"android","model":"sdk_gphone64_arm64"}', now() - interval '6 days', now() - interval '4 days');
 do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count')::int; a jsonb; begin
-  assert not exists (select 1 from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-reinstalled'),
-    'a reinstall is not a quiet phone: a newer install on the same phone (or the same iOS version) still reports';
-  assert not exists (select 1 from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-developer'), 'a developer''s build is left out';
-  assert (select (x->>'quiet')::int from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-twin') = 1,
-    'two phones of one model in use at once: the quiet one still counts';
+  assert not exists (select 1 from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-reinstall'),
+    'a reinstall on the same kind of phone and a development build are not quiet phones';
   select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000a';
   assert (a->>'quiet')::int = 2, 'two quiet installs: not the one past 30 days, not the one that reports';
   assert (a->>'reporting')::int = 1, 'one install still reports';

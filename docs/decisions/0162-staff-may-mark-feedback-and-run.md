@@ -86,15 +86,19 @@ recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
 
-Amended (2026-12-05, the developer who reviews LAN-315): Silent phones
-leaves out two kinds of install by itself, so a mark is needed only for
-what is left. The warning came back at 34 to 41 installs from 2026-12-01,
-and all of them were one account's: reinstalls on two phones, whose newer
-install on the same phone still reported, and a development build. A quiet
-install now counts only on the production channel (another channel is a
-developer, `docs/diagnostics.md` "Who hit it"), and only when no newer
-install of the same account on the same kind of phone (the same system and
-model, or the same system and version where the phone gives no model, as
-iOS does) started after it stopped, give or take a day, and still reports.
-Two phones of one model in use at the same time still count. Migration
-`20261205060000_quiet_installs_leave_out_reinstalls.sql`.
+Amended (2026-12-05, LAN-315, a draft fix by the watch for user issues that
+waits for a developer): Phones went quiet counted 44 installs on 5 December,
+all of one developer's account, while both of its phones still reported.
+Each install of the app, and each clear of its data, gives a phone a new
+install id, and that account installed the app again on the same two phones
+some forty times in a month, with development builds on an emulator besides.
+A mark would also hide a real broken phone on that account later, so the
+count now leaves these out by rule (`diag.ops_quiet_accounts`, migration
+`20261205173000_quiet_installs_leave_out_reinstalls.sql`): an install that
+did not run the production channel (a developer's build, as
+`docs/diagnostics.md` "Who hit it" says), and an install that a newer
+install of the same account on the same kind of device (system and model)
+replaced, that is, one first seen after the quiet one was last heard from.
+Two phones of one kind used side by side overlap in time, so the one that
+stops still counts. Reverse if a phone whose reports broke is found hidden
+behind a newer install on another phone of the same model.
