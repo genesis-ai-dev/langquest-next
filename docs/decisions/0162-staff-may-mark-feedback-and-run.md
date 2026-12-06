@@ -72,17 +72,18 @@ problem on a marked account's phone is still a problem. It changes only this
 count, never an organization's work. The page shows the account's id and no
 name or email, as diagnostics do (38); its Look up opens the account's installs.
 
-Amended (2026-12-06, Caleb Koster): the warning leaves out what is not a phone
-that stopped reporting (LAN-315). On 2026-12-05 it counted 46 quiet installs,
-45 of them one developer's test phone and emulator: test builds reinstalled
-about twice a day, each a new install. An install now counts only when its
-build is from the `production` update channel (`docs/diagnostics.md`, "Who
-hit it"), and when no newer install of the same account on the same device
-model began after it and less than a day before it was last seen: that newer
-install replaced it (a reinstall or cleared app data). Two phones of one model
-that ran side by side still count apart. The mark stays for an account whose
-real phones go quiet for a reason the team knows
-(`20261206120000_quiet_installs_replaced.sql`).
+Amended (2026-12-06, the developer who reviews LAN-315): the count behind
+the warning leaves out what a mark should not be needed for. A phone's
+install id lives in the app's own database, so clearing the app's data (a
+reinstall, or a test run that resets the app) gives the same phone a new
+one, and the old one looked quiet: in early December one account's test
+phones and emulators held 45 of the 46 quiet installs while the newest
+install on its phones still reported. Now an install counts only when no newer install of the
+same account on the same system and model came after it, on a store build
+(update channel `production`), and not on an Android emulator
+(`20261206180000_quiet_installs_replaced.sql`). Reverse if: people in the
+field share one account across phones of one model, so one of them going
+quiet hides behind the other.
 
 Amended (2026-11-18, Caleb Koster): staff may also tell Claude what to do
 with a user issue from its card (`user-issue-note`, logged as

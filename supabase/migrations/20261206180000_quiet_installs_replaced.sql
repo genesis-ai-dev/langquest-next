@@ -1,31 +1,30 @@
--- Phones went quiet counts only phones that stopped reporting (LAN-315; decisions.md 162,
--- amended 2026-12-06). Each reinstall, or clearing the app's data, gives a phone a new install,
--- and the old install then goes quiet: that is not a phone that stopped reporting. On
--- 2026-12-05 the warning counted 46 installs, 45 of them one developer's test phone, which
--- reinstalled test builds about twice a day, and its emulator. Two installs are now left out:
---   - one that a newer install of the same account on the same device replaced: the newer one
---     was first seen after the old one began, and no more than a day before it was last seen;
---   - one of a build from any update channel but production: a developer's build
---     (docs/diagnostics.md, "Who hit it").
--- The rest is as in 20261114070000_quiet_accounts_ok.sql.
-
+-- Silent phones counts only phones that stopped reporting (LAN-315; decision 162, amended
+-- 2026-12-06). A phone's install id lives in the app's own database, so clearing the app's
+-- data (a reinstall, or a test run that resets the app) gives the same phone a new install
+-- id. Each old id then looked like a phone gone quiet: in early December one account's test
+-- phones and emulators held 45 of the 46 quiet installs, while the newest install on its
+-- phones still reported. Two more kinds of install are left out here:
+--   - an install that a newer install of the same account on the same system and model
+--     replaced (a later first report). The same phone cannot send under its old id again.
+--   - a build that is not the store's: a development build has no update channel, and an
+--     Android emulator (`sdk_gphone…`) is never a phone in the field (docs/diagnostics.md,
+--     "Who hit it").
+-- The rest is 20261114070000_quiet_accounts_ok.sql's function as it was.
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  with installs as (
-    select i.install_id, i.profile_id, i.context, i.first_seen, i.last_seen,
-           coalesce(nullif(i.context->>'model', ''), nullif(i.context->>'os', ''), '?') as device
+  with quiet as (
+    select i.profile_id, i.last_seen, coalesce(nullif(i.context->>'model', ''), nullif(i.context->>'os', ''), '?') as device
     from diag.installs i
-  ), quiet as (
-    select i.profile_id, i.last_seen, i.device
-    from installs i
     where i.last_seen < now() - interval '3 days' and i.last_seen > now() - interval '30 days' and i.profile_id is not null
       and coalesce(i.context->>'os', '') <> 'web'
-      and coalesce(i.context->>'channel', '') = 'production'
+      and i.context->>'channel' = 'production'
+      and coalesce(i.context->>'model', '') not like 'sdk\_gphone%'
+      and not exists (select 1 from diag.installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
+                      and coalesce(n.context->>'os', '') = coalesce(i.context->>'os', '')
+                      and coalesce(n.context->>'model', '') = coalesce(i.context->>'model', '')
+                      and n.first_seen > i.first_seen)
       and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
-      and not exists (select 1 from installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
-                      and n.device = i.device and n.first_seen > i.first_seen
-                      and n.first_seen > i.last_seen - interval '1 day')
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (
