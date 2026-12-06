@@ -8,16 +8,16 @@
 -- (docs/decisions/2026-12-01-no-email-for-the-store-review-account.md), so
 -- no good run comes from the robot either.
 --
--- Each of the nine came within ten minutes of the store review account's
--- own phone records, each time from a new install of that account that
--- lived about ten minutes, as the robot's installs do; the other phones
--- sent records in every hour, failures or not. Every one was
--- refused as E_RECIPIENT_SUPPRESSED (one blocked mailbox), and no reset
--- email failed before or after them. The runs here
--- get the store review account's id (ops.watch_ignored, and
--- STORE_REVIEW_PROFILES in supabase/functions/_shared/storeReview.ts), so
--- diag.jobs leaves them out, as it leaves out that account's later runs.
--- The runs stay in diag.job_runs.
+-- Each of the nine came one to four minutes after a new install of the
+-- store review account stopped sending records, each install living about
+-- ten minutes, as the robot's installs do; the other phones sent records
+-- for hours, failures or not. Every one was refused as
+-- E_RECIPIENT_SUPPRESSED (one blocked mailbox), and no reset email failed
+-- before or after them. The runs here get the store review account's id
+-- (ops.watch_ignored, and STORE_REVIEW_PROFILES in
+-- supabase/functions/_shared/storeReview.ts), so diag.jobs leaves them out,
+-- as it leaves out that account's later runs. The runs stay in
+-- diag.job_runs.
 --
 -- Only those nine match: a fresh or local database has none, and a run
 -- that already names an account keeps it.
