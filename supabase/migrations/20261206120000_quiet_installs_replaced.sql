@@ -1,36 +1,31 @@
--- Quiet installs leave out reinstalls and developers' builds (LAN-315; decisions.md 162,
--- amended 2026-12-05). A phone gets a new install id each time the app is installed again
--- or its data is cleared (the event log's deviceId, packages/sync/src/device.ts). One
--- developer's account cleared and installed the app on the same two phones some forty times
--- in a month, with development builds on an emulator, and Phones went quiet counted each
--- old install as a silent phone while both phones still reported.
---
--- A quiet install now counts only when:
--- - it ran the production channel (development builds carry no channel, previews another
---   one: docs/diagnostics.md, "Who hit it"), and
--- - no install of the same account on the same kind of device (system and model) was first
---   seen after it was last heard from. Such an install replaced it on that phone. Two phones
---   of one kind side by side overlap in time, so the one that stops still counts.
+-- Phones went quiet counts only phones that stopped reporting (LAN-315; decisions.md 162,
+-- amended 2026-12-06). Each reinstall, or clearing the app's data, gives a phone a new install,
+-- and the old install then goes quiet: that is not a phone that stopped reporting. On
+-- 2026-12-05 the warning counted 46 installs, 45 of them one developer's test phone, which
+-- reinstalled test builds about twice a day, and its emulator. Two installs are now left out:
+--   - one that a newer install of the same account on the same device replaced: the newer one
+--     was first seen after the old one began, and no more than a day before it was last seen;
+--   - one of a build from any update channel but production: a developer's build
+--     (docs/diagnostics.md, "Who hit it").
 -- The rest is as in 20261114070000_quiet_accounts_ok.sql.
 
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  with kinds as (
-    select i.install_id, i.profile_id, i.last_seen, i.first_seen, i.context,
-           coalesce(i.context->>'os', '') as os,
+  with installs as (
+    select i.install_id, i.profile_id, i.context, i.first_seen, i.last_seen,
            coalesce(nullif(i.context->>'model', ''), nullif(i.context->>'os', ''), '?') as device
     from diag.installs i
-    where i.profile_id is not null
   ), quiet as (
-    select k.profile_id, k.last_seen, k.device
-    from kinds k
-    where k.last_seen < now() - interval '3 days' and k.last_seen > now() - interval '30 days'
-      and k.os <> 'web'
-      and k.context->>'channel' = 'production'
-      and exists (select 1 from diag.installs o where o.profile_id = k.profile_id and o.install_id <> k.install_id
+    select i.profile_id, i.last_seen, i.device
+    from installs i
+    where i.last_seen < now() - interval '3 days' and i.last_seen > now() - interval '30 days' and i.profile_id is not null
+      and coalesce(i.context->>'os', '') <> 'web'
+      and coalesce(i.context->>'channel', '') = 'production'
+      and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
-      and not exists (select 1 from kinds n where n.profile_id = k.profile_id and n.install_id <> k.install_id
-                      and n.os = k.os and n.device = k.device and n.first_seen >= k.last_seen)
+      and not exists (select 1 from installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
+                      and n.device = i.device and n.first_seen > i.first_seen
+                      and n.first_seen > i.last_seen - interval '1 day')
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (

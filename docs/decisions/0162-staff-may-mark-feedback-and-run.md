@@ -72,6 +72,18 @@ problem on a marked account's phone is still a problem. It changes only this
 count, never an organization's work. The page shows the account's id and no
 name or email, as diagnostics do (38); its Look up opens the account's installs.
 
+Amended (2026-12-06, Caleb Koster): the warning leaves out what is not a phone
+that stopped reporting (LAN-315). On 2026-12-05 it counted 46 quiet installs,
+45 of them one developer's test phone and emulator: test builds reinstalled
+about twice a day, each a new install. An install now counts only when its
+build is from the `production` update channel (`docs/diagnostics.md`, "Who
+hit it"), and when no newer install of the same account on the same device
+model began after it and less than a day before it was last seen: that newer
+install replaced it (a reinstall or cleared app data). Two phones of one model
+that ran side by side still count apart. The mark stays for an account whose
+real phones go quiet for a reason the team knows
+(`20261206120000_quiet_installs_replaced.sql`).
+
 Amended (2026-11-18, Caleb Koster): staff may also tell Claude what to do
 with a user issue from its card (`user-issue-note`, logged as
 `user_issue_note` with the issue and the note's id, never the words). The
@@ -85,20 +97,3 @@ which a person posts on YouTube themselves (decision 186, amended
 recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
-
-Amended (2026-12-05, LAN-315, a draft fix by the watch for user issues that
-waits for a developer): Phones went quiet counted 44 installs on 5 December,
-all of one developer's account, while both of its phones still reported.
-Each install of the app, and each clear of its data, gives a phone a new
-install id, and that account installed the app again on the same two phones
-some forty times in a month, with development builds on an emulator besides.
-A mark would also hide a real broken phone on that account later, so the
-count now leaves these out by rule (`diag.ops_quiet_accounts`, migration
-`20261205173000_quiet_installs_leave_out_reinstalls.sql`): an install that
-did not run the production channel (a developer's build, as
-`docs/diagnostics.md` "Who hit it" says), and an install that a newer
-install of the same account on the same kind of device (system and model)
-replaced, that is, one first seen after the quiet one was last heard from.
-Two phones of one kind used side by side overlap in time, so the one that
-stops still counts. Reverse if a phone whose reports broke is found hidden
-behind a newer install on another phone of the same model.
