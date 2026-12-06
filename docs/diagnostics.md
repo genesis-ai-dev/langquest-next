@@ -143,15 +143,15 @@ A server job run that acts for one account names it in
 `diag.job_runs.profile_id`: the reset, invite and code emails (since
 2026-12-01, `docs/decisions/2026-12-01-job-runs-name-the-account.md`).
 `diag.jobs`, which the watch and the ops dashboard read, leaves out the runs
-of the accounts in `ops.watch_ignored`. The nine refused reset emails of
-2026-11-30 and 2026-12-01 came before the column; matched in time to the
-robot's installs, they got the review account's id afterwards
-(`20261205140000_robot_reset_email_runs.sql`), so the reset email stopped
-showing as failing. Other runs hold no account and no
+of the accounts in `ops.watch_ignored`. Other runs hold no account and no
 install: compare a run's time with the installs active then (the review
 account's installs from `first_seen` to `last_seen` plus a few minutes, for
 example). Say what you matched, and say "a person" only when no own account,
-robot or developer explains every run.
+robot or developer explains every run. The email runs from before
+2026-12-02 were named this way once, by `diag.name_ignored_job_runs`: the
+ignored account whose install lived at most an hour (the robot) and was open
+within 10 minutes of the run
+(`supabase/migrations/20261206150000_name_robot_job_runs.sql`).
 
 ## Delivery
 
