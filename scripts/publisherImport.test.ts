@@ -8,7 +8,7 @@ import { buildWaiting, importerOf, IMPORTERS, languagesOf, parseArgs } from './p
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
-/** A local stack with one FIA run waiting, in English: what `step` is asked to build. */
+/** A local stack with one FIA run waiting, in English only: what `step` is asked to build. */
 function waitingFia() {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const v11n = canonicalJson({ format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } });
@@ -26,33 +26,27 @@ function waitingFia() {
       }
     }
   } as unknown as SupabaseClient;
+  return { sb, calls };
+}
+
+/** Aquifer's FIA in English, its guides' list larger than a Worker tick may read (English FIA is about 69 MB). */
+function largeFia(): typeof fetch {
   const files: Record<string, unknown> = {
     'BibleAquifer/FIATranslationGuide/main/eng/metadata.json': {
       scripture_burrito: { languages: [{ name: { en: 'English' } }], ingredients: { 'json/43.content.json': {} } },
-      article_metadata: { 'eng-jhn-p1-v1': {} }
+      article_metadata: { 'eng-jhn-p1-v1': {} },
+      // What makes the source large: the step counts every character it reads.
+      padding: 'x'.repeat(IMPORT_BYTES)
     },
     'BibleAquifer/FIATranslationGuide/main/eng/json/43.content.json': [
-      { content_id: 'eng-jhn-p1-v1', title: 'John 1:1–5', media_type: 'Text', index_reference: '43001001-43001005', content: '<h2>Hear</h2><p>Listen.</p>' }
+      { content_id: 'eng-jhn-p1-v1', title: 'John 1:1–5', media_type: 'Text', index_reference: '43001001-43001005', content: '<h2>Hear</h2><p>In the beginning was the Word.</p>' }
     ]
   };
-  const fetch = (async (url: string) => {
-    const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+  return (async (input: RequestInfo | URL) => {
+    const body = files[String(input).replace('https://raw.githubusercontent.com/', '')];
     return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
-  }) as unknown as typeof globalThis.fetch;
-  return { sb, fetch, calls };
+  }) as typeof fetch;
 }
-
-describe('npm run publisher-import -- step (LAN-295)', () => {
-  it('builds a waiting import to its end, even past what one Worker tick may read', async () => {
-    const stack = waitingFia();
-    // As English FIA does: its one step reads past a tick's share of the source (decisions.md 174: 47 MB).
-    const out = await buildWaiting(stack.sb, { fetch: stack.fetch, meter: { bytes: IMPORT_BYTES - 1 } });
-    expect(out).toEqual({ steps: 2, errors: 0, published: 0 });
-    const finish = stack.calls.find((c) => c.fn === 'import_run_finish');
-    // Finished, so the sheet offers Publish: the tutorial "Bring in your own material" waits for it.
-    expect((finish?.args['p_manifest'] as ImportedItem[] | undefined)?.map((i) => i.itemId)).toEqual(['fia.eng']);
-  });
-});
 
 describe('npm run publisher-import (decisions.md 174)', () => {
   it('reads the command, the organization, the importer and where to work', () => {
@@ -88,4 +82,14 @@ describe('npm run publisher-import (decisions.md 174)', () => {
     expect(() => languagesOf('fia', 'all')).toThrow(/Name fia's languages/);
     for (const bad of [undefined, '', 'English', "eng'); drop table x; --", 'eng,,FRA']) expect(() => languagesOf('aquifer-notes', bad)).toThrow();
   });
+
+  it('step builds a waiting import to its end, though its one language reads more than a Worker tick may (LAN-295)', async () => {
+    const db = waitingFia();
+    const r = await buildWaiting(db.sb, { fetch: largeFia() });
+    expect(r).toEqual({ steps: 2, errors: 0, published: 0 });
+    // The run finishes, so its admin sees Publish; with the tick's limit it stayed built but open.
+    const finish = db.calls.find((c) => c.fn === 'import_run_finish');
+    expect((finish?.args['p_manifest'] as ImportedItem[] | undefined)?.map((i) => i.itemId)).toEqual(['fia.eng']);
+    expect(db.calls.at(-1)?.fn).toBe('import_publish_staff_runs');
+  }, 60_000);
 });

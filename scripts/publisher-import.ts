@@ -152,12 +152,12 @@ function localWorker(args: Args, what: string) {
 /**
  * What `step` does: every waiting import built to its end, then LangQuest's
  * own ready runs published. It stands for all the Worker's import ticks at
- * once. A tick stops at the source's share a Worker may read (`IMPORT_BYTES`,
- * `IMPORT_REQUESTS`) and leaves the run to the next tick, a minute later; here
- * no next tick comes, so nothing stops it but the time. English FIA reads past
- * `IMPORT_BYTES` in its one step: with the tick's limit, `step` left the run
- * built but not finished, and the tutorial "Bring in your own material" waited
- * for a Publish button that never came (LAN-295).
+ * once. A tick stops at the share of the source a Worker may read
+ * (`IMPORT_BYTES`, `IMPORT_REQUESTS`) and leaves the run to the next tick, a
+ * minute later; here no next tick comes, so only the time stops it. English
+ * FIA reads past `IMPORT_BYTES` in its one step: with the tick's limit, `step`
+ * left the run built but not finished, and the tutorial "Bring in your own
+ * material" waited for a Publish button that never came (LAN-295).
  */
 export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promise<{ steps: number; errors: number; published: number }> {
   const r = await runImports(sb, deps, 30 * 60_000, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
