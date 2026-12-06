@@ -164,11 +164,7 @@ npm run prod:read -- --logs github-job-log job=<job id>
 
 An answer holds the newest 2,000 lines at most. Each read is a line in the
 Worker's log, as a statement is. The rate limit is the read gate's, counted
-apart. When a provider says a thing is not there (404) or the request is
-wrong (400, 422), the gate answers the same status, with the provider's
-words: that is the asker's mistake, and the watch for user issues does not
-count it as the app Worker's server error. A key the provider refuses, its
-rate limit or its own failure is a 502. Log lines are production data too: "Where answers go" below holds.
+apart. Log lines are production data too: "Where answers go" below holds.
 
 Every key the Worker reads logs and APIs with is read-only. Workers Logs take a token
 of their own with the Workers role Metadata Read-Only, so the dashboard's

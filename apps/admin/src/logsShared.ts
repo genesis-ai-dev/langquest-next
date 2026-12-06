@@ -76,14 +76,13 @@ export const need = (token: string | undefined, name: string, what: string): str
 export const ISO = (ms: number) => new Date(ms).toISOString();
 
 /**
- * What the log gate answers when a provider refused a read. A thing that is
- * not there (a run id Claude guessed, 404) or a request the provider calls
- * wrong (400, 422) is the asker's mistake: the same status, so the app's
- * Worker does not count it as its own server error. A key the provider
- * refuses (401, 403), its rate limit (429) or its own failure (5xx) is
- * trouble on our side or theirs, and stays 502.
+ * The gate's status when a service refuses a read. A thing that is not there or a request the service finds
+ * wrong (404, 400, 422) is the reader's own mistake, so it passes on as that 4xx. As a 502 the app Worker
+ * counted each one as the ops dashboard's server error, and the watch filed Claude's reads of GitHub runs that
+ * are not there as a failing dashboard (LAN-327). A refused key (401, 403, 407), a limit (429) and the
+ * service's own failure stay 502: the dashboard's key or the service needs a look.
  */
-export function providerStatus(status: number): number {
+export function upstreamStatus(status: number): number {
   return status >= 400 && status < 500 && ![401, 403, 407, 429].includes(status) ? status : 502;
 }
 
@@ -92,7 +91,7 @@ export async function getJson<T>(fetcher: typeof fetch, url: string, init: Reque
   if (!res.ok) {
     const hint = res.status === 401 || res.status === 403 ? ' (the token is refused or lacks a permission)' : '';
     const detail = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, providerStatus(res.status));
+    throw new Refused(`${what}: HTTP ${res.status}${hint}${detail ? `: ${maskPersonal(detail)}` : ''}`, upstreamStatus(res.status));
   }
   return (await res.json()) as T;
 }
