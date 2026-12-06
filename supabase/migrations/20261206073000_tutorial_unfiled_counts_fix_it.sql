@@ -22,8 +22,8 @@ language sql stable security definer set search_path = '' as $$
             order by i.at desc limit 300) x), '[]'::jsonb),
     'waiting', (select count(*) from ops.tutorial_inputs where looked_at is null),
     'open', (select count(*) from ops.tutorial_suggestions where decision is null),
-    'unfiled', (select count(*) from ops.tutorial_suggestions s
-      where (s.kind = 'code' or s.app_asked_at is not null) and s.decision = 'accepted' and s.issue is null),
+    'unfiled', (select count(*) from ops.tutorial_suggestions
+                where (kind = 'code' or app_asked_at is not null) and decision = 'accepted' and issue is null),
     'toFix', (select count(*) from ops.tutorial_suggestions s where ops.tutorial_fixable(s) and s.fix_state is null),
     'fixing', (select count(*) from ops.tutorial_suggestions where fix_state = 'working'),
     'toMerge', (select count(*) from ops.tutorial_suggestions where fix_state = 'open'),
