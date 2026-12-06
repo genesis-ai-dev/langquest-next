@@ -105,17 +105,8 @@ describe('SupabaseTransport.knownEvents', () => {
 });
 
 describe('SupabaseTransport.watch', () => {
-  /** Lets the wait for the sign-in finish. */
-  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-
   function realtime() {
-    const state: {
-      name?: string; config?: unknown; onBroadcast?: () => void; onStatus?: (s: string) => void; removed: unknown[];
-      /** The token the live connection holds, as realtime-js keeps it: the one a join carries. */
-      token: string | null; joinedWith: (string | null)[]; signIn: () => void;
-    } = { removed: [], token: null, joinedWith: [], signIn: () => undefined };
-    // The saved sign-in is read from storage later than the app asks for its channels.
-    const saved = new Promise<void>((resolve) => { state.signIn = resolve; });
+    const state: { name?: string; config?: unknown; onBroadcast?: () => void; onStatus?: (s: string) => void; removed: unknown[] } = { removed: [] };
     const channel = {
       on: (_kind: string, filter: { event: string }, cb: () => void) => {
         expect(filter).toEqual({ event: 'appended' });
@@ -124,13 +115,14 @@ describe('SupabaseTransport.watch', () => {
       },
       subscribe: (cb: (s: string) => void) => {
         state.onStatus = cb;
-        state.joinedWith.push(state.token);
         return channel;
       }
     };
+    // The realtime client reads the saved sign-in when asked (setAuth); the test says when that read ends.
+    const signIn: { reads: number; done: () => void } = { reads: 0, done: () => undefined };
+    let read = new Promise<void>((resolve) => { signIn.done = resolve; });
     const supabase = {
-      // setAuth() with no token asks the client for its sign-in (auth.getSession(), which waits for the saved one).
-      realtime: { setAuth: async () => { await saved; state.token = 'person'; } },
+      realtime: { setAuth: () => { signIn.reads++; return read; } },
       channel: (name: string, config: unknown) => {
         state.name = name;
         state.config = config;
@@ -138,34 +130,38 @@ describe('SupabaseTransport.watch', () => {
       },
       removeChannel: async (c: unknown) => { state.removed.push(c); }
     } as unknown as SupabaseClient;
-    return { transport: new SupabaseTransport(supabase), state, channel };
+    const signedIn = () => { signIn.done(); read = Promise.resolve(); };
+    return { transport: new SupabaseTransport(supabase), state, channel, signIn, signedIn };
   }
 
-  it('joins with the person\'s sign-in, not as no one, when the app starts before the saved sign-in is read', async () => {
-    // Why: a join as no one is refused for a private channel (LAN-324: about 60 a day), and pokes wait for the channel's retry.
-    const { transport, state } = realtime();
-    transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('joins the channel only after the saved sign-in is read, so the join does not go as no one', async () => {
+    const { transport, state, signIn, signedIn } = realtime();
+    const stop = transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
     await settle();
-    expect(state.joinedWith).toEqual([]);
-    state.signIn();
+    expect(signIn.reads).toBe(1);
+    expect(state.name).toBeUndefined();
+    signedIn();
     await settle();
-    expect(state.joinedWith).toEqual(['person']);
+    expect(state.name).toBe('events:o/s');
+    stop();
   });
 
-  it('joins nothing when stopped before the sign-in is read', async () => {
-    const { transport, state } = realtime();
+  it('never joins when stopped before the sign-in is read', async () => {
+    const { transport, state, signedIn } = realtime();
     const stop = transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
     stop();
-    state.signIn();
+    signedIn();
     await settle();
-    expect(state.joinedWith).toEqual([]);
+    expect(state.name).toBeUndefined();
     expect(state.removed).toEqual([]);
   });
 
   it('listens on the stream channel, passes pokes and connection state on, and leaves the channel when stopped', async () => {
-    const { transport, state, channel } = realtime();
+    const { transport, state, channel, signedIn } = realtime();
+    signedIn();
     const seen: (string | boolean)[] = [];
-    state.signIn();
     const stop = transport.watch('o', 's', { onPoke: () => seen.push('poke'), onStatus: (up) => seen.push(up) });
     await settle();
     expect(state.name).toBe('events:o/s');
