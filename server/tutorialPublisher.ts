@@ -7,8 +7,8 @@ import {
  * What the publish job does (server/tutorialPublish.ts, decisions.md 180),
  * with the database and the files given in so a test can play YouTube: each
  * video a Publish chose goes up on its language's channel, in the order
- * `ops_tutorials_due` gives (a video not up yet first, English then French;
- * then new films of videos up, one from each language in turn), and the database is told which YouTube video it became as soon as
+ * `ops_tutorials_due` gives (new videos first, then new versions of videos
+ * already up, the languages in turn), and the database is told which YouTube video it became as soon as
  * it is up, so a later failure never puts it up twice. A new version takes
  * the old one's place in its playlist, and the old one is unlisted with a
  * line pointing to the new one. The trailer (decisions.md 189) goes first in
