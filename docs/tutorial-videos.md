@@ -298,13 +298,6 @@ films itself counts as none, so no tall film goes up as a Short unless a
 person chooses it again. Connecting the channels and publishing are in `docs/admin.md`
 ("Tutorial videos on YouTube").
 
-The publish job puts up a video with nothing on YouTube yet first: English,
-then French, then the other languages, by the plan's order. New versions of
-videos already up come next, one language after the other, each language's
-longest wait first (`ops_tutorials_due`, decision 180 amended 2026-12-06).
-YouTube's day held about 23 uploads in December 2026, and English, filmed
-again each night, had taken all of them while French and Spanish waited.
-
 Every video is wide (16:9), never tall (decision 191): YouTube makes a tall
 video under three minutes a Short, whose links cannot be clicked and which a
 channel lists apart from its videos. A video's description is read at a

@@ -72,16 +72,15 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-06, the developer who reviews LAN-300): English first, then
-French holds only for a video with nothing on YouTube yet. New versions of
-videos already up take turns across the languages: each language's video
-that has waited longest (its oldest choice since the version up), English,
-then French, then the rest in each round
-(`*_tutorial_new_films_take_turns.sql`). The project's day held about 23
-uploads (each run from 2026-12-01 stopped at 23 with `quotaExceeded`), and
-the nightly filming makes 20 to 60 new English films, so from 2026-12-01 to
-12-04 English took every upload, and no French or Spanish film went up while
-26 French and 38 Spanish ones waited (LAN-300). A video missing in a
-language still matters more than a newer version of one that is up.
-Reverse if: the team wants English's new versions up before any other
-language's, whatever the wait.
+Amended (2026-12-06, the developer who merges LAN-300's fix): English first,
+then French, now holds only for a video not on YouTube yet. New versions of
+videos already up take turns across the languages, each language's longest
+wait first (`ops_tutorials_due`, migration `*_tutorial_due_in_turn.sql`).
+The videos are filmed again each night, and a night that changes most
+English films makes about 50 new English versions. The job's day ran out
+of units after about 23 uploads each morning, so from 2026-12-01 to 12-04
+every upload was English, and 60 French and Spanish versions waited for
+days (LAN-300). The order first chose English for the first full set, so
+that the languages that matter most got their videos soonest. A new version
+only replaces a video that people can already watch, so no language waits
+for another's.
