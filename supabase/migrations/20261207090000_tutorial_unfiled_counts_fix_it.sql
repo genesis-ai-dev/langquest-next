@@ -1,11 +1,12 @@
--- The ops dashboard counts every suggestion that waits for Linear (LAN-331). Since
--- 20261121223000_tutorial_fix_in_app.sql, Fix it on any suggestion about the app (an instruction, a
--- screen, a script) is filed in Linear as an accepted code change is (ops_suggestions_to_file), but the
--- dashboard's `unfiled` still counted only accepted code changes. On 2026-11-24 admins tapped Fix it on
--- four code changes and one instruction; the comments job counted five waiting each night, and the
--- dashboard said four. `unfiled` now uses the job's own filter.
+-- The ops dashboard counts every accepted suggestion that waits for Linear (LAN-331).
 --
--- As in 20261114010000_tutorial_fixes.sql, and `unfiled` as ops_suggestions_to_file selects.
+-- The comments job files in Linear what public.ops_suggestions_to_file gives it: an accepted code
+-- change, and any accepted suggestion an admin asked to fix in the app with Fix it (`app_asked_at`,
+-- 20261121223000_tutorial_fix_in_app.sql). The dashboard's `unfiled` still counted only the code
+-- changes, so a Fix it on an instruction, a script, the screens or the voice waited unseen: the line
+-- said 4 while the job held 5.
+--
+-- As in 20261114010000_tutorial_fixes.sql, and: `unfiled` counts what ops_suggestions_to_file gives.
 create or replace function diag.ops_tutorial_feedback() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -22,8 +23,8 @@ language sql stable security definer set search_path = '' as $$
             order by i.at desc limit 300) x), '[]'::jsonb),
     'waiting', (select count(*) from ops.tutorial_inputs where looked_at is null),
     'open', (select count(*) from ops.tutorial_suggestions where decision is null),
-    'unfiled', (select count(*) from ops.tutorial_suggestions s
-      where (s.kind = 'code' or s.app_asked_at is not null) and s.decision = 'accepted' and s.issue is null),
+    'unfiled', (select count(*) from ops.tutorial_suggestions
+                where (kind = 'code' or app_asked_at is not null) and decision = 'accepted' and issue is null),
     'toFix', (select count(*) from ops.tutorial_suggestions s where ops.tutorial_fixable(s) and s.fix_state is null),
     'fixing', (select count(*) from ops.tutorial_suggestions where fix_state = 'working'),
     'toMerge', (select count(*) from ops.tutorial_suggestions where fix_state = 'open'),

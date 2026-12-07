@@ -64,8 +64,8 @@ begin
   -- All three go to Linear, oldest first.
   v := public.ops_suggestions_to_file(10);
   assert jsonb_array_length(v) = 3 and v->0->'app'->>'askedAt' is not null, 'all wait for Linear: %', v;
-  -- The dashboard counts the same ones, also Fix it on an instruction or a screen (LAN-331).
-  assert (diag.ops_tutorial_feedback()->>'unfiled')::int = 3, 'the dashboard counts all that wait for Linear: %', diag.ops_tutorial_feedback()->>'unfiled';
+  -- The dashboard counts the same three, not only the code change (LAN-331).
+  assert (diag.ops_tutorial_feedback()->>'unfiled')::int = 3, 'the dashboard counts all that wait: %', diag.ops_tutorial_feedback()->>'unfiled';
   perform public.ops_suggestion_filed(code, 'LAN-400', 'https://linear.app/frontierrnd/issue/LAN-400');
   perform public.ops_suggestion_filed(told, 'LAN-401', 'https://linear.app/frontierrnd/issue/LAN-401');
   perform public.ops_suggestion_filed('0f000000-0000-0000-0000-000000000006', 'LAN-402', 'https://linear.app/frontierrnd/issue/LAN-402');
