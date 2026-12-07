@@ -1,52 +1,47 @@
 // The script builds SQL, and `step` builds imports on a local stack; what staff and admins may do is held by
 // server/publisherImportSmoke.sql.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { canonicalJson } from '@langquest-next/core';
-import { createHash } from 'node:crypto';
-import { IMPORT_BYTES, type ImportedItem, type OpenRun } from '../server/publisherImport';
+import { IMPORT_BYTES, IMPORT_REQUESTS, runImports, type OpenRun } from '../server/publisherImport';
 import { buildWaiting, importerOf, IMPORTERS, languagesOf, parseArgs } from './publisher-import';
 
-const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-
-/** A local stack with one FIA run waiting, in English only: what `step` is asked to build. */
-function waitingFia() {
-  const calls: { fn: string; args: Record<string, unknown> }[] = [];
-  const v11n = canonicalJson({ format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } });
-  const run: OpenRun = { id: 'run-1', orgId: 'org-1', importer: 'fia', source: 'BibleAquifer', options: { languages: ['eng'] }, cursor: {}, done: 0, total: null };
+/**
+ * A local stack with one FIA run in English whose guides are built and whose run is not finished yet: the
+ * state a Worker tick leaves when English FIA reads past its share of the source.
+ */
+function builtNotFinished() {
+  const calls: string[] = [];
+  const run: OpenRun = {
+    id: 'run-1', orgId: 'org-1', importer: 'fia', source: 'BibleAquifer', options: { languages: ['eng'] },
+    cursor: { items: [{ itemId: 'fia.eng', kind: 'material', name: 'FIA', description: '', docHash: 'a'.repeat(64), count: 3, language: 'eng' }] },
+    done: 1, total: 1
+  };
   let taken = false;
   const sb = {
-    rpc: async (fn: string, args: Record<string, unknown>) => {
-      calls.push({ fn, args });
-      switch (fn) {
-        case 'import_run_next': { const r = taken ? null : run; taken = true; return { data: r, error: null }; }
-        case 'library_docs_for_publisher': return { data: [{ hash: sha(v11n), body: v11n, is_current: true }], error: null };
-        case 'import_run_put_documents': return { data: (args['p_bodies'] as string[]).map(sha), error: null };
-        case 'import_publish_staff_runs': return { data: 0, error: null };
-        default: return { data: true, error: null };
-      }
+    rpc: async (fn: string) => {
+      calls.push(fn);
+      if (fn === 'import_run_next') { const r = taken ? null : run; taken = true; return { data: r, error: null }; }
+      if (fn === 'import_publish_staff_runs') return { data: 1, error: null };
+      return { data: true, error: null };
     }
   } as unknown as SupabaseClient;
-  return { sb, calls };
+  const noFetch = (async () => { throw new Error('no source read is needed to finish a built run'); }) as unknown as typeof fetch;
+  return { sb, calls, noFetch };
 }
 
-/** Aquifer's FIA in English, its guides' list larger than a Worker tick may read (English FIA is about 69 MB). */
-function largeFia(): typeof fetch {
-  const files: Record<string, unknown> = {
-    'BibleAquifer/FIATranslationGuide/main/eng/metadata.json': {
-      scripture_burrito: { languages: [{ name: { en: 'English' } }], ingredients: { 'json/43.content.json': {} } },
-      article_metadata: { 'eng-jhn-p1-v1': {} },
-      // What makes the source large: the step counts every character it reads.
-      padding: 'x'.repeat(IMPORT_BYTES)
-    },
-    'BibleAquifer/FIATranslationGuide/main/eng/json/43.content.json': [
-      { content_id: 'eng-jhn-p1-v1', title: 'John 1:1–5', media_type: 'Text', index_reference: '43001001-43001005', content: '<h2>Hear</h2><p>In the beginning was the Word.</p>' }
-    ]
-  };
-  return (async (input: RequestInfo | URL) => {
-    const body = files[String(input).replace('https://raw.githubusercontent.com/', '')];
-    return body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('404: Not Found', { status: 404 });
-  }) as typeof fetch;
-}
+describe('npm run publisher-import step (LAN-295)', () => {
+  it('a Worker tick that has read its share of the source leaves the run unfinished, for the next tick', async () => {
+    const { sb, calls, noFetch } = builtNotFinished();
+    await runImports(sb, { fetch: noFetch, meter: { bytes: IMPORT_BYTES, requests: IMPORT_REQUESTS } }, 60_000);
+    expect(calls).not.toContain('import_run_finish');
+  });
+
+  it('builds the waiting run to its end at once, past a tick\'s share of the source, and publishes it', async () => {
+    const { sb, calls, noFetch } = builtNotFinished();
+    const r = await buildWaiting(sb, { fetch: noFetch, meter: { bytes: IMPORT_BYTES, requests: IMPORT_REQUESTS } }, 60_000);
+    expect(r).toEqual({ steps: 1, errors: 0, published: 1 });
+    expect(calls).toEqual(['import_run_next', 'import_run_finish', 'import_run_next', 'import_publish_staff_runs']);
+  });
+});
 
 describe('npm run publisher-import (decisions.md 174)', () => {
   it('reads the command, the organization, the importer and where to work', () => {
@@ -82,14 +77,4 @@ describe('npm run publisher-import (decisions.md 174)', () => {
     expect(() => languagesOf('fia', 'all')).toThrow(/Name fia's languages/);
     for (const bad of [undefined, '', 'English', "eng'); drop table x; --", 'eng,,FRA']) expect(() => languagesOf('aquifer-notes', bad)).toThrow();
   });
-
-  it('step builds a waiting import to its end, though its one language reads more than a Worker tick may (LAN-295)', async () => {
-    const db = waitingFia();
-    const r = await buildWaiting(db.sb, { fetch: largeFia() });
-    expect(r).toEqual({ steps: 2, errors: 0, published: 0 });
-    // The run finishes, so its admin sees Publish; with the tick's limit it stayed built but open.
-    const finish = db.calls.find((c) => c.fn === 'import_run_finish');
-    expect((finish?.args['p_manifest'] as ImportedItem[] | undefined)?.map((i) => i.itemId)).toEqual(['fia.eng']);
-    expect(db.calls.at(-1)?.fn).toBe('import_publish_staff_runs');
-  }, 60_000);
 });

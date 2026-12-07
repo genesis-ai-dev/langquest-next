@@ -159,8 +159,8 @@ function localWorker(args: Args, what: string) {
  * left the run built but not finished, and the tutorial "Bring in your own
  * material" waited for a Publish button that never came (LAN-295).
  */
-export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promise<{ steps: number; errors: number; published: number }> {
-  const r = await runImports(sb, deps, 30 * 60_000, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
+export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps, budgetMs = 30 * 60_000): Promise<{ steps: number; errors: number; published: number }> {
+  const r = await runImports(sb, deps, budgetMs, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
   if (r.errors) return { ...r, published: 0 };
   return { ...r, published: await publishStaffImports(sb) };
 }
