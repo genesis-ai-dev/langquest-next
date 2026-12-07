@@ -84,6 +84,8 @@ import { contractsFor } from '../shell/screenContracts';
 import { AgainBtn, BigMic, DashedRow, PlayChip, SpeakBtn } from '../reviewing/reviewVoice';
 import { checkName } from '../admin/adminModel';
 import { useCheckHelpRows, type HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
+import { DictionaryPane } from '../helps/lazyDictionary';
+import { useDictionaries } from '../helps/useDictionaries';
 import { BackgroundSheet, BigChoices, Centre, DecideCard, MomentList, OutcomePill, QuestionCard, QuestionDots, SkipBtn, StepStrip } from '../reviewing/review';
 import { backgroundLine } from '../reviewing/reviewText';
 import { useOfferedSources } from '../sources/useSourceChoice';
@@ -186,6 +188,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const hint = useHoldHint(actorId);
   // The check's helps (decision 91), and a Bible one of them opens in Background.
   const helps = useCheckHelpRows(ctx, v?.state, kindId);
+  // The team's dictionaries, when this check shows them (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md).
+  const dictionaries = useDictionaries(ctx);
   const [bible, setBible] = useState<string | null>(null);
   // A key-word list on the check (decision 172): its words on the passage, and how many the team has a word for.
   const [wordsOf, setWordsOf] = useState<string | null>(null);
@@ -628,6 +632,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
       ) : null}
       {context?.study && shows && (shows.guideAudio || shows.guideText) ? (
         <StudyRows ctx={ctx} study={context.study} count={countOf} onOpen={openStep} onOpenStudy={openStudy} {...(makes ? {} : { onHold: noteStep })} />
+      ) : null}
+      {context && shows?.dictionary && dictionaries.length ? (
+        <>
+          <SectionLabel label={t('translate.chips.dictionary')} />
+          <Card><DictionaryPane ctx={ctx} unitId={v.unitId} /></Card>
+        </>
       ) : null}
       {helps.length ? (
         <>

@@ -7066,7 +7066,9 @@
       "notes": "Notas",
       "notesHint": "Las notas del equipo sobre este pasaje.",
       "earlier": "Antes",
-      "earlierHint": "Todo lo grabado hasta ahora para este pasaje: versiones, comentarios y notas."
+      "earlierHint": "Todo lo grabado hasta ahora para este pasaje: versiones, comentarios y notas.",
+      "dictionary": "Diccionario",
+      "dictionaryHint": "Busca palabras de este pasaje en los diccionarios del idioma."
     },
     "notPublished": "No se publicó: {{reason}}",
     "versionPublished": "Versión {{n}} publicada.",
@@ -7962,7 +7964,8 @@
         "guideText": "Texto de la guía",
         "terms": "Palabras clave",
         "notes": "Notas",
-        "earlier": "Versiones anteriores"
+        "earlier": "Versiones anteriores",
+        "dictionary": "Diccionario"
       },
       "allHidden": "Todo oculto",
       "onHelp": "Está en su pantalla. Toca para ocultarlo.",
@@ -7981,7 +7984,8 @@
       "someOf": "{{n, number}} de {{total, number}}",
       "openHelp": "Abre un interruptor para cada parte.",
       "notesFrom": "Notas añadidas durante",
-      "earlierFrom": "Versiones y comentarios de"
+      "earlierFrom": "Versiones y comentarios de",
+      "dictionary": "Diccionario"
     },
     "peopleOpenHelp": "Abre quién hace esta revisión.",
     "questionsOpenHelp": "Abre las preguntas que responden.",
