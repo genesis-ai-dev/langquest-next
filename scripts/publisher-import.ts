@@ -150,26 +150,21 @@ function localWorker(args: Args, what: string) {
 }
 
 /**
- * What `step` does: every waiting import built to its end, then LangQuest's
- * own ready runs published. It stands for all the Worker's import ticks at
- * once. A tick stops at the share of the source a Worker may read
- * (`IMPORT_BYTES`, `IMPORT_REQUESTS`) and leaves the run to the next tick, a
- * minute later; here no next tick comes, so only the time stops it. English
- * FIA reads past `IMPORT_BYTES` in its one step: with the tick's limit, `step`
- * left the run built but not finished, and the tutorial "Bring in your own
- * material" waited for a Publish button that never came (LAN-295).
+ * Build the waiting imports to their end, then publish LangQuest's ready
+ * runs. A local stack has no Worker whose next schedule takes up a run left
+ * past a schedule's share of the source (English FIA reads more than 40 MB
+ * in one language), so only the time limit stops it.
  */
-export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps, budgetMs = 30 * 60_000): Promise<{ steps: number; errors: number; published: number }> {
-  const r = await runImports(sb, deps, budgetMs, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
-  if (r.errors) return { ...r, published: 0 };
-  return { ...r, published: await publishStaffImports(sb) };
+export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promise<{ steps: number; errors: number; published: number }> {
+  const r = await runImports(sb, deps, 30 * 60_000, Infinity, Infinity);
+  return { ...r, published: r.errors ? 0 : await publishStaffImports(sb) };
 }
 
 async function step(args: Args): Promise<string> {
   const sb = localWorker(args, 'builds imports every minute');
-  const r = await buildWaiting(sb, { fetch });
+  const { published, ...r } = await buildWaiting(sb, { fetch });
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
-  return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${r.published ? ` ${r.published} of LangQuest's runs published.` : ''}`;
+  return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;
 }
 
 /** What `import_request_staff` answers when it does not start a run, in words. */

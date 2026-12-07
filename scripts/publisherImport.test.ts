@@ -1,47 +1,5 @@
-// The script builds SQL, and `step` builds imports on a local stack; what staff and admins may do is held by
-// server/publisherImportSmoke.sql.
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { IMPORT_BYTES, IMPORT_REQUESTS, runImports, type OpenRun } from '../server/publisherImport';
-import { buildWaiting, importerOf, IMPORTERS, languagesOf, parseArgs } from './publisher-import';
-
-/**
- * A local stack with one FIA run in English whose guides are built and whose run is not finished yet: the
- * state a Worker tick leaves when English FIA reads past its share of the source.
- */
-function builtNotFinished() {
-  const calls: string[] = [];
-  const run: OpenRun = {
-    id: 'run-1', orgId: 'org-1', importer: 'fia', source: 'BibleAquifer', options: { languages: ['eng'] },
-    cursor: { items: [{ itemId: 'fia.eng', kind: 'material', name: 'FIA', description: '', docHash: 'a'.repeat(64), count: 3, language: 'eng' }] },
-    done: 1, total: 1
-  };
-  let taken = false;
-  const sb = {
-    rpc: async (fn: string) => {
-      calls.push(fn);
-      if (fn === 'import_run_next') { const r = taken ? null : run; taken = true; return { data: r, error: null }; }
-      if (fn === 'import_publish_staff_runs') return { data: 1, error: null };
-      return { data: true, error: null };
-    }
-  } as unknown as SupabaseClient;
-  const noFetch = (async () => { throw new Error('no source read is needed to finish a built run'); }) as unknown as typeof fetch;
-  return { sb, calls, noFetch };
-}
-
-describe('npm run publisher-import step (LAN-295)', () => {
-  it('a Worker tick that has read its share of the source leaves the run unfinished, for the next tick', async () => {
-    const { sb, calls, noFetch } = builtNotFinished();
-    await runImports(sb, { fetch: noFetch, meter: { bytes: IMPORT_BYTES, requests: IMPORT_REQUESTS } }, 60_000);
-    expect(calls).not.toContain('import_run_finish');
-  });
-
-  it('builds the waiting run to its end at once, past a tick\'s share of the source, and publishes it', async () => {
-    const { sb, calls, noFetch } = builtNotFinished();
-    const r = await buildWaiting(sb, { fetch: noFetch, meter: { bytes: IMPORT_BYTES, requests: IMPORT_REQUESTS } }, 60_000);
-    expect(r).toEqual({ steps: 1, errors: 0, published: 1 });
-    expect(calls).toEqual(['import_run_next', 'import_run_finish', 'import_run_next', 'import_publish_staff_runs']);
-  });
-});
+// The script only builds SQL; what staff and admins may do is held by server/publisherImportSmoke.sql.
+import { importerOf, IMPORTERS, languagesOf, parseArgs } from './publisher-import';
 
 describe('npm run publisher-import (decisions.md 174)', () => {
   it('reads the command, the organization, the importer and where to work', () => {

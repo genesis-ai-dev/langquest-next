@@ -202,17 +202,13 @@ Hold the heap as the Bibles' figures say.
 npm run publisher-import -- grant <organization id> fia --workdir <stack>   # or aquifer-notes
 # ask for a run in the app (Setup → Reference Material → Import from FIA), then build it now:
 SUPABASE_URL=http://127.0.0.1:<api port> SUPABASE_SERVICE_ROLE_KEY=<local key> npm run publisher-import -- step
+# `step` builds each waiting run to its end (no schedule's 40 MB share: a
+# local stack has no next schedule), stopping only after 30 minutes.
 # LangQuest's own: ask from here; `step` also publishes it once it is ready
 npm run publisher-import -- request langquest aquifer-notes eng   # or aquifer-uw
 # after publishing it, look at the source for what is new:
 SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run publisher-import -- check
 ```
-
-`step` builds every waiting run to its end at once, as all the Worker's
-ticks would: it has no 40 MB or request limit, since no next tick comes to
-finish what it left. English FIA reads past 40 MB in its one step, and the
-tutorial "Bring in your own material" calls `step` once and waits for
-Publish (LAN-295).
 
 `server/publisherImportSmoke.sql` holds the server's side: who may ask,
 what only the Worker may do, that nobody reads a run's documents early,

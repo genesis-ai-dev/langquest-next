@@ -2,9 +2,10 @@ import { canonicalJson, validateDoc, type SourceBookDoc } from '@langquest-next/
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { buildWaiting } from '../../../scripts/publisher-import';
 import { BOOKS } from '../../../server/fiaAquifer';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_BYTES, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
@@ -130,6 +131,15 @@ describe('publisher import steps', () => {
     const out = await runImports(db.sb, { fetch: fakeGitHub().fetch, now: () => (t += 1000) }, 2500);
     expect(out.steps).toBe(2);
     expect(db.last('import_run_save')).toMatchObject({ p_lease_seconds: 60 });
+  });
+
+  it('builds a waiting import to its end on a local stack, though a step reads past a schedule\'s share (LAN-295)', async () => {
+    // As English FIA: its one language step takes the source past a Worker's share, and no next schedule comes.
+    const db = fakeDb(run());
+    const out = await buildWaiting(db.sb, { fetch: fakeGitHub().fetch, meter: { bytes: IMPORT_BYTES - 1, requests: IMPORT_REQUESTS - 1 } });
+    expect(out).toMatchObject({ steps: 3, errors: 0 });
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['fia.eng']);
+    expect(db.calls.some((c) => c.fn === 'import_publish_staff_runs')).toBe(true);
   });
 
   it('looks at the source of each published import and saves what is new; a language the source dropped finds nothing', async () => {
