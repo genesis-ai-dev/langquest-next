@@ -4,7 +4,7 @@
 -- a step can show, beside the Bible, the guide, key words, notes and earlier
 -- versions. Every event the server holds stays valid and means what it did.
 --
--- validate_payload is restated whole from 20261203230000_language_removed.sql,
+-- validate_payload is restated whole from 20261207220500_dbl_bibles_not_shared.sql,
 -- plus this value. scripts/record-parity-sql.ts holds it to core.
 
 create or replace function public.validate_payload(p_type text, p jsonb)
@@ -151,6 +151,9 @@ begin
       if not public._is_opt_str(p->'note') then return 'note must be a string'; end if;
     when 'v1.LibrarySharingSet' then
       if not (public._is_bool(p->'shared') and public._is_bool(p->'subscribable')) then return 'shared, subscribable must be booleans'; end if;
+      if (p->>'shared')::boolean and p->>'itemId' like 'dbl.%' then
+        return 'a Bible from the Digital Bible Library is licensed to its organization alone and cannot be shared';
+      end if;
     when 'v1.LibraryItemArchived' then
       if not public._is_bool(p->'archived') then return 'archived must be a boolean'; end if;
     when 'v1.LibrarySubscribed' then
