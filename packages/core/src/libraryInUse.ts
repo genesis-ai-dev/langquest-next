@@ -22,7 +22,7 @@ import type { LanguageState } from './state';
 const STARTING_COPY_FORMAT_TABLE: Record<LibraryDoc['format'], true> = {
   'template@1': true, 'template@2': true, 'flow@1': true, 'material@1': true, 'versification@1': true, 'names@1': true,
   'study@1': true, 'study@2': true, 'collection@1': true, 'source@1': true, 'sourceBook@1': true, 'timing@1': true, 'labels@1': true,
-  'helps@1': true, 'helpBook@1': true
+  'helps@1': true, 'helpBook@1': true, 'dictionary@1': true, 'dictionaryPart@1': true, 'dictionaryBook@1': true
 };
 
 export const STARTING_COPY_FORMATS = Object.keys(STARTING_COPY_FORMAT_TABLE) as readonly LibraryDoc['format'][];

@@ -533,7 +533,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 8 bytes
 // past it: the same code as the first visit's raise, below.
 // Main's 1 KB (opening a language again) and this branch's 18 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 458 * 1024;
+// Raised by 19 KB with dictionaries as reference material (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md), about 18 KB past it in production: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the article's sheet and a key word's Look it up in
+// chunks of their own, the dictionary's card on What helps here in the reference chunk, and 26 lines in each of the 16
+// catalogs.
+// Main's 19 KB (dictionaries) and this branch's 18 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 477 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -877,7 +883,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 458 * 1024;
 // bytes past it: `keepOpening` and its wait, opening without sharing nearby when that fails, and the one transaction
 // helper every write to the file ledger's database goes through, all in what opens a language on every visit.
 // Main's 1 KB (opening a language again) and this branch's 18 KB, added when both merged again.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 267 * 1024;
+// Raised by 12 KB with dictionaries as reference material (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md), about 11 KB past it in production: core's
+// three dictionary formats, their checks and their reading (core loads with every visit, and a phone checks each
+// document it keeps), the dictionary's card on What helps here and its kind in the reference models Get ready reads,
+// what a dictionary shows (reference/dictionaryModel.ts, in the chunk every screen shares), and 26 English lines in the
+// catalog every visit carries. The article's sheet and a key word's Look it up load when they show
+// (helps/lazyDictionary.tsx).
+// Main's 12 KB (dictionaries) and this branch's 18 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 279 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -36,6 +36,19 @@ reference material review and design" (2026-10-05).
   card says how many pictures the passage has and what they show, and **See
   the pictures** shows each picture once, whole, over its title. The pictures
   load from the web when the sheet opens; they are not kept for offline.
+- **Dictionaries are their own kind**
+  (`docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md`,
+  `packages/core/src/dictionaryDocs.ts`). A Bible dictionary, a lexicon of
+  the original words, or a dictionary of videos is one item a language: a
+  `dictionary@1` holding its words (for search), its articles in parts
+  (`dictionaryPart@1`) and an index a book of the verses each article names
+  (`dictionaryBook@1`). A phone fetches only the index of a passage's book
+  and the parts holding the articles there, or the part of a word it looked
+  up. It is chosen with its language as notes are (`AOBD|dictionary`). It
+  meets key words twice: an article can be added to the team's key words,
+  which keep its id, and a key word looks itself up (`lookUp`: the article
+  it came from, then the same spelling or Strong's number). The app's card
+  and sheets come in their own change.
 - **Three levels decide what is offered** (`packages/core/src/references.ts`):
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or
