@@ -8668,7 +8668,10 @@
   "known": {
     "row": "Languages I know",
     "help": "Helps and Bibles in these languages come first when you review.",
-    "chipHelp": "Tap to add this language or take it away.",
+    "add": "Add {{name}}",
+    "addHelp": "Adds this language to the languages you know.",
+    "remove": "Remove {{name}}",
+    "removeHelp": "Takes this language off the list.",
     "other": "Other languages",
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   }

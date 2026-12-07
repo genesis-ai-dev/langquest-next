@@ -8668,7 +8668,10 @@
   "known": {
     "row": "Lugha ninazozijua",
     "help": "Misaada na Biblia katika lugha hizi zinaonekana kwanza unapokagua.",
-    "chipHelp": "Gusa ili kuongeza lugha hii au kuiondoa.",
+    "add": "Ongeza {{name}}",
+    "addHelp": "Inaongeza lugha hii kwenye lugha unazozijua.",
+    "remove": "Ondoa {{name}}",
+    "removeHelp": "Inaondoa lugha hii kwenye orodha.",
     "other": "Lugha nyingine",
     "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
   }

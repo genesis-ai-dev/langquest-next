@@ -88,7 +88,7 @@ const centre = (l: ReturnType<Page['locator']>) => l.evaluate((el) => el.scrollI
 
 const chip = (page: Page, name: string) => visible(sheet(page).getByRole('button', { name, exact: true })).first();
 
-/** Me → Languages I know: tap each of `on` and each of `off`, then Done. */
+/** Me → Languages I know: add each of `on` with its + pill, take each of `off` off with its ×, then Done. */
 async function chooseLanguages(page: Page, who: string, on: string[], off: string[]): Promise<void> {
   await toTabs(page);
   await tab(page, 'me').click();
@@ -96,28 +96,37 @@ async function chooseLanguages(page: Page, who: string, on: string[], off: strin
   await expect(row).toContainText('English');
   await shot(page, `${who}-1-me`, row);
   await row.click();
-  await expect(chip(page, 'English')).toHaveAttribute('aria-pressed', 'true');
-  await shot(page, `${who}-2-sheet-before`, sheet(page).getByRole('button', { name: 'English', exact: true }));
+  const add = (name: string) => chip(page, `Add ${name}`);
+  const remove = (name: string) => chip(page, `Remove ${name}`);
+  // The list holds English alone, with no × (one language always stays); the rest are pills with +.
+  await expect(visible(sheet(page).getByText('English', { exact: true }))).toBeVisible();
+  await expect(add('English')).toBeHidden();
+  await expect(remove('English')).toBeHidden();
+  await expect(add(on[0]!)).toBeVisible();
+  await shot(page, `${who}-2-sheet-before`, ...on.map(add));
   // One button finds any other language: it adds the common languages and a search.
   const another = chip(page, 'Another language');
   await another.click();
-  await expect(chip(page, 'Spanish')).toBeVisible();
+  await expect(add('Spanish')).toBeVisible();
   await expect(visible(sheet(page).getByRole('textbox'))).toBeVisible();
   await shot(page, `${who}-2b-another`, sheet(page).getByRole('button', { name: 'Another language', exact: true }), sheet(page).getByRole('textbox'));
   await another.click();
-  await expect(chip(page, 'Spanish')).toBeHidden();
+  await expect(add('Spanish')).toBeHidden();
   for (const name of on) {
-    await chip(page, name).click();
-    await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'true');
+    await add(name).click();
+    await expect(remove(name)).toBeVisible();
+    await expect(add(name)).toBeHidden();
   }
+  await shot(page, `${who}-3-sheet-added`, ...off.map(remove));
   for (const name of off) {
-    await chip(page, name).click();
-    await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'false');
+    await remove(name).click();
+    await expect(add(name)).toBeVisible();
   }
-  await shot(page, `${who}-3-sheet-after`, ...on.map((n) => sheet(page).getByRole('button', { name: n, exact: true })));
+  await expect(visible(sheet(page).getByText(on[0]!, { exact: true }))).toBeVisible();
+  await shot(page, `${who}-4-sheet-after`, ...off.map(add));
   await button(page, 'Done').click();
   await expect(row).toContainText(on[0]!);
-  await shot(page, `${who}-4-me-after`, row);
+  await shot(page, `${who}-5-me-after`, row);
 }
 
 test('REV-070 A reviewer who knows French sees French helps and the French Bible first', async ({ page }) => {
@@ -133,23 +142,23 @@ test('REV-070 A reviewer who knows French sees French helps and the French Bible
   const other = button(page, /^Other languages/);
   await expect(other).toContainText('2');
   await centre(other);
-  await shot(page, 'rita-5-review', button(page, /^Notes de traduction/), other);
+  await shot(page, 'rita-6-review', button(page, /^Notes de traduction/), other);
   await other.click();
   await expect(button(page, /^Translation notes/)).toBeVisible();
   await expect(button(page, /^Maelezo ya tafsiri/)).toBeVisible();
-  await shot(page, 'rita-6-other-open', button(page, /^Translation notes/), button(page, /^Maelezo ya tafsiri/));
+  await shot(page, 'rita-7-other-open', button(page, /^Translation notes/), button(page, /^Maelezo ya tafsiri/));
   // Background opens on the French Bible, and its list puts French first.
   await button(page, /^Background/).click();
   const picker = visible(page.getByRole('button', { name: /^Choose a Bible/ })).last();
   await expect(picker).toContainText(BIBLES.fra[1]);
-  await shot(page, 'rita-7-background', picker);
+  await shot(page, 'rita-8-background', picker);
   await picker.click();
   const otherBibles = visible(page.getByRole('button', { name: /^Other languages/ })).last();
   await expect(otherBibles).toBeVisible();
-  await shot(page, 'rita-8-bibles', visible(page.getByRole('radio', { name: new RegExp(`^${BIBLES.fra[1]}`) })), otherBibles);
+  await shot(page, 'rita-9-bibles', visible(page.getByRole('radio', { name: new RegExp(`^${BIBLES.fra[1]}`) })), otherBibles);
   await otherBibles.click();
   await expect(visible(page.getByRole('radio', { name: new RegExp(`^${BIBLES.swh[1]}`) }))).toBeVisible();
-  await shot(page, 'rita-9-bibles-open', visible(page.getByRole('radio', { name: new RegExp(`^(${BIBLES.eng[1]}|${BIBLES.swh[1]})`) })));
+  await shot(page, 'rita-10-bibles-open', visible(page.getByRole('radio', { name: new RegExp(`^(${BIBLES.eng[1]}|${BIBLES.swh[1]})`) })));
 });
 
 test('REV-071 A reviewer of the same check who knows Swahili sees Swahili first', async ({ page }) => {
@@ -164,11 +173,11 @@ test('REV-071 A reviewer of the same check who knows Swahili sees Swahili first'
   await expect(button(page, /^Notes de traduction/)).toBeHidden();
   const other = button(page, /^Other languages/);
   await centre(other);
-  await shot(page, 'trevor-5-review', first, other);
+  await shot(page, 'trevor-6-review', first, other);
   await button(page, /^Background/).click();
   const picker = visible(page.getByRole('button', { name: /^Choose a Bible/ })).last();
   await expect(picker).toContainText(BIBLES.swh[1]);
-  await shot(page, 'trevor-6-background', picker);
+  await shot(page, 'trevor-7-background', picker);
 });
 
 test('REV-072 A reviewer who chose no language sees the app language first, and the list follows the account', async ({ page }) => {

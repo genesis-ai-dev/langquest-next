@@ -14,10 +14,13 @@ translator used, whatever its language.
 Caleb chose (2026-12-04) the smallest change that does this:
 
 - **Each person says which languages they know.** Me → Languages I know:
-  one tap for each language (the app's language, English, the
-  organization's languages and the team's reference languages), and any
-  other from the language list, as in decision 84's picker. Each tap is
-  kept at once. With none chosen, the app's language stands in.
+  the chosen languages are a list, each with × to take it off; the others
+  are pills with + (the app's language, English, the organization's
+  languages and the team's reference languages), and "Another language"
+  finds any other in the language list, as in decision 84's picker. A
+  language is in one place only, so a colour never has to say what is
+  chosen (Caleb, 2026-12-07). Each tap is kept at once. With none chosen,
+  the app's language stands in, and the last language in the list has no ×.
 - **Sort, never hide.** In a review, the check's helps and the Bibles in
   Background are split in two: those in a language the person knows (and
   those that name no language) first, then the rest under "Other
@@ -32,7 +35,7 @@ Caleb chose (2026-12-04) the smallest change that does this:
 - **The list is the person's own.** It is kept on the phone
   (`languages-known:<actor>`) and sent to the person's stream as
   `v1.LanguagesKnownSet` through the account outbox
-  (`record_user_event`, migration 20261204053000). `get_user_state` gives
+  (`record_user_event`, migration 20261207233000). `get_user_state` gives
   the latest back as `languagesKnown`, and a phone that has kept no list
   takes it, so a new phone brings the choice back. This is the first person
   setting that changes: each change is kept and the latest wins, and the

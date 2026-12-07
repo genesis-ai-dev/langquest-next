@@ -8290,7 +8290,10 @@
   "known": {
     "row": "Bahasa yang saya kuasai",
     "help": "Bantuan dan Alkitab dalam bahasa ini muncul lebih dulu saat Anda meninjau.",
-    "chipHelp": "Ketuk untuk menambahkan bahasa ini atau menghapusnya.",
+    "add": "Tambahkan {{name}}",
+    "addHelp": "Menambahkan bahasa ini ke bahasa yang Anda kuasai.",
+    "remove": "Hapus {{name}}",
+    "removeHelp": "Menghapus bahasa ini dari daftar.",
     "other": "Bahasa lain",
     "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
   }

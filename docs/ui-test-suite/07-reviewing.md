@@ -1215,17 +1215,19 @@ Preconditions:
 
 Steps:
 1. REV: open Me. Tap "Languages I know".
-2. Tap "French", tap "English", tap "Done".
-3. Open P-SUBMITTED, tap "Do the peer check".
-4. Tap "Other languages".
-5. Tap "Background", then the Bible's name.
+2. Tap "Another language", then tap it again.
+3. Tap the "French" pill (+), tap the × beside "English", tap "Done".
+4. Open P-SUBMITTED, tap "Do the peer check".
+5. Tap "Other languages".
+6. Tap "Background", then the Bible's name.
 
 Expected:
-- Step 1: the row reads "English" (the app's language). In the sheet "English" is on.
-- Step 2: "French" is on, "English" is off; Me's row reads "French".
-- Step 3: under "For Peer check", "Notes de traduction" comes first, then "Other languages" with 2.
-- Step 4: "Translation notes" and "Maelezo ya tafsiri" show under it.
-- Step 5: Background opens on "Bible de test" (BDT); its list shows BDT first, then "Other languages".
+- Step 1: the row reads "English" (the app's language). In the sheet, the list holds "English" with no ×; the other languages are pills with +.
+- Step 2: the common languages (Spanish and others) show as pills with +, with a search under them; the second tap takes them away.
+- Step 3: "French" moves up into the list with an ×; "English" goes down to the pills with +. Me's row reads "French".
+- Step 4: under "For Peer check", "Notes de traduction" comes first, then "Other languages" with 2.
+- Step 5: "Translation notes" and "Maelezo ya tafsiri" show under it.
+- Step 6: Background opens on "Bible de test" (BDT); its list shows BDT first, then "Other languages".
 
 ### REV-071 A reviewer of the same check who knows Swahili sees Swahili first
 Roles: TREV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
@@ -1234,7 +1236,7 @@ Preconditions:
 - As REV-070. TREV is one of the Peer check's people.
 
 Steps:
-1. TREV: open Me, tap "Languages I know", tap "Swahili", tap "English", tap "Done".
+1. TREV: open Me, tap "Languages I know", tap the "Swahili" pill (+), tap the × beside "English", tap "Done".
 2. Open P-SUBMITTED, tap "Do the peer check", then "Background".
 
 Expected:

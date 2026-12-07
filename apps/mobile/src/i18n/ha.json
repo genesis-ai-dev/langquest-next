@@ -8668,7 +8668,10 @@
   "known": {
     "row": "Harsunan da na sani",
     "help": "Taimako da Littafi Mai Tsarki a waɗannan harsuna suna fara bayyana idan kana dubawa.",
-    "chipHelp": "Taɓa don ƙara wannan harshe ko cire shi.",
+    "add": "Ƙara {{name}}",
+    "addHelp": "Yana ƙara wannan harshe cikin harsunan da ka sani.",
+    "remove": "Cire {{name}}",
+    "removeHelp": "Yana cire wannan harshe daga jerin.",
     "other": "Wasu harsuna",
     "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   }

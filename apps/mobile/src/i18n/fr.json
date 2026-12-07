@@ -9046,7 +9046,10 @@
   "known": {
     "row": "Langues que je connais",
     "help": "Les aides et les Bibles dans ces langues viennent en premier quand vous vérifiez.",
-    "chipHelp": "Touchez pour ajouter cette langue ou la retirer.",
+    "add": "Ajouter {{name}}",
+    "addHelp": "Ajoute cette langue aux langues que vous connaissez.",
+    "remove": "Retirer {{name}}",
+    "removeHelp": "Retire cette langue de la liste.",
     "other": "Autres langues",
     "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
   }
