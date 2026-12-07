@@ -541,7 +541,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // decision amended), about 3 KB past it in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says
 // what), the pill's pane in a chunk of its own, and 4 lines in each of the 16 catalogs.
 // Main's 14 KB (DBL) and this branch's 4 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 477 * 1024;
+// Raised by 3 KB with DBL recordings joined to their Bibles (Caleb Koster, 2026-12-07, the DBL decision, amended):
+// 1 KB past it in the development export: "Add audio" rows in the DBL sheet, 4 lines in each of the 16 catalogs, and
+// the passage reader fetching and playing a chapter kept only by hash (sources/offline.ts, useSources.ts).
+// Main's 4 KB (the Dictionary pill) and this branch's 3 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 480 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the

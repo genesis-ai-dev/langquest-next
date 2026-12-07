@@ -399,8 +399,11 @@ do $$ declare v jsonb; begin
   exception when insufficient_privilege then null; end;
   if public.import_request('pi-org', 'dbl', '{"languages":["eng"]}')->>'reason' <> 'bad_options' then raise exception 'a DBL run asks for Bibles, not languages'; end if;
   if public.import_request('pi-org', 'dbl', '{"entries":["not-a-dbl-id"]}')->>'reason' <> 'bad_options' then raise exception 'an id that is not DBL''s'; end if;
-  v := public.import_request('pi-org', 'dbl', '{"entries":["0123456789ABCDEF","0123456789abcdef","fedcba9876543210"]}');
-  if (v->>'ok')::boolean is not true or v#>'{run,options,entries}' <> '["0123456789abcdef","fedcba9876543210"]'::jsonb or v#>>'{run,source}' <> '5678' then
+  if public.import_request('pi-org', 'dbl', '{"entries":["0123456789abcdef-"]}')->>'reason' <> 'bad_options' then raise exception 'a Bible joined to no recording'; end if;
+  if public.import_request('pi-org', 'dbl', '{"entries":["0123456789abcdef-fedcba9876543210-abcdefabcdef0001"]}')->>'reason' <> 'bad_options' then raise exception 'a Bible with two recordings'; end if;
+  -- A text Bible with the recording joined to it (amended 2026-12-07).
+  v := public.import_request('pi-org', 'dbl', '{"entries":["0123456789ABCDEF","0123456789abcdef","fedcba9876543210-ABCDEFABCDEF0001"]}');
+  if (v->>'ok')::boolean is not true or v#>'{run,options,entries}' <> '["0123456789abcdef","fedcba9876543210-abcdefabcdef0001"]'::jsonb or v#>>'{run,source}' <> '5678' then
     raise exception 'asking for DBL Bibles: %', v;
   end if;
 end $$;

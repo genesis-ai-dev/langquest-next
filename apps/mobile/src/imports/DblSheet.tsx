@@ -16,7 +16,7 @@ import { Banner, EmptyState, Field, Group, LinkBtn, PrimaryBtn, SearchField, Sec
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { bibleLine, DBL_MAX, DBL_PAGE, findBibles, type DblBible } from './dblModel';
+import { bibleLine, DBL_MAX, DBL_PAGE, dblEntries, findBibles, picksOf, recordingsFor, sheetBibles, type DblBible } from './dblModel';
 import { dblBibles, saveDblKey, type BiblesAnswer, type KeyAnswer } from './dblServer';
 import { isOpen, type Importer, type ImportRun } from './model';
 import { RunBuilding, RunReady } from './RunParts';
@@ -51,12 +51,15 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
   const [token, setToken] = useState('');
   const [secret, setSecret] = useState('');
   const [bibles, setBibles] = useState<DblBible[] | null>(null);
+  const [recordings, setRecordings] = useState<DblBible[]>([]);
   const [listProblem, setListProblem] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(DBL_PAGE);
   // A Bible DBL has a newer release of comes ticked.
   const newer = Object.keys(importer?.found ?? {});
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(newer));
+  const [picked, setPicked] = useState<Set<string>>(() => picksOf(newer).picked);
+  // The recording joined to a ticked text Bible, by the text's id.
+  const [joined, setJoined] = useState<Map<string, string>>(() => picksOf(newer).joined);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -72,13 +75,13 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
     let live = true;
     void dblBibles(props.orgId).then((answer) => {
       if (!live) return;
-      if (answer.ok) { setBibles(answer.bibles); setListProblem(null); } else setListProblem(problemText(answer));
+      if (answer.ok) { setBibles(sheetBibles(answer.bibles, answer.recordings)); setRecordings(answer.recordings); setListProblem(null); } else setListProblem(problemText(answer));
     });
     return () => { live = false; };
   }, [props.visible, stage, bibles, props.orgId]);
 
   const found = useMemo(() => findBibles(bibles ?? [], query), [bibles, query]);
-  const nameOf = (uid: string) => bibles?.find((b) => b.uid === uid)?.name ?? null;
+  const nameOf = (part: string) => bibles?.find((b) => b.uid === part.split('-')[0])?.name ?? null;
 
   async function saveKey() {
     setBusy(true); setProblem(null);
@@ -95,15 +98,15 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
     setBusy(true); setProblem(null);
     try {
       if (!await actions.removeKey()) setProblem(problemText('remove'));
-      else { setBibles(null); setPicked(new Set()); setSaved(null); }
+      else { setBibles(null); setPicked(new Set()); setJoined(new Map()); setSaved(null); }
     } finally { setBusy(false); }
   }
 
   async function start() {
     setBusy(true); setProblem(null); setPublished(null);
     try {
-      const answer = await actions.start([...picked]);
-      if (answer !== 'started') setProblem(problemText(answer)); else setPicked(new Set());
+      const answer = await actions.start(dblEntries(picked, joined));
+      if (answer !== 'started') setProblem(problemText(answer)); else { setPicked(new Set()); setJoined(new Map()); }
     } finally { setBusy(false); }
   }
 
@@ -127,6 +130,12 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
   const toggle = (uid: string) => setPicked((p) => {
     const next = new Set(p);
     if (next.has(uid)) next.delete(uid); else if (next.size < DBL_MAX) next.add(uid);
+    return next;
+  });
+  // One recording goes with a text Bible: ticking another replaces it.
+  const join = (text: string, audio: string) => setJoined((j) => {
+    const next = new Map(j);
+    if (next.get(text) === audio) next.delete(text); else next.set(text, audio);
     return next;
   });
 
@@ -169,11 +178,22 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
               <SectionLabel label={t('imports.dbl.chosen', { count: picked.size, max: DBL_MAX })} />
               <Group>
                 {found.slice(0, shown).map((b, i, list) => (
-                  <HelpRow key={b.uid} of="imports.dblBible">
-                    <CheckRow label={b.name} sub={bibleLine(b)} checked={picked.has(b.uid)} last={i === list.length - 1} highlight={query}
-                      disabled={!picked.has(b.uid) && picked.size >= DBL_MAX}
-                      detail={props.actions.has(`dbl.${b.language}.${b.uid}`) ? t('imports.dbl.updateHelp') : t('imports.dbl.bibleHelp')} onToggle={() => toggle(b.uid)} />
-                  </HelpRow>
+                  <View key={b.uid}>
+                    <HelpRow of="imports.dblBible">
+                      <CheckRow label={b.name} sub={bibleLine(b)} checked={picked.has(b.uid)} last={i === list.length - 1 && !picked.has(b.uid)} highlight={query}
+                        disabled={!picked.has(b.uid) && picked.size >= DBL_MAX}
+                        detail={props.actions.has(`dbl.${b.language}.${b.uid}`) ? t('imports.dbl.updateHelp') : b.audio ? t('imports.dbl.audioAloneHelp') : t('imports.dbl.bibleHelp')}
+                        onToggle={() => toggle(b.uid)} />
+                    </HelpRow>
+                    {picked.has(b.uid) ? recordingsFor(recordings, b).map((r, j, rs) => (
+                      <HelpRow key={r.uid} of="imports.dblAudio">
+                        <View style={{ paddingLeft: space.xl }} testID={`dbl-audio-${r.uid}`}>
+                          <CheckRow label={t('imports.dbl.addAudio', { name: r.name })} sub={bibleLine(r)} checked={joined.get(b.uid) === r.uid}
+                            last={i === list.length - 1 && j === rs.length - 1} detail={t('imports.dbl.audioHelp')} onToggle={() => join(b.uid, r.uid)} />
+                        </View>
+                      </HelpRow>
+                    )) : null}
+                  </View>
                 ))}
               </Group>
               <ShowMore remaining={found.length - shown} step={DBL_PAGE} onMore={() => setShown((n) => n + DBL_PAGE)} />

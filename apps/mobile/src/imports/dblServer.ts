@@ -11,7 +11,7 @@ import type { DblBible } from './dblModel';
 export const canUseDbl = reportsServer !== null;
 
 export type KeyAnswer = { ok: true; keyEnd: string } | { ok: false; reason: 'refused' | 'bad_key' | 'not_allowed' | 'offline' };
-export type BiblesAnswer = { ok: true; bibles: DblBible[] } | { ok: false; reason: 'refused' | 'no_key' | 'not_allowed' | 'offline' };
+export type BiblesAnswer = { ok: true; bibles: DblBible[]; recordings: DblBible[] } | { ok: false; reason: 'refused' | 'no_key' | 'not_allowed' | 'offline' };
 
 async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
   if (!reportsServer) throw new Error('no server');
@@ -39,11 +39,14 @@ export async function saveDblKey(orgId: string, token: string, secret: string): 
   }
 }
 
-/** The Bibles the organization's key opens, licensed ones first. */
+/** The text Bibles and the recordings the organization's key opens, licensed ones first. */
 export async function dblBibles(orgId: string): Promise<BiblesAnswer> {
   try {
     const res = await call('GET', `/api/orgs/${encodeURIComponent(orgId)}/dbl/bibles`);
-    if (res.ok) return { ok: true, bibles: ((await res.json()) as { bibles: DblBible[] }).bibles };
+    if (res.ok) {
+      const body = (await res.json()) as { bibles: DblBible[]; recordings?: DblBible[] };
+      return { ok: true, bibles: body.bibles, recordings: body.recordings ?? [] };
+    }
     if (res.status === 403) return { ok: false, reason: 'not_allowed' };
     const error = await errorOf(res);
     return { ok: false, reason: error === 'refused' || error === 'no_key' ? error : 'offline' };

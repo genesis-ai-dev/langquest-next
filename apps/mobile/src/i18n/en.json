@@ -8328,7 +8328,11 @@
       "removeKeyHelp": "LangQuest deletes the DBL key of your organization. The Bibles you published stay in your library.",
       "buildingBody": "LangQuest is building the Bibles on its server. You can close this, and it keeps going. Come back to publish them.",
       "progress": "Bibles done: {{done, number}} of {{total, number}}",
-      "publishHelp": "Adds these Bibles to the library of your organization. Other organizations do not get them."
+      "publishHelp": "Adds these Bibles to the library of your organization. Other organizations do not get them.",
+      "audio": "Audio",
+      "addAudio": "Add audio: {{name}}",
+      "audioHelp": "Tick it to bring in this recording with the Bible. People hear it with the text.",
+      "audioAloneHelp": "Tick it to bring in this recording. Your key opens no text of it in DBL."
     }
   },
   "moves": {

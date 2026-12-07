@@ -8328,7 +8328,11 @@
       "removeKeyHelp": "LangQuest inafuta ufunguo wa DBL wa shirika lako. Biblia ulizochapisha zinabaki katika maktaba yako.",
       "buildingBody": "LangQuest inatengeneza Biblia kwenye seva yake. Unaweza kufunga hapa, nayo inaendelea. Rudi kuzichapisha.",
       "progress": "Biblia zilizokamilika: {{done, number}} kati ya {{total, number}}",
-      "publishHelp": "Inaongeza Biblia hizi katika maktaba ya shirika lako. Mashirika mengine hayazipati."
+      "publishHelp": "Inaongeza Biblia hizi katika maktaba ya shirika lako. Mashirika mengine hayazipati.",
+      "audio": "Sauti",
+      "addAudio": "Ongeza sauti: {{name}}",
+      "audioHelp": "Weka alama ili kuleta rekodi hii pamoja na Biblia. Watu wanaisikia pamoja na maandishi.",
+      "audioAloneHelp": "Weka alama ili kuleta rekodi hii. Ufunguo wako haufungui maandishi yake katika DBL."
     }
   },
   "moves": {
