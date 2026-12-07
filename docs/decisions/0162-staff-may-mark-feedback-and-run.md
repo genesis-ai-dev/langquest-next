@@ -72,20 +72,6 @@ problem on a marked account's phone is still a problem. It changes only this
 count, never an organization's work. The page shows the account's id and no
 name or email, as diagnostics do (38); its Look up opens the account's installs.
 
-Amended (2026-12-07, Caleb Koster): a replaced install no longer counts as
-quiet (LAN-315). Clearing the app's data or getting the app again gives a
-phone a new install id, and the old id never reports again. On 2026-12-07
-the warning counted 47 quiet installs; 44 were old ids of one account's
-phone and emulator, each followed by a newer id on the same model. A mark
-only hid them account by account, after each new one. Now an install counts
-only when no install of the same account on the same device (its model, or
-its system where the phone sends none, as iPhones do) first reported after
-it last did (migration `20261207060000_quiet_installs_not_replaced.sql`).
-Two phones of one model used side by side still count apart. The cost: an
-iPhone that went quiet is not counted once its account starts LangQuest on
-any other iPhone or iPad, as iPhones send no model. The mark stays for
-every other quiet install.
-
 Amended (2026-11-18, Caleb Koster): staff may also tell Claude what to do
 with a user issue from its card (`user-issue-note`, logged as
 `user_issue_note` with the issue and the note's id, never the words). The
@@ -99,3 +85,19 @@ which a person posts on YouTube themselves (decision 186, amended
 recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
+
+Amended (2026-12-07, the developer who accepts LAN-315): an install that a
+newer install of the same account on the same device replaced no longer
+counts as quiet. Clearing the app's data or installing it again gives the
+phone a new install id, and the old id never reports again. The warning
+counted 47 quiet installs; 44 were old installs of one account (which also
+runs development builds) on its phone, emulator and iPhone, each replaced by
+a newer install on the same device. Marking each such account by hand did not hold: the next
+account's reinstalls raised the warning again. `diag.ops_quiet_accounts`
+(migration `20261207180000_quiet_installs_replaced.sql`) now leaves out a
+quiet install when an install of the same account on the same device (its
+model, or its system where no model is known) was first seen after it. The
+newest install of a device still counts when it goes quiet, and the mark
+still holds. An iPhone reports no model, so a newer iPhone of the same
+account replaces an older one; a broken old iPhone beside a new one is then
+not counted.
