@@ -46,3 +46,24 @@ Reverse if: DBL withdraws or changes its API keys or signing, a licensor
 objects to a member's key being used by a third-party app's server, or DBL
 offers a way for each person to sign in that makes a shared organization
 key unnecessary.
+
+Amended (2026-12-07, Caleb Koster): DBL's recordings come in too, joined
+to their text Bible. DBL keeps a recording as its own entry (medium
+`audio`), and the app shows one chosen Bible a language, so the DBL sheet
+offers, under each ticked text Bible, the recordings the key opens in its
+language ("Add audio"); a recording whose language has no text Bible the
+key opens is listed alone. A run's part is then `<text id>-<audio id>`, or
+a recording's id alone (`_import_request`, migration
+20261208010000_dbl_bible_recordings.sql); the item stays the text Bible's
+(`dbl.<language>.<text id>`), so adding a recording to a Bible already
+published updates it. DBL's links to its files last minutes, so the
+Worker copies each chapter's recording into the organization's own files
+(`<org>/_org/<hash>.<ext>`, where its guide files and shared word
+recordings already are, readable by its members only), ten chapters a
+step, and the `sourceBook@1` names each chapter's recording by hash with
+no address. Phones fetch and play such a chapter from there
+(`sources/offlineModel.ts` `orgFile`); a teammate's phone may hand it on,
+as any library file. A recording alone is numbered as English Bibles are,
+having no text to judge by. The daily look finds a newer release of the
+text or of the recording (`audio.rev.N`). Verse timings for these
+recordings are not made yet.

@@ -537,7 +537,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // main at e978e551: the sheet, its row and its rules in the config chunk, the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and 47 lines in each of the 16 catalogs.
 // Main's 19 KB and this branch's 14 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 473 * 1024;
+// Raised by 3 KB with DBL recordings joined to their Bibles (Caleb Koster, 2026-12-07, the same decision, amended):
+// 1 KB past it in the development export: "Add audio" rows in the DBL sheet, 4 lines in each of the 16 catalogs, and
+// the passage reader fetching and playing a chapter kept only by hash (sources/offline.ts, useSources.ts).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 476 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
