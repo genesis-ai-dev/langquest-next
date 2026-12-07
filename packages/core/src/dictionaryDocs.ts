@@ -18,7 +18,7 @@
  * Pure: shapes, validation, search and placement, like helpDocs.ts.
  */
 import { mapRange, parseRef, type VerseRange, type VersificationDoc } from './versification';
-import type { MediaRef } from './libraryDocs';
+import type { LanguoidRef, MediaRef } from './libraryDocs';
 
 /** What a dictionary holds: articles on things and names, the original words, or videos. */
 export type DictionaryKind = 'articles' | 'lexicon' | 'videos';
@@ -88,6 +88,8 @@ export interface DictionaryDoc {
   description?: string;
   /** ISO 639-3 language its articles are written in. */
   language: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   /** The work it is, the same in every language ("AOBD"): one set chosen with its language (decision 84). */
   pattern?: string;
   /** Who it is from and its licence, as readers see it. */
