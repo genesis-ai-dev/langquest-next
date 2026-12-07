@@ -41,7 +41,7 @@ export function GuideLanguageSheet(props: {
   const say = (by: Record<SetKind, () => string>) => by[kind]();
   const size = (count: number) => say({
     words: () => t('reference.words', { count }), notes: () => t('reference.notesCount', { count }),
-    questions: () => t('config.questions.count', { count }), pictures: () => t('reference.picturesCount', { count }), guide: () => t('reference.setLanguage.passages', { count })
+    questions: () => t('config.questions.count', { count }), pictures: () => t('reference.picturesCount', { count }), dictionary: () => t('reference.dictionary.articles', { count }), guide: () => t('reference.setLanguage.passages', { count })
   });
   const gaps = { name: short, language: languageLabel(picked.language), count: picked.passages };
   return (
@@ -50,11 +50,11 @@ export function GuideLanguageSheet(props: {
         <PrimaryBtn label={now ? t('reference.setLanguage.keep', { language: languageLabel(picked.language) }) : t('reference.setLanguage.use', { language: languageLabel(picked.language) })}
           busy={props.busy} help={now ? t('reference.setLanguage.keepHelp') : say({
             words: () => t('reference.setLanguage.wordsUseHelp'), notes: () => t('reference.setLanguage.notesUseHelp'),
-            questions: () => t('reference.setLanguage.questionsUseHelp'), pictures: () => t('reference.setLanguage.picturesUseHelp'), guide: () => t('reference.setLanguage.useHelp')
+            questions: () => t('reference.setLanguage.questionsUseHelp'), pictures: () => t('reference.setLanguage.picturesUseHelp'), dictionary: () => t('reference.setLanguage.dictionaryUseHelp'), guide: () => t('reference.setLanguage.useHelp')
           })} onPress={() => (now ? props.onClose() : props.onUse(picked))} />
         {props.onOff ? <GhostBtn label={t('reference.setLanguage.off', { name: short })} disabled={props.busy} help={say({
           words: () => t('reference.setLanguage.wordsOffHelp'), notes: () => t('reference.setLanguage.notesOffHelp'),
-          questions: () => t('reference.setLanguage.questionsOffHelp'), pictures: () => t('reference.setLanguage.picturesOffHelp'), guide: () => t('reference.setLanguage.offHelp')
+          questions: () => t('reference.setLanguage.questionsOffHelp'), pictures: () => t('reference.setLanguage.picturesOffHelp'), dictionary: () => t('reference.setLanguage.dictionaryOffHelp'), guide: () => t('reference.setLanguage.offHelp')
         })} onPress={props.onOff} /> : null}
       </>}>
       {set.members.map((m) => (
@@ -62,7 +62,7 @@ export function GuideLanguageSheet(props: {
           <RadioRow icon="globe" label={languageLabel(m.language)} on={m.language === picked.language} onPress={() => setLanguage(m.language)}
             help={say({
               words: () => t('reference.setLanguage.wordsRowHelp'), notes: () => t('reference.setLanguage.notesRowHelp'),
-              questions: () => t('reference.setLanguage.questionsRowHelp'), pictures: () => t('reference.setLanguage.picturesRowHelp'), guide: () => t('reference.setLanguage.rowHelp')
+              questions: () => t('reference.setLanguage.questionsRowHelp'), pictures: () => t('reference.setLanguage.picturesRowHelp'), dictionary: () => t('reference.setLanguage.dictionaryRowHelp'), guide: () => t('reference.setLanguage.rowHelp')
             })}
             sub={[size(m.passages), sameLanguage(m.language, reader) ? t('reference.setLanguage.yours') : ''].filter(Boolean).join(' · ')} />
         </HelpRow>
@@ -70,7 +70,7 @@ export function GuideLanguageSheet(props: {
       <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>
         {say({
           words: () => t('reference.setLanguage.wordsGaps', gaps), notes: () => t('reference.setLanguage.notesGaps', gaps),
-          questions: () => t('reference.setLanguage.questionsGaps', gaps), pictures: () => t('reference.setLanguage.picturesGaps', gaps), guide: () => t('reference.setLanguage.gaps', gaps)
+          questions: () => t('reference.setLanguage.questionsGaps', gaps), pictures: () => t('reference.setLanguage.picturesGaps', gaps), dictionary: () => t('reference.setLanguage.dictionaryGaps', gaps), guide: () => t('reference.setLanguage.gaps', gaps)
         })}
       </Text>
     </Sheet>

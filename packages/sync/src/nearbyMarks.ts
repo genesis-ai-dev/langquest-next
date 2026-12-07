@@ -1,5 +1,5 @@
 import type { NearbyGroup, NearbyMark } from '@langquest-next/core/nearby';
-import type { SqlDriver } from './sqliteStore';
+import { inTransaction, type SqlDriver } from './sqliteStore';
 
 /**
  * The file ledger's nearby marks (docs/nearby-sync-plan.md 5.6): one row for each file that
@@ -49,13 +49,14 @@ export class SqliteNearbyMarks implements NearbyMarks {
 
   /** In the ledger's database (`SqliteFileLedger`), so a mark and the file it names are written down together. */
   static async open(db: SqlDriver): Promise<SqliteNearbyMarks> {
-    await db.run(`create table if not exists nearby_files (hash text primary key, format text not null, language_id text not null, grp text not null, copies integer not null)`);
+    // Through the write connection, as every write here: on the main connection this failed while a
+    // download marked its file kept, and a new phone never opened its language (`inTransaction`).
+    await inTransaction(db, (tx) => tx.run(`create table if not exists nearby_files (hash text primary key, format text not null, language_id text not null, grp text not null, copies integer not null)`));
     return new SqliteNearbyMarks(db);
   }
 
-  private async atomically(fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
-    if (this.db.transaction) await this.db.transaction(fn);
-    else await fn(this.db);
+  private atomically(fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
+    return inTransaction(this.db, fn);
   }
 
   async all(): Promise<NearbyMark[]> {

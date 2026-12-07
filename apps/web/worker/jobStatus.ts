@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import type { Env } from './env';
 import { callFailure, JOBS, type JobKey } from './jobsModel';
+import { bibleRead, type BibleReadAsk } from './bible';
 
 export interface JobState {
   key: string;
@@ -67,6 +68,16 @@ export class JobStatus extends WorkerEntrypoint<Env> {
     const limit = Math.max(1, Math.min(Number(ask.limit) || 100, 1000));
     const page = await this.env.BLOBS.list({ prefix, limit, ...(typeof ask.cursor === 'string' ? { cursor: ask.cursor } : {}), include: ['httpMetadata'] });
     return { objects: page.objects.map(one), missing: [], truncated: page.truncated, cursor: page.truncated ? page.cursor : null };
+  }
+
+  /**
+   * Bible Brain, for the log gate's `bible-brain` (apps/admin/src/logsApis.ts,
+   * docs/production-reads.md "Outside sources"): our routes as a phone gets
+   * them, or Bible Brain's own answer (bible.ts bibleRead). Read only; the key
+   * stays here.
+   */
+  async bible(ask: BibleReadAsk): Promise<{ status: number; body: unknown }> {
+    return bibleRead(ask, { key: this.env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => this.ctx.waitUntil(p) });
   }
 }
 

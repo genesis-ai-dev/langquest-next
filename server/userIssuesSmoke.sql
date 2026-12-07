@@ -963,4 +963,56 @@ end $$;
 reset role;
 rollback to savepoint expected_back;
 
+-- The team learns from the admins' answers (migration 20261204180000_agent_lessons.sql).
+savepoint lessons;
+insert into ops.user_issue_notes (id, issue, text, by, answered_at, result, answer)
+values ('0d000000-0000-4000-8000-0000000000e1', 'LAN-381', 'Keep the 11-19 rule.', gen_random_uuid(), now(), 'answered', 'I kept it.');
+insert into ops.actions (profile_id, action, target, result, detail) values (gen_random_uuid(), 'issue_close', 'LAN-12', 'ok', 'state:Canceled');
+set local role service_role;
+do $$
+declare
+  run text := 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/7';
+  v jsonb;
+begin
+  assert public.ops_agent_lessons_done(jsonb_build_object('runUrl', run, 'lessons', jsonb_build_array(
+    jsonb_build_object('text', 'A screen change waits for a developer.', 'note', '0d000000-0000-4000-8000-0000000000e1'),
+    jsonb_build_object('text', 'a screen change waits for a developer.')))) = 1, 'the same rule once';
+  v := public.ops_agent_choices();
+  assert v->'lessons'->0->>'text' = 'A screen change waits for a developer.' and v->'lessons'->0->>'issue' = 'LAN-381', 'the next run gets the rule, with the issue of its note: %', v;
+  assert v->'answers'->0->>'answer' = 'I kept it.', 'and the answer: %', v;
+  assert v->'handled'->0->>'issue' = 'LAN-12' and v->'handled'->0->>'closed' = 'state:Canceled', 'and the issue closed: %', v;
+  begin
+    perform public.ops_agent_lessons_done(jsonb_build_object('runUrl', 'https://github.com/someone/else/actions/runs/1'));
+    assert false, 'another repository is refused';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+do $$ begin perform set_config('smoke.lesson', (select id::text from ops.agent_lessons limit 1), true); end $$;
+set local role service_role;
+do $$
+declare
+  id uuid := current_setting('smoke.lesson')::uuid;
+begin
+  assert public.ops_agent_lesson_remove(id, gen_random_uuid()) and not public.ops_agent_lesson_remove(id, gen_random_uuid()), 'removed once';
+  assert jsonb_array_length(public.ops_agent_choices()->'lessons') = 0, 'a removed rule is not handed on';
+  assert public.ops_agent_lessons_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/7',
+    'lessons', jsonb_build_array(jsonb_build_object('text', 'A screen change waits for a developer.')))) = 1, 'learned again after it was removed';
+end $$;
+reset role;
+set local role diag_reader;
+do $$
+begin
+  assert jsonb_array_length(diag.ops_agent_lessons()) = 1, 'the dashboard lists the rule';
+end $$;
+reset role;
+do $$
+begin
+  assert not has_function_privilege('authenticated', 'public.ops_agent_lessons_done(jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'public.ops_agent_choices()', 'execute')
+    and not has_function_privilege('authenticated', 'public.ops_agent_lesson_remove(uuid, uuid)', 'execute'), 'only the service role';
+  insert into ops.actions (profile_id, action, target, result) values (gen_random_uuid(), 'agent_lesson_remove', 'x', 'ok');
+end $$;
+rollback to savepoint lessons;
+
 rollback;
