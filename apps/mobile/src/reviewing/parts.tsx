@@ -184,9 +184,6 @@ export function CompareCard(props: {
         <Ico name="swap" size={18} color={C.primary} />
         <Text style={[txt.label, { color: C.primary }]}>{t('review.parts.toCompare', { kind: k.name })}</Text>
       </View>
-      <Text style={txt.smMuted}>
-        {bt ? t('review.parts.madeForCheckBt', { into }) : t('review.parts.madeForCheck', { into })}
-      </Text>
       <Text style={[txt.sm, { fontWeight: '700' }]}>{t('review.parts.compareFrom', { who: feedbackSource(r, props.ctx.name), n: r.versionN, when: when(r.hlc) })}</Text>
       {r.versionN !== props.version.n ? (
         <Banner icon="history" tone="amber" title={t('review.parts.madeFromOlder', { from: r.versionN, now: props.version.n })} />

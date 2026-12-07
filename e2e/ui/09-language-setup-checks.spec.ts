@@ -409,7 +409,7 @@ test('SETUP-071 Add a check: one the organization knows, or a new one by name', 
   await expect.poll(() => listed(page)).toContain('Retelling');
   await text(page, 'Add a check').click();
   await page.getByPlaceholder('A new kind of check, e.g. Elder check').fill('Elder check');
-  await text(page, 'Add this check').click();
+  await text(page, 'Add Elder check').click();
   await expectToast(page, 'Alpha\'s checks saved');
   await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval', 'Retelling', 'Elder check']);
   // Take both off again.

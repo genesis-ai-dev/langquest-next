@@ -1,12 +1,12 @@
 // A language's own checks (decision 91): the list, with who is on each and its
 // helps, as the flow editor and New language show it (screens/config.tsx).
 // screens/checks.tsx edits one check.
-import { newCommandId, checkHelps, checkPeople, checkShows, commands, DEFAULT_KINDS, deriveFlow, kindOf, languageName, madeFromStep, questionsForKind, RECORD_STEP, type EventSpec, type KindDef, type LanguageState } from '@langquest-next/core';
+import { newCommandId, checkHelps, checkPeople, checkShows, commands, deriveFlow, kindOf, languageName, madeFromStep, questionsForKind, RECORD_STEP, type EventSpec, type KindDef, type LanguageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useContext, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type PanResponderInstance } from 'react-native';
 import { Text } from '../ui/text';
-import { deriveKinds, localKind } from '../i18n/coreText';
+import { deriveKinds } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
 import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -18,12 +18,11 @@ import { Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Ro
 import { txt } from '../ui/textStyles';
 import { failureMessage } from '../diagnostics/report';
 import { C, space, TINT } from '../ui/theme';
-import { ChoiceCard, DashedRow, LockToggle } from '../admin/admin';
-import { checkName, checksLine } from '../admin/adminModel';
+import { ChoiceCard, DashedRow, LockToggle, RadioRow } from '../admin/admin';
+import { checkName, checksLine, languageLabel } from '../admin/adminModel';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages } from '../reference/languages';
-import { addRow, moveRow, newBackTranslation, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
-import { IntoSheet } from './IntoSheet';
+import { addRow, checkedBy, moveRow, newMaker, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
 import { useDraftAware } from './useDraftAware';
 import { useChecksUndo } from './useChecksUndo';
 import { UndoRedo } from '../ui/undoRedo';
@@ -238,12 +237,15 @@ function Cards(props: Parameters<typeof CheckList>[0] & { keys: string[]; number
 const GAP = space.sm + 2;
 
 /**
- * Add a check: one the organization knows, a new one by name, or another
- * back translation with a check of its own (docs/decisions/2026-12-04-back-translation-in-stages.md).
+ * Add a check: one the organization knows, or a new one by name. A new step
+ * either checks something or makes something (docs/decisions/2026-12-04-back-translation-in-stages.md):
+ * one that makes something is made from an earlier step and gets a check of its own.
  */
-function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: string[]; onClose: () => void; onPick: (k: KindDef, isNew: boolean) => void; onBackTranslation: () => void }) {
+function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: string[]; onClose: () => void; onPick: (k: KindDef, isNew: boolean) => void; onMaker: (name: string) => void }) {
   const [name, setName] = useState('');
+  const [makes, setMakes] = useState(false);
   const left = props.kinds.filter((k) => !props.taken.includes(k.id));
+  const typed = name.trim();
   return (
     <Sheet visible={props.visible} title={t('checks.addCheck')} onClose={props.onClose}>
       {left.length ? (
@@ -255,15 +257,24 @@ function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: strin
           ))}
         </Group>
       ) : null}
-      <Group>
-        <Row icon="globe" label={t('checks.addBt')} help={t('checks.addBtHelp')} onPress={props.onBackTranslation} last />
-      </Group>
       <Field label={t('config.flowEditor.somethingElse')} value={name} onChangeText={setName} placeholder={t('config.flowEditor.newCheckPlaceholder')} autoCapitalize="words"
         help={t('checks.newCheckHelp')} />
-      <PrimaryBtn label={t('config.flowEditor.addThisCheck')} icon="plus" disabled={!name.trim()} onPress={() => {
-        const k: KindDef = { id: newKindId(name, props.kinds.map((x) => x.id)), name: name.trim(), description: '', usualReviewer: '' };
+      <View style={{ gap: 10 }}>
+        <HelpRow of="checks.stepDoes">
+          <RadioRow icon="check" label={t('checks.step.checks')} on={!makes} help={t('checks.step.checksHelp')} onPress={() => setMakes(false)} />
+        </HelpRow>
+        <HelpRow of="checks.stepDoes">
+          <RadioRow icon="mic" label={t('checks.step.makes')} on={makes} help={t('checks.step.makesHelp')} onPress={() => setMakes(true)} />
+        </HelpRow>
+      </View>
+      <PrimaryBtn label={typed ? t('checks.addThis', { name: typed }) : t('config.flowEditor.addThisCheck')} icon="plus" disabled={!typed} onPress={() => {
         setName('');
-        props.onPick(k, true);
+        setMakes(false);
+        if (makes) {
+          props.onMaker(typed);
+          return;
+        }
+        props.onPick({ id: newKindId(typed, props.kinds.map((x) => x.id)), name: typed, description: '', usualReviewer: '' }, true);
       }} />
     </Sheet>
   );
@@ -321,7 +332,6 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
   const known = useMemo(() => (state ? deriveKinds(state) : []), [state]);
   const rows = useMemo(() => (state ? rowsOf(deriveFlow(state).steps) : []), [state]);
   const [adding, setAdding] = useState(false);
-  const [addingBt, setAddingBt] = useState(false);
   const [flows, setFlows] = useState(false);
   const canManage = ctx.session.can('manage_flows');
   const startFlow = useHelpSpot(t('checks.flows.start'), t('checks.flows.startHelp'), canManage ? () => setFlows(true) : undefined);
@@ -337,7 +347,12 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
         helpsOf={(k) => checkHelps(state, k).length}
         hiddenOf={(k) => hiddenOf(state, k)}
         checkedAtOf={(k) => { const by = kindOf(state, k).produces?.checkedBy; return by ? checkName(by, known) : undefined; }}
-        madeFromOf={(k) => { const from = madeFromStep(known, k); return from ? checkName(from, known) : undefined; }}
+        madeFromOf={(k) => {
+          // What goes in: a step that makes something, what it is made from; a check, what it hears beside the version.
+          if (kindOf(state, k).produces) { const from = madeFromStep(known, k); return from ? checkName(from, known) : t('checks.madeFrom.version'); }
+          const hears = checkedBy(known, k);
+          return hears.length ? hears.map((x) => checkName(x.id, known)).join(', ') : undefined;
+        }}
         onChange={save} onOpen={(i) => ctx.go('check_editor', { languageId, kindId: rows[i]!.kindId })}
         onOpenRecord={() => ctx.go('check_editor', { languageId, kindId: RECORD_STEP })} />
       {canManage ? <DashedRow icon="plus" label={t('checks.addCheck')} detail={t('checks.addCheckHelp')} centred onPress={() => setAdding(true)} /> : null}
@@ -353,21 +368,21 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
         const c = commands(state, indexesFor(state));
         const define = isNew ? c.defineKind({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: k.id, name: k.name, description: k.description, usualReviewer: k.usualReviewer }) : [];
         save(addRow(rows, k.id), define);
-      }} onBackTranslation={() => { setAdding(false); setAddingBt(true); }} />
-      <IntoSheet visible={addingBt} check={t('checks.addBt')} current="" languages={teamLanguages(ctx.org.state, state, languageId)}
-        onClose={() => setAddingBt(false)} onPick={(into) => {
-          setAddingBt(false);
-          const shipped = localKind(DEFAULT_KINDS.find((k) => k.id === 'bt')!).produces!;
-          const added = newBackTranslation({ into, kinds: known, rows, names: {
-            step: t('checks.btInto', { language: into }), check: t('checks.btCheckName', { language: into }), what: shipped.what, action: shipped.action
-          } });
-          const c = commands(state, indexesFor(state));
-          const define = added.kinds.flatMap((k) => c.defineKind({
-            commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: k.id, name: k.name, description: '', usualReviewer: '',
-            ...(k.produces ? { produces: k.produces } : {})
-          }));
-          save(added.rows, define);
-        }} />
+      }} onMaker={(name) => {
+        setAdding(false);
+        // Made in a team language no other step makes something in yet; its page changes it.
+        const used = new Set(known.map((k) => k.produces?.into).filter(Boolean));
+        const team = teamLanguages(ctx.org.state, state, languageId).map(languageLabel);
+        const into = team.find((n) => !used.has(n)) ?? team[0] ?? language;
+        const added = newMaker({ name, into, kinds: known, rows, names: { check: t('checks.ownCheckName', { name }), action: t('work.what.recordIt') } });
+        const c = commands(state, indexesFor(state));
+        const define = added.kinds.flatMap((k) => c.defineKind({
+          commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: k.id, name: k.name, description: '', usualReviewer: '',
+          ...(k.produces ? { produces: k.produces } : {})
+        }));
+        // It opens, to say what it is made from, its language and its check.
+        void saveRows(ctx, added.rows, t('checks.saved', { language }), define).then((ok) => { if (ok) ctx.go('check_editor', { languageId, kindId: added.id }); });
+      }} />
       <FlowsSheet ctx={ctx} visible={flows} kinds={known} language={language} onClose={() => setFlows(false)} onUse={(e, kinds) => {
         setFlows(false);
         const previous = { flow: state.flow?.value ?? null, steps: deriveFlow(state).steps };

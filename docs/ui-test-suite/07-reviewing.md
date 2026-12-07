@@ -1204,7 +1204,7 @@ Expected:
 - Step 6: under "Notes from Peer check" the notes read "Part 1 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
 - Step 7: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
 
-### REV-061 Another back translation is made from the one before it, part by part
+### REV-061 A step makes something from an earlier step, and a check of its own checks it
 Roles: COORD, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions:
@@ -1213,34 +1213,53 @@ Preconditions:
 
 Steps:
 1. COORD: open Alpha, then its checks, and tap "Edit".
-2. Tap "Add a check", then "Another back translation", then "English".
-3. Tap "Back translation into English".
-4. REV: open the passage, tap "Back translation into English · make it", then "Back-translate it".
+2. Tap "Add a check". Under "Something else" type "English back translation", tap "Makes something", then "Add English back translation".
+3. Tap "Made from", then close the sheet. Go back to the list.
+4. Tap "English back translation check", then "Checks", then close the sheet.
+5. REV: open the passage, tap "English back translation · make it", then "Record it".
 
 Expected:
-- Step 2: "2. Back translation into English", whose card says it is made from "Back translation", and "3. English check" come right after the step with Back translation, so "Community check" is 4 (docs/decisions/2026-12-04-back-translation-in-stages.md).
-- Step 3: the check's page has "Made from" with "Back translation" under "Language".
-- Step 4: the player above the parts reads "Swahili · Version 1 · part 1" and plays the Swahili piece for part 1, with "Trevor · drag back and forth as often as you like".
+- Step 1: the "Back translation" card says what goes in, "The version", and which check hears it, "Consultant check" (docs/decisions/2026-12-04-back-translation-in-stages.md).
+- Step 2: the sheet has "Checks something" and "Makes something", and the button reads "Add English back translation". The new step's page opens with "Made from" "Back translation", "Language" "English" and "Checked at" "English back translation check".
+- Step 3: the sheet offers "The version" and "Back translation". On the list, "2. English back translation" (in from "Back translation", heard at "English back translation check") and "3. English back translation check" (in from "English back translation") come right after the step with Back translation, so "Community check" is 4.
+- Step 4: the check's page has "Checks" with "English back translation"; its sheet offers "The version", "Back translation" and "English back translation".
+- Step 5: the player above the parts reads "Swahili · Version 1 · part 1" and plays the Swahili piece for part 1, with "Trevor · drag back and forth as often as you like".
 - Nothing is refused by the server.
 
-### REV-062 Needs changes goes to the translator, or to whoever made the back translation
-Roles: TREV, REV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+### REV-062 Needs changes goes to the translator, or to whoever made what the check hears
+Roles: TREV, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
 Preconditions:
-- Alpha's back translation says into Swahili, then a back translation into English is made from it, with an "English check" after it, both right after the step with Back translation.
+- Alpha's back translation says into Swahili, then "English back translation" is made from it, with "English back translation check" after it, both right after the step with Back translation.
 - On a passage nobody has recorded, TRANS published Version 1 (three parts). TREV made the Swahili back translation and REV made the English one from it.
 
 Steps:
-1. TREV: open the passage, tap "English check", then "Review it now".
+1. TREV: open the passage, tap "English back translation check", then "Review it now".
 2. Go on to Decide and tap "Needs changes".
 3. Tap "Goes to Tom".
 4. Tap "Rita Reviewer". Tap "Or type it", type "Verse 3 is missing in the English.", tap "Send feedback".
-5. REV: open the passage and tap "Back-translate it again".
+5. REV: open the passage and tap "Record it again".
 
 Expected:
-- Step 1: Listen has "Play the back translation" and "Play the Swahili it was made from".
+- Step 1: Listen plays the English and "Play the Swahili it was made from", each named by its language.
 - Step 2: "What should change?" reads "Say it in your words. Tom will hear it." and has the small link "Goes to Tom".
-- Step 3: the sheet "Who changes it?" has "Tom Translator" (Version 1) on, and "Rita Reviewer" (Back translation into English).
-- Step 4: the line reads "Say it in your words. Rita will hear it." and the link "Goes to Rita". Sending shows "Feedback sent to Rita". On the server the review names the English back translation (`of`), and TRANS has no feedback to answer.
-- Step 5: the workspace shows "Trevor Both asks for changes · English check" with "Verse 3 is missing in the English." above the parts, which still play the Swahili.
+- Step 3: the sheet "Who changes it?" has "Tom Translator" (Version 1) on, and "Rita Reviewer" (English back translation).
+- Step 4: the line reads "Say it in your words. Rita will hear it." and the link "Goes to Rita". Sending shows "Feedback sent to Rita Reviewer". On the server the review names the English (`of`), and TRANS has no feedback to answer.
+- Step 5: the workspace shows "Trevor Both asks for changes · English back translation check" with "Verse 3 is missing in the English." above the parts, which still play the Swahili.
+- Nothing is refused by the server.
+
+### REV-063 By default needs changes from that check goes to the translator
+Roles: TREV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- As REV-062.
+
+Steps:
+1. TREV: open the passage, tap "English back translation check", then "Review it now", go on to Decide and tap "Needs changes".
+2. Tap "Or type it", type "Verse 3 is missing.", tap "Send feedback".
+3. TRANS: open the passage.
+
+Expected:
+- Step 2: "Feedback sent to Tom Translator". On the server TRANS answers it, and nobody else has feedback to answer.
+- Step 3: the main button reads "Hear the feedback".
 - Nothing is refused by the server.

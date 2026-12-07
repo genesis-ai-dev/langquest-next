@@ -921,7 +921,7 @@ export function BackTranslation(ctx: Ctx) {
   const source = fromStep ? newestContent(v.p, fromStep) : undefined;
   const of = source ? v.p.versions.find((x) => x.n === source.versionN) : v.p.latest;
   if (fromStep && (!source || !of)) {
-    return <Missing ctx={ctx} title={screenTitle('back_translation')} text={t('backTranslation.noSource', { language: v.kind(fromStep).produces?.into ?? checkName(fromStep, v.kinds) })} />;
+    return <Missing ctx={ctx} title={screenTitle('back_translation')} text={t('backTranslation.noSource', { step: checkName(fromStep, v.kinds) })} />;
   }
   // The same split workspace, with only the version being back-translated on top (simple/btWorkspace.tsx).
   return <NoteStepContext.Provider value={kind.id}><BackTranslationBody key={`${v.unitId}:${v.languageId}:${kindId}`} ctx={ctx} v={v} kind={kind} of={of!} {...(source ? { source } : {})} /></NoteStepContext.Provider>;

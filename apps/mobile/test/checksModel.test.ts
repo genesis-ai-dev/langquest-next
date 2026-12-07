@@ -1,5 +1,5 @@
 import type { KindDef } from '@langquest-next/core';
-import { addRow, groupOf, moveRow, newBackTranslation, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime, setTogether, stepsOf } from '../src/checks/model';
+import { addRow, checkedBy, groupOf, moveRow, newMaker, nextChecker, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime, setTogether, stepsOf } from '../src/checks/model';
 
 /** A language's checks as one list, and back to flow steps (decisions.md 91). */
 const STANDARD = [
@@ -85,44 +85,62 @@ describe('checks at the same time', () => {
 
 
 /**
- * Another back translation (docs/decisions/2026-12-04-back-translation-in-stages.md): Kabwa to Swahili,
- * then Swahili to English, each with a check of its own. Why: the new step must be made from the last
- * back translation, never from itself, and its ids must not take an id a kind already has.
+ * A step either checks or makes something (docs/decisions/2026-12-04-back-translation-in-stages.md): Kabwa to
+ * Swahili, then Swahili to English, each with a check of its own. Why: a new step that makes something must be
+ * made from the last one that does, never from itself, its ids must not take an id a kind already has, and a
+ * step that makes something always keeps a check.
  */
-describe('another back translation', () => {
+describe('a step that makes something', () => {
   const kind = (id: string, produces?: KindDef['produces']): KindDef => ({ id, name: id, description: '', usualReviewer: '', ...(produces ? { produces } : {}) });
-  const names = (into: string) => ({ step: `Back translation into ${into}`, check: `${into} check`, what: 'back translation', action: 'Back-translate it' });
-  const known = [kind('peer'), kind('bt', { what: 'back translation', into: 'Swahili', action: 'Back-translate it', checkedBy: 'consultant' }), kind('consultant')];
+  const names = (name: string) => ({ check: `${name} check`, action: 'Record it' });
+  const known = [kind('peer'), kind('bt', { what: 'back translation', into: 'Swahili', action: 'Back-translate it', checkedBy: 'consultant' }), kind('community'), kind('consultant'), kind('final')];
 
-  it('is made from the last back translation in the list, and goes right after its step with a check of its own', () => {
+  it('is made from the last step that makes something, and goes right after its step with a check of its own', () => {
     const rows = rowsOf(STANDARD);
-    const out = newBackTranslation({ into: 'English', kinds: known, rows, names: names('English') });
-    expect(out.kinds.map((k) => k.id)).toEqual(['bt_english', 'bt_english_check']);
-    expect(out.kinds[0]!.produces).toEqual({ what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'bt_english_check', from: 'bt' });
+    const out = newMaker({ name: 'English back translation', into: 'English', kinds: known, rows, names: names('English back translation') });
+    expect(out.id).toBe('english_back_translation');
+    expect(out.kinds.map((k) => k.id)).toEqual(['english_back_translation', 'english_back_translation_check']);
+    expect(out.kinds[0]!.produces).toEqual({ what: 'English back translation', into: 'English', action: 'Record it', checkedBy: 'english_back_translation_check', from: 'bt' });
     expect(out.kinds[1]!.produces).toBeUndefined();
     // Before the consultant check, which must pass, so nothing waits behind it.
     expect(out.rows.map((r) => [r.kindId, r.together, r.checkpoint])).toEqual([
-      ['peer', false, false], ['bt', true, false], ['bt_english', false, false], ['bt_english_check', false, false],
+      ['peer', false, false], ['bt', true, false], ['english_back_translation', false, false], ['english_back_translation_check', false, false],
       ['community', false, false], ['consultant', false, true], ['final', false, false]
     ]);
-    expect(kinds(stepsOf(out.rows))).toEqual([['peer', 'bt'], ['bt_english'], ['bt_english_check'], ['community'], ['consultant'], ['final']]);
+    expect(kinds(stepsOf(out.rows))).toEqual([['peer', 'bt'], ['english_back_translation'], ['english_back_translation_check'], ['community'], ['consultant'], ['final']]);
   });
 
   it('a third one is made from the second, after the check of the second', () => {
-    const first = newBackTranslation({ into: 'English', kinds: known, rows: rowsOf(STANDARD), names: names('English') });
-    const out = newBackTranslation({ into: 'French', kinds: [...known, ...first.kinds], rows: first.rows, names: names('French') });
-    expect(out.kinds[0]!.produces?.from).toBe('bt_english');
-    expect(out.rows.map((r) => r.kindId).slice(2, 7)).toEqual(['bt_english', 'bt_english_check', 'bt_french', 'bt_french_check', 'community']);
+    const first = newMaker({ name: 'English', into: 'English', kinds: known, rows: rowsOf(STANDARD), names: names('English') });
+    const out = newMaker({ name: 'French', into: 'French', kinds: [...known, ...first.kinds], rows: first.rows, names: names('French') });
+    expect(out.kinds[0]!.produces?.from).toBe('english');
+    expect(out.rows.map((r) => r.kindId).slice(2, 7)).toEqual(['english', 'english_check', 'french', 'french_check', 'community']);
   });
 
-  it('is made from the version, at the end, when nothing in the list makes content', () => {
-    const out = newBackTranslation({ into: 'Swahili', kinds: [kind('peer')], rows: [{ kindId: 'peer', together: false, checkpoint: false }], names: names('Swahili') });
+  it('is made from the version, at the end, when nothing in the list makes something', () => {
+    const out = newMaker({ name: 'Swahili', into: 'Swahili', kinds: [kind('peer')], rows: [{ kindId: 'peer', together: false, checkpoint: false }], names: names('Swahili') });
     expect(out.kinds[0]!.produces?.from).toBeUndefined();
-    expect(out.rows.map((r) => r.kindId)).toEqual(['peer', 'bt_swahili', 'bt_swahili_check']);
+    expect(out.rows.map((r) => r.kindId)).toEqual(['peer', 'swahili', 'swahili_check']);
   });
 
   it('takes new ids beside every kind there is', () => {
-    const out = newBackTranslation({ into: 'English', kinds: [...known, kind('bt_english'), kind('bt_english_2_check')], rows: rowsOf(STANDARD), names: names('English') });
-    expect(out.kinds.map((k) => k.id)).toEqual(['bt_english_2', 'bt_english_2_check_2']);
+    const out = newMaker({ name: 'English', into: 'English', kinds: [...known, kind('english'), kind('english_2_check')], rows: rowsOf(STANDARD), names: names('English') });
+    expect(out.kinds.map((k) => k.id)).toEqual(['english_2', 'english_2_check_2']);
+  });
+
+  it('is heard by its check: what that check checks beside the version', () => {
+    expect(checkedBy(known, 'consultant').map((k) => k.id)).toEqual(['bt']);
+    expect(checkedBy(known, 'community')).toEqual([]);
+  });
+
+  it('a check that stops hearing it gives it to the next check after it that hears nothing else', () => {
+    const rows = rowsOf(STANDARD);
+    // bt is in step 1; community comes next and hears nothing else.
+    expect(nextChecker(known, rows, 'bt', 'consultant')).toBe('community');
+    const busy = known.map((k) => (k.id === 'community' ? kind('community') : k));
+    const withOther = [...busy, kind('other', { what: 'x', into: 'French', action: 'Record it', checkedBy: 'community' })];
+    expect(nextChecker(withOther, rows, 'bt', 'consultant')).toBe('final');
+    // None after it: the caller adds a check of its own.
+    expect(nextChecker(known, [{ kindId: 'peer', together: false, checkpoint: false }, { kindId: 'bt', together: false, checkpoint: false }], 'bt', 'consultant')).toBeUndefined();
   });
 });
