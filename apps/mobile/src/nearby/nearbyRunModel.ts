@@ -144,14 +144,12 @@ export const NEARBY_OPEN_CADENCE: CadenceLike = {
 };
 
 /**
- * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). While
- * LangQuest is open there is no idle stop and no run limit, since the screen going off is the
- * limit, no tap, and the radios keep the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`,
- * 15.6, 15.8); a worn phone never runs that way. Share nearby on a phone with no cover keeps the
- * same timing and offers its taps (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md):
- * it scans all the time through the meetup, then hands over to the switch's bursts and pauses
- * rather than stopping after five minutes "Up to date", and lets the screen sleep then
- * (`screenKeptAwake`), which ends it.
+ * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). The Automatically switch's
+ * room (`open`) has no idle stop and no run limit, since the screen going off is the limit, no tap, and the radios keep
+ * the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`, 15.6, 15.8); a worn phone never runs that way. On a phone
+ * with no cover `screen` is a meeting's room (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md):
+ * it offers its taps, looks all the time with no timing, and never stops by itself, since the meeting turns itself off
+ * ten minutes after the last thing came across (`NEARBY_MEETING_MS`).
  */
 export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLimits {
   if (mode === 'open') {
@@ -159,32 +157,27 @@ export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLim
   }
   return worn
     ? { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, runLimitMs: NEARBY_RUN_LIMIT_MS, stopWhenLevel: true }
-    : { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, cadence: NEARBY_OPEN_CADENCE };
-}
-
-/** sync's `NearbyCadenceStep`, by shape. */
-export type CadenceStepLike = 'meetup' | 'steady' | 'sleep';
-
-/**
- * Whether Share nearby keeps the screen awake now (2026-12-04). A room with no cadence (a phone that wears a cover)
- * keeps it from start to stop, as before. One with the switch's timing keeps it through the meetup and while it shares
- * with a teammate, then lets the screen sleep: the screen going off stops the room, as it stops the switch's, so a
- * phone left in a pocket on this screen goes off the air after the phone's own screen timeout.
- */
-export function screenKeptAwake(step: CadenceStepLike | null, sharing: boolean): boolean {
-  return step === null || step === 'meetup' || sharing;
+    : { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false };
 }
 
 /**
- * While LangQuest is open, the screen stays on while the switch's room shares with a teammate, up to this long from
- * the session's start (2026-12-04; a starting guess), so a screen timing out does not cut it. Past it, the phone's own
- * timeout may end the session, which the next run picks up again.
+ * While LangQuest is open, the screen stays on while the Automatically switch's room shares with a teammate, up to this
+ * long from the session's start (2026-12-04; a starting guess), so a screen timing out does not cut it. Past it, the
+ * phone's own timeout may end the session, which the next run picks up again.
  */
 export const NEARBY_OPEN_AWAKE_MS = 10 * 60_000;
 
 /** Whether the switch's room keeps the screen awake now: while a session that began at `sharingSince` is under way, up to `NEARBY_OPEN_AWAKE_MS`. */
 export function openKeptAwake(sharingSince: number | null, now: number): boolean {
   return sharingSince !== null && now - sharingSince < NEARBY_OPEN_AWAKE_MS;
+}
+
+/** Which way the one sharing room runs (useNearbyWhileOpen): a meeting's, at full speed, or the Automatically switch's. */
+export type SharingMode = 'meeting' | 'open';
+
+/** Whether the sharing room keeps the screen awake now: through a whole meeting, else as `openKeptAwake` says. */
+export function sharingKeptAwake(mode: SharingMode, sharingSince: number | null, now: number): boolean {
+  return mode === 'meeting' || openKeptAwake(sharingSince, now);
 }
 
 /**
@@ -658,11 +651,16 @@ export interface NearbyView {
   /** Whether this phone holds teammates' recordings: unless it wears a cover (`holdsTeammates`), with no row to change it. */
   hold: boolean;
   /**
-   * The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): off, the
-   * screen runs nothing and says how to turn it on. Null on a phone that wears a cover, which has no
-   * switch and shares only after a press each time (decision 231), and until read.
+   * The Automatically switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). With it off and no meeting
+   * nothing runs, and the screen says how to turn either on. Null on a phone that wears a cover, which has neither and
+   * shares only after a press each time (decision 231), and until read.
    */
   switchOn: boolean | null;
+  /**
+   * When the meeting on now turns itself off, unless a session is under way then; null with none, and always on a phone
+   * that wears a cover (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+   */
+  meetingUntil: number | null;
   /** The language is offline: the switch shares only then, so online the screen runs nothing. */
   offline: boolean;
   /** Ready to carry (5.8). */
@@ -698,8 +696,10 @@ export interface NearbyActions {
   askPermissions(): Promise<void>;
   /** The phone will not prompt again: the app's settings. */
   openSettings(): Promise<void>;
-  /** The Share nearby switch, pressed. */
+  /** The Automatically switch, pressed. */
   setSwitch(on: boolean): Promise<void>;
+  /** The Meeting switch, pressed: on begins a meeting, off ends it. */
+  setMeeting(on: boolean): void;
 }
 
 export interface NearbyHandle {
@@ -718,8 +718,10 @@ export interface NearbyViewFacts {
   run: NearbyRunState;
   holding: number;
   hold: boolean;
-  /** The switch; null until read. */
+  /** The Automatically switch; null until read. */
   switchOn?: boolean | null;
+  /** The meeting's end, or null. */
+  meetingUntil?: number | null;
   offline?: boolean;
   carry: ReadyToCarry;
   copyNeed?: 'filling' | 'lost' | 'missing' | null;
@@ -735,7 +737,8 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     offered: f.offered, iphone: f.iphone, tapCoversAll: f.tapCoversAll, whyNot: f.whyNot, radiosOff: f.radiosOff, permissions: f.permissions, worn: f.worn,
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
-    newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null, offline: f.offline === true, carry: f.carry,
+    newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null,
+    meetingUntil: f.worn ? null : f.meetingUntil ?? null, offline: f.offline === true, carry: f.carry,
     copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }

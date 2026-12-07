@@ -3,7 +3,7 @@ import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
   nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, libraryWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
-  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS, NEARBY_OPEN_AWAKE_MS, openFileBytesOf, openKeptAwake, screenKeptAwake,
+  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS, NEARBY_OPEN_AWAKE_MS, openFileBytesOf, openKeptAwake, sharingKeptAwake,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
 
@@ -101,22 +101,21 @@ describe('a phone with no cover', () => {
     expect(gateOf(away)).toBe(true);
   });
 
-  it('keeps the switch\'s timing and never stops "Up to date", so it does less than the switch never (2026-12-04)', () => {
-    expect(roomLimitsFor(false)).toEqual({
-      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, cadence: NEARBY_OPEN_CADENCE
-    });
-    // Its taps stay: only the switch's room passes a phone that never echoed over.
+  it('is a meeting\'s room: it looks all the time, never stops by itself and offers its taps (2026-12-04)', () => {
+    // docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md: the meeting turns itself off ten minutes
+    // after the last thing came across, so its room has no timing and no idle stop.
+    expect(roomLimitsFor(false)).toEqual({ idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false });
+    expect(roomLimitsFor(false).cadence).toBeUndefined();
+    // Its taps stay: only Automatically's room passes a phone that never echoed over.
     expect(roomLimitsFor(false).taps).toBeUndefined();
   });
 
-  it('keeps the screen awake through the meetup and while sharing, then lets it sleep (2026-12-04)', () => {
-    expect(screenKeptAwake('meetup', false)).toBe(true);
-    expect(screenKeptAwake('steady', true)).toBe(true);
-    expect(screenKeptAwake('sleep', true)).toBe(true);
-    expect(screenKeptAwake('steady', false)).toBe(false);
-    expect(screenKeptAwake('sleep', false)).toBe(false);
-    // A room with no cadence (a phone that wears a cover): from start to stop, as before.
-    expect(screenKeptAwake(null, false)).toBe(true);
+  it('keeps the screen awake through a whole meeting, and through Automatically\'s sessions up to their limit (2026-12-04)', () => {
+    expect(sharingKeptAwake('meeting', null, 0)).toBe(true);
+    expect(sharingKeptAwake('meeting', 0, 60 * 60_000)).toBe(true);
+    expect(sharingKeptAwake('open', null, 0)).toBe(false);
+    expect(sharingKeptAwake('open', 0, NEARBY_OPEN_AWAKE_MS - 1)).toBe(true);
+    expect(sharingKeptAwake('open', 0, NEARBY_OPEN_AWAKE_MS)).toBe(false);
   });
 
   it('a stop by itself latches through the background, and Look again or reopening the screen restarts it', () => {
@@ -378,9 +377,9 @@ describe('the room while LangQuest is open', () => {
     expect(NEARBY_OPEN_PAUSE.onMs / NEARBY_OPEN_PAUSE.everyMs).toBe(30 / 40);
     expect(NEARBY_OPEN_PAUSE.everyMs % NEARBY_OPEN_SCAN.everyMs).toBe(0);
     expect([NEARBY_OPEN_REST_MS, NEARBY_OPEN_FRESH_MS]).toEqual([60_000, 14 * 86_400_000]);
-    // Share nearby's own timing is the same, with its taps (2026-12-04).
+    // A meeting's room has none of the timing (2026-12-04, second decision that day).
     expect(roomLimitsFor(false)).toEqual(roomLimitsFor(false, 'screen'));
-    expect(roomLimitsFor(false).cadence).toBe(roomLimitsFor(false, 'open').cadence);
+    expect(roomLimitsFor(false).cadence).toBeUndefined();
   });
 
   it('never offers a hotspot, a hotspot join or a Wi-Fi Direct join as a client: Wi-Fi Direct between Androids, else Bluetooth', () => {

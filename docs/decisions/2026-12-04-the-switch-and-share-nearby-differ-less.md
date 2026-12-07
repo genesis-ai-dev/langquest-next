@@ -1,6 +1,6 @@
 # The Share nearby switch and Share nearby's page share alike where it costs no prompt, and say where they still differ
 
-Date: 2026-12-04 · By: Carl Sauder · Status: accepted
+Date: 2026-12-04 · By: Carl Sauder · Status: partly superseded by 2026-12-04-a-meeting-switch-and-share-nearby-a-view
 
 Reason: amends docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md,
 docs/decisions/2026-11-23-share-while-langquest-is-open.md,
@@ -65,3 +65,12 @@ switch's by more than its screen, sessions still end when screens time out
 (then a longer `NEARBY_OPEN_AWAKE_MS`), phones on power fill or heat with
 files, or iPhones under the switch find Apple's Wi-Fi asks again or fails
 where the page's does not.
+
+Amended (2026-12-04, Carl Sauder): on a phone with no cover, Share nearby's
+page runs no room of its own, so its first point no longer holds: opening the
+page changes nothing, and the full-speed room (the screen on, looking all the
+time, taps, the hotspot, an iPhone joining an Android's Wi-Fi, no limit on
+files, the 14-day window renewed) is a meeting, turned on with its own switch
+and off ten minutes after the last transfer. What is "still different, on
+purpose" is now the difference between Automatically and a meeting
+(docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).

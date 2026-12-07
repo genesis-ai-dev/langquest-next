@@ -1104,7 +1104,10 @@ protocol version.
   background and back does not restart the radios, and only Look again or reopening the
   screen does, or on a disguised phone only a press. A latecomer asks a teammate to tap it, and
   the stopped screen says so. (Since 2026-12-04 only a disguised phone stops this way: a phone
-  with no cover keeps the switch's timing and lets the screen sleep after its meetup, 15.22.) Let
+  with no cover keeps the switch's timing and lets the screen sleep after its meetup, 15.22.
+  Later that day the page stopped running a room on such a phone; a meeting keeps the screen on
+  and ends itself ten minutes after the last transfer, its bound in place of the idle limit,
+  15.23.) Let
   someone in has the same limit, taking down the group and hiding the QR unless a join is
   under way. So a phone pocketed with its screen on does not broadcast through a market, and
   the screen can time out, which brings back the background stop and decision 171's lock.
@@ -4919,17 +4922,18 @@ two modes: `screen` (today's Share nearby) and `open` (this). Share nearby openi
 `screen`, which starts a fresh run as today; closing it switches back. Progress stays in the
 owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
 
-**What the `open` mode does differently from the screen:**
+**What the `open` mode does differently from the screen** (since 2026-12-04, on a phone with no cover, the
+`screen` column is a meeting, turned on with its own switch, not the page; 15.23):
 
 | | Share nearby (`screen`) | While open (`open`) |
 | --- | --- | --- |
 | Starts | On opening (on a disguised phone, on a press) | By itself, when the gate opens |
 | Asks for permissions | Yes, after a line saying why | Never |
-| Keeps the screen awake | From Find on; with no cover since 2026-12-04, through the meetup and while it shares (15.22) | While it shares with a teammate, up to ten minutes a session (since 2026-12-04, 15.22); else never, and the screen going off ends it |
+| Keeps the screen awake | From Find on; with no cover since 2026-12-04, through the meetup and while it shares (15.22); a meeting, the whole meeting (15.23) | While it shares with a teammate, up to ten minutes a session (since 2026-12-04, 15.22); else never, and the screen going off ends it |
 | Taps ("A teammate may be nearby") | Yes | Never. Two iPhones, which only meet by a tap, wait for Share nearby |
 | Hotspot | Hosts, and joins after a system dialog | Neither: Wi-Fi Direct only, or events over Bluetooth |
 | An iPhone joins Wi-Fi | After a system prompt | Never an Android's: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`). Two iPhones use Apple's direct Wi-Fi once such a link came up on the phone (since 2026-12-04, 15.22) |
-| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes); with no cover since 2026-12-04, the switch's timing and no idle stop (15.22) | Keeps advertising; scans in short bursts; no idle stop |
+| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes); with no cover since 2026-12-04, the switch's timing and no idle stop (15.22); a meeting looks all the time until it ends (15.23) | Keeps advertising; scans in short bursts; no idle stop |
 | What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct, and two iPhones on Apple's Wi-Fi once answered (15.22); otherwise events only. About 100 MB of files a session on battery, no limit on power (since 2026-12-04) |
 | A starting copy (2026-11-24, review items 6 and 26) | Given on Android, to a teammate whose read gate passes; taken whenever this person's copy is missing, short or lost | The same: an Android gives one only to a phone that asks, and a person let in offline takes one whenever theirs is missing, short or lost |
 | Shows | Progress, teammates, What was shared | Nothing while it runs; section 15.4's fold after |
@@ -4946,7 +4950,8 @@ owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
   screen so a pocketed phone with its screen kept on stops broadcasting; here the screen is never
   kept on, so the screen going off is the limit. (Since 2026-12-04 it is kept on while a session
   runs, ten minutes at most, and Share nearby with no cover lets the screen sleep after its
-  meetup in place of its idle limit: 15.22.)
+  meetup in place of its idle limit: 15.22. A meeting, since later that day, keeps the screen on
+  and ends ten minutes after the last transfer: 15.23.)
 - **A session cut short resumes.** If the screen goes off during a transfer, the room stops as
   it does on `blur`, and the next run resumes from the vector. Needed files and files open for
   review go first, so what matters most moves in the shortest meetings.
@@ -5391,7 +5396,8 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
   looking, sharing with a teammate, up to date. Allow asks for what is missing there, after the
   line says why (`useNearbySwitch.native.ts`). The quiet room tells the line what it sees through
   `useQuietRun`, the screen's reducer kept outside any screen; while Share nearby's own room runs,
-  the line says what that room sees instead (`runShownOf`, `nearby/screenRunNow.ts`).
+  the line says what that room sees instead (`runShownOf`, `nearby/screenRunNow.ts`; since
+  2026-12-04 there is one room, 15.23).
 - **Only offline.** Online nothing starts. A room already running goes on for
   `NEARBY_ONLINE_GRACE_MS` (a minute) after the phone comes online, and while a session is under way
   (`offlineForSharing`), so one bar of signal at a meetup does not cut a session.
@@ -5514,7 +5520,8 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   the radios find comes from whichever room holds them, the quiet one or Share nearby's own
   (`NearbyRoom.radiosOn` and its `radios` event, kept in `nearby/radiosNow.ts`): off while paused at
   "Up to date", held for audio, resting or stopped. Sharing, too, is whichever room runs (`runShownOf`):
-  Share nearby's own while it runs (`nearby/screenRunNow.ts`), else the quiet one. Before 2026-12-01 it
+  Share nearby's own while it runs (`nearby/screenRunNow.ts`), else the quiet one (since 2026-12-04, the one
+  sharing room, and a tap opens Share nearby with no sheet: 15.23). Before 2026-12-01 it
   read the quiet room alone, so a phone taking a teammate's files on Share nearby showed no green dot. A tap opens a sheet, Experimental beside its title: the switch's card
   (`shell/NearbySwitchCard.native.tsx`) with its line, or, when it needs something now
   (`switchNeedOf`), one paragraph of its line and why the phone will ask (`nearby.switchNeed.joined`;
@@ -5668,9 +5675,73 @@ statements were fixed.
   phone keeps of its meetings, and no longer names Hold teammates' recordings.
 - **Still different, on purpose:** the hotspot and an iPhone joining an Android's Wi-Fi only on
   the page, taps only on the page, and the 14-day window renewed only there (15.8).
+  Since 2026-12-04 these are a meeting's, not the page's, and the page runs no room of its own on a
+  phone with no cover (15.23).
 - **Tests.** `nearbyRunModel.test.ts` holds the page's limits, both keep-awake rules, the file
   limit and `radiosFor` with and without the flag; `shareNearbyModel.test.ts` the banner's words;
   `savedKeysInventory.test.ts` the new key. Nothing was run on a phone.
+
+### 15.23 Two switches, Automatically and Meeting, and Share nearby a view (2026-12-04)
+
+The decision is `docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md`. Opening
+Share nearby put the phone in another mode (15.22's page room); now full speed is a switch of its
+own, and the page only shows. A phone with a cover is as it was (decision 231): no switch, no
+meeting, the page's own room after a press.
+
+- **One sharing room.** `useNearbyWhileOpen.native.ts` runs the open language's room while
+  Automatically or a meeting is on (`switchOn: kept.on || meeting` in the gate), in one of two ways
+  (`SharingMode`): `open`, Automatically's, as before (the cadence, the 100 MB limit off the
+  charger, no taps, no hotspot, the screen on only while it shares, `openKeptAwake`), and
+  `meeting`, built by `nearbyRoomOf` with mode `screen`: `roomLimitsFor(false, 'screen')` gives no
+  cadence (it looks all the time), no idle stop, no stop at "Up to date", taps, the hotspot, an
+  iPhone joining an Android's Wi-Fi and no file limit, and the screen is kept on for the whole
+  meeting (`sharingKeptAwake`). The way changes only between sessions: a session under way keeps
+  the room it began in. A meeting with Automatically on notes the days teammates were met
+  (`notesMetOf`, 15.8); with it off, none.
+- **The meeting.** `meetingModel.ts` (`NEARBY_MEETING_MS`, ten minutes; `meetingAfter`,
+  `meetingOver`, `movedAnything`) and its store, `nearbyMeeting.ts`, in memory for the whole app.
+  The room tells it each session's start and end and its own stop (`meetingHeard`); a session that
+  moved events, recordings or the library's files pushes its end to ten minutes after, and nothing
+  ends it during a session. It is checked at its time, at each tick of the room and as LangQuest
+  comes back to the front. `shell/NearbyWhileOpen.native.tsx` ends it under a cover and for another
+  person. Android's own questions and the hotspot's join, which take LangQuest to the back for a
+  moment, do not stop the room (`askingForNearby`, `joiningHotspot`).
+- **What the room sees** goes into `sharingRunNow.ts` through `nearbyRunReducer`, for the page,
+  the header's button and Sync's row (`useSharingRun`, `useMeeting`, `useSharingNoted` in
+  `useSharingRun.ts`). As the room stops, who is in range and the session under way go and the
+  sessions it had stay; another language or person forgets them (`forgetSharingRun`). The page's
+  Connect reaches the running room (`sharingTap`, `sharingTapper`); only a meeting's room has taps.
+  `nearby/screenRunNow.ts`, `runShownOf` and `screenKeptAwake` are gone.
+- **Share nearby's page** (`screens/nearby.tsx`). Its first card has the two switches, with no
+  icon, which only narrowed their words (Carl): Automatically (`nearby.auto.row`,
+  `nearby.auto.sub`, `nearby.switch.help`, `nearby-switch`) and Meeting (`nearby.meeting.row`,
+  `nearby.meeting.help`, its line "On until {time}" while on, `nearby-meeting`). Experimental sits
+  beside the "With teammates" heading above them, as it sat beside the sheet's title; on the
+  Automatically row it pushed the word onto two lines on an iPhone. `useNearby.native.ts` runs a room only on a phone with a
+  cover; with none it shows the sharing room (`run = worn ? own : sharing`), claims no radios, and
+  `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
+  phone with the organization's certificate but no key for the language says `no-key`, where the
+  header's sheet said "not here yet".
+- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+  (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
+  Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
+  the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom
+  right, and its spoken name is `nearby.button.inMeeting`. Its handle is
+  `{ on, meeting, line, radiosOn }` (`sameNearbyButton`).
+- **Words**, in all 16 catalogs: the two switches; the switch's help, its off line, the header's
+  help, the teammates' lines (`quietUntil`, `quietSoon`, `quietLapsed`: "Turn on Meeting
+  together"), the file limit's lines and seven lines that said "with Share nearby open" now say
+  "on". Names: Automatically and Meeting in English; Carl liked none offered and had no better one.
+- **Diagnostics** record a meeting's room as `screen` and Automatically's as `open`, as they recorded
+  the page's room and the switch's; nothing new is recorded, and a meeting is not kept on the phone.
+- **Store answers.** The App Review notes and Play's App access instructions say to turn on Meeting
+  (`docs/app-store-declarations.md`, `docs/play-store-declarations.md`); no data or permission answer
+  changes.
+- **Tests.** `meetingModel.test.ts` holds the meeting's ten minutes, a session's push, the store's
+  timer and the sharing room's store; `nearbyRunModel.test.ts` the meeting's limits and
+  `sharingKeptAwake`; `shareNearbyModel.test.ts` the stages with a meeting alone, the button's
+  handle and the words that went; `carryWords.test.ts` the teammates' lines. Nothing was run on a
+  phone.
 
 ## 16. Sources
 

@@ -128,3 +128,9 @@ shares with a teammate, up to ten minutes a session, and two iPhones use
 Apple's direct Wi-Fi once such a link has come up on the phone, which asks
 nothing more; an iPhone still joins no Android's Wi-Fi
 (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+
+Amended (2026-12-04, Carl Sauder): a meeting, turned on with Share nearby's
+Meeting switch, resets the 14-day window where opening Share nearby did, on a
+phone with Automatically on; opening the page alone runs nothing now. The
+teammates' lines ask the two to turn on Meeting together
+(docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).

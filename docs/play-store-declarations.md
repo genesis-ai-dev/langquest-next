@@ -74,10 +74,13 @@ the instructions add: "Share nearby passes the team's work between two
 Android phones with no internet. Sign in as the test account on two Android
 10 or later phones and open the same language on both. Turn the internet off
 on both (airplane mode, then Bluetooth and Wi-Fi back on), tap the Share
-nearby button at the top of the screen on both and turn it on; Android asks
-for Nearby devices (or, on Android 10 to 12, location) first. It shares only
-while a phone has no internet." (Since 2026-11-30 the switch is a button in
-every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md.) Without the flag the reviewer cannot
+nearby button at the top of the screen on both and turn on Meeting; Android
+asks for Nearby devices (or, on Android 10 to 12, location) first. It shares
+only while a phone has no internet." (Since 2026-11-30 the switch is a button in
+every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md; until
+2026-12-04 the instructions said "turn it on", when the button opened a sheet
+with one switch. It now opens Share nearby, with Automatically and Meeting,
+docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md.) Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
 as before; it adds no permission. It has its own grant again since
@@ -193,7 +196,9 @@ changes.
 microphone is recording, so a hands-free session is not ended by the
 screen timeout. Share nearby uses it too: its page while it looks for
 teammates and shares, and the switch while it shares with a teammate, ten
-minutes at most (`docs/nearby-sync-plan.md` 15.22). It sets a flag on the
+minutes at most (`docs/nearby-sync-plan.md` 15.22); since 2026-12-04, on a
+phone with no cover, a meeting for as long as it lasts, which ends ten minutes
+after the last transfer, and the switch as before (15.23). It sets a flag on the
 app's window; it needs no Android permission and collects or sends nothing,
 so no Play Console answer changes.
 
@@ -412,7 +417,9 @@ team's unsent work between the two phones, with no internet.
   2026-11-29 that is what the Share nearby switch turns on (off until the person turns it on),
   and the switch says why before Android's prompt: on Work and Sync until 2026-11-30, then in
   the sheet the header's Share nearby button opens, where the switch's card says it is used only
-  while LangQuest is open, above Give permission, which brings the prompt. The
+  while LangQuest is open, above Give permission, which brings the prompt. Since 2026-12-04 the
+  button opens Share nearby itself, which asks only once Automatically or Meeting is on, with the
+  switch's words, before Android's prompt (15.23). The
   quiet room itself asks for nothing, runs only once these were granted, and stops when the
   screen goes off, so it needs no `FOREGROUND_SERVICE` either.
   None of these needs a Play Console declaration form (only background location does), but
@@ -561,7 +568,11 @@ which the phone keeps the day of each such meeting on the phone alone. It sends 
 the phone, so no Data safety, permission, content or audience answer changes. From 2026-11-24 it
 also gives a starting copy on Android to a teammate let in offline whose copy is short or lost,
 and such a person takes one, as on Share nearby: the same data between the same members, so
-again no answer changes.
+again no answer changes. Since 2026-12-04 (15.23) the switch is named Automatically, and a
+second switch on Share nearby, Meeting, runs what Share nearby's page ran while open (the
+screen kept on, Connect, the hotspot, no limit on files) until ten minutes after the last
+transfer, in front and offline only; the page runs nothing by being opened. The same data
+between the same members, and a meeting is kept in memory alone, so no answer changes.
 
 Share nearby's diagnostics (`docs/diagnostics.md`, the `nearby` kind in the facts block):
 on Android, a record when a room stops, when a session ends, when Find fails and when the
