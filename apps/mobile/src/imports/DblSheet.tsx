@@ -186,10 +186,12 @@ export function DblSheet(props: { visible: boolean; onClose: () => void; orgId: 
                         onToggle={() => toggle(b.uid)} />
                     </HelpRow>
                     {picked.has(b.uid) ? recordingsFor(recordings, b).map((r, j, rs) => (
-                      <View key={r.uid} style={{ paddingLeft: space.xl }} testID={`dbl-audio-${r.uid}`}>
-                        <CheckRow label={t('imports.dbl.addAudio', { name: r.name })} sub={bibleLine(r)} checked={joined.get(b.uid) === r.uid}
-                          last={i === list.length - 1 && j === rs.length - 1} detail={t('imports.dbl.audioHelp')} onToggle={() => join(b.uid, r.uid)} />
-                      </View>
+                      <HelpRow key={r.uid} of="imports.dblAudio">
+                        <View style={{ paddingLeft: space.xl }} testID={`dbl-audio-${r.uid}`}>
+                          <CheckRow label={t('imports.dbl.addAudio', { name: r.name })} sub={bibleLine(r)} checked={joined.get(b.uid) === r.uid}
+                            last={i === list.length - 1 && j === rs.length - 1} detail={t('imports.dbl.audioHelp')} onToggle={() => join(b.uid, r.uid)} />
+                        </View>
+                      </HelpRow>
                     )) : null}
                   </View>
                 ))}

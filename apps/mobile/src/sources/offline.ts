@@ -24,7 +24,6 @@ import * as Crypto from 'expo-crypto';
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { BlobStore, getBlobStore, type BlobFile } from '../sync/blobs';
-import { downloadBlob } from '../server/blobTransport';
 import { referenceUnits } from '../sync/offlineModel';
 import { heldDoc, loadDocs } from '../library/docStore';
 import { libraryFilesKnown, noteLibraryFiles } from '../library/libraryOrigins';
@@ -199,6 +198,8 @@ export async function download(store: BlobStore, key: string, url: string, opts:
  */
 async function keepOrgFile(store: BlobStore, orgId: string, w: Want, timings: TransferTimings): Promise<number> {
   const ref: BlobFile = { hash: w.hash!, format: w.format ?? 'mp3' };
+  // Loaded only for such a chapter: the file transport brings the server client with it.
+  const { downloadBlob } = await import('../server/blobTransport');
   await downloadBlob(orgId, ORG_STREAM, ref, store, timings);
   const bytes = store.sizeOf(ref.hash) ?? 0;
   const idx = await loadIndex();

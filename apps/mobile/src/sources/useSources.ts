@@ -24,7 +24,6 @@ import {
 } from './model';
 import { audioFormatOf, bbKey, ensureIndex, keptAudio, libAudioKey, onSourceFiles, playableUri } from './offline';
 import { PlayError } from './player';
-import { streamUrl } from '../server/blobTransport';
 import { BUILTIN_AUDIO_ID, bibleBrainFacts, builtinCopyright, builtinFacts, libraryFacts } from './passageSourceModel';
 import { bibleBrain, textKept } from './store';
 import { useKeptRevision, useMyBibles } from './useMyBibles';
@@ -330,7 +329,10 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
             if (a.url) return a.url;
             // Named only by its hash: the organization's own file (a DBL Bible's recording), played from the server while connected.
             if (ref && a.hash) {
-              try { return await streamUrl(ctx.language.orgId, ORG_STREAM, ref); } catch { /* said below */ }
+              try {
+                const { streamUrl } = await import('../server/blobTransport');
+                return await streamUrl(ctx.language.orgId, ORG_STREAM, ref);
+              } catch { /* said below */ }
             }
             throw new PlayError(t('sources.text.recordingNotHere'));
           }
