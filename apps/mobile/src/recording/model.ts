@@ -51,16 +51,17 @@ export function totalMs(lengths: (number | undefined)[]): number | undefined {
 
 // ---- the reference pane's chips -------------------------------------------------------
 
-export type RefChip = 'bible' | 'guide' | 'terms' | 'notes' | 'earlier';
+export type RefChip = 'bible' | 'guide' | 'terms' | 'dictionary' | 'notes' | 'earlier';
 
 /**
  * The chips in their one order (demo ADR-035): the workspace leads with the
  * Bible and adds Earlier; the study leads with the guide. Only what is
- * attached gets a chip.
+ * attached gets a chip: the Dictionary when the team has a dictionary and
+ * the step shows it (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md).
  */
-export function refChips(where: 'workspace' | 'study', has: { bible: boolean; guide: boolean; terms: boolean; notes: boolean; earlier: boolean }): RefChip[] {
-  const order: RefChip[] = where === 'workspace' ? ['bible', 'guide', 'terms', 'notes', 'earlier'] : ['guide', 'bible', 'terms', 'notes'];
-  return order.filter((c) => (c === 'bible' ? has.bible : c === 'guide' ? has.guide : c === 'terms' ? has.terms : c === 'notes' ? has.notes : has.earlier));
+export function refChips(where: 'workspace' | 'study', has: { bible: boolean; guide: boolean; terms: boolean; dictionary?: boolean; notes: boolean; earlier: boolean }): RefChip[] {
+  const order: RefChip[] = where === 'workspace' ? ['bible', 'guide', 'terms', 'dictionary', 'notes', 'earlier'] : ['guide', 'bible', 'terms', 'dictionary', 'notes'];
+  return order.filter((c) => (c === 'dictionary' ? !!has.dictionary : has[c]));
 }
 
 // ---- key words --------------------------------------------------------------------------

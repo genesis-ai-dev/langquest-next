@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { shownLine } from '../src/checks/showsModel';
 
-const all = { bibleAudio: true, bibleText: true, guideAudio: true, guideText: true, terms: true, notes: true, earlier: true };
+const all = { bibleAudio: true, bibleText: true, guideAudio: true, guideText: true, terms: true, notes: true, earlier: true, dictionary: true };
 
 describe("a step's card line", () => {
   it('is nothing when the step shows everything', () => {
@@ -11,6 +11,7 @@ describe("a step's card line", () => {
 
   it('names what is hidden, by a struck eye', () => {
     expect(shownLine({ ...all, bibleText: false, guideText: false })).toEqual({ icon: 'eyeOff', line: 'Bible text · Guide text' });
+    expect(shownLine({ ...all, dictionary: false })).toEqual({ icon: 'eyeOff', line: 'Dictionary' });
   });
 
   it('names what still shows when most is hidden, by an open eye', () => {
