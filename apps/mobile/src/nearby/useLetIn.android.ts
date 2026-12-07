@@ -1,6 +1,7 @@
 import type { JoinPass } from '@langquest-next/core/nearby';
 import { nearbyKeepOf, type NearbySession } from '@langquest-next/sync/nearby';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import type { NativeCapabilities } from '../../modules/nearby-link';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { noteChainNames } from '../account/chainNames';
@@ -20,6 +21,7 @@ import { joinPassesFor } from './nearbyPhone.native';
 import { useFocus } from './useNearby.native';
 import { nearbyOwner } from './nearbyOwner';
 import { useRadioClaim } from './useRadioClaim';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import type { LetInHandle } from './useLetIn';
 
 const KEEP_AWAKE = 'nearby-let-in';
@@ -45,7 +47,9 @@ export function useLetIn(ctx: Ctx): LetInHandle {
   const [state, dispatch] = useReducer(letInReducer, LET_IN_START);
   const [passes, setPasses] = useState<PassShape[] | undefined>(undefined);
   const [answers, setAnswers] = useState<PermissionAnswers | undefined>(undefined);
-  const [wifiOn, setWifiOn] = useState<boolean | undefined>(undefined);
+  /** The radios as last read, null until read: only Wi-Fi decides here (`letInWhyNot`). */
+  const [facts, setFacts] = useState<NativeCapabilities | null>(null);
+  const wifiOn = facts?.wifiOn;
   const [now, setNow] = useState(() => Date.now());
   /** People this phone let in under each pass (2026-11-24, review item 7), and whether it can give a whole copy (item 5). */
   const [used, setUsed] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -75,7 +79,7 @@ export function useLetIn(ctx: Ctx): LetInHandle {
       setPasses(held);
     }).catch((e: unknown) => { noteExpected('let in: pass', e); setPasses([]); });
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('let in: permissions', e));
-    radio?.facts().then((f) => setWifiOn(f.wifiOn)).catch((e: unknown) => noteExpected('let in: capabilities', e));
+    radio?.facts().then(setFacts).catch((e: unknown) => noteExpected('let in: capabilities', e));
     readCopy();
   }, [actorId, orgId, languageId, radio, nearbyLanguage, readCopy]);
   useEffect(refresh, [refresh]);
@@ -100,6 +104,9 @@ export function useLetIn(ctx: Ctx): LetInHandle {
     });
     return () => sub.remove();
   }, [refresh]);
+  // Wi-Fi turned on from Android's quick settings leaves the app in front: no focus and no return to the front reads it,
+  // so the screen kept saying Wi-Fi was off and Show the code did nothing (2026-12-07, as LAN-362). Read again while in view.
+  useRadiosRecheck(radio, facts, 'android', focused && onScreen, setFacts);
 
   // The pass is checked on the clock Hello and the session that signs the link check it with, which setting the date back does not move.
   const passNow = helloNow(ctx);

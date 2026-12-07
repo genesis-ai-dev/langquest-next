@@ -36,6 +36,7 @@ import {
 import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './quietUntilModel';
 import { readyToCarryOf } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { radiosReported } from './radiosNow';
 import { screenRunReported } from './screenRunNow';
 
@@ -140,6 +141,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     });
     return () => sub.remove();
   }, [radio, refresh]);
+  // A radio turned on from Android's quick settings leaves the app in front, and this screen's claim stops the quiet room's
+  // own reading: the radios card kept saying Wi-Fi was off and the room never started (2026-12-07, as LAN-362).
+  useRadiosRecheck(radio, facts, os, focused && onScreen, setFacts);
 
   // What this room sees, for the header's button and the switch's line while it runs (screenRunNow.ts): a phone taking
   // a teammate's files here showed no green dot, the header reading the quiet room alone (2026-12-01). The start state as
