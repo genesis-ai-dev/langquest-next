@@ -92,6 +92,11 @@ describe('the language reference material is in', () => {
     const sets = guideSets([], [{ s: shared('langquest.fia.zht', 'FIA study guides (Chinese (Traditional))'), doc: zht }, { s: shared('langquest.fia.zhs', 'FIA study guides (Chinese (Simplified))'), doc: zhs }, { s: shared('langquest.fia.eng', 'FIA study guides (English)'), doc: fia('eng', 1) }]);
     expect(sets[0]!.members.map((m) => [m.language, m.languoid])).toEqual([['zht', 'cmn'], ['zhs', 'cmn'], ['eng', undefined]]);
     expect(suggestedMember(sets[0]!, 'cmn').language).toBe('zht');
+    expect(memberIn(sets[0]!, 'cmn')!.language).toBe('zht');
+    expect(memberIn(sets[0]!, 'zhs')!.language).toBe('zhs');
+    // The language list counts both under Mandarin, the set once, and no "zht" or "zhs" of its own.
+    const choices = languageChoices(sets, [], ['eng']);
+    expect(choices.map((c) => [c.language, c.sets])).toEqual([['cmn', [{ name: 'FIA study guides', passages: 3 }]], ['eng', [{ name: 'FIA study guides', passages: 1 }]]]);
   });
 
   it('has a name for each of FIA’s fourteen languages', () => {
