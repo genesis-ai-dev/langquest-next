@@ -57,3 +57,16 @@ What was chosen:
 Reverse if: teams want a dictionary's articles counted and checked as key
 words; or a dictionary's words outgrow the 4 MB document limit (they would
 then go in parts of their own, as its articles do).
+
+Amended (2026-12-07, Caleb Koster): a step shows the dictionaries as it
+shows key words. "On their screen" on each step (the recording and every
+check) has a Dictionary switch, on by default except at a kind that
+withholds context, as every other thing there is (decision 130). The
+recording screen has a Dictionary pill after Key words, and a check's Listen
+has a Dictionary section, each with the passage's articles in every
+dictionary the team has and Look up a word; neither shows when the team has
+no dictionary. Caleb chose this over a dictionary only as a check's help
+(2026-12-07). The switch is `v1.CheckShowsSet` with `what: dictionary`: one
+more value, not a new shape. Every event already written stays valid and
+means what it did; a phone older than this keeps such an event out of its
+fold as it does any event it cannot read, and it has no pill to hide.
