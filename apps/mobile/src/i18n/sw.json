@@ -6785,7 +6785,9 @@
       "notes": "Madokezo",
       "notesHint": "Madokezo ya timu kuhusu kifungu hiki.",
       "earlier": "Za awali",
-      "earlierHint": "Kila kitu kilichorekodiwa kwa kifungu hiki hadi sasa: matoleo, maoni na madokezo."
+      "earlierHint": "Kila kitu kilichorekodiwa kwa kifungu hiki hadi sasa: matoleo, maoni na madokezo.",
+      "dictionary": "Kamusi",
+      "dictionaryHint": "Tafuta maneno ya kifungu hiki katika kamusi za lugha hii."
     },
     "notPublished": "Haijachapishwa: {{reason}}",
     "versionPublished": "Toleo la {{n}} limechapishwa.",
@@ -7630,7 +7632,8 @@
         "guideText": "Maandishi ya mwongozo",
         "terms": "Maneno muhimu",
         "notes": "Madokezo",
-        "earlier": "Matoleo ya awali"
+        "earlier": "Matoleo ya awali",
+        "dictionary": "Kamusi"
       },
       "allHidden": "Vyote vimefichwa",
       "onHelp": "Kiko kwenye skrini yao. Gusa ili kukificha.",
@@ -7649,7 +7652,8 @@
       "someOf": "{{n, number}} kati ya {{total, number}}",
       "openHelp": "Inafungua swichi kwa kila sehemu yake.",
       "notesFrom": "Madokezo yaliyoongezwa wakati wa",
-      "earlierFrom": "Matoleo na maoni kutoka"
+      "earlierFrom": "Matoleo na maoni kutoka",
+      "dictionary": "Kamusi"
     },
     "peopleOpenHelp": "Inafungua anayefanya ukaguzi huu.",
     "questionsOpenHelp": "Inafungua maswali wanayojibu.",

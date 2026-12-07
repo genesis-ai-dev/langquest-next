@@ -6785,7 +6785,9 @@
       "notes": "Notes",
       "notesHint": "The team's notes on this passage.",
       "earlier": "Earlier",
-      "earlierHint": "Everything recorded for this passage so far: versions, feedback and notes."
+      "earlierHint": "Everything recorded for this passage so far: versions, feedback and notes.",
+      "dictionary": "Dictionary",
+      "dictionaryHint": "Look up words in this passage in the language's dictionaries."
     },
     "notPublished": "Not published: {{reason}}",
     "versionPublished": "Version {{n}} published.",
@@ -7630,7 +7632,8 @@
         "guideText": "Guide text",
         "terms": "Key words",
         "notes": "Notes",
-        "earlier": "Earlier versions"
+        "earlier": "Earlier versions",
+        "dictionary": "Dictionary"
       },
       "allHidden": "All hidden",
       "onHelp": "On their screen. Tap to hide it.",
@@ -7649,7 +7652,8 @@
       "someOf": "{{n, number}} of {{total, number}}",
       "openHelp": "Opens a switch for each part of it.",
       "notesFrom": "Notes added during",
-      "earlierFrom": "Versions and feedback from"
+      "earlierFrom": "Versions and feedback from",
+      "dictionary": "Dictionary"
     },
     "peopleOpenHelp": "Opens who does this check.",
     "questionsOpenHelp": "Opens the questions they answer.",

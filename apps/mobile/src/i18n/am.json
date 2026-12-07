@@ -6785,7 +6785,9 @@
       "notes": "ማስታወሻዎች",
       "notesHint": "ቡድኑ በዚህ ክፍል ላይ የያዛቸው ማስታወሻዎች።",
       "earlier": "ቀደም ብሎ",
-      "earlierHint": "እስካሁን ለዚህ ክፍል የተቀረጸው ሁሉ፦ ስሪቶች፣ አስተያየቶችና ማስታወሻዎች።"
+      "earlierHint": "እስካሁን ለዚህ ክፍል የተቀረጸው ሁሉ፦ ስሪቶች፣ አስተያየቶችና ማስታወሻዎች።",
+      "dictionary": "መዝገበ ቃላት",
+      "dictionaryHint": "በዚህ ክፍል ያሉ ቃላትን በቋንቋው መዝገበ ቃላት ውስጥ ይፈልጉ።"
     },
     "notPublished": "አልታተመም፦ {{reason}}",
     "versionPublished": "ስሪት {{n}} ታትሟል።",
@@ -7630,7 +7632,8 @@
         "guideText": "የመመሪያው ጽሑፍ",
         "terms": "ዋና ቃላት",
         "notes": "ማስታወሻዎች",
-        "earlier": "ቀደምት ስሪቶች"
+        "earlier": "ቀደምት ስሪቶች",
+        "dictionary": "መዝገበ ቃላት"
       },
       "allHidden": "ሁሉም ተደብቋል",
       "onHelp": "በማያቸው ላይ አለ። ለመደበቅ ይንኩ።",
@@ -7649,7 +7652,8 @@
       "someOf": "ከ{{total, number}} {{n, number}}",
       "openHelp": "ለእያንዳንዱ ክፍሉ ማብሪያ ይከፍታል።",
       "notesFrom": "በእነዚህ ጊዜ የታከሉ ማስታወሻዎች",
-      "earlierFrom": "ስሪቶችና አስተያየቶች ከ"
+      "earlierFrom": "ስሪቶችና አስተያየቶች ከ",
+      "dictionary": "መዝገበ ቃላት"
     },
     "peopleOpenHelp": "ይህን ፍተሻ የሚያደርጉትን ይከፍታል።",
     "questionsOpenHelp": "የሚመልሷቸውን ጥያቄዎች ይከፍታል።",
