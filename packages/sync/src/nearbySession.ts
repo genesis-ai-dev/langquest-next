@@ -582,7 +582,8 @@ export const DOCS_AFTER_EVENTS_ABILITY = 'docs-after-events';
 /**
  * Over a Bluetooth pipe this phone brings the link that moves files up only when either phone wants files after the
  * events, or a starting copy now (`arrange`'s `soon`), and leaves holdings for that link (2026-11-24, review P3): before,
- * every session formed a Wi-Fi Direct group first, even one that moved a few KB of events. Both must say it.
+ * every session formed a Wi-Fi Direct group first, even one that moved a few KB of events. Both must say it. A phone
+ * that already wants files before the events says `soon` too (2026-12-07, `filesSoon`).
  */
 export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
 /** Each address's SHA-256, the key `lib-held` names it by, kept once worked out (review P7); at most this many. */
@@ -1771,9 +1772,10 @@ export class NearbySession {
     const none: Radios = { directByName: false, band5: false, hotspot: false, joinHotspot: false };
     const mine = opt.arrange?.radios ?? none;
     const summary = await this.summaryNow();
-    // Both say `files-when-wanted`: the link waits for the events unless a starting copy is to come now (review P3).
+    // Both say `files-when-wanted`: the link waits for the events unless a starting copy is to come now (review P3), or
+    // files already wait (`filesSoon`).
     const later = this.myCan.includes(FILES_WHEN_WANTED_ABILITY) && !!this.theirHello?.can.includes(FILES_WHEN_WANTED_ABILITY);
-    const soon = later ? await this.copySoon() : false;
+    const soon = later ? (await this.copySoon()) || (await this.filesSoon()) : false;
     const [, theirs] = await Promise.all([this.send({ t: 'arrange', summary, radios: mine, ...(later ? { soon } : {}) }), this.expect('arrange')]);
     this.arranged = true;
     // Their `arrange` says they passed this phone's `hello`.
@@ -1794,6 +1796,17 @@ export class NearbySession {
     const target = this.opt.takeCopy;
     if (!target || !this.theirHello?.can.includes('starting-copy') || !this.sameVersions()) return false;
     return target.wanted ? await this.local(() => target.wanted!()).catch(() => true) : true;
+  }
+
+  /**
+   * Files already wait before the events, by the rule `wants` says after them (`wantsFiles`): then the link that moves
+   * files comes up now, as `soon`, which every phone that says `files-when-wanted` honours. Over the pipe, the events
+   * and the documents can hold a session for a minute or more, and a screen opened, a recording begun or a stop cut it
+   * before `wants`: an offline teammate's new recordings never moved (2026-12-07, LAN-388). A failed look says no, and
+   * `wants` still decides after the events.
+   */
+  private async filesSoon(): Promise<boolean> {
+    return this.local(() => this.wantsFiles()).catch(() => false);
   }
 
   private handOnNow(): DiscoveryKey | null {

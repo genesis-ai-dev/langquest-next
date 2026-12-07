@@ -805,8 +805,25 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(ra.linkKind).toBe('wifi-direct');
       expect(b.files.here.size).toBe(1);
       expect(pipe.closedBy.a || pipe.closedBy.b).toBe(true);
-      // The link came up after the events, since a file waited (review P3).
-      expect(ra.files.wanted).toEqual({ mine: true, theirs: false });
+      // A held a recording the server lacks before the events, so it said `soon` and the link came up at once (2026-12-07).
+      expect(ra.files.wanted).toBeUndefined();
+    });
+
+    // 2026-12-07 (LAN-388): an offline teammate's new recordings waited behind the events and the documents on the pipe,
+    // and each session was cut before `wants`, so their events came and the recordings never did.
+    it('a phone that already holds a file the other lacks brings the link up before the events, and moves nothing but the arrangement over the pipe', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      const air = memoryNearbyAir({ time, files: shelf });
+      const radios = { directByName: true, band5: false, hotspot: true, joinHotspot: true };
+      const pipe = pairOf({ kind: 'bluetooth' });
+      const [ra, rb] = await run(a, b, pipe, { arrange: { radio: air.radio('a'), radios } }, { arrange: { radio: air.radio('b'), radios } });
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect([ra.linkKind, rb.linkKind]).toEqual(['wifi-direct', 'wifi-direct']);
+      expect(b.files.here.size).toBe(1);
+      const said = [...typesOf(pipe.sent.a.frames), ...typesOf(pipe.sent.b.frames)];
+      expect(said).toContain('host');
+      for (const t of ['wants', 'have', 'batch']) expect(said).not.toContain(t);
     });
 
     it('with no ready by the deadline it tries the hotspot, then stays on the pipe', async () => {

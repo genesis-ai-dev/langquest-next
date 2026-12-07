@@ -1521,7 +1521,9 @@ Bluetooth pipe arranges the link that moves files before the events but brings i
 them, if either phone's `wants` says files should move (it lacks a recording it needs or
 reviews, a backup the other holds or a library file its kept passages need, or holds a file the
 server lacks that the other is not known to hold), or at once if either's `arrange` says `soon`
-(a starting copy is coming); holdings then go over that link. Both must say it. `library-files` (2026-11-24) says a phone sends `lib-held` and serves
+(a starting copy is coming, or, from 2026-12-07, files already wait by the same rule as
+`wants`, so a session cut during the events or the documents has moved them first); holdings
+then go over that link. Both must say it. `library-files` (2026-11-24) says a phone sends `lib-held` and serves
 and takes library files in step 7 (Library files, below); both must say it. `join-exchange`
 (2026-11-24) says a phone on a QR link runs steps 4 to 8 after a whole starting copy; both
 must say it, since an older inviter waits for `bye` after the copy and an older newcomer sends

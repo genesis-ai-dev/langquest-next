@@ -49,3 +49,19 @@ as before whenever either phone holds files the server lacks), or teammates
 meeting too seldom for events to keep up (then `partnerGapMs` shrinks), or a
 sender's in-order answers are found to break with several asks out (then one
 at a time again).
+
+Amended (2026-12-07, the developer who accepts LAN-388's fix): the first
+reverse condition came true. An Android phone recorded offline, and a
+teammate's Android phone met it six times over Bluetooth in six minutes.
+The sessions moved
+the new events and then library documents over the pipe, two of them for 50
+and 64 seconds, until a screen opened, a recording begun or a stop cut them.
+Wi-Fi Direct never came up, and no recording moved. So a phone
+that already wants files before the events, by the same rule as `wants`
+(`NearbySession.filesSoon`), says `soon` in `arrange`, and the link comes
+up at once, as it does for a starting copy. Every phone that says
+`files-when-wanted` already honours `soon`, so the wire does not change.
+The link comes up in the sessions in which `wants` would bring it up
+anyway, only earlier; a phone with only events to move still stays on the
+pipe. Reverse if: field diagnostics show many sessions that form a group
+at once and then move no file.
