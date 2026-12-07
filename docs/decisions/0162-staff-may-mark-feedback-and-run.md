@@ -72,18 +72,19 @@ problem on a marked account's phone is still a problem. It changes only this
 count, never an organization's work. The page shows the account's id and no
 name or email, as diagnostics do (38); its Look up opens the account's installs.
 
-Amended (2026-12-06, the developer who reviews LAN-315): the count behind
-the warning leaves out what a mark should not be needed for. A phone's
-install id lives in the app's own database, so clearing the app's data (a
-reinstall, or a test run that resets the app) gives the same phone a new
-one, and the old one looked quiet: in early December one account's test
-phones and emulators held 45 of the 46 quiet installs while the newest
-install on its phones still reported. Now an install counts only when no newer install of the
-same account on the same system and model came after it, on a store build
-(update channel `production`), and not on an Android emulator
-(`20261206180000_quiet_installs_replaced.sql`). Reverse if: people in the
-field share one account across phones of one model, so one of them going
-quiet hides behind the other.
+Amended (2026-12-07, Caleb Koster): a replaced install no longer counts as
+quiet (LAN-315). Clearing the app's data or getting the app again gives a
+phone a new install id, and the old id never reports again. On 2026-12-07
+the warning counted 47 quiet installs; 44 were old ids of one account's
+phone and emulator, each followed by a newer id on the same model. A mark
+only hid them account by account, after each new one. Now an install counts
+only when no install of the same account on the same device (its model, or
+its system where the phone sends none, as iPhones do) first reported after
+it last did (migration `20261207060000_quiet_installs_not_replaced.sql`).
+Two phones of one model used side by side still count apart. The cost: an
+iPhone that went quiet is not counted once its account starts LangQuest on
+any other iPhone or iPad, as iPhones send no model. The mark stays for
+every other quiet install.
 
 Amended (2026-11-18, Caleb Koster): staff may also tell Claude what to do
 with a user issue from its card (`user-issue-note`, logged as

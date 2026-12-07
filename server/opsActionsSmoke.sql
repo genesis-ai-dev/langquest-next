@@ -84,28 +84,18 @@ reset role;
 
 -- Quiet installs by account: an account with two quiet phones and one that still reports, one with
 -- a browser gone quiet (left out), one with no other device that reports, and one that nothing reports for.
--- And (LAN-315) an account whose test phone got a new install three times, with a development build and
--- an emulator: only the phone's newest install counts.
 insert into auth.users (id, email) values
   ('0d000000-0000-0000-0000-00000000000a', 'quiet-a@example.org'),
-  ('0d000000-0000-0000-0000-00000000000b', 'quiet-b@example.org'),
-  ('0d000000-0000-0000-0000-00000000000e', 'quiet-e@example.org');
-insert into diag.installs (install_id, profile_id, context, last_seen) values
-  ('qa-1', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro","channel":"production"}', now() - interval '5 days'),
-  ('qa-2', '0d000000-0000-0000-0000-00000000000a', '{"os":"ios","channel":"production"}', now() - interval '6 days'),
-  ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"Pixel 7","channel":"production"}', now() - interval '1 hour'),
-  ('qa-old', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","channel":"production"}', now() - interval '40 days'),
-  ('qb-1', '0d000000-0000-0000-0000-00000000000b', '{"os":"android","model":"Pixel 5","channel":"production"}', now() - interval '4 days'),
-  ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web","channel":"web"}', now() - interval '1 hour'),
-  ('qb-web', '0d000000-0000-0000-0000-00000000000b', '{"os":"web","channel":"web"}', now() - interval '4 days'),
-  ('qc-1', 'quiet-alone', '{"os":"android","channel":"production"}', now() - interval '4 days');
+  ('0d000000-0000-0000-0000-00000000000b', 'quiet-b@example.org');
 insert into diag.installs (install_id, profile_id, context, first_seen, last_seen) values
-  ('qe-1', '0d000000-0000-0000-0000-00000000000e', '{"os":"android","model":"KB1004S","channel":"production"}', now() - interval '10 days', now() - interval '6 days'),
-  ('qe-2', '0d000000-0000-0000-0000-00000000000e', '{"os":"android","model":"KB1004S","channel":"production"}', now() - interval '6 days', now() - interval '5 days'),
-  ('qe-3', '0d000000-0000-0000-0000-00000000000e', '{"os":"android","model":"KB1004S","channel":"production"}', now() - interval '5 days', now() - interval '4 days'),
-  ('qe-dev', '0d000000-0000-0000-0000-00000000000e', '{"os":"android","model":"Pixel 8"}', now() - interval '5 days', now() - interval '4 days'),
-  ('qe-emu', '0d000000-0000-0000-0000-00000000000e', '{"os":"android","model":"sdk_gphone64_arm64","channel":"production"}', now() - interval '5 days', now() - interval '4 days'),
-  ('qe-web', '0d000000-0000-0000-0000-00000000000e', '{"os":"web","channel":"web"}', now() - interval '9 days', now() - interval '1 hour');
+  ('qa-1', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '20 days', now() - interval '5 days'),
+  ('qa-2', '0d000000-0000-0000-0000-00000000000a', '{"os":"ios"}', now() - interval '20 days', now() - interval '6 days'),
+  ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '15 days', now() - interval '1 hour'),
+  ('qa-old', '0d000000-0000-0000-0000-00000000000a', '{"os":"android"}', now() - interval '50 days', now() - interval '40 days'),
+  ('qb-1', '0d000000-0000-0000-0000-00000000000b', '{"os":"android","model":"Pixel 5"}', now() - interval '20 days', now() - interval '4 days'),
+  ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '10 days', now() - interval '1 hour'),
+  ('qb-web', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '10 days', now() - interval '4 days'),
+  ('qc-1', 'quiet-alone', '{"os":"android"}', now() - interval '10 days', now() - interval '4 days');
 do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count')::int; a jsonb; begin
   select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000a';
   assert (a->>'quiet')::int = 2, 'two quiet installs: not the one past 30 days, not the one that reports';
@@ -114,9 +104,6 @@ do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count'):
   assert not exists (select 1 from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-alone'), 'no other device reports: not listed';
   assert (select count(*) from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000b') = 1, 'a browser that reports counts as another device';
   assert (select (x->>'quiet')::int from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000b') = 1, 'a quiet browser is left out';
-  select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000e';
-  assert (a->>'quiet')::int = 1 and a->'devices' = '{"KB1004S":1}'::jsonb,
-    'a phone whose install a newer one replaced counts once, and a development build and an emulator not at all';
 
   -- Marked: it leaves the list and the count, shows who marked it, and comes back with Undo.
   assert public.ops_quiet_account_mark('0d000000-0000-0000-0000-00000000000a', true, '0d000000-0000-0000-0000-0000000000aa') = 'marked', 'marked';
@@ -131,6 +118,23 @@ do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count'):
   assert (v->>'count')::int = before and (v->>'markedCount')::int = 0 and jsonb_array_length(v->'marked') = 0, 'it counts again';
 
   assert public.ops_quiet_account_mark('0d000000-0000-0000-0000-0000000000ff', true, '0d000000-0000-0000-0000-0000000000aa') = 'not_found', 'an account that is not there';
+
+  -- A phone whose app data was cleared, or that got the app again, reports under a new install id,
+  -- and its old ids never report again (LAN-315). Those old ids are not quiet phones. Two phones of
+  -- one model used side by side are: the other one first reported before this one went quiet.
+  insert into auth.users (id, email) values ('0d000000-0000-0000-0000-00000000000d', 'quiet-d@example.org');
+  insert into diag.installs (install_id, profile_id, context, first_seen, last_seen) values
+    ('qd-1', '0d000000-0000-0000-0000-00000000000d', '{"os":"android","model":"Pixel 7"}', now() - interval '9 days', now() - interval '8 days'),
+    ('qd-2', '0d000000-0000-0000-0000-00000000000d', '{"os":"android","model":"Pixel 7"}', now() - interval '8 days', now() - interval '6 days'),
+    ('qd-now', '0d000000-0000-0000-0000-00000000000d', '{"os":"android","model":"Pixel 7"}', now() - interval '6 days', now() - interval '1 hour'),
+    ('qd-ios-1', '0d000000-0000-0000-0000-00000000000d', '{"os":"ios"}', now() - interval '20 days', now() - interval '10 days'),
+    ('qd-ios-2', '0d000000-0000-0000-0000-00000000000d', '{"os":"ios"}', now() - interval '10 days', now() - interval '5 days'),
+    ('qd-twin-a', '0d000000-0000-0000-0000-00000000000d', '{"os":"android","model":"Pixel 5"}', now() - interval '20 days', now() - interval '4 days'),
+    ('qd-twin-b', '0d000000-0000-0000-0000-00000000000d', '{"os":"android","model":"Pixel 5"}', now() - interval '15 days', now() - interval '1 hour');
+  v := diag.ops_quiet_accounts();
+  select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000d';
+  assert a->'devices' = '{"Pixel 5":1,"ios":1}'::jsonb, 'replaced installs leave the count; the newest quiet iPhone and the quiet one of two Pixels stay: ' || coalesce(a->>'devices', 'none');
+  assert (a->>'quiet')::int = 2 and (v->>'count')::int = before + 2, 'two quiet installs, not five';
 
   -- A deleted account's mark goes with it.
   perform public.ops_quiet_account_mark('0d000000-0000-0000-0000-00000000000b', true, '0d000000-0000-0000-0000-0000000000aa');
