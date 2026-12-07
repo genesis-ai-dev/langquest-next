@@ -151,7 +151,7 @@ robot or developer explains every run. The email runs from before
 2026-12-02 were named this way once, by `diag.name_ignored_job_runs`: the
 ignored account whose install lived at most an hour (the robot) and was open
 within 10 minutes of the run
-(`supabase/migrations/20261206150000_name_robot_job_runs.sql`).
+(`supabase/migrations/20261207030000_name_robot_job_runs.sql`).
 
 ## Delivery
 

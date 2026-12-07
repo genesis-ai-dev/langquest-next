@@ -25,13 +25,13 @@ Reverse if: a job run's account turns out to identify people in a way the
 privacy policy does not cover, or the watch must count the review
 account's failures again.
 
-Amended (2026-12-06, the watch for user issues, LAN-354): the runs from
-before this decision take an account too, by time. A run with no account
-takes the account in `ops.watch_ignored` whose short-lived install (at most
-an hour, the pre-launch robot's mark) was open within 10 minutes of it, when
-exactly one such account matches
-(`supabase/migrations/20261206150000_name_robot_job_runs.sql`,
+Amended (2026-12-07, the watch for user issues, LAN-354): the email runs
+from before this decision take an account too, once, by time. A run with no
+account takes the account in `ops.watch_ignored` whose short-lived install
+(at most an hour, the pre-launch robot's mark) was open within 10 minutes of
+it, when exactly one such account matches
+(`supabase/migrations/20261207030000_name_robot_job_runs.sql`,
 `diag.name_ignored_job_runs`). Without it the nine refused reset emails kept
-a failing streak of 9 on the ops dashboard: since PR 803 the robot gets no
-email, so no good run ends the streak. A long-lived install (a browser or a
+a failing streak of 9 on the ops dashboard: since the robot gets no email,
+no good run ends the streak. A long-lived install (a browser or a
 reviewer's phone) names nothing, because it would catch people's runs.

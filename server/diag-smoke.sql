@@ -225,15 +225,19 @@ end $$;
 delete from ops.watch_ignored where profile_id = '00000000-0000-4000-8000-00000000d1a6';
 
 -- Runs from before runs named their account take the ignored account whose
--- short-lived install was open then (20261206150000_name_robot_job_runs.sql,
--- LAN-354): the robot's refused emails leave the failing streak, a person's
--- run outside the window still counts, and a long-lived install of an
--- ignored account (a browser open for days) names nothing.
-insert into ops.watch_ignored (profile_id, note)
-values ('00000000-0000-4000-8000-00000000d1a8', 'diag smoke: the robot''s account') on conflict do nothing;
+-- short-lived install was open then (20261207030000_name_robot_job_runs.sql,
+-- LAN-354): the robot's refused emails leave the failing streak; a run
+-- outside such a window, or inside the windows of two ignored accounts,
+-- still counts; a long-lived install (a browser open for days) names nothing.
+insert into ops.watch_ignored (profile_id, note) values
+  ('00000000-0000-4000-8000-00000000d1a8', 'diag smoke: the robot''s account'),
+  ('00000000-0000-4000-8000-00000000d1a9', 'diag smoke: another ignored account')
+on conflict do nothing;
 insert into diag.installs (install_id, profile_id, first_seen, last_seen) values
   ('dg_robot_install', '00000000-0000-4000-8000-00000000d1a8', now() - interval '50 minutes', now() - interval '40 minutes'),
-  ('dg_robot_browser', '00000000-0000-4000-8000-00000000d1a8', now() - interval '3 days', now() - interval '1 minute');
+  ('dg_robot_browser', '00000000-0000-4000-8000-00000000d1a8', now() - interval '3 days', now() - interval '1 minute'),
+  ('dg_robot_install2', '00000000-0000-4000-8000-00000000d1a8', now() - interval '14 minutes', now() - interval '12 minutes'),
+  ('dg_other_install', '00000000-0000-4000-8000-00000000d1a9', now() - interval '20 minutes', now() - interval '15 minutes');
 set role service_role;
 do $$
 declare v_ids bigint[] := '{}';
@@ -241,29 +245,28 @@ begin
   v_ids := v_ids || public.diag_job_ingest('password_reset_email', now() - interval '90 minutes', 10, 'ok', '{"sent": 1}');
   v_ids := v_ids || public.diag_job_ingest('password_reset_email', now() - interval '45 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
   v_ids := v_ids || public.diag_job_ingest('password_reset_email', now() - interval '35 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
-  v_ids := v_ids || public.diag_job_ingest('password_reset_email', now() - interval '10 minutes', 10, 'error', '{"failed": 1}', 'unreached');
+  v_ids := v_ids || public.diag_job_ingest('password_reset_email', now() - interval '10 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
   perform set_config('dg.robot_runs', array_to_string(v_ids, ','), false);
 end $$;
 reset role;
 do $$
-declare r record; v_named bigint;
+declare r record; v_ids bigint[] := string_to_array(current_setting('dg.robot_runs'), ',')::bigint[];
 begin
   select * into r from diag.jobs(interval '3 hours') j where j.job = 'password_reset_email';
   if r.streak <> 3 then raise exception 'before naming, the streak should be 3: %', to_jsonb(r); end if;
-  v_named := diag.name_ignored_job_runs('password_reset_email', now());
-  if v_named <> 2 then raise exception 'the robot''s two runs should be named, not %', v_named; end if;
+  perform diag.name_ignored_job_runs('password_reset_email', now());
+  if (select array_agg(coalesce(profile_id, '-') order by id) from diag.job_runs where id = any(v_ids)) <> array[
+    '-',
+    '00000000-0000-4000-8000-00000000d1a8',
+    '00000000-0000-4000-8000-00000000d1a8',
+    '-'
+  ] then
+    raise exception 'robot runs named wrongly: %', (select jsonb_agg(to_jsonb(x) order by x.id) from diag.job_runs x where x.id = any(v_ids));
+  end if;
   select * into r from diag.jobs(interval '3 hours') j where j.job = 'password_reset_email';
-  if r.streak <> 1 or r.failures <> 1 or r.runs <> 2 or r.last_error_class <> 'unreached' then
-    raise exception 'the robot''s runs still counted, or a person''s run left: %', to_jsonb(r);
-  end if;
-  if (select count(*) from diag.job_runs where id = any(string_to_array(current_setting('dg.robot_runs'), ',')::bigint[])
-      and profile_id = '00000000-0000-4000-8000-00000000d1a8') <> 2 then
-    raise exception 'the robot''s runs did not take its account';
-  end if;
+  if r.streak <> 1 then raise exception 'after naming, only the run in no single robot window should count: %', to_jsonb(r); end if;
 end $$;
-delete from diag.job_runs where id = any(string_to_array(current_setting('dg.robot_runs'), ',')::bigint[]);
-delete from diag.installs where install_id in ('dg_robot_install', 'dg_robot_browser');
-delete from ops.watch_ignored where profile_id = '00000000-0000-4000-8000-00000000d1a8';
+delete from ops.watch_ignored where profile_id in ('00000000-0000-4000-8000-00000000d1a8', '00000000-0000-4000-8000-00000000d1a9');
 
 -- The API roles cannot write a run.
 set role authenticated;
