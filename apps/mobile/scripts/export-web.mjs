@@ -532,10 +532,16 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the article's sheet and a key word's Look it up in
 // chunks of their own, the dictionary's card on What helps here in the reference chunk, and 26 lines in each of the 16
 // catalogs.
+// Raised by 14 KB with Bibles from the Digital Bible Library with an organization's own key (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md), 13 KB past it in production with
+// main at e978e551: the sheet, its row and its rules in the config chunk, the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and 47 lines in each of the 16 catalogs.
+// Main's 19 KB and this branch's 14 KB, added when both merged.
 // Raised by 4 KB with a Dictionary pill and a Dictionary switch on each step (Caleb Koster, 2026-12-07, the same
 // decision amended), about 3 KB past it in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says
 // what), the pill's pane in a chunk of its own, and 4 lines in each of the 16 catalogs.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 463 * 1024;
+// Main's 14 KB (DBL) and this branch's 4 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 477 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -874,13 +880,19 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 463 * 1024;
 // what a dictionary shows (reference/dictionaryModel.ts, in the chunk every screen shares), and 26 English lines in the
 // catalog every visit carries. The article's sheet and a key word's Look it up load when they show
 // (helps/lazyDictionary.tsx).
+// Raised by 4 KB with Bibles from the Digital Bible Library with an organization's own key (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md), 2 KB past it in the development
+// export: the sheet's 47 English lines in the catalog every visit carries. The row and the sheet themselves are in the
+// config chunk, which loads with Reference material.
+// Main's 12 KB and this branch's 4 KB, added when both merged.
 // Raised by 2 KB with a Dictionary pill and a Dictionary switch on each step (Caleb Koster, 2026-12-07,
 // docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md amended), about 2 KB past it in
 // production: the recording screen's pill and the check's Dictionary section with the hook that finds the team's
 // dictionaries (helps/useDictionaries.ts), the switch on each step's page and its short name, core's one more thing a
 // step shows, and 4 English lines in the catalog every visit carries. The pane itself loads when the pill or the section
 // shows (helps/lazyDictionary.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 263 * 1024;
+// Main's 4 KB (DBL) and this branch's 2 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 267 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
