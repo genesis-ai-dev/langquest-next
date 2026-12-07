@@ -147,11 +147,11 @@ of the accounts in `ops.watch_ignored`. Other runs hold no account and no
 install: compare a run's time with the installs active then (the review
 account's installs from `first_seen` to `last_seen` plus a few minutes, for
 example). Say what you matched, and say "a person" only when no own account,
-robot or developer explains every run. The email runs from before
-2026-12-02 were named this way once, by `diag.name_ignored_job_runs`: the
-ignored account whose install lived at most an hour (the robot) and was open
-within 10 minutes of the run
-(`supabase/migrations/20261207030000_name_robot_job_runs.sql`).
+robot or developer explains every run. The refused email runs from before
+2026-12-02 were named this way once (LAN-354,
+`supabase/migrations/20261207150000_name_robot_email_runs.sql`): a run took
+the ignored account whose install lived at most an hour (the robot's) and was
+open within 10 minutes of it.
 
 ## Delivery
 
