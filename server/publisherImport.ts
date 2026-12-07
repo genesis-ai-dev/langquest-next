@@ -36,6 +36,7 @@ import {
 import { AOSN_REPOS, bookFile, peopleList, studyNotesBook, studyNotesSet } from './aquiferNotes';
 import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
 import { bibleBook, biblesIn, bibleSource, chapterAudio, lastVersesOfDoc, numberingOf, NUMBERINGS, timingBook, type BibleEdition, type BibleMeta, type Numbering } from './aquiferBibles';
+import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, type AquiferDictionary } from './aquiferDict';
 import { pictureOfRow, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, UBS_LEXICONS, UBS_PICTURES, type UbsLexicon, type UbsPicture } from './aquiferUbs';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
@@ -100,7 +101,7 @@ export interface ImportDeps {
 export const IMPORTER_WORKS: Record<string, string> = {
   fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes, Words or Questions',
   'aquifer-ubs': 'United Bible Societies lexicons of animals, plants or human-made things, or UBS Images',
-  'aquifer-bibles': 'open Bibles'
+  'aquifer-bibles': 'open Bibles', 'aquifer-dict': 'Bible dictionaries'
 };
 
 /** UBS's repositories, in the order a language builds them: the lexicons, then the pictures. */
@@ -480,6 +481,36 @@ export async function importUbsLanguage(sb: SupabaseClient, deps: ImportDeps, ru
 }
 
 /**
+ * One language's dictionaries (decision 2026-12-07-dictionaries-are-a-kind-of-reference-material):
+ * one dictionary a step, a file of its articles at a time, for each one
+ * Aquifer's catalog has in the language. Answers the items it made (none
+ * when the language has none), or where it got to.
+ */
+export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string): Promise<{ items: ImportedItem[] } | { at: NonNullable<Cursor['at']> }> {
+  const editions = await catalog(deps);
+  if (!editions) throw new Error('Aquifer\'s catalog did not answer');
+  const keys = (Object.keys(AQUIFER_DICTIONARIES) as AquiferDictionary[]).filter((k) => editions.some((e) => e.resource_code === AQUIFER_DICTIONARIES[k].repo && e.language === lang));
+  if (!keys.length) return { items: [] };
+  const lists = { ...(run.cursor.at?.part === lang ? run.cursor.at.lists ?? {} : {}) };
+  const next = keys.find((k) => !(k in lists));
+  if (next) {
+    const docs = new RunDocs(sb, run.id);
+    const versification = await englishVersification(sb, docs);
+    // English's Bible dictionary is 21 MB of JSON in 26 files: each file is let go once its articles are kept as markdown.
+    const entries = [];
+    const f = await folder(deps, run.source, AQUIFER_DICTIONARIES[next].repo, lang);
+    if (f) for await (const list of f.articles()) for (const a of list) { const e = dictEntry(next, a); if (e) entries.push(e); }
+    const made = await dictionaryDocs(next, lang, versification, entries, (d) => docs.put(d));
+    lists[next] = made ? { itemId: made.itemId, kind: 'material', name: made.name, description: made.description, docHash: await docs.put(made.dict), count: made.dict.words.length, language: lang } : null;
+    await docs.flush();
+    if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
+  }
+  const items = keys.flatMap((k) => (lists[k] ? [lists[k]!] : []));
+  if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, DICT_REPOS) });
+  return { items };
+}
+
+/**
  * One language's open Bibles: one Bible a step, each a library source
  * (`bibleSource`), for each open Bible Aquifer's catalog has in the language
  * that LangQuest does not offer already (`biblesIn`). Answers the items it
@@ -664,8 +695,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
     rpc<boolean>(sb, 'import_run_save', { p_run: run.id, p_cursor: c, p_done: n, p_total: parts.length, p_lease_seconds: lease });
   if (!await save({ ...cursor, tries: cursor.tries! + 1 }, done.size)) return null;
   try {
-    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles') {
-      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage }[run.importer];
+    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles' || run.importer === 'aquifer-dict') {
+      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage, 'aquifer-dict': importDictLanguage }[run.importer];
       const r: Awaited<ReturnType<typeof by>> & { pictures?: string } = await by(sb, deps, { ...run, cursor }, next);
       if (r.pictures) cursor.pictures = r.pictures;
       if ('at' in r) {
@@ -747,10 +778,10 @@ export type Found = Record<string, { added: number; updated: number }>;
 /** What the source has now that the published imports did not take. A part the source no longer has finds nothing. */
 export async function sourceNews(deps: ImportDeps, job: CheckJob): Promise<Found> {
   const found: Found = {};
-  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs' || job.importer === 'aquifer-bibles') {
+  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs' || job.importer === 'aquifer-bibles' || job.importer === 'aquifer-dict') {
     const editions = await catalog(deps);
     if (!editions) throw new Error('Aquifer\'s catalog did not answer');
-    const repos = job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : job.importer === 'aquifer-ubs' ? UBS_REPOS : undefined;
+    const repos = job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : job.importer === 'aquifer-ubs' ? UBS_REPOS : job.importer === 'aquifer-dict' ? DICT_REPOS : undefined;
     for (const [lang, before] of Object.entries(job.parts)) {
       const c = releaseChanges(before, releaseIds(editions, lang, job.importer === 'aquifer-bibles' ? biblesIn(editions, lang).map((e) => e.resource_code) : repos));
       if (c.added || c.updated) found[lang] = c;

@@ -592,6 +592,10 @@ function wordsLine(x: HelpItem): string {
 /** "16,923 notes", "15,882 questions" or "1,054 pictures": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
 function notesLine(x: HelpItem): string {
   const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpsSize(x.doc) : 0;
+  if (x.kind === 'dictionary') {
+    const articles = x.set ? count : x.doc.format === 'dictionary@1' ? x.doc.words.length : 0;
+    return articles ? t('reference.dictionary.articles', { count: articles }) : '';
+  }
   return count ? helpsCount(x.kind === 'questions' ? 'questions' : x.kind === 'pictures' ? 'pictures' : 'notes', count) : '';
 }
 
