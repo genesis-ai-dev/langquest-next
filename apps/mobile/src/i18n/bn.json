@@ -6850,7 +6850,8 @@
       "questions": "প্রশ্নের সেট",
       "pictures": "ছবি",
       "other": "উপকরণ",
-      "words": "মূল শব্দ"
+      "words": "মূল শব্দ",
+      "dictionary": "অভিধান"
     },
     "facts": {
       "oldTestament": "পুরাতন নিয়ম",
@@ -7248,7 +7249,12 @@
       "questionsOffHelp": "দল এই প্রশ্নগুলো আর পায় না।",
       "picturesOffHelp": "দল এই ছবিগুলো আর পায় না।",
       "questionsRowHelp": "দলের প্রশ্নের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি প্রশ্ন আছে।",
-      "picturesRowHelp": "দলের ছবির শিরোনামের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি ছবি আছে।"
+      "picturesRowHelp": "দলের ছবির শিরোনামের জন্য এই ভাষাটি বেছে নেয়। লাইনটি বলে এতে কয়টি ছবি আছে।",
+      "dictionaryGaps_one": "{{language}}-এ {{name}}-এর {{count, number}}টি নিবন্ধ আছে। প্রতিটি অংশ তার পদগুলির নিবন্ধ দেখায়।",
+      "dictionaryGaps_other": "{{language}}-এ {{name}}-এর {{count, number}}টি নিবন্ধ আছে। প্রতিটি অংশ তার পদগুলির নিবন্ধ দেখায়।",
+      "dictionaryUseHelp": "দল এই অভিধানটি এই ভাষায় পায়।",
+      "dictionaryOffHelp": "দল এই অভিধানটি আর পায় না।",
+      "dictionaryRowHelp": "দলের অভিধানের জন্য এই ভাষা বেছে নেয়। লাইনটি বলে এতে কতগুলি নিবন্ধ আছে।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7302,6 +7308,29 @@
       "seePictures_other": "{{count, number}}টি ছবি দেখুন",
       "readQuestionsHelp": "এই অংশের সব প্রশ্ন, পদ ধরে ধরে খোলে, প্রতিটি তার উত্তরসহ।",
       "seePicturesHelp": "এই অংশের সব ছবি, পদ ধরে ধরে খোলে, প্রতিটি তার শিরোনামসহ। ছবিগুলো ইন্টারনেট থেকে আসে।"
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}}টি নিবন্ধ",
+      "articles_other": "{{count, number}}টি নিবন্ধ",
+      "articlesSub_one": "এই অংশে {{count, number}}টি নিবন্ধ",
+      "articlesSub_other": "এই অংশে {{count, number}}টি নিবন্ধ",
+      "inAll_one": "{{count, number}}টি অভিধানে",
+      "inAll_other": "{{count, number}}টি অভিধানে",
+      "none": "এই পদগুলিতে কোনো নিবন্ধ নেই",
+      "lookUp": "একটি শব্দ খুঁজুন",
+      "lookUpHelp": "এই অংশের অভিধানগুলিতে খোঁজার জায়গা খোলে।",
+      "searchPlaceholder": "একটি শব্দ লিখুন",
+      "searchAnother": "আরেকটি শব্দ খুঁজুন",
+      "searchHelp": "আপনি যা লেখেন তা দিয়ে শুরু হওয়া বা তা থাকা শব্দগুলি এখানের প্রতিটি অভিধানে খুঁজে দেয়।",
+      "openHelp": "এই নিবন্ধটি খোলে।",
+      "more": "+ {{count, number}}",
+      "moreHelp": "এই অংশের সব নিবন্ধ দেখায়।",
+      "verses": "এই নিবন্ধের পদগুলি",
+      "addWord": "আমাদের মূল শব্দে যোগ করুন",
+      "addWordHelp": "এই শব্দটিকে দলের মূল শব্দগুলির একটি করে। মূল শব্দটি এই নিবন্ধের সাথে তার সংযোগ রাখে।",
+      "lookItUp": "খুঁজে দেখুন",
+      "lookItUpHelp": "দলের অভিধানগুলিতে এই শব্দের নিবন্ধগুলি খোলে।",
+      "noArticle": "কোনো নিবন্ধে এই শব্দ নেই। খুঁজতে ট্যাপ করুন।"
     }
   },
   "sources": {

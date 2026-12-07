@@ -167,6 +167,9 @@ export function lookUp(dict: Pick<DictionaryDoc, 'words'>, word: { term: string;
 const PLACE = /^(\d+):(\d+)(?:-(?:(\d+):)?(\d+))?$/;
 
 /** An index row's place as a range in its book, or null when it does not read. */
+/** About how many verses from one place to another, both in: a chapter counts as 200, as no chapter is longer. */
+const span = (a: { chapter: number; verse: number }, b: { chapter: number; verse: number }) => (b.chapter - a.chapter) * 200 + b.verse - a.verse + 1;
+
 function placeOf(book: string, ref: string): VerseRange | null {
   const m = PLACE.exec(ref.trim().replace(/[–—]/g, '-'));
   if (!m) return null;
@@ -194,12 +197,19 @@ export function dictionaryBookFor(dict: Pick<DictionaryDoc, 'books'>, range: Ver
 export function entriesOnPassage(book: DictionaryBookDoc, range: VerseRange, passageV11n: VersificationDoc | null, dictV11n: VersificationDoc | null): string[] {
   const r = inDictNumbering(range, passageV11n, dictV11n);
   if (!r || r.book !== book.book) return [];
-  const out = new Set<string>();
+  // The articles that speak most of this passage come first: a verse in it counts whole, a run of verses by
+  // the share of it inside the passage, so "Gospel of Luke" (all of Luke) comes after "Pig" (Luke 15:15-16).
+  // Then as the index lists them.
+  const hits = new Map<string, number>();
   for (const row of book.rows) {
     const p = placeOf(book.book, row.ref);
-    if (p && atOrBefore(p.start, r.end) && atOrBefore(r.start, p.end)) for (const id of row.ids) out.add(id);
+    if (!p || !atOrBefore(p.start, r.end) || !atOrBefore(r.start, p.end)) continue;
+    const from = atOrBefore(r.start, p.start) ? p.start : r.start;
+    const to = atOrBefore(p.end, r.end) ? p.end : r.end;
+    const share = span(from, to) / span(p.start, p.end);
+    for (const id of row.ids) hits.set(id, (hits.get(id) ?? 0) + share);
   }
-  return [...out];
+  return [...hits].sort((x, y) => y[1] - x[1]).map(([id]) => id);
 }
 
 /**

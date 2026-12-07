@@ -33,7 +33,9 @@ What was chosen:
   and shown under "What helps here" with Show here and Hide here, plus a
   search ("Look up a word").
 - **Two links with key words, nothing shared.** An article has "Add to our
-  key words": the team's key word keeps the article's id. A key word has
+  key words": the team's key word keeps the article's id, as a list's word
+  does (`aobd-dict:8680`, like FIA's `fia:t104`), so the two stay one word
+  while the team keeps the article's spelling. A key word has
   "Look it up": the articles spelled as the key word or one of its other
   forms, those with its Strong's number, and the article it came from.
   FIA's key words name no Greek or Hebrew word, so for them it is spelling
@@ -44,6 +46,11 @@ What was chosen:
   Video Bible Dictionary is a dictionary of kind `videos`; guides and a
   team's own helps use the same file kind. How videos download is its own
   decision.
+- **Only what a passage needs comes down.** A phone keeps the dictionary
+  document (its words, about 250 KB for English's 6,130 articles); a
+  passage's book index and an article's part come when they are opened, as
+  a set of notes' books do. The article's sheet loads in the web app only
+  when it opens.
 - Biblica's Key Terms (551 words) stay a key-word list: a short list of
   words to render.
 

@@ -101,7 +101,11 @@ describe('dictionaries: a passage\'s articles', () => {
     expect(dictionaryBookFor(dict, parseRef('JHN 1:1')!, null, null)).toBeNull();
     expect(entriesOnPassage(luke, r, null, null)).toEqual(['4120', 'G4864', '3263']);
     expect(entriesOnPassage(luke, parseRef('LUK 13:1-9')!, null, null)).toEqual([]);
-    expect(entriesOnPassage(luke, parseRef('LUK 13:17-23')!, null, null)).toEqual(['3263', 'x']);
+    // 2 of x's 9 verses are in the passage, and 1 of the Sabbath's 8: x speaks more of it.
+    expect(entriesOnPassage(luke, parseRef('LUK 13:17-23')!, null, null)).toEqual(['x', '3263']);
+    // A verse inside the passage counts whole; all of Luke counts by its share.
+    const broad: DictionaryBookDoc = { ...luke, rows: [{ ref: '1:1-24:53', ids: ['gospel'] }, { ref: '13:15', ids: ['ox'] }] };
+    expect(entriesOnPassage(broad, r, null, null)).toEqual(['ox', 'gospel']);
   });
 
   it('an importer builds each book\'s index from the articles\' verses', () => {

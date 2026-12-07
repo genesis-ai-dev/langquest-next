@@ -7,7 +7,7 @@
 // the way (`chosenOnly`). Pure, so it is tested (test/guideSets.test.ts).
 import {
   guideSetOf, helpsSize, recommendedFor,
-  type CollectionDoc, type HelpsDoc, type LanguageRecommendation, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type Register
+  type CollectionDoc, type DictionaryDoc, type HelpsDoc, type LanguageRecommendation, type LanguageState, type LibraryDoc, type LibraryItemView, type MaterialDoc, type Register
 } from '@langquest-next/core';
 import type { SharedItem } from '../library/model';
 import { sameLanguage } from './languages';
@@ -18,14 +18,14 @@ export function originOf(it: Pick<LibraryItemView, 'subscription' | 'copiedFrom'
 }
 
 /** The method a collection, key-word list or set of notes follows ("FIA", "AOSN"): the document says, or an older collection's title does. */
-export function patternOf(doc: CollectionDoc | MaterialDoc | HelpsDoc): string | null {
+export function patternOf(doc: CollectionDoc | MaterialDoc | HelpsDoc | DictionaryDoc): string | null {
   return doc.pattern || (doc.format === 'collection@1' && /\bFIA\b/.test(doc.title) ? 'FIA' : null);
 }
 
 /** A document that can be one language of a set: a guide collection, a key-word list (decision 172), or a set of notes on verses. */
-type SetDoc = CollectionDoc | MaterialDoc | HelpsDoc;
+type SetDoc = CollectionDoc | MaterialDoc | HelpsDoc | DictionaryDoc;
 const setDoc = (doc: LibraryDoc | null | undefined): SetDoc | null =>
-  doc?.format === 'collection@1' || doc?.format === 'helps@1' || (doc?.format === 'material@1' && doc.kind === 'key_terms') ? doc : null;
+  doc?.format === 'collection@1' || doc?.format === 'helps@1' || doc?.format === 'dictionary@1' || (doc?.format === 'material@1' && doc.kind === 'key_terms') ? doc : null;
 
 /**
  * The set a document belongs to: a collection, or a key-word list, in one
@@ -39,9 +39,9 @@ export function setKeyOf(origin: string, doc: LibraryDoc | null | undefined): st
 }
 
 /** What a set's members are: guides, key-word lists (`FIA|words`), or notes, questions or pictures on verses (`AOSN|notes`). */
-export type SetKind = 'guide' | 'words' | 'notes' | 'questions' | 'pictures';
+export type SetKind = 'guide' | 'words' | 'notes' | 'questions' | 'pictures' | 'dictionary';
 export function setKindOf(set: Pick<GuideSet, 'key'>): SetKind {
-  const m = /\|(words|notes|questions|pictures)$/.exec(set.key);
+  const m = /\|(words|notes|questions|pictures|dictionary)$/.exec(set.key);
   return (m?.[1] as SetKind | undefined) ?? 'guide';
 }
 
@@ -49,7 +49,7 @@ export function setKindOf(set: Pick<GuideSet, 'key'>): SetKind {
 export const isWordSet = (set: Pick<GuideSet, 'key'>): boolean => setKindOf(set) === 'words';
 
 /** How much a member holds: a collection's passages, a list's words, or a set's notes, questions or pictures. */
-const sizeOf = (d: SetDoc): number => (d.format === 'collection@1' ? d.entries.length : d.format === 'helps@1' ? helpsSize(d) : d.terms?.length ?? 0);
+const sizeOf = (d: SetDoc): number => (d.format === 'collection@1' ? d.entries.length : d.format === 'helps@1' ? helpsSize(d) : d.format === 'dictionary@1' ? d.words.length : d.terms?.length ?? 0);
 
 export interface SetMember {
   /** This organization's library item, once it has the member. */
