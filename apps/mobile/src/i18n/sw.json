@@ -6850,7 +6850,8 @@
       "questions": "Seti ya maswali",
       "pictures": "Picha",
       "other": "Nyenzo",
-      "words": "Maneno muhimu"
+      "words": "Maneno muhimu",
+      "dictionary": "Kamusi"
     },
     "facts": {
       "oldTestament": "Agano la Kale",
@@ -7248,7 +7249,12 @@
       "questionsOffHelp": "Timu inaacha kupata maswali haya.",
       "picturesOffHelp": "Timu inaacha kupata picha hizi.",
       "questionsRowHelp": "Huchagua lugha hii kwa maswali ya timu. Mstari wa maandishi unaonyesha ina maswali mangapi.",
-      "picturesRowHelp": "Huchagua lugha hii kwa vichwa vya picha za timu. Mstari wa maandishi unaonyesha ina picha ngapi."
+      "picturesRowHelp": "Huchagua lugha hii kwa vichwa vya picha za timu. Mstari wa maandishi unaonyesha ina picha ngapi.",
+      "dictionaryGaps_one": "Kwa {{language}}, {{name}} ina makala {{count, number}}. Kila kifungu kinaonyesha makala za mistari yake.",
+      "dictionaryGaps_other": "Kwa {{language}}, {{name}} ina makala {{count, number}}. Kila kifungu kinaonyesha makala za mistari yake.",
+      "dictionaryUseHelp": "Timu inapata kamusi hii kwa lugha hii.",
+      "dictionaryOffHelp": "Timu inaacha kupata kamusi hii.",
+      "dictionaryRowHelp": "Inachagua lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7302,6 +7308,29 @@
       "seePictures_other": "Tazama picha {{count, number}}",
       "readQuestionsHelp": "Hufungua kila swali kwenye kifungu hiki, mstari kwa mstari, kila moja na jibu lake.",
       "seePicturesHelp": "Hufungua kila picha kwenye kifungu hiki, mstari kwa mstari, kila moja na kichwa chake. Picha zinatoka kwenye intaneti."
+    },
+    "dictionary": {
+      "articles_one": "makala {{count, number}}",
+      "articles_other": "makala {{count, number}}",
+      "articlesSub_one": "makala {{count, number}} kwenye kifungu hiki",
+      "articlesSub_other": "makala {{count, number}} kwenye kifungu hiki",
+      "inAll_one": "Katika kamusi {{count, number}}",
+      "inAll_other": "Katika kamusi {{count, number}}",
+      "none": "Hakuna makala kwenye mistari hii",
+      "lookUp": "Tafuta neno",
+      "lookUpHelp": "Inafungua utafutaji katika kamusi za kifungu hiki.",
+      "searchPlaceholder": "Andika neno",
+      "searchAnother": "Tafuta neno jingine",
+      "searchHelp": "Inapata maneno yanayoanza na unachoandika au yanayokibeba, katika kila kamusi hapa.",
+      "openHelp": "Inafungua makala hii.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Inaonyesha makala zote za kifungu hiki.",
+      "verses": "Mistari katika makala hii",
+      "addWord": "Ongeza kwenye maneno yetu muhimu",
+      "addWordHelp": "Inafanya neno hili kuwa moja ya maneno muhimu ya timu. Neno muhimu linabaki na kiungo chake kwa makala hii.",
+      "lookItUp": "Itafute",
+      "lookItUpHelp": "Inafungua makala za neno hili katika kamusi za timu.",
+      "noArticle": "Hakuna makala yenye neno hili. Gusa ili kutafuta."
     }
   },
   "sources": {

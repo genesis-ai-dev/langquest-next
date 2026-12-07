@@ -6567,7 +6567,8 @@
       "questions": "问题集",
       "pictures": "图片",
       "other": "资料",
-      "words": "关键词"
+      "words": "关键词",
+      "dictionary": "词典"
     },
     "facts": {
       "oldTestament": "旧约",
@@ -6940,7 +6941,11 @@
       "questionsOffHelp": "团队不再收到这些问题。",
       "picturesOffHelp": "团队不再收到这些图片。",
       "questionsRowHelp": "为团队的问题选择这个语言。那一行说明它有多少个问题。",
-      "picturesRowHelp": "为团队图片的标题选择这个语言。那一行说明它有多少张图片。"
+      "picturesRowHelp": "为团队图片的标题选择这个语言。那一行说明它有多少张图片。",
+      "dictionaryGaps_other": "在{{language}}中，{{name}} 有 {{count, number}} 篇文章。每段经文显示与其经文有关的文章。",
+      "dictionaryUseHelp": "团队获得这种语言的这本词典。",
+      "dictionaryOffHelp": "团队不再获得这本词典。",
+      "dictionaryRowHelp": "为团队的词典选择这种语言。这一行显示它有多少篇文章。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6983,6 +6988,26 @@
       "seePictures_other": "查看全部 {{count, number}} 张图片",
       "readQuestionsHelp": "逐节打开本经段的全部问题，每个问题都附有答案。",
       "seePicturesHelp": "逐节打开本经段的全部图片，每张图片都附有标题。图片来自互联网。"
+    },
+    "dictionary": {
+      "articles_other": "{{count, number}} 篇文章",
+      "articlesSub_other": "本段有 {{count, number}} 篇文章",
+      "inAll_other": "在 {{count, number}} 本词典中",
+      "none": "这些经文没有文章",
+      "lookUp": "查词",
+      "lookUpHelp": "打开本段词典的搜索。",
+      "searchPlaceholder": "输入一个词",
+      "searchAnother": "查另一个词",
+      "searchHelp": "在这里的每本词典中查找以所输入内容开头或包含它的词。",
+      "openHelp": "打开这篇文章。",
+      "more": "+ {{count, number}}",
+      "moreHelp": "显示本段的所有文章。",
+      "verses": "本文提到的经文",
+      "addWord": "加入我们的关键词",
+      "addWordHelp": "把这个词加为团队的关键词。关键词保留到这篇文章的链接。",
+      "lookItUp": "查一查",
+      "lookItUpHelp": "在团队的词典中打开这个词的文章。",
+      "noArticle": "没有文章收录这个词。点按以搜索。"
     }
   },
   "sources": {

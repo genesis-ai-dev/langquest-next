@@ -6850,7 +6850,8 @@
       "questions": "Rukunin tambayoyi",
       "pictures": "Hotuna",
       "other": "Kaya",
-      "words": "Muhimman kalmomi"
+      "words": "Muhimman kalmomi",
+      "dictionary": "Ƙamus"
     },
     "facts": {
       "oldTestament": "Tsohon Alkawari",
@@ -7248,7 +7249,12 @@
       "questionsOffHelp": "Tawagar ba za ta ƙara samun waɗannan tambayoyi ba.",
       "picturesOffHelp": "Tawagar ba za ta ƙara samun waɗannan hotuna ba.",
       "questionsRowHelp": "Yana zaɓar wannan harshe don tambayoyin tawagar. Layin yana faɗin tambayoyi nawa ne a cikinsa.",
-      "picturesRowHelp": "Yana zaɓar wannan harshe don sunayen hotunan tawagar. Layin yana faɗin hotuna nawa ne a cikinsa."
+      "picturesRowHelp": "Yana zaɓar wannan harshe don sunayen hotunan tawagar. Layin yana faɗin hotuna nawa ne a cikinsa.",
+      "dictionaryGaps_one": "A cikin {{language}}, {{name}} yana da maƙala {{count, number}}. Kowane nassi yana nuna maƙalun ayoyinsa.",
+      "dictionaryGaps_other": "A cikin {{language}}, {{name}} yana da maƙalu {{count, number}}. Kowane nassi yana nuna maƙalun ayoyinsa.",
+      "dictionaryUseHelp": "Ƙungiyar tana samun wannan ƙamus a wannan harshe.",
+      "dictionaryOffHelp": "Ƙungiyar ta daina samun wannan ƙamus.",
+      "dictionaryRowHelp": "Yana zaɓar wannan harshe don ƙamus ɗin ƙungiya. Layin yana faɗin maƙalu nawa yake da su."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7302,6 +7308,29 @@
       "seePictures_other": "Duba hotuna {{count, number}}",
       "readQuestionsHelp": "Yana buɗe kowace tambaya a kan wannan nassi, aya bayan aya, kowacce da amsarta.",
       "seePicturesHelp": "Yana buɗe kowane hoto a kan wannan nassi, aya bayan aya, kowanne da sunansa. Hotunan suna zuwa daga intanet."
+    },
+    "dictionary": {
+      "articles_one": "maƙala {{count, number}}",
+      "articles_other": "maƙalu {{count, number}}",
+      "articlesSub_one": "maƙala {{count, number}} a kan wannan nassi",
+      "articlesSub_other": "maƙalu {{count, number}} a kan wannan nassi",
+      "inAll_one": "A cikin ƙamus {{count, number}}",
+      "inAll_other": "A cikin ƙamusai {{count, number}}",
+      "none": "Babu maƙala a kan waɗannan ayoyi",
+      "lookUp": "Nemi kalma",
+      "lookUpHelp": "Yana buɗe bincike a cikin ƙamusan wannan nassi.",
+      "searchPlaceholder": "Rubuta kalma",
+      "searchAnother": "Nemi wata kalma",
+      "searchHelp": "Yana nemo kalmomin da suka fara da abin da ka rubuta ko suke ɗauke da shi, a kowane ƙamus a nan.",
+      "openHelp": "Yana buɗe wannan maƙala.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Yana nuna duk maƙalun wannan nassi.",
+      "verses": "Ayoyin wannan maƙala",
+      "addWord": "Ƙara cikin mahimman kalmominmu",
+      "addWordHelp": "Yana mai da wannan kalma ɗaya daga cikin mahimman kalmomin ƙungiya. Mahimmiyar kalmar tana riƙe da haɗinta da wannan maƙala.",
+      "lookItUp": "Nemo ta",
+      "lookItUpHelp": "Yana buɗe maƙalun wannan kalma a cikin ƙamusan ƙungiya.",
+      "noArticle": "Babu maƙalar da ke da wannan kalma. Taɓa don nema."
     }
   },
   "sources": {

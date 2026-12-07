@@ -7133,7 +7133,8 @@
       "questions": "Série de questions",
       "pictures": "Images",
       "other": "Document",
-      "words": "Mots clés"
+      "words": "Mots clés",
+      "dictionary": "Dictionnaire"
     },
     "facts": {
       "oldTestament": "Ancien Testament",
@@ -7556,7 +7557,13 @@
       "questionsOffHelp": "L’équipe ne reçoit plus ces questions.",
       "picturesOffHelp": "L’équipe ne reçoit plus ces images.",
       "questionsRowHelp": "Choisit cette langue pour les questions de l’équipe. La ligne indique combien de questions elle contient.",
-      "picturesRowHelp": "Choisit cette langue pour les titres des images de l’équipe. La ligne indique combien d’images elle contient."
+      "picturesRowHelp": "Choisit cette langue pour les titres des images de l’équipe. La ligne indique combien d’images elle contient.",
+      "dictionaryGaps_one": "En {{language}}, {{name}} a {{count, number}} article. Chaque passage montre les articles sur ses versets.",
+      "dictionaryGaps_many": "En {{language}}, {{name}} a {{count, number}} d’articles. Chaque passage montre les articles sur ses versets.",
+      "dictionaryGaps_other": "En {{language}}, {{name}} a {{count, number}} articles. Chaque passage montre les articles sur ses versets.",
+      "dictionaryUseHelp": "L’équipe reçoit ce dictionnaire dans cette langue.",
+      "dictionaryOffHelp": "L’équipe ne reçoit plus ce dictionnaire.",
+      "dictionaryRowHelp": "Choisit cette langue pour le dictionnaire de l’équipe. La ligne dit combien d’articles il a."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7621,6 +7628,32 @@
       "seePictures_other": "Voir les {{count, number}} images",
       "readQuestionsHelp": "Ouvre toutes les questions de ce passage, verset par verset, chacune avec sa réponse.",
       "seePicturesHelp": "Ouvre toutes les images de ce passage, verset par verset, chacune avec son titre. Les images viennent d’internet."
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} article",
+      "articles_many": "{{count, number}} d’articles",
+      "articles_other": "{{count, number}} articles",
+      "articlesSub_one": "{{count, number}} article sur ce passage",
+      "articlesSub_many": "{{count, number}} d’articles sur ce passage",
+      "articlesSub_other": "{{count, number}} articles sur ce passage",
+      "inAll_one": "Dans {{count, number}} dictionnaire",
+      "inAll_many": "Dans {{count, number}} de dictionnaires",
+      "inAll_other": "Dans {{count, number}} dictionnaires",
+      "none": "Aucun article sur ces versets",
+      "lookUp": "Chercher un mot",
+      "lookUpHelp": "Ouvre une recherche dans les dictionnaires de ce passage.",
+      "searchPlaceholder": "Tapez un mot",
+      "searchAnother": "Chercher un autre mot",
+      "searchHelp": "Trouve les mots qui commencent par ce que vous tapez ou le contiennent, dans chaque dictionnaire ici.",
+      "openHelp": "Ouvre cet article.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Affiche tous les articles sur ce passage.",
+      "verses": "Versets de cet article",
+      "addWord": "Ajouter à nos mots-clés",
+      "addWordHelp": "Fait de ce mot un des mots-clés de l’équipe. Le mot-clé garde son lien vers cet article.",
+      "lookItUp": "Le chercher",
+      "lookItUpHelp": "Ouvre les articles sur ce mot dans les dictionnaires de l’équipe.",
+      "noArticle": "Aucun article n’a ce mot. Touchez pour chercher."
     }
   },
   "sources": {

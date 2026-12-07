@@ -10,7 +10,7 @@
 -- asks for Bibles by DBL's ids for them, not by language.
 
 alter table public.org_importers drop constraint if exists org_importers_importer_check;
-alter table public.org_importers add constraint org_importers_importer_check check (importer in ('fia', 'aquifer-notes', 'aquifer-uw', 'aquifer-ubs', 'aquifer-bibles', 'dbl'));
+alter table public.org_importers add constraint org_importers_importer_check check (importer in ('fia', 'aquifer-notes', 'aquifer-uw', 'aquifer-ubs', 'aquifer-bibles', 'aquifer-dict', 'dbl'));
 
 -- The Vault secret that holds an organization's key: {"token": …, "secret": …}.
 create or replace function public._dbl_secret_name(p_org text)

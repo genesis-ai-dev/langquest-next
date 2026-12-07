@@ -1,6 +1,7 @@
 import { isItemId } from './library';
 import type { KindDef, QuestionSpec } from './record';
 import { parseRef, type VersificationDoc } from './versification';
+import { dictionaryDocError, dictionaryRefs, type DictionaryBookDoc, type DictionaryDoc, type DictionaryPartDoc } from './dictionaryDocs';
 import { helpDocError, type HelpBookDoc, type HelpsDoc } from './helpDocs';
 
 /**
@@ -445,7 +446,7 @@ export interface TimingDoc {
 }
 
 export type LibraryDoc = TemplateDocV1 | TemplateDocV2 | FlowDoc | StudyDoc | StudyDoc2 | CollectionDoc | MaterialDoc | SourceDoc | SourceBookDoc | TimingDoc | VersificationDoc
-  | NamesDoc | LabelsDoc | HelpsDoc | HelpBookDoc;
+  | NamesDoc | LabelsDoc | HelpsDoc | HelpBookDoc | DictionaryDoc | DictionaryPartDoc | DictionaryBookDoc;
 
 /** The library kind a document is published under. */
 export function kindOfDoc(doc: LibraryDoc): LibraryKind {
@@ -531,6 +532,8 @@ export function docHeadOf(doc: LibraryDoc): DocHead {
 export function guideSetOf(doc: LibraryDoc): string | null {
   // A set of notes or questions in one language of a work (`AOSN|notes`), chosen apart from its guides and words.
   if (doc.format === 'helps@1') return doc.language && doc.pattern ? `${doc.pattern}|${doc.kind}` : null;
+  // A dictionary in one language of a work (`AOBD|dictionary`), chosen with its language as notes are.
+  if (doc.format === 'dictionary@1') return doc.language && doc.pattern ? `${doc.pattern}|dictionary` : null;
   const words = doc.format === 'material@1' && doc.kind === 'key_terms';
   if (doc.format !== 'collection@1' && !words) return null;
   if (!doc.language) return null;
@@ -589,6 +592,7 @@ export function referencedDocs(doc: LibraryDoc): string[] {
       out.add(doc.versification);
       for (const b of doc.books) out.add(b.doc);
       break;
+    case 'dictionary@1': for (const h of dictionaryRefs(doc)) out.add(h); break;
     default: break;
   }
   return [...out].sort();
@@ -802,6 +806,11 @@ export function validateDoc(value: unknown): string | null {
     }
     case 'helps@1': case 'helpBook@1': {
       const e = helpDocError(d);
+      if (e) return e;
+      break;
+    }
+    case 'dictionary@1': case 'dictionaryPart@1': case 'dictionaryBook@1': {
+      const e = dictionaryDocError(d);
       if (e) return e;
       break;
     }

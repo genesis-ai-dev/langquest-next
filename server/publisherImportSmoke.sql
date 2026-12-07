@@ -373,7 +373,7 @@ do $$ declare v jsonb; begin
   if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","hin"]'::jsonb then raise exception 'asking for the open Bibles: %', v; end if;
 end $$;
 -- 17. Bibles from the Digital Bible Library with the organization's own key
--- (20261204190000_dbl_key_imports.sql): the Worker keeps a key it checked,
+-- (20261207220000_dbl_key_imports.sql): the Worker keeps a key it checked,
 -- which turns the importer on; only the Worker reads it back; the admin asks
 -- for Bibles by DBL's ids, and removes the key.
 reset role;

@@ -6567,7 +6567,8 @@
       "questions": "Kumpulan pertanyaan",
       "pictures": "Gambar",
       "other": "Bahan",
-      "words": "Kata kunci"
+      "words": "Kata kunci",
+      "dictionary": "Kamus"
     },
     "facts": {
       "oldTestament": "Perjanjian Lama",
@@ -6940,7 +6941,11 @@
       "questionsOffHelp": "Tim tidak lagi mendapatkan pertanyaan ini.",
       "picturesOffHelp": "Tim tidak lagi mendapatkan gambar ini.",
       "questionsRowHelp": "Memilih bahasa ini untuk pertanyaan tim. Barisnya menyebutkan berapa pertanyaan yang ada.",
-      "picturesRowHelp": "Memilih bahasa ini untuk judul gambar tim. Barisnya menyebutkan berapa gambar yang ada."
+      "picturesRowHelp": "Memilih bahasa ini untuk judul gambar tim. Barisnya menyebutkan berapa gambar yang ada.",
+      "dictionaryGaps_other": "Dalam {{language}}, {{name}} punya {{count, number}} artikel. Setiap perikop menampilkan artikel untuk ayat-ayatnya.",
+      "dictionaryUseHelp": "Tim mendapat kamus ini dalam bahasa ini.",
+      "dictionaryOffHelp": "Tim berhenti mendapat kamus ini.",
+      "dictionaryRowHelp": "Memilih bahasa ini untuk kamus tim. Barisnya menyebut berapa artikel yang ada."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6983,6 +6988,26 @@
       "seePictures_other": "Lihat {{count, number}} gambar",
       "readQuestionsHelp": "Membuka semua pertanyaan pada perikop ini, ayat demi ayat, masing-masing dengan jawabannya.",
       "seePicturesHelp": "Membuka semua gambar pada perikop ini, ayat demi ayat, masing-masing dengan judulnya. Gambar-gambar ini datang dari internet."
+    },
+    "dictionary": {
+      "articles_other": "{{count, number}} artikel",
+      "articlesSub_other": "{{count, number}} artikel pada perikop ini",
+      "inAll_other": "Di {{count, number}} kamus",
+      "none": "Tidak ada artikel pada ayat-ayat ini",
+      "lookUp": "Cari kata",
+      "lookUpHelp": "Membuka pencarian di kamus-kamus pada perikop ini.",
+      "searchPlaceholder": "Ketik kata",
+      "searchAnother": "Cari kata lain",
+      "searchHelp": "Menemukan kata yang diawali atau memuat yang Anda ketik, di setiap kamus di sini.",
+      "openHelp": "Membuka artikel ini.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Menampilkan semua artikel pada perikop ini.",
+      "verses": "Ayat dalam artikel ini",
+      "addWord": "Tambahkan ke kata kunci kami",
+      "addWordHelp": "Menjadikan kata ini salah satu kata kunci tim. Kata kunci itu tetap tertaut ke artikel ini.",
+      "lookItUp": "Cari kata ini",
+      "lookItUpHelp": "Membuka artikel untuk kata ini di kamus-kamus tim.",
+      "noArticle": "Tidak ada artikel dengan kata ini. Ketuk untuk mencari."
     }
   },
   "sources": {

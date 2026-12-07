@@ -6850,7 +6850,8 @@
       "questions": "የጥያቄ ስብስብ",
       "pictures": "ሥዕሎች",
       "other": "ጽሑፍ",
-      "words": "ዋና ቃላት"
+      "words": "ዋና ቃላት",
+      "dictionary": "መዝገበ ቃላት"
     },
     "facts": {
       "oldTestament": "ብሉይ ኪዳን",
@@ -7248,7 +7249,12 @@
       "questionsOffHelp": "ቡድኑ እነዚህን ጥያቄዎች ማግኘቱን ያቆማል።",
       "picturesOffHelp": "ቡድኑ እነዚህን ሥዕሎች ማግኘቱን ያቆማል።",
       "questionsRowHelp": "ለቡድኑ ጥያቄዎች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ጥያቄዎች እንዳሉት ይናገራል።",
-      "picturesRowHelp": "ለቡድኑ ሥዕሎች ርዕሶች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ሥዕሎች እንዳሉት ይናገራል።"
+      "picturesRowHelp": "ለቡድኑ ሥዕሎች ርዕሶች ይህን ቋንቋ ይመርጣል። መስመሩ ምን ያህል ሥዕሎች እንዳሉት ይናገራል።",
+      "dictionaryGaps_one": "በ{{language}}፣ {{name}} {{count, number}} ጽሑፍ አለው። እያንዳንዱ ክፍል ስለ ቁጥሮቹ ያሉትን ጽሑፎች ያሳያል።",
+      "dictionaryGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ጽሑፎች አሉት። እያንዳንዱ ክፍል ስለ ቁጥሮቹ ያሉትን ጽሑፎች ያሳያል።",
+      "dictionaryUseHelp": "ቡድኑ ይህን መዝገበ ቃላት በዚህ ቋንቋ ያገኛል።",
+      "dictionaryOffHelp": "ቡድኑ ይህን መዝገበ ቃላት ማግኘት ያቆማል።",
+      "dictionaryRowHelp": "ይህን ቋንቋ ለቡድኑ መዝገበ ቃላት ይመርጣል። መስመሩ ስንት ጽሑፎች እንዳሉት ይናገራል።"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7302,6 +7308,29 @@
       "seePictures_other": "{{count, number}}ቱን ሥዕሎች እይ",
       "readQuestionsHelp": "በዚህ ክፍል ያሉትን ጥያቄዎች ሁሉ ቁጥር በቁጥር ከመልሶቻቸው ጋር ይከፍታል።",
       "seePicturesHelp": "በዚህ ክፍል ያሉትን ሥዕሎች ሁሉ ቁጥር በቁጥር ከርዕሶቻቸው ጋር ይከፍታል። ሥዕሎቹ ከኢንተርኔት ይመጣሉ።"
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} ጽሑፍ",
+      "articles_other": "{{count, number}} ጽሑፎች",
+      "articlesSub_one": "በዚህ ክፍል ላይ {{count, number}} ጽሑፍ",
+      "articlesSub_other": "በዚህ ክፍል ላይ {{count, number}} ጽሑፎች",
+      "inAll_one": "በ{{count, number}} መዝገበ ቃላት",
+      "inAll_other": "በ{{count, number}} መዝገበ ቃላት",
+      "none": "በእነዚህ ቁጥሮች ላይ ጽሑፍ የለም",
+      "lookUp": "ቃል ፈልግ",
+      "lookUpHelp": "በዚህ ክፍል ላይ ያሉትን መዝገበ ቃላት መፈለጊያ ይከፍታል።",
+      "searchPlaceholder": "ቃል ይጻፉ",
+      "searchAnother": "ሌላ ቃል ፈልግ",
+      "searchHelp": "የሚጽፉትን የሚጀምሩ ወይም የያዙ ቃላትን በዚህ ባሉት መዝገበ ቃላት ሁሉ ያገኛል።",
+      "openHelp": "ይህን ጽሑፍ ይከፍታል።",
+      "more": "+ {{count, number}}",
+      "moreHelp": "በዚህ ክፍል ላይ ያሉትን ጽሑፎች ሁሉ ያሳያል።",
+      "verses": "በዚህ ጽሑፍ ውስጥ ያሉ ቁጥሮች",
+      "addWord": "ወደ ቁልፍ ቃላችን ጨምር",
+      "addWordHelp": "ይህን ቃል ከቡድኑ ቁልፍ ቃላት አንዱ ያደርጋል። ቁልፍ ቃሉ ከዚህ ጽሑፍ ጋር ያለውን ግንኙነት ይይዛል።",
+      "lookItUp": "ፈልገው",
+      "lookItUpHelp": "በቡድኑ መዝገበ ቃላት ውስጥ ለዚህ ቃል ያሉትን ጽሑፎች ይከፍታል።",
+      "noArticle": "ይህን ቃል የያዘ ጽሑፍ የለም። ለመፈለግ ይንኩ።"
     }
   },
   "sources": {
