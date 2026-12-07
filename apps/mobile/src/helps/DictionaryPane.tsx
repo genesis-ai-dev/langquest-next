@@ -44,7 +44,8 @@ export function DictionaryPane(props: { ctx: Ctx; unitId: string }) {
         const articles = articlesHere(d, bookFor.get(d.itemId), range, v11n, (h) => books.get(h) ?? vdocs.get(h));
         const shown = all === d.itemId ? articles ?? [] : (articles ?? []).slice(0, SHOWN);
         return (
-          <View key={d.itemId} style={styles.dict}>
+          <HelpRow key={d.itemId} of="reference.dictionary.pane">
+          <View style={styles.dict}>
             <Text style={[txt.sm, { fontWeight: '700' }]}>{d.name}</Text>
             {articles === null ? <Text style={txt.smMuted}>{t('common.loading')}</Text>
               : articles.length === 0 ? <Text style={txt.smMuted}>{t('reference.dictionary.none')}</Text> : (
@@ -60,6 +61,7 @@ export function DictionaryPane(props: { ctx: Ctx; unitId: string }) {
                 </View>
               )}
           </View>
+          </HelpRow>
         );
       })}
       <View style={{ flexDirection: 'row' }}>
