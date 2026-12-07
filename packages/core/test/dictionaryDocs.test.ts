@@ -57,7 +57,8 @@ describe('dictionaries: documents', () => {
     expect(formatMayGoInStartingCopy('dictionaryPart@1')).toBe(true);
     expect(formatMayGoInStartingCopy('dictionaryBook@1')).toBe(true);
     expect(guideSetOf(dict)).toBe('AOBD|dictionary');
-    expect(guideSetOf({ ...dict, pattern: undefined })).toBeNull();
+    const { pattern: _pattern, ...noPattern } = dict;
+    expect(guideSetOf(noPattern)).toBeNull();
   });
 });
 
