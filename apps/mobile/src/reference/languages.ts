@@ -30,7 +30,7 @@ export function docLanguage(doc: LibraryDoc | null | undefined): string | null {
   if (!doc) return null;
   switch (doc.format) {
     case 'source@1': case 'study@1': case 'study@2': return doc.language || null;
-    case 'collection@1': case 'material@1': case 'helps@1': return doc.language || null;
+    case 'collection@1': case 'material@1': case 'helps@1': case 'dictionary@1': return doc.language || null;
     case 'flow@1': case 'template@1': case 'template@2': case 'names@1': return doc.language || null;
     default: return null;
   }
@@ -59,6 +59,11 @@ export function teamLanguages(org: OrgState | null | undefined, state: LanguageS
   const main = teamLanguage(org, state, languageId);
   const added = Object.entries(state?.referenceLanguagesAdded ?? {}).filter(([code, r]) => r.value && !sameLanguage(code, main)).map(([code]) => code).sort();
   return [main, ...added];
+}
+
+/** The team's languages with the one the reader reads the app in first, when it is one of them; the rest keep their order (LAN-381). */
+export function readerFirst(languages: readonly string[], reader: string): string[] {
+  return [...languages.filter((l) => sameLanguage(l, reader)), ...languages.filter((l) => !sameLanguage(l, reader))];
 }
 
 /** Is a piece of material, by the language it says it is in, in one of the team's languages? Material that says none is. */

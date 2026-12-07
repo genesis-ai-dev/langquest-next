@@ -455,6 +455,12 @@ describe('the cards', () => {
     expect(shown).toContain('<figcaption>Before the fix</figcaption><img alt="The screen before the fix" data-fixpic="LAN-9" data-what="before">');
     expect(shown).toContain('<figcaption>After the fix</figcaption><img alt="The screen after the fix" data-fixpic="LAN-9" data-what="after">');
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5, beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-fixpic');
+    // A change that merges by itself has no Merge button; one that waits on a developer, with its two pictures, has one (2026-12-04).
+    expect(shown).not.toContain('data-issuemerge');
+    const approve = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ beforeAfter: true, decision: 'waits', reason: 'decision', why: 'A screen change waits on a developer.' }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
+    expect(approve).toContain('<button type="button" class="primary" data-issuemerge="LAN-9">Merge</button>');
+    expect(approve).toContain('data-what="after"');
+    expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ decision: 'waits', reason: 'decision', why: 'A screen change waits on a developer.' }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-issuemerge');
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');
@@ -545,5 +551,19 @@ describe("Claude's answer in the talk", () => {
   it('escapes every word, also inside code and bold', () => {
     const html = said('<img src=x onerror=alert(1)> **<b>** `<script>`');
     expect(html).not.toMatch(/<img|<b>|<script/);
+  });
+});
+
+describe('what Claude learned from your answers', () => {
+  it('lists each rule with where it came from and Remove, and says when there is none yet', () => {
+    const lessons = [{ id: '0d000000-0000-4000-8000-00000000c0de', at: '2026-12-04T17:00:00Z', issue: 'LAN-381', text: 'Keep the 11-19 rule: a screen change waits for a developer <with pictures>.' }];
+    const html = draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, lessons });
+    expect(html).toContain('What Claude learned from your answers');
+    expect(html).toContain('&#60;with pictures&#62;');
+    expect(html).toContain('from LAN-381');
+    expect(html).toContain('data-lessonoff="0d000000-0000-4000-8000-00000000c0de"');
+    expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, lessons: [] })).toContain('none yet');
+    // Before the migration, no list.
+    expect(draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('What Claude learned');
   });
 });

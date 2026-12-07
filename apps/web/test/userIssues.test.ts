@@ -44,6 +44,14 @@ describe('what the workflow sends back', () => {
     expect(() => one({ decision: 'merge' })).toThrow(/reason/);
     expect(() => one({ decision: 'none' })).toThrow(/pr/);
     expect(() => one({ why: 'Write to a@b.org' })).toThrow();
+    // The manager's card (2026-12-04, LAN-381): kept as sent, null when none; it needs what is wrong and the fix.
+    const card = { title: 'Swahili Bibles missing', context: 'The Kabwa team opens More Bibles.', problem: 'The list shows only English Bibles.', known: null, solution: 'Show the Bibles of each team language.' };
+    expect(one({ card }).card).toEqual(card);
+    expect(one({}).card).toBeNull();
+    expect(() => one({ card: { ...card, solution: null } })).toThrow(/solution/);
+    expect(() => one({ card: { ...card, problem: 'x'.repeat(301) } })).toThrow(/at most 300/);
+    expect(() => one({ card: { ...card, context: 'Ask a@b.org' } })).toThrow(/no address/);
+    expect(() => one({ card: 'a card' })).toThrow(/an object/);
   });
 
   it('takes new issues, known ones, noise and grown kinds', () => {
@@ -92,9 +100,12 @@ describe('what the workflow sends back', () => {
     const OTHER = '0d000000-0000-4000-8000-0000000000a2';
     const notes = [{ id: NOTE, taken: true }, { id: OTHER, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }];
     expect(parseLooked({ sha: SHA, runUrl: RUN, notes }).notes).toEqual([
-      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }
+      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512, lesson: null }
     ]);
-    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null }]);
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null, lesson: null }]);
+    // The rule the manager learned from the admin's words (ops.agent_lessons).
+    const lesson = 'A Bible list shows every language of the team, not only the language open now.';
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'answered', answer: 'Yes.', lesson }] }).notes[0]).toMatchObject({ lesson });
     const wrong: [unknown[], string][] = [
       [[{ id: 'LAN-9', taken: true }], "notes[0].id: an instruction's id, once"],
       [[{ id: NOTE, taken: true }, { id: NOTE, taken: true }], "notes[1].id: an instruction's id, once"],
@@ -103,6 +114,8 @@ describe('what the workflow sends back', () => {
       [[{ id: NOTE, result: 'answered', answer: 'Ask someone@example.org.' }], 'notes[0].answer: at most 1000 characters, no address'],
       [[{ id: NOTE, result: 'answered', answer: 'x'.repeat(1001) }], 'notes[0].answer: at most 1000 characters, no address'],
       [[{ id: NOTE, result: 'changed', pr: 0 }], "notes[0].pr: a pull request's number"],
+      [[{ id: NOTE, result: 'answered', lesson: 'Ask someone@example.org first.' }], 'notes[0].lesson: at most 300 characters, no address'],
+      [[{ id: NOTE, result: 'answered', lesson: 'x'.repeat(301) }], 'notes[0].lesson: at most 300 characters, no address'],
       [Array.from({ length: LOOKED_MAX.notes + 1 }, () => ({ id: NOTE, taken: true })), 'notes: a list of at most 60']
     ];
     for (const [list, message] of wrong) expect(() => parseLooked({ sha: SHA, runUrl: RUN, notes: list }), message).toThrow(new LookedError(message));

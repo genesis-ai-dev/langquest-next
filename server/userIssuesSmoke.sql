@@ -413,6 +413,15 @@ begin
   v := diag.ops_user_issue_fixes()->'LAN-300';
   assert v->>'decision' = 'waits' and v->>'reason' = 'stalled' and v->>'cause' = 'save() closes the file first.' and v->>'verdict' = 'fix', 'the decision changes, the reasoning stays: %', v;
   assert (v->>'beforeAfter')::boolean, 'and its pictures';
+  -- The manager's card (migration *_user_issue_fix_card.sql): kept with the record; a record with none keeps the last.
+  perform public.ops_user_issue_fixes_done(jsonb_build_object('runUrl', run, 'fixes', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-300', 'decision', 'waits', 'reason', 'stalled', 'why', 'Its checks failed.', 'pr', 560,
+      'card', jsonb_build_object('title', null, 'context', 'A person records a part.', 'problem', 'The part is gone after the app closes.', 'known', null, 'solution', 'Save the part first.')))));
+  assert diag.ops_user_issue_fixes()->'LAN-300'->'card'->>'problem' = 'The part is gone after the app closes.', 'the card as sent';
+  perform public.ops_user_issue_fixes_done(jsonb_build_object('runUrl', run, 'fixes', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-300', 'decision', 'waits', 'reason', 'stalled', 'why', 'Its checks failed again.', 'pr', 560))));
+  assert diag.ops_user_issue_fixes()->'LAN-300'->'card'->>'solution' = 'Save the part first.', 'a record with no card keeps the last one';
+  assert diag.ops_user_issue_fixes()->'LAN-12'->'card' = 'null'::jsonb, 'no card, none';
   -- Another pull request for the issue: the pictures of the first one go.
   perform public.ops_user_issue_fixes_done(jsonb_build_object('runUrl', run, 'fixes', jsonb_build_array(
     jsonb_build_object('issue', 'LAN-300', 'decision', 'waits', 'reason', 'review', 'why', 'A second fix.', 'pr', 561))));
@@ -902,5 +911,108 @@ begin
 end $$;
 reset role;
 rollback to savepoint ordered;
+
+-- Migration 20261204163000_user_issue_expected_back_on_more_people.sql: a closed issue of a failure the app
+-- handles and counts (family expected) keeps its people, and comes back only when more people hit it after the
+-- fix than before; an error closed with it still comes back with two.
+savepoint expected_back;
+delete from diag.records;
+update diag.feedback set done_at = now() where done_at is null;
+delete from ops.user_issues;
+delete from diag.job_runs where job in ('blob_reconcile', 'worker_requests');
+insert into ops.user_issues (key, verdict, issue, issue_url, people, n, looked_at) values
+  ('expected:smoke:Stopped:no_answer', 'known', 'LAN-970', 'https://linear.app/x/issue/LAN-970', 3, 40, now() - interval '3 days'),
+  ('error:Smoke@x:-', 'known', 'LAN-970', 'https://linear.app/x/issue/LAN-970', 3, 3, now() - interval '3 days');
+set local role service_role;
+do $$ begin
+  perform public.ops_user_issue_states(jsonb_build_object('states', jsonb_build_array(
+    jsonb_build_object('issue', 'LAN-970', 'state', 'Live', 'closed', true, 'closedAt', now()))));
+end $$;
+reset role;
+do $$ begin
+  assert (select people = 3 and verdict = 'fixed' from ops.user_issues where key = 'expected:smoke:Stopped:no_answer'), 'the handled failure keeps its 3 people';
+  assert (select people = 0 and verdict = 'fixed' from ops.user_issues where key = 'error:Smoke@x:-'), 'the error is counted from 0 as before';
+end $$;
+update ops.user_issues set fixed_at = now() - interval '2 days', closed_at = now() - interval '2 days' where issue = 'LAN-970';
+-- Three people after the fix, as many as before: each counted 5 stops and hit the error once.
+insert into diag.records (id, install_id, delivered_by, kind, at, received_at, n, t)
+select 'eb-' || k || i, 'ui-a', 'ui-pe' || i, k, now(), now() - interval '1 hour',
+  case when k = 'expected' then '{"count":5}'::jsonb else '{}'::jsonb end,
+  case when k = 'expected' then '{"where":"smoke","name":"Stopped","code":"no_answer"}'::jsonb else '{"name":"Smoke","where":"x"}'::jsonb end
+from generate_series(1, 3) i, unnest(array['expected', 'error']) k;
+set local role service_role;
+do $$
+declare v jsonb := public.ops_user_issue_watch();
+begin
+  assert not exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'expected:smoke:Stopped:no_answer'),
+    'as many people as before the fix: not back: %', v->'look';
+  assert exists (select 1 from jsonb_array_elements(v->'look') e where e->>'key' = 'error:Smoke@x:-' and (e->>'peopleAfterFix')::int = 3),
+    'the error is back with two or more: %', v->'look';
+end $$;
+reset role;
+insert into diag.records (id, install_id, delivered_by, kind, at, received_at, n, t)
+values ('eb-expected4', 'ui-b', 'ui-pe4', 'expected', now(), now() - interval '1 hour', '{"count":5}', '{"where":"smoke","name":"Stopped","code":"no_answer"}');
+set local role service_role;
+do $$
+declare v jsonb := public.ops_user_issue_watch(); x jsonb;
+begin
+  select e into x from jsonb_array_elements(v->'look') e where e->>'key' = 'expected:smoke:Stopped:no_answer';
+  assert (x->>'peopleAfterFix')::int = 4 and (x->'before'->>'people')::int = 3 and x->'before'->>'issue' = 'LAN-970',
+    'one person more than before the fix: back: %', v->'look';
+end $$;
+reset role;
+rollback to savepoint expected_back;
+
+-- The team learns from the admins' answers (migration 20261204180000_agent_lessons.sql).
+savepoint lessons;
+insert into ops.user_issue_notes (id, issue, text, by, answered_at, result, answer)
+values ('0d000000-0000-4000-8000-0000000000e1', 'LAN-381', 'Keep the 11-19 rule.', gen_random_uuid(), now(), 'answered', 'I kept it.');
+insert into ops.actions (profile_id, action, target, result, detail) values (gen_random_uuid(), 'issue_close', 'LAN-12', 'ok', 'state:Canceled');
+set local role service_role;
+do $$
+declare
+  run text := 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/7';
+  v jsonb;
+begin
+  assert public.ops_agent_lessons_done(jsonb_build_object('runUrl', run, 'lessons', jsonb_build_array(
+    jsonb_build_object('text', 'A screen change waits for a developer.', 'note', '0d000000-0000-4000-8000-0000000000e1'),
+    jsonb_build_object('text', 'a screen change waits for a developer.')))) = 1, 'the same rule once';
+  v := public.ops_agent_choices();
+  assert v->'lessons'->0->>'text' = 'A screen change waits for a developer.' and v->'lessons'->0->>'issue' = 'LAN-381', 'the next run gets the rule, with the issue of its note: %', v;
+  assert v->'answers'->0->>'answer' = 'I kept it.', 'and the answer: %', v;
+  assert v->'handled'->0->>'issue' = 'LAN-12' and v->'handled'->0->>'closed' = 'state:Canceled', 'and the issue closed: %', v;
+  begin
+    perform public.ops_agent_lessons_done(jsonb_build_object('runUrl', 'https://github.com/someone/else/actions/runs/1'));
+    assert false, 'another repository is refused';
+  exception when sqlstate '22023' then null;
+  end;
+end $$;
+reset role;
+do $$ begin perform set_config('smoke.lesson', (select id::text from ops.agent_lessons limit 1), true); end $$;
+set local role service_role;
+do $$
+declare
+  id uuid := current_setting('smoke.lesson')::uuid;
+begin
+  assert public.ops_agent_lesson_remove(id, gen_random_uuid()) and not public.ops_agent_lesson_remove(id, gen_random_uuid()), 'removed once';
+  assert jsonb_array_length(public.ops_agent_choices()->'lessons') = 0, 'a removed rule is not handed on';
+  assert public.ops_agent_lessons_done(jsonb_build_object('runUrl', 'https://github.com/genesis-ai-dev/langquest-next/actions/runs/7',
+    'lessons', jsonb_build_array(jsonb_build_object('text', 'A screen change waits for a developer.')))) = 1, 'learned again after it was removed';
+end $$;
+reset role;
+set local role diag_reader;
+do $$
+begin
+  assert jsonb_array_length(diag.ops_agent_lessons()) = 1, 'the dashboard lists the rule';
+end $$;
+reset role;
+do $$
+begin
+  assert not has_function_privilege('authenticated', 'public.ops_agent_lessons_done(jsonb)', 'execute')
+    and not has_function_privilege('authenticated', 'public.ops_agent_choices()', 'execute')
+    and not has_function_privilege('authenticated', 'public.ops_agent_lesson_remove(uuid, uuid)', 'execute'), 'only the service role';
+  insert into ops.actions (profile_id, action, target, result) values (gen_random_uuid(), 'agent_lesson_remove', 'x', 'ok');
+end $$;
+rollback to savepoint lessons;
 
 rollback;

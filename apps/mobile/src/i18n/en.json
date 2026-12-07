@@ -1365,14 +1365,7 @@
       "keepItHelp": "Keeps what they translate now, and goes back."
     },
     "media": {
-      "both": "Audio and text",
-      "audio": "Audio",
-      "text": "Text",
-      "listed": "Listed",
-      "bothInline": "audio and text",
-      "audioInline": "audio",
-      "textInline": "text",
-      "listedInline": "listed"
+      "listed": "Listed"
     },
     "helps": {
       "fromOrg": "From {{org}}",
@@ -6867,7 +6860,8 @@
       "questions": "Question set",
       "pictures": "Pictures",
       "other": "Material",
-      "words": "Key words"
+      "words": "Key words",
+      "dictionary": "Dictionary"
     },
     "facts": {
       "oldTestament": "Old Testament",
@@ -7265,7 +7259,12 @@
       "questionsOffHelp": "The team stops getting these questions.",
       "picturesOffHelp": "The team stops getting these pictures.",
       "questionsRowHelp": "Picks this language for the team’s questions. The line says how many questions it has.",
-      "picturesRowHelp": "Picks this language for the titles of the team’s pictures. The line says how many pictures it has."
+      "picturesRowHelp": "Picks this language for the titles of the team’s pictures. The line says how many pictures it has.",
+      "dictionaryGaps_one": "In {{language}}, {{name}} has {{count, number}} article. Each passage shows the articles on its verses.",
+      "dictionaryGaps_other": "In {{language}}, {{name}} has {{count, number}} articles. Each passage shows the articles on its verses.",
+      "dictionaryUseHelp": "The team gets this dictionary in this language.",
+      "dictionaryOffHelp": "The team stops getting this dictionary.",
+      "dictionaryRowHelp": "Picks this language for the team's dictionary. The line says how many articles it has."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7319,6 +7318,29 @@
       "seePictures_other": "See the {{count, number}} pictures",
       "readQuestionsHelp": "Opens every question on this passage, verse by verse, each with its answer.",
       "seePicturesHelp": "Opens every picture on this passage, verse by verse, each with its title. The pictures come from the internet."
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} article",
+      "articles_other": "{{count, number}} articles",
+      "articlesSub_one": "{{count, number}} article on this passage",
+      "articlesSub_other": "{{count, number}} articles on this passage",
+      "inAll_one": "In {{count, number}} dictionary",
+      "inAll_other": "In {{count, number}} dictionaries",
+      "none": "No articles on these verses",
+      "lookUp": "Look up a word",
+      "lookUpHelp": "Opens a search of the dictionaries on this passage.",
+      "searchPlaceholder": "Type a word",
+      "searchAnother": "Look up another word",
+      "searchHelp": "Finds the words that start with or hold what you type, in every dictionary here.",
+      "openHelp": "Opens this article.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Shows every article on this passage.",
+      "verses": "Verses in this article",
+      "addWord": "Add to our key words",
+      "addWordHelp": "Makes this word one of the team's key words. The key word keeps its link to this article.",
+      "lookItUp": "Look it up",
+      "lookItUpHelp": "Opens the articles for this word in the team's dictionaries.",
+      "noArticle": "No article has this word. Tap to search."
     }
   },
   "sources": {
@@ -7341,7 +7363,8 @@
       "offline": "offline ✓",
       "audioStreams": "audio streams",
       "needsConnection": "needs connection",
-      "builtIn": "built in"
+      "builtIn": "built in",
+      "nothingHere": "nothing for this passage"
     },
     "player": {
       "couldNotPlay": "Audio could not play."
@@ -7461,6 +7484,7 @@
       "notRemoved": "Not removed. Try again.",
       "addHelp": "Adds it to your own Bibles for this language, on this device.",
       "bibleHelp": "Opens it to read and hear a chapter, before you add it.",
+      "languageHelp": "Shows the Bibles in this language.",
       "bookHelp": "Shows a chapter of this book.",
       "chapterHelp": "Shows chapter {{n, number}} to read and hear.",
       "nextChapterHelp": "Reads and plays the chapter after this one.",
@@ -8274,6 +8298,55 @@
       "newsTitle": "New at Bible Aquifer",
       "rowNews": "New at Bible Aquifer since your last import",
       "newsLine": "In your library · new at Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Opens the Digital Bible Library: bring in the Bibles that your organization may use there, with your organization's own DBL key.",
+      "noKeyLine": "Add your organization's DBL key",
+      "keyLine": "Key ending {{end}}",
+      "importingLine": "Importing · {{done, number}} of {{total, number}} Bibles",
+      "newsLine_one": "DBL has a newer version of {{count, number}} Bible",
+      "newsLine_other": "DBL has a newer version of {{count, number}} Bibles",
+      "newsBody": "They are ticked below. Import them to bring in the new version.",
+      "licensed": "Licensed to you",
+      "open": "Open to all",
+      "books_one": "{{count, number}} book",
+      "books_other": "{{count, number}} books",
+      "keyIntro": "Bring in the Bibles that {{org}} may use in the Digital Bible Library. Enter your organization's DBL key. LangQuest checks it with DBL and keeps it safe. Nobody can see it again.",
+      "keyWhere": "In DBL, open My account, then My organizations. Open your organization, then Roles, then Generate API key.",
+      "token": "API key",
+      "tokenHelp": "The API key that DBL made for your organization.",
+      "secret": "Secret key",
+      "secretHelp": "The secret key that DBL showed with the API key.",
+      "saveKey": "Check and save the key",
+      "saveKeyHelp": "LangQuest asks DBL if the key works, then keeps it for your organization.",
+      "savedTitle": "Key saved",
+      "keepKey": "Keep the key you have",
+      "keepKeyHelp": "Closes this form. LangQuest keeps the key it has.",
+      "refused": "DBL did not accept this key. Check both keys and try again.",
+      "badKey": "This is not a DBL key. Copy both keys from DBL again.",
+      "noKey": "Your organization has no DBL key now. Enter it again.",
+      "intro": "Tick the Bibles to bring into the library of {{org}}. LangQuest builds them on its server. Then you check them and publish them. They stay in your organization.",
+      "loading": "Asking DBL for your Bibles",
+      "none": "Your key opens no Bible text",
+      "noneSub": "Ask a Bible Society or a publisher for a license in DBL. Then come back.",
+      "search": "Find a Bible by name or language",
+      "searchHelp": "Type part of a Bible's name, its language, or who licenses it.",
+      "chosen_one": "Bibles · {{count, number}} chosen, up to {{max, number}}",
+      "chosen_other": "Bibles · {{count, number}} chosen, up to {{max, number}}",
+      "bibleHelp": "Tick it to bring this Bible into your library.",
+      "updateHelp": "This Bible is in your library. Import it again to bring in the latest version from DBL.",
+      "start_one": "Import {{count, number}} Bible",
+      "start_other": "Import {{count, number}} Bibles",
+      "pickOne": "Choose a Bible",
+      "startHelp": "LangQuest starts building the Bibles. Each takes a few minutes, and it goes on after you close this.",
+      "changeKey": "Change the key",
+      "changeKeyHelp": "Enter a new DBL key for your organization.",
+      "removeKey": "Remove the key",
+      "removeKeyHelp": "LangQuest deletes the DBL key of your organization. The Bibles you published stay in your library.",
+      "buildingBody": "LangQuest is building the Bibles on its server. You can close this, and it keeps going. Come back to publish them.",
+      "progress": "Bibles done: {{done, number}} of {{total, number}}",
+      "publishHelp": "Adds these Bibles to the library of your organization. Other organizations do not get them."
     }
   },
   "moves": {

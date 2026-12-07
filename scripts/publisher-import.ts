@@ -4,9 +4,9 @@
 // for imports in the app, the app Worker builds them, and the admins publish.
 //
 //   npm run publisher-import -- list                       every importer, with its latest run
-//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles [--source BibleAquifer]
-//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles
-//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
+//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict [--source BibleAquifer]
+//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict
+//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -27,6 +27,7 @@ import { AOSN_LANGUAGES } from '../server/aquiferNotes';
 import { UW_LANGUAGES } from '../server/aquiferUw';
 import { UBS_LANGUAGES } from '../server/aquiferUbs';
 import { BIBLE_LANGUAGES } from '../server/aquiferBibles';
+import { DICT_LANGUAGES } from '../server/aquiferDict';
 import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
@@ -79,6 +80,12 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
     source: 'BibleAquifer',
     what: 'open Bibles from Bible Aquifer\'s GitHub repositories, each a library source with its text and, where it has one, a recording of each chapter (those LangQuest offers already are left out)',
     languages: Object.keys(BIBLE_LANGUAGES),
+    langquestOnly: true
+  },
+  'aquifer-dict': {
+    source: 'BibleAquifer',
+    what: 'the Aquifer Open Bible Dictionary and the Dictionary of Bible Themes from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes), each a dictionary a language',
+    languages: Object.keys(DICT_LANGUAGES),
     langquestOnly: true
   }
 };
@@ -150,7 +157,7 @@ function localWorker(args: Args, what: string) {
 }
 
 async function step(args: Args): Promise<string> {
-  const sb = localWorker(args, 'builds imports every ten minutes');
+  const sb = localWorker(args, 'builds imports every minute');
   const r = await runImports(sb, { fetch }, 30 * 60_000);
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
   const published = await publishStaffImports(sb);
@@ -175,7 +182,7 @@ function request(args: Args): string {
     `select public.import_request_staff(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${options}'::jsonb, ${quoted(operator(), 'your name', 200)}) as answer`, args);
   const answer = typeof row?.answer === 'string' ? JSON.parse(row.answer) as { ok: boolean; reason?: string } : row?.answer;
   if (!answer?.ok) throw new Error(REQUEST_REFUSED[answer?.reason ?? ''] ?? answer?.reason ?? 'No answer.');
-  return `Asked for ${languages.join(', ')}. The app Worker builds it every ten minutes and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
+  return `Asked for ${languages.join(', ')}. The app Worker builds it every minute and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
 }
 
 async function check(args: Args): Promise<string> {

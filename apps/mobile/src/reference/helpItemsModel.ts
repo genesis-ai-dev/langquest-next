@@ -91,11 +91,11 @@ const rank = (h: HelpItem) => (/example/i.test(h.name) ? 1 : 0);
 
 /** A guide collection, key-word list or set of notes in one language that follows a method (one language of a set). */
 const patterned = (doc: LibraryDoc) =>
-  (doc.format === 'collection@1' || doc.format === 'helps@1' || (doc.format === 'material@1' && doc.kind === 'key_terms')) && !!patternOf(doc);
+  (doc.format === 'collection@1' || doc.format === 'helps@1' || doc.format === 'dictionary@1' || (doc.format === 'material@1' && doc.kind === 'key_terms')) && !!patternOf(doc);
 
 /** "langquest|FIA", from a set's key ("langquest|FIA|words") or an item's origin and method. */
 function familyOf(origin: string, doc: LibraryDoc): string | undefined {
-  const pattern = doc.format === 'collection@1' || doc.format === 'material@1' || doc.format === 'helps@1' ? patternOf(doc) : null;
+  const pattern = doc.format === 'collection@1' || doc.format === 'material@1' || doc.format === 'helps@1' || doc.format === 'dictionary@1' ? patternOf(doc) : null;
   return pattern ? `${origin}|${pattern}` : undefined;
 }
 
@@ -105,10 +105,10 @@ function familyOf(origin: string, doc: LibraryDoc): string | undefined {
  * own). A guide or a single note reaches the team unless hidden there.
  */
 export const reachesWhenChosen = (kind: RefKind, doc: LibraryDoc | null | undefined): boolean =>
-  kind === 'source' || kind === 'words' || doc?.format === 'helps@1';
+  kind === 'source' || kind === 'words' || doc?.format === 'helps@1' || doc?.format === 'dictionary@1';
 
 /** The kind of a set's row: its members'. */
-const SET_KIND: Record<ReturnType<typeof setKindOf>, RefKind> = { guide: 'guide', words: 'words', notes: 'note', questions: 'questions', pictures: 'pictures' };
+const SET_KIND: Record<ReturnType<typeof setKindOf>, RefKind> = { guide: 'guide', words: 'words', notes: 'note', questions: 'questions', pictures: 'pictures', dictionary: 'dictionary' };
 
 export function helpItems(i: HelpItemsInput): HelpItem[] {
   const out: HelpItem[] = [];
@@ -125,7 +125,7 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
     const heldFrom = set.members.map((m) => (m.itemId ? i.itemOf(m.itemId)?.subscription?.sourceOrgName ?? i.itemOf(m.itemId)?.copiedFrom?.orgName : m.shared?.org_name)).find(Boolean) ?? null;
     if (!doc) continue;
     out.push({ key: `set:${set.key}`, itemId: null, shared: null, name: set.name, kind: SET_KIND[setKindOf(set)], doc, on: reach.length > 0,
-      owner: heldFrom ? t('getReady.helps.fromOrg', { org: heldFrom }) : '', from: heldFrom, set: { set, reach }, family: set.key.replace(/\|(words|notes|questions)$/, '') });
+      owner: heldFrom ? t('getReady.helps.fromOrg', { org: heldFrom }) : '', from: heldFrom, set: { set, reach }, family: set.key.replace(/\|(words|notes|questions|pictures|dictionary)$/, '') });
   }
   for (const it of i.items) {
     const doc = i.doc(it.current);
@@ -143,7 +143,7 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
   for (const s of i.others) {
     const doc = i.doc(s.latest_hash);
     const kind = refKindOf(doc);
-    if (!doc || !kind || (kind !== 'source' && kind !== 'guide' && kind !== 'words' && doc.format !== 'helps@1')) continue;
+    if (!doc || !kind || (kind !== 'source' && kind !== 'guide' && kind !== 'words' && doc.format !== 'helps@1' && doc.format !== 'dictionary@1')) continue;
     if (setKeys.has(setKeyOf(s.org_id, doc) ?? '')) continue;
     if (i.guidesIncoming && patterned(doc)) continue;
     // Another organization's guides, key words and sets of notes in a language the team may read: the language's own or the reader's.
@@ -186,7 +186,7 @@ function aboutOf(doc: LibraryDoc): string {
     case 'material@1': return `${doc.title} ${doc.body ?? ''} ${doc.source ?? ''}`;
     case 'source@1': return `${doc.name} ${doc.abbreviation}`;
     case 'study@1': case 'study@2': return `${doc.title} ${doc.source}`;
-    case 'helps@1': return `${doc.title} ${doc.description ?? ''} ${doc.source}`;
+    case 'helps@1': case 'dictionary@1': return `${doc.title} ${doc.description ?? ''} ${doc.source}`;
     default: return '';
   }
 }
@@ -247,7 +247,7 @@ export interface HelpSections {
 }
 
 // A set of questions or pictures on verses lists with the notes (unfoldingWord's Translation Questions, UBS's pictures).
-const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 3, pictures: 3 };
+const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 3, pictures: 3, dictionary: 3 };
 
 /**
  * The list's sections, by kind. A search (`notYetApart`) lists what the

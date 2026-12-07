@@ -52,7 +52,9 @@ below is the contract they satisfy; a Workers front end can wrap them later.
   150 seconds (`packages/sync/src/requestLimit.ts`) and counts it on the
   `expected` tally (`sync request`, the call, `no_answer`); the app counts
   its own 2-minute stops there too (`request stopped`, `TypeError`,
-  `no_answer`). A failed call is offline: the next sync sends it again, and
+  `no_answer`), but not a stop whose limit fired over a minute late: the
+  app slept through that wait in the background, so it says nothing of the
+  link (`asleep`, `SLEPT_MS`). A failed call is offline: the next sync sends it again, and
   every call is safe to repeat. On Android, React Native's client also
   pings each connection every 15 seconds (`apps/mobile/modules/http-pings`,
   `docs/decisions/2026-12-02-android-requests-ping-their-connection.md`). A
