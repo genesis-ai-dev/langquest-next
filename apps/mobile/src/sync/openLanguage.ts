@@ -26,6 +26,8 @@ export interface LanguagePlatform {
   registerProbe: (name: string, probe: () => ReturnType<LanguageSession['probe']>) => () => void;
   /** A sync has settled: a moment to send diagnostics. */
   settled: (files: BlobStore, blobsWanted: number) => void;
+  /** Something the language opened without failed: report it (diagnostics.ts). */
+  reportError: (where: string, error: unknown) => void;
   /** The client's nearby half (`nearbyClient`), which only the Android app gives (docs/nearby-sync-plan.md 5.12). */
   nearby?: (orgId: string, actorId: string) => Promise<NonNullable<LanguageSessionOptions['client']>['nearby']>;
   /** Teammates' files over a nearby link (`nearbyFiles`, a `fetchFile`, the hold choice), which only the Android app gives (5.6). */
@@ -76,9 +78,10 @@ export async function openLanguage(
   // One random id per install, persisted. Every device must differ or
   // clocks can tie and the fold becomes order-dependent.
   const deviceId = await ensureDeviceId(store, platform.newId);
-  const nearby = await platform.nearby?.(orgId, actorId);
-  // Only with the client's nearby half: holdings live in its meta rows.
-  const nearbyFiles = nearby ? await platform.nearbyFiles?.(orgId, actorId, languageId, files) : undefined;
+  // i18n-ignore: the places named here are for diagnostics (`reportError`), never shown.
+  const nearby = await withoutIfFailed(platform, 'nearby: language', () => platform.nearby?.(orgId, actorId));
+  // Only with the client's nearby half: holdings live in its meta rows (i18n-ignore, as above).
+  const nearbyFiles = nearby ? await withoutIfFailed(platform, 'nearby: language files', () => platform.nearbyFiles?.(orgId, actorId, languageId, files)) : undefined;
   const where = { orgId, streamId: languageId };
   const session = await LanguageSession.open({
     orgId, languageId, actorId, deviceId, store, files,
@@ -99,20 +102,66 @@ export async function openLanguage(
     onSettled: ({ blobsWanted }) => platform.settled(files, blobsWanted)
   });
   if (isCancelled()) { session.close(); return null; }
-  input.onOpen(session, files);
   const stops: (() => void)[] = [];
-  const publish = () => input.onChange(session);
-  stops.push(session.subscribe(publish));
-  // Uploads waiting and how long, for the device record (diagnostics.ts); gone with the session.
-  stops.push(platform.registerProbe(`language:${orgId}/${languageId}`, () => session.probe()));
-  // Web: a recording's playable URL is read from the browser's files on first ask; draw again once it is.
-  stops.push(files.onUrlReady(input.onUrlReady));
-  session.start();
-  publish();
-  return {
-    session, files,
-    close: () => { for (const stop of stops) stop(); session.close(); }
-  };
+  const close = () => { for (const stop of stops) stop(); session.close(); };
+  try {
+    input.onOpen(session, files);
+    const publish = () => input.onChange(session);
+    stops.push(session.subscribe(publish));
+    // Uploads waiting and how long, for the device record (diagnostics.ts); gone with the session.
+    stops.push(platform.registerProbe(`language:${orgId}/${languageId}`, () => session.probe()));
+    // Web: a recording's playable URL is read from the browser's files on first ask; draw again once it is.
+    stops.push(files.onUrlReady(input.onUrlReady));
+    session.start();
+    publish();
+  } catch (error) {
+    // The caller opens it again (`keepOpening`): this one must not go on syncing beside the next.
+    close();
+    throw error;
+  }
+  return { session, files, close };
+}
+
+/** How long to wait before the next try after `failures` failed opens: one second, doubling, at most thirty. */
+export function reopenDelay(failures: number): number {
+  return Math.min(1000 * 2 ** Math.max(0, failures - 1), 30_000);
+}
+
+/**
+ * Open until it opens or the caller leaves (`isCancelled`), and null then. A failed open used to leave
+ * the person on "Loading…" for good: nothing opened the language again, so a new phone never left
+ * Sign In (2026-12-04). The first failure is reported; the next tries wait `reopenDelay`.
+ */
+export async function keepOpening<T>(
+  open: () => Promise<T | null>,
+  isCancelled: () => boolean,
+  report: (error: unknown) => void,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+): Promise<T | null> {
+  for (let failures = 1; ; failures += 1) {
+    try {
+      return await open();
+    } catch (error) {
+      if (isCancelled()) return null;
+      if (failures === 1) report(error);
+      await wait(reopenDelay(failures));
+      if (isCancelled()) return null;
+    }
+  }
+}
+
+/**
+ * Sharing nearby is extra: a language opens without it, as on an iPhone, rather than not at all. The marks'
+ * table failing to open ("database is locked") left new phones on "Loading…" after signing in, on every
+ * launch (2026-12-04). Reported, since it is a bug; the next open tries again.
+ */
+async function withoutIfFailed<T>(platform: Pick<LanguagePlatform, 'reportError'>, where: string, open: () => Promise<T> | undefined): Promise<T | undefined> {
+  try {
+    return await open();
+  } catch (error) {
+    platform.reportError(where, error);
+    return undefined;
+  }
 }
 
 /** Time one transfer, credit its bytes to the meter once it succeeds, and tally it for diagnostics either way. */
