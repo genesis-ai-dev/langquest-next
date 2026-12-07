@@ -7,7 +7,7 @@
 import {
   helpBooksFor, libraryUnitRange, linkedTo, languagePassages, passageLink, recommendedFor, rowsOnPassage, unitTitle, versesInChapter,
   type HelpsDoc, type Indexes, type KeyTermView, type LanguageState, type LibraryDoc, type MaterialView, type OrgState, type PassageNote,
-  type PlacedRow, type RecommendationSource, type TemplateDoc, type VerseRange, type VersificationDoc
+  type DictionaryWord, type PlacedRow, type RecommendationSource, type TemplateDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { t } from '../i18n';
 import type { HelpPreview } from '../helps/helps';
@@ -81,7 +81,7 @@ export function coverageShown<P extends { unitId: string }>(passages: P[], map: 
   });
 }
 
-const COVER_ORDER: Record<RefKind, number> = { source: 0, guide: 1, note: 2, words: 3, other: 4, questions: 5, pictures: 6 };
+const COVER_ORDER: Record<RefKind, number> = { source: 0, guide: 1, note: 2, dictionary: 3, words: 4, other: 5, questions: 6, pictures: 7 };
 
 /** One passage's row: what reaches it (Bibles, then guides, notes and the rest, by name) and whether no guide or note does. */
 export function coverageRow(reach: Reach[], names: Map<string, string>): { what: string[]; bare: boolean } {
@@ -107,10 +107,10 @@ export function whyLabel(why: ReachWhy): string {
 }
 
 /** Guides first, then notes, other material, questions and pictures; the Bibles, which the text above already opens, last. */
-const ORDER: Record<RefKind, number> = { guide: 0, note: 1, words: 2, other: 3, questions: 4, pictures: 5, source: 6 };
+const ORDER: Record<RefKind, number> = { guide: 0, note: 1, dictionary: 1, words: 2, other: 3, questions: 4, pictures: 5, source: 6 };
 
 export const refIcon = (kind: RefKind): IconName =>
-  (kind === 'source' ? 'book' : kind === 'guide' ? 'sparkle' : kind === 'note' ? 'note' : kind === 'words' ? 'key' : kind === 'pictures' ? 'camera' : 'layers');
+  (kind === 'source' ? 'book' : kind === 'guide' ? 'sparkle' : kind === 'note' ? 'note' : kind === 'words' ? 'key' : kind === 'pictures' ? 'camera' : kind === 'dictionary' ? 'search' : 'layers');
 
 /** What reaches one passage: shown here, and recommended but hidden here by hand. */
 export function passageHelps(state: LanguageState, passage: LanguagePassages['passages'][number], v11n: VersificationDoc | null, offered: Map<string, RecommendationSource>, rows: RefItem[], get: Get) {
@@ -215,6 +215,8 @@ export function helpPreview(c: {
   get: Get; detail: (bibleId: string) => Parameters<typeof sourceFacts>[2];
   /** A set of notes' notes on the passage (`notesHere`); null while they load. */
   notes?: readonly PlacedRow[] | null;
+  /** A dictionary's articles on this passage (reference/dictionaryModel.ts `articlesHere`); null while they load. */
+  articles?: readonly DictionaryWord[] | null;
 }): HelpPreview | null {
   const doc = c.doc;
   if (!doc) return null;
@@ -239,6 +241,8 @@ export function helpPreview(c: {
       if (first) return { lead: noteAt(first.at), text: plain(first.row.quote ? `${first.row.quote} · ${first.row.text}` : first.row.text) };
       return { text: doc.kind === 'questions' ? t('reference.studyNotes.questionsNone') : doc.kind === 'pictures' ? t('reference.studyNotes.picturesNone') : t('reference.studyNotes.none') };
     }
+    // A dictionary's card lists its articles' words under it; with none here, it says so.
+    case 'dictionary@1': return c.articles && !c.articles.length ? { text: t('reference.dictionary.none') } : null;
     default: return null;
   }
 }
@@ -263,6 +267,10 @@ export interface HelpRow {
   questions?: boolean;
   /** When the set is of pictures (UBS's), not notes. */
   pictures?: boolean;
+  /** A dictionary's articles on this passage, as chips that open each (decision 2026-12-07). */
+  articles?: readonly DictionaryWord[];
+  /** When the card is a dictionary's: it offers Look up a word. */
+  dictionary?: boolean;
 }
 
 /**
@@ -278,6 +286,8 @@ export function helpCards(c: {
   notes: PassageNote[]; inApp: MaterialView[]; termsHere: Pick<KeyTermView, 'termId' | 'term'>[];
   /** Each set of notes' notes on this passage, by item id (`notesHere`); null while they load. */
   notesOf?: (itemId: string) => readonly PlacedRow[] | null | undefined;
+  /** Each dictionary's articles on this passage, by item id (reference/dictionaryModel.ts `articlesHere`); null while they load. */
+  articlesOf?: (itemId: string) => readonly DictionaryWord[] | null | undefined;
   /** Key-word lists' words on this passage that the team has not made its own (keyTerms/listsModel.ts `wordsOnPassage`). */
   wordsHere?: { key: string; term: string }[];
   onLink: (itemId: string, linked: boolean, message: string) => void;
@@ -290,18 +300,22 @@ export function helpCards(c: {
     const notes = item?.doc?.format === 'helps@1' ? c.notesOf?.(r.itemId) ?? null : undefined;
     const questions = item?.doc?.format === 'helps@1' && item.doc.kind === 'questions';
     const pictures = item?.doc?.format === 'helps@1' && item.doc.kind === 'pictures';
+    const dictionary = item?.doc?.format === 'dictionary@1';
+    const articles = dictionary ? c.articlesOf?.(r.itemId) ?? null : undefined;
     return {
       key: r.itemId, order: ORDER[r.kind], icon: refIcon(r.kind), name, shown,
       sub: [
         steps ? t('reference.passageText.steps', { count: steps }) : null,
         !notes?.length ? null : questions ? t('reference.passageText.questionsSub', { count: notes.length })
           : pictures ? t('reference.passageText.picturesSub', { count: notes.length }) : t('reference.passageText.notesSub', { count: notes.length }),
+        articles?.length ? t('reference.dictionary.articlesSub', { count: articles.length }) : null,
         languagesLine([docLanguage(item?.doc)]), shown ? why : t('reference.passage.hiddenHere')
       ].filter(Boolean).join(' · '),
-      preview: helpPreview({ doc: item?.doc, study: studyFor(r.itemId), range: c.helps.range, verseText: c.verseText, get: c.get, detail: c.detail, ...(notes !== undefined ? { notes } : {}) }),
+      preview: helpPreview({ doc: item?.doc, study: studyFor(r.itemId), range: c.helps.range, verseText: c.verseText, get: c.get, detail: c.detail, ...(notes !== undefined ? { notes } : {}), ...(articles !== undefined ? { articles } : {}) }),
       ...(notes?.length ? { notes } : {}),
       ...(questions ? { questions } : {}),
       ...(pictures ? { pictures } : {}),
+      ...(dictionary ? { dictionary, ...(articles?.length ? { articles } : {}) } : {}),
       ...(c.canManage ? {
         onSet: (on: boolean) => {
           if (on === shown) return;

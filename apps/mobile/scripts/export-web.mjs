@@ -525,7 +525,19 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 1 KB and this branch's 10 KB, added when both merged.
 // Main's 10 KB (removing a language) and this branch's 27 KB, added when both merged again: 2,329 bytes left in
 // production with main at 4ffd1546.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 8 bytes
+// past it: the same code as the first visit's raise, below.
+// Raised by 19 KB with dictionaries as reference material (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md), about 18 KB past it in production: the
+// first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), the article's sheet and a key word's Look it up in
+// chunks of their own, the dictionary's card on What helps here in the reference chunk, and 26 lines in each of the 16
+// catalogs.
+// Raised by 14 KB with Bibles from the Digital Bible Library with an organization's own key (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md), 13 KB past it in production with
+// main at e978e551: the sheet, its row and its rules in the config chunk, the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and 47 lines in each of the 16 catalogs.
+// Main's 19 KB and this branch's 14 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 473 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -854,7 +866,22 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 439 * 1024;
 // 2026-12-04, LAN-381, decision 84 amended), a few bytes past it in production: the Bible lists' line by testament now in
 // the shared sources model (sources/model.ts) that Get ready reads in every visit, and the line for a Bible with nothing
 // for the passage in the catalog every visit carries; Get ready's 7 old media lines went out of the catalog.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 248 * 1024;
+// Raised by 1 KB with a language that failed to open opened again (Carl, 2026-12-04, decision 92 amended), 273
+// bytes past it: `keepOpening` and its wait, opening without sharing nearby when that fails, and the one transaction
+// helper every write to the file ledger's database goes through, all in what opens a language on every visit.
+// Raised by 12 KB with dictionaries as reference material (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md), about 11 KB past it in production: core's
+// three dictionary formats, their checks and their reading (core loads with every visit, and a phone checks each
+// document it keeps), the dictionary's card on What helps here and its kind in the reference models Get ready reads,
+// what a dictionary shows (reference/dictionaryModel.ts, in the chunk every screen shares), and 26 English lines in the
+// catalog every visit carries. The article's sheet and a key word's Look it up load when they show
+// (helps/lazyDictionary.tsx).
+// Raised by 4 KB with Bibles from the Digital Bible Library with an organization's own key (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md), 2 KB past it in the development
+// export: the sheet's 47 English lines in the catalog every visit carries. The row and the sheet themselves are in the
+// config chunk, which loads with Reference material.
+// Main's 12 KB and this branch's 4 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 265 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

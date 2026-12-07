@@ -88,3 +88,9 @@ records no job run. Since turns now come every minute, a source that answers
 "too many requests" (HTTP 429) holds its run ten minutes and the try is not
 counted (`RATE_LIMIT_WAIT_SECONDS`): nothing is wrong with the run. The
 once-a-day look for what is new stays on the ten-minute schedule.
+
+Amended (2026-12-04, Caleb Koster): the Digital Bible Library importer
+(`dbl`) needs no staff step. An organization's admin turns it on by giving
+the organization's own DBL key, because DBL itself decides what that key
+opens; its Bibles are published into that organization only
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).

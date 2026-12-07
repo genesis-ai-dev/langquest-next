@@ -290,6 +290,17 @@ which a phone downloads by plain links and a browser through our Worker, as
 openbible.com's. That is content coming in, not data going out, so no Play
 Console answer changes.
 
+The Digital Bible Library's Bibles
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md)
+come in with an organization's own DBL key, which an admin types once. The
+key is the organization's credential for DBL, not information about a
+person: it goes over HTTPS to our Worker, which checks it with DBL and keeps
+it encrypted in Supabase Vault; no app, answer or log gets it back. Our
+Worker sends DBL only the key's signature and which Bibles to list or fetch,
+no user data, and the Bibles become library documents on our server. That
+is content coming in, not data going out, so no Play Console or App Store
+Connect answer changes.
+
 The pictures and audio FIA's study guides name
 (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md)
 come from LangQuest's own copy in our storage, through our Worker, as a

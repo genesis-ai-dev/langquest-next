@@ -1,0 +1,59 @@
+# Dictionaries are a kind of reference material of their own, linked to key words both ways but kept apart from them
+
+Date: 2026-12-07 · By: Caleb Koster · Status: accepted
+
+Reason: Caleb asked on 2026-12-07 to bring in the rest of Bible Aquifer:
+its Bible dictionaries, its lexicons of the Greek, Hebrew and Aramaic words,
+and its dictionary of videos. Three homes were weighed:
+
+- **A key-word list** (`material@1` of kind `key_terms`, decision 172). A
+  key word is a word a team says in its language and checks. Aquifer's Open
+  Bible Dictionary has 6,130 articles in English (21 MB of JSON); a list is
+  one document, at most 4 MB, that a phone fetches whole; and Luke
+  13:10–17 alone would show 15 more key words. Most articles (Aaron, the
+  Book of Joel) are not words a team must say the same way each time.
+- **Notes on verses** (`helps@1`, decision 2026-12-02). A note sits on one
+  run of verses; an article names many (Synagogue names 33), so it would be
+  copied to each, and there is no search by word.
+- **A dictionary of its own.** Chosen (Caleb, 2026-12-07: "I'm okay with it
+  having a new structure").
+
+What was chosen:
+
+- **Three formats.** A `dictionary@1` is one dictionary in one language: its
+  words (headword, other spellings, Strong's number, and the part each is
+  in), its articles in parts (`dictionaryPart@1`, in the order of its
+  words), and an index a book (`dictionaryBook@1`: each run of verses and the
+  articles that name it). A phone reads the dictionary, then fetches only
+  the index of a passage's book and the parts holding the articles there,
+  or the part of a word it searched for. Its kind says what it holds:
+  `articles`, `lexicon` (the original words) or `videos`.
+- **The same card as notes.** A dictionary is chosen for a language as a set
+  of notes is (`AOBD|dictionary`, decision 84), recommended the same way,
+  and shown under "What helps here" with Show here and Hide here, plus a
+  search ("Look up a word").
+- **Two links with key words, nothing shared.** An article has "Add to our
+  key words": the team's key word keeps the article's id, as a list's word
+  does (`aobd-dict:8680`, like FIA's `fia:t104`), so the two stay one word
+  while the team keeps the article's spelling. A key word has
+  "Look it up": the articles spelled as the key word or one of its other
+  forms, those with its Strong's number, and the article it came from.
+  FIA's key words name no Greek or Hebrew word, so for them it is spelling
+  only. Caleb chose this (2026-12-07: "go with your recommendation"), after
+  the Paratext practice of showing a term's dictionary entries beside it.
+- **A video is a file kind, not Aquifer's.** An article may carry a video
+  (its address or hash, a phone copy, a still picture, its length), so the
+  Video Bible Dictionary is a dictionary of kind `videos`; guides and a
+  team's own helps use the same file kind. How videos download is its own
+  decision.
+- **Only what a passage needs comes down.** A phone keeps the dictionary
+  document (its words, about 250 KB for English's 6,130 articles); a
+  passage's book index and an article's part come when they are opened, as
+  a set of notes' books do. The article's sheet loads in the web app only
+  when it opens.
+- Biblica's Key Terms (551 words) stay a key-word list: a short list of
+  words to render.
+
+Reverse if: teams want a dictionary's articles counted and checked as key
+words; or a dictionary's words outgrow the 4 MB document limit (they would
+then go in parts of their own, as its articles do).
