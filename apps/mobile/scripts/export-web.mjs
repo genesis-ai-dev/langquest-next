@@ -541,7 +541,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // decision amended), about 3 KB past it in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says
 // what), the pill's pane in a chunk of its own, and 4 lines in each of the 16 catalogs.
 // Main's 14 KB (DBL) and this branch's 4 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 477 * 1024;
+// 2026-12-07 (Caleb Koster): +2 KB for the languoid link (decision
+// 2026-12-07-imported-material-links-to-its-languoid): reading a document's languoid code where the app asks which
+// languages material is in (reference/languages.ts docCodes, docInLanguages; guideSets, languageChoices).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 479 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
