@@ -916,9 +916,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 498 * 1024;
 // Main's 2 KB (the Dictionary pill) and this branch's 15 KB, added when both merged.
 // 2026-12-07 (Caleb Koster): +1 KB for the languoid link (decision 2026-12-07-imported-material-links-to-its-languoid):
 // reference/languages.ts `docCodes` and `docInLanguages`, which the first visit's language checks use.
-// 2026-12-07 (Caleb Koster): +3 KB for a dictionary in several languages: the tick-box sheet rides with Get ready's
+// 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages: the tick-box sheet rides with Get ready's
 // language sheet (reference/GuideLanguageSheet.tsx), and its 6 English lines with the catalog every visit carries.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 286 * 1024;
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 287 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
