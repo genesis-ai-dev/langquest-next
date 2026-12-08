@@ -174,8 +174,13 @@ npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-202
 `scripts/fia-files.ts`). The seed downloads every step recording, picture,
 map and key-word recording that FIA's guides and key words name into the
 folder. Each file is named by its SHA-256, and `index.json` maps each
-address to its file, so a second run downloads only what is new. Films stay
-at FIA's address. The guides become `study@2`, which names each file by hash
+address to its file, so a second run downloads only what is new. A film
+stays at FIA's address, with LangQuest's 360-line phone copy named beside it
+(`scripts/fia-films.ts`): the seed reads the `video-copies` release's
+`manifest.json` (or `VIDEO_COPIES_URL`), brings each copy and still picture
+into the folder, and puts them in R2 with the rest. It names the films that
+have no copy yet, with the command that makes them
+(`gh workflow run video-copies.yml -f films=<ids>`). The guides become `study@2`, which names each file by hash
 beside FIA's address, and the key words name their recordings the same way.
 Before anything is published, every file not yet in R2 goes to
 `langquest/_org/<sha256>.<ext>`. It goes through the Worker at `API_URL`
