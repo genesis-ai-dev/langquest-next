@@ -550,7 +550,7 @@ const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutori
 const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['videos', 'ops'], 'tutorial-fix': ['videos', 'ops'], 'tutorial-reply': ['videos', 'ops'], 'tutorial-filming': ['videos', 'ops'], 'tutorials-publish': ['videos', 'ops'],
   'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], verification: ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
 /** Each part of the page a message to Claude shows on, drawn again from what the page holds. */
-function redrawSends() { for (const id of ['videos', 'userissues', 'research']) if (results[id]) show(id, results[id]); redrawAsks(); }
+function redrawSends() { for (const id of ['videos', 'userissues', 'userreports', 'research']) if (results[id]) show(id, results[id]); redrawAsks(); }
 /**
  * One tap on the page, from start to end (docs/decisions/2026-11-21-every-dashboard-tap-shows-its-state.md).
  * The button says it works at once and cannot be tapped again until the answer. The answer shows next to
@@ -564,7 +564,7 @@ async function perform(action, button, opts) {
   const o = opts || {}, talk = o.talk || null;
   const label = button ? button.innerHTML : '';
   if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); button.textContent = BUSY[action.kind] || 'Working…'; }
-  if (talk) { SENDS.set(talk.key, { key: talk.key, text: talk.text, at: Date.now(), state: 'sending' }); const box = talk.box && $(talk.box); if (box) box.value = ''; redrawSends(); }
+  if (talk) { SENDS.set(talk.key, { key: talk.key, text: talk.text, at: Date.now(), state: 'sending' }); const box = talk.box && $(talk.box); if (box) box.value = ''; redrawSends(); liveShow(talk.box); }
   const answer = (text, tone) => { say(text, tone); sayAt(button, text, tone); };
   try {
     const body = await post(action);
@@ -586,14 +586,15 @@ async function perform(action, button, opts) {
         + (action.askFirst ? ' The fix waits for your yes before it merges.' : ' The fix merges by itself when it keeps the rules, and then the video is filmed again.')
       : action.kind === 'tutorial-suggestion' ? (DECIDED[body.result] || (body.result.startsWith('accepted:') ? 'Accepted, and filed in Linear as ' + body.result.slice(9) + '.' : body.result))
       : 'Feedback marked ' + body.result + '.';
-    if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); }
+    if (talk) { if (action.kind === 'user-issue-note' || action.kind === 'card-question') markStart(talk.key, body.run); SENDS.set(talk.key, { ...SENDS.get(talk.key), state: 'sent' }); say(said, 'good'); if (action.kind === 'user-issue-note') liveSoon(); }
     if (o.card) {
       const c = o.card;
       GONE.set(c.key, { key: c.key, tab: c.tab, index: c.index, title: c.a.title, tags: c.tags || '', said: c.said || said, where: c.where || null, text: talk ? talk.text : '', at: Date.now(), pill: c.pill || null });
       if (!talk) say(said, 'good');
     }
-    if (talk || o.card) redrawSends(); else { if (button) { button.removeAttribute('aria-busy'); button.textContent = 'Done'; } answer(said, 'good'); }
+    if (talk || o.card) { redrawSends(); if (talk) liveShow(talk.box); } else { if (button) { button.removeAttribute('aria-busy'); button.textContent = 'Done'; } answer(said, 'good'); }
     await reread(AFTER[action.kind] || []);
+    if (talk) liveShow();
     if (!AFTER[action.kind]) load(false);
     // A button the new answer did not draw again can be tapped again; its answer stays next to it.
     if (button && button.isConnected && !talk && !o.card) { button.disabled = false; button.removeAttribute('aria-busy'); button.innerHTML = label; }
