@@ -84,3 +84,19 @@ total; each ticked language is recommended to the team and the others hidden
 (`chooseSetLanguages`). Phones download every language ticked. The pill and
 the check's section list them, the team's reference language first. Guides,
 key words and notes keep one language a team (decisions 84 and 172).
+
+Amended (2026-12-08, Caleb Koster): the lexicons of the original words come
+in as dictionaries of kind `lexicon`, as Caleb accepted on 2026-12-07
+("lexicons are dictionaries found by original word in each verse"): UBS's
+Greek New Testament and Biblical Hebrew dictionaries (CC BY-SA 4.0, in 5 and
+6 languages), Abbott-Smith's Greek lexicon and Brown-Driver-Briggs' Hebrew
+and Aramaic lexicons (CC0, English), through the importer `aquifer-dict`.
+Each is a set of its own (its pattern). A lexicon's articles name no verses
+of their own: a passage finds its words by Aquifer's alignments of the Greek
+and Hebrew texts to the lexicon, so its index is numbered as those texts are
+(LangQuest's `org` versification, mapped to the passage's as any other).
+Every word of a verse is there, so a passage lists a lexicon's rarest words
+first (each word's count of verses, `n`), each with its first meaning (`g`,
+"ξαίνω · to comb wool"); a word is found by its meaning too, as a whole
+word. The word-by-word place in the verse is not kept: the list is a
+passage's, as an article dictionary's is.

@@ -12,23 +12,58 @@
  *
  * Each dictionary in each language becomes a `dictionary@1`: its articles in
  * the order of their headwords, in parts of about PART_BYTES, and an index a
- * book of the passages each is about. Pure: JSON in, documents out.
+ * book of the passages each is about. The lexicons of the original words
+ * (UBS's Greek and Hebrew, Abbott-Smith, Brown-Driver-Briggs) are
+ * dictionaries too, of kind `lexicon`, whose index comes from Aquifer's
+ * alignments of the Greek and Hebrew texts to them (`lexiconVerses`). Pure:
+ * JSON in, documents out.
  */
 import { bookIndexes, canonicalJson, searchForm, withDeps, type DictionaryBookDoc, type DictionaryDoc, type DictionaryEntry, type DictionaryPartDoc } from '@langquest-next/core';
 import { linkOf } from './aquiferNotes';
-import { htmlToMarkdown, type AquiferArticle } from './fiaAquifer';
+import { BOOKS, htmlToMarkdown, type AquiferArticle } from './fiaAquifer';
+
+const encoder = new TextEncoder();
+/** A document's size as the server keeps it: its canonical JSON in UTF-8. */
+const utf8Bytes = (s: string) => encoder.encode(s).length;
 
 /** The dictionaries: each one item a language, a set of its own (its own pattern), with its credit as its licence asks. */
 export const AQUIFER_DICTIONARIES = {
   aobd: {
-    repo: 'AquiferOpenBibleDictionary', pattern: 'AOBD', prefix: 'aobd', title: 'Aquifer Open Bible Dictionary',
+    kind: 'articles', repo: 'AquiferOpenBibleDictionary', pattern: 'AOBD', prefix: 'aobd', title: 'Aquifer Open Bible Dictionary',
     credit: 'Aquifer Open Bible Dictionary © 2026 Mission Mutual, CC BY-SA 4.0, adapted from Tyndale Open Bible Dictionary © 2023 Tyndale House Publishers',
     about: 'People, places, things and ideas of the Bible'
   },
   themes: {
-    repo: 'DictionaryBibleThemes', pattern: 'DBT', prefix: 'dbt', title: 'Dictionary of Bible Themes',
+    kind: 'articles', repo: 'DictionaryBibleThemes', pattern: 'DBT', prefix: 'dbt', title: 'Dictionary of Bible Themes',
     credit: 'Dictionary of Bible Themes © 1999 Martin H. Manser, CC BY-SA 4.0 (through Biblica and Clear Bible)',
     about: 'The themes of the Bible, each with what Scripture says of it'
+  },
+  // The lexicons of the original words (decision 2026-12-07, amended 2026-12-08): each verse's words are found by Aquifer's
+  // alignments of the Greek (SBLGNT) or Hebrew (WLC) text to the lexicon, so they are numbered as the original text is ('org').
+  ubsGreek: {
+    kind: 'lexicon', repo: 'UBSGreekNTDictionary', pattern: 'UBSDGNT', prefix: 'ubsdgnt', title: 'UBS Dictionary of the Greek New Testament',
+    credit: 'UBS Dictionary of the Greek New Testament © 2023 United Bible Societies, CC BY-SA 4.0, adapted from Semantic Dictionary of Biblical Greek © 2018–2023 United Bible Societies, adapted from Louw and Nida, Greek-English Lexicon of the New Testament: Based on Semantic Domains © 1988, 1989 United Bible Societies',
+    about: 'The Greek words of the New Testament, by their meanings'
+  },
+  ubsHebrew: {
+    kind: 'lexicon', repo: 'UBSHebrewDictionary', pattern: 'UBSDBH', prefix: 'ubsdbh', title: 'UBS Dictionary of Biblical Hebrew',
+    credit: 'UBS Dictionary of Biblical Hebrew © 2023 United Bible Societies, CC BY-SA 4.0, adapted from Semantic Dictionary of Biblical Hebrew © 2000–2023 United Bible Societies',
+    about: 'The Hebrew and Aramaic words of the Old Testament, by their meanings'
+  },
+  abbottSmith: {
+    kind: 'lexicon', repo: 'AbbottSmithGreekLexicon', pattern: 'ASL', prefix: 'asl', title: 'Abbott-Smith Manual Greek Lexicon of the New Testament',
+    credit: 'G. Abbott-Smith, A Manual Greek Lexicon of the New Testament (1922), public domain (CC0)',
+    about: 'The Greek words of the New Testament'
+  },
+  bdbHebrew: {
+    kind: 'lexicon', repo: 'BDBHebrewLexicon', pattern: 'BDB', prefix: 'bdb', title: 'Brown-Driver-Briggs Hebrew Lexicon',
+    credit: 'Brown, Driver and Briggs, A Hebrew and English Lexicon of the Old Testament (1906), public domain (CC0)',
+    about: 'The Hebrew words of the Old Testament'
+  },
+  bdbAramaic: {
+    kind: 'lexicon', repo: 'BDBAramaicLexicon', pattern: 'BDBA', prefix: 'bdba', title: 'Brown-Driver-Briggs Aramaic Lexicon',
+    credit: 'Brown, Driver and Briggs, A Hebrew and English Lexicon of the Old Testament (1906), its Aramaic part, public domain (CC0)',
+    about: 'The Aramaic words of the Old Testament'
   }
 } as const;
 export type AquiferDictionary = keyof typeof AQUIFER_DICTIONARIES;
@@ -37,7 +72,7 @@ export const DICT_REPOS: readonly string[] = Object.values(AQUIFER_DICTIONARIES)
 /** The languages Aquifer has a dictionary in (its catalog, 2026-12-07), by Aquifer's codes, with their names in English. */
 export const DICT_LANGUAGES: Readonly<Record<string, string>> = {
   apd: 'Sudanese Arabic', arb: 'Arabic', eng: 'English', fra: 'French', hin: 'Hindi', ind: 'Indonesian', nep: 'Nepali', nld: 'Dutch',
-  por: 'Portuguese', rus: 'Russian', spa: 'Spanish', swh: 'Swahili', tpi: 'Tok Pisin', zht: 'Chinese (Traditional)'
+  por: 'Portuguese', rus: 'Russian', spa: 'Spanish', swh: 'Swahili', tpi: 'Tok Pisin', zhs: 'Chinese (Simplified)', zht: 'Chinese (Traditional)'
 };
 const languageNameOf = (lang: string) => DICT_LANGUAGES[lang] ?? lang;
 
@@ -64,6 +99,114 @@ export function dictEntry(key: AquiferDictionary, a: AquiferArticle): Dictionary
   if (!body) return null;
   const refs = [...new Set((a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l).map((l) => l.ref))];
   return { id: String(a.content_id), headword, body, ...(refs.length ? { refs } : {}) };
+}
+
+/**
+ * A lexicon's id made short, as its words, parts and verse index name it:
+ * UBS's "003480000000000" is "3480", Abbott-Smith's "ASL00006" is "6" and
+ * BDB's "BDB02375" is "2375". The index names each word of every verse, so
+ * the short ids halve it (the Greek New Testament's 2.1 MB is 1 MB).
+ */
+export function shortId(id: string): string {
+  const ubs = /^0*(\d+)0{9}$/.exec(id);
+  if (ubs) return ubs[1]!;
+  const named = /^[A-Z]+0*(\d+)$/.exec(id);
+  return named ? named[1]! : id;
+}
+
+/** Text of the first element with this class, without its markup: a lexicon's first meaning or Strong's number. */
+function firstOfClass(html: string, cls: string): string | undefined {
+  const m = new RegExp(`class="${cls}"[^>]*>([\\s\\S]*?)</`).exec(html);
+  const text = m ? htmlToMarkdown(m[1]!).replace(/\*\*|__|\*|_/g, '').replace(/\s+/g, ' ').trim() : '';
+  return text || undefined;
+}
+
+/**
+ * One article of a lexicon; null for one with no words. Its headword is the
+ * original word ("ξαίνω"); it keeps its Strong's number when it names one
+ * (UBS's do: "G3581"), and its first meaning as its short meaning ("to comb
+ * wool"). Its verses are not kept on it but in the verse index
+ * (`lexiconVerses`): a common word is in thousands of verses.
+ */
+export function lexiconEntry(a: AquiferArticle): DictionaryEntry | null {
+  const headword = (a.title ?? '').replace(/\s+/g, ' ').trim();
+  if (!headword) return null;
+  const html = (a.content ?? '').replace(/<style[\s\S]*?<\/style>/gi, '');
+  const strong = firstOfClass(html, 'lex-strong');
+  const gloss = firstOfClass(html, 'lex-gloss') ?? firstOfClass(html, 'as-gloss');
+  // A meaning reads in bold before its definition, and a footnote's mark as [1], as the notes at the end number them.
+  const shown = html
+    .replace(/<span class="lex-gloss">([^<]*)<\/span>/g, '<b>$1</b>')
+    .replace(/<sup class="fn-ref"[^>]*>(\d+)<\/sup>/g, ' [$1]');
+  let body = htmlToMarkdown(shown, () => null, { headings: true, emphasis: true });
+  // UBS's article opens with its headword twice: as a heading and as a line of its own.
+  for (let i = 0; i < 2; i++) {
+    const first = /^(?:#+\s+)?(.*)\n*/.exec(body);
+    if (first && searchForm(first[1]!) === searchForm(headword)) body = body.slice(first[0].length).trimStart();
+  }
+  body = body.trim();
+  if (!body) return null;
+  return {
+    id: shortId(String(a.content_id)), headword, body,
+    ...(strong && /^[GHA]\d+[a-z]?$/i.test(strong) ? { strong } : {}),
+    ...(gloss ? { gloss: gloss.length > 80 ? `${gloss.slice(0, 79).trimEnd()}…` : gloss } : {})
+  };
+}
+
+/**
+ * One alignment file's verses, by book: Aquifer aligns the original text
+ * (SBLGNT, WLC) to the lexicon, a book a file, and each record names a word
+ * of a verse ("42001005022|Ἀαρών": Luke 1:5, its 22nd word) and the articles
+ * it is. A row is a verse ("1:5", numbered as the original text is) and its
+ * articles in the order of their words.
+ */
+export function alignedRows(json: unknown): Map<string, { ref: string; ids: string[] }[]> {
+  // Book, then chapter × 1000 + verse, then each article and the place of its first word in the verse.
+  const books = new Map<string, Map<number, Map<string, number>>>();
+  const groups = (json as { groups?: { records?: { references?: string[][] }[] }[] } | null)?.groups ?? [];
+  for (const g of groups) {
+    for (const r of g.records ?? []) {
+      const [words, ids] = r.references ?? [];
+      const m = /^(\d{2})(\d{3})(\d{3})(\d{3})/.exec(words?.[0] ?? '');
+      const book = m ? BOOKS[Number(m[1]) - 1] : undefined;
+      if (!m || !book || !ids?.length || !Number(m[2]) || !Number(m[3])) continue;
+      const verses = books.get(book) ?? new Map<number, Map<string, number>>();
+      books.set(book, verses);
+      const at = Number(m[2]) * 1000 + Number(m[3]);
+      const row = verses.get(at) ?? new Map<string, number>();
+      verses.set(at, row);
+      const place = Number(m[4]);
+      for (const id of ids) {
+        const short = shortId(id);
+        if (!row.has(short) || row.get(short)! > place) row.set(short, place);
+      }
+    }
+  }
+  return new Map([...books].map(([book, verses]) => [book, [...verses].sort(([x], [y]) => x - y)
+    .map(([at, row]) => ({ ref: `${Math.floor(at / 1000)}:${at % 1000}`, ids: [...row].sort((x, y) => x[1] - y[1]).map(([id]) => id) }))]));
+}
+
+/** A lexicon's verse index, kept a book at a time: its books, their size, and in how many verses each article's word is. */
+export interface LexiconVerses { books: DictionaryDoc['books']; bytes: number; counts: Map<string, number> }
+
+/**
+ * A lexicon's verse index from its alignment files, each made into its
+ * books' index documents and handed to `keep` before the next is read: the
+ * Hebrew Bible's index held whole is 40 MB of a Worker's 128.
+ */
+export async function lexiconVerses(files: AsyncIterable<unknown>, keep: (doc: DictionaryBookDoc) => Promise<string>): Promise<LexiconVerses> {
+  const out: LexiconVerses = { books: [], bytes: 0, counts: new Map() };
+  for await (const json of files) {
+    for (const [book, rows] of alignedRows(json)) {
+      const doc = withDeps<DictionaryBookDoc>({ format: 'dictionaryBook@1', book, rows, deps: [] });
+      out.bytes += utf8Bytes(canonicalJson(doc));
+      const ids = new Set<string>();
+      for (const r of rows) for (const id of r.ids) { ids.add(id); out.counts.set(id, (out.counts.get(id) ?? 0) + 1); }
+      out.books.push({ book, doc: await keep(doc), entries: ids.size });
+    }
+  }
+  out.books.sort((x, y) => x.book.localeCompare(y.book));
+  return out;
 }
 
 const bytesOf = (e: DictionaryEntry) => new TextEncoder().encode(JSON.stringify(e)).length;
@@ -97,29 +240,33 @@ export function inParts(entries: readonly DictionaryEntry[], partBytes = PART_BY
  * place, and each part's articles let go once kept: English's 6,130 articles
  * are 10 MB of markdown, and a Worker has 128 MB.
  */
-const encoder = new TextEncoder();
-/** A document's size as the server keeps it: its canonical JSON in UTF-8. */
-const utf8Bytes = (s: string) => encoder.encode(s).length;
-
-export async function dictionaryDocs(key: AquiferDictionary, lang: string, versification: string, articles: DictionaryEntry[], keep: (doc: DictionaryPartDoc | DictionaryBookDoc) => Promise<string>) {
+export async function dictionaryDocs(key: AquiferDictionary, lang: string, versification: string, articles: DictionaryEntry[], keep: (doc: DictionaryPartDoc | DictionaryBookDoc) => Promise<string>, verses?: LexiconVerses) {
   if (!articles.length) return null;
   const d = AQUIFER_DICTIONARIES[key];
   const have = new Set(articles.map((e) => e.id));
+  if (have.size !== articles.length) throw new Error(`${d.repo} (${lang}) names two articles by one id`);
+  const counts = verses?.counts;
   for (const e of articles) e.body = e.body.replace(/\[([^\]]+)\]\(#([^)]+)\)/g, (m, words: string, id: string) => (have.has(id) ? m : words));
   const ordered = inOrder(articles, lang);
   articles.length = 0;
   // What a phone downloads for the whole dictionary, counted as each document is kept.
-  let bytes = 0;
+  let bytes = verses?.bytes ?? 0;
   const kept = async (doc: DictionaryPartDoc | DictionaryBookDoc) => { bytes += utf8Bytes(canonicalJson(doc)); return keep(doc); };
-  const books: DictionaryDoc['books'] = [];
-  for (const [book, rows] of [...bookIndexes(ordered)].sort(([a], [b]) => a.localeCompare(b))) {
-    const doc = withDeps<DictionaryBookDoc>({ format: 'dictionaryBook@1', book, rows, deps: [] });
-    books.push({ book, doc: await kept(doc), entries: new Set(rows.flatMap((r) => r.ids)).size });
+  // A lexicon's verse index is kept already, a book at a time (`lexiconVerses`).
+  const books: DictionaryDoc['books'] = verses ? [...verses.books] : [];
+  if (!verses) {
+    for (const [book, rows] of [...bookIndexes(ordered)].sort(([a], [b]) => a.localeCompare(b))) {
+      const doc = withDeps<DictionaryBookDoc>({ format: 'dictionaryBook@1', book, rows, deps: [] });
+      books.push({ book, doc: await kept(doc), entries: new Set(rows.flatMap((r) => r.ids)).size });
+    }
   }
   const parts: DictionaryDoc['parts'] = [];
   const words: DictionaryDoc['words'] = [];
   for (const run of inParts(ordered)) {
-    for (const e of run) words.push({ id: e.id, w: e.headword, p: parts.length });
+    for (const e of run) {
+      const n = counts?.get(e.id);
+      words.push({ id: e.id, w: e.headword, p: parts.length, ...(e.strong ? { s: e.strong } : {}), ...(e.gloss ? { g: e.gloss } : {}), ...(n ? { n } : {}) });
+    }
     parts.push({ doc: await kept(withDeps<DictionaryPartDoc>({ format: 'dictionaryPart@1', entries: run, deps: [] })), entries: run.length });
     run.length = 0;
   }
@@ -128,7 +275,7 @@ export async function dictionaryDocs(key: AquiferDictionary, lang: string, versi
   const name = `${d.title} (${languageName})`;
   const description = `${d.about}, in ${languageName}. ${d.credit}.`;
   const base = withDeps<DictionaryDoc>({
-    format: 'dictionary@1', kind: 'articles', title: name, description, language: lang, pattern: d.pattern,
+    format: 'dictionary@1', kind: d.kind, title: name, description, language: lang, pattern: d.pattern,
     source: `${d.title} · ${languageName} · ${d.credit}`, versification, words, parts, books, deps: []
   });
   // The count holds the dictionary's own document too, give or take the digits of the count itself.
