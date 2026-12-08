@@ -45,12 +45,12 @@ function attrsOf(tag: string): Record<string, string> {
  * A Psalm's title (`d`) is text only where a verse is open in it: a Bible
  * numbered as the Hebrew is puts verse 1 in the title.
  */
-const TEXT_PARA = /^(p|m|mi|nb|pc|pi\d?|po|pr|pmo|pm|pmc|pmr|ph\d?|q\d?|qc|qr|qm\d?|qd|d|li\d?|lim\d?|lf|cls|b|tr|tc\d?|th\d?)$/;
+export const TEXT_PARA = /^(p|m|mi|nb|pc|pi\d?|po|pr|pmo|pm|pmc|pmr|ph\d?|q\d?|qc|qr|qm\d?|qd|d|li\d?|lim\d?|lf|cls|b|tr|tc\d?|th\d?)$/;
 /** Words inside a paragraph that are not the text: alternate and published numbers, figures' captions. */
-const SKIP_CHAR = /^(va|vp|ca|cp|fig|rq)$/;
+export const SKIP_CHAR = /^(va|vp|ca|cp|fig|rq)$/;
 
 /** "1-3" -> [1, 3]; "4a" -> [4, 4]; "5,7" -> [5, 7]; null for a number that is none. */
-function verseRange(number: string): [number, number] | null {
+export function verseRange(number: string): [number, number] | null {
   const nums = [...number.matchAll(/\d+/g)].map((m) => Number(m[0]));
   if (!nums.length || nums[0]! < 1) return null;
   const end = Math.max(...nums);

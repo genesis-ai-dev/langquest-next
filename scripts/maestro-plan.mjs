@@ -7,15 +7,17 @@
  * outside mid-run (tag `wrapped`). Running them anyway reports failures that
  * are not findings, and hides the ones that are. So the runner skips them,
  * says so, and runs them only when the run says it can: `--voice` or
- * `--mic`, `--platform android`, `--wrapped`. Flows named with `--flow` are
- * run as asked.
+ * `--mic`, `--platform android`, `--wrapped`. A flow that fails without a
+ * product cause is tagged `quarantine`, with its Linear issue named beside the
+ * tag (docs/testing.md), and runs only with `--quarantine`. Flows named with
+ * `--flow` are run as asked.
  *
  * And which flows a run holds again, when Maestro's driver on the phone
  * stopped and left them without a result (the last part of this file,
  * decision 208).
  */
 
-/** @typedef {{ platform: string; voice?: boolean; mic?: boolean; wrapped?: boolean; flows?: string[] }} RunOptions */
+/** @typedef {{ platform: string; voice?: boolean; mic?: boolean; wrapped?: boolean; quarantine?: boolean; flows?: string[] }} RunOptions */
 
 /** A skip rule: the tag, when it applies, and what the run lacks. */
 export const SKIPS = [
@@ -33,6 +35,12 @@ export const SKIPS = [
     tag: 'wrapped',
     when: (/** @type {RunOptions} */ o) => !o.wrapped,
     why: 'need a step from outside mid-run (their headers say which): run with --wrapped and do it'
+  },
+  {
+    // Until 2026-12-04 the nightly's issues told people to tag a flow so and nothing skipped it.
+    tag: 'quarantine',
+    when: (/** @type {RunOptions} */ o) => !o.quarantine,
+    why: 'are quarantined: they fail without a product cause, and each names its Linear issue beside the tag (docs/testing.md): run with --quarantine'
   }
 ];
 

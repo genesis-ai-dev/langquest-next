@@ -15,7 +15,8 @@
  */
 import { createClient } from '@supabase/supabase-js';
 import { UI_LANGUAGES } from '@langquest-next/core';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { linearIssues } from './linear';
 import { commentsCode, freshReport, tendComments } from './tutorialCommentsModel';
 import type { Suggestion } from './tutorialFeedback';
@@ -30,10 +31,11 @@ if (!key || !clientId || !clientSecret) {
   console.error('SUPABASE_SERVICE_ROLE_KEY, YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET are required');
   process.exit(1);
 }
-const record = process.env['LANGQUEST_JOB'] === 'tutorial-comments' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'tutorial-comments' ? recordCrashes('tutorial_comments', url, key, started) : noJobRuns;
 const service = createClient(url, key, { auth: { persistSession: false } });
 
-const started = Date.now();
 let stopping = false;
 process.once('SIGTERM', () => {
   stopping = true;

@@ -186,6 +186,18 @@ describe('teammates and what came across', () => {
     expect(sessionLineOf('t1', report()).guideFilesShort).toBe(0);
   });
 
+  // 2026-12-07: the library's documents come at a session's end, after the recordings; their count is what moves then.
+  it('counts the library\'s documents taken, as they come and in the line, and none when it took none', () => {
+    let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn });
+    expect(s.current).toMatchObject({ docsIn: 0 });
+    s = nearbyRunReducer(s, { t: 'progress', report: report({ topUp: { kept: 12 } }) });
+    expect(s.current).toMatchObject({ filesIn: 3, docsIn: 12 });
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ topUp: { kept: 40 } }) }, worn });
+    expect(s.sessions[0]).toMatchObject({ docsIn: 40 });
+    expect(sessionLineOf('t1', report()).docsIn).toBe(0);
+    expect(sessionLineOf('t1', report({ topUp: null })).docsIn).toBe(0);
+  });
+
   // 2026-11-30: whichever room holds the radios says when they start and stop; the header reads it (radiosNow.ts).
   it('a radios report changes nothing in the run', () => {
     const on = run({ t: 'started' });
@@ -216,6 +228,18 @@ describe('teammates and what came across', () => {
     // Found on two emulators: opened again, the screen said the last run's "Up to date" until the room started.
     expect(upToDate(nearbyRunReducer(met, { t: 'reopened', worn }))).toBe(false);
     expect(upToDate(nearbyRunReducer(met, { t: 'reopened', worn: !worn }))).toBe(false);
+  });
+
+  // 2026-12-08: the rest of the documents come after the recordings; a session cut then shared the work.
+  it('marks a session cut once all the work had gone across as shared, not missed, and its line says so', () => {
+    let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn });
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ ended: { how: 'dropped' }, workDone: true }) }, worn });
+    expect(s.teammates[0]).toMatchObject({ tag: 't1', profileId: 'sam', state: 'shared' });
+    expect(s.sessions[0]).toMatchObject({ how: 'dropped', workDone: true });
+    expect(sessionLineOf('t1', report()).workDone).toBe(false);
+    // Ended well, it is done whatever it says of the work.
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ workDone: true }) }, worn });
+    expect(s.teammates[0]!.state).toBe('done');
   });
 
   it('learns a responder\'s teammate from its report, and marks a session that did not end well as missed', () => {

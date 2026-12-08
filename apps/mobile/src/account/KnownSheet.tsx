@@ -19,7 +19,7 @@ import { toggleKnown, uniqueCodes } from '../reference/knownModel';
 import type { Ctx } from '../shell/ctx';
 import { Chip, ChipWrap, Group, IconBtn, PrimaryBtn, Row, SearchField, Sheet } from '../ui/kit';
 import { C, space } from '../ui/theme';
-import { keepKnown } from './knownLanguages';
+import { keepKnown } from './knownLanguagesKept';
 import { recordUserSetting } from './accountData';
 import { useKnownLanguages } from './useKnownLanguages';
 

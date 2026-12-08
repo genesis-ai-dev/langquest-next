@@ -9,7 +9,7 @@ import { LanguageFiles } from './languageFiles';
 import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearbyFiles';
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
 import { NO_WORK, sameWork, waitingWork, workWaitingKey, type WaitingWork } from './waitingWork';
-import { SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
+import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
 import { SyncScheduler } from './syncScheduler';
 import { DOWNLOAD_DEFAULTS, TransferWorker, UPLOAD_DEFAULTS, type TransferBudget } from './transferWorker';
 import type { EventStore, SyncInspection, Transport } from './types';
@@ -752,7 +752,11 @@ export class LanguageSession {
       // With nearby files, level 2 follows (5.6): teammates' files, once level 1 cannot free enough, never for the cap.
       if (this.near) await this.near.reclaim(level1);
       else files.reclaim([level1], this.o.limits);
-    } catch { /* disk queries can fail on some devices; try again next change */ }
+    } catch (err) {
+      // Disk queries can fail on some devices; tried again at the next change, and counted, so one that always fails shows.
+      const code = diagCodeOf(err);
+      this.o.client?.diag?.expected('storage reclaim', err instanceof Error ? err.name : 'non-error', code, { orgId: this.o.orgId, streamId: this.o.languageId });
+    }
   }
 
   /** Level 1: files the server still has that no kept passage needs, largest first, so the fewest go. */

@@ -20987,6 +20987,20 @@ function check(result, op) {
 }
 
 // server/pushDelivery.ts
+function pushFailureClass(p) {
+  if (p.failed > 0) {
+    const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
+    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
+  }
+  return p.receiptsError ? "receipts_unread" : null;
+}
+var UNAUTHORIZED_EVERY_MS = 6e4;
+var unauthorizedAt = -Infinity;
+function unauthorizedRunDue(now) {
+  if (now - unauthorizedAt < UNAUTHORIZED_EVERY_MS) return false;
+  unauthorizedAt = now;
+  return true;
+}
 var FAIL_COUNT = {
   http_4xx: "failHttp4xx",
   http_5xx: "failHttp5xx",
@@ -21140,28 +21154,32 @@ var noJobRuns = async () => {
 };
 function jobRunSink(url, serviceKey, fetcher = fetch) {
   if (!url || !serviceKey) return noJobRuns;
-  const endpoint = `${url.replace(/\/+$/, "")}/rest/v1/rpc/diag_job_ingest`;
   return async (run) => {
-    try {
-      const response = await fetcher(endpoint, {
-        method: "POST",
-        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-        headers: { "content-type": "application/json", apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
-        body: JSON.stringify({
-          p_job: run.job,
-          p_started_at: new Date(run.startedAt).toISOString(),
-          p_ms: Math.min(MAX_MS, Math.max(0, Math.round(run.ms))),
-          p_outcome: run.outcome,
-          p_n: numbersOnly(run.n ?? {}),
-          p_error_class: run.errorClass ?? null,
-          p_org: run.orgId ?? null,
-          p_stream: run.streamId ?? null
-        })
-      });
-      await response.body?.cancel().catch(() => void 0);
-    } catch {
-    }
+    await postJobRun(url, serviceKey, run, fetcher);
   };
+}
+async function postJobRun(url, serviceKey, run, fetcher = fetch) {
+  try {
+    const response = await fetcher(`${url.replace(/\/+$/, "")}/rest/v1/rpc/diag_job_ingest`, {
+      method: "POST",
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+      headers: { "content-type": "application/json", apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+      body: JSON.stringify({
+        p_job: run.job,
+        p_started_at: new Date(run.startedAt).toISOString(),
+        p_ms: Math.min(MAX_MS, Math.max(0, Math.round(run.ms))),
+        p_outcome: run.outcome,
+        p_n: numbersOnly(run.n ?? {}),
+        p_error_class: run.errorClass ?? null,
+        p_org: run.orgId ?? null,
+        p_stream: run.streamId ?? null
+      })
+    });
+    await response.body?.cancel().catch(() => void 0);
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 function numbersOnly(n) {
   const out = {};
@@ -21172,18 +21190,29 @@ function errorClassOf(error) {
   if (!error || typeof error !== "object") return "unknown";
   const e = error;
   if (typeof e.streamId === "string" && e.cause) return errorClassOf(e.cause);
-  const code = typeof e.code === "string" && /^[0-9A-Z]{5}$|^PGRST\d{3}$|^E_[A-Z_]{1,60}$/.test(e.code) ? e.code : null;
-  const op = typeof e.op === "string" ? e.op : typeof e.message === "string" ? /^([a-z]+_[a-z0-9_]+)\b/.exec(e.message)?.[1] ?? null : null;
+  const message = typeof e.message === "string" ? e.message : "";
   const name = typeof e.name === "string" && e.name ? e.name : "Error";
-  const parts = [op ?? name, code].filter((p) => !!p);
+  const op = typeof e.op === "string" ? e.op : CODE_NAME.test(name) ? name : message === "fetch failed" ? "fetch_failed" : /^([a-z]+_[a-z0-9_]+)\b/.exec(message)?.[1] ?? null;
+  const code = codeOf(error);
+  const status = code ? null : httpStatusOf(e, message);
+  const parts = [op ?? name, code ?? (status ? `http${status}` : null)].filter((p) => !!p);
   return parts.join(":").replace(/[^A-Za-z0-9_.:#/-]/g, "_").slice(0, 80) || "unknown";
+}
+var CODE_NAME = /^[a-z][a-z0-9]*_[a-z0-9_]+$/;
+var CODE = /^[0-9A-Z]{5}$|^PGRST\d{3}$|^E_[A-Z_]{1,60}$|^E[A-Z][A-Z_]{1,30}$|^ERR_[A-Z0-9_]{1,60}$|^UND_ERR_[A-Z_]{1,40}$/;
+function codeOf(error, depth = 0) {
+  if (!error || typeof error !== "object" || depth > 3) return null;
+  const e = error;
+  if (typeof e.code === "string" && CODE.test(e.code)) return e.code;
+  return codeOf(e.cause, depth + 1);
+}
+function httpStatusOf(e, message) {
+  const own = typeof e.status === "number" ? e.status : typeof e.statusCode === "number" ? e.statusCode : null;
+  const status = own ?? Number(/\((\d{3})\)/.exec(message)?.[1] ?? NaN);
+  return Number.isInteger(status) && status >= 400 && status <= 599 ? status : null;
 }
 
 // server/pushDeliveryEdge.ts
-function commonest(p) {
-  const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
-  return Object.entries(codes).sort((a, b) => b[1] - a[1])[0][0];
-}
 async function sameSecret(given, expected) {
   const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   const [a, b] = await Promise.all([digest(given), digest(expected)]);
@@ -21194,6 +21223,16 @@ async function sameSecret(given, expected) {
 Deno.serve(async (request) => {
   const secret = Deno.env.get("PUSH_DELIVERY_SECRET") ?? Deno.env.get("PROJECTION_WORKER_SECRET");
   if (!secret || !await sameSecret(request.headers.get("x-worker-secret") ?? "", secret)) {
+    const now = Date.now();
+    if (unauthorizedRunDue(now)) {
+      await jobRunSink(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"))({
+        job: "push_delivery",
+        startedAt: now,
+        ms: 0,
+        outcome: "error",
+        errorClass: secret ? "unauthorized" : "unauthorized:no_secret"
+      });
+    }
     return new Response("Unauthorized", { status: 401 });
   }
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -21205,13 +21244,14 @@ Deno.serve(async (request) => {
   try {
     const pushes = await deliverPushes(service);
     const allFailed = pushes.failed > 0 && pushes.sent === 0;
+    const failure = pushFailureClass(pushes);
     await record({
       job: "push_delivery",
       startedAt,
       ms: Date.now() - startedAt,
-      outcome: allFailed ? "error" : pushes.failed || pushes.receiptsError ? "partial" : "ok",
+      outcome: allFailed ? "error" : failure ? "partial" : "ok",
       n: { ...pushes },
-      ...allFailed ? { errorClass: commonest(pushes) } : {}
+      ...failure ? { errorClass: failure } : {}
     });
     return Response.json({ ok: true });
   } catch (error) {

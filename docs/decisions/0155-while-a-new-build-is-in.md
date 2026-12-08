@@ -291,3 +291,11 @@ could run, and auto-merge waits for that gate. Holding copies back for a
 refused command added no check: it left checked copies #578, #588, #590,
 #595 and #597 unfinished, and the ops dashboard said that the workflow
 needed a fix each time.
+
+Amended (2026-12-04, Carl Sauder): with main's release workflows and scripts,
+a copy takes the decisions they cite by path that its release branch lacks.
+A release branch takes no merge that changes only docs, so a decision newer
+than the branch is not on it, and the decision log's test failed every copy
+whose machinery cited one: 26 copies failed `unit` from 2026-11-18 to 11-22
+on `release-copy-conflict.yml`'s citation of the decision of 2026-11-20,
+until the branch moved. A decision is a doc, and no phone build holds it.

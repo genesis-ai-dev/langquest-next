@@ -7,6 +7,7 @@ import { accountOutbox, queueAccountAction } from '../account/accountData';
 import { blockedIds, groupReports } from './model';
 import { noteExpected } from '../diagnostics/report';
 import * as server from '../server/moderation';
+import { RpcError } from '../session/authOutcome';
 import { openReports, reportListeners, type Blocks } from './moderationData';
 
 /**
@@ -28,7 +29,7 @@ export function useBlocks(actorId: string): Blocks {
       // Changes queued before the read are newer than anything it returns.
       const waiting = (await accountOutbox(actorId).list()).filter((a) => a.status === 'queued');
       const { data, error } = await server.blockedPeople();
-      if (error) throw new Error(error.message);
+      if (error) throw new RpcError(error);
       const next = blockedIds((data ?? []).map((r) => r.blocked_id as string), waiting);
       await AsyncStorage.setItem(key, JSON.stringify(next));
       if (active) setIds(next);

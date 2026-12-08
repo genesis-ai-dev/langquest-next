@@ -55,7 +55,7 @@
     "lookAgainHelp": "Rallume le Bluetooth et le Wi-Fi pour trouver des coéquipiers à proximité.",
     "findError": "Le Bluetooth ne fonctionne plus ({{code}}). Éteignez puis rallumez le Bluetooth.",
     "starting": "Démarrage…",
-    "looking": "Recherche de coéquipiers. Demandez-leur d’activer aussi Partager à proximité.",
+    "looking": "Recherche de coéquipiers. Demandez-leur d’activer aussi Automatiquement ou Réunion.",
     "upToDate": "À jour",
     "upToDateLine": "Ce téléphone est à jour avec tous ceux qui sont à proximité.",
     "sharingWith": "Partage avec {{name}}",
@@ -65,19 +65,21 @@
       "maybe": "Un coéquipier est peut-être à proximité",
       "exchanging": "Partage en cours",
       "done": "À jour",
+      "shared": "Modifications et enregistrements partagés. Le reste se termine la prochaine fois.",
       "missed": "Pas terminé. Nouvel essai automatique."
     },
     "connect": "Se connecter",
     "connectHelp": "Se connecte à ce téléphone. Utilisez-le quand un coéquipier est à proximité mais que les téléphones ne se sont pas trouvés.",
-    "connectHelpAll": "Se connecte à tous les téléphones de coéquipiers à proximité qui n’ont pas trouvé celui-ci. Un seul appui suffit pour tous jusqu’à la fin de la réunion ou jusqu’à ce que l’écran s’éteigne.",
+    "connectHelpAll": "Se connecte à tous les téléphones de coéquipiers à proximité qui n’ont pas trouvé celui-ci. Un seul appui suffit pour tous jusqu’à ce que Réunion se désactive ou que l’écran s’éteigne.",
     "came": {
       "title": "Ce qui a été partagé",
       "changesIn": "Modifications reçues : {{n}}",
       "changesOut": "Modifications envoyées : {{n}}",
       "filesIn": "Enregistrements reçus : {{n}}",
       "filesOut": "Enregistrements envoyés : {{n}}",
-      "guideFilesIn": "Images et audios des guides reçus : {{n}}",
-      "guideFilesShort": "Images et audios des guides laissés faute de place : {{n}}",
+      "guideFilesIn": "Images et audios des guides, et audios de la Bible, reçus : {{n}}",
+      "guideFilesShort": "Images et audios des guides, et audios de la Bible, laissés faute de place : {{n}}",
+      "docsIn": "Guides, notes et texte de la Bible reçus : {{n}}",
       "refused": "Modifications non acceptées : {{n}}",
       "filesFailed": "Enregistrements non arrivés : {{n}}",
       "noRoom": "Ce téléphone n’a plus de place pour les enregistrements.",
@@ -93,15 +95,15 @@
     "newerApp": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis le store, ou avec le fichier d’installation de l’autre téléphone.",
     "newerAppIphone": "L’application de ce téléphone et celle d’un coéquipier ont des versions trop éloignées pour partager. Mettez à jour la plus ancienne depuis le store.",
     "copy": {
-      "lost": "Une mise à jour de l’application a effacé le travail de l’équipe que ce téléphone avait reçu d’un coéquipier. Restez près d’un coéquipier qui a activé Partager à proximité pour le recevoir à nouveau.",
-      "short": "Ce téléphone n’a pas encore tout le travail de l’équipe. Restez près d’un coéquipier qui a activé Partager à proximité pour recevoir le reste.",
+      "lost": "Une mise à jour de l’application a effacé le travail de l’équipe que ce téléphone avait reçu d’un coéquipier. Restez près d’un coéquipier qui a activé Automatiquement ou Réunion pour le recevoir à nouveau.",
+      "short": "Ce téléphone n’a pas encore tout le travail de l’équipe. Restez près d’un coéquipier qui a activé Automatiquement ou Réunion pour recevoir le reste.",
       "keepVersion": "Tant que ce téléphone ne s’est pas connecté à Internet, n’y installez pas une autre version de LangQuest. Le travail de l’équipe reçu d’un coéquipier serait effacé, et un coéquipier devrait le donner à nouveau."
     },
     "tooOld": "Cette application est trop ancienne pour partager. Mettez-la à jour depuis le store.",
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
     "switch": {
-      "help": "Activez-le pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Certains enregistrements attendent une réunion, où les téléphones peuvent rejoindre le Wi-Fi l’un de l’autre : entre un iPhone et un téléphone Android, entre deux iPhone jusqu’à ce que chacun ait partagé des enregistrements une fois en réunion, et entre des téléphones Android dont le Wi-Fi Direct ne se connecte pas. Sans Internet pendant plus de deux semaines, activez Réunion ensemble au moins toutes les deux semaines pour que cela continue.",
+      "help": "Activez-le pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Les modifications passent entre deux téléphones quels qu’ils soient. Les enregistrements passent tout seuls entre deux téléphones Android la plupart du temps, et entre deux iPhone une fois que chacun a partagé lors d’une Réunion avec un autre iPhone. Entre un iPhone et un téléphone Android, les enregistrements attendent une Réunion. Hors charge, chaque rencontre de deux téléphones n’en fait passer qu’une partie, et le reste passe la fois suivante ou lors d’une Réunion. Sans Internet pendant plus de deux semaines, activez Réunion ensemble au moins toutes les deux semaines pour que cela continue.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "permission": "Activé, mais il ne peut pas encore partager. Donnez l’autorisation maintenant.",
@@ -124,8 +126,8 @@
       "waiting": "Partager à proximité : activé, attend que ce téléphone n’ait plus Internet",
       "resting": "Partager à proximité : activé, cherche moins souvent pour économiser la batterie",
       "attention": "Partager à proximité : activé, demande votre attention",
-      "help": "Indique si Partager à proximité est activé, avec un petit badge de personnes pendant une réunion. Appuyez dessus pour ouvrir Partager à proximité, où vous l’activez ou le désactivez.",
-      "inMeeting": "{{state}}, en réunion"
+      "help": "Indique si Automatiquement ou Réunion est activé, avec un petit badge de personnes pendant que Réunion est activée. Appuyez dessus pour ouvrir Partager à proximité, où vous les activez ou les désactivez.",
+      "inMeeting": "{{state}}, Réunion activée"
     },
     "switchNeed": {
       "location": "Android appelle « localisation » la recherche de téléphones proches. LangQuest n’enregistre pas où vous êtes. Il s’en sert seulement pour trouver les téléphones de vos coéquipiers pendant que LangQuest est ouvert.",
@@ -161,14 +163,14 @@
       "cutTitle": "Partage interrompu avec le téléphone de {{name}}",
       "cutSub": "Ce téléphone réessaie de lui-même tant que les deux sont proches.",
       "cappedTitle": "Le reste viendra la prochaine fois que ce téléphone rencontrera celui de {{name}}",
-      "cappedSub": "En partage automatique et hors charge, chaque rencontre des téléphones apporte environ 100 Mo. Réessayer ou une réunion apporte le reste maintenant.",
+      "cappedSub": "Avec Automatiquement et hors charge, chaque rencontre des téléphones apporte environ 100 Mo. Réessayer, ou activer Réunion, apporte le reste maintenant.",
       "help": "Indique si les fichiers de ce livre arrivent maintenant du téléphone d’un coéquipier à proximité, quand le dernier est arrivé, ou pourquoi ils se sont arrêtés.",
       "retryHelp": "Demande maintenant au téléphone de {{name}} le reste de ce livre, sans limite, tant que les deux téléphones restent proches.",
       "coming": "Arrive du téléphone d’un coéquipier · {{here, number}} sur {{total, number}}"
     },
     "carry": {
       "title": "Ce que ce téléphone contient",
-      "everything": "Ce téléphone a tout ce qu’il connaît.",
+      "everything": "Ce téléphone a tout le travail de l’équipe qu’il connaît.",
       "missing": "Enregistrements manquants : {{n}}",
       "coming": "Encore en route depuis des coéquipiers à proximité : {{n}}",
       "elsewhere": "Ce téléphone garde autant du travail de {{name}} qu’il peut. Le reste demeure sur le téléphone de {{name}} jusqu’à ce que quelqu’un ait accès à Internet.",
@@ -181,11 +183,11 @@
       "sinceOnline": "Ce téléphone a son travail jusqu’au {{when}}",
       "notSinceOnline": "Ce téléphone n’a aucun travail de sa part depuis votre dernière connexion",
       "teamTitle": "Coéquipiers",
-      "quietUntil": "Partage automatiquement jusqu’au {{day}}",
-      "quietSoon": "Activez Réunion ensemble avant le {{day}} pour continuer à partager automatiquement",
-      "quietLapsed": "Ne partage plus automatiquement. Activez Réunion ensemble.",
+      "quietUntil": "Automatiquement partage jusqu’au {{day}}",
+      "quietSoon": "Activez Réunion ensemble avant le {{day}} pour qu’Automatiquement continue à partager",
+      "quietLapsed": "Automatiquement ne partage plus avec cette personne. Activez Réunion ensemble.",
       "onlyHere": "Enregistrements qui ne sont que sur ce téléphone : {{n}}",
-      "onlyHereHelp": "Vos enregistrements qu'aucun téléphone de coéquipier n'a, pour autant que ce téléphone le sache. Partagez à proximité avec un coéquipier pour qu'ils soient sur deux téléphones."
+      "onlyHereHelp": "Vos enregistrements qu'aucun téléphone de coéquipier n'a, pour autant que ce téléphone le sache. Activez Réunion avec un coéquipier pour qu'ils soient sur deux téléphones."
     },
     "last": {
       "okToday": "Dernier partage aujourd’hui à {{time}}",
@@ -252,7 +254,7 @@
       "copyRest": "{{name}} a la copie de départ. Envoi du travail le plus récent, et des images et audios des guides… Fichiers envoyés : {{n, number}}",
       "done": "{{name}} est entré",
       "doneLine": "Cette personne peut travailler maintenant. Son compte est créé quand son téléphone, ou celui d’un coéquipier qui porte son travail, se connecte à Internet.",
-      "guideFiles": "Les images et les audios des guides lui arrivent plus tard, la première fois que cette personne utilise Partager à proximité avec un coéquipier en Wi-Fi.",
+      "guideFiles": "Les images et les audios des guides lui arrivent plus tard, lors d’une Réunion avec un coéquipier.",
       "another": "Faire entrer quelqu’un d’autre",
       "anotherHelp": "Recommence avec un nouveau code.",
       "turnedAway": "Un autre téléphone a essayé ce code et a été refusé.",
@@ -292,9 +294,9 @@
         "clock": "Les horloges des deux téléphones diffèrent de plus de cinq minutes. Mettez la bonne heure sur le nouveau téléphone, puis créez un nouveau code.",
         "refused": "Ce téléphone n’a pas pu faire entrer cette personne avec ce rôle. Connectez-vous une fois à Internet, puis réessayez.",
         "dropped": "La connexion a été coupée avant que la personne soit entrée. Créez un nouveau code.",
-        "droppedAfter": "La personne est entrée, mais la connexion a été coupée. Tout coéquipier avec Partager à proximité activé peut terminer sa copie de départ.",
-        "droppedDocs": "La personne est entrée et peut commencer à travailler, mais la connexion a été coupée avant que tout arrive. Tout coéquipier avec Partager à proximité activé peut lui donner le reste.",
-        "copyShort": "La personne est entrée, mais ce téléphone n'avait pas encore de copie de départ à lui donner. Tout coéquipier avec Partager à proximité activé peut la terminer.",
+        "droppedAfter": "La personne est entrée, mais la connexion a été coupée. Tout coéquipier qui a activé Automatiquement ou Réunion peut terminer sa copie de départ.",
+        "droppedDocs": "La personne est entrée et peut commencer à travailler, mais la connexion a été coupée avant que tout arrive. Tout coéquipier qui a activé Automatiquement ou Réunion peut lui donner le reste.",
+        "copyShort": "La personne est entrée, mais ce téléphone n'avait pas encore de copie de départ à lui donner. Tout coéquipier qui a activé Automatiquement ou Réunion peut la terminer.",
         "stopped": "Le code n’existe plus car vous avez quitté cet écran. Créez-en un nouveau.",
         "noCertificate": "Ce téléphone doit se connecter une fois à Internet avant de pouvoir faire entrer quelqu’un.",
         "failed": "Un problème est survenu sur ce téléphone. Créez un nouveau code."
@@ -365,17 +367,17 @@
       "copying": "Vous êtes entré. Réception d’une copie de départ du travail de l’équipe… Parties : {{n, number}}",
       "copyRest": "Vous avez la copie de départ. Réception du travail le plus récent, et des images et audios des guides… Fichiers reçus : {{n, number}}",
       "unfinished": "Vous êtes entré, mais la copie de départ n’est pas complète",
-      "unfinishedLine": "Tout coéquipier avec Partager à proximité activé sur la même version de l’application peut la terminer. Sinon, elle se termine d’elle-même quand ce téléphone accède à Internet.",
+      "unfinishedLine": "Tout coéquipier qui a activé Automatiquement ou Réunion sur la même version de l’application peut la terminer. Sinon, elle se termine d’elle-même quand ce téléphone accède à Internet.",
       "look": "Chercher des coéquipiers",
       "lookHelp": "Trouve le téléphone d’un coéquipier à proximité pour terminer la copie de départ.",
-      "looking": "Recherche d’un coéquipier avec Partager à proximité activé…",
+      "looking": "Recherche d’un coéquipier qui a activé Automatiquement ou Réunion…",
       "stopLooking": "Arrêter de chercher",
       "stopLookingHelp": "Arrête de chercher. Vous pourrez chercher à nouveau plus tard.",
       "otherVersion": "L’application d’un coéquipier est d’une autre version",
       "otherVersionLine": "Son téléphone ne peut pas terminer ta copie de départ. Un coéquipier sur la même version le peut, ou Internet.",
       "whole": "Vous êtes entré",
       "installFile": "Ce téléphone n’a plus besoin du fichier d’installation. Vous pouvez le supprimer, sauf si vous allez le transmettre.",
-      "guideFiles": "Les images et les audios des guides arrivent plus tard, la première fois que vous utilisez Partager à proximité avec un coéquipier en Wi-Fi.",
+      "guideFiles": "Les images et les audios des guides arrivent plus tard, lors d’une Réunion avec un coéquipier.",
       "scan": "Scanner un nouveau code",
       "scanHelp": "Ouvre le scanner pour un nouveau code du téléphone de votre coéquipier.",
       "back": "Retour à Connexion",
@@ -508,13 +510,13 @@
     },
     "auto": {
       "row": "Automatiquement",
-      "sub": "Pour tous les jours, pendant que LangQuest est ouvert. Économise la batterie, donc certains enregistrements attendent une réunion."
+      "sub": "Pour tous les jours, pendant que LangQuest est ouvert. Économise la batterie, donc les enregistrements entre un iPhone et un téléphone Android attendent une Réunion."
     },
     "meeting": {
       "row": "Réunion",
       "sub": "Pour quand vous vous retrouvez. Partage tout rapidement et garde l’écran allumé, puis s’éteint tout seul.",
       "until": "Activée jusqu’à {{time}}. Elle reste activée dix minutes après le dernier élément échangé.",
-      "help": "Activez-la quand vous êtes avec vos coéquipiers, pour partager à pleine vitesse. L’écran reste allumé, elle cherche des coéquipiers en permanence, Se connecter atteint un téléphone qui n’a pas trouvé celui-ci, et les téléphones peuvent rejoindre le Wi-Fi l’un de l’autre pour que chaque enregistrement passe. Elle fonctionne avec ou sans Automatiquement, sur n’importe quel écran, et seulement quand ce téléphone n’a pas Internet. Elle se désactive d’elle-même dix minutes après le dernier élément échangé, ou dix minutes après son activation si rien ne passe. Verrouiller le téléphone la met en pause."
+      "help": "Activez-la quand vous êtes avec vos coéquipiers, pour partager à pleine vitesse. L’écran reste allumé, elle cherche des coéquipiers en permanence, Se connecter atteint un téléphone qui n’a pas trouvé celui-ci, et chaque enregistrement passe entre deux téléphones quels qu’ils soient. Elle fonctionne avec ou sans Automatiquement, sur n’importe quel écran, et seulement quand ce téléphone n’a pas Internet. Elle se désactive d’elle-même dix minutes après le dernier élément échangé, ou dix minutes après son activation si rien ne passe. Verrouiller le téléphone la met en pause."
     }
   },
   "offline": {

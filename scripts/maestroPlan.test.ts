@@ -10,15 +10,21 @@ const FLOWS = join(__dirname, '../apps/mobile/test/maestro/flows');
 const flows = readdirSync(FLOWS).filter((f) => f.endsWith('.yaml')).map((f) => ({ name: f.replace(/\.yaml$/, ''), body: readFileSync(join(FLOWS, f), 'utf8') }));
 
 describe('plannedSkips', () => {
-  it('an unattended iOS run skips voice, android-only and wrapped flows', () => {
-    expect(plannedSkips({ platform: 'ios' }).map((s) => s.tag)).toEqual(['voice', 'android-only', 'wrapped']);
+  it('an unattended iOS run skips voice, android-only, wrapped and quarantined flows', () => {
+    expect(plannedSkips({ platform: 'ios' }).map((s) => s.tag)).toEqual(['voice', 'android-only', 'wrapped', 'quarantine']);
   });
   it('--voice or --mic runs the microphone flows', () => {
-    expect(plannedSkips({ platform: 'ios', voice: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped']);
-    expect(plannedSkips({ platform: 'ios', mic: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped']);
+    expect(plannedSkips({ platform: 'ios', voice: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped', 'quarantine']);
+    expect(plannedSkips({ platform: 'ios', mic: true }).map((s) => s.tag)).toEqual(['android-only', 'wrapped', 'quarantine']);
   });
-  it('Android with --voice and --wrapped skips nothing', () => {
-    expect(plannedSkips({ platform: 'android', voice: true, wrapped: true })).toEqual([]);
+  it('a quarantined flow runs only with --quarantine, as the nightly issues tell people to tag it', () => {
+    expect(plannedSkips({ platform: 'android', voice: true, wrapped: true }).map((s) => s.tag)).toEqual(['quarantine']);
+    expect(skippedFlows(plannedSkips({ platform: 'android' }), [{ name: 'SYNC-015', tags: ['sync', 'quarantine'] }])).toEqual([
+      { flow: 'SYNC-015', tag: 'quarantine', why: expect.stringMatching(/quarantined.*Linear issue/) }
+    ]);
+  });
+  it('Android with --voice, --wrapped and --quarantine skips nothing', () => {
+    expect(plannedSkips({ platform: 'android', voice: true, wrapped: true, quarantine: true })).toEqual([]);
   });
   it('flows named with --flow are run as asked', () => {
     expect(plannedSkips({ platform: 'ios', flows: ['flows/REC-026.yaml'] })).toEqual([]);

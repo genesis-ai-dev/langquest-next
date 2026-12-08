@@ -16,6 +16,7 @@ import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
 import { videosSection } from './sources/videos';
 import { fixesSection } from './sources/fixes';
+import { claudeRun, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
@@ -306,6 +307,16 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       if (!bytes) return json({ error: `No picture ${shot[2]} the fix` }, 404);
       if (mediaType(bytes) !== 'image/jpeg') return json({ error: 'Not a file this page shows' }, 415);
       return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=300', ...SECURITY_HEADERS } });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts).
+  if (section === 'run') {
+    const ask = runAsk(url.searchParams);
+    if ('error' in ask) return json(ask, 400);
+    try {
+      return json(await claudeRun(env, ask));
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }

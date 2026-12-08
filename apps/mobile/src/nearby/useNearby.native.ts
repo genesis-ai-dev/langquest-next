@@ -166,7 +166,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
   const diag = useMemo(() => nearbyDiagFor(orgId, languageId), [orgId, languageId]);
   useEffect(() => radio?.onFindError((code) => {
     dispatch({ t: 'find-error', code });
-    diag({ t: { event: 'find', code } });
+    // Its mode, as sharing while LangQuest is open says its own (2026-12-04).
+    diag({ t: { event: 'find', code, mode: 'screen' } });
   }), [radio, diag]);
 
   // A phone holding the organization's certificate but not yet this language's key says so: the header's button opens
@@ -243,6 +244,8 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       names.current = await nearbyNamesOf(open, orgId);
       if (!still()) return;
       if (!got.ok) {
+        // The screen says it stopped; diagnostics say why it could not run, as for a reason known before a start (2026-12-04).
+        diag({ t: { event: 'blocked', why: got.why } });
         dispatch({ t: 'room', report: { t: 'stopped', why: 'no-key' }, worn });
         return;
       }
@@ -320,7 +323,7 @@ export function useNearby(ctx: Ctx): NearbyHandle {
       if (room) await nearbyOwner.turn(() => room.stop()).catch(() => undefined);
       if (mine === attempt.current) dispatch({ t: 'failed' });
     }
-  }, [radio, nearbyLanguage, actorId, orgId, languageId, worn, release, readCarry, keepAwake]);
+  }, [radio, nearbyLanguage, actorId, orgId, languageId, worn, release, readCarry, diag, keepAwake]);
 
   // Runs while the gate is open, and stops when it closes, when the language or person changes, and on leaving.
   useEffect(() => {

@@ -17,6 +17,8 @@
  * that breaks or slows the app they are describing.
  */
 
+import { UNRENEWED_TEXT } from './types';
+
 /** A tag whose value is a code-like token (release ids, error class names), not an enum. */
 const TOKEN = 'token';
 
@@ -34,15 +36,22 @@ export const DIAG_SCHEMA = {
    * `rejectCodeOf`); `requeued` counts refused work queued again after a
    * membership change. `unrenewed`: the sign-in could not be renewed (a
    * rate limit, a 5xx or a captive portal), which once read as offline.
-   * On `error`, `code` is the server's SQLSTATE or PostgREST code, or
-   * `http<status>`, and `phase` says where it failed.
+   * On `error`, `code` is the server's SQLSTATE or PostgREST code,
+   * `http<status>`, or `sqlite<n>` for the phone's own database, and `phase`
+   * says where it failed (`fill`: filling a passage's rows, decisions.md 147;
+   * `deliver`: teammates' signed work). A `refused` outcome says its phase
+   * too. Network ms are the time a call to the server was out, overlapping
+   * calls counted once (`CallClock`); the phone's own work meanwhile is not.
+   * A repeated non-ok outcome with the same phase and code is recorded at
+   * most once an hour; `repeats` counts the syncs of that kind left
+   * unrecorded since its last record.
    */
   sync: {
     n: ['ms', 'pushNetMs', 'pullNetMs', 'applyMs', 'pushed', 'rejected', 'pulled', 'pages', 'pending', 'offlineMs',
-      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more'],
+      'rejNotMember', 'rejNotAllowed', 'rejNotListed', 'rejInvalid', 'rejClockAhead', 'rejOther', 'requeued', 'more', 'repeats'],
     t: {
       outcome: ['ok', 'offline', 'unrenewed', 'refused', 'too_old', 'error'], error: TOKEN, code: TOKEN,
-      phase: ['push', 'pull', 'snapshot', 'checkpoint', 'load', 'store']
+      phase: ['push', 'pull', 'snapshot', 'checkpoint', 'load', 'store', 'fill', 'deliver']
     }
   },
   /**
@@ -62,12 +71,25 @@ export const DIAG_SCHEMA = {
   },
   /** A phone rolling its confirmed prefix into a local checkpoint and pruning the log behind it. */
   checkpoint: { n: ['ms', 'kb', 'seq', 'pruned'], t: { path: ['fast', 'slow'] } },
-  /** A stream opened on this phone until its first full pull: what the person waits through on a first open. */
-  open: { n: ['ms', 'syncs', 'pulled', 'snapshotMs', 'loadMs'], t: { cold: ['yes', 'no'] } },
-  /** Adopting a server snapshot: on a cold start, after a redaction inside the checkpoint, or after a reducer update. */
+  /**
+   * A stream opened on this phone until its first full pull: what the person
+   * waits through on a first open. Its start is kept on the phone, so `ms`
+   * and `cold` span app sessions; `sessions` counts the sessions it took.
+   */
+  open: { n: ['ms', 'syncs', 'pulled', 'snapshotMs', 'loadMs', 'sessions'], t: { cold: ['yes', 'no'] } },
+  /**
+   * Adopting a server snapshot: on a cold start, after a redaction inside
+   * the checkpoint, or after a reducer update. `stale`: the newest is older
+   * than this phone needs (a redaction past it). `moved`: the server's
+   * snapshot changed while the phone downloaded one, so what it had was
+   * dropped (`chunks` and `seq` are the dropped one's). `cut_short`: the
+   * download failed part-way (`savedChunks` on the phone of `chunks`), at
+   * most once an hour with `repeats` since. `writeMs`: writing the
+   * downloaded language on the phone after `ms` of download.
+   */
   snapshot: {
-    n: ['ms', 'chunks', 'resumedChunks', 'bytes', 'seq'],
-    t: { outcome: ['ok', 'none', 'stale'], why: ['cold', 'redaction', 'reducer'] }
+    n: ['ms', 'chunks', 'resumedChunks', 'bytes', 'seq', 'savedChunks', 'writeMs', 'repeats'],
+    t: { outcome: ['ok', 'none', 'stale', 'cut_short', 'moved'], why: ['cold', 'redaction', 'reducer'] }
   },
   /**
    * A big language's first download by fill (decisions.md 147). `start`:
@@ -92,11 +114,12 @@ export const DIAG_SCHEMA = {
    * rather than one record per file. Failures by cause; HTTP refusals the
    * Worker gives a meaning to have their own field (401/403 auth, 404,
    * 413 too large, 422 bad digest), the rest stay `failHttp4xx`. `failGone`:
-   * the file to upload was no longer on the device.
+   * the file to upload was no longer on the device. `failUnrenewed`: the
+   * sign-in could not be renewed, so the request never went out.
    */
   transfer: {
     n: ['count', 'bytes', 'ms', 'maxMs', 'signMs', 'fetchMs', 'verifyMs', 'failOffline', 'failHttp4xx', 'failHttp5xx', 'failHash', 'failDisk', 'failOther',
-      'failAuth', 'failNotFound', 'failTooLarge', 'failBadDigest', 'failGone'],
+      'failAuth', 'failNotFound', 'failTooLarge', 'failBadDigest', 'failGone', 'failUnrenewed'],
     t: { dir: ['up', 'down'], src: ['lang', 'guide', 'handover', 'stream', 'source', 'help', 'study'] }
   },
   /**
@@ -121,9 +144,10 @@ export const DIAG_SCHEMA = {
   error: { n: [], t: { name: TOKEN, where: TOKEN, errorId: TOKEN, fatal: ['yes', 'no'], code: TOKEN } },
   /**
    * Failures that are expected and already shown to the person
-   * (`noteExpected`), tallied per hour by where, class and code: a refused
-   * microphone, an invite that cannot be checked, a link that would not
-   * sign. Counts, so a pattern shows without one record per tap.
+   * (`noteExpected`), tallied per hour by where, class and code, and by
+   * language when the sync client counts it: a refused microphone, an
+   * invite that cannot be checked, a link that would not sign. Counts, so a
+   * pattern shows without one record per tap.
    */
   expected: { n: ['count'], t: { where: TOKEN, name: TOKEN, code: TOKEN } },
   /**
@@ -149,7 +173,8 @@ export const DIAG_SCHEMA = {
    * record per attempt or change. `op` is what was tried, `outcome` how it
    * ended, `code` an Auth error code, SQLSTATE or our own code (never a
    * message). Hand-over (`courier`) counts what another person's sign-in
-   * left to send, never who they are. From 2026-11-25, `first_contact`: a
+   * left to send, never who they are: `eventsLeft` still queued and
+   * `eventsRefused` the server refused this attempt. From 2026-11-25, `first_contact`: a
    * person let in offline reaching the server, `ok` with `action` `session`
    * when the join route's session was saved and `certificate` when the
    * certificate route answered, or a refusal (`expired`, `used`,
@@ -158,7 +183,7 @@ export const DIAG_SCHEMA = {
    * `attempt` the turn since the app started.
    */
   auth: {
-    n: ['ms', 'status', 'attempt', 'ageH', 'pending', 'eventsLeft', 'uploadsLeft', 'accountLeft', 'sinceOkMs'],
+    n: ['ms', 'status', 'attempt', 'ageH', 'pending', 'eventsLeft', 'uploadsLeft', 'accountLeft', 'sinceOkMs', 'eventsRefused'],
     t: {
       op: ['sign_in', 'sign_up', 'code', 'v2', 'redeem', 'join', 'renew', 'ended', 'courier', 'outbox', 'route', 'delete', 'org_list', 'first_contact'],
       outcome: ['ok', 'offline', 'http', 'refused', 'rate_limited', 'server', 'expired', 'used', 'not_found', 'retired', 'needs_name',
@@ -192,7 +217,10 @@ export type DiagContext = Partial<Record<DiagContextKey, string>>;
 export interface DiagRecord {
   id: string;
   kind: DiagKind;
-  /** Device wall time at capture, ms. Arrival can be weeks later; the gap is itself a clue. */
+  /**
+   * Device wall time at capture, ms. Arrival can be weeks later; the gap is itself a clue.
+   * A tally (`transfer`, `audio`, `expected`) is stamped when its window opened, its first sample.
+   */
   at: number;
   orgId?: string;
   streamId?: string;
@@ -203,6 +231,8 @@ export interface DiagRecord {
 }
 
 interface DiagInput {
+  /** When it happened, if not now: a tally's window start. */
+  at?: number;
   orgId?: string;
   streamId?: string;
   n?: Record<string, number>;
@@ -324,11 +354,11 @@ interface DiagnosticsOptions {
   hourlyWindowMs?: number;
 }
 
-export type FailureClass = 'offline' | 'http4xx' | 'http5xx' | 'hash' | 'disk' | 'other' | 'auth' | 'notFound' | 'tooLarge' | 'badDigest' | 'gone';
+export type FailureClass = 'offline' | 'http4xx' | 'http5xx' | 'hash' | 'disk' | 'other' | 'auth' | 'notFound' | 'tooLarge' | 'badDigest' | 'gone' | 'unrenewed';
 
 const FAIL_FIELD: Record<FailureClass, string> = {
   offline: 'failOffline', http4xx: 'failHttp4xx', http5xx: 'failHttp5xx', hash: 'failHash', disk: 'failDisk', other: 'failOther',
-  auth: 'failAuth', notFound: 'failNotFound', tooLarge: 'failTooLarge', badDigest: 'failBadDigest', gone: 'failGone'
+  auth: 'failAuth', notFound: 'failNotFound', tooLarge: 'failTooLarge', badDigest: 'failBadDigest', gone: 'failGone', unrenewed: 'failUnrenewed'
 };
 
 /** Where a blob transfer came from: a language's work list, or one of the paths beside it. */
@@ -377,13 +407,22 @@ function httpStatusIn(message: string): number | null {
  * (apps/mobile/src/server/blobTransport.ts), the Worker's statuses
  * (apps/web/worker/blobs.ts) and the platform's network errors. Never from
  * user content.
+ *
+ * A sign-in that could not be renewed stopped the request before it went
+ * out (`UNRENEWED_TEXT`): it is `offline` for every caller that decides what
+ * to do next, and `unrenewed` only when `o.unrenewed` asks, for the
+ * `transfer` tally (`failUnrenewed`), so support does not chase the radio.
+ * A link the platform dropped or cancelled mid-request (OkHttp's "unexpected
+ * end of stream", "stream was reset", "Socket closed", "Canceled"; iOS's
+ * "cancelled") is offline.
  */
-export function classifyTransferFailure(error: unknown): FailureClass {
+export function classifyTransferFailure(error: unknown, o: { unrenewed?: boolean } = {}): FailureClass {
   const name = error instanceof Error ? error.name : '';
   const message = error instanceof Error ? error.message : '';
+  if (name === 'UnrenewedError' || UNRENEWED_TEXT.test(message)) return o.unrenewed ? 'unrenewed' : 'offline';
   // Safari's "Load failed" is Chrome's "Failed to fetch"; `\b` keeps our "Download failed (404)" out. Android's
   // OkHttp says "unexpected end of stream" and "stream was reset" for a connection that dropped mid-answer (LAN-220).
-  if (name === 'OfflineError' || /network|fetch failed|failed to fetch|\bload failed\b|timed out|timeout|unable to resolve|offline|hostname could not be found|could not connect|failed to connect|connection (?:was lost|reset|refused|abort)|internet connection|unexpected end of stream|stream was reset/i.test(message)) return 'offline';
+  if (name === 'OfflineError' || /network|fetch failed|failed to fetch|\bload failed\b|timed out|timeout|unable to resolve|offline|hostname could not be found|could not connect|failed to connect|connection (?:was lost|reset|refused|abort)|internet connection|unexpected end of stream|stream was reset|socket (?:is )?closed|\bcancell?ed\b/i.test(message)) return 'offline';
   if (/is gone from this device|no bytes for .* in this browser/i.test(message)) return 'gone';
   if (/hash mismatch/i.test(message)) return 'hash';
   if (/no space|not enough space|isn.t enough space|disk|ENOSPC|storage full|quota/i.test(message)) return 'disk';
@@ -439,11 +478,26 @@ export function transferFailureCode(error: unknown): string {
 
 interface Tally {
   opened: number;
+  /** How long it stays open, from `opened`. */
+  window: number;
   kind: 'transfer' | 'audio' | 'expected';
   orgId?: string;
   streamId?: string;
   t: Record<string, string>;
   n: Record<string, number>;
+  /** Closes it at the window's end, so a quiet tally is not held in memory until the next delivery. */
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+/** Where a tally counts: a language, or none. */
+interface TallyWhere {
+  orgId?: string | undefined;
+  streamId?: string | undefined;
+}
+
+/** The org and stream of `where` that are set: optional fields carry no `undefined`. */
+function placed(where: TallyWhere): { orgId?: string; streamId?: string } {
+  return { ...(where.orgId ? { orgId: where.orgId } : {}), ...(where.streamId ? { streamId: where.streamId } : {}) };
 }
 
 /**
@@ -473,7 +527,9 @@ export class Diagnostics {
   /** Off means nothing is recorded or sent (the person's choice, docs/diagnostics.md). */
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (!on) this.tallies.clear();
+    if (on) return;
+    for (const tally of this.tallies.values()) if (tally.timer !== undefined) clearTimeout(tally.timer);
+    this.tallies.clear();
   }
 
   get isEnabled(): boolean {
@@ -488,14 +544,15 @@ export class Diagnostics {
   /** Record something. Never throws, never blocks the caller. */
   record(kind: DiagKind, input: DiagInput = {}): void {
     if (!this.enabled) return;
-    const clean = sanitizeDiag({ ...input, id: this.opts.newId(), kind, at: this.now() }, this.more);
+    const clean = sanitizeDiag({ ...input, id: this.opts.newId(), kind, at: input.at ?? this.now() }, this.more);
     if (!clean) return;
     this.writes = this.writes
       .then(async () => { this.droppedSinceTaken += (await this.opts.store.addDiag(clean, this.max)) || 0; })
-      .catch(() => {});
+      // A record the store could not take (a full disk) is lost as surely as one past the bound: counted with them.
+      .catch(() => { this.droppedSinceTaken += 1; });
   }
 
-  /** Records dropped to keep the queue in bounds since the last call; the count restarts. */
+  /** Records dropped to keep the queue in bounds, or that the store could not take, since the last call; the count restarts. */
   takeDropped(): number {
     const n = this.droppedSinceTaken;
     this.droppedSinceTaken = 0;
@@ -507,7 +564,7 @@ export class Diagnostics {
     if (!this.enabled) return;
     const src = s.src ?? 'lang';
     const key = `transfer|${dir}|${src}|${s.orgId}|${s.streamId}`;
-    const tally = this.openTally(key, { kind: 'transfer', orgId: s.orgId, streamId: s.streamId, t: { dir, src } });
+    const tally = this.openTally(key, { kind: 'transfer', orgId: s.orgId, streamId: s.streamId, t: { dir, src } }, this.o.tallyWindowMs);
     const n = tally.n;
     const add = (field: string, v: number | undefined) => { if (v !== undefined) n[field] = (n[field] ?? 0) + v; };
     add('count', 1);
@@ -518,19 +575,17 @@ export class Diagnostics {
     n.maxMs = Math.max(n.maxMs ?? 0, s.ms);
     if (s.failure) add(FAIL_FIELD[s.failure], 1);
     else add('bytes', s.bytes);
-    if ((n.count ?? 0) >= this.o.tallyMaxCount || this.now() - tally.opened >= this.o.tallyWindowMs) this.closeTally(key);
+    if ((n.count ?? 0) >= this.o.tallyMaxCount) this.closeTally(key);
   }
 
   /**
    * Count recording or playback on the hourly `audio` tally for a language.
    * `ms` adds to `takeMs` when the counter is `takes`.
    */
-  audio(where: { orgId?: string; streamId?: string }, counter: AudioCounter, by = 1): void {
+  audio(where: TallyWhere, counter: AudioCounter, by = 1): void {
     if (!this.enabled) return;
-    const key = `audio|${where.orgId ?? ''}|${where.streamId ?? ''}`;
-    const tally = this.openTally(key, { kind: 'audio', ...where, t: {} });
+    const tally = this.openTally(`audio|${where.orgId ?? ''}|${where.streamId ?? ''}`, { kind: 'audio', ...placed(where), t: {} }, this.o.hourlyWindowMs);
     tally.n[counter] = (tally.n[counter] ?? 0) + by;
-    this.closeIfOld(key, tally);
   }
 
   /**
@@ -538,10 +593,9 @@ export class Diagnostics {
    * a language. `parts` splits that wait; the tally keeps the parts of its
    * longest wait only.
    */
-  audioWait(where: { orgId?: string; streamId?: string }, ms: number, parts?: AudioWaitParts): void {
+  audioWait(where: TallyWhere, ms: number, parts?: AudioWaitParts): void {
     if (!this.enabled || !Number.isFinite(ms) || ms < 0) return;
-    const key = `audio|${where.orgId ?? ''}|${where.streamId ?? ''}`;
-    const tally = this.openTally(key, { kind: 'audio', ...where, t: {} });
+    const tally = this.openTally(`audio|${where.orgId ?? ''}|${where.streamId ?? ''}`, { kind: 'audio', ...placed(where), t: {} }, this.o.hourlyWindowMs);
     const n = tally.n;
     const wait = Math.round(ms);
     n.waits = (n.waits ?? 0) + 1;
@@ -563,35 +617,44 @@ export class Diagnostics {
         for (const f of ['maxWaitLinkMs', 'maxWaitCopyMs', 'maxWaitLoadMs', 'maxWaitBusyMs', 'maxWaitStreamed']) delete n[f];
       }
     }
-    this.closeIfOld(key, tally);
   }
 
   /**
    * Count an expected failure (`noteExpected`) on the hourly `expected`
-   * tally, by where it happened, the error's class and a fixed code. The
-   * message is never kept.
+   * tally, by where it happened, the error's class and a fixed code, and by
+   * language when `at` names one (the sync client's). The message is never
+   * kept.
    */
-  expected(where: string, name: string, code?: string): void {
+  expected(where: string, name: string, code?: string, at: TallyWhere = {}): void {
     if (!this.enabled) return;
     const t: Record<string, string> = { where, name };
     if (code) t.code = code;
-    const key = `expected|${where}|${name}|${code ?? ''}`;
-    const tally = this.openTally(key, { kind: 'expected', t });
+    const key = `expected|${where}|${name}|${code ?? ''}|${at.orgId ?? ''}|${at.streamId ?? ''}`;
+    const tally = this.openTally(key, { kind: 'expected', ...placed(at), t }, this.o.hourlyWindowMs);
     tally.n.count = (tally.n.count ?? 0) + 1;
-    this.closeIfOld(key, tally);
   }
 
-  private openTally(key: string, init: Omit<Tally, 'opened' | 'n'>): Tally {
+  /**
+   * The open tally under `key`, or a new one. One whose window has passed is
+   * closed first, so a sample never joins a window it came after (a phone
+   * asleep for hours wakes to a new tally), and a timer closes each at its
+   * window's end.
+   */
+  private openTally(key: string, init: Omit<Tally, 'opened' | 'n' | 'window' | 'timer'>, window: number): Tally {
     let tally = this.tallies.get(key);
+    if (tally && this.now() - tally.opened >= tally.window) {
+      this.closeTally(key);
+      tally = undefined;
+    }
     if (!tally) {
-      tally = { ...init, opened: this.now(), n: {} };
-      this.tallies.set(key, tally);
+      const made: Tally = { ...init, opened: this.now(), window, n: {} };
+      made.timer = setTimeout(() => { if (this.tallies.get(key) === made) this.closeTally(key); }, window);
+      // Node's timers keep a process (a test, a script) alive; a phone's have no `unref`.
+      (made.timer as { unref?: () => void }).unref?.();
+      this.tallies.set(key, made);
+      tally = made;
     }
     return tally;
-  }
-
-  private closeIfOld(key: string, tally: Tally): void {
-    if (this.now() - tally.opened >= this.o.hourlyWindowMs) this.closeTally(key);
   }
 
   /** Close every open tally so the next delivery carries it. */
@@ -599,11 +662,14 @@ export class Diagnostics {
     for (const key of [...this.tallies.keys()]) this.closeTally(key);
   }
 
+  /** Write a tally's record, stamped with when its window opened. */
   private closeTally(key: string): void {
     const tally = this.tallies.get(key);
     if (!tally) return;
     this.tallies.delete(key);
+    if (tally.timer !== undefined) clearTimeout(tally.timer);
     this.record(tally.kind, {
+      at: tally.opened,
       ...(tally.orgId ? { orgId: tally.orgId } : {}),
       ...(tally.streamId ? { streamId: tally.streamId } : {}),
       n: tally.n,

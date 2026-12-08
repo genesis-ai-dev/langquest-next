@@ -86,6 +86,27 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     expect(ra.changed || rb.changed).toBe(false);
   });
 
+  // 2026-12-04 (decision 235 as amended): the record said the client's running list, so every later session repeated an
+  // author an earlier one took, and summaries multiplied it.
+  it('counts for diagnostics only the authors stamped far ahead this session took work from, and keeps the whole list for the screen', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const ahead = wallClock(NOW + 30 * 24 * 3_600_000);
+    const b = await testPhone(server, make(), sam, shelf, { now: ahead.read });
+    await unit(b, 'b1');
+    const [first] = await run(a, b, pairOf());
+    expect(first.farAhead.map((f) => f.actorId)).toEqual(['sam']);
+    expect(first.farAheadTaken).toBe(1);
+    // Nothing new from Sam: the list still names them for the screen, and this session took none.
+    const [second] = await run(a, b, pairOf());
+    expect(second.farAhead.map((f) => f.actorId)).toEqual(['sam']);
+    expect(second.farAheadTaken).toBe(0);
+    // Newer work from Sam, still far ahead: taken again.
+    ahead.now += 60_000;
+    await unit(b, 'b2');
+    const [third] = await run(a, b, pairOf());
+    expect(third.farAheadTaken).toBe(1);
+  });
+
   it('a drop at any message resumes next time with nothing lost or doubled', async () => {
     // Why: a radio can go at any moment, and each page commits whole, so the vector says where to start again.
     const full = async (dropAt?: number) => {

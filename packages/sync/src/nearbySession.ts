@@ -471,6 +471,11 @@ export interface NearbySessionReport {
   fallbacks: number;
   /** The nearby module's code on the error it ended on, for diagnostics; null for any other end. */
   code: NearbyDiagCode | null;
+  /**
+   * The nearby module's code of the last attempt at Wi-Fi Direct, a hotspot or awdl that would not come up while it was the
+   * one tried, for diagnostics (2026-12-04): a session that fell back to Bluetooth says why. Null when none failed with a code.
+   */
+  upCode: NearbyDiagCode | null;
   signed: NearbySigned | null;
   got: { pages: number; events: number; refused: number; droppedPages: number; overBudget: number; counted: number };
   sent: { batches: number; claims: number; events: number; skipped: number };
@@ -480,7 +485,13 @@ export interface NearbySessionReport {
   holdings: { taken: number; dropped: number; sent: number };
   /** A sender said it could not send all it knows of: older work will come from the server. */
   older: boolean;
+  /** Every author whose newest stamp on a page was far ahead, as this phone's client has kept them since it opened, for the screen's line. */
   farAhead: readonly { actorId: string; hlc: string }[];
+  /**
+   * Of them, the authors this session took work from stamped far ahead: new to that list, or a newer stamp on it, for
+   * diagnostics (2026-12-04). The list is the client's running total, which every later session repeated.
+   */
+  farAheadTaken: number;
   /** A newer generation came and held. The room restarts Find when this ends. */
   handedKey: DiscoveryKey | null;
   handedKeyRefused: number;
@@ -525,15 +536,22 @@ export interface NearbySessionReport {
    * so the room picks it again and the next session asks for the rest, and then for their files.
    */
   docsAgain: boolean;
+  /**
+   * Every change and file either phone wanted came across, both ways, with none failed, capped, cut for a waiting teammate
+   * or short of room; or neither phone wanted a file (2026-12-08). Since the rest of the documents come after the files
+   * (2026-12-07), a session cut later still shared the work, and Share nearby says so rather than "Did not finish"
+   * (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md, amended). Absent until then.
+   */
+  workDone?: true;
 }
 
 const emptyReport = (role: NearbyRole): NearbySessionReport => ({
-  role, ended: { how: 'dropped' }, peer: null, names: [], refusedTag: null, newerAppNeeded: false, clockOff: false, linkKind: null, fallbacks: 0, code: null, signed: null,
+  role, ended: { how: 'dropped' }, peer: null, names: [], refusedTag: null, newerAppNeeded: false, clockOff: false, linkKind: null, fallbacks: 0, code: null, upCode: null, signed: null,
   got: { pages: 0, events: 0, refused: 0, droppedPages: 0, overBudget: 0, counted: 0 },
   sent: { batches: 0, claims: 0, events: 0, skipped: 0 },
   files: { got: 0, served: 0, answeredNo: 0, toldNo: 0, failed: 0, noRoom: false, cutBackups: false, capped: false },
   holdings: { taken: 0, dropped: 0, sent: 0 },
-  older: false, farAhead: [], handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: false,
+  older: false, farAhead: [], farAheadTaken: 0, handedKey: null, handedKeyRefused: 0, revokedTaken: null, revokedDropped: 0, finals: null, changed: false,
   join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, topUp: null,
   libraryFiles: null, docsAgain: false
 });
@@ -817,6 +835,8 @@ export class NearbySession {
   }
 
   async run(): Promise<NearbySessionReport> {
+    // The client's list of authors stamped far ahead as this session began: diagnostics count only what it adds (2026-12-04).
+    const aheadBefore = new Map(this.opt.port.nearbyFarAhead.map((f) => [f.actorId, f.hlc]));
     try {
       if (await this.open()) {
         void this.watch();
@@ -828,6 +848,7 @@ export class NearbySession {
     } finally {
       this.over = true;
       this.report.farAhead = [...this.opt.port.nearbyFarAhead];
+      this.report.farAheadTaken = this.report.farAhead.filter((f) => aheadBefore.get(f.actorId) !== f.hlc).length;
       await this.closeQuietly(this.link);
     }
     return this.report;
@@ -858,6 +879,7 @@ export class NearbySession {
       if (moveFiles) await this.holdingsStep(them);
     }
     if (moveFiles) await this.filesStep();
+    if (this.workAcross(moveFiles)) this.report.workDone = true;
     // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
     // Bible books for passages nobody here keeps never hold up the recordings.
     if (split) {
@@ -865,6 +887,17 @@ export class NearbySession {
       await this.docsAfterEvents();
     }
     await this.doneStep(moveFiles);
+  }
+
+  /**
+   * After the events and the files (2026-12-08): whether all the work went across. A session that moved files counts when
+   * nothing was left over; one that moved none, only when both phones said they wanted none (`wants`), since a link that
+   * could not move files leaves the recordings behind.
+   */
+  private workAcross(movedFiles: boolean): boolean {
+    const { files } = this.report;
+    if (!movedFiles) return files.wanted?.mine === false && files.wanted.theirs === false;
+    return files.failed === 0 && !files.capped && !files.cutBackups && !files.noRoom;
   }
 
   /** Arranged and not yet brought up (review P3): the plan the two phones agreed on in `arrange`. */
@@ -1745,7 +1778,15 @@ export class NearbySession {
   private async topUp(part: 'whole' | 'setup' | 'rest'): Promise<void> {
     const library = this.opt.library;
     if (!library || !this.theirHello?.can.includes(COPY_LIBRARY_ABILITY)) return;
-    const how: LibraryDocsAsk = { ...this.docsAsk(true), ...(part === 'whole' ? {} : { part }) };
+    // Each document kept shows in the progress line as it comes (2026-12-07): after the files, the session's last minute.
+    const before = this.report.topUp;
+    let kept = 0;
+    const onKept = () => {
+      kept += 1;
+      this.report.topUp = addTaken(before, { kept, refused: 0, missing: 0, capped: false });
+      this.opt.onProgress?.(this.report);
+    };
+    const how: LibraryDocsAsk = { ...this.docsAsk(true), ...(part === 'whole' ? {} : { part }), onKept };
     // The rest after the files (2026-12-07) is documents only: the rows and the names came with the setup.
     const withNames = part !== 'rest';
     // The rows of the Bibles other organizations share that the team reads first, so the list the documents come from names them (review item 9).
@@ -1756,7 +1797,7 @@ export class NearbySession {
       ? await takeLabels(this.copyAsker(), library.labels, async () => labelKeysOf(library.org() ?? { library: {} }, await this.local(() => docsListOf(library))))
       : 0;
     const taken = { ...docs, ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {}) };
-    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = addTaken(this.report.topUp, taken);
+    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = addTaken(before, taken);
     if (taken.kept > 0 || labels > 0 || shared > 0) this.report.changed = true;
   }
 
@@ -1861,6 +1902,12 @@ export class NearbySession {
     this.report.handedKey = handed;
   }
 
+  /** An attempt at a faster link failed: its module code, when it carries one, is the session's `upCode`, the last one kept. */
+  private noteUpFailed(err: unknown): void {
+    const code = nearbyCodeOf(err);
+    if (code) this.report.upCode = code;
+  }
+
   /**
    * The next attempt's host moves on when the one before has had its time: with no `ready`
    * by the deadline it sends `host` with the next kind. The plan ends with the pipe, which
@@ -1911,7 +1958,9 @@ export class NearbySession {
         if (hosting && !finished && attempt === at) await link.send(ready);
         if (finished || attempt !== at) throw new OfflineError('a later attempt took over');
         return { t: 'up', at: attempt, link };
-      } catch {
+      } catch (err) {
+        // Why it would not come up, while it was the attempt tried: not a group this phone took down for a later one (2026-12-04).
+        if (!finished && attempt === at) this.noteUpFailed(err);
         if (link) await this.closeQuietly(link);
         return { t: 'no-link', at: attempt };
       }
@@ -1994,8 +2043,9 @@ export class NearbySession {
       let hosted: Awaited<ReturnType<NearbyArrangeOptions['radio']['host']>> | null = null;
       try {
         hosted = await opt.arrange!.radio.host(kind, kind === 'wifi-direct' ? wifiDirectOptions(this.crypto, band5) : kind === 'awdl' ? awdlOptions(this.crypto) : { band5 });
-      } catch {
+      } catch (err) {
         // Its radio would not host. When the next turn is its own it moves straight on, and otherwise the other's time runs out.
+        this.noteUpFailed(err);
         const turn = myNext(attempt);
         return turn === attempt + 1 ? begin(turn) : null;
       }

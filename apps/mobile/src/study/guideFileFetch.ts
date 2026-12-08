@@ -20,6 +20,14 @@ const inflight = new Map<string, Promise<void>>();
 const failedAt = new Map<string, number>();
 const RETRY_MS = 60_000;
 
+/**
+ * A file held back after it failed less than a minute ago: refused without a request. Its failure was
+ * noted when it happened; each screen that asks again meanwhile notes nothing (useStudyFileUri.ts).
+ */
+export class GuideFileHeld extends Error {
+  override name = 'GuideFileHeld';
+}
+
 /** Whether this file failed for a reason of its own less than a minute ago: asked for now, it is refused without a request. */
 export function guideFileWaiting(hash: string): boolean {
   const last = failedAt.get(hash);
@@ -28,7 +36,7 @@ export function guideFileWaiting(hash: string): boolean {
 
 /** Fetch a guide file into the blob store from the organization's guide files, tallied as a `guide` download of the organization. */
 export function fetchGuideFile(orgId: string, ref: StoredFile, store: BlobStore): Promise<void> {
-  if (guideFileWaiting(ref.hash)) return Promise.reject(new Error('Not available yet.'));
+  if (guideFileWaiting(ref.hash)) return Promise.reject(new GuideFileHeld('Not available yet.')); // i18n-ignore: an internal error's message, never shown
   let p = inflight.get(ref.hash);
   if (!p) {
     p = timedTransfer('down', { orgId, streamId: ORG_STREAM, src: 'guide' }, async (timings) => {

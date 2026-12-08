@@ -13,6 +13,7 @@ import { dblAuthorization, listEntries, type DblEntry, type DblKey } from '../..
 import { audioChapterOf, audioFiles, dblLanguage, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio } from '../../../server/dblBibles';
 import { checkImports, importStep, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
 import type { LastVerses } from '../../../scripts/bibleSurvey';
+import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const KEY: DblKey = { token: 'A1B2C3D4E5F6A7B8', secret: 'SeCrEt0123456789' };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -179,6 +180,7 @@ function fakeDb(key: DblKey | null = KEY) {
   const calls: { fn: string; args: Record<string, unknown> }[] = [];
   const bodies = new Map<string, string>();
   const sb = {
+    from: languoidTable([...LANGUOIDS, { code: 'swh', id: '00000000-0000-4000-8000-000000000501' }]).from,
     rpc: async (fn: string, args: Record<string, unknown>) => {
       calls.push({ fn, args });
       switch (fn) {
@@ -219,7 +221,9 @@ describe('a DBL run', () => {
     const docs = [...db.bodies.values()].map((b) => JSON.parse(b) as Record<string, unknown>);
     const english = sha(canonicalJson(JSON.parse(lib('eng.json')) as object));
     const bt = docs.find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'BT')!;
-    expect(bt).toMatchObject({ name: 'Biblia Takatifu', language: 'swh', versification: english, offline: 'allowed', copyright: { text: '© 2020 Test Society' } });
+    expect(bt).toMatchObject({
+      name: 'Biblia Takatifu', language: 'swh', languoid: { id: '00000000-0000-4000-8000-000000000501', code: 'swh' }, versification: english, offline: 'allowed', copyright: { text: '© 2020 Test Society' }
+    });
     expect(validateDoc(bt)).toBeNull();
     const rut = JSON.parse(db.bodies.get((bt['books'] as { doc: string }[])[0]!.doc)!) as SourceBookDoc;
     expect(rut.chapters[0]!.verses![0]).toEqual([1, 1, 'Siku za & waamuzi kulikuwa na njaa.']);

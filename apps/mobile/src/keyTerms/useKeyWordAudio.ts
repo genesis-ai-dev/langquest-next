@@ -36,7 +36,7 @@ export function useKeyWordAudio(ctx: Ctx, audio: MediaRef | undefined): {
   // From the blob store when the list names it by hash: a copy already here at once, else fetched once asked for.
   const file = mediaFile(audio, 'audio', false);
   const { uri, waiting, failed: notHere } = useStudyFileUri(ctx.language.orgId, file, audio?.url, { fetch: asked });
-  const player = useStudyAudio(uri, 0);
+  const player = useStudyAudio(uri, 0, ctx.language);
   const pending = useRef(false);
   const play = player.play;
   useEffect(() => {
