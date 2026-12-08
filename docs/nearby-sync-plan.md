@@ -2719,8 +2719,10 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   since 2026-11-24 the join's link brings them after a whole copy when both phones run a build
   from then (`join-exchange`, `library-files`). So Let someone in once the person is in
   (`letInGuideFilesLine`), and the new phone's progress screen once the copy is left to finish
-  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come the
-  first time the new person uses Share nearby with a teammate over Wi-Fi, only when none came on
+  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come
+  later, in a Meeting with a teammate (from 2026-12-08: not "over Wi-Fi", which people cannot
+  see; a Meeting always brings them, and Automatically between two Android phones may bring
+  them sooner), only when none came on
   the link: the session did not end done, or its library files step moved none
   (`letInGuideFilesWent`, `joinGuideFilesCame`). While the copy comes the progress screen says
   nothing of them, since they may yet come on the link. When some came, neither says anything:
@@ -5720,6 +5722,18 @@ statements were fixed.
   cases, and What was shared names them when they come. `nearby.meeting.help` says every
   recording comes across between any two phones, not that the phones join each other's Wi-Fi.
   `nearby.transfer.cappedSub` says the limit holds off the charger. All 16 catalogs.
+- **The switches by name** (2026-12-08). People see two switches, Automatically and Meeting, and
+  no switch called Share nearby, so a line that tells them what to turn on, or that speaks of
+  either, names them as the screen does: "a teammate with Automatically or Meeting on" where
+  "with Share nearby on" was (`nearby.looking`, `copy.lost`, `copy.short`, `letIn.end.droppedAfter`,
+  `droppedDocs`, `copyShort`, `join.unfinishedLine`, `join.looking`), since either switch shares
+  changes and a starting copy; "turn on Meeting with a teammate" where a line is about recordings
+  (`carry.onlyHereHelp`, `letIn.guideFiles`, `join.guideFiles`), since only a Meeting moves them
+  between any two phones; and "Automatically" and "Meeting" for the switches where a line said
+  "sharing automatically" or "a meeting" (`carry.quiet*`, `transfer.cappedSub`, `button.help`,
+  `button.inMeeting`, `connectHelpAll`). Share nearby stays the name of the page. Lines the phone's
+  own settings or questions explain (permissions, a radio off, Give the app's Wi-Fi network) still
+  say Bluetooth and Wi-Fi. All 16 catalogs.
 - **Untrue statements.** Share nearby's permission banner uses `permissionWordsOf(worn)`: the
   switch's words on a phone with no cover, which reaches the question only with the switch on
   (`stageOf`), the page's own on a worn one. The privacy policy's Sharing nearby paragraph

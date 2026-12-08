@@ -22,9 +22,9 @@ describe('the teammates\' words', () => {
 
   // 2026-12-04: a meeting, not opening Share nearby, renews the days (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
   it('says until when this phone shares with them automatically, a nudge from three days before, and when it has stopped', () => {
-    expect(quietWords({ t: 'until', at: TUESDAY })).toBe(`Shares automatically until ${formatDay(TUESDAY)}`);
-    expect(quietWords({ t: 'soon', at: TUESDAY })).toBe(`Turn on Meeting together before ${formatDay(TUESDAY)} to keep sharing automatically`);
-    expect(quietWords({ t: 'lapsed' })).toBe('Not sharing automatically. Turn on Meeting together.');
+    expect(quietWords({ t: 'until', at: TUESDAY })).toBe(`Automatically shares until ${formatDay(TUESDAY)}`);
+    expect(quietWords({ t: 'soon', at: TUESDAY })).toBe(`Turn on Meeting together before ${formatDay(TUESDAY)} so Automatically keeps sharing`);
+    expect(quietWords({ t: 'lapsed' })).toBe('Automatically no longer shares with them. Turn on Meeting together.');
   });
 
   it('says when this phone last finished sharing with them, today by the time alone, or unknown, and a later try that did not finish', () => {
