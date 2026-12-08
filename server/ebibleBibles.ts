@@ -64,6 +64,12 @@ export function csvRows(text: string): string[][] {
   return rows;
 }
 
+/**
+ * Bibles eBible files under a wrong language code, by eBible's id, with the
+ * right one: Larrakia (Australia) is "lrg"; eBible's "lng" is Langobardic.
+ */
+export const EBIBLE_LANGUAGE_FIXES: Readonly<Record<string, string>> = { lrg: 'lrg' };
+
 /** eBible's list of Bibles, from `translations.csv`. */
 export function ebibleCatalog(text: string): EbibleRow[] {
   const [head, ...rows] = csvRows(text);
@@ -73,7 +79,7 @@ export function ebibleCatalog(text: string): EbibleRow[] {
   const num = (r: string[], name: string) => Number(at(r, name)) || 0;
   return rows.map((r) => ({
     id: at(r, 'translationId'),
-    language: at(r, 'languageCode').toLowerCase(),
+    language: EBIBLE_LANGUAGE_FIXES[at(r, 'translationId').toLowerCase()] ?? at(r, 'languageCode').toLowerCase(),
     title: at(r, 'title'),
     shortTitle: at(r, 'shortTitle'),
     description: at(r, 'description'),
