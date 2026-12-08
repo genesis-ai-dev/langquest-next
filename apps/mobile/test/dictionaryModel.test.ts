@@ -1,7 +1,7 @@
 // What a dictionary shows on a passage, an article, the search and a key word's articles (src/reference/dictionaryModel.ts).
 import { parseRef, withDeps, type DictionaryBookDoc, type DictionaryDoc, type DictionaryPartDoc, type LibraryDoc } from '@langquest-next/core';
 import {
-  articleIn, articleOfTerm, articleRefs, articleTermId, articlesForTerm, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, partFor, searchAll
+  articleIn, articleOfTerm, articleRefs, articleTermId, articlesForTerm, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, partFor, searchAll, wordLabel
 } from '../src/reference/dictionaryModel';
 import { refKindOf } from '../src/reference/model';
 import { helpPreview } from '../src/reference/passagesModel';
@@ -48,6 +48,21 @@ describe('a dictionary on a passage', () => {
     expect(articlesHere(dicts[0]!, books.get('aobd.eng'), parseRef('JHN 1:1'), null, get)).toEqual([]);
     expect(articlesHere(dicts[0]!, undefined, range, null, get)).toEqual([]);
     expect(articlesHere(dicts[0]!, H('e'), range, null, get)).toBeNull();
+  });
+
+  it("lists a lexicon's words rarest first, each with its short meaning", () => {
+    const lexicon: DictionaryDoc = withDeps<DictionaryDoc>({
+      ...aobd, kind: 'lexicon', title: 'UBS Dictionary of the Greek New Testament (English)', pattern: 'UBSDGNT',
+      words: [{ id: '8680', w: 'συναγωγή', p: 0, g: 'synagogue', n: 56 }, { id: '3263', w: 'σάββατον', p: 0, g: 'Sabbath', n: 12 }, { id: '9', w: 'καί', p: 0, n: 8000 }], deps: []
+    });
+    const here = { itemId: 'ubsdgnt.eng', name: 'UBS', dict: lexicon };
+    // An article's list puts συναγωγή first (it names more of the verses), but σάββατον is the rarer word here.
+    expect(articlesHere(here, H('d'), parseRef('LUK 13:10-17'), null, get)!.map(wordLabel)).toEqual(['σάββατον · Sabbath', 'συναγωγή · synagogue']);
+    expect(wordLabel({ w: 'Synagogue' })).toBe('Synagogue');
+    // A word that is exactly what was typed comes before another dictionary's best.
+    const other = { itemId: 'asl.eng', name: 'Abbott-Smith', dict: withDeps<DictionaryDoc>({ ...lexicon, words: [{ id: '1', w: 'βάρ', p: 0, g: 'son of Jonah' }], deps: [] }) };
+    const sons = withDeps<DictionaryDoc>({ ...lexicon, words: [{ id: '2', w: 'υἱός', p: 0, g: 'son' }], deps: [] });
+    expect(searchAll([other, { ...here, dict: sons }], 'son').map((f) => f.word.w)).toEqual(['υἱός', 'βάρ']);
   });
 
   it('says so on its card when no article speaks of the verses, and nothing while the index loads', () => {

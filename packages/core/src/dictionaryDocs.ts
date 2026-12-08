@@ -78,6 +78,10 @@ export interface DictionaryWord {
   f?: string[];
   /** Strong's number. */
   s?: string;
+  /** A lexicon's short meaning ("to comb wool"), shown with the word. */
+  g?: string;
+  /** In how many verses of the Bible a lexicon's word is: a passage shows its rarest words first. */
+  n?: number;
 }
 
 /** A dictionary in one language: its words, its articles in parts, and its index of verses, a book a document. */
@@ -120,7 +124,7 @@ export function searchForm(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-/** Words whose headword or another spelling starts with what was typed, those that are it first, then by headword; a Strong's number finds its word. */
+/** Words whose headword, another spelling or short meaning starts with what was typed, those that are it first, then by headword; a Strong's number finds its word. */
 export function findWords(dict: Pick<DictionaryDoc, 'words'>, typed: string, max = 50): DictionaryWord[] {
   const q = searchForm(typed);
   if (!q) return [];
@@ -129,8 +133,10 @@ export function findWords(dict: Pick<DictionaryDoc, 'words'>, typed: string, max
   for (const w of dict.words) {
     if (strong && w.s && normalStrong(w.s) === strong) { scored.push([0, w]); continue; }
     const forms = [w.w, ...(w.f ?? [])].map(searchForm);
-    if (forms.includes(q)) scored.push([1, w]);
-    else if (forms.some((f) => f.startsWith(q))) scored.push([2, w]);
+    // A lexicon's word is found by its meaning too, as a whole word: "son" finds υἱός ("son") and βάρ ("son of Jonah"), not "song".
+    const gloss = w.g ? searchForm(w.g) : '';
+    if (forms.includes(q) || gloss === q) scored.push([1, w]);
+    else if (forms.some((f) => f.startsWith(q)) || (gloss && ` ${gloss.replace(/[^\p{L}\p{N}]+/gu, ' ')} `.includes(` ${q} `))) scored.push([2, w]);
     else if (q.length >= 3 && forms.some((f) => f.includes(q))) scored.push([3, w]);
   }
   return scored.sort((a, b) => a[0] - b[0] || a[1].w.localeCompare(b[1].w)).slice(0, max).map(([, w]) => w);
@@ -309,6 +315,8 @@ export function dictionaryDocError(d: Record<string, unknown>): string | null {
   for (const w of d['words'] as unknown[]) {
     if (!isObj(w) || !str(w['id']) || !str(w['w']) || !Number.isInteger(w['p']) || (w['p'] as number) < 0 || (w['p'] as number) >= parts) return 'each word needs an id, its headword and its part';
     if (!strList(w['f']) || !optStr(w['s'])) return `word ${w['id']}'s other spellings and number are text`;
+    if (!optStr(w['g'])) return `word ${w['id']}'s short meaning is text`;
+    if (w['n'] !== undefined && !count(w['n'])) return `word ${w['id']}'s count of verses is a whole number`;
     if (ids.has(w['id'])) return `word ${w['id']} is repeated`;
     ids.add(w['id']);
   }

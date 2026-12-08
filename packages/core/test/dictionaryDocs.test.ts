@@ -46,6 +46,10 @@ describe('dictionaries: documents', () => {
     expect(validateDoc({ ...dict, kind: 'glossary' })).toMatch(/kind/);
     expect(validateDoc({ ...dict, words: [{ id: '1', w: 'A', p: 2 }] })).toMatch(/part/);
     expect(validateDoc({ ...dict, words: [{ id: '1', w: 'A', p: 0 }, { id: '1', w: 'B', p: 0 }] })).toMatch(/repeated/);
+    // A lexicon's word carries its short meaning and its count of verses.
+    expect(validateDoc({ ...dict, words: [{ id: '1', w: 'A', p: 0, g: 'to comb wool', n: 1 }] })).toBeNull();
+    expect(validateDoc({ ...dict, words: [{ id: '1', w: 'A', p: 0, g: 3 }] })).toMatch(/short meaning/);
+    expect(validateDoc({ ...dict, words: [{ id: '1', w: 'A', p: 0, n: 1.5 }] })).toMatch(/count of verses/);
     expect(validateDoc({ ...luke, rows: [{ ref: '13', ids: ['a'] }] })).toMatch(/does not read/);
     expect(validateDoc({ ...part0, entries: [{ id: 'v', headword: 'V', body: '', video: { url: 'http://x.org/v.mp4' } }] })).toMatch(/https/);
     expect(validateDoc({ ...part0, entries: [{ id: 'v', headword: 'V', body: '', video: { seconds: 3 } }] })).toMatch(/address or a hash/);
