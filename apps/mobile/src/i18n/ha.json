@@ -8674,5 +8674,15 @@
     "restoreHelp": "Yana dawo da harshen ga kowa, kamar yadda yake.",
     "removedHelp": "Harsunan da mai gudanarwa ya cire. Taɓa ɗaya don buɗe shi. Mai gudanarwa zai iya dawo da shi.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Harsunan da na sani",
+    "help": "Taimako da Littafi Mai Tsarki a waɗannan harsuna suna fara bayyana idan kana dubawa.",
+    "add": "Ƙara {{name}}",
+    "addHelp": "Yana ƙara wannan harshe cikin harsunan da ka sani.",
+    "remove": "Cire {{name}}",
+    "removeHelp": "Yana cire wannan harshe daga jerin.",
+    "other": "Wasu harsuna",
+    "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   }
 }
