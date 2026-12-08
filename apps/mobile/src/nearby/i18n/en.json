@@ -103,7 +103,7 @@
     "farAhead": "{{name}}'s phone has a date far in the future. Their work waits until it reaches the server.",
     "olderFromServer": "Older work will come from the server.",
     "switch": {
-      "help": "Turn on to share work with teammates' phones near you by itself, on any screen, while LangQuest is open and this phone has no internet. With internet it does nothing. It stops when the screen goes off, but it keeps the screen on while it shares with a teammate, for up to ten minutes. For the first minutes it looks for teammates often, then less, to save the battery. Any two phones can share changes and guides over Bluetooth alone. Recordings, pictures and audio need the phones to join each other's Wi-Fi, so they wait for a meeting between an iPhone and an Android phone, between two iPhones until each has shared recordings in a meeting once, and between Android phones whose Wi-Fi Direct does not connect. Off the charger, each time two phones meet brings about 100 MB of these, recordings first, so large files may wait for later or for a meeting. Without internet for longer than two weeks, turn on Meeting together at least every two weeks to keep it going.",
+      "help": "Turn on to share work with teammates' phones near you by itself, on any screen, while LangQuest is open and this phone has no internet. With internet it does nothing. It stops when the screen goes off, but it keeps the screen on while it shares with a teammate, for up to ten minutes. For the first minutes it looks for teammates often, then less, to save the battery. Changes go between any two phones. Recordings go by themselves between two Android phones most of the time, and between two iPhones once each has shared in a Meeting with another iPhone. Between an iPhone and an Android phone, recordings wait for a Meeting. Off the charger, each time two phones meet it sends only so many recordings, and the rest come the next time or in a Meeting. Without internet for longer than two weeks, turn on Meeting together at least every two weeks to keep it going.",
       "off": "Off. Turn it on to share work with teammates' phones near you.",
       "offOnline": "Off. It shares only while this phone has no internet.",
       "permission": "On, but it cannot share yet. Give permission now.",
@@ -507,13 +507,13 @@
     },
     "auto": {
       "row": "Automatically",
-      "sub": "For every day, while LangQuest is open. Saves the battery, so some files may wait for a meeting."
+      "sub": "For every day, while LangQuest is open. Saves the battery, so recordings between an iPhone and an Android phone wait for a Meeting."
     },
     "meeting": {
       "row": "Meeting",
       "sub": "For when you get together. Shares everything fast and keeps the screen on, then turns itself off.",
       "until": "On until {{time}}. It stays on ten minutes after the last thing comes across.",
-      "help": "Turn on when you are with teammates, to share at full speed. The screen stays on, it looks for teammates all the time, Connect reaches a phone that has not found this one, and phones can join each other's Wi-Fi so every recording comes across. It works with or without Automatically, on any screen, and only while this phone has no internet. It turns off by itself ten minutes after the last thing comes across, or ten minutes after you turn it on if nothing does. Locking the phone pauses it."
+      "help": "Turn on when you are with teammates, to share at full speed. The screen stays on, it looks for teammates all the time, Connect reaches a phone that has not found this one, and every recording comes across, between any two phones. It works with or without Automatically, on any screen, and only while this phone has no internet. It turns off by itself ten minutes after the last thing comes across, or ten minutes after you turn it on if nothing does. Locking the phone pauses it."
     }
   },
   "offline": {

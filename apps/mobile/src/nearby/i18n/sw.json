@@ -103,7 +103,7 @@
     "farAhead": "Simu ya {{name}} ina tarehe ya mbali sana mbeleni. Kazi yake inasubiri hadi ifike kwenye seva.",
     "olderFromServer": "Kazi ya zamani zaidi itakuja kutoka kwenye seva.",
     "switch": {
-      "help": "Washa ili kushiriki kazi yenyewe na simu za wenzako wa timu walio karibu nawe, kwenye skrini yoyote, LangQuest ikiwa wazi na simu hii haina intaneti. Kukiwa na intaneti, haifanyi chochote. Husimama skrini inapozimika, lakini huiacha skrini ikiwaka inaposhiriki na mwenzako, hadi dakika kumi. Katika dakika za kwanza hutafuta wenzako mara nyingi, kisha mara chache, ili kuokoa betri. Simu zozote mbili zinaweza kushiriki mabadiliko na miongozo kwa Bluetooth pekee. Rekodi, picha na sauti zinahitaji simu zijiunge na Wi-Fi ya nyingine, kwa hiyo husubiri mkutano: kati ya iPhone na simu ya Android, kati ya iPhone mbili hadi kila moja iwe imeshiriki rekodi katika mkutano mara moja, na kati ya simu za Android ambazo Wi-Fi Direct yake haiunganishi. Bila kuchajiwa, kila mara simu mbili zinapokutana huleta karibu 100 MB kati ya hizo, rekodi kwanza, kwa hiyo faili kubwa zinaweza kusubiri baadaye au mkutano. Mkikaa bila intaneti zaidi ya wiki mbili, washeni Mkutano pamoja angalau kila wiki mbili ili iendelee.",
+      "help": "Washa ili kushiriki kazi yenyewe na simu za wenzako wa timu walio karibu nawe, kwenye skrini yoyote, LangQuest ikiwa wazi na simu hii haina intaneti. Kukiwa na intaneti, haifanyi chochote. Husimama skrini inapozimika, lakini huiacha skrini ikiwaka inaposhiriki na mwenzako, hadi dakika kumi. Katika dakika za kwanza hutafuta wenzako mara nyingi, kisha mara chache, ili kuokoa betri. Mabadiliko hupita kati ya simu zozote mbili. Rekodi hupita zenyewe kati ya simu mbili za Android mara nyingi, na kati ya iPhone mbili baada ya kila moja kushiriki katika Mkutano na iPhone nyingine. Kati ya iPhone na simu ya Android, rekodi husubiri Mkutano. Bila kuchajiwa, kila mara simu mbili zinapokutana hupita baadhi tu ya rekodi, na zilizobaki hupita wakati ujao au katika Mkutano. Mkikaa bila intaneti zaidi ya wiki mbili, washeni Mkutano pamoja angalau kila wiki mbili ili iendelee.",
       "off": "Imezimwa. Iwashe ili kushiriki kazi na simu za wenzako wa timu walio karibu nawe.",
       "offOnline": "Imezimwa. Hushiriki tu wakati simu hii haina intaneti.",
       "permission": "Imewashwa, lakini bado haiwezi kushiriki. Toa ruhusa sasa.",
@@ -507,13 +507,13 @@
     },
     "auto": {
       "row": "Kiotomatiki",
-      "sub": "Kwa kila siku, LangQuest ikiwa wazi. Huokoa betri, kwa hiyo baadhi ya faili zinaweza kusubiri mkutano."
+      "sub": "Kwa kila siku, LangQuest ikiwa wazi. Huokoa betri, kwa hiyo rekodi kati ya iPhone na simu ya Android husubiri Mkutano."
     },
     "meeting": {
       "row": "Mkutano",
       "sub": "Kwa wakati mnapokutana. Hushiriki kila kitu haraka na huacha skrini ikiwaka, kisha hujizima yenyewe.",
       "until": "Imewashwa hadi {{time}}. Hubaki imewashwa dakika kumi baada ya kitu cha mwisho kupita.",
-      "help": "Washa mkiwa pamoja na wenzako, ili kushiriki kwa kasi kamili. Skrini hubaki ikiwaka, hutafuta wenzako muda wote, Unganisha hufikia simu ambayo haijaipata hii, na simu zinaweza kujiunga na Wi-Fi ya nyingine ili kila rekodi ipite. Hufanya kazi Kiotomatiki ikiwa imewashwa au la, kwenye skrini yoyote, na tu wakati simu hii haina intaneti. Hujizima yenyewe dakika kumi baada ya kitu cha mwisho kupita, au dakika kumi baada ya kuiwasha ikiwa hakuna kinachopita. Kufunga simu huisimamisha kwa muda."
+      "help": "Washa mkiwa pamoja na wenzako, ili kushiriki kwa kasi kamili. Skrini hubaki ikiwaka, hutafuta wenzako muda wote, Unganisha hufikia simu ambayo haijaipata hii, na kila rekodi hupita kati ya simu zozote mbili. Hufanya kazi Kiotomatiki ikiwa imewashwa au la, kwenye skrini yoyote, na tu wakati simu hii haina intaneti. Hujizima yenyewe dakika kumi baada ya kitu cha mwisho kupita, au dakika kumi baada ya kuiwasha ikiwa hakuna kinachopita. Kufunga simu huisimamisha kwa muda."
     }
   },
   "offline": {

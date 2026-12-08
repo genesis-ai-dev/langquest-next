@@ -5705,15 +5705,21 @@ statements were fixed.
   iPhone's `arrange` says `awdl`, so two iPhones that both have it move files over Apple's Wi-Fi.
   It never says `joinDirect` or a hotspot. The flag is the phone's own (no time, no teammate).
 - **Words.** `nearby.switch.help` names the recordings that still wait for Share nearby and says
-  the screen stays on while it shares (from 2026-12-08, with Meeting: any two phones can share
-  changes and guides over Bluetooth alone, which says what each link can carry and not an order,
-  since guides come after the recordings in every session (§5.12, In the order of what
-  matters); recordings, pictures and audio need the phones' Wi-Fi, so they wait for a meeting
-  where it cannot come up, and off the charger large files may wait; and
-  `nearby.auto.sub` says "some files may wait for a meeting", not "some recordings", which read as
-  if a team's work were held back where it is not); `nearby.withTeammatesLine` says the page's phones can
-  join each other's Wi-Fi; `nearby.transfer.cappedSub` says the limit holds off the charger. All
-  16 catalogs.
+  the screen stays on while it shares. From 2026-12-08, with Meeting, Automatically's words name
+  only what people know: changes, recordings, an iPhone or an Android phone, Meeting and the
+  charger. They do not say Bluetooth, Wi-Fi or Wi-Fi Direct, which people cannot see, nor guides,
+  their pictures and audio, or Bible audio, which people do not think of as the team's work.
+  `nearby.auto.sub` names the case people meet most: recordings between an iPhone and an Android
+  phone wait for a Meeting (an earlier "some files may wait" said nothing a person could act on,
+  and "some recordings" read as if all the team's work were held back). `nearby.switch.help` says
+  changes go between any two phones; recordings go by themselves between two Android phones most
+  of the time (when Wi-Fi Direct connects) and between two iPhones once each has shared in a
+  Meeting with another iPhone (`nearbyAwdl`); between an iPhone and an Android phone they wait for
+  a Meeting; off the charger only so many go each time (`NEARBY_OPEN_FILE_BYTES`), and the rest
+  next time or in a Meeting. Guide pictures and audio, backups and Bible audio wait in the same
+  cases, and What was shared names them when they come. `nearby.meeting.help` says every
+  recording comes across between any two phones, not that the phones join each other's Wi-Fi.
+  `nearby.transfer.cappedSub` says the limit holds off the charger. All 16 catalogs.
 - **Untrue statements.** Share nearby's permission banner uses `permissionWordsOf(worn)`: the
   switch's words on a phone with no cover, which reaches the question only with the switch on
   (`stageOf`), the page's own on a worn one. The privacy policy's Sharing nearby paragraph

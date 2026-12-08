@@ -103,7 +103,7 @@
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
     "switch": {
-      "help": "Activez-le pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Deux téléphones, quels qu’ils soient, peuvent partager modifications et guides avec le Bluetooth seul. Les enregistrements, images et audios demandent que les téléphones rejoignent le Wi-Fi l’un de l’autre : ils attendent donc une réunion entre un iPhone et un téléphone Android, entre deux iPhone jusqu’à ce que chacun ait partagé des enregistrements une fois en réunion, et entre des téléphones Android dont le Wi-Fi Direct ne se connecte pas. Hors charge, chaque rencontre de deux téléphones en apporte environ 100 Mo, les enregistrements d’abord : les gros fichiers peuvent donc attendre plus tard ou une réunion. Sans Internet pendant plus de deux semaines, activez Réunion ensemble au moins toutes les deux semaines pour que cela continue.",
+      "help": "Activez-le pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Les modifications passent entre deux téléphones quels qu’ils soient. Les enregistrements passent tout seuls entre deux téléphones Android la plupart du temps, et entre deux iPhone une fois que chacun a partagé lors d’une Réunion avec un autre iPhone. Entre un iPhone et un téléphone Android, les enregistrements attendent une Réunion. Hors charge, chaque rencontre de deux téléphones n’en fait passer qu’une partie, et le reste passe la fois suivante ou lors d’une Réunion. Sans Internet pendant plus de deux semaines, activez Réunion ensemble au moins toutes les deux semaines pour que cela continue.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "permission": "Activé, mais il ne peut pas encore partager. Donnez l’autorisation maintenant.",
@@ -510,13 +510,13 @@
     },
     "auto": {
       "row": "Automatiquement",
-      "sub": "Pour tous les jours, pendant que LangQuest est ouvert. Économise la batterie, donc certains fichiers peuvent attendre une réunion."
+      "sub": "Pour tous les jours, pendant que LangQuest est ouvert. Économise la batterie, donc les enregistrements entre un iPhone et un téléphone Android attendent une Réunion."
     },
     "meeting": {
       "row": "Réunion",
       "sub": "Pour quand vous vous retrouvez. Partage tout rapidement et garde l’écran allumé, puis s’éteint tout seul.",
       "until": "Activée jusqu’à {{time}}. Elle reste activée dix minutes après le dernier élément échangé.",
-      "help": "Activez-la quand vous êtes avec vos coéquipiers, pour partager à pleine vitesse. L’écran reste allumé, elle cherche des coéquipiers en permanence, Se connecter atteint un téléphone qui n’a pas trouvé celui-ci, et les téléphones peuvent rejoindre le Wi-Fi l’un de l’autre pour que chaque enregistrement passe. Elle fonctionne avec ou sans Automatiquement, sur n’importe quel écran, et seulement quand ce téléphone n’a pas Internet. Elle se désactive d’elle-même dix minutes après le dernier élément échangé, ou dix minutes après son activation si rien ne passe. Verrouiller le téléphone la met en pause."
+      "help": "Activez-la quand vous êtes avec vos coéquipiers, pour partager à pleine vitesse. L’écran reste allumé, elle cherche des coéquipiers en permanence, Se connecter atteint un téléphone qui n’a pas trouvé celui-ci, et chaque enregistrement passe entre deux téléphones quels qu’ils soient. Elle fonctionne avec ou sans Automatiquement, sur n’importe quel écran, et seulement quand ce téléphone n’a pas Internet. Elle se désactive d’elle-même dix minutes après le dernier élément échangé, ou dix minutes après son activation si rien ne passe. Verrouiller le téléphone la met en pause."
     }
   },
   "offline": {
