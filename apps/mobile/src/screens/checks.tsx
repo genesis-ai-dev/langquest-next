@@ -26,7 +26,7 @@ import { usePerson } from '../ui/usePerson';
 import { checkName } from '../admin/adminModel';
 import { groupOf, moveRow, removeRow, rowNumbers, rowsOf, sameTimeOf, setCheckpoint, setSameTime } from '../checks/model';
 import { newKindId, nextFieldId, referenceKindName } from '../config/model';
-import { docLanguage, inLanguages, teamLanguages } from '../reference/languages';
+import { docInLanguages, docLanguage, inLanguages, teamLanguages } from '../reference/languages';
 import { saveRows } from '../checks/checkActions';
 import { styles } from '../checks/checkStyles';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -219,11 +219,11 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
 
   // What can be linked: the language's own notes, and the organization's notes, guides and Bibles.
   const ownNotes = materialsFor(state).filter((m) => !['questions', 'key_terms', 'fia_study'].includes(m.kind));
-  const all = items.map((it) => ({ it, kind: refKindOf(docs.get(it.current)), language: docLanguage(docs.get(it.current)) }))
+  const all = items.map((it) => ({ it, kind: refKindOf(docs.get(it.current)), doc: docs.get(it.current) }))
     .filter((x) => x.kind === 'note' || x.kind === 'other' || x.kind === 'guide' || x.kind === 'source' || x.kind === 'words');
   // Helps are offered in the language the team's material is in, set once for the language (Caleb, 2026-10-16).
   const team = teamLanguages(ctx.org.state, state, languageId);
-  const library = all.filter((x) => inLanguages(x.language, team));
+  const library = all.filter((x) => docInLanguages(x.doc, team));
   const linked = new Set(helps.map((h) => ('itemId' in h ? `item:${h.itemId}` : `material:${h.materialId}`)));
   const linkedHelp = (on: boolean) => (on ? t('checks.helpOnHelp') : t('checks.helpOffHelp'));
   const tick = (on: boolean) => <Tick on={on} />;

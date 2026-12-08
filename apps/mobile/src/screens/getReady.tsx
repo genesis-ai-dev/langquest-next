@@ -48,7 +48,7 @@ import { bibleDetail } from '../sources/bibleBrainAdmin';
 import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
 import { chooseSetLanguage, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
-import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
+import { docInLanguages, docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
 import { memberIn } from '../reference/languageChoices';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
@@ -843,7 +843,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
  */
 function inTeamLanguage(x: HelpItem, languages: readonly string[]): boolean {
   if (x.on || x.set) return true;
-  return inLanguages(x.kind === 'source' ? (x.doc as SourceDoc).language : docLanguage(x.doc), languages);
+  return docInLanguages(x.doc, languages);
 }
 
 /** "FIA study guides (English)" for a team that reads English: "FIA study guides". */

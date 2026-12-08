@@ -33,6 +33,7 @@ import {
   BOOKS, contentFiles, fiaCollection, fiaGuide, guideArticles, guideIds, languageNameOf, picturesFrom, sourceChanges, termsFrom,
   type AquiferArticle, type AquiferMetadata, type FiaResources
 } from './fiaAquifer';
+import { languoidOf, withLanguoid } from './languoidLink';
 import { AOSN_REPOS, bookFile, peopleList, studyNotesBook, studyNotesSet } from './aquiferNotes';
 import { DbError } from './dbError';
 import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
@@ -285,7 +286,7 @@ export async function importFiaLanguage(sb: SupabaseClient, deps: ImportDeps, ru
   }
   if (!entries.length) throw new ImportProblem(`Bible Aquifer's FIA in ${languageName} has no guides LangQuest can read.`);
   const c = fiaCollection(lang, languageName, versification, entries);
-  const docHash = await docs.put(c.doc);
+  const docHash = await docs.put(withLanguoid(c.doc, await languoidOf(sb, lang)));
   await docs.flush();
   // What the language took, so a later look at the source can tell what is new.
   await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: guideIds(guidesFolder.meta) });
@@ -378,10 +379,11 @@ export async function importNotesLanguage(sb: SupabaseClient, deps: ImportDeps, 
   const present = BOOKS.flatMap((book) => docsOfBook(books[book]).map((d) => ({ book, ...d })));
   if (!present.length) return { items: [] };
   const items: ImportedItem[] = [];
+  const languoid = await languoidOf(sb, lang);
   const set = studyNotesSet(lang, versification, present);
-  items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(set.doc), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
+  items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(withLanguoid(set.doc, languoid)), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
   const people = peopleList(lang, versification, await all(await folder(deps, run.source, AOSN_REPOS.profiles, lang)));
-  if (people) items.push({ itemId: people.itemId, kind: 'material', name: people.name, description: people.description, docHash: await docs.put(people.doc), count: people.doc.terms!.length, language: lang });
+  if (people) items.push({ itemId: people.itemId, kind: 'material', name: people.name, description: people.description, docHash: await docs.put(withLanguoid(people.doc, languoid)), count: people.doc.terms!.length, language: lang });
   await docs.flush();
   // What the language took, so a later look at Aquifer's catalog can tell what is new.
   await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(await catalog(deps) ?? [], lang) });
@@ -436,8 +438,9 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
     return { at: at() };
   }
   const items: ImportedItem[] = [];
+  const languoid = await languoidOf(sb, lang);
   const setItem = async (set: ReturnType<typeof uwNotesSet>, present: { rows: number }[]) =>
-    items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(set.doc), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
+    items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(withLanguoid(set.doc, languoid)), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
   const presentNotes = BOOKS.flatMap((book) => docsOfBook(books[book]).map((d) => ({ book, ...d })));
   if (presentNotes.length) await setItem(uwNotesSet(lang, versification, uwCredit('Translation Notes', lang, notesEd?.publisher_name), presentNotes), presentNotes);
   const presentQuestions = BOOKS.flatMap((book) => docsOfBook(questions[book]).map((d) => ({ book, ...d })));
@@ -448,7 +451,7 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
   const words = wordsEd ? uwWordsList(lang, versification, uwCredit('Translation Words', lang, wordsEd.publisher_name), articles) : null;
   // A list the server would refuse is left out, so the language's notes and questions still come in.
   if (words && !docFits(words.doc)) console.warn(`${words.itemId}: the list is over ${MAX_DOC_BYTES} bytes; left out`);
-  else if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(words.doc), count: words.doc.terms!.length, language: lang });
+  else if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(withLanguoid(words.doc, languoid)), count: words.doc.terms!.length, language: lang });
   await docs.flush();
   if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, Object.values(UW_REPOS)) });
   return { items };
@@ -481,7 +484,7 @@ export async function importUbsLanguage(sb: SupabaseClient, deps: ImportDeps, ru
     const lexicon = await folder(deps, run.source, UBS_LEXICONS[next].repo, lang);
     if (lexicon) for await (const list of lexicon.articles()) terms.push(...ubsTerms(next, list));
     const list = ubsLexiconList(next, lang, versification, terms);
-    lists[next] = list ? { itemId: list.itemId, kind: 'material', name: list.name, description: list.description, docHash: await docs.put(list.doc), count: list.doc.terms!.length, language: lang } : null;
+    lists[next] = list ? { itemId: list.itemId, kind: 'material', name: list.name, description: list.description, docHash: await docs.put(withLanguoid(list.doc, await languoidOf(sb, lang))), count: list.doc.terms!.length, language: lang } : null;
     await docs.flush();
     if (left()) return { at: at() };
   }
@@ -520,7 +523,7 @@ export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, r
     const f = await folder(deps, run.source, AQUIFER_DICTIONARIES[next].repo, lang);
     if (f) for await (const list of f.articles()) for (const a of list) { const e = dictEntry(next, a); if (e) entries.push(e); }
     const made = await dictionaryDocs(next, lang, versification, entries, (d) => docs.put(d));
-    lists[next] = made ? { itemId: made.itemId, kind: 'material', name: made.name, description: made.description, docHash: await docs.put(made.dict), count: made.dict.words.length, language: lang } : null;
+    lists[next] = made ? { itemId: made.itemId, kind: 'material', name: made.name, description: made.description, docHash: await docs.put(withLanguoid(made.dict, await languoidOf(sb, lang))), count: made.dict.words.length, language: lang } : null;
     await docs.flush();
     if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
   }
@@ -599,7 +602,7 @@ async function importBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e
   for (let b = books.shift(); b; b = books.shift()) kept.push({ book: b.doc.book, name: b.name, doc: await docs.put(b.doc) });
   const meta = (f.meta as { resource_metadata?: BibleMeta }).resource_metadata ?? {};
   const source = bibleSource(e, meta, v11n, kept, withAudio);
-  const docHash = await docs.put(source.doc);
+  const docHash = await docs.put(withLanguoid(source.doc, await languoidOf(sb, e.language)));
   await docs.flush();
   return { itemId: source.itemId, kind: 'material', name: source.name, description: source.description, docHash, count: kept.length, language: e.language };
 }
@@ -845,7 +848,7 @@ async function ubsPictures(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, l
   };
   const setItem = async (language: string) => {
     const set = ubsPicturesSet(language, versification, kept, shown.size);
-    const docHash = await docs.put(set.doc);
+    const docHash = await docs.put(withLanguoid(set.doc, await languoidOf(sb, language)));
     await docs.flush();
     return { itemId: set.itemId, kind: 'material' as const, name: set.name, description: set.description, docHash, count: shown.size, language };
   };
