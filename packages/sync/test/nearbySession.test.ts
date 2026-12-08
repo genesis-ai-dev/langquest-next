@@ -309,6 +309,25 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect((await run(a, b, pairOf(), {}, quiet))[1].ended).toMatchObject({ reason: 'identity' });
     });
 
+    // One switch (2026-12-08): a share the person tapped for takes the teammates they saw whatever their certificate's age,
+    // and notes the day, so the switch takes them again; anyone else is held to the window still.
+    it('under the switch a teammate the person tapped for passes with an old certificate and its day is noted; nobody else is', async () => {
+      const DAY = 86_400_000;
+      const WINDOW = 14 * DAY;
+      const [a, b] = await two();
+      a.who = { ...ana, chain: await worker.certify({ installKey: ana.key, profileId: 'ana', deviceId: ana.deviceId }, { orgId: ORG }, { expiresAt: b.client.nearbyHelloNow - 40 * DAY + NEARBY_CERTIFICATE_MS }) };
+      const quiet = { freshWithinMs: WINDOW, notesMetForMs: WINDOW };
+      // Tapped for someone else: Ana is still held to the window, and nothing is noted.
+      expect((await run(a, b, pairOf(), {}, { ...quiet, tappedFor: (k: string) => k === sam.key }))[1].ended).toMatchObject({ how: 'said', reason: 'identity', detail: 'certificate not recent' });
+      expect(await b.keep.met(0)).toEqual([]);
+      // Tapped for Ana: she passes, and the day is noted on this side.
+      expect((await run(a, b, pairOf(), {}, { ...quiet, tappedFor: (k: string) => k === ana.key }))[1].ended).toEqual({ how: 'done' });
+      expect(await b.keep.met(0)).toEqual([{ key: ana.key, profileId: 'ana', day: nearbyDayOf(b.client.nearbyHelloNow) }]);
+      // The switch alone takes her now, by the day met; her side, under the switch with no tap, notes nothing: only a tap renews.
+      expect((await run(a, b, pairOf(), quiet, quiet))[1].ended).toEqual({ how: 'done' });
+      expect(await a.keep.met(0)).toEqual([]);
+    });
+
     it('a chain naming another phone\'s key fails its proof', async () => {
       const [a, b] = await two();
       const cy = await teammate('cy');
@@ -815,6 +834,26 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       for (const t of ['host', 'holdings', 'file-ask']) expect(said).not.toContain(t);
     });
 
+    // One switch (2026-12-08): an iPhone and an Android under the switch make no Wi-Fi link, so the recordings wait, and
+    // each report says how many and whose tap would bring one up, for the card that asks.
+    it('files no Wi-Fi link could carry are counted as waiting, with whose tap would bring a link up', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      const air = memoryNearbyAir({ time, files: shelf });
+      const iphone = { directByName: false, band5: false, hotspot: false, joinHotspot: false, joinsInRun: true };
+      const android = { directByName: true, band5: false, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true };
+      const pipe = pairOf({ kind: 'bluetooth' });
+      const [ra, rb] = await run(a, b, pipe, { arrange: { radio: air.radio('a'), radios: iphone } }, { arrange: { radio: air.radio('b'), radios: android } });
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect([ra.linkKind, rb.linkKind]).toEqual(['bluetooth', 'bluetooth']);
+      expect(ra.files.waiting).toEqual({ mine: 1, theirs: 0, tap: 'here' });
+      expect(rb.files.waiting).toEqual({ mine: 0, theirs: 1, tap: 'there' });
+      expect(ra.workDone).toBeUndefined();
+      // Once the iPhone's person tapped, nothing more a tap brings: neither says one would.
+      const [ra2] = await run(a, b, pairOf({ kind: 'bluetooth' }), { arrange: { radio: air.radio('a'), radios: { ...iphone, run: true } } }, { arrange: { radio: air.radio('b'), radios: { ...android, hostsForRun: false } } });
+      expect(ra2.files.waiting?.tap).toBeNull();
+    });
+
     it('arranges Wi-Fi Direct, moves files over it, and closes the pipe', async () => {
       const [a, b] = await two();
       await record(a, shelf, 'ra');
@@ -955,6 +994,21 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       // Two disguised phones whose Wi-Fi Direct fails stay on Bluetooth.
       const worn = { directByName: false, band5: false, hotspot: true, joinHotspot: false };
       expect(arrangePlan(worn, worn)).toEqual([{ kind: 'bluetooth', host: 'r', band5: false }]);
+    });
+
+    // One switch (2026-12-08): under it a phone makes a hotspot only for a partner whose person tapped, and never joins one.
+    it('under the switch a phone hosts a hotspot only for a partner that tapped, and never joins one', () => {
+      const pipe = { kind: 'bluetooth', host: 'r', band5: false };
+      const quiet = { directByName: false, band5: false, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true };
+      const tapped = { directByName: false, band5: false, hotspot: true, joinHotspot: true, run: true };
+      // Neither tapped: no hotspot either way.
+      expect(arrangePlan(quiet, quiet)).toEqual([pipe]);
+      // The tapped one joins the one under the switch, as initiator or responder.
+      expect(arrangePlan(tapped, quiet)).toEqual([{ kind: 'hotspot', host: 'r', band5: false }, pipe]);
+      expect(arrangePlan(quiet, tapped)).toEqual([{ kind: 'hotspot', host: 'i', band5: false }, pipe]);
+      // A partner that did not tap is never joined by a hotspot under the switch, and one that cannot join is not hosted for.
+      expect(arrangePlan({ ...tapped, run: false }, quiet)).toEqual([pipe]);
+      expect(arrangePlan({ ...tapped, joinHotspot: false }, quiet)).toEqual([pipe]);
     });
 
     it('offers awdl only between two phones that name it, and a plain client in a Wi-Fi Direct group only when both Hellos know it (phase 5)', () => {

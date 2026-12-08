@@ -1,3 +1,4 @@
+import type { NearbyCard } from './nearbyCardsModel';
 import type { FindKey } from './nearbyModel';
 import type { NearbyUnavailable, PermissionsState, PermissionStep, RadioOff } from './nearbyPermissionsModel';
 import type { LastSession } from './lastSessionModel';
@@ -89,9 +90,10 @@ export const NEARBY_OPEN_PAUSE = { onMs: 3 * 60_000, everyMs: 4 * 60_000 } as co
  * While LangQuest is open, Hello takes only a teammate whose certificate was signed within this
  * long, by the clock Hello reads (the security review of 2026-11-23; a starting guess). Phones renew
  * daily while online, so this bounds what a lost or taken phone can collect quietly to this long
- * after it last reached the server. A teammate this phone met on Share nearby within it passes too
- * (`nearbyMet`), so a team offline longer goes on sharing quietly while each pair meets on Share
- * nearby that often; Share nearby keeps those days this long and no longer.
+ * after it last reached the server. A teammate this phone met in a share its person tapped for
+ * within it passes too (`nearbyMet`), so a team offline longer goes on sharing while each pair taps
+ * Keep sharing that often (docs/decisions/2026-12-08-share-nearby-is-one-switch.md); those days are
+ * kept this long and no longer.
  */
 export const NEARBY_OPEN_FRESH_MS = 14 * 86_400_000;
 
@@ -103,8 +105,11 @@ export function recordUnless<T>(record: (input: T) => void, silent: (() => boole
   return silent ? (input) => { if (!silent()) record(input); } : record;
 }
 
-/** Share nearby's screen, or quietly while LangQuest is open: sync's `NearbyRoomMode`. */
-export type RoomMode = 'screen' | 'open';
+/**
+ * Share nearby's own room on a phone that wears a cover, the switch's quiet room while LangQuest is open, or a share a
+ * person tapped for (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): sync's `NearbyRoomMode`.
+ */
+export type RoomMode = 'screen' | 'open' | 'run';
 
 export interface RoomLimits {
   idleLimitMs: number;
@@ -144,50 +149,103 @@ export const NEARBY_OPEN_CADENCE: CadenceLike = {
 };
 
 /**
- * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). The Automatically switch's
- * room (`open`) has no idle stop and no run limit, since the screen going off is the limit, no tap, and the radios keep
- * the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`, 15.6, 15.8); a worn phone never runs that way. On a phone
- * with no cover `screen` is a meeting's room (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md):
- * it offers its taps, looks all the time with no timing, and never stops by itself, since the meeting turns itself off
- * ten minutes after the last thing came across (`NEARBY_MEETING_MS`).
+ * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). The switch's room (`open`)
+ * has no idle stop and no run limit, since the screen going off is the limit, and the radios keep the meetup, steady and
+ * sleep timing (`NEARBY_OPEN_CADENCE`, 15.6, 15.8); a worn phone never runs that way. It offers a tap for a phone that
+ * never echoed, which Share nearby shows as a card ("A teammate may be nearby", 2026-12-08) and which holds off nothing.
+ * A share a person tapped for (`run`, docs/decisions/2026-12-08-share-nearby-is-one-switch.md) looks all the time with
+ * no timing, and never stops by itself, since the run ends itself (`shareRunModel`).
  */
 export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLimits {
   if (mode === 'open') {
-    return { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, cadence: NEARBY_OPEN_CADENCE };
+    return { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, cadence: NEARBY_OPEN_CADENCE };
   }
-  return worn
+  return worn && mode === 'screen'
     ? { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, runLimitMs: NEARBY_RUN_LIMIT_MS, stopWhenLevel: true }
     : { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false };
 }
 
 /**
- * While LangQuest is open, the screen stays on while the Automatically switch's room shares with a teammate, up to this
- * long from the session's start (2026-12-04; a starting guess), so a screen timing out does not cut it. Past it, the
- * phone's own timeout may end the session, which the next run picks up again.
+ * While LangQuest is open, the screen stays on while the switch's room shares with a teammate, up to this long from the
+ * session's start (2026-12-04; a starting guess), so a screen timing out does not cut it; and from 2026-12-08 for as
+ * long from the moment a teammate in range had something that waits on this person (a card), so they see it. Past it,
+ * the phone's own timeout may end the session, which the next run picks up again.
  */
 export const NEARBY_OPEN_AWAKE_MS = 10 * 60_000;
+/** Below this much battery, and off the charger, the switch keeps the screen on for nothing (2026-12-08; a starting guess). */
+export const NEARBY_AWAKE_MIN_BATTERY = 0.2;
 
-/** Whether the switch's room keeps the screen awake now: while a session that began at `sharingSince` is under way, up to `NEARBY_OPEN_AWAKE_MS`. */
-export function openKeptAwake(sharingSince: number | null, now: number): boolean {
-  return sharingSince !== null && now - sharingSince < NEARBY_OPEN_AWAKE_MS;
+/** The phone's battery as the app reads it (sync's `NearbyBattery`), or null where it cannot say. */
+export interface BatteryLike {
+  level: number;
+  plugged: boolean;
 }
 
-/** Which way the one sharing room runs (useNearbyWhileOpen): a meeting's, at full speed, or the Automatically switch's. */
-export type SharingMode = 'meeting' | 'open';
+/** What the switch's room weighs to keep the screen on. */
+export interface AwakeFacts {
+  /** The session under way began then; null with none. */
+  sharingSince: number | null;
+  /** A card that waits on this person has been up since then; null with none (`needsYouOf`). */
+  workSince: number | null;
+  /** As last read; null where the phone cannot say, which counts as enough. */
+  battery: BatteryLike | null;
+  now: number;
+}
 
-/** Whether the sharing room keeps the screen awake now: through a whole meeting, else as `openKeptAwake` says. */
-export function sharingKeptAwake(mode: SharingMode, sharingSince: number | null, now: number): boolean {
-  return mode === 'meeting' || openKeptAwake(sharingSince, now);
+/** Whether the battery is too low for the switch to keep the screen on: below `NEARBY_AWAKE_MIN_BATTERY` and off the charger. */
+export function batteryLow(battery: BatteryLike | null): boolean {
+  return battery !== null && !battery.plugged && battery.level < NEARBY_AWAKE_MIN_BATTERY;
 }
 
 /**
- * The most file bytes one of the switch's sessions asks for (`NearbySession`'s `fileBytes`): sync's
- * `NEARBY_OPEN_FILE_BYTES` on battery, and no limit on power (2026-12-04), as on Share nearby, since the limit is
- * there for the battery (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). Read as each
- * session opens. A phone that cannot say counts as on battery.
+ * Whether the switch's room keeps the screen awake now (2026-12-08): while a session that began at `sharingSince` is
+ * under way, or a card has waited on this person since `workSince`, each up to `NEARBY_OPEN_AWAKE_MS`, and never on a low
+ * battery (`batteryLow`).
  */
-export function openFileBytesOf(limit: number, plugged: boolean): number | undefined {
-  return plugged ? undefined : limit;
+export function openKeptAwake(f: AwakeFacts): boolean {
+  if (batteryLow(f.battery)) return false;
+  const within = (since: number | null) => since !== null && f.now - since < NEARBY_OPEN_AWAKE_MS;
+  return within(f.sharingSince) || within(f.workSince);
+}
+
+/**
+ * Which way the one sharing room runs (useNearbyWhileOpen): the switch's (`open`), or a share a person tapped for, at full
+ * speed (`run`, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
+ */
+export type SharingMode = 'open' | 'run';
+
+/** Whether the sharing room keeps the screen awake now: through a whole tapped share, which ends itself, else as `openKeptAwake` says. */
+export function sharingKeptAwake(mode: SharingMode, f: AwakeFacts): boolean {
+  return mode === 'run' || openKeptAwake(f);
+}
+
+/** At or above this much battery, or on the charger, a session under the switch asks for files with no limit (2026-12-08; a starting guess). */
+export const NEARBY_FILES_FULL_BATTERY = 0.5;
+/** Below this much battery a session under the switch asks only for recordings, up to `NEARBY_LOW_FILE_BYTES` (2026-12-08; a starting guess). */
+export const NEARBY_FILES_LOW_BATTERY = 0.2;
+/** The most file bytes a session under the switch asks for below `NEARBY_FILES_LOW_BATTERY`: about 25 minutes of recordings. */
+export const NEARBY_LOW_FILE_BYTES = 25 * 1024 * 1024;
+
+/** What one of the switch's sessions asks for: its limit of file bytes and its tier, for the record, and whether recordings alone. */
+export interface OpenFiles {
+  fileBytes?: number;
+  limit?: 'mid' | 'low';
+  /** Guide pictures and audio wait: the session moves recordings alone. */
+  recordingsOnly: boolean;
+}
+
+/**
+ * The battery tiers of the switch's limit on files (docs/decisions/2026-12-08-share-nearby-is-one-switch.md, starting
+ * guesses to tune from the field records' `limit` and `filesCapped`): no limit on the charger or at
+ * `NEARBY_FILES_FULL_BATTERY` and above, as on a tapped share, since the limit is there for the battery
+ * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md); sync's `NEARBY_OPEN_FILE_BYTES` (`limit`)
+ * down to `NEARBY_FILES_LOW_BATTERY`; below it, `NEARBY_LOW_FILE_BYTES` of recordings alone. Read as each session opens.
+ * A phone that cannot say its level counts as the middle tier, unless it is on the charger.
+ */
+export function openFilesOf(limit: number, battery: { level: number | null; plugged: boolean }): OpenFiles {
+  if (battery.plugged || (battery.level !== null && battery.level >= NEARBY_FILES_FULL_BATTERY)) return { recordingsOnly: false };
+  if (battery.level !== null && battery.level < NEARBY_FILES_LOW_BATTERY) return { fileBytes: NEARBY_LOW_FILE_BYTES, limit: 'low', recordingsOnly: true };
+  return { fileBytes: limit, limit: 'mid', recordingsOnly: false };
 }
 
 export interface RadiosLike {
@@ -199,6 +257,12 @@ export interface RadiosLike {
   awdl?: boolean;
   /** Joins an Android's Wi-Fi Direct group as a plain client (an iPhone); left out where the phone cannot. */
   joinDirect?: boolean;
+  /** This phone's person tapped to share now (2026-12-08). */
+  run?: boolean;
+  /** Under the switch: makes a hotspot for a partner whose person tapped, though none otherwise. */
+  hostsForRun?: boolean;
+  /** Under the switch: would join a partner's Wi-Fi once its person taps. */
+  joinsInRun?: boolean;
 }
 
 /** What `arrange` may offer beyond what the phone can do, set from JavaScript so the real-phone test can turn it off. */
@@ -215,7 +279,7 @@ export const NEARBY_RADIO_TUNABLES: RadioTunables = { joinDirect: true };
 
 /** While LangQuest is open (`radiosFor`'s `quiet`): whether this iPhone's Local Network question was answered yes. */
 export interface QuietRadios {
-  /** An Apple direct Wi-Fi link came up on this phone before (`nearbyAwdl`), so a new one asks nothing. */
+  /** Local Network was allowed when the switch was turned on, or an Apple direct Wi-Fi link came up here before (`nearbyAwdl`). */
   awdlAnswered: boolean;
 }
 
@@ -223,21 +287,29 @@ export interface QuietRadios {
  * What `arrange` says: what the phone can do, except that a worn phone never joins a hotspot, whose
  * system dialog names the application (it may still host), and `joinDirect` only while the tunable
  * allows it. `awdl` and `joinDirect` go only when the phone says them, so an Android's `arrange`
- * is as it was. While LangQuest is open (`quiet`, 15.6) it neither hosts nor joins a hotspot, whose
- * server listens on every network and whose join shows a dialog, and an iPhone joins no Android's
- * Wi-Fi, which asks each time: Wi-Fi Direct between two Androids, else events over Bluetooth while
- * audio waits. Two iPhones use Apple's direct Wi-Fi there too once one link has come up on this
- * phone (`awdlAnswered`, 2026-12-04): iOS asks its Local Network question once, and only a yes lets
- * a link come up, so after one nothing more is asked.
+ * is as it was. Under the switch (`quiet`, 15.6) it neither hosts nor joins a hotspot of its own
+ * accord, whose server listens on every network and whose join shows a dialog, and an iPhone joins
+ * no Android's Wi-Fi, which asks each time: Wi-Fi Direct between two Androids, else events over
+ * Bluetooth while recordings wait. Two iPhones use Apple's direct Wi-Fi there too once Local Network
+ * was allowed (`awdlAnswered`): iOS asks once, when the switch is turned on (2026-12-08). From
+ * 2026-12-08 (docs/decisions/2026-12-08-share-nearby-is-one-switch.md) it also says what a tap would
+ * do: a phone that can host makes a hotspot for a partner whose person tapped (`hostsForRun`), and
+ * one that can join would, once its own person taps (`joinsInRun`). A tapped share (`run`) says all
+ * the phone can do, and `run`.
  */
-export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunables = NEARBY_RADIO_TUNABLES, quiet: QuietRadios | null = null): RadiosLike {
+export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunables = NEARBY_RADIO_TUNABLES, quiet: QuietRadios | null = null, run = false): RadiosLike {
+  const joinDirect = caps.joinDirect === true && tunables.joinDirect;
   if (quiet) {
-    return { directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false, ...(caps.awdl === true && quiet.awdlAnswered ? { awdl: true } : {}) };
+    return {
+      directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false, ...(caps.awdl === true && quiet.awdlAnswered ? { awdl: true } : {}),
+      ...(caps.hotspot ? { hostsForRun: true } : {}), ...(caps.joinHotspot || joinDirect ? { joinsInRun: true } : {})
+    };
   }
   return {
     directByName: caps.directByName, band5: caps.band5, hotspot: caps.hotspot, joinHotspot: caps.joinHotspot && !worn,
     ...(caps.awdl === true ? { awdl: true } : {}),
-    ...(caps.joinDirect === true && tunables.joinDirect ? { joinDirect: true } : {})
+    ...(joinDirect ? { joinDirect: true } : {}),
+    ...(run ? { run: true } : {})
   };
 }
 
@@ -328,13 +400,14 @@ export function namesOf(raw: string | null): Map<string, string> {
 export interface SessionReportLike {
   role: 'i' | 'r';
   ended: { how: string; reason?: string; detail?: string };
-  peer: { profileId: string; tag: string } | null;
+  peer: { profileId: string; tag: string; installKey?: string } | null;
   newerAppNeeded: boolean;
   clockOff: boolean;
   linkKind: 'wifi-direct' | 'hotspot' | 'awdl' | 'bluetooth' | 'memory' | null;
   got: { events: number; refused: number };
   sent: { events: number };
-  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean };
+  /** `waiting`: recordings no Wi-Fi link could carry, and whose tap would bring one up (2026-12-08). */
+  files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean; waiting?: { mine: number; theirs: number; tap: 'here' | 'there' | 'either' | null } };
   /**
    * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
    * when the two phones did not swap them.
@@ -675,16 +748,18 @@ export interface NearbyView {
   /** Whether this phone holds teammates' recordings: unless it wears a cover (`holdsTeammates`), with no row to change it. */
   hold: boolean;
   /**
-   * The Automatically switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). With it off and no meeting
-   * nothing runs, and the screen says how to turn either on. Null on a phone that wears a cover, which has neither and
-   * shares only after a press each time (decision 231), and until read.
+   * The Share nearby switch (docs/decisions/2026-12-08-share-nearby-is-one-switch.md). With it off nothing runs, and the
+   * screen says how to turn it on. Null on a phone that wears a cover, which has none and shares only after a press each
+   * time (decision 231), and until read.
    */
   switchOn: boolean | null;
   /**
-   * When the meeting on now turns itself off, unless a session is under way then; null with none, and always on a phone
-   * that wears a cover (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+   * The share a person tapped for, under way now: the install keys it was for, and when it ends itself unless a session
+   * is under way then (`shareRunModel`); null with none, and always on a phone that wears a cover.
    */
-  meetingUntil: number | null;
+  sharing: { keys: readonly string[]; until: number } | null;
+  /** What waits on a person now (`nearbyCardsModel`): empty on a phone that wears a cover. */
+  cards: readonly NearbyCard[];
   /** The language is offline: the switch shares only then, so online the screen runs nothing. */
   offline: boolean;
   /** Ready to carry (5.8). */
@@ -720,10 +795,12 @@ export interface NearbyActions {
   askPermissions(): Promise<void>;
   /** The phone will not prompt again: the app's settings. */
   openSettings(): Promise<void>;
-  /** The Automatically switch, pressed. */
+  /** The Share nearby switch, pressed. On asks the phone's questions, Local Network on an iPhone too. */
   setSwitch(on: boolean): Promise<void>;
-  /** The Meeting switch, pressed: on begins a meeting, off ends it. */
-  setMeeting(on: boolean): void;
+  /** A card's button: a share at full speed with the teammates it names, or Connect (`nearbyCardsModel`). */
+  share(card: NearbyCard): void;
+  /** Stop on the share under way: the switch goes back to sharing as it does by itself. */
+  stopShare(): void;
 }
 
 export interface NearbyHandle {
@@ -742,10 +819,11 @@ export interface NearbyViewFacts {
   run: NearbyRunState;
   holding: number;
   hold: boolean;
-  /** The Automatically switch; null until read. */
+  /** The Share nearby switch; null until read. */
   switchOn?: boolean | null;
-  /** The meeting's end, or null. */
-  meetingUntil?: number | null;
+  /** The tapped share under way, or null. */
+  sharing?: { keys: readonly string[]; until: number } | null;
+  cards?: readonly NearbyCard[];
   offline?: boolean;
   carry: ReadyToCarry;
   copyNeed?: 'filling' | 'lost' | 'missing' | null;
@@ -754,6 +832,7 @@ export interface NearbyViewFacts {
 }
 
 const NO_LAST: ReadonlyMap<string, LastSession> = new Map();
+const NO_CARDS: readonly NearbyCard[] = [];
 
 export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
   const { run } = f;
@@ -762,7 +841,7 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
     newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null,
-    meetingUntil: f.worn ? null : f.meetingUntil ?? null, offline: f.offline === true, carry: f.carry,
+    sharing: f.worn ? null : f.sharing ?? null, cards: f.worn ? NO_CARDS : f.cards ?? NO_CARDS, offline: f.offline === true, carry: f.carry,
     copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }

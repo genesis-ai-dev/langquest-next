@@ -1108,7 +1108,8 @@ protocol version.
   with no cover keeps the switch's timing and lets the screen sleep after its meetup, 15.22.
   Later that day the page stopped running a room on such a phone; a meeting keeps the screen on
   and ends itself ten minutes after the last transfer, its bound in place of the idle limit,
-  15.23.) Let
+  15.23. Since 2026-12-08 a share a person tapped for on a card does, ending itself once up to
+  date and within 30 minutes, 15.24.) Let
   someone in has the same limit, taking down the group and hiding the QR unless a join is
   under way. So a phone pocketed with its screen on does not broadcast through a market, and
   the screen can time out, which brings back the background stop and decision 171's lock.
@@ -4963,7 +4964,9 @@ two modes: `screen` (today's Share nearby) and `open` (this). Share nearby openi
 owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
 
 **What the `open` mode does differently from the screen** (since 2026-12-04, on a phone with no cover, the
-`screen` column is a meeting, turned on with its own switch, not the page; 15.23):
+`screen` column is a meeting, turned on with its own switch, not the page; 15.23; since 2026-12-08 it is a
+share a person tapped for on a card, mode `run`, and the `open` column offers taps, makes a hotspot for a
+partner that tapped, and limits files and the screen by the battery: 15.24):
 
 | | Share nearby (`screen`) | While open (`open`) |
 | --- | --- | --- |
@@ -4991,7 +4994,9 @@ owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
   kept on, so the screen going off is the limit. (Since 2026-12-04 it is kept on while a session
   runs, ten minutes at most, and Share nearby with no cover lets the screen sleep after its
   meetup in place of its idle limit: 15.22. A meeting, since later that day, keeps the screen on
-  and ends ten minutes after the last transfer: 15.23.)
+  and ends ten minutes after the last transfer: 15.23. Since 2026-12-08 the switch keeps it on
+  while it shares or a card waits, ten minutes from each and never below a fifth of the battery,
+  and a tapped share for its whole run: 15.24.)
 - **A session cut short resumes.** If the screen goes off during a transfer, the room stops as
   it does on `blur`, and the next run resumes from the vector. Needed files and files open for
   review go first, so what matters most moves in the shortest meetings.
@@ -5125,6 +5130,10 @@ It is the phone's whole drain over the run, the screen and other apps included, 
 over many runs and phones, not one.
 
 ### 15.8 Security
+
+(Since 2026-12-08 a tap on a card renews the 14-day window for the teammates it names, on the phone
+that tapped, and an Android under the switch hosts a hotspot for a partner that tapped: 15.24 says
+what holds them.)
 
 What gets weaker, and what holds it:
 
@@ -5755,12 +5764,15 @@ statements were fixed.
 - **Still different, on purpose:** the hotspot and an iPhone joining an Android's Wi-Fi only on
   the page, taps only on the page, and the 14-day window renewed only there (15.8).
   Since 2026-12-04 these are a meeting's, not the page's, and the page runs no room of its own on a
-  phone with no cover (15.23).
+  phone with no cover (15.23). Since 2026-12-08 they are a tapped share's, and the switch offers
+  taps (15.24).
 - **Tests.** `nearbyRunModel.test.ts` holds the page's limits, both keep-awake rules, the file
   limit and `radiosFor` with and without the flag; `shareNearbyModel.test.ts` the banner's words;
   `savedKeysInventory.test.ts` the new key. Nothing was run on a phone.
 
 ### 15.23 Two switches, Automatically and Meeting, and Share nearby a view (2026-12-04)
+
+(Since 2026-12-08 one switch again, Share nearby, with cards in place of Meeting: 15.24.)
 
 The decision is `docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md`. Opening
 Share nearby put the phone in another mode (15.22's page room); now full speed is a switch of its
@@ -5821,6 +5833,100 @@ meeting, the page's own room after a press.
   `sharingKeptAwake`; `shareNearbyModel.test.ts` the stages with a meeting alone, the button's
   handle and the words that went; `carryWords.test.ts` the teammates' lines. Nothing was run on a
   phone.
+
+### 15.24 One switch, Share nearby, and cards (2026-12-08)
+
+The decision is `docs/decisions/2026-12-08-share-nearby-is-one-switch.md`. Automatically and Meeting
+are one switch again, Share nearby, turned on once; after that the phone asks the person for something
+only when a card says it must, and a card's button shares at full speed for a while and ends by itself.
+The thresholds are starting guesses, tuned from the field records below. A phone with a cover is as it
+was (decision 231): no switch, no card, the page's own room after a press.
+
+- **The switch.** One row on Share nearby's page (`nearby.switch.row`, `nearby.switch.sub`,
+  `nearby.switch.help`, `nearby-switch`); `stageOf` says off with it off. `useNearbyWhileOpen.native.ts`
+  runs the one room while it is on, in mode `open`, or `run` while a share a person tapped for is under
+  way (`SharingMode`); the way changes only between sessions. Turning it on asks the phone's questions
+  and then, on an iPhone, Local Network (`askLocalNetwork`, `LocalNetwork.swift`): the phone advertises
+  a one-time `_nlink._tcp` service and browses for it, a yes when it sees itself, a no when iOS refuses
+  the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
+  as each room starts, so a change in Settings is seen; a yes lets two iPhones use Apple's Wi-Fi under
+  the switch (`awdlAnswered`). Android answers `granted` and is never asked.
+- **The cards** (`nearbyCardsModel.ts`, its store `nearbyCards.ts`, `useNearbyCards`):
+  - *Recordings*: a session ended with recordings no link could carry (sync's `files.waiting`, below).
+    Where this person's tap would bring a link up, "Recordings to share with Sam: 12" and Share
+    recordings; where only the teammate's would, the card asks the person to ask them; an iPhone whose
+    Local Network was refused is sent to its settings, since every Wi-Fi link needs it. It goes when a
+    later session with them gets all the work across, or once they have been out of range ten minutes
+    (`NEARBY_CARD_GONE_MS`).
+  - *Keep sharing*: a teammate in range whose 14-day window ends within three days or has ended
+    (`quietLineOf`), on their row under Teammates. Two or more: one card at the top, Keep sharing with
+    everyone here.
+  - *Connect*: a phone that never answered, on "A teammate may be nearby", once for all on an iPhone.
+
+  None for a teammate a share under way was tapped for. The cards sit under the switch, where the
+  header's button sends the person: it shows `needs` (attention's amber dot) for any card but one that
+  waits on the teammate's tap (`needsYouOf`).
+- **A tapped share** (`shareRunModel.ts`, its store `shareRun.ts`). A card's button starts one for the
+  teammates the card names (`keys`); another card's adds its teammates. It runs the room in mode `run`:
+  no cadence and no idle stop, taps, the hotspot, an iPhone joining an Android's Wi-Fi, no limit on
+  files, the screen kept on throughout (`sharingKeptAwake`), and Hello takes its teammates whatever
+  their certificate's age and notes the day met (`tappedFor`), so a tap renews the window as a meeting
+  did; the room greets only them. It ends itself two minutes after it is up to date with them
+  (`NEARBY_RUN_LEVEL_MS`), ten minutes after the last session that moved anything, or after it began if
+  none has (`NEARBY_RUN_QUIET_MS`), and at most 30 minutes after it began (`NEARBY_RUN_MAX_MS`), never
+  during a session. Stop ends it, and so do the switch turned off, a cover, and another person,
+  organization or language (`shell/NearbyWhileOpen.native.tsx`). It is kept in memory only. Share
+  nearby shows "Sharing at full speed with Sam" and the time it ends by at the latest; the header's
+  button wears the people badge and says so (`nearby.button.inShare`).
+- **Under the switch, for a tap** (sync). `arrange`'s radios say `hostsForRun` (an Android that can host
+  a hotspot) and `joinsInRun` (would join a partner's Wi-Fi once its own person taps), and a tapped side
+  says `run`. `arrangePlan` adds a hotspot attempt when one side hosts for a run and the other is in one
+  and can join a hotspot; an iPhone in a run already joins an Android's Wi-Fi Direct group by name. A
+  session hosting such a hotspot ends at 15 minutes (`hostForRunMs`, `NEARBY_HOST_FOR_RUN_MS`) and says
+  `hostedForRun`. Where no link could move files, `wants` carries a `count` (wanted files the other is
+  known to hold, and files held here it is not), and the report says `files.waiting`
+  `{ mine, theirs, tap }`, `tap` whose tap would bring a link up (`here`, `there`, `either`, none).
+- **The battery** (`openFilesOf`, `openKeptAwake`, `nearbyBatteryLastHeard`). Under the switch a
+  session asks for files with no limit on the charger or at half the battery and above, as a tapped
+  share does; with the 100 MB limit from half down to a fifth; below a fifth, 25 MB of recordings
+  alone (`files` without `reference`). The screen stays on while a session is under way or a card
+  waits, ten minutes from each, and never below a fifth off the charger.
+- **Words**, in all 16 catalogs: the switch's row, line and help; the cards and their buttons; the tapped
+  share's lines and Stop; the header's `needs` and `inShare`; the teammates' lines ("Tap Keep sharing
+  when you are together"); every line that said "Automatically or Meeting" says "Share nearby"; guide
+  pictures and audio come "from a teammate's phone nearby". The `nearby.auto`, `nearby.meeting` and
+  `nearby.button.inMeeting` keys are gone.
+- **Diagnostics** (`docs/diagnostics.md`, migration `20261208120000_diag_nearby_one_switch.sql`): mode
+  `run`; a room's `card`, `aim`, `localNet`, `cardsRecordings`, `cardsKeep`, `cardsConnect`,
+  `cardsSettings` and `awakeWorkMin`; a session's `waitingMine`, `waitingTheirs`, `tap`, `limit` and
+  `hostedForRun`. How often each card comes up, which tier limits files, and how long the screen is
+  kept on are what the starting guesses are tuned from.
+- **Security** (15.8):
+  - A tap exempts only the certificate's age, and only on the phone that tapped: the chain, revocation,
+    proof, tag and membership checks stand (`checkHello`). A taken phone cannot renew itself, since the
+    other side holds it to the window unless that side's own person taps for it. Keep sharing with
+    everyone here takes every teammate the card names, which may include a phone whose removal this
+    phone has not heard of yet; a meeting took them alike. Accepted.
+  - The hotspot under the switch comes up only for a partner that passed Hello and says `run`. An app
+    changed to say `run` always can make an Android it meets host a hotspot in each session, 15
+    minutes at most each: battery, and the hotspot's server listening on every network (15.22) for
+    that long. Accepted while sharing nearby is in test; if `hostedForRun` shows it, a phone could
+    count the hotspots it made for one partner.
+  - The Local Network check puts a random name of the app's Bonjour type on the local network for up
+    to a minute at turn-on and five seconds as each room starts; its listener refuses every connection,
+    and the name says nothing of the person.
+- **Store answers.** The App Review notes and Play's App access instructions say to turn on Share
+  nearby, and the App Review notes that recordings between an iPhone and an Android go by a card; the
+  privacy policy says what a tapped share does and the hotspot made for one; the
+  `NSLocalNetworkUsageDescription` and `NSBonjourServices` rows say the question comes at turn-on. No
+  data, permission, content or audience answer changes.
+- **Tests.** Sync: `nearbyWire.test.ts` (the new radios and `count`), `nearbySession.test.ts` (a
+  hotspot only for a partner that tapped, a tapped teammate passing with an old certificate and its
+  day noted, files waiting and whose tap), `nearbyDiag.test.ts`. App: `shareRunModel.test.ts`,
+  `nearbyCardsModel.test.ts`, `nearbyRunModel.test.ts` (the battery tiers, the screen, the radios),
+  `shareNearbyModel.test.ts`, `carryWords.test.ts`, and `nearbyNative.test.ts` for the new native
+  function. `meetingModel.ts`, `nearbyMeeting.ts` and their test are gone. Not yet run on a phone:
+  the Local Network check, the hotspot for a tap and the cards.
 
 ## 16. Sources
 

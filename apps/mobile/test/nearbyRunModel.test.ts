@@ -3,7 +3,7 @@ import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
   nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, libraryWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
-  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS, NEARBY_OPEN_AWAKE_MS, openFileBytesOf, openKeptAwake, sharingKeptAwake,
+  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS, NEARBY_OPEN_AWAKE_MS, NEARBY_LOW_FILE_BYTES, openFilesOf, openKeptAwake, sharingKeptAwake,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
 
@@ -101,21 +101,22 @@ describe('a phone with no cover', () => {
     expect(gateOf(away)).toBe(true);
   });
 
-  it('is a meeting\'s room: it looks all the time, never stops by itself and offers its taps (2026-12-04)', () => {
-    // docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md: the meeting turns itself off ten minutes
-    // after the last thing came across, so its room has no timing and no idle stop.
-    expect(roomLimitsFor(false)).toEqual({ idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false });
-    expect(roomLimitsFor(false).cadence).toBeUndefined();
-    // Its taps stay: only Automatically's room passes a phone that never echoed over.
-    expect(roomLimitsFor(false).taps).toBeUndefined();
+  it('is a tapped share\'s room: it looks all the time, never stops by itself and offers its taps (2026-12-08)', () => {
+    // docs/decisions/2026-12-08-share-nearby-is-one-switch.md: the share ends itself once up to date, quiet or old
+    // (shareRunModel), so its room has no timing and no idle stop.
+    expect(roomLimitsFor(false, 'run')).toEqual({ idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false });
+    expect(roomLimitsFor(false, 'run').cadence).toBeUndefined();
+    expect(roomLimitsFor(false, 'run').taps).toBeUndefined();
   });
 
-  it('keeps the screen awake through a whole meeting, and through Automatically\'s sessions up to their limit (2026-12-04)', () => {
-    expect(sharingKeptAwake('meeting', null, 0)).toBe(true);
-    expect(sharingKeptAwake('meeting', 0, 60 * 60_000)).toBe(true);
-    expect(sharingKeptAwake('open', null, 0)).toBe(false);
-    expect(sharingKeptAwake('open', 0, NEARBY_OPEN_AWAKE_MS - 1)).toBe(true);
-    expect(sharingKeptAwake('open', 0, NEARBY_OPEN_AWAKE_MS)).toBe(false);
+  it('keeps the screen awake through a whole tapped share, and under the switch while it shares or a card waits, up to their limit (2026-12-08)', () => {
+    const none = { sharingSince: null, workSince: null, battery: null, now: 0 };
+    expect(sharingKeptAwake('run', none)).toBe(true);
+    // A person who tapped asked for it: a low battery does not cut it short.
+    expect(sharingKeptAwake('run', { ...none, battery: { level: 0.05, plugged: false } })).toBe(true);
+    expect(sharingKeptAwake('open', none)).toBe(false);
+    expect(sharingKeptAwake('open', { ...none, sharingSince: 0, now: NEARBY_OPEN_AWAKE_MS - 1 })).toBe(true);
+    expect(sharingKeptAwake('open', { ...none, sharingSince: 0, now: NEARBY_OPEN_AWAKE_MS })).toBe(false);
   });
 
   it('a stop by itself latches through the background, and Look again or reopening the screen restarts it', () => {
@@ -382,9 +383,10 @@ describe('an iPhone (section 7, phase 5)', () => {
 
 // Sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6).
 describe('the room while LangQuest is open', () => {
-  it('has no idle stop, no run limit and no tap, keeps the meetup, steady and sleep timing, and keeps the wait backstop', () => {
+  it('has no idle stop and no run limit, offers its taps, keeps the meetup, steady and sleep timing, and keeps the wait backstop', () => {
+    // 2026-12-08: Connect is a card under the switch, so the switch's room offers the tap a meeting's did.
     expect(roomLimitsFor(false, 'open')).toEqual({
-      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, taps: false, cadence: NEARBY_OPEN_CADENCE
+      idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false, cadence: NEARBY_OPEN_CADENCE
     });
     // 2026-11-29: ten minutes of meetup from each start and from hearing a teammate again; steady is the timing before
     // it at "Up to date"; asleep after half an hour with nobody heard, a burst every three minutes, the same pause.
@@ -401,38 +403,63 @@ describe('the room while LangQuest is open', () => {
     expect(NEARBY_OPEN_PAUSE.onMs / NEARBY_OPEN_PAUSE.everyMs).toBe(30 / 40);
     expect(NEARBY_OPEN_PAUSE.everyMs % NEARBY_OPEN_SCAN.everyMs).toBe(0);
     expect([NEARBY_OPEN_REST_MS, NEARBY_OPEN_FRESH_MS]).toEqual([60_000, 14 * 86_400_000]);
-    // A meeting's room has none of the timing (2026-12-04, second decision that day).
-    expect(roomLimitsFor(false)).toEqual(roomLimitsFor(false, 'screen'));
-    expect(roomLimitsFor(false).cadence).toBeUndefined();
+    // A tapped share's room has none of the timing (2026-12-08).
+    expect(roomLimitsFor(false, 'run')).toEqual(roomLimitsFor(false, 'screen'));
+    expect(roomLimitsFor(false, 'run').cadence).toBeUndefined();
   });
 
-  it('never offers a hotspot, a hotspot join or a Wi-Fi Direct join as a client: Wi-Fi Direct between Androids, else Bluetooth', () => {
+  it('never offers a hotspot, a hotspot join or a Wi-Fi Direct join of its own accord: Wi-Fi Direct between Androids, else Bluetooth', () => {
     const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
     const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
     const unanswered = { awdlAnswered: false };
-    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
-    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false });
+    // 2026-12-08: it says what a tap would do: an Android hosts a hotspot for a partner whose person tapped, and each
+    // would join a partner's Wi-Fi once its own person taps (sync's `arrangePlan`).
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true });
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, joinsInRun: true });
+    // Without the tunable an iPhone still joins a hotspot once tapped.
+    expect(radiosFor(iphone, false, { joinDirect: false }, unanswered).joinsInRun).toBe(true);
+    expect(radiosFor({ ...iphone, joinHotspot: false }, false, { joinDirect: false }, unanswered).joinsInRun).toBeUndefined();
+  });
+
+  it('a tapped share says all the phone can do, and `run` (2026-12-08)', () => {
+    const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, null, true)).toEqual({ directByName: true, band5: true, hotspot: true, joinHotspot: true, run: true });
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, null).run).toBeUndefined();
   });
 
   it('two iPhones use Apple\'s Wi-Fi once a link came up on this phone, so iOS asks nothing (2026-12-04)', () => {
     const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
-    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, awdl: true });
-    // Never an Android's Wi-Fi, which asks each time, and nothing an Android cannot do.
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, awdl: true, joinsInRun: true });
+    // Never an Android's Wi-Fi of its own accord, which asks each time, and nothing an Android cannot do.
     const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
-    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false, hostsForRun: true, joinsInRun: true });
   });
 
-  it('keeps the screen awake only while it shares, up to ten minutes a session (2026-12-04)', () => {
+  it('keeps the screen awake while it shares or a card waits, up to ten minutes from each, never on a low battery (2026-12-08)', () => {
     expect(NEARBY_OPEN_AWAKE_MS).toBe(10 * 60_000);
-    expect(openKeptAwake(null, 1_000)).toBe(false);
-    expect(openKeptAwake(1_000, 1_000)).toBe(true);
-    expect(openKeptAwake(1_000, 1_000 + NEARBY_OPEN_AWAKE_MS - 1)).toBe(true);
-    expect(openKeptAwake(1_000, 1_000 + NEARBY_OPEN_AWAKE_MS)).toBe(false);
+    const at = (over: Partial<Parameters<typeof openKeptAwake>[0]>) => openKeptAwake({ sharingSince: null, workSince: null, battery: null, now: 1_000, ...over });
+    expect(at({})).toBe(false);
+    expect(at({ sharingSince: 1_000 })).toBe(true);
+    expect(at({ sharingSince: 1_000, now: 1_000 + NEARBY_OPEN_AWAKE_MS - 1 })).toBe(true);
+    expect(at({ sharingSince: 1_000, now: 1_000 + NEARBY_OPEN_AWAKE_MS })).toBe(false);
+    // A card that waits on the person: the screen stays on so they see it.
+    expect(at({ workSince: 1_000, now: 1_000 + NEARBY_OPEN_AWAKE_MS - 1 })).toBe(true);
+    expect(at({ workSince: 1_000, now: 1_000 + NEARBY_OPEN_AWAKE_MS })).toBe(false);
+    // Below a fifth of the battery and off the charger, never; on the charger, or a level it cannot read, as above.
+    expect(at({ sharingSince: 1_000, battery: { level: 0.19, plugged: false } })).toBe(false);
+    expect(at({ sharingSince: 1_000, battery: { level: 0.2, plugged: false } })).toBe(true);
+    expect(at({ sharingSince: 1_000, battery: { level: 0.05, plugged: true } })).toBe(true);
   });
 
-  it('moves files with no limit on power, as Share nearby does (2026-12-04)', () => {
-    expect(openFileBytesOf(100, false)).toBe(100);
-    expect(openFileBytesOf(100, true)).toBeUndefined();
+  it('moves files with no limit on the charger or at half the battery, a limit below, and recordings alone below a fifth (2026-12-08)', () => {
+    expect(openFilesOf(100, { level: 0.9, plugged: false })).toEqual({ recordingsOnly: false });
+    expect(openFilesOf(100, { level: 0.5, plugged: false })).toEqual({ recordingsOnly: false });
+    expect(openFilesOf(100, { level: 0.05, plugged: true })).toEqual({ recordingsOnly: false });
+    expect(openFilesOf(100, { level: 0.49, plugged: false })).toEqual({ fileBytes: 100, limit: 'mid', recordingsOnly: false });
+    expect(openFilesOf(100, { level: 0.2, plugged: false })).toEqual({ fileBytes: 100, limit: 'mid', recordingsOnly: false });
+    expect(openFilesOf(100, { level: 0.19, plugged: false })).toEqual({ fileBytes: NEARBY_LOW_FILE_BYTES, limit: 'low', recordingsOnly: true });
+    // A phone that cannot say its level counts as the middle.
+    expect(openFilesOf(100, { level: null, plugged: false })).toEqual({ fileBytes: 100, limit: 'mid', recordingsOnly: false });
   });
 
   it('a room stopped as a cover goes on writes no record, read at the moment it is written', () => {
