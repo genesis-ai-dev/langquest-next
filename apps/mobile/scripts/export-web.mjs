@@ -926,8 +926,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 501 * 1024;
 // languages row in the review every visit can open (reference/knownModel.ts, OtherLanguagesRow.tsx), and 5 English
 // lines in the catalog every visit carries. The sheet that chooses the languages loads when opened
 // (account/KnownSheet.tsx).
-// Main's 283 KB and this branch's 5 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 288 * 1024;
+// Main's 283 KB and this branch's 5 KB, added when both merged, and 1 KB more: the merged first visit was a few
+// hundred bytes past the sum (the sort's language reading now goes through main's languoid codes).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 289 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
