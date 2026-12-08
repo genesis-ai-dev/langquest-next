@@ -55,6 +55,8 @@
     "lookAgainHelp": "Rallume le Bluetooth et le Wi-Fi pour trouver des coéquipiers à proximité.",
     "findError": "Le Bluetooth ne fonctionne plus ({{code}}). Éteignez puis rallumez le Bluetooth.",
     "starting": "Démarrage…",
+    "startingSlow": "Le démarrage prend plus de temps que d’habitude. Partager à proximité continue d’essayer.",
+    "startingRetry": "Partager à proximité s’est arrêté un instant. Il réessaie dans la minute.",
     "looking": "Recherche de coéquipiers. Demandez-leur d’activer aussi Automatiquement ou Réunion.",
     "upToDate": "À jour",
     "upToDateLine": "Ce téléphone est à jour avec tous ceux qui sont à proximité.",
