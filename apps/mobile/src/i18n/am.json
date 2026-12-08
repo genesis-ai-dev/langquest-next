@@ -1406,7 +1406,8 @@
       "wordSetChosen": "{{name}} አሁን በ{{language}} ናቸው",
       "wordSetOff": "{{name}} ለዚህ ቡድን ጠፍተዋል",
       "relatedOn_one": "{{count, number}} ተዛማጅ ምንጭ በርቷል",
-      "relatedOn_other": "{{count, number}} ተዛማጅ ምንጮች በርተዋል"
+      "relatedOn_other": "{{count, number}} ተዛማጅ ምንጮች በርተዋል",
+      "dictionaryChosen": "{{name}} አሁን በ{{language}} ነው"
     },
     "page": {
       "title": "የሚረዳቸው",
@@ -7258,7 +7259,13 @@
       "dictionaryGaps_other": "በ{{language}}፣ {{name}} {{count, number}} ጽሑፎች አሉት። እያንዳንዱ ክፍል ስለ ቁጥሮቹ ያሉትን ጽሑፎች ያሳያል።",
       "dictionaryUseHelp": "ቡድኑ ይህን መዝገበ ቃላት በዚህ ቋንቋ ያገኛል።",
       "dictionaryOffHelp": "ቡድኑ ይህን መዝገበ ቃላት ማግኘት ያቆማል።",
-      "dictionaryRowHelp": "ይህን ቋንቋ ለቡድኑ መዝገበ ቃላት ይመርጣል። መስመሩ ስንት ጽሑፎች እንዳሉት ይናገራል።"
+      "dictionaryRowHelp": "ይህን ቋንቋ ለቡድኑ መዝገበ ቃላት ይመርጣል። መስመሩ ስንት ጽሑፎች እንዳሉት ይናገራል።",
+      "titleMany": "{{name}} በየትኞቹ ቋንቋዎች ይሁን?",
+      "useSized": "{{language}} ተጠቀም · {{size}}",
+      "dictionaryManyUseHelp": "ቡድኑ ይህን መዝገበ ቃላት ምልክት በተደረገበት በእያንዳንዱ ቋንቋ ያገኛል። እያንዳንዱ ስልክ ሁሉንም ያወርዳል።",
+      "dictionaryRowHelpMany": "ይህን ቋንቋ ለቡድኑ መዝገበ ቃላት ምልክት ያደርጋል። መስመሩ ስንት ጽሑፎች እንዳሉትና እያንዳንዱ ስልክ ምን ያህል እንደሚያወርድ ይናገራል።",
+      "subMany_one": "በ{{count, number}} ቋንቋ ይመጣል። የ{{team}} ቡድን የሚያውቀውን እያንዳንዱን ምልክት ያድርጉ።",
+      "subMany_other": "በ{{count, number}} ቋንቋዎች ይመጣል። የ{{team}} ቡድን የሚያውቀውን እያንዳንዱን ምልክት ያድርጉ።"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

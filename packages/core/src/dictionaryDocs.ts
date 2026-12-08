@@ -98,6 +98,12 @@ export interface DictionaryDoc {
   words: DictionaryWord[];
   parts: { doc: string; entries: number }[];
   books: { book: string; doc: string; entries: number }[];
+  /**
+   * What a phone downloads to keep the whole dictionary, in bytes: this
+   * document, its parts and its indexes. An admin sees it before choosing
+   * its languages. Absent on dictionaries made before it was counted.
+   */
+  bytes?: number;
   deps: string[];
 }
 
@@ -295,6 +301,7 @@ export function dictionaryDocError(d: Record<string, unknown>): string | null {
   if (!str(d['source'])) return 'a dictionary says who it is from';
   if (!optStr(d['description']) || !optStr(d['pattern'])) return 'description and pattern are text';
   if (!isHash(d['versification'])) return 'a dictionary names its versification';
+  if (d['bytes'] !== undefined && !count(d['bytes'])) return 'bytes is a whole number';
   if (!Array.isArray(d['parts']) || !(d['parts'] as unknown[]).every((p) => isObj(p) && isHash(p['doc']) && count(p['entries']))) return 'each part needs its document and how many articles it holds';
   const parts = (d['parts'] as unknown[]).length;
   if (!Array.isArray(d['words'])) return 'a dictionary lists its words';

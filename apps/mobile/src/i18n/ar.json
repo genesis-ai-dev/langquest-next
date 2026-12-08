@@ -1542,7 +1542,8 @@
       "relatedOn_two": "تم تفعيل موردين مرتبطين",
       "relatedOn_few": "تم تفعيل {{count, number}} موارد مرتبطة",
       "relatedOn_many": "تم تفعيل {{count, number}} موردًا مرتبطًا",
-      "relatedOn_other": "تم تفعيل {{count, number}} مورد مرتبط"
+      "relatedOn_other": "تم تفعيل {{count, number}} مورد مرتبط",
+      "dictionaryChosen": "{{name}} الآن باللغة {{language}}"
     },
     "page": {
       "title": "ما يساعدهم",
@@ -8494,7 +8495,17 @@
       "dictionaryGaps_other": "في {{language}}، لدى {{name}} {{count, number}} مقالة. يعرض كل مقطع المقالات عن آياته.",
       "dictionaryUseHelp": "يحصل الفريق على هذا القاموس بهذه اللغة.",
       "dictionaryOffHelp": "يتوقف الفريق عن الحصول على هذا القاموس.",
-      "dictionaryRowHelp": "يختار هذه اللغة لقاموس الفريق. يذكر السطر عدد مقالاته."
+      "dictionaryRowHelp": "يختار هذه اللغة لقاموس الفريق. يذكر السطر عدد مقالاته.",
+      "titleMany": "بأي لغات يكون {{name}}؟",
+      "useSized": "استخدم {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "يحصل الفريق على هذا القاموس بكل لغة عليها علامة. يحمّلها كل هاتف جميعها.",
+      "dictionaryRowHelpMany": "يضع علامة على هذه اللغة لقاموس الفريق. يذكر السطر عدد مقالاته وحجم ما يحمّله كل هاتف.",
+      "subMany_zero": "متوفر بـ {{count, number}} لغة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_one": "متوفر بلغة واحدة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_two": "متوفر بلغتين. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_few": "متوفر بـ {{count, number}} لغات. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_many": "متوفر بـ {{count, number}} لغة. ضع علامة على كل لغة يعرفها فريق {{team}}.",
+      "subMany_other": "متوفر بـ {{count, number}} لغة. ضع علامة على كل لغة يعرفها فريق {{team}}."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
