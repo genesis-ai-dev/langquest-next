@@ -603,7 +603,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 527 KB and this branch's 2 KB, added when both merged.
 // Main's 2 KB (a guide set in several languages) and this branch's 17 KB (steps that make something), added when both
 // merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
+// Release copy (2026-12-09): +1 KB for Share nearby's Starting… that says when it is slow (#977) and +2 KB for
+// supabase-js 2.120.0 (#948), as main raised it, without the budget main's one switch with cards took.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
