@@ -597,7 +597,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // words rarest first with their meaning, search by meaning and exact matches first (reference/dictionaryModel.ts,
 // in the dictionary's own chunk and the reference screen). The first visit does not grow.
 // Main's 2 KB (the lexicons) and this branch's 17 KB (steps that make something), added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 544 * 1024;
+// Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
+// amended), 1 KB past it in the development export: the guide's language mark on each step (study/guide.tsx), the
+// matcher's order of languages (study/guideMatch.ts), and 4 lines in each of the 16 catalogs.
+// Main's 527 KB and this branch's 2 KB, added when both merged.
+// Main's 2 KB (a guide set in several languages) and this branch's 17 KB (steps that make something), added when both
+// merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1007,7 +1013,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 544 * 1024;
 // Main's 1 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
 // Main's 19 KB (a dictionary in several languages, Languages I know, shared library items a page at a time) and this
 // branch's 12 KB (steps that make something), added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 324 * 1024;
+// Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
+// amended), 1 KB past it in production: the guide's language mark on each step (study/guide.tsx) and the matcher's
+// order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
+// Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
+// merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

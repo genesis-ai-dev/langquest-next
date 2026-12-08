@@ -918,18 +918,19 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Alpha's page → "Reference material". Tap the row "FIA study guides".
-2. In the sheet, tap "French", then "Use French".
-3. Open the row again; choose "English", "Use English".
+2. In the sheet, tick "French", then tap "Use English and French".
+3. Open the row again; untick "French", tap "Use English".
 
 Expected:
 - The page is "Reference material" (decision 138; it was "What helps
   them").
 - The guide set shows as one row, "FIA study guides", its source and
   language, and how many passages it covers.
-- The sheet asks "Which language should FIA be in?" with "It comes in 5
-  languages. Choose the one Alpha's team reads best.", "Keep English" and
-  "Don't offer FIA".
-- Toast "FIA study guides are now in French", then "… in English",
+- The sheet asks "Which languages should FIA be in?" with "It comes in 5
+  languages. Tick each one Alpha's team knows.", "Keep English" and
+  "Don't offer FIA"; each language is a tick box (decision 84, amended
+  2026-12-08).
+- Toast "FIA study guides are now in English and French", then "… in English",
   neither with Undo: choosing the language again in the same sheet (step 3)
   is the way back.
 - On a ready language the reference-language page (decision 84) opens

@@ -3913,7 +3913,9 @@
         "noteCount": "El número en su esquina cuenta sus notas."
       },
       "addNoteHelp": "Di o escribe una nota sobre esta parte. Se queda con el estudio.",
-      "answerHelp": "Di o escribe tu respuesta. Se queda con el estudio."
+      "answerHelp": "Di o escribe tu respuesta. Se queda con el estudio.",
+      "notInYours": "No hay guía en {{wanted}} para este pasaje. Muestra {{shown}}.",
+      "notInYoursHelp": "Este pasaje no tiene guía en tu idioma, así que se muestra la guía en otro idioma. Yo → Idiomas que conozco tiene tus idiomas."
     },
     "preview": {
       "linksHelp": "Las palabras subrayadas abren su imagen, su mapa o su significado."
@@ -7586,7 +7588,9 @@
       "dictionaryRowHelpMany": "Marca este idioma para el diccionario del equipo. La línea dice cuántos artículos tiene y cuánto descarga cada teléfono.",
       "subMany_one": "Viene en {{count, number}} idioma. Marca cada uno que conoce el equipo de {{team}}.",
       "subMany_many": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}.",
-      "subMany_other": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}."
+      "subMany_other": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}.",
+      "guideManyUseHelp": "El equipo recibe estas guías en cada idioma marcado. Cada persona lee la guía de un pasaje en un idioma que conoce.",
+      "guideRowHelpMany": "Marca este idioma para las guías del equipo. La línea dice cuántos pasajes tienen una."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

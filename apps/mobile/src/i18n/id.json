@@ -3677,7 +3677,9 @@
         "noteCount": "Angka di sudutnya menunjukkan jumlah catatannya."
       },
       "addNoteHelp": "Ucapkan atau ketik catatan pada bagian ini. Catatan ini tetap bersama studi.",
-      "answerHelp": "Ucapkan atau ketik jawaban Anda. Jawaban ini tetap bersama studi."
+      "answerHelp": "Ucapkan atau ketik jawaban Anda. Jawaban ini tetap bersama studi.",
+      "notInYours": "Tidak ada panduan dalam {{wanted}} untuk perikop ini. Yang tampil {{shown}}.",
+      "notInYoursHelp": "Perikop ini tidak punya panduan dalam bahasa Anda, jadi panduan dalam bahasa lain tampil. Saya → Bahasa yang saya kuasai menyimpan bahasa Anda."
     },
     "preview": {
       "linksHelp": "Kata yang bergaris bawah membuka gambar, peta, atau artinya."
@@ -6966,7 +6968,9 @@
       "useSized": "Pakai {{language}} · {{size}}",
       "dictionaryManyUseHelp": "Tim mendapat kamus ini dalam setiap bahasa yang dicentang. Setiap ponsel mengunduh semuanya.",
       "dictionaryRowHelpMany": "Mencentang bahasa ini untuk kamus tim. Barisnya menyebut jumlah artikelnya dan berapa banyak yang diunduh setiap ponsel.",
-      "subMany_other": "Tersedia dalam {{count, number}} bahasa. Centang setiap bahasa yang diketahui tim {{team}}."
+      "subMany_other": "Tersedia dalam {{count, number}} bahasa. Centang setiap bahasa yang diketahui tim {{team}}.",
+      "guideManyUseHelp": "Tim mendapat panduan ini dalam setiap bahasa yang dicentang. Setiap orang membaca panduan perikop dalam bahasa yang ia kuasai.",
+      "guideRowHelpMany": "Mencentang bahasa ini untuk panduan tim. Baris ini menyebut berapa perikop yang punya panduan."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

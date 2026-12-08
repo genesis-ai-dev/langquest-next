@@ -3913,7 +3913,9 @@
         "noteCount": "Le nombre dans son coin compte ses notes."
       },
       "addNoteHelp": "Dites ou tapez une note sur cette partie. Elle reste avec l’étude.",
-      "answerHelp": "Dites ou tapez votre réponse. Elle reste avec l’étude."
+      "answerHelp": "Dites ou tapez votre réponse. Elle reste avec l’étude.",
+      "notInYours": "Pas de guide en {{wanted}} pour ce passage. Il montre le {{shown}}.",
+      "notInYoursHelp": "Ce passage n’a pas de guide dans votre langue, donc le guide dans une autre langue s’affiche. Moi → Langues que je connais contient vos langues."
     },
     "preview": {
       "linksHelp": "Les mots soulignés ouvrent leur image, leur carte ou leur sens."
@@ -7586,7 +7588,9 @@
       "dictionaryRowHelpMany": "Coche cette langue pour le dictionnaire de l’équipe. La ligne indique combien d’articles il a et ce que chaque téléphone télécharge.",
       "subMany_one": "Il existe en {{count, number}} langue. Cochez chacune que l’équipe de {{team}} connaît.",
       "subMany_many": "Il existe en {{count, number}} langues. Cochez chacune que l’équipe de {{team}} connaît.",
-      "subMany_other": "Il existe en {{count, number}} langues. Cochez chacune que l’équipe de {{team}} connaît."
+      "subMany_other": "Il existe en {{count, number}} langues. Cochez chacune que l’équipe de {{team}} connaît.",
+      "guideManyUseHelp": "L’équipe reçoit ces guides dans chaque langue cochée. Chaque personne lit le guide d’un passage dans une langue qu’elle connaît.",
+      "guideRowHelpMany": "Coche cette langue pour les guides de l’équipe. La ligne dit combien de passages en ont un."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

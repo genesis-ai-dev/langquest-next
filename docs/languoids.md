@@ -53,7 +53,8 @@ wrote. Every importer finds it with `server/languoidLink.ts`
 dialect and never a family, after `LANGUOID_CODES` files a macrolanguage
 under the language most people mean by it ("nep" is Nepali, `npi`, not
 Glottolog's Eastern Pahari family) and Aquifer's Mandarin by script ("zht",
-"zhs") under `cmn`. The app takes either code where it asks whether
+"zhs") under `cmn`, and a code ISO 639-3 retired under the one it went into
+(Chungmboko, "cug", is Chung, `cnq`). The app takes either code where it asks whether
 material is in a language a team reads (`docCodes`, `docInLanguages` in
 `apps/mobile/src/reference/languages.ts`).
 
