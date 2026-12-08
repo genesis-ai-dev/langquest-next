@@ -5094,7 +5094,10 @@
         "tooMany": "Maraming hiling ang naipadala ng iyong organisasyon ngayon. Subukan ulit bukas.",
         "badName": "Isulat ang pangalan nito.",
         "offline": "Kumonekta sa internet, saka subukan ulit."
-      }
+      },
+      "itsNameHelp": "Ang pangalan ng wika, ayon sa mga nagsasalita nito.",
+      "otherNamesHelp": "Ibang pangalang ginagamit ng mga tao para dito, isa sa bawat linya. Hinahanap ng LangQuest ang bawat isa sa listahan.",
+      "placeHelp": "Kung saan ito sinasalita ng mga tao: isang nayon, distrito o bansa."
     }
   },
   "recording": {

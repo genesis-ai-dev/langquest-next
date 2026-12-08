@@ -4926,7 +4926,10 @@
         "tooMany": "Organisasi Anda mengirim banyak permintaan hari ini. Coba lagi besok.",
         "badName": "Tulis namanya.",
         "offline": "Sambungkan ke internet, lalu coba lagi."
-      }
+      },
+      "itsNameHelp": "Nama bahasa itu, seperti yang diucapkan penuturnya.",
+      "otherNamesHelp": "Nama lain yang dipakai orang untuknya, satu di setiap baris. LangQuest mencari masing-masing di daftar.",
+      "placeHelp": "Tempat orang menuturkannya: desa, kabupaten, atau negara."
     }
   },
   "recording": {

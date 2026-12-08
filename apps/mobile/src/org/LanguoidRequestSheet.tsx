@@ -76,9 +76,9 @@ export function LanguoidRequestSheet(props: {
       footer={<PrimaryBtn label={t('languoid.request.send')} icon="send" busy={busy} disabled={!typed} help={t('languoid.request.sendHelp')} onPress={() => void send()} />}>
       {request?.status === 'declined' ? <Banner icon="flag" tone="amber" title={t('languoid.request.declined')} body={t('languoid.request.declinedBody')} /> : null}
       <View style={{ gap: space.sm }}>
-        <Field label={t('languoid.request.itsName')} value={name} onChangeText={setName} autoCapitalize="words" />
-        <Field label={t('languoid.request.otherNames')} value={others} onChangeText={setOthers} multiline placeholder={t('languoid.request.otherNamesPlaceholder')} />
-        <Field label={t('languoid.request.place')} value={place} onChangeText={setPlace} placeholder={t('languoid.request.placePlaceholder')} />
+        <Field label={t('languoid.request.itsName')} value={name} onChangeText={setName} autoCapitalize="words" help={t('languoid.request.itsNameHelp')} />
+        <Field label={t('languoid.request.otherNames')} value={others} onChangeText={setOthers} multiline placeholder={t('languoid.request.otherNamesPlaceholder')} help={t('languoid.request.otherNamesHelp')} />
+        <Field label={t('languoid.request.place')} value={place} onChangeText={setPlace} placeholder={t('languoid.request.placePlaceholder')} help={t('languoid.request.placeHelp')} />
       </View>
       {error ? <Banner icon="flag" tone="amber" title={t('languoid.request.notSent')} body={error} /> : null}
     </Sheet>

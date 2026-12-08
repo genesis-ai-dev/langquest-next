@@ -77,6 +77,7 @@ export const GROUPS = [
       moderation: 'open content reports, and acting on them',
       'global-viewer': 'Global Viewers: grant on a call, revoke, reset a lost authenticator, list (docs/global-viewers.md)',
       'org-verification': "organizations' blue checks: list requests, grant, decline, revoke (docs/verified-organizations.md)",
+      'language-requests': "languages the language list lacks: list requests, found, add, decline (docs/languoids.md)",
       'publisher-import': "importers for organizations' own material: list, grant, revoke, step (docs/publisher-imports.md)",
       'org-feature': 'features staff turn on per organization, such as nearby sync: list, grant, revoke (docs/nearby-sync-plan.md 5.10)',
       'nearby-keys': "a person's nearby keys: list with each revoked key's cap, revoke for a lost phone, raise a cap (docs/nearby-sync-plan.md section 6)",

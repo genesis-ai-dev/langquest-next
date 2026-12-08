@@ -5262,7 +5262,10 @@
         "tooMany": "A sua organização enviou muitos pedidos hoje. Tente amanhã.",
         "badName": "Escreva o nome.",
         "offline": "Conecte-se à internet e tente de novo."
-      }
+      },
+      "itsNameHelp": "O nome do idioma, como os seus falantes o dizem.",
+      "otherNamesHelp": "Outros nomes que as pessoas usam para ele, um em cada linha. A LangQuest procura cada um na lista.",
+      "placeHelp": "Onde as pessoas o falam: uma aldeia, um distrito ou um país."
     }
   },
   "recording": {

@@ -5094,7 +5094,10 @@
         "tooMany": "Your organization sent many requests today. Try again tomorrow.",
         "badName": "Give its name.",
         "offline": "Connect to the internet, then try again."
-      }
+      },
+      "itsNameHelp": "The language's own name, as its speakers say it.",
+      "otherNamesHelp": "Other names people use for it, one on each line. LangQuest searches the list for each.",
+      "placeHelp": "Where people speak it: a village, a district or a country."
     }
   },
   "recording": {

@@ -5094,7 +5094,10 @@
         "tooMany": "Shirika lako limetuma maombi mengi leo. Jaribu tena kesho.",
         "badName": "Andika jina lake.",
         "offline": "Unganisha kwenye intaneti, kisha ujaribu tena."
-      }
+      },
+      "itsNameHelp": "Jina la lugha, kama wazungumzaji wake wanavyolisema.",
+      "otherNamesHelp": "Majina mengine ambayo watu wanaitumia, jina moja kila mstari. LangQuest inatafuta kila moja kwenye orodha.",
+      "placeHelp": "Mahali watu wanaiongea: kijiji, wilaya au nchi."
     }
   },
   "recording": {

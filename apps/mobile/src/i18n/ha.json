@@ -5094,7 +5094,10 @@
         "tooMany": "Ƙungiyarka ta aika roƙe-roƙe da yawa yau. Sake gwadawa gobe.",
         "badName": "Rubuta sunansa.",
         "offline": "Haɗa da intanet, sannan ka sake gwadawa."
-      }
+      },
+      "itsNameHelp": "Sunan harshen, kamar yadda masu magana da shi ke faɗa.",
+      "otherNamesHelp": "Wasu sunayen da mutane ke amfani da su, suna ɗaya a kowane layi. LangQuest yana neman kowanne a cikin jerin.",
+      "placeHelp": "Inda mutane ke magana da shi: ƙauye, gunduma ko ƙasa."
     }
   },
   "recording": {
