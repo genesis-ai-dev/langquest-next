@@ -3003,6 +3003,7 @@
       "updated": "Atualizado em {{date}}",
       "intro": "O LangQuest serve para equipes de tradução gravarem, revisarem e organizarem o seu trabalho. Ao criar uma conta ou entrar, você concorda com estes termos. Você precisa ter 18 anos ou mais. Use a sua própria conta e mantenha a sua senha em segredo.",
       "yourWork": "O que você grava e escreve faz parte do trabalho da sua organização e é compartilhado sob a licença dela. Os membros da sua organização podem ver.",
+      "licenses": "As Bíblias e outras ajudas do LangQuest têm suas próprias licenças. Você é responsável por seguir a licença de cada uma que usar.",
       "notAllowedTitle": "Não é permitido",
       "notAllowedLead": "Não grave, escreva nem compartilhe:",
       "rules": {

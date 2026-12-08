@@ -3003,6 +3003,7 @@
       "updated": "Mis à jour le {{date}}",
       "intro": "LangQuest permet aux équipes de traduction d’enregistrer, de réviser et d’organiser leur travail. En créant un compte ou en vous connectant, vous acceptez ces conditions. Vous devez avoir 18 ans ou plus. Utilisez votre propre compte et gardez votre mot de passe secret.",
       "yourWork": "Ce que vous enregistrez et écrivez fait partie du travail de votre organisation, partagé sous sa licence. Les membres de votre organisation peuvent le voir.",
+      "licenses": "Les Bibles et les autres aides de LangQuest ont leurs propres licences. Vous êtes responsable de respecter la licence de chacune de celles que vous utilisez.",
       "notAllowedTitle": "Interdit",
       "notAllowedLead": "N’enregistrez, n’écrivez et ne partagez pas :",
       "rules": {

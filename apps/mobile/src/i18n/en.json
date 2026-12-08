@@ -2905,6 +2905,7 @@
       "updated": "Updated {{date}}",
       "intro": "LangQuest is for translation teams to record, review and organize their work. By creating an account or signing in, you agree to these terms. You must be 18 or older. Use your own account and keep your password private.",
       "yourWork": "What you record and write is part of your organization's work, shared under its license. Your organization's members can see it.",
+      "licenses": "Bibles and other helps in LangQuest have their own licenses. You are responsible for following the license of each one you use.",
       "notAllowedTitle": "Not allowed",
       "notAllowedLead": "Do not record, write or share:",
       "rules": {
