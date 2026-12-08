@@ -6504,7 +6504,9 @@
       "notes": "备注",
       "notesHint": "团队对这个经段的备注。",
       "earlier": "之前的",
-      "earlierHint": "这个经段到目前为止的所有录音：版本、反馈和备注。"
+      "earlierHint": "这个经段到目前为止的所有录音：版本、反馈和备注。",
+      "dictionary": "词典",
+      "dictionaryHint": "在该语言的词典中查找这段经文里的词。"
     },
     "notPublished": "未发布：{{reason}}",
     "versionPublished": "第 {{n}} 版已发布。",
@@ -6855,7 +6857,9 @@
       "howSays": "{{language}}怎么说",
       "allHelp": "打开这个语言所有关键词的列表。",
       "typeHelp": "输入{{language}}怎么说。",
-      "addYourWord": "添加你的说法"
+      "addYourWord": "添加你的说法",
+      "inRow": "把{{language}}词语放进这一行",
+      "inRowHelp": "添加这个词时，它会和这些词一起进入这一行。"
     },
     "notes": {
       "noteOnRef": "{{verse}}的备注",
@@ -7298,7 +7302,8 @@
         "guideText": "指南文字",
         "terms": "关键词",
         "notes": "备注",
-        "earlier": "之前的版本"
+        "earlier": "之前的版本",
+        "dictionary": "词典"
       },
       "allHidden": "全部隐藏",
       "onHelp": "在他们的屏幕上。点按可隐藏。",
@@ -7317,7 +7322,8 @@
       "someOf": "{{total, number}} 项中的 {{n, number}} 项",
       "openHelp": "打开它每一部分的开关。",
       "notesFrom": "添加于以下步骤的备注",
-      "earlierFrom": "来自以下步骤的版本和反馈"
+      "earlierFrom": "来自以下步骤的版本和反馈",
+      "dictionary": "词典"
     },
     "peopleOpenHelp": "打开由谁做这项检查。",
     "questionsOpenHelp": "打开他们要回答的问题。",
@@ -7947,7 +7953,11 @@
       "removeKeyHelp": "LangQuest 删除你机构的 DBL 密钥。你已发布的圣经仍留在资料库中。",
       "buildingBody": "LangQuest 正在服务器上生成圣经。你可以关闭此页，它会继续。稍后回来发布它们。",
       "progress": "已完成的圣经：{{done, number}}/{{total, number}}",
-      "publishHelp": "将这些圣经添加到你机构的资料库。其他机构不会得到它们。"
+      "publishHelp": "将这些圣经添加到你机构的资料库。其他机构不会得到它们。",
+      "audio": "音频",
+      "addAudio": "添加音频：{{name}}",
+      "audioHelp": "勾选后，此录音会与这本圣经一起导入。大家可以边听边看经文。",
+      "audioAloneHelp": "勾选后导入此录音。你的密钥在 DBL 中打不开它的经文。"
     }
   },
   "moves": {
@@ -8175,15 +8185,9 @@
       "linkShared": "关联到共享词",
       "linkSharedHelp": "把这个词关联到另一种语言的共享词。",
       "linkOwnWordHelp": "把这个词关联到组织共享的词，例如一个尼泊尔语词。",
-      "inLanguage": "{{language}}的词",
-      "noneInLanguage": "没有{{language}}的词关联到这个词。",
       "linkOwn": "关联一个{{language}}的词",
       "linkOwnHelp": "把{{language}}的一个关键词关联到这个词。",
-      "openLinkHelp": "打开这个关联：它的备注，以及移除关联。",
-      "suggested": "建议",
-      "through": "经由{{words}}",
-      "accept": "关联",
-      "acceptHelp": "建立到{{word}}的关联。"
+      "openLinkHelp": "打开这一行：它的词语和备注。"
     },
     "pick": {
       "title": "把{{word}}关联到",
@@ -8192,8 +8196,6 @@
       "none": "没有可关联的词。"
     },
     "link": {
-      "title": "{{a}}和{{b}}",
-      "open": "打开{{word}}",
       "openHelp": "打开共享词：它的意思和其他关联。",
       "noNotes": "这个关联没有备注。",
       "sayNote": "说一条备注",
@@ -8203,7 +8205,7 @@
       "addNote": "添加备注",
       "addNoteHelp": "保存这个关联的备注。",
       "remove": "移除关联",
-      "removeHelp": "移除两个词之间的关联。它的备注留在历史中。"
+      "removeHelp": "把 {{word}} 从这一行移出。其他词语仍然相连。备注留在历史记录中。"
     },
     "toast": {
       "added": "已添加{{word}}。",
@@ -8239,31 +8241,32 @@
     "orgList": "组织的列表",
     "new": "新建",
     "newHelp": "添加一个{{language}}关键词。组织中的每种语言都可以链接到它。",
-    "swap": "交换两列",
-    "swapHelp": "把左边的语言放到右边，把右边的语言放到左边。",
-    "leftTitle": "左列",
-    "rightTitle": "右列",
-    "leftHelp": "选择左列的语言。",
-    "rightHelp": "选择右列的语言。",
     "languageHelp": "在这一列显示{{language}}词语。",
     "search": "搜索关键词",
     "all": "全部",
-    "allHelp": "显示左列的每个词。",
+    "allHelp": "显示所有行。",
     "noLink": "无链接",
-    "noLinkHelp": "只显示没有链接{{language}}词语的词。",
+    "noLinkHelp": "只显示有空列的行。",
     "empty": "没有{{language}}关键词",
     "allLinked": "每个词都有链接。",
     "openHelp": "打开这个词：它的意思、链接和链接上的备注。",
     "plus": "把一个{{language}}词语链接到 {{word}}",
     "plusHelp": "把一个{{language}}词语链接到这个词，或添加一个新词。",
-    "pickSub": "{{left}} → {{right}}",
     "find": "查找词语",
     "findOrAdd": "查找或添加词语",
     "linkHelp": "把这个词链接到 {{word}}。",
     "unlinkHelp": "移除与 {{word}} 的链接。",
     "add": "添加“{{word}}”",
     "addHelp": "用{{language}}添加这个词，并链接到 {{word}}。",
-    "noWords": "还没有{{language}}词语。"
+    "noWords": "还没有{{language}}词语。",
+    "columnTitle": "第 {{n}} 列",
+    "columnHelp": "选择这一列的语言。另一列中的语言会与这一列交换位置。",
+    "addColumn": "添加一列",
+    "addColumnHelp": "为另一种语言添加一列。",
+    "removeColumn": "移除这一列",
+    "removeColumnHelp": "从表格中移除这一列。词语不会改变。",
+    "inRows": "在 {{n}} 行中",
+    "inRowsHelp": "数字表示有多少行包含这个词。"
   },
   "orgRemove": {
     "button": "移除组织",

@@ -101,14 +101,16 @@ reference material review and design" (2026-10-05).
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
   `v1.KeyTermItemSet`); History lists every change.
-- **Shared key words belong to the organization, and each language links
-  its own words to them** (`docs/decisions/2026-11-30-shared-key-words.md`,
-  `sharedKeyTerms.ts`). Reference material → Shared key words opens Key
-  Words in two columns (`docs/decisions/2026-12-01-key-words-in-two-columns.md`):
-  a language on each side (a shared language, or, from a language's helps
-  page, its own words), Swap, Search, All and No link, one row for each word
-  on the left with the linked words of the right as pills, and + on every
-  row to link a word, accept a suggestion or add a new word. A side's
+- **Shared key words belong to the organization, and words that mean the
+  same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,
+  `docs/decisions/2026-12-07-key-words-in-rows.md`, `sharedKeyTerms.ts`).
+  Reference material → Shared key words opens Key Words in columns
+  (`docs/decisions/2026-12-01-key-words-in-two-columns.md`): a column for
+  each language, two or more (a shared language, or, from a language's helps
+  page, its own words), each head its language's picker, + after the last
+  column for one more, Search, All and No link, one table line for each row
+  with its words as pills, and + in every cell to put a word in the row or
+  add a new word. The table slides to the side with no snap. A column's
   language box finds a language by name: the languages in use, any other in
   the language list (online), or a name typed in as a language of its own
   (`docs/decisions/2026-12-03-shared-words-in-any-language.md`); New's
@@ -116,14 +118,15 @@ reference material review and design" (2026-10-05).
   app has no name for names it for the organization
   (`v1.OrgKeyTermLanguageNamed`). Whoever fills
   in key words for the whole organization adds a shared word with New
-  (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A shared word's page shows its meaning, its links
-  to shared words in other languages (`v1.OrgKeyTermLinked`) and, with a
-  language open, that language's words linked to it. A language's word's
-  page has Links: its links to shared words (`v1.KeyTermSharedLinked`), the
-  links a chain suggests (Link accepts one; a chain never makes a link), and
-  Link to a shared word. A link opens a sheet with its notes, written or, on
-  a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
-  Add note and Remove link.
+  (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A
+  shared word's page and a language's word's page show the rows the word
+  is in as a small table (`v1.OrgKeyTermRowJoined`, `v1.KeyTermRowJoined`),
+  and Link to a shared word. A line opens the row: its words, its notes,
+  written or, in a language, spoken (`v1.OrgKeyTermRowNoted`,
+  `v1.KeyTermRowNoted`), Add note and Remove link. The key word's sheet over
+  the recorder shows the same table, and Add a key word shows the rows a
+  typed word is in, with + to put the new word in one. Links made before
+  rows (`v1.OrgKeyTermLinked`, `v1.KeyTermSharedLinked`) read as rows of two.
 - **A shared word can be said aloud**
   (`docs/decisions/2026-12-03-shared-key-words-are-recorded.md`). New, and
   Say a new word under + on a row, have Say the word beside the typed word;

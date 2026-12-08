@@ -35,7 +35,7 @@ Caleb chose (2026-12-04) the smallest change that does this:
 - **The list is the person's own.** It is kept on the phone
   (`languages-known:<actor>`) and sent to the person's stream as
   `v1.LanguagesKnownSet` through the account outbox
-  (`record_user_event`, migration 20261207233000). `get_user_state` gives
+  (`record_user_event`, migration 20261208043000). `get_user_state` gives
   the latest back as `languagesKnown`, and a phone that has kept no list
   takes it, so a new phone brings the choice back. This is the first person
   setting that changes: each change is kept and the latest wins, and the

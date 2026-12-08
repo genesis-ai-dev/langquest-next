@@ -56,7 +56,7 @@ do $$ begin
   if not (public.get_user_state()->>'visionSeen')::boolean then raise exception 'vision missing'; end if;
   if (select count(*) from public.events where id='audit-stranger:vision') <> 1 then raise exception 'duplicate user event'; end if;
 end $$;
--- Languages I know (20261207233000): the latest list comes back; the same list again is done; a bad code is refused.
+-- Languages I know (20261208043000): the latest list comes back; the same list again is done; a bad code is refused.
 select public.record_user_event('audit-stranger:reads:1','v1.LanguagesKnownSet','{"languages":["eng","fra"]}');
 select public.record_user_event('audit-stranger:reads:2','v1.LanguagesKnownSet','{"languages":["eng","fra"]}');
 select public.record_user_event('audit-stranger:reads:3','v1.LanguagesKnownSet','{"languages":["hau"]}');

@@ -6785,7 +6785,9 @@
       "notes": "Bayanai",
       "notesHint": "Bayanan tawagar game da wannan nassi.",
       "earlier": "Na baya",
-      "earlierHint": "Duk abin da aka naɗa don wannan nassi zuwa yanzu: sigogi, sharhi da bayanai."
+      "earlierHint": "Duk abin da aka naɗa don wannan nassi zuwa yanzu: sigogi, sharhi da bayanai.",
+      "dictionary": "Ƙamus",
+      "dictionaryHint": "Nemi kalmomin wannan nassi a cikin ƙamus na harshen."
     },
     "notPublished": "Ba a wallafa ba: {{reason}}",
     "versionPublished": "An wallafa Siga ta {{n}}.",
@@ -7156,7 +7158,9 @@
       "howSays": "Yadda {{language}} ke faɗin sa",
       "allHelp": "Yana buɗe jerin dukan muhimman kalmomi a wannan harshe.",
       "typeHelp": "Ku rubuta yadda {{language}} yake faɗinta.",
-      "addYourWord": "Ƙara kalmarku"
+      "addYourWord": "Ƙara kalmarku",
+      "inRow": "Saka kalmar {{language}} a wannan layi",
+      "inRowHelp": "Idan ka ƙara kalmar, za ta shiga wannan layi tare da waɗannan kalmomin."
     },
     "notes": {
       "noteOnRef": "Bayani a kan {{verse}}",
@@ -7630,7 +7634,8 @@
         "guideText": "Rubutun jagora",
         "terms": "Muhimman kalmomi",
         "notes": "Bayanai",
-        "earlier": "Sigogin baya"
+        "earlier": "Sigogin baya",
+        "dictionary": "Ƙamus"
       },
       "allHidden": "An ɓoye duka",
       "onHelp": "Yana kan allon su. Taɓa don ɓoye shi.",
@@ -7649,7 +7654,8 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga"
+      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",
     "questionsOpenHelp": "Yana buɗe tambayoyin da suke amsawa.",
@@ -8324,7 +8330,11 @@
       "removeKeyHelp": "LangQuest tana goge maɓallin DBL na ƙungiyarku. Littafi Mai Tsarki da kuka wallafa suna zama a ɗakin karatunku.",
       "buildingBody": "LangQuest tana gina Littafi Mai Tsarki a kan sabarta. Kuna iya rufe wannan, kuma zai ci gaba. Ku dawo don wallafa su.",
       "progress": "Littafi Mai Tsarki da aka gama: {{done, number}} cikin {{total, number}}",
-      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su."
+      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su.",
+      "audio": "Sauti",
+      "addAudio": "Ƙara sauti: {{name}}",
+      "audioHelp": "Yi alama don kawo wannan rikodin tare da Littafi Mai Tsarki. Mutane za su ji shi tare da rubutun.",
+      "audioAloneHelp": "Yi alama don kawo wannan rikodin. Maɓallinka ba ya buɗe rubutunsa a DBL."
     }
   },
   "moves": {
@@ -8553,15 +8563,9 @@
       "linkShared": "Haɗa da kalma ta tare",
       "linkSharedHelp": "Yana haɗa wannan kalmar da kalma ta tare a wani harshe.",
       "linkOwnWordHelp": "Yana haɗa wannan kalmar da kalmar da ƙungiyar take rabawa, misali kalmar Nepali.",
-      "inLanguage": "Kalmomi a {{language}}",
-      "noneInLanguage": "Babu kalmar {{language}} da aka haɗa da wannan kalmar.",
       "linkOwn": "Haɗa kalmar {{language}}",
       "linkOwnHelp": "Yana haɗa ɗaya daga cikin muhimman kalmomin {{language}} da wannan kalmar.",
-      "openLinkHelp": "Yana buɗe wannan mahaɗin: bayaninsa, da Cire mahaɗi.",
-      "suggested": "Shawara",
-      "through": "ta hanyar {{words}}",
-      "accept": "Haɗa",
-      "acceptHelp": "Yana yin mahaɗi da {{word}}."
+      "openLinkHelp": "Yana buɗe wannan layi: kalmominsa da bayanansa."
     },
     "pick": {
       "title": "Haɗa {{word}} da",
@@ -8570,8 +8574,6 @@
       "none": "Babu kalmar da za a haɗa."
     },
     "link": {
-      "title": "{{a}} da {{b}}",
-      "open": "Buɗe {{word}}",
       "openHelp": "Yana buɗe kalma ta tare: ma'anarta da sauran mahaɗanta.",
       "noNotes": "Babu bayani kan wannan mahaɗin.",
       "sayNote": "Faɗi bayani",
@@ -8581,7 +8583,7 @@
       "addNote": "Ƙara bayani",
       "addNoteHelp": "Yana ajiye bayanin kan wannan mahaɗin.",
       "remove": "Cire mahaɗi",
-      "removeHelp": "Yana cire mahaɗin tsakanin kalmomin biyu. Bayaninsa suna nan a tarihi."
+      "removeHelp": "Yana cire {{word}} daga wannan layi. Sauran kalmomin suna nan a haɗe. Bayanan suna nan a tarihi."
     },
     "toast": {
       "added": "An ƙara {{word}}.",
@@ -8617,31 +8619,32 @@
     "orgList": "Jerin ƙungiya",
     "new": "Sabo",
     "newHelp": "Yana ƙara babbar kalma a {{language}}. Kowane harshe a ƙungiyar zai iya haɗa da ita.",
-    "swap": "Musanya ginshiƙai",
-    "swapHelp": "Yana sa harshen hagu a dama, harshen dama kuma a hagu.",
-    "leftTitle": "Ginshiƙin hagu",
-    "rightTitle": "Ginshiƙin dama",
-    "leftHelp": "Yana zaɓar harshen ginshiƙin hagu.",
-    "rightHelp": "Yana zaɓar harshen ginshiƙin dama.",
     "languageHelp": "Yana nuna kalmomin {{language}} a wannan ginshiƙi.",
     "search": "Nemi manyan kalmomi",
     "all": "Duka",
-    "allHelp": "Yana nuna kowace kalma ta ginshiƙin hagu.",
+    "allHelp": "Yana nuna kowane layi.",
     "noLink": "Babu haɗi",
-    "noLinkHelp": "Yana nuna kalmomin da ba su da kalmar {{language}} da aka haɗa kawai.",
+    "noLinkHelp": "Yana nuna layukan da ke da ginshiƙi maras komai kawai.",
     "empty": "Babu manyan kalmomi a {{language}}",
     "allLinked": "Kowace kalma tana da haɗi.",
     "openHelp": "Yana buɗe wannan kalma: ma'anarta, haɗinta da bayanai a kansu.",
     "plus": "Haɗa kalmar {{language}} da {{word}}",
     "plusHelp": "Yana haɗa kalmar {{language}} da wannan kalma, ko yana ƙara sabuwa.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Nemi kalma",
     "findOrAdd": "Nemi ko ƙara kalma",
     "linkHelp": "Yana haɗa wannan kalma da {{word}}.",
     "unlinkHelp": "Yana cire haɗin da {{word}}.",
     "add": "Ƙara \"{{word}}\"",
     "addHelp": "Yana ƙara kalmar a {{language}} kuma yana haɗa ta da {{word}}.",
-    "noWords": "Babu kalmomin {{language}} tukuna."
+    "noWords": "Babu kalmomin {{language}} tukuna.",
+    "columnTitle": "Ginshiƙi na {{n}}",
+    "columnHelp": "Yana zaɓar harshen wannan ginshiƙi. Harshen da ke cikin wani ginshiƙi zai musanya wuri da wannan.",
+    "addColumn": "Ƙara ginshiƙi",
+    "addColumnHelp": "Yana ƙara ginshiƙi don ƙarin harshe ɗaya.",
+    "removeColumn": "Cire wannan ginshiƙi",
+    "removeColumnHelp": "Yana cire wannan ginshiƙi daga tebur. Kalmomin ba sa canzawa.",
+    "inRows": "A layuka {{n}}",
+    "inRowsHelp": "Lambar tana nuna layuka nawa ke da wannan kalma."
   },
   "orgRemove": {
     "button": "Cire ƙungiya",

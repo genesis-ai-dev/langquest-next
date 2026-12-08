@@ -31,6 +31,8 @@ function referenceHashes(state: LanguageState, scope: ReadonlySet<string>): Set<
       const scope = state.keyTerms[note.a]?.unitScope ?? [];
       if (note.blobHash && (!scope.length || scope.some((id) => ancestors.has(id)))) needed.add(note.blobHash);
     }
+    // A voice note on a row goes to every passage (docs/decisions/2026-12-07-key-words-in-rows.md).
+    for (const note of Object.values(state.sharedLinks?.rowNotes ?? {})) if (note.blobHash) needed.add(note.blobHash);
   }
   return needed;
 }

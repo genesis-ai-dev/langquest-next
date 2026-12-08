@@ -537,11 +537,29 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // main at e978e551: the sheet, its row and its rules in the config chunk, the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and 47 lines in each of the 16 catalogs.
 // Main's 19 KB and this branch's 14 KB, added when both merged.
+// Raised by 4 KB with a Dictionary pill and a Dictionary switch on each step (Caleb Koster, 2026-12-07, the same
+// decision amended), about 3 KB past it in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says
+// what), the pill's pane in a chunk of its own, and 4 lines in each of the 16 catalogs.
+// Main's 14 KB (DBL) and this branch's 4 KB, added when both merged.
+// Raised by 3 KB with DBL recordings joined to their Bibles (Caleb Koster, 2026-12-07, the DBL decision, amended):
+// 1 KB past it in the development export: "Add audio" rows in the DBL sheet, 4 lines in each of the 16 catalogs, and
+// the passage reader fetching and playing a chapter kept only by hash (sources/offline.ts, useSources.ts).
+// Main's 4 KB (the Dictionary pill) and this branch's 3 KB, added when both merged.
+// Raised by 12 KB with key words that mean the same thing as one row (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-key-words-in-rows.md), 11 KB past it in the development export: the first visit's
+// growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too. The Key Words page and a
+// word's page about as much as they shrank (the two-word links and suggestions are gone), and the small table of
+// rows (keyTerms/RowTable.tsx) loads with the sheets.
+// Main's 7 KB (the Dictionary pill and DBL recordings) and this branch's 12 KB, added when both merged.
+// 2026-12-07 (Caleb Koster): +2 KB for the languoid link (decision
+// 2026-12-07-imported-material-links-to-its-languoid): reading a document's languoid code where the app asks which
+// languages material is in (reference/languages.ts docCodes, docInLanguages; guideSets, languageChoices).
 // Raised by 7 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), 5 KB past it in the development export: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 480 * 1024;
+// Main's 494 KB and this branch's 7 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 501 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -885,6 +903,22 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 480 * 1024;
 // export: the sheet's 47 English lines in the catalog every visit carries. The row and the sheet themselves are in the
 // config chunk, which loads with Reference material.
 // Main's 12 KB and this branch's 4 KB, added when both merged.
+// Raised by 2 KB with a Dictionary pill and a Dictionary switch on each step (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md amended), about 2 KB past it in
+// production: the recording screen's pill and the check's Dictionary section with the hook that finds the team's
+// dictionaries (helps/useDictionaries.ts), the switch on each step's page and its short name, core's one more thing a
+// step shows, and 4 English lines in the catalog every visit carries. The pane itself loads when the pill or the section
+// shows (helps/lazyDictionary.tsx).
+// Main's 4 KB (DBL) and this branch's 2 KB, added when both merged.
+// Raised by 15 KB with key words that mean the same thing as one row, in three or more columns (Caleb Koster,
+// 2026-12-07, docs/decisions/2026-12-07-key-words-in-rows.md), 14 KB past it in production: core's four
+// row events, their checks, their folding and the rows' reading (core loads with every visit, and a phone folds
+// every row it keeps), and the column and row lines in the catalog every visit carries. The Key Words page, a
+// word's page with its rows, the recorder sheet's table and Add a key word's rows load when they show
+// (keyTerms/lazyShared.tsx, keyTerms/lazySheets.tsx).
+// Main's 2 KB (the Dictionary pill) and this branch's 15 KB, added when both merged.
+// 2026-12-07 (Caleb Koster): +1 KB for the languoid link (decision 2026-12-07-imported-material-links-to-its-languoid):
+// reference/languages.ts `docCodes` and `docInLanguages`, which the first visit's language checks use.
 // Raised by 5 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), about 4 KB past it in the development export:
 // Me's row and the list kept on the phone and sent to the person's stream (account/KnownLanguages.tsx,
@@ -892,7 +926,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 480 * 1024;
 // languages row in the review every visit can open (reference/knownModel.ts, OtherLanguagesRow.tsx), and 5 English
 // lines in the catalog every visit carries. The sheet that chooses the languages loads when opened
 // (account/KnownSheet.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 270 * 1024;
+// Main's 283 KB and this branch's 5 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 288 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

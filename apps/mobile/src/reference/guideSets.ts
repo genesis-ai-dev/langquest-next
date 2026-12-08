@@ -59,6 +59,8 @@ export interface SetMember {
   name: string;
   /** ISO 639-3. */
   language: string;
+  /** Its languoid's code when that is another ("cmn" for Aquifer's "zht"; decision 2026-12-07-imported-material-links-to-its-languoid). */
+  languoid?: string;
   /** How many passages it has a guide for; for a key-word list, how many words; for a set of notes, how many notes. */
   passages: number;
 }
@@ -71,6 +73,12 @@ export interface GuideSet {
   /** One per language, the most passages first. */
   members: SetMember[];
 }
+
+/** A member's languoid code, when its document has one that is not its own code. */
+const languoidOf = (d: SetDoc): { languoid?: string } => {
+  const code = 'languoid' in d ? d.languoid?.code : undefined;
+  return code && !sameLanguage(code, d.language) ? { languoid: code } : {};
+};
 
 /** "FIA study guides (French)" -> "FIA study guides"; "… (Chinese (Simplified))" too. */
 export function setName(name: string): string {
@@ -96,12 +104,12 @@ export function guideSets(
   for (const { it, doc } of own) {
     const key = setKeyOf(originOf(it), doc);
     const d = setDoc(doc);
-    if (key && d && !it.archived) add(key, d, { itemId: it.itemId, shared: null, name: it.name, language: d.language!, passages: sizeOf(d) });
+    if (key && d && !it.archived) add(key, d, { itemId: it.itemId, shared: null, name: it.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d) });
   }
   for (const { s, doc } of shared) {
     const key = setKeyOf(s.org_id, doc);
     const d = setDoc(doc);
-    if (key && d) add(key, d, { itemId: null, shared: s, name: s.name, language: d.language!, passages: sizeOf(d) });
+    if (key && d) add(key, d, { itemId: null, shared: s, name: s.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d) });
   }
   return [...sets.values()]
     .filter((set) => set.members.length > 1)
@@ -132,6 +140,7 @@ export function setReach(set: GuideSet, orgRecs: Record<string, Register<boolean
 export function suggestedMember(set: GuideSet, reader: string, chosen: readonly SetMember[] = []): SetMember {
   if (chosen.length === 1) return set.members.find((m) => m.language === chosen[0]!.language) ?? chosen[0]!;
   return set.members.find((m) => sameLanguage(m.language, reader))
+    ?? set.members.find((m) => sameLanguage(m.languoid, reader))
     ?? set.members.find((m) => m.language === 'eng')
     ?? set.members[0]!;
 }

@@ -7066,7 +7066,9 @@
       "notes": "Notes",
       "notesHint": "Les notes de l’équipe sur ce passage.",
       "earlier": "Avant",
-      "earlierHint": "Tout ce qui a été enregistré pour ce passage jusqu’ici : versions, remarques et notes."
+      "earlierHint": "Tout ce qui a été enregistré pour ce passage jusqu’ici : versions, remarques et notes.",
+      "dictionary": "Dictionnaire",
+      "dictionaryHint": "Cherchez les mots de ce passage dans les dictionnaires de la langue."
     },
     "notPublished": "Non publié : {{reason}}",
     "versionPublished": "Version {{n}} publiée.",
@@ -7457,7 +7459,9 @@
       "howSays": "Comment le dit le {{language}}",
       "allHelp": "Ouvre la liste de tous les mots clés dans cette langue.",
       "typeHelp": "Tapez comment on le dit en {{language}}.",
-      "addYourWord": "Ajouter votre mot"
+      "addYourWord": "Ajouter votre mot",
+      "inRow": "Mettre le mot en {{language}} dans cette ligne",
+      "inRowHelp": "Quand vous ajoutez le mot, il va dans cette ligne avec ces mots."
     },
     "notes": {
       "noteOnRef": "Note sur {{verse}}",
@@ -7962,7 +7966,8 @@
         "guideText": "Texte du guide",
         "terms": "Mots clés",
         "notes": "Notes",
-        "earlier": "Versions précédentes"
+        "earlier": "Versions précédentes",
+        "dictionary": "Dictionnaire"
       },
       "allHidden": "Tout est masqué",
       "onHelp": "Sur leur écran. Touchez pour le masquer.",
@@ -7981,7 +7986,8 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de"
+      "earlierFrom": "Versions et retours de",
+      "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",
     "questionsOpenHelp": "Ouvre les questions auxquelles ils répondent.",
@@ -8701,7 +8707,11 @@
       "removeKeyHelp": "LangQuest supprime la clé DBL de votre organisation. Les Bibles publiées restent dans votre bibliothèque.",
       "buildingBody": "LangQuest prépare les Bibles sur son serveur. Vous pouvez fermer ceci, et cela continue. Revenez pour les publier.",
       "progress": "Bibles prêtes : {{done, number}} sur {{total, number}}",
-      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas."
+      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas.",
+      "audio": "Audio",
+      "addAudio": "Ajouter l'audio : {{name}}",
+      "audioHelp": "Cochez-le pour apporter cet enregistrement avec la Bible. Les gens l'entendent avec le texte.",
+      "audioAloneHelp": "Cochez-le pour apporter cet enregistrement. Votre clé n'ouvre pas son texte dans DBL."
     }
   },
   "moves": {
@@ -8931,15 +8941,9 @@
       "linkShared": "Lier à un mot partagé",
       "linkSharedHelp": "Lie ce mot à un mot partagé d’une autre langue.",
       "linkOwnWordHelp": "Lie ce mot à un mot que l’organisation partage, par exemple un mot népalais.",
-      "inLanguage": "Mots en {{language}}",
-      "noneInLanguage": "Aucun mot en {{language}} n’est lié à ce mot.",
       "linkOwn": "Lier un mot en {{language}}",
       "linkOwnHelp": "Lie un des mots clés en {{language}} à ce mot.",
-      "openLinkHelp": "Ouvre ce lien : ses notes, et Retirer le lien.",
-      "suggested": "Suggéré",
-      "through": "par {{words}}",
-      "accept": "Lier",
-      "acceptHelp": "Fait le lien avec {{word}}."
+      "openLinkHelp": "Ouvre cette ligne : ses mots et ses notes."
     },
     "pick": {
       "title": "Lier {{word}} à",
@@ -8948,8 +8952,6 @@
       "none": "Aucun mot à lier."
     },
     "link": {
-      "title": "{{a}} et {{b}}",
-      "open": "Ouvrir {{word}}",
       "openHelp": "Ouvre le mot partagé : son sens et ses autres liens.",
       "noNotes": "Aucune note sur ce lien.",
       "sayNote": "Dites une note",
@@ -8959,7 +8961,7 @@
       "addNote": "Ajouter la note",
       "addNoteHelp": "Enregistre la note sur ce lien.",
       "remove": "Retirer le lien",
-      "removeHelp": "Retire le lien entre les deux mots. Ses notes restent dans l’historique."
+      "removeHelp": "Retire {{word}} de cette ligne. Les autres mots restent liés. Les notes restent dans l'historique."
     },
     "toast": {
       "added": "{{word}} est ajouté.",
@@ -8995,31 +8997,32 @@
     "orgList": "Liste de l’organisation",
     "new": "Nouveau",
     "newHelp": "Ajoute un mot clé en {{language}}. Chaque langue de l’organisation peut s’y lier.",
-    "swap": "Inverser les colonnes",
-    "swapHelp": "Met la langue de gauche à droite et la langue de droite à gauche.",
-    "leftTitle": "Colonne de gauche",
-    "rightTitle": "Colonne de droite",
-    "leftHelp": "Choisit la langue de la colonne de gauche.",
-    "rightHelp": "Choisit la langue de la colonne de droite.",
     "languageHelp": "Affiche les mots en {{language}} dans cette colonne.",
     "search": "Rechercher des mots clés",
     "all": "Tous",
-    "allHelp": "Affiche chaque mot de la colonne de gauche.",
+    "allHelp": "Affiche toutes les lignes.",
     "noLink": "Sans lien",
-    "noLinkHelp": "Affiche seulement les mots qui n’ont pas de mot en {{language}} lié.",
+    "noLinkHelp": "Affiche seulement les lignes qui ont une colonne vide.",
     "empty": "Aucun mot clé en {{language}}",
     "allLinked": "Chaque mot a un lien.",
     "openHelp": "Ouvre ce mot : son sens, ses liens et leurs notes.",
     "plus": "Lier un mot en {{language}} à {{word}}",
     "plusHelp": "Lie un mot en {{language}} à ce mot, ou en ajoute un nouveau.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Trouver un mot",
     "findOrAdd": "Trouver ou ajouter un mot",
     "linkHelp": "Lie ce mot à {{word}}.",
     "unlinkHelp": "Retire le lien avec {{word}}.",
     "add": "Ajouter « {{word}} »",
     "addHelp": "Ajoute le mot en {{language}} et le lie à {{word}}.",
-    "noWords": "Pas encore de mots en {{language}}."
+    "noWords": "Pas encore de mots en {{language}}.",
+    "columnTitle": "Colonne {{n}}",
+    "columnHelp": "Choisit la langue de cette colonne. Une langue qui est dans une autre colonne change de place avec celle-ci.",
+    "addColumn": "Ajouter une colonne",
+    "addColumnHelp": "Ajoute une colonne pour une langue de plus.",
+    "removeColumn": "Retirer cette colonne",
+    "removeColumnHelp": "Retire cette colonne du tableau. Les mots ne changent pas.",
+    "inRows": "Dans {{n}} lignes",
+    "inRowsHelp": "Le nombre indique combien de lignes ont ce mot."
   },
   "orgRemove": {
     "button": "Retirer l’organisation",

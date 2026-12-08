@@ -989,7 +989,7 @@ do $$ declare n int; begin
   if public.get_user_state()->>'termsVersion' <> '2026-10' then raise exception 'person stream not read back'; end if;
   if not exists (select 1 from public.events where org_id = '_person' and stream_id = 'akol') then raise exception 'person stream row missing'; end if;
 end $$;
--- Languages I know (20261207233000): each change kept, the latest read back, the same list again done, a bad code refused.
+-- Languages I know (20261208043000): each change kept, the latest read back, the same list again done, a bad code refused.
 do $$ begin
   if public.get_user_state()->'languagesKnown' <> 'null'::jsonb then raise exception 'known languages before any choice'; end if;
   perform public.record_user_event('akol:reads:1', 'v1.LanguagesKnownSet', '{"languages":["eng","fra"]}'::jsonb);
