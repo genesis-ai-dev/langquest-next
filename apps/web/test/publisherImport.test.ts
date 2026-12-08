@@ -7,6 +7,8 @@ import {
   AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
+import { languoidTable, LANGUOIDS } from './fakeLanguoids';
+
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -16,7 +18,9 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: R
   const kept = new Set<string>();
   const bodies = new Map<string, string>();
   let taken = false;
+  const languoids = languoidTable();
   const sb = {
+    from: languoids.from,
     rpc: async (fn: string, args: Record<string, unknown>) => {
       calls.push({ fn, args });
       switch (fn) {
@@ -42,7 +46,7 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: R
       }
     }
   } as unknown as SupabaseClient;
-  return { sb, calls, kept, last: (fn: string) => calls.filter((c) => c.fn === fn).at(-1)?.args };
+  return { sb, calls, kept, bodies, languoids: languoids.asked, last: (fn: string) => calls.filter((c) => c.fn === fn).at(-1)?.args };
 }
 
 const article = (lang: string) => [
@@ -91,6 +95,10 @@ describe('publisher import steps', () => {
     expect(db.last('import_run_save')).toMatchObject({ p_done: 1, p_total: 2, p_cursor: { tries: 0 } });
     // What the language took, for later looks at the source.
     expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-1', p_part: 'eng', p_ids: ['eng-jhn-p1-v1'] });
+    // The collection names English in the world's language list; its guides stay as they were.
+    const collection = JSON.parse(db.bodies.get(item.docHash)!) as Record<string, unknown>;
+    expect(collection['languoid']).toEqual({ id: LANGUOIDS.find((l) => l.code === 'eng')!.id, code: 'eng' });
+    expect([...db.bodies.values()].filter((b) => b.includes('"languoid"'))).toHaveLength(1);
 
     const after2 = await importStep(db.sb, { fetch: gh.fetch }, after1!);
     expect(after2!.cursor.missing).toEqual(['xyz']);
@@ -617,7 +625,8 @@ describe('publisher import steps: open Bibles', () => {
     const english = sha(canonicalJson(versifications['langquest.versification.eng']));
     const irv = docs.find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'IRV')!;
     expect(irv).toMatchObject({
-      name: 'Hindi Indian Revised Version', language: 'hin', versification: english, provider: { kind: 'library' }, offline: 'allowed',
+      name: 'Hindi Indian Revised Version', language: 'hin', languoid: { id: LANGUOIDS.find((l) => l.code === 'hin')!.id, code: 'hin' },
+      versification: english, provider: { kind: 'library' }, offline: 'allowed',
       copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0', audio: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' }, license: 'CC BY-SA 4.0'
     });
     expect(validateDoc(irv)).toBeNull();

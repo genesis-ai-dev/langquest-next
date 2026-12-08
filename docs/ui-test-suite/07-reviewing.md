@@ -1203,3 +1203,52 @@ Expected:
 - Step 5: Decide shows the same Feedback. On the server the notes point at the version's first part with the verse ("{chapter}:{n}"), and at the key word.
 - Step 6: under "Notes from Peer check" the notes read "Part 1 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
 - Step 7: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
+
+### REV-070 A reviewer who knows French sees French helps and the French Bible first
+Roles: REV, COORD, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-12-04 (docs/decisions/2026-12-04-each-person-sees-their-languages-first.md): each person's own helps and Bibles come first; the others wait under Other languages; nothing is hidden.
+
+Preconditions:
+- The organization has notes and a Bible in English, French and Swahili; the Bibles are offered to every language, and COORD put the three notes on the Peer check.
+- P-SUBMITTED is asked of REV for the Peer check.
+
+Steps:
+1. REV: open Me. Tap "Languages I know".
+2. Tap "Another language", then tap it again.
+3. Tap the "French" pill (+), tap the × beside "English", tap "Done".
+4. Open P-SUBMITTED, tap "Do the peer check".
+5. Tap "Other languages".
+6. Tap "Background", then the Bible's name.
+
+Expected:
+- Step 1: the row reads "English" (the app's language). In the sheet, the list holds "English" with no ×; the other languages are pills with +.
+- Step 2: the common languages (Spanish and others) show as pills with +, with a search under them; the second tap takes them away.
+- Step 3: "French" moves up into the list with an ×; "English" goes down to the pills with +. Me's row reads "French".
+- Step 4: under "For Peer check", "Notes de traduction" comes first, then "Other languages" with 2.
+- Step 5: "Translation notes" and "Maelezo ya tafsiri" show under it.
+- Step 6: Background opens on "Bible de test" (BDT); its list shows BDT first, then "Other languages".
+
+### REV-071 A reviewer of the same check who knows Swahili sees Swahili first
+Roles: TREV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- As REV-070. TREV is one of the Peer check's people.
+
+Steps:
+1. TREV: open Me, tap "Languages I know", tap the "Swahili" pill (+), tap the × beside "English", tap "Done".
+2. Open P-SUBMITTED, tap "Do the peer check", then "Background".
+
+Expected:
+- Step 2: under "For Peer check", "Maelezo ya tafsiri" comes first, then "Other languages"; "Notes de traduction" is not shown until Other languages is tapped. Background opens on "Biblia ya majaribio" (BYM).
+
+### REV-072 Someone who chose no language sees the app's language, and the choice follows the account
+Roles: COORD, REV · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+Steps:
+1. COORD: open Me.
+2. Sign in as REV on another device (after REV-070).
+
+Expected:
+- Step 1: "Languages I know" reads "English".
+- Step 2: the account's languages are French: the server's `get_user_state` gives `languagesKnown` ["fra"], which a new phone keeps.

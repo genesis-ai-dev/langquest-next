@@ -1,30 +1,30 @@
--- A quiet install that a newer install on the same device replaced is not a phone gone quiet
--- (decision 162, amended 2026-12-07; LAN-315). Clearing the app's data or installing it again gives
--- the phone a new install id; the old id never reports again. The warning counted each old id as a
--- phone gone quiet "while another device of the same person still reports", though the device that
--- reports is the same one: 44 of the 47 it counted were old installs of one account on its own phone,
--- emulator and iPhone, each replaced by a newer install on the same device. An install
--- now counts only when no install of the same account on the same device (its model, or its system
--- where no model is known) was first seen after it. The newest install of a device still counts when
--- it goes quiet, and a person's "not an issue" mark (20261114070000_quiet_accounts_ok.sql) still holds.
--- Everything else is as before.
+-- Quiet installs leave out the ones a newer install replaced (LAN-315). A phone gets a new
+-- install id when its app data goes: a reinstall, a cleared app, a new development build. The old
+-- id never reports again, and the warning counted it as a phone gone quiet while the same phone
+-- reported under its new id. On 2026-12-08 the warning counted 56 installs; 55 of them were one
+-- account's tablet, iPhone and emulator, each reinstalled with nearly every build (decisions.md
+-- 162, amended 2026-11-05, saw the same and added a manual mark; the mark stays).
+--
+-- Replaced: the same account has a newer install on the same kind of device (the same system and
+-- model, or the same system where it gives no model) that started at most a day before the quiet
+-- one was last heard. Two phones of one model used side by side overlap by more than a day, so the
+-- one that stops still counts. The newest install of a chain still counts when it goes quiet: the
+-- device stopped reporting.
 
 create or replace function diag.ops_quiet_accounts() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  with installs as (
-    select i.install_id, i.profile_id, i.first_seen, i.last_seen, coalesce(i.context->>'os', '') as os,
-           coalesce(nullif(i.context->>'model', ''), nullif(i.context->>'os', ''), '?') as device
+  with quiet as (
+    select i.profile_id, i.last_seen, coalesce(nullif(i.context->>'model', ''), nullif(i.context->>'os', ''), '?') as device
     from diag.installs i
-  ), quiet as (
-    select i.profile_id, i.last_seen, i.device
-    from installs i
     where i.last_seen < now() - interval '3 days' and i.last_seen > now() - interval '30 days' and i.profile_id is not null
-      and i.os <> 'web'
+      and coalesce(i.context->>'os', '') <> 'web'
       and exists (select 1 from diag.installs o where o.profile_id = i.profile_id and o.install_id <> i.install_id
                   and o.last_seen > now() - interval '3 days')
-      -- Replaced: the same device has a newer install of the same account.
-      and not exists (select 1 from installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
-                      and n.os = i.os and n.device = i.device and n.first_seen > i.first_seen)
+      and not exists (select 1 from diag.installs n where n.profile_id = i.profile_id and n.install_id <> i.install_id
+                  and coalesce(n.context->>'os', '') = coalesce(i.context->>'os', '')
+                  and coalesce(nullif(n.context->>'model', ''), nullif(n.context->>'os', ''), '?')
+                    = coalesce(nullif(i.context->>'model', ''), nullif(i.context->>'os', ''), '?')
+                  and n.first_seen > i.first_seen and n.first_seen >= i.last_seen - interval '1 day')
   ), devices as (
     select q.profile_id, q.device, count(*) as n from quiet q group by 1, 2
   ), accounts as (

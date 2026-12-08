@@ -21,6 +21,15 @@ import type { Register } from './state';
  * to Tamang. Such a chain is only a suggestion, which a person accepts by
  * making the link. Suggestions are worked out at read time, never stored.
  *
+ * Rows (Caleb, 2026-12-07; docs/decisions/2026-12-07-key-words-in-rows.md):
+ * since then the app does not write pairs. Each word joins a row, and every
+ * word in a row means the same thing: a row is one thing of its own, not a
+ * set of pairs, so a word in two rows ("Emuuma" for both vow and oath) makes
+ * no chain. A shared word joins a row in the organization stream; a
+ * language's own word, or a shared word as that language sees it, joins in
+ * the language's stream. A pair that was linked before is a row of its two
+ * words (`pairRowId`), so a third word can join it.
+ *
  * Merges: a shared word's language is set once (earliest wins); its word,
  * its meaning and whether it is put away are registers. A link is a register
  * per pair of words, on or off, with who set it. A note on a link is kept
@@ -51,6 +60,10 @@ export interface SharedKeyTermOrgEvents {
    * Register per code (docs/decisions/2026-12-03-shared-words-in-any-language.md).
    */
   'v1.OrgKeyTermLanguageNamed': { language: string; name: string };
+  /** A shared word joins a row, or leaves it. Register per (row, word). */
+  'v1.OrgKeyTermRowJoined': { rowId: string; termId: string; joined: boolean };
+  /** A written note on a row. Grow-only by note id. */
+  'v1.OrgKeyTermRowNoted': { noteId: string; rowId: string; text: string };
 }
 
 /** The formats the app's recorder makes: m4a on a phone, wav where a browser cannot make m4a. */
@@ -71,6 +84,10 @@ export interface SharedKeyTermWorkEvents {
   'v1.KeyTermSharedLinked': { termId: string; sharedTermId: string; linked: boolean };
   /** A note on that link, written or spoken (a voice note). Grow-only by note id. */
   'v1.KeyTermLinkNoted': { noteId: string; termId: string; sharedTermId: string; text: string; blobHash?: string };
+  /** One of the language's words, or a shared word as the language sees it, joins a row or leaves it. Register per (row, word). */
+  'v1.KeyTermRowJoined': { rowId: string; termId: string; joined: boolean };
+  /** A note on a row, written or spoken (a voice note). Grow-only by note id. */
+  'v1.KeyTermRowNoted': { noteId: string; rowId: string; text: string; blobHash?: string };
 }
 
 /** A language code as reference material writes it (`v1.ReferenceLanguageSet`). */
@@ -104,6 +121,23 @@ export interface KeyTermLinkNote {
   eventId: string;
 }
 
+/** A word in a row, or out of it, and who last set it. */
+export interface RowMemberState extends Register<boolean> {
+  rowId: string;
+  termId: string;
+  actorId: string;
+}
+
+/** A note on a row. */
+export interface KeyTermRowNote {
+  rowId: string;
+  text: string;
+  blobHash?: string;
+  actorId: string;
+  hlc: Hlc;
+  eventId: string;
+}
+
 /** `OrgState.sharedKeyTerms`: the shared words, the links between them, and the notes on those links. */
 export interface OrgSharedKeyTerms {
   terms: Record<string, SharedKeyTermDef>;
@@ -113,12 +147,20 @@ export interface OrgSharedKeyTerms {
   notes: Record<string, KeyTermLinkNote>;
   /** language code -> the name the organization gave it (`v1.OrgKeyTermLanguageNamed`). Absent in states folded before it. */
   names?: Record<string, Register<string>>;
+  /** rowMemberKey(row, word) -> in the row or not (`v1.OrgKeyTermRowJoined`). Absent in states folded before it. */
+  rows?: Record<string, RowMemberState>;
+  /** noteId -> a note on a row. */
+  rowNotes?: Record<string, KeyTermRowNote>;
 }
 
 /** `LanguageState.sharedLinks`: the language's links from its words to shared words, and the notes on them. `a` is its word, `b` the shared one. */
 export interface LanguageSharedLinks {
   links: Record<string, KeyTermLinkState>;
   notes: Record<string, KeyTermLinkNote>;
+  /** rowMemberKey(row, word) -> in the row or not, as the language sees it (`v1.KeyTermRowJoined`). */
+  rows?: Record<string, RowMemberState>;
+  /** noteId -> a note on a row. */
+  rowNotes?: Record<string, KeyTermRowNote>;
 }
 
 export function emptyOrgSharedKeyTerms(): OrgSharedKeyTerms {
@@ -132,6 +174,16 @@ export function emptyLanguageSharedLinks(): LanguageSharedLinks {
 /** One key for a link between two shared words, whichever is named first. */
 export function pairKey(a: string, b: string): string {
   return a < b ? `${a}\n${b}` : `${b}\n${a}`;
+}
+
+/** The key for one word in one row. */
+export function rowMemberKey(rowId: string, termId: string): string {
+  return `${rowId}\n${termId}`;
+}
+
+/** The row a pair linked before rows (2026-12-07) is: its two words, whichever is named first. */
+export function pairRowId(a: string, b: string): string {
+  return a < b ? `pair:${a}|${b}` : `pair:${b}|${a}`;
 }
 
 /** The key for a link from a language's word to a shared word. */
@@ -151,6 +203,15 @@ function applyLink(links: Record<string, KeyTermLinkState>, key: string, a: stri
 
 function applyNote(notes: Record<string, KeyTermLinkNote>, noteId: string, note: Omit<KeyTermLinkNote, 'actorId' | 'hlc' | 'eventId'>, e: EventEnvelope): void {
   if (comesBefore(notes[noteId], e)) notes[noteId] = { ...note, actorId: e.actorId, hlc: e.hlc, eventId: e.id };
+}
+
+function applyRowMember(rows: Record<string, RowMemberState>, rowId: string, termId: string, joined: boolean, e: EventEnvelope): void {
+  const key = rowMemberKey(rowId, termId);
+  if (replaces(rows[key], e)) rows[key] = { value: joined, hlc: e.hlc, eventId: e.id, rowId, termId, actorId: e.actorId };
+}
+
+function applyRowNote(notes: Record<string, KeyTermRowNote>, noteId: string, note: Pick<KeyTermRowNote, 'rowId' | 'text' | 'blobHash'>, e: EventEnvelope): void {
+  if (comesBefore(notes[noteId], e)) notes[noteId] = { rowId: note.rowId, text: note.text, ...(note.blobHash ? { blobHash: note.blobHash } : {}), actorId: e.actorId, hlc: e.hlc, eventId: e.id };
 }
 
 /** Fold one organization-stream shared-word event. Order-independent; the caller guards ids. */
@@ -195,11 +256,31 @@ export function applyOrgSharedKeyTermEvent(state: OrgSharedKeyTerms, e: EventEnv
       if (replaces(names[q.language], e)) names[q.language] = { value: q.name, hlc: e.hlc, eventId: e.id };
       return;
     }
+    case 'v1.OrgKeyTermRowJoined': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermRowJoined'];
+      applyRowMember((state.rows ??= {}), q.rowId, q.termId, q.joined, e);
+      return;
+    }
+    case 'v1.OrgKeyTermRowNoted': {
+      const q = p as SharedKeyTermOrgEvents['v1.OrgKeyTermRowNoted'];
+      applyRowNote((state.rowNotes ??= {}), q.noteId, { rowId: q.rowId, text: q.text }, e);
+      return;
+    }
   }
 }
 
 /** Fold one language-stream link to a shared word, or a note on one. */
 export function applyLanguageSharedLinkEvent(state: LanguageSharedLinks, e: EventEnvelope): void {
+  if (e.type === 'v1.KeyTermRowJoined') {
+    const q = e.payload as SharedKeyTermWorkEvents['v1.KeyTermRowJoined'];
+    applyRowMember((state.rows ??= {}), q.rowId, q.termId, q.joined, e);
+    return;
+  }
+  if (e.type === 'v1.KeyTermRowNoted') {
+    const q = e.payload as SharedKeyTermWorkEvents['v1.KeyTermRowNoted'];
+    applyRowNote((state.rowNotes ??= {}), q.noteId, { rowId: q.rowId, text: q.text, ...(q.blobHash ? { blobHash: q.blobHash } : {}) }, e);
+    return;
+  }
   if (e.type === 'v1.KeyTermSharedLinked') {
     const q = e.payload as SharedKeyTermWorkEvents['v1.KeyTermSharedLinked'];
     applyLink(state.links, sharedLinkKey(q.termId, q.sharedTermId), q.termId, q.sharedTermId, q.linked, e);
@@ -344,4 +425,86 @@ export function linkNotesOf(notes: Record<string, KeyTermLinkNote> | undefined, 
     .filter(([, n]) => (n.a === a && n.b === b) || (n.a === b && n.b === a))
     .map(([noteId, n]) => ({ ...n, noteId }))
     .sort(byClock);
+}
+
+// ---- rows ------------------------------------------------------------------------
+// (docs/decisions/2026-12-07-key-words-in-rows.md)
+
+/** A row: the words in it now, the earliest to join first. */
+export interface KeyTermRow {
+  rowId: string;
+  termIds: string[];
+}
+
+interface Member { rowId: string; termId: string; value: boolean; hlc: Hlc; eventId: string }
+
+const later = (a: { hlc: Hlc; eventId: string }, b: { hlc: Hlc; eventId: string }) => a.hlc > b.hlc || (a.hlc === b.hlc && a.eventId > b.eventId);
+
+function addMembers(into: Map<string, Member>, links: Record<string, KeyTermLinkState> | undefined, rows: Record<string, RowMemberState> | undefined): void {
+  const put = (m: Member) => {
+    const key = rowMemberKey(m.rowId, m.termId);
+    const was = into.get(key);
+    if (!was || later(m, was)) into.set(key, m);
+  };
+  // A pair linked before rows is a row of its two words.
+  for (const l of Object.values(links ?? {})) {
+    const rowId = pairRowId(l.a, l.b);
+    put({ rowId, termId: l.a, value: l.value, hlc: l.hlc, eventId: l.eventId });
+    put({ rowId, termId: l.b, value: l.value, hlc: l.hlc, eventId: l.eventId });
+  }
+  for (const r of Object.values(rows ?? {})) put({ rowId: r.rowId, termId: r.termId, value: r.value, hlc: r.hlc, eventId: r.eventId });
+}
+
+/**
+ * Every row with a word in it: the organization's, and, with a language
+ * open, as that language sees them (its own words in them, and the shared
+ * words it put in or took out). For one word in one row, the later clock of
+ * the two streams wins. Rows in the order their first word joined.
+ */
+export function keyTermRows(org: OrgSharedKeyTerms | undefined, language?: LanguageSharedLinks | null): KeyTermRow[] {
+  const members = new Map<string, Member>();
+  addMembers(members, org?.links, org?.rows);
+  if (language) addMembers(members, language.links, language.rows);
+  const by = new Map<string, Member[]>();
+  for (const m of members.values()) {
+    if (!m.value) continue;
+    const list = by.get(m.rowId) ?? [];
+    list.push(m);
+    by.set(m.rowId, list);
+  }
+  return [...by.entries()]
+    .map(([rowId, list]) => ({ rowId, list: list.sort((a, b) => (later(a, b) ? 1 : later(b, a) ? -1 : a.termId < b.termId ? -1 : 1)) }))
+    .sort((a, b) => (later(a.list[0]!, b.list[0]!) ? 1 : later(b.list[0]!, a.list[0]!) ? -1 : a.rowId < b.rowId ? -1 : 1))
+    .map(({ rowId, list }) => ({ rowId, termIds: list.map((m) => m.termId) }));
+}
+
+/** Is this word in this row, as the organization alone sees it? Then only the organization can take it out for every language. */
+export function inOrgRow(org: OrgSharedKeyTerms | undefined, rowId: string, termId: string): boolean {
+  const members = new Map<string, Member>();
+  addMembers(members, org?.links, org?.rows);
+  return members.get(rowMemberKey(rowId, termId))?.value === true;
+}
+
+/** A note on a row as the screens show it. */
+export interface RowNoteView {
+  noteId: string;
+  text: string;
+  blobHash?: string;
+  actorId: string;
+  hlc: Hlc;
+  eventId: string;
+  /** The organization's note, else the open language's. */
+  org: boolean;
+}
+
+/** The notes on a row, oldest first: the organization's, and the open language's; a note on a pair linked before rows is a note on its row. */
+export function rowNotesOf(org: OrgSharedKeyTerms | undefined, language: LanguageSharedLinks | null | undefined, rowId: string): RowNoteView[] {
+  const out: RowNoteView[] = [];
+  const from = (notes: Record<string, KeyTermRowNote> | undefined, pairs: Record<string, KeyTermLinkNote> | undefined, isOrg: boolean) => {
+    for (const [noteId, n] of Object.entries(notes ?? {})) if (n.rowId === rowId) out.push({ noteId, text: n.text, ...(n.blobHash ? { blobHash: n.blobHash } : {}), actorId: n.actorId, hlc: n.hlc, eventId: n.eventId, org: isOrg });
+    for (const [noteId, n] of Object.entries(pairs ?? {})) if (pairRowId(n.a, n.b) === rowId) out.push({ noteId, text: n.text, ...(n.blobHash ? { blobHash: n.blobHash } : {}), actorId: n.actorId, hlc: n.hlc, eventId: n.eventId, org: isOrg });
+  };
+  from(org?.rowNotes, org?.notes, true);
+  if (language) from(language.rowNotes, language.notes, false);
+  return out.sort(byClock);
 }

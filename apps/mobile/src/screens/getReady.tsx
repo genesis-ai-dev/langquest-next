@@ -28,7 +28,7 @@ import type { Ctx } from '../shell/ctx';
 import { useHelpMode } from '../helpMode/useHelpMode';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { formatClock, formatNumber } from '../i18n/format';
+import { formatBytes, formatClock, formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { Badge, Banner, Chip, EmptyState, Group, Header, PrimaryBtn, QuietLinks, Row, Screen, SearchField, SectionLabel, Sheet } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
@@ -47,8 +47,8 @@ import { addBibleBrainSource } from '../reference/referenceActions';
 import { bibleDetail } from '../sources/bibleBrainAdmin';
 import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
-import { chooseSetLanguage, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
-import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
+import { chooseSetLanguage, chooseSetLanguages, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
+import { docInLanguages, docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
 import { memberIn } from '../reference/languageChoices';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
@@ -364,6 +364,24 @@ function useHelpItems(ctx: Ctx) {
       setBusy(false);
     }
   }
+  /** Offer a dictionary in each language ticked (Caleb, 2026-12-07), each taken into the library first when it is another organization's. */
+  async function chooseLanguages(h: HelpItem, ms: SetMember[]) {
+    if (busy || !may || !languageId || !h.set || !ms.length) return;
+    setBusy(true);
+    try {
+      const taken = new Map<SetMember, string>();
+      for (const m of ms) taken.set(m, await take(m));
+      const set = { ...h.set.set, members: h.set.set.members.map((x) => (taken.has(x) ? { ...x, itemId: taken.get(x)!, shared: null } : x)) };
+      const plan = turnOnWith(h, out, ms[0]!.language, reader);
+      const says = [...chooseSetLanguages(set, [...taken.values()], ctx.language.state).says, ...await withSays(plan)];
+      const message = plan.length ? withMessage(h, plan) : t('getReady.helps.dictionaryChosen', { name: set.name, language: languagesLine(ms.map((m) => m.language)) });
+      await sayAll({ says }, message);
+    } catch (e) {
+      ctx.toast(t('common.notSaved', { reason: referenceFailure('choose guide language', e) }), 'problem'); // i18n-ignore: log label
+    } finally {
+      setBusy(false);
+    }
+  }
   /** Stop offering a guide set to the team, in every language. */
   async function setOff(h: HelpItem) {
     if (busy || !may || !languageId || !h.set) return;
@@ -373,7 +391,7 @@ function useHelpItems(ctx: Ctx) {
       : t('getReady.helps.setOff', { name: guideShortName(h.set.set.name) }));
     setBusy(false);
   }
-  return { items: out, toggle, chooseLanguage, setOff, busy, may, reads, languages, loading: guidesIncoming, get: docs.get };
+  return { items: out, toggle, chooseLanguage, chooseLanguages, setOff, busy, may, reads, languages, loading: guidesIncoming, get: docs.get };
 }
 
 /**
@@ -409,7 +427,7 @@ function useSetSheet(h: ReturnType<typeof useHelpItems>, team: string) {
   const close = () => setOpen(null);
   const sheet = item?.set ? (
     <GuideLanguageSheet key={item.key} set={item.set.set} chosen={item.set.reach} team={team} prefer={h.reads} busy={h.busy}
-      onUse={(m) => void h.chooseLanguage(item, m).then(close)}
+      onUse={(m) => void h.chooseLanguage(item, m).then(close)} onUseMany={(ms) => void h.chooseLanguages(item, ms).then(close)}
       {...(item.on ? { onOff: () => void h.setOff(item).then(close) } : {})} onClose={close} />
   ) : null;
   return { open: (x: HelpItem) => setOpen(x.key), sheet };
@@ -592,6 +610,13 @@ function wordsLine(x: HelpItem): string {
 /** "16,923 notes", "15,882 questions" or "1,054 pictures": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
 function notesLine(x: HelpItem): string {
   const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpsSize(x.doc) : 0;
+  if (x.kind === 'dictionary') {
+    // In several languages (Caleb, 2026-12-07): what a phone downloads for all of them.
+    const reach = x.set?.reach ?? [];
+    if (reach.length > 1 && reach.every((m) => m.bytes !== undefined)) return formatBytes(reach.reduce((n, m) => n + m.bytes!, 0));
+    const articles = x.set ? count : x.doc.format === 'dictionary@1' ? x.doc.words.length : 0;
+    return articles ? t('reference.dictionary.articles', { count: articles }) : '';
+  }
   return count ? helpsCount(x.kind === 'questions' ? 'questions' : x.kind === 'pictures' ? 'pictures' : 'notes', count) : '';
 }
 
@@ -839,7 +864,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
  */
 function inTeamLanguage(x: HelpItem, languages: readonly string[]): boolean {
   if (x.on || x.set) return true;
-  return inLanguages(x.kind === 'source' ? (x.doc as SourceDoc).language : docLanguage(x.doc), languages);
+  return docInLanguages(x.doc, languages);
 }
 
 /** "FIA study guides (English)" for a team that reads English: "FIA study guides". */

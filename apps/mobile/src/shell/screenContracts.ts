@@ -2,7 +2,7 @@ import { privilegeAllows, privilegeFor, type AnyEvent, type EventType } from '@l
 import { SCREEN_IDS, type ScreenId } from './flow';
 import type { Session } from './session';
 
-type ScreenEvent = EventType | 'v1.TermsAccepted' | 'v1.VisionSeen' | 'v1.WalkthroughDone';
+type ScreenEvent = EventType | 'v1.TermsAccepted' | 'v1.VisionSeen' | 'v1.WalkthroughDone' | 'v1.LanguagesKnownSet';
 interface ScreenContract {
   emits: readonly ScreenEvent[];
   reads: readonly string[];
@@ -115,12 +115,12 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   key_terms: { emits:['v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['keyTermsFor'] },
   // On a passage: its verses with the word, and other languages' words for it from their logs on this phone (demo ADR-042).
   // A word said instead of an older one, and "Ask to record again" (docs/decisions/2026-12-02-key-word-change-flags.md).
-  key_term_detail: { emits:['v1.KeyTermAdjusted','v1.KeyTermLinked','v1.KeyTermRenderingAdded','v1.KeyTermAudioRenderingAdded','v1.KeyTermValueSet','v1.KeyTermItemSet','v1.KeyTermSharedLinked','v1.KeyTermLinkNoted','v1.KeyTermWordReplaced','v1.RequestMade'],reads:['keyTermView','keyTermsFor','keyTermFieldsFor','languageLinksOf','linkNotesOf'] },
+  key_term_detail: { emits:['v1.KeyTermAdjusted','v1.KeyTermLinked','v1.KeyTermRenderingAdded','v1.KeyTermAudioRenderingAdded','v1.KeyTermValueSet','v1.KeyTermItemSet','v1.KeyTermRowJoined','v1.KeyTermRowNoted','v1.KeyTermWordReplaced','v1.RequestMade'],reads:['keyTermView','keyTermsFor','keyTermFieldsFor','keyTermRows','rowNotesOf'] },
   // Which fields a key word holds (docs/decisions/2026-11-30-key-word-fields.md): the organization's in its stream, a language's in its own.
   // The organization's shared key words, the links between them and notes (its stream); a language's links to them and notes (its own).
   // Key Words in two columns: links made from + and words added there (docs/decisions/2026-12-01-key-words-in-two-columns.md).
-  shared_key_words: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermLinked','v1.KeyTermSharedLinked','v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['sharedKeyTerms','sharedKeyTerm','keyTermsFor','keyTermFieldsFor'] },
-  shared_key_word: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermArchived','v1.OrgKeyTermLinked','v1.OrgKeyTermLinkNoted','v1.KeyTermSharedLinked','v1.KeyTermLinkNoted'],reads:['sharedKeyTerm','sharedLinksOf','languageWordsLinkedTo','linkNotesOf'] },
+  shared_key_words: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermRowJoined','v1.KeyTermRowJoined','v1.KeyTermDefined','v1.KeyTermRenderingAdded','v1.KeyTermAdjusted'],reads:['sharedKeyTerms','sharedKeyTerm','keyTermsFor','keyTermFieldsFor','keyTermRows'] },
+  shared_key_word: { emits:['v1.OrgKeyTermDefined','v1.OrgKeyTermLanguageNamed','v1.OrgKeyTermRecordingSet','v1.OrgKeyTermArchived','v1.OrgKeyTermRowJoined','v1.OrgKeyTermRowNoted','v1.KeyTermRowJoined','v1.KeyTermRowNoted'],reads:['sharedKeyTerm','keyTermRows','rowNotesOf'] },
   key_word_fields: { emits:['v1.OrgKeyTermFieldDefined','v1.OrgKeyTermFieldOptionSet','v1.OrgKeyTermFieldShown','v1.KeyTermFieldDefined','v1.KeyTermFieldOptionSet','v1.KeyTermFieldShown'],reads:['keyTermFieldsFor'] },
   // Using a library flow for a language; Undo restores the flow and steps it had.
   flows_home: { emits:['v1.FlowSelected','v1.ReviewKindDefined','v1.FlowStepSet','v1.FlowStepRemoved',
@@ -141,7 +141,8 @@ const declarations: Partial<Record<ScreenId, Partial<ScreenContract>>> = {
   // A Global Viewer's tab (decision 158): their access, and every organization.
   global_viewer: { rpcs:['get_user_state','global_viewer_organizations'] },
   // Me holds every setting (decision 71, amended 2026-12-01): notifications, Blocked people and Switch Organization.
-  settings_home: { reads:['offlineSummary','user_blocks'],rpcs:['my_organizations_v2','register_push_token','set_blocked'] },
+  // Languages I know: kept in the person's own stream, read back on a new phone (2026-12-04-each-person-sees-their-languages-first).
+  settings_home: { emits:['v1.LanguagesKnownSet'],reads:['offlineSummary','user_blocks'],rpcs:['my_organizations_v2','register_push_token','set_blocked','record_user_event','get_user_state'] },
   // What Settings had beyond Me's five rows (decision 71). Its lost-phone row asks password-reset for a link, no RPC (decision 200).
   sign_out_confirm: { rpcs:['unregister_push_token'] },
   // Share nearby (docs/nearby-sync-plan.md 5.8): no event, no call; it reads who is on the language for Ready to carry.

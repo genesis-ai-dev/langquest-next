@@ -7,9 +7,9 @@ import {
   type AnyEvent, type CollectionDoc, type LibraryDoc, type LibraryItemView, type MaterialDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { chooseSetLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
+import { chooseSetLanguage, chooseSetLanguages, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
-import { docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
+import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
 import { helpsSummary, languageLabel } from '../src/admin/adminModel';
 
 const H = (c: string) => c.repeat(64);
@@ -70,6 +70,33 @@ describe('the language reference material is in', () => {
     expect(docLanguage({ format: 'material@1', kind: 'note', title: 'Old note', deps: [] })).toBeNull();
     expect(languagesLine(['fra', 'eng'])).toBe('French and English');
     expect(languagesLine([null])).toBe('Language not given');
+  });
+
+  it('reads a document by its languoid too, so a team that reads Mandarin finds Aquifer’s Chinese written by script', () => {
+    // decision 2026-12-07-imported-material-links-to-its-languoid
+    const cmn = '00000000-0000-4000-8000-000000000c01';
+    const zht = fia('zht', 3, { languoid: { id: cmn, code: 'cmn' } });
+    const nep = fia('nep', 3, { languoid: { id: '00000000-0000-4000-8000-000000000a01', code: 'npi' } });
+    expect(docCodes(zht)).toEqual(['zht', 'cmn']);
+    // Nepali's macrolanguage and its language are one already: one code.
+    expect(docCodes(nep)).toEqual(['nep']);
+    expect(docCodes(fia('eng', 1))).toEqual(['eng']);
+    expect(docCodes({ format: 'material@1', kind: 'note', title: 'Old note', deps: [] })).toEqual([]);
+    expect(docInLanguages(zht, ['cmn'])).toBe(true);
+    expect(docInLanguages(zht, ['zht'])).toBe(true);
+    expect(docInLanguages(zht, ['zhs', 'eng'])).toBe(false);
+    expect(docInLanguages(fia('zht', 1), ['cmn'])).toBe(false);
+    expect(docInLanguages({ format: 'material@1', kind: 'note', title: 'Old note', deps: [] }, ['fra'])).toBe(true);
+    // A set suggests its Traditional Chinese to a Mandarin reader, and keeps Traditional and Simplified apart.
+    const zhs = fia('zhs', 2, { languoid: { id: cmn, code: 'cmn' } });
+    const sets = guideSets([], [{ s: shared('langquest.fia.zht', 'FIA study guides (Chinese (Traditional))'), doc: zht }, { s: shared('langquest.fia.zhs', 'FIA study guides (Chinese (Simplified))'), doc: zhs }, { s: shared('langquest.fia.eng', 'FIA study guides (English)'), doc: fia('eng', 1) }]);
+    expect(sets[0]!.members.map((m) => [m.language, m.languoid])).toEqual([['zht', 'cmn'], ['zhs', 'cmn'], ['eng', undefined]]);
+    expect(suggestedMember(sets[0]!, 'cmn').language).toBe('zht');
+    expect(memberIn(sets[0]!, 'cmn')!.language).toBe('zht');
+    expect(memberIn(sets[0]!, 'zhs')!.language).toBe('zhs');
+    // The language list counts both under Mandarin, the set once, and no "zht" or "zhs" of its own.
+    const choices = languageChoices(sets, [], ['eng']);
+    expect(choices.map((c) => [c.language, c.sets])).toEqual([['cmn', [{ name: 'FIA study guides', passages: 3 }]], ['eng', [{ name: 'FIA study guides', passages: 1 }]]]);
   });
 
   it('has a name for each of FIA’s fourteen languages', () => {
@@ -173,6 +200,18 @@ describe('a guide set in several languages', () => {
     ]);
     expect(chooseSetLanguage(set, fra, done).says).toEqual([]);
     expect(hideSet(set, done)).toEqual({ says: [{ itemId: fra, state: 'hidden' }], undo: [{ itemId: fra, state: 'recommended' }] });
+  });
+
+  it('chooses several languages of a dictionary for a team: recommends each, hides the rest (Caleb, 2026-12-07)', () => {
+    const { set } = setOf();
+    const [eng, fra] = [set.members[0]!.itemId!, set.members[1]!.itemId!];
+    expect(chooseSetLanguages(set, [eng, fra], null).says).toEqual([{ itemId: eng, state: 'recommended' }, { itemId: fra, state: 'recommended' }]);
+    const both = foldLanguage([
+      languageEnvelope('v1.ReferenceSet', { itemId: eng, state: 'recommended' }),
+      languageEnvelope('v1.ReferenceSet', { itemId: fra, state: 'recommended' })
+    ]);
+    // Taking one away hides it; the other stays.
+    expect(chooseSetLanguages(set, [fra], both).says).toEqual([{ itemId: eng, state: 'hidden' }]);
   });
 
   it('leaves a set’s unchosen languages out of a passage’s guides, and anything else as it was', () => {

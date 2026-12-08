@@ -85,19 +85,3 @@ which a person posts on YouTube themselves (decision 186, amended
 recorded as `reply_posted`, `reply_none` or `reply_open` with the comment's
 input id. It records only; it posts nothing and changes no organization's
 work.
-
-Amended (2026-12-07, the developer who accepts LAN-315): an install that a
-newer install of the same account on the same device replaced no longer
-counts as quiet. Clearing the app's data or installing it again gives the
-phone a new install id, and the old id never reports again. The warning
-counted 47 quiet installs; 44 were old installs of one account (which also
-runs development builds) on its phone, emulator and iPhone, each replaced by
-a newer install on the same device. Marking each such account by hand did not hold: the next
-account's reinstalls raised the warning again. `diag.ops_quiet_accounts`
-(migration `20261207180000_quiet_installs_replaced.sql`) now leaves out a
-quiet install when an install of the same account on the same device (its
-model, or its system where no model is known) was first seen after it. The
-newest install of a device still counts when it goes quiet, and the mark
-still holds. An iPhone reports no model, so a newer iPhone of the same
-account replaces an older one; a broken old iPhone beside a new one is then
-not counted.
