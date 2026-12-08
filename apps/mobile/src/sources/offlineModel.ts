@@ -32,6 +32,11 @@ export interface Want {
   /** Library audio: its URL and the hash it must have. */
   url?: string;
   hash?: string;
+  /**
+   * Library audio with no URL: a file of the organization's own
+   * (`<org>/_org/<hash>.<ext>`), as a DBL Bible's recordings are kept.
+   */
+  orgFile?: true;
   format?: AudioFormat;
   /** Bible Brain audio: asked for at download time. */
   fileset?: string;
@@ -85,7 +90,7 @@ export function bookHashesFor(scope: Iterable<string>, options: readonly SourceO
 
 /**
  * Every chapter of every option that the scope's passages touch. A library
- * chapter is wanted only when its document gives a link; a Bible Brain one
+ * chapter is wanted when its document gives a link or a hash; a Bible Brain one
  * when the option has an audio fileset for the book.
  */
 export function wantedChapters(scope: Iterable<string>, options: readonly SourceOption[], docs: ReadonlyMap<string, unknown>): Want[] {
@@ -100,8 +105,9 @@ export function wantedChapters(scope: Iterable<string>, options: readonly Source
         const book = bookHash ? (docs.get(bookHash) as SourceBookDoc | undefined) : undefined;
         for (const c of chapters) {
           const a = book?.chapters.find((x) => x.chapter === c)?.audio;
-          // TODO(sources): audio carried only by hash (no URL) needs the library media route the guide editor adds.
           if (a?.url) wants.push({ key: libAudioKey(a), url: a.url, ...(isHash(a.hash) ? { hash: a.hash } : {}), format: audioFormatOf(a.format), book: range.book, chapter: c });
+          // Named only by its hash: the organization's own file (a DBL Bible's recording, copied there on import).
+          else if (a && isHash(a.hash)) wants.push({ key: libAudioKey(a), hash: a.hash, orgFile: true, format: audioFormatOf(a.format), book: range.book, chapter: c });
         }
       } else {
         const fileset = filesetsFor(o, range.book).audio;

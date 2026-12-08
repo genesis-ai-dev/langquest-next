@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIA_LANGUAGES, fiaLanguageChoices, importerLine, isOpen, latestRun, newsIn, sourceNews, type ImportRun } from '../src/imports/model';
+import { bibleLine, dblEntries, picksOf, recordingsFor, sheetBibles, type DblBible } from '../src/imports/dblModel';
 
 const run = (over: Partial<ImportRun>): ImportRun => ({
   id: 'r', importer: 'fia', source: 'BibleAquifer', options: { languages: ['eng', 'fra'] }, state: 'waiting', requestedAt: '2026-10-26T00:00:00Z',
@@ -45,5 +46,31 @@ describe('imports on Reference Material (decisions.md 174)', () => {
     expect(importerLine(news, null)).toBe('16 new or updated guides since your last import');
     expect(importerLine(news, run({ state: 'published' }))).toBe('16 new or updated guides since your last import');
     expect(importerLine(news, run({ state: 'importing', done: 0, total: 2 }))).toBe('Importing · 0 of 2 languages');
+  });
+});
+
+// DBL recordings in the DBL sheet (docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md, amended 2026-12-07).
+describe('DBL recordings in the sheet', () => {
+  const b = (uid: string, language: string, over: Partial<DblBible> = {}): DblBible => ({
+    uid, name: uid, language, languageName: language, licensor: 'L', licensed: false, revision: 1, ...over
+  });
+  const texts = [b('tswh', 'swh', { licensed: true }), b('teng', 'eng')];
+  const recordings = [b('aswh', 'swh'), b('aswh2', 'swh'), b('aluo', 'luo')];
+
+  it('lists a recording alone only when its language has no text Bible, marked as audio', () => {
+    expect(sheetBibles(texts, recordings).map((x) => [x.uid, !!x.audio])).toEqual([['tswh', false], ['teng', false], ['aluo', true]]);
+    expect(bibleLine(sheetBibles(texts, recordings).at(-1)!)).toBe('Audio · luo · L · Open to all');
+  });
+
+  it('offers under a text Bible the recordings of its language, and none under a recording', () => {
+    expect(recordingsFor(recordings, texts[0]!).map((r) => r.uid)).toEqual(['aswh', 'aswh2']);
+    expect(recordingsFor(recordings, texts[1]!)).toEqual([]);
+    expect(recordingsFor(recordings, b('aluo', 'luo', { audio: true }))).toEqual([]);
+  });
+
+  it('asks for each ticked Bible with its joined recording, and reads a run\'s parts back the same way', () => {
+    const entries = dblEntries(['tswh', 'teng'], new Map([['tswh', 'aswh']]));
+    expect(entries).toEqual(['tswh-aswh', 'teng']);
+    expect(picksOf(entries)).toEqual({ picked: new Set(['tswh', 'teng']), joined: new Map([['tswh', 'aswh']]) });
   });
 });

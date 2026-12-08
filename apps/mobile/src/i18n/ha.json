@@ -6785,7 +6785,9 @@
       "notes": "Bayanai",
       "notesHint": "Bayanan tawagar game da wannan nassi.",
       "earlier": "Na baya",
-      "earlierHint": "Duk abin da aka naɗa don wannan nassi zuwa yanzu: sigogi, sharhi da bayanai."
+      "earlierHint": "Duk abin da aka naɗa don wannan nassi zuwa yanzu: sigogi, sharhi da bayanai.",
+      "dictionary": "Ƙamus",
+      "dictionaryHint": "Nemi kalmomin wannan nassi a cikin ƙamus na harshen."
     },
     "notPublished": "Ba a wallafa ba: {{reason}}",
     "versionPublished": "An wallafa Siga ta {{n}}.",
@@ -7630,7 +7632,8 @@
         "guideText": "Rubutun jagora",
         "terms": "Muhimman kalmomi",
         "notes": "Bayanai",
-        "earlier": "Sigogin baya"
+        "earlier": "Sigogin baya",
+        "dictionary": "Ƙamus"
       },
       "allHidden": "An ɓoye duka",
       "onHelp": "Yana kan allon su. Taɓa don ɓoye shi.",
@@ -7649,7 +7652,8 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga"
+      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",
     "questionsOpenHelp": "Yana buɗe tambayoyin da suke amsawa.",
@@ -8324,7 +8328,11 @@
       "removeKeyHelp": "LangQuest tana goge maɓallin DBL na ƙungiyarku. Littafi Mai Tsarki da kuka wallafa suna zama a ɗakin karatunku.",
       "buildingBody": "LangQuest tana gina Littafi Mai Tsarki a kan sabarta. Kuna iya rufe wannan, kuma zai ci gaba. Ku dawo don wallafa su.",
       "progress": "Littafi Mai Tsarki da aka gama: {{done, number}} cikin {{total, number}}",
-      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su."
+      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su.",
+      "audio": "Sauti",
+      "addAudio": "Ƙara sauti: {{name}}",
+      "audioHelp": "Yi alama don kawo wannan rikodin tare da Littafi Mai Tsarki. Mutane za su ji shi tare da rubutun.",
+      "audioAloneHelp": "Yi alama don kawo wannan rikodin. Maɓallinka ba ya buɗe rubutunsa a DBL."
     }
   },
   "moves": {

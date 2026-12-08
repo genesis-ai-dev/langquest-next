@@ -537,7 +537,15 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // main at e978e551: the sheet, its row and its rules in the config chunk, the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and 47 lines in each of the 16 catalogs.
 // Main's 19 KB and this branch's 14 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 473 * 1024;
+// Raised by 4 KB with a Dictionary pill and a Dictionary switch on each step (Caleb Koster, 2026-12-07, the same
+// decision amended), about 3 KB past it in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says
+// what), the pill's pane in a chunk of its own, and 4 lines in each of the 16 catalogs.
+// Main's 14 KB (DBL) and this branch's 4 KB, added when both merged.
+// Raised by 3 KB with DBL recordings joined to their Bibles (Caleb Koster, 2026-12-07, the DBL decision, amended):
+// 1 KB past it in the development export: "Add audio" rows in the DBL sheet, 4 lines in each of the 16 catalogs, and
+// the passage reader fetching and playing a chapter kept only by hash (sources/offline.ts, useSources.ts).
+// Main's 4 KB (the Dictionary pill) and this branch's 3 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 480 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -881,7 +889,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 473 * 1024;
 // export: the sheet's 47 English lines in the catalog every visit carries. The row and the sheet themselves are in the
 // config chunk, which loads with Reference material.
 // Main's 12 KB and this branch's 4 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 265 * 1024;
+// Raised by 2 KB with a Dictionary pill and a Dictionary switch on each step (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md amended), about 2 KB past it in
+// production: the recording screen's pill and the check's Dictionary section with the hook that finds the team's
+// dictionaries (helps/useDictionaries.ts), the switch on each step's page and its short name, core's one more thing a
+// step shows, and 4 English lines in the catalog every visit carries. The pane itself loads when the pill or the section
+// shows (helps/lazyDictionary.tsx).
+// Main's 4 KB (DBL) and this branch's 2 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 267 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
