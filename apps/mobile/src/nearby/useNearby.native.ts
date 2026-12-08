@@ -39,6 +39,7 @@ import {
 import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './quietUntilModel';
 import { readyToCarryOf } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { radiosReported } from './radiosNow';
 import { sharingTap } from './sharingRunNow';
 import { useMeeting, useSharingNoted, useSharingRun } from './useSharingRun';
@@ -159,6 +160,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     });
     return () => sub.remove();
   }, [radio, refresh]);
+  // A radio turned on from Android's quick settings leaves the app in front, and this screen's claim stops the quiet room's
+  // own reading: the radios card kept saying Wi-Fi was off and the room never started (2026-12-07, as LAN-362).
+  useRadiosRecheck(radio, facts, os, focused && onScreen, setFacts);
 
   // A lock clears the press, and a code typed afterwards does not set it again (Carl's answer 15).
   useEffect(() => { if (covered) dispatch({ t: 'covered', worn }); }, [covered, worn]);

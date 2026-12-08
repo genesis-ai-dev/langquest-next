@@ -1,6 +1,6 @@
 import { emptyOrgState, type OrgState } from '@langquest-next/core';
 import { letInCodeMs } from '../src/nearby/letInModel';
-import { nearbyPermissionsFor } from '../src/nearby/nearbyPermissionsModel';
+import { nearbyPermissionsFor, RADIOS_RECHECK_MS } from '../src/nearby/nearbyPermissionsModel';
 import type { LetInHandle } from '../src/nearby/useLetIn';
 import type { Ctx } from '../src/shell/ctx';
 
@@ -110,7 +110,9 @@ const fake = vi.hoisted(() => ({
   copy: { ok: true } as { ok: boolean; why?: string; fill?: { filled: number; total: number } },
   orgCopy: { ok: true } as { ok: boolean; why?: string },
   /** The language's nearby meta rows, where the people let in under each pass are kept (review item 7). */
-  meta: new Map<string, string>()
+  meta: new Map<string, string>(),
+  /** What the radio reads of the phone's radios now (`facts`): every one on unless a test turns one off. */
+  radios: { bluetoothOn: true, wifiOn: true, locationOn: true } as { bluetoothOn: boolean; wifiOn: boolean; locationOn: boolean }
 }));
 
 vi.mock('react', () => ({
@@ -138,7 +140,7 @@ vi.mock('../src/nearby/nearbyPhone.native', () => ({
 }));
 vi.mock('../src/nearby/nearbyLink.native', () => {
   const radio = {
-    facts: async () => ({ wifiOn: true }),
+    facts: async () => ({ sdk: 34, ...fake.radios }),
     stopGiveApp: async () => { fake.calls.push('stopGiveApp'); }
   };
   return { nearbyRadio: () => radio };
@@ -197,6 +199,7 @@ beforeEach(() => {
   fake.copy = { ok: true };
   fake.orgCopy = { ok: true };
   fake.meta = new Map();
+  fake.radios = { bluetoothOn: true, wifiOn: true, locationOn: true };
 });
 
 describe('Give the app handed over to Let someone in', () => {
@@ -360,5 +363,30 @@ describe('before the code is shown', () => {
     expect((fake.attempts[0]!['pass'] as { body: { passId: string } }).body.passId).toBe('p1');
     fake.finish!({ report: null, why: 'stopped' });
     react.unmount();
+  });
+
+  // Android's quick settings turn Wi-Fi on over the app, which stays in front: no focus and no return to the front read
+  // the radios again, so the screen kept saying Wi-Fi was off and Show the code did nothing (2026-12-07, as LAN-362).
+  it('sees Wi-Fi turned on while it stays in front, and Show the code then starts', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      fake.radios = { ...fake.radios, wifiOn: false };
+      await open();
+      expect(handle.whyNot).toBe('wifi-off');
+      handle.actions.show();
+      await settle();
+      expect(fake.attempts).toEqual([]);
+      fake.radios = { ...fake.radios, wifiOn: true };
+      vi.advanceTimersByTime(RADIOS_RECHECK_MS);
+      await settle();
+      expect(handle.whyNot).toBeNull();
+      handle.actions.show();
+      await settle();
+      expect(fake.attempts).toHaveLength(1);
+      fake.finish!({ report: null, why: 'stopped' });
+      react.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

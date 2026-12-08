@@ -137,9 +137,11 @@ describe('whether the phone can share at all', () => {
     expect(radiosRecheckEvery({ ...ok, bluetoothOn: false, granted: false }, 'ios', true)).toBeNull();
   });
 
-  it('reads the radios again in both hooks that show or use them', () => {
-    // The switch's line (useNearbySwitch) and the quiet room's gate (useNearbyWhileOpen) each kept a read made once.
-    for (const file of ['useNearbySwitch.native.ts', 'useNearbyWhileOpen.native.ts']) {
+  it('reads the radios again in every hook that shows or uses them', () => {
+    // The switch's line (useNearbySwitch) and the quiet room's gate (useNearbyWhileOpen) each kept a read made once; so did
+    // Share nearby's radios card and gate (useNearby) and Let someone in's Wi-Fi line (useLetIn), whose claim stops the
+    // quiet room's reading while they are open (2026-12-07).
+    for (const file of ['useNearbySwitch.native.ts', 'useNearbyWhileOpen.native.ts', 'useNearby.native.ts', 'useLetIn.android.ts']) {
       expect(readFileSync(join(import.meta.dirname, '../src/nearby', file), 'utf8')).toMatch(/useRadiosRecheck\(/);
     }
   });
