@@ -3979,6 +3979,7 @@
       "studyDone": "{{name}} · सकियो",
       "studySteps_one": "{{name}} · {{count, number}} मध्ये {{done}} चरण",
       "studySteps_other": "{{name}} · {{count, number}} मध्ये {{done}} चरण",
+      "noStudyIn": "यो खण्डका लागि {{language}} मा कुनै {{pattern}} निर्देशिका छैन",
       "record": "रेकर्ड गर्नुहोस्",
       "yourParts": "तपाईंका भागहरू रेकर्ड भएका छन्, अझै प्रकाशित भएका छैनन्।",
       "someParts": "केही भागहरू रेकर्ड भएका छन्, अझै प्रकाशित भएका छैनन्।",

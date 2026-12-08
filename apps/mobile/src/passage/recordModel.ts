@@ -16,7 +16,7 @@ import { andList, feedbackSource, kindInSentence, versionTitle, when } from './p
 import { formatNumber } from '../i18n/format';
 import { studySummary, type StudyProgress } from '../study/progress';
 import { edgeAllowed, type Session } from '../shell/session';
-import { checkName, stepTitle } from '../admin/adminModel';
+import { checkName, languageLabel, stepTitle } from '../admin/adminModel';
 import type { PathInput, PathStep } from './pathModel';
 import {
   elseChoices, kindCleared, kindRowActions, kindRowSub, type listenersOf, openCheckFor, sendTargetLabel, stepSheetSub,
@@ -420,6 +420,17 @@ export function passageNoteFor(p: PassageState, me: string): PassageNote | undef
 /** The study step of the path: its name, how many steps, how many done; none when the guide has no steps. */
 export function studyPathInfo(study: StudyProgress | null): PathInput['study'] {
   return study && study.steps.length > 0 ? { name: t('passage.page.studyGuideName', { pattern: study.guide.pattern }), total: study.steps.length, done: study.doneCount } : null;
+}
+
+/**
+ * The short line over the path when the passage has no guide and the team
+ * chose a guide set's language: "No FIA guide in Swahili for this passage"
+ * (LAN-383). Out of the numbered steps, so Record stays step 1. None when
+ * there is a guide, or no such choice.
+ */
+export function noStudyLine(study: StudyProgress | null, missing: { pattern: string; language: string } | null): string | null {
+  if (study || !missing) return null;
+  return t('passage.path.noStudyIn', { pattern: missing.pattern, language: languageLabel(missing.language) });
 }
 
 /** The line over the study details: how far along, or that it has not started. */

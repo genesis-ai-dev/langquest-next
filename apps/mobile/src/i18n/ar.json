@@ -4495,6 +4495,7 @@
       "studySteps_few": "{{name}} · {{done}} من {{count, number}} خطوات",
       "studySteps_many": "{{name}} · {{done}} من {{count, number}} خطوة",
       "studySteps_other": "{{name}} · {{done}} من {{count, number}} خطوة",
+      "noStudyIn": "لا يوجد دليل {{pattern}} بلغة {{language}} لهذا المقطع",
       "record": "سجّل",
       "yourParts": "أجزاؤك مُسجَّلة، ولم تُنشر بعد.",
       "someParts": "بعض الأجزاء مُسجَّلة، ولم تُنشر بعد.",

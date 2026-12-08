@@ -3979,6 +3979,7 @@
       "studyDone": "{{name}} · শেষ",
       "studySteps_one": "{{name}} · {{count, number}}টি ধাপের মধ্যে {{done}}টি",
       "studySteps_other": "{{name}} · {{count, number}}টি ধাপের মধ্যে {{done}}টি",
+      "noStudyIn": "এই অংশের জন্য {{language}} ভাষায় কোনো {{pattern}} নির্দেশিকা নেই",
       "record": "রেকর্ড করুন",
       "yourParts": "আপনার ভাগগুলো রেকর্ড হয়েছে, এখনও প্রকাশিত হয়নি।",
       "someParts": "কিছু ভাগ রেকর্ড হয়েছে, এখনও প্রকাশিত হয়নি।",

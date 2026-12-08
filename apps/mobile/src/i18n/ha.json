@@ -3979,6 +3979,7 @@
       "studyDone": "{{name}} · an gama",
       "studySteps_one": "{{name}} · mataki {{done}} cikin {{count, number}}",
       "studySteps_other": "{{name}} · matakai {{done}} cikin {{count, number}}",
+      "noStudyIn": "Babu jagorar {{pattern}} a {{language}} don wannan nassi",
       "record": "Naɗa",
       "yourParts": "An naɗa sassanku, ba a wallafa ba tukuna.",
       "someParts": "An naɗa wasu sassa, ba a wallafa ba tukuna.",

@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import type { Ctx } from '../shell/ctx';
 import { useLibraryDocs } from '../library/useLibrary';
-import { chosenOnly } from '../reference/guideSets';
+import { chosenGuideLanguage, chosenOnly, type ChosenGuideLanguage } from '../reference/guideSets';
 import { teamLanguage } from '../reference/languages';
 import { guideOffer, type Offered } from '../reference/offered';
 import { bestGuide, guideFromDoc, passageVerses, type GuideSource } from './guideMatch';
@@ -13,8 +13,19 @@ import { lookedUp } from './prefetchModel';
 
 /** The guide for a passage, or null while its documents load or when none covers it. */
 export function useStudyGuide(ctx: Ctx, unitId: string | null | undefined): StudyGuide | null {
+  return useStudyGuideOrGap(ctx, unitId).guide;
+}
+
+/**
+ * The same, and when the passage has no guide, the guide set's language its
+ * team chose (`missing`): that language has no guide for this passage, and
+ * the passage's path says so (LAN-383). Null while the documents load.
+ */
+export function useStudyGuideOrGap(ctx: Ctx, unitId: string | null | undefined): { guide: StudyGuide | null; missing: ChosenGuideLanguage | null } {
   const ids = useMemo(() => (unitId ? [unitId] : []), [unitId]);
-  return useStudyGuides(ctx, ids).get(unitId ?? '') ?? null;
+  const set = useStudyGuideSet(ctx, ids);
+  const key = unitId ?? '';
+  return { guide: set.guides.get(key) ?? null, missing: set.missing.get(key) ?? null };
 }
 
 /**
@@ -39,7 +50,7 @@ export function useStudyGuides(ctx: Ctx, unitIds: readonly string[]): Map<string
  */
 export function useStudyGuideSet(
   ctx: Ctx, unitIds: readonly string[], follows?: { state: LanguageState | null }
-): { guides: Map<string, StudyGuide>; lookedUp: Set<string> } {
+): { guides: Map<string, StudyGuide>; lookedUp: Set<string>; missing: Map<string, ChosenGuideLanguage> } {
   const state = follows ? follows.state : ctx.language.state;
   const orgId = ctx.language.orgId;
   // What each passage is offered: recommended or linked to it first, then the organization's own (reference/offered.ts).
@@ -111,5 +122,16 @@ export function useStudyGuideSet(
     offered: new Map([...offered].map(([unitId, o]) => [unitId, [...o.recommended, ...o.own].map((s) => s.hash)])),
     chosen: new Map([...choices].map(([unitId, c]) => [unitId, c.hash]))
   }), [unitIds, guides, sel?.docHash, offeredRead, entryRead, offered, choices]);
-  return useMemo(() => ({ guides, lookedUp: known }), [guides, known]);
+  // A passage looked up with no guide, where the team chose one language of a guide set: that language has none for it.
+  const missing = useMemo(() => {
+    const out = new Map<string, ChosenGuideLanguage>();
+    for (const unitId of unitIds) {
+      const o = offered.get(unitId);
+      if (!o || !known.has(unitId) || choices.has(unitId)) continue;
+      const chosen = chosenGuideLanguage(o.recommended, get);
+      if (chosen) out.set(unitId, chosen);
+    }
+    return out;
+  }, [unitIds, offered, known, choices, get]);
+  return useMemo(() => ({ guides, lookedUp: known, missing }), [guides, known, missing]);
 }

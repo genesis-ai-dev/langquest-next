@@ -60,7 +60,7 @@ import { pathSteps, teamSteps, type PathStep, type TeamStep } from '../passage/p
 import {
   askButtonLabel, askForLabel, currentCheck, lastCheckLine, elseMove, elseOptions, heldAtCheckpoint, historyAction, historyHelp, historyMove, listenerLabel, listenersLine, mainMove,
   nothingToAsk, passageNoteFor, recordCan, recordModel, recordPathInput, rowBar, rowButtons, rowMove, sentText,
-  stepMove, stepSheet, studyLine, studyPathInfo, teamStepsOpen, usualTargets, waitingOnAnswer,
+  noStudyLine, stepMove, stepSheet, studyLine, studyPathInfo, teamStepsOpen, usualTargets, waitingOnAnswer,
   type ElseOption, type RecordMain, type RecordMove, type SheetRow
 } from '../passage/recordModel';
 import { clipSeconds, clock as clockOf } from '../audio/clipTime';
@@ -81,7 +81,7 @@ import { contractsFor } from '../shell/screenContracts';
 import { originWords } from '../nearby/nearbyHistoryModel';
 import { useNearbyHistory } from '../nearby/useNearbyHistory';
 import { edgeAllowed } from '../shell/session';
-import { useStudyGuide } from '../study/useStudyGuides';
+import { useStudyGuide, useStudyGuideOrGap } from '../study/useStudyGuides';
 import { studyProgress, type StudyProgress } from '../study/progress';
 import { StepMark } from '../study/ui';
 import { stepLine } from '../study/studyText';
@@ -283,7 +283,7 @@ export function PassageRecord(ctx: Ctx) {
     const words = originWords(o);
     return words ? t(words, { name: o?.from ? ctx.name(o.from) : '' }) : null;
   };
-  const guide = useStudyGuide(ctx, v?.unitId);
+  const { guide, missing: noGuideIn } = useStudyGuideOrGap(ctx, v?.unitId);
   const study = useMemo(() => (vState && vp && guide ? studyProgress(vState, vp, guide) : null), [vState, vp, guide]);
   const versesHeld = useVersesHeld(ctx, v?.state, v?.unitId);
   const me = ctx.session.actorId;
@@ -372,6 +372,8 @@ export function PassageRecord(ctx: Ctx) {
   const steps = pathSteps(pathInput);
   const team = teamSteps(pathInput);
   const lit = steps.find((st) => st.state === 'current');
+  // No guide here in the guide language the team chose: one short line says so, where Study would be (LAN-383).
+  const noStudy = noStudyLine(study, noGuideIn);
 
   // An earlier section (decision 80) is kept to be heard, not worked on.
   const earlierHere = isEarlierSection(ctx.language.state, unitId);
@@ -642,6 +644,12 @@ export function PassageRecord(ctx: Ctx) {
         </View>
       ) : null}
       <EarlierNote ctx={ctx} unitId={unitId} languageId={languageId} />
+      {noStudy ? (
+        <View testID="path-no-study" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <Ico name="star" size={18} color={C.muted} />
+          <Text style={[txt.smMuted, { flexShrink: 1 }]}>{noStudy}</Text>
+        </View>
+      ) : null}
       <PassagePath ctx={ctx} steps={steps} team={team} peopleOf={(kindId) => checkPeople(v.state, kindId)} onStep={onStep} onTeamStep={onTeamStep} extraFor={extraFor} />
       <EarlierSections ctx={ctx} unitId={unitId} languageId={languageId} />
       {sheets}
