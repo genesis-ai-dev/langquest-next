@@ -57,7 +57,7 @@ concurrency:
 # file". Builds take theirs from eas.json.
 defaults:
   tools:
-    node: '24.22.3'
+    node: '24.23.0'
 
 jobs:
   # The typecheck and unit tests run here only when GitHub cannot show that
