@@ -5933,7 +5933,12 @@ was (decision 231): no switch, no card, the page's own room after a press.
   change to the switch or a nearby screen letting the radios go; Android's question is no leaving
   (`askingForNearby`), nor an iPhone's. So the page saw the permission and the room never did. Each
   phone's ask now says it was answered (`nearbyPromptAnswered.ts`), and the room reads again
-  (`nearbyPromptAnswered.test.ts`).
+  (`nearbyPromptAnswered.test.ts`). A look for the same fault elsewhere found three more, now
+  fixed: the header's button, shown on that page too, kept its "needs you" dot; and Share nearby's
+  page and Let someone in kept saying Wi-Fi was off once it was turned on from Android's quick
+  settings, which leave the app in front (the header and the room read again since 2026-12-01).
+  `nearbyReadsAgain.test.ts` holds every nearby hook to it: one that keeps the permissions and asks
+  none hears each answer, and one that keeps the radios reads them again while one is off.
 
 ## 16. Sources
 

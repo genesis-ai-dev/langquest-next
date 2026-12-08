@@ -43,6 +43,7 @@ import {
 import { quietLineOf, quietLinesShown, quietUntilOf, type QuietLine } from './quietUntilModel';
 import { readyToCarryOf } from './readyToCarryModel';
 import { useRadioClaim } from './useRadioClaim';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import { radiosReported } from './radiosNow';
 import { sharingTap } from './sharingRunNow';
 import { useNearbyCards, useShareRun, useSharingNoted, useSharingRun } from './useSharingRun';
@@ -165,6 +166,9 @@ export function useNearby(ctx: Ctx): NearbyHandle {
     });
     return () => sub.remove();
   }, [radio, refresh]);
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while the
+  // page says a radio is off, read again until it is on, as the header and the sharing room do (2026-12-08).
+  useRadiosRecheck(radio, facts, os, focused && onScreen, setFacts);
 
   // A lock clears the press, and a code typed afterwards does not set it again (Carl's answer 15).
   useEffect(() => { if (covered) dispatch({ t: 'covered', worn }); }, [covered, worn]);
