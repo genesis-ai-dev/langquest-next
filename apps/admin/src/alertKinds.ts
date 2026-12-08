@@ -42,6 +42,12 @@ export interface AlertKind {
   recheck: Recheck;
   /** A person acts on it on a page (grant, publish, renew), not a code change. */
   person?: true;
+  /**
+   * "Could not read": the page could not ask a provider or a job's object, which
+   * says nothing yet about LangQuest, so it gets no Linear issue (decision
+   * 2026-11-17-each-ops-line-has-a-linear-issue.md).
+   */
+  unread?: true;
 }
 
 const LIVE: Recheck = {};
@@ -60,7 +66,7 @@ export const KINDS = {
   'job-failures': { part: 'jobs', title: 'A server job fails often', recheck: JOB_WINDOW },
   'job-partial': { part: 'jobs', title: 'A server job does only part of its work', recheck: JOB_WINDOW },
   'push-delivery-low': { part: 'jobs', title: 'Push delivery sends few of its notifications', recheck: JOB_WINDOW },
-  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE },
+  'job-unreachable': { part: 'container', title: 'Could not ask a job how it is', recheck: LIVE, unread: true },
   'job-over-limit': { part: 'container', title: 'A server job ran past its time limit', recheck: LIVE },
   'pg-cron-failed': { part: 'cron', title: 'A database job failed', recheck: DAY },
   'push-waiting': { part: 'push', title: 'Notifications wait to be pushed', recheck: { everyMin: 5 } },
@@ -192,7 +198,7 @@ export const KINDS = {
   'roadmap-full': { part: 'roadmap', title: 'The public roadmap took its sends of the day', recheck: LIVE },
 
   // ---- The page itself ----
-  'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE }
+  'unreadable': { part: '', title: 'A part could not be read', recheck: LIVE, unread: true }
 } as const satisfies Record<string, AlertKind>;
 
 export type AlertKey = keyof typeof KINDS;
@@ -276,14 +282,14 @@ export const WATCH_LINES_MAX = 50;
  * The lines the watch must hand to Claude itself: not one a person acts on
  * in the page (a queue), not one that already names its Linear issues (a
  * nightly failure's), not one the watch finds in the records under its own
- * key, and not "Could not read", which says the page could not ask a
- * provider, not that LangQuest has a problem.
+ * key, and not a "Could not read" kind (`unread`), which says the page could
+ * not ask a provider or a job's object, not that LangQuest has a problem.
  */
 export function watchLines(items: readonly { key: string; level: string; text: string; section: string; link?: string; watchKey: string; issues?: readonly string[]; recheck?: Recheck }[]): WatchLine[] {
   const out = new Map<string, WatchLine>();
   for (const i of items) {
     const kind = (KINDS as Record<string, AlertKind>)[i.key];
-    if (!kind || kind.person || i.key === 'unreadable' || i.issues?.length || !i.watchKey.startsWith('ops:') || out.has(i.watchKey)) continue;
+    if (!kind || kind.person || kind.unread || i.issues?.length || !i.watchKey.startsWith('ops:') || out.has(i.watchKey)) continue;
     out.set(i.watchKey, {
       key: i.watchKey, level: i.level, text: i.text.slice(0, 600), title: kind.title, part: i.section,
       ...(i.link?.startsWith('https://') ? { link: i.link.slice(0, 500) } : {}), settleMin: settleMinutes({ ...kind.recheck, ...i.recheck })

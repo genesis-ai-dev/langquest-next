@@ -5,6 +5,7 @@ import { alertId, intervalMinutes, KINDS, lineIssues, settleMinutes, watchKeyOf,
 import { page } from '../src/page';
 import { FIX_LOGIC } from '../src/pageFixes';
 import { GROUPS } from '../src/pageOps';
+import { containerAlerts } from '../src/sources/container';
 import { fixesSection, fixPrs, FIX_DAYS, namedIssues } from '../src/sources/fixes';
 
 // Each line of the ops dashboard, its Linear issue, its fix and when it
@@ -103,6 +104,12 @@ describe('a line\'s state, from its Linear issue and the pull requests that name
     expect(logic.lineFix(r2, kinds, ud([]), [], NOW).state).toBe('none');
     expect(logic.lineFix({ key: 'join-requests-waiting' }, kinds, ud([]), [], NOW).state).toBe('person');
     expect(logic.lineFix(r2, kinds, ud([row({ issue: null, verdict: 'noise' })]), [], NOW).state).toBe('noise');
+  });
+
+  it('says Could not read for a job\'s object that did not answer, which the watch files no issue for, and keeps an issue filed before', () => {
+    const job = { key: 'job-unreachable', subject: 'fold_canary', level: 'watch' };
+    expect(logic.lineFix(job, kinds, ud([]), [], NOW).state).toBe('unreadable');
+    expect(logic.lineFix(job, kinds, ud([row({ key: 'ops:job-unreachable:fold_canary', issue: 'LAN-302' })]), [], NOW)).toMatchObject({ state: 'issue', issues: ['LAN-302'] });
   });
 
   it('shows the issue, then the fix waiting on its merge, then the merged fix waiting for its check', () => {
@@ -236,6 +243,20 @@ describe('the lines the watch hands to Claude', () => {
       { key: 'ops:db-disk-full', level: 'problem', text: 'db-disk-full happened.', title: KINDS['db-disk-full'].title, part: 'storage', settleMin: 30 }
     ]);
     expect(watchLines(Array.from({ length: 80 }, (_, i) => item('r2-missing', { watchKey: `ops:r2-missing:${i}` })))).toHaveLength(WATCH_LINES_MAX);
+  });
+
+  it('hands over no line that says a job\'s object could not be asked how it is: that is Could not read too', () => {
+    const lines = containerAlerts([
+      { key: 'a', job: 'fold_canary', running: false, startedAt: null, timeLimitMs: 60_000, all: false, error: 'timed out' },
+      { key: 'b', job: 'blob_reconcile', running: true, startedAt: '2026-11-17T00:00:00Z', timeLimitMs: 60_000, all: false }
+    ], Date.parse('2026-11-17T01:00:00Z'));
+    expect(lines.map((l) => l.key)).toEqual(['job-unreachable', 'job-over-limit']);
+    const out = watchLines(lines.map((l) => ({ ...l, section: 'container', watchKey: watchKeyOf(l) })));
+    expect(out.map((l) => l.key)).toEqual(['ops:job-over-limit:blob_reconcile']);
+    // Every kind marked unread stays out, whatever its part.
+    for (const [key, kind] of Object.entries(KINDS as Record<string, AlertKind>)) {
+      if (kind.unread) expect(watchLines([item(key, { watchKey: watchKeyOf({ key, subject: 'x' }) })]), key).toEqual([]);
+    }
   });
 
   it('says for each line when its check can no longer find a problem a fix or a close took away: never before the page says it clears', () => {
