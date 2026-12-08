@@ -100,3 +100,29 @@ first (each word's count of verses, `n`), each with its first meaning (`g`,
 "ξαίνω · to comb wool"); a word is found by its meaning too, as a whole
 word. The word-by-word place in the verse is not kept: the list is a
 passage's, as an article dictionary's is.
+
+Amended (2026-12-08, Caleb Koster): the dictionary of videos comes in as a
+dictionary of kind `videos`, as Caleb asked on 2026-12-07 ("video is a
+general feature"): Bible Aquifer's Video Bible Dictionary (FIA's films, Word
+Collective, CC BY-SA 4.0; 99 films, titled in 18 languages), through the
+importer `aquifer-dict`. An article is its film (`video`: FIA's address, its
+length, and its still picture) with no words of its own. A phone does not
+keep FIA's films (26 MB a minute at 720p) but LangQuest's copies of them:
+360 lines, about 3 MB a minute, with a still picture each. A Worker cannot
+run ffmpeg, so a GitHub job (`video-copies`, `scripts/video-copies.ts`)
+makes each copy once and keeps it in the repository's public
+`video-copies` release, named by its SHA-256, with `manifest.json` naming
+the copies by the film's address; the importer copies them from there into
+LangQuest's files (`langquest/_org/<hash>.<ext>`, as for FIA's guide files)
+before it builds a language's dictionary, a dozen films a step, and the
+article names the copy (`lowHash`, `lowBytes`) and the picture (`poster`) by
+hash. Phones read them as they read a guide's files: a dictionary part is
+read for the files it names (migration 20261208190000). A film with no copy
+yet plays from FIA's address. The phone plays a film with expo-video (a
+native module, so a new store build); the browser with its own player;
+guide films now play on phones too. Whether phones keep the films is the
+admin's choice (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
+Considered: phones keeping FIA's 480p files (12 MB a minute, four times
+ours); copies made on the developer's Mac (a step a person must remember);
+Cloudflare's media transformations (a setting outside the repository, paid
+past a free amount).

@@ -3812,7 +3812,6 @@
       "photo": "Photo",
       "illustration": "Illustration",
       "video": "Vidéo",
-      "filmsOnWeb": "Pour l’instant, les films se lisent dans l’application web.",
       "notLoaded": "Non chargé. Vérifiez votre connexion.",
       "standIn": "{{kind}} : {{title}}",
       "openFullSize": "Ouvrir {{title}} en grand",
@@ -3919,6 +3918,11 @@
     },
     "preview": {
       "linksHelp": "Les mots soulignés ouvrent leur image, leur carte ou leur sens."
+    },
+    "video": {
+      "play": "Lire {{title}}",
+      "playHelp": "Lit la vidéo : depuis cet appareil si elle est téléchargée, sinon par internet.",
+      "cannotPlay": "Lecture impossible"
     }
   },
   "passage": {
@@ -5092,6 +5096,17 @@
         "someStay_many": "Ne sont plus gardés, sauf {{count, number}} passages qui sont votre travail.",
         "someStay_other": "Ne sont plus gardés, sauf {{count, number}} passages qui sont votre travail."
       }
+    },
+    "videos": {
+      "title": "Vidéos",
+      "sub_one": "{{count, number}} vidéo · {{minutes}} min",
+      "sub_many": "{{count, number}} vidéos · {{minutes}} min",
+      "sub_other": "{{count, number}} vidéos · {{minutes}} min",
+      "switchHelp": "Télécharge aussi les vidéos. Cet appareil garde votre choix. Les vidéos non téléchargées se lisent avec une connexion."
+    },
+    "room": {
+      "free": "Cet appareil : {{room}} libres",
+      "uses": "Utilise {{percent}}"
     }
   },
   "moderation": {
@@ -9137,5 +9152,17 @@
     "removeHelp": "Retire cette langue de la liste.",
     "other": "Autres langues",
     "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
+  },
+  "videoDownloads": {
+    "section": "Vidéos",
+    "title": "Vidéos sur les téléphones",
+    "person": "Chacun choisit",
+    "personSub": "Activé jusqu'à ce qu'une personne le désactive",
+    "always": "Toujours télécharger",
+    "alwaysSub": "Chaque téléphone télécharge les vidéos des passages qu’il garde",
+    "never": "Ne jamais télécharger",
+    "neverSub": "Les vidéos se lisent seulement avec une connexion",
+    "help": "Choisit si les téléphones de l'équipe téléchargent les vidéos avec les passages qu'ils gardent.",
+    "saved": "Vidéos sur les téléphones : {{choice}}"
   }
 }

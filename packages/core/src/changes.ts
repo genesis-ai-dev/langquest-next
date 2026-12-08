@@ -150,6 +150,7 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermUseKept':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
+    case 'v1.VideoDownloadsSet':
     case 'v1.PassageReferenceLinked':
     case 'v1.ReferencesUsed':
     case 'v1.BlobStored':

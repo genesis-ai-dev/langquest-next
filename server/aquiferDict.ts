@@ -64,6 +64,13 @@ export const AQUIFER_DICTIONARIES = {
     kind: 'lexicon', repo: 'BDBAramaicLexicon', pattern: 'BDBA', prefix: 'bdba', title: 'Brown-Driver-Briggs Aramaic Lexicon',
     credit: 'Brown, Driver and Briggs, A Hebrew and English Lexicon of the Old Testament (1906), its Aramaic part, public domain (CC0)',
     about: 'The Aramaic words of the Old Testament'
+  },
+  // FIA's short films of the things, places and customs of the Bible (decision 2026-12-07, amended 2026-12-08): the same films
+  // in every language, each language its own titles. A phone plays LangQuest's small copy (`VideoCopies`).
+  videos: {
+    kind: 'videos', repo: 'VideoBibleDictionary', pattern: 'VBD', prefix: 'vbd', title: 'Video Bible Dictionary',
+    credit: 'Video Bible Dictionary © 2025 Word Collective, CC BY-SA 4.0, its titles in other languages by Mission Mutual',
+    about: 'Short videos of the things, places and customs of the Bible'
   }
 } as const;
 export type AquiferDictionary = keyof typeof AQUIFER_DICTIONARIES;
@@ -71,8 +78,9 @@ export const DICT_REPOS: readonly string[] = Object.values(AQUIFER_DICTIONARIES)
 
 /** The languages Aquifer has a dictionary in (its catalog, 2026-12-07), by Aquifer's codes, with their names in English. */
 export const DICT_LANGUAGES: Readonly<Record<string, string>> = {
-  apd: 'Sudanese Arabic', arb: 'Arabic', eng: 'English', fra: 'French', hin: 'Hindi', ind: 'Indonesian', nep: 'Nepali', nld: 'Dutch',
-  por: 'Portuguese', rus: 'Russian', spa: 'Spanish', swh: 'Swahili', tpi: 'Tok Pisin', zhs: 'Chinese (Simplified)', zht: 'Chinese (Traditional)'
+  apd: 'Sudanese Arabic', arb: 'Arabic', bis: 'Bislama', eng: 'English', fra: 'French', hau: 'Hausa', hin: 'Hindi', ibo: 'Igbo',
+  ind: 'Indonesian', nep: 'Nepali', nld: 'Dutch', por: 'Portuguese', rus: 'Russian', spa: 'Spanish', swh: 'Swahili', tpi: 'Tok Pisin',
+  vie: 'Vietnamese', zhs: 'Chinese (Simplified)', zht: 'Chinese (Traditional)', zlm: 'Malay'
 };
 const languageNameOf = (lang: string) => DICT_LANGUAGES[lang] ?? lang;
 
@@ -99,6 +107,79 @@ export function dictEntry(key: AquiferDictionary, a: AquiferArticle): Dictionary
   if (!body) return null;
   const refs = [...new Set((a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l).map((l) => l.ref))];
   return { id: String(a.content_id), headword, body, ...(refs.length ? { refs } : {}) };
+}
+
+/** A film an article of the video dictionary shows: its address, how long it is, and its still picture's address. */
+export interface VideoSource { url: string; seconds?: number; still?: string }
+
+/**
+ * The film of a video dictionary's article: the first link to an MP4 in it
+ * ("https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4"),
+ * the seconds it says ("(67 seconds)"), and its picture, made a whole
+ * address when it is one of the folder's own ("thumbnails/a183_720p_thumbnail.jpg").
+ */
+export function videoSource(a: Pick<AquiferArticle, 'content'>, folderUrl?: string): VideoSource | null {
+  const html = a.content ?? '';
+  const url = /href=['"](https:\/\/[^'"\s]+\.mp4)['"]/i.exec(html)?.[1];
+  if (!url) return null;
+  const seconds = Number(/\((\d+) seconds?\)/.exec(html)?.[1]);
+  const img = /<img[^>]+src=['"]([^'"\s]+)['"]/i.exec(html)?.[1];
+  const still = img && /^https:\/\//.test(img) ? img : img && folderUrl ? `${folderUrl.replace(/\/$/, '')}/${img.replace(/^\.?\//, '')}` : undefined;
+  return { url, ...(seconds > 0 ? { seconds } : {}), ...(still ? { still } : {}) };
+}
+
+/**
+ * LangQuest's small copies of the films it offers (`scripts/video-copies.ts`,
+ * the `video-copies` workflow): a phone keeps and plays these, at 360 lines,
+ * about 3 MB a minute, where FIA's own are 26. By the film's address, each
+ * copy and its still picture as the release names them, by SHA-256.
+ */
+export interface VideoCopies {
+  format: 'videoCopies@1';
+  videos: Record<string, VideoCopy>;
+}
+export interface VideoCopy {
+  /** The copy: a file of the release named `<hash>.mp4`. */
+  mp4: { hash: string; bytes: number };
+  /** Its still picture, a JPEG, `<hash>.jpg`. */
+  jpg?: { hash: string; bytes: number };
+  seconds?: number;
+}
+
+/** Where the copies are: the repository's `video-copies` release, which is public. */
+export const VIDEO_COPIES_RELEASE = 'https://github.com/genesis-ai-dev/langquest-next/releases/download/video-copies';
+
+const HASH = /^[0-9a-f]{64}$/;
+/** The copies list as read, with every entry that is not whole left out; null when it is not one. */
+export function videoCopiesOf(json: unknown): VideoCopies | null {
+  const j = json as { format?: unknown; videos?: unknown } | null;
+  if (!j || j.format !== 'videoCopies@1' || !j.videos || typeof j.videos !== 'object') return null;
+  const file = (f: unknown) => { const x = f as { hash?: unknown; bytes?: unknown } | undefined; return !!x && typeof x.hash === 'string' && HASH.test(x.hash) && typeof x.bytes === 'number' && x.bytes > 0; };
+  const videos: Record<string, VideoCopy> = {};
+  for (const [url, c] of Object.entries(j.videos as Record<string, VideoCopy>)) if (/^https:\/\//.test(url) && file(c?.mp4)) videos[url] = { mp4: c.mp4, ...(file(c.jpg) ? { jpg: c.jpg } : {}), ...(typeof c.seconds === 'number' ? { seconds: c.seconds } : {}) };
+  return { format: 'videoCopies@1', videos };
+}
+
+/**
+ * One article of the video dictionary: its title, its film (by address, and
+ * by the hash of LangQuest's copy when `copy` is one kept in the file store),
+ * the verses it is about. No words of its own: the film is the article.
+ */
+export function videoEntry(a: AquiferArticle, folderUrl: string, copy?: VideoCopy): DictionaryEntry | null {
+  const headword = (a.title ?? '').replace(/\s+/g, ' ').trim();
+  const src = videoSource(a, folderUrl);
+  if (!headword || !src) return null;
+  const seconds = src.seconds ?? copy?.seconds;
+  const refs = [...new Set((a.associations?.passage ?? []).map(linkOf).filter((l): l is { ref: string } => !!l).map((l) => l.ref))];
+  return {
+    id: String(a.content_id), headword, body: '',
+    video: {
+      url: src.url, format: 'mp4', ...(seconds ? { seconds: Math.round(seconds) } : {}),
+      ...(copy ? { lowHash: copy.mp4.hash, lowBytes: copy.mp4.bytes } : {}),
+      ...(copy?.jpg ? { poster: copy.jpg.hash } : src.still ? { poster: src.still } : {})
+    },
+    ...(refs.length ? { refs } : {})
+  };
 }
 
 /**

@@ -3580,7 +3580,6 @@
       "photo": "照片",
       "illustration": "插图",
       "video": "视频",
-      "filmsOnWeb": "影片目前只能在网页版中播放。",
       "notLoaded": "未加载。请检查网络连接。",
       "standIn": "{{kind}}：{{title}}",
       "openFullSize": "以原尺寸打开{{title}}",
@@ -3683,6 +3682,11 @@
     },
     "preview": {
       "linksHelp": "带下划线的词可以打开对应的图片、地图或意思。"
+    },
+    "video": {
+      "play": "播放{{title}}",
+      "playHelp": "播放视频：已下载则从本设备播放，否则通过网络播放。",
+      "cannotPlay": "现在无法播放"
     }
   },
   "passage": {
@@ -4760,6 +4764,15 @@
         "letGo": "不再保存。它们的音频可能会被删除以腾出空间。",
         "someStay_other": "不再保存，但属于你工作的 {{count, number}} 个经段除外。"
       }
+    },
+    "videos": {
+      "title": "视频",
+      "sub_other": "{{count, number}} 个视频 · {{minutes}} 分钟",
+      "switchHelp": "同时下载视频。本设备会记住你的选择。未下载的视频在联网时播放。"
+    },
+    "room": {
+      "free": "本设备：可用 {{room}}",
+      "uses": "占用 {{percent}}"
     }
   },
   "moderation": {
@@ -8379,5 +8392,17 @@
     "removeHelp": "把此语言从列表中移除。",
     "other": "其他语言",
     "otherHelp": "你未在“我 → 我会的语言”中选择的语言的辅助材料和圣经。"
+  },
+  "videoDownloads": {
+    "section": "视频",
+    "title": "手机上的视频",
+    "person": "每个人自己选",
+    "personSub": "开启，直到本人关闭",
+    "always": "始终下载",
+    "alwaysSub": "每部手机都下载其保存经文的视频",
+    "never": "从不下载",
+    "neverSub": "视频只能在联网时播放",
+    "help": "选择团队的手机是否随保存的经文下载视频。",
+    "saved": "手机上的视频：{{choice}}"
   }
 }

@@ -3812,7 +3812,6 @@
       "photo": "Foto",
       "illustration": "Ilustración",
       "video": "Video",
-      "filmsOnWeb": "Por ahora, las películas se reproducen en la app web.",
       "notLoaded": "No se cargó. Revisa tu conexión.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Abrir {{title}} en tamaño completo",
@@ -3919,6 +3918,11 @@
     },
     "preview": {
       "linksHelp": "Las palabras subrayadas abren su imagen, su mapa o su significado."
+    },
+    "video": {
+      "play": "Reproducir {{title}}",
+      "playHelp": "Reproduce el video: desde este dispositivo si está descargado; si no, por internet.",
+      "cannotPlay": "No se puede reproducir ahora"
     }
   },
   "passage": {
@@ -5092,6 +5096,17 @@
         "someStay_many": "Ya no se guardan, excepto {{count, number}} pasajes que son tu trabajo.",
         "someStay_other": "Ya no se guardan, excepto {{count, number}} pasajes que son tu trabajo."
       }
+    },
+    "videos": {
+      "title": "Videos",
+      "sub_one": "{{count, number}} video · {{minutes}} min",
+      "sub_many": "{{count, number}} videos · {{minutes}} min",
+      "sub_other": "{{count, number}} videos · {{minutes}} min",
+      "switchHelp": "Descarga también los videos. Este dispositivo guarda tu elección. Los videos no descargados se reproducen con conexión."
+    },
+    "room": {
+      "free": "Este dispositivo: {{room}} libres",
+      "uses": "Usa {{percent}}"
     }
   },
   "moderation": {
@@ -9137,5 +9152,17 @@
     "removeHelp": "Quita este idioma de la lista.",
     "other": "Otros idiomas",
     "otherHelp": "Ayudas y Biblias en idiomas que no elegiste en Yo → Idiomas que conozco."
+  },
+  "videoDownloads": {
+    "section": "Videos",
+    "title": "Videos en los teléfonos",
+    "person": "Cada persona elige",
+    "personSub": "Activado hasta que una persona lo desactive",
+    "always": "Descargar siempre",
+    "alwaysSub": "Cada teléfono descarga los videos de los pasajes que guarda",
+    "never": "No descargar nunca",
+    "neverSub": "Los videos solo se reproducen con conexión",
+    "help": "Elige si los teléfonos del equipo descargan los videos con los pasajes que guardan.",
+    "saved": "Videos en los teléfonos: {{choice}}"
   }
 }
