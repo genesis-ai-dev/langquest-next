@@ -4166,8 +4166,10 @@
       },
       "thenTheTeam": "Depois a equipe",
       "teamHears": "Depois a equipe pode ouvir",
-      "makeIt": "{{what}} · fazer",
-      "checkIt": "{{what}} · conferir"
+      "makeIt": "Gravar {{what}} de {{from}} para {{into}}",
+      "checkIt": "Conferir {{what}} de {{from}} para {{into}}",
+      "checkItInSentence": "conferência de {{what}} de {{from}} para {{into}}",
+      "madeName": "{{what}} de {{from}} para {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -7860,6 +7862,7 @@
     "sameTime": "ao mesmo tempo",
     "openHelp": "Pessoas, perguntas, o que aparece na tela e ajudas",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} pergunta",
     "questionsCount_many": "{{count, number}} de perguntas",
     "questionsCount_other": "{{count, number}} perguntas",
@@ -8006,7 +8009,6 @@
     "checkedAtPickHelp": "Esta verificação ouve isso.",
     "ownCheck": "Uma verificação própria",
     "ownCheckHelp": "Adiciona logo depois desta uma verificação que ouve isso.",
-    "ownCheckName": "Verificação da {{name}}",
     "undoHelp": "Desfaz sua última mudança nas verificações. Toque de novo para voltar mais.",
     "removeAsk": "Remover {{check}}?",
     "into": {
@@ -8022,25 +8024,25 @@
     },
     "madeFrom": {
       "row": "Feita a partir de",
-      "rowHelp": "Abre de onde esta etapa é feita: a versão, ou o que uma etapa anterior fez.",
+      "rowHelp": "Abre a partir de onde as pessoas fazem: a versão, ou o que uma etapa anterior fez.",
       "version": "A versão",
-      "pickHelp": "Esta etapa é feita a partir disto.",
+      "pickHelp": "As pessoas fazem a partir disto.",
       "saved": "{{check}}: a partir de {{what}}",
       "savedVersion": "{{check}}: a partir da versão"
     },
     "step": {
-      "checks": "Verifica algo",
+      "checks": "Verificar algo",
       "checksHelp": "Alguém escuta e diz se está bom.",
-      "makes": "Faz algo",
+      "makes": "Fazer algo",
       "makesHelp": "Alguém faz uma gravação nova a partir de uma etapa anterior, no idioma que você escolher. Ela tem a sua própria verificação."
     },
     "hears": {
-      "row": "Verifica",
-      "rowHelp": "Abre o que esta verificação escuta: a versão, ou o que uma etapa anterior fez ao lado da versão.",
-      "pickHelp": "Esta verificação escuta o que aquela etapa fez, ao lado da versão.",
-      "versionHelp": "Esta verificação escuta só a versão.",
-      "saved": "{{check}}: verifica {{what}}",
-      "savedVersion": "{{check}}: verifica a versão"
+      "row": "O que verificar",
+      "rowHelp": "Abre o que as pessoas verificam aqui: a versão, ou o que uma etapa anterior fez, junto com a versão.",
+      "pickHelp": "As pessoas verificam o que essa etapa fez, junto com a versão.",
+      "versionHelp": "As pessoas verificam só a versão.",
+      "saved": "O que verificar: {{what}}",
+      "savedVersion": "O que verificar: a versão"
     },
     "peopleWhenInvited": "Escolha as pessoas ao convidar"
   },

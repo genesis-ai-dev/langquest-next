@@ -92,7 +92,7 @@ describe('checks at the same time', () => {
  */
 describe('a step that makes something', () => {
   const kind = (id: string, produces?: KindDef['produces']): KindDef => ({ id, name: id, description: '', usualReviewer: '', ...(produces ? { produces } : {}) });
-  const names = (name: string) => ({ check: `${name} check`, action: 'Record it' });
+  const names = (name: string) => ({ check: (from: string | undefined) => `${name} check, from ${from ?? 'the version'}`, action: 'Record it' });
   const known = [kind('peer'), kind('bt', { what: 'back translation', into: 'Swahili', action: 'Back-translate it', checkedBy: 'consultant' }), kind('community'), kind('consultant'), kind('final')];
 
   it('is made from the last step that makes something, and goes right after its step with a check of its own', () => {
@@ -102,6 +102,8 @@ describe('a step that makes something', () => {
     expect(out.kinds.map((k) => k.id)).toEqual(['english_back_translation', 'english_back_translation_check']);
     expect(out.kinds[0]!.produces).toEqual({ what: 'English back translation', into: 'English', action: 'Record it', checkedBy: 'english_back_translation_check', from: 'bt' });
     expect(out.kinds[1]!.produces).toBeUndefined();
+    // Its check is named from what it is made from.
+    expect(out.kinds[1]!.name).toBe('English back translation check, from bt');
     // Before the consultant check, which must pass, so nothing waits behind it.
     expect(out.rows.map((r) => [r.kindId, r.together, r.checkpoint])).toEqual([
       ['peer', false, false], ['bt', true, false], ['english_back_translation', false, false], ['english_back_translation_check', false, false],
@@ -120,6 +122,7 @@ describe('a step that makes something', () => {
   it('is made from the version, at the end, when nothing in the list makes something', () => {
     const out = newMaker({ name: 'Swahili', into: 'Swahili', kinds: [kind('peer')], rows: [{ kindId: 'peer', together: false, checkpoint: false }], names: names('Swahili') });
     expect(out.kinds[0]!.produces?.from).toBeUndefined();
+    expect(out.kinds[1]!.name).toBe('Swahili check, from the version');
     expect(out.rows.map((r) => r.kindId)).toEqual(['peer', 'swahili', 'swahili_check']);
   });
 

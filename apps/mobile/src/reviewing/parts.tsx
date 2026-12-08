@@ -18,6 +18,7 @@ import { Badge, Banner, Card, Chip, Disclosure, Field, Ico, LinkBtn, NoteCard, R
 import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import { t } from '../i18n';
+import { nameInSentence } from '../i18n/format';
 import { feedbackSource, outcomeText, versionTitle, when } from '../passage/passageView';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
@@ -192,7 +193,7 @@ export function CompareCard(props: {
         {recordings.length ? (
           <ClipNamed name={props.madeFrom ? into : null}>
             <AudioClip language={props.ctx.language} hashes={recordings}
-              label={k.produces?.what ? t('review.parts.playThe', { what: k.produces.what }) : t('review.parts.playTheRecording')} />
+              label={k.produces?.what ? t('review.parts.playThe', { what: nameInSentence(k.produces.what) }) : t('review.parts.playTheRecording')} />
           </ClipNamed>
         ) : <Text style={txt.xs}>{t('review.parts.noRecording')}</Text>}
         {props.madeFrom?.review.artifacts?.length ? (

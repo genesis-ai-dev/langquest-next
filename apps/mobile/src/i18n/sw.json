@@ -4037,8 +4037,10 @@
       },
       "thenTheTeam": "Kisha timu",
       "teamHears": "Kisha timu inaweza kukisikia",
-      "makeIt": "{{what}} · kuifanya",
-      "checkIt": "{{what}} · kuikagua"
+      "makeIt": "Rekodi {{what}} kutoka {{from}} kwenda {{into}}",
+      "checkIt": "Kagua {{what}} kutoka {{from}} kwenda {{into}}",
+      "checkItInSentence": "ukaguzi wa {{what}} kutoka {{from}} kwenda {{into}}",
+      "madeName": "{{what}} kutoka {{from}} kwenda {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -7531,6 +7533,7 @@
     "sameTime": "wakati mmoja",
     "openHelp": "Watu, maswali, kilicho kwenye skrini yao na visaidizi",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "Swali {{count, number}}",
     "questionsCount_other": "Maswali {{count, number}}",
     "helpsCount_one": "Kisaidizi {{count, number}}",
@@ -7674,7 +7677,6 @@
     "checkedAtPickHelp": "Ukaguzi huu unakisikiliza.",
     "ownCheck": "Ukaguzi wake wenyewe",
     "ownCheckHelp": "Inaongeza ukaguzi mara baada ya huu unaokisikiliza.",
-    "ownCheckName": "Ukaguzi wa {{name}}",
     "undoHelp": "Hutendua badiliko lako la mwisho kwa kaguzi. Gusa tena kurudi nyuma zaidi.",
     "removeAsk": "Ondoa {{check}}?",
     "into": {
@@ -7690,25 +7692,25 @@
     },
     "madeFrom": {
       "row": "Imetengenezwa kutoka",
-      "rowHelp": "Hufungua hatua hii inatengenezwa kutoka nini: toleo, au kile hatua iliyotangulia ilichotengeneza.",
+      "rowHelp": "Hufungua watu wanakitengeneza kutoka nini: toleo, au kile hatua iliyotangulia ilichotengeneza.",
       "version": "Toleo",
-      "pickHelp": "Hatua hii inatengenezwa kutoka hiki.",
+      "pickHelp": "Watu hukitengeneza kutoka hiki.",
       "saved": "{{check}}: kutoka {{what}}",
       "savedVersion": "{{check}}: kutoka kwenye toleo"
     },
     "step": {
-      "checks": "Hukagua kitu",
+      "checks": "Kagua kitu",
       "checksHelp": "Mtu husikiliza na kusema kama ni kizuri.",
-      "makes": "Hutengeneza kitu",
+      "makes": "Tengeneza kitu",
       "makesHelp": "Mtu hutengeneza rekodi mpya kutoka hatua iliyotangulia, kwa lugha unayochagua. Ina ukaguzi wake."
     },
     "hears": {
-      "row": "Hukagua",
-      "rowHelp": "Hufungua kile ukaguzi huu unachosikiliza: toleo, au kile hatua iliyotangulia ilichotengeneza pamoja na toleo.",
-      "pickHelp": "Ukaguzi huu husikiliza kile hatua hiyo ilichotengeneza, pamoja na toleo.",
-      "versionHelp": "Ukaguzi huu husikiliza toleo tu.",
-      "saved": "{{check}}: hukagua {{what}}",
-      "savedVersion": "{{check}}: hukagua toleo"
+      "row": "Cha kukagua",
+      "rowHelp": "Hufungua kile watu wanachokagua hapa: toleo, au kile hatua iliyotangulia ilichotengeneza, pamoja na toleo.",
+      "pickHelp": "Watu hukagua kile hatua hiyo ilichotengeneza, pamoja na toleo.",
+      "versionHelp": "Watu hukagua toleo tu.",
+      "saved": "Cha kukagua: {{what}}",
+      "savedVersion": "Cha kukagua: toleo"
     },
     "peopleWhenInvited": "Wachague unapowaalika"
   },

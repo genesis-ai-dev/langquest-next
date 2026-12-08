@@ -200,7 +200,7 @@ export const thePathOfAPassage: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Back translation · make it/), button(page, /^Back translation · check it/)],
+      part: (page) => [button(page, /^Record .+ back translation/), button(page, /^Review .+ back translation/)],
       say: 'In Lumari, the back translation is next. A teammate says the passage back in a language the consultant knows. That shows what the recording means.'
     },
     {

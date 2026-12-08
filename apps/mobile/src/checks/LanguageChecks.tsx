@@ -12,9 +12,8 @@ import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { choiceName } from '../templates/contentTemplatesModel';
-import { formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
-import { Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet } from '../ui/kit';
+import { Badge, Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { failureMessage } from '../diagnostics/report';
 import { C, space, TINT } from '../ui/theme';
@@ -23,6 +22,7 @@ import { checkName, checksLine, languageLabel } from '../admin/adminModel';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages } from '../reference/languages';
 import { addRow, checkedBy, moveRow, newMaker, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
+import { outputLanguage, reviewLabel } from './stepNames';
 import { useDraftAware } from './useDraftAware';
 import { useChecksUndo } from './useChecksUndo';
 import { UndoRedo } from '../ui/undoRedo';
@@ -42,7 +42,8 @@ function CheckCard(props: {
   questions: number; helps: number; readOnly: boolean;
   /** What the check hides (decisions.md 130), as a line: "Bible text · Guide text". */ hidden?: ShownLine | null;
   /** The check that listens to what this step makes (decisions.md 130). */ checkedAt?: string;
-  /** The step whose content this step is made from (docs/decisions/2026-12-04-back-translation-in-stages.md). */ madeFrom?: string;
+  /** What goes in (docs/decisions/2026-12-04-back-translation-in-stages.md): what a step is made from, or what a check hears, each with its language. */ madeFrom?: MadeFrom;
+  /** A step that makes something: the language it makes it in. */ into?: string;
   /** The grip's touch handlers (useDragRows), and whether this card is the one being dragged. */
   gripHandlers: PanResponderInstance['panHandlers']; lifted: boolean;
   onMove: (to: number) => void; onLock: () => void; onOpen?: () => void;
@@ -69,11 +70,15 @@ function CheckCard(props: {
         ) : null}
       </View>
       <Pressable onPress={open.onPress} disabled={!props.onOpen} accessibilityRole="button"
-        accessibilityLabel={t('checks.cardA11y', { n: props.n, title })}
+        accessibilityLabel={props.into ? t('checks.cardIntoA11y', { n: props.n, title, language: props.into }) : t('checks.cardA11y', { n: props.n, title })}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}>
-        <View style={styles.num}><Text style={styles.numText}>{formatNumber(props.n)}</Text></View>
+        {/* What people do at the step, in place of a number (Caleb Koster, 2026-12-07): make something, or check something. */}
+        <View style={styles.num}><Ico name={props.into !== undefined ? 'mic' : 'check'} size={16} color={C.primary} strokeWidth={2.5} /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text style={styles.title}>{title}</Text>
+          <View style={styles.titleLine}>
+            <Text style={styles.title}>{title}</Text>
+            {props.into ? <Badge label={props.into} tone="brand" /> : null}
+          </View>
           {props.people ? <PeopleLine ctx={props.ctx} people={props.people} /> : null}
           {props.questions || props.helps ? (
             <View style={styles.meta}>
@@ -81,8 +86,16 @@ function CheckCard(props: {
               {props.helps ? <View style={styles.metaPart}><Ico name="book" size={15} color={C.muted} /><Text style={styles.metaText}>{t('checks.helpsCount', { count: props.helps })}</Text></View> : null}
             </View>
           ) : null}
-          {props.madeFrom ? (
-            <View style={styles.metaPart}><Ico name="arrowL" size={15} color={C.muted} /><Text style={[styles.metaText, { flexShrink: 1 }]}>{props.madeFrom}</Text></View>
+          {props.madeFrom?.length ? (
+            <View style={[styles.metaPart, { flexWrap: 'wrap' }]}>
+              <Ico name="arrowL" size={15} color={C.muted} />
+              {props.madeFrom.map((m, j) => (
+                <View key={j} style={styles.metaPart}>
+                  <Text style={[styles.metaText, { flexShrink: 1 }]}>{m.name}</Text>
+                  {m.language ? <Badge label={m.language} tone="brand" /> : null}
+                </View>
+              ))}
+            </View>
           ) : null}
           {props.checkedAt ? (
             <View style={styles.metaPart}><Ico name="arrowR" size={15} color={C.muted} /><Text style={[styles.metaText, { flexShrink: 1 }]}>{props.checkedAt}</Text></View>
@@ -98,6 +111,8 @@ function CheckCard(props: {
 }
 
 type ShownLine = ReturnType<typeof shownLine>;
+/** What goes into a step, each with the language it is in. */
+type MadeFrom = Array<{ name: string; language?: string }>;
 
 /** What a step hides, by a struck eye, or what it still shows, by an open one (decisions.md 130). */
 function HiddenLine(props: NonNullable<ShownLine>) {
@@ -143,7 +158,8 @@ function CheckList(props: {
   peopleOf?: (kindId: string) => string[]; questionsOf?: (kindId: string) => number; helpsOf?: (kindId: string) => number;
   /** What each step hides (`record` for the recording), when the list opens them. */ hiddenOf?: (kindId: string) => ShownLine;
   /** The check that listens to what a step makes. */ checkedAtOf?: (kindId: string) => string | undefined;
-  /** The step a step is made from. */ madeFromOf?: (kindId: string) => string | undefined;
+  /** What goes into a step: what it is made from, or what a check hears. */ madeFromOf?: (kindId: string) => MadeFrom | undefined;
+  /** A step that makes something: the language it makes it in. */ intoOf?: (kindId: string) => string | undefined;
   onChange: (rows: CheckRow[]) => void; onOpen?: (i: number) => void; onOpenRecord?: () => void;
   /** What help mode says opening a check shows, where it is not its people, questions and helps. */ openHelp?: string;
 }) {
@@ -202,6 +218,7 @@ function Cards(props: Parameters<typeof CheckList>[0] & { keys: string[]; number
               {...(props.hiddenOf ? { hidden: props.hiddenOf(r.kindId) } : {})}
               {...(props.checkedAtOf?.(r.kindId) ? { checkedAt: props.checkedAtOf(r.kindId)! } : {})}
               {...(props.madeFromOf?.(r.kindId) ? { madeFrom: props.madeFromOf(r.kindId)! } : {})}
+              {...(props.intoOf?.(r.kindId) !== undefined ? { into: props.intoOf(r.kindId)! } : {})}
               onMove={(to) => props.onChange(moveRow(rows, i, to))}
               onLock={() => props.onChange(setCheckpoint(rows, i, !r.checkpoint))}
               {...(props.onOpen ? { onOpen: () => props.onOpen!(i) } : {})} {...(props.openHelp ? { openHelp: props.openHelp } : {})} />
@@ -209,7 +226,9 @@ function Cards(props: Parameters<typeof CheckList>[0] & { keys: string[]; number
         );
         return (
           <View key={key} ref={drag.ref(key)} onLayout={drag.onLayout(key)}
-            style={[{ paddingTop: joined ? space.xs : GAP }, moved !== 0 && { transform: [{ translateY: moved }] }, lifted && { zIndex: 2 }]}>
+            style={[{ paddingTop: joined ? space.xs : 0 }, moved !== 0 && { transform: [{ translateY: moved }] }, lifted && { zIndex: 2 }]}>
+            {/* An arrow down to each step from the one before; checks done at the same time share one (Caleb Koster, 2026-12-07). */}
+            {joined ? null : <View style={styles.flowArrow}><Ico name="arrowDown" size={16} color={C.faint} strokeWidth={2.5} /></View>}
             {group ? (
               <View style={styles.together}>
                 <View style={[styles.bar, { marginTop: joined ? -space.xs : space.lg, marginBottom: lastInGroup ? space.lg : 0 }]} />
@@ -348,11 +367,15 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
         hiddenOf={(k) => hiddenOf(state, k)}
         checkedAtOf={(k) => { const by = kindOf(state, k).produces?.checkedBy; return by ? checkName(by, known) : undefined; }}
         madeFromOf={(k) => {
-          // What goes in: a step that makes something, what it is made from; a check, what it hears beside the version.
-          if (kindOf(state, k).produces) { const from = madeFromStep(known, k); return from ? checkName(from, known) : t('checks.madeFrom.version'); }
+          // What goes in, each with its language: a step that makes something, what it is made from; a check, what it hears beside the version.
+          if (kindOf(state, k).produces) {
+            const from = madeFromStep(known, k);
+            return [{ name: from ? checkName(from, known) : t('checks.madeFrom.version'), language: outputLanguage(known, from, language) }];
+          }
           const hears = checkedBy(known, k);
-          return hears.length ? hears.map((x) => checkName(x.id, known)).join(', ') : undefined;
+          return hears.length ? hears.map((x) => ({ name: checkName(x.id, known), language: outputLanguage(known, x.id, language) })) : undefined;
         }}
+        intoOf={(k) => kindOf(state, k).produces?.into ?? undefined}
         onChange={save} onOpen={(i) => ctx.go('check_editor', { languageId, kindId: rows[i]!.kindId })}
         onOpenRecord={() => ctx.go('check_editor', { languageId, kindId: RECORD_STEP })} />
       {canManage ? <DashedRow icon="plus" label={t('checks.addCheck')} detail={t('checks.addCheckHelp')} centred onPress={() => setAdding(true)} /> : null}
@@ -374,7 +397,11 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
         const used = new Set(known.map((k) => k.produces?.into).filter(Boolean));
         const team = teamLanguages(ctx.org.state, state, languageId).map(languageLabel);
         const into = team.find((n) => !used.has(n)) ?? team[0] ?? language;
-        const added = newMaker({ name, into, kinds: known, rows, names: { check: t('checks.ownCheckName', { name }), action: t('work.what.recordIt') } });
+        // Its own check is named for the work: "Review Swahili to English back translation".
+        const added = newMaker({
+          name, into, kinds: known, rows,
+          names: { check: (from) => reviewLabel({ name, from: outputLanguage(known, from, language), into }), action: t('work.what.recordIt') }
+        });
         const c = commands(state, indexesFor(state));
         const define = added.kinds.flatMap((k) => c.defineKind({
           commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: k.id, name: k.name, description: '', usualReviewer: '',

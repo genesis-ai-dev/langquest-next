@@ -165,14 +165,17 @@ export function setSameTime(rows: readonly CheckRow[], i: number, others: readon
  * there is.
  */
 export function newMaker(o: {
-  /** Its name, as whoever adds it typed it: "English back translation". It is also what it makes. */
+  /** Its name, as whoever adds it typed it: "Back translation". It is also what it makes. */
   name: string;
   /** The language it is made in. */
   into: string;
   kinds: readonly KindDef[];
   rows: readonly CheckRow[];
-  /** In the words of whoever adds it: its check's name ("English back translation check") and its button ("Record it"). */
-  names: { check: string; action: string };
+  /**
+   * In the words of whoever adds it: its check's name, from the step it is made from (none: the version), as
+   * "Review Swahili to English back translation", and its button ("Record it").
+   */
+  names: { check: (from: string | undefined) => string; action: string };
 }): { kinds: KindDef[]; rows: CheckRow[]; id: string } {
   const taken = [...o.kinds.map((k) => k.id), ...o.rows.map((r) => r.kindId)];
   const id = freshId(o.name, taken);
@@ -191,7 +194,7 @@ export function newMaker(o: {
     id, name, description: '', usualReviewer: '',
     produces: { what: name, into: o.into, action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
   };
-  const check: KindDef = { id: checkId, name: o.names.check, description: '', usualReviewer: '' };
+  const check: KindDef = { id: checkId, name: o.names.check(from), description: '', usualReviewer: '' };
   return {
     id,
     kinds: [step, check],

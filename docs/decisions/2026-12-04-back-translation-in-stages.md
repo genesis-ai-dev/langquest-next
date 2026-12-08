@@ -17,6 +17,22 @@ reviewing the output of another stage that produced output ... Generalize
 appropriately." So the app names no back translation where it sets steps
 up: a step either makes something or checks something.
 
+Caleb, 2026-12-07, on the second screens: options name what people do, not
+what a step does ("Check something", not "Checks something": "it's not the
+step that's doing it, it's the person or people involved"); "Checks" on a
+check's page reads as a noun or a verb; "English back translation · make it"
+is unnatural ("Back translate Swahili to English" and "Review Swahili to
+English back translation" read better); the Made from choices show the
+language of what each is; and the cards show by an icon whether people make
+or check there, with arrows between steps in place of numbers. Apple's
+guidelines start a button's label with a verb; Microsoft's Windows
+guidelines give a set of options parallel phrasing; Microsoft's Spanish
+style guide uses the infinitive when the person tells the program what to
+do. So each of the 16 catalogs says these options in its own form for an
+action: the infinitive in Spanish, French and Portuguese, the polite
+command in Hindi, Nepali and Bengali, the bare verb in Indonesian, Swahili,
+Hausa and Tagalog, the verbal noun in Amharic and Arabic.
+
 Caleb's view of what a back translation is for: "the back translation is
 assumed to be faithful, and if it back translates poorly, then there was
 something wrong with the original translation which was back translated. I
@@ -38,19 +54,34 @@ errors that are not there. So:
   (`produceContent` refuses content that is not on the record or is of
   another version). Each part plays what the source said for that part: the
   cards line up by `atMs`, so the English keeps the Kabwa version's parts.
-- **Adding a step: it checks or it makes.** Add a check → under "Something
-  else" a name, and "Checks something" or "Makes something". One that makes
+- **Adding a step: people check or make.** Add a check → under "Something
+  else" a name, and "Check something" or "Make something". One that makes
   something is made from the last step in the list that makes something
   (the version when none does), in a team language no other step makes
   something in yet, with a check of its own right after it, all before any
   check that must pass (`newMaker` in `apps/mobile/src/checks/model.ts`); its
   page opens to change any of these. Its button says "Record it", and the
   person who makes it again sees "Record it again".
-- **Each step says what goes in and what comes out.** On the Checks list a
-  card that makes something says what it is made from (←) and which check
-  hears it (→); a check that hears one says so (←). A step's page that makes
-  something has "Made from", "Language" and "Checked at"; a check's page has
-  "Checks": the version, or what an earlier step made. Every step that makes
+- **The work is named by what is made and its two languages.** On a
+  passage, a step that makes something reads "Record Swahili to English back
+  translation" and the check of it "Review Swahili to English back
+  translation" (`checks/stepNames.ts`): the app knows the step's name ("Back
+  translation") and the languages, but no verb for every name, so it says
+  "Record" for every step that makes something. The new step's own check is
+  given that review name, and keeps following the step's languages while
+  nobody renames it; a sentence says it "the review of the Swahili to
+  English back translation" (`nameInSentence`, which also keeps a language's
+  capital inside a name). Two steps may share a name; their languages tell
+  them apart.
+- **Each step says what goes in and what comes out.** On the Checks list
+  each card has a microphone (people make something) or a tick (people
+  check something) where its number was, with an arrow down to each step
+  (none between checks done at the same time). A card that makes something
+  shows its language, what it is made from (←) and which check hears it (→);
+  a check that hears one says so (←); each with its language. A step's page
+  that makes something has "Made from", "Language" and "Checked at"; a
+  check's page has "What to check": the version, or what an earlier step
+  made. Each choice in their sheets shows its language. Every step that makes
   something keeps a check (`produces.checkedBy` is required): when a check
   stops hearing one, the next check after it that hears nothing else hears
   it, or a new check of its own right after it (`nextChecker`).

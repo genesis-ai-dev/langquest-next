@@ -3908,8 +3908,10 @@
       },
       "thenTheTeam": "Lalu tim",
       "teamHears": "Lalu tim bisa mendengarnya",
-      "makeIt": "{{what}} · buat",
-      "checkIt": "{{what}} · periksa"
+      "makeIt": "Rekam {{what}} dari {{from}} ke {{into}}",
+      "checkIt": "Periksa {{what}} dari {{from}} ke {{into}}",
+      "checkItInSentence": "pemeriksaan {{what}} dari {{from}} ke {{into}}",
+      "madeName": "{{what}} dari {{from}} ke {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -7202,6 +7204,7 @@
     "sameTime": "bersamaan",
     "openHelp": "Orang, pertanyaan, yang ada di layar mereka, dan alat bantunya",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_other": "{{count, number}} pertanyaan",
     "helpsCount_other": "{{count, number}} alat bantu",
     "addCheck": "Tambah pemeriksaan",
@@ -7342,7 +7345,6 @@
     "checkedAtPickHelp": "Pemeriksaan ini mendengarkannya.",
     "ownCheck": "Pemeriksaan tersendiri",
     "ownCheckHelp": "Menambahkan pemeriksaan tepat setelah ini yang mendengarkannya.",
-    "ownCheckName": "Pemeriksaan {{name}}",
     "undoHelp": "Membatalkan perubahan terakhir Anda pada pemeriksaan. Ketuk lagi untuk mundur lebih jauh.",
     "removeAsk": "Hapus {{check}}?",
     "into": {
@@ -7358,25 +7360,25 @@
     },
     "madeFrom": {
       "row": "Dibuat dari",
-      "rowHelp": "Membuka dari apa langkah ini dibuat: versinya, atau apa yang dibuat langkah sebelumnya.",
+      "rowHelp": "Membuka dari apa orang membuatnya: versinya, atau apa yang dibuat langkah sebelumnya.",
       "version": "Versinya",
-      "pickHelp": "Langkah ini dibuat dari ini.",
+      "pickHelp": "Orang membuatnya dari ini.",
       "saved": "{{check}}: dari {{what}}",
       "savedVersion": "{{check}}: dari versinya"
     },
     "step": {
-      "checks": "Memeriksa sesuatu",
+      "checks": "Periksa sesuatu",
       "checksHelp": "Seseorang mendengarkan dan mengatakan apakah sudah baik.",
-      "makes": "Membuat sesuatu",
+      "makes": "Buat sesuatu",
       "makesHelp": "Seseorang membuat rekaman baru dari langkah sebelumnya, dalam bahasa yang Anda pilih. Langkah ini punya pemeriksaannya sendiri."
     },
     "hears": {
-      "row": "Memeriksa",
-      "rowHelp": "Membuka apa yang didengarkan pemeriksaan ini: versinya, atau apa yang dibuat langkah sebelumnya di samping versinya.",
-      "pickHelp": "Pemeriksaan ini mendengarkan apa yang dibuat langkah itu, di samping versinya.",
-      "versionHelp": "Pemeriksaan ini hanya mendengarkan versinya.",
-      "saved": "{{check}}: memeriksa {{what}}",
-      "savedVersion": "{{check}}: memeriksa versinya"
+      "row": "Yang diperiksa",
+      "rowHelp": "Membuka apa yang diperiksa orang di sini: versinya, atau apa yang dibuat langkah sebelumnya, bersama versinya.",
+      "pickHelp": "Orang memeriksa apa yang dibuat langkah itu, bersama versinya.",
+      "versionHelp": "Orang hanya memeriksa versinya.",
+      "saved": "Yang diperiksa: {{what}}",
+      "savedVersion": "Yang diperiksa: versinya"
     },
     "peopleWhenInvited": "Pilih orangnya saat mengundang"
   },

@@ -4037,8 +4037,10 @@
       },
       "thenTheTeam": "Then the team",
       "teamHears": "Then the team can hear it",
-      "makeIt": "{{what}} · make it",
-      "checkIt": "{{what}} · check it"
+      "makeIt": "Record {{from}} to {{into}} {{what}}",
+      "checkIt": "Review {{from}} to {{into}} {{what}}",
+      "checkItInSentence": "review of the {{from}} to {{into}} {{what}}",
+      "madeName": "{{from}} to {{into}} {{what}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -7531,6 +7533,7 @@
     "sameTime": "same time",
     "openHelp": "Its people, questions, what's on their screen and helps",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} question",
     "questionsCount_other": "{{count, number}} questions",
     "helpsCount_one": "{{count, number}} help",
@@ -7674,7 +7677,6 @@
     "checkedAtPickHelp": "This check listens to it.",
     "ownCheck": "A check of its own",
     "ownCheckHelp": "Adds a check right after this one that listens to it.",
-    "ownCheckName": "{{name}} check",
     "undoHelp": "Takes back your last change to the checks. Tap again to go further back.",
     "removeAsk": "Remove {{check}}?",
     "into": {
@@ -7690,25 +7692,25 @@
     },
     "madeFrom": {
       "row": "Made from",
-      "rowHelp": "Opens what this step is made from: the version, or what an earlier step made.",
+      "rowHelp": "Opens what people make it from: the version, or what an earlier step made.",
       "version": "The version",
-      "pickHelp": "This step is made from this.",
+      "pickHelp": "People make it from this.",
       "saved": "{{check}}: made from {{what}}",
       "savedVersion": "{{check}}: made from the version"
     },
     "step": {
-      "checks": "Checks something",
+      "checks": "Check something",
       "checksHelp": "Someone listens and says if it is good.",
-      "makes": "Makes something",
+      "makes": "Make something",
       "makesHelp": "Someone makes a new recording from an earlier step, in a language you choose. It gets a check of its own."
     },
     "hears": {
-      "row": "Checks",
-      "rowHelp": "Opens what this check listens to: the version, or what an earlier step made beside the version.",
-      "pickHelp": "This check listens to what that step made, beside the version.",
-      "versionHelp": "This check listens to the version only.",
-      "saved": "{{check}}: checks {{what}}",
-      "savedVersion": "{{check}}: checks the version"
+      "row": "What to check",
+      "rowHelp": "Opens what people check here: the version, or what an earlier step made, with the version.",
+      "pickHelp": "People check what that step made, with the version.",
+      "versionHelp": "People check the version only.",
+      "saved": "What to check: {{what}}",
+      "savedVersion": "What to check: the version"
     },
     "peopleWhenInvited": "Choose them as you invite"
   },

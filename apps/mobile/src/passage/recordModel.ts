@@ -85,10 +85,12 @@ export function usualTargets(
 export function recordPathInput(o: {
   p: PassageState; kinds: KindDef[]; me: string; name: NameFn; teamName: (teamId: string) => string | undefined;
   study?: PathInput['study']; latestSeconds?: number; latestVerses?: string | null;
+  /** The language's name (pathModel.ts PathInput `language`). */ language?: string;
 }): PathInput {
   const { p } = o;
   return {
     p, kinds: o.kinds, me: o.me, name: o.name, when,
+    ...(o.language ? { language: o.language } : {}),
     study: o.study ?? null,
     latestSeconds: o.latestSeconds ?? 0,
     latestVerses: o.latestVerses ?? null,

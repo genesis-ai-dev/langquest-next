@@ -223,11 +223,11 @@ for (const who of ['ADMIN', 'COORD'] as const) {
     await ask.getByRole('button', { name: 'Remove this check', exact: true }).click();
     await expectToast(page, 'Community check removed');
     await expectOnScreen(page, 'A translator records a version');
-    expect(await listed(page)).toEqual(['Peer check', 'Back translation', 'Consultant check', 'Final approval']);
+    expect(await listed(page)).toEqual(['Peer check', 'Back translation, English', 'Consultant check', 'Final approval']);
     // No toast offers Undo: the Checks list's own Undo in its header puts it back.
     await expect(byId(page, 'undo')).toHaveAccessibleName('Undo: Community check removed');
     await byId(page, 'undo').click();
-    await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval']);
+    await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
     await expectSent(page, w);
     await expectNothingRefused(page, w);
     await context.close();
@@ -293,7 +293,7 @@ test('SETUP-068 A check\'s questions', async ({ page }) => {
   const w = world();
   await checks(page, w, 'ADMIN');
   // LangQuest's checks come with no questions: a team writes its own on each check (LAN-85).
-  expect(await screenText(page)).toMatch(/Community check Anyone \d+ Consultant check/);
+  expect(await screenText(page)).toMatch(/Community check Anyone Consultant check/);
   await text(page, 'Community check').click();
   await expectOnScreen(page, /Questions No questions/);
   await back(page).click();
@@ -378,11 +378,12 @@ test('SETUP-070 Must pass, and checks at the same time', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Peer check' }).click();
   await primary(page).click();
   await expectToast(page, 'Alpha\'s checks saved');
-  await expectOnScreen(page, 'Check 2 · Alpha', /Same time as No other check/);
+  // Back translation makes something: its page says Step, as a check's says Check.
+  await expectOnScreen(page, 'Step 2 · Alpha', /Same time as No other check/);
   await text(page, 'Same time as').click();
   await page.getByRole('checkbox', { name: 'Peer check' }).click();
   await primary(page).click();
-  await expectOnScreen(page, 'Check 1 · Alpha', /Same time as Peer check/);
+  await expectOnScreen(page, 'Step 1 · Alpha', /Same time as Peer check/);
   await back(page).click();
   // Community check back as it was, moved down and up by tap on the way (finding 101).
   await text(page, 'Community check').click();
@@ -411,7 +412,7 @@ test('SETUP-071 Add a check: one the organization knows, or a new one by name', 
   await page.getByPlaceholder('A new kind of check, e.g. Elder check').fill('Elder check');
   await text(page, 'Add Elder check').click();
   await expectToast(page, 'Alpha\'s checks saved');
-  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval', 'Retelling', 'Elder check']);
+  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval', 'Retelling', 'Elder check']);
   // Take both off again.
   for (const name of ['Elder check', 'Retelling']) {
     await text(page, name).click();
@@ -420,7 +421,7 @@ test('SETUP-071 Add a check: one the organization knows, or a new one by name', 
     await page.getByTestId('sheet').locator('visible=true').last().getByRole('button', { name: 'Remove this check', exact: true }).click();
     await expectToast(page, `${name} removed`);
   }
-  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval']);
+  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
   await expectSent(page, w);
   await expectNothingRefused(page, w);
 });
@@ -438,7 +439,7 @@ test('SETUP-072 Start from a ready-made flow', async ({ page }) => {
   await expect(byId(page, 'undo')).toHaveAttribute('aria-label', 'Undo: Alpha now starts from Quick Check');
   await expect(byId(page, 'redo')).toHaveAttribute('aria-disabled', 'true');
   await byId(page, 'undo').click();
-  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval']);
+  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
   await expect(byId(page, 'redo')).toHaveAttribute('aria-label', 'Redo: Alpha now starts from Quick Check');
   // The checks' people stayed with them.
   await expectOnScreen(page, PEER_PEOPLE);
@@ -453,7 +454,7 @@ test('SETUP-073 Move a check to another place in the order', async ({ page }) =>
   // press taken while rows were still settling picked up another card (nightly 2026-10-31 and 11-03,
   // both under a loaded runner: Community check ended first). The order is asserted so a different
   // starting order fails here, not as a wrong drop.
-  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval']);
+  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
   const grip = page.getByLabel('Move Final approval').locator('visible=true').first();
   const target = page.getByLabel('Move Consultant check').locator('visible=true').first();
   await expectStill(grip);
@@ -466,11 +467,11 @@ test('SETUP-073 Move a check to another place in the order', async ({ page }) =>
   await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2 - 10, { steps: 12 });
   await page.mouse.up();
   await expectToast(page, 'Alpha\'s checks saved');
-  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Final approval', 'Consultant check']);
+  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Final approval', 'Consultant check']);
   // No toast offers Undo (decision 134): the Undo arrow in the header moves it back.
   await expect(byId(page, 'undo')).toHaveAttribute('aria-label', 'Undo: Alpha\'s checks saved');
   await byId(page, 'undo').click();
-  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation', 'Community check', 'Consultant check', 'Final approval']);
+  await expect.poll(() => listed(page)).toEqual(['Peer check', 'Back translation, English', 'Community check', 'Consultant check', 'Final approval']);
   await expectSent(page, w);
   await expectNothingRefused(page, w);
 });

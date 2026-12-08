@@ -14,8 +14,12 @@ import { closeSheet, sheet } from './05-passage-helpers';
 const world = useWorld({ keptByInvite: true });
 const id = () => randomUUID();
 const SHOTS = process.env['UI_SHOTS'];
-const MAKER = 'English back translation';
-const ITS_CHECK = 'English back translation check';
+/** The new step's name, as COORD types it: the same name as the shipped one; its language tells them apart. */
+const MAKER = 'Back translation';
+/** Its own check, named by the app for the work. */
+const ITS_CHECK = 'Review Swahili to English back translation';
+/** Its row on the passage. */
+const MAKE_ROW = 'Record Swahili to English back translation';
 
 /**
  * A picture for the pull request, only when UI_SHOTS names a folder: a red ring round each of `rings`, and one
@@ -69,19 +73,19 @@ async function intoSwahili(w: UiWorld): Promise<void> {
 async function englishToo(w: UiWorld): Promise<void> {
   await intoSwahili(w);
   const c = await langAs(w, 'COORD');
-  if (c.getState().reviewKinds['english_back_translation']) return;
+  if (c.getState().reviewKinds['back_translation']) return;
   await act(c, (s) => [
     ...commands(s).defineKind({
-      commandId: id(), kindId: 'english_back_translation', name: MAKER, description: '', usualReviewer: '',
-      produces: { what: MAKER, into: 'English', action: 'Record it', checkedBy: 'english_back_translation_check', from: 'bt' }
+      commandId: id(), kindId: 'back_translation', name: MAKER, description: '', usualReviewer: '',
+      produces: { what: MAKER, into: 'English', action: 'Record it', checkedBy: 'back_translation_check', from: 'bt' }
     }),
-    ...commands(s).defineKind({ commandId: id(), kindId: 'english_back_translation_check', name: ITS_CHECK, description: '', usualReviewer: '' })
+    ...commands(s).defineKind({ commandId: id(), kindId: 'back_translation_check', name: ITS_CHECK, description: '', usualReviewer: '' })
   ], 'COORD: an English step and its own check');
   await act(c, (s) => commands(s).saveFlowSteps({
     commandId: id(),
     steps: deriveFlow(s).steps.flatMap((x) => [
       { stepId: x.id, kindIds: x.kindIds, checkpoint: x.checkpoint },
-      ...(x.kindIds.includes('bt') ? [{ kindIds: ['english_back_translation'], checkpoint: false }, { kindIds: ['english_back_translation_check'], checkpoint: false }] : [])
+      ...(x.kindIds.includes('bt') ? [{ kindIds: ['back_translation'], checkpoint: false }, { kindIds: ['back_translation_check'], checkpoint: false }] : [])
     ])
   }), 'COORD: the English steps go after the Swahili one');
 }
@@ -105,7 +109,7 @@ async function madeInEnglish(w: UiWorld): Promise<{ label: string; english: stri
   const label = await untouchedPassage(w);
   await publishVersion(w, 'TRANS', { label });
   const swahili = await make(w, await langAs(w, 'TREV'), 'TREV', label, 'bt');
-  const english = await make(w, await langAs(w, 'REV'), 'REV', label, 'english_back_translation', swahili);
+  const english = await make(w, await langAs(w, 'REV'), 'REV', label, 'back_translation', swahili);
   return { label, english };
 }
 
@@ -116,7 +120,7 @@ async function needsChanges(page: Page, w: UiWorld, label: string, pictures = fa
   await visible(page.getByRole('button', { name: new RegExp(`^${ITS_CHECK}, `) })).first().click();
   await visible(sheet(page).getByRole('button', { name: 'Review it now' })).first().click();
   await expect(button(page, 'Play the Swahili it was made from')).toBeVisible();
-  if (pictures) await shot(page, '10-check-hears-both', [button(page, 'Play the Swahili it was made from'), visible(page.getByRole('button', { name: /^Play the English back translation/ }))]);
+  if (pictures) await shot(page, '10-check-hears-both', [button(page, 'Play the Swahili it was made from'), visible(page.getByRole('button', { name: /^Play the back translation/ }))]);
   while (await visible(page.getByRole('button', { name: /^Next/ })).count()) await visible(page.getByRole('button', { name: /^Next/ })).first().click();
   await button(page, 'Needs changes').click();
   await expect(text(page, 'Say it in your words. Tom will hear it.')).toBeVisible();
@@ -130,58 +134,69 @@ test('REV-061 A step makes something from an earlier step, and a check of its ow
   await publishVersion(w, 'TRANS', { label });
   await make(w, await langAs(w, 'TREV'), 'TREV', label, 'bt');
 
-  // COORD: each step says what goes in (←) and, when it makes something, which check hears it (→).
+  // COORD: each card shows by its icon what people do there (make or check), with an arrow down to each step;
+  // a step that makes something shows its language, what goes in (←) and which check hears it (→).
   await open(page, w, 'COORD');
   await languagePage(page, w, 'Alpha');
   await languageChecks(page);
-  const bt = visible(page.getByRole('button', { name: /^1\. Back translation$/ })).first();
-  expect(await bt.innerText()).toMatch(/The version[\s\S]*Consultant check/);
+  const bt = visible(page.getByRole('button', { name: /^1\. Back translation, Swahili$/ })).first();
+  expect(await bt.innerText()).toMatch(/Back translation[\s\S]*Swahili[\s\S]*The version[\s\S]*Alpha[\s\S]*Consultant check/);
   await shot(page, '1-checks-before', bt);
 
   // A new step: one that makes something.
   await button(page, 'Add a check').click();
   await page.getByPlaceholder('A new kind of check, e.g. Elder check').fill(MAKER);
-  await visible(page.getByRole('radio', { name: 'Makes something' })).first().click();
+  await expect(visible(page.getByRole('radio', { name: 'Check something' })).first()).toBeVisible();
+  await visible(page.getByRole('radio', { name: 'Make something' })).first().click();
   await expect(button(page, `Add ${MAKER}`)).toBeVisible();
-  await shot(page, '2-add-a-step', [page.getByPlaceholder('A new kind of check, e.g. Elder check'), visible(page.getByRole('radio', { name: 'Makes something' }))], button(page, `Add ${MAKER}`));
+  await shot(page, '2-add-a-step', [page.getByPlaceholder('A new kind of check, e.g. Elder check'), visible(page.getByRole('radio', { name: 'Make something' }))], button(page, `Add ${MAKER}`));
   await button(page, `Add ${MAKER}`).click();
 
   // Its page opens: made from the last step that makes something, in a team language, with a check of its own.
   await expect(visible(page.getByRole('button', { name: /^Made from/ })).first()).toContainText('Back translation');
+  await expect(visible(page.getByRole('button', { name: /^Made from/ })).first()).toContainText('Swahili');
   await expect(visible(page.getByRole('button', { name: /^Language/ })).first()).toContainText('English');
   await expect(visible(page.getByRole('button', { name: /^Checked at/ })).first()).toContainText(ITS_CHECK);
   await shot(page, '3-maker-page', [visible(page.getByRole('button', { name: /^Made from/ })), visible(page.getByRole('button', { name: /^Checked at/ }))]);
+  // Each choice shows the language of what it is: the version is in Alpha, the back translation in Swahili.
   await visible(page.getByRole('button', { name: /^Made from/ })).first().click();
-  await expect(visible(sheet(page).getByRole('radio', { name: /^The version/ })).first()).toBeVisible();
-  await shot(page, '4-made-from', visible(sheet(page).getByRole('radio', { name: /^Back translation/ })));
+  await expect(visible(sheet(page).getByRole('radio', { name: /^The version/ })).first()).toContainText('Alpha');
+  await expect(visible(sheet(page).getByRole('radio', { name: /^Back translation/ })).first()).toContainText('Swahili');
+  await shot(page, '4-made-from', [visible(sheet(page).getByRole('radio', { name: /^The version/ })), visible(sheet(page).getByRole('radio', { name: /^Back translation/ }))]);
   await closeSheet(page);
   await goBack(page, 'Add a check');
 
   // Right after the step with Back translation, its check after it, before the checks that follow.
-  const maker = visible(page.getByRole('button', { name: new RegExp(`^2\\. ${MAKER}$`) })).first();
+  const maker = visible(page.getByRole('button', { name: new RegExp(`^2\\. ${MAKER}, English$`) })).first();
   const itsCheck = visible(page.getByRole('button', { name: new RegExp(`^3\\. ${ITS_CHECK}$`) })).first();
   await expect(maker).toBeVisible();
   await expect(itsCheck).toBeVisible();
   await expect(visible(page.getByRole('button', { name: /^4\. Community check$/ })).first()).toBeVisible();
-  expect(await maker.innerText()).toMatch(new RegExp(`Back translation[\\s\\S]*${ITS_CHECK}`));
-  expect(await itsCheck.innerText()).toContain(MAKER);
+  expect(await maker.innerText()).toMatch(new RegExp(`Back translation[\\s\\S]*English[\\s\\S]*Back translation[\\s\\S]*Swahili[\\s\\S]*${ITS_CHECK}`));
+  expect(await itsCheck.innerText()).toMatch(/Back translation[\s\S]*English/);
   await shot(page, '5-checks-after', [maker, itsCheck]);
 
-  // The check says what it checks, and can check what another step makes.
+  // The check's page says what people check there, and they can check what another step makes.
   await itsCheck.click();
-  await expect(visible(page.getByRole('button', { name: /^Checks/ })).first()).toContainText(MAKER);
-  await shot(page, '6-check-page', visible(page.getByRole('button', { name: /^Checks/ })));
-  await visible(page.getByRole('button', { name: /^Checks/ })).first().click();
-  await expect(visible(sheet(page).getByRole('radio', { name: new RegExp(`^${MAKER}`) })).first()).toBeVisible();
+  const whatToCheck = visible(page.getByRole('button', { name: /^What to check/ })).first();
+  await expect(whatToCheck).toContainText(MAKER);
+  await expect(whatToCheck).toContainText('English');
+  await shot(page, '6-check-page', whatToCheck);
+  await whatToCheck.click();
+  const english = visible(sheet(page).getByRole('radio', { name: new RegExp(`^${MAKER}`) }).filter({ hasText: 'English' })).first();
+  await expect(english).toBeVisible();
+  await expect(english).toHaveAttribute('aria-checked', 'true');
+  await expect(visible(sheet(page).getByRole('radio', { name: new RegExp(`^${MAKER}`) }).filter({ hasText: 'Swahili' })).first()).toBeVisible();
   await expect(visible(sheet(page).getByRole('radio', { name: /^The version/ })).first()).toBeVisible();
-  await shot(page, '7-checks-what', visible(sheet(page).getByRole('radio', { name: new RegExp(`^${MAKER}`) })));
+  await shot(page, '7-checks-what', english);
   await closeSheet(page);
   await expectNothingRefused(page, w);
 
   // REV makes the English from the Swahili: each part plays what the Swahili said for it.
   const rev = await device(browser, w, 'REV');
   await openLabel(rev.page, label);
-  const row = visible(rev.page.getByRole('button', { name: new RegExp(`^${MAKER} · make it, `) })).first();
+  // Its row says the work, with both languages.
+  const row = visible(rev.page.getByRole('button', { name: new RegExp(`^${MAKE_ROW}, `) })).first();
   await shot(rev.page, '8-passage-make-it', row);
   await row.click();
   await visible(sheet(rev.page).getByRole('button', { name: 'Record it', exact: true })).first().click();

@@ -4037,8 +4037,10 @@
       },
       "thenTheTeam": "Saka ang pangkat",
       "teamHears": "Saka ito maririnig ng pangkat",
-      "makeIt": "{{what}} · gawin",
-      "checkIt": "{{what}} · suriin"
+      "makeIt": "I-record ang {{what}} mula {{from}} patungong {{into}}",
+      "checkIt": "Suriin ang {{what}} mula {{from}} patungong {{into}}",
+      "checkItInSentence": "pagsusuri ng {{what}} mula {{from}} patungong {{into}}",
+      "madeName": "{{what}} mula {{from}} patungong {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -7531,6 +7533,7 @@
     "sameTime": "sabay",
     "openHelp": "Ang mga tao nito, mga tanong, ang nasa screen nila at mga tulong",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} tanong",
     "questionsCount_other": "{{count, number}} tanong",
     "helpsCount_one": "{{count, number}} tulong",
@@ -7674,7 +7677,6 @@
     "checkedAtPickHelp": "Nakikinig dito ang pagsusuring ito.",
     "ownCheck": "Sariling pagsusuri",
     "ownCheckHelp": "Nagdaragdag ng pagsusuri kasunod mismo nito na nakikinig dito.",
-    "ownCheckName": "Pagsusuri sa {{name}}",
     "undoHelp": "Binabawi ang huli mong pagbabago sa mga pagsusuri. I-tap ulit para bumalik pa.",
     "removeAsk": "Alisin ang {{check}}?",
     "into": {
@@ -7690,25 +7692,25 @@
     },
     "madeFrom": {
       "row": "Ginawa mula sa",
-      "rowHelp": "Binubuksan kung saan ginawa ang hakbang na ito: ang bersiyon, o ang ginawa ng naunang hakbang.",
+      "rowHelp": "Binubuksan kung saan ito ginagawa ng mga tao: ang bersiyon, o ang ginawa ng naunang hakbang.",
       "version": "Ang bersiyon",
-      "pickHelp": "Ginagawa ang hakbang na ito mula rito.",
+      "pickHelp": "Ginagawa ito ng mga tao mula rito.",
       "saved": "{{check}}: mula sa {{what}}",
       "savedVersion": "{{check}}: mula sa bersiyon"
     },
     "step": {
-      "checks": "Sinusuri ang isang bagay",
+      "checks": "Suriin ang isang bagay",
       "checksHelp": "May nakikinig at nagsasabi kung mabuti ito.",
-      "makes": "Gumagawa ng isang bagay",
+      "makes": "Gumawa ng isang bagay",
       "makesHelp": "May gumagawa ng bagong recording mula sa naunang hakbang, sa wikang pipiliin mo. May sarili itong pagsusuri."
     },
     "hears": {
-      "row": "Sinusuri",
-      "rowHelp": "Binubuksan kung ano ang pinakikinggan ng pagsusuring ito: ang bersiyon, o ang ginawa ng naunang hakbang kasama ng bersiyon.",
-      "pickHelp": "Pinakikinggan ng pagsusuring ito ang ginawa ng hakbang na iyon, kasama ng bersiyon.",
-      "versionHelp": "Ang bersiyon lang ang pinakikinggan ng pagsusuring ito.",
-      "saved": "{{check}}: sinusuri ang {{what}}",
-      "savedVersion": "{{check}}: sinusuri ang bersiyon"
+      "row": "Ano ang susuriin",
+      "rowHelp": "Binubuksan kung ano ang sinusuri ng mga tao rito: ang bersiyon, o ang ginawa ng naunang hakbang, kasama ang bersiyon.",
+      "pickHelp": "Sinusuri ng mga tao ang ginawa ng hakbang na iyon, kasama ang bersiyon.",
+      "versionHelp": "Ang bersiyon lang ang sinusuri ng mga tao.",
+      "saved": "Ano ang susuriin: {{what}}",
+      "savedVersion": "Ano ang susuriin: ang bersiyon"
     },
     "peopleWhenInvited": "Piliin sila habang nag-iimbita ka"
   },

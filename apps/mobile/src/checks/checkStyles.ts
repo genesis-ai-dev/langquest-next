@@ -12,6 +12,8 @@ export const styles = StyleSheet.create({
   num: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.light, alignItems: 'center', justifyContent: 'center' },
   numText: { fontSize: 15, fontWeight: '800', color: C.primary },
   title: { fontSize: 17, fontWeight: '800', color: C.dark, lineHeight: 23 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
+  flowArrow: { height: 26, alignItems: 'center', justifyContent: 'center' },
   meta: { flexDirection: 'row', gap: space.md, flexWrap: 'wrap' },
   metaPart: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 13, fontWeight: '700', color: C.muted },

@@ -28,6 +28,7 @@ import { checkedBy, groupOf, moveRow, nextChecker, removeRow, rowNumbers, rowsOf
 import { newKindId, nextFieldId, referenceKindName } from '../config/model';
 import { docLanguage, inLanguages, teamLanguages } from '../reference/languages';
 import { saveRows } from '../checks/checkActions';
+import { made, outputLanguage, reviewLabel } from '../checks/stepNames';
 import { styles } from '../checks/checkStyles';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
@@ -190,9 +191,8 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
     const s = ctx.language.state;
     if (!s || !kind.produces) return;
     const c = commands(s, indexesFor(s));
-    const own = target === 'own'
-      ? { id: newKindId(t('checks.ownCheckName', { name }), known.map((k) => k.id)), name: t('checks.ownCheckName', { name }) }
-      : null;
+    const ownName = reviewLabel(made(known, kindId, language));
+    const own = target === 'own' ? { id: newKindId(ownName, known.map((k) => k.id)), name: ownName } : null;
     const checkedBy = own ? own.id : target;
     const before = [
       ...(own ? c.defineKind({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: own.id, name: own.name, description: '', usualReviewer: '' }) : []),
@@ -210,21 +210,38 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
   function setInto(into: string) {
     const s = ctx.language.state;
     if (!s || !kind.produces || into === kind.produces.into) return;
-    const specs = commands(s, indexesFor(s)).defineKind({
+    const c = commands(s, indexesFor(s));
+    const produces = { ...kind.produces, into };
+    const specs = [...c.defineKind({
       commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId, name: kind.name, description: kind.description, usualReviewer: kind.usualReviewer,
-      ...(kind.withholdsContext ? { withholdsContext: true } : {}), produces: { ...kind.produces, into }
-    });
+      ...(kind.withholdsContext ? { withholdsContext: true } : {}), produces
+    }), ...renameOwnCheck(s, produces)];
     void ctx.act(specs, t('checks.into.saved', { check: name, language: into })).catch(() => {});
+  }
+  /**
+   * Its check's name follows its languages while it is still the name the app gave it ("Review Swahili to English
+   * back translation" becomes "Review Swahili to French back translation"); a name someone typed stays.
+   */
+  function renameOwnCheck(s: LanguageState, produces: ProducesSpec): EventSpec[] {
+    const by = kindOf(s, kind.produces!.checkedBy);
+    const was = reviewLabel(made(known, kindId, language));
+    const now = reviewLabel(made(known.map((k) => (k.id === kindId ? { ...k, produces } : k)), kindId, language));
+    if (by.name !== was || now === was) return [];
+    return commands(s, indexesFor(s)).defineKind({
+      commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: by.id, name: now, description: by.description, usualReviewer: by.usualReviewer,
+      ...(by.withholdsContext ? { withholdsContext: true } : {}), ...(by.produces ? { produces: by.produces } : {})
+    });
   }
   /** What this step makes from (docs/decisions/2026-12-04-back-translation-in-stages.md): the version, or the content of a step before it. */
   function setFrom(from: string | null) {
     const s = ctx.language.state;
     if (!s || !kind.produces || (madeFromStep(known, kindId) ?? null) === from) return;
     const { from: _was, ...rest } = kind.produces;
-    const specs = commands(s, indexesFor(s)).defineKind({
+    const produces = from ? { ...rest, from } : rest;
+    const specs = [...commands(s, indexesFor(s)).defineKind({
       commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId, name: kind.name, description: kind.description, usualReviewer: kind.usualReviewer,
-      ...(kind.withholdsContext ? { withholdsContext: true } : {}), produces: from ? { ...rest, from } : rest
-    });
+      ...(kind.withholdsContext ? { withholdsContext: true } : {}), produces
+    }), ...renameOwnCheck(s, produces)];
     void ctx.act(specs, from ? t('checks.madeFrom.saved', { check: name, what: checkName(from, known) }) : t('checks.madeFrom.savedVersion', { check: name })).catch(() => {});
   }
   /**
@@ -251,7 +268,7 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
     for (const m of now.filter((id) => id !== target)) {
       let to = nextChecker(known, next, m, kindId);
       if (!to) {
-        const ownName = t('checks.ownCheckName', { name: checkName(m, known) });
+        const ownName = reviewLabel(made(known, m, language));
         to = newKindId(ownName, taken);
         taken = [...taken, to];
         specs.push(...c.defineKind({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: to, name: ownName, description: '', usualReviewer: '' }));
@@ -296,7 +313,7 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
       {kind.produces ? (
         <Group>
           <Row icon="arrowL" label={t('checks.madeFrom.row')} sub={fromId ? checkName(fromId, known) : t('checks.madeFrom.version')} help={t('checks.madeFrom.rowHelp')}
-            {...(mayFlows ? { onPress: () => setChoosingFrom(true) } : {})} />
+            badge={outputLanguage(known, fromId, language)} badgeTone="brand" {...(mayFlows ? { onPress: () => setChoosingFrom(true) } : {})} />
           <Row icon="globe" label={t('checks.into.row')} sub={kind.produces.into} help={t('checks.into.rowHelp')}
             {...(mayFlows ? { onPress: () => setChoosingInto(true) } : {})} />
           <Row icon="arrowR" label={t('checks.checkedAt')} sub={checkedByName} help={t('checks.checkedAtHelp')} last
@@ -305,6 +322,7 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
       ) : hearable.length ? (
         <Group>
           <Row icon="arrowL" label={t('checks.hears.row')} sub={hears.length ? hears.map((id) => checkName(id, known)).join(', ') : t('checks.madeFrom.version')}
+            {...(hears.length <= 1 ? { badge: outputLanguage(known, hears[0], language), badgeTone: 'brand' as const } : {})}
             help={t('checks.hears.rowHelp')} last {...(mayFlows ? { onPress: () => setChoosingHears(true) } : {})} />
         </Group>
       ) : null}
@@ -384,7 +402,8 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
             const on = (fromId ?? null) === id;
             return (
               <HelpRow key={id ?? 'version'} of="checks.madeFrom">
-                <Row {...(id ? { leading: <KindIcon kindId={id} size={40} /> } : { icon: 'mic' as const })} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                <Row icon={id ? 'swap' : 'mic'} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                  badge={outputLanguage(known, id ?? undefined, language)} badgeTone="brand"
                   role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View style={{ width: 20 }} />} help={t('checks.madeFrom.pickHelp')}
                   last={j === all.length - 1} onPress={() => { setChoosingFrom(false); setFrom(id); }} />
               </HelpRow>
@@ -399,7 +418,8 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
             const on = id === null ? hears.length === 0 : hears.includes(id);
             return (
               <HelpRow key={id ?? 'version'} of="checks.hears">
-                <Row {...(id ? { leading: <KindIcon kindId={id} size={40} /> } : { icon: 'mic' as const })} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                <Row icon={id ? 'swap' : 'mic'} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                  badge={outputLanguage(known, id ?? undefined, language)} badgeTone="brand"
                   role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View style={{ width: 20 }} />}
                   help={id ? t('checks.hears.pickHelp') : t('checks.hears.versionHelp')} last={j === all.length - 1}
                   onPress={() => { setChoosingHears(false); setHears(id); }} />

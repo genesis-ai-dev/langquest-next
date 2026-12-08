@@ -4037,8 +4037,10 @@
       },
       "thenTheTeam": "ከዚያ ቡድኑ",
       "teamHears": "ከዚያ ቡድኑ ሊሰማው ይችላል",
-      "makeIt": "{{what}} · መስራት",
-      "checkIt": "{{what}} · መፈተሽ"
+      "makeIt": "{{what}} ከ{{from}} ወደ {{into}} መቅዳት",
+      "checkIt": "{{what}} ከ{{from}} ወደ {{into}} መፈተሽ",
+      "checkItInSentence": "የ{{what}} ከ{{from}} ወደ {{into}} ፍተሻ",
+      "madeName": "{{what}} ከ{{from}} ወደ {{into}}"
     },
     "quote": "«{{text}}»",
     "journey": {
@@ -7531,6 +7533,7 @@
     "sameTime": "በአንድ ጊዜ",
     "openHelp": "ሰዎቹ፣ ጥያቄዎቹ፣ በማያቸው ላይ ያለውና አጋዦቹ",
     "cardA11y": "{{n}}። {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}፣ {{language}}",
     "questionsCount_one": "{{count, number}} ጥያቄ",
     "questionsCount_other": "{{count, number}} ጥያቄዎች",
     "helpsCount_one": "{{count, number}} አጋዥ",
@@ -7674,7 +7677,6 @@
     "checkedAtPickHelp": "ይህ ፍተሻ ያዳምጠዋል።",
     "ownCheck": "የራሱ ፍተሻ",
     "ownCheckHelp": "ከዚህ በኋላ ወዲያውኑ የሚያዳምጠው ፍተሻ ያክላል።",
-    "ownCheckName": "የ{{name}} ፍተሻ",
     "undoHelp": "በፍተሻዎቹ ላይ ያደረጉትን የመጨረሻ ለውጥ ይቀለብሳል። ወደ ኋላ ለመሄድ እንደገና ይንኩ።",
     "removeAsk": "{{check}}ን ያስወግዱ?",
     "into": {
@@ -7690,25 +7692,25 @@
     },
     "madeFrom": {
       "row": "የተሠራው ከ",
-      "rowHelp": "ይህ ደረጃ የተሠራበትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን።",
+      "rowHelp": "ሰዎች ይህን የሚሠሩበትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን።",
       "version": "ስሪቱ",
-      "pickHelp": "ይህ ደረጃ ከዚህ ይሠራል።",
+      "pickHelp": "ሰዎች ይህን ከዚህ ይሠራሉ።",
       "saved": "{{check}}፦ ከ{{what}} የተሠራ",
       "savedVersion": "{{check}}፦ ከስሪቱ የተሠራ"
     },
     "step": {
-      "checks": "የሆነ ነገር ይፈትሻል",
+      "checks": "የሆነ ነገር መፈተሽ",
       "checksHelp": "አንድ ሰው ያዳምጣል፣ ጥሩ መሆኑንም ይናገራል።",
-      "makes": "የሆነ ነገር ይሠራል",
+      "makes": "የሆነ ነገር መሥራት",
       "makesHelp": "አንድ ሰው ከቀደመ ደረጃ አዲስ ቅጂ በመረጡት ቋንቋ ይሠራል። የራሱ ፍተሻ ያገኛል።"
     },
     "hears": {
-      "row": "የሚፈትሸው",
-      "rowHelp": "ይህ ፍተሻ የሚያዳምጠውን ይከፍታል፦ ስሪቱን፣ ወይም ከስሪቱ ጎን ቀደም ያለ ደረጃ የሠራውን።",
-      "pickHelp": "ይህ ፍተሻ ያ ደረጃ የሠራውን ከስሪቱ ጎን ያዳምጣል።",
-      "versionHelp": "ይህ ፍተሻ ስሪቱን ብቻ ያዳምጣል።",
-      "saved": "{{check}}፦ {{what}}ን ይፈትሻል",
-      "savedVersion": "{{check}}፦ ስሪቱን ይፈትሻል"
+      "row": "የሚፈተሸው",
+      "rowHelp": "ሰዎች እዚህ የሚፈትሹትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን ከስሪቱ ጋር።",
+      "pickHelp": "ሰዎች ያ ደረጃ የሠራውን ከስሪቱ ጋር ይፈትሻሉ።",
+      "versionHelp": "ሰዎች ስሪቱን ብቻ ይፈትሻሉ።",
+      "saved": "የሚፈተሸው፦ {{what}}",
+      "savedVersion": "የሚፈተሸው፦ ስሪቱ"
     },
     "peopleWhenInvited": "ሲጋብዟቸው ይምረጧቸው"
   },

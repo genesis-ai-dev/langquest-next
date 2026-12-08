@@ -4037,8 +4037,10 @@
       },
       "thenTheTeam": "Sannan tawagar",
       "teamHears": "Sannan tawagar za ta iya jin sa",
-      "makeIt": "{{what}} · yin ta",
-      "checkIt": "{{what}} · duba ta"
+      "makeIt": "Naɗa {{what}} daga {{from}} zuwa {{into}}",
+      "checkIt": "Duba {{what}} daga {{from}} zuwa {{into}}",
+      "checkItInSentence": "duban {{what}} daga {{from}} zuwa {{into}}",
+      "madeName": "{{what}} daga {{from}} zuwa {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -7531,6 +7533,7 @@
     "sameTime": "lokaci ɗaya",
     "openHelp": "Mutane, tambayoyi, abin da ke allon su da abubuwan taimako",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "Tambaya {{count, number}}",
     "questionsCount_other": "Tambayoyi {{count, number}}",
     "helpsCount_one": "Abin taimako {{count, number}}",
@@ -7674,7 +7677,6 @@
     "checkedAtPickHelp": "Wannan dubawa tana sauraron sa.",
     "ownCheck": "Dubawa ta kanta",
     "ownCheckHelp": "Yana ƙara dubawa nan da nan bayan wannan da ke sauraron sa.",
-    "ownCheckName": "Dubawar {{name}}",
     "undoHelp": "Yana janye canjinku na ƙarshe ga dubawa. Ku sake taɓawa don komawa baya sosai.",
     "removeAsk": "Cire {{check}}?",
     "into": {
@@ -7690,25 +7692,25 @@
     },
     "madeFrom": {
       "row": "An yi daga",
-      "rowHelp": "Yana buɗe abin da aka yi wannan matakin daga gare shi: sigar, ko abin da wani mataki na baya ya yi.",
+      "rowHelp": "Yana buɗe abin da mutane ke yin sa daga gare shi: sigar, ko abin da wani mataki na baya ya yi.",
       "version": "Sigar",
-      "pickHelp": "Ana yin wannan matakin daga wannan.",
+      "pickHelp": "Mutane suna yin sa daga wannan.",
       "saved": "{{check}}: daga {{what}}",
       "savedVersion": "{{check}}: daga sigar"
     },
     "step": {
-      "checks": "Yana duba wani abu",
+      "checks": "Duba wani abu",
       "checksHelp": "Wani yana saurara kuma yana faɗin ko yana da kyau.",
-      "makes": "Yana yin wani abu",
+      "makes": "Yi wani abu",
       "makesHelp": "Wani yana yin sabon naɗi daga matakin da ya gabata, a cikin harshen da kuka zaɓa. Yana da dubawarsa."
     },
     "hears": {
-      "row": "Yana duba",
-      "rowHelp": "Yana buɗe abin da wannan dubawa ke saurara: sigar, ko abin da wani mataki na baya ya yi tare da sigar.",
-      "pickHelp": "Wannan dubawa tana saurarar abin da wancan matakin ya yi, tare da sigar.",
-      "versionHelp": "Wannan dubawa tana saurarar sigar kawai.",
-      "saved": "{{check}}: tana duba {{what}}",
-      "savedVersion": "{{check}}: tana duba sigar"
+      "row": "Abin da za a duba",
+      "rowHelp": "Yana buɗe abin da mutane ke dubawa a nan: sigar, ko abin da wani mataki na baya ya yi, tare da sigar.",
+      "pickHelp": "Mutane suna duba abin da wannan matakin ya yi, tare da sigar.",
+      "versionHelp": "Mutane suna duba sigar kawai.",
+      "saved": "Abin da za a duba: {{what}}",
+      "savedVersion": "Abin da za a duba: sigar"
     },
     "peopleWhenInvited": "Ku zaɓe su yayin gayyata"
   },

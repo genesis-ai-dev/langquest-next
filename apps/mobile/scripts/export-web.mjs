@@ -543,7 +543,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // when a check is added, Made from and Checks on a step's page with their sheets, the workspace playing what it is
 // made from and the feedback above its parts, and 21 lines in each of the 16 catalogs.
 // Main's and this branch's raises, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 487 * 1024;
+// Raised by 3 KB more with Caleb Koster's notes of 2026-12-07 on that change: the first visit's 2 KB
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), the language pills and the arrows on the Checks screens, and the
+// longer lines in the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 490 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -894,7 +897,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 487 * 1024;
 // translation was made from (screens/review.tsx, reviewing/parts.tsx, in the review every visit can open), and 20
 // English lines in the catalog every visit carries.
 // Main's and this branch's raises, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 274 * 1024;
+// Raised by 2 KB more with Caleb Koster's notes of 2026-12-07 on that change: a step that makes something is named
+// for the work by its two languages ("Record Swahili to English back translation", checks/stepNames.ts, which the
+// passage path loads with every visit), and longer English lines for those names and for "What to check".
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 276 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
