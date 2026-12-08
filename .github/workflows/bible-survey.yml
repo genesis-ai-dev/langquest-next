@@ -45,7 +45,11 @@ concurrency:
 jobs:
   # The first 40 Bibles Bible Brain lists, in a few minutes: a survey that
   # misreads Bible Brain shows here, not five hours later.
+  # Not on Dependabot's own runs: GitHub gives them none of the repository's
+  # secrets, so its weekly bump of the actions pinned here would always say
+  # "Needs you" with the key in place. A person's push to that branch runs it.
   sample:
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
