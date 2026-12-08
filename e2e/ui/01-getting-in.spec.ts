@@ -224,6 +224,7 @@ test('AUTH-011 The terms are one tap from Sign In', async ({ page }) => {
   expect([...order].sort((a, b) => a - b)).toEqual(order);
   expect(body).toContain('Updated 2026-12-08');
   expect(body).toContain('You must be 18 or older.');
+  expect(body).toContain('You are responsible for following the license of each one you use.');
   expect(body).toContain('Do not record, write or share:');
   const rules = await page.getByText(/^(Hate:|Harassment|Sexual|Content that encourages|Anything illegal|Someone else's private|Pretending|Spam|Trying to break into LangQuest)/)
     .locator('visible=true').allInnerTexts();
