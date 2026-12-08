@@ -55,6 +55,8 @@
     "lookAgainHelp": "Huwasha Bluetooth na Wi-Fi tena ili kupata wenzako wa timu walio karibu.",
     "findError": "Bluetooth imeacha kufanya kazi ({{code}}). Zima Bluetooth kisha uiwashe tena.",
     "starting": "Inaanza…",
+    "startingSlow": "Kuanza kunachukua muda mrefu kuliko kawaida. Shiriki karibu inaendelea kujaribu.",
+    "startingRetry": "Shiriki karibu imesimama kwa muda mfupi. Itajaribu tena ndani ya dakika moja.",
     "looking": "Inatafuta wenzako wa timu. Waombe nao wawashe Kiotomatiki au Mkutano.",
     "upToDate": "Imesasishwa",
     "upToDateLine": "Simu hii imesasishwa na kila mtu aliye karibu.",
