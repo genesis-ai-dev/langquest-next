@@ -554,12 +554,15 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-07 (Caleb Koster): +2 KB for the languoid link (decision
 // 2026-12-07-imported-material-links-to-its-languoid): reading a document's languoid code where the app asks which
 // languages material is in (reference/languages.ts docCodes, docInLanguages; guideSets, languageChoices).
+// 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages (Caleb chose tick boxes with each
+// language's size): the tick-box sheet (reference/GuideLanguageSheet.tsx ManyLanguagesSheet) and 6 lines in each catalog.
 // Raised by 7 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), 5 KB past it in the development export: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
 // Main's 494 KB and this branch's 7 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 501 * 1024;
+// Main's 498 KB and this branch's 7 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 505 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -919,6 +922,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 501 * 1024;
 // Main's 2 KB (the Dictionary pill) and this branch's 15 KB, added when both merged.
 // 2026-12-07 (Caleb Koster): +1 KB for the languoid link (decision 2026-12-07-imported-material-links-to-its-languoid):
 // reference/languages.ts `docCodes` and `docInLanguages`, which the first visit's language checks use.
+// 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages: the tick-box sheet rides with Get ready's
+// language sheet (reference/GuideLanguageSheet.tsx), and its 6 English lines with the catalog every visit carries.
 // Raised by 5 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), about 4 KB past it in the development export:
 // Me's row and the list kept on the phone and sent to the person's stream (account/KnownLanguages.tsx,
@@ -928,7 +933,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 501 * 1024;
 // (account/KnownSheet.tsx).
 // Main's 283 KB and this branch's 5 KB, added when both merged, and 1 KB more: the merged first visit was a few
 // hundred bytes past the sum (the sort's language reading now goes through main's languoid codes).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 289 * 1024;
+// Main's 287 KB and this branch's 6 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 293 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
