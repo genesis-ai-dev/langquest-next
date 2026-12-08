@@ -104,8 +104,8 @@ describe('eBible\'s list of Bibles', () => {
   });
 
   it('files a Bible eBible gives a wrong language code under the right one', () => {
-    const [row] = ebibleCatalog('"languageCode","translationId","title"\n"lng","lrg","Larrakia Christmas Story"');
-    expect(row?.language).toBe('lrg');
+    const rows = ebibleCatalog('"languageCode","translationId","title"\n"lng","lrg","Larrakia Christmas Story"\n"plj","plj","Zul"');
+    expect(rows.map((r) => r.language)).toEqual(['lrg', 'zlu']);
   });
 });
 
