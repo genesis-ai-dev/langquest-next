@@ -41,7 +41,7 @@ async function staffAdds(name: string): Promise<void> {
 
 test('SETUP-085 Ask LangQuest to add a language the list lacks, and the app links it', async ({ page }) => {
   const w = world();
-  const name = `Rasuwa Tamang ${Date.now().toString(36)}`;
+  const name = 'Rasuwa Tamang';
   await addBareLanguage(w, name, 'ras');
   await openAs(page, w, 'ADMIN');
   await languagePage(page, w, name);
@@ -66,6 +66,7 @@ test('SETUP-085 Ask LangQuest to add a language the list lacks, and the app link
   // Taken back, then sent again.
   await button(page, 'Take back the request').click();
   await expectToast(page, 'The request is taken back.');
+  await text(page, 'Languages').click();
   await text(page, 'They translate into').click();
   await text(page, 'Not in the list? Ask LangQuest to add it').click();
   await field(page, 'Where people speak it').fill('Rasuwa district, Nepal');
@@ -83,6 +84,6 @@ test('SETUP-085 Ask LangQuest to add a language the list lacks, and the app link
   await languagePage(page, w, name);
   await expectToast(page, `${name} is now in the language list, and it is linked.`);
   await text(page, 'Languages').click();
-  await expectOnScreen(page, /Linked to Rasuwa Tamang .* · X-RASUWA-TAMANG/);
+  await expectOnScreen(page, /Linked to Rasuwa Tamang · X-RASUWA-TAMANG/);
   await shot(page, '5-linked', text(page, /^Linked to /));
 });

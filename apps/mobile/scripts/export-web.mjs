@@ -615,7 +615,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): its two English lines, startingLookModel.ts and the
 // web's stub, all in Share nearby's own chunk. The first visit does not grow.
 // Main's 1 KB (Share nearby's Starting…) and this branch's 2 KB (supabase-js 2.120.0), added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 551 * 1024;
+// Raised by 10 KB with asking LangQuest to add a language the language list lacks (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md), 9 KB past it in the
+// development export: the request's sheet, the link written once LangQuest answers (org/LanguoidRequests.tsx, a chunk
+// that loads with a language's page or the organization's home) and 30 lines in each of the 16 catalogs. The first
+// visit does not grow past its budget.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 561 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
