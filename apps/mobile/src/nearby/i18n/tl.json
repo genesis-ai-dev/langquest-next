@@ -65,6 +65,7 @@
       "maybe": "Maaaring may kasamahang malapit",
       "exchanging": "Nagbabahagi ngayon",
       "done": "Napapanahon",
+      "shared": "Naibahagi na ang mga pagbabago at recording. Matatapos ang iba sa susunod.",
       "missed": "Hindi natapos. Susubukan ulit."
     },
     "connect": "Kumonekta",
@@ -76,8 +77,9 @@
       "changesOut": "Mga pagbabagong naipadala: {{n}}",
       "filesIn": "Mga rekording na natanggap: {{n}}",
       "filesOut": "Mga rekording na naipadala: {{n}}",
-      "guideFilesIn": "Mga larawan at audio ng gabay na natanggap: {{n}}",
-      "guideFilesShort": "Mga larawan at audio ng gabay na hindi nagkasya: {{n}}",
+      "guideFilesIn": "Mga larawan at audio ng gabay, at audio ng Bibliya, na natanggap: {{n}}",
+      "guideFilesShort": "Mga larawan at audio ng gabay, at audio ng Bibliya, na hindi nagkasya: {{n}}",
+      "docsIn": "Mga gabay, tala at teksto ng Bibliya na natanggap: {{n}}",
       "refused": "Mga pagbabagong hindi tinanggap: {{n}}",
       "filesFailed": "Mga rekording na hindi dumating: {{n}}",
       "noRoom": "Naubusan ng espasyo para sa mga rekording ang teleponong ito.",
@@ -101,7 +103,7 @@
     "farAhead": "Malayo sa hinaharap ang petsa sa telepono ni {{name}}. Maghihintay ang kanilang gawa hanggang makarating ito sa server.",
     "olderFromServer": "Manggagaling sa server ang mas lumang gawa.",
     "switch": {
-      "help": "I-on ito para kusang maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo, sa anumang screen, habang bukas ang LangQuest at walang internet ang teleponong ito. Kapag may internet, wala itong ginagawa. Humihinto ito kapag namatay ang screen, pero pinananatili nitong bukas ang screen habang nagbabahagi sa isang kasamahan, nang hanggang sampung minuto. Sa unang ilang minuto, madalas itong naghahanap ng mga kasamahan, tapos mas madalang na, para makatipid sa baterya. May mga recording na naghihintay ng pulong, kung saan puwedeng sumali ang mga telepono sa Wi-Fi ng isa't isa: sa pagitan ng iPhone at teleponong Android, sa pagitan ng dalawang iPhone hanggang makapagbahagi ng recording ang bawat isa sa isang pulong nang minsan, at sa pagitan ng mga teleponong Android na hindi kumokonekta ang Wi-Fi Direct. Kung walang internet nang mahigit dalawang linggo, i-on nang magkasama ang Pulong kahit isang beses bawat dalawang linggo para magpatuloy ito.",
+      "help": "I-on ito para kusang maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo, sa anumang screen, habang bukas ang LangQuest at walang internet ang teleponong ito. Kapag may internet, wala itong ginagawa. Humihinto ito kapag namatay ang screen, pero pinananatili nitong bukas ang screen habang nagbabahagi sa isang kasamahan, nang hanggang sampung minuto. Sa unang ilang minuto, madalas itong naghahanap ng mga kasamahan, tapos mas madalang na, para makatipid sa baterya. Dumadaan ang mga pagbabago sa pagitan ng alinmang dalawang telepono. Kusang dumadaan ang mga recording sa pagitan ng dalawang teleponong Android halos sa lahat ng oras, at sa pagitan ng dalawang iPhone kapag nakapagbahagi na ang bawat isa sa isang Pulong kasama ang ibang iPhone. Sa pagitan ng iPhone at teleponong Android, naghihintay ng Pulong ang mga recording. Kapag hindi nagcha-charge, ilang recording lang ang naipapasa sa bawat pagkikita ng dalawang telepono, at darating ang iba sa susunod o sa isang Pulong. Kung walang internet nang mahigit dalawang linggo, i-on nang magkasama ang Pulong kahit isang beses bawat dalawang linggo para magpatuloy ito.",
       "off": "Naka-off. I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo.",
       "offOnline": "Naka-off. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
       "permission": "Naka-on, pero hindi pa ito makapagbahagi. Magbigay ng pahintulot ngayon.",
@@ -168,7 +170,7 @@
     },
     "carry": {
       "title": "Ang hawak ng teleponong ito",
-      "everything": "Hawak ng teleponong ito ang lahat ng alam nito.",
+      "everything": "Hawak ng teleponong ito ang lahat ng gawa ng pangkat na alam nito.",
       "missing": "Mga kulang na rekording: {{n}}",
       "coming": "Paparating pa mula sa mga kasamahang malapit: {{n}}",
       "elsewhere": "Hawak ng teleponong ito ang pinakamaraming kaya nito sa gawa ni {{name}}. Mananatili ang iba sa telepono ni {{name}} hanggang may makakonekta sa internet.",
@@ -505,13 +507,13 @@
     },
     "auto": {
       "row": "Awtomatiko",
-      "sub": "Para sa araw-araw, habang bukas ang LangQuest. Nakakatipid ng baterya, kaya may ilang recording na naghihintay ng pulong."
+      "sub": "Para sa araw-araw, habang bukas ang LangQuest. Nakakatipid ng baterya, kaya naghihintay ng Pulong ang mga recording sa pagitan ng iPhone at teleponong Android."
     },
     "meeting": {
       "row": "Pulong",
       "sub": "Para sa kapag nagkikita kayo. Mabilis na ibinabahagi ang lahat at pinananatiling bukas ang screen, saka kusang namamatay.",
       "until": "Naka-on hanggang {{time}}. Naka-on pa ito nang sampung minuto pagkatapos ng huling naipasa.",
-      "help": "I-on ito kapag kasama mo ang mga kasamahan, para makapagbahagi nang buong bilis. Nananatiling bukas ang screen, naghahanap ito ng mga kasamahan sa lahat ng oras, naaabot ng Kumonekta ang teleponong hindi pa nakakahanap sa teleponong ito, at puwedeng sumali ang mga telepono sa Wi-Fi ng isa't isa para maipasa ang bawat recording. Gumagana ito naka-on man o hindi ang Awtomatiko, sa anumang screen, at habang walang internet lang ang teleponong ito. Kusa itong mag-o-off sampung minuto pagkatapos ng huling naipasa, o sampung minuto pagkatapos mo itong i-on kung walang naipasa. Napapahinto ito kapag ni-lock ang telepono."
+      "help": "I-on ito kapag kasama mo ang mga kasamahan, para makapagbahagi nang buong bilis. Nananatiling bukas ang screen, naghahanap ito ng mga kasamahan sa lahat ng oras, naaabot ng Kumonekta ang teleponong hindi pa nakakahanap sa teleponong ito, at naipapasa ang bawat recording sa pagitan ng alinmang dalawang telepono. Gumagana ito naka-on man o hindi ang Awtomatiko, sa anumang screen, at habang walang internet lang ang teleponong ito. Kusa itong mag-o-off sampung minuto pagkatapos ng huling naipasa, o sampung minuto pagkatapos mo itong i-on kung walang naipasa. Napapahinto ito kapag ni-lock ang telepono."
     }
   },
   "offline": {

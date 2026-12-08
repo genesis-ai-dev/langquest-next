@@ -928,7 +928,7 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 507 * 1024;
 // Raised by 5 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), about 4 KB past it in the development export:
 // Me's row and the list kept on the phone and sent to the person's stream (account/KnownLanguages.tsx,
-// knownLanguages.ts, useKnownLanguages.ts), the sort that puts the reader's helps and Bibles first and the Other
+// knownLanguagesKept.ts, useKnownLanguages.ts), the sort that puts the reader's helps and Bibles first and the Other
 // languages row in the review every visit can open (reference/knownModel.ts, OtherLanguagesRow.tsx), and 5 English
 // lines in the catalog every visit carries. The sheet that chooses the languages loads when opened
 // (account/KnownSheet.tsx).
