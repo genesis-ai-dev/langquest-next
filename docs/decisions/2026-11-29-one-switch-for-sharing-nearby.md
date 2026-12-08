@@ -88,3 +88,26 @@ the sync status, which is in every header too; Work has no Share nearby card,
 and Sync and offline has a Share nearby row and a Give LangQuest to a new
 person row in place of the switch row
 (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
+
+Amended (2026-12-04, Carl Sauder): Share nearby's page on a phone with no
+cover keeps the switch's meetup, steady and sleep timing and no longer stops
+after five minutes "Up to date"; it keeps the screen awake through the meetup
+and while it shares, then lets it sleep. The switch's room keeps the screen on
+while it shares, up to ten minutes a session, asks for files with no limit on
+power, and lets two iPhones use Apple's direct Wi-Fi once such a link has come
+up on the phone (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+
+Amended (2026-12-04, Carl Sauder): the switch is named Automatically, and
+Share nearby has a second switch beside it, Meeting: full speed (the screen
+on, looking all the time, Connect, the hotspot, an iPhone joining an
+Android's Wi-Fi, no limit on files) until ten minutes after the last
+transfer, with Automatically on or off. Share nearby's page no longer runs
+its own room on a phone with no cover; it shows the one room the two switches
+run (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+
+Amended (2026-12-08, Carl Sauder): one switch again, named Share nearby, in
+place of Automatically and Meeting; turning it on asks an iPhone's Local
+Network question too. Full speed is a share started from a card on Share
+nearby, which ends by itself, and the switch's room offers taps and makes a
+hotspot for a partner that tapped
+(docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

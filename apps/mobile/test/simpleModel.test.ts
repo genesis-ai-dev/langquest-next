@@ -39,6 +39,11 @@ describe('the reference chips (demo ADR-035)', () => {
     expect(refChips('workspace', { ...all, guide: false, earlier: false })).toEqual(['bible', 'terms', 'notes']);
     expect(refChips('study', { ...all, bible: false, terms: false, notes: false })).toEqual(['guide']);
   });
+  it('put the Dictionary after Key words when the team has one and the step shows it', () => {
+    expect(refChips('workspace', { ...all, dictionary: true })).toEqual(['bible', 'guide', 'terms', 'dictionary', 'notes', 'earlier']);
+    expect(refChips('study', { ...all, dictionary: true })).toEqual(['guide', 'bible', 'terms', 'dictionary', 'notes']);
+    expect(refChips('workspace', { ...all, dictionary: false })).toEqual(['bible', 'guide', 'terms', 'notes', 'earlier']);
+  });
 });
 
 describe('key words', () => {

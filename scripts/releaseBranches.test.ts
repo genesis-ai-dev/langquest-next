@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { posix } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
+import { afterLive, afterMerge, atLeast, changesTheApp, BLOCKED_LABEL, CLAUDE_LABEL, CONFLICT_LABEL, citedDecisions, commitOfCopy, commitsOfCopy, CLAUDE_MINUTES, copiedOn, conflictNote, copyBranch, copyResult, DISPATCH_EVENT, FIX_TRIES, isTry, listedRebuilds, MACHINERY, mergeName, mergesToCopy, needsHand, nextForCopy, PERSON_LABEL, servesAnother, newBuildPublic, platformsFrom, startFrom, storeVersion } from './release-branches.mjs';
 
 /**
  * The public build keeps getting fixes while a new build is in store review
@@ -239,6 +239,28 @@ describe('a copy with a conflict', () => {
     expect(yml).toMatch(/claude_code_oauth_token: \$\{\{ secrets\.CLAUDE_CODE_OAUTH_TOKEN \}\}/);
     expect(yml).toMatch(/if: env\.HAS_CLAUDE_KEY != 'true'\n\s+env:[\s\S]*?conflict-note/);
     expect(yml).toMatch(/claude-code-action@[0-9a-f]{40} # v1\.[0-9.]+\n\s+if: env\.HAS_CLAUDE_KEY == 'true'/);
+  });
+
+  it('reads the decisions a text cites by path, as the decision log\'s test does, numbered and dated', () => {
+    const text = [
+      '# (docs/decisions/2026-11-20-copies-let-claude-run-the-tests.md).',
+      ' * docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md: and again',
+      '(docs/decisions/2026-11-20-copies-let-claude-run-the-tests.md)',
+      'see docs/decisions/0155-while-a-new-build-is-in.md, and decisions.md 155'
+    ].join('\n');
+    expect(citedDecisions(text)).toEqual([
+      'docs/decisions/0155-while-a-new-build-is-in.md',
+      'docs/decisions/2026-11-20-copies-let-claude-run-the-tests.md',
+      'docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md'
+    ]);
+    expect(citedDecisions('decisions.md 155, and no path')).toEqual([]);
+  });
+
+  it('every decision the machinery cites is on main, so a copy can take it with the machinery', () => {
+    // 26 copies failed unit from 2026-11-18 to 11-22: release-copy-conflict.yml cited a decision release/ios did not have.
+    const cited = citedDecisions(MACHINERY.map((f) => readFileSync(f, 'utf8')).join('\n'));
+    expect(cited.length).toBeGreaterThan(0);
+    for (const f of cited) expect(() => readFileSync(f), f).not.toThrow();
   });
 
   it('each copy also takes main\'s server-calls check, which reads main\'s server on a release branch', () => {

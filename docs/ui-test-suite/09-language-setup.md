@@ -918,18 +918,19 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Alpha's page → "Reference material". Tap the row "FIA study guides".
-2. In the sheet, tap "French", then "Use French".
-3. Open the row again; choose "English", "Use English".
+2. In the sheet, tick "French", then tap "Use English and French".
+3. Open the row again; untick "French", tap "Use English".
 
 Expected:
 - The page is "Reference material" (decision 138; it was "What helps
   them").
 - The guide set shows as one row, "FIA study guides", its source and
   language, and how many passages it covers.
-- The sheet asks "Which language should FIA be in?" with "It comes in 5
-  languages. Choose the one Alpha's team reads best.", "Keep English" and
-  "Don't offer FIA".
-- Toast "FIA study guides are now in French", then "… in English",
+- The sheet asks "Which languages should FIA be in?" with "It comes in 5
+  languages. Tick each one Alpha's team knows.", "Keep English" and
+  "Don't offer FIA"; each language is a tick box (decision 84, amended
+  2026-12-08).
+- Toast "FIA study guides are now in English and French", then "… in English",
   neither with Undo: choosing the language again in the same sheet (step 3)
   is the way back.
 - On a ready language the reference-language page (decision 84) opens
@@ -1701,7 +1702,7 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Checks → "Add a check". Tap "Retelling".
-2. "Add a check" → under "Something else" type "Elder check" → "Add this
+2. "Add a check" → under "Something else" type "Elder check" → "Add Elder
    check".
 3. Remove both.
 
@@ -2119,6 +2120,51 @@ Expected:
   verses differently", with "Juliett {run}" under its title.
 - Back: "What will Juliett {run} translate?", "The Bible" picked.
 - After Leave, New language opens on its six steps again.
+
+---
+
+### SETUP-084 An admin brings in Bibles from the Digital Bible Library with the organization's key
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+An admin who manages reference material gives the organization's DBL key on
+Reference Material, picks Bibles the key opens, and publishes them into the
+organization's own library
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
+
+Preconditions (in addition to the global ones):
+- The Worker talks to the stand-in for DBL (`e2e/fixtures/fakeDbl.ts`,
+  which the test starts): it refuses a key whose API key starts with
+  REFUSE, and lists sample Bibles, two in Swahili licensed to the
+  organization, and two recordings: one in Swahili, one in Maasai, a
+  language with no text Bible.
+
+Steps:
+1. Org home → Setup → "Reference material". Tap "Digital Bible Library".
+2. Type the API key "REFUSE-0000-0000" and any secret key. Tap "Check and
+   save the key".
+3. Type the API key "LQTEST-KEY-AB12" and a secret key. Tap "Check and save
+   the key".
+4. Type "maasai" in the search box. Then type "swahili". Tick "Sample
+   Swahili Bible", then "Add audio: Sample Swahili Audio Bible", then
+   "Sample Kiswahili New Version". Tap "Import 2 Bibles".
+5. Let the Worker's import tick run until the run is ready. Open the sheet
+   again.
+6. Tap "Publish 2 items". Close the sheet.
+
+Expected:
+- The row says "Add your organization's DBL key".
+- After step 2: "DBL did not accept this key. Check both keys and try
+  again." Nothing is kept.
+- After step 3: "Key saved", "Key ending AB12", and the list with "Sample
+  Swahili Bible" first, "Swahili · Sample Bible Society · Licensed to you".
+- In step 4: "Sample Maasai Audio Bible" alone, "Audio · Maasai · Sample
+  Audio Society · Open to all"; "Add audio: Sample Swahili Audio Bible"
+  shows only after "Sample Swahili Bible" is ticked.
+- After step 4: "Waiting to start" or "Importing".
+- After step 5: both Bibles, each "2 books", and no "Share with other
+  organizations" switch.
+- After step 6: "Published 2 items", and "Sample Swahili Bible" in the
+  organization's library.
 
 ---
 

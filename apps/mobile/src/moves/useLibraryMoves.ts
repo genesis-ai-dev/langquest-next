@@ -15,6 +15,14 @@ const POLL_MS = 15_000;
 export type OfferAnswer = 'offered' | 'no_item' | 'not_allowed' | 'no_org' | 'open' | 'offline';
 export type TakeAnswer = 'taken' | 'not_open' | 'not_allowed' | 'bad_item' | 'offline';
 
+/** The server turned an offer or a take down: shown in words, and noted by its reason (never more). */
+class MoveRefused extends Error {
+  override name = 'MoveRefused';
+}
+
+/** The server's reason as a fixed code for the `expected` tally. */
+const reasonCode = (reason: unknown): string => (typeof reason === 'string' && /^[a-z_]{1,40}$/.test(reason) ? reason : 'other');
+
 export function useLibraryMoves(ctx: Ctx, canManage: boolean) {
   const orgId = ctx.language.orgId;
   const [moves, setMoves] = useState<LibraryMove[]>([]);
@@ -47,6 +55,7 @@ export function useLibraryMoves(ctx: Ctx, canManage: boolean) {
     if (error) { noteExpected('move offer', error); return 'offline'; }
     await load();
     const answer = data as { ok: boolean; reason?: OfferAnswer };
+    if (!answer.ok) noteExpected('move offer', new MoveRefused(), reasonCode(answer.reason));
     return answer.ok ? 'offered' : answer.reason ?? 'offline';
   }
 
@@ -75,7 +84,11 @@ export function useLibraryMoves(ctx: Ctx, canManage: boolean) {
     const { data, error } = await acceptMove(orgId, move.id, toItem);
     if (error) { noteExpected('move accept', error); return 'offline'; }
     const answer = data as Partial<Taken> & { reason?: TakeAnswer };
-    if (!answer.move) { await load(); return answer.reason ?? 'not_open'; }
+    if (!answer.move) {
+      noteExpected('move accept', new MoveRefused(), reasonCode(answer.reason ?? 'not_open'));
+      await load();
+      return answer.reason ?? 'not_open';
+    }
     for (const op of takeOps(ctx.org.state?.library ?? {}, answer as Taken)) await ctx.org.append(op.type, op.payload as never);
     await load();
     return 'taken';

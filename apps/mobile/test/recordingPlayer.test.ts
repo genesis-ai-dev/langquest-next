@@ -107,6 +107,20 @@ describe('the web player for recordings', () => {
     expect(seen.at(-1)).toBe(true);
   });
 
+  it('says why it could not play as the MediaError code, for the players to note', async () => {
+    const { createRecordingPlayer } = await fresh();
+    tapping = true;
+    const p = createRecordingPlayer('blob:broken');
+    const seen: RecordingStatus[] = [];
+    p.addListener('playbackStatusUpdate', (s: RecordingStatus) => seen.push(s));
+    p.play();
+    const el = made[0]!;
+    el.error = { code: 3 };
+    el.onerror?.();
+    expect(seen.at(-1)).toMatchObject({ errorCode: 'decode', playing: false });
+    expect(seen.at(-1)!.error).toBeTruthy();
+  });
+
   it('unlocks once for the page: a later tap does not reload what plays', async () => {
     const { unlockRecordingPlayer } = await fresh();
     tapping = true;

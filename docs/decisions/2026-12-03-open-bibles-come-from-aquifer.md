@@ -85,3 +85,10 @@ a verse missing or misplaced in a Bible with a near fit (then add its
 numbering to the library, decision 198); LangQuest offers one of these
 Bibles itself (then add it to `BIBLES_LANGQUEST_HAS`); or a recording's
 verse timings are wanted (hash the MP3s and make `timing@1` documents).
+
+Amended (2026-12-08, Caleb Koster): eBible.org's Bibles come in with
+non-commercial and no-derivatives licences too (decision
+2026-12-08-ebible-bibles-come-in-with-their-licences): LangQuest is
+non-commercial, and shares such a Bible unchanged, with its credit. This
+importer still takes only open licences; Aquifer's NC or ND Bibles (the
+Tok Pisin Bible 2008) stay out until someone asks for them.

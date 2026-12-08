@@ -30,7 +30,7 @@ for (const type of Object.keys(EVENT_PRIVILEGE)) {
 // the fixture leaves the field out.
 const OPTIONAL: Partial<Record<string, string[]>> = {
   'v1.ReviewKindDefined': ['description', 'usualReviewer', 'withholdsContext', 'produces'],
-  'v1.ReviewRecorded': ['comment', 'commentBlobHash', 'answers', 'skipped', 'people', 'place', 'givenBy', 'requestId', 'artifacts'],
+  'v1.ReviewRecorded': ['comment', 'commentBlobHash', 'answers', 'skipped', 'people', 'place', 'givenBy', 'requestId', 'artifacts', 'of'],
   'v1.DepartureRecorded': ['kindId', 'stepId', 'reviewId', 'reasonBlobHash'],
   'v1.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
   'v2.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
@@ -85,8 +85,14 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.ReviewRecorded':
       variants.push({ ...p, outcome: 'recorded', artifacts: [] }, { ...p, artifacts: [{ hash: 'x' }] }, { ...p, artifacts: ['x'] },
         { ...p, people: -1 }, { ...p, answers: { q: 5 } }, { ...p, answers: [] }, { ...p, via: 'email' },
-        ...[0, 4200, -1, 1.5, '3', null].map((atMs) => ({ ...p, artifacts: [{ hash: 'x', durationMs: 900, format: 'm4a', atMs }] })));
+        ...[0, 4200, -1, 1.5, '3', null].map((atMs) => ({ ...p, artifacts: [{ hash: 'x', durationMs: 900, format: 'm4a', atMs }] })),
+        { ...p, of: '' }, { ...p, of: 'rv1' }, { ...p, of: ['rv1'] });
       break;
+    case 'v1.ReviewKindDefined': {
+      const made = { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'consultant' };
+      variants.push({ ...p, produces: { ...made, from: 'bt' } }, { ...p, produces: { ...made, from: '' } }, { ...p, produces: { ...made, from: 7 } }, { ...p, produces: { ...made, from: null } });
+      break;
+    }
     case 'v1.RecordingAdded':
       variants.push({ ...p, cards: [{ hash: '', durationMs: 1 }] }, { ...p, cards: [{ hash: 'x', durationMs: '1' }] }, { ...p, cards: {} });
       break;
@@ -122,6 +128,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       break;
     case 'v1.ReviewTeamKindSet':
       variants.push({ ...p, kindId: ['peer'] });
+      break;
+    case 'v1.LibrarySharingSet':
+      // A Bible from the Digital Bible Library is never shared; taking back a share is.
+      variants.push({ ...p, itemId: 'dbl.swh.0123456789abcdef', shared: true }, { ...p, itemId: 'dbl.swh.0123456789abcdef', shared: false, subscribable: false });
       break;
     case 'v1.FlowStepLinksSet':
       variants.push({ ...p, allowed: 'yes' }, { ...p, stepId: '' });

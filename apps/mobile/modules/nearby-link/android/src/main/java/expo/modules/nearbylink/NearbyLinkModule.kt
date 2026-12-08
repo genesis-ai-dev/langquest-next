@@ -128,6 +128,10 @@ class NearbyLinkModule : Module() {
     // permissions itself (src/nearby/nearbyPermissions.android.ts), so this only says whether they are granted.
     AsyncFunction("askPermission") { promise: Promise -> run(promise) { Radios.granted(context) } }
 
+    // An iPhone's Local Network question (2026-12-08). Android has none: Wi-Fi to a phone nearby needs only the
+    // permissions above, so it answers at once and JavaScript never asks here (src/nearby/nearbyAwdl.native.ts).
+    AsyncFunction("askLocalNetwork") { _: Double, promise: Promise -> run(promise) { "granted" } }
+
     AsyncFunction("configureLinks") { tunables: Map<String, Any?>, promise: Promise ->
       run(promise) { linkTune = FindTunables.links(tunables); null }
     }

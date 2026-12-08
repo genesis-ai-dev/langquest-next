@@ -71,3 +71,13 @@ files first in a session while LangQuest is open, and they do not count toward t
 100 MB, as Share nearby's do not: the person chose to spend the time. The rest of a
 quiet session's files keep the limit. Phones now also say which passages they hold
 whole, so the Map can name the teammate whose phone can bring them.
+
+Amended (2026-12-04, Carl Sauder): the 100 MB a session holds only on battery.
+A phone on power asks for files with no limit while LangQuest is open, as on
+Share nearby, since the limit was there for the battery
+(docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+
+Amended (2026-12-08, Carl Sauder): the battery sets the switch's limit on
+files: none on the charger or at half the battery and above, the 100 MB
+limit down to a fifth, and below a fifth 25 MB of recordings alone; a share a
+person tapped for has none (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

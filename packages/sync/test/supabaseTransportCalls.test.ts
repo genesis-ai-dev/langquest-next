@@ -1,7 +1,7 @@
 import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseTransport } from '../src/supabaseTransport';
-import { NotAuthorizedError, OfflineError } from '../src/types';
+import { MissingRpcError, NotAuthorizedError, OfflineError } from '../src/types';
 
 type Reply = { data: unknown; error: { message: string; code?: string } | null };
 
@@ -35,9 +35,11 @@ describe('SupabaseTransport calls', () => {
     ]);
   });
 
-  it('the server\'s cut: a server without the function answers no head, and rows come back as the phone keeps them', async () => {
-    // Why: an app can reach a server from before the cut (decisions.md 147); it must download the whole snapshot, not fail.
-    expect(await client(() => ({ data: null, error: { message: 'Could not find the function', code: 'PGRST202' } })).transport.snapshotHead('o', 's', 1, 1)).toBeNull();
+  it('the server\'s cut: a server without the function says so, a server with no cut answers no head, and rows come back as the phone keeps them', async () => {
+    // Why: an app can reach a server from before the cut (decisions.md 147); it must download the whole snapshot, not fail,
+    // and its `fill` record must say `no_rpc` (an older server) apart from `no_cut` (no cut of the newest snapshot).
+    await expect(client(() => ({ data: null, error: { message: 'Could not find the function', code: 'PGRST202' } })).transport.snapshotHead('o', 's', 1, 1)).rejects.toBeInstanceOf(MissingRpcError);
+    expect(await client(() => ({ data: null, error: null })).transport.snapshotHead('o', 's', 1, 1)).toBeNull();
     const { transport, calls } = client(() => ({
       data: { server_seq: 9, rows: [['take', 't1', 'u1', 'a', { unitId: 'u1' }]], next: ['u1', 'take', 't1'] }, error: null
     }));
@@ -120,7 +122,7 @@ describe('SupabaseTransport.watch', () => {
     };
     // The realtime client reads the saved sign-in when asked (setAuth); the test says when that read ends.
     const signIn: { reads: number; done: () => void } = { reads: 0, done: () => undefined };
-    let read = new Promise<void>((resolve) => { signIn.done = resolve; });
+    let read = new Promise<void>((resolve) => { signIn.done = () => resolve(); });
     const supabase = {
       realtime: { setAuth: () => { signIn.reads++; return read; } },
       channel: (name: string, config: unknown) => {

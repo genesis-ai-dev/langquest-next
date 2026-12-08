@@ -83,5 +83,9 @@ tags:
 - extendedWaitUntil:
     visible: "Is it accurate and natural\\?"
     timeout: 30000
+# Once the review has opened: on an iPhone a tap aimed while it was still
+# coming in was lost, and Decide stayed (run of 2026-12-07).
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn: "Needs changes"
 - assertVisible: "Too quiet at the start"

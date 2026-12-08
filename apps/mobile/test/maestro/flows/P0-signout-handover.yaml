@@ -99,9 +99,12 @@ tags:
 - tapOn:
     id: "tab-me"
 # Sign out is at the foot of Me, under every setting (decision 71, amended 2026-12-01).
+# Centred: with the page at its top, a row at its foot sits under the down
+# arrow, which takes the tap and scrolls the page instead (MoreBelow.tsx).
 - scrollUntilVisible:
     element: "Sign out"
     direction: DOWN
+    centerElement: true
     timeout: 20000
 - tapOn: "Sign out"
 - assertVisible: "Sign out\\?"

@@ -105,6 +105,21 @@ describe('secureKeyValue', () => {
     expect(await store.getItem('sb-x-auth-token')).toBeNull();
   });
 
+  // Why: a sign-in that went because Android dropped the key behind its entry left no trace, and
+  // support read it as the server ending the session.
+  it('says so when an entry cannot be read, once per key, and a hook that throws changes nothing', async () => {
+    const heard: unknown[] = [];
+    const broken = new Error('Could not decrypt');
+    const store = secureKeyValue(
+      { get: async () => { throw broken; }, set: async () => {}, delete: async () => {} },
+      { getItem: async () => null, removeItem: async () => {} },
+      (e) => { heard.push(e); throw new Error('a listener that fails'); }
+    );
+    expect(await store.getItem('sb-x-auth-token')).toBeNull();
+    expect(await store.getItem('sb-x-auth-token')).toBeNull();
+    expect(heard).toEqual([broken]);
+  });
+
   it('moves a value found only in the old storage over on first read, and deletes the old copy', async () => {
     const { secure, legacy, store } = fakes();
     const old = 'y'.repeat(PART_SIZE + 10);

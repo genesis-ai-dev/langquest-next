@@ -2,7 +2,7 @@ import fc from 'fast-check';
 // @ts-expect-error CommonJS app config, read for its helper
 import appConfig from '../app.config.js';
 import { formatDayTime } from '../src/i18n/format';
-import { runningBuildLines, storeVersionTime, updateFailure, updateStatus, type UpdateSignals } from '../src/shell/updateStatus';
+import { runningBuildLines, storeVersionTime, updateFailure, updateFailureNote, updateStatus, type UpdateSignals } from '../src/shell/updateStatus';
 
 const idle: UpdateSignals = {
   isChecking: false,
@@ -48,6 +48,38 @@ describe('update banner wording', () => {
     }
     expect(updateFailure(idle)).toBeNull();
     expect(updateFailure({ ...idle, isUpdatePending: true, checkError: new Error('x') })).toBeNull();
+  });
+
+  // Why: expo-updates' errors are plain `{ message }` objects, so every failure was counted as an
+  // `object` with no code; a broken update that would not download was filed as a failed check; and
+  // each change of expo-updates' state (a download's progress) counted the same failure again.
+  describe('a failed check or download, as diagnostics count it', () => {
+    const at = new Date('2026-12-04T10:00:00Z');
+    const plain = (message: string) => ({ message }) as Error;
+
+    it('says which it was, with a code from its words and never the words', () => {
+      const check = updateFailureNote({ ...idle, lastCheckForUpdateTimeSinceRestart: at, checkError: plain('Failed to download manifest: Unable to resolve host "u.expo.dev"') });
+      expect(check).toMatchObject({ where: 'update check', code: 'offline' });
+      const download = updateFailureNote({ ...idle, lastCheckForUpdateTimeSinceRestart: at, checkError: plain('x'), downloadError: plain('Asset download failed with status 404') });
+      expect(download).toMatchObject({ where: 'update download', code: 'notFound' });
+      expect(updateFailureNote({ ...idle, downloadError: plain('Failed to download asset: server answered 503') })?.code).toBe('http5xx');
+      expect(updateFailureNote({ ...idle, downloadError: plain('File hash mismatch for asset') })?.code).toBe('hash');
+      expect(updateFailureNote({ ...idle, downloadError: plain('No space left on device') })?.code).toBe('disk');
+      expect(updateFailureNote({ ...idle, checkError: plain('bundle signature mismatch') })?.code).toBe('other');
+    });
+
+    it('is the same failure when expo-updates hands it over again, and a new one at the next check', () => {
+      const first = updateFailureNote({ ...idle, lastCheckForUpdateTimeSinceRestart: at, checkError: plain('Network request failed') });
+      const again = updateFailureNote({ ...idle, lastCheckForUpdateTimeSinceRestart: new Date(at), isChecking: true, checkError: plain('Network request failed') });
+      const next = updateFailureNote({ ...idle, lastCheckForUpdateTimeSinceRestart: new Date(at.getTime() + 60_000), checkError: plain('Network request failed') });
+      expect(again?.key).toBe(first?.key);
+      expect(next?.key).not.toBe(first?.key);
+    });
+
+    it('says nothing when nothing failed, or the update is already here', () => {
+      expect(updateFailureNote(idle)).toBeNull();
+      expect(updateFailureNote({ ...idle, isUpdatePending: true, downloadError: plain('x') })).toBeNull();
+    });
   });
 
   it('names the store build and the update on top of it, each with its date, so a tester can say which code they are on', () => {

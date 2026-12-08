@@ -42,6 +42,51 @@ export function kindOf(state: LanguageState, kindId: string): KindDef {
   return deriveKinds(state).find((k) => k.id === kindId) ?? { id: kindId, name: humanize(kindId), description: '', usualReviewer: '' };
 }
 
+/** A step that makes content (a back translation), by id; none for any other. */
+function maker(kinds: readonly KindDef[], id: unknown): KindDef | undefined {
+  if (typeof id !== 'string' || id === '') return undefined;
+  const k = kinds.find((x) => x.id === id);
+  return k?.produces ? k : undefined;
+}
+
+/**
+ * The step whose newest content this step makes from (record.ts
+ * ProducesSpec `from`): a back translation of a back translation, Kabwa to
+ * Swahili to English (docs/decisions/2026-12-04-back-translation-in-stages.md).
+ * None: it makes from the version. Read only when it names another step that
+ * makes content and following the steps never comes back to this one, so a
+ * loop reads as made from the version.
+ */
+export function madeFromStep(kinds: readonly KindDef[], kindId: string): string | undefined {
+  const from = maker(kinds, kindId)?.produces?.from;
+  if (!maker(kinds, from)) return undefined;
+  const seen = new Set<string>([kindId]);
+  for (let at: string | undefined = from; at; at = maker(kinds, maker(kinds, at)?.produces?.from)?.id) {
+    if (seen.has(at)) return undefined;
+    seen.add(at);
+  }
+  return from;
+}
+
+/** The newest content a step made for the passage (a back translation), from any version; none yet. */
+export function newestContent(p: Pick<PassageState, 'reviews'>, kindId: string): ReviewView | undefined {
+  for (let i = p.reviews.length - 1; i >= 0; i--) {
+    const r = p.reviews[i]!;
+    if (r.kindId === kindId && r.outcome === 'recorded') return r;
+  }
+  return undefined;
+}
+
+/**
+ * The content a review names (record.ts `of`) when it is on the record and
+ * not taken back: for a back translation, the one it was made from; for
+ * feedback, the back translation to fix. None for anything else.
+ */
+function contentNamed(reviews: readonly ReviewView[], r: Pick<ReviewView, 'id' | 'of'>): ReviewView | undefined {
+  if (typeof r.of !== 'string' || r.of === r.id) return undefined;
+  return reviews.find((x) => x.id === r.of && x.outcome === 'recorded');
+}
+
 function humanize(id: string): string {
   const s = id.replace(/[_-]+/g, ' ').trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : id;
@@ -109,12 +154,21 @@ interface ResponseView {
   note?: string;
   blobHash?: string;
   revisedTakeId?: string;
+  /** Feedback on content (a back translation) is answered by the content made again: its review id. */
+  revisedReviewId?: string;
   departureId?: string;
 }
 
 export interface ReviewView extends Omit<KindReview, 'eventId'> {
   /** The version it heard. */
   versionN: number;
+  /**
+   * The content it is about (record.ts `of`), when that is on the record: for
+   * a back translation, the one it was made from; for feedback, the back
+   * translation to fix, which whoever made it (`by`) answers by making it
+   * again (docs/decisions/2026-12-04-back-translation-in-stages.md).
+   */
+  about?: { reviewId: string; kindId: string; by: string };
   response?: ResponseView;
   /** Its author took it back (decisions.md 111): only `withdrawnReviews` and the history hold these. */
   withdrawn?: Undo;
@@ -227,6 +281,12 @@ export interface PassageState {
   next?: FlowStepStatus;
   /** Feedback on the latest version nobody answered yet. */
   awaitingResponse: ReviewView[];
+  /**
+   * Feedback on a back translation, not on the version, nobody answered yet:
+   * whoever made it (`about.by`) answers it by making it again, or keeps it.
+   * Never the translator's (`awaitingResponse`).
+   */
+  madeFeedback: ReviewView[];
   notes: PassageNote[];
 }
 
@@ -537,27 +597,35 @@ export function derivePassage(state: LanguageState, unitId: string, idx?: Indexe
   const withdrawnReviews = versions
     .flatMap((v) => (ri.withdrawnByTake.get(v.takeId) ?? []).map(({ eventId: _e, ...r }) => ({ ...r, versionN: v.n })))
     .sort(byHlc);
-  const reviews: ReviewView[] = versions
+  const heardAll: ReviewView[] = versions
     .flatMap((v) => (ri.reviewsByTake.get(v.takeId) ?? []).map(({ eventId: _e, ...r }) => ({ ...r, versionN: v.n })))
-    .sort(byHlc)
-    .map((r) => {
-      if (r.outcome !== 'needs_changes') return r;
-      const kept = departures.find((d) => d.type === 'keep' && d.reviewId === r.id && !d.undone);
-      // Only a version published after the review answers it: one already
-      // out when the review was given could not have heard it, so that
-      // feedback waits for the next one (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
-      const revised = versions.find((v) => v.n > r.versionN && v.hlc > r.hlc);
-      const keptResponse: ResponseView | undefined = kept && {
-        decision: 'kept', by: kept.by, hlc: kept.hlc, note: kept.reason, departureId: kept.id,
-        ...(kept.reasonBlobHash ? { blobHash: kept.reasonBlobHash } : {})
-      };
-      const revisedResponse: ResponseView | undefined = revised && {
-        decision: 'revised', by: revised.by, hlc: revised.hlc, revisedTakeId: revised.takeId,
-        ...(revised.changeNote ? { note: revised.changeNote } : {}), ...(revised.changeBlobHash ? { blobHash: revised.changeBlobHash } : {})
-      };
-      const response = keptResponse && revisedResponse ? (keptResponse.hlc < revisedResponse.hlc ? keptResponse : revisedResponse) : keptResponse ?? revisedResponse;
-      return response ? { ...r, response } : r;
-    });
+    .sort(byHlc);
+  const reviews: ReviewView[] = heardAll.map((r) => {
+    // A review may name the content it is about: the back translation it was made from, or the one
+    // its feedback asks to fix (docs/decisions/2026-12-04-back-translation-in-stages.md).
+    const content = contentNamed(heardAll, r);
+    const about = content && { reviewId: content.id, kindId: content.kindId, by: content.by };
+    const base: ReviewView = about ? { ...r, about } : r;
+    if (r.outcome !== 'needs_changes') return base;
+    const kept = departures.find((d) => d.type === 'keep' && d.reviewId === r.id && !d.undone);
+    // Only a version published after the review answers it: one already
+    // out when the review was given could not have heard it, so that
+    // feedback waits for the next one (docs/decisions/2026-12-02-a-version-answers-only-feedback-given-before-it.md).
+    // Feedback on a back translation is answered the same way by that step's content made after it, and
+    // never by a version.
+    const revised = about ? undefined : versions.find((v) => v.n > r.versionN && v.hlc > r.hlc);
+    const remade = about ? heardAll.find((x) => x.kindId === about.kindId && x.outcome === 'recorded' && x.hlc > r.hlc) : undefined;
+    const keptResponse: ResponseView | undefined = kept && {
+      decision: 'kept', by: kept.by, hlc: kept.hlc, note: kept.reason, departureId: kept.id,
+      ...(kept.reasonBlobHash ? { blobHash: kept.reasonBlobHash } : {})
+    };
+    const revisedResponse: ResponseView | undefined = revised ? {
+      decision: 'revised', by: revised.by, hlc: revised.hlc, revisedTakeId: revised.takeId,
+      ...(revised.changeNote ? { note: revised.changeNote } : {}), ...(revised.changeBlobHash ? { blobHash: revised.changeBlobHash } : {})
+    } : remade ? { decision: 'revised', by: remade.by, hlc: remade.hlc, revisedReviewId: remade.id } : undefined;
+    const response = keptResponse && revisedResponse ? (keptResponse.hlc < revisedResponse.hlc ? keptResponse : revisedResponse) : keptResponse ?? revisedResponse;
+    return response ? { ...base, response } : base;
+  });
 
   const requests: RequestView[] = (ri.requests.get(key) ?? []).map(({ eventId: _e, ...r }) => {
     // A request about one version (v2) is answered by a check of that version or a newer one;
@@ -625,7 +693,9 @@ export function derivePassage(state: LanguageState, unitId: string, idx?: Indexe
     unitId, flow, versions, deletedVersions, reviewsOfDeleted, nextVersionN: everyVersion.length + 1, recorded, departures, reviews, withdrawnReviews, requests, openRequests, steps, drafts,
     drafting: draftTakeId !== undefined,
     done: recorded && steps.every((s) => s.complete || !!s.override),
-    awaitingResponse: reviews.filter((r) => r.outcome === 'needs_changes' && !r.response && r.versionN === latest?.n),
+    // Feedback that names a back translation to fix is never the translator's, even once that one is taken back.
+    awaitingResponse: reviews.filter((r) => r.outcome === 'needs_changes' && !r.response && r.versionN === latest?.n && !namesContent(r)),
+    madeFeedback: madeFeedbackOf(reviews),
     notes: ri.notes.get(key) ?? [],
     ...(latest ? { latest } : {}),
     ...(draftTakeId ? { draftTakeId, draftBy: state.takes[draftTakeId]!.actorId } : {}),
@@ -633,6 +703,23 @@ export function derivePassage(state: LanguageState, unitId: string, idx?: Indexe
   };
   ri.passages.set(key, result);
   return result;
+}
+
+/** Shared by every passage with no feedback on content, so a passage's state carries no list of its own for it. */
+const NO_REVIEWS: ReviewView[] = Object.freeze([]) as unknown as ReviewView[];
+
+/**
+ * Feedback on a back translation nobody answered yet (PassageState `madeFeedback`), of any version: a newer
+ * version does not answer it, a newer back translation does.
+ */
+function madeFeedbackOf(reviews: readonly ReviewView[]): ReviewView[] {
+  const out = reviews.filter((r) => r.outcome === 'needs_changes' && !r.response && !!r.about);
+  return out.length ? out : NO_REVIEWS;
+}
+
+/** A review that names content (record.ts `of`), on the record or not. */
+function namesContent(r: Pick<ReviewView, 'of'>): boolean {
+  return typeof r.of === 'string' && r.of !== '';
 }
 
 /** A draft's line: back through its parents while they are unpublished takes of the passage. */
