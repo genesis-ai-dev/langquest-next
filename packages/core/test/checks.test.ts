@@ -124,7 +124,7 @@ describe("a check's helps", () => {
 describe('what a step shows', () => {
   it('is everything by default, and nothing at a kind that withholds context', () => {
     const p = language();
-    const all = { bibleAudio: true, bibleText: true, guideAudio: true, guideText: true, terms: true, notes: true, earlier: true };
+    const all = { bibleAudio: true, bibleText: true, guideAudio: true, guideText: true, terms: true, notes: true, earlier: true, dictionary: true };
     expect(checkShows(p.state(), RECORD_STEP)).toEqual(all);
     expect(checkShows(p.state(), 'peer')).toEqual(all);
     expect(Object.values(checkShows(p.state(), 'bt')).every((v) => !v)).toBe(true);

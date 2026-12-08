@@ -415,7 +415,7 @@ function drawSummaryNow() {
   }
   // Questions about the whole page, with what it shows (pageAsk.ts).
   parts.push(askBlock('page:' + g.id, g.id, g.title));
-  if (redraw(el, parts.join(''))) annotate(el);
+  if (redraw(el, parts.join(''))) { annotate(el); wirePictures(); }
   focusCard();
 }
 

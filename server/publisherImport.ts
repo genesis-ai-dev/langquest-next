@@ -27,15 +27,23 @@
  * runs from scripts/publisher-import.ts, and each schedule publishes the
  * ones that are ready (`publishStaffImports`).
  */
-import { canonicalJson, type HelpBookDoc, type HelpsDoc, type KeyWordDoc, type LibraryDoc } from '@langquest-next/core';
+import { BIBLE_BOOKS, type HelpBookDoc, type HelpsDoc, type KeyWordDoc, type SourceBookDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   BOOKS, contentFiles, fiaCollection, fiaGuide, guideArticles, guideIds, languageNameOf, picturesFrom, sourceChanges, termsFrom,
   type AquiferArticle, type AquiferMetadata, type FiaResources
 } from './fiaAquifer';
+import { languoidOf, withLanguoid } from './languoidLink';
+import { docFits, ImportProblem, keepVersification, libraryVersification, MAX_DOC_BYTES, rpc, RunDocs, SourceBusy } from './importDocs';
+import { continueEbible, ebibleNews, importEbibleLanguage } from './ebibleImport';
+
+export { docFits, ImportProblem, MAX_DOC_BYTES, SourceBusy };
 import { AOSN_REPOS, bookFile, peopleList, studyNotesBook, studyNotesSet } from './aquiferNotes';
 import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwWordsList, UW_REPOS, wordArticle } from './aquiferUw';
 import { bibleBook, biblesIn, bibleSource, chapterAudio, lastVersesOfDoc, numberingOf, NUMBERINGS, timingBook, type BibleEdition, type BibleMeta, type Numbering } from './aquiferBibles';
+import { DblBusy, DblPreparing, DblRefused, entryDetails, entryFiles, type DblDeps, type DblDetails, type DblKey } from './dblApi';
+import { audioFiles, dblLanguage, dblPart, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio, type AudioChapterFile, type KeptChapter } from './dblBibles';
+import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, type AquiferDictionary } from './aquiferDict';
 import { pictureOfRow, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, UBS_LEXICONS, UBS_PICTURES, type UbsLexicon, type UbsPicture } from './aquiferUbs';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
@@ -44,7 +52,7 @@ export interface OpenRun {
   orgId: string;
   importer: string;
   source: string;
-  options: { languages?: string[] };
+  options: { languages?: string[]; entries?: string[] };
   cursor: Cursor;
   done: number;
   total: number | null;
@@ -65,6 +73,8 @@ export interface BookDoc { doc: string; rows: number; chapters?: [number, number
 export interface Cursor {
   items?: ImportedItem[];
   missing?: string[];
+  /** The parts finished, for an importer whose parts are not languages (`dbl`: a Bible each). */
+  parts?: string[];
   tries?: number;
   /**
    * unfoldingWord's questions keep their books apart from its notes
@@ -72,7 +82,11 @@ export interface Cursor {
    * far, null for one with nothing in it (`lists`, by lexicon, the pictures
    * as `pictures`).
    */
-  at?: { part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null>; lists?: Record<string, ImportedItem | null> };
+  at?: {
+    part: string; books: Record<string, BookDoc | BookDoc[] | null>; questions?: Record<string, BookDoc[] | null>; lists?: Record<string, ImportedItem | null>;
+    /** A DBL Bible with a recording: its books' names, numbering, releases, language and each chapter's recording kept so far (`[hash, format]`, by "BOOK chapter"). */
+    names?: Record<string, string>; v11n?: string; ids?: string[]; language?: string; audio?: Record<string, KeptChapter>;
+  };
   /**
    * The English set of UBS's pictures the run built first, by hash: every
    * language's pictures are built from it with that language's titles, so a
@@ -94,13 +108,22 @@ export interface ImportDeps {
    * limited) or `IMPORT_REQUESTS` (so are its requests).
    */
   meter?: { bytes: number; requests?: number };
+  /** Where DBL's API is (`DBL_API_URL`); its own address unless set. */
+  dblBase?: string;
+  /**
+   * Keep a file in the organization's files (`<org>/_org/<hash>.<ext>`, the
+   * Worker's R2 bucket), named by its SHA-256: a DBL recording, whose links
+   * last minutes.
+   */
+  keepFile?: (orgId: string, hash: string, bytes: Uint8Array, format: string) => Promise<void>;
 }
 
 /** The importers there are, and what each is called where a person reads it. */
 export const IMPORTER_WORKS: Record<string, string> = {
   fia: 'FIA', 'aquifer-notes': 'Aquifer Open Study Notes', 'aquifer-uw': 'unfoldingWord® Translation Notes, Words or Questions',
   'aquifer-ubs': 'United Bible Societies lexicons of animals, plants or human-made things, or UBS Images',
-  'aquifer-bibles': 'open Bibles'
+  'aquifer-bibles': 'open Bibles', 'aquifer-dict': 'Bible dictionaries',
+  dbl: 'Bibles from the Digital Bible Library', ebible: 'Bibles from eBible.org'
 };
 
 /** UBS's repositories, in the order a language builds them: the lexicons, then the pictures. */
@@ -120,10 +143,6 @@ export const MAX_TRIES = 3;
  * tick comes every minute (decision 174, amended 2026-12-04).
  */
 export const RATE_LIMIT_WAIT_SECONDS = 10 * 60;
-/** Documents per call (import_run_put_documents takes 500; a guide is 10–40 KB). */
-const BATCH = 40;
-/** Or this many bytes, whichever comes first: a big book's parts are about 600 KB each. */
-const BATCH_BYTES = 8_000_000;
 /** Books of Aquifer's notes a step builds: three files each, about 0.2 MB a book in English. */
 export const BOOKS_PER_STEP = 12;
 /** The source's JSON a step of unfoldingWord's notes reads before it saves and lets the next step go on: English Psalms alone is 11 MB. */
@@ -139,53 +158,9 @@ export const IMPORT_REQUESTS = 5_000;
 /** Aquifer's catalog: each resource's release in each language, and how many articles it has. */
 export const AQUIFER_CATALOG = 'https://catalog.aquifer.bible/api/catalog';
 
-/** A source answered in a way that will not change by trying again: the run fails with this, in words for the admin. */
-export class ImportProblem extends Error {}
 
-/** The source said "too many requests" (HTTP 429): try again later, as if no try was made. */
-export class SourceBusy extends Error {}
 
-async function rpc<T>(sb: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await sb.rpc(fn, args);
-  if (error) throw new Error(`${fn}: ${error.message}`);
-  return data as T;
-}
 
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** The most a document may be, in UTF-8 bytes: `import_run_put_documents` refuses a larger one. */
-export const MAX_DOC_BYTES = 4 * 1024 * 1024;
-
-/** Whether the server keeps this document: it is no larger than MAX_DOC_BYTES. */
-export const docFits = (doc: LibraryDoc) => new TextEncoder().encode(canonicalJson(doc)).length <= MAX_DOC_BYTES;
-
-/** Keeps a run's documents, a batch at a time, checking the server named each as we did. */
-class RunDocs {
-  private pending: { text: string; hash: string }[] = [];
-  private bytes = 0;
-  private kept = new Set<string>();
-  constructor(private sb: SupabaseClient, private run: string) {}
-
-  async put(doc: LibraryDoc): Promise<string> {
-    const text = canonicalJson(doc);
-    const hash = await sha256(text);
-    if (!this.kept.has(hash)) { this.kept.add(hash); this.pending.push({ text, hash }); this.bytes += text.length; }
-    if (this.pending.length >= BATCH || this.bytes >= BATCH_BYTES) await this.flush();
-    return hash;
-  }
-
-  async flush(): Promise<void> {
-    this.bytes = 0;
-    while (this.pending.length) {
-      const batch = this.pending.splice(0, BATCH);
-      const got = await rpc<string[]>(this.sb, 'import_run_put_documents', { p_run: this.run, p_bodies: batch.map((d) => d.text) });
-      batch.forEach((d, i) => { if (got[i] !== d.hash) throw new Error(`the server named a document ${String(got[i])}, not ${d.hash}`); });
-    }
-  }
-}
 
 async function getJson<T>(deps: ImportDeps, url: string): Promise<T | null> {
   const res = await deps.fetch(url, { headers: { accept: 'application/json' } });
@@ -224,18 +199,7 @@ async function all(f: Awaited<ReturnType<typeof folder>>): Promise<AquiferArticl
   return out;
 }
 
-/** One of LangQuest's own versifications (`langquest.versification.<code>`), as published now; null when it has none. */
-async function libraryVersification(sb: SupabaseClient, code: string): Promise<{ hash: string; body: string } | null> {
-  const rows = await rpc<{ hash: string; body: string; is_current: boolean }[]>(sb, 'library_docs_for_publisher', { p_org: 'langquest', p_item: `langquest.versification.${code}` });
-  return (rows ?? []).find((r) => r.is_current) ?? null;
-}
 
-/** A versification the run keeps a copy of, by its hash. */
-async function keepVersification(docs: RunDocs, v: { hash: string; body: string }): Promise<string> {
-  const hash = await docs.put(JSON.parse(v.body) as LibraryDoc);
-  if (hash !== v.hash) throw new Error('a versification changed when copied');
-  return hash;
-}
 
 /** The English versification FIA numbers its passages by: LangQuest's own document, which the run keeps a copy of. */
 async function englishVersification(sb: SupabaseClient, docs: RunDocs): Promise<string> {
@@ -265,7 +229,7 @@ export async function importFiaLanguage(sb: SupabaseClient, deps: ImportDeps, ru
   }
   if (!entries.length) throw new ImportProblem(`Bible Aquifer's FIA in ${languageName} has no guides LangQuest can read.`);
   const c = fiaCollection(lang, languageName, versification, entries);
-  const docHash = await docs.put(c.doc);
+  const docHash = await docs.put(withLanguoid(c.doc, await languoidOf(sb, lang)));
   await docs.flush();
   // What the language took, so a later look at the source can tell what is new.
   await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: guideIds(guidesFolder.meta) });
@@ -358,10 +322,11 @@ export async function importNotesLanguage(sb: SupabaseClient, deps: ImportDeps, 
   const present = BOOKS.flatMap((book) => docsOfBook(books[book]).map((d) => ({ book, ...d })));
   if (!present.length) return { items: [] };
   const items: ImportedItem[] = [];
+  const languoid = await languoidOf(sb, lang);
   const set = studyNotesSet(lang, versification, present);
-  items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(set.doc), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
+  items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(withLanguoid(set.doc, languoid)), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
   const people = peopleList(lang, versification, await all(await folder(deps, run.source, AOSN_REPOS.profiles, lang)));
-  if (people) items.push({ itemId: people.itemId, kind: 'material', name: people.name, description: people.description, docHash: await docs.put(people.doc), count: people.doc.terms!.length, language: lang });
+  if (people) items.push({ itemId: people.itemId, kind: 'material', name: people.name, description: people.description, docHash: await docs.put(withLanguoid(people.doc, languoid)), count: people.doc.terms!.length, language: lang });
   await docs.flush();
   // What the language took, so a later look at Aquifer's catalog can tell what is new.
   await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(await catalog(deps) ?? [], lang) });
@@ -416,8 +381,9 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
     return { at: at() };
   }
   const items: ImportedItem[] = [];
+  const languoid = await languoidOf(sb, lang);
   const setItem = async (set: ReturnType<typeof uwNotesSet>, present: { rows: number }[]) =>
-    items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(set.doc), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
+    items.push({ itemId: set.itemId, kind: 'material', name: set.name, description: set.description, docHash: await docs.put(withLanguoid(set.doc, languoid)), count: present.reduce((n, b) => n + b.rows, 0), language: lang });
   const presentNotes = BOOKS.flatMap((book) => docsOfBook(books[book]).map((d) => ({ book, ...d })));
   if (presentNotes.length) await setItem(uwNotesSet(lang, versification, uwCredit('Translation Notes', lang, notesEd?.publisher_name), presentNotes), presentNotes);
   const presentQuestions = BOOKS.flatMap((book) => docsOfBook(questions[book]).map((d) => ({ book, ...d })));
@@ -428,7 +394,7 @@ export async function importUwLanguage(sb: SupabaseClient, deps: ImportDeps, run
   const words = wordsEd ? uwWordsList(lang, versification, uwCredit('Translation Words', lang, wordsEd.publisher_name), articles) : null;
   // A list the server would refuse is left out, so the language's notes and questions still come in.
   if (words && !docFits(words.doc)) console.warn(`${words.itemId}: the list is over ${MAX_DOC_BYTES} bytes; left out`);
-  else if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(words.doc), count: words.doc.terms!.length, language: lang });
+  else if (words) items.push({ itemId: words.itemId, kind: 'material', name: words.name, description: words.description, docHash: await docs.put(withLanguoid(words.doc, languoid)), count: words.doc.terms!.length, language: lang });
   await docs.flush();
   if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, Object.values(UW_REPOS)) });
   return { items };
@@ -461,7 +427,7 @@ export async function importUbsLanguage(sb: SupabaseClient, deps: ImportDeps, ru
     const lexicon = await folder(deps, run.source, UBS_LEXICONS[next].repo, lang);
     if (lexicon) for await (const list of lexicon.articles()) terms.push(...ubsTerms(next, list));
     const list = ubsLexiconList(next, lang, versification, terms);
-    lists[next] = list ? { itemId: list.itemId, kind: 'material', name: list.name, description: list.description, docHash: await docs.put(list.doc), count: list.doc.terms!.length, language: lang } : null;
+    lists[next] = list ? { itemId: list.itemId, kind: 'material', name: list.name, description: list.description, docHash: await docs.put(withLanguoid(list.doc, await languoidOf(sb, lang))), count: list.doc.terms!.length, language: lang } : null;
     await docs.flush();
     if (left()) return { at: at() };
   }
@@ -477,6 +443,36 @@ export async function importUbsLanguage(sb: SupabaseClient, deps: ImportDeps, ru
   const items = [...keys, 'pictures'].flatMap((k) => (lists[k] ? [lists[k]] : []));
   if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, UBS_REPOS) });
   return { items, ...kept };
+}
+
+/**
+ * One language's dictionaries (decision 2026-12-07-dictionaries-are-a-kind-of-reference-material):
+ * one dictionary a step, a file of its articles at a time, for each one
+ * Aquifer's catalog has in the language. Answers the items it made (none
+ * when the language has none), or where it got to.
+ */
+export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string): Promise<{ items: ImportedItem[] } | { at: NonNullable<Cursor['at']> }> {
+  const editions = await catalog(deps);
+  if (!editions) throw new Error('Aquifer\'s catalog did not answer');
+  const keys = (Object.keys(AQUIFER_DICTIONARIES) as AquiferDictionary[]).filter((k) => editions.some((e) => e.resource_code === AQUIFER_DICTIONARIES[k].repo && e.language === lang));
+  if (!keys.length) return { items: [] };
+  const lists = { ...(run.cursor.at?.part === lang ? run.cursor.at.lists ?? {} : {}) };
+  const next = keys.find((k) => !(k in lists));
+  if (next) {
+    const docs = new RunDocs(sb, run.id);
+    const versification = await englishVersification(sb, docs);
+    // English's Bible dictionary is 21 MB of JSON in 26 files: each file is let go once its articles are kept as markdown.
+    const entries = [];
+    const f = await folder(deps, run.source, AQUIFER_DICTIONARIES[next].repo, lang);
+    if (f) for await (const list of f.articles()) for (const a of list) { const e = dictEntry(next, a); if (e) entries.push(e); }
+    const made = await dictionaryDocs(next, lang, versification, entries, (d) => docs.put(d));
+    lists[next] = made ? { itemId: made.itemId, kind: 'material', name: made.name, description: made.description, docHash: await docs.put(withLanguoid(made.dict, await languoidOf(sb, lang))), count: made.dict.words.length, language: lang } : null;
+    await docs.flush();
+    if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
+  }
+  const items = keys.flatMap((k) => (lists[k] ? [lists[k]!] : []));
+  if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, DICT_REPOS) });
+  return { items };
 }
 
 /**
@@ -549,9 +545,229 @@ async function importBible(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, e
   for (let b = books.shift(); b; b = books.shift()) kept.push({ book: b.doc.book, name: b.name, doc: await docs.put(b.doc) });
   const meta = (f.meta as { resource_metadata?: BibleMeta }).resource_metadata ?? {};
   const source = bibleSource(e, meta, v11n, kept, withAudio);
-  const docHash = await docs.put(source.doc);
+  const docHash = await docs.put(withLanguoid(source.doc, await languoidOf(sb, e.language)));
   await docs.flush();
   return { itemId: source.itemId, kind: 'material', name: source.name, description: source.description, docHash, count: kept.length, language: e.language };
+}
+
+/** The organization's DBL key, from the database's Vault (`dbl_key_for`); null once an admin removed it. */
+async function dblKeyOf(sb: SupabaseClient, org: string): Promise<DblKey | null> {
+  const key = await rpc<DblKey | null>(sb, 'dbl_key_for', { p_org: org });
+  return key && typeof key.token === 'string' && typeof key.secret === 'string' ? key : null;
+}
+
+/** A file of a DBL release by its short-lived link, counted as the source's text is. */
+async function dblFile(deps: ImportDeps, url: string): Promise<string> {
+  const res = await deps.fetch(url);
+  if (res.status === 429) throw new SourceBusy('DBL: HTTP 429');
+  if (!res.ok) throw new Error(`a DBL file: HTTP ${res.status}`);
+  const text = await res.text();
+  if (deps.meter) {
+    deps.meter.bytes += text.length;
+    deps.meter.requests = (deps.meter.requests ?? 0) + 1;
+  }
+  return text;
+}
+
+/** DBL's answers as the run's: a refused key stops the run; "busy" and "preparing" wait without counting a try. */
+async function asRun<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (e instanceof DblRefused) throw new ImportProblem('The Digital Bible Library refused your organization\'s key. Enter the key again, then import.');
+    if (e instanceof DblBusy || e instanceof DblPreparing) throw new SourceBusy(e.message);
+    throw e;
+  }
+}
+
+/**
+ * One Bible from the Digital Bible Library, by DBL's id for it, with the
+ * organization's own key: its books from the USX files of its latest
+ * release, numbered by its versification file when that is one of the
+ * library's, else by its text (as Aquifer's Bibles are). Null when DBL has
+ * no text of it the key opens, or its numbering is none of the library's
+ * (the log says so).
+ */
+async function dblText(sb: SupabaseClient, deps: ImportDeps, dbl: DblDeps, key: DblKey, uid: string, docs: RunDocs): Promise<{
+  details: DblDetails; language: string; v11n: string; revision: number; books: { book: string; name: string; doc: string; chapters: number }[];
+} | null> {
+  const details = await asRun(() => entryDetails(dbl, key, uid));
+  if (!details || (details.medium && details.medium !== 'text')) return null;
+  const language = dblLanguage(details.language?.isoCode);
+  if (!/^[a-z]{3}$/.test(language)) {
+    console.warn(`dbl: ${uid} has no ISO 639-3 language (${String(details.language?.isoCode)}); left out`);
+    return null;
+  }
+  const files = await asRun(() => entryFiles(dbl, key, uid));
+  const picked = files ? textFiles(files.publications) : null;
+  if (!files || !picked) return null;
+  const books: NonNullable<ReturnType<typeof usxBook>>[] = [];
+  for (const { file } of picked.books) {
+    const b = usxBook(await dblFile(deps, file.presignedURL));
+    if (b) books.push(b);
+  }
+  if (!books.length) return null;
+  const systems = {} as Record<Numbering, ReturnType<typeof lastVersesOfDoc>>;
+  const found = new Map<Numbering, { hash: string; body: string }>();
+  for (const n of NUMBERINGS) {
+    const v = await libraryVersification(sb, n);
+    if (v) found.set(n, v);
+    systems[n] = v ? lastVersesOfDoc(JSON.parse(v.body) as { maxVerses: Record<string, (string | number)[]> }) : {};
+  }
+  const vrs = picked.versification ? vrsLastVerses(await dblFile(deps, picked.versification.presignedURL)) : null;
+  const numbering = (vrs ? numberingOfVrs(vrs, books.map((b) => b.doc.book), systems) : null) ?? numberingOf(books.map((b) => b.doc), systems);
+  const versification = numbering ? found.get(numbering) : undefined;
+  if (!versification) {
+    console.warn(`dbl: ${uid} (${language}) fits none of the library's numberings; left out`);
+    return null;
+  }
+  const v11n = await keepVersification(docs, versification);
+  const kept: { book: string; name: string; doc: string; chapters: number }[] = [];
+  for (let b = books.shift(); b; b = books.shift()) kept.push({ book: b.doc.book, name: b.name, doc: await docs.put(b.doc), chapters: b.doc.chapters.length });
+  return { details, language, v11n, revision: files.revision, books: kept };
+}
+
+/** Chapters of a DBL recording a step copies into the organization's files: a chapter is 1 to 10 MB. */
+export const DBL_CHAPTERS_PER_STEP = 10;
+/** A chapter's recording larger than this is left out: a step holds one in memory, and a Worker has 128 MB. */
+export const DBL_MAX_CHAPTER_BYTES = 60_000_000;
+
+/** What a DBL part keeps between its steps while its recordings are copied (`Cursor.at`). */
+interface DblAt {
+  part: string;
+  books: Record<string, BookDoc | BookDoc[] | null>;
+  names?: Record<string, string>;
+  v11n?: string;
+  ids?: string[];
+  language?: string;
+  audio?: Record<string, KeptChapter>;
+}
+
+/** SHA-256 of bytes, in hex, as the file store names a file. */
+async function bytesHash(bytes: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Copy a recording's next chapters from DBL's short-lived links into the
+ * organization's files (`<org>/_org/<hash>.<ext>`, `ImportDeps.keepFile`),
+ * a chapter at a time. Answers how many chapters are left.
+ */
+async function copyDblChapters(deps: ImportDeps, run: OpenRun, chapters: AudioChapterFile[], kept: Record<string, KeptChapter>): Promise<number> {
+  if (!deps.keepFile) throw new Error('this importer has no file store to keep recordings in');
+  let copied = 0;
+  const left = chapters.filter((c) => !kept[`${c.book} ${c.chapter}`]);
+  for (const c of left) {
+    if (copied >= DBL_CHAPTERS_PER_STEP) break;
+    const res = await deps.fetch(c.file.presignedURL);
+    if (res.status === 429) throw new SourceBusy('DBL: HTTP 429');
+    if (!res.ok) throw new Error(`a DBL recording: HTTP ${res.status}`);
+    const length = Number(res.headers.get('content-length') ?? c.file.size ?? 0);
+    if (length > DBL_MAX_CHAPTER_BYTES) {
+      await res.body?.cancel().catch(() => undefined);
+      console.warn(`dbl: ${c.book} ${c.chapter} is ${length} bytes; left out`);
+      kept[`${c.book} ${c.chapter}`] = ['', c.format];
+      copied++;
+      continue;
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (deps.meter) deps.meter.requests = (deps.meter.requests ?? 0) + 1;
+    const hash = await bytesHash(bytes);
+    await deps.keepFile(run.orgId, hash, bytes, c.format);
+    kept[`${c.book} ${c.chapter}`] = [hash, c.format];
+    copied++;
+  }
+  return left.length - copied;
+}
+
+/**
+ * One part of a DBL run (`dblPart`): a text Bible, as one step; a text Bible
+ * with its recording, or a recording alone, over several steps, since each
+ * chapter's recording is copied into the organization's files (DBL's links
+ * last minutes). Answers the item, null when DBL gave nothing LangQuest can
+ * use, or where the part has got to. Remembers each release, so the daily
+ * look can tell when DBL has a newer one.
+ */
+export async function importDblPart(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, part: string): Promise<{ item: ImportedItem | null } | { at: DblAt }> {
+  const key = await dblKeyOf(sb, run.orgId);
+  if (!key) throw new ImportProblem('Your organization\'s Digital Bible Library key was removed. Enter it again, then import.');
+  const dbl: DblDeps = { fetch: deps.fetch, ...(deps.dblBase ? { base: deps.dblBase } : {}) };
+  const p = dblPart(part);
+  const docs = new RunDocs(sb, run.id);
+  const prior = run.cursor.at?.part === part ? (run.cursor.at as DblAt) : null;
+  let audioUid = p.audio;
+  let at: DblAt;
+  if (prior) {
+    // Only a part with a recording takes more than one step.
+    at = { ...prior, audio: { ...(prior.audio ?? {}) } };
+    audioUid ??= p.lone;
+  } else {
+    if (p.lone) {
+      const lone = await asRun(() => entryDetails(dbl, key, p.lone!));
+      if (!lone) return { item: null };
+      if (lone.medium === 'audio') audioUid = p.lone;
+    }
+    if (!audioUid) {
+      const text = await dblText(sb, deps, dbl, key, p.lone!, docs);
+      if (!text) return { item: null };
+      const source = dblSource(text.details, text.language, text.v11n, text.books);
+      const docHash = await docs.put(withLanguoid(source.doc, await languoidOf(sb, text.language)));
+      await docs.flush();
+      await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: part, p_ids: [`rev.${text.revision}`] });
+      return { item: { itemId: source.itemId, kind: 'material', name: source.name, description: source.description, docHash, count: text.books.length, language: text.language } };
+    }
+    if (p.text) {
+      const text = await dblText(sb, deps, dbl, key, p.text, docs);
+      if (!text) return { item: null };
+      await docs.flush();
+      at = {
+        part, books: Object.fromEntries(text.books.map((b) => [b.book, { doc: b.doc, rows: b.chapters }])),
+        names: Object.fromEntries(text.books.map((b) => [b.book, b.name])), v11n: text.v11n, ids: [`rev.${text.revision}`], language: text.language, audio: {}
+      };
+      // The text is built: the recordings start in the next step, with the tries counted again.
+      return { at };
+    }
+    // A recording alone is numbered as English Bibles are: it has no text to judge by.
+    const english = await libraryVersification(sb, 'eng');
+    if (!english) throw new Error('the library has no English numbering');
+    at = { part, books: {}, names: {}, v11n: await keepVersification(docs, english), ids: [], audio: {} };
+  }
+  const audioDetails = await asRun(() => entryDetails(dbl, key, audioUid!));
+  if (!audioDetails || audioDetails.medium !== 'audio') {
+    if (p.text) throw new ImportProblem(`The Digital Bible Library has no recording ${audioUid} your organization's key opens.`);
+    return { item: null };
+  }
+  const language = at.language ?? dblLanguage(audioDetails.language?.isoCode);
+  if (!/^[a-z]{3}$/.test(language)) {
+    console.warn(`dbl: ${audioUid} has no ISO 639-3 language (${String(audioDetails.language?.isoCode)}); left out`);
+    return { item: null };
+  }
+  const files = await asRun(() => entryFiles(dbl, key, audioUid!));
+  const picked = files ? audioFiles(files.publications) : null;
+  if (!files || !picked) {
+    if (p.text) throw new ImportProblem(`The Digital Bible Library gave no chapter recordings of ${audioUid}.`);
+    return { item: null };
+  }
+  const left = await copyDblChapters(deps, run, picked.chapters, at.audio!);
+  if (left > 0) return { at };
+  // Every chapter is kept: each book's document is made again with its recordings.
+  const kept = Object.fromEntries(Object.entries(at.audio!).filter(([, [hash]]) => hash));
+  const bookIds = [...new Set([...Object.keys(at.books), ...Object.keys(kept).map((k) => k.split(' ')[0]!)])].sort((a, b) => BOOKS.indexOf(a) - BOOKS.indexOf(b));
+  const textDocs = await runDocs<SourceBookDoc>(sb, deps, run.id, Object.values(at.books).flatMap((b) => docsOfBook(b).map((d) => d.doc)));
+  const books: { book: string; name: string; doc: string }[] = [];
+  for (const book of bookIds) {
+    const textDoc = docsOfBook(at.books[book])[0];
+    const doc = withAudio(book, textDoc ? textDocs.get(textDoc.doc) ?? null : null, kept);
+    books.push({ book, name: at.names?.[book] ?? BIBLE_BOOKS[BOOKS.indexOf(book)]?.label ?? book, doc: await docs.put(doc) });
+  }
+  if (!books.length) return { item: null };
+  const textDetails = p.text ? await asRun(() => entryDetails(dbl, key, p.text!)) : null;
+  const source = textDetails ? dblSource(textDetails, language, at.v11n!, books, audioDetails) : dblSource(audioDetails, language, at.v11n!, books);
+  const docHash = await docs.put(withLanguoid(source.doc, await languoidOf(sb, language)));
+  await docs.flush();
+  await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: part, p_ids: [...(at.ids ?? []), `${p.text ? 'audio.' : ''}rev.${files.revision}`] });
+  return { item: { itemId: source.itemId, kind: 'material', name: source.name, description: source.description, docHash, count: books.length, language } };
 }
 
 /**
@@ -575,7 +791,7 @@ async function ubsPictures(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, l
   };
   const setItem = async (language: string) => {
     const set = ubsPicturesSet(language, versification, kept, shown.size);
-    const docHash = await docs.put(set.doc);
+    const docHash = await docs.put(withLanguoid(set.doc, await languoidOf(sb, language)));
     await docs.flush();
     return { itemId: set.itemId, kind: 'material' as const, name: set.name, description: set.description, docHash, count: shown.size, language };
   };
@@ -632,7 +848,8 @@ async function runDocs<T>(sb: SupabaseClient, deps: ImportDeps, run: string, has
 }
 
 /** The parts of a run, in order: its languages. */
-const partsOf = (run: OpenRun) => (IMPORTER_WORKS[run.importer] ? [...(run.options.languages ?? [])] : []);
+const partsOf = (run: OpenRun) =>
+  (run.importer === 'dbl' ? [...(run.options.entries ?? [])].map((u) => u.toLowerCase()) : IMPORTER_WORKS[run.importer] ? [...(run.options.languages ?? [])] : []);
 
 /**
  * One step of a run: the next part, then where it got to. Answers the run
@@ -643,13 +860,19 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
   const parts = partsOf(run);
   const cursor: Cursor = {
     items: [...(run.cursor.items ?? [])], missing: [...(run.cursor.missing ?? [])], tries: run.cursor.tries ?? 0,
+    ...(run.cursor.parts ? { parts: [...run.cursor.parts] } : {}),
     ...(run.cursor.at ? { at: run.cursor.at } : {}), ...(run.cursor.pictures ? { pictures: run.cursor.pictures } : {})
   };
-  const done = new Set([...cursor.items!.map((i) => i.language), ...cursor.missing!]);
+  // A DBL run's parts are Bibles, and two may be in one language: it keeps its finished parts by name.
+  const done = new Set([...(run.importer === 'dbl' ? cursor.parts ?? [] : cursor.items!.map((i) => i.language)), ...cursor.missing!]);
   const next = parts.find((p) => !done.has(p));
   if (!next) {
     if (!cursor.items!.length) {
-      await rpc(sb, 'import_run_fail', { p_run: run.id, p_failure: `Bible Aquifer has no ${IMPORTER_WORKS[run.importer] ?? run.importer} in ${cursor.missing!.join(', ')}.` });
+      const failure = run.importer === 'dbl'
+        ? 'The Digital Bible Library gave no Bible text or recording that LangQuest can use for what you chose.'
+        : run.importer === 'ebible' ? `eBible.org has no Bible LangQuest can share in ${cursor.missing!.join(', ')}.`
+        : `Bible Aquifer has no ${IMPORTER_WORKS[run.importer] ?? run.importer} in ${cursor.missing!.join(', ')}.`;
+      await rpc(sb, 'import_run_fail', { p_run: run.id, p_failure: failure });
       return null;
     }
     await rpc(sb, 'import_run_finish', { p_run: run.id, p_manifest: cursor.items });
@@ -664,8 +887,8 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
     rpc<boolean>(sb, 'import_run_save', { p_run: run.id, p_cursor: c, p_done: n, p_total: parts.length, p_lease_seconds: lease });
   if (!await save({ ...cursor, tries: cursor.tries! + 1 }, done.size)) return null;
   try {
-    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles') {
-      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage }[run.importer];
+    if (run.importer === 'aquifer-notes' || run.importer === 'aquifer-uw' || run.importer === 'aquifer-ubs' || run.importer === 'aquifer-bibles' || run.importer === 'aquifer-dict' || run.importer === 'ebible') {
+      const by = { 'aquifer-notes': importNotesLanguage, 'aquifer-uw': importUwLanguage, 'aquifer-ubs': importUbsLanguage, 'aquifer-bibles': importBiblesLanguage, 'aquifer-dict': importDictLanguage, ebible: importEbibleLanguage }[run.importer];
       const r: Awaited<ReturnType<typeof by>> & { pictures?: string } = await by(sb, deps, { ...run, cursor }, next);
       if (r.pictures) cursor.pictures = r.pictures;
       if ('at' in r) {
@@ -675,6 +898,16 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
         return { ...run, cursor: on, done: done.size, total: parts.length };
       }
       if (r.items.length) cursor.items!.push(...r.items); else cursor.missing!.push(next);
+      delete cursor.at;
+    } else if (run.importer === 'dbl') {
+      const r = await importDblPart(sb, deps, { ...run, cursor }, next);
+      if ('at' in r) {
+        // Part of the Bible is kept: the next step goes on from here, and the tries start again.
+        const on: Cursor = { ...cursor, tries: 0, at: r.at };
+        if (!await save(on, done.size)) return null;
+        return { ...run, cursor: on, done: done.size, total: parts.length };
+      }
+      if (r.item) { cursor.items!.push(r.item); cursor.parts = [...(cursor.parts ?? []), next]; } else cursor.missing!.push(next);
       delete cursor.at;
     } else {
       const item = run.importer === 'fia' ? await importFiaLanguage(sb, deps, run, next) : null;
@@ -699,12 +932,13 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
  * schedule runs. A run keeps its step until it is over or time is up; then
  * it is let go, for the next schedule to take up.
  */
-export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number }> {
+export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number; firstError?: unknown }> {
   const now = deps.now ?? Date.now;
   const until = now() + budgetMs;
   const metered: ImportDeps = { ...deps, meter: deps.meter ?? { bytes: 0 } };
   const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= IMPORT_REQUESTS;
   let steps = 0, errors = 0;
+  let firstError: unknown;
   while (!spent()) {
     let run = await rpc<OpenRun | null>(sb, 'import_run_next', { p_lease_seconds: LEASE_SECONDS });
     if (!run) break;
@@ -720,22 +954,27 @@ export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs:
     } catch (e) {
       // Left to a later schedule, once its hold runs out; the tries it counted stop it going round for ever.
       errors++;
+      if (errors === 1) firstError = e;
       console.error(`import ${run?.id ?? ''}`, e);
       break;
     }
   }
-  return { steps, errors };
+  return { steps, errors, ...(errors ? { firstError } : {}) };
 }
 
 /**
  * Publish LangQuest's own ready runs that staff asked for
  * (`import_publish_staff_runs`): nobody administers its organization in the
  * app, so its imports publish themselves, shared for every organization to
- * follow. Answers how many runs it published.
+ * follow, then asks for eBible's next languages (`continueEbible`) when
+ * `deps` is given. Answers how many runs it published.
  */
-export async function publishStaffImports(sb: SupabaseClient): Promise<number> {
+export async function publishStaffImports(sb: SupabaseClient, deps?: ImportDeps): Promise<number> {
   const n = await rpc<unknown>(sb, 'import_publish_staff_runs', {});
-  return typeof n === 'number' ? n : 0;
+  const published = typeof n === 'number' ? n : 0;
+  // eBible's languages come a run at a time: the next is asked for once one is published. Its failure is logged, and the next schedule tries again.
+  if (deps) await continueEbible(sb, deps).catch((e: unknown) => console.error('ebible: asking for the next languages', e));
+  return published;
 }
 
 /** A source to look at, as `import_check_next` answers it: what the latest published import of each part took. */
@@ -745,18 +984,36 @@ export interface CheckJob { orgId: string; importer: string; source: string; par
 export type Found = Record<string, { added: number; updated: number }>;
 
 /** What the source has now that the published imports did not take. A part the source no longer has finds nothing. */
-export async function sourceNews(deps: ImportDeps, job: CheckJob): Promise<Found> {
+export async function sourceNews(deps: ImportDeps, job: CheckJob, sb?: SupabaseClient): Promise<Found> {
   const found: Found = {};
-  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs' || job.importer === 'aquifer-bibles') {
+  if (job.importer === 'dbl') {
+    // A Bible DBL has a newer release of than the one published: its revision number has grown.
+    const key = sb ? await dblKeyOf(sb, job.orgId) : null;
+    if (!key) return found;
+    const dbl: DblDeps = { fetch: deps.fetch, ...(deps.dblBase ? { base: deps.dblBase } : {}) };
+    // A Bible with its recording (`<text>-<audio>`) remembers each release: the recording's as `audio.rev.N`.
+    const release = (ids: readonly string[], prefix: string) => Math.max(0, ...ids.map((id) => Number(new RegExp(`^${prefix}rev\\.(\\d+)$`).exec(id)?.[1] ?? 0)));
+    for (const [part, before] of Object.entries(job.parts)) {
+      const p = dblPart(part);
+      const looks: [string, string][] = p.text ? [[p.text, ''], [p.audio!, 'audio\\.']] : [[p.lone!, '']];
+      for (const [uid, prefix] of looks) {
+        const now = (await entryDetails(dbl, key, uid))?.revision ?? 0;
+        if (now > release(before, prefix)) { found[part] = { added: 0, updated: 1 }; break; }
+      }
+    }
+    return found;
+  }
+  if (job.importer === 'aquifer-notes' || job.importer === 'aquifer-uw' || job.importer === 'aquifer-ubs' || job.importer === 'aquifer-bibles' || job.importer === 'aquifer-dict') {
     const editions = await catalog(deps);
     if (!editions) throw new Error('Aquifer\'s catalog did not answer');
-    const repos = job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : job.importer === 'aquifer-ubs' ? UBS_REPOS : undefined;
+    const repos = job.importer === 'aquifer-uw' ? Object.values(UW_REPOS) : job.importer === 'aquifer-ubs' ? UBS_REPOS : job.importer === 'aquifer-dict' ? DICT_REPOS : undefined;
     for (const [lang, before] of Object.entries(job.parts)) {
       const c = releaseChanges(before, releaseIds(editions, lang, job.importer === 'aquifer-bibles' ? biblesIn(editions, lang).map((e) => e.resource_code) : repos));
       if (c.added || c.updated) found[lang] = c;
     }
     return found;
   }
+  if (job.importer === 'ebible') return ebibleNews(deps, job.parts);
   if (job.importer !== 'fia') return found;
   for (const [lang, before] of Object.entries(job.parts)) {
     const meta = await getJson<AquiferMetadata>(deps, raw(job.source, 'FIATranslationGuide', `${lang}/metadata.json`));
@@ -772,8 +1029,9 @@ export async function sourceNews(deps: ImportDeps, job: CheckJob): Promise<Found
  * `staleSeconds`), a few a schedule, and saves what is new at each. A look
  * that fails waits for the next day.
  */
-export async function checkImports(sb: SupabaseClient, deps: ImportDeps, staleSeconds = CHECK_EVERY_SECONDS): Promise<{ checked: number; errors: number }> {
+export async function checkImports(sb: SupabaseClient, deps: ImportDeps, staleSeconds = CHECK_EVERY_SECONDS): Promise<{ checked: number; errors: number; firstError?: unknown }> {
   let checked = 0, errors = 0;
+  let firstError: unknown;
   const seen = new Set<string>();
   for (let i = 0; i < CHECKS_PER_SCHEDULE; i++) {
     const job = await rpc<CheckJob | null>(sb, 'import_check_next', { p_stale_seconds: staleSeconds });
@@ -781,12 +1039,13 @@ export async function checkImports(sb: SupabaseClient, deps: ImportDeps, staleSe
     if (!job || seen.has(`${job.orgId} ${job.importer}`)) break;
     seen.add(`${job.orgId} ${job.importer}`);
     try {
-      await rpc(sb, 'import_check_save', { p_org: job.orgId, p_importer: job.importer, p_found: await sourceNews(deps, job) });
+      await rpc(sb, 'import_check_save', { p_org: job.orgId, p_importer: job.importer, p_found: await sourceNews(deps, job, sb) });
       checked++;
     } catch (e) {
       errors++;
+      if (errors === 1) firstError = e;
       console.error(`import check ${job.orgId} ${job.importer}`, e);
     }
   }
-  return { checked, errors };
+  return { checked, errors, ...(errors ? { firstError } : {}) };
 }

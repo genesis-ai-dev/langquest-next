@@ -29,12 +29,15 @@ export function recordAuth(op: AuthOp, outcome: AuthOutcome | undefined, extra: 
 /**
  * Record a failed attempt: its outcome from the error's status and code
  * (`classify` for an op with outcomes of its own, such as an invite that
- * expired), the code, the status and how long it took.
+ * expired), the code, the status and how long it took; `action` says which
+ * way of the op it was (`reset`: signing in with a new password).
  */
-export function recordAuthFailure(op: AuthOp, e: unknown, n: Numbers = {}, classify: (e: unknown, code?: string) => AuthOutcome = failureOutcome): void {
+export function recordAuthFailure(
+  op: AuthOp, e: unknown, n: Numbers = {}, classify: (e: unknown, code?: string) => AuthOutcome = failureOutcome, action?: string
+): void {
   const code = errorCode(e);
   const status = statusOf(e);
-  recordAuth(op, classify(e, code), { ...(code ? { code } : {}), n: { ...(status !== undefined ? { status } : {}), ...n } });
+  recordAuth(op, classify(e, code), { ...(code ? { code } : {}), ...(action ? { action } : {}), n: { ...(status !== undefined ? { status } : {}), ...n } });
 }
 
 /** Milliseconds since `started`, for `n.ms`. */

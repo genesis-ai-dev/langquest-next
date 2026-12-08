@@ -8,7 +8,7 @@
 // study guides do), and when nothing at all has this passage's text, the
 // text the app carries is the last resort, labelled as built in.
 import {
-  bookIdOf, libraryItemView, linkedTo, passageLink, recommendedFor, sourceAudioUrl, SOURCE_BIBLES, followerItemId, versesInChapter,
+  bookIdOf, libraryItemView, ORG_STREAM, linkedTo, passageLink, recommendedFor, sourceAudioUrl, SOURCE_BIBLES, followerItemId, versesInChapter,
   type LibraryDoc, type SourceBookDoc, type SourceDoc, type TemplateDoc, type TimingDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { useEffect, useMemo, useState } from 'react';
@@ -17,7 +17,7 @@ import { inLanguages, teamLanguages } from '../reference/languages';
 import { t } from '../i18n';
 import { useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { carriedBible, readingsForRange } from '../passage/scripture';
-import { bibleErrorText, type BibleDetail } from './bibleBrain';
+import { BibleError, bibleErrorText, type BibleDetail } from './bibleBrain';
 import {
   bibleNotOnDevice, bookOffers, catalogVerses, chaptersOf, chipMarks, filesetsFor, inSourceNumbering, isOfferedSourceId, offersFor, offlineAllowed, orderOptions, passageRows, playPlan,
   refText, resolveTiming, unitCoordinates, type PlayPlan, type SourceFrom, type SourceOption, type Timing, type TimingSource, type VerseRow
@@ -222,7 +222,7 @@ async function bibleBrainAudio(store: ReturnType<typeof storeOf>, fileset: strin
     const uri = await playableUri(store, kept);
     if (uri) return uri;
   }
-  if (!bibleBrain) throw new PlayError(t('sources.text.noBibleBrain'));
+  if (!bibleBrain) throw new PlayError(t('sources.text.noBibleBrain'), 'unavailable');
   const key = `${fileset}:${book}:${chapter}`;
   const held = audioLinks.get(key);
   if (held && held.expires > Date.now() + 60_000) return held.url;
@@ -231,7 +231,7 @@ async function bibleBrainAudio(store: ReturnType<typeof storeOf>, fileset: strin
     audioLinks.set(key, { url: link.url, expires: Date.parse(link.expiresAt) || Date.now() + 10 * 60_000 });
     return link.url;
   } catch (e) {
-    throw new PlayError(bibleErrorText(e));
+    throw new PlayError(bibleErrorText(e), e instanceof BibleError ? e.kind : 'failed');
   }
 }
 
@@ -327,7 +327,14 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
           resolve: async () => {
             if (ref && store?.has(ref.hash)) { const uri = await playableUri(store, ref); if (uri) return uri; }
             if (a.url) return a.url;
-            throw new PlayError(t('sources.text.recordingNotHere'));
+            // Named only by its hash: the organization's own file (a DBL Bible's recording), played from the server while connected.
+            if (ref && a.hash) {
+              try {
+                const { streamUrl } = await import('../server/blobTransport');
+                return await streamUrl(ctx.language.orgId, ORG_STREAM, ref);
+              } catch { /* said below */ }
+            }
+            throw new PlayError(t('sources.text.recordingNotHere'), 'not_here');
           }
         });
       }

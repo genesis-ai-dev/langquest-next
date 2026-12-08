@@ -11,7 +11,8 @@ import { newPasswordBody } from './model';
  */
 export class ResetError extends Error {
   override name = 'ResetError';
-  constructor(readonly code: string, message: string) { super(message); }
+  /** `status`: the reply's HTTP status, kept for diagnostics when its body gave no code (`unknown`). */
+  constructor(readonly code: string, message: string, readonly status?: number) { super(message); }
 }
 
 /** The tokens a phone signs in with (`setSession`). */
@@ -39,9 +40,10 @@ async function call<T>(body: Parameters<typeof passwordReset>[0]): Promise<T> {
   const { data, error } = await passwordReset(body);
   if (!error) return data as T;
   if ((error as { name?: string }).name === 'FunctionsFetchError') throw new ResetError('offline', error.message);
-  const context = (error as { context?: unknown }).context as { json?: () => Promise<unknown> } | undefined;
+  const context = (error as { context?: unknown }).context as { json?: () => Promise<unknown>; status?: unknown } | undefined;
   const reply = typeof context?.json === 'function'
     ? await context.json().catch(() => null) as { error?: unknown; code?: unknown } | null
     : null;
-  throw new ResetError(typeof reply?.code === 'string' ? reply.code : 'unknown', typeof reply?.error === 'string' ? reply.error : error.message);
+  const status = typeof context?.status === 'number' ? context.status : undefined;
+  throw new ResetError(typeof reply?.code === 'string' ? reply.code : 'unknown', typeof reply?.error === 'string' ? reply.error : error.message, status);
 }

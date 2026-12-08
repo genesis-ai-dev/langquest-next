@@ -165,7 +165,8 @@ export interface NewcomerOutcome {
  * Before that, on the same link, the work newer than the copy and the files follow (2026-11-24,
  * `ownLanguage`); the record is marked as soon as the copy is whole (`copyWhole`), so a phone that
  * dies during those steps sets the person at its next start (`wholeAtStart`). The join is recorded
- * in field diagnostics, queued until the person is set and online.
+ * in field diagnostics, queued until the person is set and online; a join that let nobody in is
+ * recorded by the inviter alone (2026-12-04).
  */
 export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: string, worn: boolean, hooks: NewcomerHooks): Promise<NewcomerOutcome> {
   if (await phoneNotEmpty(worn)) return { report: null, ready: false, why: 'not-empty' };
@@ -261,9 +262,10 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     // Closed before the person is set: the app opens the language as them from here.
     (own as OwnLanguage | null)?.close();
     own = null;
-    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14).
+    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14). A newcomer never let in
+    // has no organization to file it under and no person to send it, so it writes none: the inviter's record says why (2026-12-04).
     const where = clients as NewcomerClients | null;
-    nearbyDiagFor(where?.orgId ?? '', where?.languageId ?? '')(sessionDiagOf(report, Date.now() - began, 'join'));
+    if (where && report.join?.granted) nearbyDiagFor(where.orgId, where.languageId)(sessionDiagOf(report, Date.now() - began, 'join'));
     // Whoever a checked chain named in the steps after the copy, people let in offline whose work came, by name (review item 12).
     const named = granted as LocalPerson | null;
     if (named && report.names.length > 0) await noteChainNames(named.profileId, report.names).catch((x: unknown) => noteExpected('join: chain names', x));

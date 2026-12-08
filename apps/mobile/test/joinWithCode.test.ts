@@ -48,7 +48,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   default: { getItem: async () => null, setItem: async (k: string, v: string) => { fake.saved.set(k, v); }, removeItem: async () => undefined, multiSet: async () => undefined }
 }));
 vi.mock('../src/diagnostics/appBuild', () => ({ appBuild: () => 'test' }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/library/docStore', () => ({ docText: async () => null, heldDoc: async () => null, heldDocHead: async () => null, keepFetchedDoc: async () => undefined }));
 vi.mock('../src/server/auth', () => ({ savedSignIn: async () => null }));
 vi.mock('../src/server/localPerson', () => ({
@@ -266,7 +266,8 @@ describe('a newcomer\'s join, as the app builds it', () => {
   });
 
   // Item 14: the newcomer's join in field diagnostics, queued with the rest until the person is set and online.
-  it('records the join in field diagnostics under the organization and language granted, and under none before a grant', async () => {
+  // A newcomer never let in has no organization to file the record under nor a person to send it: the inviter's record says why (2026-12-04).
+  it('records the join in field diagnostics under the organization and language granted, and none before a grant', async () => {
     fake.grant = ['nearby'];
     await join();
     expect(fake.diag).toEqual([{ orgId: 'o1', languageId: 'l1', record: { t: { event: 'session', mode: 'join' }, n: { ms: expect.any(Number) } } }]);
@@ -274,6 +275,6 @@ describe('a newcomer\'s join, as the app builds it', () => {
     fake.grant = null;
     fake.report = { ...REPORT, join: { granted: false, refused: 'not let in', exchange: false }, copy: null };
     await join();
-    expect(fake.diag).toEqual([{ orgId: '', languageId: '', record: expect.objectContaining({ t: { event: 'session', mode: 'join' } }) }]);
+    expect(fake.diag).toEqual([]);
   });
 });
