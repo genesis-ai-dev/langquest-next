@@ -2134,7 +2134,8 @@ Preconditions (in addition to the global ones):
 - The Worker talks to the stand-in for DBL (`e2e/fixtures/fakeDbl.ts`,
   which the test starts): it refuses a key whose API key starts with
   REFUSE, and lists sample Bibles, two in Swahili licensed to the
-  organization.
+  organization, and two recordings: one in Swahili, one in Maasai, a
+  language with no text Bible.
 
 Steps:
 1. Org home → Setup → "Reference material". Tap "Digital Bible Library".
@@ -2142,7 +2143,9 @@ Steps:
    save the key".
 3. Type the API key "LQTEST-KEY-AB12" and a secret key. Tap "Check and save
    the key".
-4. Type "swahili" in the search box. Tick both Bibles. Tap "Import 2 Bibles".
+4. Type "maasai" in the search box. Then type "swahili". Tick "Sample
+   Swahili Bible", then "Add audio: Sample Swahili Audio Bible", then
+   "Sample Kiswahili New Version". Tap "Import 2 Bibles".
 5. Let the Worker's import tick run until the run is ready. Open the sheet
    again.
 6. Tap "Publish 2 items". Close the sheet.
@@ -2153,6 +2156,9 @@ Expected:
   again." Nothing is kept.
 - After step 3: "Key saved", "Key ending AB12", and the list with "Sample
   Swahili Bible" first, "Swahili · Sample Bible Society · Licensed to you".
+- In step 4: "Sample Maasai Audio Bible" alone, "Audio · Maasai · Sample
+  Audio Society · Open to all"; "Add audio: Sample Swahili Audio Bible"
+  shows only after "Sample Swahili Bible" is ticked.
 - After step 4: "Waiting to start" or "Importing".
 - After step 5: both Bibles, each "2 books", and no "Share with other
   organizations" switch.

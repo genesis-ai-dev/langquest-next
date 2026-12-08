@@ -8705,7 +8705,11 @@
       "removeKeyHelp": "LangQuest supprime la clé DBL de votre organisation. Les Bibles publiées restent dans votre bibliothèque.",
       "buildingBody": "LangQuest prépare les Bibles sur son serveur. Vous pouvez fermer ceci, et cela continue. Revenez pour les publier.",
       "progress": "Bibles prêtes : {{done, number}} sur {{total, number}}",
-      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas."
+      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas.",
+      "audio": "Audio",
+      "addAudio": "Ajouter l'audio : {{name}}",
+      "audioHelp": "Cochez-le pour apporter cet enregistrement avec la Bible. Les gens l'entendent avec le texte.",
+      "audioAloneHelp": "Cochez-le pour apporter cet enregistrement. Votre clé n'ouvre pas son texte dans DBL."
     }
   },
   "moves": {

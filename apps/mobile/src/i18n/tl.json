@@ -8328,7 +8328,11 @@
       "removeKeyHelp": "Binubura ng LangQuest ang DBL key ng inyong organisasyon. Mananatili sa library ang mga Bibliyang nailathala na ninyo.",
       "buildingBody": "Binubuo ng LangQuest ang mga Bibliya sa server nito. Puwede ninyo itong isara, at tuloy ito. Bumalik para ilathala ang mga ito.",
       "progress": "Tapos na ang Bibliya: {{done, number}} sa {{total, number}}",
-      "publishHelp": "Idinadagdag ang mga Bibliyang ito sa library ng inyong organisasyon. Hindi ito makukuha ng ibang organisasyon."
+      "publishHelp": "Idinadagdag ang mga Bibliyang ito sa library ng inyong organisasyon. Hindi ito makukuha ng ibang organisasyon.",
+      "audio": "Audio",
+      "addAudio": "Idagdag ang audio: {{name}}",
+      "audioHelp": "Lagyan ng tsek para dalhin ang recording na ito kasama ng Bibliya. Naririnig ito ng mga tao kasama ng teksto.",
+      "audioAloneHelp": "Lagyan ng tsek para dalhin ang recording na ito. Hindi binubuksan ng iyong key ang teksto nito sa DBL."
     }
   },
   "moves": {
