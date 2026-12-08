@@ -537,7 +537,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // main at e978e551: the sheet, its row and its rules in the config chunk, the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), and 47 lines in each of the 16 catalogs.
 // Main's 19 KB and this branch's 14 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 473 * 1024;
+// Raised by 12 KB with key words that mean the same thing as one row (Caleb Koster, 2026-12-07,
+// docs/decisions/2026-12-07-key-words-in-rows.md), 11 KB past it in the development export: the first visit's
+// growth (FIRST_VISIT_BUDGET_BYTES, below, says what), which every chunk counts too. The Key Words page and a
+// word's page about as much as they shrank (the two-word links and suggestions are gone), and the small table of
+// rows (keyTerms/RowTable.tsx) loads with the sheets.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 485 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -881,7 +886,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 473 * 1024;
 // export: the sheet's 47 English lines in the catalog every visit carries. The row and the sheet themselves are in the
 // config chunk, which loads with Reference material.
 // Main's 12 KB and this branch's 4 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 265 * 1024;
+// Raised by 14 KB with key words that mean the same thing as one row, in three or more columns (Caleb Koster,
+// 2026-12-07, docs/decisions/2026-12-07-key-words-in-rows.md), 13 KB past it in the development export: core's four
+// row events, their checks, their folding and the rows' reading (core loads with every visit, and a phone folds
+// every row it keeps), and the column and row lines in the catalog every visit carries. The Key Words page, a
+// word's page with its rows, the recorder sheet's table and Add a key word's rows load when they show
+// (keyTerms/lazyShared.tsx, keyTerms/lazySheets.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 279 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

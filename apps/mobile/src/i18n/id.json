@@ -6855,7 +6855,9 @@
       "howSays": "Cara {{language}} mengatakannya",
       "allHelp": "Membuka daftar semua kata kunci dalam bahasa ini.",
       "typeHelp": "Ketik cara mengucapkannya dalam {{language}}.",
-      "addYourWord": "Tambahkan kata Anda"
+      "addYourWord": "Tambahkan kata Anda",
+      "inRow": "Taruh kata {{language}} di baris ini",
+      "inRowHelp": "Saat Anda menambah kata itu, kata itu masuk ke baris ini bersama kata-kata ini."
     },
     "notes": {
       "noteOnRef": "Catatan pada {{verse}}",
@@ -8175,15 +8177,9 @@
       "linkShared": "Tautkan ke kata bersama",
       "linkSharedHelp": "Menautkan kata ini ke kata bersama dalam bahasa lain.",
       "linkOwnWordHelp": "Menautkan kata ini ke kata yang dibagikan organisasi, misalnya kata bahasa Nepal.",
-      "inLanguage": "Kata dalam {{language}}",
-      "noneInLanguage": "Belum ada kata {{language}} yang tertaut ke kata ini.",
       "linkOwn": "Tautkan kata {{language}}",
       "linkOwnHelp": "Menautkan salah satu kata kunci {{language}} ke kata ini.",
-      "openLinkHelp": "Membuka tautan ini: catatannya, dan Hapus tautan.",
-      "suggested": "Saran",
-      "through": "melalui {{words}}",
-      "accept": "Tautkan",
-      "acceptHelp": "Membuat tautan ke {{word}}."
+      "openLinkHelp": "Membuka baris ini: kata-kata dan catatannya."
     },
     "pick": {
       "title": "Tautkan {{word}} ke",
@@ -8192,8 +8188,6 @@
       "none": "Tidak ada kata untuk ditautkan."
     },
     "link": {
-      "title": "{{a}} dan {{b}}",
-      "open": "Buka {{word}}",
       "openHelp": "Membuka kata bersama: artinya dan tautan lainnya.",
       "noNotes": "Belum ada catatan tentang tautan ini.",
       "sayNote": "Ucapkan catatan",
@@ -8203,7 +8197,7 @@
       "addNote": "Tambah catatan",
       "addNoteHelp": "Menyimpan catatan tentang tautan ini.",
       "remove": "Hapus tautan",
-      "removeHelp": "Menghapus tautan antara dua kata ini. Catatannya tetap ada di riwayat."
+      "removeHelp": "Mengeluarkan {{word}} dari baris ini. Kata-kata lain tetap tertaut. Catatannya tetap ada di riwayat."
     },
     "toast": {
       "added": "{{word}} sudah ditambahkan.",
@@ -8239,31 +8233,32 @@
     "orgList": "Daftar organisasi",
     "new": "Baru",
     "newHelp": "Menambahkan kata kunci dalam {{language}}. Setiap bahasa di organisasi dapat menautkannya.",
-    "swap": "Tukar kolom",
-    "swapHelp": "Memindahkan bahasa kiri ke kanan, dan bahasa kanan ke kiri.",
-    "leftTitle": "Kolom kiri",
-    "rightTitle": "Kolom kanan",
-    "leftHelp": "Memilih bahasa kolom kiri.",
-    "rightHelp": "Memilih bahasa kolom kanan.",
     "languageHelp": "Menampilkan kata {{language}} di kolom ini.",
     "search": "Cari kata kunci",
     "all": "Semua",
-    "allHelp": "Menampilkan setiap kata di kolom kiri.",
+    "allHelp": "Menampilkan semua baris.",
     "noLink": "Tanpa tautan",
-    "noLinkHelp": "Menampilkan hanya kata yang tidak punya kata {{language}} yang tertaut.",
+    "noLinkHelp": "Hanya menampilkan baris yang punya kolom kosong.",
     "empty": "Tidak ada kata kunci dalam {{language}}",
     "allLinked": "Setiap kata punya tautan.",
     "openHelp": "Membuka kata ini: artinya, tautannya, dan catatannya.",
     "plus": "Tautkan kata {{language}} ke {{word}}",
     "plusHelp": "Menautkan kata {{language}} ke kata ini, atau menambahkan yang baru.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Cari kata",
     "findOrAdd": "Cari atau tambah kata",
     "linkHelp": "Menautkan kata ini ke {{word}}.",
     "unlinkHelp": "Menghapus tautan ke {{word}}.",
     "add": "Tambah \"{{word}}\"",
     "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
-    "noWords": "Belum ada kata {{language}}."
+    "noWords": "Belum ada kata {{language}}.",
+    "columnTitle": "Kolom {{n}}",
+    "columnHelp": "Memilih bahasa kolom ini. Bahasa yang ada di kolom lain bertukar tempat dengan kolom ini.",
+    "addColumn": "Tambah kolom",
+    "addColumnHelp": "Menambah kolom untuk satu bahasa lagi.",
+    "removeColumn": "Hapus kolom ini",
+    "removeColumnHelp": "Menghapus kolom ini dari tabel. Kata-katanya tidak berubah.",
+    "inRows": "Di {{n}} baris",
+    "inRowsHelp": "Angka ini menunjukkan berapa baris yang memuat kata ini."
   },
   "orgRemove": {
     "button": "Hapus organisasi",
