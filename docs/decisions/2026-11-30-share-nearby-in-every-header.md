@@ -87,3 +87,8 @@ Share nearby, which has both of its switches, Automatically (the switch renamed)
 and Meeting, with what they need now; during a meeting the button has a small
 people badge. Where this phone cannot share here, Share nearby says why
 (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+
+Amended (2026-12-08, Carl Sauder): the button says "needs you", with
+attention's amber dot, while a card on Share nearby waits on the person, and
+its small people badge marks a share they tapped for, in place of a meeting
+(docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

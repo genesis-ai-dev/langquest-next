@@ -1000,13 +1000,17 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
 /**
  * Steps until `budgetMs` has gone or no run is open: what the Worker's
  * schedule runs. A run keeps its step until it is over or time is up; then
- * it is let go, for the next schedule to take up.
+ * it is let go, for the next schedule to take up. `budgetBytes` and
+ * `budgetRequests` are a Worker's share of the source; a build on a local
+ * stack, where no next schedule comes, passes `Infinity` for both.
  */
-export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number; firstError?: unknown }> {
+export async function runImports(
+  sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES, budgetRequests = IMPORT_REQUESTS
+): Promise<{ steps: number; errors: number; firstError?: unknown }> {
   const now = deps.now ?? Date.now;
   const until = now() + budgetMs;
   const metered: ImportDeps = { ...deps, meter: deps.meter ?? { bytes: 0 } };
-  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= IMPORT_REQUESTS;
+  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= budgetRequests;
   let steps = 0, errors = 0;
   let firstError: unknown;
   while (!spent()) {

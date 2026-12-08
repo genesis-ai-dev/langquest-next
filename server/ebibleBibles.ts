@@ -65,10 +65,12 @@ export function csvRows(text: string): string[][] {
 }
 
 /**
- * Bibles eBible files under a wrong language code, by eBible's id, with the
- * right one: Larrakia (Australia) is "lrg"; eBible's "lng" is Langobardic.
+ * Bibles eBible files under a wrong or retired language code, by eBible's
+ * id, with the right one: Larrakia (Australia) is "lrg" (eBible's "lng" is
+ * Langobardic); "Zul" (Nigeria) is "zlu", one of the languages ISO 639-3
+ * split Polci ("plj") into.
  */
-export const EBIBLE_LANGUAGE_FIXES: Readonly<Record<string, string>> = { lrg: 'lrg' };
+export const EBIBLE_LANGUAGE_FIXES: Readonly<Record<string, string>> = { lrg: 'lrg', plj: 'zlu' };
 
 /** eBible's list of Bibles, from `translations.csv`. */
 export function ebibleCatalog(text: string): EbibleRow[] {

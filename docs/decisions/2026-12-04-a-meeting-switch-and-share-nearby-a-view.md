@@ -1,6 +1,6 @@
 # Share nearby has two switches, Automatically and Meeting, the header's button opens it, and opening it changes nothing
 
-Date: 2026-12-04 · By: Carl Sauder · Status: accepted
+Date: 2026-12-04 · By: Carl Sauder · Status: superseded by 2026-12-08-share-nearby-is-one-switch
 
 Reason: supersedes in part
 docs/decisions/2026-11-30-share-nearby-in-every-header.md (the button's sheet)
