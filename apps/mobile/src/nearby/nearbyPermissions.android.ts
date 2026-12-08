@@ -1,5 +1,6 @@
 import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-native';
 import { nearbyPermissionsFor, type NearbyPermission, type PermissionAnswer, type PermissionAnswers, type PhoneSystem } from './nearbyPermissionsModel';
+import { promptAnswered } from './nearbyPromptAnswered';
 
 /**
  * Share nearby's permission prompts through React Native's `PermissionsAndroid`
@@ -46,6 +47,8 @@ export async function askNearbyPermissions(permissions: readonly NearbyPermissio
     return out;
   } finally {
     asking -= 1;
+    // The one sharing room reads the permissions again: this question was no reason for it to (nearbyPromptAnswered.ts).
+    promptAnswered();
   }
 }
 
