@@ -65,6 +65,7 @@
       "maybe": "Wataƙila wani abokin aiki yana kusa",
       "exchanging": "Ana rabawa yanzu",
       "done": "Komai sabo ne",
+      "shared": "An raba canje-canje da naɗe-naɗe. Sauran zai kammala a gaba.",
       "missed": "Bai gama ba. Zai sake gwadawa."
     },
     "connect": "Haɗa",
@@ -76,8 +77,9 @@
       "changesOut": "Canje-canjen da aka aika: {{n}}",
       "filesIn": "Naɗe-naɗen da aka karɓa: {{n}}",
       "filesOut": "Naɗe-naɗen da aka aika: {{n}}",
-      "guideFilesIn": "Hotuna da sautukan jagorori da aka karɓa: {{n}}",
-      "guideFilesShort": "Hotuna da sautukan jagorori da ba su sami wuri ba: {{n}}",
+      "guideFilesIn": "Hotuna da sautukan jagorori, da sautukan Littafi Mai Tsarki, da aka karɓa: {{n}}",
+      "guideFilesShort": "Hotuna da sautukan jagorori, da sautukan Littafi Mai Tsarki, da ba su sami wuri ba: {{n}}",
+      "docsIn": "Jagorori, bayanai da rubutun Littafi Mai Tsarki da aka karɓa: {{n}}",
       "refused": "Canje-canjen da ba a karɓa ba: {{n}}",
       "filesFailed": "Naɗe-naɗen da ba su iso ba: {{n}}",
       "noRoom": "Wannan waya ta cika, babu sauran wuri don naɗe-naɗe.",
@@ -101,7 +103,7 @@
     "farAhead": "Wayar {{name}} tana da kwanan wata mai nisa a nan gaba. Aikinsu zai jira har sai ya iso sabar.",
     "olderFromServer": "Tsohon aiki zai zo daga sabar.",
     "switch": {
-      "help": "Ka kunna shi don raba aiki da kansa da wayoyin abokan aiki da ke kusa da kai, a kowane shafi, yayin da LangQuest ke buɗe kuma wannan waya ba ta da intanet. Idan akwai intanet, ba ya yin komai. Yana tsayawa idan allon ya kashe, amma yana barin allon a kunne yayin da yake raba da abokin aiki, har zuwa mintuna goma. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Wasu naɗe-naɗe suna jiran taro, inda wayoyi za su iya shiga Wi-Fi na juna: tsakanin iPhone da wayar Android, tsakanin iPhone biyu har sai kowanne ya raba naɗe-naɗe a taro sau ɗaya, da kuma tsakanin wayoyin Android waɗanda Wi-Fi Direct ɗinsu ba ya haɗuwa. Idan ba ku da intanet fiye da makonni biyu, ku kunna Taro tare aƙalla duk bayan makonni biyu don ya ci gaba.",
+      "help": "Ka kunna shi don raba aiki da kansa da wayoyin abokan aiki da ke kusa da kai, a kowane shafi, yayin da LangQuest ke buɗe kuma wannan waya ba ta da intanet. Idan akwai intanet, ba ya yin komai. Yana tsayawa idan allon ya kashe, amma yana barin allon a kunne yayin da yake raba da abokin aiki, har zuwa mintuna goma. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Canje-canje suna wucewa tsakanin kowace waya biyu. Naɗe-naɗe suna wucewa da kansu tsakanin wayoyin Android biyu a mafi yawan lokuta, da kuma tsakanin iPhone biyu bayan kowanne ya raba a Taro tare da wani iPhone. Tsakanin iPhone da wayar Android, naɗe-naɗe suna jiran Taro. Idan ba a caji wayar ba, duk lokacin da waya biyu suka haɗu wasu naɗe-naɗe kawai suke wucewa, sauran kuma su zo a gaba ko a Taro. Idan ba ku da intanet fiye da makonni biyu, ku kunna Taro tare aƙalla duk bayan makonni biyu don ya ci gaba.",
       "off": "A kashe. Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai.",
       "offOnline": "A kashe. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
       "permission": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini yanzu.",
@@ -168,7 +170,7 @@
     },
     "carry": {
       "title": "Abin da wannan waya ke ɗauke da shi",
-      "everything": "Wannan waya tana riƙe da duk abin da ta sani.",
+      "everything": "Wannan waya tana riƙe da duk aikin ƙungiyar da ta sani.",
       "missing": "Naɗe-naɗen da ba su nan: {{n}}",
       "coming": "Har yanzu suna zuwa daga abokan aiki na kusa: {{n}}",
       "elsewhere": "Wannan waya tana riƙe da iyakar aikin {{name}} da za ta iya. Sauran yana nan a wayar {{name}} har sai wani ya sami intanet.",
@@ -505,13 +507,13 @@
     },
     "auto": {
       "row": "Da kansa",
-      "sub": "Don kowace rana, yayin da LangQuest ke buɗe. Yana adana batir, don haka wasu naɗe-naɗe suna jiran taro."
+      "sub": "Don kowace rana, yayin da LangQuest ke buɗe. Yana adana batir, don haka naɗe-naɗe tsakanin iPhone da wayar Android suna jiran Taro."
     },
     "meeting": {
       "row": "Taro",
       "sub": "Don lokacin da kuka haɗu. Yana raba komai da sauri kuma yana barin allo a kunne, sannan ya kashe kansa.",
       "until": "A kunne har zuwa {{time}}. Yana kasancewa a kunne mintuna goma bayan abu na ƙarshe ya wuce.",
-      "help": "Ka kunna shi idan kana tare da abokan aiki, don raba da cikakken gudu. Allon yana kasancewa a kunne, yana neman abokan aiki koyaushe, Haɗa yana kaiwa ga wayar da ba ta sami wannan ba, kuma wayoyi za su iya shiga Wi-Fi na juna don kowane naɗi ya wuce. Yana aiki ko Da kansa yana kunne ko a'a, a kowane shafi, kuma sai dai idan wannan waya ba ta da intanet. Yana kashe kansa mintuna goma bayan abu na ƙarshe ya wuce, ko mintuna goma bayan ka kunna shi idan babu abin da ya wuce. Kulle wayar yana dakatar da shi na ɗan lokaci."
+      "help": "Ka kunna shi idan kana tare da abokan aiki, don raba da cikakken gudu. Allon yana kasancewa a kunne, yana neman abokan aiki koyaushe, Haɗa yana kaiwa ga wayar da ba ta sami wannan ba, kuma kowane naɗi yana wucewa tsakanin kowace waya biyu. Yana aiki ko Da kansa yana kunne ko a'a, a kowane shafi, kuma sai dai idan wannan waya ba ta da intanet. Yana kashe kansa mintuna goma bayan abu na ƙarshe ya wuce, ko mintuna goma bayan ka kunna shi idan babu abin da ya wuce. Kulle wayar yana dakatar da shi na ɗan lokaci."
     }
   },
   "offline": {

@@ -18,6 +18,15 @@ describe('what a session says for the record', () => {
     expect(sessionOutcomeOf({ ended: { how: 'said', reason: 'protocol' }, peer: peer('sam') })).toEqual({ profileId: 'sam', ok: false });
   });
 
+  // 2026-12-08: the rest of the documents come after the recordings, so a cut then leaves no work in doubt.
+  it('counts a session cut once all the work had gone across as finished', () => {
+    for (const how of ['dropped', 'stalled', 'said', 'heard']) {
+      expect(sessionOutcomeOf({ ended: { how }, peer: peer('sam'), workDone: true })).toEqual({ profileId: 'sam', ok: true });
+    }
+    expect(sessionOutcomeOf({ ended: { how: 'dropped' }, peer: peer('sam'), workDone: false })).toEqual({ profileId: 'sam', ok: false });
+    expect(sessionOutcomeOf({ ended: { how: 'dropped' }, peer: null, workDone: true })).toBeNull();
+  });
+
   it('counts nothing for a stranger or a teammate busy with someone else, since nothing was tried', () => {
     expect(sessionOutcomeOf({ ended: { how: 'done' }, peer: null })).toBeNull();
     expect(sessionOutcomeOf({ ended: { how: 'silent' }, peer: null })).toBeNull();

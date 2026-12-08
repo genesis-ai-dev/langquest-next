@@ -65,6 +65,7 @@
       "maybe": "Un coéquipier est peut-être à proximité",
       "exchanging": "Partage en cours",
       "done": "À jour",
+      "shared": "Modifications et enregistrements partagés. Le reste se termine la prochaine fois.",
       "missed": "Pas terminé. Nouvel essai automatique."
     },
     "connect": "Se connecter",
@@ -76,8 +77,9 @@
       "changesOut": "Modifications envoyées : {{n}}",
       "filesIn": "Enregistrements reçus : {{n}}",
       "filesOut": "Enregistrements envoyés : {{n}}",
-      "guideFilesIn": "Images et audios des guides reçus : {{n}}",
-      "guideFilesShort": "Images et audios des guides laissés faute de place : {{n}}",
+      "guideFilesIn": "Images et audios des guides, et audios de la Bible, reçus : {{n}}",
+      "guideFilesShort": "Images et audios des guides, et audios de la Bible, laissés faute de place : {{n}}",
+      "docsIn": "Guides, notes et texte de la Bible reçus : {{n}}",
       "refused": "Modifications non acceptées : {{n}}",
       "filesFailed": "Enregistrements non arrivés : {{n}}",
       "noRoom": "Ce téléphone n’a plus de place pour les enregistrements.",
@@ -101,7 +103,7 @@
     "farAhead": "Le téléphone de {{name}} a une date très en avance. Son travail attend d’arriver au serveur.",
     "olderFromServer": "Le travail plus ancien viendra du serveur.",
     "switch": {
-      "help": "Activez-le pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Certains enregistrements attendent une réunion, où les téléphones peuvent rejoindre le Wi-Fi l’un de l’autre : entre un iPhone et un téléphone Android, entre deux iPhone jusqu’à ce que chacun ait partagé des enregistrements une fois en réunion, et entre des téléphones Android dont le Wi-Fi Direct ne se connecte pas. Sans Internet pendant plus de deux semaines, activez Réunion ensemble au moins toutes les deux semaines pour que cela continue.",
+      "help": "Activez-le pour partager tout seul le travail avec les téléphones de vos coéquipiers à proximité, sur n’importe quel écran, pendant que LangQuest est ouvert et que ce téléphone n’a pas Internet. Avec Internet, il ne fait rien. Il s’arrête quand l’écran s’éteint, mais il garde l’écran allumé pendant qu’il partage avec un coéquipier, jusqu’à dix minutes. Pendant les premières minutes, il cherche souvent des coéquipiers, puis moins, pour économiser la batterie. Les modifications passent entre deux téléphones quels qu’ils soient. Les enregistrements passent tout seuls entre deux téléphones Android la plupart du temps, et entre deux iPhone une fois que chacun a partagé lors d’une Réunion avec un autre iPhone. Entre un iPhone et un téléphone Android, les enregistrements attendent une Réunion. Hors charge, chaque rencontre de deux téléphones n’en fait passer qu’une partie, et le reste passe la fois suivante ou lors d’une Réunion. Sans Internet pendant plus de deux semaines, activez Réunion ensemble au moins toutes les deux semaines pour que cela continue.",
       "off": "Désactivé. Activez-le pour partager le travail avec les téléphones de vos coéquipiers à proximité.",
       "offOnline": "Désactivé. Il partage seulement quand ce téléphone n’a pas Internet.",
       "permission": "Activé, mais il ne peut pas encore partager. Donnez l’autorisation maintenant.",
@@ -168,7 +170,7 @@
     },
     "carry": {
       "title": "Ce que ce téléphone contient",
-      "everything": "Ce téléphone a tout ce qu’il connaît.",
+      "everything": "Ce téléphone a tout le travail de l’équipe qu’il connaît.",
       "missing": "Enregistrements manquants : {{n}}",
       "coming": "Encore en route depuis des coéquipiers à proximité : {{n}}",
       "elsewhere": "Ce téléphone garde autant du travail de {{name}} qu’il peut. Le reste demeure sur le téléphone de {{name}} jusqu’à ce que quelqu’un ait accès à Internet.",
@@ -508,13 +510,13 @@
     },
     "auto": {
       "row": "Automatiquement",
-      "sub": "Pour tous les jours, pendant que LangQuest est ouvert. Économise la batterie, donc certains enregistrements attendent une réunion."
+      "sub": "Pour tous les jours, pendant que LangQuest est ouvert. Économise la batterie, donc les enregistrements entre un iPhone et un téléphone Android attendent une Réunion."
     },
     "meeting": {
       "row": "Réunion",
       "sub": "Pour quand vous vous retrouvez. Partage tout rapidement et garde l’écran allumé, puis s’éteint tout seul.",
       "until": "Activée jusqu’à {{time}}. Elle reste activée dix minutes après le dernier élément échangé.",
-      "help": "Activez-la quand vous êtes avec vos coéquipiers, pour partager à pleine vitesse. L’écran reste allumé, elle cherche des coéquipiers en permanence, Se connecter atteint un téléphone qui n’a pas trouvé celui-ci, et les téléphones peuvent rejoindre le Wi-Fi l’un de l’autre pour que chaque enregistrement passe. Elle fonctionne avec ou sans Automatiquement, sur n’importe quel écran, et seulement quand ce téléphone n’a pas Internet. Elle se désactive d’elle-même dix minutes après le dernier élément échangé, ou dix minutes après son activation si rien ne passe. Verrouiller le téléphone la met en pause."
+      "help": "Activez-la quand vous êtes avec vos coéquipiers, pour partager à pleine vitesse. L’écran reste allumé, elle cherche des coéquipiers en permanence, Se connecter atteint un téléphone qui n’a pas trouvé celui-ci, et chaque enregistrement passe entre deux téléphones quels qu’ils soient. Elle fonctionne avec ou sans Automatiquement, sur n’importe quel écran, et seulement quand ce téléphone n’a pas Internet. Elle se désactive d’elle-même dix minutes après le dernier élément échangé, ou dix minutes après son activation si rien ne passe. Verrouiller le téléphone la met en pause."
     }
   },
   "offline": {

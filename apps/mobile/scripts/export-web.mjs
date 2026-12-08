@@ -575,7 +575,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
 // Main's 498 KB and this branch's 7 KB, added when both merged.
 // Main's 7 KB (Languages I know) and this branch's 18 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 523 * 1024;
+// 2026-12-08 (Caleb Koster): +2 KB, a few bytes past it in the development export: reading every shared library item
+// a page at a time (server/library.ts allSharedItems) and the Terms of Use's license line in each of the 16 catalogs.
+// Main's 2 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 525 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -958,7 +961,7 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 523 * 1024;
 // Raised by 5 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), about 4 KB past it in the development export:
 // Me's row and the list kept on the phone and sent to the person's stream (account/KnownLanguages.tsx,
-// knownLanguages.ts, useKnownLanguages.ts), the sort that puts the reader's helps and Bibles first and the Other
+// knownLanguagesKept.ts, useKnownLanguages.ts), the sort that puts the reader's helps and Bibles first and the Other
 // languages row in the review every visit can open (reference/knownModel.ts, OtherLanguagesRow.tsx), and 5 English
 // lines in the catalog every visit carries. The sheet that chooses the languages loads when opened
 // (account/KnownSheet.tsx).
@@ -966,7 +969,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 523 * 1024;
 // now goes through main's languoid codes).
 // Main's 287 KB and this branch's 6 KB, added when both merged.
 // Main's 6 KB (Languages I know) and this branch's 18 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 311 * 1024;
+// 2026-12-08 (Caleb Koster): +1 KB with reading every shared library item a page at a time: allSharedItems in
+// server/library.ts, which the library's first read loads (library/useLibrary.ts).
+// Main's 1 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 312 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -2906,6 +2906,7 @@
       "updated": "Na-update noong {{date}}",
       "intro": "Ang LangQuest ay para sa mga pangkat ng pagsasalin upang i-record, repasuhin at ayusin ang kanilang gawain. Sa paggawa ng account o pag-sign in, sumasang-ayon ka sa mga tuntuning ito. Dapat ay 18 taong gulang ka o higit pa. Gamitin ang sarili mong account at panatilihing pribado ang iyong password.",
       "yourWork": "Bahagi ng gawain ng iyong organisasyon ang nire-record at isinusulat mo, ibinabahagi sa ilalim ng lisensiya nito. Nakikita ito ng mga miyembro ng iyong organisasyon.",
+      "licenses": "Ang mga Bibliya at iba pang tulong sa LangQuest ay may sariling lisensya. Ikaw ang may pananagutang sumunod sa lisensya ng bawat isa na ginagamit mo.",
       "notAllowedTitle": "Hindi pinapayagan",
       "notAllowedLead": "Huwag mag-record, sumulat o magbahagi ng:",
       "rules": {

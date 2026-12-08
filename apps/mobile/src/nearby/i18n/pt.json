@@ -65,6 +65,7 @@
       "maybe": "Pode haver um colega por perto",
       "exchanging": "Compartilhando agora",
       "done": "Atualizado",
+      "shared": "Mudanças e gravações compartilhadas. O resto termina na próxima vez.",
       "missed": "Não terminou. Vai tentar de novo."
     },
     "connect": "Conectar",
@@ -76,8 +77,9 @@
       "changesOut": "Mudanças enviadas: {{n}}",
       "filesIn": "Gravações recebidas: {{n}}",
       "filesOut": "Gravações enviadas: {{n}}",
-      "guideFilesIn": "Imagens e áudios de guias recebidos: {{n}}",
-      "guideFilesShort": "Imagens e áudios de guias que não couberam: {{n}}",
+      "guideFilesIn": "Imagens e áudios de guias, e áudios da Bíblia, recebidos: {{n}}",
+      "guideFilesShort": "Imagens e áudios de guias, e áudios da Bíblia, que não couberam: {{n}}",
+      "docsIn": "Guias, notas e texto da Bíblia recebidos: {{n}}",
       "refused": "Mudanças não aceitas: {{n}}",
       "filesFailed": "Gravações que não chegaram: {{n}}",
       "noRoom": "Este celular ficou sem espaço para gravações.",
@@ -101,7 +103,7 @@
     "farAhead": "O celular de {{name}} está com uma data muito no futuro. O trabalho dessa pessoa espera até chegar ao servidor.",
     "olderFromServer": "O trabalho mais antigo virá do servidor.",
     "switch": {
-      "help": "Ligue para compartilhar sozinho o trabalho com os celulares dos colegas por perto, em qualquer tela, enquanto o LangQuest está aberto e este celular está sem internet. Com internet, ele não faz nada. Ele para quando a tela se apaga, mas mantém a tela acesa enquanto compartilha com um colega, por até dez minutos. Nos primeiros minutos, ele procura colegas com frequência, depois menos, para poupar a bateria. Algumas gravações esperam por uma reunião, onde os celulares podem entrar no Wi-Fi um do outro: entre um iPhone e um celular Android, entre dois iPhones até que cada um tenha compartilhado gravações em uma reunião uma vez, e entre celulares Android cujo Wi-Fi Direct não conecta. Sem internet por mais de duas semanas, liguem a Reunião juntos pelo menos a cada duas semanas para continuar.",
+      "help": "Ligue para compartilhar sozinho o trabalho com os celulares dos colegas por perto, em qualquer tela, enquanto o LangQuest está aberto e este celular está sem internet. Com internet, ele não faz nada. Ele para quando a tela se apaga, mas mantém a tela acesa enquanto compartilha com um colega, por até dez minutos. Nos primeiros minutos, ele procura colegas com frequência, depois menos, para poupar a bateria. As mudanças passam entre quaisquer dois celulares. As gravações passam sozinhas entre dois celulares Android quase sempre, e entre dois iPhones depois que cada um tiver compartilhado numa Reunião com outro iPhone. Entre um iPhone e um celular Android, as gravações esperam uma Reunião. Fora da tomada, cada vez que dois celulares se encontram passa só uma parte das gravações, e o resto passa na próxima vez ou numa Reunião. Sem internet por mais de duas semanas, liguem a Reunião juntos pelo menos a cada duas semanas para continuar.",
       "off": "Desligado. Ligue para compartilhar o trabalho com os celulares dos colegas por perto.",
       "offOnline": "Desligado. Ele só compartilha enquanto este celular está sem internet.",
       "permission": "Ligado, mas ainda não consegue compartilhar. Dê permissão agora.",
@@ -168,7 +170,7 @@
     },
     "carry": {
       "title": "O que este celular tem",
-      "everything": "Este celular tem tudo o que conhece.",
+      "everything": "Este celular tem todo o trabalho da equipe que conhece.",
       "missing": "Gravações faltando: {{n}}",
       "coming": "Ainda chegando de colegas por perto: {{n}}",
       "elsewhere": "Este celular tem todo o trabalho de {{name}} que consegue guardar. O resto fica no celular de {{name}} até alguém ter internet.",
@@ -508,13 +510,13 @@
     },
     "auto": {
       "row": "Automaticamente",
-      "sub": "Para todo dia, enquanto o LangQuest está aberto. Economiza bateria, então algumas gravações esperam uma reunião."
+      "sub": "Para todo dia, enquanto o LangQuest está aberto. Economiza bateria, então as gravações entre um iPhone e um celular Android esperam uma Reunião."
     },
     "meeting": {
       "row": "Reunião",
       "sub": "Para quando vocês se encontram. Compartilha tudo rápido e mantém a tela ligada, depois se desliga sozinho.",
       "until": "Ligada até {{time}}. Fica ligada dez minutos depois da última coisa que passar.",
-      "help": "Ligue quando estiver com os colegas, para compartilhar em velocidade máxima. A tela fica acesa, ele procura colegas o tempo todo, Conectar alcança um celular que ainda não encontrou este, e os celulares podem entrar no Wi-Fi um do outro para que todas as gravações passem. Funciona com ou sem Automaticamente, em qualquer tela, e só enquanto este celular está sem internet. Desliga sozinha dez minutos depois da última coisa que passar, ou dez minutos depois de ligada se nada passar. Bloquear o celular a pausa."
+      "help": "Ligue quando estiver com os colegas, para compartilhar em velocidade máxima. A tela fica acesa, ele procura colegas o tempo todo, Conectar alcança um celular que ainda não encontrou este, e todas as gravações passam entre quaisquer dois celulares. Funciona com ou sem Automaticamente, em qualquer tela, e só enquanto este celular está sem internet. Desliga sozinha dez minutos depois da última coisa que passar, ou dez minutos depois de ligada se nada passar. Bloquear o celular a pausa."
     }
   },
   "offline": {

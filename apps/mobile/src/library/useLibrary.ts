@@ -236,7 +236,7 @@ export function useSharedItems(kind: LibraryKind, orgId: string, enabled = true)
     // under load left New language's review step at "No ways to check" for good (LAN-254).
     for (let i = 0; ; i++) {
       try {
-        const { data, error: failed } = await server.sharedItems(kind);
+        const { data, error: failed } = await server.allSharedItems(kind);
         if (failed) throw new Error(failed.message);
         const list = ((data ?? []) as SharedItem[]).filter((r) => r.org_id !== orgId);
         setRows(list);
