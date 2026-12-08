@@ -38,12 +38,17 @@ Beside them:
   nightly. Coverage says a line ran; mutation says a test would notice it
   changing. Core holds the invariants, so it gets both. Baseline on 2026-10-14: 52.5%
   over all of `packages/core/src` (5,598 killed, 2,124 survived, 2,937 with no test reaching them), 7 minutes on
-  7 workers; `reducer.ts` 77.2%, `passage.ts` 60.8%. The Stryker vitest runner needs the two workarounds in
-  `vitest.stryker.config.ts` until it supports vitest 5. By 2026-10-23 core had 20,158 mutants, hours of work
+  7 workers; `reducer.ts` 77.2%, `passage.ts` 60.8%. By 2026-10-23 core had 20,158 mutants, hours of work
   on a CI runner, so the nightly runs it in four shards of core's files, dealt by what each costs, each with
   four workers and its own incremental file, and merges their reports into one score
   (`scripts/mutation-shards.mjs`, decision 167). On a laptop on 2026-10-26 the whole run took 31 minutes,
   `passage.ts` and `validate.ts` about ten each, and scored 56.6%. `npm run test:mutation` still runs all of core at once, on a laptop.
+  From 2026-11-11 to 2026-12-04 every night scored 0% and passed: a shim in `vitest.stryker.config.ts` that
+  Stryker's vitest runner 10.0 needed made 10.1's test filters match nothing, so no mutant ran a test. The
+  shim is gone, and the merged score now fails the night when no mutant was killed or when it is under
+  `thresholds.break` in `stryker.config.json` (68%). On 2026-12-04 a whole run on a laptop scored 71.86%
+  (13,269 of 18,540 mutants killed, 3,647 survived, 1,570 with no test reaching them) in 42 minutes;
+  `reducer.ts` 78.8%, `validate.ts` 73.1%, `passage.ts` 68.5%. Raise the floor when the score rises.
 - **Manual and device tests**: the specs in `docs/ui-test-suite` marked
   `Manual` or `Device`. A release candidate gets a run sheet
   (`docs/ui-test-suite/run-sheets/`), committed with its results.
@@ -162,7 +167,9 @@ These keep the suite fast enough to run and stable enough to trust.
   (`--shards N`) and on a Release test build (`npm run test:ui:build`).
   The runner skips the flows a run cannot hold and prints which: flows
   tagged `voice` without `--voice` or `--mic`, `android-only` flows on iOS,
-  `wrapped` flows without `--wrapped`. A skipped flow is not a finding.
+  `wrapped` flows without `--wrapped`, and `quarantine` flows (the phones'
+  quarantine, with the issue beside the tag) without `--quarantine`. A
+  skipped flow is not a finding; the night's report lists it as not run.
 - **A driver that stops costs no flow its result.** Maestro drives a phone
   through a driver it starts there, and one start of Maestro never starts a
   second driver: when the driver stops, the flow it stopped at and every
@@ -184,7 +191,7 @@ These keep the suite fast enough to run and stable enough to trust.
 | `npm run guardrails` | the CI `checks` job here; `--web` adds the export and its budget, `--all` the server and `ui-web` jobs | |
 | PR (CI `checks`) | typecheck, lint, server calls, worker bundle parity | under 10 min |
 | PR (CI `unit`, `coverage`) | `npm test` in three shards dealt by weight (`scripts/unit-shards.ts`), then the coverage thresholds on the merged report | under 10 min |
-| PR (CI `server`) | `db:test`, `test:integration` | under 15 min |
+| PR (CI `server`) | `db:test`, `library:seed`, `test:integration` (the sync client's and the v2 import's; it fails when the stack does not answer, where `npm test` skips them) | under 15 min |
 | PR (CI `web-smoke`) | the export in three engines | under 20 min |
 | PR (CI `ui-web`) | `@p0` web tests on the export, in four shards of two browsers, cut by recorded duration | under 20 min |
 | Nightly (CI) | the whole web suite, `@quarantine` apart; fleet `normalDay`; Stryker on core | not blocking; failures filed in Linear, unassigned (`scripts/nightly-report.mjs`); the ops dashboard's Nightly tests part shows last night (decision 209) |
