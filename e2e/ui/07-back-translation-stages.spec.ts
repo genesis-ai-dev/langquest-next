@@ -175,6 +175,8 @@ test('REV-061 A step makes something from an earlier step, and a check of its ow
   expect(await maker.innerText()).toMatch(new RegExp(`Back translation[\\s\\S]*English[\\s\\S]*Back translation[\\s\\S]*Swahili[\\s\\S]*${ITS_CHECK}`));
   expect(await itsCheck.innerText()).toMatch(/Back translation[\s\S]*English/);
   await shot(page, '5-checks-after', [maker, itsCheck]);
+  // Each card's icon: a microphone to make something, a magnifying glass to check something.
+  await shot(page, '17-icons-checks', ...[2, 0, 1, 3, 4, 5].map((i) => page.getByTestId('check-card-icon').locator('visible=true').nth(i)));
 
   // The check's page says what people check there, and they can check what another step makes.
   await itsCheck.click();
@@ -198,6 +200,7 @@ test('REV-061 A step makes something from an earlier step, and a check of its ow
   // Its row says the work, with both languages.
   const row = visible(rev.page.getByRole('button', { name: new RegExp(`^${MAKE_ROW}, `) })).first();
   await shot(rev.page, '8-passage-make-it', row);
+  await shot(rev.page, '18-icons-passage', ...[3, 0, 1, 2, 4, 5, 6].map((i) => rev.page.getByTestId('team-row-icon').locator('visible=true').nth(i)));
   await row.click();
   await visible(sheet(rev.page).getByRole('button', { name: 'Record it', exact: true })).first().click();
   await expect(text(rev.page, 'Swahili · Version 1 · part 1')).toBeVisible();

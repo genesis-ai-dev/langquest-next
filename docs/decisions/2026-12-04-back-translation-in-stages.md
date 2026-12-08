@@ -74,9 +74,12 @@ errors that are not there. So:
   capital inside a name). Two steps may share a name; their languages tell
   them apart.
 - **Each step says what goes in and what comes out.** On the Checks list
-  each card has a microphone (people make something) or a tick (people
-  check something) where its number was, with an arrow down to each step
-  (none between checks done at the same time). A card that makes something
+  each card has a microphone (people make something) or a magnifying glass
+  (people check something) where its number was, with an arrow down to each
+  step (none between checks done at the same time). A tick would read as
+  done (Caleb Koster, 2026-12-08). The passage's team rows show the same two
+  icons; the row's colour and a small mark on its icon (a tick when done, a
+  lock, a clock) still say its state. A card that makes something
   shows its language, what it is made from (←) and which check hears it (→);
   a check that hears one says so (←); each with its language. A step's page
   that makes something has "Made from", "Language" and "Checked at"; a

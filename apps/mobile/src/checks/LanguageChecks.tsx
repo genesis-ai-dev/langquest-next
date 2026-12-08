@@ -72,8 +72,9 @@ function CheckCard(props: {
       <Pressable onPress={open.onPress} disabled={!props.onOpen} accessibilityRole="button"
         accessibilityLabel={props.into ? t('checks.cardIntoA11y', { n: props.n, title, language: props.into }) : t('checks.cardA11y', { n: props.n, title })}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}>
-        {/* What people do at the step, in place of a number (Caleb Koster, 2026-12-07): make something, or check something. */}
-        <View style={styles.num}><Ico name={props.into !== undefined ? 'mic' : 'check'} size={16} color={C.primary} strokeWidth={2.5} /></View>
+        {/* What people do at the step, in place of a number (Caleb Koster, 2026-12-07): make something (a microphone), or
+            check something (a magnifying glass, not a tick, which reads as done: Caleb Koster, 2026-12-08). */}
+        <View style={styles.num} testID="check-card-icon"><Ico name={props.into !== undefined ? 'mic' : 'search'} size={20} color={C.primary} strokeWidth={2.5} /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <View style={styles.titleLine}>
             <Text style={styles.title}>{title}</Text>
@@ -280,7 +281,7 @@ function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: strin
         help={t('checks.newCheckHelp')} />
       <View style={{ gap: 10 }}>
         <HelpRow of="checks.stepDoes">
-          <RadioRow icon="check" label={t('checks.step.checks')} on={!makes} help={t('checks.step.checksHelp')} onPress={() => setMakes(false)} />
+          <RadioRow icon="search" label={t('checks.step.checks')} on={!makes} help={t('checks.step.checksHelp')} onPress={() => setMakes(false)} />
         </HelpRow>
         <HelpRow of="checks.stepDoes">
           <RadioRow icon="mic" label={t('checks.step.makes')} on={makes} help={t('checks.step.makesHelp')} onPress={() => setMakes(true)} />

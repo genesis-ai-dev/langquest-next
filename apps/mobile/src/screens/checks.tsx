@@ -402,7 +402,7 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
             const on = (fromId ?? null) === id;
             return (
               <HelpRow key={id ?? 'version'} of="checks.madeFrom">
-                <Row icon={id ? 'swap' : 'mic'} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                <Row icon="mic" label={id ? checkName(id, known) : t('checks.madeFrom.version')}
                   badge={outputLanguage(known, id ?? undefined, language)} badgeTone="brand"
                   role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View style={{ width: 20 }} />} help={t('checks.madeFrom.pickHelp')}
                   last={j === all.length - 1} onPress={() => { setChoosingFrom(false); setFrom(id); }} />
@@ -418,7 +418,7 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
             const on = id === null ? hears.length === 0 : hears.includes(id);
             return (
               <HelpRow key={id ?? 'version'} of="checks.hears">
-                <Row icon={id ? 'swap' : 'mic'} label={id ? checkName(id, known) : t('checks.madeFrom.version')}
+                <Row icon="mic" label={id ? checkName(id, known) : t('checks.madeFrom.version')}
                   badge={outputLanguage(known, id ?? undefined, language)} badgeTone="brand"
                   role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View style={{ width: 20 }} />}
                   help={id ? t('checks.hears.pickHelp') : t('checks.hears.versionHelp')} last={j === all.length - 1}

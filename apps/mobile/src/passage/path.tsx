@@ -104,9 +104,10 @@ function StepRow(props: {
 }
 
 /**
- * One check by the team, as its own card with space around it: the state's
- * icon in a round tile, the check's name, what is happening with it, and who
- * does it. Tapping opens the step's sheet when there is something to do there.
+ * One check by the team, as its own card with space around it: what people
+ * do there in a round tile coloured by the state, the state's mark on the
+ * tile, the check's name, what is happening with it, and who does it. Tapping
+ * opens the step's sheet when there is something to do there.
  */
 function TeamRow(props: { ctx: Ctx; step: TeamStep; people: string[] | null; onPress?: () => void }) {
   const { step } = props;
@@ -122,8 +123,9 @@ function TeamRow(props: { ctx: Ctx; step: TeamStep; people: string[] | null; onP
   return (
     <Pressable testID={step.part === 'check' ? `team-row-${step.kindId}-check` : `team-row-${step.kindId}`} onPress={press} disabled={!press} accessibilityRole="button" accessibilityLabel={`${step.name}, ${step.status}`}
       style={({ pressed }) => [styles.teamCard, pressed && { opacity: 0.7 }]}>
-      <View style={[styles.teamTile, { backgroundColor: look.tile }]}>
-        <Ico name={look.icon} size={20} color={look.color} strokeWidth={step.state === 'done' ? 3 : 2.2} />
+      <View style={[styles.teamTile, { backgroundColor: look.tile }]} testID="team-row-icon">
+        <Ico name={step.part === 'make' ? 'mic' : 'search'} size={20} color={look.color} strokeWidth={2.2} />
+        {look.mark ? <View style={[styles.teamMark, { backgroundColor: look.tile }]}><Ico name={look.mark} size={11} color={look.color} strokeWidth={3} /></View> : null}
       </View>
       <HelpBadge spot={spot} />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -137,19 +139,21 @@ function TeamRow(props: { ctx: Ctx; step: TeamStep; people: string[] | null; onP
 }
 
 /**
- * A team check's icon and colours. Only a check that passed gets the green
- * tick; one set aside is grey with the skip mark, as the step sheet and the
- * versions grid draw it, and a checkpoint moved past without its check is an
- * amber flag, as History marks it (UI audit, finding 86).
+ * A team check's colours and the small mark on its tile. The tile's icon says
+ * what people do there: a microphone to make something, a magnifying glass to
+ * check something (Caleb Koster, 2026-12-08). Only a check that passed gets
+ * the green tick; one set aside is grey with the skip mark, as the step sheet
+ * and the versions grid draw it, and a checkpoint moved past without its check
+ * is an amber flag, as History marks it (UI audit, finding 86).
  */
-function teamLook(step: TeamStep): { icon: IconName; color: string; tile: string } {
+function teamLook(step: TeamStep): { mark: IconName | null; color: string; tile: string } {
   switch (step.state) {
-    case 'done': return { icon: 'check', color: TINT.greenText, tile: TINT.green };
-    case 'setAside': return { icon: 'skip', color: TINT.grayText, tile: TINT.gray };
-    case 'movedPast': return { icon: 'flag', color: TINT.amberText, tile: TINT.amber };
-    case 'attention': return { icon: step.checkpoint ? 'lock' : 'chat', color: TINT.amberText, tile: TINT.amber };
-    case 'waiting': return { icon: step.checkpoint ? 'lock' : 'clock', color: C.primary, tile: C.light };
-    default: return { icon: step.state === 'locked' || step.checkpoint ? 'lock' : 'people', color: C.faint, tile: C.bg };
+    case 'done': return { mark: 'check', color: TINT.greenText, tile: TINT.green };
+    case 'setAside': return { mark: 'skip', color: TINT.grayText, tile: TINT.gray };
+    case 'movedPast': return { mark: 'flag', color: TINT.amberText, tile: TINT.amber };
+    case 'attention': return { mark: step.checkpoint ? 'lock' : 'chat', color: TINT.amberText, tile: TINT.amber };
+    case 'waiting': return { mark: step.checkpoint ? 'lock' : 'clock', color: C.primary, tile: C.light };
+    default: return { mark: step.state === 'locked' || step.checkpoint ? 'lock' : null, color: C.muted, tile: C.bg };
   }
 }
 
@@ -202,5 +206,7 @@ const styles = StyleSheet.create({
   teamCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingVertical: space.md, paddingHorizontal: space.md + 2,
     borderRadius: radius.lg, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
   teamTile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  teamMark: { position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.card,
+    alignItems: 'center', justifyContent: 'center' },
   teamName: { fontSize: 17, fontWeight: '800', color: C.dark }
 });
