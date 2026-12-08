@@ -364,7 +364,7 @@ function useHelpItems(ctx: Ctx) {
       setBusy(false);
     }
   }
-  /** Offer a dictionary in each language ticked (Caleb, 2026-12-07), each taken into the library first when it is another organization's. */
+  /** Offer a dictionary (Caleb, 2026-12-07) or a guide set (2026-12-08) in each language ticked, each taken into the library first when it is another organization's. */
   async function chooseLanguages(h: HelpItem, ms: SetMember[]) {
     if (busy || !may || !languageId || !h.set || !ms.length) return;
     setBusy(true);
@@ -374,7 +374,9 @@ function useHelpItems(ctx: Ctx) {
       const set = { ...h.set.set, members: h.set.set.members.map((x) => (taken.has(x) ? { ...x, itemId: taken.get(x)!, shared: null } : x)) };
       const plan = turnOnWith(h, out, ms[0]!.language, reader);
       const says = [...chooseSetLanguages(set, [...taken.values()], ctx.language.state).says, ...await withSays(plan)];
-      const message = plan.length ? withMessage(h, plan) : t('getReady.helps.dictionaryChosen', { name: set.name, language: languagesLine(ms.map((m) => m.language)) });
+      const message = plan.length ? withMessage(h, plan) : (setKindOf(set) === 'guide'
+        ? t('getReady.helps.setChosen', { name: guideShortName(set.name), language: languagesLine(ms.map((m) => m.language)) })
+        : t('getReady.helps.dictionaryChosen', { name: set.name, language: languagesLine(ms.map((m) => m.language)) }));
       await sayAll({ says }, message);
     } catch (e) {
       ctx.toast(t('common.notSaved', { reason: referenceFailure('choose guide language', e) }), 'problem'); // i18n-ignore: log label
@@ -511,7 +513,8 @@ function ReferenceLanguageStep({ ctx, lang, header, back, onDone }: StepProps & 
         // A set the team has follows the language; one it does not have stays off.
         const reach = setReach(set, org?.recommendations, state);
         const m = memberIn(set, value);
-        if (!m || !reach.length || (reach.length === 1 && sameLanguage(reach[0]!.language, value))) continue;
+        // A set the admin offers in several languages keeps them all (Caleb, 2026-12-08).
+        if (!m || reach.length !== 1 || sameLanguage(reach[0]!.language, value)) continue;
         const itemId = m.itemId ?? (m.shared!.subscribable ? await lib.subscribe(m.shared!, true) : await lib.copy(m.shared!));
         const held = { ...set, members: set.members.map((x) => (x === m ? { ...x, itemId, shared: null } : x)) };
         const plan = chooseSetLanguage(held, itemId, ctx.language.state);

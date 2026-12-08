@@ -3795,7 +3795,9 @@
         "noteCount": "Binibilang ng numero sa sulok nito ang mga tala nito."
       },
       "addNoteHelp": "Sabihin o i-type ang tala sa bahaging ito. Nananatili ito sa pag-aaral.",
-      "answerHelp": "Sabihin o i-type ang iyong sagot. Nananatili ito sa pag-aaral."
+      "answerHelp": "Sabihin o i-type ang iyong sagot. Nananatili ito sa pag-aaral.",
+      "notInYours": "Walang gabay sa {{wanted}} para sa talatang ito. Ipinapakita ang {{shown}}.",
+      "notInYoursHelp": "Walang gabay sa iyong wika ang talatang ito, kaya ang gabay sa ibang wika ang lumalabas. Nasa Ako → Mga wikang alam ko ang iyong mga wika."
     },
     "preview": {
       "linksHelp": "Binubuksan ng mga salitang may salungguhit ang kanilang larawan, mapa o kahulugan."
@@ -7266,7 +7268,9 @@
       "dictionaryManyUseHelp": "Natatanggap ng koponan ang diksiyonaryong ito sa bawat wikang may tsek. Dina-download ng bawat telepono ang lahat.",
       "dictionaryRowHelpMany": "Nilalagyan ng tsek ang wikang ito para sa diksiyonaryo ng koponan. Sinasabi ng linya kung ilan ang artikulo nito at gaano karami ang dina-download ng bawat telepono.",
       "subMany_one": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
-      "subMany_other": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}."
+      "subMany_other": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
+      "guideManyUseHelp": "Natatanggap ng team ang mga gabay na ito sa bawat wikang may tsek. Binabasa ng bawat tao ang gabay ng isang talata sa wikang alam niya.",
+      "guideRowHelpMany": "Tsine-tsek ang wikang ito para sa mga gabay ng team. Sinasabi ng linya kung ilang talata ang may gabay."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

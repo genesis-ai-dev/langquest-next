@@ -578,7 +578,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-08 (Caleb Koster): +2 KB, a few bytes past it in the development export: reading every shared library item
 // a page at a time (server/library.ts allSharedItems) and the Terms of Use's license line in each of the 16 catalogs.
 // Main's 2 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 525 * 1024;
+// Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
+// amended), 1 KB past it in the development export: the guide's language mark on each step (study/guide.tsx), the
+// matcher's order of languages (study/guideMatch.ts), and 4 lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 527 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the

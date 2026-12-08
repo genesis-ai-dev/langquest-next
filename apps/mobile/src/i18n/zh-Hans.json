@@ -3677,7 +3677,9 @@
         "noteCount": "角上的数字是它的备注数量。"
       },
       "addNoteHelp": "对这一部分说或写一条备注。它会跟着学习内容。",
-      "answerHelp": "说出或写下你的回答。它会跟着学习内容。"
+      "answerHelp": "说出或写下你的回答。它会跟着学习内容。",
+      "notInYours": "此经段没有{{wanted}}指南，显示{{shown}}。",
+      "notInYoursHelp": "此经段没有你的语言的指南，所以显示另一种语言的指南。“我 → 我会的语言”保存你的语言。"
     },
     "preview": {
       "linksHelp": "带下划线的词可以打开对应的图片、地图或意思。"
@@ -6956,7 +6958,9 @@
       "useSized": "使用{{language}} · {{size}}",
       "dictionaryManyUseHelp": "团队会获得每种已勾选语言的这本词典。每部手机都会下载全部。",
       "dictionaryRowHelpMany": "为团队的词典勾选这种语言。这一行显示它有多少篇文章，以及每部手机要下载多少。",
-      "subMany_other": "它有 {{count, number}} 种语言。勾选 {{team}} 团队懂的每种语言。"
+      "subMany_other": "它有 {{count, number}} 种语言。勾选 {{team}} 团队懂的每种语言。",
+      "guideManyUseHelp": "团队会收到每种勾选语言的这些指南。每个人用自己会的语言阅读经段的指南。",
+      "guideRowHelpMany": "为团队的指南勾选此语言。这一行显示有多少经段有指南。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
