@@ -5832,6 +5832,12 @@ nearby's page and Let someone in also read the radios again while one is off, so
 Android's quick settings is seen. `nearbyPromptAnswered.test.ts` and `nearbyReadsAgain.test.ts` hold it.
 (Main's one-switch and cards design, which came with this fix, is not in this build.)
 
+Looking and starting (2026-12-08, `docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md`): Looking for
+teammates lasts as long as Automatically or Meeting is on, so it shows the steady Share nearby mark, not a spinner.
+"Starting…" keeps its spinner for a whole start; still up after `NEARBY_SLOW_START_MS` it says it is taking longer, or,
+where the room rests after a failed start (`useWhileOpenHeld`), that it stopped for a moment and tries again within a
+minute (`startingLookModel.ts`, `startingLookModel.test.ts`).
+
 ## 16. Sources
 
 - [Nearby Connections overview](https://developers.google.com/nearby/connections/overview), [strategies](https://developers.google.com/nearby/connections/strategies), [permissions](https://developers.google.com/nearby/connections/android/get-started), [payloads](https://developers.google.com/nearby/connections/android/exchange-data) and [authentication](https://developers.google.com/nearby/connections/android/manage-connections)
