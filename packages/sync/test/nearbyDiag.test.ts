@@ -28,6 +28,21 @@ const report = {
 } satisfies NearbySessionReport;
 
 describe('nearby diagnostics: the fields', () => {
+  // One switch (2026-12-08): what its thresholds are tuned from, through the allowlist as the server keeps it.
+  it('says how many recordings waited for a Wi-Fi link and whose tap would bring one, the battery tier, and a hotspot made for a tap', () => {
+    const waiting = { ...report, files: { ...report.files, waiting: { mine: 3, theirs: 9, tap: 'here' as const }, limit: 'low' as const }, hostedForRun: true as const };
+    const d = clean(sessionDiagOf(waiting, 1_000, 'open'));
+    expect(d?.n).toMatchObject({ waitingMine: 3, waitingTheirs: 9, hostedForRun: 1 });
+    expect(d?.t).toMatchObject({ tap: 'here', limit: 'low', mode: 'open' });
+    const none = clean(sessionDiagOf({ ...waiting, files: { ...waiting.files, waiting: { mine: 1, theirs: 0, tap: null } } }, 1_000, 'run'));
+    expect(none?.t).toMatchObject({ tap: 'none', mode: 'run' });
+    expect(clean(sessionDiagOf(report, 1_000, 'open'))?.n).not.toHaveProperty('waitingMine');
+    // The app's own counts on a room record pass too.
+    const room = clean({ t: { event: 'room', stop: 'asked', mode: 'run', aim: 'one', card: 'recordings', localNet: 'denied' }, n: { ms: 1, cardsRecordings: 1, cardsKeep: 2, cardsConnect: 0, cardsSettings: 1, awakeWorkMin: 4 } });
+    expect(room?.t).toMatchObject({ mode: 'run', aim: 'one', card: 'recordings', localNet: 'denied' });
+    expect(room?.n).toMatchObject({ cardsRecordings: 1, cardsKeep: 2, awakeWorkMin: 4 });
+  });
+
   // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: how often the limit while LangQuest is open leaves
   // files for the next meeting.
   it('says a session stopped asking for files at its limit, and a quiet room sums those sessions', () => {

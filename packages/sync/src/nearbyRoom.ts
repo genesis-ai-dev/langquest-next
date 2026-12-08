@@ -234,8 +234,12 @@ export interface NearbyRoomOptions {
   mode?: NearbyRoomMode;
 }
 
-/** Share nearby's screen, or quietly while LangQuest is open (docs/nearby-sync-plan.md 15.6). */
-export type NearbyRoomMode = 'screen' | 'open';
+/**
+ * Share nearby's screen on a phone that wears a cover, quietly under the switch while LangQuest is open
+ * (docs/nearby-sync-plan.md 15.6), or a share a person tapped for, at full speed (`run`,
+ * docs/decisions/2026-12-08-share-nearby-is-one-switch.md). Only the records read it; the limits are the caller's.
+ */
+export type NearbyRoomMode = 'screen' | 'open' | 'run';
 
 /**
  * How the room times its radios when sharing nearby is one switch (docs/nearby-sync-plan.md

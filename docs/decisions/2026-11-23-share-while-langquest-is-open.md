@@ -134,3 +134,8 @@ Meeting switch, resets the 14-day window where opening Share nearby did, on a
 phone with Automatically on; opening the page alone runs nothing now. The
 teammates' lines ask the two to turn on Meeting together
 (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+
+Amended (2026-12-08, Carl Sauder): a tap on one of Share nearby's cards (Share
+recordings, Keep sharing) renews the 14-day window for the teammates it names,
+on the phone that tapped, in place of a meeting; every other teammate is held
+to the window as before (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

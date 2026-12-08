@@ -242,6 +242,8 @@ export interface NearbySessionOptions {
    * 2026-11-25); none for Share nearby and a join. Past it this phone stops asking, and serves what it is asked.
    */
   fileBytes?: number;
+  /** Which of the switch's battery tiers set `fileBytes`, for diagnostics only (2026-12-08): the report says it. */
+  fileLimit?: NearbyFileLimit;
   /** The opening passed. False: this phone is busy, so it says so, sealed, and ends. Nothing before this point holds the phone. */
   onOpened?: () => boolean;
   /** Anything moved, for a progress line. */
@@ -276,10 +278,29 @@ export interface NearbySessionOptions {
   /**
    * Share nearby on a phone that may share while LangQuest is open: after Hello, the day this
    * teammate was met (`nearbyMet`), kept this long and no longer. Never while open, where
-   * `freshWithinMs` is set: a quiet meeting must not let a taken phone keep itself in.
+   * `freshWithinMs` is set: a quiet meeting must not let a taken phone keep itself in, except for a
+   * teammate `tappedFor` names.
    */
   notesMetForMs?: number;
+  /**
+   * A share the person tapped for (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): the install keys of the
+   * teammates they saw on Share nearby when they tapped. Hello takes such a teammate whatever `freshWithinMs` says, and
+   * notes the day it met them (`notesMetForMs`), so a tap renews the window as a meeting on Share nearby did. Every other
+   * teammate is held to `freshWithinMs` still. Left out, nobody is.
+   */
+  tappedFor?: (installKey: string) => boolean;
+  /**
+   * Under the switch, this phone makes a hotspot only for a partner whose person tapped (`Radios.hostsForRun`); a session
+   * that does ends this long after it began, whatever is left (2026-12-08). Left out, `NEARBY_HOST_FOR_RUN_MS`.
+   */
+  hostForRunMs?: number;
 }
+
+/**
+ * The longest a session lasts once this phone made a hotspot under the switch for a partner whose person tapped (2026-12-08;
+ * a starting guess): the server behind it listens on every network, and nobody here asked for it.
+ */
+export const NEARBY_HOST_FOR_RUN_MS = 15 * 60_000;
 
 /** The inviter's side of a QR link (`let-in`). Its `chain` is its certificate for the session's organization. */
 export interface NearbyJoinInviter {
@@ -481,7 +502,17 @@ export interface NearbySessionReport {
   sent: { batches: number; claims: number; events: number; skipped: number };
   /** `wanted`: over a pipe with `files-when-wanted`, what each phone said it wanted (review P3); absent otherwise. */
   /** `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). */
-  files: { got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean } };
+  /**
+   * `waiting`, from 2026-12-08: files were wanted and no Wi-Fi link could carry them. About how many this phone would have
+   * taken and given (`mine`) and the other (`theirs`), as each said in `wants`, and whose tap would bring a link up
+   * (`tap`). `limit`: the tier of `fileBytes` this session ran under, for diagnostics.
+   */
+  files: {
+    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean };
+    waiting?: { mine: number; theirs: number; tap: NearbyTapNeed }; limit?: NearbyFileLimit;
+  };
+  /** This phone made a hotspot under the switch for a partner whose person tapped (2026-12-08). */
+  hostedForRun?: true;
   holdings: { taken: number; dropped: number; sent: number };
   /** A sender said it could not send all it knows of: older work will come from the server. */
   older: boolean;
@@ -555,6 +586,12 @@ const emptyReport = (role: NearbyRole): NearbySessionReport => ({
   join: null, versionsDiffer: false, copy: null, copyRefused: null, copyServed: { parts: 0, no: 0, stateRefused: null }, topUp: null,
   libraryFiles: null, docsAgain: false
 });
+
+/** Whose tap would bring up a Wi-Fi link two phones could not make by themselves (`files.waiting`, 2026-12-08). */
+export type NearbyTapNeed = 'here' | 'there' | 'either' | null;
+
+/** Which of the switch's limits on file bytes a session ran under (`fileBytes`, 2026-12-08): `mid` and `low` battery. */
+export type NearbyFileLimit = 'mid' | 'low';
 
 /** Who hosts what, in the order tried, ending with the pipe (5.12, The short Bluetooth exchange). Both sides work this out from `arrange`, so they agree. */
 export interface NearbyAttempt {
@@ -688,6 +725,9 @@ export function arrangePlan(
       if (i.awdl && r.awdl) plan.push({ kind, host: 'r', band5: false });
     } else if (r.hotspot && i.joinHotspot) plan.push({ kind, host: 'r', band5: false });
     else if (i.hotspot && r.joinHotspot) plan.push({ kind, host: 'i', band5: false });
+    // Under the switch a phone makes a hotspot only for a partner whose person tapped, and never joins one (2026-12-08).
+    else if (r.hostsForRun && i.run && i.joinHotspot) plan.push({ kind, host: 'r', band5: false });
+    else if (i.hostsForRun && r.run && r.joinHotspot) plan.push({ kind, host: 'i', band5: false });
   }
   // The GATT server speaks last, so a pipe always carries on on both sides.
   plan.push({ kind: 'bluetooth', host: 'r', band5: false });
@@ -783,6 +823,10 @@ export class NearbySession {
   private stalled = false;
   private haveDone = false;
   private arranged = false;
+  /** This phone makes a hotspot under the switch for a partner whose person tapped (`arrange`, 2026-12-08). */
+  private hostsForRun = false;
+  /** When `run` began, by the session's clock: a hotspot made for a tapped partner ends the session `hostForRunMs` after. */
+  private startedAt = 0;
   private reading: Promise<Message> | null = null;
   private lastMoved = 0;
   /** Local work and files say nothing while they run, so the stall clock waits. */
@@ -825,6 +869,7 @@ export class NearbySession {
     this.crypto = options.crypto;
     this.link = options.link;
     this.report = emptyReport(options.role);
+    if (options.fileLimit) this.report.files.limit = options.fileLimit;
   }
 
   /** Ends with `bye` `stopped` where anything can be said, and the next session resumes from the vector. */
@@ -837,6 +882,7 @@ export class NearbySession {
   async run(): Promise<NearbySessionReport> {
     // The client's list of authors stamped far ahead as this session began: diagnostics count only what it adds (2026-12-04).
     const aheadBefore = new Map(this.opt.port.nearbyFarAhead.map((f) => [f.actorId, f.hlc]));
+    this.startedAt = this.opt.time.now();
     try {
       if (await this.open()) {
         void this.watch();
@@ -847,6 +893,7 @@ export class NearbySession {
       await this.settle(err);
     } finally {
       this.over = true;
+      if (this.hostsForRun && this.report.linkKind === 'hotspot') this.report.hostedForRun = true;
       this.report.farAhead = [...this.opt.port.nearbyFarAhead];
       this.report.farAheadTaken = this.report.farAhead.filter((f) => aheadBefore.get(f.actorId) !== f.hlc).length;
       await this.closeQuietly(this.link);
@@ -910,17 +957,39 @@ export class NearbySession {
   private async linkIfWanted(): Promise<boolean> {
     const plan = this.heldPlan!;
     this.heldPlan = null;
-    const mine = await this.local(() => this.wantsFiles()).catch(() => true);
+    const { want: mine, count } = await this.local(() => this.wantsFiles()).catch(() => ({ want: true, count: 0 }));
     const late = this.docsServedLate();
     const [, theirs] = await Promise.all([
-      this.send({ t: 'wants', files: mine }),
+      this.send({ t: 'wants', files: mine, count }),
       this.readUntil('wants', (m) => (late && m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before wants`))))
     ]);
     this.report.files.wanted = { mine, theirs: theirs.files };
     if (!mine && !theirs.files) return false;
     this.link = await this.bringUp(this.link, plan);
     this.report.linkKind = this.link.kind;
-    return this.movesFiles();
+    const moves = this.movesFiles();
+    // No Wi-Fi link could carry them: how many wait, and whose tap would bring one up, for the card that asks (2026-12-08).
+    if (!moves) this.report.files.waiting = { mine: mine ? count : 0, theirs: theirs.files ? theirs.count ?? 0 : 0, tap: this.tapWouldHelp() };
+    return moves;
+  }
+
+  /** The radios both phones said in `arrange`, this phone's first. */
+  private radiosSaid: { mine: Radios; theirs: Radios } | null = null;
+
+  /**
+   * After no Wi-Fi link came up (2026-12-08): whose tap would bring one, from what each phone said it could do once its
+   * person taps (`joinsInRun`) and what the other makes for a partner that did (`hostsForRun`, or Wi-Fi Direct by name).
+   * `here`, this phone's; `there`, the other's; `either`; null, no tap brings one, such as between two iPhones without
+   * Apple's direct Wi-Fi, or when both already tapped.
+   */
+  private tapWouldHelp(): NearbyTapNeed {
+    const said = this.radiosSaid;
+    if (!said) return null;
+    const hosts = (r: Radios) => r.hostsForRun === true || r.hotspot || r.directByName;
+    const helps = (tapper: Radios, other: Radios) => tapper.run !== true && tapper.joinsInRun === true && hosts(other);
+    const here = helps(said.mine, said.theirs);
+    const there = helps(said.theirs, said.mine);
+    return here && there ? 'either' : here ? 'here' : there ? 'there' : null;
   }
 
   /**
@@ -929,17 +998,20 @@ export class NearbySession {
    * server lacks that the other is not known to hold, which is what a teammate keeps a backup of. Library files nobody's
    * kept passages need bring no link up by themselves.
    */
-  private async wantsFiles(): Promise<boolean> {
+  private async wantsFiles(): Promise<{ want: boolean; count: number }> {
     const files = this.opt.files;
-    if (!files) return false;
+    if (!files) return { want: false, count: 0 };
     const theirs = new Set(this.holdings.get(this.report.peer?.installKey ?? '')?.files ?? []);
     const wanted = await files.wanted(this.holdings);
-    if (wanted.some((f) => f.group !== 'backup' || theirs.has(f.hash))) return true;
-    if ((await files.held()).some((h) => !theirs.has(h))) return true;
+    const held = await files.held();
+    // About how many would move (2026-12-08): what this phone wants that the other is known to hold, and what it holds the
+    // server lacks that the other is not known to hold. A want the other is not known to hold may be nobody's here.
+    const count = wanted.filter((f) => theirs.has(f.hash)).length + held.filter((h) => !theirs.has(h)).length;
+    if (count > 0 || wanted.some((f) => f.group !== 'backup')) return { want: true, count };
     const reference = files.reference;
-    if (!reference?.neededLacking || !this.opt.library) return false;
+    if (!reference?.neededLacking || !this.opt.library) return { want: false, count: 0 };
     const named = await libraryFilesNamed(this.opt.library);
-    return reference.neededLacking([...named.files.values()], named.links);
+    return { want: await reference.neededLacking([...named.files.values()], named.links), count: 0 };
   }
 
   /**
@@ -1042,6 +1114,12 @@ export class NearbySession {
     while (!this.over) {
       await this.opt.time.sleep(this.tune.stallMs);
       if (this.over) return;
+      // A hotspot made under the switch for a tapped partner holds the session no longer than `hostForRunMs` (2026-12-08).
+      if (this.hostsForRun && this.link.kind === 'hotspot' && this.opt.time.now() - this.startedAt >= (this.opt.hostForRunMs ?? NEARBY_HOST_FOR_RUN_MS)) {
+        this.stop();
+        await this.closeQuietly(this.link);
+        return;
+      }
       if (this.localWork > 0) continue;
       if (this.opt.time.now() - this.lastMoved >= (this.moving > 0 || this.newcomerOpening ? this.tune.fileStallMs : this.tune.stallMs)) {
         this.stalled = true;
@@ -1291,7 +1369,9 @@ export class NearbySession {
     });
     if (!verdict.ok) throw new SayBye('identity', verdict.reason);
     const { holder } = verdict;
-    if (opt.freshWithinMs !== undefined && !await this.recent(hello.chain, holder, opt.freshWithinMs)) throw new SayBye('identity', 'certificate not recent');
+    // A teammate the person tapped to share with now passes whatever its certificate's age, and its day is noted (2026-12-08).
+    const tapped = opt.tappedFor?.(holder.installKey) === true;
+    if (opt.freshWithinMs !== undefined && !tapped && !await this.recent(hello.chain, holder, opt.freshWithinMs)) throw new SayBye('identity', 'certificate not recent');
     if (holder.deviceId !== hello.deviceId) throw new SayBye('identity', 'another device');
     if (holder.installKey === crypto.publicKey) throw new SayBye('identity', 'this phone');
     const theirRole = opt.role === 'i' ? 'r' : 'i';
@@ -1308,7 +1388,7 @@ export class NearbySession {
     this.noteName(chainNameOf(verdict));
     this.report.clockOff = Math.abs(hello.wallMs - opt.port.nearbyWallNow) > CLOCK_AHEAD_TOLERANCE_MS;
     await opt.keep.noteName(holder.installKey, holder.profileId);
-    if (opt.notesMetForMs !== undefined && opt.freshWithinMs === undefined) {
+    if (opt.notesMetForMs !== undefined && (opt.freshWithinMs === undefined || tapped)) {
       const now = opt.port.nearbyHelloNow;
       await opt.keep.noteMet({ key: holder.installKey, profileId: holder.profileId, day: nearbyDayOf(now) }, nearbyFirstDayWithin(now, opt.notesMetForMs));
     }
@@ -1869,6 +1949,9 @@ export class NearbySession {
     // This phone's Hello always lists it, so theirs decides.
     const joinDirect = !!this.theirHello?.can.includes(JOIN_DIRECT_ABILITY);
     const plan = opt.role === 'i' ? arrangePlan(mine, theirs.radios, opt.arrange?.order, { joinDirect }) : arrangePlan(theirs.radios, mine, opt.arrange?.order, { joinDirect });
+    this.radiosSaid = { mine, theirs: theirs.radios };
+    // A hotspot this phone makes under the switch for a tapped partner, the only one it makes (2026-12-08): the session ends by `hostForRunMs`.
+    this.hostsForRun = mine.hostsForRun === true && !mine.hotspot && plan.some((a) => a.kind === 'hotspot' && a.host === opt.role);
     if (later && !soon && theirs.soon !== true) {
       this.heldPlan = plan;
       return;

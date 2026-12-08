@@ -16,8 +16,13 @@ import { getStore } from '../storage/store';
 import { isOffline } from '../sync/uploadsModel';
 import { nearbyOpenOrgs, nearbyOpenSwitch, onNearbyHeld } from './nearbyIdentity.native';
 import { nearbyRadio } from './nearbyLink.native';
-import { checkMeeting, meetingHeard } from './nearbyMeeting';
-import { movedAnything } from './meetingModel';
+import { checkShareRun, shareRunHeard, shareRunNow } from './shareRun';
+import { movedAnything, runTakes } from './shareRunModel';
+import { cardsHeard, cardsLocalNet, cardsNow, cardsQuiet, cardsSessionEnded } from './nearbyCards';
+import { cardId, cardKindOf, cardsOf, needsYouOf } from './nearbyCardsModel';
+import { quietFactsOf } from './nearbyCarry.native';
+import { quietLineOf, quietUntilOf, type QuietLine } from './quietUntilModel';
+import { nearbyBatteryLastHeard } from './nearbyBattery.native';
 import { askingForNearby, checkNearbyPermissions, phoneSystem } from './nearbyPermissions';
 import { nearbySaveHeard, nearbySaveProgress, nearbySaveRoomStarted, nearbySaveRoomStopped } from './nearbySave.native';
 import { notesMetOf, offlineForSharing, openMayRun, timingCarriesOn, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
@@ -29,12 +34,12 @@ import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { copySourceOf } from './nearbyCopySource';
 import { roomCopyTargetFor } from './nearbyCopyTarget.native';
 import { nearbyDiagFor, nearbyNamesOf, nearbyPiecesFor, nearbyRoomOf } from './nearbyRun.native';
-import { sharingDid, sharingNoted, sharingTapper } from './sharingRunNow';
-import { useMeeting, useSharingRun } from './useSharingRun';
-import { awdlAnswered } from './nearbyAwdl.native';
+import { sharingDid, sharingNoted, sharingRunNow, sharingTapper } from './sharingRunNow';
+import { useShareRun, useSharingRun } from './useSharingRun';
+import { askingLocalNetwork, askLocalNetwork, awdlAnswered } from './nearbyAwdl.native';
 import {
-  NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_REST_MS, NEARBY_PROGRESS_MS, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, sharingKeptAwake, startWithin,
-  turnedAwayUnwelcome, type SharingMode
+  NEARBY_OPEN_AWAKE_MS, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_REST_MS, NEARBY_PROGRESS_MS, NEARBY_START_MS, NEARBY_TICK_MS, NearbyStartHeld, sharingKeptAwake, startWithin,
+  turnedAwayUnwelcome, type AwakeFacts, type SharingMode
 } from './nearbyRunModel';
 import { useNearbyOffered } from './useNearby.native';
 import { useRadiosRecheck } from './useRadiosRecheck.native';
@@ -42,37 +47,36 @@ import { radiosReported } from './radiosNow';
 import { noteLastSession } from './nearbyCarry.native';
 
 /**
- * The one sharing room for the open language (docs/nearby-sync-plan.md 15.6, 15.23), run by itself while `openMayRun`
- * says so, on whatever screen is open: what the Automatically switch turns on
- * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), and what a meeting runs at full speed
- * (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md). On a phone with no cover Share nearby's page
- * runs no room of its own: it shows this one (sharingRunNow.ts), so opening it changes nothing and leaving it cuts
- * nothing. Mounted once, beside the screens (shell/NearbyWhileOpen.native.tsx), only where it may be wanted at all: the
- * organization has `nearby`, Automatically is on or a meeting is, the phone wears no cover and the language is
- * offline, or the room already running came online a moment ago or is in a session (`offlineForSharing`,
- * `useWhileOpenWanted`).
+ * The one sharing room for the open language (docs/nearby-sync-plan.md 15.6, 15.23, 15.24), run by itself while
+ * `openMayRun` says so, on whatever screen is open: what the Share nearby switch turns on, and what a card's button runs
+ * at full speed for a while (docs/decisions/2026-12-08-share-nearby-is-one-switch.md). On a phone with no cover Share
+ * nearby's page runs no room of its own: it shows this one (sharingRunNow.ts), so opening it changes nothing and leaving
+ * it cuts nothing. Mounted once, beside the screens (shell/NearbyWhileOpen.native.tsx), only where it may be wanted at
+ * all: the organization has `nearby`, the switch is on, the phone wears no cover and the language is offline, or the
+ * room already running came online a moment ago or is in a session (`offlineForSharing`, `useWhileOpenWanted`).
  *
- * Automatically's room (`mode: 'open'`) keeps the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`), carried on
- * from one run to the next while the switch stays on and the language offline (`timingCarriesOn`), so coming back to
- * LangQuest begins no new meetup. It never asks for a permission, offers no tap, touches no hotspot and never has an
- * iPhone join an Android's Wi-Fi (`nearbyRoomOf` with `mode: 'open'`); two iPhones use Apple's direct Wi-Fi once a
- * link has come up on this phone (`awdlAnswered`), and a phone on power moves files with no limit. It keeps the screen
- * awake only while it shares with a teammate, up to `NEARBY_OPEN_AWAKE_MS` a session (`sharingKeptAwake`,
- * docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md). A meeting's room (`mode: 'screen'`) offers
- * Connect, the hotspot and an iPhone joining an Android's Wi-Fi, moves files with no limit, looks all the time, keeps
- * the screen awake from start to stop and notes the day it meets each teammate where Automatically is on (`notesMetOf`);
- * a system dialog it brings up (a Wi-Fi join) does not count as leaving LangQuest. Turning a meeting on or off changes
- * the room between the two only when no session is under way, so neither cuts one. The meeting tells nearbyMeeting.ts
- * of each session, which keeps it on ten minutes after the last that moved anything.
+ * The switch's room (`mode: 'open'`) keeps the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`), carried on from
+ * one run to the next while the switch stays on and the language offline (`timingCarriesOn`), so coming back to
+ * LangQuest begins no new meetup. It never asks for a permission, makes a hotspot only for a partner whose person tapped
+ * and never has an iPhone join an Android's Wi-Fi (`nearbyRoomOf` with `mode: 'open'`); two iPhones use Apple's direct
+ * Wi-Fi once Local Network was allowed (`awdlAnswered`), and files move by the battery's tier (`openFilesOf`). It keeps
+ * the screen awake while it shares with a teammate, and while a card waits on this person, each up to
+ * `NEARBY_OPEN_AWAKE_MS`, never on a low battery (`openKeptAwake`). What it hears feeds Share nearby's cards
+ * (nearbyCards.ts). A tapped share's room (`mode: 'run'`) offers the hotspot and an iPhone joining an Android's Wi-Fi,
+ * moves files with no limit, looks all the time, keeps the screen awake from start to stop, and takes the teammates it
+ * was tapped for whatever their certificate's age, noting the day met (`tappedFor`); a system dialog it brings up (a
+ * Wi-Fi join) does not count as leaving LangQuest. A share starting or ending changes the room between the two only when
+ * no session is under way, so neither cuts one. The share hears of each session (shareRun.ts), which ends it once it is
+ * up to date, or quiet, or old (`runUntil`).
  *
  * A screen that runs the radios (Let someone in, Give the app, joining offline, Share nearby on a phone that wears a
  * cover) claims them (`nearbyOwner`), which stops this room first; every start and stop goes through the owner's turn,
- * so two rooms never run at once. At "Up to date" Automatically's radios run three minutes of every four
+ * so two rooms never run at once. At "Up to date" the switch's radios run three minutes of every four
  * (`NEARBY_OPEN_PAUSE`) outside the meetup timing, and it never stops while there is anything to swap. After turning
  * away a phone whose chain did not check, a stop of the room's own or a radio error, it rests a minute
  * (`NEARBY_OPEN_REST_MS`), kept per language so a remount does not end it. It never runs behind the app lock, Hello
- * takes only a teammate whose certificate is recent (`NEARBY_OPEN_FRESH_MS`) or whom this phone met in a meeting
- * within that long (`nearbyMet`), and a room stopped because a cover went on writes no diagnostics record, which would
+ * takes only a teammate whose certificate is recent (`NEARBY_OPEN_FRESH_MS`), whom this phone met in a share tapped
+ * for within that long (`nearbyMet`), or whom a share under way was tapped for (`tappedFor`), and a room stopped because a cover went on writes no diagnostics record, which would
  * date it (the security review of 2026-11-23). It draws nothing: what its room sees goes to sharingRunNow.ts, for Share
  * nearby, the header's button and Sync's row. A wait of a minute or more with the app in front, no room running and no
  * screen owning the radios writes one diagnostics record as it ends, naming what held it and why each rest began
@@ -131,7 +135,7 @@ const timingKept = new Map<string, NearbyCadenceState>();
 
 const findsRecorded = new Map<string, number>();
 
-// ---- the screen kept on through a meeting, and while Automatically's room shares, up to `NEARBY_OPEN_AWAKE_MS` (`sharingKeptAwake`) ----
+// ---- the screen kept on through a tapped share, and under the switch while it shares or a card waits, up to `NEARBY_OPEN_AWAKE_MS` (`sharingKeptAwake`) ----
 
 const KEEP_AWAKE = 'nearby-open';
 let keptAwake = false;
@@ -156,7 +160,7 @@ function useAppActive(): boolean {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') { setActive(true); return; }
       if (state === 'inactive') return;
-      if (askingForNearby() || nearbyRadio()?.joiningHotspot()) return;
+      if (askingForNearby() || askingLocalNetwork() || nearbyRadio()?.joiningHotspot()) return;
       setActive(false);
     });
     return () => sub.remove();
@@ -182,8 +186,8 @@ function useHeld(): number {
 
 /**
  * Whether sharing is on for this person here, from what costs nothing to read: the organization's `nearby` as the
- * phone last heard it, Automatically or a meeting, and no cover. Read again when the switch or the kept organizations
- * change, and when the language goes on or offline.
+ * phone last heard it, the switch, and no cover. Read again when the switch or the kept organizations change, and when
+ * the language goes on or offline.
  */
 function useWhileOpenOn(ctx: Ctx): boolean {
   const { actorId, readOnly } = ctx.session;
@@ -191,7 +195,6 @@ function useWhileOpenOn(ctx: Ctx): boolean {
   const { worn } = useAppCovered();
   const offline = isOffline(ctx.language.online);
   const held = useHeld();
-  const meeting = useMeeting() !== null;
   const [kept, setKept] = useState<{ actorId: string; orgs: ReadonlySet<string>; on: boolean } | null>(null);
   useEffect(() => {
     if (!actorId || readOnly || nearbyRadio() === null) return;
@@ -201,7 +204,7 @@ function useWhileOpenOn(ctx: Ctx): boolean {
       .catch((e: unknown) => noteExpected('nearby: open', e));
     return () => { live = false; };
   }, [actorId, readOnly, held, offline]);
-  return !!kept && kept.actorId === actorId && !readOnly && (kept.on || meeting) && kept.orgs.has(orgId) && !worn;
+  return !!kept && kept.actorId === actorId && !readOnly && kept.on && kept.orgs.has(orgId) && !worn;
 }
 
 /**
@@ -255,7 +258,7 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   // The app lock stands in front of every screen and keeps them running: the mode waits behind it (decision 253).
   const locked = showsLock(useAppLock());
   const held = useHeld();
-  const meeting = useMeeting();
+  const share = useShareRun();
   const [kept, setKept] = useState<{ orgs: ReadonlySet<string>; on: boolean } | null>(null);
   const [answers, setAnswers] = useState<PermissionAnswers | null>(null);
   const [facts, setFacts] = useState<NativeCapabilities | null>(null);
@@ -279,8 +282,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   }, [radio, actorId, active, screenOpen, held]);
   // A radio turned on from Android's quick settings leaves the app in front: read again while one is off (2026-12-01).
   useRadiosRecheck(radio, facts, os, active && !screenOpen, setFacts);
-  // A meeting whose time ran out while LangQuest was away ends as it comes back.
-  useEffect(() => { if (active) checkMeeting(); }, [active]);
+  // A tapped share whose time ran out while LangQuest was away ends as it comes back.
+  useEffect(() => { if (active) checkShareRun(); }, [active]);
 
   // A rest ends by itself.
   const [now, setNow] = useState(() => Date.now());
@@ -302,7 +305,7 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   const state = answers ? permissionsStateOf(sdk, answers, os) : null;
   const holding = useRef<{ room: NearbyRoom; mode: SharingMode; ticker: ReturnType<typeof setInterval> | null; forget: () => void; sharingSince: number | null } | null>(null);
   const inputs: OpenGate = {
-    feature: !!kept?.orgs.has(orgId), switchOn: !!kept?.on || meeting !== null, granted: state === 'granted' || state === 'none',
+    feature: !!kept?.orgs.has(orgId), switchOn: !!kept?.on, granted: state === 'granted' || state === 'none',
     // Audio keeps a room from starting; one already running is held instead (below), not stopped (review P2).
     radiosOn: facts !== null && radiosOffOf(facts, os).length === 0, offered: offered && whyNot === null, worn, locked, active, offline, busy: busy && !holding.current, screenOpen,
     resting: restUntil > now, ready: org.state !== null && language.state !== null
@@ -310,10 +313,10 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   const mayRun = openMayRun(inputs);
   const gate = useRef(mayRun);
   gate.current = mayRun;
-  // A meeting's room or Automatically's: the one asked for, except that a session under way keeps the room it began in,
-  // so turning a meeting on or off never cuts one. The room changes as the session ends.
+  // A tapped share's room or the switch's: the one asked for, except that a session under way keeps the room it began in,
+  // so a share starting or ending never cuts one. The room changes as the session ends.
   const session = useSharingRun().current !== null;
-  const wanted: SharingMode = meeting !== null ? 'meeting' : 'open';
+  const wanted: SharingMode = share !== null ? 'run' : 'open';
   const mode: SharingMode = session && holding.current ? holding.current.mode : wanted;
 
   // The radio timing carries on from run to run while the switch stays on and the language offline (2026-11-30): coming
@@ -349,8 +352,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     keepAwake(false);
     sharingTapper(null);
     sharingDid('stopped');
-    // A session cut by the stop is over for the meeting too.
-    meetingHeard({ t: 'stopped' });
+    // A session cut by the stop is over for the tapped share too.
+    shareRunHeard({ t: 'stopped' });
     // Nobody is heard now, so the Map offers nothing; a save under way waits for the room to run again.
     nearbySaveRoomStopped();
     if (!h) return;
@@ -395,27 +398,78 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       const takeCopy = await roomCopyTargetFor({ actorId, orgId, languageId, language: open.client, org: orgClient.current() });
       if (!still()) return;
       if (!got.ok) { rest('pieces', got.why); return; }
-      // Two iPhones use Apple's direct Wi-Fi here once a link came up on this phone, so it asks nothing (2026-12-04).
+      // Two iPhones use Apple's direct Wi-Fi here once Local Network was allowed, checked again here, which asks nothing once
+      // answered, so an answer changed in Settings is seen (2026-12-08).
+      const localNet = await askLocalNetwork(true).catch(() => null);
+      if (localNet) cardsLocalNet(localNet);
       const awdl = await awdlAnswered().catch(() => false);
-      // A meeting notes the day it meets each teammate where Automatically is on, the only thing that reads those days (15.8).
+      // A tapped share notes the day it meets each teammate it was for, where the switch is on, the only thing that reads those days (15.8).
       const [openOrgs, switchOn] = await Promise.all([nearbyOpenOrgs(actorId), nearbyOpenSwitch()]);
-      const notesMet = mode === 'meeting' && notesMetOf({ feature: openOrgs.has(orgId), switchOn, worn: false });
+      const notesMet = mode === 'run' && notesMetOf({ feature: openOrgs.has(orgId), switchOn, worn: false });
       if (!still()) return;
       let room: NearbyRoom | null = null;
       // Who is who, for the switch's line: read again after each session, as Share nearby does.
       let names = await nearbyNamesOf(open, orgId);
       let lastProgress = 0;
+      // The window's line for each teammate, for the Keep sharing cards: read as the room starts and after each session.
+      const readQuiet = () => quietFactsOf(open, actorId, orgId, languageId).then((facts) => {
+        const at = Date.now();
+        const lines = new Map<string, QuietLine>();
+        for (const [profileId, until] of quietUntilOf(facts)) {
+          const line = quietLineOf(until, at);
+          if (line) lines.set(profileId, line);
+        }
+        cardsQuiet(lines);
+      }).catch((x: unknown) => noteExpected('nearby: quiet until', x));
+      void readQuiet();
+      // What this room adds to its record as it stops (2026-12-08): under the switch, the cards it showed, each once, and the
+      // minutes it kept the screen on for them; a tapped share, the card that started it and whether it was for everyone here.
+      const shown = new Set<string>();
+      const tally = { cardsRecordings: 0, cardsKeep: 0, cardsConnect: 0, cardsSettings: 0 };
+      let awakeWorkMs = 0;
+      let workSince: number | null = null;
+      let lastTick = Date.now();
+      const runCard = mode === 'run' ? shareRunNow() : null;
+      const roomExtras = (): { n?: Record<string, number>; t?: Record<string, string> } => {
+        const t: Record<string, string> = localNet ? { localNet } : {};
+        if (mode === 'run' && runCard) Object.assign(t, { card: runCard.card, aim: runCard.card === 'all' ? 'all' : 'one' });
+        return mode === 'run' ? { t } : { n: { ...tally, awakeWorkMin: Math.round(awakeWorkMs / 60_000) }, t };
+      };
+      // The cards now, for the record and the screen: whether one waits on this person, and since when.
+      const lookAtCards = (at: number) => {
+        const cards = cardsOf({ ...cardsNow(), now: at, teammates: sharingRunNow().teammates, run: shareRunNow(), tapCoversAll: os === 'ios' });
+        for (const card of cards) {
+          const id = cardId(card);
+          if (shown.has(id)) continue;
+          shown.add(id);
+          tally[cardKindOf(card)] += 1;
+        }
+        workSince = needsYouOf(cards) ? workSince ?? at : null;
+      };
+      const awakeFacts = (sharingSince: number | null, at: number): AwakeFacts => {
+        const battery = nearbyBatteryLastHeard();
+        return { sharingSince, workSince, battery: battery.level === null ? null : { level: battery.level, plugged: battery.plugged }, now: at };
+      };
       const report = (e: NearbyRoomEvent) => {
         // The radios' state for the header's button, whichever room says it (radiosNow.ts).
         if (e.t === 'radios') radiosReported(e.on);
         if (room && holding.current?.room === room) {
-          // The screen stays on through a meeting, and while Automatically's room shares, up to `NEARBY_OPEN_AWAKE_MS` (2026-12-04).
+          // The screen stays on through a tapped share, and under the switch while it shares, up to `NEARBY_OPEN_AWAKE_MS`.
           if (e.t === 'session' || e.t === 'ended') {
             holding.current.sharingSince = e.t === 'session' ? Date.now() : null;
-            keepAwake(sharingKeptAwake(holding.current.mode, holding.current.sharingSince, Date.now()));
-            // A meeting stays on through a session, and ten minutes after the last that moved anything.
-            meetingHeard(e.t === 'session' ? { t: 'session' } : { t: 'ended', moved: movedAnything(e.report) });
+            keepAwake(sharingKeptAwake(holding.current.mode, awakeFacts(holding.current.sharingSince, Date.now())));
+            // A tapped share stays on through a session, and ends once it is up to date, or quiet, or old (`runUntil`).
+            shareRunHeard(e.t === 'session' ? { t: 'session' } : {
+              t: 'ended', key: e.report.peer?.installKey ?? null, moved: movedAnything(e.report), workDone: e.report.workDone === true
+            });
           }
+          if (e.t === 'level') shareRunHeard({ t: 'level' });
+          // What a session left waiting, and who is in range, for Share nearby's cards (2026-12-08).
+          if (e.t === 'ended') {
+            cardsSessionEnded(e.report);
+            void readQuiet();
+          }
+          if (e.t === 'teammates') cardsHeard(e.seen.flatMap((x) => (x.key ? [x.key] : [])));
           sharingDid({ t: 'room', report: e, worn: false, names });
           if (e.t === 'level') sharingNoted();
           // Who is in range and what they hold, for saving from a teammate's phone on the Map (2026-11-30).
@@ -441,9 +495,10 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       // A starting copy, to a teammate let in offline whose copy is short or lost (review items 6, 26): only an Android
       // phone gives one, and only to a phone that asks.
       const copy = copySourceOf({ actorId, language: open.client, org: orgClient.current() });
-      // A meeting's room is Share nearby's at full speed (`mode: 'screen'`); Automatically's the quiet one.
+      // A tapped share's room at full speed (`run`), taking those it was for whatever their certificate's age; the switch's quiet one.
       room = nearbyRoomOf({
-        radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn: false, mode: mode === 'meeting' ? 'screen' : 'open', awdlAnswered: awdl, report,
+        radio, pieces: got.pieces, language: open, actorId, orgId, languageId, worn: false, mode, awdlAnswered: awdl, report, roomExtras,
+        ...(mode === 'run' ? { tappedFor: (key: string) => runTakes(shareRunNow(), key) } : {}),
         progress: (r) => {
           if (!room || holding.current?.room !== room) return;
           // Each file that comes, for the Map's line on a book still waiting for its files (2026-11-30): it changes only when one does.
@@ -486,17 +541,26 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       if (!starting.isRunning) { holding.current = null; held.forget(); return; }
       setRunningNow(true);
       sharingDid({ t: 'started' });
-      // Connect, from Share nearby's page: only a meeting's room offers it.
+      // Connect, from Share nearby's card ("A teammate may be nearby"): either room offers it (2026-12-08).
       sharingTapper((tag) => starting.tap(tag));
-      keepAwake(sharingKeptAwake(mode, null, Date.now()));
+      lookAtCards(Date.now());
+      keepAwake(sharingKeptAwake(mode, awakeFacts(null, Date.now())));
       nearbySaveRoomStarted({ ask: (key) => starting.ask(key), letGo: (key) => starting.letGo(key) }, open, orgId, languageId)
         .catch((x: unknown) => noteExpected('nearby save: facts', x));
       held.ticker = setInterval(() => {
-        void starting.tick(Date.now()).catch((e: unknown) => noteExpected('nearby: open tick', e));
-        // A session of Automatically's past `NEARBY_OPEN_AWAKE_MS` lets the screen sleep again.
-        if (holding.current === held) keepAwake(sharingKeptAwake(held.mode, held.sharingSince, Date.now()));
-        // A meeting whose time is up ends here too, should its own timer be late.
-        checkMeeting();
+        const at = Date.now();
+        void starting.tick(at).catch((e: unknown) => noteExpected('nearby: open tick', e));
+        lookAtCards(at);
+        // Under the switch, a session or a card past `NEARBY_OPEN_AWAKE_MS`, or a low battery, lets the screen sleep again.
+        if (holding.current === held) {
+          const awake = sharingKeptAwake(held.mode, awakeFacts(held.sharingSince, at));
+          // The minutes kept on for a card alone, for the record: what the awake rule costs.
+          if (awake && held.mode === 'open' && held.sharingSince === null && workSince !== null && at - workSince < NEARBY_OPEN_AWAKE_MS) awakeWorkMs += at - lastTick;
+          keepAwake(awake);
+        }
+        lastTick = at;
+        // A tapped share whose time is up ends here too, should its own timer be late.
+        checkShareRun();
       }, NEARBY_TICK_MS);
     } catch (e) {
       noteExpected('nearby: open start', e, e instanceof NearbyStartHeld ? e.at : undefined);
@@ -504,7 +568,7 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
       await stop();
       if (failed) rest('start');
     }
-  }, [radio, nearbyLanguage, actorId, orgId, languageId, rest, stop]);
+  }, [radio, nearbyLanguage, actorId, orgId, languageId, rest, stop, os]);
 
   // Runs while the gate is open, and stops when it closes, when the language, the person or the mode changes, and on leaving.
   useEffect(() => {
