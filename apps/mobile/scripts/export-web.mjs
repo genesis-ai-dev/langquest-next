@@ -560,7 +560,6 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), 5 KB past it in the development export: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
-// Main's 494 KB and this branch's 7 KB, added when both merged.
 // Main's 498 KB and this branch's 7 KB, added when both merged.
 const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 505 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
@@ -931,8 +930,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 505 * 1024;
 // languages row in the review every visit can open (reference/knownModel.ts, OtherLanguagesRow.tsx), and 5 English
 // lines in the catalog every visit carries. The sheet that chooses the languages loads when opened
 // (account/KnownSheet.tsx).
-// Main's 283 KB and this branch's 5 KB, added when both merged, and 1 KB more: the merged first visit was a few
-// hundred bytes past the sum (the sort's language reading now goes through main's languoid codes).
+// 1 KB more with the merge: the merged first visit was a few hundred bytes past the sum (the sort's language reading
+// now goes through main's languoid codes).
 // Main's 287 KB and this branch's 6 KB, added when both merged.
 const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 293 * 1024;
 
