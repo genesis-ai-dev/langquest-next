@@ -20,11 +20,11 @@ describe('the teammates\' words', () => {
     expect(teammateSub({ profileId: 'joe', seen: 'not-since-online', newestMs: null })).toBe('This phone has none of their work from after you were last online');
   });
 
-  // 2026-12-04: a meeting, not opening Share nearby, renews the days (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
-  it('says until when this phone shares with them automatically, a nudge from three days before, and when it has stopped', () => {
-    expect(quietWords({ t: 'until', at: TUESDAY })).toBe(`Automatically shares until ${formatDay(TUESDAY)}`);
-    expect(quietWords({ t: 'soon', at: TUESDAY })).toBe(`Turn on Meeting together before ${formatDay(TUESDAY)} so Automatically keeps sharing`);
-    expect(quietWords({ t: 'lapsed' })).toBe('Automatically no longer shares with them. Turn on Meeting together.');
+  // 2026-12-08: Keep sharing, a share tapped for while together, renews the days (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
+  it('says until when the switch shares with them by itself, a nudge to tap Keep sharing from three days before, and when it has stopped', () => {
+    expect(quietWords({ t: 'until', at: TUESDAY })).toBe(`Shares by itself until ${formatDay(TUESDAY)}`);
+    expect(quietWords({ t: 'soon', at: TUESDAY })).toBe(`Stops sharing by itself on ${formatDay(TUESDAY)}. Tap Keep sharing when you are together.`);
+    expect(quietWords({ t: 'lapsed' })).toBe('No longer shares with them by itself. Tap Keep sharing when you are together.');
   });
 
   it('says when this phone last finished sharing with them, today by the time alone, or unknown, and a later try that did not finish', () => {

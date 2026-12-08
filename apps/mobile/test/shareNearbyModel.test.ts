@@ -77,13 +77,16 @@ describe('the Share nearby row on Sync', () => {
   });
 
   // 2026-11-30: the switch moved to every header, and Sync's two rows are Share nearby, saying what the switch is doing,
-  // and Give LangQuest to a new person. 2026-12-04: the header's button opens Share nearby itself, with no sheet, and
-  // its two switches are Automatically and Meeting.
-  it('the header\'s button, Share nearby\'s two switches and Sync\'s rows have their words, and the sheet\'s are gone', () => {
-    for (const k of ['giveRow', 'giveRowSub', 'giveRowHelp', 'button.help', 'button.inMeeting', 'auto.row', 'auto.sub', 'meeting.row', 'meeting.sub', 'meeting.until', 'meeting.help']) {
+  // and Give LangQuest to a new person. 2026-12-04: the header's button opens Share nearby itself, with no sheet.
+  // 2026-12-08: one switch, Share nearby, and cards, in place of Automatically and Meeting.
+  it('the header\'s button, Share nearby\'s switch and cards and Sync\'s rows have their words, and the sheet\'s and the two switches\' are gone', () => {
+    const cards = ['recordings', 'recordingsHere', 'recordingsThere', 'recordingsSettings', 'shareRecordings', 'shareRecordingsHelp', 'settingsHelp', 'keep', 'keepHelp', 'all', 'allLine', 'keepAll', 'keepAllHelp'];
+    for (const k of ['giveRow', 'giveRowSub', 'giveRowHelp', 'button.help', 'button.inShare', 'switch.row', 'switch.sub', 'switch.help', ...cards.map((c) => `cards.${c}`),
+      'share.title', 'share.titleAll', 'share.line', 'share.stop', 'share.stopHelp']) {
       expect(has(en, `nearby.${k}`), k).toBe(true);
     }
-    for (const k of ['screenRow', 'screenRowSub', 'screenRowSubJoin', 'hold', 'button.openHelp', 'switch.turnOn', 'switchNeed.allow', 'switchNeed.joined', 'why.notHereYet']) {
+    for (const k of ['screenRow', 'screenRowSub', 'screenRowSubJoin', 'hold', 'button.openHelp', 'switch.turnOn', 'switchNeed.allow', 'switchNeed.joined', 'why.notHereYet',
+      'auto', 'meeting', 'button.inMeeting']) {
       expect(has(en, `nearby.${k}`), k).toBe(false);
     }
   });
@@ -153,11 +156,12 @@ describe('Share nearby\'s states', () => {
   it('says the switch is off, then why before Android asks, the settings when Android will not ask, the internet, then radios', () => {
     const explain = { t: 'explain' as const, reason: 'nearby-devices' as const, permissions: ['BLUETOOTH_SCAN' as const] };
     expect(stageOf(view({ switchOn: false, radiosOff: ['wifi'], permissions: { state: 'needed', step: explain } }))).toEqual({ t: 'off' });
-    // A meeting shares with Automatically off (2026-12-04): the page says what it needs and does, not off.
-    expect(stageOf(view({ switchOn: false, meetingUntil: 1_000, radiosOff: ['wifi'] }))).toEqual({ t: 'radios', off: ['wifi'] });
-    expect(stageOf(view({ switchOn: false, meetingUntil: 1_000 }, { running: true }))).toEqual({ t: 'running', level: false, sharing: false });
-    // A covered phone has neither switch: no meeting reaches its page.
-    expect(view({ worn: true, meetingUntil: 1_000 }).meetingUntil).toBeNull();
+    // 2026-12-08: off is off, with nothing of its own to say before it is turned on.
+    expect(stageOf(view({ switchOn: false }, { running: true }))).toEqual({ t: 'off' });
+    // A covered phone has no switch: no tapped share and no card reaches its page.
+    const share = { keys: ['k'], until: 1_000 };
+    expect(view({ worn: true, sharing: share, cards: [{ t: 'all', keys: ['k'] }] })).toMatchObject({ sharing: null, cards: [] });
+    expect(view({ sharing: share }).sharing).toEqual(share);
     expect(stageOf(view({ switchOn: null }))).toEqual({ t: 'unavailable', why: 'loading' });
     expect(stageOf(view({ offline: false, radiosOff: ['wifi'], permissions: { state: 'needed', step: explain } }))).toEqual({ t: 'permission', reason: 'nearby-devices', permissions: ['BLUETOOTH_SCAN'] });
     expect(stageOf(view({ permissions: { state: 'blocked', step: { t: 'settings' } } }))).toEqual({ t: 'settings' });
@@ -291,7 +295,7 @@ describe('the History line for a row still nearby', () => {
 
 // docs/decisions/2026-11-30-share-nearby-in-every-header.md: the Share nearby button in every header, at a glance.
 describe('the Share nearby button in every header', () => {
-  it('is off, waiting while online, resting or on as the radios are, sharing, or needs attention, each with its own spoken name', () => {
+  it('is off, waiting while online, resting or on as the radios are, sharing, needs attention, or needs the person, each with its own spoken name', () => {
     expect(nearbyButtonLookOf(false, { t: 'off', offline: true }, false)).toBe('off');
     expect(nearbyButtonLookOf(false, { t: 'off', offline: true }, true)).toBe('off');
     // Offline and on: filled while the radios find, pale while they rest between runs.
@@ -304,13 +308,19 @@ describe('the Share nearby button in every header', () => {
     expect(nearbyButtonLookOf(true, { t: 'online' }, false)).toBe('waiting');
     expect(nearbyButtonLookOf(true, { t: 'online' }, true)).toBe('waiting');
     for (const line of [{ t: 'permission' }, { t: 'settings' }, { t: 'radios', off: ['bluetooth'] }] as const) expect(nearbyButtonLookOf(true, line, false), line.t).toBe('attention');
+    // 2026-12-08: a card waits on the person: amber, unless a session is under way, which may be what settles it; off is off.
+    for (const line of [{ t: 'looking' }, { t: 'level', with: null }, { t: 'on' }] as const) expect(nearbyButtonLookOf(true, line, false, true), line.t).toBe('needs');
+    expect(nearbyButtonLookOf(true, { t: 'sharing', with: 'p1' }, true, true)).toBe('sharing');
+    expect(nearbyButtonLookOf(true, { t: 'online' }, false, true)).toBe('waiting');
+    expect(nearbyButtonLookOf(true, { t: 'permission' }, false, true)).toBe('attention');
+    expect(nearbyButtonLookOf(false, { t: 'off', offline: true }, false, true)).toBe('off');
     for (const key of Object.values(NEARBY_BUTTON_WORDS)) expect(has(en, key), key).toBe(true);
   });
 
   // Carl, 2026-12-01: a phone taking a teammate's files on Share nearby showed no green dot, while the teammate's phone,
   // sharing quietly, did. 2026-12-04: on a phone with no cover there is one sharing room, and the page shows it, so the
   // button and the page read the same run.
-  it('shows sharing, with its green dot, while the one sharing room shares, and a meeting draws it on with Automatically off', () => {
+  it('shows sharing, with its green dot, while the one sharing room shares', () => {
     const facts = { on: true, offline: true, permissions: 'granted' as const, radiosOff: [] };
     const run = ([
       { t: 'started' },
@@ -321,14 +331,14 @@ describe('the Share nearby button in every header', () => {
     expect(line).toEqual({ t: 'sharing', with: 'sam' });
     expect(nearbyButtonLookOf(true, line, true)).toBe('sharing');
     expect(nearbyButtonLookOf(true, switchLineOf({ ...facts, run: NEARBY_RUN_START }), true)).toBe('on');
-    // The header asks with Automatically or a meeting on (HeaderNearby.native.tsx), and says the meeting in its name.
-    expect(has(en, 'nearby.button.inMeeting')).toBe(true);
+    // A share the person tapped for adds a badge (HeaderNearby.native.tsx), and says so in its name.
+    expect(has(en, 'nearby.button.inShare')).toBe(true);
   });
 
   // Carl, 2026-11-30: it went with no word where this phone could not share the open language; now it says why.
   // 2026-12-04: a tap opens Share nearby, which says why in its own words (WHY_NOT_WORDS).
   it('shows wherever the organization has Share nearby: the switch where it can share here, else why it cannot', () => {
-    const handle = { on: true, meeting: false, line: { t: 'on' as const }, radiosOn: false };
+    const handle = { on: true, sharing: false, needsYou: false, line: { t: 'on' as const }, radiosOn: false };
     const base = { handle: null, known: true, orgOn: true, worn: false, radio: true, offered: false, whyNot: null };
     expect(nearbyButtonOf({ ...base, handle, offered: true })).toEqual({ t: 'switch', handle });
     // A language this phone was never online with: no key for it yet.
@@ -347,12 +357,13 @@ describe('the Share nearby button in every header', () => {
   // 2026-12-02: each screen's header read the button afresh and drew it a moment late, which moved the title onto its
   // own line as a passage opened. The app reads it once for every header and keeps one object while nothing it shows changes.
   it('is the same button while its look, its words and its switch are, and a new one when any of them changes', () => {
-    const handle = { on: true, meeting: false, line: { t: 'on' as const }, radiosOn: false };
+    const handle = { on: true, sharing: false, needsYou: false, line: { t: 'on' as const }, radiosOn: false };
     const sw = (over: Partial<typeof handle> = {}) => ({ t: 'switch' as const, handle: { ...handle, ...over } });
     // Built again on every draw, with a new object for the line: still the same button.
     expect(sameNearbyButton(sw(), sw({ line: { t: 'on' } }))).toBe(true);
     expect(sameNearbyButton(sw(), sw({ on: false }))).toBe(false);
-    expect(sameNearbyButton(sw(), sw({ meeting: true }))).toBe(false);
+    expect(sameNearbyButton(sw(), sw({ sharing: true }))).toBe(false);
+    expect(sameNearbyButton(sw(), sw({ needsYou: true }))).toBe(false);
     expect(sameNearbyButton(sw(), sw({ radiosOn: true }))).toBe(false);
     expect(sameNearbyButton(sw(), sw({ line: { t: 'looking' } }))).toBe(false);
     expect(sameNearbyButton({ t: 'cannot', why: 'no-key' }, { t: 'cannot', why: 'no-key' })).toBe(true);
@@ -371,7 +382,7 @@ describe('the Share nearby button in every header', () => {
 
   it('Share nearby asks with the switch\'s words on a phone with no cover, since it asks only once the switch is on (2026-12-04)', () => {
     // Off comes before any question there, and once on the switch uses the permission on every screen.
-    const offView = { whyNot: null, worn: false, switchOn: false, meetingUntil: null, permissions: { step: { t: 'explain', reason: 'nearby-devices', permissions: [] } } } as unknown as NearbyView;
+    const offView = { whyNot: null, worn: false, switchOn: false, permissions: { step: { t: 'explain', reason: 'nearby-devices', permissions: [] } } } as unknown as NearbyView;
     expect(stageOf(offView).t).toBe('off');
     expect(permissionWordsOf(false)).toBe(SWITCH_PERMISSION_WORDS);
     // A phone that wears a cover has no switch and shares only from the screen, after a press (decision 231).

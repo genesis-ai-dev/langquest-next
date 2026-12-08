@@ -381,7 +381,7 @@ function stopGiveApp(radio: PhoneRadio): Promise<void> {
  * one-time secret and a pin on this phone's opening, no pass or key), take the first link and only
  * it, run the session as the inviter under this person's pass, and serve the starting copy over it,
  * then, after a whole copy, the ordinary steps (2026-11-24): this phone's newer work, the work it
- * carries and the files. The join counts as a meeting and is recorded in field diagnostics.
+ * carries and the files. The join notes the day met, as a tapped share does, and is recorded in field diagnostics.
  * A code nobody used dies at `codeMs`, and at once when `stopped` settles (the person stopped or
  * left). The radio and the group come down whatever happens.
  *
@@ -468,7 +468,8 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
     const [revoked, gate, openOrgs, switchOn] = await Promise.all([readRevoked(o.orgId), nearbyGateFor(o.orgId, o.org, orgSeqHere), nearbyOpenOrgs(o.actorId), nearbyOpenSwitch()]);
     const certOrgSeq = certOrgSeqOf(chain);
     const sharesOpen = openOrgs.has(o.orgId);
-    // Where this phone may share while LangQuest is open, the join is a meeting, as Share nearby's are (decision 230 as amended).
+    // Where this phone may share while LangQuest is open, the join notes the day met, as a share tapped for on Share nearby does
+    // (decision 230 as amended, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
     const notesMet = notesMetOf({ feature: sharesOpen, switchOn, worn: o.worn });
     const { moves } = o.language;
     const session = new NearbySession({
