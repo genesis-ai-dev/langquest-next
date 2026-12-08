@@ -37,6 +37,7 @@ import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
+import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 import { SQLSTATE } from './sources/supabase';
@@ -253,6 +254,7 @@ ${ASK_CSS}
 ${MINE_CSS}
 ${LOADING_CSS}
 ${RLINE_CSS}
+${RLERR_CSS}
 </style>
 </head>
 <body>
@@ -1167,6 +1169,7 @@ ${LOADING_SCRIPT}
 // ---- the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts) ----
 ${RLINE_LOGIC}
 ${RLINE_SCRIPT}
+${RLERR_SCRIPT}
 
 let loading = false, loadAgain = false;
 /**

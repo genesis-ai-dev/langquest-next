@@ -289,6 +289,43 @@ export function docsThisLanguageUses(
 }
 
 /**
+ * The documents whose references a screen reads one passage or one book at a time, as the app fetches them online
+ * (apps/mobile/src/library/docStore.ts `loadDocs`): a guide collection's guides, a Bible's books and timings, a set of
+ * study notes' books, a dictionary's parts. What lies below them is most of a language's list: FIA's English guides
+ * alone are over 1,500 documents.
+ */
+const READ_A_PASSAGE_AT_A_TIME: ReadonlySet<string> = new Set(['collection@1', 'source@1', 'helps@1', 'dictionary@1']);
+
+/**
+ * The few documents a language is set up with (2026-12-07): what it names (`docsThisLanguageNames`: its templates,
+ * flow and book names, and the items it chose) and what those refer to, such as a template's numbering, but nothing
+ * below a guide collection, a Bible, study notes or a dictionary (`READ_A_PASSAGE_AT_A_TIME`). Every one is on
+ * `docsThisLanguageUses`' list. A session asks for these right after the events, which may name a new one, and for the
+ * rest of the list after the files. A hash `get` cannot answer stays, with nothing to walk. Sorted, with no repeats.
+ */
+export function docsThisLanguageSetsUp(org: OrgLibrary, state: LanguageState, get: (hash: string) => DocHead | null | undefined): string[] {
+  const out = new Set<string>();
+  const seen = new Set<string>();
+  const queue = [...docsThisLanguageNames(org, state)];
+  while (queue.length > 0) {
+    const hash = queue.pop()!;
+    if (seen.has(hash)) continue;
+    seen.add(hash);
+    const head = get(hash);
+    if (head === null || head === undefined) {
+      out.add(hash);
+      continue;
+    }
+    // As `docsThisLanguageUses` walks: a format this build cannot read through is left out, with what only it names.
+    if (!formatMayGoInStartingCopy(head.format) || head.refs === null) continue;
+    out.add(hash);
+    if (READ_A_PASSAGE_AT_A_TIME.has(head.format)) continue;
+    for (const r of head.refs) if (isHash(r) && !seen.has(r)) queue.push(r);
+  }
+  return [...out].sort();
+}
+
+/**
  * What a `labels@1` set names of this language's library (decision 195; 2026-11-24, review item
  * 13): each item of the organization's library that follows another organization's item and
  * whose current version, or any version it recorded, is among `used` (`docsThisLanguageUses`'

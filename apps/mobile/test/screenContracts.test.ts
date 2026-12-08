@@ -73,7 +73,9 @@ describe('screen action contracts', { timeout: 30_000 }, () => {
       const hit = ['.ts', '.tsx'].map((ext) => base + ext).find((f) => fs.existsSync(f));
       if (!hit || !hit.startsWith(src) || skip.has(path.basename(hit))) return [];
       const { text, file: inner } = load(hit);
-      return depth <= 1 ? [text] : [text, ...imported(inner, path.dirname(hit), depth - 1)];
+      // A module that only loads others when first opened (lazyShared.tsx, lazySheets.tsx) is no level of its own.
+      const loader = /^lazy[A-Z]/.test(path.basename(hit));
+      return depth <= 1 && !loader ? [text] : [text, ...imported(inner, path.dirname(hit), loader ? depth : depth - 1)];
     });
     let checked = 0;
     for (const filename of fs.readdirSync(path.join(root, 'src/screens'))) {
