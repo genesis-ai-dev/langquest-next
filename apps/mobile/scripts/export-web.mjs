@@ -1018,7 +1018,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
 // order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
 // Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
 // merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
+// Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, Carl Sauder, 2026-12-08), 642 bytes past it in
+// production: 1,569 bytes in the entry chunk, nearly all of it the new global.clientInfo that every client's settings
+// pass through (appendClientInfo, its checks and their messages), which the app does not use and cannot leave out.
+// lucide-react-native 1.87.0's redrawn icons change the files the app imports by 29 bytes; the QR code is Android only.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 328 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
