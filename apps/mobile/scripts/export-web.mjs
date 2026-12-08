@@ -566,7 +566,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-07-imported-material-links-to-its-languoid): reading a document's languoid code where the app asks which
 // languages material is in (reference/languages.ts docCodes, docInLanguages; guideSets, languageChoices).
 // Main's 2 KB (the languoid link) and this branch's 18 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 512 * 1024;
+// 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages (Caleb chose tick boxes with each
+// language's size): the tick-box sheet (reference/GuideLanguageSheet.tsx ManyLanguagesSheet) and 6 lines in each catalog.
+// Main's 4 KB (a dictionary in several languages) and this branch's 18 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 516 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -943,7 +946,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 512 * 1024;
 // 2026-12-07 (Caleb Koster): +1 KB for the languoid link (decision 2026-12-07-imported-material-links-to-its-languoid):
 // reference/languages.ts `docCodes` and `docInLanguages`, which the first visit's language checks use.
 // Main's 1 KB (the languoid link) and this branch's 18 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 301 * 1024;
+// 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages: the tick-box sheet rides with Get ready's
+// language sheet (reference/GuideLanguageSheet.tsx), and its 6 English lines with the catalog every visit carries.
+// Main's 4 KB (a dictionary in several languages) and this branch's 18 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 305 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

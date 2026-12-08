@@ -7,7 +7,7 @@ import {
   type AnyEvent, type CollectionDoc, type LibraryDoc, type LibraryItemView, type MaterialDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { chooseSetLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
+import { chooseSetLanguage, chooseSetLanguages, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
 import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
 import { helpsSummary, languageLabel } from '../src/admin/adminModel';
@@ -200,6 +200,18 @@ describe('a guide set in several languages', () => {
     ]);
     expect(chooseSetLanguage(set, fra, done).says).toEqual([]);
     expect(hideSet(set, done)).toEqual({ says: [{ itemId: fra, state: 'hidden' }], undo: [{ itemId: fra, state: 'recommended' }] });
+  });
+
+  it('chooses several languages of a dictionary for a team: recommends each, hides the rest (Caleb, 2026-12-07)', () => {
+    const { set } = setOf();
+    const [eng, fra] = [set.members[0]!.itemId!, set.members[1]!.itemId!];
+    expect(chooseSetLanguages(set, [eng, fra], null).says).toEqual([{ itemId: eng, state: 'recommended' }, { itemId: fra, state: 'recommended' }]);
+    const both = foldLanguage([
+      languageEnvelope('v1.ReferenceSet', { itemId: eng, state: 'recommended' }),
+      languageEnvelope('v1.ReferenceSet', { itemId: fra, state: 'recommended' })
+    ]);
+    // Taking one away hides it; the other stays.
+    expect(chooseSetLanguages(set, [fra], both).says).toEqual([{ itemId: eng, state: 'hidden' }]);
   });
 
   it('leaves a set’s unchosen languages out of a passage’s guides, and anything else as it was', () => {
