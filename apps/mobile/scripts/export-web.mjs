@@ -902,14 +902,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 492 * 1024;
 // step shows, and 4 English lines in the catalog every visit carries. The pane itself loads when the pill or the section
 // shows (helps/lazyDictionary.tsx).
 // Main's 4 KB (DBL) and this branch's 2 KB, added when both merged.
-// Raised by 14 KB with key words that mean the same thing as one row, in three or more columns (Caleb Koster,
-// 2026-12-07, docs/decisions/2026-12-07-key-words-in-rows.md), 13 KB past it in the development export: core's four
+// Raised by 15 KB with key words that mean the same thing as one row, in three or more columns (Caleb Koster,
+// 2026-12-07, docs/decisions/2026-12-07-key-words-in-rows.md), 14 KB past it in production: core's four
 // row events, their checks, their folding and the rows' reading (core loads with every visit, and a phone folds
 // every row it keeps), and the column and row lines in the catalog every visit carries. The Key Words page, a
 // word's page with its rows, the recorder sheet's table and Add a key word's rows load when they show
 // (keyTerms/lazyShared.tsx, keyTerms/lazySheets.tsx).
-// Main's 2 KB (the Dictionary pill) and this branch's 14 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 281 * 1024;
+// Main's 2 KB (the Dictionary pill) and this branch's 15 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 282 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

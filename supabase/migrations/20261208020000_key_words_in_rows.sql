@@ -16,7 +16,8 @@
 --
 -- validate_payload is restated whole from 20261207230000_step_shows_dictionary.sql,
 -- event_privilege and _org_event_types from 20261203230000_language_removed.sql,
--- each plus these events. scripts/record-parity-sql.ts holds them to core.
+-- _event_files from 20261202230000_request_about_a_version.sql (a spoken note on
+-- a row names its file, as one on a link does), each plus these events. scripts/record-parity-sql.ts holds them to core.
 
 create or replace function public.validate_payload(p_type text, p jsonb)
 returns text language plpgsql immutable as $$
@@ -640,4 +641,26 @@ $$;
 create or replace function public._org_event_types()
 returns text[] language sql immutable set search_path = '' as $$
   select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageRemoved', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermRowJoined', 'v1.OrgKeyTermRowNoted', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
+$$;
+
+create or replace function public._event_files(p_type text, p jsonb)
+returns table (hash text, format text) language sql immutable parallel safe set search_path = '' as $$
+  select distinct f.hash, f.format from (
+    select c->>'hash' as hash, coalesce(c->>'format', 'wav') as format
+    from jsonb_array_elements(case when p_type = 'v1.RecordingAdded' and jsonb_typeof(p->'cards') = 'array' then p->'cards'
+                                   when p_type = 'v1.ReviewRecorded' and jsonb_typeof(p->'artifacts') = 'array' then p->'artifacts'
+                                   else '[]'::jsonb end) c
+    where jsonb_typeof(c->'hash') = 'string' and c->>'hash' <> ''
+    union all
+    select p->>'cleanedHash', p->>'cleanedFormat'
+    where p_type = 'v1.CardCleanUpSet' and jsonb_typeof(p->'cleanedHash') = 'string' and p->>'cleanedHash' <> ''
+      and jsonb_typeof(p->'cleanedFormat') = 'string' and p->>'cleanedFormat' <> ''
+    union all
+    select p->>v.field, null
+    from (values ('v1.ReviewRecorded', 'commentBlobHash'), ('v1.RequestMade', 'noteBlobHash'), ('v2.RequestMade', 'noteBlobHash'), ('v1.DepartureRecorded', 'reasonBlobHash'),
+                 ('v1.NoteAdded', 'blobHash'), ('v1.ResponseRecorded', 'blobHash'), ('v1.KeyTermAdjusted', 'blobHash'),
+                 ('v1.KeyTermAudioRenderingAdded', 'blobHash'), ('v1.MaterialFieldSet', 'blobHash'),
+                 ('v1.KeyTermLinkNoted', 'blobHash'), ('v1.KeyTermRowNoted', 'blobHash')) v (type, field)
+    where v.type = p_type and jsonb_typeof(p->v.field) = 'string' and p->>v.field <> ''
+  ) f;
 $$;
