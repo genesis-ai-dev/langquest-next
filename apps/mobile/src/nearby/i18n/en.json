@@ -55,6 +55,8 @@
     "lookAgainHelp": "Turns on Bluetooth and Wi-Fi again to find teammates nearby.",
     "findError": "Bluetooth stopped working ({{code}}). Turn Bluetooth off and on again.",
     "starting": "Starting…",
+    "startingSlow": "Starting is taking longer than usual. Share nearby keeps trying.",
+    "startingRetry": "Share nearby stopped for a moment. It tries again within a minute.",
     "looking": "Looking for teammates. Ask them to turn on Automatically or Meeting too.",
     "upToDate": "Up to date",
     "upToDateLine": "This phone is up to date with everyone nearby.",
