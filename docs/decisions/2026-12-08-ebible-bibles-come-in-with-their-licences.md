@@ -77,6 +77,11 @@ The Terms of Use gained a line (`TERMS_VERSION` 2026-12-08): each Bible
 and help has its own licence, and the person using it follows it. A team's
 own translation is its organization's, under its licence.
 
+Reverse if: a licensor or eBible asks LangQuest to take a Bible down (then
+withdraw its item), LangQuest starts to charge for the app (then the
+non-commercial Bibles go), or eBible gives a licence column or an API
+(then read the licence from it).
+
 Rejected: one run of every language (up to 2,000): its cursor and list of
 items would pass the limits every run keeps, and publishing 1,300 items
 would be one long transaction. Only open licences (337 whole Bibles or New Testaments in 194
