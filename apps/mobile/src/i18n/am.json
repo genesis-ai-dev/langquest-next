@@ -4041,8 +4041,10 @@
       },
       "thenTheTeam": "ከዚያ ቡድኑ",
       "teamHears": "ከዚያ ቡድኑ ሊሰማው ይችላል",
-      "makeIt": "{{what}} · መስራት",
-      "checkIt": "{{what}} · መፈተሽ"
+      "makeIt": "{{what}} ከ{{from}} ወደ {{into}} መቅዳት",
+      "checkIt": "{{what}} ከ{{from}} ወደ {{into}} መፈተሽ",
+      "checkItInSentence": "የ{{what}} ከ{{from}} ወደ {{into}} ፍተሻ",
+      "madeName": "{{what}} ከ{{from}} ወደ {{into}}"
     },
     "quote": "«{{text}}»",
     "journey": {
@@ -4120,6 +4122,7 @@
       "main": {
         "hearFeedback": "አስተያየቱን ይስሙ",
         "backTranslate": "ተመላሽ ትርጉም ይሥሩለት",
+        "again": "{{action}} እንደገና",
         "doCheck": "{{check}}ን ያከናውኑ",
         "study": "ያጥኑ",
         "record": "ይቅረጹ",
@@ -6344,12 +6347,11 @@
       "asked": "{{name}} ጠይቋል",
       "playDirections": "መመሪያቸውን ያጫውቱ",
       "toCompare": "የሚነጻጸር {{kind}}",
-      "madeForCheckBt": "ለዚህ ፍተሻ የተሠራ፦ {{into}} በተመላሽ ተርጓሚው በራሱ አባባል። ትርጉሙን ከምንጩ ጋር ያነጻጽሩ።",
-      "madeForCheck": "ለዚህ ፍተሻ የተሠራ፦ {{into}} በሠሪው በራሱ አባባል። ትርጉሙን ከምንጩ ጋር ያነጻጽሩ።",
       "aRecording": "ቀረጻ",
       "compareFrom": "{{who}} · ከስሪት {{n}} · {{when}}",
       "madeFromOlder": "ከስሪት {{from}} የተሠራ — እርስዎ እየገመገሙ ያሉት ስሪት {{now}}ን ነው። የተለወጠውን ይፈትሹ።",
       "playThe": "{{what}}ን ያጫውቱ",
+      "playMadeFrom": "የተሠራበትን {{language}} ያጫውቱ",
       "playTheRecording": "ቀረጻውን ያጫውቱ",
       "noRecording": "የተያያዘ ቀረጻ የለም።",
       "btNote": "የተመላሽ ተርጓሚው ማስታወሻ",
@@ -6443,6 +6445,11 @@
       "onRecordWithAnswer": "ከመልስዎ ጋር በመዝገቡ ላይ ይሰፍራል",
       "nameHearsWithAnswer": "{{name}} ከመልስዎ ጋር ይሰማዋል",
       "whatShouldChange": "ምን መለወጥ አለበት?",
+      "goesTo": "ወደ {{name}} ይሄዳል",
+      "goesToTitle": "ማን ይቀይረዋል?",
+      "goesToHelp": "ማን እንደሚቀይረው ይከፍታል፦ ተርጓሚው፣ ወይም ይህ ፍተሻ የሚያዳምጠውን የሠራው።",
+      "goesToVersionHelp": "ተርጓሚው ስሪቱን ይቀይራል።",
+      "goesToBtHelp": "እንደገና ይሠሩታል።",
       "sayWhatTheySaidMine": "የተናገሩትን ይናገሩ። በመዝገቡ ላይ ይሰፍራል።",
       "sayWhatTheySaid": "የተናገሩትን ይናገሩ። {{name}} ይሰማዋል።",
       "sayInYourWordsMine": "በራስዎ አባባል ይናገሩት። በመዝገቡ ላይ ይሰፍራል።",
@@ -6728,6 +6735,9 @@
     "listenTo": "ስሪት {{n}}ን ያዳምጡ",
     "madeFrom": "ቁራጮችዎ የተሠሩት ከስሪት {{n}} ነው",
     "madeFromBody": "ስሪት {{n}} አሁን ወጥቷል፣ ማተምም የእርስዎን {{what}} ከእሱ ጋር ያስቀምጣል። እንደገና ያዳምጡና የተለወጠውን ማንኛውንም ቁራጭ እንደገና ይሥሩ።",
+    "noSource": "{{step}}ን በመጠበቅ ላይ",
+    "nothingForPart": "ለዚህ ክፍል {{language}} የለም",
+    "feedbackFrom": "{{name}} ለውጥ ይጠይቃሉ · {{check}}",
     "openYour": "የእርስዎን {{what}} ይክፈቱ",
     "yourWhat": "የእርስዎ {{what}}፣ {{said}}",
     "loadingParts": "ቁራጮችዎን በመጫን ላይ…",
@@ -7539,6 +7549,7 @@
     "sameTime": "በአንድ ጊዜ",
     "openHelp": "ሰዎቹ፣ ጥያቄዎቹ፣ በማያቸው ላይ ያለውና አጋዦቹ",
     "cardA11y": "{{n}}። {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}፣ {{language}}",
     "questionsCount_one": "{{count, number}} ጥያቄ",
     "questionsCount_other": "{{count, number}} ጥያቄዎች",
     "helpsCount_one": "{{count, number}} አጋዥ",
@@ -7560,6 +7571,7 @@
     },
     "gone": "ይህ ከአሁን በኋላ ከቋንቋው ፍተሻዎች አንዱ አይደለም",
     "checkOf": "ፍተሻ {{n}} · {{language}}",
+    "stepOf": "ደረጃ {{n}} · {{language}}",
     "people": "ሰዎች",
     "questions": "ጥያቄዎች",
     "helps": "አጋዦች",
@@ -7611,6 +7623,7 @@
     "addThisHelp": "ይህን ፍተሻ ከሌሎቹ በኋላ ያክላል።",
     "newCheckHelp": "ከእነዚህ አንዱም ካልሆነ የአዲስ ፍተሻ ስም።",
     "addCheckHelp": "ድርጅትዎ የሚያውቀውን ፍተሻ ይምረጡ፣ ወይም አዲስ ይሰይሙ።",
+    "addThis": "{{name}} ያክሉ",
     "draftDoneHelp": "እነዚህን ፍተሻዎች ለአዲሱ ቋንቋ ይይዛል፣ ይመለሳልም።",
     "removePersonHelp": "ከዚህ ፍተሻ ያስወግዳቸዋል። «ሰዎችን ያክሉ» ይመልሳቸዋል።",
     "addPeopleHelp": "ይህን ፍተሻ ማን እንደሚያደርግ ይምረጡ። ማንም ካልተመረጠ ማንኛውም ሰው ይችላል።",
@@ -7682,7 +7695,6 @@
     "checkedAtPickHelp": "ይህ ፍተሻ ያዳምጠዋል።",
     "ownCheck": "የራሱ ፍተሻ",
     "ownCheckHelp": "ከዚህ በኋላ ወዲያውኑ የሚያዳምጠው ፍተሻ ያክላል።",
-    "ownCheckName": "የ{{name}} ፍተሻ",
     "undoHelp": "በፍተሻዎቹ ላይ ያደረጉትን የመጨረሻ ለውጥ ይቀለብሳል። ወደ ኋላ ለመሄድ እንደገና ይንኩ።",
     "removeAsk": "{{check}}ን ያስወግዱ?",
     "into": {
@@ -7695,6 +7707,28 @@
       "unlisted": "እዚያ የለም? ስሙን እንደጻፉት ይጠቀሙ።",
       "anotherHelp": "በቋንቋዎች ዝርዝር ውስጥ ሌላ ቋንቋ ያገኛል።",
       "saved": "{{check}}፦ ወደ {{language}}"
+    },
+    "madeFrom": {
+      "row": "የተሠራው ከ",
+      "rowHelp": "ሰዎች ይህን የሚሠሩበትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን።",
+      "version": "ስሪቱ",
+      "pickHelp": "ሰዎች ይህን ከዚህ ይሠራሉ።",
+      "saved": "{{check}}፦ ከ{{what}} የተሠራ",
+      "savedVersion": "{{check}}፦ ከስሪቱ የተሠራ"
+    },
+    "step": {
+      "checks": "የሆነ ነገር መፈተሽ",
+      "checksHelp": "አንድ ሰው ያዳምጣል፣ ጥሩ መሆኑንም ይናገራል።",
+      "makes": "የሆነ ነገር መሥራት",
+      "makesHelp": "አንድ ሰው ከቀደመ ደረጃ አዲስ ቅጂ በመረጡት ቋንቋ ይሠራል። የራሱ ፍተሻ ያገኛል።"
+    },
+    "hears": {
+      "row": "የሚፈተሸው",
+      "rowHelp": "ሰዎች እዚህ የሚፈትሹትን ይከፍታል፦ ስሪቱን፣ ወይም ቀደም ያለ ደረጃ የሠራውን ከስሪቱ ጋር።",
+      "pickHelp": "ሰዎች ያ ደረጃ የሠራውን ከስሪቱ ጋር ይፈትሻሉ።",
+      "versionHelp": "ሰዎች ስሪቱን ብቻ ይፈትሻሉ።",
+      "saved": "የሚፈተሸው፦ {{what}}",
+      "savedVersion": "የሚፈተሸው፦ ስሪቱ"
     },
     "peopleWhenInvited": "ሲጋብዟቸው ይምረጧቸው"
   },
