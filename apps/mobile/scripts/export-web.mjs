@@ -608,14 +608,17 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // page (screens/nearby.tsx, in the screen's own chunk) and the header button's "needs you" look. The first visit stays
 // within its budget.
 // Main's 546 KB and this branch's 2 KB, added when both merged.
+// 2026-12-08 (Carl Sauder): +1 KB, 240 bytes past it, for Share nearby's Starting… that says when it is slow
+// (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): its two English lines, startingLookModel.ts and the
+// web's stub, all in Share nearby's own chunk. The first visit does not grow.
 // Raised by 16 KB with the video dictionary and the admin's choice whether phones download videos (Caleb Koster,
 // 2026-12-08, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md), 14 KB past it in
 // production: the browser's player and its film tile (study/VideoPlayer.web.tsx, VideoTile.tsx, useVideoSource.ts),
 // finding a book's videos (study/useKeptVideos.ts), the admin's row and sheet on Reference material
 // (reference/VideoDownloadsRow.tsx), the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and
 // 21 lines in each of the 16 catalogs.
-// Main's 548 KB and this branch's 16 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 564 * 1024;
+// Main's 549 KB and this branch's 16 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 565 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
