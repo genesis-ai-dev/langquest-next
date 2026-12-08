@@ -258,7 +258,10 @@ days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-rele
 - **Failures each hour** behind it, from `diag.hourly` (and `diag.daily`
   before its 14 days): failures shown to people, errors, failed downloads,
   sign-in trouble, server errors, failed jobs and database timers. "Choose
-  failures" picks the kinds.
+  failures" picks the kinds. A pointer over a bar shows, in the charts' box,
+  its time and each chosen kind it holds, most first (at most 8); a tap on a
+  bar opens the detail panel with each kind and the records behind each, as
+  a chart's bucket does (`pageReleaseLineErr.ts`, `/ops/api/<part>/detail`).
 - **Filters**: areas and their parts, words, who merged it, where it is, how
   it reached phones, its issue, and whether it changes the database.
 - **A tap** on a card, a dot or a line lights that change and dims the rest,
@@ -266,7 +269,7 @@ days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-rele
   what people see, failures in the 24 hours before and after the first phone
   ran it, where it is now (each platform, the web app, the database, store
   review from the Pipeline part), who merged it, and Ask Claude (card
-  `page:releases/pr-<number>`). Nothing shows on hover.
+  `page:releases/pr-<number>`). A change shows nothing on hover.
 
 The Worker reads GitHub's search in 5-day windows side by side, keeps what it
 read for six hours and then reads only the last day again. Without
@@ -922,7 +925,8 @@ or hour (UTC) and each value drawn there. A drawer hands its values to
 section charts, the Overview's two charts and small pictures, the rows of
 squares (the box only, no line) and What shipped. A mark of a list (a dot, a
 square, a bar, a part of a bar) carries its words on itself (`data-tip`) and
-shows them in the same box; no chart keeps an svg `<title>`, which the
+shows them in the same box; a mark that fills the box itself (a failure bar
+of the Releases page's line) registers with `hvOn`. No chart keeps an svg `<title>`, which the
 browser would show as a second, late box. A value that is missing shows as
 "–" and a bucket the fill has not reached as "Not counted yet", never as 0.
 A finger has no hover: a press shows the line and the box, a slide along the
