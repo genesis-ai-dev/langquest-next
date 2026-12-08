@@ -56,6 +56,8 @@
     "findError": "Huminto sa paggana ang Bluetooth ({{code}}). I-off ang Bluetooth at i-on ulit.",
     "starting": "Nagsisimula…",
     "looking": "Naghahanap ng mga kasamahan. Sabihan silang i-on din ang Awtomatiko o Pulong.",
+    "startingSlow": "Mas matagal kaysa karaniwan ang pagsisimula. Patuloy na sumusubok ang Ibahagi sa malapit.",
+    "startingRetry": "Sandaling huminto ang Ibahagi sa malapit. Susubok ulit ito sa loob ng isang minuto.",
     "upToDate": "Napapanahon",
     "upToDateLine": "Napapanahon ang teleponong ito kasabay ng lahat ng nasa malapit.",
     "sharingWith": "Nagbabahagi kay {{name}}",

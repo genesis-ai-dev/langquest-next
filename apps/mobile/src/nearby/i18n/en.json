@@ -56,6 +56,8 @@
     "findError": "Bluetooth stopped working ({{code}}). Turn Bluetooth off and on again.",
     "starting": "Starting…",
     "looking": "Looking for teammates. Ask them to turn on Automatically or Meeting too.",
+    "startingSlow": "Starting is taking longer than usual. Share nearby keeps trying.",
+    "startingRetry": "Share nearby stopped for a moment. It tries again within a minute.",
     "upToDate": "Up to date",
     "upToDateLine": "This phone is up to date with everyone nearby.",
     "sharingWith": "Sharing with {{name}}",
