@@ -8,7 +8,7 @@
 // study guides do), and when nothing at all has this passage's text, the
 // text the app carries is the last resort, labelled as built in.
 import {
-  bookIdOf, libraryItemView, linkedTo, passageLink, recommendedFor, sourceAudioUrl, SOURCE_BIBLES, followerItemId, versesInChapter,
+  bookIdOf, libraryItemView, ORG_STREAM, linkedTo, passageLink, recommendedFor, sourceAudioUrl, SOURCE_BIBLES, followerItemId, versesInChapter,
   type LibraryDoc, type SourceBookDoc, type SourceDoc, type TemplateDoc, type TimingDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import { useEffect, useMemo, useState } from 'react';
@@ -327,6 +327,13 @@ export function usePassageSource(ctx: Ctx, option: SourceOption | undefined, pas
           resolve: async () => {
             if (ref && store?.has(ref.hash)) { const uri = await playableUri(store, ref); if (uri) return uri; }
             if (a.url) return a.url;
+            // Named only by its hash: the organization's own file (a DBL Bible's recording), played from the server while connected.
+            if (ref && a.hash) {
+              try {
+                const { streamUrl } = await import('../server/blobTransport');
+                return await streamUrl(ctx.language.orgId, ORG_STREAM, ref);
+              } catch { /* said below */ }
+            }
             throw new PlayError(t('sources.text.recordingNotHere'), 'not_here');
           }
         });

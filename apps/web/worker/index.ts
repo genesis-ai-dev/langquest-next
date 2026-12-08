@@ -4,6 +4,7 @@ import { handleApi } from './api';
 import type { OrgStub } from './agent/http';
 import { supabaseAgentStore } from './agent/store';
 import { sha256Hex } from './agent/tokens';
+import { ORG_STREAM } from '@langquest-next/core';
 import { r2Bucket } from './r2';
 import { r2ExportBucket, supabaseExportStore } from './orgExports';
 import { serviceClient, type Env } from './env';
@@ -69,12 +70,23 @@ const IMPORT_TICK = '* * * * *';
  * that are ready are published. A turn with nothing to do leaves no job run,
  * so the record holds a row a minute only while an import is building.
  */
+/** The media type of a recording an import keeps, by its format. */
+const IMPORT_AUDIO_TYPES: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' };
+
 async function importTurn(env: Env): Promise<JobRun | null> {
   const startedAt = Date.now();
   const n = { importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0 };
   const errors: unknown[] = [];
   // Organizations' imports of their own material (decisions.md 174).
-  await runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { dblBase: env.DBL_API_URL } : {}) }, IMPORT_BUDGET_MS).then((r) => {
+  await runImports(serviceClient(env), {
+    fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { dblBase: env.DBL_API_URL } : {}),
+    // A DBL recording, kept where the organization's guide files are; R2 checks the bytes against the hash.
+    keepFile: async (orgId, hash, bytes, format) => {
+      const { size } = await r2Bucket(env.BLOBS).put(`${orgId}/${ORG_STREAM}/${hash}.${format}`, bytes, bytes.length, hash, IMPORT_AUDIO_TYPES[format] ?? 'application/octet-stream');
+      const { error } = await serviceClient(env).rpc('record_blob', { p_org: orgId, p_stream: ORG_STREAM, p_hash: hash, p_size: size });
+      if (error) throw new Error(`record_blob: ${error.message}`);
+    }
+  }, IMPORT_BUDGET_MS).then((r) => {
     n.importSteps = r.steps;
     // The first step's own error, so the run names what failed (its SQLSTATE, a source's status), not "Error".
     if (r.errors) throw r.firstError ?? new Error(`${r.errors} import step failed`);

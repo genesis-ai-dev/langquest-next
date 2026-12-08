@@ -8705,7 +8705,11 @@
       "removeKeyHelp": "O LangQuest apaga a chave DBL da sua organização. As Bíblias que você publicou ficam na sua biblioteca.",
       "buildingBody": "O LangQuest está preparando as Bíblias no servidor dele. Você pode fechar isto, e continua. Volte para publicá-las.",
       "progress": "Bíblias prontas: {{done, number}} de {{total, number}}",
-      "publishHelp": "Adiciona estas Bíblias à biblioteca da sua organização. Outras organizações não as recebem."
+      "publishHelp": "Adiciona estas Bíblias à biblioteca da sua organização. Outras organizações não as recebem.",
+      "audio": "Áudio",
+      "addAudio": "Adicionar áudio: {{name}}",
+      "audioHelp": "Marque para trazer esta gravação com a Bíblia. As pessoas a ouvem com o texto.",
+      "audioAloneHelp": "Marque para trazer esta gravação. Sua chave não abre o texto dela no DBL."
     }
   },
   "moves": {
