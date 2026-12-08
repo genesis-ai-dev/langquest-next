@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Uji coba",
     "withTeammates": "Dengan rekan tim",
-    "withTeammatesLine": "Tanpa internet, ponsel yang berdekatan tetap bisa berbagi pekerjaan. Berbagi cepat memakai baterai, jadi ada dua cara berbagi.",
+    "withTeammatesLine": "Tanpa internet, ponsel yang berdekatan tetap bisa berbagi pekerjaan. Nyalakan Berbagi di sekitar sekali, dan ia berbagi sendiri.",
     "newPerson": "Orang baru",
     "newPersonLine": "Berikan aplikasi kepada orang baru, lalu izinkan mereka bergabung dengan tim dari ponsel ini.",
     "step": "{{n}}. {{label}}",
@@ -55,7 +55,7 @@
     "lookAgainHelp": "Menyalakan lagi Bluetooth dan Wi-Fi untuk menemukan rekan tim di sekitar.",
     "findError": "Bluetooth berhenti bekerja ({{code}}). Matikan Bluetooth, lalu nyalakan lagi.",
     "starting": "Memulai…",
-    "looking": "Mencari rekan tim. Minta mereka menyalakan Otomatis atau Pertemuan juga.",
+    "looking": "Mencari rekan tim. Minta mereka menyalakan Berbagi di sekitar juga.",
     "upToDate": "Sudah terbaru",
     "upToDateLine": "Ponsel ini sudah terbaru dengan semua orang di sekitar.",
     "sharingWith": "Berbagi dengan {{name}}",
@@ -70,7 +70,7 @@
     },
     "connect": "Sambungkan",
     "connectHelp": "Menyambung ke ponsel ini. Gunakan saat ada rekan tim di dekat Anda tetapi kedua ponsel belum saling menemukan.",
-    "connectHelpAll": "Menyambung ke semua ponsel rekan tim di sekitar yang belum menemukan ponsel ini. Satu ketukan berlaku untuk semuanya sampai Pertemuan mati atau layar mati.",
+    "connectHelpAll": "Menyambung ke semua ponsel rekan tim di sekitar yang belum menemukan ponsel ini. Satu ketukan berlaku untuk semuanya sampai layar mati.",
     "came": {
       "title": "Yang sudah dibagikan",
       "changesIn": "Perubahan diterima: {{n}}",
@@ -95,15 +95,17 @@
     "newerApp": "Versi aplikasi di ponsel ini dan di ponsel rekan tim terlalu jauh berbeda untuk berbagi. Perbarui aplikasi yang lebih lama lewat toko aplikasi, atau lewat file instalasi dari ponsel yang lain.",
     "newerAppIphone": "Versi aplikasi di ponsel ini dan di ponsel rekan tim terlalu jauh berbeda untuk berbagi. Perbarui aplikasi yang lebih lama lewat toko aplikasi.",
     "copy": {
-      "lost": "Pembaruan aplikasi menghapus pekerjaan tim yang didapat ponsel ini dari rekan tim. Tetaplah dekat rekan tim yang menyalakan Otomatis atau Pertemuan untuk mendapatkannya lagi.",
-      "short": "Ponsel ini belum memiliki semua pekerjaan tim. Tetaplah dekat rekan tim yang menyalakan Otomatis atau Pertemuan untuk mendapatkan sisanya.",
+      "lost": "Pembaruan aplikasi menghapus pekerjaan tim yang didapat ponsel ini dari rekan tim. Tetaplah dekat rekan tim yang menyalakan Berbagi di sekitar untuk mendapatkannya lagi.",
+      "short": "Ponsel ini belum memiliki semua pekerjaan tim. Tetaplah dekat rekan tim yang menyalakan Berbagi di sekitar untuk mendapatkan sisanya.",
       "keepVersion": "Sampai ponsel ini terhubung ke internet, jangan pasang versi LangQuest lain di ponsel ini. Pekerjaan tim yang didapat dari rekan tim akan terhapus, dan rekan tim harus memberikannya lagi."
     },
     "tooOld": "Aplikasi ini terlalu lama untuk berbagi. Perbarui dari toko aplikasi.",
     "farAhead": "Ponsel {{name}} memakai tanggal yang jauh di masa depan. Pekerjaannya menunggu sampai tiba di server.",
     "olderFromServer": "Pekerjaan yang lebih lama akan datang dari server.",
     "switch": {
-      "help": "Nyalakan untuk berbagi pekerjaan sendiri dengan ponsel rekan tim di dekat Anda, di layar mana pun, selama LangQuest terbuka dan ponsel ini tidak ada internet. Dengan internet, ia tidak melakukan apa-apa. Ia berhenti saat layar mati, tetapi membuat layar tetap menyala selama berbagi dengan rekan tim, hingga sepuluh menit. Pada menit-menit pertama ia sering mencari rekan tim, lalu lebih jarang, untuk menghemat baterai. Perubahan berpindah antara dua ponsel mana pun. Rekaman berpindah sendiri antara dua ponsel Android hampir selalu, dan antara dua iPhone setelah masing-masing pernah berbagi dalam Pertemuan dengan iPhone lain. Antara iPhone dan ponsel Android, rekaman menunggu Pertemuan. Saat tidak diisi daya, setiap kali dua ponsel bertemu hanya sebagian rekaman yang berpindah, dan sisanya berpindah lain kali atau dalam Pertemuan. Tanpa internet lebih dari dua minggu, nyalakan Pertemuan bersama setidaknya setiap dua minggu agar tetap berjalan.",
+      "help": "Nyalakan sekali untuk berbagi pekerjaan sendiri dengan ponsel rekan tim di dekat Anda, di layar mana pun, selama LangQuest terbuka dan ponsel ini tidak ada internet. Dengan internet, ia tidak melakukan apa-apa. Perubahan berpindah antara dua ponsel mana pun, dan rekaman juga setiap kali kedua ponsel bisa membuat sambungan cepat. Saat rekaman memerlukan Anda, sebuah kartu di sini memberi tahu, dengan tombol yang berbagi dengan kecepatan penuh sampai Anda sudah terbaru. Layar tetap menyala selama berbagi, hingga sepuluh menit, kecuali baterai lemah. Saat tidak diisi daya, ia mengirim lebih sedikit rekaman setiap kali, dan saat baterai lemah hanya rekaman tim Anda. Tanpa internet lebih dari dua minggu, ketuk Tetap berbagi dengan setiap rekan tim setidaknya setiap dua minggu agar tetap berjalan.",
+      "row": "Berbagi di sekitar",
+      "sub": "Berbagi sendiri dengan ponsel rekan tim di dekat Anda, selama LangQuest terbuka dan tidak ada internet.",
       "off": "Mati. Nyalakan untuk berbagi pekerjaan dengan ponsel rekan tim di dekat Anda.",
       "offOnline": "Mati. Hanya berbagi saat ponsel ini tidak ada internet.",
       "permission": "Aktif, tetapi belum bisa berbagi. Berikan izin sekarang.",
@@ -114,9 +116,31 @@
       "on": "Aktif. Berbagi dengan rekan tim di sekitar selama LangQuest terbuka.",
       "upToDateWith": "Sudah terbaru dengan {{name}}",
       "offTitle": "Berbagi di sekitar mati",
-      "offLine": "Nyalakan Otomatis atau Pertemuan di atas.",
+      "offLine": "Nyalakan di atas.",
       "onlineTitle": "Ponsel ini terhubung ke internet",
       "onlineLine": "Pekerjaan Anda sekarang lewat internet. Berbagi di sekitar mulai saat ponsel ini tidak ada internet."
+    },
+    "cards": {
+      "recordings": "Rekaman untuk dibagikan dengan {{name}}: {{n}}",
+      "recordingsHere": "Rekaman ini memerlukan sambungan yang lebih cepat. Ketuk Bagikan rekaman selagi {{name}} berada di dekat Anda.",
+      "recordingsThere": "Rekaman ini memerlukan sambungan yang lebih cepat. Minta {{name}} mengetuk Bagikan rekaman di ponselnya.",
+      "recordingsSettings": "Rekaman ini memerlukan sambungan yang lebih cepat, yang memerlukan Jaringan Lokal. Izinkan untuk LangQuest di pengaturan iPhone.",
+      "shareRecordings": "Bagikan rekaman",
+      "shareRecordingsHelp": "Berbagi dengan kecepatan penuh dengan rekan tim ini sampai Anda sudah terbaru: layar tetap menyala dan rekaman berpindah ke dua arah. Berhenti sendiri.",
+      "settingsHelp": "Membuka pengaturan LangQuest, tempat Anda menyalakan Jaringan Lokal.",
+      "keep": "Tetap berbagi",
+      "keepHelp": "Berbagi sekarang dengan kecepatan penuh dengan rekan tim ini, agar Berbagi di sekitar terus berbagi sendiri dengannya selama dua minggu lagi.",
+      "all": "Berbagi sendiri dengan rekan tim di sini akan berakhir",
+      "allLine": "Ketuk selagi kalian bersama, agar tetap berjalan sendiri selama dua minggu lagi.",
+      "keepAll": "Tetap berbagi dengan semua yang ada di sini",
+      "keepAllHelp": "Berbagi sekarang dengan kecepatan penuh dengan setiap rekan tim di sini, agar Berbagi di sekitar terus berbagi sendiri dengan mereka selama dua minggu lagi."
+    },
+    "share": {
+      "title": "Berbagi dengan kecepatan penuh dengan {{name}}",
+      "titleAll": "Berbagi dengan kecepatan penuh dengan rekan tim di sini",
+      "line": "Layar tetap menyala. Berhenti sendiri saat Anda sudah terbaru, paling lambat pukul {{time}}.",
+      "stop": "Hentikan",
+      "stopHelp": "Menghentikan berbagi dengan kecepatan penuh. Berbagi di sekitar tetap berbagi sendiri."
     },
     "button": {
       "off": "Berbagi di sekitar: mati",
@@ -126,8 +150,9 @@
       "waiting": "Berbagi di sekitar: aktif, menunggu sampai tidak ada internet",
       "resting": "Berbagi di sekitar: aktif, lebih jarang mencari untuk menghemat baterai",
       "attention": "Berbagi di sekitar: aktif, perlu perhatian Anda",
-      "help": "Menunjukkan apakah Otomatis atau Pertemuan menyala, dengan lencana orang kecil selama Pertemuan menyala. Ketuk untuk membuka Berbagi di sekitar, tempat Anda menyalakan atau mematikannya.",
-      "inMeeting": "{{state}}, Pertemuan menyala"
+      "needs": "Berbagi di sekitar: aktif, memerlukan Anda",
+      "help": "Menunjukkan apakah Berbagi di sekitar aktif dan apa yang sedang dilakukannya. Titik kuning berarti ada yang memerlukan Anda, dan lencana orang kecil berarti ia berbagi dengan kecepatan penuh. Ketuk untuk membuka Berbagi di sekitar.",
+      "inShare": "{{state}}, berbagi dengan kecepatan penuh"
     },
     "switchNeed": {
       "location": "Android menyebut pencarian ponsel di sekitar sebagai “lokasi”. LangQuest tidak mencatat di mana Anda berada. Izin ini hanya dipakai untuk menemukan ponsel rekan tim selama LangQuest terbuka.",
@@ -163,7 +188,7 @@
       "cutTitle": "Berhenti berbagi dengan ponsel {{name}}",
       "cutSub": "Ponsel ini mencoba lagi sendiri selama keduanya berdekatan.",
       "cappedTitle": "Sisanya datang saat ponsel ini bertemu lagi dengan ponsel {{name}}",
-      "cappedSub": "Dengan Otomatis dan ponsel tidak sedang diisi daya, setiap kali ponsel bertemu membawa sekitar 100 MB. Coba lagi, atau nyalakan Pertemuan, untuk membawa sisanya sekarang.",
+      "cappedSub": "Saat tidak diisi daya dan baterai di bawah separuh, setiap kali ponsel bertemu membawa sekitar 100 MB. Coba lagi, atau isi daya ponsel, untuk membawa sisanya sekarang.",
       "help": "Apakah file buku ini sedang datang dari ponsel rekan tim di dekat Anda dan kapan file terakhir datang, atau mengapa berhenti.",
       "retryHelp": "Meminta sisa buku ini dari ponsel {{name}} sekarang, tanpa batas, selama kedua ponsel tetap berdekatan.",
       "coming": "Datang dari ponsel rekan tim · {{here, number}} dari {{total, number}}"
@@ -183,11 +208,11 @@
       "sinceOnline": "Ponsel ini punya pekerjaan mereka sampai {{when}}",
       "notSinceOnline": "Ponsel ini belum punya pekerjaan mereka sejak terakhir Anda online",
       "teamTitle": "Rekan tim",
-      "quietUntil": "Otomatis berbagi hingga {{day}}",
-      "quietSoon": "Nyalakan Pertemuan bersama sebelum {{day}} agar Otomatis tetap berbagi",
-      "quietLapsed": "Otomatis tidak lagi berbagi dengannya. Nyalakan Pertemuan bersama.",
+      "quietUntil": "Berbagi sendiri hingga {{day}}",
+      "quietSoon": "Berhenti berbagi sendiri pada {{day}}. Ketuk Tetap berbagi saat kalian bersama.",
+      "quietLapsed": "Tidak lagi berbagi sendiri dengannya. Ketuk Tetap berbagi saat kalian bersama.",
       "onlyHere": "Rekaman yang hanya ada di ponsel ini: {{n}}",
-      "onlyHereHelp": "Rekaman Anda yang tidak ada di ponsel rekan tim mana pun, sejauh yang diketahui ponsel ini. Nyalakan Pertemuan bersama rekan tim agar ada di dua ponsel."
+      "onlyHereHelp": "Rekaman Anda yang tidak ada di ponsel rekan tim mana pun, sejauh yang diketahui ponsel ini. Tetaplah dekat rekan tim yang menyalakan Berbagi di sekitar agar rekaman ada di dua ponsel."
     },
     "last": {
       "okToday": "Terakhir dibagikan hari ini pukul {{time}}",
@@ -254,7 +279,7 @@
       "copyRest": "{{name}} sudah menerima salinan awal. Mengirim pekerjaan terbaru, serta gambar dan audio panduan… File terkirim: {{n, number}}",
       "done": "{{name}} sudah masuk",
       "doneLine": "Mereka bisa bekerja sekarang. Akun mereka dibuat saat ponsel mereka, atau ponsel rekan tim yang membawa pekerjaan mereka, tersambung ke internet.",
-      "guideFiles": "Gambar dan audio panduan sampai ke mereka nanti, dalam Pertemuan dengan rekan tim.",
+      "guideFiles": "Gambar dan audio panduan sampai ke mereka nanti, dari ponsel rekan tim di sekitar.",
       "another": "Izinkan orang lain masuk",
       "anotherHelp": "Mulai lagi dengan kode baru.",
       "turnedAway": "Ponsel lain mencoba kode ini dan ditolak.",
@@ -294,9 +319,9 @@
         "clock": "Jam kedua ponsel berbeda lebih dari lima menit. Atur jam yang benar di ponsel baru, lalu buat kode baru.",
         "refused": "Ponsel ini tidak bisa mengizinkan mereka masuk dengan peran itu. Sambungkan ke internet sekali, lalu coba lagi.",
         "dropped": "Sambungan terputus sebelum mereka diizinkan masuk. Buat kode baru.",
-        "droppedAfter": "Mereka sudah masuk, tetapi sambungan terputus. Rekan tim mana pun yang menyalakan Otomatis atau Pertemuan bisa menyelesaikan salinan awal mereka.",
-        "droppedDocs": "Mereka sudah masuk dan bisa mulai bekerja, tetapi sambungan terputus sebelum semuanya sampai. Rekan tim mana pun yang menyalakan Otomatis atau Pertemuan bisa memberikan sisanya.",
-        "copyShort": "Mereka sudah masuk, tetapi ponsel ini belum punya salinan awal untuk diberikan. Rekan tim mana pun yang menyalakan Otomatis atau Pertemuan bisa menyelesaikannya.",
+        "droppedAfter": "Mereka sudah masuk, tetapi sambungan terputus. Rekan tim mana pun yang menyalakan Berbagi di sekitar bisa menyelesaikan salinan awal mereka.",
+        "droppedDocs": "Mereka sudah masuk dan bisa mulai bekerja, tetapi sambungan terputus sebelum semuanya sampai. Rekan tim mana pun yang menyalakan Berbagi di sekitar bisa memberikan sisanya.",
+        "copyShort": "Mereka sudah masuk, tetapi ponsel ini belum punya salinan awal untuk diberikan. Rekan tim mana pun yang menyalakan Berbagi di sekitar bisa menyelesaikannya.",
         "stopped": "Kode hilang karena Anda meninggalkan layar ini. Buat kode baru.",
         "noCertificate": "Ponsel ini harus tersambung ke internet sekali sebelum bisa mengizinkan siapa pun masuk.",
         "failed": "Ada yang salah di ponsel ini. Buat kode baru."
@@ -367,17 +392,17 @@
       "copying": "Anda sudah masuk. Mengambil salinan awal pekerjaan tim… Bagian: {{n, number}}",
       "copyRest": "Anda sudah menerima salinan awal. Mengambil pekerjaan terbaru, serta gambar dan audio panduan… File diterima: {{n, number}}",
       "unfinished": "Anda sudah masuk, tetapi salinan awal belum lengkap",
-      "unfinishedLine": "Rekan tim mana pun yang menyalakan Otomatis atau Pertemuan dengan versi aplikasi yang sama bisa menyelesaikannya. Atau salinan ini selesai sendiri saat ponsel ini terhubung ke internet.",
+      "unfinishedLine": "Rekan tim mana pun yang menyalakan Berbagi di sekitar dengan versi aplikasi yang sama bisa menyelesaikannya. Atau salinan ini selesai sendiri saat ponsel ini terhubung ke internet.",
       "look": "Cari rekan tim",
       "lookHelp": "Mencari ponsel rekan tim di sekitar untuk menyelesaikan salinan awal.",
-      "looking": "Mencari rekan tim yang menyalakan Otomatis atau Pertemuan…",
+      "looking": "Mencari rekan tim yang menyalakan Berbagi di sekitar…",
       "stopLooking": "Berhenti mencari",
       "stopLookingHelp": "Berhenti mencari. Anda bisa mencari lagi nanti.",
       "otherVersion": "Aplikasi rekan tim berbeda versi",
       "otherVersionLine": "Ponselnya tidak bisa menyelesaikan salinan awalmu. Rekan tim dengan versi yang sama bisa, atau internet.",
       "whole": "Anda sudah masuk",
       "installFile": "Ponsel ini tidak lagi memerlukan file instalasi. Anda bisa menghapusnya, kecuali Anda akan meneruskannya ke orang lain.",
-      "guideFiles": "Gambar dan audio panduan datang nanti, dalam Pertemuan dengan rekan tim.",
+      "guideFiles": "Gambar dan audio panduan datang nanti, dari ponsel rekan tim di sekitar.",
       "scan": "Pindai kode baru",
       "scanHelp": "Membuka pemindai untuk kode baru dari ponsel rekan tim Anda.",
       "back": "Kembali ke Masuk",
@@ -501,16 +526,6 @@
       "passageComingNone": "Datang dari ponsel {{name}}",
       "passageNearNone": "Ponsel {{name}} ada di dekat tetapi tidak memilikinya",
       "passageNobodyNone": "Menunggu rekan tim yang memilikinya, atau koneksi"
-    },
-    "auto": {
-      "row": "Otomatis",
-      "sub": "Untuk setiap hari, selama LangQuest terbuka. Menghemat baterai, jadi rekaman antara iPhone dan ponsel Android menunggu Pertemuan."
-    },
-    "meeting": {
-      "row": "Pertemuan",
-      "sub": "Untuk saat Anda berkumpul. Membagikan semuanya dengan cepat dan menjaga layar tetap menyala, lalu mati sendiri.",
-      "until": "Aktif sampai {{time}}. Tetap aktif sepuluh menit setelah hal terakhir berpindah.",
-      "help": "Nyalakan saat Anda bersama rekan tim, untuk berbagi dengan kecepatan penuh. Layar tetap menyala, ponsel terus mencari rekan tim, Sambungkan menjangkau ponsel yang belum menemukan ponsel ini, dan setiap rekaman berpindah antara dua ponsel mana pun. Berfungsi dengan atau tanpa Otomatis, di layar mana pun, dan hanya saat ponsel ini tidak ada internet. Mati sendiri sepuluh menit setelah hal terakhir berpindah, atau sepuluh menit setelah dinyalakan jika tidak ada yang berpindah. Mengunci ponsel menjedanya."
     }
   },
   "offline": {
