@@ -5939,6 +5939,13 @@ was (decision 231): no switch, no card, the page's own room after a press.
   settings, which leave the app in front (the header and the room read again since 2026-12-01).
   `nearbyReadsAgain.test.ts` holds every nearby hook to it: one that keeps the permissions and asks
   none hears each answer, and one that keeps the radios reads them again while one is off.
+- **Looking and starting (2026-12-08).** Looking for teammates under the switch lasts as long as the
+  switch is on, so it shows the steady Share nearby mark, not a spinner, and says the phone shares by
+  itself when a teammate comes close (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md).
+  "Starting…" keeps its spinner for a whole start; still up after `NEARBY_SLOW_START_MS` it says it is
+  taking longer, or, where the room rests after a failed start (`useWhileOpenHeld`), that it stopped for
+  a moment and tries again within a minute (`startingLookModel.ts`, `startingLookModel.test.ts`). The
+  room's wait records already say what held it for a minute or more.
 
 ## 16. Sources
 
