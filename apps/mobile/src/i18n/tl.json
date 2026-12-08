@@ -1406,7 +1406,8 @@
       "notInLibrary": "Wala pa sa iyong aklatan",
       "turnedOnWith": "Na-on ang {{name}} at {{related}}",
       "wordSetChosen": "Nasa {{language}} na ang {{name}}",
-      "wordSetOff": "Naka-off ang {{name}} para sa pangkat na ito"
+      "wordSetOff": "Naka-off ang {{name}} para sa pangkat na ito",
+      "dictionaryChosen": "Nasa {{language}} na ngayon ang {{name}}"
     },
     "page": {
       "title": "Ang tumutulong sa kanila",
@@ -7259,7 +7260,13 @@
       "dictionaryGaps_other": "Sa {{language}}, may {{count, number}} artikulo ang {{name}}. Ipinapakita ng bawat talata ang mga artikulo sa mga bersikulo nito.",
       "dictionaryUseHelp": "Natatanggap ng team ang diksiyonaryong ito sa wikang ito.",
       "dictionaryOffHelp": "Hihinto ang team sa pagtanggap ng diksiyonaryong ito.",
-      "dictionaryRowHelp": "Pinipili ang wikang ito para sa diksiyonaryo ng team. Sinasabi ng linya kung ilang artikulo mayroon ito."
+      "dictionaryRowHelp": "Pinipili ang wikang ito para sa diksiyonaryo ng team. Sinasabi ng linya kung ilang artikulo mayroon ito.",
+      "titleMany": "Sa anong mga wika dapat ang {{name}}?",
+      "useSized": "Gamitin ang {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Natatanggap ng koponan ang diksiyonaryong ito sa bawat wikang may tsek. Dina-download ng bawat telepono ang lahat.",
+      "dictionaryRowHelpMany": "Nilalagyan ng tsek ang wikang ito para sa diksiyonaryo ng koponan. Sinasabi ng linya kung ilan ang artikulo nito at gaano karami ang dina-download ng bawat telepono.",
+      "subMany_one": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
+      "subMany_other": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8668,5 +8675,15 @@
     "restoreHelp": "Ibinabalik ang wika sa lahat, gaya ng dati.",
     "removedHelp": "Ang mga wikang inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Mga wikang alam ko",
+    "help": "Unang lumalabas ang mga tulong at Bibliya sa mga wikang ito kapag nagrerepaso ka.",
+    "add": "Idagdag ang {{name}}",
+    "addHelp": "Idinadagdag ang wikang ito sa mga wikang alam mo.",
+    "remove": "Alisin ang {{name}}",
+    "removeHelp": "Inaalis ang wikang ito sa listahan.",
+    "other": "Ibang mga wika",
+    "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
   }
 }

@@ -14,7 +14,7 @@
  * the order of their headwords, in parts of about PART_BYTES, and an index a
  * book of the passages each is about. Pure: JSON in, documents out.
  */
-import { bookIndexes, searchForm, withDeps, type DictionaryBookDoc, type DictionaryDoc, type DictionaryEntry, type DictionaryPartDoc } from '@langquest-next/core';
+import { bookIndexes, canonicalJson, searchForm, withDeps, type DictionaryBookDoc, type DictionaryDoc, type DictionaryEntry, type DictionaryPartDoc } from '@langquest-next/core';
 import { linkOf } from './aquiferNotes';
 import { htmlToMarkdown, type AquiferArticle } from './fiaAquifer';
 
@@ -97,6 +97,10 @@ export function inParts(entries: readonly DictionaryEntry[], partBytes = PART_BY
  * place, and each part's articles let go once kept: English's 6,130 articles
  * are 10 MB of markdown, and a Worker has 128 MB.
  */
+const encoder = new TextEncoder();
+/** A document's size as the server keeps it: its canonical JSON in UTF-8. */
+const utf8Bytes = (s: string) => encoder.encode(s).length;
+
 export async function dictionaryDocs(key: AquiferDictionary, lang: string, versification: string, articles: DictionaryEntry[], keep: (doc: DictionaryPartDoc | DictionaryBookDoc) => Promise<string>) {
   if (!articles.length) return null;
   const d = AQUIFER_DICTIONARIES[key];
@@ -104,25 +108,30 @@ export async function dictionaryDocs(key: AquiferDictionary, lang: string, versi
   for (const e of articles) e.body = e.body.replace(/\[([^\]]+)\]\(#([^)]+)\)/g, (m, words: string, id: string) => (have.has(id) ? m : words));
   const ordered = inOrder(articles, lang);
   articles.length = 0;
+  // What a phone downloads for the whole dictionary, counted as each document is kept.
+  let bytes = 0;
+  const kept = async (doc: DictionaryPartDoc | DictionaryBookDoc) => { bytes += utf8Bytes(canonicalJson(doc)); return keep(doc); };
   const books: DictionaryDoc['books'] = [];
   for (const [book, rows] of [...bookIndexes(ordered)].sort(([a], [b]) => a.localeCompare(b))) {
     const doc = withDeps<DictionaryBookDoc>({ format: 'dictionaryBook@1', book, rows, deps: [] });
-    books.push({ book, doc: await keep(doc), entries: new Set(rows.flatMap((r) => r.ids)).size });
+    books.push({ book, doc: await kept(doc), entries: new Set(rows.flatMap((r) => r.ids)).size });
   }
   const parts: DictionaryDoc['parts'] = [];
   const words: DictionaryDoc['words'] = [];
   for (const run of inParts(ordered)) {
     for (const e of run) words.push({ id: e.id, w: e.headword, p: parts.length });
-    parts.push({ doc: await keep(withDeps<DictionaryPartDoc>({ format: 'dictionaryPart@1', entries: run, deps: [] })), entries: run.length });
+    parts.push({ doc: await kept(withDeps<DictionaryPartDoc>({ format: 'dictionaryPart@1', entries: run, deps: [] })), entries: run.length });
     run.length = 0;
   }
   ordered.length = 0;
   const languageName = languageNameOf(lang);
   const name = `${d.title} (${languageName})`;
   const description = `${d.about}, in ${languageName}. ${d.credit}.`;
-  const dict = withDeps<DictionaryDoc>({
+  const base = withDeps<DictionaryDoc>({
     format: 'dictionary@1', kind: 'articles', title: name, description, language: lang, pattern: d.pattern,
     source: `${d.title} · ${languageName} · ${d.credit}`, versification, words, parts, books, deps: []
   });
+  // The count holds the dictionary's own document too, give or take the digits of the count itself.
+  const dict: DictionaryDoc = { ...base, bytes: bytes + utf8Bytes(canonicalJson(base)) + 20 };
   return { itemId: `${d.prefix}.${lang}`, name, description, dict };
 }

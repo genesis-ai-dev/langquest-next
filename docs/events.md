@@ -98,7 +98,11 @@ when the databases were reset (decision 63); nothing older survives.
 
 **Person stream** (org `_person`, `streamId` the profile id; written only by
 `record_user_event`): `v1.TermsAccepted`, `v1.VisionSeen`,
-`v1.WalkthroughDone`.
+`v1.WalkthroughDone`, and `v1.LanguagesKnownSet` with `languages` (at most
+20 codes, ISO 639 or glottocodes): register, the latest `server_seq` wins;
+the languages the person knows, which `get_user_state` gives back as
+`languagesKnown`
+(docs/decisions/2026-12-04-each-person-sees-their-languages-first.md).
 
 Smells to catch in review:
 
