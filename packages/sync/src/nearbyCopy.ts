@@ -1166,6 +1166,8 @@ export interface LibraryDocsAsk {
    * out, every one in the list's order, as before.
    */
   part?: 'setup' | 'rest';
+  /** Each document kept, as it is: a session's progress line counts them, since most come at its end (2026-12-07). */
+  onKept?: () => void;
 }
 
 /**
@@ -1311,6 +1313,7 @@ export async function takeLibraryDocs(
         }
         here.set(hash, docHeadOf(doc));
         docs.kept += 1;
+        how.onKept?.();
       }
     }
   } catch (err) {

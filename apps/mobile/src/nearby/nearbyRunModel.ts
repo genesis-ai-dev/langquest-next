@@ -335,8 +335,13 @@ export interface SessionReportLike {
   got: { events: number; refused: number };
   sent: { events: number };
   files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean };
-  /** Guide pictures and audio, counted apart from recordings (5.12, Library files); null when the two phones did not swap them. */
+  /**
+   * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
+   * when the two phones did not swap them.
+   */
   libraryFiles: { got: number; short?: number } | null;
+  /** The library's documents this phone took: guides, notes, Bible books and the like (5.12, Documents a language uses); null when it took none. */
+  topUp?: { kept: number } | null;
   older: boolean;
   farAhead: readonly { actorId: string; hlc: string }[];
 }
@@ -409,8 +414,17 @@ export interface NearbySessionLine {
   filesIn: number;
   filesOut: number;
   filesFailed: number;
-  /** Guide pictures and audio this phone got: files its language's guides name, which a starting copy never carries (5.12, Library files). */
+  /**
+   * Guide pictures and audio, and a library Bible's chapter audio, this phone got: files its language's library names,
+   * which a starting copy never carries (5.12, Library files).
+   */
   guideFilesIn: number;
+  /**
+   * The library's documents this phone took: guides, notes and Bible books. Since 2026-12-07 most come at a session's
+   * end, after the recordings (In the order of what matters), and a line says so, else the end of a session moved nothing
+   * the screen showed.
+   */
+  docsIn: number;
   /** Guide pictures and audio the teammate held that waited for want of room on this phone (they never make room). */
   guideFilesShort: number;
   /** This phone stopped asking for files: too little room. */
@@ -430,6 +444,7 @@ export interface NearbyProgress {
   filesIn: number;
   filesOut: number;
   guideFilesIn: number;
+  docsIn: number;
 }
 
 export interface NearbyRunState {
@@ -503,7 +518,7 @@ export function sessionLineOf(tag: string | null, r: SessionReportLike): NearbyS
   return {
     tag: tag ?? r.peer?.tag ?? null, profileId: r.peer?.profileId ?? null, role: r.role, how: r.ended.how, linkKind: r.linkKind,
     eventsIn: r.got.events, eventsOut: r.sent.events, refused: r.got.refused, filesIn: r.files.got, filesOut: r.files.served, filesFailed: r.files.failed,
-    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older
+    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, docsIn: r.topUp?.kept ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older
   };
 }
 
@@ -541,7 +556,7 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
       if (s.teammates.some((t) => t.tag === e.tag)) return s;
       return { ...s, teammates: [...s.teammates, { ...stranger(e.tag), state: 'maybe' }] };
     case 'session': {
-      const current: NearbyProgress = { tag: e.tag, role: e.role, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0 };
+      const current: NearbyProgress = { tag: e.tag, role: e.role, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0, docsIn: 0 };
       const teammates = e.tag === null ? s.teammates : withTeammate(s.teammates, e.tag, (t) => ({ ...t, state: 'exchanging' }), () => stranger(e.tag!));
       return { ...s, current, teammates, level: false, met: true };
     }
@@ -595,7 +610,7 @@ export function nearbyRunReducer(s: NearbyRunState, a: NearbyRunAction): NearbyR
     case 'progress':
       if (!s.current) return s;
       return { ...s, current: { ...s.current, eventsIn: a.report.got.events, eventsOut: a.report.sent.events, filesIn: a.report.files.got, filesOut: a.report.files.served,
-        guideFilesIn: a.report.libraryFiles?.got ?? 0 } };
+        guideFilesIn: a.report.libraryFiles?.got ?? 0, docsIn: a.report.topUp?.kept ?? 0 } };
     case 'tapped':
       return {
         ...s, teammates: s.teammates.map((t) => ((t.tag === a.tag || a.all === true) && t.state === 'maybe' ? { ...t, state: 'here' } : t)),
