@@ -896,7 +896,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 480 * 1024;
 // step shows, and 4 English lines in the catalog every visit carries. The pane itself loads when the pill or the section
 // shows (helps/lazyDictionary.tsx).
 // Main's 4 KB (DBL) and this branch's 2 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 267 * 1024;
+// Raised by 1 KB with reading every shared library item a page at a time (Caleb Koster, 2026-12-08), under 1 KB past it
+// in production: allSharedItems in server/library.ts, which the library's first read loads (library/useLibrary.ts).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 268 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
