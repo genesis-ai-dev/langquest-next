@@ -7,11 +7,12 @@ import { View } from 'react-native';
 import { CheckRow } from '../admin/admin';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
-import { Banner, Group, LinkBtn, PrimaryBtn, ProgressBar, Row, SectionLabel, Sheet } from '../ui/kit';
+import { Banner, Group, PrimaryBtn, SectionLabel, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { C, space } from '../ui/theme';
-import { importedItemId, importedLine, importerName, importerTexts, importLanguageName, isOpen, languageChoices, newsIn, newsTexts, sourceNews, type Importer, type ImportRun } from './model';
+import { RunBuilding, RunReady } from './RunParts';
+import { importedItemId, importerName, importerTexts, importLanguageName, isOpen, languageChoices, newsIn, newsTexts, sourceNews, type Importer, type ImportRun } from './model';
 import type { PublishAnswer, StartAnswer } from './useImports';
 
 export interface ImportActions {
@@ -111,33 +112,13 @@ export function ImportSheet(props: { visible: boolean; onClose: () => void; orgN
       ) : null}
 
       {stage === 'building' && run ? (
-        <View style={{ gap: space.md }}>
-          <Banner icon="clock" tone="brand" title={run.state === 'waiting' ? t('imports.building.waiting') : t('imports.building.importing')}
-            body={texts.buildingBody} />
-          <View style={{ gap: space.xs }}>
-            <Text style={txt.sm}>{t('imports.building.progress', { done: run.done, total: run.total ?? run.options.languages?.length ?? 1 })}</Text>
-            <ProgressBar value={(run.total ?? run.options.languages?.length ?? 1) ? run.done / (run.total ?? run.options.languages?.length ?? 1) : 0} />
-          </View>
-          <Text style={txt.smMuted}>{(run.options.languages ?? []).map(importLanguageName).join(', ')}</Text>
-          <LinkBtn label={t('imports.building.stop')} help={t('imports.building.stopHelp')} onPress={() => void stop()} />
-        </View>
+        <RunBuilding run={run} body={texts.buildingBody} total={run.total ?? run.options.languages?.length ?? 1}
+          progress={t('imports.building.progress', { done: run.done, total: run.total ?? run.options.languages?.length ?? 1 })}
+          names={(run.options.languages ?? []).map(importLanguageName).join(', ')} onStop={() => void stop()} />
       ) : null}
 
       {stage === 'ready' && run ? (
-        <View style={{ gap: space.md }}>
-          <Text style={txt.body}>{t('imports.ready.intro')}</Text>
-          <Group>
-            {run.manifest.map((it, i) => (
-              <Row key={it.itemId} icon="sparkle" label={it.name} last={i === run.manifest.length - 1}
-                sub={importedLine(it)}
-                badge={actions.has(it.itemId) ? t('imports.ready.update') : t('imports.ready.new')} badgeTone={actions.has(it.itemId) ? 'amber' : 'green'} />
-            ))}
-          </Group>
-          <Group>
-            <Row label={t('imports.ready.share')} sub={t('imports.ready.shareSub')} role="switch" checked={share} onPress={() => setShare(!share)} last />
-          </Group>
-          <LinkBtn label={t('imports.ready.setAside')} help={t('imports.ready.setAsideHelp')} color={C.muted} onPress={() => void stop()} />
-        </View>
+        <RunReady run={run} has={actions.has} share={share} onShare={() => setShare(!share)} onSetAside={() => void stop()} />
       ) : null}
 
       {problem ? <Text accessibilityRole="alert" style={[txt.sm, { color: C.red, fontWeight: '700' }]}>{problem}</Text> : null}

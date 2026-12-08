@@ -7066,7 +7066,9 @@
       "notes": "Notes",
       "notesHint": "Les notes de l’équipe sur ce passage.",
       "earlier": "Avant",
-      "earlierHint": "Tout ce qui a été enregistré pour ce passage jusqu’ici : versions, remarques et notes."
+      "earlierHint": "Tout ce qui a été enregistré pour ce passage jusqu’ici : versions, remarques et notes.",
+      "dictionary": "Dictionnaire",
+      "dictionaryHint": "Cherchez les mots de ce passage dans les dictionnaires de la langue."
     },
     "notPublished": "Non publié : {{reason}}",
     "versionPublished": "Version {{n}} publiée.",
@@ -7133,7 +7135,8 @@
       "questions": "Série de questions",
       "pictures": "Images",
       "other": "Document",
-      "words": "Mots clés"
+      "words": "Mots clés",
+      "dictionary": "Dictionnaire"
     },
     "facts": {
       "oldTestament": "Ancien Testament",
@@ -7456,7 +7459,9 @@
       "howSays": "Comment le dit le {{language}}",
       "allHelp": "Ouvre la liste de tous les mots clés dans cette langue.",
       "typeHelp": "Tapez comment on le dit en {{language}}.",
-      "addYourWord": "Ajouter votre mot"
+      "addYourWord": "Ajouter votre mot",
+      "inRow": "Mettre le mot en {{language}} dans cette ligne",
+      "inRowHelp": "Quand vous ajoutez le mot, il va dans cette ligne avec ces mots."
     },
     "notes": {
       "noteOnRef": "Note sur {{verse}}",
@@ -7556,7 +7561,13 @@
       "questionsOffHelp": "L’équipe ne reçoit plus ces questions.",
       "picturesOffHelp": "L’équipe ne reçoit plus ces images.",
       "questionsRowHelp": "Choisit cette langue pour les questions de l’équipe. La ligne indique combien de questions elle contient.",
-      "picturesRowHelp": "Choisit cette langue pour les titres des images de l’équipe. La ligne indique combien d’images elle contient."
+      "picturesRowHelp": "Choisit cette langue pour les titres des images de l’équipe. La ligne indique combien d’images elle contient.",
+      "dictionaryGaps_one": "En {{language}}, {{name}} a {{count, number}} article. Chaque passage montre les articles sur ses versets.",
+      "dictionaryGaps_many": "En {{language}}, {{name}} a {{count, number}} d’articles. Chaque passage montre les articles sur ses versets.",
+      "dictionaryGaps_other": "En {{language}}, {{name}} a {{count, number}} articles. Chaque passage montre les articles sur ses versets.",
+      "dictionaryUseHelp": "L’équipe reçoit ce dictionnaire dans cette langue.",
+      "dictionaryOffHelp": "L’équipe ne reçoit plus ce dictionnaire.",
+      "dictionaryRowHelp": "Choisit cette langue pour le dictionnaire de l’équipe. La ligne dit combien d’articles il a."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7621,6 +7632,32 @@
       "seePictures_other": "Voir les {{count, number}} images",
       "readQuestionsHelp": "Ouvre toutes les questions de ce passage, verset par verset, chacune avec sa réponse.",
       "seePicturesHelp": "Ouvre toutes les images de ce passage, verset par verset, chacune avec son titre. Les images viennent d’internet."
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} article",
+      "articles_many": "{{count, number}} d’articles",
+      "articles_other": "{{count, number}} articles",
+      "articlesSub_one": "{{count, number}} article sur ce passage",
+      "articlesSub_many": "{{count, number}} d’articles sur ce passage",
+      "articlesSub_other": "{{count, number}} articles sur ce passage",
+      "inAll_one": "Dans {{count, number}} dictionnaire",
+      "inAll_many": "Dans {{count, number}} de dictionnaires",
+      "inAll_other": "Dans {{count, number}} dictionnaires",
+      "none": "Aucun article sur ces versets",
+      "lookUp": "Chercher un mot",
+      "lookUpHelp": "Ouvre une recherche dans les dictionnaires de ce passage.",
+      "searchPlaceholder": "Tapez un mot",
+      "searchAnother": "Chercher un autre mot",
+      "searchHelp": "Trouve les mots qui commencent par ce que vous tapez ou le contiennent, dans chaque dictionnaire ici.",
+      "openHelp": "Ouvre cet article.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Affiche tous les articles sur ce passage.",
+      "verses": "Versets de cet article",
+      "addWord": "Ajouter à nos mots-clés",
+      "addWordHelp": "Fait de ce mot un des mots-clés de l’équipe. Le mot-clé garde son lien vers cet article.",
+      "lookItUp": "Le chercher",
+      "lookItUpHelp": "Ouvre les articles sur ce mot dans les dictionnaires de l’équipe.",
+      "noArticle": "Aucun article n’a ce mot. Touchez pour chercher."
     }
   },
   "sources": {
@@ -7929,7 +7966,8 @@
         "guideText": "Texte du guide",
         "terms": "Mots clés",
         "notes": "Notes",
-        "earlier": "Versions précédentes"
+        "earlier": "Versions précédentes",
+        "dictionary": "Dictionnaire"
       },
       "allHidden": "Tout est masqué",
       "onHelp": "Sur leur écran. Touchez pour le masquer.",
@@ -7948,7 +7986,8 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de"
+      "earlierFrom": "Versions et retours de",
+      "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",
     "questionsOpenHelp": "Ouvre les questions auxquelles ils répondent.",
@@ -8616,6 +8655,63 @@
       "newsTitle": "Nouveau chez Bible Aquifer",
       "rowNews": "Nouveau chez Bible Aquifer depuis votre dernière importation",
       "newsLine": "Dans votre bibliothèque · nouveau chez Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Ouvre la Digital Bible Library : ajoutez les Bibles que votre organisation peut y utiliser, avec la clé DBL de votre organisation.",
+      "noKeyLine": "Ajoutez la clé DBL de votre organisation",
+      "keyLine": "Clé finissant par {{end}}",
+      "importingLine": "Importation · {{done, number}} Bibles sur {{total, number}}",
+      "newsLine_one": "DBL a une version plus récente de {{count, number}} Bible",
+      "newsLine_many": "DBL a une version plus récente de {{count, number}} Bibles",
+      "newsLine_other": "DBL a une version plus récente de {{count, number}} Bibles",
+      "newsBody": "Elles sont cochées ci-dessous. Importez-les pour avoir la nouvelle version.",
+      "licensed": "Licence à votre nom",
+      "open": "Ouverte à tous",
+      "books_one": "{{count, number}} livre",
+      "books_many": "{{count, number}} livres",
+      "books_other": "{{count, number}} livres",
+      "keyIntro": "Ajoutez les Bibles que {{org}} peut utiliser dans la Digital Bible Library. Saisissez la clé DBL de votre organisation. LangQuest la vérifie auprès de DBL et la garde en sécurité. Personne ne peut la revoir.",
+      "keyWhere": "Dans DBL, ouvrez My account, puis My organizations. Ouvrez votre organisation, puis Roles, puis Generate API key.",
+      "token": "Clé API",
+      "tokenHelp": "La clé API que DBL a créée pour votre organisation.",
+      "secret": "Clé secrète",
+      "secretHelp": "La clé secrète que DBL a montrée avec la clé API.",
+      "saveKey": "Vérifier et enregistrer la clé",
+      "saveKeyHelp": "LangQuest demande à DBL si la clé fonctionne, puis la garde pour votre organisation.",
+      "savedTitle": "Clé enregistrée",
+      "keepKey": "Garder la clé actuelle",
+      "keepKeyHelp": "Ferme ce formulaire. LangQuest garde la clé qu'il a.",
+      "refused": "DBL n'a pas accepté cette clé. Vérifiez les deux clés et réessayez.",
+      "badKey": "Ce n'est pas une clé DBL. Copiez de nouveau les deux clés depuis DBL.",
+      "noKey": "Votre organisation n'a plus de clé DBL. Saisissez-la de nouveau.",
+      "intro": "Cochez les Bibles à ajouter à la bibliothèque de {{org}}. LangQuest les prépare sur son serveur. Ensuite, vous les vérifiez et les publiez. Elles restent dans votre organisation.",
+      "loading": "Demande de vos Bibles à DBL",
+      "none": "Votre clé n'ouvre aucun texte biblique",
+      "noneSub": "Demandez une licence dans DBL à une Société biblique ou à un éditeur. Puis revenez ici.",
+      "search": "Trouver une Bible par nom ou langue",
+      "searchHelp": "Tapez une partie du nom d'une Bible, sa langue ou qui la concède.",
+      "chosen_one": "Bibles · {{count, number}} choisie, jusqu'à {{max, number}}",
+      "chosen_many": "Bibles · {{count, number}} choisies, jusqu'à {{max, number}}",
+      "chosen_other": "Bibles · {{count, number}} choisies, jusqu'à {{max, number}}",
+      "bibleHelp": "Cochez-la pour ajouter cette Bible à votre bibliothèque.",
+      "updateHelp": "Cette Bible est dans votre bibliothèque. Importez-la de nouveau pour avoir la dernière version de DBL.",
+      "start_one": "Importer {{count, number}} Bible",
+      "start_many": "Importer {{count, number}} Bibles",
+      "start_other": "Importer {{count, number}} Bibles",
+      "pickOne": "Choisissez une Bible",
+      "startHelp": "LangQuest commence à préparer les Bibles. Chacune prend quelques minutes, et cela continue après la fermeture.",
+      "changeKey": "Changer la clé",
+      "changeKeyHelp": "Saisissez une nouvelle clé DBL pour votre organisation.",
+      "removeKey": "Supprimer la clé",
+      "removeKeyHelp": "LangQuest supprime la clé DBL de votre organisation. Les Bibles publiées restent dans votre bibliothèque.",
+      "buildingBody": "LangQuest prépare les Bibles sur son serveur. Vous pouvez fermer ceci, et cela continue. Revenez pour les publier.",
+      "progress": "Bibles prêtes : {{done, number}} sur {{total, number}}",
+      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas.",
+      "audio": "Audio",
+      "addAudio": "Ajouter l'audio : {{name}}",
+      "audioHelp": "Cochez-le pour apporter cet enregistrement avec la Bible. Les gens l'entendent avec le texte.",
+      "audioAloneHelp": "Cochez-le pour apporter cet enregistrement. Votre clé n'ouvre pas son texte dans DBL."
     }
   },
   "moves": {
@@ -8845,15 +8941,9 @@
       "linkShared": "Lier à un mot partagé",
       "linkSharedHelp": "Lie ce mot à un mot partagé d’une autre langue.",
       "linkOwnWordHelp": "Lie ce mot à un mot que l’organisation partage, par exemple un mot népalais.",
-      "inLanguage": "Mots en {{language}}",
-      "noneInLanguage": "Aucun mot en {{language}} n’est lié à ce mot.",
       "linkOwn": "Lier un mot en {{language}}",
       "linkOwnHelp": "Lie un des mots clés en {{language}} à ce mot.",
-      "openLinkHelp": "Ouvre ce lien : ses notes, et Retirer le lien.",
-      "suggested": "Suggéré",
-      "through": "par {{words}}",
-      "accept": "Lier",
-      "acceptHelp": "Fait le lien avec {{word}}."
+      "openLinkHelp": "Ouvre cette ligne : ses mots et ses notes."
     },
     "pick": {
       "title": "Lier {{word}} à",
@@ -8862,8 +8952,6 @@
       "none": "Aucun mot à lier."
     },
     "link": {
-      "title": "{{a}} et {{b}}",
-      "open": "Ouvrir {{word}}",
       "openHelp": "Ouvre le mot partagé : son sens et ses autres liens.",
       "noNotes": "Aucune note sur ce lien.",
       "sayNote": "Dites une note",
@@ -8873,7 +8961,7 @@
       "addNote": "Ajouter la note",
       "addNoteHelp": "Enregistre la note sur ce lien.",
       "remove": "Retirer le lien",
-      "removeHelp": "Retire le lien entre les deux mots. Ses notes restent dans l’historique."
+      "removeHelp": "Retire {{word}} de cette ligne. Les autres mots restent liés. Les notes restent dans l'historique."
     },
     "toast": {
       "added": "{{word}} est ajouté.",
@@ -8909,31 +8997,32 @@
     "orgList": "Liste de l’organisation",
     "new": "Nouveau",
     "newHelp": "Ajoute un mot clé en {{language}}. Chaque langue de l’organisation peut s’y lier.",
-    "swap": "Inverser les colonnes",
-    "swapHelp": "Met la langue de gauche à droite et la langue de droite à gauche.",
-    "leftTitle": "Colonne de gauche",
-    "rightTitle": "Colonne de droite",
-    "leftHelp": "Choisit la langue de la colonne de gauche.",
-    "rightHelp": "Choisit la langue de la colonne de droite.",
     "languageHelp": "Affiche les mots en {{language}} dans cette colonne.",
     "search": "Rechercher des mots clés",
     "all": "Tous",
-    "allHelp": "Affiche chaque mot de la colonne de gauche.",
+    "allHelp": "Affiche toutes les lignes.",
     "noLink": "Sans lien",
-    "noLinkHelp": "Affiche seulement les mots qui n’ont pas de mot en {{language}} lié.",
+    "noLinkHelp": "Affiche seulement les lignes qui ont une colonne vide.",
     "empty": "Aucun mot clé en {{language}}",
     "allLinked": "Chaque mot a un lien.",
     "openHelp": "Ouvre ce mot : son sens, ses liens et leurs notes.",
     "plus": "Lier un mot en {{language}} à {{word}}",
     "plusHelp": "Lie un mot en {{language}} à ce mot, ou en ajoute un nouveau.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Trouver un mot",
     "findOrAdd": "Trouver ou ajouter un mot",
     "linkHelp": "Lie ce mot à {{word}}.",
     "unlinkHelp": "Retire le lien avec {{word}}.",
     "add": "Ajouter « {{word}} »",
     "addHelp": "Ajoute le mot en {{language}} et le lie à {{word}}.",
-    "noWords": "Pas encore de mots en {{language}}."
+    "noWords": "Pas encore de mots en {{language}}.",
+    "columnTitle": "Colonne {{n}}",
+    "columnHelp": "Choisit la langue de cette colonne. Une langue qui est dans une autre colonne change de place avec celle-ci.",
+    "addColumn": "Ajouter une colonne",
+    "addColumnHelp": "Ajoute une colonne pour une langue de plus.",
+    "removeColumn": "Retirer cette colonne",
+    "removeColumnHelp": "Retire cette colonne du tableau. Les mots ne changent pas.",
+    "inRows": "Dans {{n}} lignes",
+    "inRowsHelp": "Le nombre indique combien de lignes ont ce mot."
   },
   "orgRemove": {
     "button": "Retirer l’organisation",

@@ -6504,7 +6504,9 @@
       "notes": "Catatan",
       "notesHint": "Catatan tim tentang perikop ini.",
       "earlier": "Sebelumnya",
-      "earlierHint": "Semua yang sudah direkam untuk perikop ini: versi, masukan, dan catatan."
+      "earlierHint": "Semua yang sudah direkam untuk perikop ini: versi, masukan, dan catatan.",
+      "dictionary": "Kamus",
+      "dictionaryHint": "Cari kata dalam perikop ini di kamus bahasa ini."
     },
     "notPublished": "Tidak diterbitkan: {{reason}}",
     "versionPublished": "Versi {{n}} diterbitkan.",
@@ -6567,7 +6569,8 @@
       "questions": "Kumpulan pertanyaan",
       "pictures": "Gambar",
       "other": "Bahan",
-      "words": "Kata kunci"
+      "words": "Kata kunci",
+      "dictionary": "Kamus"
     },
     "facts": {
       "oldTestament": "Perjanjian Lama",
@@ -6854,7 +6857,9 @@
       "howSays": "Cara {{language}} mengatakannya",
       "allHelp": "Membuka daftar semua kata kunci dalam bahasa ini.",
       "typeHelp": "Ketik cara mengucapkannya dalam {{language}}.",
-      "addYourWord": "Tambahkan kata Anda"
+      "addYourWord": "Tambahkan kata Anda",
+      "inRow": "Taruh kata {{language}} di baris ini",
+      "inRowHelp": "Saat Anda menambah kata itu, kata itu masuk ke baris ini bersama kata-kata ini."
     },
     "notes": {
       "noteOnRef": "Catatan pada {{verse}}",
@@ -6940,7 +6945,11 @@
       "questionsOffHelp": "Tim tidak lagi mendapatkan pertanyaan ini.",
       "picturesOffHelp": "Tim tidak lagi mendapatkan gambar ini.",
       "questionsRowHelp": "Memilih bahasa ini untuk pertanyaan tim. Barisnya menyebutkan berapa pertanyaan yang ada.",
-      "picturesRowHelp": "Memilih bahasa ini untuk judul gambar tim. Barisnya menyebutkan berapa gambar yang ada."
+      "picturesRowHelp": "Memilih bahasa ini untuk judul gambar tim. Barisnya menyebutkan berapa gambar yang ada.",
+      "dictionaryGaps_other": "Dalam {{language}}, {{name}} punya {{count, number}} artikel. Setiap perikop menampilkan artikel untuk ayat-ayatnya.",
+      "dictionaryUseHelp": "Tim mendapat kamus ini dalam bahasa ini.",
+      "dictionaryOffHelp": "Tim berhenti mendapat kamus ini.",
+      "dictionaryRowHelp": "Memilih bahasa ini untuk kamus tim. Barisnya menyebut berapa artikel yang ada."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -6983,6 +6992,26 @@
       "seePictures_other": "Lihat {{count, number}} gambar",
       "readQuestionsHelp": "Membuka semua pertanyaan pada perikop ini, ayat demi ayat, masing-masing dengan jawabannya.",
       "seePicturesHelp": "Membuka semua gambar pada perikop ini, ayat demi ayat, masing-masing dengan judulnya. Gambar-gambar ini datang dari internet."
+    },
+    "dictionary": {
+      "articles_other": "{{count, number}} artikel",
+      "articlesSub_other": "{{count, number}} artikel pada perikop ini",
+      "inAll_other": "Di {{count, number}} kamus",
+      "none": "Tidak ada artikel pada ayat-ayat ini",
+      "lookUp": "Cari kata",
+      "lookUpHelp": "Membuka pencarian di kamus-kamus pada perikop ini.",
+      "searchPlaceholder": "Ketik kata",
+      "searchAnother": "Cari kata lain",
+      "searchHelp": "Menemukan kata yang diawali atau memuat yang Anda ketik, di setiap kamus di sini.",
+      "openHelp": "Membuka artikel ini.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Menampilkan semua artikel pada perikop ini.",
+      "verses": "Ayat dalam artikel ini",
+      "addWord": "Tambahkan ke kata kunci kami",
+      "addWordHelp": "Menjadikan kata ini salah satu kata kunci tim. Kata kunci itu tetap tertaut ke artikel ini.",
+      "lookItUp": "Cari kata ini",
+      "lookItUpHelp": "Membuka artikel untuk kata ini di kamus-kamus tim.",
+      "noArticle": "Tidak ada artikel dengan kata ini. Ketuk untuk mencari."
     }
   },
   "sources": {
@@ -7273,7 +7302,8 @@
         "guideText": "Teks panduan",
         "terms": "Kata kunci",
         "notes": "Catatan",
-        "earlier": "Versi sebelumnya"
+        "earlier": "Versi sebelumnya",
+        "dictionary": "Kamus"
       },
       "allHidden": "Semua disembunyikan",
       "onHelp": "Ada di layar mereka. Ketuk untuk menyembunyikan.",
@@ -7292,7 +7322,8 @@
       "someOf": "{{n, number}} dari {{total, number}}",
       "openHelp": "Membuka sakelar untuk setiap bagiannya.",
       "notesFrom": "Catatan yang ditambahkan selama",
-      "earlierFrom": "Versi dan masukan dari"
+      "earlierFrom": "Versi dan masukan dari",
+      "dictionary": "Kamus"
     },
     "peopleOpenHelp": "Membuka siapa yang melakukan pemeriksaan ini.",
     "questionsOpenHelp": "Membuka pertanyaan yang mereka jawab.",
@@ -7878,6 +7909,55 @@
       "newsTitle": "Ada yang baru di Bible Aquifer",
       "rowNews": "Ada yang baru di Bible Aquifer sejak impor terakhir Anda",
       "newsLine": "Di perpustakaan Anda · ada yang baru di Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Membuka Digital Bible Library: masukkan Alkitab yang boleh dipakai organisasi Anda di sana, dengan kunci DBL milik organisasi Anda.",
+      "noKeyLine": "Tambahkan kunci DBL organisasi Anda",
+      "keyLine": "Kunci berakhiran {{end}}",
+      "importingLine": "Mengimpor · {{done, number}} dari {{total, number}} Alkitab",
+      "newsLine_other": "DBL punya versi lebih baru untuk Alkitab: {{count, number}}",
+      "newsBody": "Alkitab itu sudah dicentang di bawah. Impor untuk mendapatkan versi baru.",
+      "licensed": "Berlisensi untuk Anda",
+      "open": "Terbuka untuk semua",
+      "books_other": "Kitab: {{count, number}}",
+      "keyIntro": "Masukkan Alkitab yang boleh dipakai {{org}} di Digital Bible Library. Masukkan kunci DBL organisasi Anda. LangQuest memeriksanya dengan DBL dan menyimpannya dengan aman. Tidak ada yang bisa melihatnya lagi.",
+      "keyWhere": "Di DBL, buka My account, lalu My organizations. Buka organisasi Anda, lalu Roles, lalu Generate API key.",
+      "token": "Kunci API",
+      "tokenHelp": "Kunci API yang dibuat DBL untuk organisasi Anda.",
+      "secret": "Kunci rahasia",
+      "secretHelp": "Kunci rahasia yang ditampilkan DBL bersama kunci API.",
+      "saveKey": "Periksa dan simpan kunci",
+      "saveKeyHelp": "LangQuest bertanya kepada DBL apakah kunci berfungsi, lalu menyimpannya untuk organisasi Anda.",
+      "savedTitle": "Kunci tersimpan",
+      "keepKey": "Pakai kunci yang ada",
+      "keepKeyHelp": "Menutup formulir ini. LangQuest tetap memakai kunci yang ada.",
+      "refused": "DBL tidak menerima kunci ini. Periksa kedua kunci lalu coba lagi.",
+      "badKey": "Ini bukan kunci DBL. Salin lagi kedua kunci dari DBL.",
+      "noKey": "Organisasi Anda tidak punya kunci DBL sekarang. Masukkan lagi.",
+      "intro": "Centang Alkitab yang akan dimasukkan ke perpustakaan {{org}}. LangQuest menyiapkannya di servernya. Lalu Anda memeriksa dan menerbitkannya. Alkitab itu tetap di organisasi Anda.",
+      "loading": "Meminta daftar Alkitab Anda dari DBL",
+      "none": "Kunci Anda tidak membuka teks Alkitab apa pun",
+      "noneSub": "Mintalah lisensi di DBL kepada Lembaga Alkitab atau penerbit. Lalu kembali ke sini.",
+      "search": "Cari Alkitab menurut nama atau bahasa",
+      "searchHelp": "Ketik sebagian nama Alkitab, bahasanya, atau pemberi lisensinya.",
+      "chosen_other": "Alkitab · {{count, number}} dipilih, paling banyak {{max, number}}",
+      "bibleHelp": "Centang untuk memasukkan Alkitab ini ke perpustakaan Anda.",
+      "updateHelp": "Alkitab ini sudah ada di perpustakaan Anda. Impor lagi untuk mendapatkan versi terbaru dari DBL.",
+      "start_other": "Impor Alkitab: {{count, number}}",
+      "pickOne": "Pilih Alkitab",
+      "startHelp": "LangQuest mulai menyiapkan Alkitab. Masing-masing perlu beberapa menit, dan tetap berjalan setelah Anda menutup ini.",
+      "changeKey": "Ganti kunci",
+      "changeKeyHelp": "Masukkan kunci DBL baru untuk organisasi Anda.",
+      "removeKey": "Hapus kunci",
+      "removeKeyHelp": "LangQuest menghapus kunci DBL organisasi Anda. Alkitab yang sudah Anda terbitkan tetap di perpustakaan.",
+      "buildingBody": "LangQuest sedang menyiapkan Alkitab di servernya. Anda boleh menutup ini, prosesnya tetap berjalan. Kembalilah untuk menerbitkannya.",
+      "progress": "Alkitab selesai: {{done, number}} dari {{total, number}}",
+      "publishHelp": "Menambahkan Alkitab ini ke perpustakaan organisasi Anda. Organisasi lain tidak mendapatkannya.",
+      "audio": "Audio",
+      "addAudio": "Tambah audio: {{name}}",
+      "audioHelp": "Centang untuk membawa rekaman ini bersama Alkitab. Orang mendengarnya bersama teks.",
+      "audioAloneHelp": "Centang untuk membawa rekaman ini. Kunci Anda tidak membuka teksnya di DBL."
     }
   },
   "moves": {
@@ -8105,15 +8185,9 @@
       "linkShared": "Tautkan ke kata bersama",
       "linkSharedHelp": "Menautkan kata ini ke kata bersama dalam bahasa lain.",
       "linkOwnWordHelp": "Menautkan kata ini ke kata yang dibagikan organisasi, misalnya kata bahasa Nepal.",
-      "inLanguage": "Kata dalam {{language}}",
-      "noneInLanguage": "Belum ada kata {{language}} yang tertaut ke kata ini.",
       "linkOwn": "Tautkan kata {{language}}",
       "linkOwnHelp": "Menautkan salah satu kata kunci {{language}} ke kata ini.",
-      "openLinkHelp": "Membuka tautan ini: catatannya, dan Hapus tautan.",
-      "suggested": "Saran",
-      "through": "melalui {{words}}",
-      "accept": "Tautkan",
-      "acceptHelp": "Membuat tautan ke {{word}}."
+      "openLinkHelp": "Membuka baris ini: kata-kata dan catatannya."
     },
     "pick": {
       "title": "Tautkan {{word}} ke",
@@ -8122,8 +8196,6 @@
       "none": "Tidak ada kata untuk ditautkan."
     },
     "link": {
-      "title": "{{a}} dan {{b}}",
-      "open": "Buka {{word}}",
       "openHelp": "Membuka kata bersama: artinya dan tautan lainnya.",
       "noNotes": "Belum ada catatan tentang tautan ini.",
       "sayNote": "Ucapkan catatan",
@@ -8133,7 +8205,7 @@
       "addNote": "Tambah catatan",
       "addNoteHelp": "Menyimpan catatan tentang tautan ini.",
       "remove": "Hapus tautan",
-      "removeHelp": "Menghapus tautan antara dua kata ini. Catatannya tetap ada di riwayat."
+      "removeHelp": "Mengeluarkan {{word}} dari baris ini. Kata-kata lain tetap tertaut. Catatannya tetap ada di riwayat."
     },
     "toast": {
       "added": "{{word}} sudah ditambahkan.",
@@ -8169,31 +8241,32 @@
     "orgList": "Daftar organisasi",
     "new": "Baru",
     "newHelp": "Menambahkan kata kunci dalam {{language}}. Setiap bahasa di organisasi dapat menautkannya.",
-    "swap": "Tukar kolom",
-    "swapHelp": "Memindahkan bahasa kiri ke kanan, dan bahasa kanan ke kiri.",
-    "leftTitle": "Kolom kiri",
-    "rightTitle": "Kolom kanan",
-    "leftHelp": "Memilih bahasa kolom kiri.",
-    "rightHelp": "Memilih bahasa kolom kanan.",
     "languageHelp": "Menampilkan kata {{language}} di kolom ini.",
     "search": "Cari kata kunci",
     "all": "Semua",
-    "allHelp": "Menampilkan setiap kata di kolom kiri.",
+    "allHelp": "Menampilkan semua baris.",
     "noLink": "Tanpa tautan",
-    "noLinkHelp": "Menampilkan hanya kata yang tidak punya kata {{language}} yang tertaut.",
+    "noLinkHelp": "Hanya menampilkan baris yang punya kolom kosong.",
     "empty": "Tidak ada kata kunci dalam {{language}}",
     "allLinked": "Setiap kata punya tautan.",
     "openHelp": "Membuka kata ini: artinya, tautannya, dan catatannya.",
     "plus": "Tautkan kata {{language}} ke {{word}}",
     "plusHelp": "Menautkan kata {{language}} ke kata ini, atau menambahkan yang baru.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Cari kata",
     "findOrAdd": "Cari atau tambah kata",
     "linkHelp": "Menautkan kata ini ke {{word}}.",
     "unlinkHelp": "Menghapus tautan ke {{word}}.",
     "add": "Tambah \"{{word}}\"",
     "addHelp": "Menambahkan kata dalam {{language}} dan menautkannya ke {{word}}.",
-    "noWords": "Belum ada kata {{language}}."
+    "noWords": "Belum ada kata {{language}}.",
+    "columnTitle": "Kolom {{n}}",
+    "columnHelp": "Memilih bahasa kolom ini. Bahasa yang ada di kolom lain bertukar tempat dengan kolom ini.",
+    "addColumn": "Tambah kolom",
+    "addColumnHelp": "Menambah kolom untuk satu bahasa lagi.",
+    "removeColumn": "Hapus kolom ini",
+    "removeColumnHelp": "Menghapus kolom ini dari tabel. Kata-katanya tidak berubah.",
+    "inRows": "Di {{n}} baris",
+    "inRowsHelp": "Angka ini menunjukkan berapa baris yang memuat kata ini."
   },
   "orgRemove": {
     "button": "Hapus organisasi",
