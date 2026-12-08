@@ -1047,9 +1047,6 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 567 * 1024;
 // study/keptVideosModel.ts), this phone's choice (study/videoChoice.ts, useVideoChoice.ts), the new event in the fold
 // every visit runs, and 21 English lines in the catalog every visit carries. The player (study/lazyVideoPlayer.tsx) and
 // finding a book's videos (study/videosAhead.tsx) load when they are needed.
-// Main's 326 KB and this branch's 9 KB, added when both merged, and 1 KB more with the merge: the merged first visit was a
-// few hundred bytes past the sum.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 336 * 1024;
 // Main's 328 KB and this branch's 10 KB (9 KB, and 1 KB more with an earlier merge), added when both merged.
 const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 338 * 1024;
 
