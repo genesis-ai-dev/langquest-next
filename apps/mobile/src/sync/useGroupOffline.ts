@@ -82,6 +82,8 @@ export interface GroupOffer {
   remove: { run: () => void; stay: number } | null;
   /** How many passages the group has: none, and it shows nothing. */
   count: number;
+  /** The passages a download would keep: those not kept yet. */
+  toKeep: readonly string[];
   /**
    * For a screen that asks before it downloads (a book's, `KeepSheet`): what the download would bring, `now` from the
    * size worked out before the tap where it is known and fits (`keepAskAtOnce`), and `fresh` once the size and room are
@@ -150,7 +152,7 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   const { orgId, languageId } = ctx.language;
   const toKeep = g.toKeep;
   return {
-    look, onPress, remove, count: unitIds.length,
+    look, onPress, remove, count: unitIds.length, toKeep,
     ask: (name) => {
       if (!mayStartDownload(ctx, name)) return null;
       const count = g.toKeep.length;

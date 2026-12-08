@@ -87,6 +87,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.ReferenceSet` | itemId, state (recommended, hidden, inherit) | register per item; the language's say on a library item (decision 62) |
 | `v1.ReferenceLanguageSet` | language | register; the language the team's reference material is in, before which `sourceCode` stands (decision 84) |
 | `v1.ReferenceLanguageAdded` | language, added | register per language; another language the team's reference material may be in, beside the main one (decision 130) |
+| `v1.VideoDownloadsSet` | downloads (always, never, person) | register; whether the team's phones download videos with the passages they keep; none set is `person`: each person chooses on their phone, on until they turn it off (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md) |
 | `v1.PassageReferenceLinked` | unitId, itemId, linked | register per (unit, item) |
 | `v1.ReferencesUsed` | unitId, takeId? or reviewId?, items[] | grow-only |
 | `v1.BlobStored` / `v1.BlobInvalidated` | hash, size / hash, reason | register per hash (LWW by clock); server-only. On the organization stream, the organization's own files (`OrgState.files`). |

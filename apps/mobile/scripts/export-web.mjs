@@ -586,7 +586,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // amended), 1 KB past it in the development export: the guide's language mark on each step (study/guide.tsx), the
 // matcher's order of languages (study/guideMatch.ts), and 4 lines in each of the 16 catalogs.
 // Main's 527 KB and this branch's 2 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 529 * 1024;
+// Raised by 16 KB with the video dictionary and the admin's choice whether phones download videos (Caleb Koster,
+// 2026-12-08, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md), 14 KB past it in
+// production: the browser's player and its film tile (study/VideoPlayer.web.tsx, VideoTile.tsx, useVideoSource.ts),
+// finding a book's videos (study/useKeptVideos.ts), the admin's row and sheet on Reference material
+// (reference/VideoDownloadsRow.tsx), the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and
+// 21 lines in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 545 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -983,7 +989,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 529 * 1024;
 // Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
 // amended), 1 KB past it in production: the guide's language mark on each step (study/guide.tsx) and the matcher's
 // order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 314 * 1024;
+// 2026-12-08 (Caleb Koster): +9 KB with the video dictionary and the admin's choice whether phones download videos
+// (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md), about 8 KB past it in the development
+// export: the videos row, the free room and its bar in a book's download sheet (sync/offline.tsx, useRoom.ts,
+// study/keptVideosModel.ts), this phone's choice (study/videoChoice.ts, useVideoChoice.ts), the new event in the fold
+// every visit runs, and 21 English lines in the catalog every visit carries. The player (study/lazyVideoPlayer.tsx) and
+// finding a book's videos (study/videosAhead.tsx) load when they are needed.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 323 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

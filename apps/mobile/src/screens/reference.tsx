@@ -812,7 +812,7 @@ export function PassageReference(ctx: Ctx) {
                   <View style={styles.words}>
                     {(allArticles === c.key ? c.articles : c.articles.slice(0, ARTICLES_SHOWN)).map((a) => (
                       <HelpRow key={a.id} of="reference.dictionary.article">
-                        <WordChip label={wordLabel(a)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: c.key, id: a.id } })} />
+                        <WordChip label={wordLabel(a, dicts.find((x) => x.itemId === c.key)?.dict.kind)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: c.key, id: a.id } })} />
                       </HelpRow>
                     ))}
                     {allArticles !== c.key && c.articles.length > ARTICLES_SHOWN
