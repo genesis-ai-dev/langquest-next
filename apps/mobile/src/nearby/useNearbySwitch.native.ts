@@ -10,6 +10,7 @@ import { nearbyRadio } from './nearbyLink.native';
 import { onRadios, radiosOnNow } from './radiosNow';
 import { askingForNearby, checkNearbyPermissions, phoneSystem } from './nearbyPermissions';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
+import { onPromptAnswered, promptsAnswered } from './nearbyPromptAnswered';
 import { nearbyButtonOf, sameNearbyButton, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
 import { useFocus, useNearbyOffered } from './useNearby.native';
 import { useRadiosRecheck } from './useRadiosRecheck.native';
@@ -68,6 +69,8 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
   const [facts, setFacts] = useState<NativeCapabilities | null>(null);
   const [heard, setHeard] = useState(0);
   useEffect(() => onNearbyHeld(() => setHeard((n) => n + 1)), []);
+  // A permission answered on Share nearby's page, which shows this button too: the read under its question is skipped below.
+  const answered = useSyncExternalStore(onPromptAnswered, promptsAnswered);
 
   const read = useCallback(() => {
     if (worn) return;
@@ -80,10 +83,10 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
   }, [radio, usable, actorId, worn]);
-  useEffect(read, [read, heard, offline, again]);
+  useEffect(read, [read, heard, offline, again, answered]);
   useFocus(read);
   // Back from the phone's settings, where the person may have allowed or turned something on. Not back from Android's own
-  // question, which takes the app to the background: Share nearby reads its answer itself, and a check made under it may be stale.
+  // question, which takes the app to the background: a check made under it may be stale, and its answer is read above.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active' && !askingForNearby()) read(); });
     return () => sub.remove();
