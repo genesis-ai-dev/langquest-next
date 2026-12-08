@@ -1,10 +1,10 @@
 -- The ops dashboard counts every accepted suggestion that waits for Linear (LAN-331).
 --
--- The comments job files in Linear what public.ops_suggestions_to_file gives it: an accepted code
--- change, and any accepted suggestion an admin asked to fix in the app with Fix it (`app_asked_at`,
--- 20261121223000_tutorial_fix_in_app.sql). The dashboard's `unfiled` still counted only the code
--- changes, so a Fix it on an instruction, a script, the screens or the voice waited unseen: the line
--- said 4 while the job held 5.
+-- The comments job and the Worker file in Linear what public.ops_suggestions_to_file gives them: an
+-- accepted code change, and any accepted suggestion an admin asked to fix in the app with Fix it
+-- (`app_asked_at`, 20261121223000_tutorial_fix_in_app.sql). The dashboard's `unfiled` still counted
+-- only the code changes, so a Fix it on an instruction, a script, a screen or the voice waited unseen:
+-- the line said 4 while the job held 5.
 --
 -- As in 20261114010000_tutorial_fixes.sql, and: `unfiled` counts what ops_suggestions_to_file gives.
 create or replace function diag.ops_tutorial_feedback() returns jsonb
@@ -24,7 +24,7 @@ language sql stable security definer set search_path = '' as $$
     'waiting', (select count(*) from ops.tutorial_inputs where looked_at is null),
     'open', (select count(*) from ops.tutorial_suggestions where decision is null),
     'unfiled', (select count(*) from ops.tutorial_suggestions
-                where (kind = 'code' or app_asked_at is not null) and decision = 'accepted' and issue is null),
+      where (kind = 'code' or app_asked_at is not null) and decision = 'accepted' and issue is null),
     'toFix', (select count(*) from ops.tutorial_suggestions s where ops.tutorial_fixable(s) and s.fix_state is null),
     'fixing', (select count(*) from ops.tutorial_suggestions where fix_state = 'working'),
     'toMerge', (select count(*) from ops.tutorial_suggestions where fix_state = 'open'),

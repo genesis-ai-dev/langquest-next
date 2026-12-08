@@ -81,6 +81,8 @@ function placementOf(doc: LibraryDoc | null, get: Get): Placement | null {
     // A set of notes reaches every passage in a book it has: its rows are in each book's own document,
     // which a phone fetches only for the passage it opens.
     case 'helps@1': p.books = new Set(doc.books.map((b) => b.book)); break;
+    // A dictionary reaches a passage in a book it indexes: which articles, its book's index says.
+    case 'dictionary@1': p.books = new Set(doc.books.map((b) => b.book)); break;
     default: return null;
   }
   return p;

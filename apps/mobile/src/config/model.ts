@@ -463,6 +463,7 @@ export function libraryMaterialLine(doc: LibraryDoc | null, versificationName: s
     }
     case 'source@1': return { type: 'material', line: line(t('config.libraryLine.bible'), language, doc.abbreviation) };
     case 'helps@1': return { type: 'material', line: line(refKindLabel(refKindOf(doc) ?? 'note'), language, helpsCount(doc.kind, helpsSize(doc)), ...v) };
+    case 'dictionary@1': return { type: 'material', line: line(refKindLabel('dictionary'), language, t('reference.dictionary.articles', { count: doc.words.length })) };
     default: return { type: 'material', line: t('config.libraryLine.notReference') };
   }
 }

@@ -372,10 +372,15 @@ describe('the cards', () => {
     const notes = { 'LAN-9': [{ at, text: 'Close it.', state: 'waiting', answeredAt: null, result: null, answer: null, pr: null, runUrl: null }] };
     const page = () => draw.userIssuesHtml({ issues: [issue()], open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null, notes }).split('<article')[1]!;
     draw.markStart('issue:LAN-9', 'started');
-    expect(page()).toContain('<strong>Claude starts on it now.</strong> When another run is in progress, Claude starts when that run ends.');
+    // Under the words, in the place of the answer: Claude got them, and its run starts (pageLive.ts).
+    expect(page()).toContain('<p class="said you wait">Close it.</p>');
+    expect(page()).toContain('Claude got your words · ');
+    expect(page()).toContain('Claude&#39;s run starts. This takes about a minute.');
+    expect(page()).toContain('data-live="LAN-9" data-since="' + at + '" data-started="1"');
     expect(page()).toContain('<small>Claude starts on it when you send it.</small>');
     draw.markStart('issue:LAN-9', 'no_token');
-    expect(page()).toMatch(/Claude reads it at the next run of the watch, at about \d{1,2}:[0-5]\d/);
+    expect(page()).toMatch(/Claude reads them at the next run of the watch, at about \d{1,2}:[0-5]\d/);
+    expect(page()).not.toContain('data-started');
     expect(page()).not.toContain('Claude starts on it');
   });
 
@@ -448,12 +453,17 @@ describe('the cards', () => {
     expect(html).toContain('<p><b>Change.</b> Chapters sort by &#60;number&#62;.</p>');
     expect(html).toContain('<p><b>Test.</b> The new case fails on main.</p>');
     expect(html).toContain('Issue manager: sonnet, medium effort');
-    expect(html).toContain('<button type="button" class="link" data-shot="f1" data-what="screenshot">Show screenshot</button>');
-    expect(html).not.toContain('Show picture');
+    // What the person sent is the picture at the left of the card, as on a prayer-robin card: Before, then an empty After.
+    expect(html).toContain('<div class="ishort"><div class="ipic"><div class="shots"');
+    expect(html).toContain('<img alt="" loading="lazy" data-feedpic="f1" data-what="screenshot"><span class="cap">Before</span></button>');
+    expect(html).toContain('<div class="shotbox none"><span class="cap">After</span><small>The fix changes no screen.</small></div>');
+    expect(html).not.toContain('Show screenshot');
     // A display fix: the screen before the fix and after it, each loaded for the signed-in admin.
     const shown = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
-    expect(shown).toContain('<figcaption>Before the fix</figcaption><img alt="The screen before the fix" data-fixpic="LAN-9" data-what="before">');
-    expect(shown).toContain('<figcaption>After the fix</figcaption><img alt="The screen after the fix" data-fixpic="LAN-9" data-what="after">');
+    expect(shown).toContain('<img alt="" loading="lazy" data-fixpic="LAN-9" data-what="before"><span class="cap">Before</span>');
+    expect(shown).toContain('<span class="arrow" aria-hidden="true">→</span>');
+    expect(shown).toContain('<img alt="" loading="lazy" data-fixpic="LAN-9" data-what="after"><span class="cap">After</span>');
+    expect(shown).toContain('data-after="with the fix, pull request 7"');
     expect(draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5, beforeAfter: true }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null })).not.toContain('data-fixpic');
     // A change that merges by itself has no Merge button; one that waits on a developer, with its two pictures, has one (2026-12-04).
     expect(shown).not.toContain('data-issuemerge');
@@ -464,7 +474,7 @@ describe('the cards', () => {
     // A record of another pull request: its reasons are not under this one, the pictures of the problem still are.
     const other = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': record({ pr: 5 }) }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(other).not.toContain('What Claude did');
-    expect(other).toContain('data-shot="f1"');
+    expect(other).toContain('data-feedpic="f1"');
     draw.fixes({ state: 'ok', data: { prs: [] } });
     const waits = draw.userIssuesHtml({ issues: [issue()], fixes: { 'LAN-9': none }, open: 1, closed: 0, fixed: 0, noiseWeek: 0, last: null });
     expect(waits).toContain('<span class="ipill you">Waits on you</span>');
@@ -515,9 +525,9 @@ describe('an image on each card', () => {
 
   it('shows the picture of the screen in place of the diagram when the picture job made one', () => {
     const html = draw.userIssuesHtml({ ...base, issues: [issue()], diagrams: { 'LAN-9': steps }, fixes: { 'LAN-9': waits({ before: true }) } });
-    expect(html).toContain('<figcaption>The problem on the screen</figcaption><img alt="The screen where the problem shows" data-fixpic="LAN-9" data-what="before">');
+    expect(html).toContain('<img alt="" loading="lazy" data-fixpic="LAN-9" data-what="before"><span class="cap">Before</span>');
     expect(html).not.toContain('idiagram');
-    expect(html).not.toContain('After the fix');
+    expect(html).not.toContain('data-what="after"');
   });
 
   it('points to the Research page under the cards', () => {

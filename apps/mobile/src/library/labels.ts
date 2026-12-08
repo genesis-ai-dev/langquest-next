@@ -29,7 +29,7 @@ export async function loadLabels(orgId: string, language: string): Promise<void>
     noteExpected('library labels kept', e);
   }
   try {
-    const { data, error } = await server.sharedItems('labels');
+    const { data, error } = await server.allSharedItems('labels');
     if (error) throw new Error(error.message);
     const rows = ((data ?? []) as SharedItem[]).filter((r) => r.latest_hash);
     const docs = await loadDocs(orgId, rows.map((r) => r.latest_hash), { deps: false });

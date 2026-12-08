@@ -133,8 +133,8 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     const WIFI = { arrange: true, room: { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }) } };
 
     /** A's three recordings, which B (once it keeps their passage) needs; neither phone has any in holdings, as when the server has them. */
-    const keptFromA = async () => {
-      const [a, b] = await rooms(2, [WIFI, WIFI]);
+    const keptFromA = async (oa: Parameters<typeof roomFor>[3] = WIFI, ob = oa) => {
+      const [a, b] = await rooms(2, [oa, ob]);
       const hashes: string[] = [];
       for (let i = 0; i < 3; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
       for (const r of [a!, b!]) r.phone.files.held = async () => [];
@@ -178,6 +178,36 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       const sessions = air.pipes.length;
       for (let i = 0; i < 60; i++) await turn(air, time, [a, b]);
       expect(air.pipes.length).toBe(sessions);
+    });
+
+    // 2026-12-07 (LAN-388): recording cuts the session under way, and the phone recording counted the pair as up to date.
+    // Only its teammate met again, and where the tags said the recording phone connects, only after `waitToConnectMs`.
+    it.each(['sender', 'receiver'] as const)('a session cut because the %s began recording is met again by the tags, and the rest come', async (who) => {
+      // The phone that does not record waits an hour before it connects where it is not the lower tag, so in one of the two
+      // cases only the recording phone can bring the two together again soon: it must count the cut too.
+      const waitLong = { ...WIFI, room: { ...WIFI.room, tunables: { waitToConnectMs: 60 * 60_000 } } };
+      const { a, b, hashes } = who === 'sender' ? await keptFromA(WIFI, waitLong) : await keptFromA(waitLong, WIFI);
+      const recorder = who === 'sender' ? a : b;
+      // B gains a file of its own too, so either phone has a reason to meet now, and the lower tag connects at once.
+      shelf.set(`${b.phone.who.deviceId}/f00e`, new Uint8Array([2]));
+      b.phone.files.here.add('f00e');
+      const landed = b.phone.files.landed.bind(b.phone.files);
+      let cut = false;
+      b.phone.files.landed = async (file, staging, size) => {
+        await landed(file, staging, size);
+        if (!cut) {
+          cut = true;
+          await recorder.room.hold(true);
+        }
+      };
+      for (let i = 0; i < 40 && !cut; i++) await turn(air, time, [a, b]);
+      expect(cut).toBe(true);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(false);
+      await recorder.room.release();
+      // A few minutes at most: the back-off, never the hour a phone that is not the lower tag waits before it connects.
+      for (let i = 0; i < 90 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
     });
 
     it('a pair whose link goes before anything moves tries a few times, backed off, then waits for its summaries', async () => {
