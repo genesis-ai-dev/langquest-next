@@ -980,7 +980,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 529 * 1024;
 // 2026-12-08 (Caleb Koster): +1 KB with reading every shared library item a page at a time: allSharedItems in
 // server/library.ts, which the library's first read loads (library/useLibrary.ts).
 // Main's 1 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 312 * 1024;
+// Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
+// amended), 1 KB past it in production: the guide's language mark on each step (study/guide.tsx) and the matcher's
+// order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 314 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
