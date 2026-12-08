@@ -105,6 +105,17 @@ describe('what can help a language\'s team', () => {
     expect(theirs[0]).toMatchObject({ on: false, from: 'Other', itemId: null, key: 'shared:other/x.fra' });
   });
 
+  it('offers a shared guide by its languoid too: Aquifer\'s Traditional Chinese to a team that reads Mandarin', () => {
+    // decision 2026-12-07-imported-material-links-to-its-languoid
+    const others = [shared('x.zht', 'Their Chinese guide', H('8'), 'other'), shared('x.old', 'Their older Chinese guide', H('9'), 'other')];
+    const guides: Record<string, LibraryDoc> = {
+      [H('8')]: { ...fia('zht', 3), pattern: undefined, title: 'Their Chinese guide', languoid: { id: '00000000-0000-4000-8000-000000000c01', code: 'cmn' } },
+      [H('9')]: { ...fia('zht', 3), pattern: undefined, title: 'Their older Chinese guide' }
+    };
+    const out = helpItems(input({ others, doc: (h) => (h ? guides[h] ?? docs[h] ?? null : null), reads: 'cmn' }));
+    expect(out.filter((h) => h.shared).map((h) => h.name)).toEqual(['Their Chinese guide']);
+  });
+
   it('skips shared notes (only Bibles and guides are shared in) and documents not yet here', () => {
     const others = [shared('n', 'A shared note', H('4'), 'other'), shared('gone', 'Missing', H('9'), 'other')];
     expect(helpItems(input({ others })).some((h) => h.shared)).toBe(false);

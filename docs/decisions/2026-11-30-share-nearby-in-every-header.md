@@ -1,6 +1,6 @@
 # The Share nearby switch and the sync status are in every header, Sync has two rows for nearby, and holding teammates' recordings follows the cover
 
-Date: 2026-11-30 · By: Carl Sauder · Status: accepted
+Date: 2026-11-30 · By: Carl Sauder · Status: partly superseded by 2026-12-04-a-meeting-switch-and-share-nearby-a-view
 
 Reason: amends docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md,
 which put the switch on Work while offline and on Sync and offline, over a
@@ -75,3 +75,15 @@ recordings their people would rather not hold.
 Amended (2026-11-30, Carl Sauder): the Teammates fold does not stay. Sync and
 offline keeps its two rows, and each teammate is a row in Share nearby's one
 Teammates list (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
+
+Amended (2026-12-04, Carl Sauder): Share nearby's own page no longer says
+"while this screen is open" on a phone with no cover. It asks only once the
+switch is on, and the switch uses the permission on every screen, so it says
+the switch's words; a phone with a cover keeps the page's
+(docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+
+Amended (2026-12-04, Carl Sauder): the button opens no sheet. A tap opens
+Share nearby, which has both of its switches, Automatically (the switch renamed)
+and Meeting, with what they need now; during a meeting the button has a small
+people badge. Where this phone cannot share here, Share nearby says why
+(docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).

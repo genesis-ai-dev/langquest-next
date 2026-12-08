@@ -30,6 +30,7 @@ import { CARD_CSS, CARD_LOGIC, CARD_SCRIPT } from './pageCards';
 import { HOLD_CSS, HOLD_LOGIC, HOLD_SCRIPT } from './pageHold';
 import { SEND_CSS, SEND_LOGIC, SEND_SCRIPT } from './pageSends';
 import { STEPS_CSS } from './pageSteps';
+import { LIVE_CSS } from './pageLive';
 import { ASK_CSS, ASK_LOGIC, ASK_SCRIPT } from './pageAsk';
 import { MINE_CSS, MINE_HTML, MINE_LOGIC, MINE_SCRIPT } from './pageMine';
 import { SUMMARY_CSS, SUMMARY_LOGIC, SUMMARY_SCRIPT } from './pageSummary';
@@ -37,6 +38,7 @@ import { BLOCKS_CSS, BLOCKS_LOGIC, BLOCKS_SCRIPT, WIDTH_CSS } from './pageBlocks
 import { LOADING_CSS, LOADING_SCRIPT } from './pageLoading';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from './pageReleaseLine';
 import { RLINE_SCRIPT } from './pageReleaseLineDraw';
+import { RLERR_CSS, RLERR_SCRIPT } from './pageReleaseLineErr';
 import { KINDS } from './alertKinds';
 import { GLANCE, METRICS } from './sources/history';
 import { SQLSTATE } from './sources/supabase';
@@ -249,10 +251,12 @@ ${HOVER_CSS}
 ${REF_CSS}
 ${SEND_CSS}
 ${STEPS_CSS}
+${LIVE_CSS}
 ${ASK_CSS}
 ${MINE_CSS}
 ${LOADING_CSS}
 ${RLINE_CSS}
+${RLERR_CSS}
 </style>
 </head>
 <body>
@@ -652,8 +656,7 @@ function show(id, s) {
 function drawBody(g) {
   // The container's answer lives in the Jobs table, not as a part of its own.
   if (redraw($('body-' + g.id), g.parts.filter((p) => p !== 'container').map((p) => partHtml(g, p)).join(''))) {
-    if (g.parts.includes('feedback') || g.parts.includes('userissues') || g.parts.includes('userreports')) wireScreenshots();
-    if (g.parts.includes('userissues') || g.parts.includes('videos')) wireFixPictures();
+    wirePictures();
     if (g.parts.includes('tutorials')) layoutTimelines();
     annotate($('body-' + g.id));
   }
@@ -955,6 +958,25 @@ function wireFixPictures() {
     fixPics[path].then((url) => { img.src = url; }, (err) => { img.alt = 'Could not load the picture (' + err.message + ')'; });
   }
 }
+/** Every picture a card shows by itself: a display fix's screens, and what a person sent (pageIssues.ts fixPictures). */
+function wirePictures() { wireScreenshots(); wireFixPictures(); wireFeedPictures(); }
+/** A screenshot or picture a person sent, in a card's picture box: fetched once as the signed-in admin and kept while the page is open. */
+const feedPics = {};
+function wireFeedPictures() {
+  for (const img of document.querySelectorAll('img[data-feedpic]')) {
+    if (img.dataset.wired) continue;
+    img.dataset.wired = '1';
+    const path = encodeURIComponent(img.dataset.feedpic) + '/' + (img.dataset.what === 'picture' ? 'picture' : 'screenshot');
+    if (typeof feedPics[path] === 'string') { img.src = feedPics[path]; continue; }
+    if (!feedPics[path]) {
+      feedPics[path] = token().then((t) => fetch('/ops/api/feedback/' + path, { headers: { authorization: 'Bearer ' + t } }))
+        .then((res) => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.blob(); })
+        .then((blob) => { feedPics[path] = URL.createObjectURL(blob); return feedPics[path]; })
+        .catch((err) => { delete feedPics[path]; throw err; });
+    }
+    feedPics[path].then((url) => { img.src = url; }, (err) => { img.alt = 'Could not load the picture (' + err.message + ')'; });
+  }
+}
 // The screenshots fetched, and the ones shown: a refresh draws the cards again and shows them as they were.
 const shotUrls = {};
 const shotsShown = new Set();
@@ -1167,6 +1189,7 @@ ${LOADING_SCRIPT}
 // ---- the line of merges at the top of the Releases page (pageReleaseLine.ts, pageReleaseLineDraw.ts) ----
 ${RLINE_LOGIC}
 ${RLINE_SCRIPT}
+${RLERR_SCRIPT}
 
 let loading = false, loadAgain = false;
 /**

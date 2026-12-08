@@ -45,6 +45,7 @@ import { OrgLine } from '../verified/VerifiedSeal';
 import { cachedDoc } from '../library/docStore';
 import { sourceLine, usesItem, type SharedItem } from '../library/model';
 import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '../library/useLibrary';
+import { LookItUp } from '../helps/lazyDictionary';
 import { when } from '../passage/passageView';
 import { failureMessage } from '../diagnostics/report';
 import { LanguageField } from '../reference/LanguageField';
@@ -1062,7 +1063,7 @@ function OfferedRows(props: { ctx: Ctx; languageId: string | null; offered: Map<
   }).length;
   const bibles = count(['source@1']);
   const guides = count(['study@1', 'study@2', 'collection@1']);
-  const notes = count(['material@1'], 'note') + count(['helps@1']);
+  const notes = count(['material@1'], 'note') + count(['helps@1', 'dictionary@1']);
   const open = ctx.language.languageId || null;
   return (
     <Group>
@@ -1828,6 +1829,8 @@ export function KeyTermDetail(ctx: Ctx) {
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
 
+      {/* The team's dictionaries' articles for the word (decision 2026-12-07). */}
+      <LookItUp ctx={ctx} termId={term.termId} term={term.term} />
       {passageLabel ? (
         <WhereItIs rows={bible.rows} book={bookOf(passageLabel)} word={term.term} bibleName={bible.option?.abbreviation ?? ''} missing={bibleMissing(bible)}
           chip={<BibleChip ctx={ctx} bible={bible} />} />

@@ -34,6 +34,34 @@ export interface PushCounts {
   receiptsError: number;
 }
 
+/**
+ * What a pass that did not do all its work says went wrong: the failure most
+ * of its sends ended in, or `receipts_unread` when every send went and only
+ * Expo's receipts could not be read. Null for a pass with nothing wrong.
+ */
+export function pushFailureClass(p: PushCounts): string | null {
+  if (p.failed > 0) {
+    const codes = { http_4xx: p.failHttp4xx, http_5xx: p.failHttp5xx, timeout: p.failTimeout, unreachable: p.failUnreachable, ticket_error: p.failTicket };
+    return Object.entries(codes).sort((a, b) => b[1] - a[1])[0]![0];
+  }
+  return p.receiptsError ? 'receipts_unread' : null;
+}
+
+/**
+ * A call without the right secret leaves an `unauthorized` run, at most one a
+ * minute per isolate: when the secret pg_cron sends and the function's differ
+ * (a rotation half done), every pass is refused, and the job looked only
+ * stale; but anyone may call the function, so a stranger's calls cannot fill
+ * diag.job_runs.
+ */
+export const UNAUTHORIZED_EVERY_MS = 60_000;
+let unauthorizedAt = -Infinity;
+export function unauthorizedRunDue(now: number): boolean {
+  if (now - unauthorizedAt < UNAUTHORIZED_EVERY_MS) return false;
+  unauthorizedAt = now;
+  return true;
+}
+
 const FAIL_COUNT = {
   http_4xx: 'failHttp4xx', http_5xx: 'failHttp5xx', timeout: 'failTimeout', unreachable: 'failUnreachable', ticket_error: 'failTicket'
 } as const satisfies Partial<Record<PushError, keyof PushCounts>>;

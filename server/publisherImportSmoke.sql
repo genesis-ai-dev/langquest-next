@@ -372,5 +372,63 @@ do $$ declare v jsonb; begin
   v := public.import_request_staff('langquest', 'aquifer-bibles', '{"languages":["hin","eng"]}', 'Staff');
   if (v->>'ok')::boolean is not true or v#>'{run,options,languages}' <> '["eng","hin"]'::jsonb then raise exception 'asking for the open Bibles: %', v; end if;
 end $$;
+-- 17. Bibles from the Digital Bible Library with the organization's own key
+-- (20261207220000_dbl_key_imports.sql): the Worker keeps a key it checked,
+-- which turns the importer on; only the Worker reads it back; the admin asks
+-- for Bibles by DBL's ids, and removes the key.
+reset role;
+select pg_temp.as_caller(null);
+do $$ declare v jsonb; begin
+  begin perform public.dbl_key_put('pi-org', '4b000000-0000-0000-0000-00000000000a', 'short', 'x'); raise exception 'a key that is not one was kept';
+  exception when raise_exception then if sqlerrm <> 'not a DBL key' then raise; end if; end;
+  v := public.dbl_key_put('pi-org', '4b000000-0000-0000-0000-00000000000a', 'A1B2-C3D4-e5f6', 'Secret0123456789');
+  if v->>'keyEnd' <> 'E5F6' then raise exception 'the key''s end: %', v; end if;
+  if public.dbl_key_for('pi-org')->>'secret' <> 'Secret0123456789' then raise exception 'the Worker reads the key'; end if;
+  if (select i.source from public.org_importers i where i.org_id = 'pi-org' and i.importer = 'dbl' and i.revoked_at is null) <> 'E5F6' then raise exception 'the importer shows the key''s end'; end if;
+  perform public.dbl_key_put('pi-org', '4b000000-0000-0000-0000-00000000000a', 'NEWKEY12345678', 'Secret9876543210');
+  if public.dbl_key_for('pi-org')->>'token' <> 'NEWKEY12345678' or (select count(*) from vault.secrets s where s.name = 'langquest_dbl_key.pi-org') <> 1 then
+    raise exception 'a new key replaces the old one';
+  end if;
+end $$;
+set local role authenticated;
+select pg_temp.as_caller('4b000000-0000-0000-0000-00000000000a');
+do $$ declare v jsonb; begin
+  begin perform public.dbl_key_for('pi-org'); raise exception 'an admin read the key';
+  exception when insufficient_privilege then null; end;
+  begin perform public.dbl_key_put('pi-org', 'x', 'AAAAAAAAAA', 'BBBBBBBBBB'); raise exception 'an admin kept a key the Worker did not check';
+  exception when insufficient_privilege then null; end;
+  if public.import_request('pi-org', 'dbl', '{"languages":["eng"]}')->>'reason' <> 'bad_options' then raise exception 'a DBL run asks for Bibles, not languages'; end if;
+  if public.import_request('pi-org', 'dbl', '{"entries":["not-a-dbl-id"]}')->>'reason' <> 'bad_options' then raise exception 'an id that is not DBL''s'; end if;
+  if public.import_request('pi-org', 'dbl', '{"entries":["0123456789abcdef-"]}')->>'reason' <> 'bad_options' then raise exception 'a Bible joined to no recording'; end if;
+  if public.import_request('pi-org', 'dbl', '{"entries":["0123456789abcdef-fedcba9876543210-abcdefabcdef0001"]}')->>'reason' <> 'bad_options' then raise exception 'a Bible with two recordings'; end if;
+  -- A text Bible with the recording joined to it (amended 2026-12-07).
+  v := public.import_request('pi-org', 'dbl', '{"entries":["0123456789ABCDEF","0123456789abcdef","fedcba9876543210-ABCDEFABCDEF0001"]}');
+  if (v->>'ok')::boolean is not true or v#>'{run,options,entries}' <> '["0123456789abcdef","fedcba9876543210-abcdefabcdef0001"]'::jsonb or v#>>'{run,source}' <> '5678' then
+    raise exception 'asking for DBL Bibles: %', v;
+  end if;
+end $$;
+select pg_temp.as_caller('4b000000-0000-0000-0000-00000000000b');
+do $$ begin
+  if public.dbl_key_remove('pi-org') <> 'not_allowed' then raise exception 'a coordinator removed the key'; end if;
+end $$;
+select pg_temp.as_caller('4b000000-0000-0000-0000-00000000000a');
+do $$ begin
+  if public.dbl_key_remove('pi-org') <> 'removed' then raise exception 'the admin removes the key'; end if;
+  if public.dbl_key_remove('pi-org') <> 'none' then raise exception 'no key to remove'; end if;
+  if public.import_request('pi-org', 'dbl', '{"entries":["0123456789abcdef"]}')->>'reason' <> 'no_importer' then raise exception 'asking with no key'; end if;
+end $$;
+reset role;
+do $$ begin
+  if public.dbl_key_for('pi-org') is not null or exists (select 1 from vault.secrets s where s.name = 'langquest_dbl_key.pi-org') then raise exception 'the key left Vault'; end if;
+end $$;
+-- eBible (2026-12-08): LangQuest's own importer, asked for 40 languages at a time like every other; the Worker asks for the next.
+do $$ declare v jsonb; v_langs jsonb := (select jsonb_agg(chr(97 + i / 26 % 26) || chr(97 + i % 26) || 'x') from generate_series(0, 40) i);
+begin
+  if public.org_importer_grant('langquest', 'ebible', 'ebible.org', 'Staff') <> 'granted' then raise exception 'granting eBible to LangQuest'; end if;
+  if public.import_request_staff('langquest', 'ebible', jsonb_build_object('languages', v_langs), 'Staff')->>'reason' <> 'bad_options' then raise exception 'eBible took 41 languages'; end if;
+  v := public.import_request_staff('langquest', 'ebible', jsonb_build_object('languages', v_langs - 40), 'Staff');
+  if (v->>'ok')::boolean is not true or jsonb_array_length(v#>'{run,options,languages}') <> 40 then raise exception 'asking for eBible''s languages: %', v; end if;
+  insert into public.import_checks (org_id, importer, found) values ('langquest', 'ebible', (select jsonb_object_agg('l' || i, jsonb_build_object('added', 0, 'updated', 1)) from generate_series(1, 400) i));
+end $$;
 rollback;
 \echo 'publisher import smoke ok'

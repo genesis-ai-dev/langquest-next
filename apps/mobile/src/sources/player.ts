@@ -10,10 +10,17 @@ import type { VerseRow } from './model';
 /**
  * Why a part could not be played, worded for the person in the language
  * showing (thrown by `resolve`). Any other failure (the audio system's own,
- * in English) is said as "Audio could not play."
+ * in English) is said as "Audio could not play." `code` is the cause as a
+ * fixed token for diagnostics, never the words: Bible Brain's kind
+ * (`offline`, `unavailable`, `not_found`, `signed_out`, `failed`), or
+ * `not_here` (a recording not on this device) and `no_audio` (no file for
+ * the chapter).
  */
 export class PlayError extends Error {
   override name = 'PlayError';
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
 }
 
 export interface PassagePlayer {

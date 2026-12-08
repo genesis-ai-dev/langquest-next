@@ -8,7 +8,7 @@ import { hashOf, isStoredFormat, mimeOf, type StoredFile, type StoredFormat } fr
 import { RECORDING_RESERVE_BYTES, toFreeOf } from './blobsModel';
 import { onWake } from './wake';
 import { webFiles, type WebFiles } from '../web/webFiles';
-import { noteExpected } from '../diagnostics/report';
+import { noteExpected, reportError } from '../diagnostics/report';
 
 /**
  * Content-addressed local blob store (PLAN.md section 14, rules 9 and 11).
@@ -122,8 +122,9 @@ export class BlobStore {
   constructor(files: WebFiles | null = WEB ? webFiles(DIR_NAME) : null, ledger: Promise<FileLedger | null> | FileLedger | null = null) {
     this.files = files;
     this.dir = files ? null : new Directory(Paths.document, DIR_NAME);
-    // A ledger that will not open costs the alert, never the store.
-    this.ledger = Promise.resolve(ledger).catch(() => null);
+    // A ledger that will not open costs the alert, never the store; reported, since lost files then go
+    // unnoticed and the `device` record's count reads 0.
+    this.ledger = Promise.resolve(ledger).catch((e: unknown) => { reportError('files: ledger open', e); return null; });
   }
 
   /** One listing at startup. Additive after that, apart from the checks for lost files. */
@@ -378,9 +379,9 @@ export class BlobStore {
 
   // ---- lost files (decisions.md 92) ----
 
-  /** Ledger work runs in order; a failure is dropped, and the next check tries again. */
+  /** Ledger work runs in order; a failure is counted and dropped, and the next check tries again. */
   private enqueue(work: () => Promise<void>): void {
-    this.chain = this.chain.then(work).catch(() => undefined);
+    this.chain = this.chain.then(work).catch((e: unknown) => { noteExpected('files: ledger work', e); });
   }
 
   /** Write down a file that just arrived, with others that arrive soon after. */

@@ -56,13 +56,21 @@ export function recorderFaultCode(error: unknown): RecorderFaultCode {
 
 /**
  * The `audio` counter a fault adds to, besides its `error` record. A
- * refusal is counted as such wherever it happens. `failed` is what the
- * caller was doing (starting, stopping or saving a take). The module's own
- * `onError` events (`native`) count only when a part's file was lost: a
- * failed start or a refusal also rejects the call, and is counted there.
+ * refusal is counted as such wherever it happens, and so is another app or
+ * a call taking the audio session (`interrupted`): neither is the
+ * recorder failing. `failed` is what the caller was doing (starting,
+ * stopping or saving a take). The module's own `onError` events (`native`)
+ * count only when a part's file was lost: a failed start or a refusal also
+ * rejects the call, and is counted there.
  */
 export function faultCounter(code: RecorderFaultCode, failed: RecorderFailure): AudioCounter | null {
   if (failed === 'native') return code === 'write' || code === 'nospace' ? 'saveFail' : null;
   if (code === 'perm') return 'micRefused';
+  if (code === 'interrupted') return 'interrupted';
   return failed;
+}
+
+/** A cause that is not the recorder's fault (a refused microphone, an audio session another app or a call took): noted as expected, not reported. */
+export function expectedRecorderCode(code: RecorderFaultCode): boolean {
+  return code === 'perm' || code === 'interrupted';
 }
