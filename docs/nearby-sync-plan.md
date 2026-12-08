@@ -5822,6 +5822,10 @@ meeting, the page's own room after a press.
   handle and the words that went; `carryWords.test.ts` the teammates' lines. Nothing was run on a
   phone.
 
+### 15.24 Found on a phone (2026-12-08)
+
+An Android offline that turned the switch on and allowed nearby devices on Share nearby's page showed "Starting…" for good. The page asks, but the room reads the permissions only on coming to the front, and Android's question (`askingForNearby`) and an iPhone's are no leaving. Each phone's ask now says it was answered (`nearbyPromptAnswered.ts`), and the room reads again (`nearbyPromptAnswered.test.ts`). The header's button kept its "needs you" dot, and Share nearby's page and Let someone in kept saying Wi-Fi was off once it was turned on from Android's quick settings; both read again now. `nearbyReadsAgain.test.ts` holds every nearby hook to it.
+
 ## 16. Sources
 
 - [Nearby Connections overview](https://developers.google.com/nearby/connections/overview), [strategies](https://developers.google.com/nearby/connections/strategies), [permissions](https://developers.google.com/nearby/connections/android/get-started), [payloads](https://developers.google.com/nearby/connections/android/exchange-data) and [authentication](https://developers.google.com/nearby/connections/android/manage-connections)
