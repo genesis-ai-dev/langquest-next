@@ -198,7 +198,7 @@ describe('Share nearby\'s states', () => {
   it('draws no line or row for a played-back advert or a stranger: nothing moved and nobody named', () => {
     const line = {
       tag: 't', profileId: null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0, guideFilesShort: 0, docsIn: 0,
-      noRoom: false, cutBackups: false, olderFromServer: false
+      noRoom: false, cutBackups: false, olderFromServer: false, workDone: false
     };
     expect(linesShown([line])).toEqual([]);
     expect(linesShown([line, { ...line, profileId: 'sam', how: 'done' }, { ...line, eventsIn: 2 }]).map((l) => l.profileId ?? l.eventsIn)).toEqual([2, 'sam']);

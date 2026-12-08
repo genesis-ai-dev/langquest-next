@@ -5632,7 +5632,13 @@ decision 230).
   cover writes none.
 - **The row:** under the name, "Last shared today at 3:10 PM", "Last shared Nov 28, 3:10 PM" or
   "Last shared: unknown" (`lastSharedWords`). An amber line follows for a try after that which did
-  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." Then come
+  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." A session cut
+  once all its work had gone across (`workDone`: every change and file either phone wanted, both
+  ways, with none failed, capped, cut or short of room, or no file wanted) counts as finished, and
+  this run's line says "Changes and recordings shared. The rest finishes next time." in grey
+  (`nearby.state.shared`, teammate state `shared`; 2026-12-08, the decision amended), since the
+  rest of the documents come after the recordings. What was shared says the same in place of how
+  the connection ended. Then come
   what this phone holds of their work (`teammateSub`) and the until-when line. The row's help is
   `nearby.last.help`, and `nearby.carry.teamHelp` is gone. On a phone with a cover, the row says
   only what it holds.
@@ -5699,7 +5705,11 @@ statements were fixed.
   iPhone's `arrange` says `awdl`, so two iPhones that both have it move files over Apple's Wi-Fi.
   It never says `joinDirect` or a hotspot. The flag is the phone's own (no time, no teammate).
 - **Words.** `nearby.switch.help` names the recordings that still wait for Share nearby and says
-  the screen stays on while it shares; `nearby.withTeammatesLine` says the page's phones can
+  the screen stays on while it shares (from 2026-12-08, with Meeting: changes and guides come
+  between any two phones; recordings, pictures and audio need the phones' Wi-Fi, so they wait for
+  a meeting where it cannot come up, and off the charger large files may wait; and
+  `nearby.auto.sub` says "some files may wait for a meeting", not "some recordings", which read as
+  if a team's work were held back where it is not); `nearby.withTeammatesLine` says the page's phones can
   join each other's Wi-Fi; `nearby.transfer.cappedSub` says the limit holds off the charger. All
   16 catalogs.
 - **Untrue statements.** Share nearby's permission banner uses `permissionWordsOf(worn)`: the

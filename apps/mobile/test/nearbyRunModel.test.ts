@@ -230,6 +230,18 @@ describe('teammates and what came across', () => {
     expect(upToDate(nearbyRunReducer(met, { t: 'reopened', worn: !worn }))).toBe(false);
   });
 
+  // 2026-12-08: the rest of the documents come after the recordings; a session cut then shared the work.
+  it('marks a session cut once all the work had gone across as shared, not missed, and its line says so', () => {
+    let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn });
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ ended: { how: 'dropped' }, workDone: true }) }, worn });
+    expect(s.teammates[0]).toMatchObject({ tag: 't1', profileId: 'sam', state: 'shared' });
+    expect(s.sessions[0]).toMatchObject({ how: 'dropped', workDone: true });
+    expect(sessionLineOf('t1', report()).workDone).toBe(false);
+    // Ended well, it is done whatever it says of the work.
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ workDone: true }) }, worn });
+    expect(s.teammates[0]!.state).toBe('done');
+  });
+
   it('learns a responder\'s teammate from its report, and marks a session that did not end well as missed', () => {
     let s = run({ t: 'started' }, { t: 'room', report: { t: 'session', tag: null, role: 'r' }, worn });
     s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: null, report: report({ role: 'r', ended: { how: 'dropped' }, newerAppNeeded: true }) }, worn });

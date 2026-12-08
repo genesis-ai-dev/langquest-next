@@ -65,6 +65,7 @@
       "maybe": "Maaaring may kasamahang malapit",
       "exchanging": "Nagbabahagi ngayon",
       "done": "Napapanahon",
+      "shared": "Naibahagi na ang mga pagbabago at recording. Matatapos ang iba sa susunod.",
       "missed": "Hindi natapos. Susubukan ulit."
     },
     "connect": "Kumonekta",
@@ -102,7 +103,7 @@
     "farAhead": "Malayo sa hinaharap ang petsa sa telepono ni {{name}}. Maghihintay ang kanilang gawa hanggang makarating ito sa server.",
     "olderFromServer": "Manggagaling sa server ang mas lumang gawa.",
     "switch": {
-      "help": "I-on ito para kusang maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo, sa anumang screen, habang bukas ang LangQuest at walang internet ang teleponong ito. Kapag may internet, wala itong ginagawa. Humihinto ito kapag namatay ang screen, pero pinananatili nitong bukas ang screen habang nagbabahagi sa isang kasamahan, nang hanggang sampung minuto. Sa unang ilang minuto, madalas itong naghahanap ng mga kasamahan, tapos mas madalang na, para makatipid sa baterya. May mga recording na naghihintay ng pulong, kung saan puwedeng sumali ang mga telepono sa Wi-Fi ng isa't isa: sa pagitan ng iPhone at teleponong Android, sa pagitan ng dalawang iPhone hanggang makapagbahagi ng recording ang bawat isa sa isang pulong nang minsan, at sa pagitan ng mga teleponong Android na hindi kumokonekta ang Wi-Fi Direct. Kung walang internet nang mahigit dalawang linggo, i-on nang magkasama ang Pulong kahit isang beses bawat dalawang linggo para magpatuloy ito.",
+      "help": "I-on ito para kusang maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo, sa anumang screen, habang bukas ang LangQuest at walang internet ang teleponong ito. Kapag may internet, wala itong ginagawa. Humihinto ito kapag namatay ang screen, pero pinananatili nitong bukas ang screen habang nagbabahagi sa isang kasamahan, nang hanggang sampung minuto. Sa unang ilang minuto, madalas itong naghahanap ng mga kasamahan, tapos mas madalang na, para makatipid sa baterya. Dumadaan ang mga pagbabago at gabay sa pagitan ng alinmang dalawang telepono. Kailangan ng mga recording, larawan at audio na sumali ang mga telepono sa Wi-Fi ng isa't isa, kaya naghihintay sila ng pulong sa pagitan ng iPhone at teleponong Android, sa pagitan ng dalawang iPhone hanggang makapagbahagi ng recording ang bawat isa sa isang pulong nang minsan, at sa pagitan ng mga teleponong Android na hindi kumokonekta ang Wi-Fi Direct. Kapag hindi nagcha-charge, mga 100 MB ng mga ito ang dala sa bawat pagkikita ng dalawang telepono, recording muna, kaya puwedeng maghintay ang malalaking file sa susunod o sa pulong. Kung walang internet nang mahigit dalawang linggo, i-on nang magkasama ang Pulong kahit isang beses bawat dalawang linggo para magpatuloy ito.",
       "off": "Naka-off. I-on ito para maibahagi ang gawain sa mga telepono ng mga kasamahang malapit sa iyo.",
       "offOnline": "Naka-off. Nagbabahagi lang ito habang walang internet ang teleponong ito.",
       "permission": "Naka-on, pero hindi pa ito makapagbahagi. Magbigay ng pahintulot ngayon.",
@@ -506,7 +507,7 @@
     },
     "auto": {
       "row": "Awtomatiko",
-      "sub": "Para sa araw-araw, habang bukas ang LangQuest. Nakakatipid ng baterya, kaya may ilang recording na naghihintay ng pulong."
+      "sub": "Para sa araw-araw, habang bukas ang LangQuest. Nakakatipid ng baterya, kaya puwedeng maghintay ng pulong ang ilang file."
     },
     "meeting": {
       "row": "Pulong",

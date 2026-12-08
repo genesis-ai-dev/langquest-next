@@ -306,6 +306,7 @@ export const TEAMMATE_WORDS = {
   maybe: 'nearby.state.maybe',
   exchanging: 'nearby.state.exchanging',
   done: 'nearby.state.done',
+  shared: 'nearby.state.shared',
   missed: 'nearby.state.missed'
 } as const satisfies Record<TeammateState, string>;
 

@@ -525,6 +525,13 @@ export interface NearbySessionReport {
    * so the room picks it again and the next session asks for the rest, and then for their files.
    */
   docsAgain: boolean;
+  /**
+   * Every change and file either phone wanted came across, both ways, with none failed, capped, cut for a waiting teammate
+   * or short of room; or neither phone wanted a file (2026-12-08). Since the rest of the documents come after the files
+   * (2026-12-07), a session cut later still shared the work, and Share nearby says so rather than "Did not finish"
+   * (docs/decisions/2026-11-30-a-phone-keeps-its-last-session-with-each-teammate.md, amended). Absent until then.
+   */
+  workDone?: true;
 }
 
 const emptyReport = (role: NearbyRole): NearbySessionReport => ({
@@ -858,6 +865,7 @@ export class NearbySession {
       if (moveFiles) await this.holdingsStep(them);
     }
     if (moveFiles) await this.filesStep();
+    if (this.workAcross(moveFiles)) this.report.workDone = true;
     // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
     // Bible books for passages nobody here keeps never hold up the recordings.
     if (split) {
@@ -865,6 +873,17 @@ export class NearbySession {
       await this.docsAfterEvents();
     }
     await this.doneStep(moveFiles);
+  }
+
+  /**
+   * After the events and the files (2026-12-08): whether all the work went across. A session that moved files counts when
+   * nothing was left over; one that moved none, only when both phones said they wanted none (`wants`), since a link that
+   * could not move files leaves the recordings behind.
+   */
+  private workAcross(movedFiles: boolean): boolean {
+    const { files } = this.report;
+    if (!movedFiles) return files.wanted?.mine === false && files.wanted.theirs === false;
+    return files.failed === 0 && !files.capped && !files.cutBackups && !files.noRoom;
   }
 
   /** Arranged and not yet brought up (review P3): the plan the two phones agreed on in `arrange`. */

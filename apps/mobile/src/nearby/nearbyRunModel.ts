@@ -342,6 +342,8 @@ export interface SessionReportLike {
   libraryFiles: { got: number; short?: number } | null;
   /** The library's documents this phone took: guides, notes, Bible books and the like (5.12, Documents a language uses); null when it took none. */
   topUp?: { kept: number } | null;
+  /** All the work went across before the session ended, whatever ended it (sync's `workDone`, 2026-12-08). */
+  workDone?: boolean;
   older: boolean;
   farAhead: readonly { actorId: string; hlc: string }[];
 }
@@ -385,9 +387,10 @@ export type NearbyStop = Exclude<RoomStop, 'asked' | 'rest'> | 'left' | 'failed'
 /**
  * A teammate as the screen shows it: `here` once echoed (or tapped), `maybe` when no echo came
  * and connecting takes a tap ("A teammate may be nearby"), `exchanging` during a session with
- * them, `done` after one that ended well, `missed` after one that did not.
+ * them, `done` after one that ended well, `shared` after one cut once all the work had gone across (only the rest of the
+ * documents or the closing steps were left, 2026-12-08), `missed` after any other that did not.
  */
-export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'missed';
+export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'shared' | 'missed';
 
 export interface NearbyTeammate {
   tag: string;
@@ -433,6 +436,11 @@ export interface NearbySessionLine {
   cutBackups: boolean;
   /** The teammate could not send all it knows of: older work will come from the server. */
   olderFromServer: boolean;
+  /**
+   * Every change and recording either phone wanted came across, though the session may have ended short after it, while
+   * the rest of the documents moved (2026-12-08): its line says the work was shared, not how it ended.
+   */
+  workDone: boolean;
 }
 
 /** The session under way, as its progress reports come. */
@@ -518,7 +526,8 @@ export function sessionLineOf(tag: string | null, r: SessionReportLike): NearbyS
   return {
     tag: tag ?? r.peer?.tag ?? null, profileId: r.peer?.profileId ?? null, role: r.role, how: r.ended.how, linkKind: r.linkKind,
     eventsIn: r.got.events, eventsOut: r.sent.events, refused: r.got.refused, filesIn: r.files.got, filesOut: r.files.served, filesFailed: r.files.failed,
-    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, docsIn: r.topUp?.kept ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older
+    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, docsIn: r.topUp?.kept ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older,
+    workDone: r.workDone === true
   };
 }
 
@@ -563,7 +572,7 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
     case 'ended': {
       const r = e.report;
       const line = sessionLineOf(e.tag, r);
-      const state: TeammateState = r.ended.how === 'done' ? 'done' : 'missed';
+      const state: TeammateState = r.ended.how === 'done' ? 'done' : r.workDone ? 'shared' : 'missed';
       // A responder learns who it was only from the report; the session it showed had no tag.
       const teammates = line.tag === null
         ? s.teammates

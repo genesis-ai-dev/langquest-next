@@ -320,13 +320,16 @@ function Teammates(props: { view: NearbyView; actions: NearbyActions; who: (p: s
           // with a cover keeps none, and says nothing of it.
           const kept = r.profileId ? view.last.get(r.profileId) : undefined;
           const last = r.profileId && !view.worn ? { okAt: kept?.okAt ?? null, failedAt: kept?.failedAt ?? null } : null;
-          // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead.
-          const badge = r.state && r.state !== 'missed' ? STATE_BADGE[r.state] : null;
+          // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead, and so is a
+          // session cut once the work had gone across, in grey, since nothing is in doubt (2026-12-08).
+          const badge = r.state && r.state !== 'missed' && r.state !== 'shared' ? STATE_BADGE[r.state] : null;
           const failed = r.state === 'missed' ? t(TEAMMATE_WORDS.missed) : last?.failedAt != null ? lastFailedWords(last.failedAt, today) : null;
+          const shared = r.state === 'shared' ? t(TEAMMATE_WORDS.shared) : null;
           const quietLine = quiet && r.profileId ? quiet.get(r.profileId) : undefined;
           const sub = last ? lastSharedWords(last.okAt, today) : held;
           const lines = [
             ...(failed ? [{ text: failed, warn: true }] : []),
+            ...(shared ? [{ text: shared, warn: false }] : []),
             ...(last && held ? [{ text: held, warn: false }] : []),
             ...(quietLine ? [{ text: quietWords(quietLine), warn: quietLine.t !== 'until' }] : [])
           ];
@@ -351,7 +354,7 @@ const STATE_BADGE = {
   here: { state: 'here', tone: 'default' },
   exchanging: { state: 'exchanging', tone: 'brand' },
   done: { state: 'done', tone: 'green' }
-} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
+} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed' | 'shared'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
 
 /**
  * Changes and recordings each way, as label and number, so no language needs a plural for them;
@@ -380,7 +383,8 @@ function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: st
     <>
       <SectionLabel label={t('nearby.came.title')} />
       {lines.map((l, i) => {
-        const ended = endedWords(l.how);
+        // Cut once the work had gone across: that, not how the connection ended, is what the person needs (2026-12-08).
+        const ended = l.workDone && l.how !== 'done' ? 'nearby.state.shared' : endedWords(l.how);
         return (
           <Card key={`${l.tag ?? ''}-${i}`}>
             <Text style={[txt.body, { fontWeight: '700' }]}>{props.who(l.profileId)}</Text>
