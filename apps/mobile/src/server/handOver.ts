@@ -98,7 +98,7 @@ export function actAs(actorId: string, blobs: BlobStore) {
         return 'sent';
       } catch (e) {
         if (!(e instanceof UploadError && e.refused)) throw e;
-        noteExpected('hand-over upload', e);
+        noteExpected('hand-over upload refused', e);
         return 'refused';
       }
     }

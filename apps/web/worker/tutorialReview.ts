@@ -1,5 +1,5 @@
 import { parseFixUpdates, parseReview, PICTURE_FILE, PICTURE_MAX, REPOSITORY, ReviewError, type FixedElsewhere, type FixUpdate, type Refilmed, type Review } from '../../../server/tutorialFeedback';
-import type { JobRun } from '../../../server/jobRuns';
+import { errorClassOf, type JobRun } from '../../../server/jobRuns';
 import { BadDigest, fromService, type BlobBucket } from './blobs';
 import type { GithubRun, OidcRule } from './githubOidc';
 
@@ -93,7 +93,14 @@ export async function handleTutorialReview(request: Request, deps: ReviewDeps): 
   }
   // The run the token names is the run the look says it is.
   if (!review.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
-  const done = await deps.reviewed(review);
+  let done: Awaited<ReturnType<ReviewDeps['reviewed']>>;
+  try {
+    done = await deps.reviewed(review);
+  } catch (e) {
+    // The look was not kept: a night's look that failed, said as one (the 500 tells the workflow).
+    await deps.record({ job: 'tutorial_review', startedAt: started, ms: deps.now() - started, outcome: 'error', errorClass: errorClassOf(e) });
+    throw e;
+  }
   await deps.record({
     job: 'tutorial_review', startedAt: started, ms: deps.now() - started, outcome: done.skipped ? 'partial' : 'ok',
     n: { code: done.code, looked: done.looked, suggested: done.suggested, skipped: done.skipped },

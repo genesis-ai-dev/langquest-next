@@ -23,6 +23,7 @@ import { nearbySaveHeard, nearbySaveProgress, nearbySaveRoomStarted, nearbySaveR
 import { notesMetOf, offlineForSharing, openMayRun, timingCarriesOn, NEARBY_ONLINE_GRACE_MS, type OpenGate } from './nearbyModel';
 import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type OpenRest } from './openWaitModel';
 import { nearbyOwner } from './nearbyOwner';
+import { findRecordDue } from './nearbyDiagModel';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
 import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { copySourceOf } from './nearbyCopySource';
@@ -125,6 +126,10 @@ const restKey = (orgId: string, languageId: string) => `${orgId}/${languageId}`;
 // ---- the radio timing where the last run left it, per language, for the next run to carry on from (`timingCarriesOn`) ----
 
 const timingKept = new Map<string, NearbyCadenceState>();
+
+// ---- when Find failing was last recorded, per language and code (`findRecordDue`) ---------------
+
+const findsRecorded = new Map<string, number>();
 
 // ---- the screen kept on through a meeting, and while Automatically's room shares, up to `NEARBY_OPEN_AWAKE_MS` (`sharingKeptAwake`) ----
 
@@ -360,11 +365,15 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     await nearbyOwner.turn(() => h.room.stop(why)).catch((e: unknown) => noteExpected('nearby: open stop', e));
   }, []);
 
-  // A radio's error stops this room and rests, only while it is the one running.
-  useEffect(() => radio?.onFindError(() => {
-    if (!holding.current) return;
+  // A radio's error stops this room and rests, only while it is the one running. Its code goes in the room's record, and in a
+  // `find` record at most once an hour for each code here, since it fails again after each rest (2026-12-04); none under a cover.
+  useEffect(() => radio?.onFindError((code) => {
+    const h = holding.current;
+    if (!h) return;
+    h.room.findFailed(code);
+    if (!wornNow() && findRecordDue(findsRecorded, `${resting}|${code}`, Date.now())) nearbyDiagFor(orgId, languageId)({ t: { event: 'find', code, mode: 'open' } });
     rest('radio');
-  }), [radio, rest]);
+  }), [radio, rest, resting, orgId, languageId]);
 
   // Read when a start needs them: the folds and the language's handle change with every revision, which must not restart the radios.
   const orgState = useRef(org.state);

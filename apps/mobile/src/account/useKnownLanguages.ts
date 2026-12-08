@@ -1,9 +1,9 @@
-// The languages the person using the phone knows (knownLanguages.ts):
+// The languages the person using the phone knows (knownLanguagesKept.ts):
 // what they chose, or the app's language when they chose none.
 import { useEffect, useMemo, useState } from 'react';
 import { readerLanguage } from '../reference/languages';
 import { knownOrApp } from '../reference/knownModel';
-import { bringKnown, keptKnown, onKnown } from './knownLanguages';
+import { bringKnown, keptKnown, onKnown } from './knownLanguagesKept';
 
 /** What the person chose (empty when nothing), and `knows`: that, or the app's language. */
 export function useKnownLanguages(actorId: string | null | undefined): { chosen: string[]; knows: string[]; loaded: boolean } {

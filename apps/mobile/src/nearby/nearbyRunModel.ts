@@ -335,8 +335,15 @@ export interface SessionReportLike {
   got: { events: number; refused: number };
   sent: { events: number };
   files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean };
-  /** Guide pictures and audio, counted apart from recordings (5.12, Library files); null when the two phones did not swap them. */
+  /**
+   * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
+   * when the two phones did not swap them.
+   */
   libraryFiles: { got: number; short?: number } | null;
+  /** The library's documents this phone took: guides, notes, Bible books and the like (5.12, Documents a language uses); null when it took none. */
+  topUp?: { kept: number } | null;
+  /** All the work went across before the session ended, whatever ended it (sync's `workDone`, 2026-12-08). */
+  workDone?: boolean;
   older: boolean;
   farAhead: readonly { actorId: string; hlc: string }[];
 }
@@ -380,9 +387,10 @@ export type NearbyStop = Exclude<RoomStop, 'asked' | 'rest'> | 'left' | 'failed'
 /**
  * A teammate as the screen shows it: `here` once echoed (or tapped), `maybe` when no echo came
  * and connecting takes a tap ("A teammate may be nearby"), `exchanging` during a session with
- * them, `done` after one that ended well, `missed` after one that did not.
+ * them, `done` after one that ended well, `shared` after one cut once all the work had gone across (only the rest of the
+ * documents or the closing steps were left, 2026-12-08), `missed` after any other that did not.
  */
-export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'missed';
+export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'shared' | 'missed';
 
 export interface NearbyTeammate {
   tag: string;
@@ -409,8 +417,17 @@ export interface NearbySessionLine {
   filesIn: number;
   filesOut: number;
   filesFailed: number;
-  /** Guide pictures and audio this phone got: files its language's guides name, which a starting copy never carries (5.12, Library files). */
+  /**
+   * Guide pictures and audio, and a library Bible's chapter audio, this phone got: files its language's library names,
+   * which a starting copy never carries (5.12, Library files).
+   */
   guideFilesIn: number;
+  /**
+   * The library's documents this phone took: guides, notes and Bible books. Since 2026-12-07 most come at a session's
+   * end, after the recordings (In the order of what matters), and a line says so, else the end of a session moved nothing
+   * the screen showed.
+   */
+  docsIn: number;
   /** Guide pictures and audio the teammate held that waited for want of room on this phone (they never make room). */
   guideFilesShort: number;
   /** This phone stopped asking for files: too little room. */
@@ -419,6 +436,11 @@ export interface NearbySessionLine {
   cutBackups: boolean;
   /** The teammate could not send all it knows of: older work will come from the server. */
   olderFromServer: boolean;
+  /**
+   * Every change and recording either phone wanted came across, though the session may have ended short after it, while
+   * the rest of the documents moved (2026-12-08): its line says the work was shared, not how it ended.
+   */
+  workDone: boolean;
 }
 
 /** The session under way, as its progress reports come. */
@@ -430,6 +452,7 @@ export interface NearbyProgress {
   filesIn: number;
   filesOut: number;
   guideFilesIn: number;
+  docsIn: number;
 }
 
 export interface NearbyRunState {
@@ -503,7 +526,8 @@ export function sessionLineOf(tag: string | null, r: SessionReportLike): NearbyS
   return {
     tag: tag ?? r.peer?.tag ?? null, profileId: r.peer?.profileId ?? null, role: r.role, how: r.ended.how, linkKind: r.linkKind,
     eventsIn: r.got.events, eventsOut: r.sent.events, refused: r.got.refused, filesIn: r.files.got, filesOut: r.files.served, filesFailed: r.files.failed,
-    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older
+    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, docsIn: r.topUp?.kept ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older,
+    workDone: r.workDone === true
   };
 }
 
@@ -541,14 +565,14 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
       if (s.teammates.some((t) => t.tag === e.tag)) return s;
       return { ...s, teammates: [...s.teammates, { ...stranger(e.tag), state: 'maybe' }] };
     case 'session': {
-      const current: NearbyProgress = { tag: e.tag, role: e.role, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0 };
+      const current: NearbyProgress = { tag: e.tag, role: e.role, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0, docsIn: 0 };
       const teammates = e.tag === null ? s.teammates : withTeammate(s.teammates, e.tag, (t) => ({ ...t, state: 'exchanging' }), () => stranger(e.tag!));
       return { ...s, current, teammates, level: false, met: true };
     }
     case 'ended': {
       const r = e.report;
       const line = sessionLineOf(e.tag, r);
-      const state: TeammateState = r.ended.how === 'done' ? 'done' : 'missed';
+      const state: TeammateState = r.ended.how === 'done' ? 'done' : r.workDone ? 'shared' : 'missed';
       // A responder learns who it was only from the report; the session it showed had no tag.
       const teammates = line.tag === null
         ? s.teammates
@@ -595,7 +619,7 @@ export function nearbyRunReducer(s: NearbyRunState, a: NearbyRunAction): NearbyR
     case 'progress':
       if (!s.current) return s;
       return { ...s, current: { ...s.current, eventsIn: a.report.got.events, eventsOut: a.report.sent.events, filesIn: a.report.files.got, filesOut: a.report.files.served,
-        guideFilesIn: a.report.libraryFiles?.got ?? 0 } };
+        guideFilesIn: a.report.libraryFiles?.got ?? 0, docsIn: a.report.topUp?.kept ?? 0 } };
     case 'tapped':
       return {
         ...s, teammates: s.teammates.map((t) => ((t.tag === a.tag || a.all === true) && t.state === 'maybe' ? { ...t, state: 'here' } : t)),

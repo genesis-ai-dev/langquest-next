@@ -306,6 +306,7 @@ export const TEAMMATE_WORDS = {
   maybe: 'nearby.state.maybe',
   exchanging: 'nearby.state.exchanging',
   done: 'nearby.state.done',
+  shared: 'nearby.state.shared',
   missed: 'nearby.state.missed'
 } as const satisfies Record<TeammateState, string>;
 
@@ -334,11 +335,11 @@ export function endedWords(how: string) {
 
 /**
  * Sessions worth a line: one with a known teammate, or one where something moved, guide pictures
- * and audio among it. A played-back advert or a stranger's connection moves nothing and names
+ * and audio and the library's documents among it. A played-back advert or a stranger's connection moves nothing and names
  * nobody, and draws no line (section 8).
  */
 export function linesShown(sessions: readonly NearbySessionLine[]): NearbySessionLine[] {
-  const moved = (l: NearbySessionLine) => l.eventsIn + l.eventsOut + l.filesIn + l.filesOut + l.guideFilesIn + l.guideFilesShort + l.refused + l.filesFailed > 0;
+  const moved = (l: NearbySessionLine) => l.eventsIn + l.eventsOut + l.filesIn + l.filesOut + l.guideFilesIn + l.guideFilesShort + l.docsIn + l.refused + l.filesFailed > 0;
   return sessions.filter((l) => l.profileId !== null || moved(l)).reverse();
 }
 

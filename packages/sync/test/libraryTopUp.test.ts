@@ -395,6 +395,15 @@ describe('a phone takes the documents its language uses that it lacks', () => {
     expect(here.kept.sort()).toEqual([h(fia), h(offered)].sort());
   });
 
+  it('says each document it keeps as it keeps it', async () => {
+    const here = shelfOf([]);
+    const { asker } = askerTo(LibraryDocsSender.of(shelfOf([fia, offered]).library));
+    let said = 0;
+    const got = await takeLibraryDocs(asker, here.library, { sha256: fakeSha256 }, { held: true, onKept: () => { said += 1; } });
+    expect(said).toBe(got.kept);
+    expect(said).toBe(2);
+  });
+
   it('of an older teammate, which cannot say what it holds, it asks each hash', async () => {
     const here = shelfOf([]);
     const { asker, asks } = askerTo(LibraryDocsSender.of(shelfOf([fia]).library));
@@ -696,7 +705,7 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
   });
 
   /** A and B on a Bluetooth pipe, each able to bring up Wi-Fi Direct, A holding a recording B lacks. */
-  async function overThePipe(aHolds: readonly unknown[], bHolds: readonly unknown[], o: { older?: boolean } = {}) {
+  async function overThePipe(aHolds: readonly unknown[], bHolds: readonly unknown[], o: { older?: boolean; cutAtKeep?: boolean } = {}) {
     const a = await testPhone(server, make(), ana, shelf);
     const b = await testPhone(server, make(), sam, shelf);
     const recording = await record(a, shelf, 'ra');
@@ -706,9 +715,14 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     const radios = { directByName: true, band5: false, hotspot: true, joinHotspot: true };
     const pipe = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
     if (o.older) for (const side of [pipe.a, pipe.b]) olderOn(side);
+    // Both links go as B keeps its first document: the session is cut while documents move.
+    const keep = db.port.keep;
+    const bDocs: NearbyDocs = o.cutAtKeep
+      ? { ...db.port, keep: async (x, text) => { pipe.drop(); for (const l of air.links) l.pair.drop(); return keep(x, text); } }
+      : db.port;
     const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
       sessionFor(a, 'i', pipe.a, time, { library: da.library, arrange: { radio: air.radio('a'), radios } }).run(),
-      sessionFor(b, 'r', pipe.b, time, { library: db.library, arrange: { radio: air.radio('b'), radios } }).run());
+      sessionFor(b, 'r', pipe.b, time, { library: { ...db.library, docs: bDocs }, arrange: { radio: air.radio('b'), radios } }).run());
     return { a, b, ra, rb, da, db, air, pipe, recording };
   }
   const asksOf = (frames: readonly Uint8Array[]) => typesOf(frames).flatMap((m) => (m?.t === 'copy-ask' ? [m.hash ?? m.part] : []));
@@ -761,11 +775,51 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
   it('both phones taking documents after the files each end done, with every recording and document moved', async () => {
     const { a, b, ra, rb, da, db, recording } = await overThePipe([fia, offered], [ownGuide]);
     expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    expect([ra.workDone, rb.workDone]).toEqual([true, true]);
     expect(b.files.here.has(recording)).toBe(true);
     expect(da.kept).toEqual([h(ownGuide)]);
     expect(db.kept.sort()).toEqual([h(fia), h(offered)].sort());
     expect(await a.keep.peers()).toHaveLength(1);
     expect(await b.keep.peers()).toHaveLength(1);
+  });
+
+  // 2026-12-08: a session cut while the rest of the documents move has still shared the work, and says so.
+  it('a session cut after the files, while the rest of the documents move, says its work went across', async () => {
+    const { b, rb, db, recording } = await overThePipe(ALL, [fia, ownGuide], { cutAtKeep: true });
+    expect(rb.ended.how).not.toBe('done');
+    expect(b.files.here.has(recording)).toBe(true);
+    expect(db.kept).toEqual([h(offered)]);
+    expect(rb.workDone).toBe(true);
+  });
+
+  it('a session whose link could not move the files wanted never says its work went across', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    await record(a, shelf, 'ra');
+    // No radio to bring up Wi-Fi: the pipe carries the events and documents, and the recording stays on A.
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: shelfOf(ALL).library }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: shelfOf(ALL).library }).run());
+    expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+    expect([ra.workDone, rb.workDone]).toEqual([undefined, undefined]);
+  });
+
+  // The documents come at a session's end, after the files: Share nearby counts them as they come (2026-12-07).
+  it('each document a session keeps shows in its progress as it comes, and its report ends with them all', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
+    // As with an older teammate, every document comes in one ask, so only the count of each kept moves it in steps.
+    olderOn(pair.a);
+    olderOn(pair.b);
+    const kept: number[] = [];
+    const [ra] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: shelfOf([]).library, onProgress: (r) => { if (r.topUp) kept.push(r.topUp.kept); } }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: shelfOf([fia, offered]).library }).run());
+    expect(ra.ended).toEqual({ how: 'done' });
+    expect(ra.topUp).toMatchObject({ kept: 2, refused: 0 });
+    expect([...new Set(kept)]).toEqual([1, 2]);
   });
 
   it('a pair whose documents never settle meets again only a set number of times a run', async () => {
