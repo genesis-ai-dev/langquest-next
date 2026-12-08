@@ -5705,9 +5705,11 @@ statements were fixed.
   iPhone's `arrange` says `awdl`, so two iPhones that both have it move files over Apple's Wi-Fi.
   It never says `joinDirect` or a hotspot. The flag is the phone's own (no time, no teammate).
 - **Words.** `nearby.switch.help` names the recordings that still wait for Share nearby and says
-  the screen stays on while it shares (from 2026-12-08, with Meeting: changes and guides come
-  between any two phones; recordings, pictures and audio need the phones' Wi-Fi, so they wait for
-  a meeting where it cannot come up, and off the charger large files may wait; and
+  the screen stays on while it shares (from 2026-12-08, with Meeting: any two phones can share
+  changes and guides over Bluetooth alone, which says what each link can carry and not an order,
+  since guides come after the recordings in every session (§5.12, In the order of what
+  matters); recordings, pictures and audio need the phones' Wi-Fi, so they wait for a meeting
+  where it cannot come up, and off the charger large files may wait; and
   `nearby.auto.sub` says "some files may wait for a meeting", not "some recordings", which read as
   if a team's work were held back where it is not); `nearby.withTeammatesLine` says the page's phones can
   join each other's Wi-Fi; `nearby.transfer.cappedSub` says the limit holds off the charger. All
