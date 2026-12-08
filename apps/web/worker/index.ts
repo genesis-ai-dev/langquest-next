@@ -92,7 +92,7 @@ async function importTurn(env: Env): Promise<JobRun | null> {
     if (r.errors) throw r.firstError ?? new Error(`${r.errors} import step failed`);
   }).catch((e: unknown) => { n.importFailed = 1; errors.push(e); console.error('imports', e); });
   // Then LangQuest's own runs that staff asked for, once ready: its organization has no admin in the app to publish them.
-  await publishStaffImports(serviceClient(env)).then((published) => {
+  await publishStaffImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((published) => {
     n.importsPublished = published;
     if (published) console.log(`imports: ${published} of LangQuest's runs published`);
   }).catch((e: unknown) => { n.importPublishFailed = 1; errors.push(e); console.error('import publish', e); });
