@@ -1440,7 +1440,8 @@
       "wordSetOff": "{{name}} están desactivadas para este equipo",
       "relatedOn_one": "{{count, number}} recurso relacionado activado",
       "relatedOn_many": "{{count, number}} recursos relacionados activados",
-      "relatedOn_other": "{{count, number}} recursos relacionados activados"
+      "relatedOn_other": "{{count, number}} recursos relacionados activados",
+      "dictionaryChosen": "{{name}} ahora está en {{language}}"
     },
     "page": {
       "title": "Qué les ayuda",
@@ -3003,6 +3004,7 @@
       "updated": "Actualizado el {{date}}",
       "intro": "LangQuest es para que los equipos de traducción graben, revisen y organicen su trabajo. Al crear una cuenta o iniciar sesión, aceptas estos términos. Debes tener 18 años o más. Usa tu propia cuenta y no le digas a nadie tu contraseña.",
       "yourWork": "Lo que grabas y escribes es parte del trabajo de tu organización y se comparte bajo su licencia. Los miembros de tu organización pueden verlo.",
+      "licenses": "Las Biblias y otras ayudas de LangQuest tienen sus propias licencias. Usted es responsable de cumplir la licencia de cada una que use.",
       "notAllowedTitle": "No se permite",
       "notAllowedLead": "No grabes, escribas ni compartas:",
       "rules": {
@@ -7567,7 +7569,14 @@
       "dictionaryGaps_other": "En {{language}}, {{name}} tiene {{count, number}} artículos. Cada pasaje muestra los artículos sobre sus versículos.",
       "dictionaryUseHelp": "El equipo recibe este diccionario en este idioma.",
       "dictionaryOffHelp": "El equipo deja de recibir este diccionario.",
-      "dictionaryRowHelp": "Elige este idioma para el diccionario del equipo. La línea dice cuántos artículos tiene."
+      "dictionaryRowHelp": "Elige este idioma para el diccionario del equipo. La línea dice cuántos artículos tiene.",
+      "titleMany": "¿En qué idiomas debe estar {{name}}?",
+      "useSized": "Usar {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "El equipo recibe este diccionario en cada idioma marcado. Cada teléfono los descarga todos.",
+      "dictionaryRowHelpMany": "Marca este idioma para el diccionario del equipo. La línea dice cuántos artículos tiene y cuánto descarga cada teléfono.",
+      "subMany_one": "Viene en {{count, number}} idioma. Marca cada uno que conoce el equipo de {{team}}.",
+      "subMany_many": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}.",
+      "subMany_other": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -9045,5 +9054,15 @@
     "restoreHelp": "Devuelve el idioma a todos, tal como estaba.",
     "removedHelp": "Los idiomas que un administrador quitó. Toca uno para abrirlo. Un administrador puede restaurarlo.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Idiomas que conozco",
+    "help": "Las ayudas y Biblias en estos idiomas aparecen primero cuando revisas.",
+    "add": "Añadir {{name}}",
+    "addHelp": "Añade este idioma a los idiomas que conoces.",
+    "remove": "Quitar {{name}}",
+    "removeHelp": "Quita este idioma de la lista.",
+    "other": "Otros idiomas",
+    "otherHelp": "Ayudas y Biblias en idiomas que no elegiste en Yo → Idiomas que conozco."
   }
 }

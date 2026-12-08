@@ -17,6 +17,7 @@
  * Pure: shapes, validation and placement, like libraryDocs.ts.
  */
 import { mapRange, type VerseRange, type VersificationDoc } from './versification';
+import type { LanguoidRef } from './libraryDocs';
 
 /** One note, question or picture, on one place in a book. */
 export interface HelpRow {
@@ -60,6 +61,8 @@ export interface HelpsDoc {
   description?: string;
   /** ISO 639-3 language its words are in. */
   language: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   /** The work it is, the same in every language ("AOSN"): one set chosen with its language, as FIA's guides are (decision 84). */
   pattern?: string;
   /** Who it is from and its licence, as readers see it. */

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { dictEntry, dictionaryDocs, inParts } from '../../../server/aquiferDict';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
 import { AQUIFER_CATALOG, importStep, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
+import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { LUK: [80] } };
@@ -79,6 +80,7 @@ describe('Aquifer dictionaries: the import', () => {
     const calls: { fn: string; args: Record<string, unknown> }[] = [];
     const bodies = new Map<string, string>();
     const sb = {
+      from: languoidTable().from,
       rpc: async (fn: string, args: Record<string, unknown>) => {
         calls.push({ fn, args });
         if (fn === 'library_docs_for_publisher') return { data: [{ hash: sha(canonicalJson(V11N)), body: canonicalJson(V11N), is_current: true }], error: null };
@@ -96,6 +98,13 @@ describe('Aquifer dictionaries: the import', () => {
     const manifest = calls.filter((c) => c.fn === 'import_run_finish').at(-1)!.args['p_manifest'] as ImportedItem[];
     const dict = JSON.parse(bodies.get(manifest[0]!.docHash)!) as DictionaryDoc;
     expect(dict.format).toBe('dictionary@1');
+    // What a phone downloads for the whole dictionary: its parts, its indexes and itself (give or take its languoid, added after).
+    const named = [...dict.parts.map((x) => x.doc), ...dict.books.map((x) => x.doc)].map((h) => Buffer.byteLength(bodies.get(h)!));
+    const own = Buffer.byteLength(canonicalJson(dict));
+    expect(dict.bytes).toBeGreaterThanOrEqual(named.reduce((a, b) => a + b, 0) + own - 100);
+    expect(dict.bytes).toBeLessThanOrEqual(named.reduce((a, b) => a + b, 0) + own + 100);
+    // Linked to English in the world's language list (decision 2026-12-07-imported-material-links-to-its-languoid).
+    expect(dict.languoid).toEqual({ id: LANGUOIDS.find((l) => l.code === 'eng')!.id, code: 'eng' });
     expect(dict.books.map((b) => b.book)).toEqual(['LUK', 'MAT']);
     // Every document the dictionary names went to the server first.
     for (const h of dict.deps) if (h !== dict.versification) expect(bodies.has(h)).toBe(true);

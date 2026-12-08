@@ -1406,7 +1406,8 @@
       "notInLibrary": "Not in your library yet",
       "turnedOnWith": "Turned on {{name}} and {{related}}",
       "wordSetChosen": "{{name}} are now in {{language}}",
-      "wordSetOff": "{{name}} are off for this team"
+      "wordSetOff": "{{name}} are off for this team",
+      "dictionaryChosen": "{{name}} is now in {{language}}"
     },
     "page": {
       "title": "What helps them",
@@ -2905,6 +2906,7 @@
       "updated": "Updated {{date}}",
       "intro": "LangQuest is for translation teams to record, review and organize their work. By creating an account or signing in, you agree to these terms. You must be 18 or older. Use your own account and keep your password private.",
       "yourWork": "What you record and write is part of your organization's work, shared under its license. Your organization's members can see it.",
+      "licenses": "Bibles and other helps in LangQuest have their own licenses. You are responsible for following the license of each one you use.",
       "notAllowedTitle": "Not allowed",
       "notAllowedLead": "Do not record, write or share:",
       "rules": {
@@ -7258,7 +7260,13 @@
       "dictionaryGaps_other": "In {{language}}, {{name}} has {{count, number}} articles. Each passage shows the articles on its verses.",
       "dictionaryUseHelp": "The team gets this dictionary in this language.",
       "dictionaryOffHelp": "The team stops getting this dictionary.",
-      "dictionaryRowHelp": "Picks this language for the team's dictionary. The line says how many articles it has."
+      "dictionaryRowHelp": "Picks this language for the team's dictionary. The line says how many articles it has.",
+      "titleMany": "Which languages should {{name}} be in?",
+      "useSized": "Use {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "The team gets this dictionary in each language ticked. Each phone downloads all of them.",
+      "dictionaryRowHelpMany": "Ticks this language for the team's dictionary. The line says how many articles it has and how much each phone downloads.",
+      "subMany_one": "It comes in {{count, number}} language. Tick each one {{team}}'s team knows.",
+      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8667,5 +8675,15 @@
     "restoreHelp": "Brings the language back for everyone, as it was.",
     "removedHelp": "The languages an admin removed. Tap one to open it. An admin can restore it.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Languages I know",
+    "help": "Helps and Bibles in these languages come first when you review.",
+    "add": "Add {{name}}",
+    "addHelp": "Adds this language to the languages you know.",
+    "remove": "Remove {{name}}",
+    "removeHelp": "Takes this language off the list.",
+    "other": "Other languages",
+    "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
   }
 }
