@@ -7,8 +7,10 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
-import { useVideoSource, type FilmRef } from './useVideoSource';
-import { VideoTile, videoStyles } from './VideoTile';
+import type { FilmRef } from './filmRef';
+import { useVideoSource } from './useVideoSource';
+import { VideoTile } from './VideoTile';
+import { videoStyles } from './videoStyles';
 
 function Playing(props: { uri: string; title: string }) {
   const player = useVideoPlayer(props.uri, (p) => { p.play(); });

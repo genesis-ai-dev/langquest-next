@@ -6,6 +6,9 @@ import type { DictionaryEntry, VideoDownloads } from '@langquest-next/core';
 /** A video's phone copy as the blob store names it, with its size and length, and its still picture's hash. */
 export interface VideoFile { hash: string; format: 'mp4'; bytes: number; seconds: number; poster?: string }
 
+/** A set of passages' videos by passage, and whether every one has been looked up. */
+export interface KeptVideos { byUnit: Map<string, VideoFile[]>; ready: boolean }
+
 const HASH = /^[0-9a-f]{64}$/;
 
 /** The phone copies these articles name, each once (the same film in two languages of a dictionary is one). */

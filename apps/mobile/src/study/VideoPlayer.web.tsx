@@ -4,7 +4,8 @@
 // which the web export never loads.
 import { createElement, useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
-import { useVideoSource, type FilmRef } from './useVideoSource';
+import type { FilmRef } from './filmRef';
+import { useVideoSource } from './useVideoSource';
 import { VideoTile } from './VideoTile';
 
 export function VideoPlayer(props: { orgId: string | null | undefined; film: FilmRef; title: string }) {

@@ -38,9 +38,11 @@ export function VideoDownloadsRow(props: { ctx: Ctx; may: boolean }) {
       <Sheet visible={open} title={t('videoDownloads.title')} onClose={() => setOpen(false)}>
         <Group>
           {VIDEO_DOWNLOADS.map((d, i) => (
-            <Row key={d} testID={`video-downloads-${d}`} role="radio" selected={d === now} label={LABEL[d]()} sub={SUB[d]()}
-              right={d === now ? <Ico name="check" size={20} color={C.primary} /> : undefined}
-              last={i === VIDEO_DOWNLOADS.length - 1} onPress={() => void choose(d)} />
+            <HelpRow key={d} of="videoDownloads.choice">
+              <Row testID={`video-downloads-${d}`} role="radio" selected={d === now} label={LABEL[d]()} sub={SUB[d]()}
+                right={d === now ? <Ico name="check" size={20} color={C.primary} /> : undefined}
+                last={i === VIDEO_DOWNLOADS.length - 1} onPress={() => void choose(d)} />
+            </HelpRow>
           ))}
         </Group>
       </Sheet>

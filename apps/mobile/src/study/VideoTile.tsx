@@ -11,6 +11,7 @@ import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
 import { radius, space } from '../ui/theme';
 import { clock } from './text';
+import { videoStyles } from './videoStyles';
 
 export function VideoTile(props: { title: string; poster?: string | undefined; seconds?: number | undefined; busy?: boolean; failed?: boolean; onPress: () => void }) {
   const label = t('study.video.play', { title: props.title });
@@ -28,10 +29,6 @@ export function VideoTile(props: { title: string; poster?: string | undefined; s
     </Pressable>
   );
 }
-
-export const videoStyles = StyleSheet.create({
-  frame: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#000', borderRadius: radius.md, overflow: 'hidden' }
-});
 
 const styles = StyleSheet.create({
   tile: { ...videoStyles.frame, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1f1d2b' },

@@ -9,9 +9,9 @@ import { useLibraryDocs } from '../library/useLibrary';
 import { articleIn, articlesHere, dictionaryBooks, partFor } from '../reference/dictionaryModel';
 import type { Ctx } from '../shell/ctx';
 import { useDictionaries } from '../helps/useDictionaries';
-import { videoFilesOf, type VideoFile } from './keptVideosModel';
+import { videoFilesOf, type KeptVideos, type VideoFile } from './keptVideosModel';
 
-export function useKeptVideos(ctx: Ctx, unitIds: readonly string[], on = true): { byUnit: Map<string, VideoFile[]>; ready: boolean } {
+export function useKeptVideos(ctx: Ctx, unitIds: readonly string[], on = true): KeptVideos {
   const all = useDictionaries(ctx);
   const dicts = useMemo(() => (on ? all.filter((d) => d.dict.kind === 'videos') : []), [all, on]);
   const sel = ctx.language.state?.template?.value;
