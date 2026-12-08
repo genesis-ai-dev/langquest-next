@@ -43,7 +43,7 @@ export async function queueAccountAction(
   await outbox.enqueue({ id, kind, payload });
   return id;
 }
-export const TERMS_VERSION = '2026-09-30';
+export const TERMS_VERSION = '2026-12-08';
 type UserEventType = 'v1.TermsAccepted' | 'v1.VisionSeen' | 'v1.WalkthroughDone';
 export async function recordUserEvent(actorId: string, type: UserEventType) {
   const payload = type === 'v1.TermsAccepted' ? { version: TERMS_VERSION } : {};

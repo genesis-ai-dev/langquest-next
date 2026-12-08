@@ -561,7 +561,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
 // Main's 498 KB and this branch's 7 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 505 * 1024;
+// 2026-12-08 (Caleb Koster): +2 KB, a few bytes past it in the development export: reading every shared library item
+// a page at a time (server/library.ts allSharedItems) and the Terms of Use's license line in each of the 16 catalogs.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 507 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -933,7 +935,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 505 * 1024;
 // 1 KB more with the merge: the merged first visit was a few hundred bytes past the sum (the sort's language reading
 // now goes through main's languoid codes).
 // Main's 287 KB and this branch's 6 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 293 * 1024;
+// 2026-12-08 (Caleb Koster): +1 KB with reading every shared library item a page at a time: allSharedItems in
+// server/library.ts, which the library's first read loads (library/useLibrary.ts).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 294 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
