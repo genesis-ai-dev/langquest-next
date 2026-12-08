@@ -169,8 +169,9 @@ export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promis
 
 async function step(args: Args): Promise<string> {
   const sb = localWorker(args, 'builds imports every minute');
-  const { published, ...r } = await buildWaiting(sb, { fetch });
+  const r = await buildWaiting(sb, { fetch });
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
+  const published = r.published;
   return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;
 }
 

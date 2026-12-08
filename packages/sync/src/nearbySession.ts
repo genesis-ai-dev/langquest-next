@@ -585,6 +585,15 @@ export const DOCS_AFTER_EVENTS_ABILITY = 'docs-after-events';
  * every session formed a Wi-Fi Direct group first, even one that moved a few KB of events. Both must say it.
  */
 export const FILES_WHEN_WANTED_ABILITY = 'files-when-wanted';
+/**
+ * This phone asks for the few documents its language is set up with where it asked for every document before
+ * (`docs-after-events` says where), and for the rest of its list after the files, and answers a teammate's asks until
+ * both have said `done`, which then comes before the holding a link that moved files sends (2026-12-07, LAN-388): over
+ * the Bluetooth pipe a language's guides and Bible books held a session for a minute before either phone said it wanted
+ * files, and sessions cut by then never moved a recording; over Wi-Fi they went before the events, with no limit. Both
+ * must say it; else the documents go where `docs-after-events` puts them, as an older phone expects.
+ */
+export const DOCS_AFTER_FILES_ABILITY = 'docs-after-files';
 /** Each address's SHA-256, the key `lib-held` names it by, kept once worked out (review P7); at most this many. */
 const LINK_KEYS = new WeakMap<object, Map<string, string>>();
 const LINK_KEYS_KEPT = 50_000;
@@ -724,6 +733,22 @@ function grantPassOf(chain: readonly ChainLink[]): { orgId: string; languageId: 
 }
 const nameOf = (err: unknown) => (err instanceof Error ? err.name : 'non-error');
 
+/**
+ * A session's two asks for documents as one (2026-12-07): the counts add, and what is missing is the later walk's,
+ * which saw the whole list and the setup's lacking among it.
+ */
+function addTaken(before: LibraryDocsTaken | null, now: LibraryDocsTaken): LibraryDocsTaken {
+  if (!before) return now;
+  const sum = (a: number | undefined, b: number | undefined) => (a ?? 0) + (b ?? 0);
+  const unreadable = sum(before.unreadable, now.unreadable);
+  const labels = sum(before.labels, now.labels);
+  const shared = sum(before.shared, now.shared);
+  return {
+    kept: before.kept + now.kept, refused: before.refused + now.refused, missing: now.missing, capped: before.capped || now.capped,
+    ...(unreadable > 0 ? { unreadable } : {}), ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {})
+  };
+}
+
 export class NearbySession {
   /** Replaced once, on a newcomer, by its own pieces after the grant and after a whole copy (`takeOwn`): never on any other phone. */
   private opt: NearbySessionOptions;
@@ -816,20 +841,29 @@ export class NearbySession {
     // Phase 6: a copy asked of a teammate after an ordinary Hello comes between steps 2 and 4, and so do documents any member lacks.
     this.report.linkKind = this.link.kind;
     await this.askCopy();
-    if (!this.report.copy && !this.docsLater()) await this.topUp();
+    // Both say `docs-after-files` (2026-12-07): where every document went, only the few the language is set up with.
+    const split = this.docsAfterFiles();
+    const asks = !this.report.copy;
+    if (asks && !this.docsLater()) await this.topUp(split ? 'setup' : 'whole');
     let moveFiles = this.movesFiles();
     const them = await this.have();
     if (moveFiles) await this.holdingsStep(them);
     await this.eventsStep(them);
     // On the Bluetooth pipe, documents after the events, within their share (review P4).
-    if (!this.report.copy && this.docsLater()) await this.topUp();
-    await this.docsAfterEvents();
+    if (asks && this.docsLater()) await this.topUp(split ? 'setup' : 'whole');
+    if (!split) await this.docsAfterEvents();
     // The link that moves files, held back until now: up only if either phone wants files (review P3).
     if (this.heldPlan) {
       moveFiles = await this.linkIfWanted();
       if (moveFiles) await this.holdingsStep(them);
     }
     if (moveFiles) await this.filesStep();
+    // The rest of the language's documents last, over whatever link the files left (2026-12-07, LAN-388): guides and
+    // Bible books for passages nobody here keeps never hold up the recordings.
+    if (split) {
+      if (asks) await this.topUp('rest');
+      await this.docsAfterEvents();
+    }
     await this.doneStep(moveFiles);
   }
 
@@ -844,7 +878,7 @@ export class NearbySession {
     const plan = this.heldPlan!;
     this.heldPlan = null;
     const mine = await this.local(() => this.wantsFiles()).catch(() => true);
-    const late = this.docsLater();
+    const late = this.docsServedLate();
     const [, theirs] = await Promise.all([
       this.send({ t: 'wants', files: mine }),
       this.readUntil('wants', (m) => (late && m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before wants`))))
@@ -898,6 +932,16 @@ export class NearbySession {
   /** Both sides work this out alike: documents wait for the events on a link that moves no files, when both said so (review P4). */
   private docsLater(): boolean {
     return !this.link.canMoveFiles && this.myCan.includes(DOCS_AFTER_EVENTS_ABILITY) && !!this.theirHello?.can.includes(DOCS_AFTER_EVENTS_ABILITY);
+  }
+
+  /** Both sides work this out alike: the rest of the documents come after the files, on any link (2026-12-07). */
+  private docsAfterFiles(): boolean {
+    return this.myCan.includes(DOCS_AFTER_FILES_ABILITY) && !!this.theirHello?.can.includes(DOCS_AFTER_FILES_ABILITY);
+  }
+
+  /** A teammate may still be asking for documents when this phone has gone on to `wants` or `done`: either rule above. */
+  private docsServedLate(): boolean {
+    return this.docsLater() || this.docsAfterFiles();
   }
 
   /** Both sides work this out alike: the link, and what both said in `can`. */
@@ -1158,7 +1202,7 @@ export class NearbySession {
       ...(opt.copy || (opt.library && !join) ? [COPY_LIBRARY_ABILITY] : []),
       ...(opt.copy?.labels || (opt.library?.labels && !join) ? [COPY_LABELS_ABILITY] : []),
       ...(opt.copy?.shared || (opt.library?.shared && !join) ? [COPY_SHARED_ABILITY] : []),
-      ...(opt.library && !join ? [DOCS_AFTER_EVENTS_ABILITY] : []),
+      ...(opt.library && !join ? [DOCS_AFTER_EVENTS_ABILITY, DOCS_AFTER_FILES_ABILITY] : []),
       ...(opt.files && opt.arrange && !join ? [FILES_WHEN_WANTED_ABILITY] : []),
       ...(libraryFiles ? [LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY] : []),
       ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
@@ -1625,7 +1669,7 @@ export class NearbySession {
           // One Have comes per session: a second while a newcomer waits on a part is a teammate filling its memory (security review, 2026-11-10).
           else if (m.t === 'have' && !this.opt.join && !this.stash.some((x) => x.t === 'have')) this.stash.push(m);
           // Documents after the events: a teammate that lacked none may say it is done while this phone still asks (review P4).
-          else if (m.t === 'done' && this.docsLater() && !this.stash.some((x) => x.t === 'done')) this.stash.push(m);
+          else if (m.t === 'done' && this.docsServedLate() && !this.stash.some((x) => x.t === 'done')) this.stash.push(m);
           // So may it say whether it wants files (review P3).
           else if (m.t === 'wants' && this.heldPlan && !this.stash.some((x) => x.t === 'wants')) this.stash.push(m);
           else if (m.t === 'copy-ask') await this.serveCopy(m);
@@ -1698,19 +1742,21 @@ export class NearbySession {
    * lacks, from a teammate that serves them, so a copy that came short, or a guide a teammate
    * fetched online, reaches this phone. Nothing is asked when nothing is lacking.
    */
-  private async topUp(): Promise<void> {
+  private async topUp(part: 'whole' | 'setup' | 'rest'): Promise<void> {
     const library = this.opt.library;
     if (!library || !this.theirHello?.can.includes(COPY_LIBRARY_ABILITY)) return;
-    const how = this.docsAsk(true);
+    const how: LibraryDocsAsk = { ...this.docsAsk(true), ...(part === 'whole' ? {} : { part }) };
+    // The rest after the files (2026-12-07) is documents only: the rows and the names came with the setup.
+    const withNames = part !== 'rest';
     // The rows of the Bibles other organizations share that the team reads first, so the list the documents come from names them (review item 9).
-    const shared = how.shared && library.shared ? await takeShared(this.copyAsker(), library.shared) : 0;
+    const shared = withNames && how.shared && library.shared ? await takeShared(this.copyAsker(), library.shared) : 0;
     const docs = await takeLibraryDocs(this.copyAsker(), library, { sha256: this.crypto.sha256 }, how);
     // The names its library items go by in the app's language, while what it keeps came from no server (review item 13).
-    const labels = how.labels && library.labels
+    const labels = withNames && how.labels && library.labels
       ? await takeLabels(this.copyAsker(), library.labels, async () => labelKeysOf(library.org() ?? { library: {} }, await this.local(() => docsListOf(library))))
       : 0;
     const taken = { ...docs, ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {}) };
-    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = taken;
+    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = addTaken(this.report.topUp, taken);
     if (taken.kept > 0 || labels > 0 || shared > 0) this.report.changed = true;
   }
 
@@ -2558,19 +2604,34 @@ export class NearbySession {
   private async doneStep(moveFiles: boolean): Promise<void> {
     const { opt, crypto, report } = this;
     const heard = new Map<string, HoldingEntry>();
-    // Documents after the events (review P4): a teammate may still be asking while this phone waits for its done.
-    const late = this.docsLater();
-    const reader = moveFiles ? this.holdingsReader(heard)
-      : (m: Message) => (late && m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
-    const sending = async () => {
-      if (moveFiles) {
-        await opt.files!.shed?.(this.holdings);
-        const entry = await this.refreshMyHolding();
-        if (entry) await this.sendHolding(crypto.publicKey, entry);
-      }
-      await this.send({ t: 'done' });
+    const shedAndSay = async () => {
+      await opt.files!.shed?.(this.holdings);
+      const entry = await this.refreshMyHolding();
+      if (entry) await this.sendHolding(crypto.publicKey, entry);
     };
-    await Promise.all([sending(), this.readUntil('done', reader)]);
+    if (this.docsAfterFiles()) {
+      // The rest of the documents after the files (2026-12-07): a teammate may still be asking, so each says `done` once
+      // it has asked all it will, answers asks until the other's, and only then says its holding, ended by `holdings-end`.
+      const serving = (m: Message) => (m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
+      await Promise.all([this.send({ t: 'done' }), this.readUntil('done', serving)]);
+      if (moveFiles) {
+        const sending = async () => {
+          await shedAndSay();
+          await this.send({ t: 'holdings-end' });
+        };
+        await Promise.all([sending(), this.readUntil('holdings-end', this.holdingsReader(heard))]);
+      }
+    } else {
+      // Documents after the events (review P4): a teammate may still be asking while this phone waits for its done.
+      const late = this.docsLater();
+      const reader = moveFiles ? this.holdingsReader(heard)
+        : (m: Message) => (late && m.t === 'copy-ask' ? this.serveCopy(m) : Promise.reject(new SayBye('protocol', `${m.t} before done`)));
+      const sending = async () => {
+        if (moveFiles) await shedAndSay();
+        await this.send({ t: 'done' });
+      };
+      await Promise.all([sending(), this.readUntil('done', reader)]);
+    }
     await this.mergeHeard(heard);
     await this.unitsHeldStep();
     const mine = await this.summaryNow();

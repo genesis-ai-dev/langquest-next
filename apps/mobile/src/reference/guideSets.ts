@@ -49,6 +49,8 @@ export function setKindOf(set: Pick<GuideSet, 'key'>): SetKind {
 export const isWordSet = (set: Pick<GuideSet, 'key'>): boolean => setKindOf(set) === 'words';
 
 /** How much a member holds: a collection's passages, a list's words, or a set's notes, questions or pictures. */
+/** A member's download size, when its document says. */
+const bytesOf = (d: SetDoc): { bytes?: number } => (d.format === 'dictionary@1' && d.bytes !== undefined ? { bytes: d.bytes } : {});
 const sizeOf = (d: SetDoc): number => (d.format === 'collection@1' ? d.entries.length : d.format === 'helps@1' ? helpsSize(d) : d.format === 'dictionary@1' ? d.words.length : d.terms?.length ?? 0);
 
 export interface SetMember {
@@ -59,8 +61,12 @@ export interface SetMember {
   name: string;
   /** ISO 639-3. */
   language: string;
+  /** Its languoid's code when that is another ("cmn" for Aquifer's "zht"; decision 2026-12-07-imported-material-links-to-its-languoid). */
+  languoid?: string;
   /** How many passages it has a guide for; for a key-word list, how many words; for a set of notes, how many notes. */
   passages: number;
+  /** What a phone downloads to keep it whole, when its document says (a dictionary's `bytes`). */
+  bytes?: number;
 }
 
 export interface GuideSet {
@@ -71,6 +77,12 @@ export interface GuideSet {
   /** One per language, the most passages first. */
   members: SetMember[];
 }
+
+/** A member's languoid code, when its document has one that is not its own code. */
+const languoidOf = (d: SetDoc): { languoid?: string } => {
+  const code = 'languoid' in d ? d.languoid?.code : undefined;
+  return code && !sameLanguage(code, d.language) ? { languoid: code } : {};
+};
 
 /** "FIA study guides (French)" -> "FIA study guides"; "… (Chinese (Simplified))" too. */
 export function setName(name: string): string {
@@ -96,12 +108,12 @@ export function guideSets(
   for (const { it, doc } of own) {
     const key = setKeyOf(originOf(it), doc);
     const d = setDoc(doc);
-    if (key && d && !it.archived) add(key, d, { itemId: it.itemId, shared: null, name: it.name, language: d.language!, passages: sizeOf(d) });
+    if (key && d && !it.archived) add(key, d, { itemId: it.itemId, shared: null, name: it.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d), ...bytesOf(d) });
   }
   for (const { s, doc } of shared) {
     const key = setKeyOf(s.org_id, doc);
     const d = setDoc(doc);
-    if (key && d) add(key, d, { itemId: null, shared: s, name: s.name, language: d.language!, passages: sizeOf(d) });
+    if (key && d) add(key, d, { itemId: null, shared: s, name: s.name, language: d.language!, ...languoidOf(d), passages: sizeOf(d), ...bytesOf(d) });
   }
   return [...sets.values()]
     .filter((set) => set.members.length > 1)
@@ -132,6 +144,7 @@ export function setReach(set: GuideSet, orgRecs: Record<string, Register<boolean
 export function suggestedMember(set: GuideSet, reader: string, chosen: readonly SetMember[] = []): SetMember {
   if (chosen.length === 1) return set.members.find((m) => m.language === chosen[0]!.language) ?? chosen[0]!;
   return set.members.find((m) => sameLanguage(m.language, reader))
+    ?? set.members.find((m) => sameLanguage(m.languoid, reader))
     ?? set.members.find((m) => m.language === 'eng')
     ?? set.members[0]!;
 }
@@ -146,6 +159,15 @@ export interface ReferenceSay { itemId: string; state: LanguageRecommendation }
  * is the language's, or null for a language not yet made.
  */
 export function chooseSetLanguage(set: GuideSet, itemId: string, state: LanguageState | null): { says: ReferenceSay[]; undo: ReferenceSay[] } {
+  return chooseSetLanguages(set, [itemId], state);
+}
+
+/**
+ * The writes that make `itemIds` the set's languages for a language's team,
+ * as `chooseSetLanguage` does for one: a dictionary may come in several, so
+ * each person can read it in a language they know (Caleb, 2026-12-07).
+ */
+export function chooseSetLanguages(set: GuideSet, itemIds: readonly string[], state: LanguageState | null): { says: ReferenceSay[]; undo: ReferenceSay[] } {
   const says: ReferenceSay[] = [];
   const undo: ReferenceSay[] = [];
   const now = (id: string) => state?.languageReferences[id]?.value ?? 'inherit';
@@ -154,8 +176,8 @@ export function chooseSetLanguage(set: GuideSet, itemId: string, state: Language
     says.push({ itemId: id, state: to });
     undo.push({ itemId: id, state: now(id) });
   };
-  set1(itemId, 'recommended');
-  for (const m of set.members) if (m.itemId && m.itemId !== itemId) set1(m.itemId, 'hidden');
+  for (const itemId of itemIds) set1(itemId, 'recommended');
+  for (const m of set.members) if (m.itemId && !itemIds.includes(m.itemId)) set1(m.itemId, 'hidden');
   return { says, undo };
 }
 

@@ -1372,7 +1372,8 @@
       "turnedOnWith": "{{name}} dan {{related}} diaktifkan",
       "wordSetChosen": "{{name}} sekarang dalam bahasa {{language}}",
       "wordSetOff": "{{name}} dimatikan untuk tim ini",
-      "relatedOn_other": "{{count, number}} sumber terkait aktif"
+      "relatedOn_other": "{{count, number}} sumber terkait aktif",
+      "dictionaryChosen": "{{name}} sekarang dalam {{language}}"
     },
     "page": {
       "title": "Apa yang membantu mereka",
@@ -2807,6 +2808,7 @@
       "updated": "Diperbarui {{date}}",
       "intro": "LangQuest dibuat bagi tim penerjemah untuk merekam, memeriksa, dan mengatur pekerjaan mereka. Dengan membuat akun atau masuk, Anda menyetujui ketentuan ini. Anda harus berusia 18 tahun atau lebih. Pakai akun Anda sendiri dan rahasiakan kata sandi Anda.",
       "yourWork": "Apa yang Anda rekam dan tulis adalah bagian dari karya organisasi Anda, dibagikan dengan lisensinya. Anggota organisasi Anda dapat melihatnya.",
+      "licenses": "Alkitab dan bantuan lain di LangQuest memiliki lisensinya sendiri. Anda bertanggung jawab mematuhi lisensi setiap bantuan yang Anda gunakan.",
       "notAllowedTitle": "Tidak diizinkan",
       "notAllowedLead": "Jangan merekam, menulis, atau membagikan:",
       "rules": {
@@ -6949,7 +6951,12 @@
       "dictionaryGaps_other": "Dalam {{language}}, {{name}} punya {{count, number}} artikel. Setiap perikop menampilkan artikel untuk ayat-ayatnya.",
       "dictionaryUseHelp": "Tim mendapat kamus ini dalam bahasa ini.",
       "dictionaryOffHelp": "Tim berhenti mendapat kamus ini.",
-      "dictionaryRowHelp": "Memilih bahasa ini untuk kamus tim. Barisnya menyebut berapa artikel yang ada."
+      "dictionaryRowHelp": "Memilih bahasa ini untuk kamus tim. Barisnya menyebut berapa artikel yang ada.",
+      "titleMany": "Dalam bahasa apa saja {{name}}?",
+      "useSized": "Pakai {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Tim mendapat kamus ini dalam setiap bahasa yang dicentang. Setiap ponsel mengunduh semuanya.",
+      "dictionaryRowHelpMany": "Mencentang bahasa ini untuk kamus tim. Barisnya menyebut jumlah artikelnya dan berapa banyak yang diunduh setiap ponsel.",
+      "subMany_other": "Tersedia dalam {{count, number}} bahasa. Centang setiap bahasa yang diketahui tim {{team}}."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8289,5 +8296,15 @@
     "restoreHelp": "Mengembalikan bahasa untuk semua orang, seperti semula.",
     "removedHelp": "Bahasa yang dihapus oleh admin. Ketuk salah satu untuk membukanya. Admin dapat memulihkannya.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Bahasa yang saya kuasai",
+    "help": "Bantuan dan Alkitab dalam bahasa ini muncul lebih dulu saat Anda meninjau.",
+    "add": "Tambahkan {{name}}",
+    "addHelp": "Menambahkan bahasa ini ke bahasa yang Anda kuasai.",
+    "remove": "Hapus {{name}}",
+    "removeHelp": "Menghapus bahasa ini dari daftar.",
+    "other": "Bahasa lain",
+    "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
   }
 }
