@@ -112,7 +112,7 @@ export function recMessage(name: string, action: RecAction, level: Level, before
 export const helpsCount = (kind: 'notes' | 'questions' | 'pictures', count: number): string =>
   (kind === 'questions' ? t('config.questions.count', { count }) : kind === 'pictures' ? t('reference.picturesCount', { count }) : t('reference.notesCount', { count }));
 
-export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'pictures' | 'words' | 'other';
+export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'pictures' | 'dictionary' | 'words' | 'other';
 
 /** What a document is to a translator: a Bible, a guide, a note, a question set, a set of pictures, a key-word list (decision 172) or other material. */
 export function refKindOf(doc: LibraryDoc | null | undefined): RefKind | null {
@@ -123,6 +123,8 @@ export function refKindOf(doc: LibraryDoc | null | undefined): RefKind | null {
     case 'material@1': return doc.kind === 'note' ? 'note' : doc.kind === 'questions' ? 'questions' : doc.kind === 'key_terms' ? 'words' : 'other';
     // Notes, questions or pictures placed on verses, a set of books (study notes, decision 2026-12-02; UBS's pictures, 2026-12-03).
     case 'helps@1': return doc.kind === 'questions' ? 'questions' : doc.kind === 'pictures' ? 'pictures' : 'note';
+    // Articles by word, found from the verses each speaks of (decision 2026-12-07).
+    case 'dictionary@1': return 'dictionary';
     default: return null;
   }
 }
@@ -135,6 +137,7 @@ export function refKindLabel(kind: RefKind): string {
     case 'note': return t('reference.kind.note');
     case 'questions': return t('reference.kind.questions');
     case 'pictures': return t('reference.kind.pictures');
+    case 'dictionary': return t('reference.kind.dictionary');
     case 'words': return t('reference.kind.words');
     case 'other': return t('reference.kind.other');
   }
@@ -151,7 +154,7 @@ export function booksOf(doc: LibraryDoc | null | undefined): string[] {
     case 'study@2': add(doc.ref); for (const l of doc.links ?? []) if ('ref' in l) add(l.ref); break;
     case 'collection@1': for (const e of doc.entries) add(e.ref); break;
     case 'material@1': for (const l of doc.links ?? []) if ('ref' in l) add(l.ref); break;
-    case 'helps@1': for (const b of doc.books) out.add(b.book); break;
+    case 'helps@1': case 'dictionary@1': for (const b of doc.books) out.add(b.book); break;
     default: break;
   }
   return [...out];

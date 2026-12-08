@@ -123,6 +123,8 @@ import { CLEAN_UP_TOOL, cleanUpOffer } from '../recording/cleanUpModel';
 import { formatDay } from '../i18n/format';
 import type { UndoRedoProps } from '../ui/undoRedo';
 import { BibleBar, BiblePane, EarlierPane, KeyWordsPane, NotesPane, RequestNote } from '../helps/reference';
+import { DictionaryPane } from '../helps/lazyDictionary';
+import { useDictionaries } from '../helps/useDictionaries';
 import { useBible } from '../helps/useBible';
 import { useUsage } from '../sources/useUsage';
 import { useStudyGuide } from '../study/useStudyGuides';
@@ -654,8 +656,11 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
     usage.offer(references.map((r) => ({ itemId: r.id, name: r.label, kind: r.id.startsWith('source:') ? 'source' as const : 'note' as const, opened: false })));
   }, [references, usage]);
   const hasEarlier = p.versions.length > 0 || p.reviews.length > 0;
+  // The team's dictionaries, when the recording shows them (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md).
+  const dictionaries = useDictionaries(ctx);
   const chipIds = refChips('workspace', {
     bible: bible.hasVerses && (shows.bibleAudio || shows.bibleText), guide: !!study && (shows.guideAudio || shows.guideText),
+    dictionary: shows.dictionary && dictionaries.length > 0,
     // Answering feedback keeps Earlier, where the feedback is.
     terms: shows.terms, notes: anyFrom(state, RECORD_STEP, 'notes'), earlier: hasEarlier && (anyFrom(state, RECORD_STEP, 'earlier') || !!revising)
   });
@@ -673,6 +678,7 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
     bible: { id: 'bible' as const, label: t('translate.chips.bible'), icon: 'book' as const, hint: t('translate.chips.bibleHint') },
     guide: { id: 'guide' as const, label: t('translate.chips.guide'), icon: 'star' as const, hint: t('translate.chips.guideHint') },
     terms: { id: 'terms' as const, label: t('translate.chips.terms'), icon: 'key' as const, hint: t('translate.chips.termsHint') },
+    dictionary: { id: 'dictionary' as const, label: t('translate.chips.dictionary'), icon: 'search' as const, hint: t('translate.chips.dictionaryHint') },
     notes: { id: 'notes' as const, label: t('translate.chips.notes'), icon: 'note' as const, count: notes.length, hint: t('translate.chips.notesHint') },
     earlier: { id: 'earlier' as const, label: t('translate.chips.earlier'), icon: 'clock' as const, hint: t('translate.chips.earlierHint') }
   })[c]);
@@ -850,6 +856,8 @@ function WorkspaceBody({ ctx, v, onStartEmpty }: { ctx: Ctx; v: PassageView; onS
                     onHear={(key) => { if (!bible.playVerse(key)) return false; setChip('bible'); setVerse(key); return true; }}
                     allTerms={() => ctx.go('key_terms', scope)}
                     {...(recording ? {} : { onWordPage: (list: KeyWordList, word: KeyWordDoc) => ctx.go('key_term_detail', { ...scope, listId: list.itemId, wordId: word.id, ...(draft ? { draftId: draft.takeId } : {}) }) })} />
+                ) : chip === 'dictionary' ? (
+                  <DictionaryPane ctx={ctx} unitId={unitId} />
                 ) : chip === 'notes' ? (
                   <NotesPane ctx={ctx} v={v} notes={notes} disabled={blocked} top={request ? <RequestNote ctx={ctx} request={request} /> : undefined} />
                 ) : chip === 'earlier' ? (

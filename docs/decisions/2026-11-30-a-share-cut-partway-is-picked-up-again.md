@@ -47,3 +47,10 @@ Reverse if: phones whose link keeps failing spend noticeable battery on the trie
 tries, or a longer back-off), a busy teammate asked again and again costs noticeable radio time
 in a room of many phones, or people tap Try again to get round the 100 MB and teammates'
 phones fill.
+
+Amended (2026-12-07, Carl Sauder): a session this phone's room cut because a
+recording began counts as cut partway here too, as its teammate counts it.
+It ended `bye` `stopped` said, which did not count, so only the teammate met
+again, and where the tags said the recording phone connects, only after
+`waitToConnectMs` (LAN-388,
+docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md).

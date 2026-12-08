@@ -38,6 +38,17 @@ export interface JobRun {
 
 export type JobRunSink = (run: JobRun) => Promise<void>;
 
+/**
+ * Exit codes of a container job that died of an error nobody caught
+ * (server/jobCrash.ts), which the job runner reads (apps/web/worker/jobsModel.ts
+ * `deadRun`): `CRASHED_RECORDED` when its last word, an `error` run, reached
+ * the database; `CRASHED` when it did not, so the job runner writes one.
+ * Beside 0, 1 (a failure the job recorded), the import's 2 and 75
+ * (`STOPPED_EARLY`), every other code under 128 is one no job means.
+ */
+export const CRASHED_RECORDED = 70;
+export const CRASHED = 71;
+
 const WRITE_TIMEOUT_MS = 3000;
 /** diag_job_ingest's `p_ms` is a Postgres integer: past this the whole row is refused, so a wrong duration is capped instead. */
 const MAX_MS = 2_147_483_647;
@@ -51,29 +62,39 @@ export const noJobRuns: JobRunSink = async () => {};
  */
 export function jobRunSink(url: string | undefined, serviceKey: string | undefined, fetcher: typeof fetch = fetch): JobRunSink {
   if (!url || !serviceKey) return noJobRuns;
-  const endpoint = `${url.replace(/\/+$/, '')}/rest/v1/rpc/diag_job_ingest`;
   return async (run) => {
-    try {
-      const response = await fetcher(endpoint, {
-        method: 'POST',
-        signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
-        headers: { 'content-type': 'application/json', apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
-        body: JSON.stringify({
-          p_job: run.job,
-          p_started_at: new Date(run.startedAt).toISOString(),
-          p_ms: Math.min(MAX_MS, Math.max(0, Math.round(run.ms))),
-          p_outcome: run.outcome,
-          p_n: numbersOnly(run.n ?? {}),
-          p_error_class: run.errorClass ?? null,
-          p_org: run.orgId ?? null,
-          p_stream: run.streamId ?? null
-        })
-      });
-      await response.body?.cancel().catch(() => undefined);
-    } catch {
-      // A diagnostics write is never the job's failure.
-    }
+    await postJobRun(url, serviceKey, run, fetcher);
   };
+}
+
+/**
+ * Writes one run and says whether the database took it: what a job that is
+ * about to exit needs to know (server/jobCrash.ts), so the job runner can
+ * write the run itself when this one was lost. Never throws.
+ */
+export async function postJobRun(url: string, serviceKey: string, run: JobRun, fetcher: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const response = await fetcher(`${url.replace(/\/+$/, '')}/rest/v1/rpc/diag_job_ingest`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+      headers: { 'content-type': 'application/json', apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+      body: JSON.stringify({
+        p_job: run.job,
+        p_started_at: new Date(run.startedAt).toISOString(),
+        p_ms: Math.min(MAX_MS, Math.max(0, Math.round(run.ms))),
+        p_outcome: run.outcome,
+        p_n: numbersOnly(run.n ?? {}),
+        p_error_class: run.errorClass ?? null,
+        p_org: run.orgId ?? null,
+        p_stream: run.streamId ?? null
+      })
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return response.ok;
+  } catch {
+    // A diagnostics write is never the job's failure.
+    return false;
+  }
 }
 
 function numbersOnly(n: Record<string, number>): Record<string, number> {
@@ -83,22 +104,49 @@ function numbersOnly(n: Record<string, number>): Record<string, number> {
 }
 
 /**
- * What a job run may say about an error: its SQLSTATE or HTTP code when it
- * carries one, what it was doing when the error says (`put_snapshot` from
- * "put_snapshot org/lang: …", `op` on a DbError), else its class name. The
- * message itself is never kept: it can quote a payload or a name.
+ * What a job run may say about an error: what it was doing (`op` on a
+ * DbError, a code-shaped name set on purpose such as `tutorial_file_503`, or
+ * `put_snapshot` from "put_snapshot org/lang: …"), else its class name; then
+ * its SQLSTATE or code (its own or its cause's: Node's `fetch failed` holds
+ * `ECONNRESET` or `UND_ERR_…` there), else its HTTP status (`status`,
+ * `statusCode`, or "(503)" in our own "list x (503): …"). The message itself
+ * is never kept: it can quote a payload or a name.
  */
 export function errorClassOf(error: unknown): string {
   if (!error || typeof error !== 'object') return 'unknown';
-  const e = error as { name?: unknown; code?: unknown; op?: unknown; message?: unknown; cause?: unknown; streamId?: unknown };
+  const e = error as { name?: unknown; op?: unknown; message?: unknown; cause?: unknown; streamId?: unknown; status?: unknown; statusCode?: unknown };
   // A wrapper that names the language it stopped at says nothing itself.
   if (typeof e.streamId === 'string' && e.cause) return errorClassOf(e.cause);
-  const code = typeof e.code === 'string' && /^[0-9A-Z]{5}$|^PGRST\d{3}$|^E_[A-Z_]{1,60}$/.test(e.code) ? e.code : null;
-  const op = typeof e.op === 'string' ? e.op
-    : typeof e.message === 'string' ? (/^([a-z]+_[a-z0-9_]+)\b/.exec(e.message)?.[1] ?? null) : null;
+  const message = typeof e.message === 'string' ? e.message : '';
   const name = typeof e.name === 'string' && e.name ? e.name : 'Error';
-  const parts = [op ?? name, code].filter((p): p is string => !!p);
+  const op = typeof e.op === 'string' ? e.op
+    : CODE_NAME.test(name) ? name
+    : message === 'fetch failed' ? 'fetch_failed'
+    : (/^([a-z]+_[a-z0-9_]+)\b/.exec(message)?.[1] ?? null);
+  const code = codeOf(error);
+  const status = code ? null : httpStatusOf(e, message);
+  const parts = [op ?? name, code ?? (status ? `http${status}` : null)].filter((p): p is string => !!p);
   return parts.join(':').replace(/[^A-Za-z0-9_.:#/-]/g, '_').slice(0, 80) || 'unknown';
+}
+
+/** A name that reads as a code (`tutorial_file_503`, `made_23505`), not a class (`TypeError`, `DbError`). */
+const CODE_NAME = /^[a-z][a-z0-9]*_[a-z0-9_]+$/;
+/** SQLSTATE, PostgREST, the email service's `E_…`, Node's `ECONNRESET`, `ERR_…` and undici's `UND_ERR_…`. */
+const CODE = /^[0-9A-Z]{5}$|^PGRST\d{3}$|^E_[A-Z_]{1,60}$|^E[A-Z][A-Z_]{1,30}$|^ERR_[A-Z0-9_]{1,60}$|^UND_ERR_[A-Z_]{1,40}$/;
+
+/** The error's code, or its cause's (a few deep): a failed fetch in Node holds the socket's code only on its cause. */
+function codeOf(error: unknown, depth = 0): string | null {
+  if (!error || typeof error !== 'object' || depth > 3) return null;
+  const e = error as { code?: unknown; cause?: unknown };
+  if (typeof e.code === 'string' && CODE.test(e.code)) return e.code;
+  return codeOf(e.cause, depth + 1);
+}
+
+/** An HTTP status from 400 to 599 the error carries, or that our own messages put in brackets. */
+function httpStatusOf(e: { status?: unknown; statusCode?: unknown }, message: string): number | null {
+  const own = typeof e.status === 'number' ? e.status : typeof e.statusCode === 'number' ? e.statusCode : null;
+  const status = own ?? Number(/\((\d{3})\)/.exec(message)?.[1] ?? NaN);
+  return Number.isInteger(status) && status >= 400 && status <= 599 ? status : null;
 }
 
 /** `2xx` … `5xx`: what a status says without the status itself. */
