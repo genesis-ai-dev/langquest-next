@@ -3795,7 +3795,9 @@
         "noteCount": "Lambar da ke kusurwarsa tana ƙidaya bayanansa."
       },
       "addNoteHelp": "Ku faɗi ko ku rubuta bayani a kan wannan sashe. Yana zama tare da nazarin.",
-      "answerHelp": "Ku faɗi ko ku rubuta amsarku. Tana zama tare da nazarin."
+      "answerHelp": "Ku faɗi ko ku rubuta amsarku. Tana zama tare da nazarin.",
+      "notInYours": "Babu jagora a {{wanted}} don wannan nassi. Yana nuna {{shown}}.",
+      "notInYoursHelp": "Wannan nassi ba shi da jagora a harshenka, don haka jagora a wani harshe yana bayyana. Ni → Harsunan da na sani yana ɗauke da harsunanka."
     },
     "preview": {
       "linksHelp": "Kalmomin da aka ja layi a ƙarƙashinsu suna buɗe hotonsu, taswirarsu ko ma'anarsu."
@@ -7266,7 +7268,9 @@
       "dictionaryManyUseHelp": "Ƙungiyar tana samun wannan ƙamus a kowane harshe da aka yi wa alama. Kowace waya tana sauke su duka.",
       "dictionaryRowHelpMany": "Yana yi wa wannan harshe alama don ƙamus na ƙungiyar. Layin yana faɗin labarai nawa yake da su da girman abin da kowace waya ke saukewa.",
       "subMany_one": "Yana zuwa a harshe {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani.",
-      "subMany_other": "Yana zuwa a harsuna {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani."
+      "subMany_other": "Yana zuwa a harsuna {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani.",
+      "guideManyUseHelp": "Ƙungiyar tana samun waɗannan jagorori a kowane harshe da aka yi wa alama. Kowane mutum yana karanta jagorar nassi a harshen da ya sani.",
+      "guideRowHelpMany": "Yana yi wa wannan harshe alama don jagororin ƙungiyar. Layin yana faɗin nassosi nawa ne suke da ɗaya."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
