@@ -55,6 +55,8 @@
     "lookAgainHelp": "重新打开 Bluetooth 和 Wi-Fi，查找附近的队友。",
     "findError": "Bluetooth 停止工作了（{{code}}）。请关闭 Bluetooth 再重新打开。",
     "starting": "正在启动…",
+    "startingSlow": "启动时间比平常长。“附近共享”会继续尝试。",
+    "startingRetry": "“附近共享”暂时停止了。将在一分钟内重试。",
     "looking": "正在查找队友。请他们也开启“自动”或“会面”。",
     "upToDate": "已是最新",
     "upToDateLine": "这部手机和附近的每个人一样，已是最新。",
