@@ -608,7 +608,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // page (screens/nearby.tsx, in the screen's own chunk) and the header button's "needs you" look. The first visit stays
 // within its budget.
 // Main's 546 KB and this branch's 2 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 548 * 1024;
+// 2026-12-08 (Carl Sauder): +1 KB, 240 bytes past it, for Share nearby's Starting… that says when it is slow
+// (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): its two English lines, startingLookModel.ts and the
+// web's stub, all in Share nearby's own chunk. The first visit does not grow.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
