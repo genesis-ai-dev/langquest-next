@@ -561,7 +561,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
 // Main's 498 KB and this branch's 7 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 505 * 1024;
+// +2 KB (2026-12-08, the Greek, Hebrew and Aramaic lexicons,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md, amended 2026-12-08): a lexicon's
+// words rarest first with their meaning, search by meaning and exact matches first (reference/dictionaryModel.ts,
+// in the dictionary's own chunk and the reference screen). The first visit does not grow.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 507 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
