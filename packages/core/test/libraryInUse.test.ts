@@ -2,7 +2,7 @@ import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { HlcClock } from '../src/hlc';
 import type { DocHead, LibraryDoc } from '../src/libraryDocs';
 import { docHeadOf, mediaFileOf } from '../src/libraryDocs';
-import { docsThisLanguageNames, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
+import { docsThisLanguageNames, docsThisLanguageSetsUp, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
 import { foldOrg } from '../src/org';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 
@@ -237,6 +237,53 @@ describe('docsThisLanguageUses', () => {
     const uses = docsThisLanguageUses(library, s, (x) => (only.has(x) ? docHeadOf(only.get(x)!) : get(x)));
     expect(uses).not.toContain(later);
     expect(uses).not.toContain(h('0'));
+  });
+});
+
+// 2026-12-07 (LAN-388): a session asks for these right after the events and the rest of the list after the files, so a
+// language's guides and Bible books never hold up the recordings, and a template an event names still comes first.
+describe('docsThisLanguageSetsUp: the few documents a language is set up with', () => {
+  it('is what the language names and what those refer to, a template\'s numbering among them, all on the list', () => {
+    const setsUp = docsThisLanguageSetsUp(library, language(), get);
+    expect(setsUp).toEqual([...docsThisLanguageNames(library, language()), versification].sort());
+    const uses = new Set(docsThisLanguageUses(library, language(), get));
+    for (const x of setsUp) expect(uses.has(x)).toBe(true);
+  });
+
+  it('takes a collection or a Bible the language chose, but none of its guides or books, nor what the library only offers', () => {
+    const bible = h('81');
+    const book = h('82');
+    const timing = h('83');
+    const heads = new Map<string, DocHead>([
+      [bible, { format: 'source@1', refs: [versification, book, timing] }], [book, { format: 'sourceBook@1', refs: [] }], [timing, { format: 'timing@1', refs: [] }]
+    ]);
+    const read = (x: string) => heads.get(x) ?? get(x);
+    const s = language();
+    s.passageLinks = { ...s.passageLinks, u2: { 'fia-guides': reg(true) } };
+    const chose = org((emit) => {
+      item(emit, 'bible', 'material', bible);
+      emit('v1.ReferenceRecommended', { itemId: 'bible', recommended: true });
+    });
+    const both = { ...library, library: { ...library.library, ...chose.library }, recommendations: { ...library.recommendations, ...chose.recommendations } };
+    const setsUp = docsThisLanguageSetsUp(both, s, read);
+    expect(setsUp).toEqual(expect.arrayContaining([offeredGuides, bible]));
+    for (const below of [offeredStudy, book, timing]) expect(setsUp).not.toContain(below);
+    // Every one of them is still on the language's list, after the files.
+    expect(docsThisLanguageUses(both, s, read)).toEqual(expect.arrayContaining([offeredStudy, book, timing]));
+    // A collection the library only offers is not part of the language's setup.
+    expect(docsThisLanguageSetsUp(library, language(), get)).not.toContain(offeredGuides);
+  });
+
+  it('keeps a hash it cannot read, with nothing to walk, and leaves out a format this build cannot read through', () => {
+    expect(docsThisLanguageSetsUp(library, language(), () => null)).toEqual(docsThisLanguageNames(library, language()));
+    const later = h('9');
+    const s = language();
+    s.template = reg({ itemId: 'tpl', docHash: later, unitPrefix: 'x' });
+    s.templateHistory = {};
+    const only = new Map<string, LibraryDoc>([[later, { format: 'template@9', bible: { versification: h('0') } } as unknown as LibraryDoc]]);
+    const setsUp = docsThisLanguageSetsUp(library, s, (x) => (only.has(x) ? docHeadOf(only.get(x)!) : get(x)));
+    expect(setsUp).not.toContain(later);
+    expect(setsUp).not.toContain(h('0'));
   });
 });
 
