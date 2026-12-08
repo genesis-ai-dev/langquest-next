@@ -1,6 +1,6 @@
 import type { NearbyCadenceState, NearbyRoom, NearbyRoomEvent } from '@langquest-next/sync/nearby';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
 import { noteChainNames } from '../account/chainNames';
@@ -99,6 +99,28 @@ function onRunningNow(hear: () => void): () => void {
 /** The quiet room runs now. */
 export function useWhileOpenNow(): boolean {
   return useSyncExternalStore(onRunningNow, () => runningNow);
+}
+
+// What holds the room while it waits to run, as its wait record names it (`openHeldOf`): Share nearby's "Starting…" says
+// the room rests and tries again rather than spin on (startingLookModel.ts, 2026-12-08). Kept joined, so it compares.
+let heldNow: string | null = null;
+const heldListeners = new Set<() => void>();
+
+function setHeldNow(held: string | null): void {
+  if (heldNow === held) return;
+  heldNow = held;
+  for (const hear of heldListeners) hear();
+}
+
+function onHeldNow(hear: () => void): () => void {
+  heldListeners.add(hear);
+  return () => { heldListeners.delete(hear); };
+}
+
+/** What holds the quiet room now; null while it runs, or is not meant to (`openHeldOf`). */
+export function useWhileOpenHeld(): readonly OpenHeld[] | null {
+  const held = useSyncExternalStore(onHeldNow, () => heldNow);
+  return useMemo(() => (held === null ? null : held.split(',') as OpenHeld[]), [held]);
 }
 
 /**
@@ -332,6 +354,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   // a phone let in offline shared nothing for 21 minutes and nothing said why (2026-11-25).
   const running = useWhileOpenNow();
   const waitHeld = openHeldOf(inputs, running)?.join(',') ?? null;
+  useEffect(() => { setHeldNow(waitHeld); }, [waitHeld]);
+  useEffect(() => () => { setHeldNow(null); }, []);
   useEffect(() => {
     const record = waits.current.note(Date.now(), waitHeld === null ? null : (waitHeld.split(',') as OpenHeld[]));
     if (record) nearbyDiagFor(orgId, languageId)(record);
