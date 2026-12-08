@@ -1039,7 +1039,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 561 * 1024;
 // production: 1,569 bytes in the entry chunk, nearly all of it the new global.clientInfo that every client's settings
 // pass through (appendClientInfo, its checks and their messages), which the app does not use and cannot leave out.
 // lucide-react-native 1.87.0's redrawn icons change the files the app imports by 29 bytes; the QR code is Android only.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 328 * 1024;
+// Raised by 3 KB with asking LangQuest to add a language the language list lacks (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md), 1 KB past it in production:
+// 33 English lines in the catalog every visit carries, the three server calls (server/languages.ts) and the link
+// sheet's new line and lazy parts (screens/org.tsx). The request's sheet and the link it writes load with a language's
+// page or the organization's home (org/lazyLanguoidRequests.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 331 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
