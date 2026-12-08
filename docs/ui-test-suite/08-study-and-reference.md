@@ -505,13 +505,13 @@ Preconditions:
 Steps:
 1. Tap "Change or add a word".
 2. Try "Add your word" with nothing.
-3. Type a new rendering in "New word (optional)", and "Only for God's dwelling" in "When to use it".
+3. Type a new rendering in "New word (optional)"; "heaven" has a word already (STUDY-016), so choose "As well as". Type "Only for God's dwelling" in "When to use it".
 4. Tap "Say why", say 5 seconds, stop. Tap "Add your word".
 5. Open the sheet again; this time only type "Elders prefer the older word" in "Or type what changed, and why", and tap "Add your word".
 
 Expected:
 - The sheet is titled "Alpha · “heaven”", sub "Recorded as part of Luke 15:11-32, and tied to your draft." (with a draft) or "Every change is recorded with your reason.".
-- "Add your word" is disabled until a note is typed or a reason said. What is typed or said is kept as a draft (the sheet's saved mark) until it is added (decision 127).
+- "Add your word" is disabled until a note is typed or a reason said, and, with a new word for a term that has one, until "Instead of" or "As well as" is chosen (docs/decisions/2026-12-02-key-word-change-flags.md). What is typed or said is kept as a draft (the sheet's saved mark) until it is added (decision 127).
 - Step 4 shows "Added “{rendering}”." The page shows the rendering under "In Alpha".
 - Step 5 shows "Change recorded.".
 - "Why it's rendered this way" shows "2 changes · latest by {TRANS-name}, {when}", with "Play the explanation" for the voice reason and "Open Version N" where the change was made with a version.

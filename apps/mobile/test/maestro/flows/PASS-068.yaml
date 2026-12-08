@@ -43,6 +43,12 @@ tags:
           visible: "(?i)Then the team"
           timeout: 30000
       # The row that makes it (decision 252): its sheet sets the Back translation aside (LAN-274).
+      # A team card can sit at the page's foot, under the down arrow, where a
+      # tap on its middle scrolls the page instead (MoreBelow.tsx): bring it up first.
+      - scrollUntilVisible:
+          element: "Back translation · make it, .*"
+          direction: DOWN
+          centerElement: true
       - tapOn: "Back translation · make it, .*"
       # The Back translation's own Set aside is the sheet's second.
       - tapOn:
@@ -88,6 +94,10 @@ tags:
       - extendedWaitUntil:
           visible: "(?i)Then the team"
           timeout: 30000
+      - scrollUntilVisible:
+          element: "Peer check, .*"
+          direction: DOWN
+          centerElement: true
       - tapOn: "Peer check, .*"
       - tapOn:
           text: "Send to someone else"
