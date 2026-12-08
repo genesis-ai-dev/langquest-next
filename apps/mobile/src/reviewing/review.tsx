@@ -9,6 +9,9 @@
 // the passage's verses with the team's notes marked in amber with their
 // author. Built from kit.tsx and theme tokens; every press goes through the
 // kit or useHelpSpot (with its HelpBadge) so help mode explains it.
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { firstKnown, knownFirst } from '../reference/knownModel';
+import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
 import { commands, replyOf, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -245,7 +248,11 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const [openVerse, setOpenVerse] = useState<string | null>(null);
   // A verse tapped where audio can't jump to it: Note then notes that verse.
   const [picked, setPicked] = useState<string | null>(null);
-  const option = passage.options.find((o) => o.itemId === (chosen ?? theirs)) ?? passage.options[0];
+  // The languages the reviewer knows first (Me → Languages I know): the translator's Bible when the reviewer knows its language, else one they know.
+  const { knows } = useKnownLanguages(ctx.session.actorId);
+  const byKnown = useMemo(() => knownFirst(passage.options, (o) => o.language, knows), [passage.options, knows]);
+  const [otherBibles, setOtherBibles] = useState(false);
+  const option = (chosen ? passage.options.find((o) => o.itemId === chosen) : undefined) ?? firstKnown(passage.options, theirs, knows);
   const src = usePassageSource(ctx, option, passage);
   const plan = src?.plan ?? null;
   const signature = `${option?.itemId ?? ''}:${passage.ref}:${plan?.parts.length ?? 0}`;
@@ -256,6 +263,8 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
       const ch = src?.chapters.find((c) => c.chapter === part?.chapter);
       return ch ? ch.resolve() : Promise.reject(new Error(t('review.simple.noAudioChapter')));
     },
+    local: (i) => !!src?.chapters.find((c) => c.chapter === plan?.parts[i]?.chapter)?.local,
+    language: { orgId: ctx.language.orgId, languageId: v.languageId },
     onPlayed: () => { if (option) usage.open(option.itemId); }
   });
   const verseNotes = useMemo(() => {
@@ -275,6 +284,14 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const note = useHelpSpot(t('review.simple.note'), t('review.simple.noteHelp'), noteHere);
   const pick = useHelpSpot(t('review.simple.chooseBible'), t('review.simple.chooseBibleHelp'), () => setPicking((x) => !x));
 
+  const bibleRow = (o: (typeof passage.options)[number]) => (
+    <HelpRow key={o.itemId} of="review.bible">
+      <Row label={o.abbreviation} role="radio" selected={o.itemId === option?.itemId}
+        sub={o.itemId !== theirs ? o.name : props.translatorIsYou ? t('review.simple.youUsedIt', { bible: o.name }) : t('review.simple.nameUsedIt', { bible: o.name, name: props.translator })}
+        right={o.itemId === option?.itemId ? <Ico name="check" size={20} color={C.primary} /> : <View />} help={t('review.simple.bibleRowHelp')}
+        onPress={() => { setChosen(o.itemId); usage.open(o.itemId); setPicking(false); }} />
+    </HelpRow>
+  );
   if (!passage.range) {
     return <Text style={[txt.smMuted, styles.empty]}>{t('review.simple.noVerses')}</Text>;
   }
@@ -308,14 +325,9 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
         </View>
         {picking ? (
           <View style={styles.pickList}>
-            {passage.options.map((o, i) => (
-              <HelpRow key={o.itemId} of="review.bible">
-                <Row label={o.abbreviation} role="radio" selected={o.itemId === option?.itemId}
-                  sub={o.itemId !== theirs ? o.name : props.translatorIsYou ? t('review.simple.youUsedIt', { bible: o.name }) : t('review.simple.nameUsedIt', { bible: o.name, name: props.translator })}
-                  right={o.itemId === option?.itemId ? <Ico name="check" size={20} color={C.primary} /> : <View />} help={t('review.simple.bibleRowHelp')}
-                  onPress={() => { setChosen(o.itemId); usage.open(o.itemId); setPicking(false); }} />
-              </HelpRow>
-            ))}
+            {byKnown.mine.map(bibleRow)}
+            {byKnown.other.length ? <OtherLanguagesRow count={byKnown.other.length} open={otherBibles} onPress={() => setOtherBibles((x) => !x)} /> : null}
+            {otherBibles ? byKnown.other.map(bibleRow) : null}
             {read ? <Row icon="plus" label={t('review.simple.moreBibles')} sub={t('review.simple.moreBiblesSub')} onPress={props.onMoreBibles} last /> : null}
           </View>
         ) : null}

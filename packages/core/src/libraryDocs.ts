@@ -1,6 +1,7 @@
 import { isItemId } from './library';
 import type { KindDef, QuestionSpec } from './record';
 import { parseRef, type VersificationDoc } from './versification';
+import { dictionaryDocError, dictionaryRefs, type DictionaryBookDoc, type DictionaryDoc, type DictionaryPartDoc } from './dictionaryDocs';
 import { helpDocError, type HelpBookDoc, type HelpsDoc } from './helpDocs';
 
 /**
@@ -228,6 +229,21 @@ export interface StudyDoc {
   deps: string[];
 }
 
+/**
+ * The languoid a document's words are in (docs/languoids.md): its id in the
+ * world's language list, and the code a language linked to it goes by (its
+ * ISO 639-3 code, else its glottocode). An importer finds it from the code
+ * its source writes in `language`, which may be one the list does not use
+ * (Aquifer writes Mandarin by script, "zht" and "zhs"; Nepali by its
+ * macrolanguage, "nep"); a reader matches either (decision
+ * 2026-12-07-imported-material-links-to-its-languoid). Absent when the
+ * list has no such language, and on material made before the link.
+ */
+export interface LanguoidRef {
+  id: string;
+  code: string;
+}
+
 /** Study guides for many passages, found by verse overlap (e.g. all of FIA in one language). */
 export interface CollectionDoc {
   format: 'collection@1';
@@ -235,6 +251,8 @@ export interface CollectionDoc {
   description: string;
   /** Language of its guides ("eng"), when they share one; lets a reader prefer their own. */
   language?: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   /** The method its guides follow ("FIA"); a template made for it says so in `goesWith` (decision 74). */
   pattern?: string;
   versification: string;
@@ -261,6 +279,8 @@ export interface MaterialDoc {
    * material made before languages were asked for.
    */
   language?: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   body?: string;
   fields?: { id: string; label?: string; text: string }[];
   questions?: QuestionSpec[];
@@ -355,6 +375,8 @@ export interface SourceDoc {
   abbreviation: string;
   /** ISO 639-3. */
   language: string;
+  /** The languoid its words are in (`LanguoidRef`). */
+  languoid?: LanguoidRef;
   description?: string;
   versification: string;
   provider:
@@ -445,7 +467,7 @@ export interface TimingDoc {
 }
 
 export type LibraryDoc = TemplateDocV1 | TemplateDocV2 | FlowDoc | StudyDoc | StudyDoc2 | CollectionDoc | MaterialDoc | SourceDoc | SourceBookDoc | TimingDoc | VersificationDoc
-  | NamesDoc | LabelsDoc | HelpsDoc | HelpBookDoc;
+  | NamesDoc | LabelsDoc | HelpsDoc | HelpBookDoc | DictionaryDoc | DictionaryPartDoc | DictionaryBookDoc;
 
 /** The library kind a document is published under. */
 export function kindOfDoc(doc: LibraryDoc): LibraryKind {
@@ -531,6 +553,8 @@ export function docHeadOf(doc: LibraryDoc): DocHead {
 export function guideSetOf(doc: LibraryDoc): string | null {
   // A set of notes or questions in one language of a work (`AOSN|notes`), chosen apart from its guides and words.
   if (doc.format === 'helps@1') return doc.language && doc.pattern ? `${doc.pattern}|${doc.kind}` : null;
+  // A dictionary in one language of a work (`AOBD|dictionary`), chosen with its language as notes are.
+  if (doc.format === 'dictionary@1') return doc.language && doc.pattern ? `${doc.pattern}|dictionary` : null;
   const words = doc.format === 'material@1' && doc.kind === 'key_terms';
   if (doc.format !== 'collection@1' && !words) return null;
   if (!doc.language) return null;
@@ -589,6 +613,7 @@ export function referencedDocs(doc: LibraryDoc): string[] {
       out.add(doc.versification);
       for (const b of doc.books) out.add(b.doc);
       break;
+    case 'dictionary@1': for (const h of dictionaryRefs(doc)) out.add(h); break;
     default: break;
   }
   return [...out].sort();
@@ -613,10 +638,15 @@ const mediaOk = (m: unknown) => isObj(m) && (str(m['url']) || isHash(m['hash']))
 const linksOk = (links: unknown) => Array.isArray(links) &&
   links.every((l) => isObj(l) && ((str(l['ref']) && parseRef(l['ref'] as string) !== null) || (str(l['template']) && str(l['node']))));
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** A `LanguoidRef`: a languoid's id and its ISO 639-3 code or glottocode. */
+export const languoidOk = (v: unknown): v is LanguoidRef => isObj(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
+
 /** Why a document is not a valid library document, or null. Checked before publishing and after fetching. */
 export function validateDoc(value: unknown): string | null {
   if (!isObj(value)) return 'a document must be an object';
   const d = value;
+  if (d['languoid'] !== undefined && !languoidOk(d['languoid'])) return 'languoid names an id and a code';
   if (d['format'] !== 'versification@1') {
     if (!Array.isArray(d['deps']) || !(d['deps'] as unknown[]).every(isHash)) return 'deps must be a list of hashes';
   }
@@ -802,6 +832,11 @@ export function validateDoc(value: unknown): string | null {
     }
     case 'helps@1': case 'helpBook@1': {
       const e = helpDocError(d);
+      if (e) return e;
+      break;
+    }
+    case 'dictionary@1': case 'dictionaryPart@1': case 'dictionaryBook@1': {
+      const e = dictionaryDocError(d);
       if (e) return e;
       break;
     }

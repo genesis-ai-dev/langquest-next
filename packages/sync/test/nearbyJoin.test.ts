@@ -287,6 +287,8 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     const [rn, ri] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
     expect(ri.ended).toEqual({ how: 'said', reason: 'stopped', detail: 'not let in' });
     expect(rn.join?.granted).toBe(false);
+    // The inviter's record says the No, which `stopped` alone did not (2026-12-04).
+    expect(sessionDiagOf(ri, 1, 'join')).toMatchObject({ t: { bye: 'stopped', refusal: 'said-no' }, n: { granted: 0 } });
     expect(s.granted).toEqual([]);
     expect(await s.n.p.client.holdsCopy()).toBe(false);
     expect(await s.n.org.holdsCopy()).toBe(false);
@@ -445,6 +447,35 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
   });
 
   // The newcomer was left looking, beside a teammate who could never finish the copy, and was not told why.
+  // 2026-12-04: a join between two apps on other versions recorded only `bye` `protocol`, and one whose newcomer never asked
+  // in time only `stopped`.
+  it('a join between apps on other versions says so in its record, and lets nobody in', async () => {
+    const s = await setUp();
+    const send = s.pair.b.send.bind(s.pair.b);
+    s.pair.b.send = async (bytes) => {
+      const p = parseMessage(bytes);
+      return send(p.kind === 'message' && p.message.t === 'hello' ? encodeMessage({ ...p.message, reducerVersion: p.message.reducerVersion + 1 }) : bytes);
+    };
+    const [rn] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(rn.ended).toEqual({ how: 'said', reason: 'protocol', detail: 'versions' });
+    expect(sessionDiagOf(rn, 1, 'join')).toMatchObject({ t: { mode: 'join', bye: 'protocol', copyNo: 'versions' }, n: { granted: 0 } });
+    expect(s.granted).toEqual([]);
+  });
+
+  it('an inviter whose newcomer never asks in time says no tap came', async () => {
+    const s = await setUp();
+    const send = s.pair.a.send.bind(s.pair.a);
+    s.pair.a.send = async (bytes) => {
+      const p = parseMessage(bytes);
+      if (p.kind === 'message' && p.message.t === 'join-ask') return;
+      return send(bytes);
+    };
+    const [, ri] = await run(s.a.p, s.n.p, s.pair, s.join, s.copy);
+    expect(ri.ended).toEqual({ how: 'said', reason: 'stopped', detail: 'no tap in time' });
+    expect(sessionDiagOf(ri, 1, 'join')).toMatchObject({ t: { bye: 'stopped', refusal: 'no-tap' }, n: { granted: 0 } });
+    expect(s.tapped).toEqual([]);
+  });
+
   it('a teammate on another version gives no copy, and the newcomer\'s report says that is why', async () => {
     const s = await setUp();
     let parts = 0;
@@ -899,6 +930,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     expect(ro.join?.granted).toBe(false);
     expect(rio.join?.refused).toBe(NEARBY_PASS_USED_UP);
     expect(rio.ended).toMatchObject({ how: 'said', reason: 'stopped' });
+    expect(sessionDiagOf(rio, 1, 'join').t).toMatchObject({ bye: 'stopped', refusal: 'used-up' });
     expect(ro.ended).toMatchObject({ how: 'heard', reason: 'stopped' });
     expect(s.tapped.length).toBe(tapsBefore);
     expect(typesOf(third.sent.b.frames)).not.toContain('join-grant');

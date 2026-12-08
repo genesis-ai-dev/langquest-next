@@ -1,7 +1,11 @@
-// Playing a passage of a source (sources/player.ts).
+// Playing a passage of a source (sources/player.ts). Its plays, failures
+// and waits for sound go on the language's `audio` tally (audioTally.ts,
+// playWait.ts), as the recordings' players' do.
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
 import { LISTEN_PLAYER, registerPlayback, setSessionAudioMode, stopAudioPlayback } from '../audio/audioSession';
+import { countAudio, countLoadFail, type AudioLanguage } from '../audio/audioTally';
+import { PlayWait } from '../audio/playWait';
 import { t } from '../i18n';
 import type { ListenHooks } from '../recording/useListenLoop';
 import { noteExpected } from '../diagnostics/report';
@@ -12,6 +16,10 @@ export function usePassagePlayer(c: {
   plan: PlayPlan | null;
   rows: VerseRow[] | null;
   resolve: (part: number) => Promise<string>;
+  /** The part's file is on this device: resolving it asks no server for a link. */
+  local?: (part: number) => boolean;
+  /** The language whose tally its plays go on. */
+  language?: AudioLanguage | null;
   /** A new source or passage starts over. */
   signature: string;
   listen?: ListenHooks;
@@ -34,6 +42,9 @@ export function usePassagePlayer(c: {
   const self = useRef(false);
   /** The current part reached its end; later status updates from its player are ignored. */
   const ended = useRef(false);
+  /** The tap on Play waiting for sound, and where its time goes (playWait.ts). */
+  const wait = useRef<PlayWait | null>(null);
+  const endWait = () => { wait.current?.end(); wait.current = null; };
 
   const setPlaying = (on: boolean) => {
     setPlayingState(on);
@@ -47,6 +58,7 @@ export function usePassagePlayer(c: {
   const halt = () => {
     if (self.current) return;
     generation.current++;
+    endWait();
     player.current?.pause();
     setLoading(false);
     setPlaying(false);
@@ -63,15 +75,18 @@ export function usePassagePlayer(c: {
     if (reported.current) { reported.current = false; live.current.c.listen?.onPlaying(false); }
     setPlayingState(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a node: bumping it on cleanup is what stops the old play
-    return () => { generation.current++; drop(); };
+    return () => { generation.current++; endWait(); drop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature is the source: a new c for the same source does not start over
   }, [c.signature]);
 
-  async function start(at: number, fromMs: number) {
+  /** Play part `at` from `fromMs`; `tap` when someone pressed Play (or a verse) while it was not playing: a play, and a wait for sound. */
+  async function start(at: number, fromMs: number, tap = false) {
     const plan = live.current.c.plan;
     const target = plan?.parts[at];
     if (!plan || !target || live.current.c.disabled) return;
     const run = ++generation.current;
+    const language = live.current.c.language;
+    if (tap) { countAudio(language, 'plays'); endWait(); wait.current = new PlayWait(); }
     ended.current = false;
     setPlaying(true);
     setError('');
@@ -88,19 +103,28 @@ export function usePassagePlayer(c: {
       if (generation.current !== run) return;
       if (player.current && playerPart.current === at) {
         await player.current.seekTo(fromMs / 1000);
-        if (generation.current === run) player.current.play();
+        if (generation.current === run) { wait.current?.played(); player.current.play(); }
         return;
       }
       drop();
       setLoading(true);
-      const uri = await live.current.c.resolve(at);
+      let uri: string;
+      try {
+        // A link asked for (Bible Brain's, a library file's address) is the wait's link time.
+        const job = live.current.c.resolve(at);
+        uri = await (wait.current && !live.current.c.local?.(at) ? wait.current.link(job) : job);
+      } catch (e) {
+        if (generation.current === run) resolveFailed(e, at, language);
+        return;
+      }
       if (generation.current !== run) return;
       const p = createAudioPlayer({ uri }, { updateInterval: 250, ...LISTEN_PLAYER });
       player.current = p;
       playerPart.current = at;
       p.addListener('playbackStatusUpdate', (st) => {
         if (player.current !== p || ended.current) return;
-        if (st.error) { fail(t('common.audioCouldNotLoad')); return; }
+        if (st.error) { countLoadFail(language, 'source player: load', st); fail(t('common.audioCouldNotLoad')); return; } // i18n-ignore: log label
+        if (st.playing && wait.current) { wait.current.heard(language); wait.current = null; }
         if (st.isLoaded) setLoading(false);
         const now = Math.round(st.currentTime * 1000);
         setMs(now);
@@ -108,15 +132,30 @@ export function usePassagePlayer(c: {
         if (st.didJustFinish || (end != null && now >= end && st.playing)) { ended.current = true; next(at); }
       });
       if (fromMs > 0) await p.seekTo(fromMs / 1000);
-      if (generation.current === run) p.play();
+      if (generation.current === run) { wait.current?.played(); p.play(); }
     } catch (e) {
       noteExpected('source player', e);
-      if (generation.current === run) fail(e instanceof PlayError && e.message ? e.message : t('sources.player.couldNotPlay'));
+      if (generation.current === run) { countAudio(language, 'playFail'); fail(e instanceof PlayError && e.message ? e.message : t('sources.player.couldNotPlay')); }
     }
+  }
+
+  /**
+   * The part's file or link could not be had: not on this device (a
+   * library recording never downloaded), the link not given (offline,
+   * Bible Brain's answer), or something else. Noted by its code (PlayError).
+   */
+  function resolveFailed(e: unknown, at: number, language: AudioLanguage | null | undefined) {
+    const code = e instanceof PlayError ? e.code : undefined;
+    noteExpected('source player', e, code);
+    if (code === 'not_here' || code === 'no_audio') countAudio(language, 'playNotHere');
+    else if (!live.current.c.local?.(at)) countAudio(language, 'streamFail');
+    else countAudio(language, 'playFail');
+    fail(e instanceof PlayError && e.message ? e.message : t('sources.player.couldNotPlay'));
   }
 
   function fail(message: string) {
     generation.current++;
+    endWait();
     drop();
     setLoading(false);
     setPlaying(false);
@@ -144,7 +183,7 @@ export function usePassagePlayer(c: {
     if (!plan || plan.parts.length === 0) return;
     const p = plan.parts[part];
     const atEnd = !p || (p.toMs != null && ms >= p.toMs);
-    void start(atEnd ? 0 : part, atEnd ? plan.parts[0]!.fromMs : Math.max(p.fromMs, ms));
+    void start(atEnd ? 0 : part, atEnd ? plan.parts[0]!.fromMs : Math.max(p.fromMs, ms), true);
   };
 
   const playFrom = (row: VerseRow) => {
@@ -152,7 +191,8 @@ export function usePassagePlayer(c: {
     if (!plan) return false;
     const t = seekTargetFor(plan, row);
     if (!t) return false;
-    void start(t.part, t.ms);
+    // A verse tapped while nothing plays is a play; while it plays, a jump.
+    void start(t.part, t.ms, !reported.current);
     return true;
   };
 
@@ -161,8 +201,8 @@ export function usePassagePlayer(c: {
     const p = plan?.parts[part];
     if (!plan || !p) return;
     const to = ms + seconds * 1000;
-    if (p.toMs != null && to >= p.toMs) { if (plan.parts[part + 1]) void start(part + 1, plan.parts[part + 1]!.fromMs); return; }
-    if (to < p.fromMs && part > 0) { const prev = plan.parts[part - 1]!; void start(part - 1, Math.max(prev.fromMs, (prev.toMs ?? to) - 10_000)); return; }
+    if (p.toMs != null && to >= p.toMs) { if (plan.parts[part + 1]) void start(part + 1, plan.parts[part + 1]!.fromMs, !reported.current); return; }
+    if (to < p.fromMs && part > 0) { const prev = plan.parts[part - 1]!; void start(part - 1, Math.max(prev.fromMs, (prev.toMs ?? to) - 10_000), !reported.current); return; }
     const clamped = Math.max(p.fromMs, to);
     if (playing && player.current && playerPart.current === part) {
       setMs(clamped);

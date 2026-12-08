@@ -54,9 +54,12 @@ import { termsInText } from '../recording/workspaceModel';
 import { languageLabel } from '../admin/adminModel';
 import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
 import { NotesSheet } from '../helps/NotesSheet';
+import { DictionarySheet } from '../helps/lazyDictionary';
+import type { ArticleAt } from '../helps/DictionarySheet';
+import { articleTermId, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, wordLabel } from '../reference/dictionaryModel';
 import { DashedBtn } from '../recording/blocks';
 import { useBible } from '../helps/useBible';
-import { ListWordSheet } from '../helps/reference';
+import { AddWordSheet, ListWordSheet } from '../helps/reference';
 import { usePassageKeyWords } from '../keyTerms/usePassageKeyWords';
 import type { WordHere } from '../keyTerms/listsModel';
 import { bookOf } from '../recording/model';
@@ -739,6 +742,20 @@ export function PassageReference(ctx: Ctx) {
     return books ? notesHere(set, books, result.range, result.versification, (h) => noteDocs.get(h) ?? docs.get(h)) : [];
   };
   const [openedNotes, setOpenedNotes] = useState<string | null>(null);
+  // The dictionaries on this passage (decision 2026-12-07): each book's index, fetched only for it, says which articles speak of its verses.
+  const dicts = useMemo(() => (result ? dictionariesOf(rows.filter((r) => [...result.here, ...(canManage ? result.hidden : [])].some((h) => h.itemId === r.it.itemId))) : []),
+    [result, rows, canManage]);
+  const dictBookFor = useMemo(() => (result ? dictionaryBooks(dicts, result.range, result.versification, docs.get) : new Map<string, string>()), [result, dicts, docs.get]);
+  const dictDocs = useLibraryDocs(ctx.language.orgId, [...dictBookFor.values()], { deps: false });
+  const articlesOf = (itemId: string) => {
+    const d = dicts.find((x) => x.itemId === itemId);
+    return d && result ? articlesHere(d, dictBookFor.get(itemId), result.range, result.versification, (h) => dictDocs.get(h) ?? docs.get(h)) : null;
+  };
+  // The dictionary sheet: an article, or the search (start null); and a word on its way to the team's key words.
+  const [reading, setReading] = useState<{ start: ArticleAt | null } | null>(null);
+  const [allArticles, setAllArticles] = useState<string | null>(null);
+  const [addingWord, setAddingWord] = useState<{ term: string; gloss: string; termId: string } | null>(null);
+  const canAddWord = ctx.session.can('fill_reference') || ctx.session.can('manage_reference');
 
   if (!state || !passage || !result) {
     return <Screen header={<Header title={t('passage.else.whatHelps')} onBack={ctx.back} />}><EmptyState icon="book" title={state ? t('reference.passage.gone') : t('common.loading')} /></Screen>;
@@ -758,7 +775,7 @@ export function PassageReference(ctx: Ctx) {
   }
 
   const cards = helpCards({
-    state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf,
+    state, unitId, helps: result, ownGuide, canManage, byId, studies, guideFor, verseText, get: docs.get, detail: heldDetail, notes, inApp, termsHere, notesOf, articlesOf,
     wordsHere: fromLists.words.map((w) => ({ key: `${w.list.itemId}:${w.word.id}`, term: w.word.term })),
     onLink: (itemId, linked, message) => void link(itemId, linked, message)
   });
@@ -789,6 +806,25 @@ export function PassageReference(ctx: Ctx) {
                 ))}
               </View>
             ) : null}
+            {c.dictionary ? (
+              <View style={{ gap: space.sm }}>
+                {c.articles?.length ? (
+                  <View style={styles.words}>
+                    {(allArticles === c.key ? c.articles : c.articles.slice(0, ARTICLES_SHOWN)).map((a) => (
+                      <HelpRow key={a.id} of="reference.dictionary.article">
+                        <WordChip label={wordLabel(a)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: c.key, id: a.id } })} />
+                      </HelpRow>
+                    ))}
+                    {allArticles !== c.key && c.articles.length > ARTICLES_SHOWN
+                      ? <WordChip label={t('reference.dictionary.more', { count: c.articles.length - ARTICLES_SHOWN })} help={t('reference.dictionary.moreHelp')} onPress={() => setAllArticles(c.key)} />
+                      : null}
+                  </View>
+                ) : null}
+                <View style={{ flexDirection: 'row' }}>
+                  <SmallBtn label={t('reference.dictionary.lookUp')} icon="search" help={t('reference.dictionary.lookUpHelp')} onPress={() => setReading({ start: null })} />
+                </View>
+              </View>
+            ) : null}
             {c.notes ? (
               <View style={{ flexDirection: 'row' }}>
                 {c.questions
@@ -809,6 +845,20 @@ export function PassageReference(ctx: Ctx) {
           ? <NotesSheet name={card.name} sub={passage.label} notes={card.notes} source={set.source} onClose={() => setOpenedNotes(null)} />
           : null;
       })() : null}
+      {reading ? (
+        <DictionarySheet orgId={ctx.language.orgId} dicts={dicts} start={reading.start} onClose={() => setReading(null)}
+          {...(canAddWord ? {
+            onAddWord: (a: { dict: (typeof dicts)[number]; id: string; headword: string; body: string }) => {
+              setReading(null);
+              setAddingWord({ term: a.headword, gloss: firstSentence(a.body), termId: articleTermId(a.dict.dict, a.id, a.dict.itemId) });
+            }
+          } : {})} />
+      ) : null}
+      {addingWord ? (
+        <AddWordSheet ctx={ctx} v={{ languageId, language: languageName(ctx.org.state, languageId), unitId, title: passage.label, p: derivePassage(state, unitId, indexesFor(state)) }}
+          draftTakeId={undefined} rows={bible.rows} bibleName={bible.option?.abbreviation ?? ''} onClose={() => setAddingWord(null)}
+          prefill={{ term: addingWord.term, gloss: addingWord.gloss, taken: { termId: addingWord.termId, term: addingWord.term } }} />
+      ) : null}
       {openedWord ? (
         <ListWordSheet ctx={ctx} list={openedWord.list} word={openedWord.word} rows={bible.rows} bibleName={bible.option?.abbreviation ?? ''} onClose={() => setOpenedWord(null)}
           onPage={(word) => { setOpenedWord(null); ctx.go('key_term_detail', { languageId, unitId, listId: openedWord.list.itemId, wordId: word.id }); }}
@@ -843,6 +893,9 @@ export function PassageReference(ctx: Ctx) {
     </Screen>
   );
 }
+
+/** How many of a dictionary's articles show as chips before "+ N". */
+const ARTICLES_SHOWN = 8;
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },

@@ -171,32 +171,44 @@ export class WebhookDispatcher {
   /**
    * Look at every language a running webhook can see, add their changes to
    * the feed, and queue one event per language and kind of change for each
-   * webhook that asked for it.
+   * webhook that asked for it. A scan that fails (the database, the
+   * organization's fold) is a `webhook_dispatch` run of its own, `scanFailed`,
+   * since no batch follows it to say so; the error goes on to the caller (the
+   * object's alarm tries again).
    */
   scan(): Promise<void> {
     return this.exclusive(async () => {
       const now = this.deps.now();
-      const live = await this.deps.store.liveWebhooks(this.orgId);
-      const ended = live.filter(({ token }) => token.revokedAt || (token.expiresAt && Date.parse(token.expiresAt) <= now));
-      if (ended.length) {
-        for (const { webhook, token } of ended) this.tokenEnded([webhook], token.revokedAt ? 'revoked' : 'expired');
-        await this.deps.store.disableWebhooks(ended.map((e) => e.webhook.id), 'token_ended');
+      try {
+        await this.scanNow(now);
+      } catch (e) {
+        this.deps.jobRun?.({ job: 'webhook_dispatch', startedAt: now, ms: this.deps.now() - now, outcome: 'error', n: { scanFailed: 1 }, errorClass: errorClassOf(e), orgId: this.orgId });
+        throw e;
       }
-      const running = live.filter((l) => !ended.includes(l));
-      this.forgetOthers(new Set(running.map((r) => r.webhook.id)));
-      if (running.length === 0) {
-        this.trim(now);
-        return;
-      }
-      const org = await this.deps.orgState();
-      const seen = new Map(running.map(({ webhook, token }) => [webhook.id, languagesFor(grantOfToken(token), org)
-        .map((l) => l.languageId).filter((id) => !webhook.languageIds || webhook.languageIds.includes(id))]));
-      const heads = await this.deps.heads().catch(() => null);
-      for (const languageId of new Set([...seen.values()].flat())) await this.catchUp(languageId, heads?.[languageId]);
-      this.db.transactionSync(() => {
-        for (const { webhook } of running) this.queueFor(webhook, seen.get(webhook.id)!, now);
-        this.trim(now);
-      });
+    });
+  }
+
+  private async scanNow(now: number): Promise<void> {
+    const live = await this.deps.store.liveWebhooks(this.orgId);
+    const ended = live.filter(({ token }) => token.revokedAt || (token.expiresAt && Date.parse(token.expiresAt) <= now));
+    if (ended.length) {
+      for (const { webhook, token } of ended) this.tokenEnded([webhook], token.revokedAt ? 'revoked' : 'expired');
+      await this.deps.store.disableWebhooks(ended.map((e) => e.webhook.id), 'token_ended');
+    }
+    const running = live.filter((l) => !ended.includes(l));
+    this.forgetOthers(new Set(running.map((r) => r.webhook.id)));
+    if (running.length === 0) {
+      this.trim(now);
+      return;
+    }
+    const org = await this.deps.orgState();
+    const seen = new Map(running.map(({ webhook, token }) => [webhook.id, languagesFor(grantOfToken(token), org)
+      .map((l) => l.languageId).filter((id) => !webhook.languageIds || webhook.languageIds.includes(id))]));
+    const heads = await this.deps.heads().catch(() => null);
+    for (const languageId of new Set([...seen.values()].flat())) await this.catchUp(languageId, heads?.[languageId]);
+    this.db.transactionSync(() => {
+      for (const { webhook } of running) this.queueFor(webhook, seen.get(webhook.id)!, now);
+      this.trim(now);
     });
   }
 

@@ -1,4 +1,4 @@
-import type { JobName, JobRun } from '../../../server/jobRuns';
+import { CRASHED, CRASHED_RECORDED, errorClassOf, type JobName, type JobRun } from '../../../server/jobRuns';
 
 /**
  * What the job runner knows without the platform (jobs.ts holds the
@@ -156,6 +156,72 @@ export function heartbeat(key: JobKey, mark: RunMark | undefined, running: boole
   return { do: 'renew', keepAliveMs: Math.max(left, 2 * HEARTBEAT_MS), next: now + HEARTBEAT_MS };
 }
 
+/**
+ * What a job tick found for one job (jobs.ts `tick`): `overdue` is a run
+ * still going past its time limit, which the heartbeat's SIGTERM has not
+ * ended (a hung run); `running` one within it.
+ */
+export type TickAnswer = 'started' | 'running' | 'overdue' | 'disabled';
+
+/** A run found going: within its time limit, or past it. A run with no mark is taken as within. */
+export function goingState(key: JobKey, mark: RunMark | undefined, now: number): 'running' | 'overdue' {
+  return mark && now - mark.startedAt > JOBS[key].timeLimitMs ? 'overdue' : 'running';
+}
+
+/** One job's answer to a tick, or the error its object threw. */
+export type TickResult = { key: JobKey; answer: TickAnswer } | { key: JobKey; error: unknown };
+
+/** What starts a refusal's message, so the tick's run says the job was refused for its settings. */
+export const NOT_CONFIGURED = 'not_configured';
+
+/**
+ * A job the tick could not start, as its run says it: the job, then why.
+ * `not_configured` (jobEnv refused it), `max_instances` (the platform's
+ * limit, read from its words as refusedStart does), `overloaded` (Cloudflare's
+ * flag on a Durable Object call's error), else errorClassOf.
+ */
+export function startFailureClass(key: JobKey, error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const why = message.startsWith(`${NOT_CONFIGURED}:`) ? NOT_CONFIGURED
+    : /maximum number of running container instances/i.test(message) ? 'max_instances'
+    : (error as { overloaded?: unknown } | null)?.overloaded === true ? 'overloaded'
+    : errorClassOf(error);
+  return `${JOBS[key].job}:${why}`.slice(0, 80);
+}
+
+/**
+ * The `job_starts` run of one tick: how many jobs it started, found going,
+ * found going past their time limit, found switched off or could not start,
+ * and for each job due its own key (`started_v2_import`, `running_v2_import`,
+ * `overdue_v2_import`, `failed_v2_import`), which diag.jobs reads so a job is
+ * not called stale while a run of it is known to be going within its limit.
+ * The error class is the first failure in the order the jobs were due, so
+ * two ticks that fail alike say the same.
+ */
+export function startsRun(results: readonly TickResult[], startedAt: number, now: number): JobRun {
+  const n: Record<string, number> = { started: 0, running: 0, overdue: 0, disabled: 0, failed: 0 };
+  let errorClass: string | null = null;
+  for (const r of results) {
+    const job = JOBS[r.key].job;
+    if ('error' in r) {
+      n['failed']! += 1;
+      n[`failed_${job}`] = 1;
+      errorClass ??= startFailureClass(r.key, r.error);
+      continue;
+    }
+    // `running` counts every run found going, as before `overdue` was counted apart.
+    n[r.answer === 'overdue' ? 'running' : r.answer]! += 1;
+    if (r.answer === 'overdue') n['overdue']! += 1;
+    if (r.answer !== 'disabled') n[`${r.answer}_${job}`] = 1;
+  }
+  const failed = n['failed']!;
+  return {
+    job: 'job_starts', startedAt, ms: now - startedAt, n,
+    outcome: failed === 0 ? 'ok' : failed < results.length ? 'partial' : 'error',
+    ...(errorClass ? { errorClass } : {})
+  };
+}
+
 /** How a run ended: its exit code, or null when the container stopped without one (it failed to start, or the platform stopped it). */
 export type Exit = number | null;
 
@@ -188,20 +254,26 @@ export function exitCodeOf(error: unknown): Exit {
 }
 
 /**
+ * The exits after which the process wrote its own row: 0, 1 (a failure it
+ * recorded), the import's 2 (refused events), STOPPED_EARLY and
+ * CRASHED_RECORDED (server/jobCrash.ts wrote the error nobody caught).
+ */
+const RECORDED_EXITS: ReadonlySet<number> = new Set([0, 1, 2, STOPPED_EARLY, CRASHED_RECORDED]);
+
+/**
  * The job run a stop leaves when the process could not write its own: an
  * exit code of 128 or more is a signal (137 killed, which is out of memory
- * on Cloudflare; 143 the time limit's SIGTERM), and a stop without a code is
- * the platform's. A plain exit (0, 1, or the import's 2 for refused events)
- * wrote its own row. A run whose mark was lost with the object is dated
- * from the stop.
+ * on Cloudflare; 143 the time limit's SIGTERM), a stop without a code is
+ * the platform's, CRASHED an error nobody caught whose own row did not
+ * reach the database, and any other code one no job exits with. A run
+ * whose mark was lost with the object is dated from the stop.
  */
 export function deadRun(key: JobKey, mark: RunMark | undefined, exit: Exit, now: number): JobRun | null {
-  // 75 is STOPPED_EARLY: the process recorded its own row.
-  if (exit !== null && exit < 128) return null;
+  if (exit !== null && RECORDED_EXITS.has(exit)) return null;
   const startedAt = mark?.startedAt ?? now;
   return {
     job: JOBS[key].job, startedAt, ms: now - startedAt, outcome: 'error',
-    errorClass: exit === null ? 'stopped' : exit === 137 ? 'killed:137' : `exit:${exit}`
+    errorClass: exit === null ? 'stopped' : exit === 137 ? 'killed:137' : exit === CRASHED ? 'crashed' : `exit:${exit}`
   };
 }
 

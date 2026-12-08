@@ -258,7 +258,10 @@ days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-rele
 - **Failures each hour** behind it, from `diag.hourly` (and `diag.daily`
   before its 14 days): failures shown to people, errors, failed downloads,
   sign-in trouble, server errors, failed jobs and database timers. "Choose
-  failures" picks the kinds.
+  failures" picks the kinds. A pointer over a bar shows, in the charts' box,
+  its time and each chosen kind it holds, most first (at most 8); a tap on a
+  bar opens the detail panel with each kind and the records behind each, as
+  a chart's bucket does (`pageReleaseLineErr.ts`, `/ops/api/<part>/detail`).
 - **Filters**: areas and their parts, words, who merged it, where it is, how
   it reached phones, its issue, and whether it changes the database.
 - **A tap** on a card, a dot or a line lights that change and dims the rest,
@@ -266,7 +269,7 @@ days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-rele
   what people see, failures in the 24 hours before and after the first phone
   ran it, where it is now (each platform, the web app, the database, store
   review from the Pipeline part), who merged it, and Ask Claude (card
-  `page:releases/pr-<number>`). Nothing shows on hover.
+  `page:releases/pr-<number>`). A change shows nothing on hover.
 
 The Worker reads GitHub's search in 5-day windows side by side, keeps what it
 read for six hours and then reads only the last day again. Without
@@ -922,7 +925,8 @@ or hour (UTC) and each value drawn there. A drawer hands its values to
 section charts, the Overview's two charts and small pictures, the rows of
 squares (the box only, no line) and What shipped. A mark of a list (a dot, a
 square, a bar, a part of a bar) carries its words on itself (`data-tip`) and
-shows them in the same box; no chart keeps an svg `<title>`, which the
+shows them in the same box; a mark that fills the box itself (a failure bar
+of the Releases page's line) registers with `hvOn`. No chart keeps an svg `<title>`, which the
 browser would show as a second, late box. A value that is missing shows as
 "–" and a bucket the fill has not reached as "Not counted yet", never as 0.
 A finger has no hover: a press shows the line and the box, a slide along the
@@ -951,11 +955,13 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   says how many problems people sent are open, then tabs with counts (Open,
   Not in Linear yet, Ideas, Fixed or closed, Not a problem, All), then one
   card for each report in the user issue's card format: what the person said
-  and from which screen, Show screenshot, and its Linear issue's Wrong, Known
-  and Next. Open problems lead in the fix team's order (Linear's priority,
-  then the one that waits longest). Tell Claude what to do opens the issue's
-  card on User issues, so each issue keeps one talk with Claude
-  (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
+  and from which screen, its pictures at the left, and its Linear issue's
+  Wrong, Known and Next. Open problems lead in the fix team's order (Linear's
+  priority, then the one that waits longest). The card has the issue's talk
+  and box, the same as the issue's card on User issues, so each issue keeps
+  one talk with Claude, and a link to that card
+  (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`,
+  `docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md`).
 - **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
   yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
   Claimed by you holds each issue the admin claimed that is not closed, in
@@ -978,14 +984,24 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   (`problem`, or the kind's keys for an issue filed before the watch kept
   words), Known (`known`, what the records show and what they do not) and
   Next (the pull request, or `solution`); then the buttons, and one Details
-  tap that holds the diagram or pictures, the steps, What happened
+  tap that holds the steps, What happened
   (`context`), the keys and What Claude did.
   An open issue's card has the box (`issueTalk`): what an admin sends
   (`user-issue-note`) the watch hands to Claude at its next run, and Claude's
   answer shows under the admin's words, with the pull request it changed
   (`diag.ops_user_issue_notes`, `docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`).
-  While an instruction waits, the card says Claude acts next. A closed issue
-  keeps the talk and has no box.
+  While an instruction waits, the card says Claude acts next, and under the
+  admin's words it shows Claude's run live (`pageLive.ts`): that Claude got
+  the words, each stage of the run of `user-issues.yml` with its state and
+  time, the step that runs now and a link to the run. The page reads
+  `GET /ops/api/run?issue=&since=[&run=]` (`sources/claudeRun.ts`, the
+  GitHub API with `ADMIN_GITHUB_TOKEN`) each 10 seconds while a card shows a
+  run, and reads the talk again when the run ends. Pictures sit at the left
+  of the card (`fixPictures`): Before and After with captions, a tap opens
+  both full size, a dashed box says why a side is missing, and the diagram
+  takes their place when there is no picture
+  (`docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md`). A closed
+  issue keeps the talk and has no box.
 - **Tutorial videos**: each thing for an admin (`adminCard`, from
   `sources/videos.ts` `AdminItem`) is such a card: a suggestion with Accept,
   Reject and Edit, a held or failing film, a comment, a changed screen. Its

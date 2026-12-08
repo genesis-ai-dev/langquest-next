@@ -12,7 +12,7 @@ import { ownTempDirs, sweepTempDirs, testTempDir } from '../../../../scripts/tes
  * Why this test: memory is invisible to every other test, which run in a heap
  * of gigabytes. This one opens a language of about 30 MB of snapshot (a
  * quarter of Koro × 4) on the phone's sync client in a Node heap capped at
- * 40 MB, with the phone's database on disk and the server outside the heap,
+ * 56 MB, with the phone's database on disk and the server outside the heap,
  * both ways a phone gets a language: a first download from the server's
  * snapshot, and a pull of the whole log from the start (a reducer bump before
  * the server has a snapshot for it). A change that brings the whole language
@@ -22,8 +22,13 @@ import { ownTempDirs, sweepTempDirs, testTempDir } from '../../../../scripts/tes
 const HARNESS = fileURLToPath(new URL('./keptHeap.ts', import.meta.url));
 const PASSAGES = 1600;
 const RECORDINGS = 60;
-/** Well under what the whole language takes (it runs out of memory here), with room above what a kept phone needs. */
-const HEAP_MB = 40;
+/**
+ * Well under what the whole language takes (it runs out of memory here), with room above what a kept phone needs.
+ * 40 MB until 2026-12-04, when the pull of the whole log ran out of it once on CI: a kept phone's pull needs about
+ * 30 MB of heap and held whole the language needs 104 to 112, so 40 left 10 MB for when the collector runs, and 56
+ * leaves 26 and still half of what the whole language needs. What a pull keeps after it is held by retainedHeapMb.
+ */
+const HEAP_MB = 56;
 
 interface Out { ok: boolean; peakHeapMb: number; retainedHeapMb: number; snapshotMb: number; recordingsInMemory: number; mbToFirstMap?: number; mbDown?: number; filled?: boolean }
 

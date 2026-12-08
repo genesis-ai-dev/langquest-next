@@ -20,3 +20,21 @@ export function nearbyBlockedOf(whyNot: NearbyWhyNot | null, radiosOff: readonly
   if (permissions === 'blocked' || permissions === 'approximate') return `permission-${permissions}`;
   return null;
 }
+
+/**
+ * How often sharing while LangQuest is open records Find failing with one code in one language, at most (decision 235 as
+ * amended, 2026-12-04). Each failure rests the room a minute and it tries again, so a phone whose scan keeps failing
+ * would write a record a minute, and a phone offline for weeks would fill its queue with them.
+ */
+export const NEARBY_FIND_RECORD_EVERY_MS = 60 * 60_000;
+
+/**
+ * Whether Find failing under `key` (the language and the code) is recorded now: the first time, and then once each
+ * `NEARBY_FIND_RECORD_EVERY_MS`. When it is, `last` keeps the time.
+ */
+export function findRecordDue(last: Map<string, number>, key: string, now: number): boolean {
+  const at = last.get(key);
+  if (at !== undefined && now - at < NEARBY_FIND_RECORD_EVERY_MS) return false;
+  last.set(key, now);
+  return true;
+}

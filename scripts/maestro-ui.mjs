@@ -5,7 +5,7 @@
  *   npm run test:ui:phone -- --platform ios|android [--device <udid|serial>]
  *     [--app build|dev] [--port 8095] [--tags p0,auth] [--exclude-tags rec]
  *     [--label run] [--reuse-world] [--flow <file>]... [--shards N]
- *     [--voice | --mic] [--wrapped]
+ *     [--voice | --mic] [--wrapped] [--quarantine]
  *
  * Flows a run cannot hold are skipped, and the run says which and why
  * (scripts/maestro-plan.mjs): flows tagged `voice` need a microphone signal
@@ -13,7 +13,8 @@
  * input already carries voice, as on a device with a person speaking),
  * `android-only` flows need Android (its airplane mode, or the disguise),
  * and `wrapped` flows
- * need a step from outside mid-run (--wrapped, and their headers say which).
+ * need a step from outside mid-run (--wrapped, and their headers say which),
+ * and `quarantine` flows fail without a product cause (--quarantine runs them).
  * Flows named with --flow run as asked.
  *
  * When Maestro's driver on the phone stops, the flow it stopped at and those
@@ -236,7 +237,7 @@ const flowsDir = join(root, 'apps/mobile/test/maestro');
 const flowFiles = readdirSync(join(flowsDir, 'flows')).filter((f) => f.endsWith('.yaml')).sort().map((f) => join(flowsDir, 'flows', f));
 
 // What this run cannot hold is skipped and said, not failed (scripts/maestro-plan.mjs).
-const skips = plannedSkips({ platform, voice: args.includes('--voice'), mic: args.includes('--mic'), wrapped: args.includes('--wrapped'), flows });
+const skips = plannedSkips({ platform, voice: args.includes('--voice'), mic: args.includes('--mic'), wrapped: args.includes('--wrapped'), quarantine: args.includes('--quarantine'), flows });
 const flowList = flowFiles.map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.yaml$/, ''), tags: flowTags(readFileSync(f, 'utf8')) }));
 for (const line of skipReport(skips, flowList)) console.log(line);
 // What was left out and why, for the nightly report (scripts/phone-tests.mjs).

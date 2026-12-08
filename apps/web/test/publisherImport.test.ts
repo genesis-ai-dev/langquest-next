@@ -7,6 +7,8 @@ import {
   AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
+import { languoidTable, LANGUOIDS } from './fakeLanguoids';
+
 const V11N = { format: 'versification@1', code: 'eng', name: 'English', maxVerses: { JHN: [51] } };
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
@@ -16,7 +18,9 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: R
   const kept = new Set<string>();
   const bodies = new Map<string, string>();
   let taken = false;
+  const languoids = languoidTable();
   const sb = {
+    from: languoids.from,
     rpc: async (fn: string, args: Record<string, unknown>) => {
       calls.push({ fn, args });
       switch (fn) {
@@ -42,7 +46,7 @@ function fakeDb(run: OpenRun | null, checks: CheckJob[] = [], versifications?: R
       }
     }
   } as unknown as SupabaseClient;
-  return { sb, calls, kept, last: (fn: string) => calls.filter((c) => c.fn === fn).at(-1)?.args };
+  return { sb, calls, kept, bodies, languoids: languoids.asked, last: (fn: string) => calls.filter((c) => c.fn === fn).at(-1)?.args };
 }
 
 const article = (lang: string) => [
@@ -91,6 +95,10 @@ describe('publisher import steps', () => {
     expect(db.last('import_run_save')).toMatchObject({ p_done: 1, p_total: 2, p_cursor: { tries: 0 } });
     // What the language took, for later looks at the source.
     expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-1', p_part: 'eng', p_ids: ['eng-jhn-p1-v1'] });
+    // The collection names English in the world's language list; its guides stay as they were.
+    const collection = JSON.parse(db.bodies.get(item.docHash)!) as Record<string, unknown>;
+    expect(collection['languoid']).toEqual({ id: LANGUOIDS.find((l) => l.code === 'eng')!.id, code: 'eng' });
+    expect([...db.bodies.values()].filter((b) => b.includes('"languoid"'))).toHaveLength(1);
 
     const after2 = await importStep(db.sb, { fetch: gh.fetch }, after1!);
     expect(after2!.cursor.missing).toEqual(['xyz']);
@@ -109,7 +117,8 @@ describe('publisher import steps', () => {
   it('counts a try before making it, leaves a failing part for later, and fails the run after three', async () => {
     const db = fakeDb(run());
     const out = await runImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch }, 60_000);
-    expect(out).toEqual({ steps: 1, errors: 1 });
+    // The first failure itself, for the Worker's run to name (worker_cron).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 503/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
     expect(await importStep(db.sb, { fetch: fakeGitHub().fetch }, run({ cursor: { tries: MAX_TRIES } }))).toBeNull();
@@ -119,7 +128,8 @@ describe('publisher import steps', () => {
   it('gives the try back and waits ten minutes when GitHub says too many requests', async () => {
     const db = fakeDb(run({ cursor: { tries: 2 } }));
     const out = await runImports(db.sb, { fetch: fakeGitHub({ status: 429 }).fetch }, 60_000);
-    expect(out).toEqual({ steps: 1, errors: 1 });
+    // The step's own error comes back with the count, so the run is named by it (a 429 here).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 429$/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 2 }, p_lease_seconds: RATE_LIMIT_WAIT_SECONDS });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
   });
@@ -146,7 +156,7 @@ describe('publisher import steps', () => {
 
   it('counts a look that fails, and goes on to the next', async () => {
     const db = fakeDb(null, [{ orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', parts: { eng: [] } }]);
-    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
     expect(db.calls.some((c) => c.fn === 'import_check_save')).toBe(false);
   });
 });
@@ -266,7 +276,7 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-notes', p_found: { eng: { added: 1, updated: 1 } } });
     // A catalog that does not answer is a failed look, tried again another day.
     const down = fakeDb(null, [job({ eng: [] })]);
-    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
   });
 });
 
@@ -617,7 +627,8 @@ describe('publisher import steps: open Bibles', () => {
     const english = sha(canonicalJson(versifications['langquest.versification.eng']));
     const irv = docs.find((d) => d['format'] === 'source@1' && d['abbreviation'] === 'IRV')!;
     expect(irv).toMatchObject({
-      name: 'Hindi Indian Revised Version', language: 'hin', versification: english, provider: { kind: 'library' }, offline: 'allowed',
+      name: 'Hindi Indian Revised Version', language: 'hin', languoid: { id: LANGUOIDS.find((l) => l.code === 'hin')!.id, code: 'hin' },
+      versification: english, provider: { kind: 'library' }, offline: 'allowed',
       copyright: { text: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0', audio: '© 2019 Bridge Connectivity Solutions, CC BY-SA 4.0' }, license: 'CC BY-SA 4.0'
     });
     expect(validateDoc(irv)).toBeNull();

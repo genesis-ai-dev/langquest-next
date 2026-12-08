@@ -45,3 +45,72 @@ export function withRequestLimit<T extends Transport>(transport: T, ms: number, 
 function isPromiseLike(v: unknown): v is PromiseLike<unknown> {
   return typeof v === 'object' && v !== null && typeof (v as { then?: unknown }).then === 'function';
 }
+
+/**
+ * How long calls to the server were out, by kind, for the `sync` record's
+ * network ms: the time at least one call of a kind waited for its answer.
+ * Calls out together count once (a snapshot's pieces come three at a time),
+ * and the phone's own work between calls (parsing a page, writing rows,
+ * working out lines) is not counted, though it ran inside a step that
+ * called the server.
+ */
+export class CallClock {
+  private readonly out = new Map<string, { calls: number; since: number }>();
+  private totals: Record<string, number> = {};
+
+  constructor(private readonly now: () => number) {}
+
+  begin(kind: string): void {
+    const o = this.out.get(kind) ?? { calls: 0, since: 0 };
+    if (o.calls === 0) o.since = this.now();
+    o.calls += 1;
+    this.out.set(kind, o);
+  }
+
+  end(kind: string): void {
+    const o = this.out.get(kind);
+    if (!o || o.calls === 0) return;
+    o.calls -= 1;
+    if (o.calls === 0) this.totals[kind] = (this.totals[kind] ?? 0) + this.now() - o.since;
+  }
+
+  /** Ms a call of `kind` was out since `restart`, a call still out counted to now. */
+  ms(kind: string): number {
+    const o = this.out.get(kind);
+    return (this.totals[kind] ?? 0) + (o && o.calls > 0 ? this.now() - o.since : 0);
+  }
+
+  /** Count from zero; a call still out counts from now. */
+  restart(): void {
+    this.totals = {};
+    const now = this.now();
+    for (const o of this.out.values()) if (o.calls > 0) o.since = now;
+  }
+}
+
+/**
+ * `transport`, each of whose calls is timed on `clock` under the kind
+ * `kindOf` gives its name. A call that answers at once (`watch`) is passed
+ * on as it is.
+ */
+export function withCallClock<T extends Transport>(transport: T, clock: CallClock, kindOf: (call: string) => string): T {
+  return new Proxy(transport, {
+    get(target, prop) {
+      const value: unknown = Reflect.get(target, prop, target);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        const kind = kindOf(String(prop));
+        clock.begin(kind);
+        let out: unknown;
+        try {
+          out = (value as (...a: unknown[]) => unknown).apply(target, args);
+        } catch (err) {
+          clock.end(kind);
+          throw err;
+        }
+        if (!isPromiseLike(out)) { clock.end(kind); return out; }
+        return Promise.resolve(out).finally(() => clock.end(kind));
+      };
+    }
+  });
+}
