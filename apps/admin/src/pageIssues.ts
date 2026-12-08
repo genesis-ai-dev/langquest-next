@@ -44,6 +44,33 @@ ul.lsn li p { margin: 0; font-size: 14px; } ul.lsn li small { grid-column: 1; } 
 .ifixpics figure { margin: 0; min-width: 0; } .ifixpics figcaption { font-size: 12px; font-weight: 600; color: var(--ink2); margin: 0 0 4px; }
 .ifixpics img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-height: 60px; }
 .ibody { min-width: 0; }
+/* A card's picture at its left, as the prayer-robin console shows one: before and after the fix, or the diagram (fixPictures). */
+.ishort { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 24px; align-items: start; }
+.ishort > .ipic { min-width: 0; max-width: 340px; }
+.ishort > div { min-width: 0; }
+.shots { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.shots .arrow { color: var(--muted); font-size: 18px; }
+.shotbox { position: relative; display: grid; place-items: center; height: 188px; min-width: 92px; max-width: 150px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow: hidden; cursor: zoom-in; }
+.shotbox img { display: block; height: 188px; width: auto; max-width: 100%; object-fit: contain; }
+.shotbox img:not([src]) { width: 92px; }
+.shotbox .cap { position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 600; line-height: 1; padding: 4px 6px; border-radius: 6px; background: rgb(0 0 0 / .62); color: #fff; }
+.shotbox:hover, .shotbox:focus-visible { border-color: var(--primary); }
+.shotbox.none { width: 96px; border-style: dashed; background: transparent; padding: 30px 8px 8px; text-align: center; cursor: default; }
+.shotbox.none .cap { background: var(--soft); color: var(--muted); }
+.shotbox.none small { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.shotbox.none.big { width: auto; height: 240px; padding: 16px; }
+.ishort > .ipic .idiagram { grid-auto-flow: row; gap: 22px; width: 260px; }
+.ishort > .ipic .idiagram li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -21px; transform: translateX(-50%); }
+#shotsdlg { width: min(1040px, calc(100vw - 32px)); max-height: calc(100vh - 32px); border: 0; border-radius: 16px; padding: 16px 20px 20px; background: var(--raised); color: var(--ink); }
+#shotsdlg::backdrop { background: rgb(0 0 0 / .5); }
+#shotsdlg .bigtop { display: flex; justify-content: space-between; align-items: center; margin: 0 0 12px; }
+#shotsdlg .bigtop button { min-height: 40px; min-width: 40px; font-size: 20px; border: 0; background: none; color: var(--ink); }
+.bigshots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.bigshots.one { grid-template-columns: minmax(0, 480px); justify-content: center; }
+.bigshot { margin: 0; display: grid; gap: 6px; }
+.bigshot img { display: block; width: 100%; max-height: 72vh; object-fit: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.bigshot figcaption { font-size: 13.5px; color: var(--ink2); }
+@media (max-width: 640px) { .bigshots { grid-template-columns: 1fr; } }
 dl.three { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px 14px; margin: 0; font-size: 15px; line-height: 1.45; }
 dl.three dt { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
 dl.three dd { margin: 0; min-width: 0; overflow-wrap: anywhere; } dl.three dd p { margin: 0; } dl.three dd small { display: block; font-size: 12.5px; margin-top: 2px; }
@@ -125,6 +152,7 @@ ol.steps li.now::after { background: var(--primary); border-color: var(--primary
 }
 @container (max-width: 760px) {
   .igrid { grid-template-columns: minmax(0, 1fr); }
+  .ishort { grid-template-columns: minmax(0, 1fr); }
   .idiagram { grid-auto-flow: row; gap: 22px; }
   .idiagram li:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -21px; transform: translateX(-50%); }
   .tell { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "s" "b"; } .tell button { justify-self: start; }
@@ -445,7 +473,9 @@ function shortCard(c) {
   const more = c.short.more || '';
   const attrs = (c.card ? ' data-card="' + esc(c.card) + '"' : '') + (c.tab ? ' data-tab="' + esc(c.tab) + '"' + (c.claude ? ' data-claude="1"' : '') + (c.mine ? ' data-mine="1"' : '') + (c.hidden ? ' hidden' : '') : '');
   const pill = c.pill && c.pill[0] ? '<span class="ipill ' + esc(c.pill[1] || '') + '">' + esc(c.pill[0]) + '</span>' : '';
-  const body = (lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '') +
+  const three = lines.length ? '<dl class="three">' + lines.map((l) => '<dt>' + esc(l[0]) + '</dt><dd>' + l[1] + '</dd>').join('') + '</dl>' : '';
+  // The picture leads at the left of the lines, as on a prayer-robin card (fixPictures).
+  const body = (c.pics ? '<div class="ishort"><div class="ipic">' + c.pics + '</div><div>' + three + '</div></div>' : three) +
     (c.short.bar || more ? '<div class="ibar">' + (c.short.bar || '') + (more ? '<details class="imore"><summary>Details</summary><div>' + more + '</div></details>' : '') + '</div>' : '') +
     (c.talk ? '<div class="italk"><h5>Talk with Claude</h5>' + c.talk + '</div>' : '') + (c.record || '');
   if (c.fold) return foldCard(c, attrs, pill, body);
@@ -508,20 +538,58 @@ function diagramHtml(steps) {
     steps.map((s) => '<li' + (s.wrong ? ' class="wrong"' : '') + '>' + (s.where ? '<b>' + esc(s.where) + '</b>' : '') + esc(s.text) + '</li>').join('') + '</ol>';
 }
 /**
- * The image of an issue at the left of its card: the screen where the problem shows, as the picture job made
- * it (with the screen after the fix, for a display fix), or else the issue's diagram. Under it, a button for
- * each screenshot and picture that came with the problem from help mode, which loads it for a signed-in admin.
+ * The picture of an issue at the left of its card, as the prayer-robin console shows one (its issuePicture): the
+ * screen before and after the fix, side by side with an arrow, each with its word on it, and a tap shows both full
+ * size. Before is the screen as the picture job made it in the test world, or else the screenshot or picture a
+ * person sent with the problem from help mode (own: the report's own first). After is the screen with the fix,
+ * for a display fix. A side with no picture is a dashed box that says why. With no picture at all, the issue's
+ * diagram. The pictures load by themselves for the signed-in admin (wirePictures).
+ * The pictures of a fix are only under the pull request they are of (shown).
  */
-function fixPictures(fix, issue, shown, steps) {
-  // The pictures are only under the pull request they are of.
-  const pair = shown && fix && fix.beforeAfter ? '<div class="ifixpics">' + [['before', 'Before the fix'], ['after', 'After the fix']].map((w) =>
-    '<figure><figcaption>' + w[1] + '</figcaption><img alt="The screen ' + w[0] + ' the fix" data-fixpic="' + esc(issue) + '" data-what="' + w[0] + '"></figure>').join('') + '</div>'
-    : shown && fix && fix.before ? '<figure><figcaption>The problem on the screen</figcaption><img alt="The screen where the problem shows" data-fixpic="' + esc(issue) + '" data-what="before"></figure>'
-    : diagramHtml(steps);
-  return pair + ((fix && fix.pictures) || []).map((p) =>
-    (p.screenshot ? '<p><button type="button" class="link" data-shot="' + esc(p.id) + '" data-what="screenshot">Show screenshot</button></p>' : '') +
-    (p.picture ? '<p><button type="button" class="link" data-shot="' + esc(p.id) + '" data-what="picture">Show picture</button></p>' : '')).join('');
+function fixPictures(fix, issue, shown, steps, own) {
+  const sent = (own || []).concat((fix && fix.pictures) || []).map((p) => p.screenshot ? { feed: p.id, what: 'screenshot' } : p.picture ? { feed: p.id, what: 'picture' } : null).filter(Boolean);
+  // A pair from the picture job wins; else what a person sent, which shows the problem as they saw it; else the job's one picture.
+  const before = shown && fix && fix.beforeAfter ? { fix: issue, what: 'before' } : sent[0] || (shown && fix && fix.before ? { fix: issue, what: 'before' } : null);
+  const after = shown && fix && fix.beforeAfter ? { fix: issue, what: 'after' } : null;
+  if (!before && !after) return diagramHtml(steps);
+  const key = 'shots:' + (issue || '') + ':' + (before && before.feed ? before.feed : 'fix');
+  const img = (x) => x.fix ? '<img alt="" loading="lazy" data-fixpic="' + esc(x.fix) + '" data-what="' + x.what + '">' : '<img alt="" loading="lazy" data-feedpic="' + esc(x.feed) + '" data-what="' + x.what + '">';
+  const box = (x, word, none) => x
+    ? '<button type="button" class="shotbox" data-shots="' + esc(key) + '" aria-label="' + esc(word + ': show the pictures full size') + '">' + img(x) + '<span class="cap">' + word + '</span></button>'
+    : '<div class="shotbox none"><span class="cap">' + word + '</span><small>' + esc(none) + '</small></div>';
+  const said = { before: before ? (before.fix ? 'what was wrong, in the test world' : 'what the person sent with the problem') : '', after: 'with the fix' + (fix && fix.pr ? ', pull request ' + fix.pr : '') };
+  // A report with no issue (an idea, noise, one the watch did not file yet): only what the person sent.
+  if (!issue) return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '">' + box(before, 'Sent', '') + '</div>';
+  return '<div class="shots" data-shotset="' + esc(key) + '" data-before="' + esc(said.before) + '" data-after="' + esc(said.after) + '">' +
+    box(before, 'Before', 'No picture of the problem.') + '<span class="arrow" aria-hidden="true">→</span>' +
+    box(after, 'After', shown && fix && fix.pr ? 'The fix changes no screen.' : 'The fix adds this picture.') + '</div>';
 }
+/** Both pictures of a card at full size, side by side, in a dialog: the ones its small boxes show. */
+function showShots(key) {
+  const set = [...document.querySelectorAll('[data-shotset]')].find((x) => x.dataset.shotset === key);
+  if (!set) return;
+  let d = $('shotsdlg');
+  if (!d) {
+    d = document.createElement('dialog');
+    d.id = 'shotsdlg';
+    d.setAttribute('aria-label', 'The pictures, full size');
+    d.addEventListener('click', (e) => { if (e.target === d || (e.target.closest && e.target.closest('[data-close-shots]'))) d.close(); });
+    document.body.appendChild(d);
+  }
+  const fig = (box, word, what) => {
+    const src = box && box.querySelector('img') && box.querySelector('img').src;
+    return '<figure class="bigshot">' + (src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="' + esc(word + ': ' + what) + '"></a>' : '<div class="shotbox none big"><small>' + esc(box ? box.textContent.replace(word, '').trim() : 'No picture.') + '</small></div>') +
+      '<figcaption><b>' + esc(word) + '</b>' + (what ? ': ' + esc(what) : '') + '</figcaption></figure>';
+  };
+  const boxes = set.querySelectorAll('.shotbox');
+  d.innerHTML = '<div class="bigtop"><b>The pictures</b><button type="button" data-close-shots aria-label="Close">×</button></div>' +
+    (boxes.length < 2 ? '<div class="bigshots one">' + fig(boxes[0], 'Sent', set.dataset.before) : '<div class="bigshots">' + fig(boxes[0], 'Before', set.dataset.before) + fig(boxes[1], 'After', set.dataset.after)) + '</div>';
+  d.showModal();
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-shots]');
+  if (b) showShots(b.dataset.shots);
+});
 /**
  * Merge, on the card of an issue whose fix by Claude's agent team waits on a developer and came with the screen
  * before and after it: the developer looks at the two pictures and approves with one tap, which sends "merge it"
@@ -576,11 +644,12 @@ function userIssueCard(r, way, tab, notes, fixes, diagrams) {
         (way.tab === 'you' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Review pull request ' + esc(pr.number), 'button' + (mergeButton(r.issue, way, fixFor(record, pr)) ? '' : ' dark')) : '') +
         (way.tab === 'claude' && pr && pr.number ? outLink(safeLink(pr.url) || PR_URL + pr.number, 'Open pull request ' + esc(pr.number), 'button') : '') +
         (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : ''),
-      more: (pics ? '<div class="ipics">' + pics + '</div>' : '') + '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +
+      more: '<div class="iprog">' + stepsHtml(ISSUE_STEPS, way.at) + '</div>' +
         kv('What happened', r.context ? '<p>' + esc(r.context) + '</p>' : '') +
         kv('Records', (r.issue && r.state ? '<p>' + esc(r.state) + ' in Linear</p>' : '') + '<p>' + keys + '</p>') +
         kv('What Claude did', fix)
     },
+    pics,
     talk: issueTalk(r, notes),
     record: issueRecord(r.issue, r.firstAt ? { at: r.firstAt, who: 'The watch', said: 'found the problem' } : null, [way.pill, way.level])
   });
@@ -605,6 +674,11 @@ function issueTalk(r, notes, at) {
     if (n.local && n.state === 'sending') return '<p class="said you sending">' + esc(n.text) + '</p><small class="you sending">Sending…</small>';
     if (n.local && n.state === 'refused') return '<p class="said you refused">' + esc(n.text) + '</p><small class="you">Not sent</small>' +
       '<div class="said claude refused" role="alert"><p>' + esc('Not sent: ' + n.error + ' Your words are back in the box. Send them again.') + '</p></div><small></small>';
+    // Claude owes an answer: under the words, that Claude got them, and its run's stages live (pageLive.ts), in the place of the answer.
+    if (liveWanted(n)) {
+      const by = n.local ? 'You' : saidBy(userIssuesData() && userIssuesData().records, 'user_issue_note', n.text);
+      return '<p class="said you wait">' + esc(n.text) + '</p><small class="you">' + esc(by) + ' · ' + when(n.at) + '</small>' + liveHtml(r.issue, n, startedFor('issue:' + r.issue, n)) + '<small></small>';
+    }
     const where = n.pr ? ' · ' + outLink(PR_URL + n.pr, 'PR ' + esc(n.pr)) : n.state !== 'answered' && n.state !== 'waiting' && safeLink(n.runUrl) ? ' · ' + outLink(n.runUrl, 'The run') : '';
     const said = n.state === 'waiting' ? (n.local ? 'Sent. ' : '') + (startedFor('issue:' + r.issue, n) ? STARTS_SAID : 'Claude reads it at the next run of the watch, ' + watchSaid() + '.') : noteSaid(n);
     const ud = userIssuesData(), by = n.local ? 'You' : saidBy(ud && ud.records, 'user_issue_note', n.text);
@@ -632,7 +706,11 @@ function userIssuesHtml(raw) {
   const prs = fixData && fixData.state === 'ok' && fixData.data ? fixData.data.prs : null;
   const claims = mineClaims();
   const rows = (d.issues || []).map((r) => ({ r, way: claimedWay(issueWay(r, prs, r.issue && d.notes ? d.notes[r.issue] : null, r.issue && d.fixes ? d.fixes[r.issue] : null), r.issue, claims) }));
-  const t = issueTabs(rows.map((x) => x.way), issueTab);
+  let t = issueTabs(rows.map((x) => x.way), issueTab);
+  // A card a link opened stays in view when the tab it opened in empties: before the pull requests are read, Open holds
+  // every issue, and their answer moves each one to its own tab (pageCards.ts markedCard).
+  const marked = issueTab && !t.count[issueTab] && typeof markedCard !== 'undefined' && markedCard && Date.now() - markedAt < MARK_MS ? rows.find((x) => (x.r.issue || 'keys:' + ((x.r.keys || [])[0] || '')) === markedCard) : null;
+  if (marked) { issueTab = marked.way.tab; t = issueTabs(rows.map((x) => x.way), issueTab); }
   const stats = '<div class="stats">' + stat(num(d.open), 'open in Linear', d.open ? 'warn' : '', NOW) + stat(num(d.closed), 'closed in Linear', '', '90 days') +
     stat(num(d.fixed), 'already fixed when seen', '', '90 days') + stat(num(d.noiseWeek), 'judged noise', '', LAST_WEEK) +
     stat(d.last ? when(d.last.at) : 'never', 'last look', d.last && d.last.outcome !== 'ok' ? 'bad' : '', d.last ? d.last.outcome : '') + '</div>';
