@@ -1,4 +1,3 @@
-import { NEARBY_START_MS } from './nearbyRunModel';
 import type { OpenHeld } from './openWaitModel';
 
 /**
@@ -10,8 +9,12 @@ import type { OpenHeld } from './openWaitModel';
  * `rest`, as the room's wait record names it).
  */
 
-/** A whole start and a few seconds more: past it, "Starting…" says it is slow. */
-export const NEARBY_SLOW_START_MS = NEARBY_START_MS + 5_000;
+/**
+ * A whole start (`NEARBY_START_MS`, 20 s) and five seconds more: past it, "Starting…" says it is slow. A number of its
+ * own, since importing nearbyRunModel.ts put all of it in the web's Share nearby chunk (10 KB); its test holds it
+ * between a start and a start and a rest.
+ */
+export const NEARBY_SLOW_START_MS = 25_000;
 
 export type StartingLook = 'starting' | 'slow' | 'retrying';
 
