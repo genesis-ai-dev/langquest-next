@@ -2,6 +2,7 @@
 // the server lists them (my_organizations_v2), and Restore for a removed one
 // that is not open here (docs/decisions/2026-12-03-an-admin-removes-an-organization.md).
 import { removeOrganization, restoreOrganization } from '../server/account';
+import { RpcError } from '../session/authOutcome';
 
 export type OrgRow = {
   org_id: string; name: string;
@@ -25,11 +26,11 @@ export function orgRowOf(r: ServerOrgRow): OrgRow {
 /** Restore a removed organization from Switch Organization. Throws the server's refusal. */
 export async function restoreOrg(orgId: string): Promise<void> {
   const { error } = await restoreOrganization(orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
 }
 
 /** Remove an organization from Switch Organization's bin. Throws the server's refusal. */
 export async function removeOrg(orgId: string): Promise<void> {
   const { error } = await removeOrganization(orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
 }

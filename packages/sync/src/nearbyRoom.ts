@@ -1,7 +1,7 @@
 import { base64urlDecode, base64urlEncode, discoveryKeyAt, type DiscoveryKey } from '@langquest-next/core/nearby';
 import type { NearbyPeerRecord } from './nearbyKeep';
 import {
-  addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyBattery, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode
+  addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyBattery, type NearbyDiagCode, type NearbyDiagInput, type NearbyRoomTally, type NearbySyncedTally, type RoomDiagMode
 } from './nearbyDiag';
 import type { FindTunables, HeardAdvert, NearbyCapabilities, NearbyCrypto, NearbyLink, NearbyRadio, SeenPhone } from './nearbyLink';
 import { channelKeysOf, findEchoOf, findPayload, findTagOf } from './nearbyOpening';
@@ -525,7 +525,23 @@ export class NearbyRoom {
       ...(radio.onAdvert ? [radio.onAdvert((heard) => this.advert(heard))] : [])
     ];
     this.running = true;
-    await this.startFind();
+    try {
+      await this.startFind();
+    } catch (err) {
+      // A start that failed (Find would not start, a store fault) says so in the room's record with the module's code,
+      // rather than as the stop by asking the caller's own stop then made, with none (2026-12-04). The caller hears the error.
+      this.tally.code = nearbyCodeOf(err) ?? this.tally.code;
+      await this.halt('failed').catch(() => undefined);
+      throw err;
+    }
+  }
+
+  /**
+   * Find failed natively after it started (the app hears it from the radio, and stops this room): the room's record says
+   * the module's code, as for a connection that would not open (2026-12-04).
+   */
+  findFailed(code: NearbyDiagCode): void {
+    this.tally.code = code;
   }
 
   /** Look again, after a stop: only this, reopening the screen, or on a disguised phone a press, starts the radios again. */
@@ -1045,8 +1061,15 @@ export class NearbyRoom {
       if (this.session === session || report.refusedTag) return this.settle(session, report.peer?.tag ?? report.refusedTag, mine, null, report);
       this.began.delete(session);
       // Silent to its peer, but not to diagnostics (5.12): an opening that never checked, or a teammate turned away while busy.
-      if (report.ended.how === 'silent') this.tally.strangers += 1;
-      else if (report.ended.how === 'said' && report.ended.reason === 'busy') this.tally.busy += 1;
+      const { how } = report.ended;
+      if (how === 'silent') this.tally.strangers += 1;
+      else if (how === 'said' && report.ended.reason === 'busy') this.tally.busy += 1;
+      // A connection to this phone that went before its opening checked, as one this phone made that would not open (2026-12-04).
+      // Never this room's own stop, which ends a stranger's with `stopped`.
+      else if (how === 'dropped' || how === 'failed' || how === 'stalled') {
+        this.tally.pipeFails += 1;
+        this.tally.code = report.code ?? this.tally.code;
+      }
     });
   }
 
@@ -1080,8 +1103,11 @@ export class NearbyRoom {
     // While LangQuest is open a finished session is summed in the room's record, so weeks offline do not fill the queue;
     // one that moved a starting copy, which is rare, writes its own, so what came of the copy is not lost in the sums.
     const movedCopy = report.copy !== null || report.copyServed.parts > 0;
-    if (this.opt.mode === 'open' && ended.how === 'done' && !movedCopy) addSynced(this.synced, report, ms);
-    else this.note(sessionDiagOf(report, ms, this.opt.mode));
+    if (this.opt.mode === 'open' && ended.how === 'done' && !movedCopy) {
+      addSynced(this.synced, report, ms);
+      // Why a faster link did not come up, the last summed session's that says, as its own record would (2026-12-04).
+      if (report.upCode) this.tally.upCode = report.upCode;
+    } else this.note(sessionDiagOf(report, ms, this.opt.mode));
     this.began.delete(session);
     // Only a verified session that committed something restarts the clocks, never a connection.
     if (report.changed) {
@@ -1299,7 +1325,8 @@ export class NearbyRoom {
     await this.startFind();
   }
 
-  private async halt(why: NearbyRoomStop): Promise<void> {
+  /** `failed`: its start threw, which the caller hears as the error, so only the record says it. */
+  private async halt(why: NearbyRoomStop | 'failed'): Promise<void> {
     if (!this.running) return;
     this.running = false;
     this.session?.stop();
@@ -1319,7 +1346,7 @@ export class NearbyRoom {
     this.batteryAtStart = null;
     if (atStart && atEnd) void Promise.all([atStart, atEnd]).then(([start, end]) => this.note(withBatteryOf(record, start, end, ms)));
     else this.note(record);
-    this.opt.report({ t: 'stopped', why });
+    if (why !== 'failed') this.opt.report({ t: 'stopped', why });
   }
 
   /** The battery now, never rejecting; null without `battery`. */

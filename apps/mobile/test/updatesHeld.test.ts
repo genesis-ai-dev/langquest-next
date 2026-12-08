@@ -25,7 +25,7 @@ vi.mock('expo-updates', () => ({
   checkForUpdateAsync: async () => { fake.checks += 1; return { isAvailable: true }; },
   fetchUpdateAsync: async () => { fake.fetches += 1; return { isNew: true }; }
 }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/server/localPerson', () => ({ readLocalPerson: async () => fake.person }));
 vi.mock('../src/storage/store', () => ({ getStore: async () => ({ meta: async (k: string) => fake.meta.get(k) }) }));
 vi.mock('../src/session/localPersonModel', () => ({

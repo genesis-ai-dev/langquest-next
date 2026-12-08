@@ -22,7 +22,9 @@ import { HelpRow } from '../helpMode/helpBadge';
 import { Card, IconBtn, Ico } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import type { ListenHooks } from '../recording/useListenLoop';
-import { countAudio } from '../audio/audioTally';
+import { classifyTransferFailure } from '@langquest-next/sync';
+import { countAudio, countLoadFail } from '../audio/audioTally';
+import { PlayWait } from '../audio/playWait';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { C, space, target, TINT } from '../ui/theme';
 import type { LanguageHandle } from '../sync/useLanguage';
@@ -70,6 +72,8 @@ export function SourcePlayer(props: {
   const [error, setError] = useState('');
   const [, refresh] = useState(0);
   const player = useRef<AudioPlayer | null>(null);
+  /** The tap on Play waiting for sound, and where its time goes (playWait.ts). */
+  const wait = useRef<PlayWait | null>(null);
   const generation = useRef(0);
   const wants = useRef(false);
   const signature = props.uri ?? props.hashes.join(':');
@@ -84,10 +88,13 @@ export function SourcePlayer(props: {
     if (reported.current !== on) { reported.current = on; listenRef.current?.onPlaying(on); }
   };
   const self = useRef(false);
+  /** No sound is coming for the tap: nothing is tallied. */
+  const endWait = () => { wait.current?.end(); wait.current = null; };
   const halt = () => {
     if (self.current) return;
     generation.current++;
     wants.current = false;
+    endWait();
     player.current?.pause();
     setPlaying(false);
   };
@@ -103,6 +110,7 @@ export function SourcePlayer(props: {
       // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a node: bumping it on cleanup is what stops the old play
       generation.current++;
       wants.current = false;
+      wait.current?.end(); wait.current = null;
       player.current?.remove();
       player.current = null;
     };
@@ -115,9 +123,12 @@ export function SourcePlayer(props: {
     if (wants.current) { halt(); return; }
     const run = ++generation.current;
     wants.current = true;
+    wait.current?.end();
+    wait.current = new PlayWait();
     setPlaying(true);
     setError('');
     props.onPlay?.();
+    countAudio(props.language, 'plays');
     try {
       // The microphone first: nothing of the source may land in a take.
       await listenRef.current?.beforePlay();
@@ -129,7 +140,7 @@ export function SourcePlayer(props: {
       if (generation.current !== run) return;
       if (player.current) {
         if (player.current.duration > 0 && player.current.currentTime >= player.current.duration - 0.1) await player.current.seekTo(0);
-        if (generation.current === run) player.current?.play();
+        if (generation.current === run) { wait.current?.played(); player.current?.play(); }
         return;
       }
       const next = async (index: number) => {
@@ -142,41 +153,46 @@ export function SourcePlayer(props: {
         const ref = hash && language.state ? { hash, format: audioFormat(language.state, hash) } : null;
         let uri = props.uri ?? (ref ? language.blobs.uriFor(ref) : null);
         if (!uri && ref && language.state && isStored(language.state, ref.hash)) {
-          try { uri = await language.blobs.streamUri(ref); }
+          try { uri = await (wait.current ? wait.current.link(language.blobs.streamUri(ref)) : language.blobs.streamUri(ref)); }
           catch (err) {
-            noteExpected('source player stream', err);
+            noteExpected('source player stream', err, classifyTransferFailure(err));
             countAudio(language, 'streamFail');
-            if (generation.current === run) { wants.current = false; setPlaying(false); setError(t('common.audioCouldNotLoad')); }
+            if (generation.current === run) { wants.current = false; endWait(); setPlaying(false); setError(t('common.audioCouldNotLoad')); }
             return;
           }
           if (!wants.current || generation.current !== run) return;
         }
-        if (!uri) { wants.current = false; setPlaying(false); setError(t('sources.recordings.notHere')); return; }
+        if (!uri) { wants.current = false; endWait(); setPlaying(false); setError(t('sources.recordings.notHere')); countAudio(language, 'playNotHere'); return; }
         try {
           const p = createAudioPlayer({ uri }, LISTEN_PLAYER);
           player.current = p;
           p.addListener('playbackStatusUpdate', (status) => {
             if (player.current !== p) return;
             if (status.error) {
-              wants.current = false;
+              wants.current = false; endWait();
               p.remove(); player.current = null; setPlaying(false);
               setError(t('common.audioCouldNotLoad'));
+              countLoadFail(language, 'source player load', status); // i18n-ignore: log label
               return;
             }
+            if (status.playing && wait.current) { wait.current.heard(language); wait.current = null; }
             if (status.didJustFinish) void next(index + 1);
           });
+          wait.current?.played();
           p.play();
         } catch (err) {
-          wants.current = false;
+          wants.current = false; endWait();
           player.current?.remove(); player.current = null;
+          countAudio(language, 'playFail');
           setPlaying(false); setError(playbackFailed('source player create', err)); // i18n-ignore: log label
         }
       };
       await next(0);
     } catch (err) {
       if (generation.current === run) {
-        wants.current = false;
+        wants.current = false; endWait();
         player.current?.remove(); player.current = null;
+        countAudio(props.language, 'playFail');
         setPlaying(false); setError(playbackFailed('source player play', err)); // i18n-ignore: log label
       }
     }

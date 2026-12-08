@@ -4,6 +4,7 @@ import { afterAttempt, courierReport, deliverHandOver, parseHandOvers, withHandO
 import { MemoryStore } from '../src/memoryStore';
 import { SyncClient } from '../src/syncClient';
 import { FakeServer } from '../src/testing/fakeServer';
+import { OfflineError } from '../src/types';
 
 const ref = (hash: string): BlobRef => ({ hash, format: 'm4a', unitId: 'u1' });
 const upload = (hash: string) => ({ orgId: 'org', languageId: 'luke', ref: ref(hash) });
@@ -56,6 +57,9 @@ describe('hand-over on a shared phone (decisions.md 60)', () => {
     expect(courierReport(akol, slow, afterAttempt(akol, slow.attempt), at).outcome).toBe('keep');
     const gone = { attempt: attempt({ sessionGone: true }), offline: false };
     expect(courierReport(akol, gone, afterAttempt(akol, gone.attempt), at)).toMatchObject({ outcome: 'gone', uploadsLeft: 2 });
+    // What the server refused this attempt, when the attempt counted it (audit, 2026-12-04: it was thrown away).
+    const refused = { attempt: attempt({ finished: ['a', 'b'], eventsRefused: 2 }), offline: false };
+    expect(courierReport(akol, refused, afterAttempt(akol, refused.attempt), at)).toEqual({ outcome: 'done', eventsLeft: 0, uploadsLeft: 0, accountLeft: 0, eventsRefused: 2, ageH: 30 });
   });
 
   it('a torn write reads as no hand-overs, never a crash on launch', () => {
@@ -103,7 +107,7 @@ describe('deliverHandOver: one attempt to send what a person left, as them', () 
     expect(offline).toBe(false);
     expect(server.log.map((e) => e.actorId)).toEqual(['akol']);
     expect(sent).toEqual(['a', 'b']);
-    expect(a).toEqual({ sessionGone: false, eventsLeft: 0, accountLeft: 0, finished: ['a', 'b'], unregistered: true });
+    expect(a).toEqual({ sessionGone: false, eventsLeft: 0, accountLeft: 0, eventsRefused: 0, finished: ['a', 'b'], unregistered: true });
     expect(afterAttempt(akol, a)).toEqual({ kind: 'done' });
   });
 
@@ -119,6 +123,31 @@ describe('deliverHandOver: one attempt to send what a person left, as them', () 
     expect(a.eventsLeft).toBe(1);
     expect(notes).toEqual(['hand-over events']);
     expect(afterAttempt(akol, a).kind).toBe('keep');
+  });
+
+  it('cut short, it counts the events still queued, not the streams that hold them, and what the server refused first', async () => {
+    // Why (audit, 2026-12-04): `eventsLeft` counted events on success and streams on failure, so "1 left" could be 300;
+    // and what the server refused was thrown away.
+    const { server, store, client, deps } = setup();
+    server.offline = true;
+    await client.load();
+    for (const i of [1, 2, 3]) await client.append('v1.UnitAdded', { unitId: `L${i}`, parentUnitId: null, kind: 'passage', label: `Luke ${i}`, order: `a${i}` });
+    const other = new SyncClient({
+      orgId: 'org1', streamId: 'mark', actorId: 'akol', deviceId: 'shared', store, transport: server.transportFor(),
+      clock: new HlcClock('shared', () => Date.now()), newId: () => `mark-${Math.random()}`
+    });
+    await other.load();
+    await other.append('v1.UnitAdded', { unitId: 'M1', parentUnitId: null, kind: 'passage', label: 'Mark 1', order: 'a' });
+    server.offline = false;
+    // The first stream's push is answered (one refused), then the link drops before the second.
+    server.authorize = (e) => ((e.payload as { unitId?: string }).unitId === 'L2' ? 'not a member' : null);
+    let calls = 0;
+    const real = server.transportFor();
+    const flaky = { ...real, append: async (events: Parameters<typeof real.append>[0]) => { if ((calls += 1) > 1) throw new OfflineError('fetch failed'); return real.append(events); } };
+    const { attempt: a, offline } = await deliverHandOver({ ...akol, uploads: [] }, deps({ transport: flaky }));
+    expect(offline).toBe(true);
+    expect(a.eventsRefused).toBe(1);
+    expect(a.eventsLeft).toBe(1);
   });
 
   it('a recording refused or gone from the phone is finished; one that fails to reach the server is not', async () => {

@@ -932,12 +932,13 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
  * schedule runs. A run keeps its step until it is over or time is up; then
  * it is let go, for the next schedule to take up.
  */
-export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number }> {
+export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number; firstError?: unknown }> {
   const now = deps.now ?? Date.now;
   const until = now() + budgetMs;
   const metered: ImportDeps = { ...deps, meter: deps.meter ?? { bytes: 0 } };
   const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= IMPORT_REQUESTS;
   let steps = 0, errors = 0;
+  let firstError: unknown;
   while (!spent()) {
     let run = await rpc<OpenRun | null>(sb, 'import_run_next', { p_lease_seconds: LEASE_SECONDS });
     if (!run) break;
@@ -953,11 +954,12 @@ export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs:
     } catch (e) {
       // Left to a later schedule, once its hold runs out; the tries it counted stop it going round for ever.
       errors++;
+      if (errors === 1) firstError = e;
       console.error(`import ${run?.id ?? ''}`, e);
       break;
     }
   }
-  return { steps, errors };
+  return { steps, errors, ...(errors ? { firstError } : {}) };
 }
 
 /**
@@ -1027,8 +1029,9 @@ export async function sourceNews(deps: ImportDeps, job: CheckJob, sb?: SupabaseC
  * `staleSeconds`), a few a schedule, and saves what is new at each. A look
  * that fails waits for the next day.
  */
-export async function checkImports(sb: SupabaseClient, deps: ImportDeps, staleSeconds = CHECK_EVERY_SECONDS): Promise<{ checked: number; errors: number }> {
+export async function checkImports(sb: SupabaseClient, deps: ImportDeps, staleSeconds = CHECK_EVERY_SECONDS): Promise<{ checked: number; errors: number; firstError?: unknown }> {
   let checked = 0, errors = 0;
+  let firstError: unknown;
   const seen = new Set<string>();
   for (let i = 0; i < CHECKS_PER_SCHEDULE; i++) {
     const job = await rpc<CheckJob | null>(sb, 'import_check_next', { p_stale_seconds: staleSeconds });
@@ -1040,8 +1043,9 @@ export async function checkImports(sb: SupabaseClient, deps: ImportDeps, staleSe
       checked++;
     } catch (e) {
       errors++;
+      if (errors === 1) firstError = e;
       console.error(`import check ${job.orgId} ${job.importer}`, e);
     }
   }
-  return { checked, errors };
+  return { checked, errors, ...(errors ? { firstError } : {}) };
 }

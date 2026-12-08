@@ -130,6 +130,24 @@ describe('LanguageSession: one language kept and moved (decisions.md 104)', () =
     expect(await store.meta('keep:org1/other')).toBeFalsy();
   });
 
+  it('storage reclaim that fails is counted for the language, and the session goes on', async () => {
+    // Why (audit, 2026-12-04): a reclaim that failed on every change left no trace while the disk filled.
+    const diagStore = new MemoryDiagStore();
+    let id = 0;
+    const diag = new Diagnostics({ store: diagStore, newId: () => `d${++id}` });
+    const files = memoryFiles();
+    files.reclaim = () => { throw new TypeError('disk query failed'); };
+    const { open } = phone({ files, client: { clock: new HlcClock('phone', () => Date.now()), newId: () => `e${++id}`, diag } });
+    const session = await open();
+    session.start();
+    const counted = () => { diag.closeTallies(); return diagStore.records.some((r) => r.kind === 'expected'); };
+    await until(counted);
+    expect(diagStore.records.find((r) => r.kind === 'expected')).toMatchObject({
+      orgId: 'org1', streamId: 'luke', t: { where: 'storage reclaim', name: 'TypeError' }, n: { count: 1 }
+    });
+    session.close();
+  });
+
   it("uploads this person's recording once started, and the server's confirmation clears it", async () => {
     const { files, uploaded, open } = phone();
     const session = await open();

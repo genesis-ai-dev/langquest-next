@@ -210,9 +210,11 @@ const BODY_READS = ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'] 
  * request, a 204) ends the limit when it comes: nothing reads its body, and
  * the limit would fire 2 minutes later on a request that answered (LAN-350).
  * A caller's own signal still stops it.
- * `listed: false` leaves it out of `stopRequestsInFlight`.
+ * `listed: false` leaves it out of `stopRequestsInFlight`. `bodyMs`, for a
+ * download whose size only its answer says: once the answer comes, its body
+ * gets that long from then instead (`limitedDownload`).
  */
-export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean } = {}): typeof fetch {
+export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean; bodyMs?: (res: Response) => number } = {}): typeof fetch {
   return (input, init) => {
     const halt = new AbortController();
     const theirs = init?.signal ?? undefined;
@@ -235,10 +237,17 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
         told(why);
       };
     });
-    timer = setTimeout(() => {
-      const slept = Date.now() - request.startedAt >= ms + SLEPT_MS;
-      request.stop(new TypeError(NO_ANSWER), slept ? 'asleep' : 'no_answer');
-    }, ms);
+    // A limit set again for a download's body (`bodyMs`) is judged from when it was set: one that fired
+    // SLEPT_MS late fired after the app slept, not on a link that gave no answer (LAN-350).
+    const limit = (after: number) => {
+      clearTimeout(timer);
+      const setAt = Date.now();
+      timer = setTimeout(() => {
+        const slept = Date.now() - setAt >= after + SLEPT_MS;
+        request.stop(new TypeError(NO_ANSWER), slept ? 'asleep' : 'no_answer');
+      }, after);
+    };
+    limit(ms);
     if (opts.listed !== false) inFlight.add(request);
     // A `base` that throws at once fails this request too, and its timer goes with it.
     const sent = new Promise<Response>((resolve) => resolve(base(input, { ...init, signal: halt.signal })));
@@ -246,6 +255,7 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
       (res) => {
         // An answer with no body is whole when it comes; nobody reads one (supabase-js's counts are HEAD).
         if (hasNoBody(methodOf(input, init), res.status)) { done(); return res; }
+        if (opts.bodyMs) limit(opts.bodyMs(res));
         return readWithin(res, failed, done);
       },
       (e: unknown) => { done(); throw e; }
@@ -291,6 +301,24 @@ const SLOWEST_BYTES_PER_S = 4_096;
 /** How long a file of `bytes` may take to go whole in one request: ANSWER_WITHIN_MS, and its bytes at the slowest link. */
 export function transferLimitMs(bytes: number): number {
   return ANSWER_WITHIN_MS + Math.ceil(bytes / SLOWEST_BYTES_PER_S) * 1000;
+}
+
+/** The time a body whose answer gives no length may take: as for 4 MB, a long recording or a short film. */
+const UNKNOWN_BODY_MS = transferLimitMs(4 * 1024 * 1024);
+
+/**
+ * A file downloaded whole in one request (the web's blob downloads): its
+ * answer within ANSWER_WITHIN_MS, then its body within the time its
+ * `content-length` takes at the slowest link (`transferLimitMs`), so a
+ * download on a dead connection fails as a lost network does and is tried
+ * again, and a large file on a slow link still has its time.
+ */
+export function limitedDownload(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const bodyMs = (res: Response) => {
+    const length = Number((res.headers as Headers | undefined)?.get('content-length') ?? NaN);
+    return Number.isFinite(length) && length >= 0 ? transferLimitMs(length) : UNKNOWN_BODY_MS;
+  };
+  return answerWithin((i, n) => fetch(i, n), ANSWER_WITHIN_MS, { bodyMs })(input, init);
 }
 
 export function sessionSafeFetch(opts: SessionSafeOptions): typeof fetch {

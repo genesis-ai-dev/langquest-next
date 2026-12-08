@@ -1,7 +1,7 @@
 import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppendResult, KnownEvent, RowCursor, SnapshotHead, SnapshotMeta, SnapshotRowsPage, Transport, WatchHandlers } from './types';
-import { ClientTooOldError, NotAuthorizedError, OfflineError, ServerError, UNRENEWED_TEXT, UnrenewedError } from './types';
+import { ClientTooOldError, MissingRpcError, NotAuthorizedError, OfflineError, ServerError, UNRENEWED_TEXT, UnrenewedError } from './types';
 
 interface EventRow {
   id: string;
@@ -81,8 +81,9 @@ export class SupabaseTransport implements Transport {
       p_lines_version: linesVersion,
       p_with_shared: withShared
     });
-    // A server from before the cut (decisions.md 147) has no such function: the phone downloads the whole snapshot.
-    if (error?.code === 'PGRST202') return null;
+    // A server from before the cut (decisions.md 147) has no such function: the phone downloads the whole snapshot,
+    // and says it was for want of the function (`no_rpc`), not of a cut of the newest snapshot (`no_cut`).
+    if (error?.code === 'PGRST202') throw new MissingRpcError(error.message);
     if (error) throw toError(error, status);
     const head = data as { server_seq: number; shared?: unknown; units: [string, number][]; lines: { seq: number; lines: unknown[] } | null } | null;
     if (!head) return null;

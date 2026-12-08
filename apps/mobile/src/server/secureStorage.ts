@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { noteExpected } from '../diagnostics/report';
 import { secureKeyValue } from './secureStorageModel';
 
 /**
@@ -10,13 +11,17 @@ import { secureKeyValue } from './secureStorageModel';
  */
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK };
 
+/** An entry that would not read, which reads as absent (secureStorageModel.ts): counted, so a sign-in that went has a reason. */
+const unreadable = (e: unknown) => noteExpected('secure storage: unreadable', e, 'unreadable');
+
 export const secureStorage = secureKeyValue(
   {
     get: (key) => SecureStore.getItemAsync(key, options),
     set: (key, value) => SecureStore.setItemAsync(key, value, options),
     delete: (key) => SecureStore.deleteItemAsync(key, options)
   },
-  AsyncStorage
+  AsyncStorage,
+  unreadable
 );
 
 /**
@@ -34,5 +39,6 @@ export const deviceOnlyStorage = secureKeyValue(
     set: (key, value) => SecureStore.setItemAsync(key, value, deviceOnly),
     delete: (key) => SecureStore.deleteItemAsync(key, deviceOnly)
   },
-  AsyncStorage
+  AsyncStorage,
+  unreadable
 );

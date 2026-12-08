@@ -6,6 +6,7 @@
  */
 import { canonicalJson, type LibraryDoc } from '@langquest-next/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DbError } from './dbError';
 
 /** A source answered in a way that will not change by trying again: the run fails with this, in words for the admin. */
 export class ImportProblem extends Error {}
@@ -20,7 +21,8 @@ const BATCH_BYTES = 8_000_000;
 
 export async function rpc<T>(sb: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
-  if (error) throw new Error(`${fn}: ${error.message}`);
+  // A DbError keeps the SQLSTATE for the Worker's job run (worker_cron), and the same words for the log.
+  if (error) throw new DbError(fn, error.code, `${fn}: ${error.message}`);
   return data as T;
 }
 

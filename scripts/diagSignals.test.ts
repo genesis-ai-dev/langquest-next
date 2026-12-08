@@ -40,9 +40,121 @@ describe('diagnostic signals', () => {
     expect(phone.join('\n')).not.toMatch(/slow link/);
   });
 
-  it('calls a sync phone-bound when folding outweighs the network', () => {
-    const t = texts({ a: install({ sync: { count: 3, p50Ms: 20_000, p95Ms: 40_000, pushNetMs: 0, pullNetMs: 5_000, applyMs: 50_000, pages: 20, pulled: 10_000, maxPending: 0, maxOfflineMs: null, outcomes: { ok: 3 } } }) });
-    expect(t.join('\n')).toMatch(/phone-bound/);
+  const sync = (over: Partial<NonNullable<InstallSummary['sync']>> = {}): NonNullable<InstallSummary['sync']> => ({
+    count: 3, okCount: 3, p50Ms: 20_000, p95Ms: 40_000, pushNetMs: 0, pullNetMs: 5_000, applyMs: 50_000, pages: 20, pulled: 10_000,
+    maxPending: 0, maxOfflineMs: null, outcomes: { ok: 3 }, phoneBound: 0, linkBound: 0, ...over
+  });
+
+  it('calls a sync phone-bound when folding outweighs the network, sync by sync', () => {
+    const t = texts({ a: install({ sync: sync({ phoneBound: 3, maxApplyMs: 30_000 }) }) });
+    expect(t.join('\n')).toMatch(/^problem: 3 of 3 syncs spent over 10 s folding and writing on the phone.*up to 30\.0 s.*phone-bound/m);
+    expect(texts({ a: install({ sync: sync({ phoneBound: 1, maxApplyMs: 12_000 }) }) }).join('\n')).toMatch(/^watch: 1 of 3 syncs/m);
+  });
+
+  it('does not read offline syncs or a long window as a slow phone: the sums alone say nothing', () => {
+    // Fourteen days of hourly offline records once summed to minutes of "phone work"; only syncs that met the rule count now.
+    const t = texts({ a: install({ sync: sync({ count: 300, okCount: 20, p95Ms: 3_000, applyMs: 600_000, pullNetMs: 90_000, outcomes: { ok: 20, offline: 280 } }) }) });
+    expect(t.join('\n')).not.toMatch(/phone-bound|link-bound/);
+    expect(texts({ a: install({ sync: sync({ linkBound: 2, maxNetMs: 95_000 }) }) }).join('\n')).toMatch(/2 of 3 syncs waited over a minute on the network \(up to 95\.0 s\): link-bound/);
+  });
+
+  it('reads no snapshot on the organization stream as nothing, and on a small language as information', () => {
+    const org = texts({ a: install({ snapshots: [{ at: 't', outcome: 'none', streamId: '_org' }] }) });
+    expect(org.join('\n')).not.toMatch(/no snapshot/);
+    const small = texts({ a: install({ snapshots: [{ at: 't', outcome: 'none', streamId: 'L1' }] }) });
+    expect(small).toContain('info: At t this phone found no snapshot for L1 and folded the log from the start (500 events).');
+    const big = texts({ a: install({ snapshots: [{ at: 't', outcome: 'none', streamId: 'L1' }] }) }, health({ events: { events: 9000, maxSeq: 9000, events7d: 0, lastEventAt: null } }));
+    expect(big.join('\n')).toMatch(/^problem: At t this phone found no snapshot for L1/m);
+  });
+
+  it('takes the time with no connection off a first download, and leaves the organization stream out', () => {
+    const t = texts({ a: install({ opens: [
+      { at: 't2', streamId: '_org', cold: 'yes', first: false, ms: 3_600_000 },
+      { at: 't1', streamId: 'L1', cold: 'yes', first: true, ms: 1_500_000, waitMs: 1_200_000, syncs: 4 }
+    ] }) });
+    expect(t).toEqual([]);
+    const slow = texts({ a: install({ opens: [{ at: 't1', streamId: 'L1', cold: 'yes', first: true, ms: 1_500_000, waitMs: 600_000, syncs: 4 }] }) });
+    expect(slow.join('\n')).toMatch(/A first download of L1 took 15 min to pull everything, beside 10 min with no connection/);
+  });
+
+  it('says how long plays waited for sound and what the longest wait was made of', () => {
+    const t = texts({ a: install({ audio: { plays: 10, waits: 10, waitMs: 25_000, maxWaitMs: 6_000, streamWaits: 4, streamWaitMs: 16_000,
+      longestWait: { ms: 6_000, linkMs: 4_500, loadMs: 1_000, streamed: 1 } } }) });
+    expect(t.join('\n')).toMatch(/Plays waited 2\.5 s on average for their first sound over 10 plays, 4\.0 s on average for the 4 streamed; the longest, 6\.0 s, streamed, was mostly getting the server's link \(4\.5 s\)/);
+    expect(texts({ a: install({ audio: { plays: 10, waits: 10, waitMs: 5_000, maxWaitMs: 900 } }) })).toEqual([]);
+  });
+
+  it('tells a crash from a caught fault, a one-off from a repeat, and one fault on several phones from one phone', () => {
+    const err = (over = {}) => ({ name: 'TypeError', where: 'open language', code: null, count: 1, lastErrorId: 'E-1', lastAt: 't3', firstAt: 't1', firstUpdate: 'abcdef123', ...over });
+    const one = texts({ a: install({ errors: [err()] }) });
+    expect(one).toEqual(['watch: 1× TypeError at "open language" (latest E-1, t3).']);
+    const crash = texts({ a: install({ errors: [err({ count: 3, fatal: 2 })] }) });
+    expect(crash[0]).toBe('problem: 2× the app crashed with TypeError at "open language" (and 1× caught) (latest E-1, t3).');
+    const many = signals(health(), [], { a: install({ errors: [err()] }), b: install({ profileId: 't2', errors: [err({ firstAt: 't0', firstUpdate: '9999999aa' })] }) }, []);
+    expect(many.find((s) => s.install === null)?.text).toBe('2 phones hit TypeError at "open language" 2 times; the first at t0 on OTA update 9999999. If that update is recent, it is the first suspect.');
+  });
+
+  it('marks our own accounts and developer builds, a level lower, and leaves our accounts out of the members', () => {
+    const sum = { a: install({ profileId: 'review', device: { freeDiskMb: 100, at: '' } }), b: install({ context: { channel: 'preview' }, device: { freeDiskMb: 100, at: '' } }) };
+    const t = signals(health(), [{ profile_id: 'review2', roles: 'translator', devices: null, last_event_at: null, installs: null, last_diag_at: null }], sum, [],
+      { ours: new Set(['review', 'review2']) }).map((s) => `${s.level}: ${s.text}`);
+    expect(t).toEqual([
+      'watch: [our own account (store review or test)] Only 100 MB free on the phone.',
+      'watch: [a preview build] Only 100 MB free on the phone.'
+    ]);
+  });
+
+  it('leaves the members out of a report narrowed to one install', () => {
+    const m = [{ profile_id: 't9', roles: 'translator', devices: null, last_event_at: null, installs: null, last_diag_at: null }];
+    expect(signals(health(), m, { a: install() }, [], { install: 'a' })).toEqual([]);
+  });
+
+  it('reads snapshot downloads cut short, begun again because the server moved on, behind the log, and slow to save', () => {
+    const t = texts({ a: install({ snapshots: [
+      { at: 'T1', outcome: 'cut_short', streamId: 'p1', savedChunks: 3, repeats: 2 },
+      { at: 'T2', outcome: 'moved', streamId: 'p1', savedChunks: 5 },
+      { at: 'T3', outcome: 'moved', streamId: 'p1', savedChunks: 2 },
+      { at: 'T4', outcome: 'stale', streamId: 'p1', why: 'reducer' },
+      { at: 'T5', outcome: 'ok', streamId: 'p1', writeMs: 45_000 },
+      { at: 'T6', outcome: 'moved', streamId: '_org', savedChunks: 9 }
+    ] }) }).join('\n');
+    expect(t).toMatch(/info: A snapshot download stopped part-way 3 times: what was saved goes on/);
+    expect(t).toMatch(/watch: 2 snapshot downloads were begun again because the server made a newer snapshot part-way \(7 saved pieces thrown away\)/);
+    expect(t).toMatch(/info: At T4 the server's newest snapshot of p1 was older than this phone needed \(reducer\)/);
+    expect(t).toMatch(/watch: Saving a downloaded snapshot took up to 45\.0 s/);
+  });
+
+  it('times a first download over several app sessions by their own time, and says so', () => {
+    const t = texts({ a: install({ opens: [{ at: 'T', streamId: 'p1', cold: 'yes', first: true, ms: 400_000, sessions: 3, syncs: 2 }] }) }).join('\n');
+    expect(t).toMatch(/A first download of p1 took 7 min to pull everything over 3 app sessions/);
+  });
+
+  it('tells a transfer whose sign-in could not be renewed from a dropped link', () => {
+    const t = texts({ a: install({ transfer: { up: { count: 10, failUnrenewed: 4, failOffline: 1 } } }) }).join('\n');
+    expect(t).toMatch(/problem: 5 of 10 uploads failed: 1 link dropped, 4 sign-in could not be renewed/);
+  });
+
+  it('reads a study file host refusing a superseded version as the host, not a sign-in', () => {
+    const t = texts({ a: install({ otherTransfer: { 'study:down': { count: 4, failAuth: 4 } } }) });
+    expect(t).toEqual(['watch: 4 of 4 study file downloads failed: 4 refused by the file host (401/403: a stale link or a superseded version).']);
+  });
+
+  it('says when the snapshot has no cut or no lines for this build, and when the projection pass is behind the log', () => {
+    const t = texts({}, health({
+      snapshots: [{ reducerVersion: 6, seq: 450, createdAt: '', tail: 50, bytes: 1000, units: 0 }],
+      lines: { 0: { seq: 400, passages: 10 } }, linesVersion: 1,
+      projectedAt: '2026-12-01T00:00:00Z', projectedSeq: 400,
+      events: { events: 500, maxSeq: 500, events7d: 10, lastEventAt: '2026-12-01T05:00:00Z' }
+    }));
+    expect(t.join('\n')).toMatch(/has no cut: a first download takes the whole snapshot/);
+    expect(t.join('\n')).toMatch(/No passage lines for this build's LINES_VERSION 1/);
+    expect(t.join('\n')).toMatch(/last projected at 2026-12-01T00:00:00Z \(seq 400\), over an hour before its newest event/);
+  });
+
+  it('reads unknown refusals as a problem and a language not listed as a watch', () => {
+    const t = texts({ a: install({ sync: sync({ rejectedBy: { other: 2, notListed: 5 } }) }) });
+    expect(t.join('\n')).toMatch(/^problem: 2 events were refused for a reason the app does not know/m);
+    expect(t.join('\n')).toMatch(/^watch: 5 events were refused because the organization does not list the language/m);
   });
 
   it('reports failures by cause, and low disk and a fast clock', () => {
@@ -249,6 +361,31 @@ describe('diagnostic signals', () => {
     expect(all).toMatch(/watch: Delivering teammates' work to the server, 3 events were refused here \(3 stamped too far ahead/);
   });
 
+  // 2026-12-04: a start that threw, why the faster links would not come up, the joins stopped before the grant, and the quiet rooms' own sums.
+  it('reads a Share nearby that could not start, the faster links that would not come up, and joins stopped before the grant', () => {
+    const t = texts({ a: install({ nearby: {
+      rooms: [{ at: 'T', stop: 'failed', code: 'ADVERTISE_FAILED', heard: 0, echoed: 0 }, { at: 'T', stop: 'failed', heard: 0, echoed: 0 }],
+      links: { bluetooth: 3 }, sessionTotals: { count: 3, fallbacks: 3, noRoom: 1 }, upCodes: { GROUP_BUSY: 2, HOTSPOT_FAILED: 1 },
+      openTotals: { count: 2, noRoom: 2, clockOff: 1 },
+      refusals: { 'join:said-no': 1, 'join:no-tap': 2, 'join:used-up': 1 }
+    } }) }).join('\n');
+    expect(t).toMatch(/problem: Share nearby could not start 2 times: ADVERTISE_FAILED, no code\./);
+    expect(t).not.toMatch(/heard no teammate's phone/);
+    expect(t).toMatch(/Wi-Fi Direct and the hotspot did not come up \(GROUP_BUSY ×2, HOTSPOT_FAILED ×1\), so recordings wait/);
+    expect(t).toMatch(/problem: 3 nearby sessions found no room for teammates' recordings/);
+    expect(t).toMatch(/watch: A teammate's clock differed from this phone's by over five minutes in 1 session\./);
+    expect(t).toMatch(/info: A join on Let someone in stopped before the newcomer was let in once: the inviter tapped No\./);
+    expect(t).toMatch(/info: A join on Let someone in stopped before the newcomer was let in 2 times: no tap came in time\./);
+    expect(t).toMatch(/info: A join on Let someone in stopped before the newcomer was let in once: the inviter's pass had let in all it may\./);
+    // A session that went on over Wi-Fi Direct after a refused hotspot: the code alone, as information.
+    expect(texts({ b: install({ nearby: { links: { 'wifi-direct': 1 }, upCodes: { HOTSPOT_FAILED: 1 } } }) }))
+      .toEqual(['info: Wi-Fi Direct or the hotspot would not come up before a session went on another link: HOTSPOT_FAILED ×1.']);
+  });
+
+  it('says a phone with no certificate yet was held by a rate limit', () => {
+    expect(texts({ a: install({ nearby: { blocked: { limited: 1 } } }) }).join('\n')).toMatch(/the Worker refused the ask as too many \(429\)/);
+  });
+
   // 2026-11-24: library documents from a teammate that do not check are a fault on one side; documents a teammate lacked are not.
   it('reads library documents from a teammate that did not check, on Share nearby and while open together, and nothing for ones it lacked', () => {
     const t = texts({ a: install({ nearby: { sessionTotals: { count: 2, docsKept: 4, docsRefused: 1, docsMissing: 3 }, openTotals: { count: 1, docsRefused: 2, libGot: 5 } } }) });
@@ -319,6 +456,22 @@ describe('diagnostic signals', () => {
     expect(t[0]).toMatch(/^problem: Server job projection has not run successfully since T0 .* \(57014\)/);
     expect(t[1]).toBe('problem: Server job v2_import failed its last 4 runs (TypeError).');
     expect(t[2]).toBe('watch: Push delivery sent 5 of 40 notifications it claimed (30 with no push token, 5 failed).');
+  });
+});
+
+describe('server jobs doing part of their work', () => {
+  const job = (over: Partial<JobStat>): JobStat => ({
+    job: 'fold_canary', every: '1 day', runs: 10, failures: 0, partials: 2, streak: 0, last_at: 'T', last_outcome: 'partial',
+    last_error_class: 'no_snapshot', last_ok_at: 'T', p95_ms: null, totals: null, orgs: null, stale: false, ...over
+  });
+  it('says when a job did only part of its work run after run, sooner for a daily one, and not for the request tally', () => {
+    expect(jobSignals([job({ partial_streak: 2 })]).map((s) => `${s.level}: ${s.text}`))
+      .toEqual(['watch: Server job fold_canary did only part of its work in its last 2 runs (no_snapshot).']);
+    expect(jobSignals([job({ every: '00:05:00', runs: 100, partial_streak: 2 })])).toEqual([]);
+    expect(jobSignals([job({ every: '00:05:00', runs: 100, partial_streak: 3 })])).toHaveLength(1);
+    expect(jobSignals([job({ job: 'worker_requests', every: '00:05:00', runs: 100, partial_streak: 9 })])).toEqual([]);
+    // An older database has no streak to read.
+    expect(jobSignals([job({})])).toEqual([]);
   });
 });
 
