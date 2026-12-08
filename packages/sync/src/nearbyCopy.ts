@@ -1,5 +1,5 @@
 import { canonicalJson, docHeadOf, isHash, ORG_STREAM, validateDoc, type DocHead, type LanguageState, type LibraryDoc, type LibraryFile, type OrgState } from '@langquest-next/core';
-import { bytesToHex, docsThisLanguageUses, formatMayGoInStartingCopy, labelKeysOf, mayGoInStartingCopy, newcomerOrgState, olderVersionsOf, utf8Encode, type Sha256 } from '@langquest-next/core/nearby';
+import { bytesToHex, docsThisLanguageSetsUp, docsThisLanguageUses, formatMayGoInStartingCopy, labelKeysOf, mayGoInStartingCopy, newcomerOrgState, olderVersionsOf, utf8Encode, type Sha256 } from '@langquest-next/core/nearby';
 import type { FillRows } from './keptFill';
 import type { Message } from './nearbyWire';
 import { OfflineError, type KeptRecord, type StartingCopy } from './types';
@@ -1160,6 +1160,12 @@ export interface LibraryDocsAsk {
    * against once its events are in, to tell whether they named a document no ask covered (2026-11-24, review item 15).
    */
   seen?: Set<string>;
+  /**
+   * Which of the list a session asks for now (2026-12-07): `setup`, only the few the language is set up with
+   * (`docsThisLanguageSetsUp`), right after the events; `rest`, every one it lacks, those first, after the files. Left
+   * out, every one in the list's order, as before.
+   */
+  part?: 'setup' | 'rest';
 }
 
 /**
@@ -1199,11 +1205,21 @@ export async function takeLibraryDocs(
   // The list and what this phone holds of it, read until the list stops growing.
   const lacking = () => local(async () => {
     for (;;) {
-      const list = docsThisLanguageUses(org, withKeptLinks(library.language(), links), (h) => here.get(h) ?? null, { offered, shared });
+      const state = withKeptLinks(library.language(), links);
+      const get = (h: string) => here.get(h) ?? null;
+      const list = docsThisLanguageUses(org, state, get, { offered, shared });
       for (const h of list) how.seen?.add(h);
       const fresh = list.filter((h) => !here.has(h));
-      if (fresh.length === 0) return list.filter((h) => here.get(h) === null && !asked.has(h) && !skipped.has(h) && !unreadable.has(h));
-      for (const h of fresh) here.set(h, await library.docs.head(h).catch(() => null));
+      if (fresh.length > 0) {
+        for (const h of fresh) here.set(h, await library.docs.head(h).catch(() => null));
+        continue;
+      }
+      const wanted = list.filter((h) => here.get(h) === null && !asked.has(h) && !skipped.has(h) && !unreadable.has(h));
+      if (!how.part) return wanted;
+      // What the language is set up with first (2026-12-07): alone right after the events, ahead of the rest after the files.
+      const setsUp = new Set(docsThisLanguageSetsUp(org, state, get));
+      const first = wanted.filter((h) => setsUp.has(h));
+      return how.part === 'setup' ? first : [...first, ...wanted.filter((h) => !setsUp.has(h))];
     }
   });
   try {

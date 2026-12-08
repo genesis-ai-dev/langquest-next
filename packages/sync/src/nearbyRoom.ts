@@ -334,6 +334,13 @@ export class NearbyRoom {
   private readonly heard = new Map<string, Heard>();
   private formSalts: { salt: string; rssi: number; at: number }[] = [];
   private session: NearbyRoomSession | null = null;
+  /**
+   * The session `hold` cut for a recording (2026-12-07, LAN-388). This phone stopped it, so its report says `said`
+   * `stopped`, which `cutPartway` does not count; the teammate heard the stop and does. Both must count it, since the tags
+   * say which of the two connects again (`choosePartner`): with only the teammate counting it, a pair whose recording
+   * phone had the lower tag met again only after `waitToConnectMs`.
+   */
+  private cutForRecording: NearbyRoomSession | null = null;
   private connecting = false;
   private readonly strangers = new Set<NearbyRoomSession>();
   private readonly backoff = new Map<string, { fails: number; until: number }>();
@@ -1050,6 +1057,8 @@ export class NearbyRoom {
 
   private async settle(session: NearbyRoomSession, tag: string | null, mine: string, theirs: string | null, report: NearbySessionReport): Promise<void> {
     const mineToSettle = this.session === session || this.connecting;
+    const cutHere = this.cutForRecording === session;
+    if (cutHere) this.cutForRecording = null;
     if (this.session === session) {
       this.session = null;
       this.sessionKey = null;
@@ -1101,8 +1110,8 @@ export class NearbyRoom {
         this.refused.set(tag, { mine, theirs: theirs ?? this.heard.get(tag)?.seen.summary ?? '' });
         this.cutWanted.delete(tag);
       } else {
-        // `busy`, no answer to an opening, a drop: tried again later.
-        this.endedShort(tag, report);
+        // `busy`, no answer to an opening, a drop, a recording here: tried again later.
+        this.endedShort(tag, report, cutHere);
       }
     }
     const heard = tag === null ? undefined : this.heard.get(tag);
@@ -1171,7 +1180,10 @@ export class NearbyRoom {
   async hold(cut: boolean): Promise<void> {
     if (!this.running) return;
     this.heldForAudio = true;
-    if (cut) this.session?.stop();
+    if (cut && this.session) {
+      this.cutForRecording = this.session;
+      this.session.stop();
+    }
     if (!this.paused) {
       this.paused = true;
       this.scanHeld = false;
@@ -1246,7 +1258,7 @@ export class NearbyRoom {
    * teammate's phone" with the teammate right there. One that moved something waits only the first back-off, and starts
    * the count of tries again; `cutAgainMax` cut sessions in a row that moved nothing, and the pair waits for its summaries.
    */
-  private endedShort(tag: string, report: NearbySessionReport): void {
+  private endedShort(tag: string, report: NearbySessionReport, cutHere = false): void {
     // A teammate already in a session answers `busy` at the opening, before Hello: backed off, and met once it is free,
     // as the plan always said (5.11), whatever its summary. It counts no try: it is there, and its link works.
     if (report.ended.how === 'heard' && report.ended.reason === 'busy') {
@@ -1254,7 +1266,8 @@ export class NearbyRoom {
       if ((this.cutTries.get(tag) ?? 0) < this.tune.cutAgainMax) this.cutWanted.add(tag);
       return;
     }
-    if (!cutPartway(report)) {
+    // Cut here for a recording (`cutForRecording`) counts as the teammate counts it.
+    if (!cutPartway(report) && !(cutHere && report.peer)) {
       this.backOff(tag);
       return;
     }

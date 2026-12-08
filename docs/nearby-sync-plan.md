@@ -1520,7 +1520,12 @@ item 9) says a phone answers `copy-ask` `shared`: the rows of the Bibles other o
 share that its team reads (Documents a language uses, below). `docs-after-events` (2026-11-24,
 review P4) says a phone takes documents after the events on a link that moves no files, and
 serves the other's asks until its `done`; when both say it on the Bluetooth pipe, both do, else
-documents come before Have. `files-when-wanted` (2026-11-24, review P3) says a phone over the
+documents come before Have. `docs-after-files` (2026-12-07, LAN-388) says a phone asks, where
+`docs-after-events` puts the documents, only for the few its language is set up with
+(`docsThisLanguageSetsUp`), and for the rest of its list after the files, on any link; then each
+says `done` once it has asked all it will, answers asks until the other's, and only after both
+says its holding, ended by `holdings-end`. Both must say it (Documents a language uses, In the
+order of what matters, below). `files-when-wanted` (2026-11-24, review P3) says a phone over the
 Bluetooth pipe arranges the link that moves files before the events but brings it up only after
 them, if either phone's `wants` says files should move (it lacks a recording it needs or
 reviews, a backup the other holds or a library file its kept passages need, or holds a file the
@@ -2499,6 +2504,23 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   came short, or a guide one teammate read online, reaches the rest. While one phone asks, it
   answers the other's asks, so two phones asking at once both go on. Phones whose summaries are
   equal do not meet for documents alone: they come with the next exchange.
+- **In the order of what matters** (2026-12-07, LAN-388,
+  docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md). Between
+  phones that say `docs-after-files`, a session asks, where it asked for every document, only for
+  the few its language is set up with (`docsThisLanguageSetsUp`): what the language names, such as
+  its templates, flow, book names and the items it chose, and what those refer to, such as a
+  template's numbering, but nothing below a guide collection, a Bible, study notes or a
+  dictionary, whose guides, books and parts a screen reads one passage at a time. Usually none is
+  lacking. The rest of the list, those first, comes after the files, over whatever link the files
+  left: over the Bluetooth pipe with its share, over Wi-Fi with no share. So a session goes:
+  Hello, a starting copy if one is wanted, the events both ways, the documents the language is set
+  up with, `wants` and the link that moves files, holdings, the recordings and library files in
+  5.6's order (asked for, needed, open for review, a team's guide pictures and audio, backups,
+  Bible chapter audio), the rest of the documents, `done`, holdings, the passages held whole and
+  `final`. On 2026-12-07 a teammate's new takes came over the pipe again and again, and
+  their recordings never did: FIA's guides and the Bibles' books went over the pipe before either
+  phone said it wanted files, up to a minute a session, and each session was cut by then. Over
+  Wi-Fi they had gone before the events, with no limit. An older teammate's sessions go as before.
 - **Again after the events** (2026-11-24, review item 15). Documents are asked for before Have,
   from the state as it was, so an event in the session can name a template, flow, book names or
   material no ask covered. Once the events are in, a phone works out what it lacks again
@@ -2512,7 +2534,9 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   does not meet for ever. A later run meets the pair for documents only with new work or once
   it is due (`dueAfterMs`), and a phone that stops at "Up to date" (a disguised one) may be gone
   before the second session. Over the pipe between phones that say `docs-after-events` the
-  documents come after the events, so an event in the session that names one is covered then.
+  documents come after the events, so an event in the session that names one is covered then;
+  between phones that say `docs-after-files` the rest come after the files on any link, so it is
+  covered then too.
 - **A gap per teammate** (2026-11-24, review P3). A room meets a teammate it finished with less
   than `partnerGapMs` (2.5 minutes) ago only when files wait either way (`hasWhatIWant`,
   `wantsWhatIHave`) or documents do (`docsAgain`): a review mark alone waits. The room's summary
@@ -2544,7 +2568,11 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   the back-off. A cut session that moved anything (events committed, a file got or served) starts
   the back-off and the count again; after `cutAgainMax` (3) cut sessions in a row that moved
   nothing, the pair waits for its summaries as before. A `busy` answer counts no try. Both phones
-  see a cut, so the tags say who connects. `NearbyRoom.ask` clears the asked teammate's back-off,
+  see a cut, so the tags say who connects. A session this phone's room cut for a recording
+  (`hold(true)`, review P2) ends `bye` `stopped` said, which `cutPartway` does not count, so from
+  2026-12-07 (LAN-388) the room counts that one too (`cutForRecording`): before, only the teammate
+  counted it, and where the tags said the recording phone connects, the two met again only after
+  `waitToConnectMs`. `NearbyRoom.ask` clears the asked teammate's back-off,
   so "Try again" on the Map does not wait out the cut it tries again.
 - **A phone's own reasons** (2026-11-30,
   docs/decisions/2026-11-30-a-phones-own-reasons-to-meet-stand.md). Under an advert heard before
