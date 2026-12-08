@@ -1,6 +1,7 @@
 import { Linking, Platform } from 'react-native';
 import { nearbyLinkNative } from '../../modules/nearby-link';
 import type { NearbyPermission, PermissionAnswers, PhoneSystem } from './nearbyPermissionsModel';
+import { promptAnswered } from './nearbyPromptAnswered';
 
 /**
  * Share nearby's permission prompt on an iPhone (docs/nearby-sync-plan.md 5.8, section 7's phase
@@ -52,6 +53,8 @@ export async function askNearbyPermissions(permissions: readonly NearbyPermissio
     return { BLUETOOTH: granted ? 'granted' : 'never_ask_again' };
   } finally {
     asking -= 1;
+    // The one sharing room reads the permissions again: this question was no reason for it to (nearbyPromptAnswered.ts).
+    promptAnswered();
   }
 }
 

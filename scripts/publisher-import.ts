@@ -8,7 +8,7 @@
 //   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict|ebible
 //   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict|ebible eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
 //     (ebible's `all` is the first 40 languages eBible.org's list has a Bible for that no run took; the Worker asks for the rest)
-//   npm run publisher-import -- step                       build waiting imports now (local only)
+//   npm run publisher-import -- step                       build waiting imports to their end now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
 // Add --hosted to work on the hosted project (after `npx supabase login` and
@@ -21,7 +21,7 @@
 // for its runs here (`request`), and the Worker's schedule publishes each
 // one, shared for every organization to follow, once it is ready; `list`
 // shows how far it has got. Another organization's admins ask in the app.
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { AOSN_LANGUAGES } from '../server/aquiferNotes';
@@ -31,7 +31,7 @@ import { BIBLE_LANGUAGES } from '../server/aquiferBibles';
 import { DICT_LANGUAGES } from '../server/aquiferDict';
 import { EBIBLE_AGENT, EBIBLE_CATALOG, ebibleCatalog, ebibleChunk } from '../server/ebibleBibles';
 import { ebibleCovered, type EbibleRun } from '../server/ebibleImport';
-import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
+import { checkImports, publishStaffImports, runImports, type ImportDeps } from '../server/publisherImport';
 import { workerBlobs } from '@langquest-next/sync/server';
 import { ORG_STREAM } from '@langquest-next/core';
 import { quoted, rowsOf } from './global-viewer';
@@ -187,20 +187,32 @@ function localWorker(args: Args, what: string) {
   return createClient(url, supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url), { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/**
+ * Build the waiting imports to their end, then publish LangQuest's runs that
+ * are ready. A schedule of the Worker stops taking steps once it has read its
+ * share of the source (40 MB, `IMPORT_BYTES`; English FIA reads more in its
+ * one language) and leaves the rest to the next schedule a minute later. A
+ * local stack has no such schedule, so only the time stops this.
+ */
+export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promise<{ steps: number; errors: number; published: number }> {
+  const r = await runImports(sb, deps, 30 * 60_000, Infinity, Infinity);
+  return { steps: r.steps, errors: r.errors, published: r.errors ? 0 : await publishStaffImports(sb, deps) };
+}
+
 async function step(args: Args): Promise<string> {
   const sb = localWorker(args, 'builds imports every minute');
   // Films' copies go where the Worker keeps them: the local Worker's file store, with the service-role key.
   const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
   const files = workerBlobs(process.env['API_URL'] ?? 'http://127.0.0.1:8787', supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url));
   const key = (orgId: string, hash: string, format: string) => `${orgId}/${ORG_STREAM}/${hash}.${format}`;
-  const r = await runImports(sb, {
+  const r = await buildWaiting(sb, {
     fetch,
     keepFile: async (orgId, hash, bytes, format) => files.put(key(orgId, hash, format), bytes instanceof Uint8Array ? bytes : new Uint8Array(await new Response(bytes.body).arrayBuffer())),
     hasFile: async (orgId, hash, format) => (await files.list(key(orgId, hash, format))).length > 0,
     ...(process.env['VIDEO_COPIES_URL'] ? { videoCopies: process.env['VIDEO_COPIES_URL'] } : {})
-  }, 30 * 60_000);
+  });
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
-  const published = await publishStaffImports(sb, { fetch });
+  const published = r.published;
   return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;
 }
 

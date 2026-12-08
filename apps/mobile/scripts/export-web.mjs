@@ -603,14 +603,19 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 527 KB and this branch's 2 KB, added when both merged.
 // Main's 2 KB (a guide set in several languages) and this branch's 17 KB (steps that make something), added when both
 // merged.
+// 2026-12-08 (Carl Sauder): +2 KB, about 1 KB past it, for Share nearby as one switch with cards
+// (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): the cards and the tapped share's card on Share nearby's
+// page (screens/nearby.tsx, in the screen's own chunk) and the header button's "needs you" look. The first visit stays
+// within its budget.
+// Main's 546 KB and this branch's 2 KB, added when both merged.
 // Raised by 16 KB with the video dictionary and the admin's choice whether phones download videos (Caleb Koster,
 // 2026-12-08, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md), 14 KB past it in
 // production: the browser's player and its film tile (study/VideoPlayer.web.tsx, VideoTile.tsx, useVideoSource.ts),
 // finding a book's videos (study/useKeptVideos.ts), the admin's row and sheet on Reference material
 // (reference/VideoDownloadsRow.tsx), the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and
 // 21 lines in each of the 16 catalogs.
-// Main's 546 KB and this branch's 16 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 562 * 1024;
+// Main's 548 KB and this branch's 16 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 564 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
