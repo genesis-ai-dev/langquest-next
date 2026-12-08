@@ -238,6 +238,13 @@ describe('handleTutorialReview', () => {
     expect(runs).toEqual([{ job: 'tutorial_review', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'bad_review' }]);
   });
 
+  it('records a look the database failed to keep as the review\'s error run, by its class and code', async () => {
+    const failure = Object.assign(new Error('ops_tutorial_reviewed: deadlock detected'), { name: 'DbError', op: 'ops_tutorial_reviewed', code: '40P01' });
+    const { d, runs } = deps({ reviewed: async () => { throw failure; } });
+    await expect(handleTutorialReview(req('POST', 'good', review()), d)).rejects.toBe(failure);
+    expect(runs).toEqual([{ job: 'tutorial_review', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_tutorial_reviewed:40P01' }]);
+  });
+
   it('records a look with ids the database did not know as partial', async () => {
     const { d, runs } = deps({ reviewed: async () => ({ review: 2, code: 0, looked: 0, suggested: 0, skipped: 3 }) });
     await handleTutorialReview(req('POST', 'good', review()), d);

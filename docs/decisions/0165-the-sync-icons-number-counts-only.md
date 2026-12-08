@@ -1,6 +1,6 @@
 # 165. The sync icon's number counts only what this device has to send; its ring also turns while others' recordings download
 
-Date: 2026-10-23 · By: Carl Sauder · Status: accepted
+Date: 2026-10-23 · By: Carl Sauder · Status: partly superseded by 2026-12-01-sync-counts-work-by-passage
 
 Reason: the header's sync icon (d5515aae) counted events, uploads and
 downloads in one number, and named it "N to send". A phone with one note
@@ -28,3 +28,11 @@ guard still count only the person's own (`pendingUp`, `useUnsent`), since a
 teammate's file neither holds a session on the phone nor goes up as its
 person (60 as amended). Sync also says "Holding N for teammates" whenever the
 phone holds some, even after the organization turns nearby off.
+
+Amended (2026-12-03, Caleb Koster): the ring also turns while a kept
+passage's study files and reference audio come down, not only its
+recordings, and the spoken name says "Live, receiving files"
+(`useDownloadsNow`; the Sync screen counts the same files, amended
+2026-11-18-sync-and-offline-one-screen). A passage kept for its person
+brought those files for a minute after its recordings, and the phone looked
+done while its book counted them up.

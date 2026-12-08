@@ -13,6 +13,12 @@ import { edgeAllowed, homeScreenFor, type Session } from './session';
  * pane (`fromKey`), which moves as if it were on top (panes.ts). Gates are
  * permissions, so a move the session may not make is refused and said.
  */
+/** The move as a diagnostics code, `<from>/<to>`, when both are screen ids (fixed tokens); `where` stays one fixed string. */
+function moveCode(from: string, to: string): string | undefined {
+  const id = /^[a-z0-9_]{1,38}$/;
+  return id.test(from) && id.test(to) ? `${from}/${to}` : undefined;
+}
+
 export function useNavActions(o: { nav: Nav; session: Session; toast: (message: string) => void; remember: (unitId: string, languageId: string) => void }) {
   const { nav, session, toast, remember } = o;
   const goFrom = useCallback(
@@ -21,14 +27,15 @@ export function useNavActions(o: { nav: Nav; session: Session; toast: (message: 
       const route: Route = params ? { screen: to, params } : { screen: to };
       if (!edge) {
         if (TAB_SCREENS.includes(to)) return nav.reset(route);
-        reportError(`flow blocked ${from} -> ${to}: no edge`, new Error('undeclared transition'));
+        reportError('flow blocked: no edge', new Error('undeclared transition'), false, moveCode(from, to));
         toast(t('shell.nav.cannotOpenHere'));
         return;
       }
       // Gates are permissions (who MAY act), part of the machine: a screen
       // must not offer an affordance the session cannot take.
       if (!edgeAllowed(edge, session)) {
-        reportError(`flow blocked ${from} -> ${to}: gate ${edge.when}`, new Error('gate not met'));
+        // The gate is the edge's own (flow.ts), so the move names it.
+        reportError('flow blocked: gate', new Error('gate not met'), false, moveCode(from, to));
         toast(t('shell.nav.noPermission'));
         return;
       }

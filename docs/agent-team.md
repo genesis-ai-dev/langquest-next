@@ -78,7 +78,9 @@ checks each one in code.
    the team assists the developer: it still writes a fix and opens a pull
    request, but the pull request waits for that developer (reason
    `claimed`). A pull request of the team that merges without a person
-   stops and waits when its issue is claimed later (the job `follow`).
+   stops and waits when its issue is claimed later (the job `follow`). One
+   a developer said to merge ("merge it" on the issue's card) merges by
+   their word, not on its own: a claim never stops it (`claimStops`).
    Caleb Koster, 2026-11-24: "Claude fix team can suggest solutions and make
    PRs for an issue a developer has claimed, but shouldn't merge on its own."
 9. Guardrails pass on the pull request and again in the merge queue
@@ -107,6 +109,14 @@ dev."
 | --- | --- |
 | Repairs what is plainly wrong on a screen: words cut off, parts that overlap, text out of its box | It can merge without a person |
 | Changes the appearance as designed, the user experience, the navigation, or what the words say | It waits for a developer |
+
+A change that waits for a developer still comes as the change the manager
+recommends, with the screen before and after it. The issue's card shows the
+two pictures and a **Merge** button: the developer looks, and one tap
+approves the change ("merge it"). Caleb Koster, 2026-12-04: keep the rule
+above, and "a dashboard card should show the before and after images and
+await approval from a dev"
+(docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
 
 A display bug has no unit test, so its proof is a picture of the screen
 before the fix and one after it. The manager cannot run the app. It writes
@@ -183,6 +193,23 @@ pull request: never what a person wrote.
 A pull request that merges without a person carries the label `agent-merge`;
 one that waits, `agent-waits`.
 
+### The manager writes the card
+
+The watch writes an issue's card (its title and the lines Wrong, Known and
+Next) when it files the issue, before anyone reads the code. The manager
+writes the card again once it knows the cause (`card` in `fix.json`), in
+the order of a report: who saw what and where (`context`), what is wrong and
+what they expected (`problem`), the cause (`known`), and the fix
+(`solution`). Its card replaces the watch's lines on the dashboard
+(`withCards`) and, on an issue the watch filed, the watch's summary and
+title in Linear. The fix record keeps the newest card (column `card`,
+migration `20261204170000_user_issue_fix_card.sql`): a record with none
+keeps the last. Caleb Koster, 2026-12-04, on
+[LAN-381](https://linear.app/frontierrandd/issue/LAN-381): "the general
+description overall makes no sense and assumes I know what the issue is
+before explaining it"
+(docs/decisions/2026-12-04-the-issue-manager-writes-the-card.md).
+
 Each card also shows its **Steps**, the oldest first: the watch filed it,
 each try (with the reads of the field diagnostics, the production database
 and the logs it ran first), each plan, the fix and the reviewer, the merge
@@ -191,6 +218,25 @@ instruction show under the instruction. Triggers on the issue's tables keep
 them in `ops.user_issue_steps` (migration
 `20261124193000_user_issue_steps.sql`), so the team's scripts write nothing
 more (docs/decisions/2026-11-24-each-issue-card-shows-its-steps.md).
+
+### The team learns from the admins' answers
+
+When an admin tells Claude what to do on an issue, the manager writes one
+general rule from those words (`lesson` in `fix.json`). The Worker keeps it
+in `ops.agent_lessons`. Every later run of the manager starts with `choices`
+in `issue.json`: the newest rules, the last instructions on any issue with
+Claude's answers, and the issues an admin closed on the dashboard. The
+manager predicts the admin's choice from them, and says "I chose …, because
+you …". The Issues page lists the rules under "What Claude learned from your
+answers", with Remove on each. A rule never makes a change merge without a
+person (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md).
+
+### Outside sources
+
+The manager checks a cause against the source a screen reads, through the log
+gate: `--logs bible-brain` reads Bible Brain, as our route gives it to a
+phone and, with `raw=true`, as Bible Brain holds it (docs/production-reads.md,
+Outside sources). The team has no open web.
 
 ## Every try ends with a result
 
@@ -217,6 +263,14 @@ hear about these. Claude tries to get the fix into main, up to 3 times;
 only then does the pull request wait for a developer (Caleb Koster,
 2026-11-20). This applies only to a pull request that merges without a
 person, which the gate let through.
+
+A new commit on a fix's branch (a change after an instruction, or one to get
+the fix into main) always holds the change on main as it is at the push:
+the script fetches main again and merges the change with it (`onMainNow`).
+On 2026-12-04 a commit built on the main its job had checked out, older than
+the main a person had merged into the branch, took PR 923 out of main when
+the LAN-220 fix merged. When the change does not merge with main as it is
+now, nothing is pushed, and the try ends as one that failed.
 
 ```mermaid
 flowchart TD

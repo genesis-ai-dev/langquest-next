@@ -6,7 +6,7 @@ import { enableNotifications, notificationStanding, tryUnregisterNotifications }
 import { noteExpected } from '../diagnostics/report';
 
 /**
- * More settings' Notifications switch (UI audit, finding 114): on when this
+ * Me's Notifications switch (UI audit, finding 114): on when this
  * phone is registered and allowed, read again when the app comes back from
  * the phone's settings. On registers, off disconnects; refused for good,
  * the phone's settings are one tap away, the only place that can allow them.

@@ -108,15 +108,23 @@ export function recMessage(name: string, action: RecAction, level: Level, before
 
 // ---- what kind of reference an item is -------------------------------------------
 
-export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'words' | 'other';
+/** "16,923 notes", "15,882 questions" or "1,054 pictures": how much a set of notes, questions or pictures on verses holds. */
+export const helpsCount = (kind: 'notes' | 'questions' | 'pictures', count: number): string =>
+  (kind === 'questions' ? t('config.questions.count', { count }) : kind === 'pictures' ? t('reference.picturesCount', { count }) : t('reference.notesCount', { count }));
 
-/** What a document is to a translator: a Bible, a guide, a note, a question set, a key-word list (decision 172) or other material. */
+export type RefKind = 'source' | 'guide' | 'note' | 'questions' | 'pictures' | 'dictionary' | 'words' | 'other';
+
+/** What a document is to a translator: a Bible, a guide, a note, a question set, a set of pictures, a key-word list (decision 172) or other material. */
 export function refKindOf(doc: LibraryDoc | null | undefined): RefKind | null {
   if (!doc) return null;
   switch (doc.format) {
     case 'source@1': return 'source';
     case 'study@1': case 'study@2': case 'collection@1': return 'guide';
     case 'material@1': return doc.kind === 'note' ? 'note' : doc.kind === 'questions' ? 'questions' : doc.kind === 'key_terms' ? 'words' : 'other';
+    // Notes, questions or pictures placed on verses, a set of books (study notes, decision 2026-12-02; UBS's pictures, 2026-12-03).
+    case 'helps@1': return doc.kind === 'questions' ? 'questions' : doc.kind === 'pictures' ? 'pictures' : 'note';
+    // Articles by word, found from the verses each speaks of (decision 2026-12-07).
+    case 'dictionary@1': return 'dictionary';
     default: return null;
   }
 }
@@ -128,6 +136,8 @@ export function refKindLabel(kind: RefKind): string {
     case 'guide': return t('reference.kind.guide');
     case 'note': return t('reference.kind.note');
     case 'questions': return t('reference.kind.questions');
+    case 'pictures': return t('reference.kind.pictures');
+    case 'dictionary': return t('reference.kind.dictionary');
     case 'words': return t('reference.kind.words');
     case 'other': return t('reference.kind.other');
   }
@@ -144,6 +154,7 @@ export function booksOf(doc: LibraryDoc | null | undefined): string[] {
     case 'study@2': add(doc.ref); for (const l of doc.links ?? []) if ('ref' in l) add(l.ref); break;
     case 'collection@1': for (const e of doc.entries) add(e.ref); break;
     case 'material@1': for (const l of doc.links ?? []) if ('ref' in l) add(l.ref); break;
+    case 'helps@1': case 'dictionary@1': for (const b of doc.books) out.add(b.book); break;
     default: break;
   }
   return [...out];
@@ -220,12 +231,23 @@ export function sourceFacts(source: SourceDoc, get: (hash: string | null | undef
       ? ((source.provider.kind === 'biblebrain' && !detail) || inT.some((b) => b.chapters === null) ? 'unknown' : 'none')
       : timed.length === inT.length && timed.every((b) => b.chapters === null || b.timed >= b.chapters) ? 'stored' : 'some';
   }
-  const copyright = [source.copyright.text, source.copyright.audio && source.copyright.audio !== source.copyright.text ? source.copyright.audio : undefined, source.license]
-    .filter((s): s is string => !!s && s.trim() !== '');
+  const lines = [source.copyright.text, source.copyright.audio && source.copyright.audio !== source.copyright.text ? source.copyright.audio : undefined];
+  // A credit that already names the licence ("© 2019 …, CC BY-SA 4.0") is not followed by the licence again.
+  const licence = source.license && !lines.some((l) => l?.includes(source.license!)) ? source.license : undefined;
+  const copyright = [...lines, licence].filter((s): s is string => !!s && s.trim() !== '');
   return { text, audio, timings, books, offline: source.offline === 'allowed', copyright, provider: source.provider.kind };
 }
 
 const testamentName = (x: Testament) => (x === 'OT' ? t('reference.facts.oldTestament') : t('reference.facts.newTestament'));
+
+/** Books in each testament of the 66. */
+const CANON_BOOKS: Record<Testament, number> = { OT: 39, NT: 27 };
+
+/** How many of a testament's books a source has when it has some, not all ("11 books": Aquifer's reference and gateway texts); else null. */
+function someBooks(f: SourceFacts, x: Testament): number | null {
+  const n = f.books.filter((b) => testamentOf(b.book) === x).length;
+  return n > 0 && n < CANON_BOOKS[x] ? n : null;
+}
 
 /** "Text and audio · timings by FCBH", per testament the source has, for a card. */
 export function testamentLines(f: SourceFacts): { testament: Testament; label: string; line: string }[] {
@@ -233,7 +255,8 @@ export function testamentLines(f: SourceFacts): { testament: Testament; label: s
     const media = f.text[x] && f.audio[x] ? t('reference.facts.textAndAudio') : f.audio[x] ? t('reference.facts.audioOnly')
       : f.text[x] ? t('reference.facts.textOnly') : t('reference.facts.listedOnly');
     const timing = !f.audio[x] ? null : timingWords(f.timings[x]);
-    return { testament: x, label: testamentName(x), line: timing ? [media, timing].join(' · ') : media };
+    const books = someBooks(f, x);
+    return { testament: x, label: testamentName(x), line: [media, books === null ? null : t('content.books', { count: books }), timing].filter(Boolean).join(' · ') };
   });
 }
 
@@ -252,11 +275,14 @@ export function offlineLine(f: SourceFacts): string {
   return f.offline ? t('reference.facts.keptOffline') : t('reference.facts.streamOnly');
 }
 
-/** One line for a list: "Text and audio (NT) · offline". */
+/** One line for a list: "Text whole Bible · audio NT · offline", "Text NT · 9 books · no audio · offline". */
 export function sourceSummary(f: SourceFacts): string {
   const parts: string[] = [];
-  parts.push(f.text.OT && f.text.NT ? t('reference.media.textWhole') : f.text.OT ? t('reference.media.textOT') : f.text.NT ? t('reference.media.textNT') : t('reference.media.noText'));
-  parts.push(f.audio.OT && f.audio.NT ? t('reference.media.audioWhole') : f.audio.OT ? t('reference.media.audioOT') : f.audio.NT ? t('reference.media.audioNT') : t('reference.media.noAudio'));
+  // Some books of a testament is not the whole Bible: "Text OT NT · 11 books".
+  const some = someBooks(f, 'OT') !== null || someBooks(f, 'NT') !== null;
+  parts.push(f.text.OT && f.text.NT ? t(some ? 'reference.media.textOTNT' : 'reference.media.textWhole') : f.text.OT ? t('reference.media.textOT') : f.text.NT ? t('reference.media.textNT') : t('reference.media.noText'));
+  if (some) parts.push(t('content.books', { count: f.books.length }));
+  parts.push(f.audio.OT && f.audio.NT ? t(some ? 'reference.media.audioOTNT' : 'reference.media.audioWhole') : f.audio.OT ? t('reference.media.audioOT') : f.audio.NT ? t('reference.media.audioNT') : t('reference.media.noAudio'));
   const withAudio = (['OT', 'NT'] as const).filter((x) => f.audio[x]);
   const timed = withAudio.filter((x) => f.timings[x] === 'fcbh' || f.timings[x] === 'stored');
   // Until Bible Brain has said whether FCBH has timestamps, say nothing about timings.

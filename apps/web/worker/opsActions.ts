@@ -67,6 +67,8 @@ export type Action =
   | { kind: 'tutorial-reply'; id: string; done: 'posted' | 'none' | 'open' }
   /** What an admin told Claude to do with a user issue, from its card on the dashboard: for the watch's next run. */
   | { kind: 'user-issue-note'; issue: string; text: string }
+  /** A rule the issue manager learned from an admin's answer, removed: later runs no longer start with it (ops.agent_lessons). */
+  | { kind: 'agent-lesson-remove'; id: string }
   /** A question to Claude from a card or a page of the dashboard, with the card's words as the page drew them. */
   | { kind: 'card-question'; card: string; page: string; title: string; context: string; text: string }
   /** Lines of the dashboard marked resolved, each as the page showed it: hidden until its problem comes back. */
@@ -161,6 +163,8 @@ export interface ActionDeps {
   issueInfo(issues: string[]): Promise<IssueInfo[] | null>;
   /** States kept on the dashboard (`ops_user_issue_states`): how many rows changed. */
   keepIssueStates(states: IssueState[]): Promise<number>;
+  /** A rule Claude learned, removed by this person (`ops_agent_lesson_remove`): false when it was gone already. */
+  removeLesson(id: string, by: string): Promise<boolean>;
   /** A Linear issue claimed or released by this person (`ops_issue_claim`): `claimed`, `released`, `taken` or `not_yours`. */
   claimIssue(issue: string, claim: boolean, by: string): Promise<string>;
   /** A language's nightly filming turned on or off, by this person: `on` or `off` (`ops_tutorial_filming_set`). */
@@ -273,6 +277,10 @@ export function parseAction(input: unknown): Action | null {
   if (a.kind === 'tutorial-reply' && typeof a.id === 'string' && UUID.test(a.id) && (done === 'posted' || done === 'none' || done === 'open')) {
     return { kind: 'tutorial-reply', id: a.id.toLowerCase(), done };
   }
+  if (a.kind === 'agent-lesson-remove') {
+    const id = (input as { id?: unknown }).id;
+    return typeof id === 'string' && UUID.test(id) ? { kind: 'agent-lesson-remove', id } : null;
+  }
   if (a.kind === 'issue-claim') {
     const c = input as { issue?: unknown; claim?: unknown };
     return typeof c.issue === 'string' && ISSUE.test(c.issue) && typeof c.claim === 'boolean' ? { kind: 'issue-claim', issue: c.issue, claim: c.claim } : null;
@@ -320,12 +328,27 @@ export function parseAction(input: unknown): Action | null {
   return null;
 }
 
-const NAMES: Record<'run' | 'youtube-start' | 'youtube-connect' | 'tutorials-publish' | 'tutorial-note', string> = {
+/**
+ * Every name a tap is logged under in ops.actions. Its check (actions_action_check) must allow each one: a
+ * name it does not allow refuses the log, and the tap fails with "It did not work (Error)" whatever it did.
+ * server/opsActionsSmoke.sql logs each name on the database, and apps/web/test/opsActions.test.ts holds its
+ * list to this one.
+ */
+export const ACTION_NAMES = [
+  'agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on', 'issue_claim', 'issue_close',
+  'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok', 'quiet_ok_undo', 'replies_seen',
+  'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job', 'suggestion_accepted',
+  'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish', 'user_issue_note',
+  'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'
+] as const;
+type ActionName = (typeof ACTION_NAMES)[number];
+
+const NAMES = {
   run: 'run_job', 'youtube-start': 'youtube_start', 'youtube-connect': 'youtube_connect', 'tutorials-publish': 'tutorials_publish', 'tutorial-note': 'tutorial_note'
-};
+} as const satisfies Record<'run' | 'youtube-start' | 'youtube-connect' | 'tutorials-publish' | 'tutorial-note', ActionName>;
 const DECIDED = { accept: 'accepted', reject: 'rejected', edit: 'edited' } as const;
 
-function nameOf(action: Action): { name: string; target: string } {
+function nameOf(action: Action): { name: ActionName; target: string } {
   switch (action.kind) {
     case 'feedback': return { name: `feedback_${action.status}`, target: action.id };
     case 'verification': return { name: `verification_${action.decision}`, target: action.id };
@@ -346,6 +369,7 @@ function nameOf(action: Action): { name: string; target: string } {
     case 'issue-claim': return { name: action.claim ? 'issue_claim' : 'issue_release', target: action.issue };
     case 'replies-seen': return { name: 'replies_seen', target: 'replies' };
     case 'issue-close': return { name: 'issue_close', target: action.issue };
+    case 'agent-lesson-remove': return { name: 'agent_lesson_remove', target: action.id };
     case 'issue-states': return { name: 'issue_states', target: `${action.issues.length} issues` };
     case 'issue-info': return { name: 'issue_info', target: `${action.issues.length} issues` };
     case 'roadmap-item': return { name: 'roadmap_item', target: action.id ?? 'new item' };
@@ -444,6 +468,11 @@ export async function act(deps: ActionDeps, token: string, input: unknown): Prom
       const n = action.kind === 'line-resolve' ? await deps.resolveLines(action.lines, who.profileId) : await deps.showLines(action.lines, who.profileId);
       await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', detail: `lines:${n}` });
       return { ok: true, result: action.kind === 'line-resolve' ? 'resolved' : 'shown' };
+    }
+    if (action.kind === 'agent-lesson-remove') {
+      const gone = await deps.removeLesson(action.id, who.profileId);
+      await deps.record({ profileId: who.profileId, action: name, target, result: 'ok', ...(gone ? {} : { detail: 'gone_already' }) });
+      return { ok: true, result: gone ? 'removed' : 'gone_already' };
     }
     if (action.kind === 'issue-claim') {
       const answer = await deps.claimIssue(action.issue, action.claim, who.profileId);
@@ -673,6 +702,11 @@ export function actionDeps(env: Env): ActionDeps {
       const { data, error } = await db().rpc('ops_user_issue_states', { p: { states } });
       if (error) throw new Error(`ops_user_issue_states: ${error.message}`);
       return Number(data) || 0;
+    },
+    removeLesson: async (id, by) => {
+      const { data, error } = await db().rpc('ops_agent_lesson_remove', { p_id: id, p_by: by });
+      if (error) throw new Error(`ops_agent_lesson_remove: ${error.message}`);
+      return data === true;
     },
     claimIssue: async (issue, claim, by) => {
       const { data, error } = await db().rpc('ops_issue_claim', { p_issue: issue, p_claim: claim, p_by: by });

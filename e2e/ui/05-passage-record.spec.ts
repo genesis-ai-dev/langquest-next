@@ -354,9 +354,8 @@ test('PASS-058 TRANS The Versions page', async ({ browser }) => {
   expect(all).toContain('New version');
   expect(all).toContain('Edit');
   expect(all).toMatch(/Published Version 1 Latest .+ · .+ 3 parts · \d+:\d\d/i);
-  // TRANS may ask for the next check not waiting on the feedback (the Back translation, "best after" it).
-  expect(all).toContain('Ask for the back translation');
-  expect(all).not.toContain('Ask for the peer check');
+  // TRANS may send Version 1 to a check (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+  expect(all).toContain('Ask for review');
   await button(page, 'Open Version 1').click();
   await expect(header(page)).toHaveText('Version 1');
 });

@@ -129,7 +129,13 @@ export function useGiveApp(letIn: LetInWhyNot | null): GiveAppHandle {
     seenJoined.current = 0;
     // A hand-over nobody took is over: this group is Give the app's own.
     takeGiveHandOver();
-    const give = (why: GiveFail) => { if (still()) { setFailed(why); setBusy(false); } };
+    const give = (why: GiveFail) => {
+      if (!still()) return;
+      // Counted by its word, as a native failure is by its code (2026-12-04); never `permission-covered`, which would say the phone wears a cover.
+      if (why !== 'permission-covered') noteExpected('give app: start', new Error(why), why);
+      setFailed(why);
+      setBusy(false);
+    };
     try {
       const caps = await native.capabilities();
       if (!still()) return;
@@ -160,7 +166,8 @@ export function useGiveApp(letIn: LetInWhyNot | null): GiveAppHandle {
         stepAllow: t('nearby.give.page.stepAllow'),
         stepInstall: t('nearby.give.page.stepInstall'),
         stepJoin: t('nearby.give.page.stepJoin'),
-        join: t('nearby.give.page.join')
+        join: t('nearby.give.page.join'),
+        wait: t('nearby.give.page.wait')
       }, kept.name);
       startedAt.current = Date.now();
       moved.current = { sent: 0, at: 0 };
@@ -198,7 +205,11 @@ export function useGiveApp(letIn: LetInWhyNot | null): GiveAppHandle {
         if (s.sent !== moved.current.sent) moved.current = { sent: s.sent, at: now };
         const idle = giveIdle({ startedMs: startedAt.current, lastAskedMs: s.lastAskedMs, lastMovedMs: moved.current.at, nowMs: now });
         const tick = giveTick({ serving: s.serving, handed: handed.current, idle });
-        if (tick === 'ended') halt('phone');
+        // The phone stopped the group by itself, which the screen shows: counted, so a maker that ends it is seen (2026-12-04).
+        if (tick === 'ended') {
+          noteExpected('give app: ended', new Error('phone'), 'phone');
+          halt('phone');
+        }
         else if (tick === 'idle') halt('idle');
         else if (tick === 'let-go') {
           // Let someone in stopped the group it was handed: nothing is left to hand over.

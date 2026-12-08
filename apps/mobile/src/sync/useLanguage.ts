@@ -3,7 +3,7 @@ import { readOsNetworkAgain } from './osNetwork';
 import { onlineNow } from './reachModel';
 import { useOsNetwork } from './useOsNetwork';
 import { useServerReach } from './useServerReach';
-import type { LanguageSession, LanguageStatus, SyncClient, SyncInspection } from '@langquest-next/sync';
+import { NO_WORK, type LanguageSession, type LanguageStatus, type SyncClient, type SyncInspection } from '@langquest-next/sync';
 import {
   CommandError, emptyLanguageState, languageLines, updatesFor as coreUpdatesFor, type BlobRef, type EventPayloads, type EventSpec, type EventType,
   type LanguageState, type LostFilesView, type OfflineSummary, type PassageLines, type UnitOffline, type Update
@@ -12,7 +12,7 @@ import type { BlobFile, BlobStore } from './blobs';
 import { streamUrl } from '../server/blobTransport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RateMeter } from './rate';
-import { openLanguage, type OpenedLanguage } from './openLanguage';
+import { keepOpening, openLanguage, type OpenedLanguage } from './openLanguage';
 import { recoverRecordings } from './recoverRecordings';
 import { appLanguagePlatform, appRecoveryEnv } from './appLanguage';
 import { onGateOpen } from './firstContactGate';
@@ -20,6 +20,7 @@ import { onWake } from './wake';
 import { stateCopier } from './publishedState';
 import { NO_LANGUAGE_STATUS, StatusStore, type LanguageStatusStore, type LanguageSyncStatus } from './syncStatusStore';
 import { t } from '../i18n';
+import { noteExpected, reportError } from '../diagnostics/report';
 
 /** The open language's session as Share nearby uses it, and nothing else of it. */
 export interface NearbyLanguage {
@@ -154,7 +155,7 @@ const NOTHING_YET: LanguageStatus = {
   revision: 0, pending: 0, refusedEvents: 0, lastSync: 'never', online: null, tooOld: false,
   refused: null, pulled: false, live: false, pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0,
   present: new Set(), keptUnits: new Set(), keptOffline: null, offlineSummary: null, scope: new Set(), lines: NO_LINES, fill: null,
-  uploads: new Map(), sent: [], uploading: new Set(), downloading: new Set()
+  uploads: new Map(), sent: [], uploading: new Set(), downloading: new Set(), work: NO_WORK
 };
 
 /**
@@ -200,8 +201,12 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   // the server refused for want of one may be accepted now (NOT_MEMBER).
   useEffect(() => {
     if (membershipEpoch === 0) return;
-    void sessionRef.current?.membershipChanged().catch(() => {});
+    void sessionRef.current?.membershipChanged().catch((e: unknown) => noteExpected('membership change requeue', e));
   }, [membershipEpoch]);
+
+  // A language that would not open (its store, its files) goes to the error boundary with its id,
+  // rather than leaving every screen loading with nothing said (`open language`).
+  const [openFailed, setOpenFailed] = useState<Error | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,7 +223,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
       syncStatus.set({
         pending: now.pending, lastSync: now.lastSync, pendingUp: now.pendingUp, pendingDown: now.pendingDown, holding: now.holding,
         peakUp: now.peakUp, peakDown: now.peakDown, present: now.present, uploads: now.uploads, sent: now.sent,
-        uploading: now.uploading, downloading: now.downloading
+        uploading: now.uploading, downloading: now.downloading, work: now.work
       });
     };
     // Another language opened (docs/decisions.md 37): nothing from the last
@@ -234,22 +239,39 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
       return;
     }
     (async () => {
-      const platform = await appLanguagePlatform();
-      const language = await openLanguage({
-        orgId, languageId, actorId,
-        upMeter: upMeter.current, downMeter: downMeter.current,
-        onAnswered: heard,
-        onFiles: setFiles,
-        onChange: publish,
-        onUrlReady: () => setUrlsReady((n) => n + 1)
-      }, platform, () => cancelled);
+      // Opened again until it opens: a failed open left the person on "Loading…" (2026-12-04).
+      const language = await keepOpening(async () => {
+        const platform = await appLanguagePlatform();
+        return openLanguage({
+          orgId, languageId, actorId,
+          upMeter: upMeter.current, downMeter: downMeter.current,
+          onAnswered: heard,
+          // Held before the first state is published, as useOrg holds its session before subscribing: React draws that
+          // state and runs the effects it starts in a microtask before this await resumes, and an effect that called
+          // `nearby()` then found no session. The quiet room gave up and shared nothing for minutes (2026-12-03).
+          onOpen: (session, files) => {
+            sessionRef.current = session;
+            filesRef.current = files;
+            setFiles(files);
+          },
+          onChange: publish,
+          onUrlReady: () => setUrlsReady((n) => n + 1)
+        }, platform, () => cancelled);
+      }, () => cancelled, (error) => { reportError('language: open', error); });
       if (!language) return;
+      // Left before this await resumed: the cleanup had nothing to close.
+      if (cancelled) { language.close(); return; }
       opened = language;
-      sessionRef.current = language.session;
-      filesRef.current = language.files;
       // Finish any save a crash or kill interrupted; after the workers start, so the upload pass sees the recovered card.
       await recoverRecordings(language.session, language.files, { orgId, languageId, actorId }, appRecoveryEnv(), () => cancelled);
-    })();
+    })().catch((e: unknown) => {
+      // Left meanwhile (a sign-out closing the store, another language): nothing waits on it.
+      if (cancelled) { noteExpected('open language', e); return; }
+      // Open already, it was finishing a save a crash cut short: the language stands.
+      if (opened) { reportError('recording recovery', e); return; }
+      reportError('open language', e);
+      setOpenFailed(e instanceof Error ? e : new Error('open language failed'));
+    });
     return () => {
       cancelled = true;
       opened?.close();
@@ -332,7 +354,7 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
   const total = status.fill?.total;
   const fill = useMemo(() => (filled === undefined || total === undefined ? null : { filled, total }), [filled, total]);
   // One object until something it shows changes, so `ctx` can be one too.
-  return useMemo(
+  const handle = useMemo(
     () => ({
       orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
       lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync
@@ -340,6 +362,9 @@ export function useLanguage(orgId: string, openId: string | null, actorId: strin
     [orgId, languageId, state, online, tooOld, refused, refusedEvents, pulled, live, revision, inspect, nearby, syncStatus, blobs,
       lines, loadUnits, isLoaded, isFilled, fill, withPassages, passagesLinkingTerm, passageOfTake, updatesFor, triggerUpload, triggerDownload, append, appendMany, run, sync]
   );
+  // To the nearest error boundary, which says so with an id to read to support, rather than every screen loading for ever.
+  if (openFailed) throw openFailed;
+  return handle;
 }
 
 /** Whether nothing that changes slowly differs between two statuses (the ticking fields are not compared). */

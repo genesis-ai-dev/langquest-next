@@ -2,7 +2,6 @@
 // its own module, loaded the first time it is opened (src/shell/lazyScreens.tsx), since most visits
 // never open it. Me's row for it stays in account.tsx.
 import { decodeHlc, unitTitle } from '@langquest-next/core';
-import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -17,9 +16,7 @@ import { txt } from '../ui/textStyles';
 import { storeUrl } from '../appVersion/appVersionModel';
 import { belowMinimum } from '../appVersion/syncGate';
 import { noteExpected, failureMessage } from '../diagnostics/report';
-import { storeBuildParts } from '../diagnostics/storeBuild';
 import { contractsFor } from '../shell/screenContracts';
-import { runningBuildLines } from '../shell/updateStatus';
 import { NearbyRow } from '../shell/NearbyRow';
 import { useLayout } from '../ui/useLayout';
 import { C, radius, space, TINT, type as T } from '../ui/theme';
@@ -28,8 +25,10 @@ import { ReadyForOffline } from '../sync/readyForOffline';
 import { downloadsLine, foldsOpenAtFirst, readyLine, refusedLine, stripLink, uploadsLine } from '../sync/syncScreenModel';
 import { standingTitle, syncStanding, type SyncStanding } from '../sync/syncStanding';
 import { TransitScene } from '../sync/transitScene';
-import { SentList, WaitingList } from '../sync/uploads';
-import { changeUnits, uploadsSummary } from '../sync/uploadsModel';
+import { SentList, WaitingList } from '../sync/uploadLists';
+import { uploadsSummary } from '../sync/uploadListsModel';
+import { workCount } from '../sync/uploadsModel';
+import { useDownloadsNow } from '../sync/useDownloadsNow';
 import { useFolds } from '../sync/useFolds';
 import { useOfflineSummary } from '../sync/useOfflineSummary';
 import { useSignInBlocked } from '../sync/useSignInBlocked';
@@ -60,9 +59,13 @@ export function SyncStatus(ctx: Ctx) {
   const rejected = refusedHere(ins, orgIns, logged);
   const standing = syncStanding(language, useSignInBlocked());
   const folds = useFolds(foldsOpenAtFirst(ctx.params['open']));
-  const { counts, moving: movingUp } = useUploadState(ctx);
+  const { work, moving: movingUp } = useUploadState(ctx);
   const lastSent = sync.sent.reduce((m, e) => Math.max(m, e.at), 0);
-  const uploads = uploadsLine(uploadsSummary(counts, movingUp, lastSent, Date.now()), offline);
+  // Down is every file of the kept passages coming now: recordings, study files and reference audio, as a book's counter counts them.
+  const down = useDownloadsNow(sync, !offline);
+  const uploads = uploadsLine(uploadsSummary(work, movingUp, lastSent, Date.now()), offline);
+  // This person's own events of the language not yet accepted: the Waiting list's passages, counted as the sync icon counts them.
+  const ownWaiting = (ins?.pending ?? []).filter((l) => l.event.actorId === ctx.session.actorId).map((l) => l.event);
   const install = useInstallFile(ctx);
   // A newer install file is worth saying only while it can be downloaded (docs/decisions/2026-11-19-carried-build-refreshed-daily.md).
   const ready = readyLine(offlineSummaryNow, install.item, install.behind && !offline);
@@ -85,8 +88,9 @@ export function SyncStatus(ctx: Ctx) {
       )}>
       {/* The last try failing to reach the server outranks the live channel, which can take a minute to notice a lost network. */}
       <Card>
-        <TransitScene up={counts.recordings > 0 ? counts.recordings : counts.changes} down={sync.pendingDown} link={stripLink(standing)}
-          movingUp={movingUp} movingDown={!offline && sync.downloading.size > 0} />
+        {/* Up is the work waiting, passages and things done, as the Uploads fold and the sync icon count it. */}
+        <TransitScene up={workCount(work)} down={down.files} link={stripLink(standing)}
+          movingUp={movingUp} movingDown={down.moving} />
         <View style={styles.profile} accessible accessibilityLabel={standingTitle(standing)}>
           <View style={[styles.liveDot, { backgroundColor: STANDING_COLOR[standing] }]} />
           <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{standingTitle(standing)}</Text>
@@ -118,18 +122,18 @@ export function SyncStatus(ctx: Ctx) {
       <Disclosure testID="sync-uploads" icon="upload" tone={uploads.tone ?? undefined} title={t('account.sync.fold.uploads')} summary={uploads.line}
         help={t('account.sync.fold.uploadsHelp')} open={folds.isOpen('uploads')} onToggle={() => folds.toggle('uploads')}>
         <View style={styles.foldBody}>
-          <WaitingList ctx={ctx} changes={changeUnits(ctx.language.state, ins?.pending ?? [], orgIns?.pending.length ?? 0)} />
+          <WaitingList ctx={ctx} events={ownWaiting} />
           {/* Teammates' recordings waiting to upload here count too: that is true of this phone (decisions.md 166, docs/nearby-sync-plan.md 5.8). */}
           {sync.holding ? (
             <Text style={txt.sm} accessibilityHint={t('nearby.sync.holdingHelp')}>{t('account.sync.statLabel', { value: formatNumber(sync.holding), label: t('nearby.sync.holding') })}</Text>
           ) : null}
           <SentList ctx={ctx} />
-          {!uploads.tone && !counts.recordings && !counts.changes && sync.sent.length === 0 ? <Text style={txt.smMuted}>{t('uploads.allUploaded')}</Text> : null}
+          {!uploads.tone && workCount(work) === 0 && sync.sent.length === 0 ? <Text style={txt.smMuted}>{t('uploads.allUploaded')}</Text> : null}
         </View>
       </Disclosure>
       {/* Offline, what is new on the server cannot be known: never "Up to date" then (decision 166). */}
       <Disclosure testID="sync-downloads" icon="download" title={t('account.sync.fold.downloads')} help={t('account.sync.help.toReceive')}
-        summary={downloadsLine({ online: language.online, pendingDown: sync.pendingDown, rate: sync.pendingDown && rates.down ? speed(rates.down) : null })} />
+        summary={downloadsLine({ online: language.online, down, rate: down.recordings && rates.down ? speed(rates.down) : null })} />
       {/* What to pack before a trip (decisions.md 61): kept passages and, for someone who can let a new person in, the install file. */}
       <Disclosure testID="sync-ready" icon="onPhone" tone={ready.tone ?? undefined} title={t('offline.card.readyTitle')} summary={ready.line}
         help={t('account.sync.fold.readyHelp')} open={folds.isOpen('ready')} onToggle={() => folds.toggle('ready')}>
@@ -161,9 +165,6 @@ export function SyncStatus(ctx: Ctx) {
         </>
       ) : null}
       {/* Refused events are on this device too (PLAN.md invariant 1); the summary's count includes them, and the Refused fold lists them. */}
-      <Text style={[txt.xs, { textAlign: 'center' }]} selectable>
-        {runningBuildLines({ store: storeBuildParts(), updateId: Updates.updateId ?? undefined, createdAt: Updates.createdAt ?? undefined, isEmbeddedLaunch: Updates.isEmbeddedLaunch }).join('\n')}
-      </Text>
       </Disclosure>
     </Screen>
   );

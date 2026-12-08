@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { pushPermission, requestPushToken } from './push';
 import * as server from '../server/notifications';
+import { RpcError } from '../session/authOutcome';
 
 export async function enableNotifications(): Promise<void> {
   const token = await requestPushToken();
   const { error } = await server.registerPushToken(token);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
   await AsyncStorage.setItem('push-token', token);
 }
 /** On when this phone's token is registered and the phone still allows them; blocked when only the phone's settings can turn them on. */
@@ -75,7 +76,7 @@ export async function refreshInbox(actorId: string): Promise<RemoteNotification[
   const rows = new Map(cached.rows.map((row) => [row.id, row]));
   for (let page = 0; page < 10; page++) {
     const { data, error } = await server.notificationsAfter(actorId, cached.cursor, 100);
-    if (error) throw new Error(error.message);
+    if (error) throw new RpcError(error);
     for (const row of (data ?? []) as RemoteNotification[]) {
       if (row.active) rows.set(row.id, row); else rows.delete(row.id);
       cached.cursor = Math.max(cached.cursor, row.seq);

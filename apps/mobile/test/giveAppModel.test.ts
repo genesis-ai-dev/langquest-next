@@ -35,7 +35,7 @@ describe('code 2, the page\'s address', () => {
 describe('the page', () => {
   const words = {
     lang: 'es', dir: 'ltr' as const, title: 'Instalar <LangQuest>', size: '212 MB', download: 'Descargar', stepOpen: 'Abre & ve', stepFind: 'Si ya no está, busca <r21>',
-    stepAllow: '"Permite"', stepInstall: 'Instala', stepJoin: 'Abre LangQuest <aquí>', join: 'Unirse & ya'
+    stepAllow: '"Permite"', stepInstall: 'Instala', stepJoin: 'Abre LangQuest <aquí>', join: 'Unirse & ya', wait: 'Aún no: <espera>'
   };
   const html = pageHtml(words, KEPT.name);
   it('is one self-contained page: no script, no outside address, in the carrier\'s language', () => {
@@ -77,10 +77,19 @@ describe('the page', () => {
   it('ends with joining: LangQuest finds this phone by itself, and Join opens the join link at the server\'s own /join', () => {
     const items = html.slice(html.indexOf('<ol>'), html.indexOf('</ol>')).split('</li>').filter(Boolean);
     expect(items).toHaveLength(4);
-    expect(items[3]).toContain('<span>Abre LangQuest &lt;aquí&gt;<a class="join" href="/join">Unirse &amp; ya</a></span>');
-    // One Join, on the page's own server: native answers /join with the app's link once the carrier taps Let them in.
+    expect(items[3]).toContain('<span>Abre LangQuest &lt;aquí&gt;<strong id="wait">Aún no: &lt;espera&gt;</strong><a class="join" href="/join">Unirse &amp; ya</a></span>');
+    // One Join, on the page's own server: native answers /join with the app's link once the carrier shows the code.
     expect(html.match(/href="\/join"/g)).toHaveLength(1);
     expect(html).toContain('a.join{');
+  });
+  it('says what to wait for when Join is tapped before the carrier shows the code, and only then', () => {
+    // Native's /join sends the browser to /#wait while it has no link (InstallFileServer.WAIT): the
+    // note is that target, just above Join, hidden on every other visit, with no script.
+    expect(html.match(/id="wait"/g)).toHaveLength(1);
+    expect(html).toContain('#wait{display:none;');
+    expect(html).toContain('#wait:target{display:block}');
+    expect(html.indexOf('id="wait"')).toBeLessThan(html.indexOf('href="/join"'));
+    expect(html).not.toMatch(/<script/i);
   });
   it('says under the first step where the file is once the browser\'s Open has gone, which it does after a while', () => {
     const first = html.slice(html.indexOf('<li>'), html.indexOf('</li>'));

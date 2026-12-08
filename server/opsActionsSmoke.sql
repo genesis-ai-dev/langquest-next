@@ -11,6 +11,27 @@ select public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', 'run_job
 select public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', 'feedback_done', '11111111-1111-4111-8111-111111111111', 'refused', 'not_found');
 reset role;
 
+-- Every name the Worker logs a tap under (apps/web/worker/opsActions.ts ACTION_NAMES, which
+-- apps/web/test/opsActions.test.ts holds to this list) is one the log's check allows. A name it refuses
+-- fails the tap itself, with "It did not work (Error)", as Close on an issue's card did.
+savepoint every_name;
+set local role service_role;
+do $$ declare a text; begin
+  foreach a in array array['agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on',
+    'issue_claim', 'issue_close', 'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok',
+    'quiet_ok_undo', 'replies_seen', 'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job',
+    'suggestion_accepted', 'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish',
+    'user_issue_note', 'verification_decline', 'verification_grant', 'youtube_connect', 'youtube_start'] loop
+    begin
+      perform public.ops_record_action('0d000000-0000-0000-0000-0000000000aa', a, 'LAN-1', 'ok', null);
+    exception when check_violation then
+      raise exception 'ops.actions refuses %, a name the Worker logs a tap under', a;
+    end;
+  end loop;
+end $$;
+rollback to savepoint every_name;
+reset role;
+
 do $$ begin
   -- A detail that is not a code, or an action not on the list, is refused.
   begin

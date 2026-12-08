@@ -16,6 +16,7 @@ import { googlePlaySection } from './sources/googleplay';
 import { codeSection } from './sources/github';
 import { videosSection } from './sources/videos';
 import { fixesSection } from './sources/fixes';
+import { claudeRun, runAsk } from './sources/claudeRun';
 import { askedNumbers, PRS_MAX, prInfos } from './sources/prs';
 import { nightlySection } from './sources/nightly';
 import { roadmapSection } from './sources/roadmap';
@@ -24,7 +25,7 @@ import { supabaseSection } from './sources/supabase';
 import { containerSection } from './sources/container';
 import { expirySection } from './sources/expiry';
 import { opsSections, orgDetail, type OpsSections, type UserReports } from './sources/ops';
-import { reportOpen, RESOLVES_SQL } from './navCounts';
+import { lineCount, reportOpen, RESOLVES_SQL } from './navCounts';
 import { OPS_IDS } from './pageOps';
 import { releasesSection } from './sources/releases';
 import { timelineSection } from './sources/timeline';
@@ -109,6 +110,8 @@ export interface AttentionItem {
   watchKey: string;
   /** Linear issues the line already names (a nightly failure's). */
   issues?: string[];
+  /** How many issues the line is about, when more than one (section.ts Alert count). */
+  count?: number;
 }
 
 export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<{ checkedAt: string; urgent: number; problems: number; watch: number; items: AttentionItem[]; answered: string[]; reportsOpen: number | null }> {
@@ -118,7 +121,7 @@ export async function attention(env: Env, fresh: boolean, keep?: Keep): Promise<
   ]);
   const all: (readonly [string, Section])[] = [...Object.entries(diag), ...Object.entries(ops), ...(providers as (readonly [string, Section])[])];
   const items = all.flatMap(([section, s]) => [
-    ...s.alerts.map((a): AttentionItem => ({ level: a.level, text: a.text, ...(a.link ? { link: a.link } : {}), section, key: a.key, id: alertId(a), watchKey: watchKeyOf(a), ...(a.issues?.length ? { issues: a.issues } : {}) })),
+    ...s.alerts.map((a): AttentionItem => ({ level: a.level, text: a.text, ...(a.link ? { link: a.link } : {}), section, key: a.key, id: alertId(a), watchKey: watchKeyOf(a), ...(a.issues?.length ? { issues: a.issues } : {}), ...(lineCount(a) > 1 ? { count: lineCount(a) } : {}) })),
     ...(s.state === 'error' ? [{ level: 'watch' as const, text: `Could not read: ${s.error ?? 'unknown'}`, section, key: 'unreadable', id: alertId({ key: 'unreadable', subject: section }), watchKey: watchKeyOf({ key: 'unreadable', subject: section }) }] : [])
   ]).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
   const count = (level: Level) => items.filter((i) => i.level === level).length;
@@ -304,6 +307,16 @@ export async function handle(request: Request, env: Env, keep?: Keep): Promise<R
       if (!bytes) return json({ error: `No picture ${shot[2]} the fix` }, 404);
       if (mediaType(bytes) !== 'image/jpeg') return json({ error: 'Not a file this page shows' }, 415);
       return new Response(bytes, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=300', ...SECURITY_HEADERS } });
+    } catch (e) {
+      return json({ error: errorText(e) }, 502);
+    }
+  }
+  // Where Claude is with an admin's instruction on a user issue, live: the stages of its run on GitHub (sources/claudeRun.ts).
+  if (section === 'run') {
+    const ask = runAsk(url.searchParams);
+    if ('error' in ask) return json(ask, 400);
+    try {
+      return json(await claudeRun(env, ask));
     } catch (e) {
       return json({ error: errorText(e) }, 502);
     }

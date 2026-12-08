@@ -72,7 +72,11 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   linkKeyTerms: (c) => c.linkKeyTerms({ commandId: CMD, takeId: `take:${newCommandId(ME, 'v1')}`, termIds: ['t1'] }),
   defineKeyTerm: (c) => c.defineKeyTerm({ commandId: CMD, termId: 'kt-1', term: 'word', gloss: '', unitScope: [], rendering: 'r', note: 'why' }),
   // A term someone else named: the part after the term is what says whose this is (decision 75).
-  adjustKeyTermRendering: (c) => c.adjustKeyTermRendering({ commandId: CMD, termId: newCommandId(OTHER, 'term'), rendering: 'r', note: 'why' }),
+  adjustKeyTermRendering: (c) => c.adjustKeyTermRendering({ commandId: CMD, termId: newCommandId(OTHER, 'term'), rendering: 'r', note: 'why', replacesWordId: 'rendering:old' }),
+  // A word of a term someone else named, said instead of another (keyTermChanges.ts).
+  replaceKeyWord: (_c, s) => commands(withTerm(s)).replaceKeyWord({ commandId: CMD, termId: TERM_OF_OTHER, wordId: 'rendering:new', replacedWordId: 'rendering:old', replaced: true, unitIds: ['u1'] }),
+  // A version someone else published, kept after a word was said instead of another (keyTermChanges.ts).
+  keepKeyWordUse: (_c, s) => commands(withTerm(s)).keepKeyWordUse({ commandId: CMD, takeId: `take:${newCommandId(OTHER, 'v1')}`, termId: TERM_OF_OTHER, wordId: 'rendering:new' }),
   // A spoken example of a term someone else named (decision 207): the term has to be here first.
   addKeyTermAudio: (_c, s) => {
     const termId = newCommandId(OTHER, 'term');
@@ -85,6 +89,9 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   // A link from a word someone else named to a shared word, and a note on it (docs/decisions/2026-11-30-shared-key-words.md).
   linkSharedKeyTerm: (_c, s) => commands(withTerm(s)).linkSharedKeyTerm({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', linked: true }),
   noteKeyTermLink: (_c, s) => commands(withTerm(s)).noteKeyTermLink({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', text: 'why', blobHash: HASH }),
+  // Words in a row, and a note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
+  joinKeyTermRow: (c) => c.joinKeyTermRow({ commandId: CMD, rowId: 'row-1', termIds: [TERM_OF_OTHER, 'shared-1'], joined: true }),
+  noteKeyTermRow: (c) => c.noteKeyTermRow({ commandId: CMD, rowId: 'row-1', text: 'why', blobHash: HASH }),
   defineKeyTermField: (c) => c.defineKeyTermField({ commandId: CMD, fieldId: 'f-1', name: 'Part of speech', kind: 'choice', options: [{ optionId: 'o-1', label: 'Noun' }] }),
   renameKeyTermField: (_c, s) => commands(withField(s)).renameKeyTermField({ commandId: CMD, fieldId: 'f-other', name: 'Word class' }),
   setKeyTermFieldOption: (_c, s) => commands(withField(s)).setKeyTermFieldOption({ commandId: CMD, fieldId: 'f-other', optionId: 'o-2', label: 'Verb', removed: false }),

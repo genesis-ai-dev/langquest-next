@@ -8,7 +8,8 @@ import { RECORD_KINDS } from './keptLanguage';
 import { LanguageFiles } from './languageFiles';
 import type { NearbyFetchFile, NearbyFilesMaker, NearbyFilesPart } from './nearbyFiles';
 import { noteSent, readSentLog, sameUploads, uploadsByPassage, type PassageUploads, type SentEntry } from './sentLog';
-import { SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
+import { NO_WORK, sameWork, waitingWork, workWaitingKey, type WaitingWork } from './waitingWork';
+import { diagCodeOf, SyncClient, type SyncClientOptions, type SyncResult } from './syncClient';
 import { SyncScheduler } from './syncScheduler';
 import { DOWNLOAD_DEFAULTS, TransferWorker, UPLOAD_DEFAULTS, type TransferBudget } from './transferWorker';
 import type { EventStore, SyncInspection, Transport } from './types';
@@ -112,6 +113,12 @@ export interface LanguageStatus {
    */
   uploading: ReadonlySet<string>;
   downloading: ReadonlySet<string>;
+  /**
+   * What waits to upload as people count their work: passages, a teammate's passages held here,
+   * and things done about no passage (waitingWork.ts). The sync icon, the upload bar and Sync's
+   * Uploads fold count these, not events and files.
+   */
+  work: WaitingWork;
 }
 
 export interface LanguageSessionOptions {
@@ -294,7 +301,7 @@ export class LanguageSession {
       online: null, tooOld: false, refused: null, pulled: false, live: false,
       pendingUp: 0, pendingDown: 0, holding: 0, peakUp: 0, peakDown: 0, present: o.files.snapshot(), keptUnits: kept,
       keptOffline: null, offlineSummary: null, scope: new Set(), lines: client.passageLines(), fill: client.fillProgress(),
-      uploads: new Map(), sent, uploading: new Set(), downloading: new Set()
+      uploads: new Map(), sent, uploading: new Set(), downloading: new Set(), work: NO_WORK
     };
     this.publishedVersion = o.files.version;
     const files = o.files;
@@ -745,7 +752,11 @@ export class LanguageSession {
       // With nearby files, level 2 follows (5.6): teammates' files, once level 1 cannot free enough, never for the cap.
       if (this.near) await this.near.reclaim(level1);
       else files.reclaim([level1], this.o.limits);
-    } catch { /* disk queries can fail on some devices; try again next change */ }
+    } catch (err) {
+      // Disk queries can fail on some devices; tried again at the next change, and counted, so one that always fails shows.
+      const code = diagCodeOf(err);
+      this.o.client?.diag?.expected('storage reclaim', err instanceof Error ? err.name : 'non-error', code, { orgId: this.o.orgId, streamId: this.o.languageId });
+    }
   }
 
   /** Level 1: files the server still has that no kept passage needs, largest first, so the fewest go. */
@@ -833,6 +844,22 @@ export class LanguageSession {
     this.set({ revision: this.client.publishedRevision });
     void this.client.pendingCount().then((pending) => this.set({ pending })).catch(() => {});
     void this.client.refusedCount().then((refusedEvents) => this.set({ refusedEvents })).catch(() => {});
+    void this.client.ownPending().then((events) => { this.waitingEvents = events; this.countWork(); }).catch(() => {});
+  }
+
+  /** This person's events not yet accepted, as last read: what their waiting work is made of. */
+  private waitingEvents: readonly AnyEvent[] = [];
+
+  /** The waiting work again, from the events last read and the files on the upload list (waitingWork.ts). */
+  private countWork(): void {
+    if (this.closed) return;
+    const listed = this.lastUnsent.filter((r) => !this.sentFiles.has(r.hash));
+    const mine = new Set((this.near ? this.near.mine(listed) : listed).map((r) => r.hash));
+    const work = waitingWork(this.client.getState(), this.waitingEvents, listed.map((r) => ({ unitId: r.unitId, mine: mine.has(r.hash) })));
+    if (sameWork(work, this.current.work)) return;
+    this.set({ work });
+    // Kept for the organization's other languages' screens, as the files waiting are.
+    void this.o.store.setMeta(workWaitingKey(this.o.orgId, this.o.languageId), JSON.stringify(work)).catch(() => {});
   }
 
   /** Files in flight by passage, so "Uploading" and a moving download are said only while one moves. */
@@ -862,6 +889,7 @@ export class LanguageSession {
     for (const unitId of [...this.upPeaks.keys()]) if (!uploads.has(unitId)) this.upPeaks.delete(unitId);
     for (const [unitId, u] of uploads) this.upPeaks.set(unitId, u.of);
     if (!sameUploads(uploads, this.current.uploads)) this.set({ uploads });
+    this.countWork();
     // Kept for other languages' screens: work waiting here is still waiting when someone opens another.
     let files = 0;
     for (const u of uploads.values()) files += u.waiting;

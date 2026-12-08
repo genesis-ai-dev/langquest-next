@@ -193,6 +193,7 @@ export function eventPassage(e: AnyEvent): PassageOf | 'settings' | null {
     case 'v1.TakeComposed':
     case 'v1.DepartureRecorded':
     case 'v1.RequestMade':
+    case 'v2.RequestMade':
     case 'v1.NoteAdded':
     case 'v1.StudyStepMarked':
     case 'v1.CardVerseSet':
@@ -267,7 +268,8 @@ export function eventPlace(e: AnyEvent): EventPlace | null {
   switch (e.type) {
     case 'v1.TakeComposed': return { kind: 'take', id: e.payload.takeId, unitId: e.payload.unitId };
     case 'v1.DepartureRecorded': return { kind: 'departure', id: e.payload.departureId, unitId: e.payload.unitId };
-    case 'v1.RequestMade': return { kind: 'request', id: e.payload.requestId, unitId: e.payload.unitId };
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': return { kind: 'request', id: e.payload.requestId, unitId: e.payload.unitId };
     case 'v1.NoteAdded': return { kind: 'note', id: e.payload.noteId, unitId: e.payload.unitId };
     case 'v1.ReviewRecorded': return { kind: 'review', id: e.payload.reviewId, takeId: e.payload.takeId };
     default: return null;

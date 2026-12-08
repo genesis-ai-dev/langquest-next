@@ -21,7 +21,7 @@ import { savedSession } from '../session/authState';
 import type { LocalPerson } from '../session/localPersonModel';
 import { getStore, holdsUnsent } from '../storage/store';
 import { anyHandOvers } from '../sync/handOver';
-import { askingRecord, copyWholeMark, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
+import { askingRecord, copyWholeMark, joinFilesGot, notEmptyWhy, seedsFor, type NotEmptyWhy } from './joinOfflineModel';
 import { keepGrant, setWhenWhole } from './joinGrant';
 import { keepOpenOrgsFromJoin, nearbyOpenOrgs, nearbyOpenSwitch, pressOpenSwitch } from './nearbyIdentity.native';
 import { nearbyLibraryOf, phoneDocs, phoneLabels } from './nearbyLibrary.native';
@@ -142,8 +142,8 @@ export interface NewcomerHooks {
   /** The two pictures, to show beside the inviter's while they decide. */
   pictures(p: [number, number]): void;
   granted(): void;
-  /** A part of the copy came. */
-  progress(): void;
+  /** Something moved on the link once let in: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it (`joinFilesGot`). */
+  progress(p: { rest: boolean; files: number }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
@@ -165,7 +165,8 @@ export interface NewcomerOutcome {
  * Before that, on the same link, the work newer than the copy and the files follow (2026-11-24,
  * `ownLanguage`); the record is marked as soon as the copy is whole (`copyWhole`), so a phone that
  * dies during those steps sets the person at its next start (`wholeAtStart`). The join is recorded
- * in field diagnostics, queued until the person is set and online.
+ * in field diagnostics, queued until the person is set and online; a join that let nobody in is
+ * recorded by the inviter alone (2026-12-04).
  */
 export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: string, worn: boolean, hooks: NewcomerHooks): Promise<NewcomerOutcome> {
   if (await phoneNotEmpty(worn)) return { report: null, ready: false, why: 'not-empty' };
@@ -203,7 +204,7 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress(); },
+    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r) }); },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
@@ -261,9 +262,10 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     // Closed before the person is set: the app opens the language as them from here.
     (own as OwnLanguage | null)?.close();
     own = null;
-    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14).
+    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14). A newcomer never let in
+    // has no organization to file it under and no person to send it, so it writes none: the inviter's record says why (2026-12-04).
     const where = clients as NewcomerClients | null;
-    nearbyDiagFor(where?.orgId ?? '', where?.languageId ?? '')(sessionDiagOf(report, Date.now() - began, 'join'));
+    if (where && report.join?.granted) nearbyDiagFor(where.orgId, where.languageId)(sessionDiagOf(report, Date.now() - began, 'join'));
     // Whoever a checked chain named in the steps after the copy, people let in offline whose work came, by name (review item 12).
     const named = granted as LocalPerson | null;
     if (named && report.names.length > 0) await noteChainNames(named.profileId, report.names).catch((x: unknown) => noteExpected('join: chain names', x));

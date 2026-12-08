@@ -189,6 +189,41 @@ begin
   if r.error_class <> 'DbError:57014' or r.stream_id <> 'dg_lang' then raise exception 'job run error: %', to_jsonb(r); end if;
 end $$;
 
+-- A run for one account names it (20261201190000_job_runs_name_the_account.sql):
+-- diag.jobs leaves out an ignored account's runs, a malformed id is dropped,
+-- and a deleted account's runs lose its id.
+insert into ops.watch_ignored (profile_id, note)
+values ('00000000-0000-4000-8000-00000000d1a6', 'diag smoke: an ignored account') on conflict do nothing;
+set role service_role;
+do $$
+declare v_id bigint;
+begin
+  perform public.diag_job_ingest('verification_email', now() - interval '3 minutes', 10, 'ok', '{"sent": 1}');
+  perform public.diag_job_ingest('verification_email', now() - interval '2 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED',
+    p_profile => '00000000-0000-4000-8000-00000000d1a6');
+  perform public.diag_job_ingest('verification_email', now() - interval '1 minute', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED',
+    p_profile => '00000000-0000-4000-8000-00000000d1a6');
+  v_id := public.diag_job_ingest('verification_email', now() - interval '30 seconds', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED',
+    p_profile => '00000000-0000-4000-8000-00000000d1a7');
+  perform set_config('dg.job_person', v_id::text, false);
+  v_id := public.diag_job_ingest('verification_email', now() - interval '20 seconds', 10, 'ok', '{"sent": 1}', p_profile => 'someone@example.com');
+  perform set_config('dg.job_bad_profile', v_id::text, false);
+end $$;
+reset role;
+do $$
+declare r record;
+begin
+  -- The person's error after the last ok counts; the ignored account's two do not.
+  select * into r from diag.jobs(interval '1 hour') j where j.job = 'verification_email';
+  if r.streak <> 0 or r.failures <> 1 or r.runs <> 3 then raise exception 'ignored account counted in diag.jobs: %', to_jsonb(r); end if;
+  select * into r from diag.job_runs where id = current_setting('dg.job_bad_profile')::bigint;
+  if r.profile_id is not null then raise exception 'a malformed profile id was kept: %', r.profile_id; end if;
+  insert into public.deleted_profile_ids (profile_id) values ('00000000-0000-4000-8000-00000000d1a7') on conflict do nothing;
+  select * into r from diag.job_runs where id = current_setting('dg.job_person')::bigint;
+  if r.profile_id is not null then raise exception 'a deleted account kept its id on a job run'; end if;
+end $$;
+delete from ops.watch_ignored where profile_id = '00000000-0000-4000-8000-00000000d1a6';
+
 -- The API roles cannot write a run.
 set role authenticated;
 do $$ begin
@@ -329,6 +364,8 @@ begin
   -- The language's audio and the audio no language claimed.
   if (v->'audio'->>'takes')::int <> 4 or (v->'audio'->>'micRefused')::int <> 1 then raise exception 'audio: %', v->'audio'; end if;
   if (v->'load'->>'staleCheckpoints')::int <> 1 or (v->'load'->>'readMs')::int <> 10 then raise exception 'load: %', v->'load'; end if;
+  -- Sync timings come from syncs that reached the server (2026-12-04): the one here failed, so it has none.
+  if (v->'sync'->>'okCount')::int <> 0 or v->'sync'->>'p95Ms' is not null or (v->'sync'->>'phoneBound')::int <> 0 then raise exception 'sync timings: %', v->'sync'; end if;
   if (v->>'diagDropped')::int <> 7 or (v->'device'->>'lostFiles')::int <> 1 then raise exception 'device: %', v; end if;
   if jsonb_array_length(v->'auth') <> 2 or (v->'expected'->0->>'count')::int <> 12 then raise exception 'auth and expected: %', v; end if;
 end $$;
@@ -351,6 +388,9 @@ begin
   if not exists (select 1 from jsonb_array_elements(v->'silent') x where x->>'profileId' = 'dg_lead') then
     raise exception 'org_summary should name members never heard from: %', v->'silent';
   end if;
+  if jsonb_typeof(v->'quiet') is distinct from 'array' then raise exception 'org_summary should list members quiet in the window: %', v; end if;
+  -- Our own accounts, by id only, for the report to mark ("Who hit it").
+  perform * from diag.our_accounts();
   v := diag.person('dg_t1', interval '1 day');
   if jsonb_typeof(v->'dg_dT2'->'auth') is distinct from 'array' or jsonb_typeof(v->'dg_dT2'->'orgs') is distinct from 'array' then raise exception 'person: %', v; end if;
 end $$;

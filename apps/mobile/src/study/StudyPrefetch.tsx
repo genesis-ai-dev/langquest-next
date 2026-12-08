@@ -1,7 +1,7 @@
 // Takes kept passages' study pictures and audio along (decisions.md 61):
 // mounted once with the app, it finds each kept passage's guide and hands
 // its addresses to `studyFiles.ts`, which downloads what is missing while
-// connected, and the files a team's own guide names by hash to
+// connected, and the files a guide names by hash (a team's own, and FIA's) to
 // `guideFilesAhead.ts`, which fetches them into the blob store. Draws nothing.
 //
 // Every passage kept on this device (`referenceUnits`): the person's own, and
@@ -14,8 +14,7 @@ import type { Ctx } from '../shell/ctx';
 import { referenceUnits } from '../sync/offlineModel';
 import { useStudyGuideSet } from './useStudyGuides';
 import { setStudyWanted, STUDY_FILES_OFFLINE, studyUrls } from './studyFiles';
-import { guideStoredFiles, setGuideFilesWanted } from './guideFilesAhead';
-import type { StoredFile } from '../storage/storedFile';
+import { guideStoredFiles, setGuideFilesWanted, type GuideFile } from './guideFilesAhead';
 import { wishListWhole } from './prefetchModel';
 import { useSlowly } from '../ui/useSlowly';
 
@@ -50,7 +49,7 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
     if (!STUDY_FILES_OFFLINE) return;
     const next = new Map<string, string[]>();
     // A team's own guide's files, named by hash, go to the blob store (guideFilesAhead.ts, 2026-11-24).
-    const stored = new Map<string, StoredFile[]>();
+    const stored = new Map<string, GuideFile[]>();
     for (const [unitId, guide] of guides) {
       next.set(unitId, studyUrls(guide));
       const files = guideStoredFiles(guide);

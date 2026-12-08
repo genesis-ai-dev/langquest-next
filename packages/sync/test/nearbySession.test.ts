@@ -86,6 +86,27 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
     expect(ra.changed || rb.changed).toBe(false);
   });
 
+  // 2026-12-04 (decision 235 as amended): the record said the client's running list, so every later session repeated an
+  // author an earlier one took, and summaries multiplied it.
+  it('counts for diagnostics only the authors stamped far ahead this session took work from, and keeps the whole list for the screen', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const ahead = wallClock(NOW + 30 * 24 * 3_600_000);
+    const b = await testPhone(server, make(), sam, shelf, { now: ahead.read });
+    await unit(b, 'b1');
+    const [first] = await run(a, b, pairOf());
+    expect(first.farAhead.map((f) => f.actorId)).toEqual(['sam']);
+    expect(first.farAheadTaken).toBe(1);
+    // Nothing new from Sam: the list still names them for the screen, and this session took none.
+    const [second] = await run(a, b, pairOf());
+    expect(second.farAhead.map((f) => f.actorId)).toEqual(['sam']);
+    expect(second.farAheadTaken).toBe(0);
+    // Newer work from Sam, still far ahead: taken again.
+    ahead.now += 60_000;
+    await unit(b, 'b2');
+    const [third] = await run(a, b, pairOf());
+    expect(third.farAheadTaken).toBe(1);
+  });
+
   it('a drop at any message resumes next time with nothing lost or doubled', async () => {
     // Why: a radio can go at any moment, and each page commits whole, so the vector says where to start again.
     const full = async (dropAt?: number) => {
@@ -641,6 +662,20 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       const [ra, rb] = await run(a, b, pairOf());
       expect(ra.files.answeredNo).toBe(1);
       expect(rb.files.toldNo).toBe(1);
+    });
+
+    // 2026-12-02, Carl's offline save of Matthew: the newcomer refused the last file it asked for (too big for the room left),
+    // said `files-done` and moved on; Carl's phone heard the refusal a moment later and answered `file-no`, which came in
+    // step 8 and ended the session with `bye` `protocol`, read on the Map as "went out of range".
+    it('a teammate\'s no to a file this phone refused, coming after its files-done, does not end the session', async () => {
+      const [a, b] = await two();
+      await record(a, shelf, 'ra');
+      b.files.fetchFile = async (file) => ({ stagingUri: `${sam.deviceId}/${file.hash}.${file.format}.nearby.part`, maxBytes: 1, minFreeBytes: 0 });
+      const [ra, rb] = await run(a, b, pairOf({ refusalHeardAfterMs: 5_000 }));
+      expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+      expect(rb.files.failed).toBe(1);
+      expect(ra.files.answeredNo).toBe(1);
+      expect(b.files.here.size).toBe(0);
     });
 
     it('a phone with no room stops asking, and says so', async () => {

@@ -133,8 +133,8 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     const WIFI = { arrange: true, room: { radios: () => ({ directByName: true, band5: false, hotspot: false, joinHotspot: false }) } };
 
     /** A's three recordings, which B (once it keeps their passage) needs; neither phone has any in holdings, as when the server has them. */
-    const keptFromA = async () => {
-      const [a, b] = await rooms(2, [WIFI, WIFI]);
+    const keptFromA = async (oa: Parameters<typeof roomFor>[3] = WIFI, ob = oa) => {
+      const [a, b] = await rooms(2, [oa, ob]);
       const hashes: string[] = [];
       for (let i = 0; i < 3; i++) hashes.push(await record(a!.phone, shelf, `r${i}`));
       for (const r of [a!, b!]) r.phone.files.held = async () => [];
@@ -178,6 +178,36 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       const sessions = air.pipes.length;
       for (let i = 0; i < 60; i++) await turn(air, time, [a, b]);
       expect(air.pipes.length).toBe(sessions);
+    });
+
+    // 2026-12-07 (LAN-388): recording cuts the session under way, and the phone recording counted the pair as up to date.
+    // Only its teammate met again, and where the tags said the recording phone connects, only after `waitToConnectMs`.
+    it.each(['sender', 'receiver'] as const)('a session cut because the %s began recording is met again by the tags, and the rest come', async (who) => {
+      // The phone that does not record waits an hour before it connects where it is not the lower tag, so in one of the two
+      // cases only the recording phone can bring the two together again soon: it must count the cut too.
+      const waitLong = { ...WIFI, room: { ...WIFI.room, tunables: { waitToConnectMs: 60 * 60_000 } } };
+      const { a, b, hashes } = who === 'sender' ? await keptFromA(WIFI, waitLong) : await keptFromA(waitLong, WIFI);
+      const recorder = who === 'sender' ? a : b;
+      // B gains a file of its own too, so either phone has a reason to meet now, and the lower tag connects at once.
+      shelf.set(`${b.phone.who.deviceId}/f00e`, new Uint8Array([2]));
+      b.phone.files.here.add('f00e');
+      const landed = b.phone.files.landed.bind(b.phone.files);
+      let cut = false;
+      b.phone.files.landed = async (file, staging, size) => {
+        await landed(file, staging, size);
+        if (!cut) {
+          cut = true;
+          await recorder.room.hold(true);
+        }
+      };
+      for (let i = 0; i < 40 && !cut; i++) await turn(air, time, [a, b]);
+      expect(cut).toBe(true);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(false);
+      await recorder.room.release();
+      // A few minutes at most: the back-off, never the hour a phone that is not the lower tag waits before it connects.
+      for (let i = 0; i < 90 && !hashes.every((h) => b.phone.files.here.has(h)); i++) await turn(air, time, [a, b]);
+      expect(hashes.every((h) => b.phone.files.here.has(h))).toBe(true);
     });
 
     it('a pair whose link goes before anything moves tries a few times, backed off, then waits for its summaries', async () => {
@@ -314,6 +344,39 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
       for (let i = 0; i < 300; i++) await turn(air, time, [a, b]);
       expect(air.pipes.length).toBe(2);
       expect(endings(b)).toEqual(['done', 'done']);
+    });
+
+    // 2026-12-01, Carl's offline test: a book let go offline lost 51 study files to the room the phone keeps for files no
+    // kept passage needs, was kept again, and waited for the teammate's phone that held them, up to date with it, with
+    // nothing to make them meet. A recording on the teammate's phone did, and the files came.
+    it('a library file a kept passage lacks, that a teammate said its phone holds, meets that teammate, once for the same want', async () => {
+      const want = { now: [] as string[] };
+      const pa = await testPhone(server, make(), people[0]!, shelf);
+      const pb = await testPhone(server, make(), people[1]!, shelf);
+      // What the app works out from the library files teammates said they hold (`lib-held`) and those kept passages lack.
+      const libraryWanted = async () => (key: string) => (key === pa.who.key ? want.now : []);
+      const a = roomFor(pa, air, time, WIFI);
+      const b = roomFor(pb, air, time, { ...WIFI, room: { ...WIFI.room, facts: { ...roomFacts(pb), libraryWanted } } });
+      for (const r of [a, b]) await r.room.start(time.now());
+      await record(pa, shelf, 'r0');
+      for (let i = 0; i < 30; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+      // Up to date: nothing more. The rooms stop by themselves after five idle minutes, so each wait here is short.
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(1);
+      want.now = ['f1', 'f2'];
+      for (let i = 0; i < 20 && air.pipes.length < 2; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(2);
+      for (let i = 0; i < 5; i++) await turn(air, time, [a, b]);
+      expect(endings(b)).toEqual(['done', 'done']);
+      // These phones move no library file, so the session brought none: the same want is not met again in the run.
+      for (let i = 0; i < 10; i++) await turn(air, time, [a, b]);
+      expect(air.pipes.length).toBe(2);
+      // Another book kept is another want.
+      want.now = ['f1', 'f2', 'f3'];
+      for (let i = 0; i < 20 && air.pipes.length < 3; i++) await turn(air, time, [a, b]);
+      expect(b.events.some((e) => e.t === 'stopped')).toBe(false);
+      expect(air.pipes.length).toBe(3);
     });
 
     it('a want stopped at the 100 MB of a session while LangQuest is open meets as often as before, and no more', async () => {
@@ -454,6 +517,22 @@ describe.each(STORES)('a room on the %s store', (_name, make) => {
     for (let i = 0; i < 20; i++) await turn(air, time, [a!, b!]);
     expect(air.pipes.length).toBe(1);
     expect(await idsOf(a!.phone.store)).toEqual(await idsOf(b!.phone.store));
+  });
+
+  // 2026-12-02: the room said who it heard only when the list changed, so the Map's "heard lately" for a teammate who stayed
+  // in range stopped at the first hearing, and a save waiting on them read "went out of range" two minutes on.
+  it('a teammate heard all along is said again every little while, though the list is the same', async () => {
+    const [a, b] = await rooms(2);
+    for (let i = 0; i < 10; i++) await turn(air, time, [a!, b!]);
+    const before = a!.events.filter((e) => e.t === 'teammates').length;
+    const list = JSON.stringify(shown(a!));
+    for (let i = 0; i < 40; i++) await turn(air, time, [a!, b!]);
+    const again = a!.events.filter((e) => e.t === 'teammates').slice(before);
+    // About every 30 s over 80 s, with the same teammates each time.
+    expect(again.length).toBeGreaterThanOrEqual(2);
+    expect(again.every((e) => JSON.stringify(e) === list)).toBe(true);
+    await a!.room.stop();
+    await b!.room.stop();
   });
 
   it('a played-back advert draws no connection and shows nobody, and the screen offers a tap after a while', async () => {

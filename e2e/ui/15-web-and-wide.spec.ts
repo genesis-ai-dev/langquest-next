@@ -255,6 +255,8 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
   const w = world();
   await openAs(page, w, 'TRANS');
   await expect(tab(page, 'work')).toBeVisible({ timeout: 60_000 });
+  // The bar comes and goes a render after the move (shell/useNav.ts mirrors the navigator a render behind), so each
+  // look waits for it: one look right after a tap read the screen before (LAN-348).
   const tabsOn = async () => (await tabsShown(page)).length > 0;
   const check = async (width: number) => {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
@@ -262,17 +264,15 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     await toTab(page, 'work');
     await expect.poll(() => tabsShown(page)).toEqual(phone ? ['work', 'map', 'me'] : ['work', 'map', 'reports', 'me']);
     await openRecord(page, w, 'P-NEEDS');
-    expect(await tabsOn(), `record at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `record at ${width}` }).toBe(!phone);
     await text(page, 'Versions and history').click();
     await button(page, 'Open Version 1').click();
-    expect(await tabsOn(), `version at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `version at ${width}` }).toBe(!phone);
     if (!phone) await expect(tab(page, 'map')).toHaveAttribute('aria-selected', 'true');
     await toTab(page, 'me');
-    await text(page, 'More settings').click();
-    expect(await tabsOn(), `more settings at ${width}`).toBe(!phone);
-    await back(page).click();
+    // Me shows the tabs: on a phone they go once the pushed screen has slid in.
     await button(page, /^Sync and offline[ ,.]/).click();
-    expect(await tabsOn(), `sync at ${width}`).toBe(!phone);
+    await expect.poll(tabsOn, { message: `sync at ${width}` }).toBe(!phone);
     if (!phone) {
       await expect(tab(page, 'me')).toHaveAttribute('aria-selected', 'true');
       // A tab from here returns to its first screen.
@@ -281,16 +281,17 @@ test('WEB-010 Where the tabs show @wide', async ({ page }) => {
     }
     await toTab(page, 'me');
     await button(page, /^Tom Translator/).click();
-    expect(await tabsOn(), `edit profile at ${width}`).toBe(!phone);
+    await expect(title(page)).toHaveText('Edit Account');
+    await expect.poll(tabsOn, { message: `edit account at ${width}` }).toBe(!phone);
     await toTab(page, 'me');
     await button(page, 'Sign out').click();
     await expect(text(page, 'Sign out?')).toBeVisible();
-    expect(await tabsOn(), `sign out at ${width}`).toBe(false);
+    await expect.poll(tabsOn, { message: `sign out at ${width}` }).toBe(false);
     await button(page, 'Cancel').click();
     await openRecord(page, w, 'P-NEW');
     await page.getByRole('button', { name: /^(Record|\d+\. Record\.)/ }).locator('visible=true').first().click();
     await expect(text(page, /^Recording Version \d+/)).toBeVisible();
-    expect(await tabsOn(), `recording at ${width}`).toBe(false);
+    await expect.poll(tabsOn, { message: `recording at ${width}` }).toBe(false);
     await byId(page, 'header-close').click();
   };
   await check(390);
@@ -516,10 +517,13 @@ test('WEB-020 The tab title names the screen', async ({ page }) => {
   await button(page, /^Sync and offline[ ,.]/).click();
   await expect(page).toHaveTitle('Sync and offline · LangQuest');
   await back(page).click();
-  await text(page, 'More settings').click();
-  await expect(page).toHaveTitle('More settings · LangQuest');
+  await byId(page, 'me-account').click();
+  await expect(page).toHaveTitle('Edit Account · LangQuest');
+  await back(page).click();
   await button(page, /^Switch Organization/).click();
   await expect(page).toHaveTitle('Switch Org · LangQuest');
+  // Opened from Me, whose tabs stay in sight until Switch Organization has slid over it.
+  await expect(tab(page, 'me')).toBeHidden();
   await toTab(page, 'me');
   await button(page, 'Sign out').click();
   await button(page, 'Sign Out').click();
@@ -539,8 +543,7 @@ test('WEB-021 No Notifications row on the web', async ({ page }) => {
   });
   await openAs(page, w, 'TRANS');
   await toTab(page, 'me');
-  await text(page, 'More settings').click();
-  await expect(title(page)).toHaveText('More settings');
+  await expect(title(page)).toHaveText('Me');
   await expect(text(page, 'Notifications')).toBeHidden();
   const body = await screenText(page);
   expect(body.indexOf('Switch Organization')).toBeGreaterThan(body.indexOf(w.accounts.TRANS.name));
@@ -612,7 +615,7 @@ test('WEB-023 Signing out forgets this browser @p0', async ({ page }) => {
   await caughtUp(page, w, 'TRANS');
   // Español, picked on this browser (the app reloads into it).
   await toTab(page, 'me');
-  await button(page, /^Language/).click();
+  await button(page, /^Language(?!s)/).click(); // not Languages I know under it
   await page.getByText('Español', { exact: false }).locator('visible=true').first().click();
   await expect(tab(page, 'me')).toContainText('Yo', { timeout: 60_000 });
   await waitForApp(page);

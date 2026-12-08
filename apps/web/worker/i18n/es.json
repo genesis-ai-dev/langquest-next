@@ -35,6 +35,8 @@
     "stopAt": "■ Detener · en {{at}} · {{length}}",
     "clipAt": "🎙 En {{at}} · {{seconds}} s",
     "removeClip": "Quitar la grabación en {{at}}",
+    "verse": "Versículo {{verse}}",
+    "clipComment": "Comentario sobre la grabación en {{at}}",
     "chooseFirst": "Primero elige Bien o Necesita cambios.",
     "nameFirst": "Primero escribe tu nombre. Cualquier nombre sirve.",
     "sendingClip": "Enviando la grabación de voz {{n}} de {{total}}…",
@@ -81,6 +83,7 @@
     "in30": "En 30 días",
     "in90": "En 90 días",
     "inYear": "En un año",
+    "mustEnd": "Un token que puede cambiar ajustes vence en un año como máximo.",
     "copyNow": "Copia este token ahora.",
     "notShownAgain": "No se vuelve a mostrar.",
     "copyToken": "Copiar token",
@@ -117,7 +120,7 @@
     "unverified": "sin verificar",
     "selfNamed": "Así se llama la app a sí misma. LangQuest no puede comprobarlo, así que aprueba solo una app que acabas de pedir conectar.",
     "itAsks": "Pide poder",
-    "writesUnticked": "Todo lo que escribe en tu nombre (revisiones, publicaciones, valores externos) empieza sin marcar: márcalo solo si la app lo necesita.",
+    "writesUnticked": "Todo lo que escribe en tu nombre (revisiones, publicaciones, valores externos, ajustes) empieza sin marcar: márcalo solo si la app lo necesita.",
     "approve": "Aprobar",
     "deny": "Rechazar",
     "denied": "Rechazado. La app no recibe nada.",
@@ -130,7 +133,12 @@
       "read": "Leer cada pasaje compartido para revisión, con sus versiones y revisiones",
       "review": "Registrar revisiones en tu nombre: comentarios de oyentes, o un paso de revisión del flujo, con un comentario o una nota de voz",
       "release": "Indicar dónde se publica una versión (en vivo en una app o en un sitio), o cuándo se retira",
-      "externalValues": "Guardar los valores propios de la app con tus idiomas, en tu nombre. LangQuest los guarda y nunca actúa sobre ellos"
+      "externalValues": "Guardar los valores propios de la app con tus idiomas, en tu nombre. LangQuest los guarda y nunca actúa sobre ellos",
+      "manageLanguages": "Añadir idiomas, cambiar el nombre, el código, el país y la meta de un idioma, y poner idiomas en grupos, en tu nombre",
+      "manageTemplates": "Crear y cambiar plantillas de contenido, y elegir la plantilla de contenido de un idioma, en tu nombre",
+      "manageFlows": "Crear y cambiar flujos de revisión, y cambiar las verificaciones de un idioma, en tu nombre",
+      "manageReference": "Añadir y cambiar material de referencia, y elegir lo que se ofrece al equipo de cada idioma, en tu nombre",
+      "manageKeyWords": "Añadir y cambiar palabras clave, sus campos, las palabras clave compartidas de la organización y los enlaces entre palabras, en tu nombre"
     }
   },
   "videos": {

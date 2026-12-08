@@ -41,11 +41,13 @@ const secondsFor = (words: number) => Math.round(words / 2.2);
 
 export interface AquiferArticle {
   content_id: string;
+  /** unfoldingWord's own note's number, the same in every language (a number), else Aquifer's id again. */
+  reference_id?: string | number;
   title: string;
   media_type: string;
   index_reference?: string;
   content: string;
-  associations?: { passage?: { start_ref_usfm?: string; end_ref_usfm?: string }[] };
+  associations?: { passage?: { start_ref?: string; end_ref?: string; start_ref_usfm?: string; end_ref_usfm?: string }[] };
 }
 
 /** A repository folder's `metadata.json`: its files, the language's name, and its articles by name. */
@@ -128,15 +130,27 @@ export function parseHtml(html: string): Node[] {
 /** How a `<data class="resource-ref">` is linked: its ref in the guide, or null to keep the words plain. */
 export type RefOf = (resourceCode: string, contentId: string) => string | null;
 
+/**
+ * What else to keep (notes and articles; FIA's guides keep neither, so their
+ * documents stay as they were): `headings` as `#` lines, which study text
+ * reads as headings, and `emphasis` (`<em>`, `<i>`) as bold, the only
+ * emphasis study text draws.
+ */
+export interface MarkdownOptions { headings?: boolean; emphasis?: boolean }
+
 const BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li', 'blockquote', 'div', 'block', 'section', 'table']);
 const squash = (s: string) => s.replace(/[ \t\r\n]+/g, ' ');
 
-function inline(nodes: Node[], refOf: RefOf): string {
+function inline(nodes: Node[], refOf: RefOf, opts: MarkdownOptions = {}): string {
   let out = '';
   for (const n of nodes) {
     if (typeof n === 'string') { out += squash(n); continue; }
-    const inner = inline(n.kids, refOf);
-    if (n.tag === 'b' || n.tag === 'strong') out += inner.trim() ? `**${inner.trim()}**` : inner;
+    const inner = inline(n.kids, refOf, opts);
+    const bold = n.tag === 'b' || n.tag === 'strong' || (opts.emphasis && (n.tag === 'em' || n.tag === 'i'));
+    // With emphasis, bold inside bold stays one run ("**a **b** c**" would not read), and a space at its edge
+    // stays outside the marks ("<b>Jude </b>is" -> "**Jude** is"); FIA's guides stay as they were.
+    if (bold && opts.emphasis) out += inner.trim() ? `${/^\s/.test(inner) ? ' ' : ''}**${inner.trim().replace(/\*\*/g, '')}**${/\s$/.test(inner) ? ' ' : ''}` : inner;
+    else if (bold) out += inner.trim() ? `**${inner.trim()}**` : inner;
     else if (n.tag === 'data' && n.attrs['class'] === 'resource-ref') {
       const ref = refOf(n.attrs['data-resource-code'] ?? '', n.attrs['data-content-id'] ?? '');
       out += ref && inner.trim() ? `[${inner.trim().replace(/[[\]]/g, '')}](#${ref})` : inner;
@@ -148,33 +162,38 @@ function inline(nodes: Node[], refOf: RefOf): string {
 }
 
 /** Blocks as markdown paragraphs (a blank line between), lists one item a line, quotes and callouts with `> `. */
-function blocks(nodes: Node[], refOf: RefOf): string[] {
+function blocks(nodes: Node[], refOf: RefOf, opts: MarkdownOptions = {}): string[] {
   const out: string[] = [];
   let run: Node[] = [];
   const flush = () => {
-    const text = inline(run, refOf).replace(/ *\n */g, '\n').trim();
+    const words = inline(run, refOf, opts);
+    // With emphasis, the space a bold run's edge keeps may meet another.
+    const text = (opts.emphasis ? words.replace(/ {2,}/g, ' ') : words).replace(/ *\n */g, '\n').trim();
     if (text) out.push(text);
     run = [];
   };
   for (const n of nodes) {
     if (typeof n === 'string' || !BLOCKS.has(n.tag)) { run.push(n); continue; }
     flush();
-    if (n.tag === 'ul' || n.tag === 'ol') {
+    if (opts.headings && /^h[1-4]$/.test(n.tag)) {
+      const words = inline(n.kids, refOf, opts).replace(/\s+/g, ' ').replace(/\*\*/g, '').trim();
+      if (words) out.push(`${'#'.repeat(Number(n.tag[1]))} ${words}`);
+    } else if (n.tag === 'ul' || n.tag === 'ol') {
       const items = n.kids.filter((k): k is Exclude<Node, string> => typeof k !== 'string' && k.tag === 'li');
-      const lines = items.map((li, i) => `${n.tag === 'ol' ? `${i + 1}.` : '-'} ${blocks(li.kids, refOf).join(' ')}`.trimEnd());
+      const lines = items.map((li, i) => `${n.tag === 'ol' ? `${i + 1}.` : '-'} ${blocks(li.kids, refOf, opts).join(' ')}`.trimEnd());
       if (lines.length) out.push(lines.join('\n'));
     } else if (n.tag === 'blockquote') {
-      const inner = blocks(n.kids, refOf).join('\n\n');
+      const inner = blocks(n.kids, refOf, opts).join('\n\n');
       if (inner) out.push(inner.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n'));
     } else if (n.tag === 'div' && n.attrs['data-type'] === 'callout') {
       // A callout: "> [!action] Pause the drama." and what follows it, as study/text.ts reads them.
       const kind = n.attrs['data-callout-style'] || 'action';
       const head = n.kids.find((k): k is Exclude<Node, string> => typeof k !== 'string' && k.attrs['data-callout-section'] === 'header');
       const body = n.kids.filter((k) => k !== head);
-      const lines = [...(head ? [inline(head.kids, refOf).trim()] : []), ...blocks(body, refOf)].join('\n\n').split('\n');
+      const lines = [...(head ? [inline(head.kids, refOf, opts).trim()] : []), ...blocks(body, refOf, opts)].join('\n\n').split('\n');
       out.push([`> [!${kind}] ${lines[0] ?? ''}`.trimEnd(), ...lines.slice(1).map((l) => (l ? `> ${l}` : '>'))].join('\n'));
     } else {
-      out.push(...blocks(n.kids, refOf));
+      out.push(...blocks(n.kids, refOf, opts));
     }
   }
   flush();
@@ -182,8 +201,8 @@ function blocks(nodes: Node[], refOf: RefOf): string[] {
 }
 
 /** Aquifer's HTML as the markdown study guides use. */
-export function htmlToMarkdown(html: string | Node[], refOf: RefOf = () => null): string {
-  return blocks(typeof html === 'string' ? parseHtml(html) : html, refOf).join('\n\n');
+export function htmlToMarkdown(html: string | Node[], refOf: RefOf = () => null, opts: MarkdownOptions = {}): string {
+  return blocks(typeof html === 'string' ? parseHtml(html) : html, refOf, opts).join('\n\n');
 }
 
 const plain = (html: string) => htmlToMarkdown(html).replace(/\*\*([^*]+)\*\*/g, '$1');
@@ -239,7 +258,7 @@ export function aquiferRef(a: AquiferArticle): string | null {
 }
 
 /** The 66 books by Aquifer's numbers (01 Genesis to 66 Revelation). */
-const BOOKS = ['GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSA', 'PRO', 'ECC', 'SNG',
+export const BOOKS = ['GEN', 'EXO', 'LEV', 'NUM', 'DEU', 'JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST', 'JOB', 'PSA', 'PRO', 'ECC', 'SNG',
   'ISA', 'JER', 'LAM', 'EZK', 'DAN', 'HOS', 'JOL', 'AMO', 'OBA', 'JON', 'MIC', 'NAM', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL', 'MAT', 'MRK', 'LUK', 'JHN', 'ACT',
   'ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHP', 'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM', 'HEB', 'JAS', '1PE', '2PE', '1JN', '2JN', '3JN', 'JUD', 'REV'];
 

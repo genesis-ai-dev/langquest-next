@@ -10,6 +10,11 @@
     "related": false
   },
   "coverageAnalysis": "perTest",
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 68
+  },
   "incremental": true,
   "incrementalFile": ".stryker-tmp/incremental.json",
   "tempDirName": ".stryker-tmp/sandbox",
@@ -40,8 +45,6 @@
     "!scripts/unit-shards.ts",
     "e2e",
     "server",
-    "library/*",
-    "!library/versifications",
     "coverage",
     "reports",
     ".stryker-tmp",

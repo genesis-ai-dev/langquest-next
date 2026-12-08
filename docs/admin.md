@@ -144,7 +144,7 @@ the page loads to exactly one section.
 | Nightly tests (its own section) | GitHub: for `guardrails.yml` and `phone-tests.yml` (`apps/admin/src/sources/nightly.ts` `NIGHTLIES`), the latest completed scheduled run on `main`, and the line each reporting job left on it, an annotation titled "Nightly: <suite>" (`scripts/nightly-report.mjs` `nightNotice`, decisions.md 209): the web UI suite, the fleet simulation, the mutation tests and each phone, with how many passed or why it broke, and the Linear issue of each failure. The detail of a failure is in Linear. A failed test is a watch; a suite that broke, a reporting job that failed and left no line, or a nightly last run more than 36 hours ago is a problem | nothing; `ADMIN_GITHUB_TOKEN` avoids GitHub's anonymous limit |
 | Cloudflare | each Worker's requests, errors and CPU over the last day (GraphQL Analytics), its latest deploy and its latest Workers Build | `ADMIN_CLOUDFLARE_TOKEN` |
 | Supabase | for LangQuest Next (`SUPABASE_PROJECTS`; v2 is left off): project status, each service's health, Edge Functions, and counts from the day's logs (API 5xx, Edge Function 5xx, Postgres errors, Auth 5xx), with the errors grouped: a Postgres error by its SQLSTATE (named), role, client and the RPC a PostgREST call named; a server error by method, the path's first parts (ids hidden) and status. Never a log message, which can quote what someone typed | `ADMIN_SUPABASE_TOKEN` |
-| Where each build and update is (Releases) | A diagram: each new store build in the stage it is in now (building on EAS; TestFlight or Play's internal testing; App Review or Play review; approved; what people download), and inside each build the over-the-air updates it takes (published on the production branch for its runtime after it was made), each linked to its pull request with how many of the platform's phones run it (`apps/admin/src/sources/pipeline.ts`, decisions.md 157). Carried builds (Play's alpha track, decisions.md 246) are not store builds and do not show. A pull request shows in each build that has it: from main in the new build, and in the public build as a copy through its release branch, named with its copy pull request, first as "PR open, not merged yet" (an open pull request onto `release/<platform>`, read from GitHub) and then as the update it sent (decisions.md 155). A copy says when it waits for Claude, who examines every copy before it merges, when its tests failed and Claude is fixing them, and when Claude has not finished it (the hourly run starts Claude again, up to 3 times); a copy whose tests still fail, or that is still not finished, after Claude's 3 tries, or that has been open for 3 hours, is a problem under Needs attention, linked to the copy. EAS says what was built and sent where; App Store Connect says where an iPhone build stands; Play's tracks, read in an edit that is deleted unsent, and Play's public page say where an Android build stands. A build waiting 3 hours with nothing in review is a watch. A store that cannot be read leaves its lane to what EAS knows, and says so | `ADMIN_EXPO_TOKEN`; `ADMIN_APP_STORE_KEY`, `ADMIN_GOOGLE_PLAY_KEY` and `DIAG_DATABASE_URL` each fill in more |
+| Where each build and update is (Releases) | A diagram: each new store build in the stage it is in now (building on EAS; TestFlight or Play's internal testing; App Review or Play review; approved; what people download), and inside each build the over-the-air updates it takes (published on the production branch for its runtime after it was made), each linked to its pull request with how many of the platform's phones run it (`apps/admin/src/sources/pipeline.ts`, decisions.md 157). Carried builds (Play's alpha track, decisions.md 246) are not store builds and do not show. A pull request shows in each build that has it: from main in the new build, and in the public build as a copy through its release branch, named with its copy pull request, first as "PR open, not merged yet" (an open pull request onto `release/<platform>`, read from GitHub) and then as the update it sent (decisions.md 155). A copy says when it waits for Claude, who examines every copy before it merges, when its tests failed and Claude is fixing them, and when Claude has not finished it (the hourly run starts Claude again, up to 3 times); a copy whose tests still fail, or that is still not finished, after Claude's 3 tries, or that has been open for 3 hours, is a problem under Needs attention, linked to the copy. EAS says what was built and sent where; App Store Connect says where an iPhone build stands; Play's tracks, read in an edit that is deleted unsent, and Play's public page say where an Android build stands. A build waiting 3 hours with nothing in review is a watch, except an iPhone build while the hourly App Store step's last run (under an hour and a half ago) waited for the review ahead or sent a build: EAS keeps what each run did as its job's output, and the next run sends it. A store that cannot be read leaves its lane to what EAS knows, and says so | `ADMIN_EXPO_TOKEN`; `ADMIN_APP_STORE_KEY`, `ADMIN_GOOGLE_PLAY_KEY` and `DIAG_DATABASE_URL` each fill in more |
 | Phone app builds and updates (Expo) | EAS builds, store submissions and the newest update on each branch. The picture (`pageExpo.ts`) lists the builds newest first by phone, what the profile is for and version, each with the store send of the same phone and version, then the newest update of each branch by the phones that take it; it says that which build each phone runs is in Where each build and update is | `ADMIN_EXPO_TOKEN` |
 | Update adoption | for each channel, platform and runtime the phones run: the newest update EAS published there and how many installs active in the last 7 days run it, an older update, or their build's embedded one. EAS gives each update's id per platform, the id a phone reports in its diagnostics (`Updates.updateId`), so they match exactly; a channel serving two branches (a rollout) takes the newer. Browsers are left out, and a phone with diagnostics off is not counted (`apps/admin/src/sources/adoption.ts`) | `ADMIN_EXPO_TOKEN`; `DIAG_DATABASE_URL` |
 | Google Play | Android vitals for the last 7 days Play has (user-perceived crash and ANR rates, 7-day user-weighted as Play Console shows them, against Play's bad-behaviour lines, 1.09% and 0.47%), the top crash and ANR clusters, and the last week's reviews | `ADMIN_GOOGLE_PLAY_KEY` |
@@ -262,7 +262,10 @@ days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-rele
 - **Failures each hour** behind it, from `diag.hourly` (and `diag.daily`
   before its 14 days): failures shown to people, errors, failed downloads,
   sign-in trouble, server errors, failed jobs and database timers. "Choose
-  failures" picks the kinds.
+  failures" picks the kinds. A pointer over a bar shows, in the charts' box,
+  its time and each chosen kind it holds, most first (at most 8); a tap on a
+  bar opens the detail panel with each kind and the records behind each, as
+  a chart's bucket does (`pageReleaseLineErr.ts`, `/ops/api/<part>/detail`).
 - **Filters**: areas and their parts, words, who merged it, where it is, how
   it reached phones, its issue, and whether it changes the database.
 - **A tap** on a card, a dot or a line lights that change and dims the rest,
@@ -270,7 +273,7 @@ days, on a line to scale (docs/decisions/2026-11-26-release-timeline-on-the-rele
   what people see, failures in the 24 hours before and after the first phone
   ran it, where it is now (each platform, the web app, the database, store
   review from the Pipeline part), who merged it, and Ask Claude (card
-  `page:releases/pr-<number>`). Nothing shows on hover.
+  `page:releases/pr-<number>`). A change shows nothing on hover.
 
 The Worker reads GitHub's search in 5-day windows side by side, keeps what it
 read for six hours and then reads only the last day again. Without
@@ -926,7 +929,8 @@ or hour (UTC) and each value drawn there. A drawer hands its values to
 section charts, the Overview's two charts and small pictures, the rows of
 squares (the box only, no line) and What shipped. A mark of a list (a dot, a
 square, a bar, a part of a bar) carries its words on itself (`data-tip`) and
-shows them in the same box; no chart keeps an svg `<title>`, which the
+shows them in the same box; a mark that fills the box itself (a failure bar
+of the Releases page's line) registers with `hvOn`. No chart keeps an svg `<title>`, which the
 browser would show as a second, late box. A value that is missing shows as
 "–" and a bucket the fill has not reached as "Not counted yet", never as 0.
 A finger has no hover: a press shows the line and the box, a slide along the
@@ -955,31 +959,53 @@ said, then where Claude is with it) and the box to tell Claude what to do.
   says how many problems people sent are open, then tabs with counts (Open,
   Not in Linear yet, Ideas, Fixed or closed, Not a problem, All), then one
   card for each report in the user issue's card format: what the person said
-  and from which screen, Show screenshot, and its Linear issue's Wrong, Known
-  and Next. Open problems lead in the fix team's order (Linear's priority,
-  then the one that waits longest). Tell Claude what to do opens the issue's
-  card on User issues, so each issue keeps one talk with Claude
-  (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`).
-- **User issues**: tabs with counts (Waits on you, No fix yet, Merged,
-  Closed, All), then one card for each issue. `issueWay` places an issue from
+  and from which screen, its pictures at the left, and its Linear issue's
+  Wrong, Known and Next. Open problems lead in the fix team's order (Linear's
+  priority, then the one that waits longest). The card has the issue's talk
+  and box, the same as the issue's card on User issues, so each issue keeps
+  one talk with Claude, and a link to that card
+  (`docs/decisions/2026-11-24-user-reports-have-their-own-page-and-go-first.md`,
+  `docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md`).
+- **User issues**: tabs with counts (Waits on you, Claimed by you, No fix
+  yet, Fixed by Claude, Merged, Closed, All), then one card for each issue.
+  Claimed by you holds each issue the admin claimed that is not closed, in
+  whatever other tab it is (`claimedWay`); it shows once the claims are read,
+  and the page never opens on it by itself. `issueWay` places an issue from
   its Linear state and the pull requests that name it (`/ops/api/fixes`):
   Found, In Linear, Fix written, Merged, Live. It waits on a person only when
   a pull request that names it is open; the card then links that pull
   request. Before the pull requests are read, or when they could not be, an
-  open issue says only Open. The card is short
+  open issue says only Open. Each card starts folded
+  (`foldCard`, `docs/decisions/2026-12-01-user-issue-cards-start-folded.md`):
+  the Linear number, the title with the line under it (the people, when it
+  was first seen and the step in words), the product area (`issueSource`) and
+  who acts next, so about 20 issues fit on a screen. The line is one button that opens the card
+  under it and folds it again; an opened card stays open through each redraw
+  while the page is open, and a link to a card (`focusCard`) opens it. Opened,
+  the card is short
   (`docs/decisions/2026-11-21-short-user-issue-cards.md`): under the title,
   the people, when, and the step in words; then three lines, Wrong
   (`problem`, or the kind's keys for an issue filed before the watch kept
   words), Known (`known`, what the records show and what they do not) and
   Next (the pull request, or `solution`); then the buttons, and one Details
-  tap that holds the diagram or pictures, the steps, What happened
+  tap that holds the steps, What happened
   (`context`), the keys and What Claude did.
   An open issue's card has the box (`issueTalk`): what an admin sends
   (`user-issue-note`) the watch hands to Claude at its next run, and Claude's
   answer shows under the admin's words, with the pull request it changed
   (`diag.ops_user_issue_notes`, `docs/decisions/2026-11-18-an-admin-tells-claude-what-to-do-with-a-user-issue.md`).
-  While an instruction waits, the card says Claude acts next. A closed issue
-  keeps the talk and has no box.
+  While an instruction waits, the card says Claude acts next, and under the
+  admin's words it shows Claude's run live (`pageLive.ts`): that Claude got
+  the words, each stage of the run of `user-issues.yml` with its state and
+  time, the step that runs now and a link to the run. The page reads
+  `GET /ops/api/run?issue=&since=[&run=]` (`sources/claudeRun.ts`, the
+  GitHub API with `ADMIN_GITHUB_TOKEN`) each 10 seconds while a card shows a
+  run, and reads the talk again when the run ends. Pictures sit at the left
+  of the card (`fixPictures`): Before and After with captions, a tap opens
+  both full size, a dashed box says why a side is missing, and the diagram
+  takes their place when there is no picture
+  (`docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md`). A closed
+  issue keeps the talk and has no box.
 - **Tutorial videos**: each thing for an admin (`adminCard`, from
   `sources/videos.ts` `AdminItem`) is such a card: a suggestion with Accept,
   Reject and Edit, a held or failing film, a comment, a changed screen. Its

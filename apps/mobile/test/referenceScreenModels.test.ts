@@ -5,7 +5,7 @@ import { foldLanguage, foldOrg, type AnyEvent, type LibraryDoc, type LibraryItem
 import { t } from '../src/i18n';
 import type { SharedItem } from '../src/library/model';
 import type { BibleLanguage, BibleSummary } from '../src/sources/bibleBrain';
-import { bibleBrainDescription, bibleBrainIds, bibleLine, list, offeredBibleLanguages, providerName, readySources, splitBibles } from '../src/reference/biblesModel';
+import { bibleBrainDescription, bibleBrainIds, bibleLine, findReady, list, offeredBibleLanguages, providerName, readySources, splitBibles } from '../src/reference/biblesModel';
 import { offeredHits, withoutEmpty } from '../src/reference/offeredLanguagesModel';
 import type { LanguoidHit } from '../src/org/languoidModel';
 import { activeFilterCount, filterGuides, filterOptions, guideItems, guideLine, guideRows, kindFilterLabel, KIND_FILTERS } from '../src/reference/guidesModel';
@@ -56,10 +56,24 @@ describe('the Bibles screen', () => {
   });
 
   it('offers only ready sources not already followed', () => {
-    const shared = (id: string, org = 'langquest') => ({ item_id: id, org_id: org, latest_hash: `h-${id}` }) as SharedItem;
+    const shared = (id: string, org = 'langquest') => ({ item_id: id, org_id: org, latest_hash: `h-${id}`, name: id }) as SharedItem;
     const docs = new Map<string, LibraryDoc>([['h-a', source()], ['h-b', source()], ['h-c', guide('GEN 1')], ['h-d', source()]]);
     const followed = [{ subscription: { sourceItemId: 'b', sourceOrgId: 'langquest', active: true } }, { subscription: { sourceItemId: 'd', sourceOrgId: 'langquest', active: false } }, { subscription: null }] as unknown as LibraryItemView[];
     expect(readySources([shared('a'), shared('b'), shared('c'), shared('d')], docs, followed).map((s) => s.item_id)).toEqual(['a', 'd']);
+  });
+
+  it('lists the team’s languages’ ready Bibles first, the rest by language and name, and finds one by its name or language', () => {
+    const shared = (id: string) => ({ item_id: id, org_id: 'langquest', latest_hash: `h-${id}`, name: id }) as SharedItem;
+    const docs = new Map<string, LibraryDoc>([
+      ['h-Reina', source({ language: 'spa' })], ['h-IRV', source({ language: 'hin' })], ['h-BSB', source({ language: 'eng' })],
+      ['h-Gateway', source({ language: 'hin' })], ['h-Van Dyck', source({ language: 'arb' })], ['h-WEB', source({ language: 'eng' })]
+    ]);
+    const ready = readySources(['Reina', 'IRV', 'BSB', 'Gateway', 'Van Dyck', 'WEB'].map(shared), docs, [], ['hin', 'eng']);
+    expect(ready.map((s) => s.item_id)).toEqual(['Gateway', 'IRV', 'BSB', 'WEB', 'Van Dyck', 'Reina']);
+    expect(findReady(ready, docs, ' hindi ').map((s) => s.item_id)).toEqual(['Gateway', 'IRV']);
+    expect(findReady(ready, docs, 'ARB').map((s) => s.item_id)).toEqual(['Van Dyck']);
+    expect(findReady(ready, docs, 'web').map((s) => s.item_id)).toEqual(['WEB']);
+    expect(findReady(ready, docs, '')).toHaveLength(6);
   });
 
   it('offers Bible Brain\u2019s languages by the app\u2019s name, found by Bible Brain\u2019s and their own too', () => {
@@ -182,6 +196,7 @@ describe('the Guides and notes list', () => {
     item('bible', source(), 'source'),
     item('gone', guide('GEN 1'), 'guide', { archived: true }),
     item('qs', null, 'questions'),
+    item('uwtq', { format: 'helps@1', kind: 'questions', title: 'unfoldingWord® Translation Questions (English)', language: 'eng', pattern: 'UW', source: '', versification: 'v', books: [{ book: 'JUD', doc: 'd', rows: 1 }], deps: [] } as LibraryDoc, 'questions'),
     item('words', {
       format: 'material@1', kind: 'key_terms', title: 'FIA key words (English)', language: 'eng', pattern: 'FIA', deps: [],
       terms: [{ id: 't1', term: 'prophet', gloss: 'a person who gives messages from God' }, { id: 't2', term: 'bless', gloss: 'to do good for someone' }]
@@ -189,17 +204,17 @@ describe('the Guides and notes list', () => {
   ];
   const f = { kind: 'all' as const, language: null, book: null, covers: false };
 
-  it('lists guides, notes, key-word lists and other material that are not archived', () => {
-    expect(guideItems(rows).map((r) => r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'words']);
+  it('lists guides, notes, questions on verses, key-word lists and other material that are not archived', () => {
+    expect(guideItems(rows).map((r) => r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'uwtq', 'words']);
   });
 
   it('offers the books the items have', () => {
-    expect(filterOptions(guideItems(rows)).books.sort()).toEqual(['GEN', 'JHN']);
+    expect(filterOptions(guideItems(rows)).books.sort()).toEqual(['GEN', 'JHN', 'JUD']);
   });
 
   it('filters by kind, book and what reaches a passage', () => {
     const items = guideItems(rows);
-    expect(filterGuides(items, { ...f, kind: 'note' }, null).map((r) => r.it.itemId)).toEqual(['memo']);
+    expect(filterGuides(items, { ...f, kind: 'note' }, null).map((r) => r.it.itemId)).toEqual(['memo', 'uwtq']);
     expect(filterGuides(items, { ...f, kind: 'words' }, null).map((r) => r.it.itemId)).toEqual(['words']);
     expect(filterGuides(items, { ...f, book: 'GEN' }, null).map((r) => r.it.itemId)).toEqual(['zeta', 'memo']);
     const reach = new Map<string, Reach[]>([['alpha', [{ itemId: 'alpha', kind: 'guide', why: 'organization', match: 'verses' }]]]);
@@ -214,7 +229,7 @@ describe('the Guides and notes list', () => {
   it('sorts recommended first, then by name', () => {
     const orgState = foldOrg([{ id: 'e1', orgId: 'o', streamId: '_org', actorId: 'a', deviceId: 'd', hlc: '000000000000001:000000:d', type: 'v1.ReferenceRecommended', payload: { itemId: 'zeta', recommended: true } } as AnyEvent]);
     const out = guideRows(guideItems(rows), orgState.recommendations, null, { kind: 'org' });
-    expect(out.map((x) => x.r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'words']);
+    expect(out.map((x) => x.r.it.itemId)).toEqual(['zeta', 'alpha', 'memo', 'uwtq', 'words']);
     expect(out[0]!.label).toBe(t('reference.rec.recommended'));
   });
 
@@ -223,6 +238,20 @@ describe('the Guides and notes list', () => {
     expect(line.split(' · ')).toContain(t('reference.guides.reaches', { count: 3 }));
     expect(line).toContain('GEN');
     expect(guideLine(rows[0]!, null)).not.toContain(t('reference.guides.reaches', { count: 3 }));
+  });
+
+  it('says how many questions a set of questions on verses has', () => {
+    expect(guideLine(rows.find((r) => r.it.itemId === 'uwtq')!, null).split(' · ')).toContain(t('config.questions.count', { count: 1 }));
+  });
+
+  it('lists a set of pictures on verses with the notes, and says how many pictures it has, not how many places', () => {
+    const ubs = item('ubs', {
+      format: 'helps@1', kind: 'pictures', title: 'UBS Images (English)', language: 'eng', pattern: 'UBS Images', source: '', versification: 'v',
+      books: [{ book: 'LUK', doc: 'd', rows: 3 }, { book: 'GEN', doc: 'e', rows: 4 }], pictures: 5, deps: []
+    } as LibraryDoc, 'pictures');
+    expect(guideItems([ubs]).map((r) => r.it.itemId)).toEqual(['ubs']);
+    expect(filterGuides([ubs], { ...f, kind: 'note' }, null).map((r) => r.it.itemId)).toEqual(['ubs']);
+    expect(guideLine(ubs, null).split(' · ').slice(0, 3)).toEqual([t('reference.kind.pictures'), 'English', t('reference.picturesCount', { count: 5 })]);
   });
 
   it('says how many words a key-word list has, and its language', () => {

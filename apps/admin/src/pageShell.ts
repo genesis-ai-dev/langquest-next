@@ -105,9 +105,19 @@ export const SHELL_HTML = String.raw`
 /** Pure: apps/admin/test/shell.test.ts runs it with new Function. */
 export const SHELL_LOGIC = String.raw`
 /**
- * What each section's menu line says: 'count' is how many lines its page
- * lists (Needs you, On its way and Watching: pageSummary.ts groupLines), a
- * part that could not be read as one line, and 'dot' is its most urgent
+ * How many issues a line counts for: its 'count' when it names several that an admin looks at one by one
+ * (section.ts Alert count: "20 user issues open in Linear" is 20), else 1. navCounts.ts lineCount is the same.
+ */
+function lineCount(a) {
+  const n = a && a.count;
+  return typeof n === 'number' && Number.isFinite(n) && n > 1 ? Math.floor(n) : 1;
+}
+
+/**
+ * What each section's menu line says: 'count' is how many issues its page
+ * lists (Needs you, On its way and Watching: pageSummary.ts groupLines), each
+ * line as its lineCount, so "20 user issues open" counts 20; a part that
+ * could not be read counts one. 'dot' is its most urgent
  * level, else 'off' when no part is connected, 'wait' while a part has not
  * answered, or 'ok'. A part that could not be read is a line to watch, as on
  * the Overview. The watch for user issues keeps the same count each day
@@ -121,7 +131,7 @@ function navState(sections, results, levels) {
     const alerts = got.flatMap((s) => s.alerts || []);
     const unread = got.filter((s) => s.state === 'error').length;
     const top = levels.find((l) => alerts.some((a) => (levels.includes(a.level) ? a.level : 'watch') === l)) || (unread ? 'watch' : null);
-    out[g.id] = { count: alerts.length + unread, dot: top || (got.length < g.parts.length ? 'wait' : got.every((s) => s.state === 'off') ? 'off' : 'ok') };
+    out[g.id] = { count: alerts.reduce((n, a) => n + lineCount(a), 0) + unread, dot: top || (got.length < g.parts.length ? 'wait' : got.every((s) => s.state === 'off') ? 'off' : 'ok') };
   }
   return out;
 }
@@ -129,13 +139,18 @@ function navState(sections, results, levels) {
 /** The days of the menu's line: the 7 UTC days before today, and today. */
 const NAV_DAYS = 8;
 /**
+ * The first day the watch kept issues, not lines (2026-12-02): a day before it kept "20 user issues open"
+ * as 1, so the line leaves it out rather than draw a rise that did not happen.
+ */
+const NAV_ISSUES_FROM = '2026-12-02';
+/**
  * A page's counts for the menu's line, oldest first: each of the 7 days before today as the watch kept it
  * (diag.ops_nav_counts: [[day, count], ...]), null for a day it kept none, and today's count as the page
  * shows it now, so the line ends at the menu's number.
  */
 function navTrend(days, now, today) {
   const kept = {};
-  for (const d of days || []) if (Array.isArray(d) && typeof d[1] === 'number') kept[String(d[0]).slice(0, 10)] = d[1];
+  for (const d of days || []) if (Array.isArray(d) && typeof d[1] === 'number' && String(d[0]).slice(0, 10) >= NAV_ISSUES_FROM) kept[String(d[0]).slice(0, 10)] = d[1];
   const out = [];
   for (let i = NAV_DAYS - 1; i > 0; i--) out.push(kept[new Date(today - i * 86400000).toISOString().slice(0, 10)] ?? null);
   out.push(now);
@@ -174,7 +189,7 @@ async function loadNavHist() {
 
 function navLine(href, icon, title, here, st, days) {
   const n = st ? st.count : 0;
-  const count = n ? '<span class="count ' + esc(st.dot) + '" aria-label="' + n + (st.open ? (n === 1 ? ' open problem a person sent' : ' open problems people sent') : (n === 1 ? ' line' : ' lines')) + '">' + num(n) + '</span>' : '';
+  const count = n ? '<span class="count ' + esc(st.dot) + '" aria-label="' + n + (st.open ? (n === 1 ? ' open problem a person sent' : ' open problems people sent') : (n === 1 ? ' issue' : ' issues')) + '">' + num(n) + '</span>' : '';
   const spark = n && days ? navSpark(navTrend(days, n, Date.now())) : '';
   const dot = st && DOT_SAID[st.dot] ? '<span class="dot ' + st.dot + '" role="img" aria-label="' + DOT_SAID[st.dot] + '"></span>' : '';
   return '<a href="' + href + '"' + (here ? ' aria-current="page"' : '') + '>' + svgIcon(icon) + '<span>' + esc(title) + '</span>' + spark + count + dot + '</a>';

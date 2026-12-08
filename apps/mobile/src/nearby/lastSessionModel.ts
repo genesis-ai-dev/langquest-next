@@ -34,17 +34,22 @@ export interface LastSession {
 export interface SessionEndLike {
   ended: { how: string; reason?: string };
   peer: { profileId: string } | null;
+  /** All the work went across before it ended (sync's `workDone`). */
+  workDone?: boolean;
 }
 
 /**
  * A session counts once its teammate is known: finished (`done`), or a try that did not finish. A
  * teammate busy with someone else turned this one away before anything was tried, so that is no try.
+ * One cut once all the work had gone across (`workDone`) counts as finished (2026-12-08): since the
+ * rest of the documents come after the recordings, "The last try did not finish" there said the work
+ * was in doubt when it was not.
  */
 export function sessionOutcomeOf(r: SessionEndLike): { profileId: string; ok: boolean } | null {
   if (!r.peer) return null;
   if (r.ended.how === 'done') return { profileId: r.peer.profileId, ok: true };
   if ((r.ended.how === 'said' || r.ended.how === 'heard') && r.ended.reason === 'busy') return null;
-  return { profileId: r.peer.profileId, ok: false };
+  return { profileId: r.peer.profileId, ok: r.workDone === true };
 }
 
 const isTime = (v: unknown): v is number | null => v === null || (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0);

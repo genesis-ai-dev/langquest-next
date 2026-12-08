@@ -33,7 +33,7 @@ Expo 58 app, run as a development build (the native recorder module does not loa
    - `config.tsx`: roles, reference, key terms, review flows.
      `content.tsx`: content templates and dividing a book.
    - `account.tsx`: inbox, Me and settings, org switcher, sign out.
-     `profileEdit.tsx`: Edit Profile (name, email and password).
+     `profileEdit.tsx`: Edit Account (name, email and password, and Delete account).
    - `getReady.tsx`: Get ‹language› ready. `checks.tsx`: a language's checks.
    - App-only, not in the demo: `sync.tsx` (Sync and offline),
      `reference.tsx` (reference material by level), `sources.tsx` (More
@@ -107,8 +107,10 @@ Two ways, both from `apps/mobile`:
 ## Shipping a change
 
 **Merging to `main` ships to people** on both platforms, through the EAS
-workflow in `.eas/workflows/deploy-to-testers.yml`, on Expo's servers: the
-typecheck and unit tests run, then, per platform, a change whose native
+workflow in `.eas/workflows/deploy-to-testers.yml`, on Expo's servers: it
+checks that GitHub's merge queue passed the commit's typecheck and unit
+tests, or runs them itself when GitHub cannot say
+(`scripts/deploy-tested.mjs`), then, per platform, a change whose native
 fingerprint matches an existing production build goes out as an
 over-the-air update on the `production` channel (installed builds take it on
 next launch), and any other change builds a new binary and sends it to

@@ -14,9 +14,8 @@ import { C, onColor, TINT } from '../ui/theme';
 import { touches } from '../ui/touches';
 
 /**
- * Three chevrons lit one after another in the direction of travel: in the
- * upload bar while recordings go up, and in a download button while a
- * passage comes down.
+ * Three chevrons lit one after another in the direction of travel: in a
+ * download button while a passage comes down.
  */
 export function WaveArrow(props: { direction: 'up' | 'down'; color: string; size?: number }) {
   const size = props.size ?? 12;

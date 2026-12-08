@@ -202,6 +202,15 @@ export async function keepFetchedDoc(hash: string, text: string, checked = false
   return true;
 }
 
+/**
+ * The server's refusal as an error that keeps PostgREST's `code` and the
+ * response's `status`, so diagnostics name the cause (`errorCode`,
+ * `uploadRefusal`) where the English message is never kept.
+ */
+function serverError(error: { message: string; code?: string }, status?: number): Error {
+  return Object.assign(new Error(error.message), { ...(error.code ? { code: error.code } : {}), ...(status ? { status } : {}) });
+}
+
 /** Keep a document made here, and queue it for the server. */
 export async function keepNewDoc(orgId: string, text: string, hash: string): Promise<void> {
   if (!(await admit(hash, text))) throw new Error('The document did not match its name.');
@@ -231,8 +240,8 @@ export async function flushOutbox(orgId: string): Promise<number> {
     if (sent.has(h) || !docs.has(h)) return;
     const { doc, text } = docs.get(h)!;
     for (const d of doc.format === 'versification@1' ? [] : doc.deps) await send(d);
-    const { data, error } = await server.putDocument(orgId, text);
-    if (error) throw new Error(error.message);
+    const { data, error, status } = await server.putDocument(orgId, text);
+    if (error) throw serverError(error, status);
     if (data !== h) throw new Error('The server named the document differently.');
     sent.add(h);
   };
@@ -251,8 +260,8 @@ export async function flushOutbox(orgId: string): Promise<number> {
  * The documents for these hashes, and everything they depend on: from
  * memory, then disk, then the server (which gives only what this
  * organization may read). Missing ones are simply absent from the result.
- * A source's books and a collection's guides are not followed: each is
- * fetched by its own hash when a passage reads it. `deps: false` fetches
+ * A source's books, a collection's guides and a set of notes' books are not
+ * followed: each is fetched by its own hash when a passage reads it. `deps: false` fetches
  * only the documents named.
  */
 /** The browser refused to write a document once: the rest of this visit keeps them in memory only. */
@@ -277,8 +286,8 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
     for (let i = 0; i < missing.length && !failed; i += 100) {
       let rows: { hash: string; body: string }[];
       try {
-        const { data, error } = await server.getDocuments(orgId, missing.slice(i, i + 100));
-        if (error) throw new Error(error.message);
+        const { data, error, status } = await server.getDocuments(orgId, missing.slice(i, i + 100));
+        if (error) throw serverError(error, status);
         rows = (data ?? []) as { hash: string; body: string }[];
       } catch (e) {
         failed ??= e instanceof Error ? e : new Error(String(e));
@@ -302,9 +311,11 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
     if (opts.deps === false) break;
     for (const doc of out.values()) {
       if (doc.format === 'versification@1' || doc.format === 'sourceBook@1') continue;
-      // A source's books (and their timings) and a collection's guides load when a passage reads
-      // them; only the numbering comes along. FIA's English guides alone are 1,525 documents (65 MB).
-      const deps = doc.format === 'source@1' || doc.format === 'collection@1' ? [doc.versification] : doc.deps;
+      // A source's books (and their timings), a collection's guides and a set of notes' books load
+      // when a passage reads them; only the numbering comes along. FIA's English guides alone are
+      // 1,525 documents (65 MB); English study notes are 66 books (13 MB).
+      // A dictionary's parts and book indexes too: English's Bible dictionary is 100 documents (11 MB).
+      const deps = doc.format === 'source@1' || doc.format === 'collection@1' || doc.format === 'helps@1' || doc.format === 'dictionary@1' ? [doc.versification] : doc.deps;
       for (const d of deps) if (!seen.has(d)) next.add(d);
     }
     want = [...next];

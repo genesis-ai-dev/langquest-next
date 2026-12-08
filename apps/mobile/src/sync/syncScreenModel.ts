@@ -6,6 +6,8 @@ import { offlineCount } from '../account/meModel';
 import { syncSummary } from '../account/model';
 import type { InstallItem } from '../nearby/carriedApkModel';
 import type { SyncStanding } from './syncStanding';
+import type { WaitingWork } from '@langquest-next/sync';
+import { workCount } from './uploadsModel';
 
 /** Where the line between phone and server stands, as the strip draws it (transit.tsx). */
 export type StripLink = 'live' | 'checking' | 'offline' | 'refused';
@@ -34,10 +36,15 @@ export function joined(a: string, b: string | null): string {
 /**
  * Downloads' line. Offline, what is new on the server cannot be known: never "Up to date" then,
  * only the files this device already knows it must fetch (decisions.md 166). The speed shows
- * while something comes down.
+ * while something comes down. Only recordings: "recordings to receive"; with study files or
+ * reference audio among them, "files to receive", the word a book's download counter uses.
  */
-export function downloadsLine(o: { online: boolean | null; pendingDown: number; rate: string | null }): string {
-  if (o.pendingDown > 0) return joined(t('account.sync.down.count', { count: o.pendingDown }), o.online === false ? null : o.rate);
+export function downloadsLine(o: { online: boolean | null; down: { recordings: number; files: number }; rate: string | null }): string {
+  const { recordings, files } = o.down;
+  if (files > 0) {
+    const count = files === recordings ? t('account.sync.down.count', { count: files }) : t('account.sync.down.files', { count: files });
+    return joined(count, o.online === false ? null : o.rate);
+  }
   return o.online === false ? t('account.sync.down.offline') : t('account.more.syncUpToDate');
 }
 
@@ -95,7 +102,7 @@ export function refusedLine(count: number): string {
 
 /**
  * Which folds are open as the screen arrives: Refused whenever there is something refused, since
- * it is the one thing to act on, and the fold a link asked for (the upload bar and Sign out's
+ * it is the one thing to act on, and the fold a link asked for (Sign out's
  * "See what is waiting" ask for Uploads). Nothing else: the screen starts short.
  */
 export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {
@@ -111,11 +118,11 @@ export function foldsOpenAtFirst(asked: unknown): Set<SyncFold> {
  * teammate's phone holds come before what waits (useOnlyHereNote, docs/nearby-sync-plan.md 15.5).
  */
 export function meSyncLine(p: {
-  refused: string | null; refusedEvents: number; pending: number; recordings: number; live: boolean; online: boolean | null; lastSync: string;
+  refused: string | null; refusedEvents: number; work: WaitingWork; live: boolean; online: boolean | null; lastSync: string;
   offline: { kept: number; ready: number } | null;
 }): string {
   if (p.refused) return syncSummary(p);
   if (p.refusedEvents > 0) return t('account.sync.refusedCount', { n: p.refusedEvents });
-  if (p.pending + p.recordings > 0) return syncSummary(p);
+  if (workCount(p.work) > 0) return syncSummary(p);
   return offlineCount(p.offline);
 }

@@ -140,8 +140,23 @@ export const NO_ANSWER = 'Network request failed: no answer in time';
 /** The message of a request stopped because the network went or came back (`stopRequestsInFlight`). */
 export const NETWORK_CHANGED = 'Network request failed: the network changed';
 
-/** Why the app stopped a request: no answer in time, or the network changed. For field diagnostics (`listenToStops`). */
-export type StopReason = 'no_answer' | 'network_changed';
+/**
+ * Why the app stopped a request, for field diagnostics (`listenToStops`):
+ * no answer in time, the network changed, or `asleep`: its time limit fired
+ * late because the app slept through the wait (SLEPT_MS).
+ */
+export type StopReason = 'no_answer' | 'network_changed' | 'asleep';
+
+/**
+ * A time limit that fires this much later than it was set for fired after
+ * the app slept. A phone stops running an app in the background, and a
+ * browser freezes a hidden tab; when it runs again, every limit that passed
+ * meanwhile fires at once. Its request waited on a connection the sleep
+ * took, not on a link that gave no answer, so it is not counted as one
+ * (LAN-350). Longer than a hidden tab's one-minute timer throttle, so a
+ * throttled tab's real wait still counts.
+ */
+export const SLEPT_MS = 60_000;
 
 const stopListeners = new Set<(why: StopReason) => void>();
 
@@ -191,10 +206,15 @@ const BODY_READS = ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'] 
  * `base`, failing as a lost network does once a request has waited `ms`
  * for its answer and its body, and stopping the request. The limit holds
  * until the body is read: Expo's fetch answers as soon as the headers come,
- * and a body can stop coming too. A caller's own signal still stops it.
- * `listed: false` leaves it out of `stopRequestsInFlight`.
+ * and a body can stop coming too. An answer that has no body (a HEAD
+ * request, a 204) ends the limit when it comes: nothing reads its body, and
+ * the limit would fire 2 minutes later on a request that answered (LAN-350).
+ * A caller's own signal still stops it.
+ * `listed: false` leaves it out of `stopRequestsInFlight`. `bodyMs`, for a
+ * download whose size only its answer says: once the answer comes, its body
+ * gets that long from then instead (`limitedDownload`).
  */
-export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean } = {}): typeof fetch {
+export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: boolean; bodyMs?: (res: Response) => number } = {}): typeof fetch {
   return (input, init) => {
     const halt = new AbortController();
     const theirs = init?.signal ?? undefined;
@@ -217,15 +237,40 @@ export function answerWithin(base: typeof fetch, ms: number, opts: { listed?: bo
         told(why);
       };
     });
-    timer = setTimeout(() => request.stop(new TypeError(NO_ANSWER), 'no_answer'), ms);
+    // A limit set again for a download's body (`bodyMs`) is judged from when it was set: one that fired
+    // SLEPT_MS late fired after the app slept, not on a link that gave no answer (LAN-350).
+    const limit = (after: number) => {
+      clearTimeout(timer);
+      const setAt = Date.now();
+      timer = setTimeout(() => {
+        const slept = Date.now() - setAt >= after + SLEPT_MS;
+        request.stop(new TypeError(NO_ANSWER), slept ? 'asleep' : 'no_answer');
+      }, after);
+    };
+    limit(ms);
     if (opts.listed !== false) inFlight.add(request);
     // A `base` that throws at once fails this request too, and its timer goes with it.
     const sent = new Promise<Response>((resolve) => resolve(base(input, { ...init, signal: halt.signal })));
     return Promise.race([sent, failed]).then(
-      (res) => readWithin(res, failed, done),
+      (res) => {
+        // An answer with no body is whole when it comes; nobody reads one (supabase-js's counts are HEAD).
+        if (hasNoBody(methodOf(input, init), res.status)) { done(); return res; }
+        if (opts.bodyMs) limit(opts.bodyMs(res));
+        return readWithin(res, failed, done);
+      },
       (e: unknown) => { done(); throw e; }
     );
   };
+}
+
+function methodOf(input: RequestInfo | URL, init: RequestInit | undefined): string {
+  const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
+  return method.toUpperCase();
+}
+
+/** A HEAD request's answer, and 1xx, 204, 205 and 304, carry no body (Fetch standard, "null body status"). */
+function hasNoBody(method: string, status: number): boolean {
+  return method === 'HEAD' || (status >= 100 && status < 200) || status === 204 || status === 205 || status === 304;
 }
 
 /** `res`, its body reads held to the request's limit: the first read that settles ends the limit. */
@@ -256,6 +301,24 @@ const SLOWEST_BYTES_PER_S = 4_096;
 /** How long a file of `bytes` may take to go whole in one request: ANSWER_WITHIN_MS, and its bytes at the slowest link. */
 export function transferLimitMs(bytes: number): number {
   return ANSWER_WITHIN_MS + Math.ceil(bytes / SLOWEST_BYTES_PER_S) * 1000;
+}
+
+/** The time a body whose answer gives no length may take: as for 4 MB, a long recording or a short film. */
+const UNKNOWN_BODY_MS = transferLimitMs(4 * 1024 * 1024);
+
+/**
+ * A file downloaded whole in one request (the web's blob downloads): its
+ * answer within ANSWER_WITHIN_MS, then its body within the time its
+ * `content-length` takes at the slowest link (`transferLimitMs`), so a
+ * download on a dead connection fails as a lost network does and is tried
+ * again, and a large file on a slow link still has its time.
+ */
+export function limitedDownload(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const bodyMs = (res: Response) => {
+    const length = Number((res.headers as Headers | undefined)?.get('content-length') ?? NaN);
+    return Number.isFinite(length) && length >= 0 ? transferLimitMs(length) : UNKNOWN_BODY_MS;
+  };
+  return answerWithin((i, n) => fetch(i, n), ANSWER_WITHIN_MS, { bodyMs })(input, init);
 }
 
 export function sessionSafeFetch(opts: SessionSafeOptions): typeof fetch {

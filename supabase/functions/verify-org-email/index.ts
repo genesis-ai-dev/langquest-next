@@ -5,6 +5,8 @@
 // invite-email Worker sends it. The app then confirms it with
 // org_verification_confirm, as the person.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
+import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { reply, headers, serviceClient } from '../_shared/session.ts';
 
 /** What the database answers instead of a code, and the status the app gets for it. */
@@ -21,31 +23,37 @@ Deno.serve(async (request) => {
   });
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError || !auth.user) return reply({ error: 'Sign in required', reason: 'sign_in' }, 401);
+  const service = serviceClient();
+  const started = Date.now();
+  // A run for field diagnostics (diag.jobs `verification_email`, _shared/jobRun.ts): sent or failed and why
+  // (the email service's code, `unreached`, a database call's SQLSTATE, `not_configured`), with the admin's
+  // profile id, and the organization's id only once the database took it as one the admin runs: the body's
+  // `orgId` is whatever the caller typed. Never the address or the code. Never holds up or fails the send.
+  let orgOf: string | null = null;
+  const record = (outcome: EmailRun['outcome'], n: Record<string, number>, errorClass: string | null = null) =>
+    recordEmailRun(service, { job: 'verification_email', startedAt: started, outcome, n, errorClass, orgId: orgOf, profileId: auth.user.id });
   // The invite relay's address names its invite route; the code route sits beside it on the same Worker.
   const inviteRelay = Deno.env.get('INVITE_RELAY_URL');
   const relaySecret = Deno.env.get('INVITE_RELAY_SECRET');
-  if (!inviteRelay || !relaySecret) return reply({ error: 'Email delivery is not configured.', reason: 'no_email' }, 503);
+  if (!inviteRelay || !relaySecret) {
+    await record('error', { failed: 1 }, 'not_configured');
+    return reply({ error: 'Email delivery is not configured.', reason: 'no_email' }, 503);
+  }
   const relayUrl = inviteRelay.replace(/\/send-invite$/, '/send-code');
   let body: { orgId?: unknown; domain?: unknown; email?: unknown; locale?: unknown };
   try { body = await request.json(); } catch { return reply({ error: 'Invalid request', reason: 'bad_request' }, 400); }
   const { orgId, domain, email, locale } = body;
   if (typeof orgId !== 'string' || !orgId || orgId.length > 200 || typeof domain !== 'string' || domain.length > 253
     || typeof email !== 'string' || email.length > 254) return reply({ error: 'Invalid request', reason: 'bad_request' }, 400);
-  const service = serviceClient();
-  const started = Date.now();
-  // A run for field diagnostics (diag.jobs `verification_email`): sent or failed and the email service's code,
-  // with the organization's id; never the address or the code. Never holds up or fails the send.
-  const record = (outcome: 'ok' | 'error', n: Record<string, number>, errorClass: string | null = null) => {
-    service.rpc('diag_job_ingest', {
-      p_job: 'verification_email', p_started_at: new Date(started).toISOString(), p_ms: Date.now() - started,
-      p_outcome: outcome, p_n: n, p_error_class: errorClass, p_org: orgId
-    }).then(() => {}, () => {});
-  };
+  let where = 'org_verification_begin';
   try {
     const { data, error } = await service.rpc('org_verification_begin', { p_actor: auth.user.id, p_org: orgId, p_domain: domain, p_email: email });
     if (error) throw error;
     const begun = data as { ok: boolean; reason?: string; requestId?: string; code?: string; email?: string; domain?: string; orgName?: string; expiresAt?: string };
     if (!begun.ok) return reply({ error: 'Not sent', reason: begun.reason ?? 'refused' }, REFUSED[begun.reason ?? ''] ?? 400);
+    // The database made a code for this admin of this organization: it is one.
+    orgOf = orgId;
+    where = 'relay';
     const response = await fetch(relayUrl, {
       method: 'POST', signal: AbortSignal.timeout(25_000),
       headers: { Authorization: `Bearer ${relaySecret}`, 'Content-Type': 'application/json' },
@@ -55,14 +63,16 @@ Deno.serve(async (request) => {
         ...(typeof locale === 'string' && /^[a-z]{2,3}(-[A-Za-z]{4})?$/.test(locale) ? { locale } : {}) })
     });
     if (!response.ok) {
-      const code = await response.json().then((b: { code?: unknown }) => typeof b?.code === 'string' ? b.code : null, () => null);
-      record('error', { failed: 1 }, code ?? `http${response.status}`);
+      const { code, errorClass } = await relayRefusal(response);
+      await record('error', { failed: 1 }, errorClass);
+      // The email service refuses this address itself: another code to it is refused too (LAN-353).
+      if (refusesRecipient(code)) return reply({ error: 'Email to this address cannot be delivered', reason: 'email_refused' }, 502);
       return reply({ error: 'Email delivery failed', reason: 'send_failed' }, 502);
     }
-    record('ok', { sent: 1 });
+    await record('ok', { sent: 1 });
     return reply({ sent: true, email: begun.email, expiresAt: begun.expiresAt });
-  } catch {
-    record('error', { failed: 1 }, 'exception');
+  } catch (e) {
+    await record('error', { failed: 1 }, emailFailureClass(where, e));
     return reply({ error: 'Unable to send the code', reason: 'send_failed' }, 500);
   }
 });

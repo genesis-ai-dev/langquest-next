@@ -11,8 +11,8 @@
 // every one ahead of it.
 // A file that no rule below names runs the shared jobs (SHARED: every job
 // but `android-native` and `ios-native`, which compile the nearby module's
-// Kotlin and Swift and run only for the module and the dependencies it
-// compiles against). Any error
+// Kotlin and Swift, and the http-pings module's Kotlin, and run only for
+// those modules and the dependencies they compile against). Any error
 // runs every job: this never fails a run. The nightly run and a manual run
 // run every job.
 // A merge queue entry whose tree the pull request's own run tested, and a
@@ -27,7 +27,8 @@
 //                                 GITHUB_OUTPUT, and why to the job summary
 //   node scripts/ci-scope.mjs <file>...   what those files would run
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { alreadyTested } from './ci-tested.mjs';
 
@@ -42,6 +43,47 @@ export const JOBS = ['server', 'web-smoke', 'ui-web', 'android-native', 'ios-nat
 export const SHARED = ['server', 'web-smoke', 'ui-web'];
 
 const APP = ['web-smoke', 'ui-web'];
+const NATIVE = ['android-native', 'ios-native'];
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * The files under `server/` that the Worker in apps/web imports, itself or
+ * through another server file: the browser jobs serve that Worker (its job
+ * tick runs the projection pass the UI tests ask for), and Workers Builds
+ * deploys it on merge. Read from the relative imports, so a new import needs
+ * no rule. The rest of `server/` (the SQL smokes, the Node jobs) is the
+ * server job's.
+ */
+export function workerServerFiles(root = ROOT) {
+  const seen = new Set();
+  const todo = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(path.join(root, dir))) {
+      const rel = `${dir}/${name}`;
+      if (statSync(path.join(root, rel)).isDirectory()) walk(rel);
+      else if (/\.(ts|tsx|mjs|js)$/.test(name)) todo.push(rel);
+    }
+  };
+  walk('apps/web/worker');
+  const resolve = (from, spec) => {
+    const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
+    return [base, `${base}.ts`, `${base}.tsx`, `${base}.mjs`, `${base}.js`, `${base}/index.ts`]
+      .find((f) => existsSync(path.join(root, f)) && statSync(path.join(root, f)).isFile());
+  };
+  while (todo.length) {
+    const file = todo.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, spec] of readFileSync(path.join(root, file), 'utf8').matchAll(/(?:from|import\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const found = resolve(file, spec);
+      if (found && !seen.has(found)) todo.push(found);
+    }
+  }
+  return [...seen].filter((f) => f.startsWith('server/')).sort();
+}
+
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The first rule whose pattern matches a file says which of JOBS it needs.
@@ -63,6 +105,10 @@ export const RULES = [
   { pattern: /^apps\/mobile\/modules\/nearby-link\/android\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/modules\/nearby-link\/(ios\/|[^/]+\.podspec$)/, jobs: [...APP, 'ios-native'] },
   { pattern: /^apps\/mobile\/modules\/nearby-link\//, jobs: [...APP, 'android-native', 'ios-native'] },
+  // The http-pings module is Kotlin alone (Android only, decision
+  // 2026-12-02-android-requests-ping-their-connection): every file of it
+  // compiles that Kotlin.
+  { pattern: /^apps\/mobile\/modules\/http-pings\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/package\.json$|^package-lock\.json$/, jobs: [...SHARED, 'android-native', 'ios-native'] },
   // What the iPhone app's ONNX Runtime pods come from (the microphone
   // module's podspec, its vendor folder and the plugin that puts them in the
@@ -72,19 +118,37 @@ export const RULES = [
     pattern: /^apps\/mobile\/(modules\/microphone-energy\/(vendor\/|[^/]+\.podspec$)|plugins\/withOnnxRuntimePods\.js$)/,
     jobs: [...APP, 'ios-native'],
   },
+  // The microphone module's own Kotlin and Swift (the recording pipeline):
+  // `android-native` compiles its Kotlin, and `ios-native` builds the iPhone
+  // app, which compiles its Swift. Its config plugin and module config, and
+  // the app's own plugins and config, go into both native projects (expo
+  // prebuild runs them), so they run both. Before 2026-12-04 none of these
+  // compiled anything on a pull request, only in the store build after merge.
+  { pattern: /^apps\/mobile\/modules\/microphone-energy\/android\//, jobs: [...APP, 'android-native'] },
+  { pattern: /^apps\/mobile\/modules\/microphone-energy\/ios\//, jobs: [...APP, 'ios-native'] },
+  {
+    pattern: /^apps\/mobile\/(modules\/microphone-energy\/(plugin\/|expo-module\.config\.json$)|plugins\/|app\.json$|app\.config\.js$)/,
+    jobs: [...APP, ...NATIVE],
+  },
   { pattern: /(^|\/)(package\.json|package-lock\.json)$|^(vitest\.config\.ts|tsconfig[^/]*\.json)$/, jobs: SHARED },
   // Words for people and agents: the decision log, the plan, the docs, the
   // skills. Their tests (the decision log's format, links) are unit tests.
   { pattern: /^(docs|\.agents|\.claude|\.hermes)\//, jobs: [] },
   { pattern: /\.md$/, jobs: [] },
-  // The SQL smokes run only in `server`.
+  // What the Worker imports from `server/` also runs the browser jobs, which
+  // serve that Worker; the rest of `server/` (the SQL smokes, the Node jobs)
+  // runs only in `server`.
+  { pattern: new RegExp(`^(${workerServerFiles().map(escape).join('|')})$`), jobs: ['server', ...APP] },
   { pattern: /^server\//, jobs: ['server'] },
   // The app, its Worker and the browser tests run in the two browser jobs.
   { pattern: /^(apps\/mobile|apps\/web|e2e)\//, jobs: APP },
   { pattern: /^app\.json$/, jobs: APP },
-  // Lint's rules, the invite email Worker and the v2 import are held by
-  // `checks` and `unit` alone (lint, typecheck, unit tests).
-  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/|packages\/v2-import\/)/, jobs: [] },
+  // The v2 import's pass test runs against the local database in `server`
+  // (npm run test:integration), beside its unit tests.
+  { pattern: /^packages\/v2-import\//, jobs: ['server'] },
+  // Lint's rules and the invite email Worker are held by `checks` and `unit`
+  // alone (lint, typecheck, unit tests).
+  { pattern: /^(eslint\.config\.mjs|apps\/invite-email\/)/, jobs: [] },
 ];
 
 /** The jobs that a list of changed files needs, and for each, the first file that needs it. */

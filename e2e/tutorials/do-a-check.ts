@@ -1,6 +1,7 @@
 // "Do a check", for reviewers: Grace asked Ruth for the Peer check of Luke
-// 15:11-32. Ruth listens, adds a note at a moment, decides it needs changes,
-// and says what should change.
+// 15:11-32. Ruth listens, adds a note at a moment (it goes on the part
+// playing), sees it wait in Feedback, decides it needs changes, and says what
+// should change.
 import type { Tutorial } from './tutorial';
 import { recordAPassage } from './record-a-passage';
 import { button, id } from './workspace';
@@ -36,9 +37,9 @@ export const doACheck: Tutorial = {
     {
       screen: 'review_capture',
       part: (page) => button(page, 'Add a note at this moment'),
-      say: 'When you notice something, tap Note. Your note is kept at that moment in the recording.',
+      say: 'When you notice something, tap Note. Your note is kept on the part playing, at that moment, so Grace knows what to fix.',
       tap: true,
-      until: (page) => page.getByText(/^A note at /).locator('visible=true').first().waitFor({ timeout: 10_000 }),
+      until: (page) => page.getByLabel('Or type it', { exact: true }).locator('visible=true').first().waitFor({ timeout: 10_000 }),
       stay: 0.6
     },
     {
@@ -53,8 +54,19 @@ export const doACheck: Tutorial = {
       part: (page) => button(page, 'Add a note'),
       say: 'Then tap Add a note.',
       tap: true,
-      until: (page) => page.getByText('With your review', { exact: true }).locator('visible=true').first().waitFor({ timeout: 10_000 }),
-      stay: 1
+      until: (page) => button(page, /^Feedback · 1$/).waitFor({ timeout: 10_000 }),
+      stay: 0.6
+    },
+    {
+      screen: 'review_capture',
+      part: (page) => page.getByText('Hold anything to add a note', { exact: true }).locator('visible=true').first(),
+      say: 'You can also hold a part, a key word or a study step, to add a note on that one thing.'
+    },
+    {
+      screen: 'review_capture',
+      part: (page) => button(page, /^Feedback · 1$/),
+      say: 'Your notes wait in Feedback, at the bottom. Nobody hears them until you send your answer.',
+      stay: 0.8
     },
     {
       screen: 'review_capture',

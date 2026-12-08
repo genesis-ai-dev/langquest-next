@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
-const { act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
+const { ACTION_NAMES, act, instructIssue, parseAction, PUBLISH_MAX } = await import('../worker/opsActions');
 const { CHANNELS, signState } = await import('../../../server/youtube');
 type Deps = Parameters<typeof act>[0];
 
@@ -18,6 +19,8 @@ const ITEM = '77777777-7777-4777-8777-777777777777';
 const NOW = Date.parse('2026-10-28T09:00:00Z');
 const CLIENT = { clientId: 'client.apps.googleusercontent.com', clientSecret: 'client-secret' };
 const REDIRECT = 'https://next.langquest.org/ops/api/youtube/callback';
+
+const LESSON = '0d000000-0000-4000-8000-00000000c0de';
 
 function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[]; runs: string[] } {
   const rows: unknown[] = [];
@@ -41,6 +44,7 @@ function deps(over: Partial<Deps> = {}): Deps & { rows: unknown[]; done: string[
     issueStates: async (issues) => { done.push(`states ${issues.join(',')}`); return issues.map((issue) => ({ issue, state: 'Live', closed: true, closedAt: '2026-10-28T08:00:00Z', fixedBy: 700 })); },
     keepIssueStates: async (states) => { done.push(`keep ${states.map((x) => x.issue + ':' + x.state).join(',')}`); return states.length; },
     issueInfo: async (issues) => { done.push(`info ${issues.join(',')}`); return issues.map((issue) => ({ issue, title: 'The v2 import failed', createdAt: '2026-11-17T22:34:00Z', state: 'Live', closed: true })); },
+    removeLesson: async (id, by) => { done.push(`lesson off ${id} by ${by}`); return id === LESSON; },
     claimIssue: async (issue, claim, by) => {
       done.push(`${claim ? 'claim' : 'release'} ${issue} by ${by}`);
       return issue === 'LAN-500' ? (claim ? 'taken' : 'not_yours') : claim ? 'claimed' : 'released';
@@ -603,6 +607,18 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
   });
 });
 
+describe('the names a tap is logged under', () => {
+  it('are the names server/opsActionsSmoke.sql logs on the database, where the log\'s check must allow each one', () => {
+    // A name the check does not allow refused every Close on an issue's card with "It did not work (Error)".
+    const smoke = readFileSync(new URL('../../../server/opsActionsSmoke.sql', import.meta.url), 'utf8');
+    const list = /foreach a in array array\[([^\]]*)\]/.exec(smoke)?.[1];
+    expect(list, 'opsActionsSmoke.sql logs every name in one foreach').toBeTruthy();
+    const logged = [...list!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect([...logged].sort()).toEqual([...ACTION_NAMES].sort());
+    expect(new Set(ACTION_NAMES).size).toBe(ACTION_NAMES.length);
+  });
+});
+
 describe('an issue closed from its card, and its state in Linear at once (docs/decisions/2026-11-24-close-an-issue-from-its-card.md)', () => {
   it('takes an issue and done or no fix needed, and at most 100 issues to read', () => {
     expect(parseAction({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' })).toEqual({ kind: 'issue-close', issue: 'LAN-327', as: 'completed' });
@@ -705,5 +721,19 @@ describe('the issues the Releases page\'s line of merges names (docs/decisions/2
     const refused = deps();
     expect(await act(refused, 'aal1', { kind: 'roadmap-suggestion', id: SUGGESTION, decision: 'hide' })).toMatchObject({ ok: false, status: 403 });
     expect(refused.done).toEqual([]);
+  });
+});
+
+describe('a rule Claude learned, removed (docs/decisions/2026-12-04-the-agent-team-learns-from-the-admins-answers.md)', () => {
+  it('takes the rule\'s id, removes it and logs it', async () => {
+    expect(parseAction({ kind: 'agent-lesson-remove', id: LESSON })).toEqual({ kind: 'agent-lesson-remove', id: LESSON });
+    expect(parseAction({ kind: 'agent-lesson-remove', id: 'all' })).toBeNull();
+    const d = deps();
+    expect(await act(d, 'aal2', { kind: 'agent-lesson-remove', id: LESSON })).toEqual({ ok: true, result: 'removed' });
+    expect(d.done).toEqual([`lesson off ${LESSON} by ${VIEWER}`]);
+    expect(d.rows).toEqual([{ profileId: VIEWER, action: 'agent_lesson_remove', target: LESSON, result: 'ok' }]);
+    const other = '0d000000-0000-4000-8000-00000000beef';
+    expect(await act(deps(), 'aal2', { kind: 'agent-lesson-remove', id: other })).toEqual({ ok: true, result: 'gone_already' });
+    expect(await act(deps(), 'aal1', { kind: 'agent-lesson-remove', id: LESSON })).toMatchObject({ ok: false, status: 403 });
   });
 });

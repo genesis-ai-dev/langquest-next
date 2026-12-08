@@ -44,6 +44,14 @@ describe('what the workflow sends back', () => {
     expect(() => one({ decision: 'merge' })).toThrow(/reason/);
     expect(() => one({ decision: 'none' })).toThrow(/pr/);
     expect(() => one({ why: 'Write to a@b.org' })).toThrow();
+    // The manager's card (2026-12-04, LAN-381): kept as sent, null when none; it needs what is wrong and the fix.
+    const card = { title: 'Swahili Bibles missing', context: 'The Kabwa team opens More Bibles.', problem: 'The list shows only English Bibles.', known: null, solution: 'Show the Bibles of each team language.' };
+    expect(one({ card }).card).toEqual(card);
+    expect(one({}).card).toBeNull();
+    expect(() => one({ card: { ...card, solution: null } })).toThrow(/solution/);
+    expect(() => one({ card: { ...card, problem: 'x'.repeat(301) } })).toThrow(/at most 300/);
+    expect(() => one({ card: { ...card, context: 'Ask a@b.org' } })).toThrow(/no address/);
+    expect(() => one({ card: 'a card' })).toThrow(/an object/);
   });
 
   it('takes new issues, known ones, noise and grown kinds', () => {
@@ -92,9 +100,12 @@ describe('what the workflow sends back', () => {
     const OTHER = '0d000000-0000-4000-8000-0000000000a2';
     const notes = [{ id: NOTE, taken: true }, { id: OTHER, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }];
     expect(parseLooked({ sha: SHA, runUrl: RUN, notes }).notes).toEqual([
-      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512 }
+      { id: NOTE, taken: true }, { id: OTHER, taken: false, result: 'changed', answer: 'I moved the wait into the model.', pr: 512, lesson: null }
     ]);
-    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null }]);
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'none', answer: '' }] }).notes).toEqual([{ id: NOTE, taken: false, result: 'none', answer: null, pr: null, lesson: null }]);
+    // The rule the manager learned from the admin's words (ops.agent_lessons).
+    const lesson = 'A Bible list shows every language of the team, not only the language open now.';
+    expect(parseLooked({ sha: SHA, runUrl: RUN, notes: [{ id: NOTE, result: 'answered', answer: 'Yes.', lesson }] }).notes[0]).toMatchObject({ lesson });
     const wrong: [unknown[], string][] = [
       [[{ id: 'LAN-9', taken: true }], "notes[0].id: an instruction's id, once"],
       [[{ id: NOTE, taken: true }, { id: NOTE, taken: true }], "notes[1].id: an instruction's id, once"],
@@ -103,6 +114,8 @@ describe('what the workflow sends back', () => {
       [[{ id: NOTE, result: 'answered', answer: 'Ask someone@example.org.' }], 'notes[0].answer: at most 1000 characters, no address'],
       [[{ id: NOTE, result: 'answered', answer: 'x'.repeat(1001) }], 'notes[0].answer: at most 1000 characters, no address'],
       [[{ id: NOTE, result: 'changed', pr: 0 }], "notes[0].pr: a pull request's number"],
+      [[{ id: NOTE, result: 'answered', lesson: 'Ask someone@example.org first.' }], 'notes[0].lesson: at most 300 characters, no address'],
+      [[{ id: NOTE, result: 'answered', lesson: 'x'.repeat(301) }], 'notes[0].lesson: at most 300 characters, no address'],
       [Array.from({ length: LOOKED_MAX.notes + 1 }, () => ({ id: NOTE, taken: true })), 'notes: a list of at most 60']
     ];
     for (const [list, message] of wrong) expect(() => parseLooked({ sha: SHA, runUrl: RUN, notes: list }), message).toThrow(new LookedError(message));
@@ -288,10 +301,10 @@ describe('/api/user-issues', () => {
     expect(runs[0]!.n).toMatchObject({ notesTaken: 0, notesAnswered: 1 });
   });
 
-  it('records a watch the database could not answer as failed', async () => {
+  it('records a watch the database could not answer as failed, by what failed (errorClassOf)', async () => {
     const { d, runs } = deps({ watch: async () => { throw new Error('ops_user_issue_watch: timeout'); } });
     await expect(handleUserIssues(req('GET', 'good'), d)).rejects.toThrow('timeout');
-    expect(runs).toEqual([{ job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'watch_failed' }]);
+    expect(runs).toEqual([{ job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_user_issue_watch' }]);
   });
 
   it('takes what was done, with counts by verdict', async () => {
@@ -301,6 +314,20 @@ describe('/api/user-issues', () => {
     expect(await res.json()).toEqual({ looked: 3, grew: 1 });
     expect(sent).toHaveLength(1);
     expect(runs).toEqual([{ job: 'user_issue_look', startedAt: NOW, ms: 0, outcome: 'ok', n: { looked: 3, filed: 1, known: 1, noise: 1, fixed: 0, grew: 1, closed: 0, reopened: 0, notesTaken: 0, notesAnswered: 0, fixes: 0, research: 0, handed: 0, tried: 0 } }]);
+  });
+
+  it('records a watch or a look the database failed, by its class and code, never its message', async () => {
+    const dbFailure = Object.assign(new Error('ops_user_issues_looked: canceling statement'), { name: 'DbError', op: 'ops_user_issues_looked', code: '57014' });
+    const { d, runs } = deps({
+      watch: async () => { throw Object.assign(new Error('ops_user_issue_watch: x'), { name: 'DbError', op: 'ops_user_issue_watch', code: '53300' }); },
+      looked: async () => { throw dbFailure; }
+    });
+    await expect(handleUserIssues(req('GET', 'good'), d)).rejects.toThrow();
+    await expect(handleUserIssues(req('POST', 'good', looked()), d)).rejects.toBe(dbFailure);
+    expect(runs).toEqual([
+      { job: 'user_issue_watch', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_user_issue_watch:53300' },
+      { job: 'user_issue_look', startedAt: NOW, ms: 0, outcome: 'error', errorClass: 'ops_user_issues_looked:57014' }
+    ]);
   });
 
   it('refuses what is wrong, names another run or is too big, and records the wrong one', async () => {

@@ -59,7 +59,7 @@ const APP_ONLY: Record<string, string> = {
   'org_switcher->create_org': 'someone already in an organization starts another from Switch Organization (the demo only offers it before joining one)',
   'org_switcher->scan_qr': "someone already in an organization joins another, or another language, by its code with their own account; signing out to scan made a new account with no email (LAN-197)",
   'org_switcher->request_access': 'someone already in an organization asks to join a listed one with their own account (LAN-197)',
-  'settings_home->delete_account': 'app stores require deleting an account from inside the app (decisions.md 46)',
+  'profile_edit->delete_account': 'app stores require deleting an account from inside the app (decisions.md 46); it is on Edit Account with the name, email and password (decision 71, amended 2026-12-01)',
   'intent_chooser->delete_account': 'someone who never joined an organization can delete their account too',
   'delete_account->sign_in': 'a deleted account is signed out',
   'reports_language->map_home': "a language report's Needs attention opens the map filtered to those passages (design principle 11)",
@@ -89,9 +89,6 @@ const APP_ONLY: Record<string, string> = {
   'invite_member->role_editor': 'Something else: make a new role while inviting (demo ADR-039, amended 2026-10-08)',
   'edit_member->role_editor': 'Something else: make a new role while admitting or editing someone (demo ADR-039, amended 2026-10-08)',
   'my_work->edit_member': "a coordinator's Home lists people asking to join under Get ready; a row opens Assign role & accept (decision 71, demo ADR-039)",
-  'settings_home->settings_more': 'Me keeps five rows; everything else Settings had is under More settings (decision 71, demo ADR-032)',
-  'settings_more->org_switcher': 'More settings: Switch Organization for someone in one organization, where it starts a new one (decision 71)',
-  'settings_more->delete_account': 'More settings: Delete account, moved from Settings (decision 71; store rules, decisions.md 46)',
   'intent_chooser->global_viewer': 'a Global Viewer account belongs to no organization: it sets up its authenticator and finds organizations from here (decision 158)',
   'flow_editor->check_editor': "a language's Checks open one check, with its people, questions and helps (decision 91)",
   'passage_record->check_editor': "the questions a check's people will answer open the check, to change them there (LAN-85)",
@@ -130,7 +127,10 @@ const APP_ONLY: Record<string, string> = {
   'reference_home->shared_key_words': 'the key words the organization shares (an English list, Nepali words), which each language links its own words to; the demo has none (docs/decisions/2026-11-30-shared-key-words.md)',
   'get_ready->shared_key_words': "a language's Reference material has Shared key words beside the team's key words (docs/decisions/2026-11-30-shared-key-words.md)",
   'shared_key_words->shared_key_word': 'one shared word: its meaning, its links to shared words in other languages and the notes on them (docs/decisions/2026-11-30-shared-key-words.md)',
-  'key_term_detail->shared_key_word': "a link's sheet on a word's page opens the shared word it links to (docs/decisions/2026-11-30-shared-key-words.md)"
+  'key_term_detail->shared_key_word': "a link's sheet on a word's page opens the shared word it links to (docs/decisions/2026-11-30-shared-key-words.md)",
+  'shared_key_words->key_term_detail': "Key Words in two columns: a pill of the language's own words opens that word (docs/decisions/2026-12-01-key-words-in-two-columns.md)",
+  'review_detail->key_term_detail': 'a note sent with a review on a key word opens that word (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)',
+  'review_detail->study_step': 'a note sent with a review on a step of the study opens that step (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md)'
 };
 
 /** App-only reference screens (docs/reference-material.md). */
@@ -146,7 +146,7 @@ const appEdges = EDGES.filter(machine);
 
 describe('UX spec parity', () => {
   it('the screen set is the demo screen set plus sync status, account deletion, the Reports section, the reference screens, the guide editor, More Bibles, a check, a cluster, Forgot password, Share nearby, joining without internet and its install file, less the dropped screens', () => {
-    expect([...SCREEN_IDS].sort()).toEqual([...spec.screens.filter((s) => !(s in DROPPED)), 'sync_status', 'delete_account', 'reports_home', 'reports_language', ...REFERENCE_SCREENS, 'guide_editor', 'bible_explore', 'get_ready', 'settings_more', 'check_editor', 'cluster_home', 'global_viewer', 'forgot_password', 'new_password', 'share_nearby', 'let_someone_in', 'join_offline', 'get_install_file', 'give_app', 'key_word_fields', 'shared_key_words', 'shared_key_word'].sort());
+    expect([...SCREEN_IDS].sort()).toEqual([...spec.screens.filter((s) => !(s in DROPPED)), 'sync_status', 'delete_account', 'reports_home', 'reports_language', ...REFERENCE_SCREENS, 'guide_editor', 'bible_explore', 'get_ready', 'check_editor', 'cluster_home', 'global_viewer', 'forgot_password', 'new_password', 'share_nearby', 'let_someone_in', 'join_offline', 'get_install_file', 'give_app', 'key_word_fields', 'shared_key_words', 'shared_key_word'].sort());
     // The drop list names only screens the spec has.
     expect(Object.keys(DROPPED).filter((s) => !spec.screens.includes(s))).toEqual([]);
   });

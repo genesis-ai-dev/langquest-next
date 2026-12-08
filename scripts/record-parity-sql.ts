@@ -33,6 +33,7 @@ const OPTIONAL: Partial<Record<string, string[]>> = {
   'v1.ReviewRecorded': ['comment', 'commentBlobHash', 'answers', 'skipped', 'people', 'place', 'givenBy', 'requestId', 'artifacts'],
   'v1.DepartureRecorded': ['kindId', 'stepId', 'reviewId', 'reasonBlobHash'],
   'v1.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
+  'v2.RequestMade': ['kindId', 'profileId', 'guest', 'teamId', 'dueDate', 'note', 'noteBlobHash', 'questions'],
   'v1.NoteAdded': ['text', 'blobHash', 'photoHash', 'onTakeId', 'kindId'],
   'v1.LibraryItemDefined': ['copiedFrom'],
   'v1.LibraryVersionPublished': ['note'],
@@ -122,6 +123,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
     case 'v1.ReviewTeamKindSet':
       variants.push({ ...p, kindId: ['peer'] });
       break;
+    case 'v1.LibrarySharingSet':
+      // A Bible from the Digital Bible Library is never shared; taking back a share is.
+      variants.push({ ...p, itemId: 'dbl.swh.0123456789abcdef', shared: true }, { ...p, itemId: 'dbl.swh.0123456789abcdef', shared: false, subscribable: false });
+      break;
     case 'v1.FlowStepLinksSet':
       variants.push({ ...p, allowed: 'yes' }, { ...p, stepId: '' });
       break;
@@ -185,7 +190,8 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       variants.push({ ...p, items: [{ ...item, kind: 'video' }] }, { ...p, items: [{ ...item, opened: 'yes' }] }, { ...p, items: [{ ...item, itemId: '' }] });
       break;
     }
-    case 'v1.RequestMade': {
+    case 'v1.RequestMade':
+    case 'v2.RequestMade': {
       // Exactly one addressee: a person, a guest or a team.
       const { profileId: _a, guest: _b, teamId: _c, ...none } = p;
       variants.push(none, { ...none, profileId: 'r1' }, { ...none, guest: GUEST }, { ...none, teamId: 't1' },

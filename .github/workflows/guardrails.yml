@@ -19,8 +19,9 @@
 #           projection pass in its job container (docs/testing.md),
 #           in four shards of two browsers each (see ui-web below).
 # android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link)
-#           compiled in the Android project that `expo prebuild` makes, its
-#           JUnit tests and Android lint; only when the module, the app's
+#           and the http-pings module's (apps/mobile/modules/http-pings)
+#           compiled in the Android project that `expo prebuild` makes, their
+#           JUnit tests and Android lint; only when a module, the app's
 #           package.json or the root lockfile changes (docs/nearby-sync-plan.md
 #           section 7).
 # ios-native: the nearby link's Swift: its pure parts' XCTest cases against
@@ -253,7 +254,7 @@ jobs:
   server:
     # The server against a local Supabase built from the migrations: the SQL
     # smokes, the SQL parity check against core's folds (npm run db:test), the
-    # client integration test (npm run test:integration), and, when the pull
+    # client and v2 import integration tests (npm run test:integration), and, when the pull
     # request changes a migration, the sync test from each store build's
     # commit (npm run test:old-sync).
     needs: scope
@@ -275,7 +276,12 @@ jobs:
         run: bash scripts/ci-retry-pull.sh npx supabase start -x "$SUPABASE_EXCLUDE"
       - name: SQL smokes and parity
         run: npm run db:test
-      - name: Client integration test
+      # db:test resets the database, which drops the library; the v2 import's
+      # pass test follows FIA's guides from it. About six seconds.
+      - name: The library back after the reset
+        run: npm run library:seed
+      # Fails, not skips, when the stack does not answer (REQUIRE_STACK=1).
+      - name: Client and v2 import integration tests
         run: npm run test:integration
       # Older store builds keep syncing with this pull request's database
       # (scripts/old-sync-tests.mjs, decisions.md 152). Only a pull request
@@ -400,8 +406,12 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: bash scripts/ci-background.sh start stack bash -c 'bash scripts/ci-docker-images.sh warm && bash scripts/ci-retry-pull.sh npm run db:start'
+      # Without the size budget: web-smoke's production export holds it, and
+      # is the bigger of the two, so a bundle over it fails one job there
+      # instead of these four shards as well, and the shards still say
+      # whether the tests pass.
       - name: Build the web export in the background
-        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 npm run export:web -w mobile -- development
+        run: bash scripts/ci-background.sh start export env NO_SPEECH_MODEL=1 NO_WEB_BUDGET=1 npm run export:web -w mobile -- development
       - uses: ./.github/actions/playwright
         with: { browsers: chromium }
       - name: Wait for the web export
@@ -462,9 +472,15 @@ jobs:
       - name: The Android project (expo prebuild)
         working-directory: apps/mobile
         run: npx expo prebuild -p android --no-install
-      - name: Compile the nearby module, run its JUnit tests and lint it
+      # The http-pings module too (Android only, decision
+      # 2026-12-02-android-requests-ping-their-connection): nothing else
+      # compiles its Kotlin before a store build either. And the microphone
+      # module's Kotlin (the recording pipeline), which has no JUnit tests
+      # yet: compiled only, so a change to it fails here and not first in the
+      # store build after merge (decisions.md 150, amended 2026-12-04).
+      - name: Compile the nearby, http-pings and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug
+        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -473,6 +489,8 @@ jobs:
           path: |
             apps/mobile/modules/nearby-link/android/build/reports
             apps/mobile/modules/nearby-link/android/build/test-results
+            apps/mobile/modules/http-pings/android/build/reports
+            apps/mobile/modules/http-pings/android/build/test-results
           if-no-files-found: ignore
 
   ios-native:
@@ -774,11 +792,16 @@ jobs:
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       # The shard's incremental file, so a night only re-tests what changed in its files.
+      # Stryker reuses a mutant's result while its code and its tests are unchanged, and
+      # does not notice that the runner or its configuration changed. So the key names the
+      # versions of Stryker and vitest and the two configs: when one moves, the night
+      # starts from nothing, and a result the old setup got wrong is not carried on (the
+      # nights of 2026-11-11 to 2026-12-04 recorded every mutant as survived).
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .stryker-tmp/incremental-${{ matrix.shard }}.json
-          key: stryker-core-${{ matrix.shard }}-of-4-${{ github.sha }}
-          restore-keys: stryker-core-${{ matrix.shard }}-of-4-
+          key: stryker-core-${{ hashFiles('stryker.config.json', 'vitest.stryker.config.ts', 'vitest.config.ts', 'node_modules/@stryker-mutator/core/package.json', 'node_modules/@stryker-mutator/vitest-runner/package.json', 'node_modules/vitest/package.json') }}-${{ matrix.shard }}-of-4-${{ github.sha }}
+          restore-keys: stryker-core-${{ hashFiles('stryker.config.json', 'vitest.stryker.config.ts', 'vitest.config.ts', 'node_modules/@stryker-mutator/core/package.json', 'node_modules/@stryker-mutator/vitest-runner/package.json', 'node_modules/vitest/package.json') }}-${{ matrix.shard }}-of-4-
       - run: node scripts/mutation-shards.mjs run ${{ matrix.shard }} 4
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -789,7 +812,9 @@ jobs:
 
   nightly-mutation:
     # The shards' reports as one, with the score over all of core; the one
-    # Linear hears about.
+    # Linear hears about. The merge fails when no mutant was killed or the
+    # score is under stryker.config.json's thresholds.break (decisions.md 167,
+    # amended 2026-12-04).
     needs: nightly-mutation-shard
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
     runs-on: ubuntu-latest

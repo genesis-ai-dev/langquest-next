@@ -1,16 +1,16 @@
 import {
-  newCommandId, applyLanguageEvent, ORG_STREAM, emptyLanguageState, eventPassage, eventSizeError, foldLanguage, isHlc, LINES_VERSION, PART_OF_KIND, putEntry, REDUCER_VERSION, sameEventBytes,
+  newCommandId, applyLanguageEvent, ORG_STREAM, PERSON_ORG, emptyLanguageState, eventPassage, eventSizeError, foldLanguage, isHlc, LINES_VERSION, PART_OF_KIND, putEntry, REDUCER_VERSION, sameEventBytes,
   type AnyEvent, type EventPayloads, type EventType, type LanguageState, type PassageLine, type PassageLines, type Snapshot, HlcClock, languageLines
 } from '@langquest-next/core';
 // Types only: the code behind them is the nearby entry's, which the web app does not carry.
 import type { NearbyVector, RevocationList } from '@langquest-next/core/nearby';
 import type { NearbyMaker, NearbyPart, NearbyPort } from './nearbyClient';
 import type { NearbyBatchPage, NearbyClaimsPage, NearbyGate, NearbyIntake, NearbyPage, NearbyReceipt, NearbySigned, NearbySigner } from './nearbyIntake';
-import type { CopyNeed, CopyReadiness, EventStore, LocalEvent, NearbyClaimableBound, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
+import type { CopyNeed, CopyReadiness, EventStore, LocalEvent, NearbyClaimableBound, SnapshotMeta, StartingCopy, SyncInspection, Transport, WriteBatch } from './types';
 import { WriteQueue } from './writeQueue';
-import { ClientTooOldError, EventTooLargeError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
+import { ClientTooOldError, EventTooLargeError, MissingRpcError, NotAuthorizedError, OfflineError, UnrenewedError, NOT_LISTED_TEXT, rejectCodeOf, type RejectCode } from './types';
 import { downloadPieces, fetchSnapshot } from './snapshotFetch';
-import { REQUEST_LIMIT_MS, withRequestLimit } from './requestLimit';
+import { CallClock, REQUEST_LIMIT_MS, withCallClock, withRequestLimit } from './requestLimit';
 import type { DIAG_SCHEMA, Diagnostics } from './diagnostics';
 import { FILE, holdsKept, KeptLanguage, LINE, PART_KINDS, SnapshotRows, SPLIT_MAPS } from './keptLanguage';
 import { KeptLines, lineRow } from './keptLines';
@@ -33,6 +33,8 @@ export type LoadReason = (typeof DIAG_SCHEMA.load.t.reason)[number];
 type SyncPhase = (typeof DIAG_SCHEMA.sync.t.phase)[number];
 /** Why a server snapshot was asked for. */
 type SnapshotWhy = (typeof DIAG_SCHEMA.snapshot.t.why)[number];
+/** How taking a server snapshot ended: the `snapshot` record's `outcome`. */
+type SnapshotOutcome = (typeof DIAG_SCHEMA.snapshot.t.outcome)[number];
 
 /** A refusal's reason as the `sync` record counts it. */
 const REJECT_FIELD: Record<RejectCode, string> = {
@@ -40,13 +42,32 @@ const REJECT_FIELD: Record<RejectCode, string> = {
   INVALID: 'rejInvalid', CLOCK_AHEAD: 'rejClockAhead', UNKNOWN: 'rejOther'
 };
 
-/** An error's own fixed code (a SQLSTATE, a PostgREST code) or HTTP status, never its message. */
-function diagCodeOf(err: unknown): string | undefined {
-  const e = (err ?? {}) as { code?: unknown; status?: unknown };
+/**
+ * An error's own fixed code (a SQLSTATE, a PostgREST code) or HTTP status, never its message.
+ * The phone's database says its cause only in its text: expo-sqlite's every native failure is
+ * `ERR_INTERNAL_SQLITE_ERROR` with "Error code 13: database or disk is full" in the message, and
+ * node's carries `errcode`. Those give `sqlite<n>`, the number alone (13 a full disk, 5 busy).
+ */
+export function diagCodeOf(err: unknown): string | undefined {
+  const e = (err ?? {}) as { code?: unknown; status?: unknown; errcode?: unknown; message?: unknown };
+  if (typeof e.code === 'string' && /SQLITE/i.test(e.code)) {
+    if (typeof e.errcode === 'number' && Number.isInteger(e.errcode) && e.errcode >= 0) return `sqlite${e.errcode}`;
+    const n = typeof e.message === 'string' ? /\bError code (\d{1,6})\b/i.exec(e.message)?.[1] : undefined;
+    if (n !== undefined) return `sqlite${Number(n)}`;
+  }
   if (typeof e.code === 'string' && /^[A-Za-z0-9_]{1,40}$/.test(e.code)) return e.code;
   if (typeof e.status === 'number' && e.status >= 100 && e.status < 600) return `http${e.status}`;
   return undefined;
 }
+
+/** An error's class name for a record, never its message. */
+const errorName = (err: unknown): string => (err instanceof Error ? err.name : 'non-error');
+
+/** A sync outcome as the `sync` record names it. */
+type SyncOutcome = (typeof DIAG_SCHEMA.sync.t.outcome)[number];
+
+/** Which network ms a call to the server counts toward: sending work (`append`, a teammate's `relay`) or the rest. */
+const callKind = (call: string): 'push' | 'pull' => (call === 'append' || call === 'relay' ? 'push' : 'pull');
 
 /**
  * How a stream's events become state. The language materializer is the
@@ -268,8 +289,10 @@ const FILL_AT_ONCE_ROWS = 2_000;
 const KEPT_ROWS_PER_COMMIT = 2_000;
 /** How long after a change the passages' lines are worked out: once for a burst of events (a pull's pages), not per page. */
 const LINES_AFTER_MS = 150;
-/** A repeated non-ok outcome (offline, refused) is recorded at most this often. */
+/** A repeated non-ok outcome (offline, refused, the same error) is recorded at most this often; so is a snapshot download cut short. */
 const REPEAT_OUTCOME_MS = 60 * 60 * 1000;
+/** What a sync that moved nothing reports. */
+const IDLE: SyncResult = { pushed: 0, rejected: 0, pulled: 0, tooOld: false, offline: false, refused: null, more: false, filling: false };
 
 /**
  * One stream on one device.
@@ -306,8 +329,17 @@ export class SyncClient<S = LanguageState> {
   private writes = 0;
   /** Elapsed-time clock for diagnostics; unlike `wall`, never shifted by a clock-ahead offset. */
   private readonly elapsed: () => number;
-  /** Network waits in the current `sync()`, for diagnostics. */
-  private net = { push: 0, pull: 0, pages: 0 };
+  /** Pull pages in the current `sync()`, for diagnostics. */
+  private pages = 0;
+  /** How long calls to the server were out in the current `sync()` or fill step (`CallClock`), push apart from the rest. */
+  private readonly calls: CallClock;
+  /**
+   * Work the current `sync()` moved so far, so one that fails part-way still says what it did; `refusedAgain` of the
+   * refusals, events queued again as not listed and refused so again, which moved nothing.
+   */
+  private progress = { pushed: 0, rejected: 0, pulled: 0, refusedAgain: 0 };
+  /** The fold is the whole log's: false from the start of a fold until it ends, so one that failed part-way is not trusted. */
+  private foldWhole = false;
   /** Refusals in the current `sync()` by reason (`REJECT_FIELD`). */
   private refusals: Record<string, number> = {};
   /** Refused events queued again since the last `sync` record (`retryRejected`). */
@@ -316,10 +348,20 @@ export class SyncClient<S = LanguageState> {
   private readonly failedIn = new WeakMap<object, SyncPhase>();
   /** The last load dropped a checkpoint from an older reducer: the next snapshot is asked for because of that. */
   private reducerDropped = false;
-  /** From `trackOpen` until the first sync that reads the stream up to date; then the `open` record. */
-  private opening: { started: number; cold: boolean; syncs: number; pulled: number; snapshotMs: number; loadMs: number } | null = null;
+  /**
+   * From `trackOpen` until the first sync that reads the stream up to date; then the `open` record. Its start, `cold`
+   * and the sessions it took are kept in the store (`openingKey`), so an open the app was closed during goes on.
+   */
+  private opening: { started: number; priorMs: number; keptAt: number; cold: boolean; sessions: number; syncs: number; pulled: number; snapshotMs: number; loadMs: number } | null = null;
   private lastOutcome: { outcome: string; at: number } | null = null;
-  private offlineSince: number | null = null;
+  /** Per outcome, phase and code: when a `sync` record of it was last written, and the syncs of it left unrecorded since. */
+  private readonly outcomes = new Map<string, { at: number; repeats: number }>();
+  /** When the phone last went away (offline or unrenewed); kept in the store (`offlineKey`), so a spell spans app sessions. Undefined until read. */
+  private offlineSince: number | null | undefined = undefined;
+  /** A download cut short: when last recorded, and the attempts since; at most one `cut_short` an hour. */
+  private cutShort: { at: number; repeats: number } | null = null;
+  /** The last `stale` snapshot record's snapshot and the seq it fell short of: the same pair is not recorded again. */
+  private staleSaid = '';
   /** The server had no snapshot for this stream; do not ask again before this (elapsed ms). */
   private noSnapshotUntil = 0;
   private readonly listeners = new Set<(s: PublishedState<S>) => void>();
@@ -349,15 +391,21 @@ export class SyncClient<S = LanguageState> {
   get streamId(): string { return this.opts.streamId; }
 
   constructor(private readonly opts: SyncClientOptions<S>) {
+    const base = opts.now ?? (() => Date.now());
+    this.calls = new CallClock(base);
     // Every call this client and its parts make waits at most so long, so no call holds the stream's turn for ever (LAN-339).
+    // Each is timed, for the network ms a `sync` record gives.
+    const where = { orgId: opts.orgId, streamId: opts.streamId };
     this.opts = {
       ...opts,
-      transport: withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer'))
+      transport: withCallClock(
+        withRequestLimit(opts.transport, opts.requestLimitMs ?? REQUEST_LIMIT_MS, (call) => opts.diag?.expected('sync request', call, 'no_answer', where)),
+        this.calls, callKind
+      )
     };
     this.m = opts.materializer ?? (LANGUAGE_MATERIALIZER as unknown as Materializer<S>);
     this.state = this.m.empty();
     this.writer.onChange(() => this.publish());
-    const base = opts.now ?? (() => Date.now());
     this.elapsed = base;
     this.wall = () => base() + this.clockOffsetMs;
     this.clock = opts.clock ?? new HlcClock(opts.deviceId, this.wall);
@@ -445,6 +493,7 @@ export class SyncClient<S = LanguageState> {
   ): Promise<S> {
     const folding = this.elapsed();
     this.foldOwed = false;
+    this.foldWhole = false;
     // What each folded event names, for the lines it owes; kept instead of the events.
     const named: ReturnType<typeof eventPassage>[] = [];
     const folded = await this.foldLog(snapshot ? (snapshot.state as unknown as S) : this.m.empty(), {
@@ -462,10 +511,11 @@ export class SyncClient<S = LanguageState> {
       // and worked out before anything is shown, so no list reads the language ahead of its lines.
       this.lines.touchedAt(lang, named);
       this.lines.touched(lang, (await this.opts.store.rejected(this.opts.orgId, this.opts.streamId)).map((l) => l.event));
-      await this.lines.refresh().catch(() => { /* owed still; the next change tries again */ });
+      await this.lines.refresh().catch(this.linesFailed);
     }
     const foldMs = this.elapsed() - folding;
     this.loaded = true;
+    this.foldWhole = true;
     const ms = this.elapsed() - o.started;
     if (this.opening) this.opening.loadMs += ms;
     this.opts.diag?.record('load', {
@@ -488,7 +538,45 @@ export class SyncClient<S = LanguageState> {
   async trackOpen(): Promise<void> {
     const started = this.elapsed();
     const cursor = await this.opts.store.cursor(this.opts.orgId, this.opts.streamId);
-    this.opening = { started, cold: cursor === 0, syncs: 0, pulled: 0, snapshotMs: 0, loadMs: 0 };
+    let o = { since: started, priorMs: 0, cold: cursor === 0, sessions: 1 };
+    if (this.opts.diag) {
+      // An open the app was closed during goes on: a first download cut short is still cold when the next session
+      // finds part of the stream here, and its time is the sessions' own time on it, never the hours the app was
+      // closed, so `ms` means what it meant to every reader (diag.open_wait_ms, the watch's slow first download).
+      try {
+        const kept = JSON.parse((await this.opts.store.meta(this.openingKey())) || 'null') as { since?: unknown; activeMs?: unknown; cold?: unknown; sessions?: unknown } | null;
+        if (kept && typeof kept.since === 'number' && Number.isFinite(kept.since) && kept.since <= started) {
+          const prior = typeof kept.activeMs === 'number' && Number.isFinite(kept.activeMs) && kept.activeMs >= 0 ? kept.activeMs : 0;
+          o = { since: kept.since, priorMs: prior, cold: kept.cold === true, sessions: (typeof kept.sessions === 'number' && kept.sessions > 0 ? kept.sessions : 1) + 1 };
+        }
+        await this.storeWrite({ meta: { [this.openingKey()]: JSON.stringify({ since: o.since, activeMs: o.priorMs, cold: o.cold, sessions: o.sessions }) } });
+      } catch { /* diagnostics never stop an open: timed from this session */ }
+    }
+    this.opening = { started, priorMs: o.priorMs, keptAt: started, cold: o.cold, sessions: o.sessions, syncs: 0, pulled: 0, snapshotMs: 0, loadMs: 0 };
+  }
+
+  /** The time the app has spent on the open being timed: earlier sessions' and this one's so far. */
+  private openingMs(o: { started: number; priorMs: number }): number {
+    return o.priorMs + this.elapsed() - o.started;
+  }
+
+  /**
+   * Keep the open's time so far, at most every 30 s, so a session the app is closed in hands it on
+   * (`trackOpen`). What the app did after its last sync is lost with it, at most those seconds.
+   */
+  private async keepOpening(o: { started: number; priorMs: number; keptAt: number; cold: boolean; sessions: number }): Promise<void> {
+    if (!this.opts.diag || this.elapsed() - o.keptAt < 30_000) return;
+    o.keptAt = this.elapsed();
+    try {
+      const kept = JSON.parse((await this.opts.store.meta(this.openingKey())) || 'null') as { since?: unknown } | null;
+      const since = typeof kept?.since === 'number' ? kept.since : o.started;
+      await this.storeWrite({ meta: { [this.openingKey()]: JSON.stringify({ since, activeMs: this.openingMs(o), cold: o.cold, sessions: o.sessions }) } });
+    } catch { /* diagnostics never fail a sync */ }
+  }
+
+  /** `opening:<org>/<stream>`: an open being timed (`trackOpen`) whose first full pull has not come yet, '' once it has. */
+  private openingKey(): string {
+    return `opening:${this.opts.orgId}/${this.opts.streamId}`;
   }
 
   /** Run one step of a sync under its name: an error it throws is marked with it, unless a step inside it marked it first. */
@@ -528,6 +616,14 @@ export class SyncClient<S = LanguageState> {
       () => { this.writes += 1; if (keptChanged) this.kept?.changed(); },
       (err: unknown) => { this.markFailed(err, 'store'); throw err; }
     );
+  }
+
+  /**
+   * A write past the writer, straight to the store (a snapshot's pieces, rows read aside before their checkpoint):
+   * a failure is the store's, as through `commit`, whichever step asked for it.
+   */
+  private storeWrite(batch: WriteBatch): Promise<void> {
+    return this.opts.store.commit(batch).catch((err: unknown) => { this.markFailed(err, 'store'); throw err; });
   }
 
   /**
@@ -583,9 +679,17 @@ export class SyncClient<S = LanguageState> {
     if (this.linesAt) clearTimeout(this.linesAt);
     this.linesAt = setTimeout(() => {
       this.linesAt = undefined;
-      void this.lines?.refresh().then((changed) => { if (changed) this.publish(); }).catch(() => { /* owed again; the next change tries again */ });
+      void this.lines?.refresh().then((changed) => { if (changed) this.publish(); }).catch(this.linesFailed);
     }, ms);
   }
+
+  /**
+   * Passages' lines that could not be worked out stay owed, and the next change tries again: counted on the
+   * hourly `expected` tally for this language, so a failure that never clears shows.
+   */
+  private readonly linesFailed = (err: unknown): void => {
+    this.opts.diag?.expected('passage lines', errorName(err), diagCodeOf(err), this.stream());
+  };
 
   /** Work out every owed line now (tests, and a screen that must not show a stale list). */
   async settleLines(): Promise<void> {
@@ -780,25 +884,74 @@ export class SyncClient<S = LanguageState> {
     return this.inPhase('snapshot', () => this.fetchServerSnapshot(why));
   }
 
-  /** A `snapshot` record; its fetch time also counts toward the `open` being timed. */
-  private recordSnapshot(n: Record<string, number>, outcome: 'ok' | 'none' | 'stale', why: SnapshotWhy): void {
-    if (this.opening) this.opening.snapshotMs += n.ms ?? 0;
-    this.opts.diag?.record('snapshot', { ...this.stream(), n, t: { outcome, why } });
+  /**
+   * A `snapshot` record; its time (the download's, and writing it on the phone after) also counts toward the
+   * `open` being timed, whether or not the record is written (`say`).
+   */
+  private recordSnapshot(n: Record<string, number>, outcome: SnapshotOutcome, why: SnapshotWhy, say = true): void {
+    if (this.opening) this.opening.snapshotMs += (n.ms ?? 0) + (n.writeMs ?? 0);
+    if (say) this.opts.diag?.record('snapshot', { ...this.stream(), n, t: { outcome, why } });
+  }
+
+  /**
+   * The newest snapshot is older than the redaction this phone waits past: said once for each snapshot and seq it
+   * falls short of, since a phone waiting out a redaction asks on every pull for half an hour.
+   */
+  private recordStale(n: Record<string, number>, why: SnapshotWhy, seq: number, minSeq: number): void {
+    const said = `${seq}:${minSeq}`;
+    this.recordSnapshot(n, 'stale', why, this.staleSaid !== said);
+    this.staleSaid = said;
+  }
+
+  /** A download that failed part-way, at most once an hour, with the attempts since. */
+  private recordCutShort(n: Record<string, number>, why: SnapshotWhy): void {
+    const now = this.elapsed();
+    const last = this.cutShort;
+    if (last && now - last.at < REPEAT_OUTCOME_MS) {
+      last.repeats += 1;
+      this.recordSnapshot(n, 'cut_short', why, false);
+      return;
+    }
+    this.cutShort = { at: now, repeats: 0 };
+    this.recordSnapshot({ ...n, ...(last?.repeats ? { repeats: last.repeats } : {}) }, 'cut_short', why);
+  }
+
+  /** `fillFallback:<org>/<stream>`: the snapshot seq whose whole download a `fill` `fallback` record already named. */
+  private fallbackKey(): string {
+    return `fillFallback:${this.opts.orgId}/${this.opts.streamId}`;
+  }
+
+  /** Why the whole snapshot was taken rather than the cut, once per snapshot: a dropped link retries the download many times. */
+  private async recordFallback(reason: FillFallback, why: SnapshotWhy, seq: number): Promise<void> {
+    if (!this.opts.diag?.isEnabled) return;
+    try {
+      if ((await this.opts.store.meta(this.fallbackKey())) === String(seq)) return;
+      this.opts.diag.record('fill', { ...this.stream(), t: { event: 'fallback', why, reason } });
+      await this.storeWrite({ meta: { [this.fallbackKey()]: String(seq) } });
+    } catch { /* diagnostics never fail a download */ }
   }
 
   private async fetchServerSnapshot(why: SnapshotWhy): Promise<number> {
     const started = this.elapsed();
     const minSeq = Number((await this.opts.store.meta(this.minSnapshotKey())) ?? 0);
+    const { orgId, streamId } = this.opts;
+    // Waiting for a snapshot past a redaction: where the newest is, a row, before downloading the cut's head to find
+    // it older; the head carries what the whole language shares.
+    let meta: SnapshotMeta | null | undefined;
+    if (minSeq > 0) meta = await this.opts.transport.snapshotMeta(orgId, streamId, this.m.version);
     // The server's cut first: the shared part and the lines, then the passages filled in behind (decisions.md 147).
     this.fillFallback = null;
-    const cut = await this.adoptServerCut(why, minSeq, started);
-    if (cut !== null) return cut;
+    if (meta === undefined || (meta !== null && meta.serverSeq >= minSeq)) {
+      const cut = await this.adoptServerCut(why, minSeq, started);
+      if (cut !== null) return cut;
+    }
     const fallback = this.fillFallback;
     this.fillFallback = null;
-    const meta = await this.opts.transport.snapshotMeta(this.opts.orgId, this.opts.streamId, this.m.version);
+    if (meta === undefined) meta = await this.opts.transport.snapshotMeta(orgId, streamId, this.m.version);
     if (!meta) {
       // A cold device with no snapshot for its reducer folds the whole log: the first thing to check when a first download is slow.
-      this.recordSnapshot({ ms: this.elapsed() - started }, 'none', why);
+      // The organization's stream and a person's never have one (`snapshotWorker`): no news there, so no record.
+      this.recordSnapshot({ ms: this.elapsed() - started }, 'none', why, streamId !== ORG_STREAM && orgId !== PERSON_ORG);
       this.reducerDropped = false;
       this.noSnapshotUntil = this.elapsed() + NO_SNAPSHOT_RECHECK_MS;
       // A starting copy is never pulled onto, or anything forged in it would stay for good. The organization stream
@@ -813,18 +966,17 @@ export class SyncClient<S = LanguageState> {
     if (meta.serverSeq < minSeq) {
       // Waiting for a snapshot past a redaction: this one is older, so do not
       // download it to find that out (performance-audit.md item 7).
-      this.net.pull += this.elapsed() - started;
-      this.recordSnapshot({ ms: this.elapsed() - started, seq: meta.serverSeq }, 'stale', why);
+      this.recordStale({ ms: this.elapsed() - started, seq: meta.serverSeq }, why, meta.serverSeq, minSeq);
       return 0;
     }
-    if (fallback) this.opts.diag?.record('fill', { ...this.stream(), t: { event: 'fallback', why, reason: fallback } });
-    let index: { seq: number; chunks: number; version: number } = { seq: 0, chunks: 0, version: 0 };
+    if (fallback) await this.recordFallback(fallback, why, meta.serverSeq);
+    let index: { seq: number; chunks: number; version: number; said?: boolean } = { seq: 0, chunks: 0, version: 0 };
     try {
       const parsed = JSON.parse((await this.opts.store.meta(this.chunkKey())) || '{}') as Partial<typeof index>;
       // An older build stored every piece inside this one row; ignore it and refetch.
       if (typeof parsed.seq === 'number' && typeof parsed.chunks === 'number') {
         // A build that kept no reducer version gets 0, which is no reducer's: its pieces are cleared and refetched.
-        index = { seq: parsed.seq, chunks: parsed.chunks, version: typeof parsed.version === 'number' ? parsed.version : 0 };
+        index = { seq: parsed.seq, chunks: parsed.chunks, version: typeof parsed.version === 'number' ? parsed.version : 0, ...(parsed.said ? { said: true } : {}) };
       }
     } catch { /* refetch */ }
     // Pieces already here from a download a dropped link cut short. A language
@@ -838,32 +990,49 @@ export class SyncClient<S = LanguageState> {
         if (text) saved.set(i, this.kept ? '' : text);
       }
     } else {
+      // A download begun before is of a snapshot the server has moved past: what came of it goes, and is said once.
+      if (index.chunks > 0 && !index.said) this.recordSnapshot({ chunks: index.chunks, seq: index.seq }, 'moved', why);
       // Pieces of another snapshot are no use: drop them and say whose pieces follow, before any arrives.
       await this.clearChunks(index);
       index = { seq: meta.serverSeq, chunks: meta.chunks, version: this.m.version };
-      await this.opts.store.commit({ meta: { [this.chunkKey()]: JSON.stringify(index) } });
+      await this.storeWrite({ meta: { [this.chunkKey()]: JSON.stringify(index) } });
     }
-    const onChunk = (serverSeq: number, i: number, text: string) => this.opts.store.commit({ meta: { [this.chunkPieceKey(serverSeq, i)]: text } });
+    let got = 0;
+    const onChunk = (serverSeq: number, i: number, text: string) => this.storeWrite({ meta: { [this.chunkPieceKey(serverSeq, i)]: text } }).then(() => { got += 1; });
     let snap: Snapshot | null;
     let stateText: string | undefined;
-    if (this.kept) {
-      const complete = await downloadPieces(this.opts.transport, this.opts.orgId, this.opts.streamId, this.m.version, meta, {
-        have: (i) => saved.has(i), onChunk, inFlight: SNAPSHOT_PIECES_IN_FLIGHT
-      });
-      snap = complete ? { orgId: this.opts.orgId, streamId: this.opts.streamId, reducerVersion: this.m.version, serverSeq: meta.serverSeq, state: emptyLanguageState() } : null;
-    } else {
-      snap = await fetchSnapshot(this.opts.transport, this.opts.orgId, this.opts.streamId, this.m.version, {
-        meta, saved, inFlight: SNAPSHOT_PIECES_IN_FLIGHT, onChunk, onJoined: (text) => { stateText = text; }
-      });
+    const fetched = { chunks: meta.chunks, resumedChunks: saved.size, bytes: meta.bytes, seq: meta.serverSeq };
+    try {
+      if (this.kept) {
+        const complete = await downloadPieces(this.opts.transport, orgId, streamId, this.m.version, meta, {
+          have: (i) => saved.has(i), onChunk, inFlight: SNAPSHOT_PIECES_IN_FLIGHT
+        });
+        snap = complete ? { orgId, streamId, reducerVersion: this.m.version, serverSeq: meta.serverSeq, state: emptyLanguageState() } : null;
+      } else {
+        snap = await fetchSnapshot(this.opts.transport, orgId, streamId, this.m.version, {
+          meta, saved, inFlight: SNAPSHOT_PIECES_IN_FLIGHT, onChunk, onJoined: (text) => { stateText = text; }
+        });
+      }
+    } catch (err) {
+      // Cut short: how far it got, so a download that never finishes on a weak link shows.
+      const have = saved.size + got;
+      if (have < meta.chunks) this.recordCutShort({ ms: this.elapsed() - started, ...fetched, savedChunks: have }, why);
+      throw err;
     }
-    // Fetching pieces is waiting on the network; saving and folding them after this is the phone's work (a `load` record).
-    this.net.pull += this.elapsed() - started;
-    const fetched = { ms: this.elapsed() - started, chunks: meta.chunks, resumedChunks: saved.size, bytes: meta.bytes, seq: meta.serverSeq };
-    if (!snap || snap.serverSeq < minSeq) {
-      this.recordSnapshot(fetched, 'stale', why);
+    // Fetching pieces is waiting on the network; writing the language and folding it after this is the phone's work
+    // (`writeMs` here, and a `load` record).
+    const downloaded = this.elapsed();
+    const ms = downloaded - started;
+    if (!snap) {
+      // The server's snapshot moved on while this one came: what came is of no use; the next asks again.
+      this.recordSnapshot({ ms, ...fetched, savedChunks: saved.size + got }, 'moved', why);
+      await this.storeWrite({ meta: { [this.chunkKey()]: JSON.stringify({ ...index, said: true }) } }).catch(() => {});
       return 0;
     }
-    this.recordSnapshot(fetched, 'ok', why);
+    if (snap.serverSeq < minSeq) {
+      this.recordStale({ ms, ...fetched }, why, snap.serverSeq, minSeq);
+      return 0;
+    }
     this.reducerDropped = false;
     let kept: WriteBatch['kept'];
     let owed: Record<string, string> = {};
@@ -879,10 +1048,12 @@ export class SyncClient<S = LanguageState> {
       if (!first) kept = { ...this.stream(), replaceFrom: this.incomingStream() };
     }
     await this.clearChunks(index);
-    await this.opts.store.commit({ meta: { [this.chunkKey()]: '' } });
+    await this.storeWrite({ meta: { [this.chunkKey()]: '' } });
     await this.saveSnapshot(snap, { stateText, kept, meta: owed });
     // Rows written in place bypass the commits that say the table changed.
     this.kept?.changed();
+    // Taken: the download's time, and the time writing it took on the phone, which a big language spends minutes on.
+    this.recordSnapshot({ ms, ...fetched, writeMs: this.elapsed() - downloaded }, 'ok', why);
     if (this.loaded && !this.kept) {
       // The checkpoint is committed: fold the local tail onto the state already parsed, rather than reading it back and parsing it again.
       await this.inPhase('load', async () => {
@@ -926,10 +1097,11 @@ export class SyncClient<S = LanguageState> {
     } catch (err) {
       // Offline, refused or too old: as for any call. A failure of the cut alone leaves the whole snapshot to download.
       if (err instanceof OfflineError || err instanceof NotAuthorizedError || err instanceof ClientTooOldError) throw err;
+      // A server from before the cut has no such function.
+      if (err instanceof MissingRpcError) return fallback('no_rpc');
       head = null;
       failed = true;
     }
-    this.net.pull += this.elapsed() - started;
     if (failed) return fallback('error');
     if (!head || head.shared === undefined) return fallback('no_cut');
     if (!head.lines) return fallback('no_lines');
@@ -937,7 +1109,7 @@ export class SyncClient<S = LanguageState> {
     const lines = head.lines;
     const bytes = JSON.stringify(head).length;
     if (head.serverSeq < minSeq) {
-      this.recordSnapshot({ ms: this.elapsed() - started, seq: head.serverSeq }, 'stale', why);
+      this.recordStale({ ms: this.elapsed() - started, seq: head.serverSeq }, why, head.serverSeq, minSeq);
       return 0;
     }
     this.recordSnapshot({ ms: this.elapsed() - started, chunks: 0, resumedChunks: 0, bytes, seq: head.serverSeq }, 'ok', why);
@@ -1013,7 +1185,7 @@ export class SyncClient<S = LanguageState> {
   /** Lines of passages just filled in are worked out, and screens told. */
   private async afterFill(): Promise<void> {
     this.revision += 1;
-    await this.lines?.refresh().catch(() => { /* owed still; the next change tries again */ });
+    await this.lines?.refresh().catch(this.linesFailed);
     this.publish();
     this.noteFillDone();
   }
@@ -1041,7 +1213,7 @@ export class SyncClient<S = LanguageState> {
       const parsed = JSON.parse((await this.opts.store.meta(this.chunkKey())) || '{}') as { seq?: number; chunks?: number };
       if (typeof parsed.seq === 'number' && typeof parsed.chunks === 'number') await this.clearChunks({ seq: parsed.seq, chunks: parsed.chunks });
     } catch { /* nothing to clear */ }
-    await this.opts.store.commit({ meta: { [this.chunkKey()]: '' } });
+    await this.storeWrite({ meta: { [this.chunkKey()]: '' } });
   }
 
   /** Where a fresh snapshot's kept records are written until its checkpoint switches to them. */
@@ -1059,7 +1231,7 @@ export class SyncClient<S = LanguageState> {
    */
   private async readKept(serverSeq: number, chunks: number, streamId: string): Promise<LanguageState> {
     const incoming = { orgId: this.opts.orgId, streamId };
-    await this.opts.store.commit({ kept: { ...incoming, clear: true } });
+    await this.storeWrite({ kept: { ...incoming, clear: true } });
     let rows: KeptRecord[] = [];
     const placing = new SnapshotRows();
     const splitter = stateSplitter(SPLIT_MAPS, (map, id, json) => { rows.push(...placing.entry(map, id, json)); });
@@ -1068,21 +1240,21 @@ export class SyncClient<S = LanguageState> {
       if (!text) throw new Error(`snapshot piece ${i} of ${chunks} is missing`);
       splitter.push(text);
       if (rows.length >= KEPT_ROWS_PER_COMMIT) {
-        await this.opts.store.commit({ kept: { ...incoming, upsert: rows } });
+        await this.storeWrite({ kept: { ...incoming, upsert: rows } });
         rows = [];
       }
     }
     const lite = JSON.parse(splitter.end()) as LanguageState;
     // What waited for what it hangs on finds its passage now; what has none stays with the language.
     rows.push(...placing.end(lite));
-    for (let i = 0; i < rows.length; i += KEPT_ROWS_PER_COMMIT) await this.opts.store.commit({ kept: { ...incoming, upsert: rows.slice(i, i + KEPT_ROWS_PER_COMMIT) } });
+    for (let i = 0; i < rows.length; i += KEPT_ROWS_PER_COMMIT) await this.storeWrite({ kept: { ...incoming, upsert: rows.slice(i, i + KEPT_ROWS_PER_COMMIT) } });
     return lite;
   }
 
   private async clearChunks(index: { seq: number; chunks: number }): Promise<void> {
     const meta: Record<string, string> = {};
     for (let i = 0; i < index.chunks; i++) meta[this.chunkPieceKey(index.seq, i)] = '';
-    if (index.chunks > 0) await this.opts.store.commit({ meta });
+    if (index.chunks > 0) await this.storeWrite({ meta });
   }
 
   /**
@@ -1225,16 +1397,18 @@ export class SyncClient<S = LanguageState> {
     // A nearby row sends a checkpoint down the slow path too, so it counts here, or each passage opened would run one for nothing.
     if (this.kept.holdsTooMany() && !this.opts.deferCheckpoint?.() && !(await this.holdsStartingCopy())) {
       const { store, orgId, streamId } = this.opts;
+      const started = this.elapsed();
       await this.exclusive(async () => {
         if (!this.kept?.holdsTooMany() || (await store.unconfirmedCount(orgId, streamId)) > 0) return;
         await this.checkpoint(await store.cursor(orgId, streamId));
-      }).catch(() => { /* a disk error: the next pull's checkpoint lets go instead */ });
+      }).catch((err: unknown) => this.recordStepFailure(started, err, 'checkpoint')); // a disk error: the next pull's checkpoint lets go instead
     }
     // A passage whose rows are still on the server is filled in now, if the server can be reached (decisions.md 147).
     if (this.fill?.active() && this.kept.wantedUnits().length > 0) {
+      const started = this.elapsed();
       await this.exclusive(async () => {
-        if ((await this.fillOrStartOver(() => this.fill!.fillWanted())).length > 0) await this.afterFill();
-      }).catch(() => { /* offline: the screen says the passage is not on this device yet */ });
+        if ((await this.inPhase('fill', () => this.fillOrStartOver(() => this.fill!.fillWanted()))).length > 0) await this.afterFill();
+      }).catch((err: unknown) => this.recordStepFailure(started, err, 'fill')); // offline: the screen says the passage is not on this device yet
     }
   }
 
@@ -1429,7 +1603,10 @@ export class SyncClient<S = LanguageState> {
     const clockAhead: { local: LocalEvent; reason: string }[] = [];
     // A new language's events refused because its organization stream had
     // not arrived yet: send them again now; the server decides.
-    const requeued = this.opts.deliverOnly ? 0 : await this.requeue(['NOT_LISTED']);
+    const again = new Set(this.opts.deliverOnly ? [] : await this.requeue(['NOT_LISTED']));
+    const requeued = again.size;
+    /** Of those, refused again as not listed: a language never listed is refused on every poll, and nothing changed. */
+    let refusedAgain = 0;
     try {
       let afterHlc: string | null = null;
       for (let batches = 0; ; ) {
@@ -1450,10 +1627,8 @@ export class SyncClient<S = LanguageState> {
         batches += 1;
         // One bounded request per batch. Each batch's results are persisted
         // before the next is sent, so a dropped link keeps what got through.
-        const sent = this.elapsed();
         const results = await this.opts.transport.append(batch.map((p) => p.event));
         const byId = new Map(batch.map((p) => [p.event.id, p]));
-        this.net.push += this.elapsed() - sent;
         const writes: LocalEvent[] = [];
         let notListed = false;
         for (const r of results) {
@@ -1467,6 +1642,7 @@ export class SyncClient<S = LanguageState> {
           if (code === 'NOT_LISTED') notListed = true;
           if (r.accepted) {
             accepted += 1;
+            this.progress.pushed += 1;
             writes.push({
               event: { ...local.event, serverSeq: r.serverSeq ?? undefined } as AnyEvent,
               status: 'confirmed'
@@ -1476,6 +1652,8 @@ export class SyncClient<S = LanguageState> {
             clockAhead.push({ local, reason: r.reason ?? '' });
           } else {
             rejected += 1;
+            this.progress.rejected += 1;
+            if (code === 'NOT_LISTED' && again.has(r.id)) { refusedAgain += 1; this.progress.refusedAgain += 1; }
             writes.push({ event: local.event, status: 'rejected', rejectReason: r.reason ?? 'rejected' });
           }
         }
@@ -1493,7 +1671,10 @@ export class SyncClient<S = LanguageState> {
       // A rejection means the fold contains something the server refused.
       // Refold from the log; the rejected event is excluded by `all()`.
       // Re-queued events left the fold when they were refused: refold to bring them back.
-      if (!this.opts.deliverOnly && (rejected > 0 || clockAhead.length > 0 || requeued > 0)) {
+      // Unless every one queued again was refused again and nothing else was: the fold left them out before, and still
+      // does, so folding again would change nothing (and wrote a `load` record on every poll of a language never listed).
+      const unchanged = requeued > 0 && refusedAgain === requeued && rejected === refusedAgain && clockAhead.length === 0 && this.foldWhole;
+      if (!this.opts.deliverOnly && !unchanged && (rejected > 0 || clockAhead.length > 0 || requeued > 0)) {
         await this.refold(rejected > 0 || clockAhead.length > 0 ? 'rejected' : 'requeue');
       }
     }
@@ -1540,7 +1721,7 @@ export class SyncClient<S = LanguageState> {
   }
 
   private async retryNow(codes: readonly RejectCode[], reason: LoadReason = 'requeue'): Promise<number> {
-    const n = await this.requeue(codes);
+    const n = (await this.requeue(codes)).length;
     if (n > 0) {
       this.requeuedSinceRecord += n;
       await this.refold(reason);
@@ -1553,7 +1734,7 @@ export class SyncClient<S = LanguageState> {
    * Never a row with a `via`: it came from a teammate's phone, and naming this actor
    * proves nothing, so pending would push a forged event as them (docs/nearby-sync-plan.md 5.4).
    */
-  private async requeue(codes: readonly RejectCode[]): Promise<number> {
+  private async requeue(codes: readonly RejectCode[]): Promise<string[]> {
     // Push asks for not-listed refusals on every run: read only those, not every refusal kept.
     const store = this.opts.store;
     const candidates = codes.length === 1 && codes[0] === 'NOT_LISTED' && store.rejectedWith
@@ -1562,9 +1743,9 @@ export class SyncClient<S = LanguageState> {
     const mine = candidates.filter(
       (l) => !l.via && l.event.actorId === this.opts.actorId && codes.includes(rejectCodeOf(l.rejectReason))
     );
-    if (mine.length === 0) return 0;
+    if (mine.length === 0) return [];
     await this.commit({ events: mine.map((l) => ({ event: l.event, status: 'pending' as const })) });
-    return mine.length;
+    return mine.map((l) => l.event.id);
   }
 
   /** Can a row here differ from the server's copy: a nearby row, or a restamp? A phone with neither reads nothing for it. */
@@ -1644,18 +1825,16 @@ export class SyncClient<S = LanguageState> {
     const compares = (await this.comparesHere()) || (!!this.nearbyPart && await this.nearbyPart.holdsAny());
     let differs = false;
     for (;;) {
-      const asked = this.elapsed();
       const page = await this.opts.transport.pull(
         this.opts.orgId,
         this.opts.streamId,
         after,
         this.pullPageSize
       );
-      this.net.pull += this.elapsed() - asked;
-      this.net.pages += 1;
+      this.pages += 1;
       // Passages this page has news of past the server's lines are filled in before it is folded, so no list shows them stale.
+      // Its rows' calls count as the pull's network time; parsing and writing them is the phone's.
       if (this.fill?.active()) {
-        const asking = this.elapsed();
         try {
           await this.fill.beforeFold(page);
           this.noteFillDone();
@@ -1664,7 +1843,6 @@ export class SyncClient<S = LanguageState> {
           await this.cutGone();
           return { pulled: total, more: true };
         }
-        this.net.pull += this.elapsed() - asking;
       }
       // The guard in `apply` ignores the server's copy of an id already folded, and the fold keeps the old copy, so a row that differs folds again below.
       let nearby: { events: LocalEvent[]; meta: Record<string, string> } | null = null;
@@ -1710,13 +1888,14 @@ export class SyncClient<S = LanguageState> {
         }
         after = Math.max(after, seq);
         total += 1;
+        this.progress.pulled += 1;
       }
       // One page, one transaction: events, cursor and clock. A crash between
       // them cannot leave the cursor ahead of the log.
       if (folded > 0) {
         // Lines catch up before the page is shown: a list never reads a passage ahead of its line.
         this.lines?.touched(this.state as unknown as LanguageState, page);
-        await this.lines?.refresh().catch(() => { /* owed still; the next change tries again */ });
+        await this.lines?.refresh().catch(this.linesFailed);
         this.revision += 1;
       }
       // The last page: this stream now holds everything up to the server's newest (2026-11-24, review item 27), in the
@@ -1843,43 +2022,76 @@ export class SyncClient<S = LanguageState> {
   }
 
   private async syncNow(): Promise<SyncResult> {
-    const idle = { pushed: 0, rejected: 0, pulled: 0, tooOld: false, offline: false, refused: null, more: false, filling: false };
     const started = this.elapsed();
-    this.net = { push: 0, pull: 0, pages: 0 };
-    this.refusals = {};
+    this.restartRun();
     if (this.opening) this.opening.syncs += 1;
     let result: SyncResult;
     let unrenewed = false;
+    let refusedIn: SyncPhase | undefined;
     try {
       const { accepted, rejected, more: morePush } = await this.inPhase('push', () => this.pushNow());
       // Push, deliver teammates' signed work, pull (docs/nearby-sync-plan.md section 6).
-      const moreNear = !this.opts.deliverOnly && await this.nearbyPart?.deliver();
+      const moreNear = !this.opts.deliverOnly && this.nearbyPart ? await this.inPhase('deliver', () => this.nearbyPart!.deliver()) : false;
       const { pulled, more: morePull } = await this.inPhase('pull', () => this.pullNow(this.pullBudgetMs));
       // Up to date: passages a screen or this phone's own work asked for are filled in now (decisions.md 147); the rest by `fillSome`.
       if (!morePull && this.fill?.active() && this.kept?.wantedUnits().length) {
-        if ((await this.inPhase('snapshot', () => this.fillOrStartOver(() => this.fill!.fillWanted()))).length > 0) await this.afterFill();
+        if ((await this.inPhase('fill', () => this.fillOrStartOver(() => this.fill!.fillWanted()))).length > 0) await this.afterFill();
       }
       if (!this.opts.deliverOnly) await this.inPhase('pull', () => this.afterPull(morePull));
-      result = { ...idle, pushed: accepted, rejected, pulled, more: morePush || !!moreNear || morePull, filling: !!this.fill?.active() };
+      result = { ...IDLE, pushed: accepted, rejected, pulled, more: morePush || !!moreNear || morePull, filling: !!this.fill?.active() };
     } catch (err) {
       unrenewed = err instanceof UnrenewedError;
-      if (err instanceof OfflineError) result = { ...idle, offline: true };
-      else if (err instanceof ClientTooOldError) result = { ...idle, tooOld: true };
-      else if (err instanceof NotAuthorizedError) result = { ...idle, refused: err.message };
-      else {
-        const code = diagCodeOf(err);
-        await this.recordSync(started, idle, 'error', {
-          error: err instanceof Error ? err.name : 'non-error',
-          phase: (typeof err === 'object' && err !== null ? this.failedIn.get(err) : undefined) ?? 'push',
-          ...(code ? { code } : {})
-        });
+      if (err instanceof OfflineError) result = { ...IDLE, offline: true };
+      else if (err instanceof ClientTooOldError) result = { ...IDLE, tooOld: true };
+      else if (err instanceof NotAuthorizedError) {
+        result = { ...IDLE, refused: err.message };
+        refusedIn = this.failedIn.get(err);
+      } else {
+        await this.recordSync(started, this.soFar(), 'error', this.failureOf(err, 'push'));
         throw err;
       }
     }
-    const outcome = result.offline ? (unrenewed ? 'unrenewed' : 'offline') : result.tooOld ? 'too_old' : result.refused !== null ? 'refused' : 'ok';
-    await this.recordSync(started, result, outcome);
-    this.recordOpen(result);
+    const outcome: SyncOutcome = result.offline ? (unrenewed ? 'unrenewed' : 'offline') : result.tooOld ? 'too_old' : result.refused !== null ? 'refused' : 'ok';
+    // A sync that stopped part-way says what it moved before it stopped; the caller is told nothing moved, as before.
+    await this.recordSync(started, outcome === 'ok' ? result : this.soFar(), outcome, refusedIn ? { phase: refusedIn } : {});
+    await this.recordOpen(result);
     return result;
+  }
+
+  /** Count a run's network time, pages and work from here (a `sync()`, or a fill step between them). */
+  private restartRun(): void {
+    this.pages = 0;
+    this.calls.restart();
+    this.refusals = {};
+    this.progress = { pushed: 0, rejected: 0, pulled: 0, refusedAgain: 0 };
+  }
+
+  /** What the run moved so far, as a result for its record. */
+  private soFar(): SyncResult {
+    const { pushed, rejected, pulled } = this.progress;
+    return { ...IDLE, pushed, rejected, pulled };
+  }
+
+  /** A failure's tags for its `sync` record: its class, where it happened (the innermost step that said), and its code. */
+  private failureOf(err: unknown, phase: SyncPhase): { error: string; phase: SyncPhase; code?: string } {
+    const code = diagCodeOf(err);
+    return {
+      error: errorName(err),
+      phase: (typeof err === 'object' && err !== null ? this.failedIn.get(err) : undefined) ?? phase,
+      ...(code ? { code } : {})
+    };
+  }
+
+  /**
+   * A step outside `sync()` failed (a fill slice, a passage's fill or a checkpoint a screen asked for), and its
+   * caller carries on or shows only a status line: a `sync` record, through the same hourly throttle, so a step that
+   * fails every time shows. Offline is no news. `net`: the step restarted the run's clock, so its network ms are its own.
+   */
+  private async recordStepFailure(started: number, err: unknown, phase: SyncPhase, net = false): Promise<void> {
+    if (err instanceof OfflineError || err instanceof CutGoneError) return;
+    const outcome: SyncOutcome = err instanceof NotAuthorizedError ? 'refused' : err instanceof ClientTooOldError ? 'too_old' : 'error';
+    const failure = outcome === 'error' ? this.failureOf(err, phase) : { phase: this.failureOf(err, phase).phase };
+    await this.recordSync(started, net ? this.soFar() : IDLE, outcome, failure, { net });
   }
 
   /** Push, pull, then attest and sweep (docs/nearby-sync-plan.md section 6); the sweep and what it settles wait until nothing more is to pull. */
@@ -1897,12 +2109,16 @@ export class SyncClient<S = LanguageState> {
   fillSome(budgetMs: number = this.fillBudgetMs): Promise<{ filled: number; filling: boolean; offline: boolean }> {
     return this.exclusive(async () => {
       if (!this.fill?.active() || !this.loaded) return { filled: 0, filling: false, offline: false };
+      const started = this.elapsed();
+      this.restartRun();
       try {
-        const filled = await this.inPhase('snapshot', () => this.fillOrStartOver(() => this.fill!.step(budgetMs, this.opts.fillFirst, this.elapsed)));
+        const filled = await this.inPhase('fill', () => this.fillOrStartOver(() => this.fill!.step(budgetMs, this.opts.fillFirst, this.elapsed)));
         if (filled.length > 0) await this.afterFill();
         return { filled: filled.length, filling: this.fill.active(), offline: false };
       } catch (err) {
         if (err instanceof OfflineError) return { filled: 0, filling: this.fill.active(), offline: true };
+        // The session shows only a status line: the record says what failed, and where.
+        await this.recordStepFailure(started, err, 'fill', true);
         throw err;
       }
     });
@@ -2165,66 +2381,101 @@ export class SyncClient<S = LanguageState> {
     return seq;
   }
 
-  /** The first sync since `trackOpen` that read the stream up to date: what opening it cost, once. */
-  private recordOpen(r: SyncResult): void {
+  /** The first sync since `trackOpen` that read the stream up to date: what opening it cost, once, and its start forgotten. */
+  private async recordOpen(r: SyncResult): Promise<void> {
     const o = this.opening;
     if (!o) return;
     o.pulled += r.pulled;
-    if (r.offline || r.tooOld || r.refused !== null || r.more) return;
+    if (r.offline || r.tooOld || r.refused !== null || r.more) { await this.keepOpening(o); return; }
     this.opening = null;
     this.opts.diag?.record('open', {
       ...this.stream(),
-      n: { ms: this.elapsed() - o.started, syncs: o.syncs, pulled: o.pulled, snapshotMs: o.snapshotMs, loadMs: o.loadMs },
+      n: { ms: this.openingMs(o), syncs: o.syncs, pulled: o.pulled, snapshotMs: o.snapshotMs, loadMs: o.loadMs, sessions: o.sessions },
       t: { cold: o.cold ? 'yes' : 'no' }
     });
+    if (this.opts.diag) await this.storeWrite({ meta: { [this.openingKey()]: '' } }).catch(() => { /* diagnostics never fail a sync */ });
+  }
+
+  /** `offlineSince:<org>/<stream>`: when the phone last went away from the server (wall ms), '' when it is back. */
+  private offlineKey(): string {
+    return `offlineSince:${this.opts.orgId}/${this.opts.streamId}`;
+  }
+
+  /** When the phone went away from the server, kept across app sessions, or null while it is not away. */
+  private async awaySince(): Promise<number | null> {
+    if (this.offlineSince === undefined) {
+      const kept = Number((await this.opts.store.meta(this.offlineKey())) || NaN);
+      this.offlineSince = Number.isFinite(kept) ? kept : null;
+    }
+    return this.offlineSince;
+  }
+
+  private async setAwaySince(at: number | null): Promise<void> {
+    this.offlineSince = at;
+    await this.storeWrite({ meta: { [this.offlineKey()]: at === null ? '' : String(at) } });
   }
 
   /**
    * One record per sync worth knowing about: it moved something, it was
-   * slow, it ended a quiet spell, or its outcome changed. A phone polling a
-   * dead radio every few minutes for a month writes one record an hour, not
-   * thousands. Never throws: a diagnostics failure must not fail a sync.
+   * slow, it ended a quiet spell, or its outcome changed. A failure (offline,
+   * refused, an error) is recorded at most once an hour for each outcome,
+   * phase and code, with `repeats`, the syncs of it left unrecorded since: a
+   * phone polling a dead radio every few minutes for a month writes one
+   * record an hour, not thousands, and a second failure in the hour is not
+   * hidden behind the first. Never throws: a diagnostics failure must not
+   * fail a sync. `net`: the run's network ms and pages are its own (a step
+   * outside a sync gives none unless it restarted the run).
    */
   private async recordSync(
     started: number,
     r: SyncResult,
-    outcome: string,
-    failure: { error?: string; code?: string; phase?: SyncPhase } = {}
+    outcome: SyncOutcome,
+    failure: { error?: string; code?: string; phase?: SyncPhase } = {},
+    o: { net?: boolean } = {}
   ): Promise<void> {
     const diag = this.opts.diag;
     if (!diag?.isEnabled) return;
     try {
       const now = this.elapsed();
       const ms = now - started;
-      const repeat = this.lastOutcome?.outcome === outcome && now - this.lastOutcome.at < REPEAT_OUTCOME_MS;
       // A sign-in that cannot be renewed keeps the phone off the server as surely as no signal: one spell.
       const away = outcome === 'offline' || outcome === 'unrenewed';
-      const offlineMs = !away && this.offlineSince !== null ? now - this.offlineSince : undefined;
-      if (away) this.offlineSince ??= started;
-      else this.offlineSince = null;
-      const moved = r.pushed + r.pulled + r.rejected + this.requeuedSinceRecord > 0;
-      const worth = outcome === 'ok' ? moved || ms >= SLOW_SYNC_MS || offlineMs !== undefined || this.lastOutcome?.outcome !== 'ok' : !repeat;
-      if (!worth) return;
+      const since = await this.awaySince();
+      const offlineMs = !away && since !== null ? Math.max(0, now - since) : undefined;
+      if (away && since === null) await this.setAwaySince(started);
+      else if (!away && since !== null) await this.setAwaySince(null);
+      const key = `${outcome}|${failure.phase ?? ''}|${failure.code ?? ''}`;
+      const seen = this.outcomes.get(key);
+      // Events queued again as not listed and refused again moved nothing: a language never listed is not news every poll.
+      const moved = r.pushed + r.pulled + Math.max(0, r.rejected - this.progress.refusedAgain) + this.requeuedSinceRecord > 0;
+      const worth = outcome === 'ok'
+        ? moved || ms >= SLOW_SYNC_MS || offlineMs !== undefined || this.lastOutcome?.outcome !== 'ok'
+        : !seen || now - seen.at >= REPEAT_OUTCOME_MS;
+      if (!worth) {
+        if (seen) seen.repeats += 1;
+        return;
+      }
       this.lastOutcome = { outcome, at: now };
-      const netMs = this.net.push + this.net.pull;
+      if (outcome !== 'ok') this.outcomes.set(key, { at: now, repeats: 0 });
+      const repeats = seen?.repeats ?? 0;
       const requeued = this.requeuedSinceRecord;
       this.requeuedSinceRecord = 0;
+      const pushNetMs = this.calls.ms('push');
+      const pullNetMs = this.calls.ms('pull');
       diag.record('sync', {
         ...this.stream(),
         n: {
           ms,
-          pushNetMs: this.net.push,
-          pullNetMs: this.net.pull,
-          applyMs: Math.max(0, ms - netMs),
+          ...(o.net !== false ? { pushNetMs, pullNetMs, applyMs: Math.max(0, ms - pushNetMs - pullNetMs), pages: this.pages } : {}),
           pushed: r.pushed,
           rejected: r.rejected,
-          ...this.refusals,
+          ...(o.net !== false ? this.refusals : {}),
           requeued,
           pulled: r.pulled,
-          pages: this.net.pages,
           more: r.more ? 1 : 0,
           pending: await this.pendingCount(),
-          ...(offlineMs !== undefined ? { offlineMs } : {})
+          ...(offlineMs !== undefined ? { offlineMs } : {}),
+          ...(repeats > 0 ? { repeats } : {})
         },
         t: { outcome, ...failure }
       });
@@ -2257,6 +2508,12 @@ export class SyncClient<S = LanguageState> {
    */
   async pendingCount(): Promise<number> {
     return this.opts.store.pendingCountBy(this.opts.orgId, this.opts.streamId, this.opts.actorId);
+  }
+
+  /** The same events themselves: what the person's waiting work is made of (waitingWork.ts). */
+  async ownPending(): Promise<AnyEvent[]> {
+    const { store, orgId, streamId, actorId } = this.opts;
+    return (await store.pending(orgId, streamId)).filter((l) => l.event.actorId === actorId).map((l) => l.event);
   }
 
   /** Events of this stream the server refused, kept in the log (invariant 1): what the person must be told about. */
@@ -2315,7 +2572,7 @@ export class SyncClient<S = LanguageState> {
       foldedNow: async (events) => {
         // Lines catch up before the page is shown: a list never reads a passage ahead of its line.
         this.lines?.touched(this.state as unknown as LanguageState, events);
-        await this.lines?.refresh().catch(() => { /* owed still; the next change tries again */ });
+        await this.lines?.refresh().catch(this.linesFailed);
         this.revision += 1;
       },
       touched: (events) => this.lines?.touched(this.state as unknown as LanguageState, events),

@@ -50,7 +50,7 @@ and in Play Console.
 | Field | Answer |
 | --- | --- |
 | Privacy policy | https://next.langquest.org/privacy (`apps/mobile/public/privacy.html`, served with the web app) |
-| Account deletion | https://next.langquest.org/delete-account (`apps/mobile/public/delete-account.html`); in the app, on a phone or the web: Me → More settings → Delete account (decisions.md 46; Settings became Me, decision 71) |
+| Account deletion | https://next.langquest.org/delete-account (`apps/mobile/public/delete-account.html`); in the app, on a phone or the web: Me → your name (Edit Account) → Delete account (decisions.md 46; Settings became Me, decision 71, and More settings was folded into Me, decision 71 amended 2026-12-01) |
 
 ## App access
 
@@ -60,6 +60,12 @@ repository), an **Organization Admin** of the sample organization
 "LangQuest Sample" with the Dinka language. "Sign in details provide full
 access to all features": **ticked** (Organization Admin; no paid content).
 
+Google Play's pre-launch robot signs in with it on every new build and taps
+every button, so the server sends no reset link or invite email for it and
+answers as if it did (LAN-354,
+`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`). A new
+review account goes in `supabase/functions/_shared/storeReview.ts`.
+
 Share nearby (Android, labelled experimental) appears only for an
 organization that LangQuest staff have turned nearby sync on for, so
 "LangQuest Sample" must have it on before a build with it goes to review
@@ -68,10 +74,13 @@ the instructions add: "Share nearby passes the team's work between two
 Android phones with no internet. Sign in as the test account on two Android
 10 or later phones and open the same language on both. Turn the internet off
 on both (airplane mode, then Bluetooth and Wi-Fi back on), tap the Share
-nearby button at the top of the screen on both and turn it on; Android asks
-for Nearby devices (or, on Android 10 to 12, location) first. It shares only
-while a phone has no internet." (Since 2026-11-30 the switch is a button in
-every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md.) Without the flag the reviewer cannot
+nearby button at the top of the screen on both and turn on Meeting; Android
+asks for Nearby devices (or, on Android 10 to 12, location) first. It shares
+only while a phone has no internet." (Since 2026-11-30 the switch is a button in
+every header, docs/decisions/2026-11-30-share-nearby-in-every-header.md; until
+2026-12-04 the instructions said "turn it on", when the button opened a sheet
+with one switch. It now opens Share nearby, with Automatically and Meeting,
+docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md.) Without the flag the reviewer cannot
 reach the feature behind the new permissions. `nearby_join` (joining
 offline, phase 6) stays off for "LangQuest Sample" and is not described,
 as before; it adds no permission. It has its own grant again since
@@ -157,7 +166,7 @@ changes how much it keeps, not who may read it, so it changes no answer. **Proce
 | Personal info | Phone number (a guest reviewer's contact, typed in by a user) | Yes | No | Optional | App functionality |
 | Messages | Other in-app messages (review comments, join request messages, feedback sent from help mode) | Yes | No | Optional | App functionality |
 | Audio | Voice or sound recordings | Yes | No | Required | App functionality |
-| App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review) | Yes | No | Required | App functionality |
+| App activity | Other user-generated content (reviews, notes, answers, reports of content or people, blocked people, which Bibles and guides were used for a version or review, the languages a person says they know, from 2026-12-04) | Yes | No | Required | App functionality |
 | Photos and videos | Photos (pictures and maps an admin adds to a study guide; a screenshot of the app, or a picture of their own, someone chooses to add to feedback) | Yes | No | Optional | App functionality |
 | Photos and videos | Videos (films an admin adds to a study guide) | Yes | No | Optional | App functionality |
 | Audio | Other audio files (step and glossary audio an admin uploads to a study guide) | Yes | No | Optional | App functionality |
@@ -185,8 +194,13 @@ changes.
 
 `expo-keep-awake` (decisions.md 106) keeps the screen on while the
 microphone is recording, so a hands-free session is not ended by the
-screen timeout. It sets a flag on the app's window; it needs no Android
-permission and collects or sends nothing, so no Play Console answer changes.
+screen timeout. Share nearby uses it too: its page while it looks for
+teammates and shares, and the switch while it shares with a teammate, ten
+minutes at most (`docs/nearby-sync-plan.md` 15.22); since 2026-12-04, on a
+phone with no cover, a meeting for as long as it lasts, which ends ten minutes
+after the last transfer, and the switch as before (15.23). It sets a flag on the
+app's window; it needs no Android permission and collects or sends nothing,
+so no Play Console answer changes.
 
 `expo-secure-store` (decisions.md 60, amended 2026-10-15) keeps the
 signed-in session, and sessions kept for a shared phone's hand-overs, in the
@@ -206,7 +220,7 @@ the phone and never stored or sent; an email or sign-in name is kept only as
 a hash salted per phone. Nothing new leaves the phone, so no data type
 changes, and account creation and sign-in methods are unchanged.
 
-The app lock (decisions.md 253), a switch in More settings that is off until
+The app lock (decisions.md 253), a switch on Me that is off until
 the person turns it on, asks for that same pattern each time the app opens or
 is come back to. The pattern is checked on the phone against the sign-out
 lock above; the app keeps only which people on the phone turned it on (their
@@ -262,6 +276,38 @@ Bible Brain's CDN or openbible.com by plain links, as a browser fetches a
 file. That is content coming in, not data going out, so it adds no data
 type and no sharing.
 
+UBS's pictures on verses
+(docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md) load from
+Bible Aquifer's server (`cdn.aquifer.bible`, over HTTPS) by plain links when
+someone opens a passage's pictures, as FIA's guide pictures do. That is
+content coming in, not data going out, so no Play Console answer changes.
+
+The open Bibles from Bible Aquifer
+(docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md) are library
+documents on our server, like LangQuest's other sources; the two with
+recordings name MP3 files on Bible Aquifer's server (`cdn.aquifer.bible`),
+which a phone downloads by plain links and a browser through our Worker, as
+openbible.com's. That is content coming in, not data going out, so no Play
+Console answer changes.
+
+The Digital Bible Library's Bibles
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md)
+come in with an organization's own DBL key, which an admin types once. The
+key is the organization's credential for DBL, not information about a
+person: it goes over HTTPS to our Worker, which checks it with DBL and keeps
+it encrypted in Supabase Vault; no app, answer or log gets it back. Our
+Worker sends DBL only the key's signature and which Bibles to list or fetch,
+no user data, and the Bibles become library documents on our server. That
+is content coming in, not data going out, so no Play Console or App Store
+Connect answer changes.
+
+The pictures and audio FIA's study guides name
+(docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md)
+come from LangQuest's own copy in our storage, through our Worker, as a
+team's own guide files do; FIA's server is asked only when that copy cannot
+come. That is content coming in, from our own server instead of FIA's, not
+data going out, so no Play Console or App Store Connect answer changes.
+
 Feedback from help mode (decisions.md 145): while help is on, Send feedback
 opens a sheet where someone types or says (a voice note) what is wrong or what
 would help. It goes to
@@ -295,7 +341,7 @@ learns which version is live from Apple's public lookup and Google Play's
 public app page, which send no user data. Nothing is collected or sent, and no Play Console answer
 changes.
 
-A phone's disguise (decisions.md 171): under Me → More settings → App icon,
+A phone's disguise (decisions.md 171): under Me → App icon,
 someone may give the app one of ten icons, five calculators and five
 notepads, and a code of 4 to 12 digits. From then on the app opens on a
 working calculator or notepad, and the code typed there opens LangQuest.
@@ -382,7 +428,9 @@ team's unsent work between the two phones, with no internet.
   2026-11-29 that is what the Share nearby switch turns on (off until the person turns it on),
   and the switch says why before Android's prompt: on Work and Sync until 2026-11-30, then in
   the sheet the header's Share nearby button opens, where the switch's card says it is used only
-  while LangQuest is open, above Give permission, which brings the prompt. The
+  while LangQuest is open, above Give permission, which brings the prompt. Since 2026-12-04 the
+  button opens Share nearby itself, which asks only once Automatically or Meeting is on, with the
+  switch's words, before Android's prompt (15.23). The
   quiet room itself asks for nothing, runs only once these were granted, and stops when the
   screen goes off, so it needs no `FOREGROUND_SERVICE` either.
   None of these needs a Play Console declaration form (only background location does), but
@@ -471,7 +519,7 @@ member taps once after both compare two pictures.
   (`deleted_profile_ids`), so no copy of a newcomer's invitation can bring the account back; the
   id names nobody once the account is gone, and nothing else is kept. Someone with no account yet
   has nothing on our server to delete: their data is only on phones. "Remove me from this
-  phone", under More settings in place of Sign out and Delete account, erases them from it: the
+  phone", on Me in place of Sign out and Delete account, erases them from it: the
   person, the install key, the chains and passes it signed, their discovery keys and who was
   nearby. Work they made stays in the phone's copy of the team's work, as anyone's does, and is
   never sent from it as them. Uninstalling the app or clearing its storage erases everything.
@@ -521,7 +569,8 @@ phone with no internet shares with teammates nearby while LangQuest is open and 
 unless the person turned "Share while LangQuest is open" off on Share nearby. Since 2026-11-29
 (docs/nearby-sync-plan.md 15.15) the one feature `nearby` covers it, and it runs where the person
 turned the Share nearby switch on (off until then, except on a phone let in offline). It uses only the
-permissions Share nearby was already granted and never asks, keeps no screen awake, runs no
+permissions Share nearby was already granted and never asks, keeps the screen awake only while
+it shares with a teammate, ten minutes at most (since 2026-12-04, 15.22), runs no
 service and shows no notification, stops when the screen goes off, never hosts or joins a
 hotspot, and never runs on a phone that wears a disguise or behind the app lock; it shares only
 with teammates whose certificate was renewed within the last two weeks, or whom this phone met
@@ -530,7 +579,11 @@ which the phone keeps the day of each such meeting on the phone alone. It sends 
 the phone, so no Data safety, permission, content or audience answer changes. From 2026-11-24 it
 also gives a starting copy on Android to a teammate let in offline whose copy is short or lost,
 and such a person takes one, as on Share nearby: the same data between the same members, so
-again no answer changes.
+again no answer changes. Since 2026-12-04 (15.23) the switch is named Automatically, and a
+second switch on Share nearby, Meeting, runs what Share nearby's page ran while open (the
+screen kept on, Connect, the hotspot, no limit on files) until ten minutes after the last
+transfer, in front and offline only; the page runs nothing by being opened. The same data
+between the same members, and a meeting is kept in memory alone, so no answer changes.
 
 Share nearby's diagnostics (`docs/diagnostics.md`, the `nearby` kind in the facts block):
 on Android, a record when a room stops, when a session ends, when Find fails and when the
@@ -639,18 +692,18 @@ this block.
     "context": ["appVersion", "channel", "embedded", "installId", "model", "os", "osVersion", "protocolVersion", "reducerVersion", "runtimeVersion", "updateId"],
     "kinds": {
       "audio": ["encodeFail", "interrupted", "maxWaitBusyMs", "maxWaitCopyMs", "maxWaitLinkMs", "maxWaitLoadMs", "maxWaitMs", "maxWaitStreamed", "micRefused", "playFail", "playNotHere", "plays", "saveFail", "startFail", "stopFail", "streamFail", "streamWaitMs", "streamWaits", "takeMs", "takes", "tooShort", "waitMs", "waits", "wavKept"],
-      "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
+      "auth": ["accountLeft", "action", "ageH", "attempt", "code", "eventsLeft", "eventsRefused", "ms", "op", "outcome", "pending", "sinceOkMs", "status", "uploadsLeft"],
       "checkpoint": ["kb", "ms", "path", "pruned", "seq"],
       "device": ["blobCacheMb", "blobsWanted", "dbMb", "diagDropped", "diagQueued", "freeDiskMb", "journalFailed", "journalPending", "localEvents", "lostFiles", "lostRecordings", "oldestUnsentMin", "streams", "totalDiskMb", "uploadsWaiting", "wantedStuckMin"],
       "error": ["code", "errorId", "fatal", "name", "where"],
       "expected": ["code", "count", "name", "where"],
       "fill": ["event", "headKb", "ms", "msToMap", "passages", "reason", "rows", "why"],
-      "nearby": ["adv", "alone", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "link", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "taps", "viaDirect", "waitMs", "why"],
+      "nearby": ["adv", "alone", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "link", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "taps", "upCode", "viaDirect", "waitMs", "why"],
       "load": ["checkpoint", "events", "foldMs", "fromSnapshot", "ms", "readMs", "reason", "staleCheckpointSeq"],
-      "open": ["cold", "loadMs", "ms", "pulled", "snapshotMs", "syncs"],
-      "snapshot": ["bytes", "chunks", "ms", "outcome", "resumedChunks", "seq", "why"],
-      "sync": ["applyMs", "code", "error", "more", "ms", "offlineMs", "outcome", "pages", "pending", "phase", "pullNetMs", "pulled", "pushNetMs", "pushed", "rejClockAhead", "rejInvalid", "rejNotAllowed", "rejNotListed", "rejNotMember", "rejOther", "rejected", "requeued"],
-      "transfer": ["bytes", "count", "dir", "failAuth", "failBadDigest", "failDisk", "failGone", "failHash", "failHttp4xx", "failHttp5xx", "failNotFound", "failOffline", "failOther", "failTooLarge", "fetchMs", "maxMs", "ms", "signMs", "src", "verifyMs"]
+      "open": ["cold", "loadMs", "ms", "pulled", "sessions", "snapshotMs", "syncs"],
+      "snapshot": ["bytes", "chunks", "ms", "outcome", "repeats", "resumedChunks", "savedChunks", "seq", "why", "writeMs"],
+      "sync": ["applyMs", "code", "error", "more", "ms", "offlineMs", "outcome", "pages", "pending", "phase", "pullNetMs", "pulled", "pushNetMs", "pushed", "rejClockAhead", "rejInvalid", "rejNotAllowed", "rejNotListed", "rejNotMember", "rejOther", "rejected", "repeats", "requeued"],
+      "transfer": ["bytes", "count", "dir", "failAuth", "failBadDigest", "failDisk", "failGone", "failHash", "failHttp4xx", "failHttp5xx", "failNotFound", "failOffline", "failOther", "failTooLarge", "failUnrenewed", "fetchMs", "maxMs", "ms", "signMs", "src", "verifyMs"]
     }
   }
 }

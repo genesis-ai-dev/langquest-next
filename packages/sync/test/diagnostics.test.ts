@@ -2,11 +2,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { HlcClock } from '@langquest-next/core';
 import {
   classifyTransferFailure,
+  DIAG_TOKEN,
   Diagnostics,
+  errorCode,
+  nativeFailureName,
   MemoryDiagStore,
   sanitizeContext,
   sanitizeDiag,
   stackFrames,
+  transferFailureCode,
   type DiagRecord,
   type DiagStore
 } from '../src/diagnostics';
@@ -96,6 +100,90 @@ describe('classifyTransferFailure', () => {
     expect(classifyTransferFailure(new Error('Download failed (500)'))).toBe('http5xx');
     // A hash in the text is not a status.
     expect(classifyTransferFailure(new Error('hash mismatch for 413abc: got 404def'))).toBe('hash');
+  });
+
+  it("reads a link the platform dropped or cancelled as offline (OkHttp, iOS)", () => {
+    // Why (audit, 2026-12-04): Android's dropped links were counted as `other`, so a weak link looked like a fault.
+    for (const text of ['unexpected end of stream on https://x.example/...', 'stream was reset: CANCEL', 'Socket closed', 'Canceled', 'cancelled']) {
+      expect(classifyTransferFailure(new Error(text))).toBe('offline');
+    }
+    expect(classifyTransferFailure(new Error('Download failed (404)'))).toBe('notFound');
+  });
+
+  it('a sign-in not renewed is offline for what the app does next, and its own class for the transfer tally', async () => {
+    // Why: it read as no signal while the radio was fine; but every caller that waits for the link must still wait.
+    const notRenewed = new Error('Network request failed: the sign-in could not be renewed yet');
+    const answered = new TypeError('Network request failed: sign-in renewal answered 503');
+    expect(classifyTransferFailure(notRenewed)).toBe('offline');
+    expect(classifyTransferFailure(answered)).toBe('offline');
+    expect(classifyTransferFailure(notRenewed, { unrenewed: true })).toBe('unrenewed');
+    expect(classifyTransferFailure(answered, { unrenewed: true })).toBe('unrenewed');
+    expect(classifyTransferFailure(new Error('Network request failed'), { unrenewed: true })).toBe('offline');
+    const store = new MemoryDiagStore();
+    const diag = new Diagnostics({ store, newId: () => 'u' });
+    diag.transfer('up', { orgId: 'o', streamId: 'p', bytes: 0, ms: 3, failure: classifyTransferFailure(notRenewed, { unrenewed: true }) });
+    diag.closeTallies();
+    await diag.settle();
+    expect(store.records[0]!.n).toMatchObject({ count: 1, failUnrenewed: 1 });
+  });
+
+  // LAN-220: Android's OkHttp names a connection that dropped mid-answer so, and the chapter was given up as `other`
+  // instead of asked for again once the connection was back.
+  it("reads OkHttp's dropped connection as offline", () => {
+    const rejected = "Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: ";
+    expect(classifyTransferFailure(new Error(`${rejected}java.io.IOException: unexpected end of stream on https://cdn.example.org/a.mp3`))).toBe('offline');
+    expect(classifyTransferFailure(new Error(`${rejected}java.net.ProtocolException: unexpected end of stream`))).toBe('offline');
+    expect(classifyTransferFailure(new Error(`${rejected}okhttp3.internal.http2.StreamResetException: stream was reset: INTERNAL_ERROR`))).toBe('offline');
+    expect(classifyTransferFailure(new Error(`${rejected}java.io.IOException: closed`))).toBe('other');
+  });
+});
+
+describe('nativeFailureName', () => {
+  // LAN-220: two Android phones each lost two chapters of reference audio to a failure counted only as `other`.
+  it("names the native exception an Android rejection carries, by its short class name", () => {
+    expect(nativeFailureName(new Error('java.net.SocketTimeoutException: timeout'))).toBe('SocketTimeoutException');
+    expect(nativeFailureName(new Error("Call to function 'FileSystemFile.downloadFileAsync' has been rejected.\n→ Caused by: okhttp3.internal.http2.StreamResetException: stream was reset: INTERNAL_ERROR"))).toBe('StreamResetException');
+    expect(nativeFailureName(new Error('java.io.IOException: unexpected end of stream on https://cdn.example.org/a/b.mp3?sig=x'))).toBe('IOException');
+    // Expo's wrapper is passed over for the exception it wraps.
+    expect(nativeFailureName(new Error('expo.modules.kotlin.exception.CodedException$Unexpected: kotlin.KotlinNullPointerException'))).toBe('KotlinNullPointerException');
+  });
+
+  it('takes nothing from a message that names no native class, nor from a link or a path', () => {
+    expect(nativeFailureName(new Error('Download failed (404)'))).toBeNull();
+    expect(nativeFailureName(new Error('stream was reset: CANCEL'))).toBeNull();
+    expect(nativeFailureName(new Error('could not open https://x.example.org/files/a.MyError'))).toBeNull();
+    expect(nativeFailureName(new Error('could not open https://x.example.org/a?file=org.example.TrackError&sig=1'))).toBeNull();
+    expect(nativeFailureName('java.io.IOException')).toBeNull();
+    expect(nativeFailureName(undefined)).toBeNull();
+  });
+
+  it('answers a name a diagnostics tag keeps, and none longer', () => {
+    const longest = nativeFailureName(new Error(`java.lang.${'A'.repeat(61)}Exception: x`));
+    expect(longest).toBe(`${'A'.repeat(61)}Exception`);
+    expect(DIAG_TOKEN.test(longest!)).toBe(true);
+    expect(nativeFailureName(new Error(`java.lang.${'A'.repeat(62)}Exception: x`))).toBeNull();
+  });
+});
+
+describe('transferFailureCode', () => {
+  const coded = (message: string, code: string) => Object.assign(new Error(message), { code });
+
+  it('counts a failure by its class, and one no class places by the most the error says of itself', () => {
+    expect(transferFailureCode(new Error('Download failed (404)'))).toBe('notFound');
+    expect(transferFailureCode(new Error('java.net.SocketTimeoutException: timeout'))).toBe('offline');
+    // Expo's code for a native exception goes behind the exception's own name.
+    expect(transferFailureCode(coded('→ Caused by: java.io.IOException: closed', 'ERR_UNEXPECTED'))).toBe('IOException');
+    expect(transferFailureCode(coded('Unable to download a file: the destination file already exists', 'ERR_DESTINATION_ALREADY_EXISTS'))).toBe('ERR_DESTINATION_ALREADY_EXISTS');
+    expect(transferFailureCode(Object.assign(new Error('refused'), { status: 409 }))).toBe('http409');
+    expect(transferFailureCode(new Error('something else'))).toBe('other');
+    expect(transferFailureCode('x')).toBe('other');
+  });
+
+  it('takes an error code only when it is a code', () => {
+    expect(errorCode(coded('x', 'PGRST301'))).toBe('PGRST301');
+    expect(errorCode(coded('x', 'not a code: it has words'))).toBeUndefined();
+    expect(errorCode(Object.assign(new Error('x'), { status: 503 }))).toBe('http503');
+    expect(errorCode(null)).toBeUndefined();
   });
 });
 
@@ -195,12 +283,81 @@ describe('Diagnostics', () => {
     now.t += 3_600_000;
     diag.expected('held invite', 'Error', '42501');
     await diag.settle();
+    // The hour is over: its five close, stamped when it began, and the sixth starts the next hour's.
     expect(store.records).toHaveLength(1);
-    expect(store.records[0]).toMatchObject({ kind: 'expected', t: { where: 'held invite', name: 'Error', code: '42501' }, n: { count: 6 } });
+    expect(store.records[0]).toMatchObject({ kind: 'expected', at: 1000, t: { where: 'held invite', name: 'Error', code: '42501' }, n: { count: 5 } });
     diag.closeTallies();
     await diag.settle();
     expect(store.records.find((r) => r.kind === 'audio')).toMatchObject({ orgId: 'o', streamId: 'p', n: { takes: 1, takeMs: 4200, micRefused: 1 } });
     expect(store.records.find((r) => r.kind === 'expected' && r.t.code === 'PGRST301')?.n.count).toBe(1);
+    expect(store.records.filter((r) => r.kind === 'expected' && r.t.code === '42501').map((r) => [r.at, r.n.count])).toEqual([[1000, 5], [1000 + 3_600_000, 1]]);
+  });
+
+  it('closes a tally past its window before adding to it, so a sample hours later is not counted in an old hour', async () => {
+    // Why (audit, 2026-12-04): a tally closed only on its next sample, after adding it, and was stamped with that
+    // moment: an hour opened at 09:00 and next touched at 15:00 said 15:00 and held the 15:00 failure.
+    const { store, diag, now } = make();
+    diag.audio({ orgId: 'o', streamId: 'p' }, 'plays');
+    diag.transfer('down', { orgId: 'o', streamId: 'p', bytes: 10, ms: 5 });
+    now.t += 6 * 3_600_000;
+    diag.audio({ orgId: 'o', streamId: 'p' }, 'playFail');
+    diag.transfer('down', { orgId: 'o', streamId: 'p', bytes: 20, ms: 5, failure: 'offline' });
+    await diag.settle();
+    expect(store.records.map((r) => [r.kind, r.at, r.n])).toEqual([
+      ['audio', 1000, { plays: 1 }],
+      ['transfer', 1000, { count: 1, ms: 5, maxMs: 5, bytes: 10 }]
+    ]);
+    diag.closeTallies();
+    await diag.settle();
+    const late = 1000 + 6 * 3_600_000;
+    expect(store.records.slice(2).map((r) => [r.kind, r.at, r.n])).toEqual([
+      ['audio', late, { playFail: 1 }],
+      ['transfer', late, { count: 1, ms: 5, maxMs: 5, failOffline: 1 }]
+    ]);
+  });
+
+  it('closes a quiet tally on a timer at the end of its window', async () => {
+    // Why: a tally lived in memory until the next sample or delivery, so an app killed meanwhile lost it.
+    vi.useFakeTimers();
+    try {
+      const store = new MemoryDiagStore();
+      let n = 0;
+      const diag = new Diagnostics({ store, newId: () => `d${++n}`, tallyWindowMs: 60_000, hourlyWindowMs: 3_600_000 });
+      const opened = Date.now();
+      diag.transfer('up', { orgId: 'o', streamId: 'p', bytes: 1, ms: 1 });
+      diag.expected('held invite', 'Error', '42501');
+      await vi.advanceTimersByTimeAsync(59_999);
+      await diag.settle();
+      expect(store.records).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await diag.settle();
+      expect(store.records.map((r) => [r.kind, r.at])).toEqual([['transfer', opened]]);
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await diag.settle();
+      expect(store.records.map((r) => [r.kind, r.at])).toEqual([['transfer', opened], ['expected', opened]]);
+      // A tally closed by hand leaves no timer behind to write it twice.
+      diag.audio({}, 'plays');
+      diag.closeTallies();
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await diag.settle();
+      expect(store.records.filter((r) => r.kind === 'audio')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tallies expected failures by language when given one, and keeps the old call as it was', async () => {
+    // Why: `sync request` / `no_answer` said a request went unanswered, never in which language.
+    const { store, diag } = make();
+    diag.expected('sync request', 'pull', 'no_answer', { orgId: 'o', streamId: 'p' });
+    diag.expected('sync request', 'pull', 'no_answer', { orgId: 'o', streamId: 'q' });
+    diag.expected('sync request', 'pull', 'no_answer', { orgId: 'o', streamId: 'p' });
+    diag.expected('held invite', 'Error');
+    diag.closeTallies();
+    await diag.settle();
+    expect(store.records.map((r) => [r.orgId, r.streamId, r.t.where, r.n.count])).toEqual([
+      ['o', 'p', 'sync request', 2], ['o', 'q', 'sync request', 1], [undefined, undefined, 'held invite', 1]
+    ]);
   });
 
   it('adds how long plays waited for sound to the audio tally: how many, in all, and the longest', async () => {
@@ -243,13 +400,16 @@ describe('Diagnostics', () => {
     expect(diag.takeDropped()).toBe(0);
   });
 
-  it('survives a store that fails', async () => {
+  it('survives a store that fails, and counts what it lost', async () => {
+    // Why: a full disk lost records without a trace; `diagDropped` is how support learns the history has a hole.
     class FullDisk extends MemoryDiagStore {
       override async addDiag(): Promise<number> { throw new Error('disk full'); }
     }
     const diag = new Diagnostics({ store: new FullDisk(), newId: () => 'x' });
     expect(() => diag.record('load', {})).not.toThrow();
+    diag.record('load', {});
     await diag.settle();
+    expect(diag.takeDropped()).toBe(2);
   });
 });
 

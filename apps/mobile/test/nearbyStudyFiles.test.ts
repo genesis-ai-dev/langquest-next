@@ -136,6 +136,57 @@ describe('study files from a teammate\'s phone', () => {
     expect(JSON.parse(kv.get('study-files:nearby')!)).toEqual(['https://fia.bible/a.mp3']);
   });
 
+  // 2026-12-01: a teammate that said it holds one of these is worth a session.
+  it('says the addresses kept passages need whose file is not here', async () => {
+    const { folder, links } = await load();
+    folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']], ['luke2', ['https://fia.bible/a.mp3']]]), false, null, ['luke1', 'luke2']);
+    expect([...links.neededMissing!()].sort()).toEqual(['https://fia.bible/a.mp3', 'https://fia.bible/b.jpg']);
+    // A session lists what it lacks before it takes anything.
+    links.lacking(['https://fia.bible/a.mp3']);
+    expect(await give(links, 'https://fia.bible/a.mp3')).toBe(true);
+    expect(links.neededMissing!()).toEqual(['https://fia.bible/b.jpg']);
+  });
+
+  // 2026-12-01: a file its source refused is one no teammate holds: no reason to meet, nor to bring up the link that moves
+  // files. What this phone's source refused it tells a teammate, and a teammate's word stops it waiting.
+  it('a refused address is no reason to meet, and refusals pass between this phone and a teammate\'s', async () => {
+    const { folder, links } = await load();
+    const a = 'https://fia.bible/a.mp3';
+    const gone = 'https://fia.bible/gone.jpg';
+    folder.setStudyWanted(new Map([['mat13', [a, gone]]]), false, null, ['mat13']);
+    expect([...links.neededMissing!()].sort()).toEqual([a, gone]);
+    links.noteRefused!([{ url: gone, at: 1000 }]);
+    expect(links.neededMissing!()).toEqual([a]);
+    expect(links.neededLacking!([gone])).toBe(false);
+    expect(links.neededLacking!([a, gone])).toBe(true);
+    expect(links.refused!([a, gone])).toEqual([{ url: gone, at: 1000 }]);
+    expect(folder.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 1 });
+  });
+
+  it("a teammate's word that a source refused an address stops this phone waiting for it, and online it is asked a day after", async () => {
+    vi.useFakeTimers();
+    const { folder: f, links } = await load();
+    const want = new Map([['mat13', ['https://x/a.mp3', 'https://x/gone.mp3']]]);
+    f.setStudyWanted(want, false, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 2, refused: 0 });
+    const heard = Date.now() - 60 * 60 * 1000;
+    // A time ahead of this phone's clock is taken as now.
+    links.noteRefused!([{ url: 'https://x/gone.mp3', at: heard }, { url: 'https://x/later.jpg', at: Date.now() + 10 ** 9 }]);
+    expect(f.studyCounts('mat13')).toEqual({ here: 0, total: 1, refused: 1 });
+    expect(links.refused!(['https://x/gone.mp3', 'https://x/a.mp3'])).toEqual([{ url: 'https://x/gone.mp3', at: heard }]);
+    expect(links.refused!(['https://x/later.jpg'])[0]!.at).toBeLessThanOrEqual(Date.now());
+    // Online, the file that can come comes; the refused one waits until a day after the teammate heard it refused.
+    f.setStudyWanted(new Map(want), true, null, ['mat13']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(net.fetched).toEqual(['https://x/a.mp3']);
+    await vi.advanceTimersByTimeAsync(23 * 60 * 60 * 1000 + 1000);
+    f.setStudyWanted(new Map(want), true, null, ['mat13', 'x']);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(net.fetched).toEqual(['https://x/a.mp3', 'https://x/gone.mp3']);
+    expect(f.studyCounts('mat13')).toEqual({ here: 2, total: 2, refused: 0 });
+  });
+
   it('takes files no kept passage needs only while the spare room lasts, and none when the phone is short of room', async () => {
     const { folder, links } = await load();
     folder.setStudyWanted(new Map([['luke1', ['https://fia.bible/a.mp3']]]), false, null, ['luke1']);
@@ -173,6 +224,28 @@ describe('study files from a teammate\'s phone', () => {
     // A later session works it out again from the files here, and finds the same.
     links.lacking(need);
     expect(links.stage(need[64]!)).toBeNull();
+  });
+
+  // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after it, each one an ask.
+  it('once one is bigger than the room left, that room takes no more until a session works it out again', async () => {
+    const { folder, links } = await load();
+    const spare = Array.from({ length: 32 }, (_, i) => `https://fia.bible/x${i}.jpg`);
+    const need = ['https://fia.bible/n0.jpg'];
+    folder.setStudyWanted(new Map([['luke1', need]]), false, null, ['luke1']);
+    links.lacking([...spare, ...need, 'https://fia.bible/y.jpg', 'https://fia.bible/z.jpg']);
+    // 31 of 8 MB and one of 7: one MB of the spare room is left.
+    for (const url of spare.slice(0, 31)) expect(await give(links, url, 8 * MB)).toBe(true);
+    expect(await give(links, spare[31]!, 7 * MB)).toBe(true);
+    expect(links.stage('https://fia.bible/y.jpg')!.maxBytes).toBe(MB);
+    expect(links.tooBig!('https://fia.bible/y.jpg')).toBe(true);
+    expect(links.stage('https://fia.bible/z.jpg')).toBeNull();
+    // A kept passage's own room is as it was, and a file over the most one may be is no room's doing.
+    expect(links.stage(need[0]!)!.maxBytes).toBe(8 * MB);
+    expect(links.tooBig!(need[0]!)).toBe(false);
+    expect(await give(links, need[0]!, MB)).toBe(true);
+    // The next session works the room out again from the files here.
+    links.lacking(['https://fia.bible/z.jpg']);
+    expect(links.stage('https://fia.bible/z.jpg')!.maxBytes).toBe(MB);
   });
 
   // The 2026-11-24 review (item 23): the count is worked out from the files here, so one the folder's clearing deleted no longer counts.

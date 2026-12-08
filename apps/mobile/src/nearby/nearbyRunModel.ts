@@ -17,7 +17,10 @@ import type { ReadyToCarry } from './readyToCarryModel';
 
 // ---- what the room is told to do ----------------------------------------------------------
 
-/** "Up to date" this long with nobody new stops the radios (5.8; a starting guess). */
+/**
+ * "Up to date" this long with nobody new stops the radios (5.8; a starting guess), on a phone that wears a cover. A
+ * phone with no cover keeps the switch's timing on Share nearby instead (`roomLimitsFor`, 2026-12-04).
+ */
 export const NEARBY_IDLE_LIMIT_MS = 5 * 60_000;
 /** Waiting on a busy teammate with something to swap: a longer backstop (a starting guess). */
 export const NEARBY_WAIT_LIMIT_MS = 30 * 60_000;
@@ -141,10 +144,12 @@ export const NEARBY_OPEN_CADENCE: CadenceLike = {
 };
 
 /**
- * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). While
- * LangQuest is open there is no idle stop and no run limit, since the screen going off is the
- * limit, no tap, and the radios keep the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`,
- * 15.6, 15.8); a worn phone never runs that way.
+ * A worn phone stops sooner: at ten minutes, and as soon as it is level (Carl's answer 15). The Automatically switch's
+ * room (`open`) has no idle stop and no run limit, since the screen going off is the limit, no tap, and the radios keep
+ * the meetup, steady and sleep timing (`NEARBY_OPEN_CADENCE`, 15.6, 15.8); a worn phone never runs that way. On a phone
+ * with no cover `screen` is a meeting's room (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md):
+ * it offers its taps, looks all the time with no timing, and never stops by itself, since the meeting turns itself off
+ * ten minutes after the last thing came across (`NEARBY_MEETING_MS`).
  */
 export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLimits {
   if (mode === 'open') {
@@ -152,7 +157,37 @@ export function roomLimitsFor(worn: boolean, mode: RoomMode = 'screen'): RoomLim
   }
   return worn
     ? { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, runLimitMs: NEARBY_RUN_LIMIT_MS, stopWhenLevel: true }
-    : { idleLimitMs: NEARBY_IDLE_LIMIT_MS, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false };
+    : { idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false };
+}
+
+/**
+ * While LangQuest is open, the screen stays on while the Automatically switch's room shares with a teammate, up to this
+ * long from the session's start (2026-12-04; a starting guess), so a screen timing out does not cut it. Past it, the
+ * phone's own timeout may end the session, which the next run picks up again.
+ */
+export const NEARBY_OPEN_AWAKE_MS = 10 * 60_000;
+
+/** Whether the switch's room keeps the screen awake now: while a session that began at `sharingSince` is under way, up to `NEARBY_OPEN_AWAKE_MS`. */
+export function openKeptAwake(sharingSince: number | null, now: number): boolean {
+  return sharingSince !== null && now - sharingSince < NEARBY_OPEN_AWAKE_MS;
+}
+
+/** Which way the one sharing room runs (useNearbyWhileOpen): a meeting's, at full speed, or the Automatically switch's. */
+export type SharingMode = 'meeting' | 'open';
+
+/** Whether the sharing room keeps the screen awake now: through a whole meeting, else as `openKeptAwake` says. */
+export function sharingKeptAwake(mode: SharingMode, sharingSince: number | null, now: number): boolean {
+  return mode === 'meeting' || openKeptAwake(sharingSince, now);
+}
+
+/**
+ * The most file bytes one of the switch's sessions asks for (`NearbySession`'s `fileBytes`): sync's
+ * `NEARBY_OPEN_FILE_BYTES` on battery, and no limit on power (2026-12-04), as on Share nearby, since the limit is
+ * there for the battery (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md). Read as each
+ * session opens. A phone that cannot say counts as on battery.
+ */
+export function openFileBytesOf(limit: number, plugged: boolean): number | undefined {
+  return plugged ? undefined : limit;
 }
 
 export interface RadiosLike {
@@ -178,16 +213,27 @@ export interface RadioTunables {
 
 export const NEARBY_RADIO_TUNABLES: RadioTunables = { joinDirect: true };
 
+/** While LangQuest is open (`radiosFor`'s `quiet`): whether this iPhone's Local Network question was answered yes. */
+export interface QuietRadios {
+  /** An Apple direct Wi-Fi link came up on this phone before (`nearbyAwdl`), so a new one asks nothing. */
+  awdlAnswered: boolean;
+}
+
 /**
  * What `arrange` says: what the phone can do, except that a worn phone never joins a hotspot, whose
  * system dialog names the application (it may still host), and `joinDirect` only while the tunable
  * allows it. `awdl` and `joinDirect` go only when the phone says them, so an Android's `arrange`
  * is as it was. While LangQuest is open (`quiet`, 15.6) it neither hosts nor joins a hotspot, whose
- * server listens on every network and whose join shows a dialog, and an iPhone joins no Wi-Fi at
- * all: Wi-Fi Direct between two Androids, else events over Bluetooth while audio waits.
+ * server listens on every network and whose join shows a dialog, and an iPhone joins no Android's
+ * Wi-Fi, which asks each time: Wi-Fi Direct between two Androids, else events over Bluetooth while
+ * audio waits. Two iPhones use Apple's direct Wi-Fi there too once one link has come up on this
+ * phone (`awdlAnswered`, 2026-12-04): iOS asks its Local Network question once, and only a yes lets
+ * a link come up, so after one nothing more is asked.
  */
-export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunables = NEARBY_RADIO_TUNABLES, quiet = false): RadiosLike {
-  if (quiet) return { directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false };
+export function radiosFor(caps: RadiosLike, worn: boolean, tunables: RadioTunables = NEARBY_RADIO_TUNABLES, quiet: QuietRadios | null = null): RadiosLike {
+  if (quiet) {
+    return { directByName: caps.directByName, band5: caps.band5, hotspot: false, joinHotspot: false, ...(caps.awdl === true && quiet.awdlAnswered ? { awdl: true } : {}) };
+  }
   return {
     directByName: caps.directByName, band5: caps.band5, hotspot: caps.hotspot, joinHotspot: caps.joinHotspot && !worn,
     ...(caps.awdl === true ? { awdl: true } : {}),
@@ -247,6 +293,23 @@ export function unitsWantedOf(lists: readonly { key: string; units: readonly str
 }
 const NO_UNITS: readonly string[] = [];
 
+/**
+ * Of the library files kept passages here need and lack, by their `lib-held` key (`NearbyFileMoves.libraryLacking`), those
+ * each teammate said its phone holds (`nearbyLibHeld`, kept by the start of each key, 2026-12-01): the room's
+ * `libraryWanted`, which makes that teammate worth a session. A book let go offline lost its study files, was kept again,
+ * and its teammate, up to date and holding them, was never met.
+ */
+export function libraryWantedOf(
+  lists: readonly { key: string; files: readonly string[] }[], lacking: readonly string[], short: (key: string) => string
+): (key: string) => readonly string[] {
+  if (lacking.length === 0) return () => NO_UNITS;
+  const byKey = new Map(lists.map((l) => {
+    const held = new Set(l.files);
+    return [l.key, lacking.filter((k) => held.has(short(k)))] as const;
+  }));
+  return (key) => byKey.get(key) ?? NO_UNITS;
+}
+
 /** `nearbyNames:<orgId>`, install key to person, as checked chains filled it; anything unreadable reads as nothing. */
 export function namesOf(raw: string | null): Map<string, string> {
   if (!raw) return new Map();
@@ -272,8 +335,15 @@ export interface SessionReportLike {
   got: { events: number; refused: number };
   sent: { events: number };
   files: { got: number; served: number; failed: number; noRoom: boolean; cutBackups: boolean };
-  /** Guide pictures and audio, counted apart from recordings (5.12, Library files); null when the two phones did not swap them. */
+  /**
+   * Guide pictures and audio, and a library Bible's chapter audio, counted apart from recordings (5.12, Library files); null
+   * when the two phones did not swap them.
+   */
   libraryFiles: { got: number; short?: number } | null;
+  /** The library's documents this phone took: guides, notes, Bible books and the like (5.12, Documents a language uses); null when it took none. */
+  topUp?: { kept: number } | null;
+  /** All the work went across before the session ended, whatever ended it (sync's `workDone`, 2026-12-08). */
+  workDone?: boolean;
   older: boolean;
   farAhead: readonly { actorId: string; hlc: string }[];
 }
@@ -317,9 +387,10 @@ export type NearbyStop = Exclude<RoomStop, 'asked' | 'rest'> | 'left' | 'failed'
 /**
  * A teammate as the screen shows it: `here` once echoed (or tapped), `maybe` when no echo came
  * and connecting takes a tap ("A teammate may be nearby"), `exchanging` during a session with
- * them, `done` after one that ended well, `missed` after one that did not.
+ * them, `done` after one that ended well, `shared` after one cut once all the work had gone across (only the rest of the
+ * documents or the closing steps were left, 2026-12-08), `missed` after any other that did not.
  */
-export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'missed';
+export type TeammateState = 'here' | 'maybe' | 'exchanging' | 'done' | 'shared' | 'missed';
 
 export interface NearbyTeammate {
   tag: string;
@@ -346,8 +417,17 @@ export interface NearbySessionLine {
   filesIn: number;
   filesOut: number;
   filesFailed: number;
-  /** Guide pictures and audio this phone got: files its language's guides name, which a starting copy never carries (5.12, Library files). */
+  /**
+   * Guide pictures and audio, and a library Bible's chapter audio, this phone got: files its language's library names,
+   * which a starting copy never carries (5.12, Library files).
+   */
   guideFilesIn: number;
+  /**
+   * The library's documents this phone took: guides, notes and Bible books. Since 2026-12-07 most come at a session's
+   * end, after the recordings (In the order of what matters), and a line says so, else the end of a session moved nothing
+   * the screen showed.
+   */
+  docsIn: number;
   /** Guide pictures and audio the teammate held that waited for want of room on this phone (they never make room). */
   guideFilesShort: number;
   /** This phone stopped asking for files: too little room. */
@@ -356,6 +436,11 @@ export interface NearbySessionLine {
   cutBackups: boolean;
   /** The teammate could not send all it knows of: older work will come from the server. */
   olderFromServer: boolean;
+  /**
+   * Every change and recording either phone wanted came across, though the session may have ended short after it, while
+   * the rest of the documents moved (2026-12-08): its line says the work was shared, not how it ended.
+   */
+  workDone: boolean;
 }
 
 /** The session under way, as its progress reports come. */
@@ -367,6 +452,7 @@ export interface NearbyProgress {
   filesIn: number;
   filesOut: number;
   guideFilesIn: number;
+  docsIn: number;
 }
 
 export interface NearbyRunState {
@@ -440,7 +526,8 @@ export function sessionLineOf(tag: string | null, r: SessionReportLike): NearbyS
   return {
     tag: tag ?? r.peer?.tag ?? null, profileId: r.peer?.profileId ?? null, role: r.role, how: r.ended.how, linkKind: r.linkKind,
     eventsIn: r.got.events, eventsOut: r.sent.events, refused: r.got.refused, filesIn: r.files.got, filesOut: r.files.served, filesFailed: r.files.failed,
-    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older
+    guideFilesIn: r.libraryFiles?.got ?? 0, guideFilesShort: r.libraryFiles?.short ?? 0, docsIn: r.topUp?.kept ?? 0, noRoom: r.files.noRoom, cutBackups: r.files.cutBackups, olderFromServer: r.older,
+    workDone: r.workDone === true
   };
 }
 
@@ -478,14 +565,14 @@ function roomReported(s: NearbyRunState, e: RoomReport, worn: boolean, names: Re
       if (s.teammates.some((t) => t.tag === e.tag)) return s;
       return { ...s, teammates: [...s.teammates, { ...stranger(e.tag), state: 'maybe' }] };
     case 'session': {
-      const current: NearbyProgress = { tag: e.tag, role: e.role, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0 };
+      const current: NearbyProgress = { tag: e.tag, role: e.role, eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0, docsIn: 0 };
       const teammates = e.tag === null ? s.teammates : withTeammate(s.teammates, e.tag, (t) => ({ ...t, state: 'exchanging' }), () => stranger(e.tag!));
       return { ...s, current, teammates, level: false, met: true };
     }
     case 'ended': {
       const r = e.report;
       const line = sessionLineOf(e.tag, r);
-      const state: TeammateState = r.ended.how === 'done' ? 'done' : 'missed';
+      const state: TeammateState = r.ended.how === 'done' ? 'done' : r.workDone ? 'shared' : 'missed';
       // A responder learns who it was only from the report; the session it showed had no tag.
       const teammates = line.tag === null
         ? s.teammates
@@ -532,7 +619,7 @@ export function nearbyRunReducer(s: NearbyRunState, a: NearbyRunAction): NearbyR
     case 'progress':
       if (!s.current) return s;
       return { ...s, current: { ...s.current, eventsIn: a.report.got.events, eventsOut: a.report.sent.events, filesIn: a.report.files.got, filesOut: a.report.files.served,
-        guideFilesIn: a.report.libraryFiles?.got ?? 0 } };
+        guideFilesIn: a.report.libraryFiles?.got ?? 0, docsIn: a.report.topUp?.kept ?? 0 } };
     case 'tapped':
       return {
         ...s, teammates: s.teammates.map((t) => ((t.tag === a.tag || a.all === true) && t.state === 'maybe' ? { ...t, state: 'here' } : t)),
@@ -588,11 +675,16 @@ export interface NearbyView {
   /** Whether this phone holds teammates' recordings: unless it wears a cover (`holdsTeammates`), with no row to change it. */
   hold: boolean;
   /**
-   * The Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md): off, the
-   * screen runs nothing and says how to turn it on. Null on a phone that wears a cover, which has no
-   * switch and shares only after a press each time (decision 231), and until read.
+   * The Automatically switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). With it off and no meeting
+   * nothing runs, and the screen says how to turn either on. Null on a phone that wears a cover, which has neither and
+   * shares only after a press each time (decision 231), and until read.
    */
   switchOn: boolean | null;
+  /**
+   * When the meeting on now turns itself off, unless a session is under way then; null with none, and always on a phone
+   * that wears a cover (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+   */
+  meetingUntil: number | null;
   /** The language is offline: the switch shares only then, so online the screen runs nothing. */
   offline: boolean;
   /** Ready to carry (5.8). */
@@ -628,8 +720,10 @@ export interface NearbyActions {
   askPermissions(): Promise<void>;
   /** The phone will not prompt again: the app's settings. */
   openSettings(): Promise<void>;
-  /** The Share nearby switch, pressed. */
+  /** The Automatically switch, pressed. */
   setSwitch(on: boolean): Promise<void>;
+  /** The Meeting switch, pressed: on begins a meeting, off ends it. */
+  setMeeting(on: boolean): void;
 }
 
 export interface NearbyHandle {
@@ -648,8 +742,10 @@ export interface NearbyViewFacts {
   run: NearbyRunState;
   holding: number;
   hold: boolean;
-  /** The switch; null until read. */
+  /** The Automatically switch; null until read. */
   switchOn?: boolean | null;
+  /** The meeting's end, or null. */
+  meetingUntil?: number | null;
   offline?: boolean;
   carry: ReadyToCarry;
   copyNeed?: 'filling' | 'lost' | 'missing' | null;
@@ -665,7 +761,8 @@ export function nearbyViewOf(f: NearbyViewFacts): NearbyView {
     offered: f.offered, iphone: f.iphone, tapCoversAll: f.tapCoversAll, whyNot: f.whyNot, radiosOff: f.radiosOff, permissions: f.permissions, worn: f.worn,
     needsPress: f.worn && !run.pressed, running: run.running, stopped: run.stopped, level: run.level && run.met, teammates: run.teammates,
     sessions: run.sessions, current: run.current, holding: f.holding, farAhead: run.farAhead, clockOff: run.clockOff,
-    newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null, offline: f.offline === true, carry: f.carry,
+    newerAppNeeded: run.newerAppNeeded, findError: run.findError, hold: f.hold, switchOn: f.worn ? null : f.switchOn ?? null,
+    meetingUntil: f.worn ? null : f.meetingUntil ?? null, offline: f.offline === true, carry: f.carry,
     copyNeed: f.copyNeed ?? null, copyHeld: f.copyHeld === true, last: f.worn ? NO_LAST : f.last ?? NO_LAST
   };
 }

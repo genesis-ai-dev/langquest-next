@@ -21,6 +21,20 @@ export interface SqlDriver {
   transaction?(fn: (tx: SqlDriver) => Promise<void>): Promise<void>;
 }
 
+/**
+ * Write through `db.transaction` when the driver has one, in place when it has none. On a phone a
+ * transaction is the database's write connection, which waits its turn behind the one before (and
+ * five seconds for any other); a statement outside one runs on the main connection, which waits for
+ * no lock and fails as "database is locked" while a transaction holds it. So every write to a
+ * database the app also writes in transactions, a `create table if not exists` included, goes
+ * through here: the file ledger's database, where a download marks its file kept while a language
+ * opens and creates its tables (LAN-377; 2026-12-04, a new phone stuck on "Loading…").
+ */
+export async function inTransaction(db: SqlDriver, fn: (tx: SqlDriver) => Promise<void>): Promise<void> {
+  if (db.transaction) await db.transaction(fn);
+  else await fn(db);
+}
+
 interface Row {
   id: string;
   status: string;
@@ -160,10 +174,7 @@ export class SqliteStore implements EventStore {
       }
       await this.nearbyTablesOn(tx, batch);
     };
-    await this.writer.run(async () => {
-      if (this.db.transaction) await this.db.transaction(write);
-      else await write(this.db);
-    });
+    await this.writer.run(() => inTransaction(this.db, write));
   }
 
   async put(local: LocalEvent): Promise<void> {

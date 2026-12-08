@@ -2,13 +2,15 @@
 // no internet, each under its own heading: With teammates, phones near each other bring each other
 // up to date, events and recordings both ways; A new person, shown on Let someone in's terms, gets
 // the app and joins the team from this phone. Opened from Sync while the organization has it on;
-// labelled experimental (section 5.10). At its top is the Share nearby switch, the one way phones
-// share (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), as on Work and Sync: off, it
-// says how to turn it on, and online, that it shares only without internet. With it on and the
-// phone offline, the radios run here while this screen is open and on screen (useNearby,
-// `radiosMayRun`), with Connect, the hotspot and no limit on files, and quietly while LangQuest is
-// open elsewhere; nothing here asks the phone for anything until a button is pressed. A phone that wears a cover waits for a press,
-// and its own words stay in src/disguise/i18n behind NearbyCoverNotes (decision 171 as amended).
+// labelled experimental (section 5.10). At its top are its two switches
+// (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md): Automatically, which shares
+// by itself on any screen while LangQuest is open (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md),
+// and Meeting, full speed with teammates beside you (Connect, the hotspot, no limit on files, the
+// screen on) until ten minutes after the last thing comes across. Both share only without internet,
+// and the screen is only a view of the one sharing room (useNearby, useNearbyWhileOpen): opening it
+// changes nothing, and leaving it cuts nothing. Nothing here asks the phone for anything until a
+// button is pressed. A phone that wears a cover has neither switch and waits for a press, and its own
+// words stay in src/disguise/i18n behind NearbyCoverNotes (decision 171 as amended).
 // Joining without internet (14.1) adds Let someone in, from here, and the new phone's progress
 // screen, a guest screen from Scan a code; both are app only, Android only for now, and labelled
 // experimental. Get the install file (14.4), from here and from Let someone in, is the job done
@@ -32,20 +34,21 @@ import { useCarriedApk } from '../nearby/useCarriedApk';
 import { useLetIn, useLetInOffered } from '../nearby/useLetIn';
 import { HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
+import { formatTime } from '../i18n/format';
 import { lastFailedWords, lastSharedWords, quietWords, teammateSub } from '../nearby/carryWords';
 import type { QuietLine } from '../nearby/quietUntilModel';
 import { useNearby, useQuietUntil } from '../nearby/useNearby';
 import type { NearbyActions, NearbySessionLine, NearbyView, TeammateState } from '../nearby/nearbyRunModel';
 import type { ReadyToCarry } from '../nearby/readyToCarryModel';
 import {
-  connectHelp, endedWords, linesShown, PERMISSION_WORDS, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
+  connectHelp, endedWords, linesShown, PERMISSION_WORDS, permissionWordsOf, phoneWords, RADIO_WORDS, stageOf, STOP_WORDS, teammateRowsOf, TEAMMATE_WORDS, WHY_NOT_WORDS,
   type NearbyStage
 } from '../nearby/shareNearbyModel';
 import type { Ctx } from '../shell/ctx';
 import { LetInCoverNote } from '../shell/LetInCoverNote';
 import { NearbyCoverNotes } from '../shell/NearbyCoverNotes';
 import { contractsFor } from '../shell/screenContracts';
-import { Banner, Card, Field, GhostBtn, Group, Header, Ico, LinkBtn, MovingBar, PrimaryBtn, ProgressBar, Row, Screen, SectionLabel, Sheet, SmallBtn, type IconName } from '../ui/kit';
+import { Badge, Banner, Card, Field, GhostBtn, Group, Header, Ico, LinkBtn, MovingBar, PrimaryBtn, ProgressBar, Row, Screen, SectionLabel, Sheet, SmallBtn, type IconName } from '../ui/kit';
 import { personLook } from '../ui/people';
 import { usePerson } from '../ui/usePerson';
 import { PersonAvatar } from '../ui/UserChip';
@@ -68,12 +71,16 @@ export function ShareNearby(ctx: Ctx) {
   return (
     <Screen header={<Header title={t('screens.share_nearby')} onBack={ctx.back} />}
       footer={main ? <PrimaryBtn label={main.label} icon={main.icon} help={main.help} onPress={main.onPress} /> : undefined}>
-      <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} />
-      {/* The switch, where it is read and the phone wears no cover, whose sharing waits for a press each time (decision 231). */}
+      {/* Experimental beside the heading, not on a switch, where it squeezed "Automatically" onto two lines (2026-12-04). */}
+      <Job label={t('nearby.withTeammates')} line={t('nearby.withTeammatesLine')} badge={t('nearby.experimental')} />
+      {/* The two switches, where read and the phone wears no cover, whose sharing waits for a press each time (decision 231). */}
       {view.whyNot === null && view.switchOn !== null ? (
         <Group>
-          <Row icon="nearby" label={t('nearby.row')} help={t('nearby.switch.help')} role="switch" checked={view.switchOn}
-            badge={t('nearby.experimental')} badgeTone="amber" onPress={() => { void actions.setSwitch(!view.switchOn); }} last />
+          <Row label={t('nearby.auto.row')} sub={t('nearby.auto.sub')} help={t('nearby.switch.help')} role="switch" checked={view.switchOn}
+            onPress={() => { void actions.setSwitch(!view.switchOn); }} testID="nearby-switch" />
+          <Row label={t('nearby.meeting.row')} help={t('nearby.meeting.help')} role="switch" checked={view.meetingUntil !== null}
+            sub={view.meetingUntil !== null ? t('nearby.meeting.until', { time: formatTime(view.meetingUntil) }) : t('nearby.meeting.sub')}
+            onPress={() => actions.setMeeting(view.meetingUntil === null)} last testID="nearby-meeting" />
         </Group>
       ) : null}
       <StageCard stage={stage} view={view} actions={actions} who={who} />
@@ -87,11 +94,11 @@ export function ShareNearby(ctx: Ctx) {
   );
 }
 
-/** One of Share nearby's two jobs: its heading, and a line saying what it is for. */
-function Job(props: { label: string; line: string }) {
+/** One of Share nearby's two jobs: its heading, with a badge beside it where it has one, and a line saying what it is for. */
+function Job(props: { label: string; line: string; badge?: string }) {
   return (
     <View style={{ gap: space.xs }}>
-      <SectionLabel label={props.label} />
+      <SectionLabel label={props.label} action={props.badge ? <Badge label={props.badge} tone="amber" /> : undefined} />
       <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{props.line}</Text>
     </View>
   );
@@ -151,9 +158,11 @@ function JoinRows(props: { ctx: Ctx; needed: string | null; apkOld: boolean; apk
   );
 }
 
-/** The one main thing to do now, as a 56 pt button: Turn on, Continue to the phone's question, Open settings, or Look again. */
+/**
+ * The one main thing to do now, as a 56 pt button: Continue to the phone's question, Open settings, or Look again. Off,
+ * the two switches at the top are the choice, so none.
+ */
 function mainAction(stage: NearbyStage, view: NearbyView, actions: NearbyActions): { label: string; icon: IconName; help: string; onPress: () => void } | null {
-  if (stage.t === 'off') return { label: t('nearby.switch.turnOn'), icon: 'nearby', help: t('nearby.switch.help'), onPress: () => { void actions.setSwitch(true); } };
   if (stage.t === 'permission') return { label: t('nearby.permission.allow'), icon: 'arrowR', help: t(phoneWords(view).allowHelp), onPress: () => { void actions.askPermissions(); } };
   if (stage.t === 'settings') return { label: t('nearby.permission.openSettings'), icon: 'settings', help: t('nearby.permission.openSettingsHelp'), onPress: () => { void actions.openSettings(); } };
   if (stage.t === 'stopped') return { label: t('nearby.lookAgain'), icon: 'search', help: t('nearby.lookAgainHelp'), onPress: actions.lookAgain };
@@ -194,7 +203,7 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
         </Card>
       );
     case 'permission':
-      return <Banner icon="info" title={t(PERMISSION_WORDS[stage.reason])} />;
+      return <Banner icon="info" title={t(permissionWordsOf(view.worn)[stage.reason])} />;
     case 'settings':
       return <Banner icon="lock" tone="amber" title={t(phoneWords(view).settings)} />;
     case 'stopped': {
@@ -218,7 +227,8 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
                 <ActivityIndicator color={C.primary} />
                 <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.sharingWith', { name: props.who(sharingWith) })}</Text>
               </View>
-              <Counts eventsIn={current.eventsIn} eventsOut={current.eventsOut} filesIn={current.filesIn} filesOut={current.filesOut} guideFilesIn={current.guideFilesIn} />
+              <Counts eventsIn={current.eventsIn} eventsOut={current.eventsOut} filesIn={current.filesIn} filesOut={current.filesOut} guideFilesIn={current.guideFilesIn}
+                docsIn={current.docsIn} />
             </View>
           ) : stage.level ? null : (
             <View style={styles.line}>
@@ -310,13 +320,16 @@ function Teammates(props: { view: NearbyView; actions: NearbyActions; who: (p: s
           // with a cover keeps none, and says nothing of it.
           const kept = r.profileId ? view.last.get(r.profileId) : undefined;
           const last = r.profileId && !view.worn ? { okAt: kept?.okAt ?? null, failedAt: kept?.failedAt ?? null } : null;
-          // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead.
-          const badge = r.state && r.state !== 'missed' ? STATE_BADGE[r.state] : null;
+          // "Did not finish. It will try again." is too long for a badge: it is a line under the row instead, and so is a
+          // session cut once the work had gone across, in grey, since nothing is in doubt (2026-12-08).
+          const badge = r.state && r.state !== 'missed' && r.state !== 'shared' ? STATE_BADGE[r.state] : null;
           const failed = r.state === 'missed' ? t(TEAMMATE_WORDS.missed) : last?.failedAt != null ? lastFailedWords(last.failedAt, today) : null;
+          const shared = r.state === 'shared' ? t(TEAMMATE_WORDS.shared) : null;
           const quietLine = quiet && r.profileId ? quiet.get(r.profileId) : undefined;
           const sub = last ? lastSharedWords(last.okAt, today) : held;
           const lines = [
             ...(failed ? [{ text: failed, warn: true }] : []),
+            ...(shared ? [{ text: shared, warn: false }] : []),
             ...(last && held ? [{ text: held, warn: false }] : []),
             ...(quietLine ? [{ text: quietWords(quietLine), warn: quietLine.t !== 'until' }] : [])
           ];
@@ -341,13 +354,15 @@ const STATE_BADGE = {
   here: { state: 'here', tone: 'default' },
   exchanging: { state: 'exchanging', tone: 'brand' },
   done: { state: 'done', tone: 'green' }
-} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
+} as const satisfies Record<Exclude<TeammateState, 'maybe' | 'missed' | 'shared'>, { state: TeammateState; tone: 'default' | 'brand' | 'green' }>;
 
 /**
  * Changes and recordings each way, as label and number, so no language needs a plural for them;
- * and guide pictures and audio received, only when some came (5.12, Library files).
+ * and guide pictures and audio, and the library's documents, received, only when some came (5.12,
+ * Library files; In the order of what matters: the documents come last, so their line is what
+ * shows the end of a session moving).
  */
-function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; filesOut: number; guideFilesIn: number }) {
+function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; filesOut: number; guideFilesIn: number; docsIn: number }) {
   return (
     <View style={styles.counts}>
       <Text style={txt.sm}>{t('nearby.came.changesIn', { n: props.eventsIn })}</Text>
@@ -355,6 +370,7 @@ function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; f
       <Text style={txt.sm}>{t('nearby.came.filesIn', { n: props.filesIn })}</Text>
       <Text style={txt.sm}>{t('nearby.came.filesOut', { n: props.filesOut })}</Text>
       {props.guideFilesIn ? <Text style={txt.sm}>{t('nearby.came.guideFilesIn', { n: props.guideFilesIn })}</Text> : null}
+      {props.docsIn ? <Text style={txt.sm}>{t('nearby.came.docsIn', { n: props.docsIn })}</Text> : null}
     </View>
   );
 }
@@ -367,11 +383,12 @@ function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: st
     <>
       <SectionLabel label={t('nearby.came.title')} />
       {lines.map((l, i) => {
-        const ended = endedWords(l.how);
+        // Cut once the work had gone across: that, not how the connection ended, is what the person needs (2026-12-08).
+        const ended = l.workDone && l.how !== 'done' ? 'nearby.state.shared' : endedWords(l.how);
         return (
           <Card key={`${l.tag ?? ''}-${i}`}>
             <Text style={[txt.body, { fontWeight: '700' }]}>{props.who(l.profileId)}</Text>
-            <Counts eventsIn={l.eventsIn} eventsOut={l.eventsOut} filesIn={l.filesIn} filesOut={l.filesOut} guideFilesIn={l.guideFilesIn} />
+            <Counts eventsIn={l.eventsIn} eventsOut={l.eventsOut} filesIn={l.filesIn} filesOut={l.filesOut} guideFilesIn={l.guideFilesIn} docsIn={l.docsIn} />
             {l.refused ? <Text style={txt.smMuted}>{t('nearby.came.refused', { n: l.refused })}</Text> : null}
             {l.filesFailed ? <Text style={txt.smMuted}>{t('nearby.came.filesFailed', { n: l.filesFailed })}</Text> : null}
             {ended ? <Text style={txt.smMuted}>{t(ended)}</Text> : null}
@@ -386,7 +403,7 @@ function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: st
   );
 }
 
-/** Ready to carry (5.8): whether this phone holds everything it knows of, and what is missing and why. Each teammate is in Teammates above. */
+/** Ready to carry (5.8): whether this phone holds all the team's work it knows of, and what is missing and why. Each teammate is in Teammates above. */
 function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: string | null) => string }) {
   const { carry, who } = props;
   const lines: { key: string; text: string; tone?: string }[] = [];
@@ -689,11 +706,12 @@ export function GiveApp(ctx: Ctx) {
 /**
  * The starting copy as it goes (2026-11-25): a bar once this phone knows how much the new phone
  * asks for, then, once the copy is whole, a moving one while the newest work and the guides'
- * pictures and audio follow on the same link, which no bar measures.
+ * pictures and audio follow on the same link, which no bar measures, with the files sent so far:
+ * the new phone counts the same files as received (2026-12-03).
  */
 function Copying(props: { stage: Extract<LetInStage, { t: 'copying' }> }) {
   const { stage } = props;
-  const text = stage.rest ? t('nearby.letIn.copyRest', { name: stage.name }) : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
+  const text = stage.rest ? t('nearby.letIn.copyRest', { name: stage.name, n: stage.files }) : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
   return (
     <Card>
       <Text style={txt.body}>{text}</Text>
@@ -778,7 +796,7 @@ export function JoinOffline(ctx: Ctx) {
           <Text style={txt.body}>{t('nearby.join.compare')}</Text>
         </Card>
       ) : null}
-      {stage.t === 'copying' ? <Waiting text={t('nearby.join.copying', { n: stage.parts })} /> : null}
+      {stage.t === 'copying' ? <Waiting text={stage.rest ? t('nearby.join.copyRest', { n: stage.files }) : t('nearby.join.copying', { n: stage.parts })} /> : null}
       {stage.t === 'unfinished' ? <Banner icon="info" tone="amber" title={t('nearby.join.unfinished')} body={t('nearby.join.unfinishedLine')} /> : null}
       {stage.t === 'looking' ? <Waiting text={t('nearby.join.looking')} /> : null}
       {(stage.t === 'unfinished' || stage.t === 'looking') && stage.otherVersion

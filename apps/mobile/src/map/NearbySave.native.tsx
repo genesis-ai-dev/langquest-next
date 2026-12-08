@@ -1,19 +1,23 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t } from '../i18n';
 import { formatAgo } from '../i18n/format';
-import { bookOfferOf, SAVE_WORDS, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer } from '../nearby/nearbySaveModel';
+import { bibleAudioLater, saveDownloadWords, stillComing, transferShown, transferWords, type NearbyHolder, type NearbySave, type TeammateTransfer } from '../nearby/nearbySaveModel';
 import { useNearbyHolders, useNearbySaveStart, useNearbySaveView, useNearbyTransfer } from '../nearby/useNearbySave.native';
 import type { Ctx } from '../shell/ctx';
+import { downloadSheetOpen } from '../sync/bookDownload';
+import { downloadPartsOf, downloadStateOf, partsTotal } from '../sync/bookDownloadModel';
+import { DownloadSheet, type DownloadWords } from '../sync/DownloadSheet';
 import { DownloadButton } from '../sync/offline';
 import { keptOfflineMap } from '../sync/offlineText';
+import { isOffline } from '../sync/uploadsModel';
+import { useBookDownloadState } from '../sync/useBookDownload';
 import { a11yState } from '../ui/a11yModel';
-import { Group, Ico, MovingBar, ProgressBar, Row, SmallBtn } from '../ui/kit';
-import { Text } from '../ui/text';
-import { txt } from '../ui/textStyles';
-import { C, space, TINT } from '../ui/theme';
+import { Group, Ico, MovingBar, Row, SmallBtn } from '../ui/kit';
+import { C, pressedShade, TINT } from '../ui/theme';
 
 /**
  * Saving from a teammate's phone on the Map
@@ -34,12 +38,12 @@ import { C, space, TINT } from '../ui/theme';
 const holderName = (ctx: Ctx, h: { profileId: string | null }) => (h.profileId ? ctx.name(h.profileId) : t('nearby.save.teammate'));
 
 /**
- * Over a book's chapters: the save under way and how it ended; else, while some of its kept passages still wait for
- * files, what the quiet room is doing for them; else the offer. Nothing where none of that applies.
+ * Over a book's chapters: the sheet of the save under way from a teammate's phone, or of how it ended;
+ * else, while some of its kept passages still wait for files, what the quiet room is doing for them. The offer itself is
+ * the book's download button (`useBookTeammate`, docs/book-download-plan.md). Nothing where none of that applies.
  */
 export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: readonly string[]; what: string }) {
   const { ctx } = props;
-  const holders = useNearbyHolders(ctx, props.languageId);
   const view = useNearbySaveView(ctx, props.languageId, props.unitIds);
   const transfer = useNearbyTransfer(ctx, props.languageId);
   const counted = keptOfflineMap(ctx);
@@ -47,50 +51,57 @@ export function NearbySaveBar(props: { ctx: Ctx; languageId: string; unitIds: re
   const start = useNearbySaveStart(ctx);
   // A session with no file yet shows once it has gone on a while: time alone changes that.
   const now = useTicking(transfer?.phase === 'meeting');
-  if (view.save) return <SaveStatus ctx={ctx} save={view.save} progress={view.progress} onStop={view.stop} onDismiss={view.dismiss} />;
+  if (view.save) return <SaveDownload ctx={ctx} save={view.save} book={props.what} onStop={view.stop} onDismiss={view.dismiss} />;
   if (transferShown(transfer, now) && coming.length > 0) {
     const { key } = transfer;
     // Try again: a save of the passages still to come from that teammate's phone, which the room meets at once, past its back-off.
-    const retry = key === null ? null : () => { void start({ key, tag: transfer.tag ?? '', profileId: transfer.profileId }, props.what, coming); };
+    const retry = key === null ? null : () => { void start({ key, tag: transfer.tag ?? '', profileId: transfer.profileId }, props.what, coming, true); };
     return <TransferStatus ctx={ctx} transfer={transfer} onRetry={retry} />;
   }
-  const offer = bookOfferOf(props.unitIds, holders);
-  if (!offer) return null;
-  const name = holderName(ctx, offer.holder);
+  return null;
+}
+
+/**
+ * A save from a teammate's phone as a book's download (docs/book-download-plan.md): its sheet, with how much of each kind
+ * of file is here and the result it ended with, which the book's progress bar opens again, and that its Bible audio comes
+ * once the phone is online where it could not come from the teammate. Continue, where the teammate went out of range or
+ * room ran out, saves the rest from the same phone.
+ */
+function SaveDownload(props: { ctx: Ctx; save: NearbySave; book: string; onStop: () => void; onDismiss: () => void }) {
+  const { ctx, save } = props;
+  const counted = keptOfflineMap(ctx);
+  const parts = useMemo(() => downloadPartsOf(save.unitIds, counted), [save.unitIds, counted]);
+  // The sheet of this book's save, a chapter's too: opened at the start of a book's, and again from the book's progress bar.
+  const sheet = useBookDownloadState().sheet;
+  const start = useNearbySaveStart(ctx);
+  // The sheet stays awake while the phones must stay close.
+  useKeepAwake(sheet && (save.phase === 'waiting' || save.phase === 'moving'));
+  const state = downloadStateOf(save.phase);
+  const name = holderName(ctx, save);
+  const counts = parts === 'checking' ? { here: 0, total: 0 } : partsTotal(parts);
+  // Its Bible audio never comes from a phone: said once the save ends, so the downloads that follow online are expected.
+  const w = saveDownloadWords(save.phase, bibleAudioLater(save.unitIds, counted, isOffline(ctx.language.online)));
+  const words: DownloadWords = { title: t(w.title, { name, what: save.what }), sub: t(w.sub, { name, what: save.what, here: counts.here, total: counts.total }) };
+  const done = () => { downloadSheetOpen(false); props.onDismiss(); };
+  const again = () => {
+    const rest = stillComing(save.unitIds, counted);
+    props.onDismiss();
+    if (rest.length > 0) void start({ key: save.key, tag: save.tag, profileId: save.profileId }, save.what, rest, true);
+  };
   return (
-    <Group>
-      <Row testID="nearby-save-offer" icon="people" label={t('nearby.save.offerTitle', { name })} sub={t('nearby.save.offerSub', { count: offer.unitIds.length, what: props.what })}
-        help={t('nearby.save.help')} last
-        action={<SmallBtn testID="nearby-save-offer-save" tone="primary" icon="download" label={t('common.save')} help={t('nearby.save.help')}
-          onPress={() => { void start(offer.holder, props.what, offer.unitIds); }} />} />
-    </Group>
+    <DownloadSheet visible={sheet} what={save.what} words={words} state={state} parts={parts} testID={`nearby-save-sheet-${save.phase}`}
+      onHide={() => downloadSheetOpen(false)} onStop={() => { downloadSheetOpen(false); props.onStop(); }} onContinue={again} onDone={done} />
   );
 }
 
-function SaveStatus(props: { ctx: Ctx; save: NearbySave; progress: { here: number; total: number } | 'checking'; onStop: () => void; onDismiss: () => void }) {
-  const { save, progress } = props;
-  const name = holderName(props.ctx, save);
-  const words = SAVE_WORDS[save.phase];
-  const asking = save.phase === 'waiting' || save.phase === 'moving';
-  const counting = progress === 'checking';
-  const count = counting ? t('offline.summary.checking') : t('offline.group.progressFiles', { here: progress.here, count: progress.total });
-  const tone = save.phase === 'done' ? C.green : save.phase === 'gone' || save.phase === 'partial' || save.phase === 'noRoom' ? TINT.amberText : C.primary;
-  const below = save.phase === 'done' ? null : (
-    <View style={{ gap: space.xs }} accessible accessibilityRole="progressbar" accessibilityLabel={count}
-      {...(counting ? {} : { accessibilityValue: { min: 0, max: progress.total, now: progress.here } })}>
-      <Text style={[txt.xs, { fontWeight: '700', color: tone }]}>{count}</Text>
-      {counting || save.phase === 'waiting' ? <MovingBar color={tone} /> : <ProgressBar value={progress.total ? (progress.here / progress.total) * 100 : 0} color={tone} />}
-    </View>
-  );
-  return (
-    <Group>
-      <Row testID={`nearby-save-${save.phase}`} icon="people" label={t(words.title, { name, what: save.what })} sub={t(words.sub, { name, what: save.what })}
-        help={t('nearby.save.statusHelp')} below={below} last
-        action={asking
-          ? <SmallBtn testID="nearby-save-stop" icon="close" label={t('nearby.save.stop')} help={t('nearby.save.stopHelp')} onPress={props.onStop} />
-          : <SmallBtn testID="nearby-save-dismiss" icon="close" label={t('common.close')} help={t('nearby.save.closeHelp')} onPress={props.onDismiss} />} />
-    </Group>
-  );
+/** Keeps the screen awake while `on`, for a save whose phones must stay close; its own tag, apart from Share nearby's. */
+function useKeepAwake(on: boolean): void {
+  useEffect(() => {
+    if (!on) return;
+    const tag = 'book-download';
+    void activateKeepAwakeAsync(tag).catch(() => undefined);
+    return () => { void deactivateKeepAwake(tag).catch(() => undefined); };
+  }, [on]);
 }
 
 /** The time, again every 5 seconds while `on`, so what time alone changes keeps up ("Last file: 3 min ago"). */
@@ -134,13 +145,13 @@ function TransferStatus(props: { ctx: Ctx; transfer: TeammateTransfer; onRetry: 
  * A chapter's or a passage's button: where a teammate in range holds its recordings and this phone does not, it saves
  * them from that phone; otherwise the Map's own download button.
  */
-export function PassageSaveButton(props: { ctx: Ctx; languageId: string; unitId: string; what: string; testID?: string; size?: number }) {
+export function PassageSaveButton(props: { ctx: Ctx; languageId: string; unitId: string; what: string; testID?: string; size?: number; fill?: boolean }) {
   const holder = useNearbyHolders(props.ctx, props.languageId).get(props.unitId);
-  if (!holder) return <DownloadButton ctx={props.ctx} unitId={props.unitId} {...(props.testID ? { testID: props.testID } : {})} {...(props.size ? { size: props.size } : {})} />;
+  if (!holder) return <DownloadButton ctx={props.ctx} unitId={props.unitId} {...(props.testID ? { testID: props.testID } : {})} {...(props.size ? { size: props.size } : {})} {...(props.fill ? { fill: true } : {})} />;
   return <SaveDisc {...props} holder={holder} />;
 }
 
-function SaveDisc(props: { ctx: Ctx; unitId: string; what: string; holder: NearbyHolder; testID?: string; size?: number }) {
+function SaveDisc(props: { ctx: Ctx; unitId: string; what: string; holder: NearbyHolder; testID?: string; size?: number; fill?: boolean }) {
   const start = useNearbySaveStart(props.ctx);
   const name = holderName(props.ctx, props.holder);
   const label = t('nearby.save.passage', { what: props.what, name });
@@ -148,7 +159,8 @@ function SaveDisc(props: { ctx: Ctx; unitId: string; what: string; holder: Nearb
   const size = props.size ?? DISC;
   return (
     <Pressable {...(props.testID ? { testID: `${props.testID}-nearby` } : {})} onPress={spot.onPress} accessibilityRole="button" accessibilityLabel={label}
-      {...a11yState({}, 'button')} hitSlop={4} style={({ pressed }) => [styles.tap, pressed && { opacity: 0.6 }]}>
+      {...a11yState({}, 'button')} {...(props.fill ? {} : { hitSlop: 4 })}
+      style={({ pressed }) => (props.fill ? [styles.fill, pressed && { backgroundColor: pressedShade }] : [styles.tap, pressed && { opacity: 0.6 }])}>
       <View style={[styles.disc, { width: size, height: size, borderRadius: size / 2 }]}>
         <Ico name="people" size={Math.round(size * 0.5)} color={C.white} />
       </View>
@@ -162,5 +174,7 @@ const DISC = 34;
 
 const styles = StyleSheet.create({
   tap: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  // A chapter tile's strip, as the download button fills it (sync/offline.tsx `DownloadButton`).
+  fill: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   disc: { alignItems: 'center', justifyContent: 'center', backgroundColor: C.primary }
 });

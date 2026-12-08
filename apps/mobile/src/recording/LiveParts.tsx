@@ -35,6 +35,9 @@ import { registerPlayback, setSessionAudioMode, stopAudioPlayback } from '../aud
 import { cutWav, deleteRecorderFile } from '../audio/wavCut';
 import { playable, READY_MS } from '../audio/levelStore';
 import { createRecordingPlayer, unlockRecordingPlayer, type RecordingPlayer } from '../audio/recordingPlayer';
+import { PlaybackError, playerErrorCode } from '../audio/playerErrorModel';
+import { noteRefused } from '../audio/audioTally';
+import { recorderFaultCode } from './recorderFaultModel';
 import { noteExpected } from '../diagnostics/report';
 import { clampFrames, LIVE_BARS, liveBars, liveBoxes, liveClip, liveGaps, liveHeight, type LiveBar, type LiveBox, type LiveGap, type LiveState } from './livePartsModel';
 import type { RecordingSession } from './recordingSession';
@@ -437,13 +440,15 @@ function useBoxPlayer(editing: boolean) {
           if (current.current?.player !== player) return;
           // The web's player may stop at the end without saying it just finished.
           const atEnd = status.duration > 0 && status.currentTime >= status.duration - 0.03 && !status.playing;
+          if (status.error) { const code = playerErrorCode(status); noteExpected('live parts: box load', new PlaybackError(code), code); }
+          else if (status.refused) noteRefused('live parts: box refused'); // i18n-ignore: log label
           if (status.didJustFinish || status.error || status.refused || atEnd) { stopRef.current(); return; }
           setAt({ key, from: clip.from, ms: status.currentTime * 1000 });
         });
         setAt({ key, from: clip.from, ms: 0 });
         player.play();
       } catch (e) {
-        noteExpected('live parts: play a box', e);
+        noteExpected('live parts: play a box', e, recorderFaultCode(e));
         if (run.current === mine) stopRef.current();
       }
     })();

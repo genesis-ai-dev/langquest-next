@@ -3,7 +3,9 @@
 // keyboard, every interface language, and the browser's language choosing
 // the app's. The key screens are walked once (`keyScreens`) and measured for
 // A11Y-009, A11Y-010 and axe together.
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { axeSerious, cutOff, focused, noHotReload, pressables, smallText, type AxeFinding, type SmallText, type Target } from './17-a11y-helpers';
 import { button, byId, expect, expectNothingRefused, expectSent, openAs, openPassage, openSignedOut, primary, tab, test, text, useWorld, waitForApp, type AccountKey, type UiWorld } from './support';
@@ -44,9 +46,23 @@ const HIT_SLOP: { match: (t: Target) => boolean; slop: number; where: string }[]
 
 let walked: Promise<ScreenAudit[]> | null = null;
 
-/** Every key screen reachable without recording, measured once for this file. */
+/**
+ * Every key screen reachable without recording, measured once for this file
+ * and run, and kept beside the world (support.ts `useWorld`). When a test
+ * fails Playwright starts a new worker, and a walk there would meet the
+ * passages later tests moved on: A11Y-015 says P-SUBMITTED looks good, so a
+ * second walk found no review to open and failed A11Y-axe for A11Y-019's
+ * failure (LAN-366).
+ */
 function keyScreens(browser: Browser): Promise<ScreenAudit[]> {
-  walked ??= walk(browser, world());
+  const run = process.env['UI_RUN_ID'];
+  const file = run ? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'results', 'worlds', `${run}-a11y-walk-${test.info().project.name}.json`) : null;
+  walked ??= file && existsSync(file)
+    ? Promise.resolve(JSON.parse(readFileSync(file, 'utf8')) as ScreenAudit[])
+    : walk(browser, world()).then((screens) => {
+      if (file) { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(`${file}.${process.pid}`, JSON.stringify(screens)); renameSync(`${file}.${process.pid}`, file); }
+      return screens;
+    });
   return walked;
 }
 
@@ -117,7 +133,7 @@ async function walk(browser: Browser, w: UiWorld): Promise<ScreenAudit[]> {
     await audit(page, 'Ask someone (P-S)', 'TRANS');
     await home(page);
     await tab(page, 'me').click();
-    await expect(text(page, 'More settings')).toBeVisible();
+    await expect(text(page, 'Switch Organization')).toBeVisible();
     await audit(page, 'Me', 'TRANS');
     await context.close();
   }

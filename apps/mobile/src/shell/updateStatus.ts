@@ -7,6 +7,7 @@
  *
  * Pure so the wording is testable without a native module.
  */
+import { classifyTransferFailure } from '@langquest-next/sync';
 import { t } from '../i18n';
 import { formatDayTime, formatPercent } from '../i18n/format';
 type UpdateStatus = {
@@ -25,6 +26,8 @@ export type UpdateSignals = {
   downloadProgress?: number;
   checkError?: Error;
   downloadError?: Error;
+  /** When the last check ended, failed or not: a new failed check is a new failure, even in the same words. */
+  lastCheckForUpdateTimeSinceRestart?: Date;
 };
 
 export function updateStatus(u: UpdateSignals): UpdateStatus | null {
@@ -53,8 +56,42 @@ export function updateFailure(u: UpdateSignals): Error | null {
   return u.isUpdatePending ? null : u.downloadError ?? u.checkError ?? null;
 }
 
+/** A failed check or download as diagnostics count it (`expected`, never its words). */
+export interface UpdateFailureNote {
+  /** A download that failed (an update that would not come whole) is not a check that failed. */
+  where: 'update check' | 'update download';
+  error: Error;
+  /** From its words, as transfers are classed: `offline`, `http5xx`, `http4xx`, `notFound`, `hash`, `disk`, `other`... */
+  code: string;
+  /** The same for each telling of one failure: expo-updates hands its state over again, a new object each time, on every change. */
+  key: string;
+}
+
 /**
- * The running build, for the Sync screen: the store build and the update on
+ * The last check or download that failed, for diagnostics; null when nothing
+ * failed. expo-updates' errors are plain `{ message }` objects with no code,
+ * so the code comes from the words, which never leave the phone.
+ */
+export function updateFailureNote(u: UpdateSignals): UpdateFailureNote | null {
+  if (u.isUpdatePending) return null;
+  const where = u.downloadError ? 'update download' : u.checkError ? 'update check' : null;
+  const error = u.downloadError ?? u.checkError;
+  if (!where || !error) return null;
+  const message = typeof (error as { message?: unknown }).message === 'string' ? error.message : '';
+  return {
+    where, error,
+    code: updateFailureCode(message),
+    key: `${where}\n${u.lastCheckForUpdateTimeSinceRestart?.getTime() ?? ''}\n${message}`
+  };
+}
+
+/** A fixed code for an update that would not come, from expo-updates' words. */
+export function updateFailureCode(message: string): string {
+  return classifyTransferFailure(new Error(message));
+}
+
+/**
+ * The running build, at the foot of Me: the store build and the update on
  * top of it, each with its date.
  *   store build 2026.1030.1319 (48) · Oct 30, 1:19 PM
  *   update 4f2a1c9 · Nov 12, 4:05 PM

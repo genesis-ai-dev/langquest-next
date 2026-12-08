@@ -498,6 +498,11 @@ export function firstName(name: string): string {
 /** Names of the languages Bibles and guides are written in, for lines like "Amharic and English Bibles"; else the code. */
 export function languageLabel(code: string | null | undefined): string {
   if (!code) return '';
+  return appLanguageName(code) ?? displayName(code) ?? code.toUpperCase();
+}
+
+/** The app's own name for a language code, in the language showing; null for a code the app does not name itself. */
+export function appLanguageName(code: string): string | null {
   switch (code.toLowerCase()) {
     case 'eng': return t('admin.languageNames.eng');
     case 'amh': return t('admin.languageNames.amh');
@@ -507,6 +512,9 @@ export function languageLabel(code: string | null | undefined): string {
     case 'spa': return t('admin.languageNames.spa');
     case 'hin': return t('admin.languageNames.hin');
     case 'cmn': case 'zho': return t('admin.languageNames.cmn');
+    // Bible Aquifer's own codes for Chinese in each script (its key words, notes and lexicons).
+    case 'zhs': return t('imports.languages.zhs');
+    case 'zht': return t('imports.languages.zht');
     case 'arb': case 'ara': case 'arz': return t('admin.languageNames.arb');
     case 'apd': return t('admin.languageNames.apd');
     case 'swh': case 'swa': return t('admin.languageNames.swa');
@@ -524,11 +532,15 @@ export function languageLabel(code: string | null | undefined): string {
     case 'ibo': return t('admin.languageNames.ibo');
     case 'rus': return t('admin.languageNames.rus');
     case 'ind': return t('admin.languageNames.ind');
+    case 'zlm': case 'zsm': case 'msa': return t('admin.languageNames.zlm');
     case 'tha': return t('admin.languageNames.tha');
     case 'vie': return t('admin.languageNames.vie');
     case 'din': return t('admin.languageNames.din');
     case 'nus': return t('admin.languageNames.nus');
-    default: return displayName(code) ?? code.toUpperCase();
+    case 'grc': return t('admin.languageNames.grc');
+    case 'guj': return t('admin.languageNames.guj');
+    case 'heb': return t('admin.languageNames.heb');
+    default: return null;
   }
 }
 

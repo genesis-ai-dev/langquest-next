@@ -16,19 +16,19 @@ of these kinds, each with a fixed list of fields (`DIAG_SCHEMA`):
 
 | Kind | When | Fields |
 | --- | --- | --- |
-| `sync` | A sync that moved events, took over 2 s, ended a spell offline, or changed outcome. A repeated offline or refused outcome at most once an hour. | total ms; network ms for push and pull; phone ms (fold and write); pushed, rejected (and by reason: not a member, not allowed, language not listed, invalid, other; clock-ahead refusals are counted apart, as they are stamped again rather than rejected), requeued, pulled; pages; outbox size; how long it was offline; outcome (`ok`, `offline`, `unrenewed`: the sign-in could not be renewed, `refused`, `too_old`, `error`); on an error its class, its SQLSTATE or PostgREST code or `http<status>`, and the phase (push, pull, snapshot, checkpoint, load, store) |
+| `sync` | A sync that moved events, took over 2 s, ended a spell offline, or changed outcome. A repeated offline or refused outcome at most once an hour. | total ms; network ms for push and pull; phone ms (fold and write); pushed, rejected (and by reason: not a member, not allowed, language not listed, invalid, other; clock-ahead refusals are counted apart, as they are stamped again rather than rejected), requeued, pulled; pages; outbox size; how long it was offline; outcome (`ok`, `offline`, `unrenewed`: the sign-in could not be renewed, `refused`, `too_old`, `error`); on an error its class, its SQLSTATE or PostgREST code or `http<status>`, and the phase (push, pull, snapshot, checkpoint, load, store). From 2026-12-04 (an audit of what went unrecorded): a failed step filling in a big language's passages or writing a checkpoint is an `error` record of its own, phase `fill` or `checkpoint`, and carrying teammates' nearby work phase `deliver`; a phone's database error says `sqlite<n>`; the hourly throttle is per outcome, phase and code, and `repeats` counts the records it left out since the last; a sync that stopped says what it pushed, rejected and pulled before it stopped; a refusal says its phase; network ms are the time calls to the server were out, pieces in parallel counted once and the phone's own writing left out, the relay counted as push; `offlineMs` goes on across app sessions |
 | `load` | A language's (or the org's) log is folded | ms, split into reading the store and folding; events folded; whether from a checkpoint (`none`, `ok`, `old_reducer`); why it ran (`open`, `rejected`, `requeue`, `redaction`, `snapshot`, `membership`, `other`); `staleCheckpointSeq` when an update dropped the checkpoint (decision 110) |
 | `checkpoint` | The phone rolls its confirmed prefix into a checkpoint and prunes | ms, size in KB, seq, events pruned, fast or slow path |
-| `open` | A stream is opened, until its first full pull | ms, syncs, events pulled, snapshot and load ms, whether it started cold. The ms holds the time the phone waited with no connection: the `sync` record of the same moment gives that wait (`offlineMs`), and the ops dashboard takes it off a first download's time (`diag.open_wait_ms`) |
-| `snapshot` | A server snapshot is fetched | fetch ms, pieces, pieces resumed after a dropped link, bytes, seq; `none` when there was none to use; why (`cold`, `redaction`, `reducer`) |
+| `open` | A stream is opened, until its first full pull | ms, syncs, events pulled, snapshot and load ms, whether it started cold; from 2026-12-04 an open the app was closed during goes on in the next session, still cold if it began so, and says the app `sessions` it took, its `ms` the sessions' own time on it (never the hours the app was closed), its syncs those of the last session. The ms holds the time the phone waited with no connection: the `sync` record of the same moment gives that wait (`offlineMs`), and the ops dashboard takes it off a first download's time (`diag.open_wait_ms`) |
+| `snapshot` | A server snapshot is fetched | fetch ms, pieces, pieces resumed after a dropped link, bytes, seq; `none` when there was none to use; why (`cold`, `redaction`, `reducer`). From 2026-12-04: `ok` is written once the snapshot is saved, with `writeMs`; `stale` only when the server's newest is older than the phone needs (asked of its head first, so the phone downloads none it cannot use), once for each; `cut_short` when a download stopped part-way, with `savedChunks`, which resume (at most once an hour, `repeats` the rest); `moved` when the server made a newer snapshot part-way and the pieces saved were thrown away, once a snapshot; the organization's stream and a person's never have a snapshot, so they write no `none` |
 | `fill` | A big language's first download by fill (decisions.md 147) | `start` when the Map opens: ms to the Map, head size in KB, passages and rows to fill, why (`cold`, `redaction`, `reducer`); `done` when every passage's rows are here: ms since the start, across sessions; `fallback` when the phone downloads the whole snapshot instead, with the reason (`no_rpc`, `no_cut`, `no_lines`, `old_lines`, `error`); `restart` when the cut it filled from went away (`cut_gone`) |
-| `transfer` | Blob uploads or downloads, tallied per minute or 50 files, per source | files, bytes, ms, slowest; download split into signing, network and verifying on the phone; failures by cause (link, sign-in refused 401/403, not found 404, too large 413, bad digest 422, other 4xx, 5xx, hash, gone from the device, disk, other); source (`lang`, `guide`, `handover`, `stream`, `source`, `help`, `study`) |
+| `transfer` | Blob uploads or downloads, tallied per minute or 50 files, per source | files, bytes, ms, slowest; download split into signing, network and verifying on the phone; failures by cause (link, sign-in refused 401/403, not found 404, too large 413, bad digest 422, other 4xx, 5xx, hash, gone from the device, disk, other, and from 2026-12-04 `failUnrenewed`, the sign-in could not be renewed so the request never went out, which was counted as a dropped link; a link OkHttp or iOS cut mid-answer is a dropped link); source (`lang`, `guide`, `handover`, `stream`, `source`, `help`, `study`) |
 | `device` | Each delivery | free and total disk (not on the web), audio cache size, files still wanted; files lost behind the app's back and unsent recordings among them (decision 92); takes mid-save and recoveries that failed; uploads waiting and the oldest unsent recording's age; the oldest wanted download's age; streams, events and database size held; diagnostics queued, and dropped past the 3000 bound |
-| `error` | A fault reaches `reportError` (`apps/mobile/src/diagnostics/report.ts`) | error class, where, the id shown to the person, fatal or not, a fixed code (a recorder's `nospace`, a SQLSTATE), stack frames |
-| `expected` | A failure already shown to the person (`noteExpected`), tallied per hour | where, error class, code; how many |
-| `audio` | Recording and playback, tallied per hour per language | takes and their total length, takes too short to keep, microphone refused, start, stop, save and compression failures, WAV kept, interruptions; plays, playback failures, taps on audio not yet on the phone, stream failures; plays that reached sound, how long they waited for it added up, and the longest wait (decision 182, amended 2026-11-04); plays streamed from the server and their waits; the longest wait in parts: getting the server's link, the even-loudness copy, the player loading the file, the longest time the app's own work held the page, and whether it streamed (`apps/mobile/src/audio/playWait.ts`, LAN-323) |
-| `nearby` | Share nearby, on Android (docs/nearby-sync-plan.md sections 9 and 11). Its fields live in the nearby entry (`NEARBY_DIAG_SCHEMA`, `packages/sync/src/nearbyDiag.ts`) so the web carries none, and a recorder takes the kind with `Diagnostics.allow` | `event` says which: `room` when a room stops (why: `asked`, `idle`, `wait`, `no-key`, with a disguised phone's run limit and "Up to date" stops read as `asked`; ms it ran and ms to its first "Up to date", each at most ten minutes; teammates' phones heard and how many echoed, bare adverts heard alone (an iPhone's, one per salt, which "heard" leaves out; 2026-11-19), taps offered and taken, the most salts of this form no key matched at once, Bluetooth connections that would not open with the last module code, strangers' openings that never checked, teammates turned away while busy, openings with no answer, sessions and how many finished; whether the radio can advertise, use Wi-Fi Direct and host a hotspot; from phase 10 its `mode`, `screen` for Share nearby or `open` for sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6), and for `open` the minutes it ran, `openMin`, and of them the minutes spent scanning, `scanMin`, at most a day each, uncapped by the ten minutes since only a phone with no cover runs that way, decision 235 as amended; a quiet room stopped because a cover went on records nothing; from 2026-11-24, `greets`, sessions Share nearby began only to note a teammate's day again, `maxMeetMs`, the longest wait from first hearing a teammate to the first session this phone began with it, `stop` `rest` for the quiet mode stopping to rest, and for `open` `pauseMin`, the minutes its radios were off at "Up to date", and the sums of its finished sessions, `events`, `sent`, `files`, `served`, `fileFails`, `fallbacks`, `viaDirect` (over Wi-Fi Direct) and `syncMin`, since while open a session that finished writes no record of its own, so weeks offline do not fill the queue); `session` when one of this phone's sessions ends (role, how it ended with its `bye` reason, the module's code, or a store fault's class; the link that moved the work after how many fallbacks; events and files in and out, refused, over budget, failed files; flags for no room, backups cut, older work from the server, a clock off by over five minutes, a newer app needed; from 2026-11-24 the room's `mode`, and when this phone turned a phone away as `identity` a `refusal`: `window` (its certificate and the day met past the quiet mode's two weeks), `revoked`, `org`, `expired`, `pass-expired` (a newcomer's join pass, or the 90 days from their invite link, ran out) or `other`; from 2026-11-24 too, when the session asked a teammate for library documents its language uses, `docsKept`, `docsRefused` (a text that did not check), `docsMissing` (the teammate could not give it) and `docsCapped` (0 or 1, it stopped at its cap), and with `library-files` on both sides `libHeld` (library files it said it holds), `libTheirs` (of the teammate's, how many it could use), `libGot` and `libServed`, while `files` and `served` count only the language's recordings; neither set is there when the session asked for no documents or exchanged no library files, and a room while LangQuest is open sums the documents and the library files got and served of its finished sessions, never what a phone holds; also from 2026-11-24, a join on Let someone in writes a `session` record on both phones with `mode` `join` (the inviter's `role` `r`, the newcomer's `i`), `granted` (0 or 1) and `exchanged` (1 when the ordinary steps ran on the join's link after a whole copy, docs/decisions/2026-11-24-the-join-link-runs-the-ordinary-exchange.md) or, when they did not, why, as one count of `exchangeOlder` (the other phone's app is older), `exchangeNoPieces` (the newcomer's own language did not open for them, or came short) and `exchangeLeft` (the newcomer's person left first), each said only after a whole copy, the last two by the newcomer alone and `exchangeOlder` by the inviter only once the newcomer ended a copy it gave whole, and any session that moved a starting copy says what of it: on the phone that took it `copyWhole` (0 or 1), `copyFilled` (passages filled), `copyDocsKept`, `copyDocsMissing` and `copyDocsRefused`, from 2026-11-24 (review items 3 and 28) also `copyDocsCut` (0 or 1: the copy was whole once its passages were filled, and the link went during the names or documents after, which the next teammate gives) and `copyDocsUnreadable` (documents that came whole, hashing to their names, in a format this build cannot read, skipped and remembered until the app updates, never refused), on the phone that gave it `copyParts` and `copyNos` (asks it answered no), and on either `copyNo`, the word for why a teammate gave no more (`versions`, `not-filled`, `not-allowed`, `not-here`, `malformed`, and from 2026-11-24 `moved`: its checkpoint moved while this phone took its copy, or its rows and state came from two checkpoints, so another teammate finishes it); a member's documents say `docsUnreadable` likewise, which a quiet room sums; a room while LangQuest is open writes such a session's own record even when it finished, rather than adding it to its sums, and the newcomer's record waits in the queue until its person is set and the phone is online); `find` when Find fails natively (the module's code); `blocked` when the screen cannot run (the phone's reason, no certificate, a radio off, permissions refused or approximate); `deliver` when a sync delivered teammates' signed work to the server (docs/nearby-sync-plan.md section 6: ms, events sent, events the server took as new, refused here, of them stamped too far ahead and a revoked key's later work or past its cap, batches the relay did not try and batches it answered, and the class of what stopped it early, `later` for not yet); `wait`, from 2026-11-25, `mode` `open`, when sharing while LangQuest is open was wanted, the app in front and no screen owning the radios, yet no room ran for a minute or more (the app's `openWaitModel`, written as the wait ends: `waitMs`, uncapped since the mode never runs under a cover; how long each gate input held it, `heldFeatureMs`, `heldSwitchMs`, `heldAllowMs`, `heldRadiosMs`, `heldOfferedMs`, `heldAudioMs`, `heldRestMs`, `heldReadyMs`, and `startingMs`, the gate open with no room yet; the rests that began, `restPieces`, `restStart`, `restRadio`, `restUnwelcome`, `restStopped`; and `why`, `no-key` or `no-certificate`, when the room's pieces were missing; a locked screen, the app lock (time behind it would say the person uses it), Share nearby, online and a cover are no wait, and a wait a cover ended records nothing); also from 2026-11-25, a session that stopped asking for files at its limit of about 100 MB while LangQuest is open says `filesCapped` 1, and a quiet room sums them (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md); from 2026-11-30, a `room` record from a phone that can read its battery (`expo-battery`) says `batteryStart` and `batteryEnd`, the whole percent as the run started and stopped, and `plugged` (`yes` when it was on power at either), and on battery at both `batteryUsed`, the percent it fell, and `batterySec`, the seconds it ran, so their sums over many runs say percent an hour (docs/decisions/2026-11-30-share-nearby-records-the-battery.md). Never a tag, salt, key, install key, profile or device id, name, summary or file, so nothing says who was met or what moved; not whether the phone wears a disguise, nor its "Hold teammates' recordings" row. Share nearby's failures already shown to the person are `expected` tallies (`nearby: ready to carry`, `nearby: history`, `nearby_attest`) |
-| `auth` | Signing in and staying in | what was tried (`sign_in`, `sign_up`, `code`, `v2`, `redeem`, `join`, `renew`, `ended`, `courier`, `outbox`, `route`, `delete`, `org_list`, `first_contact`), how it ended, an Auth error code, SQLSTATE or our own code; ms, HTTP status, attempt, ages; for a hand-over, how much another person's sign-in left to send, never who; a sign-in from the phone's lock (decisions.md 168) is `sign_in` with action `lock_pattern` or `lock_password`; from 2026-11-25, `first_contact` is a person let in offline reaching the server (docs/nearby-sync-plan.md 14.1, 6): `ok` with action `session` when the join route's session was saved and `certificate` when the certificate route answered, or a refusal, `expired`, `used`, `not_found`, `retired` or else `refused`, with the route's word as the code (`needs_code`: the account's key sign-in is over, so a helper's code signs them in), with the call's ms and the turn since the app started as `attempt`; tries that found no connection or a busy server record nothing |
+| `error` | A fault reaches `reportError` (`apps/mobile/src/diagnostics/report.ts`) | error class, where, the id shown to the person, fatal or not, a fixed code (a recorder's `nospace`, a SQLSTATE), stack frames. From 2026-12-04 (an audit of what went unrecorded): a promise nobody caught is `unhandled promise` in a release build too (React Native turns Hermes's tracker on only in development); the same error reported twice (a language's open that failed, then the app's error boundary) is one record, and the boundary shows its id; PostgREST's plain answer is named `PostgrestError`; with no code of its own an error says `http<status>`, `unrenewed` or `offline` (`apps/mobile/src/diagnostics/errorCode.ts`); new wheres `open language`, `open organization stream`, `recording recovery`, `files: ledger open`, `update emergency launch` (code `emergency_launch`, once a run), `lock: remember password` (was `remember password`), `lock: new address`, `lock: signed in`, `lock: hand-over done`, `lock: session gone` |
+| `expected` | A failure already shown to the person (`noteExpected`), tallied per hour | where, error class, code; how many. For a file that would not come, the code is its cause as `transfer` counts it, or, for one no cause places, the short class name of the native exception the platform's error names (`IOException`), else the error's own code (`transferFailureCode`, LAN-220). From 2026-12-04 a tally of the sync client's (`sync request` with no answer, `passage lines`, `storage reclaim`) is kept per language and filed under it. From 2026-12-04 (an audit of what went unrecorded) a player that could not load says why as its code (`aborted`, `network`, `decode`, `unsupported`, `native`, `other`, `apps/mobile/src/audio/playerErrorModel.ts`) under `… load` (`clip player`, `simple clip`, `audio clip`, `review clip`, `source player`, `live parts: box`), and a browser that would not play before a tap `refused` under `… refused`; a stream's failure says its transfer cause (`classifyTransferFailure`); a recorder another app or a call took over is `recorder:<stage>` `interrupted`, not a fault; a draft, kept form, guide draft or Bible that could not be written for want of space is `nospace`, and any other cause is reported once for that draft and then noted as `write`; `reports: load` (`offline`, `http<status>`), `reports: language setting`, `move offer` and `move accept` (the server's reason), `study audio: load` and `: play` (`web` or `kept`), `library upload` (`offline`, `rate_limited` or the PostgREST code), `org export: list`, `: start` and `: link` (`http<status>`, `no_server`, `signed_out`), and a reference or source reader's failure once, under the caller's label (`offline` or the Bible's kind); `update check` and `update download` (a transfer cause), once a check; `diagnostics delivery` (the delivery that failed, sent with the next that succeeds); `secure storage: unreadable` (`unreadable`, once a key); `files: ledger work`; `membership change requeue`; `hand-overs`; `hand-over upload refused`; `flow blocked: no edge` and `flow blocked: gate` with the move as `<from>/<to>`; Share nearby's relay answering a body it cannot read is `bad_body` |
+| `audio` | Recording and playback, tallied per hour per language | takes and their total length, takes too short to keep, microphone refused, start, stop, save and compression failures, WAV kept, interruptions; plays, playback failures, taps on audio not yet on the phone, stream failures; plays that reached sound, how long they waited for it added up, and the longest wait (decision 182, amended 2026-11-04); plays streamed from the server and their waits; the longest wait in parts: getting the server's link, the even-loudness copy, the player loading the file, the longest time the app's own work held the page, and whether it streamed (`apps/mobile/src/audio/playWait.ts`, LAN-323). From 2026-12-04 every player counts its plays and waits: the source reader and a passage's source audio, the review chips, study and key-word audio, another person's voice in live parts; a browser that would not play before a tap is not a `playFail`, and an interruption is counted as one, not as the step that failed |
+| `nearby` | Share nearby, on Android (docs/nearby-sync-plan.md sections 9 and 11). Its fields live in the nearby entry (`NEARBY_DIAG_SCHEMA`, `packages/sync/src/nearbyDiag.ts`) so the web carries none, and a recorder takes the kind with `Diagnostics.allow` | `event` says which: `room` when a room stops (why: `asked`, `idle`, `wait`, `no-key`, with a disguised phone's run limit and "Up to date" stops read as `asked`; ms it ran and ms to its first "Up to date", each at most ten minutes; teammates' phones heard and how many echoed, bare adverts heard alone (an iPhone's, one per salt, which "heard" leaves out; 2026-11-19), taps offered and taken, the most salts of this form no key matched at once, Bluetooth connections that would not open with the last module code, strangers' openings that never checked, teammates turned away while busy, openings with no answer, sessions and how many finished; whether the radio can advertise, use Wi-Fi Direct and host a hotspot; from phase 10 its `mode`, `screen` for Share nearby or `open` for sharing while LangQuest is open (docs/nearby-sync-plan.md 15.6), and for `open` the minutes it ran, `openMin`, and of them the minutes spent scanning, `scanMin`, at most a day each, uncapped by the ten minutes since only a phone with no cover runs that way, decision 235 as amended; a quiet room stopped because a cover went on records nothing; from 2026-11-24, `greets`, sessions Share nearby began only to note a teammate's day again, `maxMeetMs`, the longest wait from first hearing a teammate to the first session this phone began with it, `stop` `rest` for the quiet mode stopping to rest, and for `open` `pauseMin`, the minutes its radios were off at "Up to date", and the sums of its finished sessions, `events`, `sent`, `files`, `served`, `fileFails`, `fallbacks`, `viaDirect` (over Wi-Fi Direct) and `syncMin`, since while open a session that finished writes no record of its own, so weeks offline do not fill the queue); `session` when one of this phone's sessions ends (role, how it ended with its `bye` reason, the module's code, or a store fault's class; the link that moved the work after how many fallbacks; events and files in and out, refused, over budget, failed files; flags for no room, backups cut, older work from the server, a clock off by over five minutes, a newer app needed; from 2026-11-24 the room's `mode`, and when this phone turned a phone away as `identity` a `refusal`: `window` (its certificate and the day met past the quiet mode's two weeks), `revoked`, `org`, `expired`, `pass-expired` (a newcomer's join pass, or the 90 days from their invite link, ran out) or `other`; from 2026-11-24 too, when the session asked a teammate for library documents its language uses, `docsKept`, `docsRefused` (a text that did not check), `docsMissing` (the teammate could not give it) and `docsCapped` (0 or 1, it stopped at its cap), and with `library-files` on both sides `libHeld` (library files it said it holds), `libTheirs` (of the teammate's, how many it could use), `libGot` and `libServed`, while `files` and `served` count only the language's recordings; neither set is there when the session asked for no documents or exchanged no library files, and a room while LangQuest is open sums the documents and the library files got and served of its finished sessions, never what a phone holds; also from 2026-11-24, a join on Let someone in writes a `session` record on both phones with `mode` `join` (the inviter's `role` `r`, the newcomer's `i`), `granted` (0 or 1) and `exchanged` (1 when the ordinary steps ran on the join's link after a whole copy, docs/decisions/2026-11-24-the-join-link-runs-the-ordinary-exchange.md) or, when they did not, why, as one count of `exchangeOlder` (the other phone's app is older), `exchangeNoPieces` (the newcomer's own language did not open for them, or came short) and `exchangeLeft` (the newcomer's person left first), each said only after a whole copy, the last two by the newcomer alone and `exchangeOlder` by the inviter only once the newcomer ended a copy it gave whole, and any session that moved a starting copy says what of it: on the phone that took it `copyWhole` (0 or 1), `copyFilled` (passages filled), `copyDocsKept`, `copyDocsMissing` and `copyDocsRefused`, from 2026-11-24 (review items 3 and 28) also `copyDocsCut` (0 or 1: the copy was whole once its passages were filled, and the link went during the names or documents after, which the next teammate gives) and `copyDocsUnreadable` (documents that came whole, hashing to their names, in a format this build cannot read, skipped and remembered until the app updates, never refused), on the phone that gave it `copyParts` and `copyNos` (asks it answered no), and on either `copyNo`, the word for why a teammate gave no more (`versions`, `not-filled`, `not-allowed`, `not-here`, `malformed`, and from 2026-11-24 `moved`: its checkpoint moved while this phone took its copy, or its rows and state came from two checkpoints, so another teammate finishes it); a member's documents say `docsUnreadable` likewise, which a quiet room sums; a room while LangQuest is open writes such a session's own record even when it finished, rather than adding it to its sums, and the newcomer's record waits in the queue until its person is set and the phone is online); `find` when Find fails natively (the module's code); `blocked` when the screen cannot run (the phone's reason, no certificate, a radio off, permissions refused or approximate); `deliver` when a sync delivered teammates' signed work to the server (docs/nearby-sync-plan.md section 6: ms, events sent, events the server took as new, refused here, of them stamped too far ahead and a revoked key's later work or past its cap, batches the relay did not try and batches it answered, and the class of what stopped it early, `later` for not yet); `wait`, from 2026-11-25, `mode` `open`, when sharing while LangQuest is open was wanted, the app in front and no screen owning the radios, yet no room ran for a minute or more (the app's `openWaitModel`, written as the wait ends: `waitMs`, uncapped since the mode never runs under a cover; how long each gate input held it, `heldFeatureMs`, `heldSwitchMs`, `heldAllowMs`, `heldRadiosMs`, `heldOfferedMs`, `heldAudioMs`, `heldRestMs`, `heldReadyMs`, and `startingMs`, the gate open with no room yet; the rests that began, `restPieces`, `restStart`, `restRadio`, `restUnwelcome`, `restStopped`; and `why`, `no-key` or `no-certificate`, when the room's pieces were missing; a locked screen, the app lock (time behind it would say the person uses it), Share nearby, online and a cover are no wait, and a wait a cover ended records nothing); also from 2026-11-25, a session that stopped asking for files at its limit of about 100 MB while LangQuest is open says `filesCapped` 1, and a quiet room sums them (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md); from 2026-11-30, a `room` record from a phone that can read its battery (`expo-battery`) says `batteryStart` and `batteryEnd`, the whole percent as the run started and stopped, and `plugged` (`yes` when it was on power at either), and on battery at both `batteryUsed`, the percent it fell, and `batterySec`, the seconds it ran, so their sums over many runs say percent an hour (docs/decisions/2026-11-30-share-nearby-records-the-battery.md); from 2026-12-04 (decision 235 as amended, an audit of what went unrecorded), `blocked` `why` `limited` (no certificate, and the Worker answered the ask for one 429), and the screen's `blocked` also when the room's pieces turned out missing as it started; `find` says its `mode`, and while LangQuest is open is written at most once an hour for each code in a language, the room it stopped carrying the code; a room whose start failed says `stop` `failed` with the module's code, where it said `asked` with none; `pipeFails` also counts connections to this phone that went before their opening checked, other than a stranger's silence and busy, with their code; a session says `upCode`, the module's code of the last attempt at Wi-Fi Direct, a hotspot or awdl that would not come up, so a session that fell back to Bluetooth says why, and a room while LangQuest is open keeps its finished sessions' last; a session's `farAhead` counts only the authors this session took work from stamped far ahead (before, the phone's running list, which every later session repeated and summaries multiplied); a room while LangQuest is open also sums its finished sessions' `refused`, `overBudget`, `keyRefused`, `farAhead`, `noRoom`, `clockOff`, `older` and `cutBackups`, so a full phone or a teammate's wrong clock shows in that mode too; a join says `granted` 0 when it ended before Hello, `copyNo` `versions` when the two apps' versions differ, and when this phone stopped it before the grant a `refusal`: `used-up` (the inviter's pass had let in all it may), `said-no` (the inviter tapped No) or `no-tap` (no tap came in time), `stopped` with none being a person who left; and a newcomer never let in writes no record, having no organization to file it under nor a person to send it, so the inviter's record is the one that says why. Never a tag, salt, key, install key, profile or device id, name, summary or file, so nothing says who was met or what moved; not whether the phone wears a disguise, nor its "Hold teammates' recordings" row. Share nearby's failures already shown to the person are `expected` tallies (`nearby: ready to carry`, `nearby: history`, `nearby_attest`); from 2026-12-04 `nearby certificate` gives each cause its own code (`http503`, `answer`, `chain`, `pass`, `revocations`), `carried apk: keep file` the module's code, `give app: start` its word (`wifi-off`, `permission`, `blocked`; never the permission a phone that wears a cover has not allowed, which would mark it) and `give app: ended` `phone` when the phone stopped the group by itself |
+| `auth` | Signing in and staying in | what was tried (`sign_in`, `sign_up`, `code`, `v2`, `redeem`, `join`, `renew`, `ended`, `courier`, `outbox`, `route`, `delete`, `org_list`, `first_contact`), how it ended, an Auth error code, SQLSTATE or our own code; ms, HTTP status, attempt, ages; for a hand-over, how much another person's sign-in left to send (from 2026-12-04 `eventsLeft` across all their streams, and `eventsRefused`, the events the server refused), never who; a sign-in from the phone's lock (decisions.md 168) is `sign_in` with action `lock_pattern` or `lock_password`, and from 2026-12-04 the sign-in after a password reset `sign_in` with action `reset`; from 2026-11-25, `first_contact` is a person let in offline reaching the server (docs/nearby-sync-plan.md 14.1, 6): `ok` with action `session` when the join route's session was saved and `certificate` when the certificate route answered, or a refusal, `expired`, `used`, `not_found`, `retired` or else `refused`, with the route's word as the code (`needs_code`: the account's key sign-in is over, so a helper's code signs them in), with the call's ms and the turn since the app started as `attempt`; tries that found no connection or a busy server record nothing |
 
 Every delivery also sends the phone's context: install id, OS and version,
 model (Android), the store build installed (`appVersion`: the store's
@@ -75,7 +75,8 @@ about the teammate's phone it met (no tag, salt, key, install key, profile
 or device id), and nothing that would mark a phone as wearing a disguise. Error messages are not
 recorded, because they can quote what someone typed; only the class name
 and the stack frames, with the message line removed and file paths cut to
-file names.
+file names. A failed file's class name may be read from its message, where
+a native exception's name starts it or follows a space; nothing else is.
 
 This is enforced as an allowlist, twice: `sanitizeDiag` on the phone before
 a record is written, and `diag.clean` on the server before it is stored.
@@ -117,6 +118,37 @@ The privacy policy (`https://next.langquest.org/privacy`, from
 is sent, that it can be turned off, and the 90 and 180 day retention. Change
 it with any change to what is recorded or how long it is kept.
 
+### Who hit it: a person, our own accounts, or a store's robot
+
+Not every record or failed job is a person in the field. Before a
+diagnosis says "a person", "one translator" or "someone cannot", find the
+account and the phone, and rule these out (LAN-354, 2026-12-01: nine refused
+reset emails read as "one person has no way back" were Google Play's robot):
+
+- **Our own accounts.** `ops.watch_ignored` lists the store review account
+  and Claude's production test account. A record delivered by one of them,
+  or a job run that matches one of their phones in time, is not a person.
+- **Google Play's pre-launch robot.** On every new Android build, Play signs
+  in as the store review account on a few test phones and taps every
+  button for about 10 minutes. In `diag.installs` that is a new install of
+  the review account's profile per build, on `sdk_gphone64_arm64` emulators
+  and `OnePlus8Pro` phones, first seen within an hour or two of the build.
+  It asks for reset links, sends invites to addresses it makes up and opens
+  every screen; since PR 803 the server sends it no email
+  (`docs/decisions/2026-12-01-no-email-for-the-store-review-account.md`).
+- **The team's own phones and builds.** Development builds and other
+  channels than `production` (`diag.installs.context`) are a developer.
+
+A server job run that acts for one account names it in
+`diag.job_runs.profile_id`: the reset, invite and code emails (since
+2026-12-01, `docs/decisions/2026-12-01-job-runs-name-the-account.md`).
+`diag.jobs`, which the watch and the ops dashboard read, leaves out the runs
+of the accounts in `ops.watch_ignored`. Other runs hold no account and no
+install: compare a run's time with the installs active then (the review
+account's installs from `first_seen` to `last_seen` plus a few minutes, for
+example). Say what you matched, and say "a person" only when no own account,
+robot or developer explains every run.
+
 ## Delivery
 
 - Records wait in their own SQLite file (`langquest-diagnostics.db`), so a
@@ -133,6 +165,12 @@ it with any change to what is recorded or how long it is kept.
 - A batch is deleted on the phone only after the server accepted it; the
   server ignores ids it already has, so a resend is harmless.
 - Recording never throws and never blocks the caller.
+- A tally (`transfer`, `audio`, `expected`) closes at its window's end, on
+  a timer, and from 2026-12-04 when the app goes to the background
+  (`pagehide` on the web), so a phone the system kills keeps what it
+  counted. Its record's time is when its window opened. Before, a tally
+  closed only when a later sample came, and was stamped then. A record the
+  store refused counts in `diagDropped`.
 
 ## The server
 
@@ -153,6 +191,19 @@ it with any change to what is recorded or how long it is kept.
   installs, for someone in no organization yet), `diag.timeline`,
   `diag.error`, `diag.rpc_stats` (server-side timings of the RPCs phones and
   jobs call, all orgs, from `pg_stat_statements`).
+
+From 2026-12-04 (`supabase/migrations/20261204100000_diag_reports_read_right.sql`,
+docs/decisions/2026-12-04-diag-reports-judge-what-people-wait-on.md), the
+reports read the records the way the watch for user issues and the ops
+dashboard do. A sync's timings come from the syncs that reached the server,
+and `phoneBound` and `linkBound` count syncs one by one. A fold is counted
+in a window with no open, and an open says whether it was a first download
+and how long it waited with no connection. Errors count crashes apart and
+name the update each began on. Audio's longest wait keeps its parts
+together. `diag.org_summary` adds `quiet`, members heard from before but not
+in the window. `diag.our_accounts()` gives the profile ids of our own
+accounts, ids only, so a report can mark them. `diag.rpc_stats` also times
+the RPCs a big language's first download and the projection pass call.
 
 The second pass (decision 112) is
 `supabase/migrations/20261016000000_diag_gaps.sql` (the new kinds and
@@ -195,22 +246,61 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   and `devices` added, `clientsMs` and `fleetMs`, every 10 minutes in the
   database, `diag.ops_cache_fill`, docs/decisions/2026-11-17-ops-phone-counts-every-10-minutes.md), each account deletion
   (`account_delete`, written by `_delete_account` with no id at all), the
-  Worker's job tick (`job_starts`: jobs started, found running, switched
-  off, or that could not start), push delivery
-  (`push_delivery`, every minute: claimed, sent, no token, failed by cause,
-  receipts), the v2 import (`v2_import`), the app's Worker's cron
-  (`worker_cron`), webhook delivery per batch (`webhook_dispatch`), the
+  Worker's job tick (`job_starts`: jobs `started`, found `running`, found
+  running past their time limit, `overdue`, switched off, or that could not
+  start, `failed`, each also per job as `started_<job>`, `running_<job>`,
+  `overdue_<job>` and `failed_<job>`; its class is the first failure's,
+  `<job>:not_configured`, `<job>:max_instances` or the error's class), push
+  delivery (`push_delivery`, every minute: claimed, sent, no token, failed
+  by cause, receipts; a partial run's class is the commonest failure or
+  `receipts_unread`, and a call with the wrong secret leaves an
+  `unauthorized` run, at most one a minute), the v2 import (`v2_import`),
+  the app's Worker's cron (`worker_cron`, its class from the first part
+  that failed, in a fixed order), webhook delivery per batch
+  (`webhook_dispatch`; a scan that failed is a run of its own, `scanFailed`), the
   Worker's requests by route and status class, at most once a minute per
   isolate (`worker_requests`: `<route>_<2xx…5xx>`, `<route>_429` for a rate
   limit's refusal, and the time taken as `<route>_lt100ms`, `_lt1s`,
   `_lt10s` or `_over10s`; routes include `device` and `links`, the two
-  rate-limited ones, and `ops`, the ops dashboard), invitation email (`invite_email`, from
-  `send-invite`, with the email service's code), and Forgot password email
-  (`password_reset_email`, from `password-reset`, likewise).
+  rate-limited ones, `bible`, Bible Brain through the Worker, whose answers
+  not yet cached wait on Faith Comes By Hearing, and `ops`, the ops
+  dashboard), invitation email (`invite_email`, from
+  `send-invite`, with the email service's code), Forgot password email
+  (`password_reset_email`, from `password-reset`, likewise, and `askedV2`
+  when it asked LangQuest v2 to send its own reset), and an organization's
+  address check (`verification_email`, from `verify-org-email`). An email
+  run's class is the email service's code or `http<status>`, `unreached`
+  (a time limit or lost connection), `not_configured`, `pending` (a partial
+  run: the service has the email under way), or `<call>:<SQLSTATE>` for a
+  database call (`supabase/functions/_shared/jobRun.ts`); the run is handed
+  to the runtime (`EdgeRuntime.waitUntil`) so the answer cannot end it
+  unwritten.
+- What a run says when it goes wrong. A run keeps at most 100 numbers, the
+  `_5xx` and `_429` ones first (`diag.numbers`). An error's class
+  (`errorClassOf`, `server/jobRuns.ts`) is what it was doing (a DbError's
+  call, a name set as a code, or the call a message starts with), then its
+  SQLSTATE or code, its cause's too (`fetch_failed:ECONNRESET`), else its
+  HTTP status (`http503`); never its message. A container job that throws
+  before it has written its run still leaves an `error` run
+  (`server/jobCrash.ts`), and one whose process ended in a way it did not
+  record leaves one from the job runner (`crashed`, `killed:137`, `exit:<n>`,
+  docs/server-jobs.md). The database's own jobs (`snapshot_purge`,
+  `daily_totals`, `ops_counts`) leave an `error` run with the SQLSTATE when
+  they fail, and an `ok` run with `skipped: 1` when another run held their
+  lock (migration `20261204110000_job_runs_tell_more.sql`). The fold canary
+  is `partial` (`no_snapshot` or `no_languages`) when it compared nothing;
+  the organization export is `error` when no export was made, with the
+  first failure's class and organization, `missing` files, and `sigterm`
+  when stopped.
 - `diag.job_schedule` says how often each runs; `diag.jobs()` gives each
-  job's runs, failures, failure streak, last success and `stale` (no run
-  that was not an error for over twice its schedule); `diag.job_history`
-  one job's runs.
+  job's runs, failures, failure streak, `partial_streak` (runs since the
+  last `ok`, so a job that only ever does part of its work shows), last
+  success and `stale`: no run that was not an error has ended for over
+  twice its schedule plus its slack, timed from the run's end so a long run
+  is not stale while it ran, and held off while the job tick's last word
+  (within twice the schedule plus the slack) found a run of the job going
+  and not past its time limit; a hung run (`overdue`) does not hold it off.
+  `diag.job_history` gives one job's runs.
 - `diag.inbox_health(org)`: push delivery for an organization, counts and
   ages only (pending, oldest pending, attempts, the last errors by code,
   members with no push token). Notifications carry `push_attempts` and
@@ -241,7 +331,9 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   (`server/releaseLineSmoke.sql`).
 
 `server/diag-smoke.sql` covers ingest, the allowlist, refusals, the report
-functions, the role boundaries, retention and job runs (`npm run db:test`).
+functions, the role boundaries, retention and job runs, and
+`server/jobRunsSmoke.sql` what a run says when it goes wrong, `stale`,
+`partial_streak` and who may read `diag.jobs` (`npm run db:test`).
 
 ## Reading it
 
@@ -282,44 +374,87 @@ The report leads with **signals** (`scripts/diagSignals.ts`), ranked
 hypotheses drawn from the numbers:
 
 - **No snapshot for the current reducer**, or one far behind: every new
-  phone folds the log from the start. Check the snapshot worker.
+  phone folds the log from the start. Check the snapshot worker. A phone
+  that found none for a language says so (a problem past 2000 events,
+  information below); the organization stream never has one, so its "none"
+  is never a finding.
+- **No cut, no lines, or a projection behind**: the current snapshot with no
+  cut rows, no passage lines for the build's `LINES_VERSION`, or the
+  language last projected over an hour before its newest event. Each makes a
+  big language's first download take the whole snapshot instead of filling.
 - **A fill that fell back, started over or will not finish**: a first
   download that took the whole snapshot because the server had no cut or
   lines for the language (check the projection pass on the job host), a
-  fill that started over because its cut went away, and one still running a
-  day after it began by the phone's last delivery (decisions.md 147).
-- **Slow link**: downloads under 20 KB/s on the network.
+  fill that started over because its cut went away, one still running a
+  day after it began by the phone's last delivery (decisions.md 147), and a
+  Map that took over two minutes to open.
+- **Slow link**: downloads under 20 KB/s on the network (a problem from a
+  megabyte up, a watch below, where one small file's slow first answer can
+  explain it); uploads under 10 KB/s over a megabyte; signing links that
+  took longer than downloading.
 - **Phone-bound**: verifying downloads (read and hash in JS) takes longer
-  than fetching them, or a sync spends more time folding and writing than
-  waiting on the network.
+  than fetching them, or syncs that spent over 10 s folding and writing and
+  more than half again their network time, counted sync by sync and only
+  over syncs that reached the server (`ok`), by the same rule as the watch
+  for user issues. **Link-bound**: syncs that waited over a minute on the
+  network. An offline or failed sync's wait is not in its network time, so
+  it is left out of every sync timing.
 - **Failures by cause**: link drops, sign-in refused (401/403), not on the
   server (404), too large to upload (413, retried for ever), the server
   saw a different file (422), other 4xx, 5xx, hash mismatch, gone from the
-  device, disk; for the language's lists and each other source.
+  device, disk; for the language's lists and each other source. For study
+  files and source audio a 401/403 is the file host refusing a stale link or
+  a superseded version, not a sign-in, and is a watch.
 - **Sign-in that cannot be renewed** (`unrenewed`), and sync errors by
-  phase and code (`pull:57014`, a statement timeout).
-- **Work refused** for membership, as invalid, or for a clock ahead.
-- **Low disk**, **clock ahead**, **refused** or **too old** syncs, errors
-  with their codes and ids, several app updates in the window.
+  phase and code (`pull:57014`, a statement timeout). A renewal that found
+  no connection is no finding.
+- **Work refused** for membership, as invalid, for a language the
+  organization does not list, for a reason the app does not know (a
+  problem), or for a clock ahead.
+- **Low disk**, **clock ahead**, **refused** or **too old** syncs, several
+  app updates in the window.
+- **Faults**: a crash (`fatal`) is a problem, a fault seen twice or more is
+  a problem, a one-off a watch, each with its code, id, and when and on which
+  update it began. The same fault on two or more phones is one problem line
+  naming the update it began on: if that update is recent, roll it back
+  first (error-tracking skill, section 7).
 - **Lost files** and unsent recordings among them, recordings that could not
   be recovered, a recording waiting over a day to upload, a download wanted
-  over a day, and records dropped on the phone (the history is incomplete).
+  over a day, records dropped on the phone (the history is incomplete), and
+  a queue near its 3000 bound.
 - **Recording**: the microphone refused, takes that failed to start, stop
   or save, compression failures, many takes too short; playback failures.
+- **Waiting for sound**: plays that waited over 1.5 s on average, or one
+  over 3 s, with the streamed plays apart and the longest wait's largest
+  part named (the server's link, the even-loudness copy, the player loading
+  the file, or the app's own work holding the screen; decision 182).
 - **Sign-in**: signed out by the server with work unsent, invites refused,
   the organization list failing, the app landing somewhere other than home,
   hand-over that cannot deliver, account changes refused or retried for a
   day; any `expected` failure seen ten times or more.
 - **Updates**: a checkpoint dropped after a reducer update (decision 110),
-  folds repeated after rejections, slow checkpoints, a slow first open.
+  folds repeated after rejections, slow checkpoints, a first download over
+  five minutes once the time with no connection is taken off
+  (`diag.open_wait_ms`, as the ops dashboard reads it).
 - **Organization stream**: its syncs refused, failing or slow, and a
   member's phone that syncs the organization but never opened the language.
-- **Members with no diagnostics**: the phone never synced since installing a
-  build that has this, or has it turned off. Their last pushed event is
-  shown as a fallback.
-- **Server**: RPCs averaging over 500 ms; jobs that stopped, failed three
-  times running or often, push delivery that sends little of what it
-  claims.
+- **Members with no diagnostics**: never delivered (the phone never synced
+  since installing a build that has this, or has it turned off), or
+  delivered before and nothing in the window (`quiet` in the organization
+  report). Their last pushed event is shown as a fallback. A report
+  narrowed to one install (`--install`) leaves the members out.
+- **Server**: RPCs averaging over 500 ms (the fill's `get_snapshot_head`,
+  `get_snapshot_rows` and `get_snapshot_passages` among them); jobs that
+  stopped, failed three times running or often, push delivery that sends
+  little of what it claims.
+
+A phone that is not a person in the field ("Who hit it": an install of an
+account in `ops.watch_ignored`, read through `diag.our_accounts()`, or a
+build from another channel than `production`) keeps its signals, marked
+with whose it is and a level lower, and our own accounts are left out of
+the members with no diagnostics. `npm run diag -- timeline` gives the
+newest 500 records by default (`--limit`, up to 2000) and says when it cut
+older ones off.
 
 Server-side request logs (API gateway, storage, Postgres) are in Supabase's
 log explorer for the hosted project, kept for the plan's log retention; use
@@ -447,7 +582,11 @@ names it, and a problem sent from help mode about it is marked done. An
 issue opened again in Linear is open for the watch again. A fixed kind, by
 Claude or by Linear, comes back only for people who hit it more than a day
 after the fix (time for browsers to reload and phones to take the update),
-at least twice as many as when it was last looked at and at least two.
+at least twice as many as when it was last looked at and at least two. A
+close counts the people from 0 again, so two people bring a closed kind
+back; a kind of a failure the app handles and counts (`expected`) keeps its
+people at the close and comes back only when more people hit it after the
+fix than before (`docs/decisions/2026-12-04-a-handled-failure-comes-back-only-with-more-people.md`).
 Claude then compares the builds they ran with the fix: builds from before
 it leave it closed; builds that have it mean the fix did not hold, and the
 script comments on the issue and moves it back to Todo. A build is a

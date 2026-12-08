@@ -14,7 +14,11 @@ export function connectPage(cfg: { supabaseUrl: string; anonKey: string }, langu
   const w = pageWords(language, 'connect');
   const info = languageChoices().find((l) => l.code === language)!;
   const h = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-  const scopeKey: Record<Scope, keyof typeof w.scopes> = { 'read:published': 'readPublished', read: 'read', review: 'review', release: 'release', external_values: 'externalValues' };
+  const scopeKey: Record<Scope, keyof typeof w.scopes> = {
+    'read:published': 'readPublished', read: 'read', review: 'review', release: 'release', external_values: 'externalValues',
+    'manage:languages': 'manageLanguages', 'manage:templates': 'manageTemplates', 'manage:flows': 'manageFlows', 'manage:reference': 'manageReference',
+    'manage:key_words': 'manageKeyWords'
+  };
   const scopeText = Object.fromEntries(SCOPES.map((s) => [s, w.scopes[scopeKey[s]]]));
   const config = JSON.stringify({ ...cfg, scopes: SCOPES, scopeText, words: w, english: language === 'en' }).replace(/</g, '\\u003c');
   const choices = languageChoices().map((l) => `<option value="${l.code}"${l.code === language ? ' selected' : ''}>${h(l.name)}</option>`).join('');
@@ -144,6 +148,12 @@ function scopeBoxes(name, allowed, checked) {
   return allowed.map((s) => '<label class="check"><input type="checkbox" name="' + name + '" value="' + esc(s) + '"' + (checked.includes(s) ? ' checked' : '') + '><span><b>' + esc(s) + '</b><br><small>' + esc(CFG.scopeText[s]) + '</small></span></label>').join('');
 }
 
+// A scope that changes settings is offered only where the person can change them (the server refuses it otherwise).
+function usable(orgId, scopes) {
+  const org = orgs.find((o) => o.orgId === orgId);
+  return scopes.filter((s) => !s.startsWith('manage:') || (org && ((org.manage || []).includes(s) || org.languages.some((l) => (l.manage || []).includes(s)))));
+}
+
 function orgSelect(id, selected) {
   return '<label for="' + id + '">' + esc(T('organization')) + '</label><select id="' + id + '">' + orgs.map((o) => '<option value="' + esc(o.orgId) + '"' + (o.orgId === selected ? ' selected' : '') + '>' + esc(o.name || o.orgId) + '</option>').join('') + '</select>';
 }
@@ -161,7 +171,22 @@ function wireLanguages(prefix) {
 }
 
 function expirySelect(id) {
-  return '<label for="' + id + '">' + esc(T('expires')) + '</label><select id="' + id + '"><option value="">' + esc(T('never')) + '</option><option value="30">' + esc(T('in30')) + '</option><option value="90">' + esc(T('in90')) + '</option><option value="365">' + esc(T('inYear')) + '</option></select>';
+  return '<label for="' + id + '">' + esc(T('expires')) + '</label><select id="' + id + '"><option value="">' + esc(T('never')) + '</option><option value="30">' + esc(T('in30')) + '</option><option value="90">' + esc(T('in90')) + '</option><option value="365">' + esc(T('inYear')) + '</option></select>' +
+    '<small id="' + id + '-must" hidden>' + esc(T('mustEnd')) + '</small>';
+}
+
+// A token that changes settings ends: while such a scope is ticked, the choice without an end is closed.
+function wireExpiry(prefix, expSel) {
+  const boxes = 'input[name="' + prefix + '-scope"]';
+  const sync = () => {
+    const manage = [...document.querySelectorAll(boxes + ':checked')].some((i) => i.value.startsWith('manage:'));
+    const sel = $(expSel);
+    sel.options[0].disabled = manage;
+    if (manage && !sel.value) sel.value = '90';
+    $(expSel + '-must').hidden = !manage;
+  };
+  document.querySelectorAll(boxes).forEach((i) => i.addEventListener('change', sync));
+  sync();
 }
 
 function readSpec(prefix, orgSel, expSel) {
@@ -185,11 +210,17 @@ function howToUse(secret) {
 function renderCreate() {
   const first = orgs[0] ? orgs[0].orgId : '';
   $('create-body').innerHTML = '<form id="create-form"><label for="t-name">' + esc(T('name')) + '</label><input id="t-name" type="text" maxlength="120" required placeholder="' + esc(T('namePlaceholder')) + '">' +
-    orgSelect('t-org', first) + '<label>' + esc(T('whatItMayDo')) + '</label>' + scopeBoxes('t-scope', CFG.scopes, ['read:published']) +
+    orgSelect('t-org', first) + '<label>' + esc(T('whatItMayDo')) + '</label><div id="t-scopes-wrap">' + scopeBoxes('t-scope', usable(first, CFG.scopes), ['read:published']) + '</div>' +
     '<label>' + esc(T('languages')) + '</label><div id="t-langs-wrap">' + languageBoxes('t', first) + '</div>' + expirySelect('t-exp') +
     '<div class="row"><button class="primary" type="submit">' + esc(T('makeToken')) + '</button></div></form><div id="create-result"></div>';
   wireLanguages('t');
-  $('t-org').addEventListener('change', () => { $('t-langs-wrap').innerHTML = languageBoxes('t', $('t-org').value); wireLanguages('t'); });
+  wireExpiry('t', 't-exp');
+  $('t-org').addEventListener('change', () => {
+    $('t-langs-wrap').innerHTML = languageBoxes('t', $('t-org').value);
+    $('t-scopes-wrap').innerHTML = scopeBoxes('t-scope', usable($('t-org').value, CFG.scopes), ['read:published']);
+    wireLanguages('t');
+    wireExpiry('t', 't-exp');
+  });
   $('create-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -237,11 +268,17 @@ async function renderRequest(code) {
   $('request-body').innerHTML = '<p class="code">' + esc(g.userCode) + '</p><p>' + esc(T('checkCode')) + ' ' + esc(mins < 1 ? T('askedJustNow') : T(new Intl.PluralRules(document.documentElement.lang).select(mins) === 'one' ? 'askedMinutes_one' : 'askedMinutes_other', { count: mins })) + '</p>' +
     '<p class="notice">' + esc(T('approveOnly')) + '</p>' +
     '<p><b>' + esc(g.clientName) + '</b> <span class="tag">' + esc(T('unverified')) + '</span></p><p class="muted">' + esc(T('selfNamed')) + '</p>' +
-    '<form id="approve-form">' + orgSelect('d-org', org) + '<label>' + esc(T('itAsks')) + '</label>' + scopeBoxes('d-scope', g.requestedScopes, g.requestedScopes.filter((s) => s.startsWith('read'))) +
+    '<form id="approve-form">' + orgSelect('d-org', org) + '<label>' + esc(T('itAsks')) + '</label><div id="d-scopes-wrap">' + scopeBoxes('d-scope', usable(org, g.requestedScopes), g.requestedScopes.filter((s) => s.startsWith('read'))) + '</div>' +
     '<p class="muted">' + esc(T('writesUnticked')) + '</p><label>' + esc(T('languages')) + '</label><div id="d-langs-wrap">' + languageBoxes('d', org) + '</div>' + expirySelect('d-exp') +
     '<div class="row"><button class="primary" type="submit">' + esc(T('approve')) + '</button><button type="button" id="deny">' + esc(T('deny')) + '</button></div></form>';
   wireLanguages('d');
-  $('d-org').addEventListener('change', () => { $('d-langs-wrap').innerHTML = languageBoxes('d', $('d-org').value); wireLanguages('d'); });
+  wireExpiry('d', 'd-exp');
+  $('d-org').addEventListener('change', () => {
+    $('d-langs-wrap').innerHTML = languageBoxes('d', $('d-org').value);
+    $('d-scopes-wrap').innerHTML = scopeBoxes('d-scope', usable($('d-org').value, g.requestedScopes), g.requestedScopes.filter((s) => s.startsWith('read')));
+    wireLanguages('d');
+    wireExpiry('d', 'd-exp');
+  });
   $('deny').addEventListener('click', async () => {
     try { await api('/device/' + encodeURIComponent(code), { method: 'POST', body: JSON.stringify({ decision: 'deny' }) }); $('request-body').innerHTML = '<p class="notice">' + esc(T('denied')) + '</p>'; }
     catch (err) { say(err.message, 'red'); }

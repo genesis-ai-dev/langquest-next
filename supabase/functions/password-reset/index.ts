@@ -1,4 +1,7 @@
+import { refusesRecipient } from '../_shared/emailRefusal.ts';
+import { emailFailureClass, recordEmailRun, relayRefusal, type EmailRun } from '../_shared/jobRun.ts';
 import { headers, reply, serviceClient, sha256Hex, signInAs } from '../_shared/session.ts';
+import { sendsNoEmail } from '../_shared/storeReview.ts';
 
 /**
  * Forgot password (docs/invites-and-accounts.md flow G, decisions.md 200).
@@ -47,33 +50,50 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
   }
   const relayUrl = Deno.env.get('INVITE_RELAY_URL');
   const relaySecret = Deno.env.get('INVITE_RELAY_SECRET');
-  if (!relayUrl || !relaySecret) return reply({ error: 'Email delivery is not configured.', code: 'unavailable' }, 503);
-  const address = email.trim().toLowerCase();
   const service = serviceClient();
+  // A run for field diagnostics (diag.jobs `password_reset_email`, _shared/jobRun.ts): sent or failed and
+  // why (the email service's code, `unreached`, a database call's SQLSTATE, `not_configured`), v2 asked to
+  // send its own, and the account's profile id (so the robot's and test accounts' runs are told apart,
+  // LAN-354); never the address or the code. Never holds up or fails the email.
+  const started = Date.now();
+  let profileId: string | null = null;
+  const record = (outcome: EmailRun['outcome'], n: Record<string, number>, errorClass: string | null = null) =>
+    recordEmailRun(service, { job: 'password_reset_email', startedAt: started, outcome, n, errorClass, profileId });
+  if (!relayUrl || !relaySecret) {
+    await record('error', { failed: 1 }, 'not_configured');
+    return reply({ error: 'Email delivery is not configured.', code: 'unavailable' }, 503);
+  }
+  const address = email.trim().toLowerCase();
   const code = newCode();
   const hash = await sha256Hex(code);
   const begun = await service.rpc('password_reset_begin', { p_email: address, p_ip: callerAddress(request), p_code_hash: hash });
-  if (begun.error) return reply(BUSY, 503);
+  if (begun.error) {
+    await record('error', { failed: 1 }, emailFailureClass('password_reset_begin', begun.error));
+    return reply(BUSY, 503);
+  }
   const row = (begun.data as { outcome: string; profile_id: string | null }[] | null)?.[0];
-  if (!row) return reply(BUSY, 503);
+  if (!row) {
+    await record('error', { failed: 1 }, 'password_reset_begin:no_row');
+    return reply(BUSY, 503);
+  }
   if (row.outcome === 'email' || row.outcome === 'address' || row.outcome === 'busy') {
     return reply({ error: 'Too many tries. Wait a while and retry.', code: 'over_request_rate_limit' }, 429);
   }
   if (row.outcome === 'none') {
-    await askV2(address);
+    // Not an account here: v2 is asked to send its own (its answer is the same whether or not it knows the address).
+    const v2 = await askV2(address);
+    if (v2) await record(v2 === 'asked' ? 'ok' : 'error', v2 === 'asked' ? { askedV2: 1 } : { askedV2: 1, failed: 1 }, v2 === 'asked' ? null : v2);
     return reply({ sent: true });
   }
+  if (sendsNoEmail(row.profile_id)) {
+    // Play's pre-launch robot, as the store review account: its mailbox bounces (LAN-354).
+    await service.rpc('password_reset_drop', { p_code_hash: hash });
+    return reply({ sent: true });
+  }
+  profileId = row.profile_id;
 
-  // A run for field diagnostics (diag.jobs `password_reset_email`): sent or
-  // failed and the email service's code; never the address or the code.
-  const started = Date.now();
-  const record = (outcome: 'ok' | 'error', n: Record<string, number>, errorClass: string | null = null) => {
-    service.rpc('diag_job_ingest', {
-      p_job: 'password_reset_email', p_started_at: new Date(started).toISOString(), p_ms: Date.now() - started,
-      p_outcome: outcome, p_n: n, p_error_class: errorClass
-    }).then(() => {}, () => {});
-  };
   let failure: string | null = null;
+  let refusal: string | null = null;
   try {
     const response = await fetch(new URL('/send-reset', relayUrl), {
       method: 'POST', signal: AbortSignal.timeout(25_000),
@@ -85,18 +105,26 @@ async function ask(request: Request, email: unknown, locale: unknown): Promise<R
       })
     });
     if (!response.ok) {
-      failure = await response.json().then((b: { code?: unknown }) => typeof b?.code === 'string' ? b.code : null, () => null) ?? `http${response.status}`;
+      const refused = await relayRefusal(response);
+      failure = refused.errorClass;
+      refusal = refused.code;
     }
   } catch {
+    // A time limit or a lost connection: the email service never answered.
     failure = 'unreached';
   }
   if (failure) {
     // A code nobody was sent never works.
     await service.rpc('password_reset_drop', { p_code_hash: hash });
-    record('error', { failed: 1 }, failure);
+    await record('error', { failed: 1 }, failure);
+    // The email service refuses this address itself (it bounced or complained
+    // before): a retry is refused too, so the app says so instead of "retry".
+    if (refusesRecipient(refusal)) {
+      return reply({ error: 'Email to this address cannot be delivered. Retrying will not help.', code: 'email_refused' }, 502);
+    }
     return reply({ error: 'The email could not be sent. Please retry.', code: 'unavailable' }, 502);
   }
-  record('ok', { sent: 1 });
+  await record('ok', { sent: 1 });
   return reply({ sent: true });
 }
 
@@ -147,16 +175,22 @@ async function choose(code: unknown, password: unknown, lost: unknown): Promise<
  * answers the same whether or not it knows the address. Only production
  * reaches v2; best effort, never holding up the answer for long.
  */
-async function askV2(address: string): Promise<void> {
+async function askV2(address: string): Promise<'asked' | string | null> {
   const url = Deno.env.get('V2_SUPABASE_URL');
   const key = Deno.env.get('V2_SUPABASE_ANON_KEY');
-  if (!url || !key) return;
+  // Not production: nothing is asked, and nothing recorded.
+  if (!url || !key) return null;
   try {
-    await fetch(`${url}/auth/v1/recover`, {
+    const response = await fetch(`${url}/auth/v1/recover`, {
       method: 'POST', signal: AbortSignal.timeout(10_000),
       headers: { apikey: key, 'content-type': 'application/json' }, body: JSON.stringify({ email: address })
     });
-  } catch { /* v2 unreachable: nothing more to do */ }
+    await response.body?.cancel().catch(() => undefined);
+    return response.ok ? 'asked' : `v2:http${response.status}`;
+  } catch {
+    // v2 unreachable: nothing more to do.
+    return 'v2:unreached';
+  }
 }
 
 /** 32 random bytes as hex, like an invite's token: the code the link carries. */

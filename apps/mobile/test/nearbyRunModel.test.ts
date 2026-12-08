@@ -2,8 +2,8 @@ import { NOTHING_TO_CARRY } from '../src/nearby/readyToCarryModel';
 import { radiosMayRun, type RadiosGate } from '../src/nearby/nearbyModel';
 import {
   certOrgSeqOf, listedKey, mergeFarAhead, NearbyStartHeld, startWithin, namesOf, NEARBY_RADIO_TUNABLES, NEARBY_RUN_LIMIT_MS, NEARBY_RUN_START, NEARBY_SESSIONS_KEPT, nearbyOffered,
-  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
-  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS,
+  nearbyRunReducer, nearbyViewOf, orgSeqHereOf, radiosFor, recordUnless, roomLimitsFor, sessionLineOf, swapOf, unitsWantedOf, libraryWantedOf, NEARBY_OPEN_CADENCE, NEARBY_OPEN_FRESH_MS, NEARBY_OPEN_PAUSE, NEARBY_OPEN_REST_MS, turnedAwayUnwelcome,
+  NEARBY_OPEN_SCAN, NEARBY_WAIT_LIMIT_MS, NEARBY_OPEN_AWAKE_MS, openFileBytesOf, openKeptAwake, sharingKeptAwake,
   type NearbyRunAction, type NearbyRunState, type SessionReportLike
 } from '../src/nearby/nearbyRunModel';
 
@@ -101,8 +101,24 @@ describe('a phone with no cover', () => {
     expect(gateOf(away)).toBe(true);
   });
 
+  it('is a meeting\'s room: it looks all the time, never stops by itself and offers its taps (2026-12-04)', () => {
+    // docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md: the meeting turns itself off ten minutes
+    // after the last thing came across, so its room has no timing and no idle stop.
+    expect(roomLimitsFor(false)).toEqual({ idleLimitMs: Number.POSITIVE_INFINITY, waitLimitMs: NEARBY_WAIT_LIMIT_MS, stopWhenLevel: false });
+    expect(roomLimitsFor(false).cadence).toBeUndefined();
+    // Its taps stay: only Automatically's room passes a phone that never echoed over.
+    expect(roomLimitsFor(false).taps).toBeUndefined();
+  });
+
+  it('keeps the screen awake through a whole meeting, and through Automatically\'s sessions up to their limit (2026-12-04)', () => {
+    expect(sharingKeptAwake('meeting', null, 0)).toBe(true);
+    expect(sharingKeptAwake('meeting', 0, 60 * 60_000)).toBe(true);
+    expect(sharingKeptAwake('open', null, 0)).toBe(false);
+    expect(sharingKeptAwake('open', 0, NEARBY_OPEN_AWAKE_MS - 1)).toBe(true);
+    expect(sharingKeptAwake('open', 0, NEARBY_OPEN_AWAKE_MS)).toBe(false);
+  });
+
   it('a stop by itself latches through the background, and Look again or reopening the screen restarts it', () => {
-    expect(roomLimitsFor(false)).toEqual({ idleLimitMs: 300_000, waitLimitMs: 1_800_000, stopWhenLevel: false });
     for (const why of ['idle', 'wait', 'no-key'] as const) {
       const idle = run({ t: 'started' }, { t: 'room', report: { t: 'stopped', why }, worn });
       expect(idle.stopped).toBe(why);
@@ -170,6 +186,18 @@ describe('teammates and what came across', () => {
     expect(sessionLineOf('t1', report()).guideFilesShort).toBe(0);
   });
 
+  // 2026-12-07: the library's documents come at a session's end, after the recordings; their count is what moves then.
+  it('counts the library\'s documents taken, as they come and in the line, and none when it took none', () => {
+    let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn });
+    expect(s.current).toMatchObject({ docsIn: 0 });
+    s = nearbyRunReducer(s, { t: 'progress', report: report({ topUp: { kept: 12 } }) });
+    expect(s.current).toMatchObject({ filesIn: 3, docsIn: 12 });
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ topUp: { kept: 40 } }) }, worn });
+    expect(s.sessions[0]).toMatchObject({ docsIn: 40 });
+    expect(sessionLineOf('t1', report()).docsIn).toBe(0);
+    expect(sessionLineOf('t1', report({ topUp: null })).docsIn).toBe(0);
+  });
+
   // 2026-11-30: whichever room holds the radios says when they start and stop; the header reads it (radiosNow.ts).
   it('a radios report changes nothing in the run', () => {
     const on = run({ t: 'started' });
@@ -200,6 +228,18 @@ describe('teammates and what came across', () => {
     // Found on two emulators: opened again, the screen said the last run's "Up to date" until the room started.
     expect(upToDate(nearbyRunReducer(met, { t: 'reopened', worn }))).toBe(false);
     expect(upToDate(nearbyRunReducer(met, { t: 'reopened', worn: !worn }))).toBe(false);
+  });
+
+  // 2026-12-08: the rest of the documents come after the recordings; a session cut then shared the work.
+  it('marks a session cut once all the work had gone across as shared, not missed, and its line says so', () => {
+    let s = run({ t: 'started' }, seen(['t1']), { t: 'room', report: { t: 'session', tag: 't1', role: 'i' }, worn });
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ ended: { how: 'dropped' }, workDone: true }) }, worn });
+    expect(s.teammates[0]).toMatchObject({ tag: 't1', profileId: 'sam', state: 'shared' });
+    expect(s.sessions[0]).toMatchObject({ how: 'dropped', workDone: true });
+    expect(sessionLineOf('t1', report()).workDone).toBe(false);
+    // Ended well, it is done whatever it says of the work.
+    s = nearbyRunReducer(s, { t: 'room', report: { t: 'ended', tag: 't1', report: report({ workDone: true }) }, worn });
+    expect(s.teammates[0]!.state).toBe('done');
   });
 
   it('learns a responder\'s teammate from its report, and marks a session that did not end well as missed', () => {
@@ -361,15 +401,38 @@ describe('the room while LangQuest is open', () => {
     expect(NEARBY_OPEN_PAUSE.onMs / NEARBY_OPEN_PAUSE.everyMs).toBe(30 / 40);
     expect(NEARBY_OPEN_PAUSE.everyMs % NEARBY_OPEN_SCAN.everyMs).toBe(0);
     expect([NEARBY_OPEN_REST_MS, NEARBY_OPEN_FRESH_MS]).toEqual([60_000, 14 * 86_400_000]);
-    // Share nearby's own are as they were.
+    // A meeting's room has none of the timing (2026-12-04, second decision that day).
     expect(roomLimitsFor(false)).toEqual(roomLimitsFor(false, 'screen'));
+    expect(roomLimitsFor(false).cadence).toBeUndefined();
   });
 
-  it('never offers a hotspot, a hotspot join, a Wi-Fi Direct join as a client or Apple\'s Wi-Fi: Wi-Fi Direct between Androids, else Bluetooth', () => {
+  it('never offers a hotspot, a hotspot join or a Wi-Fi Direct join as a client: Wi-Fi Direct between Androids, else Bluetooth', () => {
     const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
     const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
-    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, true)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
-    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, true)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false });
+    const unanswered = { awdlAnswered: false };
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, unanswered)).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false });
+  });
+
+  it('two iPhones use Apple\'s Wi-Fi once a link came up on this phone, so iOS asks nothing (2026-12-04)', () => {
+    const iphone = { directByName: false, band5: true, hotspot: false, joinHotspot: true, awdl: true, joinDirect: true };
+    expect(radiosFor(iphone, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: false, band5: true, hotspot: false, joinHotspot: false, awdl: true });
+    // Never an Android's Wi-Fi, which asks each time, and nothing an Android cannot do.
+    const android = { directByName: true, band5: true, hotspot: true, joinHotspot: true };
+    expect(radiosFor(android, false, NEARBY_RADIO_TUNABLES, { awdlAnswered: true })).toEqual({ directByName: true, band5: true, hotspot: false, joinHotspot: false });
+  });
+
+  it('keeps the screen awake only while it shares, up to ten minutes a session (2026-12-04)', () => {
+    expect(NEARBY_OPEN_AWAKE_MS).toBe(10 * 60_000);
+    expect(openKeptAwake(null, 1_000)).toBe(false);
+    expect(openKeptAwake(1_000, 1_000)).toBe(true);
+    expect(openKeptAwake(1_000, 1_000 + NEARBY_OPEN_AWAKE_MS - 1)).toBe(true);
+    expect(openKeptAwake(1_000, 1_000 + NEARBY_OPEN_AWAKE_MS)).toBe(false);
+  });
+
+  it('moves files with no limit on power, as Share nearby does (2026-12-04)', () => {
+    expect(openFileBytesOf(100, false)).toBe(100);
+    expect(openFileBytesOf(100, true)).toBeUndefined();
   });
 
   it('a room stopped as a cover goes on writes no record, read at the moment it is written', () => {
@@ -424,5 +487,22 @@ describe('what this phone wants of each teammate\'s phone', () => {
 
   it('nothing at all while every passage kept here is held whole', () => {
     expect(unitsWantedOf(lists, [])('sam')).toEqual([]);
+  });
+});
+
+// docs/decisions/2026-12-01-study-files-a-teammate-holds-are-a-reason-to-meet.md: a library file a kept passage here lacks,
+// that a teammate said its phone holds, makes that teammate worth a session.
+describe('the library files this phone wants of each teammate\'s phone', () => {
+  const short = (k: string) => k.slice(0, 4);
+  const lists = [{ key: 'sam', files: ['aaaa', 'bbbb', 'cccc'] }, { key: 'ana', files: ['cccc'] }];
+  it('the files kept passages here lack that each said it holds, by the start of each key, and none of anyone else', () => {
+    const wanted = libraryWantedOf(lists, ['cccc1111', 'aaaa2222', 'dddd3333'], short);
+    expect(wanted('sam')).toEqual(['cccc1111', 'aaaa2222']);
+    expect(wanted('ana')).toEqual(['cccc1111']);
+    expect(wanted('cy')).toEqual([]);
+  });
+
+  it('nothing at all while kept passages lack no library file', () => {
+    expect(libraryWantedOf(lists, [], short)('sam')).toEqual([]);
   });
 });
