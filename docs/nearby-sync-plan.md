@@ -5822,6 +5822,16 @@ meeting, the page's own room after a press.
   handle and the words that went; `carryWords.test.ts` the teammates' lines. Nothing was run on a
   phone.
 
+### 15.24 A permission answered is heard by the room (2026-12-08)
+
+An Android offline that allowed nearby devices on Share nearby's page showed "Starting…" for good: the
+page asks, but holds no radios without a cover, and the room read the permissions only on coming to the
+front, a change to the switch or a nearby screen letting the radios go. Each phone's ask now says it was
+answered (`nearbyPromptAnswered.ts`) and the room, the switch's button and the page read again. Share
+nearby's page and Let someone in also read the radios again while one is off, so Wi-Fi turned on from
+Android's quick settings is seen. `nearbyPromptAnswered.test.ts` and `nearbyReadsAgain.test.ts` hold it.
+(Main's one-switch and cards design, which came with this fix, is not in this build.)
+
 ## 16. Sources
 
 - [Nearby Connections overview](https://developers.google.com/nearby/connections/overview), [strategies](https://developers.google.com/nearby/connections/strategies), [permissions](https://developers.google.com/nearby/connections/android/get-started), [payloads](https://developers.google.com/nearby/connections/android/exchange-data) and [authentication](https://developers.google.com/nearby/connections/android/manage-connections)
