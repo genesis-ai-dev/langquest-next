@@ -8674,5 +8674,15 @@
     "restoreHelp": "Inarudisha lugha kwa wote, kama ilivyokuwa.",
     "removedHelp": "Lugha ambazo msimamizi aliondoa. Gusa moja kuifungua. Msimamizi anaweza kuirejesha.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Lugha ninazozijua",
+    "help": "Misaada na Biblia katika lugha hizi zinaonekana kwanza unapokagua.",
+    "add": "Ongeza {{name}}",
+    "addHelp": "Inaongeza lugha hii kwenye lugha unazozijua.",
+    "remove": "Ondoa {{name}}",
+    "removeHelp": "Inaondoa lugha hii kwenye orodha.",
+    "other": "Lugha nyingine",
+    "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
   }
 }

@@ -9053,5 +9053,15 @@
     "restoreHelp": "Rend la langue à tous, telle qu’elle était.",
     "removedHelp": "Les langues qu’un administrateur a retirées. Touchez-en une pour l’ouvrir. Un administrateur peut la restaurer.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Langues que je connais",
+    "help": "Les aides et les Bibles dans ces langues viennent en premier quand vous vérifiez.",
+    "add": "Ajouter {{name}}",
+    "addHelp": "Ajoute cette langue aux langues que vous connaissez.",
+    "remove": "Retirer {{name}}",
+    "removeHelp": "Retire cette langue de la liste.",
+    "other": "Autres langues",
+    "otherHelp": "Aides et Bibles dans des langues que vous n’avez pas choisies dans Moi → Langues que je connais."
   }
 }

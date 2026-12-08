@@ -8674,5 +8674,15 @@
     "restoreHelp": "Ibinabalik ang wika sa lahat, gaya ng dati.",
     "removedHelp": "Ang mga wikang inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Mga wikang alam ko",
+    "help": "Unang lumalabas ang mga tulong at Bibliya sa mga wikang ito kapag nagrerepaso ka.",
+    "add": "Idagdag ang {{name}}",
+    "addHelp": "Idinadagdag ang wikang ito sa mga wikang alam mo.",
+    "remove": "Alisin ang {{name}}",
+    "removeHelp": "Inaalis ang wikang ito sa listahan.",
+    "other": "Ibang mga wika",
+    "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
   }
 }
