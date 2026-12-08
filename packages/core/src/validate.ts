@@ -232,7 +232,8 @@ export function validateEvent(e: AnyEvent): string | null {
       return (
         str('kindId', 'name') ?? optStr('description', 'usualReviewer') ??
         optBool('withholdsContext') ??
-        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy')
+        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy') ??
+        (isObject(p['produces']) && p['produces']['from'] !== undefined && !nonEmpty(p['produces']['from']) ? 'produces.from must be a non-empty string' : null)
       );
     case 'v1.ReviewTeamDefined':
       return str('teamId', 'name');
@@ -280,6 +281,7 @@ export function validateEvent(e: AnyEvent): string | null {
         oneOf('outcome', ['looks_good', 'needs_changes', 'recorded']) ??
         oneOf('via', ['app', 'link', 'logged']) ??
         optStr('comment', 'commentBlobHash', 'place', 'givenBy', 'requestId') ??
+        (p['of'] === undefined || nonEmpty(p['of']) ? null : 'of must be a non-empty string') ??
         optStrRecord('answers') ?? optStrRecord('skipped') ??
         (p['people'] === undefined || (typeof p['people'] === 'number' && p['people'] >= 0) ? null : 'people must be a number') ??
         (p['artifacts'] === undefined ? null : cards('artifacts')) ??

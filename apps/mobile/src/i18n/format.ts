@@ -94,3 +94,37 @@ export function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 2) return t('units.megabytes', { value: formatNumber(bytes / 1024 ** 2, { maximumFractionDigits: 1 }) });
   return t('units.kilobytes', { value: formatNumber(bytes / 1024, { maximumFractionDigits: 0 }) });
 }
+
+/**
+ * A name inside a sentence ("after the peer check"): its first letter lower case, so a language's name
+ * later in it stays as it is ("after the review Swahili to English back translation"). A name with
+ * every word capitalised ("Final Approval") is lowered whole. Scripts without case are unchanged.
+ */
+export function nameInSentence(name: string): string {
+  const review = reviewInSentence(name);
+  if (review) return review;
+  const locale = currentLocale();
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length > 1 && words.every((w) => !/^\p{Ll}/u.test(w))) return name.toLocaleLowerCase(locale);
+  return name.charAt(0).toLocaleLowerCase(locale) + name.slice(1);
+}
+
+/**
+ * A check named for the work by the app ("Review Swahili to English back translation", checks/stepNames.ts) as a
+ * sentence says it: "after the review of the Swahili to English back translation". Read by matching the name
+ * against the language's own pattern for it, so a name someone typed differently is left to nameInSentence.
+ */
+function reviewInSentence(name: string): string | undefined {
+  const pattern = t('passage.path.checkIt', { what: '\u0000what\u0000', from: '\u0000from\u0000', into: '\u0000into\u0000' });
+  const keys: string[] = [];
+  const source = pattern.split(/\u0000(what|from|into)\u0000/).map((part, i) => {
+    if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    keys.push(part);
+    return '(.+?)';
+  }).join('');
+  if (keys.length !== 3) return undefined;
+  const m = new RegExp(`^${source}$`, 'u').exec(name);
+  if (!m) return undefined;
+  const values = Object.fromEntries(keys.map((k, i) => [k, m[i + 1]!])) as { what: string; from: string; into: string };
+  return t('passage.path.checkItInSentence', values);
+}

@@ -4174,8 +4174,10 @@
       },
       "thenTheTeam": "Puis l’équipe",
       "teamHears": "Puis l’équipe peut l’écouter",
-      "makeIt": "{{what}} · la faire",
-      "checkIt": "{{what}} · la vérifier"
+      "makeIt": "Enregistrer {{what}} de {{from}} vers {{into}}",
+      "checkIt": "Vérifier {{what}} de {{from}} vers {{into}}",
+      "checkItInSentence": "vérification de {{what}} de {{from}} vers {{into}}",
+      "madeName": "{{what}} de {{from}} vers {{into}}"
     },
     "quote": "« {{text}} »",
     "journey": {
@@ -4254,6 +4256,7 @@
       "main": {
         "hearFeedback": "Écouter les remarques",
         "backTranslate": "La rétrotraduire",
+        "again": "{{action}} à nouveau",
         "doCheck": "Faire la {{check}}",
         "study": "Étude",
         "record": "Enregistrer",
@@ -6625,12 +6628,11 @@
       "asked": "{{name}} a demandé",
       "playDirections": "Écouter ses consignes",
       "toCompare": "{{kind}} à comparer",
-      "madeForCheckBt": "Fait pour cette vérification : en {{into}}, avec les propres mots du rétrotraducteur. Comparez son sens avec la source.",
-      "madeForCheck": "Fait pour cette vérification : en {{into}}, avec les propres mots de son auteur. Comparez son sens avec la source.",
       "aRecording": "un enregistrement",
       "compareFrom": "{{who}} · d’après la version {{n}} · {{when}}",
       "madeFromOlder": "Fait d’après la version {{from}} — vous révisez la version {{now}}. Vérifiez ce qui a changé.",
       "playThe": "Écouter la {{what}}",
+      "playMadeFrom": "Écouter le {{language}} d’où elle vient",
       "playTheRecording": "Écouter l’enregistrement",
       "noRecording": "Aucun enregistrement joint.",
       "btNote": "Note du rétrotraducteur",
@@ -6729,6 +6731,11 @@
       "onRecordWithAnswer": "Cela va dans l’historique avec votre réponse",
       "nameHearsWithAnswer": "{{name}} l’entend avec votre réponse",
       "whatShouldChange": "Qu’est-ce qu’il faudrait changer ?",
+      "goesTo": "Va à {{name}}",
+      "goesToTitle": "Qui le modifie ?",
+      "goesToHelp": "Ouvre qui la change : le traducteur, ou la personne qui a fait ce que cette vérification écoute.",
+      "goesToVersionHelp": "Le traducteur modifie la version.",
+      "goesToBtHelp": "Ils la refont.",
       "sayWhatTheySaidMine": "Dites ce qu’ils ont dit. Cela va dans l’historique.",
       "sayWhatTheySaid": "Dites ce qu’ils ont dit. {{name}} l’entendra.",
       "sayInYourWordsMine": "Dites-le avec vos mots. Cela va dans l’historique.",
@@ -7021,6 +7028,9 @@
     "listenTo": "Écouter la version {{n}}",
     "madeFrom": "Vos parties ont été faites d’après la version {{n}}",
     "madeFromBody": "La version {{n}} est maintenant sortie, et publier y joint votre {{what}}. Réécoutez et refaites toute partie qui a changé.",
+    "noSource": "En attente de {{step}}",
+    "nothingForPart": "Pas de {{language}} pour cette partie",
+    "feedbackFrom": "{{name}} demande des modifications · {{check}}",
     "openYour": "Ouvrir votre {{what}}",
     "yourWhat": "Votre {{what}}, {{said}}",
     "loadingParts": "Chargement de vos parties…",
@@ -7884,6 +7894,7 @@
     "sameTime": "en même temps",
     "openHelp": "Personnes, questions, ce qui est sur leur écran et aides",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} question",
     "questionsCount_many": "{{count, number}} questions",
     "questionsCount_other": "{{count, number}} questions",
@@ -7907,6 +7918,7 @@
     },
     "gone": "Ceci ne fait plus partie des vérifications de la langue",
     "checkOf": "Vérification {{n}} · {{language}}",
+    "stepOf": "Étape {{n}} · {{language}}",
     "people": "Personnes",
     "questions": "Questions",
     "helps": "Aides",
@@ -7959,6 +7971,7 @@
     "addThisHelp": "Ajoute cette vérification après les autres.",
     "newCheckHelp": "Le nom d’une nouvelle vérification, quand ce n’est aucune de celles-ci.",
     "addCheckHelp": "Choisissez une vérification que votre organisation connaît, ou nommez-en une nouvelle.",
+    "addThis": "Ajouter {{name}}",
     "draftDoneHelp": "Garde ces vérifications pour la nouvelle langue et revient en arrière.",
     "removePersonHelp": "Retire cette personne de cette vérification. Ajouter des personnes la remet.",
     "addPeopleHelp": "Choisissez qui fait cette vérification. Si personne n’est choisi, n’importe qui peut la faire.",
@@ -8030,7 +8043,6 @@
     "checkedAtPickHelp": "Cette vérification l’écoute.",
     "ownCheck": "Une vérification à part",
     "ownCheckHelp": "Ajoute juste après celle-ci une vérification qui l’écoute.",
-    "ownCheckName": "Vérification de la {{name}}",
     "undoHelp": "Annule votre dernier changement aux vérifications. Touchez encore pour remonter plus loin.",
     "removeAsk": "Retirer {{check}} ?",
     "into": {
@@ -8043,6 +8055,28 @@
       "unlisted": "Pas dans la liste ? Utilisez le nom tel que vous l’avez tapé.",
       "anotherHelp": "Trouve une autre langue dans la liste des langues.",
       "saved": "{{check}} : en {{language}}"
+    },
+    "madeFrom": {
+      "row": "Faite d’après",
+      "rowHelp": "Ouvre ce à partir de quoi on le fait : la version, ou ce qu’une étape précédente a fait.",
+      "version": "La version",
+      "pickHelp": "On le fait à partir de ceci.",
+      "saved": "{{check}} : d’après {{what}}",
+      "savedVersion": "{{check}} : d’après la version"
+    },
+    "step": {
+      "checks": "Vérifier quelque chose",
+      "checksHelp": "Quelqu’un écoute et dit si c’est bon.",
+      "makes": "Créer quelque chose",
+      "makesHelp": "Quelqu’un fait un nouvel enregistrement à partir d’une étape précédente, dans la langue que vous choisissez. Elle a sa propre vérification."
+    },
+    "hears": {
+      "row": "À vérifier",
+      "rowHelp": "Ouvre ce que l’on vérifie ici : la version, ou ce qu’une étape précédente a fait, avec la version.",
+      "pickHelp": "On vérifie ce que cette étape a fait, avec la version.",
+      "versionHelp": "On vérifie seulement la version.",
+      "saved": "À vérifier : {{what}}",
+      "savedVersion": "À vérifier : la version"
     },
     "peopleWhenInvited": "Choisissez-les en les invitant"
   },

@@ -8,8 +8,8 @@
 -- manage_reference, as the team's other reference choices are; the admin API's
 -- manage:reference scope writes it too.
 --
--- validate_payload and event_privilege are restated whole from
--- 20261208020000_key_words_in_rows.sql, _api_admin_scope from
+-- validate_payload is restated whole from 20261208180000_back_translation_in_stages.sql,
+-- event_privilege from 20261208020000_key_words_in_rows.sql, _api_admin_scope from
 -- 20261203230000_language_removed.sql, each plus this event.
 -- scripts/record-parity-sql.ts holds them to core.
 
@@ -230,6 +230,7 @@ begin
         and public._is_str(p->'produces'->'into') and public._is_str(p->'produces'->'action') and public._is_str(p->'produces'->'checkedBy')) then
         return 'produces needs what, into, action, checkedBy';
       end if;
+      if p ? 'produces' and p->'produces' ? 'from' and not public._is_str(p->'produces'->'from') then return 'produces.from must be a non-empty string'; end if;
     when 'v1.ReviewTeamDefined' then
       if not (public._is_str(p->'teamId') and public._is_str(p->'name')) then return 'teamId, name must be non-empty strings'; end if;
     when 'v1.ReviewTeamMemberSet' then
@@ -327,6 +328,7 @@ begin
       if not public._is_one_of(p->'via', array['app', 'link', 'logged']) then return 'via must be one of app, link, logged'; end if;
       if not (public._is_opt_str(p->'comment') and public._is_opt_str(p->'commentBlobHash') and public._is_opt_str(p->'place')
         and public._is_opt_str(p->'givenBy') and public._is_opt_str(p->'requestId')) then return 'comment, commentBlobHash, place, givenBy, requestId must be strings'; end if;
+      if p ? 'of' and not public._is_str(p->'of') then return 'of must be a non-empty string'; end if;
       if not (public._is_str_map(p->'answers') and public._is_str_map(p->'skipped')) then return 'answers and skipped must map ids to strings'; end if;
       if p ? 'people' and not (case when jsonb_typeof(p->'people') = 'number' then (p->>'people')::numeric >= 0 else false end) then return 'people must be a number'; end if;
       if p ? 'artifacts' and not public._is_cards(p->'artifacts') then return 'artifacts must be cards'; end if;
