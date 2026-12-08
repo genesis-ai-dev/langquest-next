@@ -190,6 +190,20 @@ These keep the suite fast enough to run and stable enough to trust.
   stops at twice keeps "no result", so the flows after it get theirs. The
   flow the driver stopped at starts again on what its first run did on the
   test server, and its Linear issue says so when it then fails.
+- **A phone flow taps what is in the middle of the screen, once it is
+  still.** While a page longer than the screen is at its top, the down arrow
+  (`MoreBelow.tsx`) sits over the foot of it, and a tap on the middle of a
+  row there lands on the arrow, which scrolls the page instead. Maestro taps
+  an element's middle, so a flow brings up a row before tapping it
+  (`scrollUntilVisible` with `centerElement: true`, which accepts the last
+  row of a page that cannot scroll further). A tap aimed at a screen that
+  is still coming in can be lost, so after opening a screen a flow waits
+  (`waitForAnimationToEnd`) before it taps there. A flow checks what lasts,
+  not what shows for a moment: a tap can wait out a whole 9-second clip, so
+  Pause may be gone before the flow looks. The iPhone reaches its test
+  server through a public tunnel, where a request can drop, so
+  `common/sign-in.yaml` presses Sign In again, twice at most, when sign-in
+  says it is not connected.
 
 ## What runs where
 

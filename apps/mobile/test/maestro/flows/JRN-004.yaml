@@ -94,6 +94,12 @@ tags:
 - extendedWaitUntil:
     visible: "(?i)Then the team"
     timeout: 30000
+# A team card can sit at the page's foot, under the down arrow, where a tap
+# on its middle scrolls the page instead (MoreBelow.tsx): bring it up first.
+- scrollUntilVisible:
+    element: "Peer check, .*"
+    direction: DOWN
+    centerElement: true
 - tapOn: "Peer check, .*"
 # The sheet offers "Send to someone else" when it has a suggested person, else "Ask someone".
 - tapOn: "Send to someone else|Ask someone"
