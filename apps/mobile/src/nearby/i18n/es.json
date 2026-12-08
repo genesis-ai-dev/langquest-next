@@ -55,6 +55,8 @@
     "lookAgainHelp": "Vuelve a encender el Bluetooth y el Wi-Fi para encontrar compañeros cercanos.",
     "findError": "El Bluetooth dejó de funcionar ({{code}}). Apaga el Bluetooth y vuelve a encenderlo.",
     "starting": "Iniciando…",
+    "startingSlow": "El inicio está tardando más de lo normal. Compartir cerca sigue intentándolo.",
+    "startingRetry": "Compartir cerca se detuvo un momento. Volverá a intentarlo en menos de un minuto.",
     "looking": "Buscando compañeros. Pídeles que también activen Automáticamente o Reunión.",
     "upToDate": "Al día",
     "upToDateLine": "Este teléfono está al día con todos los que están cerca.",
