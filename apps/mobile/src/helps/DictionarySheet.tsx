@@ -62,7 +62,7 @@ export function DictionarySheet(props: {
           <Group>
             {found.map((f, i) => (
               <HelpRow key={`${f.itemId}:${f.word.id}`} of="reference.dictionary.found">
-                <Row icon="search" label={f.word.w} sub={f.name} last={i === found.length - 1} help={t('reference.dictionary.openHelp')}
+                <Row icon="search" label={f.word.w} sub={f.word.g ? `${f.word.g} · ${f.name}` : f.name} last={i === found.length - 1} help={t('reference.dictionary.openHelp')}
                   onPress={() => open({ itemId: f.itemId, id: f.word.id })} />
               </HelpRow>
             ))}
