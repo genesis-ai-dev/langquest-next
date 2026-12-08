@@ -52,7 +52,7 @@ export function DictionaryPane(props: { ctx: Ctx; unitId: string }) {
                 <View style={styles.words}>
                   {shown.map((a) => (
                     <HelpRow key={a.id} of="reference.dictionary.article">
-                      <WordChip label={wordLabel(a)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: d.itemId, id: a.id } })} />
+                      <WordChip label={wordLabel(a, d.dict.kind)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: d.itemId, id: a.id } })} />
                     </HelpRow>
                   ))}
                   {all !== d.itemId && articles.length > SHOWN

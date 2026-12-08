@@ -44,7 +44,7 @@ export function articlesHere(d: DictionaryHere, book: string | undefined, range:
 }
 
 /** A word as a list shows it: a lexicon's original word with its short meaning ("ξαίνω · to comb wool"). */
-export const wordLabel = (w: Pick<DictionaryWord, 'w' | 'g'>): string => (w.g ? `${w.w} · ${w.g}` : w.w);
+export const wordLabel = (w: Pick<DictionaryWord, 'w' | 'g'>, kind?: DictionaryDoc['kind']): string => (kind === 'videos' ? `▶ ${w.w}` : w.g ? `${w.w} · ${w.g}` : w.w);
 
 /** The part document that holds an article. */
 export const partFor = (dict: DictionaryDoc, id: string): string | null => partsOf(dict, [id])[0] ?? null;

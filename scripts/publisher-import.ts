@@ -32,6 +32,8 @@ import { DICT_LANGUAGES } from '../server/aquiferDict';
 import { EBIBLE_AGENT, EBIBLE_CATALOG, ebibleCatalog, ebibleChunk } from '../server/ebibleBibles';
 import { ebibleCovered, type EbibleRun } from '../server/ebibleImport';
 import { checkImports, publishStaffImports, runImports, type ImportDeps } from '../server/publisherImport';
+import { workerBlobs } from '@langquest-next/sync/server';
+import { ORG_STREAM } from '@langquest-next/core';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
 
@@ -87,7 +89,7 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
   },
   'aquifer-dict': {
     source: 'BibleAquifer',
-    what: 'the Aquifer Open Bible Dictionary, the Dictionary of Bible Themes and the Greek, Hebrew and Aramaic lexicons (UBS, Abbott-Smith, Brown-Driver-Briggs) from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes, UBSGreekNTDictionary, UBSHebrewDictionary, AbbottSmithGreekLexicon, BDBHebrewLexicon, BDBAramaicLexicon), each a dictionary a language',
+    what: 'the Aquifer Open Bible Dictionary, the Dictionary of Bible Themes, the Greek, Hebrew and Aramaic lexicons (UBS, Abbott-Smith, Brown-Driver-Briggs) and the Video Bible Dictionary (FIA\'s films, with LangQuest\'s small copies for phones) from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes, UBSGreekNTDictionary, UBSHebrewDictionary, AbbottSmithGreekLexicon, BDBHebrewLexicon, BDBAramaicLexicon, VideoBibleDictionary), each a dictionary a language',
     languages: Object.keys(DICT_LANGUAGES),
     langquestOnly: true
   },
@@ -199,7 +201,16 @@ export async function buildWaiting(sb: SupabaseClient, deps: ImportDeps): Promis
 
 async function step(args: Args): Promise<string> {
   const sb = localWorker(args, 'builds imports every minute');
-  const r = await buildWaiting(sb, { fetch });
+  // Films' copies go where the Worker keeps them: the local Worker's file store, with the service-role key.
+  const url = process.env['SUPABASE_URL'] ?? LOCAL_URL;
+  const files = workerBlobs(process.env['API_URL'] ?? 'http://127.0.0.1:8787', supabaseKey('SUPABASE_SERVICE_ROLE_KEY', url));
+  const key = (orgId: string, hash: string, format: string) => `${orgId}/${ORG_STREAM}/${hash}.${format}`;
+  const r = await buildWaiting(sb, {
+    fetch,
+    keepFile: async (orgId, hash, bytes, format) => files.put(key(orgId, hash, format), bytes instanceof Uint8Array ? bytes : new Uint8Array(await new Response(bytes.body).arrayBuffer())),
+    hasFile: async (orgId, hash, format) => (await files.list(key(orgId, hash, format))).length > 0,
+    ...(process.env['VIDEO_COPIES_URL'] ? { videoCopies: process.env['VIDEO_COPIES_URL'] } : {})
+  });
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
   const published = r.published;
   return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;

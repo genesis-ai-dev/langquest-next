@@ -18,6 +18,8 @@ import {
   type CollectionDoc, type EventSpec, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
+import { VideoDownloadsRow } from '../reference/VideoDownloadsRow';
+import { useDictionaries } from '../helps/useDictionaries';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -774,6 +776,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
   const rendered = terms.filter((term) => term.renderings.length > 0).length;
   const found = search.found.length + ownNotes.length + (showTerms ? 1 : 0);
   const go = (to: Parameters<Ctx['go']>[0], params: Record<string, string>) => { setAdding(false); ctx.go(to, params); };
+  const hasVideos = useDictionaries(ctx).some((d) => d.dict.kind === 'videos');
   return (
     <Screen header={<Header title={t('org.language.referenceMaterial')} sub={lang} onBack={ctx.back} />} bodyStyle={{ gap: space.sm }}
       footer={h.may ? <PrimaryBtn label={t('getReady.page.addMore')} icon="plus" help={t('getReady.page.addMoreHelp')} onPress={() => setAdding(true)} /> : undefined}>
@@ -841,6 +844,14 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
         </>
       ) : null}
       {search.searching && !found ? <Text style={[txt.smMuted, { paddingHorizontal: space.xs }]}>{search.nothing}</Text> : null}
+      {/* Whether phones download the videos of the passages they keep, once the team has a dictionary of videos
+          (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md). */}
+      {!search.searching && hasVideos ? (
+        <>
+          <SectionLabel label={t('videoDownloads.section')} />
+          <Group><VideoDownloadsRow ctx={ctx} may={h.may} /></Group>
+        </>
+      ) : null}
       {/* Last, the organization's whole shelf (decision 138). */}
       {ctx.session.can('manage_reference') ? (
         <Group>
