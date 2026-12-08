@@ -43,7 +43,7 @@ import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwW
 import { bibleBook, biblesIn, bibleSource, chapterAudio, lastVersesOfDoc, numberingOf, NUMBERINGS, timingBook, type BibleEdition, type BibleMeta, type Numbering } from './aquiferBibles';
 import { DblBusy, DblPreparing, DblRefused, entryDetails, entryFiles, type DblDeps, type DblDetails, type DblKey } from './dblApi';
 import { audioFiles, dblLanguage, dblPart, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio, type AudioChapterFile, type KeptChapter } from './dblBibles';
-import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, type AquiferDictionary } from './aquiferDict';
+import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, lexiconEntry, lexiconVerses, type AquiferDictionary } from './aquiferDict';
 import { pictureOfRow, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, UBS_LEXICONS, UBS_PICTURES, type UbsLexicon, type UbsPicture } from './aquiferUbs';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
@@ -175,10 +175,56 @@ async function getJson<T>(deps: ImportDeps, url: string): Promise<T | null> {
   return JSON.parse(text) as T;
 }
 
+/**
+ * The items of a JSON array at `url`, one at a time as the response arrives:
+ * a big file (UBS's Hebrew lexicon has a 14 MB one) never sits whole in a
+ * Worker's 128 MB, as text or as objects. Only the array's own items are cut
+ * out (depth 1); each is parsed alone. Null on 404.
+ */
+export async function* jsonArrayItems<T>(deps: ImportDeps, url: string): AsyncGenerator<T> {
+  const res = await deps.fetch(url, { headers: { accept: 'application/json' } });
+  if (res.status === 404) return;
+  if (res.status === 429) throw new SourceBusy(`${url}: HTTP 429`);
+  if (!res.ok || !res.body) throw new Error(`${url}: HTTP ${res.status}`);
+  if (deps.meter) deps.meter.requests = (deps.meter.requests ?? 0) + 1;
+  const decoder = new TextDecoder();
+  const reader = res.body.getReader();
+  let depth = 0; let inString = false; let escaped = false; let started = false;
+  let item: string[] = []; let from = -1;
+  for (;;) {
+    const { done, value } = await reader.read();
+    const text = done ? decoder.decode() : decoder.decode(value, { stream: true });
+    if (deps.meter && value) deps.meter.bytes += value.length;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i]!;
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (c === '\\') escaped = true;
+        else if (c === '"') inString = false;
+        continue;
+      }
+      if (c === '"') { inString = true; if (depth === 1 && from < 0) from = i; continue; }
+      if (c === '[' || c === '{') {
+        if (!started) { if (c !== '[') throw new ImportProblem(`${url} is not a list.`); started = true; depth = 1; continue; }
+        if (depth === 1) from = i;
+        depth++;
+      } else if (c === ']' || c === '}') {
+        depth--;
+        if (depth === 0 && from >= 0) { item.push(text.slice(from, i)); const last = item.join('').trim(); if (last) yield JSON.parse(last) as T; item = []; from = -1; }
+        else if (depth === 1 && from >= 0) { item.push(text.slice(from, i + 1)); yield JSON.parse(item.join('')) as T; item = []; from = -1; }
+      } else if (depth === 1 && from < 0 && c !== ',' && c.trim()) from = i;
+      else if (depth === 1 && from >= 0 && c === ',') { item.push(text.slice(from, i)); yield JSON.parse(item.join('')) as T; item = []; from = -1; }
+    }
+    if (from >= 0) { item.push(text.slice(from)); from = 0; }
+    if (done) break;
+  }
+  if (depth !== 0 || !started) throw new ImportProblem(`${url} ended before its list did.`);
+}
+
 const raw = (owner: string, repo: string, path: string) => `https://raw.githubusercontent.com/${owner}/${repo}/main/${path}`;
 
 /** Every article in one language's folder of one repository; null when the repository has no such language. */
-async function folder(deps: ImportDeps, owner: string, repo: string, lang: string): Promise<{ meta: AquiferMetadata; articles: () => AsyncGenerator<AquiferArticle[]> } | null> {
+async function folder(deps: ImportDeps, owner: string, repo: string, lang: string): Promise<{ meta: AquiferMetadata; articles: () => AsyncGenerator<AquiferArticle[]>; eachArticle: () => AsyncGenerator<AquiferArticle> } | null> {
   const meta = await getJson<AquiferMetadata>(deps, raw(owner, repo, `${lang}/metadata.json`));
   if (!meta) return null;
   return {
@@ -189,6 +235,10 @@ async function folder(deps: ImportDeps, owner: string, repo: string, lang: strin
         if (!Array.isArray(list)) throw new ImportProblem(`${repo}/${lang}/${file} is not a list of articles.`);
         yield list;
       }
+    },
+    /** Each article of every file, one at a time as it arrives (`jsonArrayItems`). */
+    async *eachArticle() {
+      for (const file of contentFiles(meta)) yield* jsonArrayItems<AquiferArticle>(deps, raw(owner, repo, `${lang}/${file}`));
     }
   };
 }
@@ -206,6 +256,18 @@ async function englishVersification(sb: SupabaseClient, docs: RunDocs): Promise<
   const current = await libraryVersification(sb, 'eng');
   if (!current) throw new ImportProblem('LangQuest has no English versification to number FIA\'s passages by.');
   return keepVersification(docs, current);
+}
+
+/** LangQuest's versification of the Greek and Hebrew texts (`org`), kept by the run: a lexicon's verse index is numbered by it. */
+async function originalVersification(sb: SupabaseClient, docs: RunDocs): Promise<string> {
+  const current = await libraryVersification(sb, 'org');
+  if (!current) throw new ImportProblem('LangQuest has no versification of the original texts to number a lexicon\'s verses by.');
+  return keepVersification(docs, current);
+}
+
+/** The alignment files a folder lists, a book a file, in order ("alignments/json/40.alignment.json"). */
+export function alignmentFiles(meta: AquiferMetadata): string[] {
+  return Object.keys(meta.scripture_burrito?.ingredients ?? {}).filter((f) => /^alignments\/json\/\d+\.alignment\.json$/.test(f)).sort();
 }
 
 /** One language of FIA: its guides, then the collection that lists them. Null when Aquifer has no FIA in that language. */
@@ -460,12 +522,20 @@ export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, r
   const next = keys.find((k) => !(k in lists));
   if (next) {
     const docs = new RunDocs(sb, run.id);
-    const versification = await englishVersification(sb, docs);
+    const d = AQUIFER_DICTIONARIES[next];
+    const lexicon = d.kind === 'lexicon';
+    // A lexicon's verses are numbered as the Greek or Hebrew text is, by Aquifer's alignments to it.
+    const versification = lexicon ? await originalVersification(sb, docs) : await englishVersification(sb, docs);
     // English's Bible dictionary is 21 MB of JSON in 26 files: each file is let go once its articles are kept as markdown.
+    const f = await folder(deps, run.source, d.repo, lang);
+    // A lexicon's verse index first, a book's alignments at a time (Genesis in BDB is 6 MB), each kept and let go before the next.
+    const verses = lexicon && f ? await lexiconVerses((async function* () {
+      for (const file of alignmentFiles(f.meta)) yield await getJson<unknown>(deps, raw(run.source, d.repo, `${lang}/${file}`));
+    })(), (doc) => docs.put(doc)) : undefined;
     const entries = [];
-    const f = await folder(deps, run.source, AQUIFER_DICTIONARIES[next].repo, lang);
-    if (f) for await (const list of f.articles()) for (const a of list) { const e = dictEntry(next, a); if (e) entries.push(e); }
-    const made = await dictionaryDocs(next, lang, versification, entries, (d) => docs.put(d));
+    // An article at a time as each file arrives: UBS's Hebrew lexicon has a 14 MB file.
+    if (f) for await (const a of f.eachArticle()) { const e = lexicon ? lexiconEntry(a) : dictEntry(next, a); if (e) entries.push(e); }
+    const made = await dictionaryDocs(next, lang, versification, entries, (doc) => docs.put(doc), verses);
     lists[next] = made ? { itemId: made.itemId, kind: 'material', name: made.name, description: made.description, docHash: await docs.put(withLanguoid(made.dict, await languoidOf(sb, lang))), count: made.dict.words.length, language: lang } : null;
     await docs.flush();
     if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
