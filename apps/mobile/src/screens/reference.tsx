@@ -56,7 +56,7 @@ import { HelpCard, PassageTextBar, WordChip } from '../helps/helps';
 import { NotesSheet } from '../helps/NotesSheet';
 import { DictionarySheet } from '../helps/lazyDictionary';
 import type { ArticleAt } from '../helps/DictionarySheet';
-import { articleTermId, articlesHere, dictionariesOf, dictionaryBooks, firstSentence } from '../reference/dictionaryModel';
+import { articleTermId, articlesHere, dictionariesOf, dictionaryBooks, firstSentence, wordLabel } from '../reference/dictionaryModel';
 import { DashedBtn } from '../recording/blocks';
 import { useBible } from '../helps/useBible';
 import { AddWordSheet, ListWordSheet } from '../helps/reference';
@@ -812,7 +812,7 @@ export function PassageReference(ctx: Ctx) {
                   <View style={styles.words}>
                     {(allArticles === c.key ? c.articles : c.articles.slice(0, ARTICLES_SHOWN)).map((a) => (
                       <HelpRow key={a.id} of="reference.dictionary.article">
-                        <WordChip label={a.w} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: c.key, id: a.id } })} />
+                        <WordChip label={wordLabel(a)} help={t('reference.dictionary.openHelp')} onPress={() => setReading({ start: { itemId: c.key, id: a.id } })} />
                       </HelpRow>
                     ))}
                     {allArticles !== c.key && c.articles.length > ARTICLES_SHOWN

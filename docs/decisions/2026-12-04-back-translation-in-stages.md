@@ -105,7 +105,7 @@ use: an app from before them ignores both, so it makes from the version and
 shows feedback sent to whoever made it to the translator. Production had
 four back translations and no chained steps when this shipped. Core and the
 SQL `validate_payload` both refuse an empty `of` or `produces.from`
-(`20261208060000_back_translation_in_stages.sql`). No reducer output
+(`20261208180000_back_translation_in_stages.sql`). No reducer output
 changes for an event already written, so `REDUCER_VERSION` stays;
 `LINES_VERSION` is 2 because a line now carries `madeFeedback`.
 
