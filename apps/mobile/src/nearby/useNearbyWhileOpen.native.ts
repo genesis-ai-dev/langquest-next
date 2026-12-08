@@ -25,6 +25,7 @@ import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type Open
 import { nearbyOwner } from './nearbyOwner';
 import { findRecordDue } from './nearbyDiagModel';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
+import { onPromptAnswered, promptsAnswered } from './nearbyPromptAnswered';
 import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { copySourceOf } from './nearbyCopySource';
 import { roomCopyTargetFor } from './nearbyCopyTarget.native';
@@ -256,6 +257,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   const locked = showsLock(useAppLock());
   const held = useHeld();
   const meeting = useMeeting();
+  // A permission answered on Share nearby's page, which holds no radios: its question was no reason to read again (2026-12-08).
+  const answered = useSyncExternalStore(onPromptAnswered, promptsAnswered);
   const [kept, setKept] = useState<{ orgs: ReadonlySet<string>; on: boolean } | null>(null);
   const [answers, setAnswers] = useState<PermissionAnswers | null>(null);
   const [facts, setFacts] = useState<NativeCapabilities | null>(null);
@@ -266,7 +269,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   useEffect(() => { setRestUntil(restsUntil.get(resting) ?? 0); }, [resting]);
   const { os, sdk } = phoneSystem();
 
-  // Read again on coming to the front and after a nearby screen closes, where the person may have granted or turned something on.
+  // Read again on coming to the front, after a nearby screen closes and once a permission is answered, where the person may
+  // have granted or turned something on.
   useEffect(() => {
     if (!radio || !active || screenOpen) return;
     let live = true;
@@ -276,7 +280,7 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     checkNearbyPermissions().then((a) => { if (live) setAnswers(a); }).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then((f) => { if (live) setFacts(f); }).catch((e: unknown) => noteExpected('nearby: capabilities', e));
     return () => { live = false; };
-  }, [radio, actorId, active, screenOpen, held]);
+  }, [radio, actorId, active, screenOpen, held, answered]);
   // A radio turned on from Android's quick settings leaves the app in front: read again while one is off (2026-12-01).
   useRadiosRecheck(radio, facts, os, active && !screenOpen, setFacts);
   // A meeting whose time ran out while LangQuest was away ends as it comes back.
