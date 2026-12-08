@@ -1,18 +1,23 @@
--- Back translation in stages: Kabwa, then Swahili, then English, each with a
--- check of its own (docs/decisions/2026-12-04-back-translation-in-stages.md).
+-- Key words in rows (docs/decisions/2026-12-07-key-words-in-rows.md).
 --
--- Language stream, two optional fields on events that ship:
---   v1.ReviewKindDefined.produces.from   the step whose newest content this step is made from (none: the version)
---   v1.ReviewRecorded.of                 the content it is about: on a back translation, the one it was made from;
---                                        on feedback, the back translation to fix
+-- Each word joins a row, and every word in a row means the same thing; a
+-- row is not a set of pairs, so one word in two rows makes no chain.
 --
--- Each is a non-empty string when it is there. An app from before them
--- ignores both: it makes from the version, and shows feedback sent to a back
--- translator to the translator.
+-- Organization stream:
+--   v1.OrgKeyTermRowJoined { rowId, termId, joined }    a shared word joins a row, or leaves it
+--   v1.OrgKeyTermRowNoted  { noteId, rowId, text }      a written note on a row
+-- Language stream:
+--   v1.KeyTermRowJoined    { rowId, termId, joined }    one of the language's words, or a shared word as the language sees it, joins a row or leaves it
+--   v1.KeyTermRowNoted     { noteId, rowId, text, blobHash? }  a note on a row, written or spoken
 --
--- validate_payload is restated whole from
--- 20261207220500_dbl_bibles_not_shared.sql, plus these two fields.
--- scripts/record-parity-sql.ts holds it to core.
+-- All four are fill_reference, as the links before them were. A pair linked
+-- before (v1.OrgKeyTermLinked, v1.KeyTermSharedLinked) stays valid and is
+-- read as a row of its two words.
+--
+-- validate_payload is restated whole from 20261207230000_step_shows_dictionary.sql,
+-- event_privilege and _org_event_types from 20261203230000_language_removed.sql,
+-- _event_files from 20261202230000_request_about_a_version.sql (a spoken note on
+-- a row names its file, as one on a link does), each plus these events. scripts/record-parity-sql.ts holds them to core.
 
 create or replace function public.validate_payload(p_type text, p jsonb)
 returns text language plpgsql immutable as $$
@@ -133,6 +138,13 @@ begin
       if not (public._is_str(p->'noteId') and public._is_str(p->'text')) then return 'noteId, text must be non-empty strings'; end if;
       if not (public._is_str(p->'termId') and public._is_str(p->'otherTermId')) then return 'termId, otherTermId must be non-empty strings'; end if;
       if p->>'termId' = p->>'otherTermId' then return 'otherTermId must be another word'; end if;
+    when 'v1.OrgKeyTermRowJoined' then
+      if not (public._is_str(p->'rowId') and public._is_str(p->'termId')) then return 'rowId, termId must be non-empty strings'; end if;
+      if char_length(p->>'rowId') > 300 then return 'rowId must be at most 300 characters'; end if;
+      if not public._is_bool(p->'joined') then return 'joined must be a boolean'; end if;
+    when 'v1.OrgKeyTermRowNoted' then
+      if not (public._is_str(p->'noteId') and public._is_str(p->'rowId') and public._is_str(p->'text')) then return 'noteId, rowId, text must be non-empty strings'; end if;
+      if char_length(p->>'rowId') > 300 then return 'rowId must be at most 300 characters'; end if;
     when 'v1.OrgKeyTermRecordingSet' then
       if not public._is_str(p->'termId') then return 'termId must be a non-empty string'; end if;
       if not coalesce(jsonb_typeof(p->'blobHash') = 'string' and (p->>'blobHash' = '' or public._is_hash(p->'blobHash')), false) then
@@ -224,7 +236,6 @@ begin
         and public._is_str(p->'produces'->'into') and public._is_str(p->'produces'->'action') and public._is_str(p->'produces'->'checkedBy')) then
         return 'produces needs what, into, action, checkedBy';
       end if;
-      if p ? 'produces' and p->'produces' ? 'from' and not public._is_str(p->'produces'->'from') then return 'produces.from must be a non-empty string'; end if;
     when 'v1.ReviewTeamDefined' then
       if not (public._is_str(p->'teamId') and public._is_str(p->'name')) then return 'teamId, name must be non-empty strings'; end if;
     when 'v1.ReviewTeamMemberSet' then
@@ -244,8 +255,8 @@ begin
       if p ? 'materialId' and not public._is_str(p->'materialId') then return 'materialId must be a non-empty string'; end if;
     when 'v1.CheckShowsSet' then
       if not public._is_str(p->'kindId') then return 'kindId must be a non-empty string'; end if;
-      if not public._is_one_of(p->'what', array['bibleAudio', 'bibleText', 'guideAudio', 'guideText', 'terms', 'notes', 'earlier']) then
-        return 'what must be one of bibleAudio, bibleText, guideAudio, guideText, terms, notes, earlier';
+      if not public._is_one_of(p->'what', array['bibleAudio', 'bibleText', 'guideAudio', 'guideText', 'terms', 'notes', 'earlier', 'dictionary']) then
+        return 'what must be one of bibleAudio, bibleText, guideAudio, guideText, terms, notes, earlier, dictionary';
       end if;
       if not public._is_bool(p->'shown') then return 'shown must be a boolean'; end if;
       if p ? 'from' then
@@ -322,7 +333,6 @@ begin
       if not public._is_one_of(p->'via', array['app', 'link', 'logged']) then return 'via must be one of app, link, logged'; end if;
       if not (public._is_opt_str(p->'comment') and public._is_opt_str(p->'commentBlobHash') and public._is_opt_str(p->'place')
         and public._is_opt_str(p->'givenBy') and public._is_opt_str(p->'requestId')) then return 'comment, commentBlobHash, place, givenBy, requestId must be strings'; end if;
-      if p ? 'of' and not public._is_str(p->'of') then return 'of must be a non-empty string'; end if;
       if not (public._is_str_map(p->'answers') and public._is_str_map(p->'skipped')) then return 'answers and skipped must map ids to strings'; end if;
       if p ? 'people' and not (case when jsonb_typeof(p->'people') = 'number' then (p->>'people')::numeric >= 0 else false end) then return 'people must be a number'; end if;
       if p ? 'artifacts' and not public._is_cards(p->'artifacts') then return 'artifacts must be cards'; end if;
@@ -471,6 +481,16 @@ begin
       if jsonb_array_length(p->'unitIds') > 1000 then return 'unitIds may name at most 1000 passages'; end if;
     when 'v1.KeyTermUseKept' then
       if not (public._is_str(p->'takeId') and public._is_str(p->'termId') and public._is_str(p->'wordId')) then return 'takeId, termId, wordId must be non-empty strings'; end if;
+    when 'v1.KeyTermRowJoined' then
+      if not (public._is_str(p->'rowId') and public._is_str(p->'termId')) then return 'rowId, termId must be non-empty strings'; end if;
+      if char_length(p->>'rowId') > 300 then return 'rowId must be at most 300 characters'; end if;
+      if not public._is_bool(p->'joined') then return 'joined must be a boolean'; end if;
+    when 'v1.KeyTermRowNoted' then
+      if not (public._is_str(p->'noteId') and public._is_str(p->'rowId')) then return 'noteId, rowId must be non-empty strings'; end if;
+      if char_length(p->>'rowId') > 300 then return 'rowId must be at most 300 characters'; end if;
+      if jsonb_typeof(p->'text') is distinct from 'string' then return 'text must be a string'; end if;
+      if not public._is_opt_str(p->'blobHash') then return 'blobHash must be a string'; end if;
+      if btrim(p->>'text') = '' and coalesce(p->>'blobHash', '') = '' then return 'a note needs text or a voice note'; end if;
     when 'v1.KeyTermLinkNoted' then
       if not public._is_str(p->'noteId') then return 'noteId must be a non-empty string'; end if;
       if not (public._is_str(p->'termId') and public._is_str(p->'sharedTermId')) then return 'termId, sharedTermId must be non-empty strings'; end if;
@@ -508,3 +528,139 @@ begin
   end case;
   return null;
 end $$;
+
+create or replace function public.event_privilege(p_type text, p jsonb)
+returns text language sql immutable as $$
+  select case p_type
+    -- organization stream
+    when 'v1.OrgCreated' then 'bootstrap'
+    when 'v1.OrgRenamed' then 'manage_roles'
+    when 'v1.OrgRemoved' then 'manage_roles'
+    when 'v1.RoleDefined' then 'manage_roles'
+    when 'v1.RoleRetired' then 'manage_roles'
+    when 'v1.MemberAdded' then 'invite_members'
+    when 'v1.MemberRemoved' then 'invite_members'
+    when 'v1.InviteIssued' then null
+    when 'v1.InviteRedeemed' then null
+    when 'v1.JoinDecided' then null
+    when 'v1.LicenseSet' then 'manage_roles'
+    when 'v1.LanguageAdded' then 'manage_structure'
+    when 'v1.LanguageRenamed' then 'manage_structure'
+    when 'v1.LanguageRemoved' then 'manage_structure'
+    when 'v1.LanguageCodeSet' then 'manage_structure'
+    when 'v1.LanguageCountrySet' then 'manage_structure'
+    when 'v1.LanguageTargetSet' then 'manage_structure'
+    when 'v1.ClusterNamed' then 'manage_structure'
+    when 'v1.LanguageClusterSet' then 'manage_structure'
+    when 'v1.ReferenceRecommended' then 'manage_reference'
+    when 'v1.OrgKeyTermFieldDefined' then 'manage_reference'
+    when 'v1.OrgKeyTermFieldOptionSet' then 'manage_reference'
+    when 'v1.OrgKeyTermFieldShown' then 'manage_reference'
+    when 'v1.OrgKeyTermDefined' then 'fill_reference'
+    when 'v1.OrgKeyTermArchived' then 'fill_reference'
+    when 'v1.OrgKeyTermLinked' then 'fill_reference'
+    when 'v1.OrgKeyTermLinkNoted' then 'fill_reference'
+    when 'v1.OrgKeyTermRecordingSet' then 'fill_reference'
+    when 'v1.OrgKeyTermLanguageNamed' then 'fill_reference'
+    when 'v1.OrgKeyTermRowJoined' then 'fill_reference'
+    when 'v1.OrgKeyTermRowNoted' then 'fill_reference'
+    when 'v1.LibraryItemDefined' then public._library_privilege(p->>'kind')
+    when 'v1.LibraryVersionPublished' then public._library_privilege(p->>'kind')
+    when 'v1.LibrarySharingSet' then public._library_privilege(p->>'kind')
+    when 'v1.LibraryItemArchived' then public._library_privilege(p->>'kind')
+    when 'v1.LibrarySubscribed' then public._library_privilege(p->>'kind')
+    when 'v1.LibraryPinned' then public._library_privilege(p->>'kind')
+    -- either stream
+    when 'v1.Redacted' then 'manage_structure'
+    -- language stream
+    when 'v1.TemplateSelected' then 'manage_templates'
+    when 'v1.UnitAdded' then 'manage_templates'
+    when 'v1.UnitHidden' then 'manage_templates,shape_templates'
+    when 'v1.BookNameSet' then 'manage_templates'
+    when 'v1.BookNamesSelected' then 'manage_templates'
+    when 'v1.FlowSelected' then 'manage_flows'
+    when 'v1.FlowStepSet' then 'manage_flows'
+    when 'v1.FlowStepRemoved' then 'manage_flows'
+    when 'v1.ReviewKindDefined' then 'manage_flows'
+    when 'v1.ReviewTeamDefined' then 'manage_teams'
+    when 'v1.ReviewTeamMemberSet' then 'manage_teams'
+    when 'v1.ReviewTeamKindSet' then 'manage_teams'
+    when 'v1.FlowStepLinksSet' then 'manage_flows'
+    when 'v1.CheckHelpSet' then 'manage_flows'
+    when 'v1.CheckShowsSet' then 'manage_flows'
+    when 'v1.VersionReleased' then 'assign_work'
+    when 'v1.RecordingAdded' then 'translate'
+    when 'v1.TakeComposed' then 'translate'
+    when 'v1.TakeArchived' then 'translate'
+    when 'v1.CardVerseSet' then 'translate'
+    when 'v1.CardCleanUpSet' then 'translate'
+    when 'v1.TakeSubmitted' then 'translate'
+    when 'v1.ResponseRecorded' then 'translate'
+    when 'v1.AudioFormatSet' then 'translate,review,assign_work,send_to_reviewers,override_checkpoints,fill_reference'
+    when 'v1.ExternalValueSet' then 'translate,review,fill_reference'
+    when 'v1.ReviewRecorded' then case when p->>'via' in ('logged', 'link') then 'review,translate' else 'review' end
+    when 'v1.DepartureRecorded' then case p->>'type'
+      when 'override' then 'override_checkpoints' when 'keep' then 'translate' else 'translate,review,assign_work' end
+    when 'v1.DepartureUndone' then 'translate,review,assign_work,override_checkpoints'
+    when 'v1.RequestMade' then 'send_to_reviewers,assign_work'
+    when 'v2.RequestMade' then 'send_to_reviewers,assign_work'
+    when 'v1.RequestWithdrawn' then 'send_to_reviewers,assign_work'
+    when 'v1.NoteAdded' then 'translate,review,fill_reference'
+    when 'v1.ReviewWithdrawn' then 'review,translate'
+    when 'v1.NoteWithdrawn' then 'translate,review,fill_reference'
+    when 'v1.StudyStepMarked' then 'translate'
+    when 'v1.MaterialDefined' then case when p->>'kind' = 'questions' then 'fill_reference' else 'manage_reference' end
+    when 'v1.MaterialFieldSet' then 'fill_reference'
+    when 'v1.MaterialLocked' then 'manage_reference'
+    when 'v1.KeyTermDefined' then 'fill_reference'
+    when 'v1.KeyTermRenderingAdded' then 'fill_reference'
+    when 'v1.KeyTermAudioRenderingAdded' then 'fill_reference'
+    when 'v1.KeyTermAdjusted' then 'fill_reference'
+    when 'v1.KeyTermLinked' then 'fill_reference'
+    when 'v1.KeyTermFieldDefined' then 'manage_reference'
+    when 'v1.KeyTermFieldOptionSet' then 'manage_reference'
+    when 'v1.KeyTermFieldShown' then 'manage_reference'
+    when 'v1.KeyTermValueSet' then 'fill_reference'
+    when 'v1.KeyTermItemSet' then 'fill_reference'
+    when 'v1.KeyTermSharedLinked' then 'fill_reference'
+    when 'v1.KeyTermLinkNoted' then 'fill_reference'
+    when 'v1.KeyTermRowJoined' then 'fill_reference'
+    when 'v1.KeyTermRowNoted' then 'fill_reference'
+    when 'v1.KeyTermWordReplaced' then 'fill_reference'
+    when 'v1.KeyTermUseKept' then 'translate'
+    when 'v1.ReferenceSet' then 'manage_reference'
+    when 'v1.ReferenceLanguageSet' then 'manage_reference'
+    when 'v1.ReferenceLanguageAdded' then 'manage_reference'
+    when 'v1.PassageReferenceLinked' then 'manage_reference'
+    when 'v1.ReferencesUsed' then 'translate,review'
+    else null
+  end;
+$$;
+
+-- The organization stream's event types, plus the rows.
+create or replace function public._org_event_types()
+returns text[] language sql immutable set search_path = '' as $$
+  select array['v1.OrgCreated', 'v1.OrgRenamed', 'v1.OrgRemoved', 'v1.RoleDefined', 'v1.RoleRetired', 'v1.MemberAdded', 'v1.MemberRemoved', 'v1.InviteIssued', 'v1.InviteRedeemed', 'v1.JoinDecided', 'v1.LicenseSet', 'v1.LanguageAdded', 'v1.LanguageRenamed', 'v1.LanguageRemoved', 'v1.LanguageCodeSet', 'v1.LanguageCountrySet', 'v1.LanguageTargetSet', 'v1.ClusterNamed', 'v1.LanguageClusterSet', 'v1.ReferenceRecommended', 'v1.OrgKeyTermFieldDefined', 'v1.OrgKeyTermFieldOptionSet', 'v1.OrgKeyTermFieldShown', 'v1.OrgKeyTermDefined', 'v1.OrgKeyTermArchived', 'v1.OrgKeyTermLinked', 'v1.OrgKeyTermLinkNoted', 'v1.OrgKeyTermLanguageNamed', 'v1.OrgKeyTermRecordingSet', 'v1.OrgKeyTermRowJoined', 'v1.OrgKeyTermRowNoted', 'v1.LibraryItemDefined', 'v1.LibraryVersionPublished', 'v1.LibrarySharingSet', 'v1.LibraryItemArchived', 'v1.LibrarySubscribed', 'v1.LibraryPinned'];
+$$;
+
+create or replace function public._event_files(p_type text, p jsonb)
+returns table (hash text, format text) language sql immutable parallel safe set search_path = '' as $$
+  select distinct f.hash, f.format from (
+    select c->>'hash' as hash, coalesce(c->>'format', 'wav') as format
+    from jsonb_array_elements(case when p_type = 'v1.RecordingAdded' and jsonb_typeof(p->'cards') = 'array' then p->'cards'
+                                   when p_type = 'v1.ReviewRecorded' and jsonb_typeof(p->'artifacts') = 'array' then p->'artifacts'
+                                   else '[]'::jsonb end) c
+    where jsonb_typeof(c->'hash') = 'string' and c->>'hash' <> ''
+    union all
+    select p->>'cleanedHash', p->>'cleanedFormat'
+    where p_type = 'v1.CardCleanUpSet' and jsonb_typeof(p->'cleanedHash') = 'string' and p->>'cleanedHash' <> ''
+      and jsonb_typeof(p->'cleanedFormat') = 'string' and p->>'cleanedFormat' <> ''
+    union all
+    select p->>v.field, null
+    from (values ('v1.ReviewRecorded', 'commentBlobHash'), ('v1.RequestMade', 'noteBlobHash'), ('v2.RequestMade', 'noteBlobHash'), ('v1.DepartureRecorded', 'reasonBlobHash'),
+                 ('v1.NoteAdded', 'blobHash'), ('v1.ResponseRecorded', 'blobHash'), ('v1.KeyTermAdjusted', 'blobHash'),
+                 ('v1.KeyTermAudioRenderingAdded', 'blobHash'), ('v1.MaterialFieldSet', 'blobHash'),
+                 ('v1.KeyTermLinkNoted', 'blobHash'), ('v1.KeyTermRowNoted', 'blobHash')) v (type, field)
+    where v.type = p_type and jsonb_typeof(p->v.field) = 'string' and p->>v.field <> ''
+  ) f;
+$$;

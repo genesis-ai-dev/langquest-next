@@ -2,9 +2,10 @@
 // (docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
 // The local Worker talks to a stand-in for DBL (e2e/fixtures/fakeDbl.ts,
 // DBL_API_URL in scripts/web-dev-vars.ts), which this file starts. An admin
-// gives a key DBL refuses, then one it takes, ticks two Bibles, the Worker
-// builds them (its import tick, fired here), and the admin publishes them
-// into the organization's own library.
+// gives a key DBL refuses, then one it takes, ticks two Bibles and joins a
+// recording to one, the Worker builds them (its import tick, fired here) and
+// copies the recording's chapters into the organization's files, and the
+// admin publishes them into the organization's own library.
 import type { Locator, Page } from '@playwright/test';
 import type { Server } from 'node:http';
 import { FAKE_DBL_PORT, startFakeDbl } from '../fixtures/fakeDbl';
@@ -83,8 +84,21 @@ test('SETUP-084 An admin brings in Bibles from the Digital Bible Library with th
   await expectOnScreen(page, /Swahili · Sample Bible Society · Licensed to you/, /Open Amharic Bible/);
   await shot(page, 'dbl-4-list', first);
 
+  // A recording in a language with no text Bible is listed alone.
+  await byId(page, 'dbl-search').fill('maasai');
+  const alone = page.getByRole('checkbox', { name: 'Sample Maasai Audio Bible', exact: true });
+  await expect(alone).toBeVisible();
+  await expectOnScreen(page, /Audio · Maasai · Sample Audio Society · Open to all/);
+  await shot(page, 'dbl-4b-recording-alone', alone);
+
   await byId(page, 'dbl-search').fill('swahili');
   await first.click();
+  // A ticked text Bible offers the recordings of its language.
+  const audio = page.getByRole('checkbox', { name: 'Add audio: Sample Swahili Audio Bible', exact: true });
+  await expect(audio).toBeVisible();
+  await audio.click();
+  await expect(audio).toBeChecked();
+  await shot(page, 'dbl-5a-add-audio', audio);
   await page.getByRole('checkbox', { name: 'Sample Kiswahili New Version', exact: true }).click();
   await expect(primary(page)).toContainText('Import 2 Bibles');
   await shot(page, 'dbl-5-picked', primary(page));

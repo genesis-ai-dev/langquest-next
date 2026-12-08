@@ -19,8 +19,8 @@ export function teammateSub(m: CarryTeammate): string {
 }
 
 /**
- * Until when this phone shares with a teammate while LangQuest is open, as far as it knows (15.8):
- * the day, from three days before a nudge to open Share nearby together, then that it has stopped.
+ * Until when this phone shares with a teammate automatically, as far as it knows (15.8): the day,
+ * from three days before a nudge to turn on Meeting together (15.23), then that it has stopped.
  */
 export function quietWords(line: QuietLine): string {
   if (line.t === 'until') return t('nearby.carry.quietUntil', { day: formatDay(line.at) });

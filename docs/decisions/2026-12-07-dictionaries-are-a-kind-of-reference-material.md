@@ -57,3 +57,30 @@ What was chosen:
 Reverse if: teams want a dictionary's articles counted and checked as key
 words; or a dictionary's words outgrow the 4 MB document limit (they would
 then go in parts of their own, as its articles do).
+
+Amended (2026-12-07, Caleb Koster): a step shows the dictionaries as it
+shows key words. "On their screen" on each step (the recording and every
+check) has a Dictionary switch, on by default except at a kind that
+withholds context, as every other thing there is (decision 130). The
+recording screen has a Dictionary pill after Key words, and a check's Listen
+has a Dictionary section, each with the passage's articles in every
+dictionary the team has and Look up a word; neither shows when the team has
+no dictionary. Caleb chose this over a dictionary only as a check's help
+(2026-12-07). The switch is `v1.CheckShowsSet` with `what: dictionary`: one
+more value, not a new shape. Every event already written stays valid and
+means what it did; a phone older than this keeps such an event out of its
+fold as it does any event it cannot read, and it has no pill to hide.
+
+Amended (2026-12-07, Caleb Koster): a team may have a dictionary in more
+than one language. The members of one team can know different languages
+(Caleb asked on 2026-12-07 how a single language fits "Languages I know",
+where each person sees the languages they know first), and a team
+that had only Chinese left a reviewer who knows only English with no
+dictionary. Caleb chose tick boxes over one language: the language sheet
+(`GuideLanguageSheet`) ticks a dictionary's languages, each with its
+articles and what a phone downloads (`dictionary@1` `bytes`, which the
+importer counts: its parts, its indexes and itself), and the button says the
+total; each ticked language is recommended to the team and the others hidden
+(`chooseSetLanguages`). Phones download every language ticked. The pill and
+the check's section list them, the team's reference language first. Guides,
+key words and notes keep one language a team (decisions 84 and 172).

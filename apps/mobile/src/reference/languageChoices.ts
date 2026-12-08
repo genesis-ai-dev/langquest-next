@@ -7,7 +7,7 @@
 // whether their team will have anything to read. Pure, so it is tested.
 import type { LibraryDoc } from '@langquest-next/core';
 import { setKindOf, type GuideSet, type SetMember } from './guideSets';
-import { docLanguage, sameCodes, sameLanguage } from './languages';
+import { docCodes, sameCodes, sameLanguage } from './languages';
 
 export interface LanguageChoice {
   /** ISO 639-3 (or a glottocode for a language searched for). */
@@ -42,17 +42,23 @@ export function languageChoices(sets: readonly GuideSet[], docs: readonly (Libra
     if (!c) { c = blank(language); out.push(c); }
     return c;
   };
+  // Material counts in its languoid's language when it names one (decision 2026-12-07-imported-material-links-to-its-languoid):
+  // Aquifer's Traditional Chinese is Mandarin, the language a team that reads it picks.
+  const counted = new Set<string>();
   for (const set of sets) {
     for (const m of set.members) {
       const kind = setKindOf(set);
-      if (kind === 'words') at(m.language).words.push({ name: set.name, words: m.passages });
-      else if (kind === 'guide') at(m.language).sets.push({ name: set.name, passages: m.passages });
+      const language = m.languoid ?? m.language;
+      const c = at(language);
+      // Two members of one set in one language (Traditional and Simplified Chinese) are the set once, the bigger.
+      if (kind === 'words') { const had = c.words.find((x) => x.name === set.name); if (had) had.words = Math.max(had.words, m.passages); else c.words.push({ name: set.name, words: m.passages }); }
+      else if (kind === 'guide') { const had = c.sets.find((x) => x.name === set.name); if (had) had.passages = Math.max(had.passages, m.passages); else c.sets.push({ name: set.name, passages: m.passages }); }
       // A set of notes on verses (Aquifer Open Study Notes) counts as one more piece of material in its language.
-      else at(m.language).other++;
+      else if (!counted.has(`${set.key}|${c.language}`)) { counted.add(`${set.key}|${c.language}`); c.other++; }
     }
   }
   for (const doc of docs) {
-    const language = docLanguage(doc);
+    const language = docCodes(doc).at(-1);
     if (!doc || !language) continue;
     if (doc.format === 'source@1') {
       const c = at(language);
@@ -93,5 +99,5 @@ export function startingLanguage(choices: readonly LanguageChoice[], reader: str
 
 /** A set's member in a language, if the set has one. */
 export function memberIn(set: GuideSet, language: string): SetMember | null {
-  return set.members.find((m) => sameLanguage(m.language, language)) ?? null;
+  return set.members.find((m) => sameLanguage(m.language, language)) ?? set.members.find((m) => sameLanguage(m.languoid, language)) ?? null;
 }

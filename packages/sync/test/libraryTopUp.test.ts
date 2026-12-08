@@ -4,14 +4,14 @@ import {
   COPY_DOC_MAX_CHARS, COPY_HELD_MAX_CHARS, COPY_LABELS_MAX_COUNT, COPY_SHARED_MAX_COUNT, DOCS_AT_ONCE, HELD_WORTH_ASKING, LibraryDocsSender, parseLabels, parseShared, StartingCopySender, takeLabels, takeLibraryDocs, takeShared,
   type CopyAsker, type NearbyDocs, type NearbyLabel, type NearbyLabels, type NearbyLibrary, type NearbyShared, type NearbySharedRow
 } from '../src/nearbyCopy';
-import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, type NearbySessionReport } from '../src/nearbySession';
+import { COPY_LABELS_ABILITY, COPY_LIBRARY_ABILITY, DOCS_AFTER_FILES_ABILITY, type NearbySessionReport } from '../src/nearbySession';
 import { OfflineError } from '../src/types';
 import { encodeMessage, parseMessage, type Message } from '../src/nearbyWire';
 import { NEARBY_ROOM_DEFAULTS } from '../src/nearbyRoom';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSha256, memoryNearbyAir, memoryNearbyPair, type MemoryFiles } from '../src/testing/memoryNearbyLink';
 import { LANG, STORES, teammate, type Teammate } from './nearbyFixtures';
-import { newTime, roomFor, sessionFor, settled, testPhone, turn, type TestRoom } from './nearbyKit';
+import { newTime, record, roomFor, sessionFor, settled, testPhone, turn, type TestRoom } from './nearbyKit';
 
 /**
  * The library documents a language uses, between any two teammates (docs/nearby-sync-plan.md 14.1,
@@ -64,6 +64,15 @@ function linkedLibraryOf(p: { client: { getState(): unknown } }, d: ReturnType<t
     language: () => ({
       ...language(), languageReferences: { words2: reg('hidden') }, passageLinks: { ...language().passageLinks, ...(p.client.getState() as LanguageState).passageLinks }
     }) as unknown as LanguageState
+  };
+}
+
+/** A phone from before 2026-12-07: the Hello this side sends names no `docs-after-files`. Put on both sides, so each works out the same. */
+function olderOn(link: { send(bytes: Uint8Array): Promise<void> }) {
+  const send = link.send.bind(link);
+  link.send = async (bytes) => {
+    const p = parseMessage(bytes);
+    return send(p.kind === 'message' && p.message.t === 'hello' ? encodeMessage({ ...p.message, can: p.message.can.filter((c) => c !== DOCS_AFTER_FILES_ABILITY) }) : bytes);
   };
 }
 
@@ -604,9 +613,32 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     expect(typesOf(pair.sent.a.frames).some((m) => m?.t === 'copy-ask')).toBe(false);
   });
 
+  // 2026-12-07 (LAN-388): the rest of a language's documents come after the files, on any link; over a link that moves
+  // files, the setup comes before Have, so a document the events name comes with the rest, in the same session.
+  it('over a link that moves files, a document an event in the session names comes after the files, in that session', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    const da = shelfOf([...ALL, words2]);
+    const db = shelfOf(ALL);
+    await a.client.append('v1.PassageReferenceLinked', { unitId: 'u1', itemId: 'words2', linked: true });
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct' });
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: linkedLibraryOf(a, da) }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: linkedLibraryOf(b, db) }).run());
+    expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    expect(db.kept).toEqual([h(words2)]);
+    expect(rb.topUp).toMatchObject({ kept: 1, missing: 0 });
+    expect([ra.docsAgain, rb.docsAgain]).toEqual([false, false]);
+    expect(await b.keep.peers()).toHaveLength(1);
+    // B asked for it after the events had come.
+    const fromB = typesOf(pair.sent.b.frames).map((m) => m?.t);
+    expect(fromB.indexOf('events-done')).toBeLessThan(fromB.indexOf('copy-ask'));
+  });
+
   // The review of 2026-11-24, item 15: documents were asked for before the events, so a document an event in the
-  // session names was not taken, and the pair counted as finished until someone did new work.
-  it('a document an event in the session names is taken at the next session, since this one is not recorded as finished', async () => {
+  // session names was not taken, and the pair counted as finished until someone did new work. So it still is with a
+  // teammate from before 2026-12-07, whose documents all come before Have over a link that moves files.
+  it('with an older teammate, a document an event in the session names is taken at the next session, since this one is not recorded as finished', async () => {
     const a = await testPhone(server, make(), ana, shelf);
     const b = await testPhone(server, make(), sam, shelf);
     const da = shelfOf([...ALL, words2]);
@@ -615,6 +647,8 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     await a.client.append('v1.PassageReferenceLinked', { unitId: 'u1', itemId: 'words2', linked: true });
     const meetOnce = async () => {
       const pair = memoryNearbyPair({ time, files: shelf, kind: 'wifi-direct' });
+      olderOn(pair.a);
+      olderOn(pair.b);
       return settled<[NearbySessionReport, NearbySessionReport]>(time,
         sessionFor(a, 'i', pair.a, time, { library: libraryOf(a, da) }).run(),
         sessionFor(b, 'r', pair.b, time, { library: libraryOf(b, db) }).run());
@@ -659,6 +693,79 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     const kinds = rooms[1]!.events.map((e) => e.t);
     expect(kinds.lastIndexOf('level')).toBeGreaterThan(kinds.lastIndexOf('ended'));
     for (const r of rooms) await r.room.stop();
+  });
+
+  /** A and B on a Bluetooth pipe, each able to bring up Wi-Fi Direct, A holding a recording B lacks. */
+  async function overThePipe(aHolds: readonly unknown[], bHolds: readonly unknown[], o: { older?: boolean } = {}) {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    const recording = await record(a, shelf, 'ra');
+    const da = shelfOf(aHolds);
+    const db = shelfOf(bHolds);
+    const air = memoryNearbyAir({ time, files: shelf });
+    const radios = { directByName: true, band5: false, hotspot: true, joinHotspot: true };
+    const pipe = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
+    if (o.older) for (const side of [pipe.a, pipe.b]) olderOn(side);
+    const [ra, rb] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pipe.a, time, { library: da.library, arrange: { radio: air.radio('a'), radios } }).run(),
+      sessionFor(b, 'r', pipe.b, time, { library: db.library, arrange: { radio: air.radio('b'), radios } }).run());
+    return { a, b, ra, rb, da, db, air, pipe, recording };
+  }
+  const asksOf = (frames: readonly Uint8Array[]) => typesOf(frames).flatMap((m) => (m?.t === 'copy-ask' ? [m.hash ?? m.part] : []));
+
+  // 2026-12-07 (LAN-388): an offline teammate's new takes came over the pipe and their recordings never did. The
+  // library's guides went over the pipe before either phone said it wanted files, for a minute, and each session was cut
+  // before then. Now the pipe carries the events and the few documents the language is set up with; the recordings
+  // come over Wi-Fi first, and the rest of the documents after them.
+  it('over the pipe, the link comes up right after the events, and the recording comes before the library\'s guides', async () => {
+    const { b, ra, rb, db, air, pipe, recording } = await overThePipe(ALL, [fia, ownGuide]);
+    expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+    expect([ra.linkKind, rb.linkKind]).toEqual(['wifi-direct', 'wifi-direct']);
+    expect(b.files.here.has(recording)).toBe(true);
+    expect(db.kept).toEqual([h(offered)]);
+    expect(rb.topUp).toMatchObject({ kept: 1, missing: 0 });
+    // The pipe carried no ask for a document: B lacked none the language is set up with.
+    expect(asksOf(pipe.sent.b.frames)).toEqual([]);
+    expect(typesOf(pipe.sent.b.frames).map((m) => m?.t)).toContain('wants');
+    // Over Wi-Fi, B asked for the recording before it asked for any document (A asked for neither).
+    const { sent } = air.links[0]!.pair;
+    const wifi = [sent.a, sent.b].map((side) => typesOf(side.frames).map((m) => m?.t)).find((ts) => ts.includes('file-ask'))!;
+    expect(wifi.indexOf('file-ask')).toBeLessThan(wifi.indexOf('copy-ask'));
+  });
+
+  it('over the pipe, a document the language is set up with comes right after the events, before either says it wants files', async () => {
+    const { ra, rb, db, air, pipe } = await overThePipe(ALL, [ownGuide]);
+    expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+    expect(db.kept.sort()).toEqual([h(fia), h(offered)].sort());
+    // FIA's key words help on a check: the language is set up with them, so the pipe carried that ask, and before `wants`.
+    expect(asksOf(pipe.sent.b.frames)).toEqual([h(fia)]);
+    const onPipe = typesOf(pipe.sent.b.frames).map((m) => m?.t);
+    expect(onPipe.indexOf('events-done')).toBeLessThan(onPipe.indexOf('copy-ask'));
+    expect(onPipe.indexOf('copy-ask')).toBeLessThan(onPipe.indexOf('wants'));
+    // The guide the library only offers came over Wi-Fi.
+    const { sent } = air.links[0]!.pair;
+    expect([...asksOf(sent.a.frames), ...asksOf(sent.b.frames)]).toContain(h(offered));
+  });
+
+  it('with an older teammate, the documents still go over the pipe after the events and before either says it wants files', async () => {
+    const { b, ra, rb, db, pipe, recording } = await overThePipe(ALL, [fia, ownGuide], { older: true });
+    expect([ra.ended.how, rb.ended.how]).toEqual(['done', 'done']);
+    expect(b.files.here.has(recording)).toBe(true);
+    expect(db.kept).toEqual([h(offered)]);
+    const onPipe = typesOf(pipe.sent.b.frames).map((m) => m?.t);
+    expect(onPipe.indexOf('copy-ask')).toBeGreaterThanOrEqual(0);
+    expect(onPipe.indexOf('copy-ask')).toBeLessThan(onPipe.indexOf('wants'));
+  });
+
+  // Each phone asks while the other may still be asking: whichever finishes first answers until the other says done.
+  it('both phones taking documents after the files each end done, with every recording and document moved', async () => {
+    const { a, b, ra, rb, da, db, recording } = await overThePipe([fia, offered], [ownGuide]);
+    expect([ra.ended, rb.ended]).toEqual([{ how: 'done' }, { how: 'done' }]);
+    expect(b.files.here.has(recording)).toBe(true);
+    expect(da.kept).toEqual([h(ownGuide)]);
+    expect(db.kept.sort()).toEqual([h(fia), h(offered)].sort());
+    expect(await a.keep.peers()).toHaveLength(1);
+    expect(await b.keep.peers()).toHaveLength(1);
   });
 
   it('a pair whose documents never settle meets again only a set number of times a run', async () => {

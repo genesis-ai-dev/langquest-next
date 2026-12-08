@@ -4,7 +4,7 @@ import { MAX_KEY_TERM_AUDIO_MS, TG_MATERIAL_ID } from './materials';
 import type { FlowSelection, LanguageState } from './state';
 import { canDeleteVersion, derivePassage, latestDraftBy, withdrawnBy, type PassageState } from './passage';
 import type { UsedReference } from './references';
-import { languageLinksOf } from './sharedKeyTerms';
+import { languageLinksOf, rowMemberKey } from './sharedKeyTerms';
 import { keepKey, MAX_MARKED_PASSAGES, replacementKey } from './keyTermChanges';
 import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, keyTermFieldValues, type KeyTermFieldKind, type KeyTermFieldLanguageSay } from './keyTermFields';
 import { cardVerseEvents, type PartMark } from './verses';
@@ -190,6 +190,14 @@ export interface Commands {
   linkSharedKeyTerm(c: { commandId: string; termId: string; sharedTermId: string; linked: boolean }): EventSpec[];
   /** A note on the link between one of the language's words and a shared word: words, a voice note, or both. */
   noteKeyTermLink(c: { commandId: string; termId: string; sharedTermId: string; text: string; blobHash?: string }): EventSpec[];
+  /**
+   * Put words in a row, or take them out, as the language sees it: its own
+   * words, or shared words (docs/decisions/2026-12-07-key-words-in-rows.md).
+   * Nothing for a word the language already has so.
+   */
+  joinKeyTermRow(c: { commandId: string; rowId: string; termIds: readonly string[]; joined: boolean }): EventSpec[];
+  /** A note on a row: words, a voice note, or both. */
+  noteKeyTermRow(c: { commandId: string; rowId: string; text: string; blobHash?: string }): EventSpec[];
   /** A field the language adds to its own key words, with its first choices (decision 2026-11-30-key-word-fields). */
   defineKeyTermField(c: { commandId: string; fieldId: string; name: string; kind: KeyTermFieldKind; options?: { optionId: string; label: string }[] }): EventSpec[];
   /** Rename one of the language's own fields. */
@@ -670,6 +678,21 @@ export function commands(state: LanguageState, idx: Indexes = buildIndexes(state
       if (!text && !c.blobHash) throw new CommandError('Say or type the note.');
       const next = ids(c.commandId);
       return [{ id: next(), type: 'v1.KeyTermLinkNoted', payload: { noteId: c.commandId, termId: c.termId, sharedTermId: c.sharedTermId, text, ...(c.blobHash ? { blobHash: c.blobHash } : {}) } }];
+    },
+
+    joinKeyTermRow(c) {
+      if (!c.rowId) throw new CommandError('Choose a row.');
+      const next = ids(c.commandId);
+      const rows = state.sharedLinks?.rows ?? {};
+      return c.termIds.filter((termId, i) => termId && c.termIds.indexOf(termId) === i && rows[rowMemberKey(c.rowId, termId)]?.value !== c.joined)
+        .map((termId) => ({ id: next(), type: 'v1.KeyTermRowJoined' as const, payload: { rowId: c.rowId, termId, joined: c.joined } }));
+    },
+
+    noteKeyTermRow(c) {
+      if (!c.rowId) throw new CommandError('Choose a row.');
+      const text = c.text.trim();
+      if (!text && !c.blobHash) throw new CommandError('Say or type the note.');
+      return [{ id: ids(c.commandId)(), type: 'v1.KeyTermRowNoted', payload: { noteId: c.commandId, rowId: c.rowId, text, ...(c.blobHash ? { blobHash: c.blobHash } : {}) } }];
     },
 
     defineKeyTermField(c) {

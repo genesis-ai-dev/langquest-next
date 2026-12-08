@@ -1440,7 +1440,8 @@
       "wordSetOff": "{{name}} estão desativadas para esta equipe",
       "relatedOn_one": "{{count, number}} recurso relacionado ligado",
       "relatedOn_many": "{{count, number}} de recursos relacionados ligados",
-      "relatedOn_other": "{{count, number}} recursos relacionados ligados"
+      "relatedOn_other": "{{count, number}} recursos relacionados ligados",
+      "dictionaryChosen": "{{name}} agora está em {{language}}"
     },
     "page": {
       "title": "O que os ajuda",
@@ -7076,7 +7077,9 @@
       "notes": "Notas",
       "notesHint": "As notas da equipe sobre esta passagem.",
       "earlier": "Anteriores",
-      "earlierHint": "Tudo o que foi gravado para esta passagem até agora: versões, comentários e notas."
+      "earlierHint": "Tudo o que foi gravado para esta passagem até agora: versões, comentários e notas.",
+      "dictionary": "Dicionário",
+      "dictionaryHint": "Procure palavras desta passagem nos dicionários do idioma."
     },
     "notPublished": "Não foi publicado: {{reason}}",
     "versionPublished": "Versão {{n}} publicada.",
@@ -7467,7 +7470,9 @@
       "howSays": "Como se diz em {{language}}",
       "allHelp": "Abre a lista de todas as palavras-chave neste idioma.",
       "typeHelp": "Digite como {{language}} diz.",
-      "addYourWord": "Adicionar a sua palavra"
+      "addYourWord": "Adicionar a sua palavra",
+      "inRow": "Pôr a palavra em {{language}} nesta linha",
+      "inRowHelp": "Quando você adiciona a palavra, ela vai para esta linha com estas palavras."
     },
     "notes": {
       "noteOnRef": "Nota em {{verse}}",
@@ -7573,7 +7578,14 @@
       "dictionaryGaps_other": "Em {{language}}, {{name}} tem {{count, number}} artigos. Cada passagem mostra os artigos sobre seus versículos.",
       "dictionaryUseHelp": "A equipe recebe este dicionário neste idioma.",
       "dictionaryOffHelp": "A equipe deixa de receber este dicionário.",
-      "dictionaryRowHelp": "Escolhe este idioma para o dicionário da equipe. A linha diz quantos artigos ele tem."
+      "dictionaryRowHelp": "Escolhe este idioma para o dicionário da equipe. A linha diz quantos artigos ele tem.",
+      "titleMany": "Em quais idiomas {{name}} deve estar?",
+      "useSized": "Usar {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "A equipe recebe este dicionário em cada idioma marcado. Cada telefone baixa todos eles.",
+      "dictionaryRowHelpMany": "Marca este idioma para o dicionário da equipe. A linha diz quantos artigos ele tem e quanto cada telefone baixa.",
+      "subMany_one": "Vem em {{count, number}} idioma. Marque cada um que a equipe de {{team}} conhece.",
+      "subMany_many": "Vem em {{count, number}} idiomas. Marque cada um que a equipe de {{team}} conhece.",
+      "subMany_other": "Vem em {{count, number}} idiomas. Marque cada um que a equipe de {{team}} conhece."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7975,7 +7987,8 @@
         "guideText": "Texto do guia",
         "terms": "Palavras-chave",
         "notes": "Notas",
-        "earlier": "Versões anteriores"
+        "earlier": "Versões anteriores",
+        "dictionary": "Dicionário"
       },
       "allHidden": "Tudo oculto",
       "onHelp": "Na tela deles. Toque para ocultar.",
@@ -7994,7 +8007,8 @@
       "someOf": "{{n, number}} de {{total, number}}",
       "openHelp": "Abre um botão para cada parte.",
       "notesFrom": "Notas adicionadas durante",
-      "earlierFrom": "Versões e comentários de"
+      "earlierFrom": "Versões e comentários de",
+      "dictionary": "Dicionário"
     },
     "peopleOpenHelp": "Abre quem faz esta verificação.",
     "questionsOpenHelp": "Abre as perguntas que eles respondem.",
@@ -8735,7 +8749,11 @@
       "removeKeyHelp": "O LangQuest apaga a chave DBL da sua organização. As Bíblias que você publicou ficam na sua biblioteca.",
       "buildingBody": "O LangQuest está preparando as Bíblias no servidor dele. Você pode fechar isto, e continua. Volte para publicá-las.",
       "progress": "Bíblias prontas: {{done, number}} de {{total, number}}",
-      "publishHelp": "Adiciona estas Bíblias à biblioteca da sua organização. Outras organizações não as recebem."
+      "publishHelp": "Adiciona estas Bíblias à biblioteca da sua organização. Outras organizações não as recebem.",
+      "audio": "Áudio",
+      "addAudio": "Adicionar áudio: {{name}}",
+      "audioHelp": "Marque para trazer esta gravação com a Bíblia. As pessoas a ouvem com o texto.",
+      "audioAloneHelp": "Marque para trazer esta gravação. Sua chave não abre o texto dela no DBL."
     }
   },
   "moves": {
@@ -8965,15 +8983,9 @@
       "linkShared": "Vincular a uma palavra compartilhada",
       "linkSharedHelp": "Vincula esta palavra a uma palavra compartilhada de outro idioma.",
       "linkOwnWordHelp": "Vincula esta palavra a uma palavra que a organização compartilha, por exemplo uma palavra em nepalês.",
-      "inLanguage": "Palavras em {{language}}",
-      "noneInLanguage": "Nenhuma palavra em {{language}} está vinculada a esta palavra.",
       "linkOwn": "Vincular uma palavra em {{language}}",
       "linkOwnHelp": "Vincula uma das palavras-chave em {{language}} a esta palavra.",
-      "openLinkHelp": "Abre este vínculo: as notas, e Tirar vínculo.",
-      "suggested": "Sugerido",
-      "through": "por meio de {{words}}",
-      "accept": "Vincular",
-      "acceptHelp": "Faz o vínculo com {{word}}."
+      "openLinkHelp": "Abre esta linha: as palavras e as notas."
     },
     "pick": {
       "title": "Vincular {{word}} a",
@@ -8982,8 +8994,6 @@
       "none": "Nenhuma palavra para vincular."
     },
     "link": {
-      "title": "{{a}} e {{b}}",
-      "open": "Abrir {{word}}",
       "openHelp": "Abre a palavra compartilhada: o significado e os outros vínculos.",
       "noNotes": "Nenhuma nota sobre este vínculo.",
       "sayNote": "Fale uma nota",
@@ -8993,7 +9003,7 @@
       "addNote": "Adicionar nota",
       "addNoteHelp": "Salva a nota sobre este vínculo.",
       "remove": "Tirar vínculo",
-      "removeHelp": "Tira o vínculo entre as duas palavras. As notas ficam no histórico."
+      "removeHelp": "Tira {{word}} desta linha. As outras palavras continuam ligadas. As notas ficam no histórico."
     },
     "toast": {
       "added": "{{word}} foi adicionada.",
@@ -9029,31 +9039,32 @@
     "orgList": "Lista da organização",
     "new": "Nova",
     "newHelp": "Adiciona uma palavra-chave em {{language}}. Cada idioma da organização pode se ligar a ela.",
-    "swap": "Trocar as colunas",
-    "swapHelp": "Põe o idioma da esquerda à direita e o da direita à esquerda.",
-    "leftTitle": "Coluna da esquerda",
-    "rightTitle": "Coluna da direita",
-    "leftHelp": "Escolhe o idioma da coluna da esquerda.",
-    "rightHelp": "Escolhe o idioma da coluna da direita.",
     "languageHelp": "Mostra as palavras em {{language}} nesta coluna.",
     "search": "Buscar palavras-chave",
     "all": "Todas",
-    "allHelp": "Mostra cada palavra da coluna da esquerda.",
+    "allHelp": "Mostra todas as linhas.",
     "noLink": "Sem ligação",
-    "noLinkHelp": "Mostra só as palavras que não têm uma palavra em {{language}} ligada.",
+    "noLinkHelp": "Mostra só as linhas que têm uma coluna vazia.",
     "empty": "Nenhuma palavra-chave em {{language}}",
     "allLinked": "Cada palavra tem uma ligação.",
     "openHelp": "Abre esta palavra: o significado, as ligações e as notas.",
     "plus": "Ligar uma palavra em {{language}} a {{word}}",
     "plusHelp": "Liga uma palavra em {{language}} a esta palavra, ou adiciona uma nova.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Encontrar uma palavra",
     "findOrAdd": "Encontrar ou adicionar uma palavra",
     "linkHelp": "Liga esta palavra a {{word}}.",
     "unlinkHelp": "Remove a ligação com {{word}}.",
     "add": "Adicionar “{{word}}”",
     "addHelp": "Adiciona a palavra em {{language}} e a liga a {{word}}.",
-    "noWords": "Ainda não há palavras em {{language}}."
+    "noWords": "Ainda não há palavras em {{language}}.",
+    "columnTitle": "Coluna {{n}}",
+    "columnHelp": "Escolhe o idioma desta coluna. Um idioma que está em outra coluna troca de lugar com esta.",
+    "addColumn": "Adicionar uma coluna",
+    "addColumnHelp": "Adiciona uma coluna para mais um idioma.",
+    "removeColumn": "Remover esta coluna",
+    "removeColumnHelp": "Remove esta coluna da tabela. As palavras não mudam.",
+    "inRows": "Em {{n}} linhas",
+    "inRowsHelp": "O número mostra quantas linhas têm esta palavra."
   },
   "orgRemove": {
     "button": "Remover organização",
