@@ -5822,6 +5822,14 @@ meeting, the page's own room after a press.
   handle and the words that went; `carryWords.test.ts` the teammates' lines. Nothing was run on a
   phone.
 
+### 15.24 Looking and starting (2026-12-08)
+
+Looking for teammates lasts as long as the switch is on, so it shows the steady Share nearby mark, not a
+spinner (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md). "Starting…" keeps its spinner for a
+whole start; still up after `NEARBY_SLOW_START_MS` it says it is taking longer, or, where the room rests after a
+failed start (`useWhileOpenHeld`), that it stopped for a moment and tries again within a minute
+(`startingLookModel.ts`, `startingLookModel.test.ts`).
+
 ## 16. Sources
 
 - [Nearby Connections overview](https://developers.google.com/nearby/connections/overview), [strategies](https://developers.google.com/nearby/connections/strategies), [permissions](https://developers.google.com/nearby/connections/android/get-started), [payloads](https://developers.google.com/nearby/connections/android/exchange-data) and [authentication](https://developers.google.com/nearby/connections/android/manage-connections)

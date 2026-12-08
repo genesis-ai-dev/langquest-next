@@ -55,6 +55,8 @@
     "lookAgainHelp": "Menyalakan lagi Bluetooth dan Wi-Fi untuk menemukan rekan tim di sekitar.",
     "findError": "Bluetooth berhenti bekerja ({{code}}). Matikan Bluetooth, lalu nyalakan lagi.",
     "starting": "Memulai…",
+    "startingSlow": "Memulai lebih lama dari biasanya. Berbagi di sekitar terus mencoba.",
+    "startingRetry": "Berbagi di sekitar berhenti sebentar. Akan mencoba lagi dalam satu menit.",
     "looking": "Mencari rekan tim. Minta mereka menyalakan Otomatis atau Pertemuan juga.",
     "upToDate": "Sudah terbaru",
     "upToDateLine": "Ponsel ini sudah terbaru dengan semua orang di sekitar.",
