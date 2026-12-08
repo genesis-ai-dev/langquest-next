@@ -1372,7 +1372,8 @@
       "turnedOnWith": "เปิด {{name}} และ {{related}} แล้ว",
       "wordSetChosen": "{{name}} ตอนนี้เป็นภาษา{{language}}แล้ว",
       "wordSetOff": "ปิด {{name}} สำหรับทีมนี้แล้ว",
-      "relatedOn_other": "เปิดแหล่งข้อมูลที่เกี่ยวข้องอยู่ {{count, number}} รายการ"
+      "relatedOn_other": "เปิดแหล่งข้อมูลที่เกี่ยวข้องอยู่ {{count, number}} รายการ",
+      "dictionaryChosen": "{{name}} ตอนนี้เป็น{{language}}แล้ว"
     },
     "page": {
       "title": "สิ่งที่ช่วยพวกเขา",
@@ -6947,7 +6948,12 @@
       "dictionaryGaps_other": "ใน{{language}} {{name}} มี {{count, number}} บทความ แต่ละตอนแสดงบทความของข้อในตอนนั้น",
       "dictionaryUseHelp": "ทีมได้รับพจนานุกรมนี้ในภาษานี้",
       "dictionaryOffHelp": "ทีมจะไม่ได้รับพจนานุกรมนี้อีก",
-      "dictionaryRowHelp": "เลือกภาษานี้สำหรับพจนานุกรมของทีม บรรทัดบอกว่ามีกี่บทความ"
+      "dictionaryRowHelp": "เลือกภาษานี้สำหรับพจนานุกรมของทีม บรรทัดบอกว่ามีกี่บทความ",
+      "titleMany": "{{name}} ควรมีภาษาใดบ้าง?",
+      "useSized": "ใช้ {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "ทีมได้รับพจนานุกรมนี้ในทุกภาษาที่ทำเครื่องหมาย โทรศัพท์ทุกเครื่องดาวน์โหลดทั้งหมด",
+      "dictionaryRowHelpMany": "ทำเครื่องหมายภาษานี้สำหรับพจนานุกรมของทีม บรรทัดบอกจำนวนบทความและขนาดที่โทรศัพท์แต่ละเครื่องดาวน์โหลด",
+      "subMany_other": "มีใน {{count, number}} ภาษา ทำเครื่องหมายทุกภาษาที่ทีมของ {{team}} รู้"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

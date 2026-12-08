@@ -1440,7 +1440,8 @@
       "wordSetOff": "{{name}} estão desativadas para esta equipe",
       "relatedOn_one": "{{count, number}} recurso relacionado ligado",
       "relatedOn_many": "{{count, number}} de recursos relacionados ligados",
-      "relatedOn_other": "{{count, number}} recursos relacionados ligados"
+      "relatedOn_other": "{{count, number}} recursos relacionados ligados",
+      "dictionaryChosen": "{{name}} agora está em {{language}}"
     },
     "page": {
       "title": "O que os ajuda",
@@ -7565,7 +7566,14 @@
       "dictionaryGaps_other": "Em {{language}}, {{name}} tem {{count, number}} artigos. Cada passagem mostra os artigos sobre seus versículos.",
       "dictionaryUseHelp": "A equipe recebe este dicionário neste idioma.",
       "dictionaryOffHelp": "A equipe deixa de receber este dicionário.",
-      "dictionaryRowHelp": "Escolhe este idioma para o dicionário da equipe. A linha diz quantos artigos ele tem."
+      "dictionaryRowHelp": "Escolhe este idioma para o dicionário da equipe. A linha diz quantos artigos ele tem.",
+      "titleMany": "Em quais idiomas {{name}} deve estar?",
+      "useSized": "Usar {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "A equipe recebe este dicionário em cada idioma marcado. Cada telefone baixa todos eles.",
+      "dictionaryRowHelpMany": "Marca este idioma para o dicionário da equipe. A linha diz quantos artigos ele tem e quanto cada telefone baixa.",
+      "subMany_one": "Vem em {{count, number}} idioma. Marque cada um que a equipe de {{team}} conhece.",
+      "subMany_many": "Vem em {{count, number}} idiomas. Marque cada um que a equipe de {{team}} conhece.",
+      "subMany_other": "Vem em {{count, number}} idiomas. Marque cada um que a equipe de {{team}} conhece."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

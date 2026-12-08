@@ -98,6 +98,11 @@ describe('Aquifer dictionaries: the import', () => {
     const manifest = calls.filter((c) => c.fn === 'import_run_finish').at(-1)!.args['p_manifest'] as ImportedItem[];
     const dict = JSON.parse(bodies.get(manifest[0]!.docHash)!) as DictionaryDoc;
     expect(dict.format).toBe('dictionary@1');
+    // What a phone downloads for the whole dictionary: its parts, its indexes and itself (give or take its languoid, added after).
+    const named = [...dict.parts.map((x) => x.doc), ...dict.books.map((x) => x.doc)].map((h) => Buffer.byteLength(bodies.get(h)!));
+    const own = Buffer.byteLength(canonicalJson(dict));
+    expect(dict.bytes).toBeGreaterThanOrEqual(named.reduce((a, b) => a + b, 0) + own - 100);
+    expect(dict.bytes).toBeLessThanOrEqual(named.reduce((a, b) => a + b, 0) + own + 100);
     // Linked to English in the world's language list (decision 2026-12-07-imported-material-links-to-its-languoid).
     expect(dict.languoid).toEqual({ id: LANGUOIDS.find((l) => l.code === 'eng')!.id, code: 'eng' });
     expect(dict.books.map((b) => b.book)).toEqual(['LUK', 'MAT']);

@@ -1406,7 +1406,8 @@
       "notInLibrary": "Not in your library yet",
       "turnedOnWith": "Turned on {{name}} and {{related}}",
       "wordSetChosen": "{{name}} are now in {{language}}",
-      "wordSetOff": "{{name}} are off for this team"
+      "wordSetOff": "{{name}} are off for this team",
+      "dictionaryChosen": "{{name}} is now in {{language}}"
     },
     "page": {
       "title": "What helps them",
@@ -7256,7 +7257,13 @@
       "dictionaryGaps_other": "In {{language}}, {{name}} has {{count, number}} articles. Each passage shows the articles on its verses.",
       "dictionaryUseHelp": "The team gets this dictionary in this language.",
       "dictionaryOffHelp": "The team stops getting this dictionary.",
-      "dictionaryRowHelp": "Picks this language for the team's dictionary. The line says how many articles it has."
+      "dictionaryRowHelp": "Picks this language for the team's dictionary. The line says how many articles it has.",
+      "titleMany": "Which languages should {{name}} be in?",
+      "useSized": "Use {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "The team gets this dictionary in each language ticked. Each phone downloads all of them.",
+      "dictionaryRowHelpMany": "Ticks this language for the team's dictionary. The line says how many articles it has and how much each phone downloads.",
+      "subMany_one": "It comes in {{count, number}} language. Tick each one {{team}}'s team knows.",
+      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

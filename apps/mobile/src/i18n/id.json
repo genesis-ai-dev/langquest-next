@@ -1372,7 +1372,8 @@
       "turnedOnWith": "{{name}} dan {{related}} diaktifkan",
       "wordSetChosen": "{{name}} sekarang dalam bahasa {{language}}",
       "wordSetOff": "{{name}} dimatikan untuk tim ini",
-      "relatedOn_other": "{{count, number}} sumber terkait aktif"
+      "relatedOn_other": "{{count, number}} sumber terkait aktif",
+      "dictionaryChosen": "{{name}} sekarang dalam {{language}}"
     },
     "page": {
       "title": "Apa yang membantu mereka",
@@ -6947,7 +6948,12 @@
       "dictionaryGaps_other": "Dalam {{language}}, {{name}} punya {{count, number}} artikel. Setiap perikop menampilkan artikel untuk ayat-ayatnya.",
       "dictionaryUseHelp": "Tim mendapat kamus ini dalam bahasa ini.",
       "dictionaryOffHelp": "Tim berhenti mendapat kamus ini.",
-      "dictionaryRowHelp": "Memilih bahasa ini untuk kamus tim. Barisnya menyebut berapa artikel yang ada."
+      "dictionaryRowHelp": "Memilih bahasa ini untuk kamus tim. Barisnya menyebut berapa artikel yang ada.",
+      "titleMany": "Dalam bahasa apa saja {{name}}?",
+      "useSized": "Pakai {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Tim mendapat kamus ini dalam setiap bahasa yang dicentang. Setiap ponsel mengunduh semuanya.",
+      "dictionaryRowHelpMany": "Mencentang bahasa ini untuk kamus tim. Barisnya menyebut jumlah artikelnya dan berapa banyak yang diunduh setiap ponsel.",
+      "subMany_other": "Tersedia dalam {{count, number}} bahasa. Centang setiap bahasa yang diketahui tim {{team}}."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

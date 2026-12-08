@@ -1406,7 +1406,8 @@
       "wordSetChosen": "{{name}} अब {{language}}मा छन्",
       "wordSetOff": "यो टोलीका लागि {{name}} बन्द छन्",
       "relatedOn_one": "{{count, number}} सम्बन्धित स्रोत चालु छ",
-      "relatedOn_other": "{{count, number}} सम्बन्धित स्रोतहरू चालु छन्"
+      "relatedOn_other": "{{count, number}} सम्बन्धित स्रोतहरू चालु छन्",
+      "dictionaryChosen": "{{name}} अब {{language}} मा छ"
     },
     "page": {
       "title": "उनीहरूलाई केले मद्दत गर्छ",
@@ -7256,7 +7257,13 @@
       "dictionaryGaps_other": "{{language}} मा {{name}} मा {{count, number}} लेखहरू छन्। हरेक खण्डले आफ्ना पदहरूका लेखहरू देखाउँछ।",
       "dictionaryUseHelp": "टोलीले यो शब्दकोश यस भाषामा पाउँछ।",
       "dictionaryOffHelp": "टोलीले यो शब्दकोश पाउन बन्द गर्छ।",
-      "dictionaryRowHelp": "टोलीको शब्दकोशका लागि यो भाषा छान्छ। पङ्क्तिले यसमा कति लेख छन् भन्छ।"
+      "dictionaryRowHelp": "टोलीको शब्दकोशका लागि यो भाषा छान्छ। पङ्क्तिले यसमा कति लेख छन् भन्छ।",
+      "titleMany": "{{name}} कुन कुन भाषामा होस्?",
+      "useSized": "{{language}} प्रयोग गर्नुहोस् · {{size}}",
+      "dictionaryManyUseHelp": "टोलीले टिक लगाइएको हरेक भाषामा यो शब्दकोश पाउँछ। हरेक फोनले सबै डाउनलोड गर्छ।",
+      "dictionaryRowHelpMany": "टोलीको शब्दकोशका लागि यो भाषामा टिक लगाउँछ। लाइनले यसमा कति लेख छन् र हरेक फोनले कति डाउनलोड गर्छ भन्छ।",
+      "subMany_one": "यो {{count, number}} भाषामा आउँछ। {{team}} को टोलीले जानेको हरेक भाषामा टिक लगाउनुहोस्।",
+      "subMany_other": "यो {{count, number}} भाषामा आउँछ। {{team}} को टोलीले जानेको हरेक भाषामा टिक लगाउनुहोस्।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

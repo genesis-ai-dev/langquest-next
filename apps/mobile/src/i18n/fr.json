@@ -1440,7 +1440,8 @@
       "wordSetOff": "{{name}} sont désactivés pour cette équipe",
       "relatedOn_one": "{{count, number}} ressource liée activée",
       "relatedOn_many": "{{count, number}} ressources liées activées",
-      "relatedOn_other": "{{count, number}} ressources liées activées"
+      "relatedOn_other": "{{count, number}} ressources liées activées",
+      "dictionaryChosen": "{{name}} est maintenant en {{language}}"
     },
     "page": {
       "title": "Ce qui les aide",
@@ -7565,7 +7566,14 @@
       "dictionaryGaps_other": "En {{language}}, {{name}} a {{count, number}} articles. Chaque passage montre les articles sur ses versets.",
       "dictionaryUseHelp": "L’équipe reçoit ce dictionnaire dans cette langue.",
       "dictionaryOffHelp": "L’équipe ne reçoit plus ce dictionnaire.",
-      "dictionaryRowHelp": "Choisit cette langue pour le dictionnaire de l’équipe. La ligne dit combien d’articles il a."
+      "dictionaryRowHelp": "Choisit cette langue pour le dictionnaire de l’équipe. La ligne dit combien d’articles il a.",
+      "titleMany": "Dans quelles langues {{name}} doit-il être ?",
+      "useSized": "Utiliser {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "L’équipe reçoit ce dictionnaire dans chaque langue cochée. Chaque téléphone les télécharge toutes.",
+      "dictionaryRowHelpMany": "Coche cette langue pour le dictionnaire de l’équipe. La ligne indique combien d’articles il a et ce que chaque téléphone télécharge.",
+      "subMany_one": "Il existe en {{count, number}} langue. Cochez chacune que l’équipe de {{team}} connaît.",
+      "subMany_many": "Il existe en {{count, number}} langues. Cochez chacune que l’équipe de {{team}} connaît.",
+      "subMany_other": "Il existe en {{count, number}} langues. Cochez chacune que l’équipe de {{team}} connaît."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

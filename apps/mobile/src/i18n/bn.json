@@ -1406,7 +1406,8 @@
       "wordSetChosen": "{{name}} এখন {{language}} ভাষায়",
       "wordSetOff": "এই দলের জন্য {{name}} বন্ধ",
       "relatedOn_one": "{{count, number}}টি সম্পর্কিত উপকরণ চালু আছে",
-      "relatedOn_other": "{{count, number}}টি সম্পর্কিত উপকরণ চালু আছে"
+      "relatedOn_other": "{{count, number}}টি সম্পর্কিত উপকরণ চালু আছে",
+      "dictionaryChosen": "{{name}} এখন {{language}}-এ আছে"
     },
     "page": {
       "title": "কী তাদের সাহায্য করে",
@@ -7256,7 +7257,13 @@
       "dictionaryGaps_other": "{{language}}-এ {{name}}-এর {{count, number}}টি নিবন্ধ আছে। প্রতিটি অংশ তার পদগুলির নিবন্ধ দেখায়।",
       "dictionaryUseHelp": "দল এই অভিধানটি এই ভাষায় পায়।",
       "dictionaryOffHelp": "দল এই অভিধানটি আর পায় না।",
-      "dictionaryRowHelp": "দলের অভিধানের জন্য এই ভাষা বেছে নেয়। লাইনটি বলে এতে কতগুলি নিবন্ধ আছে।"
+      "dictionaryRowHelp": "দলের অভিধানের জন্য এই ভাষা বেছে নেয়। লাইনটি বলে এতে কতগুলি নিবন্ধ আছে।",
+      "titleMany": "{{name}} কোন কোন ভাষায় থাকবে?",
+      "useSized": "{{language}} ব্যবহার করুন · {{size}}",
+      "dictionaryManyUseHelp": "দলটি টিক দেওয়া প্রতিটি ভাষায় এই অভিধান পায়। প্রতিটি ফোন সবগুলো ডাউনলোড করে।",
+      "dictionaryRowHelpMany": "দলের অভিধানের জন্য এই ভাষায় টিক দেয়। লাইনটি বলে এতে কতগুলো প্রবন্ধ আছে এবং প্রতিটি ফোন কতটা ডাউনলোড করে।",
+      "subMany_one": "এটি {{count, number}}টি ভাষায় আছে। {{team}}-এর দল যে ভাষাগুলো জানে সেগুলোতে টিক দিন।",
+      "subMany_other": "এটি {{count, number}}টি ভাষায় আছে। {{team}}-এর দল যে ভাষাগুলো জানে সেগুলোতে টিক দিন।"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
