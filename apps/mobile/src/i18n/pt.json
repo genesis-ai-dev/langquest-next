@@ -9087,5 +9087,15 @@
     "restoreHelp": "Devolve o idioma a todos, como estava.",
     "removedHelp": "Os idiomas que um administrador removeu. Toque em um para abri-lo. Um administrador pode restaurá-lo.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Idiomas que conheço",
+    "help": "Ajudas e Bíblias nestes idiomas aparecem primeiro quando você revisa.",
+    "add": "Adicionar {{name}}",
+    "addHelp": "Adiciona este idioma aos idiomas que você conhece.",
+    "remove": "Remover {{name}}",
+    "removeHelp": "Remove este idioma da lista.",
+    "other": "Outros idiomas",
+    "otherHelp": "Ajudas e Bíblias em idiomas que você não escolheu em Eu → Idiomas que conheço."
   }
 }
