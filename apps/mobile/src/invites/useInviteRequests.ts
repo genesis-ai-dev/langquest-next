@@ -5,6 +5,7 @@ import { NO_BADGE, RETRY_MS, type BadgeCount } from '../shell/badgeModel';
 import { noteExpected } from '../diagnostics/report';
 import { requestOutcome, type RequestOutcome } from './requestOutcome';
 import { myOrganizations } from '../server/account';
+import { RpcError } from '../session/authOutcome';
 import * as server from '../server/invites';
 import { requestListeners } from './invites';
 
@@ -25,7 +26,7 @@ export function usePendingRequestCount(orgId: string, enabled: boolean): BadgeCo
     const load = () => {
       void (async () => {
         const { data, error } = await server.joinRequestIds(orgId);
-        if (error) throw new Error(error.message);
+        if (error) throw new RpcError(error);
         if (active) { setState({ ids: (data ?? []).map((r) => `join:${r.id}`), stale: false }); clearTimeout(retry); }
       })().catch((e: unknown) => { noteExpected('pending request count', e); if (active) { setState((s) => ({ ...s, stale: true })); clearTimeout(retry); retry = setTimeout(load, RETRY_MS); } });
     };
@@ -58,8 +59,8 @@ export function useRequestOutcome(actorId: string, request: { id: string; orgId:
         // Their own request, by organization: asking again keeps the first id.
         server.ownJoinRequest(orgId, actorId)
       ]);
-      if (orgs.error) throw new Error(orgs.error.message);
-      if (open.error) throw new Error(open.error.message);
+      if (orgs.error) throw new RpcError(orgs.error);
+      if (open.error) throw new RpcError(open.error);
       const memberOf = ((orgs.data ?? []) as { org_id: string }[]).map((o) => o.org_id);
       const next = requestOutcome(orgId, memberOf, (open.data ?? []).length > 0);
       if (!active) return;

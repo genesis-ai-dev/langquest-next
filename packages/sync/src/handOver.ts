@@ -28,6 +28,8 @@ export interface HandOverAttempt {
   /** Events and account changes of theirs still queued afterwards. */
   eventsLeft: number;
   accountLeft: number;
+  /** Events of theirs the server refused this attempt (kept, marked refused, as any push does). */
+  eventsRefused?: number;
   /** Uploads that landed this time, or whose file is no longer here, by hash. */
   finished: string[];
   /** Their notifications no longer come to this phone. */
@@ -79,6 +81,8 @@ export interface CourierReport {
   eventsLeft: number;
   uploadsLeft: number;
   accountLeft: number;
+  /** Events the server refused this attempt, when the attempt counted them. */
+  eventsRefused?: number;
   ageH?: number;
 }
 
@@ -87,8 +91,10 @@ export function courierReport(h: HandOver, result: { attempt: HandOverAttempt; o
   const ageH = Number.isFinite(saved) ? Math.max(0, Math.round((now - saved) / 3_600_000)) : undefined;
   const left = next.kind === 'keep' ? next.handOver.uploads.length : next.kind === 'drop' ? h.uploads.length : 0;
   const outcome = next.kind === 'done' ? 'done' : next.kind === 'drop' ? 'gone' : result.offline ? 'offline' : 'keep';
+  const refused = result.attempt.eventsRefused;
   return {
     outcome, eventsLeft: result.attempt.eventsLeft, uploadsLeft: left, accountLeft: result.attempt.accountLeft,
+    ...(refused !== undefined ? { eventsRefused: refused } : {}),
     ...(ageH !== undefined ? { ageH } : {})
   };
 }
@@ -134,11 +140,17 @@ export interface HandOverDeps {
 export async function deliverHandOver(h: HandOver, deps: HandOverDeps): Promise<{ attempt: HandOverAttempt; offline: boolean }> {
   let offline = false;
   let eventsLeft = 0;
+  // Counted as each push answers, so a delivery the link cut short still says what the server refused before it.
+  let eventsRefused = 0;
   try {
-    eventsLeft = (await deliverQueued({ store: deps.store, transport: deps.transport, actorId: h.actorId, deviceId: deps.deviceId })).left;
+    eventsLeft = (await deliverQueued({
+      store: deps.store, transport: deps.transport, actorId: h.actorId, deviceId: deps.deviceId,
+      onPushed: (r) => { eventsRefused += r.rejected; }
+    })).left;
   } catch (e) {
     offline = true;
-    eventsLeft = (await deps.store.pendingStreamsBy(h.actorId)).length;
+    // Events, as on success, not the streams that hold them.
+    for (const { orgId, streamId } of await deps.store.pendingStreamsBy(h.actorId)) eventsLeft += await deps.store.pendingCountBy(orgId, streamId, h.actorId);
     deps.note?.('hand-over events', e);
   }
   let unregistered = false;
@@ -162,5 +174,5 @@ export async function deliverHandOver(h: HandOver, deps: HandOverDeps): Promise<
       deps.note?.('hand-over upload', e);
     }
   }
-  return { attempt: { sessionGone: false, eventsLeft, accountLeft, finished, unregistered }, offline };
+  return { attempt: { sessionGone: false, eventsLeft, accountLeft, eventsRefused, finished, unregistered }, offline };
 }

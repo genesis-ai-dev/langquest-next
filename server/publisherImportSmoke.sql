@@ -421,5 +421,14 @@ reset role;
 do $$ begin
   if public.dbl_key_for('pi-org') is not null or exists (select 1 from vault.secrets s where s.name = 'langquest_dbl_key.pi-org') then raise exception 'the key left Vault'; end if;
 end $$;
+-- eBible (2026-12-08): LangQuest's own importer, asked for 40 languages at a time like every other; the Worker asks for the next.
+do $$ declare v jsonb; v_langs jsonb := (select jsonb_agg(chr(97 + i / 26 % 26) || chr(97 + i % 26) || 'x') from generate_series(0, 40) i);
+begin
+  if public.org_importer_grant('langquest', 'ebible', 'ebible.org', 'Staff') <> 'granted' then raise exception 'granting eBible to LangQuest'; end if;
+  if public.import_request_staff('langquest', 'ebible', jsonb_build_object('languages', v_langs), 'Staff')->>'reason' <> 'bad_options' then raise exception 'eBible took 41 languages'; end if;
+  v := public.import_request_staff('langquest', 'ebible', jsonb_build_object('languages', v_langs - 40), 'Staff');
+  if (v->>'ok')::boolean is not true or jsonb_array_length(v#>'{run,options,languages}') <> 40 then raise exception 'asking for eBible''s languages: %', v; end if;
+  insert into public.import_checks (org_id, importer, found) values ('langquest', 'ebible', (select jsonb_object_agg('l' || i, jsonb_build_object('added', 0, 'updated', 1)) from generate_series(1, 400) i));
+end $$;
 rollback;
 \echo 'publisher import smoke ok'

@@ -999,8 +999,9 @@ protocol version.
   general sentence covers the address, because a phone cannot read this about itself: some
   phones keep the same Wi-Fi address, so someone with equipment nearby could recognise this
   phone.
-- **Ready to carry.** It says whether this phone holds everything it knows of, or how much
-  is missing and why: no room, a file nobody in range has, pulled changes that can be
+- **Ready to carry.** It says whether this phone holds all the team's work it knows of (the words
+  said "everything" until 2026-12-08, though guides and Bible text, which now come last, were never
+  counted), or how much is missing and why: no room, a file nobody in range has, pulled changes that can be
   shared only after this phone next reaches the server, or "This phone holds as much of
   Sam's work as it can. The rest stays on Sam's phone until someone reaches the internet."
   A file this phone knows the server has stored is never missing, whatever an older
@@ -2709,12 +2710,19 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   could use, and how many it got and served. Field diagnostics record them (`libHeld`, `libTheirs`,
   `libGot`, `libServed`), and the documents a session topped up (`docsKept` and the rest).
 - **On screen** (2026-11-24). Share nearby counts what came, apart from recordings, only when any
-  did: "Guide pictures and audio received" (`guideFilesIn`). A starting copy carries none, but
+  did: "Guide pictures and audio, and Bible audio, received" (`guideFilesIn`; from 2026-12-08 the
+  words name the Bible audio a library source's chapters bring, which this count always included),
+  and "Guides, notes and Bible text received" (`docsIn`, the documents a session topped up,
+  2026-12-08). Since the documents come at a session's end (In the order of what matters), their
+  line is what moves then: it counts each as it is kept (`LibraryDocsAsk.onKept`), so the session's
+  last minute does not look stuck after the recordings. A starting copy carries none, but
   since 2026-11-24 the join's link brings them after a whole copy when both phones run a build
   from then (`join-exchange`, `library-files`). So Let someone in once the person is in
   (`letInGuideFilesLine`), and the new phone's progress screen once the copy is left to finish
-  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come the
-  first time the new person uses Share nearby with a teammate over Wi-Fi, only when none came on
+  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come
+  later, in a Meeting with a teammate (from 2026-12-08: not "over Wi-Fi", which people cannot
+  see; a Meeting always brings them, and Automatically between two Android phones may bring
+  them sooner), only when none came on
   the link: the session did not end done, or its library files step moved none
   (`letInGuideFilesWent`, `joinGuideFilesCame`). While the copy comes the progress screen says
   nothing of them, since they may yet come on the link. When some came, neither says anything:
@@ -4047,7 +4055,11 @@ it does today (decision 54).
      never who (decision 235). The inviter's record goes with the rest of its queue; the
      newcomer's waits in its queue until its person is set and it is online. A quiet room's
      finished session that moved a copy writes its own record rather than adding to the room's
-     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`).
+     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`). From 2026-12-04 a join
+     that ended before Hello still says `granted` 0, one between apps on other versions says
+     `copyNo` `versions`, and one this phone stopped before the grant says why as a `refusal`:
+     `used-up`, `said-no` or `no-tap`. A newcomer never let in writes no record, having no
+     organization to file it under; the inviter's says why.
 
    `adoptStartingCopy` writes it in one commit with the cursor at 0, a marker,
    `startingCopy:<org>/<stream>` (section 5.1), and `nearbyClaimed` set to the copy's
@@ -5027,6 +5039,15 @@ mode; Share nearby stays.
 `open`, the minutes the gate was open and the minutes spent scanning, with no teammate named.
 That is what tells us in the field what the mode costs and whether it meets anyone.
 
+From 2026-12-04 (decision 235 as amended) the mode also says what an audit found it left out.
+Find failing natively writes a `find` record with its code and `mode` `open`, at most once an
+hour for each code in a language (`findRecordDue`), since each failure rests the room a minute
+and it tries again; the room it stopped carries the code. Its finished sessions' sums also hold
+what a session's own record says beside what moved (`refused`, `overBudget`, `keyRefused`,
+`farAhead`, `noRoom`, `clockOff`, `older`, `cutBackups`), so a full phone or a teammate's wrong
+clock shows in this mode too, and the room keeps the last `upCode`, why Wi-Fi Direct did not
+come up. A start that failed says `stop` `failed` with the module's code.
+
 **As built** (phase 10, 2026-11-23). Where the code differs from the draft above:
 
 - **The gate** (`openMayRun`, `apps/mobile/src/nearby/nearbyModel.ts`) also reads `radiosOn`
@@ -5626,7 +5647,13 @@ decision 230).
   cover writes none.
 - **The row:** under the name, "Last shared today at 3:10 PM", "Last shared Nov 28, 3:10 PM" or
   "Last shared: unknown" (`lastSharedWords`). An amber line follows for a try after that which did
-  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." Then come
+  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." A session cut
+  once all its work had gone across (`workDone`: every change and file either phone wanted, both
+  ways, with none failed, capped, cut or short of room, or no file wanted) counts as finished, and
+  this run's line says "Changes and recordings shared. The rest finishes next time." in grey
+  (`nearby.state.shared`, teammate state `shared`; 2026-12-08, the decision amended), since the
+  rest of the documents come after the recordings. What was shared says the same in place of how
+  the connection ended. Then come
   what this phone holds of their work (`teammateSub`) and the until-when line. The row's help is
   `nearby.last.help`, and `nearby.carry.teamHelp` is gone. On a phone with a cover, the row says
   only what it holds.
@@ -5693,9 +5720,33 @@ statements were fixed.
   iPhone's `arrange` says `awdl`, so two iPhones that both have it move files over Apple's Wi-Fi.
   It never says `joinDirect` or a hotspot. The flag is the phone's own (no time, no teammate).
 - **Words.** `nearby.switch.help` names the recordings that still wait for Share nearby and says
-  the screen stays on while it shares; `nearby.withTeammatesLine` says the page's phones can
-  join each other's Wi-Fi; `nearby.transfer.cappedSub` says the limit holds off the charger. All
-  16 catalogs.
+  the screen stays on while it shares. From 2026-12-08, with Meeting, Automatically's words name
+  only what people know: changes, recordings, an iPhone or an Android phone, Meeting and the
+  charger. They do not say Bluetooth, Wi-Fi or Wi-Fi Direct, which people cannot see, nor guides,
+  their pictures and audio, or Bible audio, which people do not think of as the team's work.
+  `nearby.auto.sub` names the case people meet most: recordings between an iPhone and an Android
+  phone wait for a Meeting (an earlier "some files may wait" said nothing a person could act on,
+  and "some recordings" read as if all the team's work were held back). `nearby.switch.help` says
+  changes go between any two phones; recordings go by themselves between two Android phones most
+  of the time (when Wi-Fi Direct connects) and between two iPhones once each has shared in a
+  Meeting with another iPhone (`nearbyAwdl`); between an iPhone and an Android phone they wait for
+  a Meeting; off the charger only so many go each time (`NEARBY_OPEN_FILE_BYTES`), and the rest
+  next time or in a Meeting. Guide pictures and audio, backups and Bible audio wait in the same
+  cases, and What was shared names them when they come. `nearby.meeting.help` says every
+  recording comes across between any two phones, not that the phones join each other's Wi-Fi.
+  `nearby.transfer.cappedSub` says the limit holds off the charger. All 16 catalogs.
+- **The switches by name** (2026-12-08). People see two switches, Automatically and Meeting, and
+  no switch called Share nearby, so a line that tells them what to turn on, or that speaks of
+  either, names them as the screen does: "a teammate with Automatically or Meeting on" where
+  "with Share nearby on" was (`nearby.looking`, `copy.lost`, `copy.short`, `letIn.end.droppedAfter`,
+  `droppedDocs`, `copyShort`, `join.unfinishedLine`, `join.looking`), since either switch shares
+  changes and a starting copy; "turn on Meeting with a teammate" where a line is about recordings
+  (`carry.onlyHereHelp`, `letIn.guideFiles`, `join.guideFiles`), since only a Meeting moves them
+  between any two phones; and "Automatically" and "Meeting" for the switches where a line said
+  "sharing automatically" or "a meeting" (`carry.quiet*`, `transfer.cappedSub`, `button.help`,
+  `button.inMeeting`, `connectHelpAll`). Share nearby stays the name of the page. Lines the phone's
+  own settings or questions explain (permissions, a radio off, Give the app's Wi-Fi network) still
+  say Bluetooth and Wi-Fi. All 16 catalogs.
 - **Untrue statements.** Share nearby's permission banner uses `permissionWordsOf(worn)`: the
   switch's words on a phone with no cover, which reaches the question only with the switch on
   (`stageOf`), the page's own on a worn one. The privacy policy's Sharing nearby paragraph

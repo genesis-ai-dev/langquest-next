@@ -1,9 +1,12 @@
 import { CommandError } from '@langquest-next/core';
-import { errorCode } from '@langquest-next/sync';
 import { commandErrorText } from '../i18n/coreText';
 import { diagnostics } from './diagnostics';
+import { errorCode, errorName } from './errorCode';
 import { t } from '../i18n';
 import { readOnlyRefusal } from '../session/readOnly';
+
+// Callers read an error's code beside the reporter.
+export { errorCode } from './errorCode';
 
 // The one place faults are reported (error-tracking skill). There is no
 // third-party tracker (decisions.md 39): this logs a content-free line,
@@ -22,27 +25,36 @@ function errorId(): string {
   return `E-${t}${counter.toString(36).toUpperCase().padStart(2, '0')}`;
 }
 
-// A fixed code for an error, never its message: in sync, beside the
-// transfer failures' codes that use it.
-export { errorCode };
-
 /** `where` as a diagnostics tag: code-written, but kept to the token alphabet so it is never dropped. */
 function tagOf(where: string): string {
   return where.replace(/[^A-Za-z0-9 _.:()/#-]/g, ' ').trim().slice(0, 80) || 'unknown';
 }
 
 /**
+ * Errors already reported, by the id shown. A language's open that failed is
+ * reported where it failed and then thrown to the app's error boundary: one
+ * fault, one record, and the boundary shows the same id (2026-12-04).
+ */
+const reported = new WeakMap<object, string>();
+
+/**
  * Report a fault; returns the id shown to the user. `code` is a fixed code
  * the caller gives the cause (a recorder's `nospace`); without it, the
- * error's own code (`errorCode`) when it has one.
+ * error's own code (`errorCode`) when it has one. The same error reported
+ * again gives its first id and no second record.
  */
 export function reportError(where: string, error: unknown, fatal = false, code?: string): string {
+  const seen = error !== null && typeof error === 'object' ? reported.get(error) : undefined;
+  if (seen) return seen;
   const id = errorId();
+  if (error !== null && typeof error === 'object') reported.set(error, id);
   const e = error instanceof Error ? error : new Error('non-error thrown');
-  console.error(`[error ${id}] ${where}: ${e.name}`, e.stack ?? '');
+  // PostgREST's refusal is a plain object, not an Error: named for what it is.
+  const name = errorName(error) === 'PostgrestError' ? 'PostgrestError' : e.name;
+  console.error(`[error ${id}] ${where}: ${name}`, e.stack ?? '');
   const c = code ?? errorCode(error);
   diagnostics.record('error', {
-    t: { name: e.name, where: tagOf(where), errorId: id, fatal: fatal ? 'yes' : 'no', ...(c ? { code: c } : {}) },
+    t: { name, where: tagOf(where), errorId: id, fatal: fatal ? 'yes' : 'no', ...(c ? { code: c } : {}) },
     ...(e.stack ? { stack: e.stack } : {})
   });
   return id;
@@ -55,12 +67,28 @@ export function reportError(where: string, error: unknown, fatal = false, code?:
  * stream link failing) reaches support.
  */
 export function noteExpected(where: string, error: unknown, code?: string): void {
-  const name = error instanceof Error ? error.name : typeof error;
+  const name = errorName(error);
   console.warn(`[expected] ${where}: ${name}`);
   diagnostics.expected(tagOf(where), /^[A-Za-z0-9_.]{1,80}$/.test(name) ? name : 'unknown', code ?? errorCode(error));
 }
 
 let installed = false;
+
+/** Hermes's own tracker of rejected promises (`HermesInternal`), as React Native turns it on in development. */
+interface RejectionTracker {
+  hasPromise?: () => boolean;
+  enablePromiseRejectionTracker?: (options: { allRejections: boolean; onUnhandled: (id: number, rejection?: unknown) => void; onHandled: (id: number) => void }) => void;
+}
+
+/** A promise rejected and nobody caught it. */
+function unhandledRejection(reason: unknown): void {
+  // A browser's media element refuses a play() that a pause() overtook (leaving a
+  // player mid-start, JRN-002). expo-audio's web player does not hand that promise
+  // back to catch; it is expected, not a fault to report.
+  const r = reason as { name?: unknown } | null | undefined;
+  if (r && r.name === 'AbortError') { noteExpected('media play interrupted', reason); return; }
+  reportError('unhandled promise', reason);
+}
 
 /**
  * Route uncaught JS errors and unhandled promise rejections to the same
@@ -72,6 +100,7 @@ export function installGlobalHandlers(): void {
   const g = globalThis as unknown as {
     ErrorUtils?: { getGlobalHandler: () => (e: unknown, fatal?: boolean) => void; setGlobalHandler: (h: (e: unknown, fatal?: boolean) => void) => void };
     addEventListener?: (type: string, listener: (event: { reason?: unknown; error?: unknown }) => void) => void;
+    HermesInternal?: RejectionTracker;
   };
   const previous = g.ErrorUtils?.getGlobalHandler();
   g.ErrorUtils?.setGlobalHandler((e, fatal) => {
@@ -83,14 +112,16 @@ export function installGlobalHandlers(): void {
     reportError(fatal ? 'global (fatal)' : 'global', e, !!fatal);
     previous?.(e, fatal);
   });
-  g.addEventListener?.('unhandledrejection', (event) => {
-    // A browser's media element refuses a play() that a pause() overtook (leaving a
-    // player mid-start, JRN-002). expo-audio's web player does not hand that promise
-    // back to catch; it is expected, not a fault to report.
-    const r = event.reason as { name?: unknown } | undefined;
-    if (r && r.name === 'AbortError') { noteExpected('media play interrupted', event.reason); return; }
-    reportError('unhandled promise', event.reason);
-  });
+  // A browser says so with an event.
+  g.addEventListener?.('unhandledrejection', (event) => unhandledRejection(event.reason));
+  // React Native has no such event, and turns Hermes's tracker on only in development, where it
+  // shows the warning (react-native/Libraries/Core/polyfillPromise.js): a release build heard of
+  // none. Development keeps React Native's own tracker and its warnings; a release build has this.
+  const dev = typeof __DEV__ !== 'undefined' && __DEV__;
+  const hermes = g.HermesInternal;
+  if (!dev && hermes?.hasPromise?.()) {
+    hermes.enablePromiseRejectionTracker?.({ allRejections: true, onUnhandled: (_id, rejection) => unhandledRejection(rejection), onHandled: () => {} });
+  }
   // A browser has no ErrorUtils: an error thrown outside React and outside a promise arrives here.
   if (typeof document !== 'undefined') g.addEventListener?.('error', (event) => { reportError('global (web)', event.error); });
 }

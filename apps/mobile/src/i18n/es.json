@@ -3004,6 +3004,7 @@
       "updated": "Actualizado el {{date}}",
       "intro": "LangQuest es para que los equipos de traducción graben, revisen y organicen su trabajo. Al crear una cuenta o iniciar sesión, aceptas estos términos. Debes tener 18 años o más. Usa tu propia cuenta y no le digas a nadie tu contraseña.",
       "yourWork": "Lo que grabas y escribes es parte del trabajo de tu organización y se comparte bajo su licencia. Los miembros de tu organización pueden verlo.",
+      "licenses": "Las Biblias y otras ayudas de LangQuest tienen sus propias licencias. Usted es responsable de cumplir la licencia de cada una que use.",
       "notAllowedTitle": "No se permite",
       "notAllowedLead": "No grabes, escribas ni compartas:",
       "rules": {

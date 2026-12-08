@@ -36,7 +36,7 @@ vi.mock('../src/server/supabase', () => ({
     }
   }
 }));
-vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined }));
+vi.mock('../src/diagnostics/report', () => ({ noteExpected: () => undefined, reportError: () => 'E-0' }));
 vi.mock('../src/diagnostics/authDiag', () => ({ recordAuth: (...a: unknown[]) => { fake.diag.push(a); }, since: () => 1 }));
 vi.mock('../src/notifications/notifications', () => ({ keepPushToken: async (t: string) => { fake.pushKept.push(t); } }));
 vi.mock('../src/sync/handOver', () => ({

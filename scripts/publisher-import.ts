@@ -4,9 +4,10 @@
 // for imports in the app, the app Worker builds them, and the admins publish.
 //
 //   npm run publisher-import -- list                       every importer, with its latest run
-//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict [--source BibleAquifer]
-//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict
-//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
+//   npm run publisher-import -- grant <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict|ebible [--source BibleAquifer]
+//   npm run publisher-import -- revoke <organization id> fia|aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict|ebible
+//   npm run publisher-import -- request langquest aquifer-notes|aquifer-uw|aquifer-ubs|aquifer-bibles|aquifer-dict|ebible eng,fra|all  ask for a run of LangQuest's own; it publishes itself when ready
+//     (ebible's `all` is the first 40 languages eBible.org's list has a Bible for that no run took; the Worker asks for the rest)
 //   npm run publisher-import -- step                       build waiting imports now (local only)
 //   npm run publisher-import -- check                      look at published imports' sources for what is new, now (local only)
 //
@@ -28,6 +29,8 @@ import { UW_LANGUAGES } from '../server/aquiferUw';
 import { UBS_LANGUAGES } from '../server/aquiferUbs';
 import { BIBLE_LANGUAGES } from '../server/aquiferBibles';
 import { DICT_LANGUAGES } from '../server/aquiferDict';
+import { EBIBLE_AGENT, EBIBLE_CATALOG, ebibleCatalog, ebibleChunk } from '../server/ebibleBibles';
+import { ebibleCovered, type EbibleRun } from '../server/ebibleImport';
 import { checkImports, publishStaffImports, runImports } from '../server/publisherImport';
 import { quoted, rowsOf } from './global-viewer';
 import { isLocalUrl, LOCAL_URL, supabaseKey } from './local-supabase';
@@ -87,8 +90,34 @@ export const IMPORTERS: Record<string, { source: string; what: string; languages
     what: 'the Aquifer Open Bible Dictionary and the Dictionary of Bible Themes from Bible Aquifer\'s GitHub repositories (AquiferOpenBibleDictionary, DictionaryBibleThemes), each a dictionary a language',
     languages: Object.keys(DICT_LANGUAGES),
     langquestOnly: true
+  },
+  ebible: {
+    source: 'ebible.org',
+    what: 'every Bible eBible.org lets anyone share (public domain, CC0 or a Creative Commons licence, non-commercial and no-derivatives ones too), each a library source with its text (those LangQuest offers already are left out)',
+    langquestOnly: true
   }
 };
+
+/**
+ * `all` for `ebible`: the first languages eBible.org's list has a Bible for
+ * that no run took yet (`covered`), 40 at most; the Worker asks for the rest
+ * a run at a time, each once the one before is published.
+ */
+export async function ebibleAll(covered: ReadonlySet<string>, get: typeof fetch = fetch): Promise<string[]> {
+  const res = await get(EBIBLE_CATALOG, { headers: { 'user-agent': EBIBLE_AGENT } });
+  if (!res.ok) throw new Error(`eBible.org's list of Bibles did not answer (HTTP ${res.status}).`);
+  const next = ebibleChunk(ebibleCatalog(await res.text()), covered);
+  if (!next.length) throw new Error('Every language eBible.org has a Bible for is in a run already.');
+  return next;
+}
+
+/** The languages LangQuest's eBible runs took so far; a run under way or waiting to be published stops a new one. */
+function ebibleRunsCovered(args: Args): Set<string> {
+  const runs = query<EbibleRun>('select options, requested_by, accepted_at, failed_at, withdrawn_at from public.import_runs where org_id = \'langquest\' and importer = \'ebible\' order by requested_at', args);
+  const covered = ebibleCovered(runs.map((r) => ({ ...r, options: typeof r.options === 'string' ? JSON.parse(r.options) as EbibleRun['options'] : r.options })));
+  if (!covered) throw new Error(REQUEST_REFUSED['running']!);
+  return covered;
+}
 
 /** "eng,fra" or "all" as the language codes a run asks for. */
 export function languagesOf(importer: string, value: string | undefined): string[] {
@@ -160,7 +189,7 @@ async function step(args: Args): Promise<string> {
   const sb = localWorker(args, 'builds imports every minute');
   const r = await runImports(sb, { fetch }, 30 * 60_000);
   if (r.errors) throw new Error(`${r.steps} step${r.steps === 1 ? '' : 's'}, ${r.errors} failed (the log above says why).`);
-  const published = await publishStaffImports(sb);
+  const published = await publishStaffImports(sb, { fetch });
   return `${r.steps ? `${r.steps} step${r.steps === 1 ? '' : 's'} built.` : 'No import is waiting.'}${published ? ` ${published} of LangQuest's runs published.` : ''}`;
 }
 
@@ -173,16 +202,17 @@ const REQUEST_REFUSED: Record<string, string> = {
   running: 'A run is already under way; `list` shows how far it has got.'
 };
 
-function request(args: Args): string {
+async function request(args: Args): Promise<string> {
   if (!args.org) throw new Error('Give the organization\'s id (langquest).');
   const importer = importerOf(args.importer);
-  const languages = languagesOf(importer, args.languages);
+  const languages = importer === 'ebible' && args.languages === 'all' ? await ebibleAll(ebibleRunsCovered(args)) : languagesOf(importer, args.languages);
   const options = JSON.stringify({ languages });
   const [row] = query<{ answer: string | { ok: boolean; reason?: string } }>(
     `select public.import_request_staff(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${options}'::jsonb, ${quoted(operator(), 'your name', 200)}) as answer`, args);
   const answer = typeof row?.answer === 'string' ? JSON.parse(row.answer) as { ok: boolean; reason?: string } : row?.answer;
   if (!answer?.ok) throw new Error(REQUEST_REFUSED[answer?.reason ?? ''] ?? answer?.reason ?? 'No answer.');
-  return `Asked for ${languages.join(', ')}. The app Worker builds it every minute and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.`;
+  const more = importer === 'ebible' && args.languages === 'all' ? ' The Worker asks for eBible\'s next languages each time a run is published.' : '';
+  return `Asked for ${languages.join(', ')}. The app Worker builds it every minute and publishes it when it is ready, shared for every organization to follow; \`list\` shows how far it has got.${more}`;
 }
 
 async function check(args: Args): Promise<string> {
@@ -200,7 +230,7 @@ async function run(args: Args): Promise<string | null> {
       const importer = importerOf(args.importer);
       if (IMPORTERS[importer]!.langquestOnly && args.org !== 'langquest') throw new Error(`Only LangQuest's own organization takes ${importer}: the app has no page for it.`);
       const source = args.source ?? IMPORTERS[importer]!.source;
-      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(source)) throw new Error('A source is a GitHub owner\'s name, letters, digits, . _ and - only.');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(source)) throw new Error('A source is a GitHub owner\'s name (or ebible.org), letters, digits, . _ and - only.');
       const [row] = query<{ answer: string }>(
         `select public.org_importer_grant(${quoted(args.org, 'an organization id', 200)}, '${importer}', '${source}', ${quoted(operator(), 'your name', 200)}) as answer`, args);
       if (row?.answer !== 'granted') throw new Error(row?.answer === 'no_org' ? 'No organization has that id.' : row?.answer ?? 'No answer.');

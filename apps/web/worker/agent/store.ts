@@ -1,6 +1,7 @@
 import { CLIENT_PROTOCOL_VERSION, type AnyEvent } from '@langquest-next/core';
 import type { AppendResult } from '@langquest-next/sync';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DbError } from '../../../../server/dbError';
 import type { Scope } from './tokens';
 import type { ReviewLink } from './view';
 import type { WebhookEvent } from './webhooks';
@@ -120,8 +121,9 @@ const grantOf = (r: Row): DeviceGrant & { deviceCodeHash: string } => ({
 
 const TOKEN_COLUMNS = 'id, org_id, profile_id, name, scopes, language_ids, created_via, client_name, created_at, expires_at, revoked_at, last_used_at';
 
-function must<T>(what: string, r: { data: T; error: { message: string } | null }): T {
-  if (r.error) throw new Error(`${what}: ${r.error.message}`);
+/** A DbError keeps the SQLSTATE for the job runs that call the store (webhook_dispatch, worker_cron), and the same words for the log. */
+function must<T>(what: string, r: { data: T; error: { message: string; code?: string } | null }): T {
+  if (r.error) throw new DbError(what.replace(/\W+/g, '_'), r.error.code, `${what}: ${r.error.message}`);
   return r.data;
 }
 

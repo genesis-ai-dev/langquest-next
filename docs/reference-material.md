@@ -189,6 +189,24 @@ in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
   a field finds one by its name, language or language code
   (`reference/biblesModel.ts`).
 
+## Bibles from eBible.org
+
+Every Bible eBible.org lets anyone share is a library source in LangQuest's
+own library, shared for every organization to follow, brought in by the
+`ebible` importer (`docs/publisher-imports.md`, `server/ebibleBibles.ts`,
+`docs/decisions/2026-12-08-ebible-bibles-come-in-with-their-licences.md`):
+public domain, CC0 and Creative Commons licences, non-commercial and
+no-derivatives ones too. What we hold to:
+
+- Each is a `source@1` with a `sourceBook@1` a book, its words and
+  punctuation as eBible has them, its numbering found in its own text.
+- Its copyright, licence and its page on eBible show with its text, as
+  the licence asks. LangQuest never sells it.
+- Text may be kept offline, as every licence taken allows.
+- eBible's copies of Bibles LangQuest offers already stay out.
+- Each Bible and help has its own licence; the Terms of Use say the person
+  using it follows it.
+
 ## Bible Brain
 
 Faith Comes By Hearing's API ([license](https://www.faithcomesbyhearing.com/bible-brain/license),

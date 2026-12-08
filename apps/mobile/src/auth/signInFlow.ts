@@ -4,7 +4,7 @@
 // screen calls these through `useAuthStep` (useSignIn.ts).
 import { authErrorText, resetErrorText, signInCodeErrorText } from '../account/accountText';
 import { recordAuth, recordAuthFailure, since } from '../diagnostics/authDiag';
-import { failureMessage, noteExpected, reportError } from '../diagnostics/report';
+import { errorCode, failureMessage, noteExpected, reportError } from '../diagnostics/report';
 import { t } from '../i18n';
 import { inviteOutcome } from '../invites/inviteOutcome';
 import { redeemSignInCode } from '../invites/invites';
@@ -66,7 +66,8 @@ export async function signInWithEmail(email: string, password: string, host: Aut
     });
     // A wrong password or no connection: the server's answer, said in the language showing.
     if (outcome.kind === 'refused') {
-      noteExpected(outcome.where, outcome.raw);
+      // A v2 answer is its code alone (a string): the code is the reason's.
+      noteExpected(outcome.where, outcome.raw, errorCode(outcome.reason));
       recordAuthFailure('sign_in', outcome.reason, { ms: since(started) });
       // Offline after a password the lock here did not take: it was wrong, whatever the connection.
       const offlineWrong = local.kind === 'wrong' && outcome.reason.name === 'AuthRetryableFetchError';
@@ -182,11 +183,15 @@ export async function resetPassword(code: string, password: string, signedInAs: 
     if (!signedInAs && await localPersonHere()) return { kind: 'error', text: t('entry.signIn.localHere') };
     const done = await chooseNewPassword(code, password, lost);
     if (signedInAs && done.userId !== signedInAs) return { kind: 'changed', email: done.email };
+    // Signing in with the new password is a sign-in like any other (`auth` `sign_in`, action `reset`).
+    const started = Date.now();
     const { data, error } = done.session ? await setSession(done.session) : await signInWithPassword(done.email, password);
     if (error) {
       noteExpected('sign in after a new password', error);
+      recordAuthFailure('sign_in', error, { ms: since(started) }, undefined, 'reset');
       return { kind: 'error', text: authErrorText(error, t('entry.newPassword.signInFailed')) };
     }
+    recordAuth('sign_in', 'ok', { action: 'reset', n: { ms: since(started) } });
     void rememberPassword(done.userId, done.email, password);
     if (!signedInAs && data.user) await recordTerms(host, data.user.id);
     return { kind: 'done' };
