@@ -980,7 +980,7 @@
       "addedNotOffered": "{{language}} ወደ {{org}} ታክሏል። በመስመር ላይ ሲሆኑ {{offers}}ን በማጣቀሻ ጽሑፎች ሥር ያቅርቡ።",
       "called": "ቋንቋው ምን ተብሎ ይጠራል?",
       "namePlaceholder": "ለምሳሌ ሀዲይኛ",
-      "unlisted": "እዚያ የለም? ቢሆንም ይቀጥሉ። ሳይገናኝ ይታከላል፣ በኋላ ከገጹ ማገናኘት ይችላሉ።",
+      "unlisted": "የለም? ቢሆንም ይቀጥሉ። ሳይገናኝ ይጨመራል። ከገጹ ላይ በኋላ ማገናኘት ወይም LangQuest ወደ ዝርዝሩ እንዲጨምረው መጠየቅ ይችላሉ።",
       "unreachable": "አሁንም ማከል ይችላሉ። ሳይገናኝ ይታከላል፤ መስመር ላይ ሲሆኑ ከገጹ ያገናኙት።",
       "codeLabel": "ኮዱ፣ ካለው",
       "codePlaceholder": "ለምሳሌ hdy",
@@ -5063,6 +5063,38 @@
       "closest_other": "እነዚህ በጣም ቅርብ የሆኑት {{count, number}} ናቸው። ለማጥበብ ተጨማሪ የስሙን ክፍል ይጻፉ።",
       "pickHelp": "ይህን ከቋንቋዎች ዝርዝር ይመርጣል።",
       "changeHelp": "ከዝርዝሩ ሌላ ለመምረጥ ምርጫውን ይሰርዛል።"
+    },
+    "request": {
+      "askLink": "ዝርዝሩ ውስጥ የለም? LangQuest እንዲጨምረው ይጠይቁ",
+      "askedLink": "ወደ LangQuest ተልኳል፦ ጥያቄውን ይመልከቱ",
+      "askLinkHelp": "ስሙንና ሰዎች የሚናገሩበትን ቦታ ወደ LangQuest ይልካል፣ ወደ ቋንቋዎች ዝርዝር እንዲጨመር።",
+      "title": "LangQuest እንዲጨምረው ይጠይቁ",
+      "sub": "LangQuest ወደ ቋንቋዎች ዝርዝር ይጨምረዋል። ከዚያ መተግበሪያው ያገናኘዋል።",
+      "itsName": "ስሙ",
+      "otherNames": "ሌሎች ስሞች",
+      "otherNamesPlaceholder": "በእያንዳንዱ መስመር አንድ ስም",
+      "place": "ሰዎች የሚናገሩበት ቦታ",
+      "placePlaceholder": "መንደር፣ ወረዳ ወይም አገር",
+      "send": "ወደ LangQuest ላክ",
+      "sendHelp": "ይህንን ወደ LangQuest ይልካል። በመጠበቅ ላይ እያለ ጥያቄውን መመለስ ይችላሉ።",
+      "sent": "{{name}} ወደ LangQuest ተልኳል።",
+      "sentTitle": "ወደ LangQuest ተልኳል",
+      "waiting": "{{date}} ተልኳል",
+      "waitingBody": "LangQuest ወደ ቋንቋዎች ዝርዝር ይጨምረዋል። ከዚያ መተግበሪያው ያገናኘዋል።",
+      "withdraw": "ጥያቄውን መልስ",
+      "withdrawHelp": "ጥያቄውን ይመልሳል። LangQuest ቋንቋውን አይጨምርም።",
+      "withdrawn": "ጥያቄው ተመልሷል።",
+      "notSent": "አልተላከም",
+      "declined": "LangQuest አልጨመረውም",
+      "declinedBody": "በሌላ ስሙ ዝርዝሩን እንደገና ይፈልጉ። ወይም በተጨማሪ ዝርዝር እንደገና ይላኩት።",
+      "linked": "{{name}} አሁን በቋንቋዎች ዝርዝር ውስጥ ነው፣ ተገናኝቷልም።",
+      "notLinkedAsked": "ገና አልተገናኘም፦ LangQuest ወደ ዝርዝሩ እየጨመረው ነው",
+      "refused": {
+        "waiting": "ለዚህ ቋንቋ ጥያቄ አስቀድሞ በመጠበቅ ላይ ነው።",
+        "tooMany": "ድርጅትዎ ዛሬ ብዙ ጥያቄዎችን ልኳል። ነገ እንደገና ይሞክሩ።",
+        "badName": "ስሙን ይጻፉ።",
+        "offline": "ከበይነመረብ ጋር ይገናኙ፣ ከዚያ እንደገና ይሞክሩ።"
+      }
     }
   },
   "recording": {

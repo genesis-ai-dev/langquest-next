@@ -959,7 +959,7 @@
       "addedNotOffered": "{{language}} ditambahkan ke {{org}}. Sediakan {{offers}} di Bahan referensi saat Anda online.",
       "called": "Apa nama bahasanya?",
       "namePlaceholder": "misalnya Kalamang",
-      "unlisted": "Tidak ada? Lanjutkan saja. Bahasa ini ditambahkan tanpa tautan, dan Anda dapat menautkannya nanti dari halamannya.",
+      "unlisted": "Tidak ada? Lanjutkan saja. Bahasa ini ditambahkan tanpa tautan. Dari halamannya, Anda bisa menautkannya nanti atau meminta LangQuest menambahkannya ke daftar.",
       "unreachable": "Anda tetap dapat menambahkannya. Bahasa ini ditambahkan tanpa tautan; tautkan dari halamannya setelah Anda online.",
       "codeLabel": "Kodenya, jika ada",
       "codePlaceholder": "misalnya kgv",
@@ -4895,6 +4895,38 @@
       "closest_other": "Ini {{count, number}} yang paling mirip. Ketik lebih banyak dari namanya untuk mempersempit.",
       "pickHelp": "Memilih yang ini dari daftar bahasa.",
       "changeHelp": "Membatalkan pilihan ini, untuk memilih yang lain dari daftar."
+    },
+    "request": {
+      "askLink": "Tidak ada di daftar? Minta LangQuest menambahkannya",
+      "askedLink": "Dikirim ke LangQuest: lihat permintaan",
+      "askLinkHelp": "Mengirim namanya dan tempat orang menuturkannya ke LangQuest, untuk ditambahkan ke daftar bahasa.",
+      "title": "Minta LangQuest menambahkannya",
+      "sub": "LangQuest menambahkannya ke daftar bahasa. Lalu aplikasi menautkannya.",
+      "itsName": "Namanya",
+      "otherNames": "Nama lain",
+      "otherNamesPlaceholder": "Satu nama di setiap baris",
+      "place": "Tempat orang menuturkannya",
+      "placePlaceholder": "Desa, kabupaten, atau negara",
+      "send": "Kirim ke LangQuest",
+      "sendHelp": "Mengirim ini ke LangQuest. Anda bisa menarik permintaan selama masih menunggu.",
+      "sent": "{{name}} dikirim ke LangQuest.",
+      "sentTitle": "Dikirim ke LangQuest",
+      "waiting": "Dikirim pada {{date}}",
+      "waitingBody": "LangQuest menambahkannya ke daftar bahasa. Lalu aplikasi menautkannya.",
+      "withdraw": "Tarik permintaan",
+      "withdrawHelp": "Menarik permintaan. LangQuest tidak menambahkan bahasa itu.",
+      "withdrawn": "Permintaan ditarik.",
+      "notSent": "Tidak terkirim",
+      "declined": "LangQuest tidak menambahkannya",
+      "declinedBody": "Cari lagi di daftar dengan nama lainnya. Atau kirim lagi dengan detail lebih banyak.",
+      "linked": "{{name}} sekarang ada di daftar bahasa, dan sudah ditautkan.",
+      "notLinkedAsked": "Belum ditautkan: LangQuest sedang menambahkannya ke daftar",
+      "refused": {
+        "waiting": "Sudah ada permintaan yang menunggu untuk bahasa ini.",
+        "tooMany": "Organisasi Anda mengirim banyak permintaan hari ini. Coba lagi besok.",
+        "badName": "Tulis namanya.",
+        "offline": "Sambungkan ke internet, lalu coba lagi."
+      }
     }
   },
   "recording": {

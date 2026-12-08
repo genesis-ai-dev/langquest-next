@@ -23,8 +23,9 @@ Differences from v2: `download_profiles` is gone (it was PowerSync's
 per-user sync list), `ui_ready` is gone (it marked v2's interface
 languages; see "Interface languages" below), and `creator_id` names a
 profile here. Everyone may read every column but `creator_id`, which is
-the service role's only (decision 75), and only the service role writes
-until adding a missing language has its request flow. A column added to
+the service role's only (decision 75), and only the service role writes,
+staff too: they add a missing language through the request functions
+below. A column added to
 these tables later needs its own grant to `anon` and `authenticated`.
 
 ## Ids
@@ -157,9 +158,35 @@ is typed (`apps/mobile/src/org/languoidPicker.tsx`); picking one fills in the
 name and gives the language the languoid's code and a `LanguageCodeSet`
 linking it. Offline, or when nothing fits, the typed name and code are added
 unlinked. A language's page (Languages, They translate into) says whether it is
-linked, and whoever may rename it links it there, or links it again. Not
-built yet: sending a missing language to us as a request (agreed
-2026-10-07).
+linked, and whoever may rename it links it there, or links it again.
+
+## A missing language
+
+A language the list lacks is sent to LangQuest from its page (decision
+2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request): the link
+sheet's "Not in the list? Ask LangQuest to add it" sends its name, its
+other names and where people speak it (`languoid_request_send`, into
+`languoid_requests`; nothing in any organization's log). Staff look on the
+ops dashboard (Support, Language requests) or with the script:
+
+```
+npm run language-requests -- list waiting --hosted
+npm run language-requests -- found <request id> <code or languoid id> --hosted
+npm run language-requests -- add <request id> [--dialect] [--parent <code>] --hosted
+npm run language-requests -- decline <request id> --hosted
+```
+
+Search the list for each name first (`/languages`): a language is often
+there under another name, and `found` links to that one. `add` writes a
+languoid with the name, the other names as aliases, the place as the
+property `spoken_in`, the country as a `languoid_region` row, the asker as
+`creator_id`, and a `langquest` source row as its code (`x-rasuwa-tamang`,
+`languoid_code()`). A Glottolog release leaves such a languoid alone: it has
+no glottocode. `search_languoids` finds it by that code, and returns it in
+the `glottocode` column when there is no glottocode. Once a request is
+answered, the phone of someone who may link the language writes its
+`LanguageCodeSet` (`useLinkAnsweredRequests`); the language's page says
+"LangQuest is adding it to the list" while it waits.
 
 ## Interface languages (proposed, not built)
 

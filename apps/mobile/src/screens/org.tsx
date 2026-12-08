@@ -66,6 +66,7 @@ import { contractsFor } from '../shell/screenContracts';
 import { languageFigures } from '../org/orgFigures';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { useLanguoidName, useLanguoidSearch } from '../org/useLanguoids';
+import { LanguoidRequestPart, LinkAnsweredRequests } from '../org/lazyLanguoidRequests';
 import { languoidQuery, nameAfterPick, type LanguoidHit } from '../org/languoidModel';
 import { edgeAllowed } from '../shell/session';
 import { shareText } from '../ui/share';
@@ -389,6 +390,8 @@ export function OrgHome(ctx: Ctx) {
         onOpen={(languageId) => ctx.go('language_home', { languageId })} />
       <PeopleRows ctx={ctx} level="org" {...(firstLanguage && invite ? { invite } : {})} />
       <HomeSetup ctx={ctx} from="org_home" level="org" />
+      {/* Languages LangQuest added to the language list for this organization are linked here (docs/languoids.md). */}
+      {mayAdd ? <LinkAnsweredRequests orgId={ctx.language.orgId} org={ctx.org} actorId={ctx.session.actorId} toast={ctx.toast} /> : null}
     </Screen>
   );
 }
@@ -601,7 +604,8 @@ function RenameSheet(props: {
  * until someone who may rename it links it here (v1.LanguageCodeSet); the
  * link also gives it the list's code. Its name stays its own.
  */
-function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => void; languageId: string; name: string; linked: boolean }) {
+function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => void; languageId: string; name: string; linked: boolean;
+  /** Not in the list: ask LangQuest to add it (LanguoidRequestSheet); `asked` when a request waits. */ onAsk: () => void; asked: boolean }) {
   const { ctx, visible } = props;
   const [query, setQuery] = useState(props.name);
   const [picked, setPicked] = useState<LanguoidHit | null>(null);
@@ -630,6 +634,10 @@ function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => v
       <SearchField value={query} onChangeText={(q) => { setQuery(q); setPicked(null); }} placeholder={t('org.link.searchPlaceholder')} />
       <LanguoidPicker search={search} picked={picked} onPick={setPicked}
         unlisted={t('org.link.unlisted')} unreachable={t('org.link.unreachable')} />
+      {picked ? null : (
+        <QuietLink icon="send" label={props.asked ? t('languoid.request.askedLink') : t('languoid.request.askLink')}
+          detail={t('languoid.request.askLinkHelp')} onPress={props.onAsk} />
+      )}
       {error ? <Banner icon="flag" tone="amber" title={t('org.link.failed')} body={error} /> : null}
     </Sheet>
   );
@@ -640,13 +648,15 @@ function LanguoidLinkSheet(props: { ctx: Ctx; visible: boolean; onClose: () => v
  * link to the language list) and the ones they understand, which their
  * Bibles and guides are in (decision 130). Each opens where it is changed.
  */
-function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code: string; languoidId: string | null; may: boolean; last?: boolean }) {
+function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code: string; languoidId: string | null; country: string | null; may: boolean; last?: boolean }) {
   const { ctx, languageId } = props;
-  const [open, setOpen] = useState<'menu' | 'link' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'link' | 'ask' | null>(null);
   const linked = !!props.languoidId;
   const linkedName = useLanguoidName(props.languoidId);
+  // A language the list lacks, sent to LangQuest (docs/languoids.md): the app links it once LangQuest adds it.
+  const [asked, setAsked] = useState(false);
   const understood = joinAnd(teamLanguages(ctx.org.state, ctx.language.state, languageId).map(languageLabel));
-  const target = !linked ? t('org.link.notLinked')
+  const target = !linked ? (asked ? t('languoid.request.notLinkedAsked') : t('org.link.notLinked'))
     : linkedName ? t('org.link.linkedTo', { name: linkedName, code: props.code.toUpperCase() }) : t('org.link.linked', { code: props.code.toUpperCase() });
   const unlinked = !linked && props.may ? { badge: t('org.link.linkIt'), badgeTone: 'amber' as const } : {};
   return (
@@ -661,7 +671,11 @@ function LanguagesRow(props: { ctx: Ctx; languageId: string; name: string; code:
             onPress={() => { setOpen(null); ctx.go('get_ready', { languageId, step: '2', only: '1', page: 'language' }); }} />
         </Group>
       </Sheet>
-      <LanguoidLinkSheet ctx={ctx} visible={open === 'link'} onClose={() => setOpen(null)} languageId={languageId} name={props.name} linked={linked} />
+      <LanguoidLinkSheet ctx={ctx} visible={open === 'link'} onClose={() => setOpen(null)} languageId={languageId} name={props.name} linked={linked}
+        asked={asked} onAsk={() => setOpen('ask')} />
+      <LanguoidRequestPart orgId={ctx.language.orgId} org={ctx.org} actorId={ctx.session.actorId} languageId={languageId} name={props.name}
+        country={props.country} linked={linked} visible={open === 'ask'} onClose={() => setOpen(null)} onBack={() => setOpen('link')}
+        toast={ctx.toast} onAsked={setAsked} />
     </>
   );
 }
@@ -831,7 +845,7 @@ export function LanguageHome(ctx: Ctx) {
   // The language itself: the languages it is about, and whether the public list shows it.
   const itself = (
     <Group>
-      <LanguagesRow ctx={ctx} languageId={languageId} name={name} code={info.code} languoidId={info.languoidId} may={mayRename} last={!listing.may} />
+      <LanguagesRow ctx={ctx} languageId={languageId} name={name} code={info.code} languoidId={info.languoidId} country={info.country} may={mayRename} last={!listing.may} />
       {listing.may ? (
         <Row leading={<IconTile icon="eye" />} label={t('org.more.publicList')} role="switch" checked={listing.listed} disabled={listing.busy} last
           help={listing.listed ? t('org.more.publicListOnHelp') : t('org.more.publicListOffHelp')} onPress={() => void listing.set(!listing.listed)} />

@@ -980,7 +980,7 @@
       "addedNotOffered": "An ƙara {{language}} zuwa {{org}}. Ku ba da {{offers}} a ƙarƙashin Kayan bincike idan kun sami intanet.",
       "called": "Me ake kiran harshen?",
       "namePlaceholder": "misali Hadiyya",
-      "unlisted": "Ba ya nan? Ku ci gaba duk da haka. Za a ƙara shi ba tare da haɗi ba, kuma kuna iya haɗa shi daga shafinsa daga baya.",
+      "unlisted": "Ba ya nan? Ci gaba duk da haka. Ana ƙara shi ba tare da haɗi ba. Daga shafinsa, kana iya haɗa shi daga baya ko roƙon LangQuest ya ƙara shi cikin jerin.",
       "unreachable": "Kuna iya ƙara shi duk da haka. Za a ƙara shi ba tare da haɗi ba; ku haɗa shi daga shafinsa da zarar kuna da intanet.",
       "codeLabel": "Lambarsa, idan yana da ita",
       "codePlaceholder": "misali hdy",
@@ -5063,6 +5063,38 @@
       "closest_other": "Ga mafi kusa guda {{count, number}}. Ku ƙara rubuta sunansa don a rage su.",
       "pickHelp": "Yana zaɓar wannan daga jerin harsuna.",
       "changeHelp": "Yana cire zaɓinsa, don zaɓar wani daga jerin."
+    },
+    "request": {
+      "askLink": "Ba ya cikin jerin? Roƙi LangQuest ya ƙara shi",
+      "askedLink": "An aika wa LangQuest: duba roƙon",
+      "askLinkHelp": "Yana aika wa LangQuest sunansa da inda mutane ke magana da shi, don a ƙara shi cikin jerin harsuna.",
+      "title": "Roƙi LangQuest ya ƙara shi",
+      "sub": "LangQuest yana ƙara shi cikin jerin harsuna. Sannan manhajar tana haɗa shi.",
+      "itsName": "Sunansa",
+      "otherNames": "Wasu sunaye",
+      "otherNamesPlaceholder": "Suna ɗaya a kowane layi",
+      "place": "Inda mutane ke magana da shi",
+      "placePlaceholder": "Ƙauye, gunduma ko ƙasa",
+      "send": "Aika wa LangQuest",
+      "sendHelp": "Yana aika wannan wa LangQuest. Kana iya janye roƙon yayin da yake jira.",
+      "sent": "An aika {{name}} wa LangQuest.",
+      "sentTitle": "An aika wa LangQuest",
+      "waiting": "An aika a {{date}}",
+      "waitingBody": "LangQuest yana ƙara shi cikin jerin harsuna. Sannan manhajar tana haɗa shi.",
+      "withdraw": "Janye roƙon",
+      "withdrawHelp": "Yana janye roƙon. LangQuest ba zai ƙara harshen ba.",
+      "withdrawn": "An janye roƙon.",
+      "notSent": "Ba a aika ba",
+      "declined": "LangQuest bai ƙara shi ba",
+      "declinedBody": "Sake nemansa a cikin jerin da wani sunansa. Ko sake aika shi da ƙarin bayani.",
+      "linked": "{{name}} yanzu yana cikin jerin harsuna, kuma an haɗa shi.",
+      "notLinkedAsked": "Ba a haɗa shi ba tukuna: LangQuest yana ƙara shi cikin jerin",
+      "refused": {
+        "waiting": "Akwai roƙo na wannan harshe da ke jira tuni.",
+        "tooMany": "Ƙungiyarka ta aika roƙe-roƙe da yawa yau. Sake gwadawa gobe.",
+        "badName": "Rubuta sunansa.",
+        "offline": "Haɗa da intanet, sannan ka sake gwadawa."
+      }
     }
   },
   "recording": {

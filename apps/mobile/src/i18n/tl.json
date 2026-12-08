@@ -980,7 +980,7 @@
       "addedNotOffered": "Naidagdag ang {{language}} sa {{org}}. Ialok ang {{offers}} sa ilalim ng Sanggunian kapag online ka na.",
       "called": "Ano ang tawag sa wika?",
       "namePlaceholder": "hal. Hadiyya",
-      "unlisted": "Wala roon? Magpatuloy pa rin. Idaragdag ito nang hindi naka-link, at maaari mo itong i-link mula sa pahina nito mamaya.",
+      "unlisted": "Wala? Magpatuloy pa rin. Idinadagdag ito nang hindi naiuugnay. Mula sa pahina nito, maaari mo itong iugnay mamaya o hilingin sa LangQuest na idagdag ito sa listahan.",
       "unreachable": "Maaari mo pa rin itong idagdag. Idaragdag ito nang hindi naka-link; i-link ito mula sa pahina nito kapag online ka na.",
       "codeLabel": "Ang code nito, kung mayroon",
       "codePlaceholder": "hal. hdy",
@@ -5063,6 +5063,38 @@
       "closest_other": "Ito ang {{count, number}} pinakamalapit. Mag-type pa ng pangalan nito para paliitin ang mga ito.",
       "pickHelp": "Pinipili ang isang ito mula sa listahan ng mga wika.",
       "changeHelp": "Inaalis ang pagpili, para pumili ng iba mula sa listahan."
+    },
+    "request": {
+      "askLink": "Wala sa listahan? Hilingin sa LangQuest na idagdag ito",
+      "askedLink": "Naipadala sa LangQuest: tingnan ang hiling",
+      "askLinkHelp": "Ipinapadala sa LangQuest ang pangalan nito at kung saan ito sinasalita ng mga tao, para idagdag sa listahan ng mga wika.",
+      "title": "Hilingin sa LangQuest na idagdag ito",
+      "sub": "Idinadagdag ito ng LangQuest sa listahan ng mga wika. Pagkatapos, iuugnay ito ng app.",
+      "itsName": "Ang pangalan nito",
+      "otherNames": "Ibang pangalan",
+      "otherNamesPlaceholder": "Isang pangalan sa bawat linya",
+      "place": "Kung saan ito sinasalita ng mga tao",
+      "placePlaceholder": "Nayon, distrito o bansa",
+      "send": "Ipadala sa LangQuest",
+      "sendHelp": "Ipinapadala ito sa LangQuest. Maaari mong bawiin ang hiling habang naghihintay ito.",
+      "sent": "Naipadala ang {{name}} sa LangQuest.",
+      "sentTitle": "Naipadala sa LangQuest",
+      "waiting": "Naipadala noong {{date}}",
+      "waitingBody": "Idinadagdag ito ng LangQuest sa listahan ng mga wika. Pagkatapos, iuugnay ito ng app.",
+      "withdraw": "Bawiin ang hiling",
+      "withdrawHelp": "Binabawi ang hiling. Hindi idadagdag ng LangQuest ang wika.",
+      "withdrawn": "Nabawi na ang hiling.",
+      "notSent": "Hindi naipadala",
+      "declined": "Hindi ito idinagdag ng LangQuest",
+      "declinedBody": "Hanapin ulit sa listahan gamit ang ibang pangalan nito. O ipadala ulit na may higit pang detalye.",
+      "linked": "Nasa listahan ng mga wika na ang {{name}}, at naiugnay na ito.",
+      "notLinkedAsked": "Hindi pa naiuugnay: idinadagdag ito ng LangQuest sa listahan",
+      "refused": {
+        "waiting": "May hiling na para sa wikang ito na naghihintay na.",
+        "tooMany": "Maraming hiling ang naipadala ng iyong organisasyon ngayon. Subukan ulit bukas.",
+        "badName": "Isulat ang pangalan nito.",
+        "offline": "Kumonekta sa internet, saka subukan ulit."
+      }
     }
   },
   "recording": {

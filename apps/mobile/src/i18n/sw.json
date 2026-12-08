@@ -980,7 +980,7 @@
       "addedNotOffered": "{{language}} imeongezwa kwenye {{org}}. Toa {{offers}} chini ya Nyenzo za marejeo ukiwa mtandaoni.",
       "called": "Lugha inaitwaje?",
       "namePlaceholder": "k.m. Hadiyya",
-      "unlisted": "Haipo? Endelea hata hivyo. Inaongezwa bila kuunganishwa, na unaweza kuiunganisha kutoka kwenye ukurasa wake baadaye.",
+      "unlisted": "Haipo? Endelea hata hivyo. Inaongezwa bila kuunganishwa. Kutoka kwenye ukurasa wake, unaweza kuiunganisha baadaye au kuiomba LangQuest iiongeze kwenye orodha.",
       "unreachable": "Bado unaweza kuiongeza. Inaongezwa bila kuunganishwa; iunganishe kutoka kwenye ukurasa wake ukiwa mtandaoni.",
       "codeLabel": "Msimbo wake, kama inao",
       "codePlaceholder": "k.m. hdy",
@@ -5063,6 +5063,38 @@
       "closest_other": "Hizi ndizo {{count, number}} zilizo karibu zaidi. Andika zaidi ya jina lake ili kupunguza.",
       "pickHelp": "Huchagua hii kutoka orodha ya lugha.",
       "changeHelp": "Huacha kuichagua, ili uchague nyingine kutoka orodha."
+    },
+    "request": {
+      "askLink": "Haipo kwenye orodha? Iombe LangQuest iiongeze",
+      "askedLink": "Imetumwa kwa LangQuest: tazama ombi",
+      "askLinkHelp": "Inatuma kwa LangQuest jina lake na mahali watu wanaiongea, ili iongezwe kwenye orodha ya lugha.",
+      "title": "Iombe LangQuest iiongeze",
+      "sub": "LangQuest inaiongeza kwenye orodha ya lugha. Kisha programu inaiunganisha.",
+      "itsName": "Jina lake",
+      "otherNames": "Majina mengine",
+      "otherNamesPlaceholder": "Jina moja kila mstari",
+      "place": "Mahali watu wanaiongea",
+      "placePlaceholder": "Kijiji, wilaya au nchi",
+      "send": "Tuma kwa LangQuest",
+      "sendHelp": "Inatuma hii kwa LangQuest. Unaweza kuliondoa ombi wakati linasubiri.",
+      "sent": "{{name}} imetumwa kwa LangQuest.",
+      "sentTitle": "Imetumwa kwa LangQuest",
+      "waiting": "Imetumwa {{date}}",
+      "waitingBody": "LangQuest inaiongeza kwenye orodha ya lugha. Kisha programu inaiunganisha.",
+      "withdraw": "Ondoa ombi",
+      "withdrawHelp": "Inaondoa ombi. LangQuest haiongezi lugha hii.",
+      "withdrawn": "Ombi limeondolewa.",
+      "notSent": "Haikutumwa",
+      "declined": "LangQuest haikuiongeza",
+      "declinedBody": "Itafute tena kwenye orodha kwa jina lake jingine. Au itume tena na maelezo zaidi.",
+      "linked": "{{name}} sasa iko kwenye orodha ya lugha, na imeunganishwa.",
+      "notLinkedAsked": "Bado haijaunganishwa: LangQuest inaiongeza kwenye orodha",
+      "refused": {
+        "waiting": "Ombi la lugha hii linasubiri tayari.",
+        "tooMany": "Shirika lako limetuma maombi mengi leo. Jaribu tena kesho.",
+        "badName": "Andika jina lake.",
+        "offline": "Unganisha kwenye intaneti, kisha ujaribu tena."
+      }
     }
   },
   "recording": {
