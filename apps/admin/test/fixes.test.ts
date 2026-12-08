@@ -238,6 +238,17 @@ describe('the lines the watch hands to Claude', () => {
     expect(watchLines(Array.from({ length: 80 }, (_, i) => item('r2-missing', { watchKey: `ops:r2-missing:${i}` })))).toHaveLength(WATCH_LINES_MAX);
   });
 
+  it('hands over no line that says the page could not ask Supabase about a project, but still what the project says (LAN-332)', () => {
+    const subject = 'Main project';
+    const out = watchLines([
+      item('supabase-unreadable', { level: 'watch', subject, section: 'supabase', watchKey: watchKeyOf({ key: 'supabase-unreadable', subject }) }),
+      item('supabase-services-down', { level: 'urgent', subject, section: 'supabase', watchKey: watchKeyOf({ key: 'supabase-services-down', subject }) })
+    ]);
+    expect(out.map((l) => l.key)).toEqual(['ops:supabase-services-down:Main project']);
+    // The page reads the same flag: such a line has no Linear issue and no fix to wait for.
+    expect(Object.entries(KINDS).filter(([, k]) => 'unread' in k).map(([key]) => key).sort()).toEqual(['supabase-unreadable', 'unreadable']);
+  });
+
   it('says for each line when its check can no longer find a problem a fix or a close took away: never before the page says it clears', () => {
     expect(settleMinutes({})).toBe(30);
     expect(settleMinutes({ windowH: 24 })).toBe(30 + 1440);
