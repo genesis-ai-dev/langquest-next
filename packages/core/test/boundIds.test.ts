@@ -89,6 +89,9 @@ const DRIVE: { [K in keyof Commands]: (c: Commands, s: LanguageState) => EventSp
   // A link from a word someone else named to a shared word, and a note on it (docs/decisions/2026-11-30-shared-key-words.md).
   linkSharedKeyTerm: (_c, s) => commands(withTerm(s)).linkSharedKeyTerm({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', linked: true }),
   noteKeyTermLink: (_c, s) => commands(withTerm(s)).noteKeyTermLink({ commandId: CMD, termId: TERM_OF_OTHER, sharedTermId: 'shared-1', text: 'why', blobHash: HASH }),
+  // Words in a row, and a note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
+  joinKeyTermRow: (c) => c.joinKeyTermRow({ commandId: CMD, rowId: 'row-1', termIds: [TERM_OF_OTHER, 'shared-1'], joined: true }),
+  noteKeyTermRow: (c) => c.noteKeyTermRow({ commandId: CMD, rowId: 'row-1', text: 'why', blobHash: HASH }),
   defineKeyTermField: (c) => c.defineKeyTermField({ commandId: CMD, fieldId: 'f-1', name: 'Part of speech', kind: 'choice', options: [{ optionId: 'o-1', label: 'Noun' }] }),
   renameKeyTermField: (_c, s) => commands(withField(s)).renameKeyTermField({ commandId: CMD, fieldId: 'f-other', name: 'Word class' }),
   setKeyTermFieldOption: (_c, s) => commands(withField(s)).setKeyTermFieldOption({ commandId: CMD, fieldId: 'f-other', optionId: 'o-2', label: 'Verb', removed: false }),

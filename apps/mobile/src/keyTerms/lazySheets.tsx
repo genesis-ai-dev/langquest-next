@@ -49,3 +49,13 @@ export function ReviewKeyWordsSheet(props: ComponentProps<typeof Sheets.ReviewKe
 export function KeyMarkSheet(props: ComponentProps<typeof MarkSheets.KeyMarkSheet>) {
   return <Suspense fallback={null}><LoadedMark {...props} /></Suspense>;
 }
+
+function LoadedAddRows(props: ComponentProps<typeof Sheets.AddWordRows>) {
+  const Part = readModule(loadSheets).AddWordRows;
+  return <Part {...props} />;
+}
+
+/** Add a key word's rows in Key Words (AddWordRows.tsx). */
+export function AddWordRows(props: ComponentProps<typeof Sheets.AddWordRows>) {
+  return <Suspense fallback={null}><LoadedAddRows {...props} /></Suspense>;
+}

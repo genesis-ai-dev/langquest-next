@@ -7159,7 +7159,9 @@
       "howSays": "Jinsi {{language}} inavyosema",
       "allHelp": "Hufungua orodha ya kila neno muhimu katika lugha hii.",
       "typeHelp": "Andika jinsi {{language}} inavyolisema.",
-      "addYourWord": "Ongeza neno lenu"
+      "addYourWord": "Ongeza neno lenu",
+      "inRow": "Weka neno la {{language}} katika safu mlalo hii",
+      "inRowHelp": "Ukiongeza neno, linaingia katika safu mlalo hii pamoja na maneno haya."
     },
     "notes": {
       "noteOnRef": "Dokezo kwenye {{verse}}",
@@ -8568,15 +8570,9 @@
       "linkShared": "Unganisha na neno la pamoja",
       "linkSharedHelp": "Huunganisha neno hili na neno la pamoja la lugha nyingine.",
       "linkOwnWordHelp": "Huunganisha neno hili na neno ambalo shirika linashiriki, kwa mfano neno la Kinepali.",
-      "inLanguage": "Maneno katika {{language}}",
-      "noneInLanguage": "Hakuna neno la {{language}} lililounganishwa na neno hili.",
       "linkOwn": "Unganisha neno la {{language}}",
       "linkOwnHelp": "Huunganisha mojawapo ya maneno muhimu ya {{language}} na neno hili.",
-      "openLinkHelp": "Hufungua kiungo hiki: maelezo yake, na Ondoa kiungo.",
-      "suggested": "Limependekezwa",
-      "through": "kupitia {{words}}",
-      "accept": "Unganisha",
-      "acceptHelp": "Hutengeneza kiungo na {{word}}."
+      "openLinkHelp": "Hufungua safu mlalo hii: maneno yake na maelezo yake."
     },
     "pick": {
       "title": "Unganisha {{word}} na",
@@ -8585,8 +8581,6 @@
       "none": "Hakuna neno la kuunganisha."
     },
     "link": {
-      "title": "{{a}} na {{b}}",
-      "open": "Fungua {{word}}",
       "openHelp": "Hufungua neno la pamoja: maana yake na viungo vyake vingine.",
       "noNotes": "Hakuna maelezo kuhusu kiungo hiki.",
       "sayNote": "Sema maelezo",
@@ -8596,7 +8590,7 @@
       "addNote": "Ongeza maelezo",
       "addNoteHelp": "Huhifadhi maelezo kuhusu kiungo hiki.",
       "remove": "Ondoa kiungo",
-      "removeHelp": "Huondoa kiungo kati ya maneno haya mawili. Maelezo yake yanabaki kwenye historia."
+      "removeHelp": "Huondoa {{word}} kwenye safu mlalo hii. Maneno mengine yanabaki yameunganishwa. Maelezo yanabaki kwenye historia."
     },
     "toast": {
       "added": "{{word}} limeongezwa.",
@@ -8632,31 +8626,32 @@
     "orgList": "Orodha ya shirika",
     "new": "Mpya",
     "newHelp": "Inaongeza neno kuu kwa {{language}}. Kila lugha katika shirika inaweza kuliunganisha.",
-    "swap": "Badilisha safu",
-    "swapHelp": "Inaweka lugha ya kushoto upande wa kulia, na lugha ya kulia upande wa kushoto.",
-    "leftTitle": "Safu ya kushoto",
-    "rightTitle": "Safu ya kulia",
-    "leftHelp": "Inachagua lugha ya safu ya kushoto.",
-    "rightHelp": "Inachagua lugha ya safu ya kulia.",
     "languageHelp": "Inaonyesha maneno ya {{language}} katika safu hii.",
     "search": "Tafuta maneno makuu",
     "all": "Yote",
-    "allHelp": "Inaonyesha kila neno la safu ya kushoto.",
+    "allHelp": "Huonyesha kila safu mlalo.",
     "noLink": "Hakuna kiungo",
-    "noLinkHelp": "Inaonyesha maneno tu yasiyo na neno la {{language}} lililounganishwa.",
+    "noLinkHelp": "Huonyesha safu mlalo zenye safuwima tupu tu.",
     "empty": "Hakuna maneno makuu kwa {{language}}",
     "allLinked": "Kila neno lina kiungo.",
     "openHelp": "Inafungua neno hili: maana yake, viungo vyake na maelezo yake.",
     "plus": "Unganisha neno la {{language}} na {{word}}",
     "plusHelp": "Inaunganisha neno la {{language}} na neno hili, au inaongeza jipya.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Tafuta neno",
     "findOrAdd": "Tafuta au ongeza neno",
     "linkHelp": "Inaunganisha neno hili na {{word}}.",
     "unlinkHelp": "Inaondoa kiungo na {{word}}.",
     "add": "Ongeza \"{{word}}\"",
     "addHelp": "Inaongeza neno kwa {{language}} na kuliunganisha na {{word}}.",
-    "noWords": "Bado hakuna maneno ya {{language}}."
+    "noWords": "Bado hakuna maneno ya {{language}}.",
+    "columnTitle": "Safuwima {{n}}",
+    "columnHelp": "Huchagua lugha ya safuwima hii. Lugha iliyo katika safuwima nyingine hubadilishana nafasi na hii.",
+    "addColumn": "Ongeza safuwima",
+    "addColumnHelp": "Huongeza safuwima kwa lugha moja zaidi.",
+    "removeColumn": "Ondoa safuwima hii",
+    "removeColumnHelp": "Huondoa safuwima hii kwenye jedwali. Maneno hayabadiliki.",
+    "inRows": "Katika safu mlalo {{n}}",
+    "inRowsHelp": "Namba inaonyesha ni safu mlalo ngapi zina neno hili."
   },
   "orgRemove": {
     "button": "Ondoa shirika",

@@ -7159,7 +7159,9 @@
       "howSays": "{{language}} እንዴት እንደሚለው",
       "allHelp": "በዚህ ቋንቋ ያሉትን ዋና ቃላት ሁሉ ዝርዝር ይከፍታል።",
       "typeHelp": "{{language}} እንዴት እንደሚለው ይጻፉ።",
-      "addYourWord": "ቃልዎን ያክሉ"
+      "addYourWord": "ቃልዎን ያክሉ",
+      "inRow": "የ{{language}} ቃሉን በዚህ ረድፍ ያስቀምጡ",
+      "inRowHelp": "ቃሉን ሲያክሉ ከእነዚህ ቃላት ጋር በዚህ ረድፍ ይገባል።"
     },
     "notes": {
       "noteOnRef": "በ{{verse}} ላይ ማስታወሻ",
@@ -8568,15 +8570,9 @@
       "linkShared": "ከጋራ ቃል ጋር አስተሳስር",
       "linkSharedHelp": "ይህን ቃል በሌላ ቋንቋ ካለ የጋራ ቃል ጋር ያስተሳስራል።",
       "linkOwnWordHelp": "ይህን ቃል ድርጅቱ ከሚያጋራው ቃል ጋር ያስተሳስራል፤ ለምሳሌ የኔፓሊ ቃል።",
-      "inLanguage": "ቃላት በ{{language}}",
-      "noneInLanguage": "ከዚህ ቃል ጋር የተሳሰረ የ{{language}} ቃል የለም።",
       "linkOwn": "የ{{language}} ቃል አስተሳስር",
       "linkOwnHelp": "ከ{{language}} ቁልፍ ቃላት አንዱን ከዚህ ቃል ጋር ያስተሳስራል።",
-      "openLinkHelp": "ይህን ትስስር ይከፍታል፤ ማስታወሻዎቹን እና ትስስሩን አስወግድ።",
-      "suggested": "የተጠቆመ",
-      "through": "በ{{words}} በኩል",
-      "accept": "አስተሳስር",
-      "acceptHelp": "ከ{{word}} ጋር ትስስሩን ይሠራል።"
+      "openLinkHelp": "ይህን ረድፍ ይከፍታል፦ ቃላቱንና ማስታወሻዎቹን።"
     },
     "pick": {
       "title": "{{word}}ን ከ... ጋር አስተሳስር",
@@ -8585,8 +8581,6 @@
       "none": "የሚያስተሳስሩት ቃል የለም።"
     },
     "link": {
-      "title": "{{a}} እና {{b}}",
-      "open": "{{word}}ን ክፈት",
       "openHelp": "የጋራውን ቃል ይከፍታል፤ ትርጉሙን እና ሌሎች ትስስሮቹን።",
       "noNotes": "ስለዚህ ትስስር ማስታወሻ የለም።",
       "sayNote": "ማስታወሻ ይናገሩ",
@@ -8596,7 +8590,7 @@
       "addNote": "ማስታወሻ አክል",
       "addNoteHelp": "ስለዚህ ትስስር ማስታወሻውን ያስቀምጣል።",
       "remove": "ትስስሩን አስወግድ",
-      "removeHelp": "በሁለቱ ቃላት መካከል ያለውን ትስስር ያስወግዳል። ማስታወሻዎቹ በታሪክ ውስጥ ይቆያሉ።"
+      "removeHelp": "{{word}}ን ከዚህ ረድፍ ያወጣል። ሌሎቹ ቃላት እንደተገናኙ ይቆያሉ። ማስታወሻዎቹ በታሪክ ውስጥ ይቆያሉ።"
     },
     "toast": {
       "added": "{{word}} ታክሏል።",
@@ -8632,31 +8626,32 @@
     "orgList": "የድርጅቱ ዝርዝር",
     "new": "አዲስ",
     "newHelp": "በ{{language}} ቁልፍ ቃል ያክላል። በድርጅቱ ያለ እያንዳንዱ ቋንቋ ከእሱ ጋር ማገናኘት ይችላል።",
-    "swap": "ዓምዶቹን አቀያይር",
-    "swapHelp": "የግራውን ቋንቋ ወደ ቀኝ፣ የቀኙን ቋንቋ ወደ ግራ ያደርጋል።",
-    "leftTitle": "የግራ ዓምድ",
-    "rightTitle": "የቀኝ ዓምድ",
-    "leftHelp": "የግራ ዓምዱን ቋንቋ ይመርጣል።",
-    "rightHelp": "የቀኝ ዓምዱን ቋንቋ ይመርጣል።",
     "languageHelp": "የ{{language}} ቃላትን በዚህ ዓምድ ያሳያል።",
     "search": "ቁልፍ ቃላትን ፈልግ",
     "all": "ሁሉም",
-    "allHelp": "የግራ ዓምዱን እያንዳንዱን ቃል ያሳያል።",
+    "allHelp": "ሁሉንም ረድፎች ያሳያል።",
     "noLink": "ማገናኛ የለም",
-    "noLinkHelp": "የተገናኘ የ{{language}} ቃል የሌላቸውን ቃላት ብቻ ያሳያል።",
+    "noLinkHelp": "ባዶ አምድ ያላቸውን ረድፎች ብቻ ያሳያል።",
     "empty": "በ{{language}} ቁልፍ ቃላት የሉም",
     "allLinked": "እያንዳንዱ ቃል ማገናኛ አለው።",
     "openHelp": "ይህን ቃል ይከፍታል፦ ትርጉሙን፣ ማገናኛዎቹን እና ማስታወሻዎቹን።",
     "plus": "የ{{language}} ቃልን ከ{{word}} ጋር አገናኝ",
     "plusHelp": "የ{{language}} ቃልን ከዚህ ቃል ጋር ያገናኛል፣ ወይም አዲስ ያክላል።",
-    "pickSub": "{{left}} → {{right}}",
     "find": "ቃል ፈልግ",
     "findOrAdd": "ቃል ፈልግ ወይም አክል",
     "linkHelp": "ይህን ቃል ከ{{word}} ጋር ያገናኛል።",
     "unlinkHelp": "ከ{{word}} ጋር ያለውን ማገናኛ ያስወግዳል።",
     "add": "«{{word}}» አክል",
     "addHelp": "ቃሉን በ{{language}} ያክላል እና ከ{{word}} ጋር ያገናኘዋል።",
-    "noWords": "እስካሁን የ{{language}} ቃላት የሉም።"
+    "noWords": "እስካሁን የ{{language}} ቃላት የሉም።",
+    "columnTitle": "አምድ {{n}}",
+    "columnHelp": "የዚህን አምድ ቋንቋ ይመርጣል። በሌላ አምድ ያለ ቋንቋ ከዚህ ጋር ቦታ ይቀያየራል።",
+    "addColumn": "አምድ ያክሉ",
+    "addColumnHelp": "ለአንድ ተጨማሪ ቋንቋ አምድ ያክላል።",
+    "removeColumn": "ይህን አምድ ያስወግዱ",
+    "removeColumnHelp": "ይህን አምድ ከሰንጠረዡ ያስወግዳል። ቃላቱ አይቀየሩም።",
+    "inRows": "በ{{n}} ረድፎች ውስጥ",
+    "inRowsHelp": "ቁጥሩ ይህ ቃል ያለባቸውን ረድፎች ብዛት ያሳያል።"
   },
   "orgRemove": {
     "button": "ድርጅቱን አስወግድ",

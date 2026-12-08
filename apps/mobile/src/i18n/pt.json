@@ -7460,7 +7460,9 @@
       "howSays": "Como se diz em {{language}}",
       "allHelp": "Abre a lista de todas as palavras-chave neste idioma.",
       "typeHelp": "Digite como {{language}} diz.",
-      "addYourWord": "Adicionar a sua palavra"
+      "addYourWord": "Adicionar a sua palavra",
+      "inRow": "Pôr a palavra em {{language}} nesta linha",
+      "inRowHelp": "Quando você adiciona a palavra, ela vai para esta linha com estas palavras."
     },
     "notes": {
       "noteOnRef": "Nota em {{verse}}",
@@ -8947,15 +8949,9 @@
       "linkShared": "Vincular a uma palavra compartilhada",
       "linkSharedHelp": "Vincula esta palavra a uma palavra compartilhada de outro idioma.",
       "linkOwnWordHelp": "Vincula esta palavra a uma palavra que a organização compartilha, por exemplo uma palavra em nepalês.",
-      "inLanguage": "Palavras em {{language}}",
-      "noneInLanguage": "Nenhuma palavra em {{language}} está vinculada a esta palavra.",
       "linkOwn": "Vincular uma palavra em {{language}}",
       "linkOwnHelp": "Vincula uma das palavras-chave em {{language}} a esta palavra.",
-      "openLinkHelp": "Abre este vínculo: as notas, e Tirar vínculo.",
-      "suggested": "Sugerido",
-      "through": "por meio de {{words}}",
-      "accept": "Vincular",
-      "acceptHelp": "Faz o vínculo com {{word}}."
+      "openLinkHelp": "Abre esta linha: as palavras e as notas."
     },
     "pick": {
       "title": "Vincular {{word}} a",
@@ -8964,8 +8960,6 @@
       "none": "Nenhuma palavra para vincular."
     },
     "link": {
-      "title": "{{a}} e {{b}}",
-      "open": "Abrir {{word}}",
       "openHelp": "Abre a palavra compartilhada: o significado e os outros vínculos.",
       "noNotes": "Nenhuma nota sobre este vínculo.",
       "sayNote": "Fale uma nota",
@@ -8975,7 +8969,7 @@
       "addNote": "Adicionar nota",
       "addNoteHelp": "Salva a nota sobre este vínculo.",
       "remove": "Tirar vínculo",
-      "removeHelp": "Tira o vínculo entre as duas palavras. As notas ficam no histórico."
+      "removeHelp": "Tira {{word}} desta linha. As outras palavras continuam ligadas. As notas ficam no histórico."
     },
     "toast": {
       "added": "{{word}} foi adicionada.",
@@ -9011,31 +9005,32 @@
     "orgList": "Lista da organização",
     "new": "Nova",
     "newHelp": "Adiciona uma palavra-chave em {{language}}. Cada idioma da organização pode se ligar a ela.",
-    "swap": "Trocar as colunas",
-    "swapHelp": "Põe o idioma da esquerda à direita e o da direita à esquerda.",
-    "leftTitle": "Coluna da esquerda",
-    "rightTitle": "Coluna da direita",
-    "leftHelp": "Escolhe o idioma da coluna da esquerda.",
-    "rightHelp": "Escolhe o idioma da coluna da direita.",
     "languageHelp": "Mostra as palavras em {{language}} nesta coluna.",
     "search": "Buscar palavras-chave",
     "all": "Todas",
-    "allHelp": "Mostra cada palavra da coluna da esquerda.",
+    "allHelp": "Mostra todas as linhas.",
     "noLink": "Sem ligação",
-    "noLinkHelp": "Mostra só as palavras que não têm uma palavra em {{language}} ligada.",
+    "noLinkHelp": "Mostra só as linhas que têm uma coluna vazia.",
     "empty": "Nenhuma palavra-chave em {{language}}",
     "allLinked": "Cada palavra tem uma ligação.",
     "openHelp": "Abre esta palavra: o significado, as ligações e as notas.",
     "plus": "Ligar uma palavra em {{language}} a {{word}}",
     "plusHelp": "Liga uma palavra em {{language}} a esta palavra, ou adiciona uma nova.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Encontrar uma palavra",
     "findOrAdd": "Encontrar ou adicionar uma palavra",
     "linkHelp": "Liga esta palavra a {{word}}.",
     "unlinkHelp": "Remove a ligação com {{word}}.",
     "add": "Adicionar “{{word}}”",
     "addHelp": "Adiciona a palavra em {{language}} e a liga a {{word}}.",
-    "noWords": "Ainda não há palavras em {{language}}."
+    "noWords": "Ainda não há palavras em {{language}}.",
+    "columnTitle": "Coluna {{n}}",
+    "columnHelp": "Escolhe o idioma desta coluna. Um idioma que está em outra coluna troca de lugar com esta.",
+    "addColumn": "Adicionar uma coluna",
+    "addColumnHelp": "Adiciona uma coluna para mais um idioma.",
+    "removeColumn": "Remover esta coluna",
+    "removeColumnHelp": "Remove esta coluna da tabela. As palavras não mudam.",
+    "inRows": "Em {{n}} linhas",
+    "inRowsHelp": "O número mostra quantas linhas têm esta palavra."
   },
   "orgRemove": {
     "button": "Remover organização",
