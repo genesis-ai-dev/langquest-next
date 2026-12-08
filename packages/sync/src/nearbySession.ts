@@ -1745,7 +1745,15 @@ export class NearbySession {
   private async topUp(part: 'whole' | 'setup' | 'rest'): Promise<void> {
     const library = this.opt.library;
     if (!library || !this.theirHello?.can.includes(COPY_LIBRARY_ABILITY)) return;
-    const how: LibraryDocsAsk = { ...this.docsAsk(true), ...(part === 'whole' ? {} : { part }) };
+    // Each document kept shows in the progress line as it comes (2026-12-07): after the files, the session's last minute.
+    const before = this.report.topUp;
+    let kept = 0;
+    const onKept = () => {
+      kept += 1;
+      this.report.topUp = addTaken(before, { kept, refused: 0, missing: 0, capped: false });
+      this.opt.onProgress?.(this.report);
+    };
+    const how: LibraryDocsAsk = { ...this.docsAsk(true), ...(part === 'whole' ? {} : { part }), onKept };
     // The rest after the files (2026-12-07) is documents only: the rows and the names came with the setup.
     const withNames = part !== 'rest';
     // The rows of the Bibles other organizations share that the team reads first, so the list the documents come from names them (review item 9).
@@ -1756,7 +1764,7 @@ export class NearbySession {
       ? await takeLabels(this.copyAsker(), library.labels, async () => labelKeysOf(library.org() ?? { library: {} }, await this.local(() => docsListOf(library))))
       : 0;
     const taken = { ...docs, ...(labels > 0 ? { labels } : {}), ...(shared > 0 ? { shared } : {}) };
-    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = addTaken(this.report.topUp, taken);
+    if (taken.kept + taken.refused + taken.missing + labels + shared > 0 || taken.capped) this.report.topUp = addTaken(before, taken);
     if (taken.kept > 0 || labels > 0 || shared > 0) this.report.changed = true;
   }
 

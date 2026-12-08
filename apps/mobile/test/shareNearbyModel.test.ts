@@ -117,7 +117,7 @@ describe('the Share nearby switch', () => {
 
   it('says what the room does: looking, sharing with a teammate by name, up to date with one or with everyone', () => {
     expect(switchLineOf(facts({}, { running: true }))).toEqual({ t: 'looking' });
-    const current = { tag: 's', role: 'i' as const, eventsIn: 0, eventsOut: 0, filesIn: 2, filesOut: 0, guideFilesIn: 0 };
+    const current = { tag: 's', role: 'i' as const, eventsIn: 0, eventsOut: 0, filesIn: 2, filesOut: 0, guideFilesIn: 0, docsIn: 0 };
     expect(switchLineOf(facts({}, { running: true, current, teammates: [sam] }))).toEqual({ t: 'sharing', with: 'sam' });
     expect(switchLineOf(facts({}, { running: true, current: { ...current, tag: 'x' }, teammates: [sam] }))).toEqual({ t: 'sharing', with: null });
     expect(switchLineOf(facts({}, { running: true, level: true, met: true, teammates: [sam] }))).toEqual({ t: 'level', with: 'sam' });
@@ -173,7 +173,7 @@ describe('Share nearby\'s states', () => {
     expect(stageOf(view({}, { running: true, level: true, met: true }))).toEqual({ t: 'running', level: true, sharing: false });
     // Level with nobody heard this run is still looking for teammates (5.11).
     expect(stageOf(view({}, { running: true, level: true }))).toEqual({ t: 'running', level: false, sharing: false });
-    expect(stageOf(view({}, { running: true, current: { tag: 't', role: 'i', eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0 } }))).toMatchObject({ sharing: true });
+    expect(stageOf(view({}, { running: true, current: { tag: 't', role: 'i', eventsIn: 0, eventsOut: 0, filesIn: 0, filesOut: 0, guideFilesIn: 0, docsIn: 0 } }))).toMatchObject({ sharing: true });
     expect(stageOf(view())).toEqual({ t: 'starting' });
   });
 
@@ -197,7 +197,7 @@ describe('Share nearby\'s states', () => {
 
   it('draws no line or row for a played-back advert or a stranger: nothing moved and nobody named', () => {
     const line = {
-      tag: 't', profileId: null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0, guideFilesShort: 0,
+      tag: 't', profileId: null, role: 'i' as const, how: 'silent', linkKind: null, eventsIn: 0, eventsOut: 0, refused: 0, filesIn: 0, filesOut: 0, filesFailed: 0, guideFilesIn: 0, guideFilesShort: 0, docsIn: 0,
       noRoom: false, cutBackups: false, olderFromServer: false
     };
     expect(linesShown([line])).toEqual([]);
@@ -208,6 +208,9 @@ describe('Share nearby\'s states', () => {
     // So are guide files that waited for room: the person learns why they are missing.
     expect(linesShown([{ ...line, how: 'done', guideFilesShort: 3 }]).map((l) => l.guideFilesShort)).toEqual([3]);
     expect(has(en, 'nearby.came.guideFilesShort')).toBe(true);
+    // And the library's documents, which come at a session's end (2026-12-07).
+    expect(linesShown([{ ...line, how: 'done', docsIn: 9 }]).map((l) => l.docsIn)).toEqual([9]);
+    expect(has(en, 'nearby.came.docsIn')).toBe(true);
     expect(teammatesShown([{ tag: 'a', key: null, profileId: null, older: false, state: 'missed' }, { tag: 'b', key: null, profileId: null, older: false, state: 'maybe' }]).map((m) => m.tag)).toEqual(['b']);
   });
 });

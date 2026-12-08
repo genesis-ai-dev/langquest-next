@@ -395,6 +395,15 @@ describe('a phone takes the documents its language uses that it lacks', () => {
     expect(here.kept.sort()).toEqual([h(fia), h(offered)].sort());
   });
 
+  it('says each document it keeps as it keeps it', async () => {
+    const here = shelfOf([]);
+    const { asker } = askerTo(LibraryDocsSender.of(shelfOf([fia, offered]).library));
+    let said = 0;
+    const got = await takeLibraryDocs(asker, here.library, { sha256: fakeSha256 }, { held: true, onKept: () => { said += 1; } });
+    expect(said).toBe(got.kept);
+    expect(said).toBe(2);
+  });
+
   it('of an older teammate, which cannot say what it holds, it asks each hash', async () => {
     const here = shelfOf([]);
     const { asker, asks } = askerTo(LibraryDocsSender.of(shelfOf([fia]).library));
@@ -766,6 +775,23 @@ describe.each(STORES)('two members top each other up in a session, on the %s sto
     expect(db.kept.sort()).toEqual([h(fia), h(offered)].sort());
     expect(await a.keep.peers()).toHaveLength(1);
     expect(await b.keep.peers()).toHaveLength(1);
+  });
+
+  // The documents come at a session's end, after the files: Share nearby counts them as they come (2026-12-07).
+  it('each document a session keeps shows in its progress as it comes, and its report ends with them all', async () => {
+    const a = await testPhone(server, make(), ana, shelf);
+    const b = await testPhone(server, make(), sam, shelf);
+    const pair = memoryNearbyPair({ time, files: shelf, kind: 'bluetooth' });
+    // As with an older teammate, every document comes in one ask, so only the count of each kept moves it in steps.
+    olderOn(pair.a);
+    olderOn(pair.b);
+    const kept: number[] = [];
+    const [ra] = await settled<[NearbySessionReport, NearbySessionReport]>(time,
+      sessionFor(a, 'i', pair.a, time, { library: shelfOf([]).library, onProgress: (r) => { if (r.topUp) kept.push(r.topUp.kept); } }).run(),
+      sessionFor(b, 'r', pair.b, time, { library: shelfOf([fia, offered]).library }).run());
+    expect(ra.ended).toEqual({ how: 'done' });
+    expect(ra.topUp).toMatchObject({ kept: 2, refused: 0 });
+    expect([...new Set(kept)]).toEqual([1, 2]);
   });
 
   it('a pair whose documents never settle meets again only a set number of times a run', async () => {

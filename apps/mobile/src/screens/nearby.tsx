@@ -227,7 +227,8 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
                 <ActivityIndicator color={C.primary} />
                 <Text style={[txt.body, { flex: 1, fontWeight: '700' }]}>{t('nearby.sharingWith', { name: props.who(sharingWith) })}</Text>
               </View>
-              <Counts eventsIn={current.eventsIn} eventsOut={current.eventsOut} filesIn={current.filesIn} filesOut={current.filesOut} guideFilesIn={current.guideFilesIn} />
+              <Counts eventsIn={current.eventsIn} eventsOut={current.eventsOut} filesIn={current.filesIn} filesOut={current.filesOut} guideFilesIn={current.guideFilesIn}
+                docsIn={current.docsIn} />
             </View>
           ) : stage.level ? null : (
             <View style={styles.line}>
@@ -354,9 +355,11 @@ const STATE_BADGE = {
 
 /**
  * Changes and recordings each way, as label and number, so no language needs a plural for them;
- * and guide pictures and audio received, only when some came (5.12, Library files).
+ * and guide pictures and audio, and the library's documents, received, only when some came (5.12,
+ * Library files; In the order of what matters: the documents come last, so their line is what
+ * shows the end of a session moving).
  */
-function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; filesOut: number; guideFilesIn: number }) {
+function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; filesOut: number; guideFilesIn: number; docsIn: number }) {
   return (
     <View style={styles.counts}>
       <Text style={txt.sm}>{t('nearby.came.changesIn', { n: props.eventsIn })}</Text>
@@ -364,6 +367,7 @@ function Counts(props: { eventsIn: number; eventsOut: number; filesIn: number; f
       <Text style={txt.sm}>{t('nearby.came.filesIn', { n: props.filesIn })}</Text>
       <Text style={txt.sm}>{t('nearby.came.filesOut', { n: props.filesOut })}</Text>
       {props.guideFilesIn ? <Text style={txt.sm}>{t('nearby.came.guideFilesIn', { n: props.guideFilesIn })}</Text> : null}
+      {props.docsIn ? <Text style={txt.sm}>{t('nearby.came.docsIn', { n: props.docsIn })}</Text> : null}
     </View>
   );
 }
@@ -380,7 +384,7 @@ function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: st
         return (
           <Card key={`${l.tag ?? ''}-${i}`}>
             <Text style={[txt.body, { fontWeight: '700' }]}>{props.who(l.profileId)}</Text>
-            <Counts eventsIn={l.eventsIn} eventsOut={l.eventsOut} filesIn={l.filesIn} filesOut={l.filesOut} guideFilesIn={l.guideFilesIn} />
+            <Counts eventsIn={l.eventsIn} eventsOut={l.eventsOut} filesIn={l.filesIn} filesOut={l.filesOut} guideFilesIn={l.guideFilesIn} docsIn={l.docsIn} />
             {l.refused ? <Text style={txt.smMuted}>{t('nearby.came.refused', { n: l.refused })}</Text> : null}
             {l.filesFailed ? <Text style={txt.smMuted}>{t('nearby.came.filesFailed', { n: l.filesFailed })}</Text> : null}
             {ended ? <Text style={txt.smMuted}>{t(ended)}</Text> : null}
@@ -395,7 +399,7 @@ function CameAcross(props: { sessions: readonly NearbySessionLine[]; who: (p: st
   );
 }
 
-/** Ready to carry (5.8): whether this phone holds everything it knows of, and what is missing and why. Each teammate is in Teammates above. */
+/** Ready to carry (5.8): whether this phone holds all the team's work it knows of, and what is missing and why. Each teammate is in Teammates above. */
 function CarryCard(props: { carry: ReadyToCarry; holding: number; who: (p: string | null) => string }) {
   const { carry, who } = props;
   const lines: { key: string; text: string; tone?: string }[] = [];

@@ -999,8 +999,9 @@ protocol version.
   general sentence covers the address, because a phone cannot read this about itself: some
   phones keep the same Wi-Fi address, so someone with equipment nearby could recognise this
   phone.
-- **Ready to carry.** It says whether this phone holds everything it knows of, or how much
-  is missing and why: no room, a file nobody in range has, pulled changes that can be
+- **Ready to carry.** It says whether this phone holds all the team's work it knows of (the words
+  said "everything" until 2026-12-08, though guides and Bible text, which now come last, were never
+  counted), or how much is missing and why: no room, a file nobody in range has, pulled changes that can be
   shared only after this phone next reaches the server, or "This phone holds as much of
   Sam's work as it can. The rest stays on Sam's phone until someone reaches the internet."
   A file this phone knows the server has stored is never missing, whatever an older
@@ -2709,7 +2710,12 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   could use, and how many it got and served. Field diagnostics record them (`libHeld`, `libTheirs`,
   `libGot`, `libServed`), and the documents a session topped up (`docsKept` and the rest).
 - **On screen** (2026-11-24). Share nearby counts what came, apart from recordings, only when any
-  did: "Guide pictures and audio received" (`guideFilesIn`). A starting copy carries none, but
+  did: "Guide pictures and audio, and Bible audio, received" (`guideFilesIn`; from 2026-12-08 the
+  words name the Bible audio a library source's chapters bring, which this count always included),
+  and "Guides, notes and Bible text received" (`docsIn`, the documents a session topped up,
+  2026-12-08). Since the documents come at a session's end (In the order of what matters), their
+  line is what moves then: it counts each as it is kept (`LibraryDocsAsk.onKept`), so the session's
+  last minute does not look stuck after the recordings. A starting copy carries none, but
   since 2026-11-24 the join's link brings them after a whole copy when both phones run a build
   from then (`join-exchange`, `library-files`). So Let someone in once the person is in
   (`letInGuideFilesLine`), and the new phone's progress screen once the copy is left to finish
