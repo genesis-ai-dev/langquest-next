@@ -125,7 +125,7 @@ function TeamRow(props: { ctx: Ctx; step: TeamStep; people: string[] | null; onP
       style={({ pressed }) => [styles.teamCard, pressed && { opacity: 0.7 }]}>
       <View style={[styles.teamTile, { backgroundColor: look.tile }]} testID="team-row-icon">
         <Ico name={step.part === 'make' ? 'mic' : 'search'} size={20} color={look.color} strokeWidth={2.2} />
-        {look.mark ? <View style={[styles.teamMark, { backgroundColor: look.tile }]}><Ico name={look.mark} size={11} color={look.color} strokeWidth={3} /></View> : null}
+        {look.mark ? <View style={[styles.teamMark, { backgroundColor: look.tile }]}><Ico name={look.mark} size={14} color={look.color} strokeWidth={3} /></View> : null}
       </View>
       <HelpBadge spot={spot} />
       <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
@@ -206,7 +206,8 @@ const styles = StyleSheet.create({
   teamCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingVertical: space.md, paddingHorizontal: space.md + 2,
     borderRadius: radius.lg, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
   teamTile: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  teamMark: { position: 'absolute', right: -4, bottom: -4, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: C.card,
+  // Big enough to cover a corner of the icon, so the state reads first (Caleb Koster, 2026-12-08).
+  teamMark: { position: 'absolute', right: -6, bottom: -6, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: C.card,
     alignItems: 'center', justifyContent: 'center' },
   teamName: { fontSize: 17, fontWeight: '800', color: C.dark }
 });

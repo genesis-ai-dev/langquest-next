@@ -200,7 +200,9 @@ test('REV-061 A step makes something from an earlier step, and a check of its ow
   // Its row says the work, with both languages.
   const row = visible(rev.page.getByRole('button', { name: new RegExp(`^${MAKE_ROW}, `) })).first();
   await shot(rev.page, '8-passage-make-it', row);
-  await shot(rev.page, '18-icons-passage', ...[3, 0, 1, 2, 4, 5, 6].map((i) => rev.page.getByTestId('team-row-icon').locator('visible=true').nth(i)));
+  // A ring round each row, clear of the icon and the small mark on its corner.
+  const rows = rev.page.locator('[data-testid^="team-row-"]:not([data-testid="team-row-icon"])').locator('visible=true');
+  await shot(rev.page, '18-icons-passage', ...[3, 0, 1, 2, 4, 5, 6].map((i) => rows.nth(i)));
   await row.click();
   await visible(sheet(rev.page).getByRole('button', { name: 'Record it', exact: true })).first().click();
   await expect(text(rev.page, 'Swahili · Version 1 · part 1')).toBeVisible();
