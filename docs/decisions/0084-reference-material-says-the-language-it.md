@@ -122,3 +122,15 @@ at a time, with a chip for each team language at the top, in the same order,
 in place of one section under the other. Bible Brain has dozens of English
 Bibles, and a section for each language put the Swahili ones below a long
 English list. A language found by a search gets a chip of its own.
+
+Amended (2026-12-08, the admin who answered LAN-383): a passage that the
+chosen language of a guide set has no guide for says so on its record, in
+one muted line over the path: "No FIA guide in Swahili for this passage".
+The line is not a numbered step, so Record stays step 1 and there is
+nothing to open. Before, `chosenOnly` left English FIA
+out once a team chose Swahili FIA, and the path dropped Study with no word,
+so a team on Exodus (Swahili FIA has only Mark and Luke) saw its Study step
+vanish (LAN-383). The rule that a team is not handed English FIA where its
+chosen language has none stays; the admin asked only that the app say so.
+The line shows only once the passage's guides are looked up, so it never
+flashes while documents load.

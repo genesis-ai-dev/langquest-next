@@ -7,7 +7,7 @@ import {
   type AnyEvent, type CollectionDoc, type LibraryDoc, type LibraryItemView, type MaterialDoc
 } from '@langquest-next/core';
 import type { SharedItem } from '../src/library/model';
-import { chooseSetLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
+import { chooseSetLanguage, chosenGuideLanguage, chosenOnly, guideSets, hideSet, isWordSet, setKeyOf, setName, setReach, suggestedMember, type GuideSet } from '../src/reference/guideSets';
 import { biblesFor, hasMaterial, languageChoices, memberIn, startingLanguage } from '../src/reference/languageChoices';
 import { docCodes, docInLanguages, docLanguage, languagesLine, readerLanguage, sameCodes, sameLanguage, teamLanguage } from '../src/reference/languages';
 import { helpsSummary, languageLabel } from '../src/admin/adminModel';
@@ -212,6 +212,20 @@ describe('a guide set in several languages', () => {
     // FIA from another organization is another set: it stays.
     const theirs = { ...src(eng), origin: 'someone' };
     expect(chosenOnly([[src(fra)], [theirs]], get)).toEqual([[src(fra)], [theirs]]);
+  });
+
+  it('names the guide set language a passage’s team chose, so a passage it has no guide for can say so (LAN-383)', () => {
+    const { docs, eng, fra } = library();
+    const get = (h: string) => docs[h] ?? null;
+    const src = (it: LibraryItemView) => ({ key: it.itemId, hash: it.current!, origin: 'langquest' });
+    const note = { key: 'note', hash: H('3'), origin: '' };
+    expect(chosenGuideLanguage([note, src(fra)], get)).toEqual({ pattern: 'FIA', language: 'fra' });
+    expect(chosenGuideLanguage([src(eng)], get)).toEqual({ pattern: 'FIA', language: 'eng' });
+    // Nothing chosen, or only material that is no guide set: nothing to say.
+    expect(chosenGuideLanguage([], get)).toBeNull();
+    expect(chosenGuideLanguage([note], get)).toBeNull();
+    // A document not loaded yet says nothing either.
+    expect(chosenGuideLanguage([{ key: 'x', hash: H('9'), origin: 'langquest' }], get)).toBeNull();
   });
 });
 

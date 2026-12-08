@@ -3979,6 +3979,7 @@
       "studyDone": "{{name}} · imekamilika",
       "studySteps_one": "{{name}} · hatua {{done}} kati ya {{count, number}}",
       "studySteps_other": "{{name}} · hatua {{done}} kati ya {{count, number}}",
+      "noStudyIn": "Hakuna mwongozo wa {{pattern}} kwa {{language}} kwa kifungu hiki",
       "record": "Rekodi",
       "yourParts": "Sehemu zako zimerekodiwa, bado hazijachapishwa.",
       "someParts": "Baadhi ya sehemu zimerekodiwa, bado hazijachapishwa.",

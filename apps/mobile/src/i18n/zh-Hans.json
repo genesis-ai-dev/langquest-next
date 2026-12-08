@@ -3850,6 +3850,7 @@
       "study": "学习",
       "studyDone": "{{name}} · 已完成",
       "studySteps_other": "{{name}} · {{done}}/{{count, number}} 步",
+      "noStudyIn": "这个经段没有{{language}}的{{pattern}}指南",
       "record": "录音",
       "yourParts": "你的录音片段已录好，还没有发布。",
       "someParts": "有些录音片段已录好，还没有发布。",
