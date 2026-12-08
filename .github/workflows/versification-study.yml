@@ -1,0 +1,72 @@
+# Research only (research/versification/README.md): read sample chapters of
+# Bible Brain Bibles for the versification study, slowly. Runs on a push to
+# the study's branch, never on main. Three jobs in a row, each about 5.5 hours;
+# each starts from the chapters the one before it read.
+name: versification-study
+
+on:
+  push:
+    branches: [claude/project-thread-6ye0sd]
+    paths: [research/versification/**, .github/workflows/versification-study.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: versification-study
+  cancel-in-progress: false
+
+jobs:
+  read1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read chapters
+        working-directory: research/versification
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          RATE: '1.0'
+          MINUTES: '330'
+        run: gunzip -kf tasks.json.gz && python3 bible_brain_read.py tasks.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: bible-brain-1, path: research/versification/out/, if-no-files-found: ignore }
+  read2:
+    needs: read1
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: bible-brain-1, path: research/versification/out/ }
+      - name: Read chapters
+        working-directory: research/versification
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          RATE: '1.0'
+          MINUTES: '330'
+        run: gunzip -kf tasks.json.gz && python3 bible_brain_read.py tasks.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: bible-brain-2, path: research/versification/out/, if-no-files-found: ignore }
+  read3:
+    needs: read2
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: bible-brain-2, path: research/versification/out/ }
+      - name: Read chapters
+        working-directory: research/versification
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          RATE: '1.0'
+          MINUTES: '330'
+        run: gunzip -kf tasks.json.gz && python3 bible_brain_read.py tasks.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: bible-brain-3, path: research/versification/out/, if-no-files-found: ignore }
