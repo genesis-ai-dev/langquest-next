@@ -3913,7 +3913,9 @@
         "noteCount": "El número en su esquina cuenta sus notas."
       },
       "addNoteHelp": "Di o escribe una nota sobre esta parte. Se queda con el estudio.",
-      "answerHelp": "Di o escribe tu respuesta. Se queda con el estudio."
+      "answerHelp": "Di o escribe tu respuesta. Se queda con el estudio.",
+      "notInYours": "No hay guía en {{wanted}} para este pasaje. Muestra {{shown}}.",
+      "notInYoursHelp": "Este pasaje no tiene guía en tu idioma, así que se muestra la guía en otro idioma. Yo → Idiomas que conozco tiene tus idiomas."
     },
     "preview": {
       "linksHelp": "Las palabras subrayadas abren su imagen, su mapa o su significado."
@@ -4168,8 +4170,10 @@
       },
       "thenTheTeam": "Luego el equipo",
       "teamHears": "Luego el equipo puede escucharla",
-      "makeIt": "{{what}} · hacerla",
-      "checkIt": "{{what}} · revisarla"
+      "makeIt": "Grabar {{what}} de {{from}} a {{into}}",
+      "checkIt": "Revisar {{what}} de {{from}} a {{into}}",
+      "checkItInSentence": "revisión de {{what}} de {{from}} a {{into}}",
+      "madeName": "{{what}} de {{from}} a {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4248,6 +4252,7 @@
       "main": {
         "hearFeedback": "Escuchar los comentarios",
         "backTranslate": "Retrotraducirlo",
+        "again": "{{action}} otra vez",
         "doCheck": "Hacer la {{check}}",
         "study": "Estudiar",
         "record": "Grabar",
@@ -6608,12 +6613,11 @@
       "asked": "{{name}} lo pidió",
       "playDirections": "Reproducir sus instrucciones",
       "toCompare": "{{kind}} para comparar",
-      "madeForCheckBt": "Hecha para esta verificación: {{into}} con las propias palabras del retrotraductor. Compara su sentido con la fuente.",
-      "madeForCheck": "Hecha para esta verificación: {{into}} con las propias palabras de quien la hizo. Compara su sentido con la fuente.",
       "aRecording": "una grabación",
       "compareFrom": "{{who}} · de la versión {{n}} · {{when}}",
       "madeFromOlder": "Hecha a partir de la versión {{from}}; tú estás revisando la versión {{now}}. Revisa qué cambió.",
       "playThe": "Reproducir la {{what}}",
+      "playMadeFrom": "Reproducir el {{language}} del que se hizo",
       "playTheRecording": "Reproducir la grabación",
       "noRecording": "No tiene grabación adjunta.",
       "btNote": "Nota del retrotraductor",
@@ -6712,6 +6716,11 @@
       "onRecordWithAnswer": "Queda en el registro con tu respuesta",
       "nameHearsWithAnswer": "{{name}} lo escucha con tu respuesta",
       "whatShouldChange": "¿Qué debería cambiar?",
+      "goesTo": "Va a {{name}}",
+      "goesToTitle": "¿Quién lo cambia?",
+      "goesToHelp": "Abre quién lo cambia: el traductor, o quien hizo lo que escucha esta revisión.",
+      "goesToVersionHelp": "El traductor cambia la versión.",
+      "goesToBtHelp": "Lo hacen otra vez.",
       "sayWhatTheySaidMine": "Di lo que dijeron. Queda en el registro.",
       "sayWhatTheySaid": "Di lo que dijeron. {{name}} lo escuchará.",
       "sayInYourWordsMine": "Dilo con tus palabras. Queda en el registro.",
@@ -7004,6 +7013,9 @@
     "listenTo": "Escuchar la versión {{n}}",
     "madeFrom": "Tus partes se hicieron a partir de la versión {{n}}",
     "madeFromBody": "Ya salió la versión {{n}}, y al publicar, tu {{what}} queda con ella. Vuelve a escuchar y rehaz cualquier parte que haya cambiado.",
+    "noSource": "Esperando {{step}}",
+    "nothingForPart": "No hay {{language}} para esta parte",
+    "feedbackFrom": "{{name}} pide cambios · {{check}}",
     "openYour": "Abrir tu {{what}}",
     "yourWhat": "Tu {{what}}, {{said}}",
     "loadingParts": "Cargando tus partes…",
@@ -7576,7 +7588,9 @@
       "dictionaryRowHelpMany": "Marca este idioma para el diccionario del equipo. La línea dice cuántos artículos tiene y cuánto descarga cada teléfono.",
       "subMany_one": "Viene en {{count, number}} idioma. Marca cada uno que conoce el equipo de {{team}}.",
       "subMany_many": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}.",
-      "subMany_other": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}."
+      "subMany_other": "Viene en {{count, number}} idiomas. Marca cada uno que conoce el equipo de {{team}}.",
+      "guideManyUseHelp": "El equipo recibe estas guías en cada idioma marcado. Cada persona lee la guía de un pasaje en un idioma que conoce.",
+      "guideRowHelpMany": "Marca este idioma para las guías del equipo. La línea dice cuántos pasajes tienen una."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7865,6 +7879,7 @@
     "sameTime": "al mismo tiempo",
     "openHelp": "Sus personas, preguntas, lo que ven en pantalla y ayudas",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} pregunta",
     "questionsCount_many": "{{count, number}} preguntas",
     "questionsCount_other": "{{count, number}} preguntas",
@@ -7888,6 +7903,7 @@
     },
     "gone": "Esta ya no es una de las verificaciones del idioma",
     "checkOf": "Verificación {{n}} · {{language}}",
+    "stepOf": "Paso {{n}} · {{language}}",
     "people": "Personas",
     "questions": "Preguntas",
     "helps": "Ayudas",
@@ -7940,6 +7956,7 @@
     "addThisHelp": "Agrega esta verificación después de las demás.",
     "newCheckHelp": "El nombre de una verificación nueva, cuando no es ninguna de estas.",
     "addCheckHelp": "Elige una verificación que tu organización conoce, o ponle nombre a una nueva.",
+    "addThis": "Agregar {{name}}",
     "draftDoneHelp": "Guarda estas verificaciones para el idioma nuevo y vuelve atrás.",
     "removePersonHelp": "Quita a esta persona de esta verificación. Agregar personas la vuelve a poner.",
     "addPeopleHelp": "Elige quién hace esta verificación. Si no eliges a nadie, puede hacerla cualquiera.",
@@ -8011,7 +8028,6 @@
     "checkedAtPickHelp": "Esta revisión lo escucha.",
     "ownCheck": "Una revisión propia",
     "ownCheckHelp": "Agrega justo después de esta una revisión que lo escucha.",
-    "ownCheckName": "Revisión de {{name}}",
     "undoHelp": "Deshace tu último cambio en las verificaciones. Tócalo otra vez para ir más atrás.",
     "removeAsk": "¿Quitar {{check}}?",
     "into": {
@@ -8024,6 +8040,28 @@
       "unlisted": "¿No está? Usa el nombre tal como lo escribiste.",
       "anotherHelp": "Busca otro idioma en la lista de idiomas.",
       "saved": "{{check}}: en {{language}}"
+    },
+    "madeFrom": {
+      "row": "Hecha a partir de",
+      "rowHelp": "Abre a partir de qué lo hacen: la versión, o lo que hizo un paso anterior.",
+      "version": "La versión",
+      "pickHelp": "Lo hacen a partir de esto.",
+      "saved": "{{check}}: a partir de {{what}}",
+      "savedVersion": "{{check}}: a partir de la versión"
+    },
+    "step": {
+      "checks": "Revisar algo",
+      "checksHelp": "Alguien escucha y dice si está bien.",
+      "makes": "Hacer algo",
+      "makesHelp": "Alguien hace una grabación nueva a partir de un paso anterior, en el idioma que elijas. Tiene su propia revisión."
+    },
+    "hears": {
+      "row": "Qué revisar",
+      "rowHelp": "Abre qué revisan aquí: la versión, o lo que hizo un paso anterior, junto con la versión.",
+      "pickHelp": "Revisan lo que hizo ese paso, junto con la versión.",
+      "versionHelp": "Revisan solo la versión.",
+      "saved": "Qué revisar: {{what}}",
+      "savedVersion": "Qué revisar: la versión"
     },
     "peopleWhenInvited": "Elígelas al invitarlas"
   },

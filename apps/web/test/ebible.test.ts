@@ -102,6 +102,11 @@ describe('eBible\'s list of Bibles', () => {
     // LangQuest offers the Berean Standard Bible already.
     expect(ebiblesIn(rows, 'eng')).toEqual([]);
   });
+
+  it('files a Bible eBible gives a wrong language code under the right one', () => {
+    const [row] = ebibleCatalog('"languageCode","translationId","title"\n"lng","lrg","Larrakia Christmas Story"');
+    expect(row?.language).toBe('lrg');
+  });
 });
 
 describe('a Bible\'s licence', () => {

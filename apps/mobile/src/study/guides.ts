@@ -75,6 +75,8 @@ export interface StudyGuide {
   source: string;
   /** The passage it covers, as people say it ("Genesis 2:4–25"). */
   passage: string;
+  /** The language it is in (ISO 639-3), when its document says. */
+  language?: string;
   steps: StudyStep[];
   resources: StudyResource[];
   /** Glossary entries by the term links' refs ("t63"), when the material has them. */

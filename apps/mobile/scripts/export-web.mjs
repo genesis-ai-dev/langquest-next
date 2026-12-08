@@ -568,17 +568,42 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 2 KB (the languoid link) and this branch's 18 KB, added when both merged.
 // 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages (Caleb chose tick boxes with each
 // language's size): the tick-box sheet (reference/GuideLanguageSheet.tsx ManyLanguagesSheet) and 6 lines in each catalog.
+// Raised by 14 KB with steps that make something from an earlier step (Caleb Koster, 2026-12-04 and 2026-12-07,
+// docs/decisions/2026-12-04-back-translation-in-stages.md), a few hundred bytes past 12 KB in production with main at
+// efe81a8e: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), Checks something or Makes something
+// when a check is added, Made from and Checks on a step's page with their sheets, the workspace playing what it is
+// made from and the feedback above its parts, and 21 lines in each of the 16 catalogs.
+// Main's and this branch's raises, added when both merged.
+// Raised by 3 KB more with Caleb Koster's notes of 2026-12-07 on that change: the first visit's 2 KB
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), the language pills and the arrows on the Checks screens, and the
+// longer lines in the 16 catalogs.
+// Main's 25 KB (the Dictionary pill, DBL recordings, key words in rows, the languoid link, dictionaries in several
+// languages) and this branch's 17 KB (steps that make something), added when both merged.
 // Main's 4 KB (a dictionary in several languages) and this branch's 18 KB, added when both merged.
 // Raised by 7 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), 5 KB past it in the development export: the
 // first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what) and the sheet that chooses the languages
 // (account/KnownSheet.tsx), with a margin for the production export's larger entry chunk.
 // Main's 498 KB and this branch's 7 KB, added when both merged.
+// Main's 7 KB (Languages I know) and this branch's 17 KB (steps that make something), added when both merged.
 // Main's 7 KB (Languages I know) and this branch's 18 KB, added when both merged.
 // 2026-12-08 (Caleb Koster): +2 KB, a few bytes past it in the development export: reading every shared library item
 // a page at a time (server/library.ts allSharedItems) and the Terms of Use's license line in each of the 16 catalogs.
 // Main's 2 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 525 * 1024;
+// Main's 20 KB (a dictionary in several languages, Languages I know, shared library items a page at a time) and this
+// branch's 17 KB (steps that make something), added when both merged.
+// +2 KB (2026-12-08, the Greek, Hebrew and Aramaic lexicons,
+// docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md, amended 2026-12-08): a lexicon's
+// words rarest first with their meaning, search by meaning and exact matches first (reference/dictionaryModel.ts,
+// in the dictionary's own chunk and the reference screen). The first visit does not grow.
+// Main's 2 KB (the lexicons) and this branch's 17 KB (steps that make something), added when both merged.
+// Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
+// amended), 1 KB past it in the development export: the guide's language mark on each step (study/guide.tsx), the
+// matcher's order of languages (study/guideMatch.ts), and 4 lines in each of the 16 catalogs.
+// Main's 527 KB and this branch's 2 KB, added when both merged.
+// Main's 2 KB (a guide set in several languages) and this branch's 17 KB (steps that make something), added when both
+// merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -957,6 +982,19 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 525 * 1024;
 // Main's 1 KB (the languoid link) and this branch's 18 KB, added when both merged.
 // 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages: the tick-box sheet rides with Get ready's
 // language sheet (reference/GuideLanguageSheet.tsx), and its 6 English lines with the catalog every visit carries.
+// Raised by 9 KB with back translation in stages (Caleb Koster, 2026-12-04,
+// docs/decisions/2026-12-04-back-translation-in-stages.md), about 7 KB past it in development: core's step made from
+// another step's content and feedback that names the back translation to fix (passage.ts, commands.ts, validate.ts;
+// core loads with every visit), the review's "Goes to" link and its sheet and the second clip of what a back
+// translation was made from (screens/review.tsx, reviewing/parts.tsx, in the review every visit can open), and 20
+// English lines in the catalog every visit carries.
+// Main's and this branch's raises, added when both merged.
+// Raised by 2 KB more with Caleb Koster's notes of 2026-12-07 on that change: a step that makes something is named
+// for the work by its two languages ("Record Swahili to English back translation", checks/stepNames.ts, which the
+// passage path loads with every visit), and longer English lines for those names and for "What to check".
+// Main's 22 KB (the Dictionary pill, key words in rows, the languoid link, dictionaries in several languages) and
+// this branch's 11 KB (steps that make something), added when both merged, and 1 KB more: the merged first visit came
+// out 1 KB past the sum in production.
 // Main's 4 KB (a dictionary in several languages) and this branch's 18 KB, added when both merged.
 // Raised by 5 KB with Languages I know (Caleb Koster, 2026-12-04,
 // docs/decisions/2026-12-04-each-person-sees-their-languages-first.md), about 4 KB past it in the development export:
@@ -968,11 +1006,19 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 525 * 1024;
 // 1 KB more with the merge: the merged first visit was a few hundred bytes past the sum (the sort's language reading
 // now goes through main's languoid codes).
 // Main's 287 KB and this branch's 6 KB, added when both merged.
+// Main's 6 KB (Languages I know) and this branch's 12 KB (steps that make something), added when both merged.
 // Main's 6 KB (Languages I know) and this branch's 18 KB, added when both merged.
 // 2026-12-08 (Caleb Koster): +1 KB with reading every shared library item a page at a time: allSharedItems in
 // server/library.ts, which the library's first read loads (library/useLibrary.ts).
 // Main's 1 KB (shared library items a page at a time) and this branch's 18 KB, added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 312 * 1024;
+// Main's 19 KB (a dictionary in several languages, Languages I know, shared library items a page at a time) and this
+// branch's 12 KB (steps that make something), added when both merged.
+// Raised by 2 KB with a guide set in several languages, each person reading theirs (Caleb Koster, 2026-12-08, decision 84
+// amended), 1 KB past it in production: the guide's language mark on each step (study/guide.tsx) and the matcher's
+// order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
+// Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
+// merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -699,3 +699,34 @@ Expected:
 - Step 2: the text shows if it is on the device, and the player is disabled with a download icon and "Audio is not on this device yet."; nothing spins forever, and recording still works.
 
 Known issue (2026-10-12, found automating it): offline, a passage whose Bible was never opened on this device shows "No Bible for this passage yet" in the player and the pane, as if there were none, instead of the Bible with "Audio is not on this device yet." (P-Q2 in the workspace, web). Like STUDY-009, something that exists but has not come to the device must not be called missing.
+
+### STUDY-090 An admin offers a guide set in two languages
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-12-08 (decision 84, amended): a guide set may be offered in several languages; each person reads the guide in a language they know.
+
+Preconditions:
+- The organization has its own guide set "Test FIA study guides" (FIA's method) in English (Luke 15:11-32 and Luke 15:1-10) and Swahili (Luke 15:11-32 only). Only English is offered.
+
+Steps:
+1. ADMIN: Alpha's page → "Reference material". Tap "Test FIA study guides".
+2. Tick "Swahili", tap "Use English and Swahili".
+
+Expected:
+- Step 1: the sheet asks "Which languages should Test FIA be in?"; "English" is ticked.
+- Step 2: toast "Test FIA study guides are now in English and Swahili".
+
+### STUDY-091 A reviewer who knows Swahili reads the Swahili guide, and the English one where Swahili has none, marked
+Roles: TREV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- STUDY-090 ran.
+
+Steps:
+1. TREV: Me → "Languages I know". Tap the "Swahili" pill (+), tap the × beside "English", tap "Done".
+2. Open P-SUBMITTED, tap its Study row.
+3. Open P-CHECK, tap its Study row.
+
+Expected:
+- Step 2: the Swahili guide shows ("Sikia kwa Moyo"), with no mark.
+- Step 3: the English guide shows ("Hear and Heart"), with a mark at the top: "Swahili" struck through, an arrow, "English" (read aloud as "No guide in Swahili for this passage. It shows English.").

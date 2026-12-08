@@ -1,7 +1,7 @@
 // A language's own checks (decision 91): the list, with who is on each and its
 // helps, as the flow editor and New language show it (screens/config.tsx).
 // screens/checks.tsx edits one check.
-import { newCommandId, checkHelps, checkPeople, checkShows, commands, deriveFlow, kindOf, languageName, questionsForKind, RECORD_STEP, type EventSpec, type KindDef, type LanguageState } from '@langquest-next/core';
+import { newCommandId, checkHelps, checkPeople, checkShows, commands, deriveFlow, kindOf, languageName, madeFromStep, questionsForKind, RECORD_STEP, type EventSpec, type KindDef, type LanguageState } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useContext, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View, type PanResponderInstance } from 'react-native';
@@ -12,17 +12,17 @@ import { useHelpOn, useHelpSpot } from '../helpMode/useHelpMode';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { choiceName } from '../templates/contentTemplatesModel';
-import { formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
-import { Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet } from '../ui/kit';
+import { Badge, Banner, EmptyState, Field, Group, Header, Ico, KindIcon, PrimaryBtn, Row, Screen, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { failureMessage } from '../diagnostics/report';
 import { C, space, TINT } from '../ui/theme';
-import { ChoiceCard, DashedRow, LockToggle } from '../admin/admin';
-import { checkName, checksLine } from '../admin/adminModel';
+import { ChoiceCard, DashedRow, LockToggle, RadioRow } from '../admin/admin';
+import { checkName, checksLine, languageLabel } from '../admin/adminModel';
 import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages } from '../reference/languages';
-import { addRow, moveRow, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
+import { addRow, checkedBy, moveRow, newMaker, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
+import { outputLanguage, reviewLabel } from './stepNames';
 import { useDraftAware } from './useDraftAware';
 import { useChecksUndo } from './useChecksUndo';
 import { UndoRedo } from '../ui/undoRedo';
@@ -42,6 +42,8 @@ function CheckCard(props: {
   questions: number; helps: number; readOnly: boolean;
   /** What the check hides (decisions.md 130), as a line: "Bible text · Guide text". */ hidden?: ShownLine | null;
   /** The check that listens to what this step makes (decisions.md 130). */ checkedAt?: string;
+  /** What goes in (docs/decisions/2026-12-04-back-translation-in-stages.md): what a step is made from, or what a check hears, each with its language. */ madeFrom?: MadeFrom;
+  /** A step that makes something: the language it makes it in. */ into?: string;
   /** The grip's touch handlers (useDragRows), and whether this card is the one being dragged. */
   gripHandlers: PanResponderInstance['panHandlers']; lifted: boolean;
   onMove: (to: number) => void; onLock: () => void; onOpen?: () => void;
@@ -68,16 +70,32 @@ function CheckCard(props: {
         ) : null}
       </View>
       <Pressable onPress={open.onPress} disabled={!props.onOpen} accessibilityRole="button"
-        accessibilityLabel={t('checks.cardA11y', { n: props.n, title })}
+        accessibilityLabel={props.into ? t('checks.cardIntoA11y', { n: props.n, title, language: props.into }) : t('checks.cardA11y', { n: props.n, title })}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.7 }]}>
-        <View style={styles.num}><Text style={styles.numText}>{formatNumber(props.n)}</Text></View>
+        {/* What people do at the step, in place of a number (Caleb Koster, 2026-12-07): make something (a microphone), or
+            check something (a magnifying glass, not a tick, which reads as done: Caleb Koster, 2026-12-08). */}
+        <View style={styles.num} testID="check-card-icon"><Ico name={props.into !== undefined ? 'mic' : 'search'} size={20} color={C.primary} strokeWidth={2.5} /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-          <Text style={styles.title}>{title}</Text>
+          <View style={styles.titleLine}>
+            <Text style={styles.title}>{title}</Text>
+            {props.into ? <Badge label={props.into} tone="brand" /> : null}
+          </View>
           {props.people ? <PeopleLine ctx={props.ctx} people={props.people} /> : null}
           {props.questions || props.helps ? (
             <View style={styles.meta}>
               {props.questions ? <View style={styles.metaPart}><Ico name="chat" size={15} color={C.muted} /><Text style={styles.metaText}>{t('checks.questionsCount', { count: props.questions })}</Text></View> : null}
               {props.helps ? <View style={styles.metaPart}><Ico name="book" size={15} color={C.muted} /><Text style={styles.metaText}>{t('checks.helpsCount', { count: props.helps })}</Text></View> : null}
+            </View>
+          ) : null}
+          {props.madeFrom?.length ? (
+            <View style={[styles.metaPart, { flexWrap: 'wrap' }]}>
+              <Ico name="arrowL" size={15} color={C.muted} />
+              {props.madeFrom.map((m, j) => (
+                <View key={j} style={styles.metaPart}>
+                  <Text style={[styles.metaText, { flexShrink: 1 }]}>{m.name}</Text>
+                  {m.language ? <Badge label={m.language} tone="brand" /> : null}
+                </View>
+              ))}
             </View>
           ) : null}
           {props.checkedAt ? (
@@ -94,6 +112,8 @@ function CheckCard(props: {
 }
 
 type ShownLine = ReturnType<typeof shownLine>;
+/** What goes into a step, each with the language it is in. */
+type MadeFrom = Array<{ name: string; language?: string }>;
 
 /** What a step hides, by a struck eye, or what it still shows, by an open one (decisions.md 130). */
 function HiddenLine(props: NonNullable<ShownLine>) {
@@ -139,6 +159,8 @@ function CheckList(props: {
   peopleOf?: (kindId: string) => string[]; questionsOf?: (kindId: string) => number; helpsOf?: (kindId: string) => number;
   /** What each step hides (`record` for the recording), when the list opens them. */ hiddenOf?: (kindId: string) => ShownLine;
   /** The check that listens to what a step makes. */ checkedAtOf?: (kindId: string) => string | undefined;
+  /** What goes into a step: what it is made from, or what a check hears. */ madeFromOf?: (kindId: string) => MadeFrom | undefined;
+  /** A step that makes something: the language it makes it in. */ intoOf?: (kindId: string) => string | undefined;
   onChange: (rows: CheckRow[]) => void; onOpen?: (i: number) => void; onOpenRecord?: () => void;
   /** What help mode says opening a check shows, where it is not its people, questions and helps. */ openHelp?: string;
 }) {
@@ -196,6 +218,8 @@ function Cards(props: Parameters<typeof CheckList>[0] & { keys: string[]; number
               readOnly={props.readOnly} gripHandlers={drag.grip(key)} lifted={lifted}
               {...(props.hiddenOf ? { hidden: props.hiddenOf(r.kindId) } : {})}
               {...(props.checkedAtOf?.(r.kindId) ? { checkedAt: props.checkedAtOf(r.kindId)! } : {})}
+              {...(props.madeFromOf?.(r.kindId) ? { madeFrom: props.madeFromOf(r.kindId)! } : {})}
+              {...(props.intoOf?.(r.kindId) !== undefined ? { into: props.intoOf(r.kindId)! } : {})}
               onMove={(to) => props.onChange(moveRow(rows, i, to))}
               onLock={() => props.onChange(setCheckpoint(rows, i, !r.checkpoint))}
               {...(props.onOpen ? { onOpen: () => props.onOpen!(i) } : {})} {...(props.openHelp ? { openHelp: props.openHelp } : {})} />
@@ -203,7 +227,9 @@ function Cards(props: Parameters<typeof CheckList>[0] & { keys: string[]; number
         );
         return (
           <View key={key} ref={drag.ref(key)} onLayout={drag.onLayout(key)}
-            style={[{ paddingTop: joined ? space.xs : GAP }, moved !== 0 && { transform: [{ translateY: moved }] }, lifted && { zIndex: 2 }]}>
+            style={[{ paddingTop: joined ? space.xs : 0 }, moved !== 0 && { transform: [{ translateY: moved }] }, lifted && { zIndex: 2 }]}>
+            {/* An arrow down to each step from the one before; checks done at the same time share one (Caleb Koster, 2026-12-07). */}
+            {joined ? null : <View style={styles.flowArrow}><Ico name="arrowDown" size={16} color={C.faint} strokeWidth={2.5} /></View>}
             {group ? (
               <View style={styles.together}>
                 <View style={[styles.bar, { marginTop: joined ? -space.xs : space.lg, marginBottom: lastInGroup ? space.lg : 0 }]} />
@@ -230,10 +256,16 @@ function Cards(props: Parameters<typeof CheckList>[0] & { keys: string[]; number
 /** The space between cards. */
 const GAP = space.sm + 2;
 
-/** Add a check: one the organization knows, or a new one by name. */
-function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: string[]; onClose: () => void; onPick: (k: KindDef, isNew: boolean) => void }) {
+/**
+ * Add a check: one the organization knows, or a new one by name. A new step
+ * either checks something or makes something (docs/decisions/2026-12-04-back-translation-in-stages.md):
+ * one that makes something is made from an earlier step and gets a check of its own.
+ */
+function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: string[]; onClose: () => void; onPick: (k: KindDef, isNew: boolean) => void; onMaker: (name: string) => void }) {
   const [name, setName] = useState('');
+  const [makes, setMakes] = useState(false);
   const left = props.kinds.filter((k) => !props.taken.includes(k.id));
+  const typed = name.trim();
   return (
     <Sheet visible={props.visible} title={t('checks.addCheck')} onClose={props.onClose}>
       {left.length ? (
@@ -247,10 +279,22 @@ function AddCheckSheet(props: { visible: boolean; kinds: KindDef[]; taken: strin
       ) : null}
       <Field label={t('config.flowEditor.somethingElse')} value={name} onChangeText={setName} placeholder={t('config.flowEditor.newCheckPlaceholder')} autoCapitalize="words"
         help={t('checks.newCheckHelp')} />
-      <PrimaryBtn label={t('config.flowEditor.addThisCheck')} icon="plus" disabled={!name.trim()} onPress={() => {
-        const k: KindDef = { id: newKindId(name, props.kinds.map((x) => x.id)), name: name.trim(), description: '', usualReviewer: '' };
+      <View style={{ gap: 10 }}>
+        <HelpRow of="checks.stepDoes">
+          <RadioRow icon="search" label={t('checks.step.checks')} on={!makes} help={t('checks.step.checksHelp')} onPress={() => setMakes(false)} />
+        </HelpRow>
+        <HelpRow of="checks.stepDoes">
+          <RadioRow icon="mic" label={t('checks.step.makes')} on={makes} help={t('checks.step.makesHelp')} onPress={() => setMakes(true)} />
+        </HelpRow>
+      </View>
+      <PrimaryBtn label={typed ? t('checks.addThis', { name: typed }) : t('config.flowEditor.addThisCheck')} icon="plus" disabled={!typed} onPress={() => {
         setName('');
-        props.onPick(k, true);
+        setMakes(false);
+        if (makes) {
+          props.onMaker(typed);
+          return;
+        }
+        props.onPick({ id: newKindId(typed, props.kinds.map((x) => x.id)), name: typed, description: '', usualReviewer: '' }, true);
       }} />
     </Sheet>
   );
@@ -323,6 +367,16 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
         helpsOf={(k) => checkHelps(state, k).length}
         hiddenOf={(k) => hiddenOf(state, k)}
         checkedAtOf={(k) => { const by = kindOf(state, k).produces?.checkedBy; return by ? checkName(by, known) : undefined; }}
+        madeFromOf={(k) => {
+          // What goes in, each with its language: a step that makes something, what it is made from; a check, what it hears beside the version.
+          if (kindOf(state, k).produces) {
+            const from = madeFromStep(known, k);
+            return [{ name: from ? checkName(from, known) : t('checks.madeFrom.version'), language: outputLanguage(known, from, language) }];
+          }
+          const hears = checkedBy(known, k);
+          return hears.length ? hears.map((x) => ({ name: checkName(x.id, known), language: outputLanguage(known, x.id, language) })) : undefined;
+        }}
+        intoOf={(k) => kindOf(state, k).produces?.into ?? undefined}
         onChange={save} onOpen={(i) => ctx.go('check_editor', { languageId, kindId: rows[i]!.kindId })}
         onOpenRecord={() => ctx.go('check_editor', { languageId, kindId: RECORD_STEP })} />
       {canManage ? <DashedRow icon="plus" label={t('checks.addCheck')} detail={t('checks.addCheckHelp')} centred onPress={() => setAdding(true)} /> : null}
@@ -338,6 +392,24 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
         const c = commands(state, indexesFor(state));
         const define = isNew ? c.defineKind({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: k.id, name: k.name, description: k.description, usualReviewer: k.usualReviewer }) : [];
         save(addRow(rows, k.id), define);
+      }} onMaker={(name) => {
+        setAdding(false);
+        // Made in a team language no other step makes something in yet; its page changes it.
+        const used = new Set(known.map((k) => k.produces?.into).filter(Boolean));
+        const team = teamLanguages(ctx.org.state, state, languageId).map(languageLabel);
+        const into = team.find((n) => !used.has(n)) ?? team[0] ?? language;
+        // Its own check is named for the work: "Review Swahili to English back translation".
+        const added = newMaker({
+          name, into, kinds: known, rows,
+          names: { check: (from) => reviewLabel({ name, from: outputLanguage(known, from, language), into }), action: t('work.what.recordIt') }
+        });
+        const c = commands(state, indexesFor(state));
+        const define = added.kinds.flatMap((k) => c.defineKind({
+          commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId: k.id, name: k.name, description: '', usualReviewer: '',
+          ...(k.produces ? { produces: k.produces } : {})
+        }));
+        // It opens, to say what it is made from, its language and its check.
+        void saveRows(ctx, added.rows, t('checks.saved', { language }), define).then((ok) => { if (ok) ctx.go('check_editor', { languageId, kindId: added.id }); });
       }} />
       <FlowsSheet ctx={ctx} visible={flows} kinds={known} language={language} onClose={() => setFlows(false)} onUse={(e, kinds) => {
         setFlows(false);
