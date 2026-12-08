@@ -6785,7 +6785,9 @@
       "notes": "Mga tala",
       "notesHint": "Ang mga tala ng pangkat sa siping ito.",
       "earlier": "Dati",
-      "earlierHint": "Lahat ng na-record para sa siping ito sa ngayon: mga bersiyon, puna at tala."
+      "earlierHint": "Lahat ng na-record para sa siping ito sa ngayon: mga bersiyon, puna at tala.",
+      "dictionary": "Diksiyonaryo",
+      "dictionaryHint": "Hanapin ang mga salita ng talatang ito sa mga diksiyonaryo ng wika."
     },
     "notPublished": "Hindi na-publish: {{reason}}",
     "versionPublished": "Na-publish ang Bersiyon {{n}}.",
@@ -7632,7 +7634,8 @@
         "guideText": "Teksto ng gabay",
         "terms": "Mahahalagang salita",
         "notes": "Mga tala",
-        "earlier": "Mga naunang bersiyon"
+        "earlier": "Mga naunang bersiyon",
+        "dictionary": "Diksiyonaryo"
       },
       "allHidden": "Nakatago lahat",
       "onHelp": "Nasa kanilang screen. I-tap para itago ito.",
@@ -7651,7 +7654,8 @@
       "someOf": "{{n, number}} sa {{total, number}}",
       "openHelp": "Nagbubukas ng switch para sa bawat bahagi nito.",
       "notesFrom": "Mga talang idinagdag habang",
-      "earlierFrom": "Mga bersiyon at puna mula sa"
+      "earlierFrom": "Mga bersiyon at puna mula sa",
+      "dictionary": "Diksiyonaryo"
     },
     "peopleOpenHelp": "Binubuksan kung sino ang gumagawa ng pagsusuring ito.",
     "questionsOpenHelp": "Binubuksan ang mga tanong na sasagutin nila.",
@@ -8326,7 +8330,11 @@
       "removeKeyHelp": "Binubura ng LangQuest ang DBL key ng inyong organisasyon. Mananatili sa library ang mga Bibliyang nailathala na ninyo.",
       "buildingBody": "Binubuo ng LangQuest ang mga Bibliya sa server nito. Puwede ninyo itong isara, at tuloy ito. Bumalik para ilathala ang mga ito.",
       "progress": "Tapos na ang Bibliya: {{done, number}} sa {{total, number}}",
-      "publishHelp": "Idinadagdag ang mga Bibliyang ito sa library ng inyong organisasyon. Hindi ito makukuha ng ibang organisasyon."
+      "publishHelp": "Idinadagdag ang mga Bibliyang ito sa library ng inyong organisasyon. Hindi ito makukuha ng ibang organisasyon.",
+      "audio": "Audio",
+      "addAudio": "Idagdag ang audio: {{name}}",
+      "audioHelp": "Lagyan ng tsek para dalhin ang recording na ito kasama ng Bibliya. Naririnig ito ng mga tao kasama ng teksto.",
+      "audioAloneHelp": "Lagyan ng tsek para dalhin ang recording na ito. Hindi binubuksan ng iyong key ang teksto nito sa DBL."
     }
   },
   "moves": {

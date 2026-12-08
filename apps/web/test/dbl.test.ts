@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { handleDbl, sheetList, type DblDoorDeps } from '../worker/dbl';
 import { lastVersesOfDoc, NUMBERINGS, type Numbering } from '../../../server/aquiferBibles';
 import { dblAuthorization, listEntries, type DblEntry, type DblKey } from '../../../server/dblApi';
-import { dblLanguage, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses } from '../../../server/dblBibles';
+import { audioChapterOf, audioFiles, dblLanguage, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio } from '../../../server/dblBibles';
 import { checkImports, importStep, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
 import type { LastVerses } from '../../../scripts/bibleSurvey';
 
@@ -116,11 +116,18 @@ describe('a DBL Bible\'s books', () => {
 /** DBL as its API answers one organization's key: two Bibles, the files of each, and its list. */
 function fakeDbl(opts: { refuse?: boolean; preparing?: boolean } = {}) {
   const asked: string[] = [];
-  const RUTH = '0123456789abcdef', GOSPEL = 'fedcba9876543210';
+  const RUTH = '0123456789abcdef', GOSPEL = 'fedcba9876543210', HEARD = 'abcdefabcdef0001', MARK = 'abcdefabcdef0002';
   const vrs = lib('paratext/eng.vrs');
   const details: Record<string, object> = {
     [RUTH]: { uid: RUTH, name: 'Biblia Takatifu', nameAbbreviation: 'BT', medium: 'text', revision: 3, language: { isoCode: 'swh', name: 'Swahili' }, copyrightStatement: '<p>© 2020 Test Society</p>' },
-    [GOSPEL]: { uid: GOSPEL, name: 'Injili', medium: 'text', revision: 1, language: { isoCode: 'swh-Latn', name: 'Swahili' } }
+    [GOSPEL]: { uid: GOSPEL, name: 'Injili', medium: 'text', revision: 1, language: { isoCode: 'swh-Latn', name: 'Swahili' } },
+    [HEARD]: { uid: HEARD, name: 'Biblia Takatifu Sauti', medium: 'audio', revision: 4, language: { isoCode: 'swh', name: 'Swahili' }, copyrightStatement: '<p>℗ 2021 Test Sound</p>' },
+    [MARK]: { uid: MARK, name: 'Mark Heard', medium: 'audio', revision: 1, language: { isoCode: 'eng', name: 'English' } }
+  };
+  // A recording's chapters: Ruth's four in DBL's own names (and an introduction, which is no chapter); Mark's first two as FCBH names them.
+  const audio: Record<string, string[]> = {
+    [HEARD]: ['release/audio/RUT/RUT_000.mp3', 'release/audio/RUT/RUT_001.mp3', 'release/audio/RUT/RUT_002.mp3', 'release/audio/RUT/RUT_003.mp3', 'release/audio/RUT/RUT_004.mp3', 'metadata.xml'],
+    [MARK]: ['release/audio/B02___01_Mark________ENGTSTN2DA.mp3', 'release/audio/B02___02_Mark________ENGTSTN2DA.mp3']
   };
   const files: Record<string, string> = {
     [`https://files.test/${RUTH}/RUT.usx`]: USX3, [`https://files.test/${RUTH}/versification.vrs`]: vrs, [`https://files.test/${GOSPEL}/RUT.usx`]: USX2
@@ -135,7 +142,10 @@ function fakeDbl(opts: { refuse?: boolean; preparing?: boolean } = {}) {
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
     asked.push(url.toString());
-    if (url.host === 'files.test') return files[url.toString()] ? new Response(files[url.toString()]) : new Response('no', { status: 404 });
+    if (url.host === 'files.test') {
+      if (url.pathname.startsWith('/audio/')) return new Response(`ID3 bytes of ${url.pathname}`, { headers: { 'content-type': 'audio/mpeg' } });
+      return files[url.toString()] ? new Response(files[url.toString()]) : new Response('no', { status: 404 });
+    }
     const auth = new Headers(init?.headers).get('x-dbl-authorization');
     if (opts.refuse || auth !== await dblAuthorization(KEY, 'GET', url.pathname)) return Response.json({ error: 'no' }, { status: 401 });
     const m = /^\/v1\/content-entries\/([0-9a-f]{16})(\/files)?$/.exec(url.pathname);
@@ -143,6 +153,11 @@ function fakeDbl(opts: { refuse?: boolean; preparing?: boolean } = {}) {
     if (m?.[2]) {
       if (opts.preparing) return Response.json({}, { status: 202 });
       const uid = m[1]!;
+      if (audio[uid]) {
+        return Response.json({ latestRevisionNumber: (details[uid] as { revision: number }).revision, publications: {
+          a1: { items: audio[uid].map((f) => ({ fileURI: f, presignedURL: `https://files.test/audio/${uid}/${f.split('/').pop()}?sig=1` })) }
+        } });
+      }
       return Response.json({ latestRevisionNumber: (details[uid] as { revision: number }).revision, publications: {
         p1: { items: [{ fileURI: 'release/USX_1/RUT.usx', presignedURL: `https://files.test/${uid}/RUT.usx` }, ...(uid === RUTH ? [{ fileURI: 'release/versification.vrs', presignedURL: `https://files.test/${uid}/versification.vrs` }] : [])] }
       } });
@@ -156,7 +171,7 @@ function fakeDbl(opts: { refuse?: boolean; preparing?: boolean } = {}) {
     }
     return Response.json({}, { status: 404 });
   }) as typeof globalThis.fetch;
-  return { fetch, asked, RUTH, GOSPEL, details };
+  return { fetch, asked, RUTH, GOSPEL, HEARD, MARK, details };
 }
 
 /** The database as a DBL run sees it: the organization's key, the library's numberings, the run's documents. */
@@ -243,6 +258,118 @@ describe('a DBL run', () => {
   });
 });
 
+describe('a DBL recording', () => {
+  it('finds the book and chapter of each file, in DBL\'s own names or FCBH\'s, and no file of no single chapter', () => {
+    expect(audioChapterOf('release/audio/MAT/MAT_001.mp3')).toEqual({ book: 'MAT', chapter: 1, format: 'mp3' });
+    expect(audioChapterOf('audio/1JN_5.m4a')).toEqual({ book: '1JN', chapter: 5, format: 'm4a' });
+    expect(audioChapterOf('release/audio/PSA 119.wav')).toEqual({ book: 'PSA', chapter: 119, format: 'wav' });
+    expect(audioChapterOf('B01___28_Matthew_____ENGESVN2DA.mp3')).toEqual({ book: 'MAT', chapter: 28, format: 'mp3' });
+    expect(audioChapterOf('A08___04_Ruth________ENGESVO2DA.mp3')).toEqual({ book: 'RUT', chapter: 4, format: 'mp3' });
+    expect(audioChapterOf('A40___01_Nothing.mp3')).toBeNull();
+    expect(audioChapterOf('release/audio/MAT/MAT_000.mp3')).toBeNull();
+    expect(audioChapterOf('release/audio/MAT/MAT.mp3')).toBeNull();
+    expect(audioChapterOf('release/audio/XYZ_001.mp3')).toBeNull();
+    expect(audioChapterOf('release/timing/MAT_001.txt')).toBeNull();
+  });
+
+  it('takes the publication with the most chapters, each once, in canon order', () => {
+    const f = (fileURI: string) => ({ fileURI, presignedURL: `https://x.test/${fileURI}` });
+    const picked = audioFiles({ small: [f('JON_001.mp3')], big: [f('RUT_002.mp3'), f('GEN_001.mp3'), f('RUT_001.mp3'), f('RUT_01.mp3')] });
+    expect(picked?.publication).toBe('big');
+    expect(picked?.chapters.map((c) => `${c.book} ${c.chapter}`)).toEqual(['GEN 1', 'RUT 1', 'RUT 2']);
+    expect(audioFiles({ p: [f('metadata.xml')] })).toBeNull();
+  });
+
+  it('adds each chapter\'s recording to its book by hash, and a chapter the text lacks as one of its own', () => {
+    const text: SourceBookDoc = { format: 'sourceBook@1', book: 'RUT', chapters: [{ chapter: 1, verses: [[1, 1, 'a']] }, { chapter: 2, verses: [[1, 1, 'b']] }], deps: [] };
+    const h = (n: number) => String(n).repeat(64);
+    const doc = withAudio('RUT', text, { 'RUT 1': [h(1), 'mp3'], 'RUT 3': [h(3), 'mp3'], 'JON 1': [h(4), 'mp3'] });
+    expect(doc.chapters).toEqual([
+      { chapter: 1, verses: [[1, 1, 'a']], audio: { hash: h(1), format: 'mp3' } }, { chapter: 2, verses: [[1, 1, 'b']] }, { chapter: 3, audio: { hash: h(3), format: 'mp3' } }
+    ]);
+    expect(validateDoc(doc)).toBeNull();
+    expect(withAudio('JON', null, { 'JON 1': [h(4), 'mp3'] }).chapters).toEqual([{ chapter: 1, audio: { hash: h(4), format: 'mp3' } }]);
+  });
+
+  it('joins a recording to its text Bible over several steps, each chapter copied into the organization\'s files by hash', async () => {
+    const net = fakeDbl();
+    const db = fakeDb();
+    const kept: { org: string; hash: string; format: string; bytes: number }[] = [];
+    const deps = { fetch: net.fetch, dblBase: 'https://dbl.test/v1', keepFile: async (org: string, hash: string, bytes: Uint8Array, format: string) => {
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash);
+      kept.push({ org, hash, format, bytes: bytes.length });
+    } };
+    let r: OpenRun | null = dblRun([`${net.RUTH}-${net.HEARD}`]);
+    const steps: OpenRun[] = [];
+    while (r) { r = await importStep(db.sb, deps, r); if (r) steps.push(r); }
+    // The text first, then the recordings, then the Bible is done.
+    expect(steps[0]!.cursor.at?.audio).toEqual({});
+    expect(steps.at(-1)!.cursor.parts).toEqual([`${net.RUTH}-${net.HEARD}`]);
+    expect(kept.map((k) => k.org)).toEqual(['org-bs', 'org-bs', 'org-bs', 'org-bs']);
+    expect(new Set(kept.map((k) => k.format))).toEqual(new Set(['mp3']));
+    const manifest = db.last('import_run_finish')!['p_manifest'] as ImportedItem[];
+    expect(manifest.map((i) => [i.itemId, i.name, i.count])).toEqual([[`dbl.swh.${net.RUTH}`, 'Biblia Takatifu', 1]]);
+    expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-d', p_part: `${net.RUTH}-${net.HEARD}`, p_ids: ['rev.3', 'audio.rev.4'] });
+    // A part's name as import_run_parts allows it.
+    expect(String(db.last('import_run_put_part')!['p_part'])).toMatch(/^[a-z0-9][a-z0-9._-]{0,40}$/);
+    const source = JSON.parse(db.bodies.get(manifest[0]!.docHash)!) as { copyright: object; description: string; books: { doc: string }[] };
+    expect(source.copyright).toEqual({ text: '© 2020 Test Society', audio: '℗ 2021 Test Sound' });
+    expect(source.description).toMatch(/text and recordings/);
+    const rut = JSON.parse(db.bodies.get(source.books[0]!.doc)!) as SourceBookDoc;
+    // The text has Ruth 1 and 2; the recording adds 3 and 4.
+    expect(rut.chapters.map((c) => [c.chapter, !!c.verses, c.audio?.hash === kept[c.chapter - 1]?.hash])).toEqual([[1, true, true], [2, true, true], [3, false, true], [4, false, true]]);
+    expect(validateDoc(rut)).toBeNull();
+    // The short-lived links are never kept.
+    expect([...db.bodies.values()].join('')).not.toContain('sig=1');
+  });
+
+  it('brings in a recording alone, numbered as English is, with each book\'s English name', async () => {
+    const net = fakeDbl();
+    const db = fakeDb();
+    const deps = { fetch: net.fetch, dblBase: 'https://dbl.test/v1', keepFile: async () => undefined };
+    let r: OpenRun | null = dblRun([net.MARK]);
+    while (r) r = await importStep(db.sb, deps, r);
+    const manifest = db.last('import_run_finish')!['p_manifest'] as ImportedItem[];
+    expect(manifest.map((i) => [i.itemId, i.language])).toEqual([[`dbl.eng.${net.MARK}`, 'eng']]);
+    const source = JSON.parse(db.bodies.get(manifest[0]!.docHash)!) as { books: { book: string; name: string }[]; versification: string; description: string };
+    expect(source.books).toMatchObject([{ book: 'MRK', name: 'Mark' }]);
+    expect(source.versification).toBe(sha(canonicalJson(JSON.parse(lib('eng.json')) as object)));
+    expect(source.description).toMatch(/its recordings/);
+    expect(db.last('import_run_put_part')).toEqual({ p_run: 'run-d', p_part: net.MARK, p_ids: ['rev.1'] });
+  });
+
+  it('goes on where the last step stopped, copying only the chapters not yet kept', async () => {
+    const net = fakeDbl();
+    const db = fakeDb();
+    const copied: string[] = [];
+    const deps = { fetch: net.fetch, dblBase: 'https://dbl.test/v1', keepFile: async (_o: string, hash: string) => { copied.push(hash); } };
+    const english = sha(canonicalJson(JSON.parse(lib('eng.json')) as object));
+    const before = 'a'.repeat(64);
+    const run: OpenRun = { ...dblRun([net.HEARD]), cursor: { at: { part: net.HEARD, books: {}, names: {}, v11n: english, ids: [], audio: { 'RUT 1': [before, 'mp3'], 'RUT 2': [before, 'mp3'] } } } };
+    const next = await importStep(db.sb, deps, run);
+    expect(copied).toHaveLength(2);
+    expect(next?.cursor.parts).toEqual([net.HEARD]);
+    expect(net.asked.filter((u) => u.includes('/audio/')).map((u) => u.split('/').pop())).toEqual(['RUT_003.mp3?sig=1', 'RUT_004.mp3?sig=1']);
+  });
+
+  it('finds a newer release of the text or of the recording joined to it', async () => {
+    const net = fakeDbl();
+    const db = fakeDb();
+    const part = `${net.RUTH}-${net.HEARD}`;
+    for (const [ids, news] of [[['rev.3', 'audio.rev.4'], false], [['rev.3', 'audio.rev.3'], true], [['rev.2', 'audio.rev.4'], true]] as const) {
+      const jobs: CheckJob[] = [{ orgId: 'org-bs', importer: 'dbl', source: 'CDEF', parts: { [part]: [...ids] } }];
+      const answers: unknown[] = [];
+      const sb = { rpc: async (fn: string, args: Record<string, unknown>) => {
+        if (fn === 'import_check_next') return { data: jobs.shift() ?? null, error: null };
+        if (fn === 'import_check_save') { answers.push(args); return { data: true, error: null }; }
+        return db.sb.rpc(fn, args);
+      } } as unknown as SupabaseClient;
+      await checkImports(sb, { fetch: net.fetch, dblBase: 'https://dbl.test/v1' });
+      expect(JSON.stringify(answers).includes(`"${part}":{"added":0,"updated":1}`)).toBe(news);
+    }
+  });
+});
+
 describe('the Worker\'s DBL door', () => {
   const door = (over: Partial<DblDoorDeps> = {}, net = fakeDbl()) => {
     const saved: { org: string; by: string; key: DblKey }[] = [];
@@ -291,6 +418,12 @@ describe('the Worker\'s DBL door', () => {
       ['0123456789abcdef', true, 'swh'], ['cccccccccccccccc', false, 'afr'], ['fedcba9876543210', false, 'swh']
     ]);
     expect((await door({ keyOf: async () => null }).call('org-bs/dbl/bibles')).status).toBe(409);
+  });
+
+  it('lists the recordings the key opens apart, for the sheet to join to a text Bible of their language', async () => {
+    const { call } = door();
+    const { recordings } = (await (await call('org-bs/dbl/bibles')).json()) as { recordings: { uid: string; language: string }[] };
+    expect(recordings.map((r) => [r.uid, r.language])).toEqual([['bbbbbbbbbbbbbbbb', 'eng']]);
   });
 
   it('answers a list in pages, each Bible once', async () => {

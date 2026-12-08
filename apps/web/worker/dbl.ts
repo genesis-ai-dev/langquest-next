@@ -6,7 +6,7 @@
  * (server/publisherImport.ts, importer `dbl`).
  *
  *   POST /api/orgs/:org/dbl/key      { token, secret }: checked with DBL, then kept in Vault; answers { keyEnd }
- *   GET  /api/orgs/:org/dbl/bibles   the text Bibles the key opens: { bibles: [...] }
+ *   GET  /api/orgs/:org/dbl/bibles   the text Bibles and recordings the key opens: { bibles: [...], recordings: [...] }
  *
  * Both need a bearer token of someone with Manage Reference at the
  * organization's level. The key never comes back out: removing it is the
@@ -43,10 +43,10 @@ const json = (status: number, body: unknown) => Response.json(body, { status, he
 const bearer = (r: Request) => /^Bearer (.+)$/.exec(r.headers.get('authorization') ?? '')?.[1];
 const KEY_PART = /^[A-Za-z0-9._~+/=-]{8,200}$/;
 
-/** The list the sheet shows: licensed Bibles first, then by language and name. */
-export function sheetList(entries: readonly DblEntry[], licensed: ReadonlySet<string>): DblBible[] {
+/** The list the sheet shows of one medium: licensed Bibles first, then by language and name. */
+export function sheetList(entries: readonly DblEntry[], licensed: ReadonlySet<string>, medium: 'text' | 'audio' = 'text'): DblBible[] {
   return entries
-    .filter((e) => typeof e.uid === 'string' && /^[0-9a-f]{16}$/i.test(e.uid) && e.medium === 'text')
+    .filter((e) => typeof e.uid === 'string' && /^[0-9a-f]{16}$/i.test(e.uid) && e.medium === medium)
     .map((e) => ({
       uid: e.uid.toLowerCase(), name: (e.name ?? '').trim() || e.uid, language: dblLanguage(e.language?.isoCode), languageName: e.language?.name ?? '',
       licensor: e.primaryLicensorOrg?.name ?? e.providedByOrg?.name ?? '', licensed: licensed.has(e.uid), revision: e.latestRevision ?? 0
@@ -75,8 +75,9 @@ export async function handleDbl(request: Request, deps: DblDoorDeps): Promise<Re
     if (request.method !== 'GET') return json(405, { error: 'Only GET is supported.' });
     const key = await deps.keyOf(orgId);
     if (!key) return json(409, { error: 'no_key' });
-    const { entries, licensed } = await listEntries(deps.dbl, key, 'text');
-    return json(200, { bibles: sheetList(entries, licensed) });
+    const [text, audio] = await Promise.all([listEntries(deps.dbl, key, 'text'), listEntries(deps.dbl, key, 'audio')]);
+    // A recording is offered beside the text Bibles of its language, to import with one (`<text>-<audio>`) or alone.
+    return json(200, { bibles: sheetList(text.entries, text.licensed), recordings: sheetList(audio.entries, audio.licensed, 'audio') });
   } catch (e) {
     if (e instanceof DblRefused) return json(400, { error: 'refused' });
     if (e instanceof DblBusy) return json(503, { error: 'busy' });

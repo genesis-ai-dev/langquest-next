@@ -7066,7 +7066,9 @@
       "notes": "Notes",
       "notesHint": "Les notes de l’équipe sur ce passage.",
       "earlier": "Avant",
-      "earlierHint": "Tout ce qui a été enregistré pour ce passage jusqu’ici : versions, remarques et notes."
+      "earlierHint": "Tout ce qui a été enregistré pour ce passage jusqu’ici : versions, remarques et notes.",
+      "dictionary": "Dictionnaire",
+      "dictionaryHint": "Cherchez les mots de ce passage dans les dictionnaires de la langue."
     },
     "notPublished": "Non publié : {{reason}}",
     "versionPublished": "Version {{n}} publiée.",
@@ -7964,7 +7966,8 @@
         "guideText": "Texte du guide",
         "terms": "Mots clés",
         "notes": "Notes",
-        "earlier": "Versions précédentes"
+        "earlier": "Versions précédentes",
+        "dictionary": "Dictionnaire"
       },
       "allHidden": "Tout est masqué",
       "onHelp": "Sur leur écran. Touchez pour le masquer.",
@@ -7983,7 +7986,8 @@
       "someOf": "{{n, number}} sur {{total, number}}",
       "openHelp": "Ouvre un interrupteur pour chaque partie.",
       "notesFrom": "Notes ajoutées pendant",
-      "earlierFrom": "Versions et retours de"
+      "earlierFrom": "Versions et retours de",
+      "dictionary": "Dictionnaire"
     },
     "peopleOpenHelp": "Ouvre qui fait cette vérification.",
     "questionsOpenHelp": "Ouvre les questions auxquelles ils répondent.",
@@ -8703,7 +8707,11 @@
       "removeKeyHelp": "LangQuest supprime la clé DBL de votre organisation. Les Bibles publiées restent dans votre bibliothèque.",
       "buildingBody": "LangQuest prépare les Bibles sur son serveur. Vous pouvez fermer ceci, et cela continue. Revenez pour les publier.",
       "progress": "Bibles prêtes : {{done, number}} sur {{total, number}}",
-      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas."
+      "publishHelp": "Ajoute ces Bibles à la bibliothèque de votre organisation. Les autres organisations ne les reçoivent pas.",
+      "audio": "Audio",
+      "addAudio": "Ajouter l'audio : {{name}}",
+      "audioHelp": "Cochez-le pour apporter cet enregistrement avec la Bible. Les gens l'entendent avec le texte.",
+      "audioAloneHelp": "Cochez-le pour apporter cet enregistrement. Votre clé n'ouvre pas son texte dans DBL."
     }
   },
   "moves": {

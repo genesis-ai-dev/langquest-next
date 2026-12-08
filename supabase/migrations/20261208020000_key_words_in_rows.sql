@@ -14,7 +14,7 @@
 -- before (v1.OrgKeyTermLinked, v1.KeyTermSharedLinked) stays valid and is
 -- read as a row of its two words.
 --
--- validate_payload is restated whole from 20261207220500_dbl_bibles_not_shared.sql,
+-- validate_payload is restated whole from 20261207230000_step_shows_dictionary.sql,
 -- event_privilege and _org_event_types from 20261203230000_language_removed.sql,
 -- each plus these events. scripts/record-parity-sql.ts holds them to core.
 
@@ -254,8 +254,8 @@ begin
       if p ? 'materialId' and not public._is_str(p->'materialId') then return 'materialId must be a non-empty string'; end if;
     when 'v1.CheckShowsSet' then
       if not public._is_str(p->'kindId') then return 'kindId must be a non-empty string'; end if;
-      if not public._is_one_of(p->'what', array['bibleAudio', 'bibleText', 'guideAudio', 'guideText', 'terms', 'notes', 'earlier']) then
-        return 'what must be one of bibleAudio, bibleText, guideAudio, guideText, terms, notes, earlier';
+      if not public._is_one_of(p->'what', array['bibleAudio', 'bibleText', 'guideAudio', 'guideText', 'terms', 'notes', 'earlier', 'dictionary']) then
+        return 'what must be one of bibleAudio, bibleText, guideAudio, guideText, terms, notes, earlier, dictionary';
       end if;
       if not public._is_bool(p->'shown') then return 'shown must be a boolean'; end if;
       if p ? 'from' then
