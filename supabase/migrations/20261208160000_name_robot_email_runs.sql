@@ -6,7 +6,7 @@
 -- accounts in ops.watch_ignored. The runs before it hold no account. Nine
 -- refused reset emails (Nov 30 to Dec 1) and one refused invite (Nov 30) came
 -- while Google Play's pre-launch robot was signed in as the store review
--- account: a new emulator install of that account, one for each Android
+-- account: a new short-lived install of that account, one for each Android
 -- build, was open within minutes of each. Since 82d624b5 that account gets no
 -- email and leaves no run, so no good run came after them: diag.jobs still
 -- counts a failing streak of nine reset emails that no person had, the ops
@@ -33,9 +33,9 @@ as $$
     select r.id, min(i.profile_id) as profile_id
     from diag.job_runs r
     join diag.installs i
-      on r.started_at between i.first_seen - interval '10 minutes' and i.last_seen + interval '10 minutes'
+      on i.profile_id in (select w.profile_id from ops.watch_ignored w)
      and i.last_seen - i.first_seen <= interval '1 hour'
-    join ops.watch_ignored w on w.profile_id = i.profile_id
+     and r.started_at between i.first_seen - interval '10 minutes' and i.last_seen + interval '10 minutes'
     where r.profile_id is null
       and r.outcome = 'error'
       and r.job in ('password_reset_email', 'invite_email', 'verification_email')
@@ -52,5 +52,6 @@ as $$
 $$;
 revoke all on function diag.name_ignored_job_runs(timestamptz) from public;
 
--- Every email run from 2026-12-02 on names its account itself.
-select diag.name_ignored_job_runs(timestamptz '2026-12-02 00:00:00+00');
+-- Once, for the runs written before the email functions named their account
+-- (deployed Dec 1, 2026).
+select diag.name_ignored_job_runs('2026-12-02T00:00:00Z');

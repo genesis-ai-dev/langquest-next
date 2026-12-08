@@ -226,7 +226,7 @@ delete from ops.watch_ignored where profile_id = '00000000-0000-4000-8000-000000
 
 -- Refused email runs from before runs named their account take the ignored
 -- account whose short-lived install was open then
--- (20261208030000_name_robot_email_runs.sql, LAN-354): the robot's refused
+-- (20261208160000_name_robot_email_runs.sql, LAN-354): the robot's refused
 -- emails leave the failing streak. A run in the windows of two ignored
 -- accounts, one after p_before, one near only a long-lived install (a browser
 -- open for days), a good run and a scheduled job's run keep no account.
@@ -243,47 +243,51 @@ set role service_role;
 do $$
 declare v_id bigint;
 begin
-  perform public.diag_job_ingest('password_reset_email', now() - interval '120 minutes', 10, 'ok', '{"sent": 1}');
+  v_id := public.diag_job_ingest('password_reset_email', now() - interval '120 minutes', 10, 'ok', '{"sent": 1}');
+  perform set_config('dg.name_ok', v_id::text, false);
+  v_id := public.diag_job_ingest('password_reset_email', now() - interval '100 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
+  perform set_config('dg.name_long', v_id::text, false);
   v_id := public.diag_job_ingest('password_reset_email', now() - interval '50 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
   perform set_config('dg.name_two', v_id::text, false);
   v_id := public.diag_job_ingest('password_reset_email', now() - interval '40 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
   perform set_config('dg.name_robot1', v_id::text, false);
-  v_id := public.diag_job_ingest('password_reset_email', now() - interval '38 minutes', 10, 'ok', '{"sent": 1}');
-  perform set_config('dg.name_ok', v_id::text, false);
-  v_id := public.diag_job_ingest('tutorial_review', now() - interval '40 minutes', 10, 'error', '{}', 'E_RECIPIENT_SUPPRESSED');
-  perform set_config('dg.name_scheduled', v_id::text, false);
-  v_id := public.diag_job_ingest('password_reset_email', now() - interval '20 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
+  v_id := public.diag_job_ingest('password_reset_email', now() - interval '33 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
   perform set_config('dg.name_robot2', v_id::text, false);
+  v_id := public.diag_job_ingest('webhook_dispatch', now() - interval '40 minutes', 10, 'error', '{"failed": 1}', 'DbError:57014');
+  perform set_config('dg.name_scheduled', v_id::text, false);
   v_id := public.diag_job_ingest('password_reset_email', now() - interval '15 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
   perform set_config('dg.name_late', v_id::text, false);
-  v_id := public.diag_job_ingest('password_reset_email', now() - interval '5 minutes', 10, 'error', '{"failed": 1}', 'E_RECIPIENT_SUPPRESSED');
-  perform set_config('dg.name_web', v_id::text, false);
 end $$;
 reset role;
 do $$
 declare
-  r record;
   v_named bigint;
+  r record;
+  v_robot text := '00000000-0000-4000-8000-00000000d1a8';
 begin
-  select * into r from diag.jobs(interval '1 hour') j where j.job = 'password_reset_email';
-  if r.streak <> 3 then raise exception 'before naming, the three refused runs after the last good one count: %', to_jsonb(r); end if;
-  v_named := diag.name_ignored_job_runs(now() - interval '17 minutes');
-  if v_named <> 2 then raise exception 'name_ignored_job_runs named % runs, not the robot''s 2', v_named; end if;
-  if (select profile_id from diag.job_runs where id = current_setting('dg.name_robot1')::bigint) is distinct from '00000000-0000-4000-8000-00000000d1a8'
-     or (select profile_id from diag.job_runs where id = current_setting('dg.name_robot2')::bigint) is distinct from '00000000-0000-4000-8000-00000000d1a8' then
-    raise exception 'a robot''s refused run did not take its account';
+  select * into r from diag.jobs(interval '3 hours') j where j.job = 'password_reset_email';
+  if r.streak <> 5 then raise exception 'before naming, every refused run should count: %', to_jsonb(r); end if;
+  v_named := diag.name_ignored_job_runs(now() - interval '20 minutes');
+  if v_named <> 2 then raise exception 'expected the robot''s two runs named, got %', v_named; end if;
+  if (select profile_id from diag.job_runs where id = current_setting('dg.name_robot1')::bigint) is distinct from v_robot
+     or (select profile_id from diag.job_runs where id = current_setting('dg.name_robot2')::bigint) is distinct from v_robot then
+    raise exception 'a run in the robot''s install window was not given its account';
   end if;
-  if exists (select 1 from diag.job_runs where profile_id is not null and id in (
-    current_setting('dg.name_two')::bigint, current_setting('dg.name_ok')::bigint, current_setting('dg.name_scheduled')::bigint,
-    current_setting('dg.name_late')::bigint, current_setting('dg.name_web')::bigint)) then
-    raise exception 'a run of two accounts, a good run, a scheduled job''s run, a later run or a browser''s run took an account';
+  if exists (
+    select 1 from diag.job_runs
+    where id in (current_setting('dg.name_ok')::bigint, current_setting('dg.name_long')::bigint,
+                 current_setting('dg.name_two')::bigint, current_setting('dg.name_scheduled')::bigint,
+                 current_setting('dg.name_late')::bigint)
+      and profile_id is not null
+  ) then
+    raise exception 'a good run, a scheduled job, a long-lived install, two accounts or a later run was named';
   end if;
-  -- The robot's run after the last good one leaves the streak; the two unnamed refusals still count.
-  select * into r from diag.jobs(interval '1 hour') j where j.job = 'password_reset_email';
-  if r.streak <> 2 then raise exception 'the robot''s named run still counts in the streak: %', to_jsonb(r); end if;
-  if diag.name_ignored_job_runs(now() - interval '17 minutes') <> 0 then raise exception 'a second call named runs again'; end if;
+  -- The robot's two refused runs leave the streak; the other three still count.
+  select * into r from diag.jobs(interval '3 hours') j where j.job = 'password_reset_email';
+  if r.streak <> 3 then raise exception 'the robot''s runs still count in diag.jobs: %', to_jsonb(r); end if;
+  -- Named once: a second call names nothing.
+  if diag.name_ignored_job_runs(now() - interval '20 minutes') <> 0 then raise exception 'naming again changed runs'; end if;
 end $$;
-delete from diag.job_runs where job in ('password_reset_email', 'tutorial_review') and started_at > now() - interval '3 hours';
 delete from diag.installs where install_id in ('dg_robot_x', 'dg_robot_y', 'dg_other_z', 'dg_other_web');
 delete from ops.watch_ignored where profile_id in ('00000000-0000-4000-8000-00000000d1a8', '00000000-0000-4000-8000-00000000d1a9');
 

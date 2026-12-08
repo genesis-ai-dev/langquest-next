@@ -43,13 +43,17 @@ export async function queueAccountAction(
   await outbox.enqueue({ id, kind, payload });
   return id;
 }
-export const TERMS_VERSION = '2026-09-30';
+export const TERMS_VERSION = '2026-12-08';
 type UserEventType = 'v1.TermsAccepted' | 'v1.VisionSeen' | 'v1.WalkthroughDone';
 export async function recordUserEvent(actorId: string, type: UserEventType) {
   const payload = type === 'v1.TermsAccepted' ? { version: TERMS_VERSION } : {};
   await queueAccountAction(actorId, 'user_event', { type, payload },
     `${actorId}:${type}:${type === 'v1.TermsAccepted' ? TERMS_VERSION : '1'}`);
   if (type === 'v1.TermsAccepted') await AsyncStorage.setItem(`terms-version:${actorId}`, TERMS_VERSION);
+}
+/** A person setting that changes (Languages I know): each change is its own event, and the latest wins on the server. */
+export async function recordUserSetting(actorId: string, type: 'v1.LanguagesKnownSet', payload: { languages: string[] }) {
+  await queueAccountAction(actorId, 'user_event', { type, payload }, `${actorId}:${type}:${Crypto.randomUUID()}`);
 }
 /** A language listed on Explore (`public_languages`, written by the projection worker). */
 export interface PublicLanguage {

@@ -1406,7 +1406,8 @@
       "wordSetChosen": "{{name}} sasa yako kwa {{language}}",
       "wordSetOff": "{{name}} yamezimwa kwa timu hii",
       "relatedOn_one": "Nyenzo {{count, number}} inayohusiana imewashwa",
-      "relatedOn_other": "Nyenzo {{count, number}} zinazohusiana zimewashwa"
+      "relatedOn_other": "Nyenzo {{count, number}} zinazohusiana zimewashwa",
+      "dictionaryChosen": "{{name}} sasa iko katika {{language}}"
     },
     "page": {
       "title": "Kinachowasaidia",
@@ -2905,6 +2906,7 @@
       "updated": "Yamesasishwa {{date}}",
       "intro": "LangQuest ni kwa ajili ya timu za tafsiri kurekodi, kukagua na kupanga kazi zao. Kwa kufungua akaunti au kuingia, unakubali masharti haya. Lazima uwe na umri wa miaka 18 au zaidi. Tumia akaunti yako mwenyewe na uweke nenosiri lako siri.",
       "yourWork": "Unachorekodi na kuandika ni sehemu ya kazi ya shirika lako, inayoshirikiwa chini ya leseni yake. Wanachama wa shirika lako wanaweza kukiona.",
+      "licenses": "Biblia na misaada mingine katika LangQuest zina leseni zake. Wewe unawajibika kufuata leseni ya kila moja unayotumia.",
       "notAllowedTitle": "Hairuhusiwi",
       "notAllowedLead": "Usirekodi, usiandike wala usishiriki:",
       "rules": {
@@ -7258,7 +7260,13 @@
       "dictionaryGaps_other": "Kwa {{language}}, {{name}} ina makala {{count, number}}. Kila kifungu kinaonyesha makala za mistari yake.",
       "dictionaryUseHelp": "Timu inapata kamusi hii kwa lugha hii.",
       "dictionaryOffHelp": "Timu inaacha kupata kamusi hii.",
-      "dictionaryRowHelp": "Inachagua lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi."
+      "dictionaryRowHelp": "Inachagua lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi.",
+      "titleMany": "{{name}} iwe katika lugha zipi?",
+      "useSized": "Tumia {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Timu inapata kamusi hii katika kila lugha iliyowekwa alama. Kila simu inapakua zote.",
+      "dictionaryRowHelpMany": "Inaweka alama kwenye lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi na kila simu inapakua kiasi gani.",
+      "subMany_one": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua.",
+      "subMany_other": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8667,5 +8675,15 @@
     "restoreHelp": "Inarudisha lugha kwa wote, kama ilivyokuwa.",
     "removedHelp": "Lugha ambazo msimamizi aliondoa. Gusa moja kuifungua. Msimamizi anaweza kuirejesha.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Lugha ninazozijua",
+    "help": "Misaada na Biblia katika lugha hizi zinaonekana kwanza unapokagua.",
+    "add": "Ongeza {{name}}",
+    "addHelp": "Inaongeza lugha hii kwenye lugha unazozijua.",
+    "remove": "Ondoa {{name}}",
+    "removeHelp": "Inaondoa lugha hii kwenye orodha.",
+    "other": "Lugha nyingine",
+    "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
   }
 }
