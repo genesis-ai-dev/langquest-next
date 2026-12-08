@@ -582,7 +582,11 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md, amended 2026-12-08): a lexicon's
 // words rarest first with their meaning, search by meaning and exact matches first (reference/dictionaryModel.ts,
 // in the dictionary's own chunk and the reference screen). The first visit does not grow.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 527 * 1024;
+// 2026-12-08 (Carl Sauder): +2 KB, about 1 KB past it, for Share nearby as one switch with cards
+// (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): the cards and the tapped share's card on Share nearby's
+// page (screens/nearby.tsx, in the screen's own chunk) and the header button's "needs you" look. The first visit stays
+// within its budget.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 529 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
