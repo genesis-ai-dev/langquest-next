@@ -37,6 +37,11 @@ export function GuideLanguageSheet(props: {
   onClose: () => void;
 }) {
   if (props.onUseMany && setKindOf(props.set) === 'dictionary') return <ManyLanguagesSheet {...props} onUseMany={props.onUseMany} />;
+  return <OneLanguageSheet {...props} />;
+}
+
+/** A set's one language for the team, picked from its languages. */
+function OneLanguageSheet(props: Parameters<typeof GuideLanguageSheet>[0]) {
   const { set } = props;
   const reader = readerLanguage();
   const [language, setLanguage] = useState(() => suggestedMember(set, props.prefer ?? reader, props.chosen).language);
