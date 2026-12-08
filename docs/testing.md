@@ -88,6 +88,14 @@ Ask, in order:
 
 A test that could be in a lower layer is moved there in review.
 
+A phone's start-up is one that looks like layer 5 and is not. A phone opens
+its three databases, its file store and its first language at once, on two
+connections to each database file. The web build never shows how those
+connections wait on each other, because its driver runs one statement at a
+time. `apps/mobile/test/phoneStart.test.ts` runs the app's own start-up code
+on SQLite files in node, so a lock one connection holds against another fails
+there in seconds, not on the nightly phones (the sign-in hang of 2026-12-04).
+
 ## End-to-end rules (layers 4 and 5)
 
 These keep the suite fast enough to run and stable enough to trust.
