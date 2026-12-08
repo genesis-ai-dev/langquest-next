@@ -55,6 +55,8 @@ for f, b, c in tasks:
         if status == -1 or status >= 500:
             time.sleep(10); continue
         break
+    if os.environ.get('VERBOSE'):
+        print(f'{f} {b} {c}: status {status}, limit {lim}, remaining {rem}, rows {len(body.get("data", [])) if body else 0}', flush=True)
     rows = []
     if body and isinstance(body.get('data'), list):
         for x in body['data']:

@@ -17,11 +17,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # One minute first: its log shows whether Bible Brain answers and how much of the key's window is free.
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read chapters for one minute
+        working-directory: research/versification
+        env:
+          BIBLE_BRAIN_ACCESS_KEY: ${{ secrets.BIBLE_BRAIN_ACCESS_KEY }}
+          RATE: '1.0'
+          MINUTES: '1'
+          VERBOSE: '1'
+        run: gunzip -kf tasks.json.gz && python3 bible_brain_read.py tasks.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: bible-brain-0, path: research/versification/out/, if-no-files-found: ignore }
   read1:
+    needs: probe
     runs-on: ubuntu-latest
     timeout-minutes: 345
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: bible-brain-0, path: research/versification/out/ }
       - name: Read chapters
         working-directory: research/versification
         env:
