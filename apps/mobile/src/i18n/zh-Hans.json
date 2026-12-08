@@ -7957,7 +7957,11 @@
       "removeKeyHelp": "LangQuest 删除你机构的 DBL 密钥。你已发布的圣经仍留在资料库中。",
       "buildingBody": "LangQuest 正在服务器上生成圣经。你可以关闭此页，它会继续。稍后回来发布它们。",
       "progress": "已完成的圣经：{{done, number}}/{{total, number}}",
-      "publishHelp": "将这些圣经添加到你机构的资料库。其他机构不会得到它们。"
+      "publishHelp": "将这些圣经添加到你机构的资料库。其他机构不会得到它们。",
+      "audio": "音频",
+      "addAudio": "添加音频：{{name}}",
+      "audioHelp": "勾选后，此录音会与这本圣经一起导入。大家可以边听边看经文。",
+      "audioAloneHelp": "勾选后导入此录音。你的密钥在 DBL 中打不开它的经文。"
     }
   },
   "moves": {

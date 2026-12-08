@@ -541,12 +541,16 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // decision amended), about 3 KB past it in production: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says
 // what), the pill's pane in a chunk of its own, and 4 lines in each of the 16 catalogs.
 // Main's 14 KB (DBL) and this branch's 4 KB, added when both merged.
+// Raised by 3 KB with DBL recordings joined to their Bibles (Caleb Koster, 2026-12-07, the DBL decision, amended):
+// 1 KB past it in the development export: "Add audio" rows in the DBL sheet, 4 lines in each of the 16 catalogs, and
+// the passage reader fetching and playing a chapter kept only by hash (sources/offline.ts, useSources.ts).
+// Main's 4 KB (the Dictionary pill) and this branch's 3 KB, added when both merged.
 // 2026-12-07 (Caleb Koster): +2 KB for the languoid link (decision
 // 2026-12-07-imported-material-links-to-its-languoid): reading a document's languoid code where the app asks which
 // languages material is in (reference/languages.ts docCodes, docInLanguages; guideSets, languageChoices).
 // 2026-12-07 (Caleb Koster): +4 KB for a dictionary in several languages (Caleb chose tick boxes with each
 // language's size): the tick-box sheet (reference/GuideLanguageSheet.tsx ManyLanguagesSheet) and 6 lines in each catalog.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 483 * 1024;
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 486 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -897,9 +901,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 483 * 1024;
 // step shows, and 4 English lines in the catalog every visit carries. The pane itself loads when the pill or the section
 // shows (helps/lazyDictionary.tsx).
 // Main's 4 KB (DBL) and this branch's 2 KB, added when both merged.
+// 2026-12-07 (Caleb Koster): +1 KB for the languoid link (decision 2026-12-07-imported-material-links-to-its-languoid):
+// reference/languages.ts `docCodes` and `docInLanguages`, which the first visit's language checks use.
 // 2026-12-07 (Caleb Koster): +3 KB for a dictionary in several languages: the tick-box sheet rides with Get ready's
 // language sheet (reference/GuideLanguageSheet.tsx), and its 6 English lines with the catalog every visit carries.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 270 * 1024;
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 271 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

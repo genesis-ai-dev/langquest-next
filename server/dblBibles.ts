@@ -245,21 +245,109 @@ export function dblAbbreviation(d: DblDetails): string {
  * The `source@1` of one DBL Bible: its books in canon order, each with its
  * document, its copyright as DBL states it. It may be kept offline: the
  * organization's licence is its own, and its teams work offline (the
- * decision's reason).
+ * decision's reason). `audio` is the recording joined to the text, when
+ * there is one; a recording alone is `d` itself (its medium is audio).
  */
 export function dblSource(
-  d: DblDetails, language: string, versification: string, books: readonly { book: string; name: string; doc: string }[]
+  d: DblDetails, language: string, versification: string, books: readonly { book: string; name: string; doc: string }[], audio?: DblDetails
 ): { itemId: string; name: string; description: string; doc: SourceDoc } {
   const name = (d.nameLocal || d.name || d.uid).trim();
+  const lone = d.medium === 'audio';
   const credit = plainStatement(d.copyrightStatement);
+  const heard = audio ? plainStatement(audio.copyrightStatement) : '';
   const licensor = d.primaryLicensorOrg?.name ?? d.providedByOrg?.name;
+  const what = lone ? 'its recordings, which can be kept offline' : audio ? 'its text and recordings, which can be kept offline' : 'its text, which can be kept offline';
   const doc = withDeps<SourceDoc>({
     format: 'source@1', name, abbreviation: dblAbbreviation(d), language,
-    description: `${name}, from the Digital Bible Library${licensor ? ` (${licensor})` : ''}: its text, which can be kept offline.`,
+    description: `${name}, from the Digital Bible Library${licensor ? ` (${licensor})` : ''}: ${what}.`,
     versification, provider: { kind: 'library' }, offline: 'allowed',
-    copyright: credit ? { text: credit } : {},
+    copyright: lone ? (credit ? { audio: credit } : {}) : { ...(credit ? { text: credit } : {}), ...(heard ? { audio: heard } : {}) },
     books: [...books].sort((a, b) => BOOKS.indexOf(a.book) - BOOKS.indexOf(b.book)).map((b) => ({ book: b.book, name: b.name, doc: b.doc })),
     deps: []
   });
-  return { itemId: dblItemId(language, d.uid), name, description: `${doc.description}${credit ? ` ${credit}` : ''}`, doc };
+  const credits = [...new Set([credit, heard].filter(Boolean))].join(' ');
+  return { itemId: dblItemId(language, d.uid), name, description: `${doc.description}${credits ? ` ${credits}` : ''}`, doc };
+}
+
+/** The audio formats a phone keeps a source's chapter in (apps/mobile sources/offlineModel.ts `audioFormatOf`). */
+const AUDIO_FORMATS: Record<string, 'mp3' | 'm4a' | 'wav'> = { mp3: 'mp3', m4a: 'm4a', wav: 'wav' };
+
+/** The New Testament's books in canon order, as FCBH's file names count them (`B01` is Matthew). */
+const NT_FIRST = BOOKS.indexOf('MAT');
+
+/**
+ * The book and chapter one audio file of a release holds, from its place in
+ * the bundle, or null. DBL's audio releases name a chapter's file with the
+ * book's USFM code and the chapter's number (`release/audio/MAT/MAT_001.mp3`,
+ * `audio/RUT_1.mp3`), or as Faith Comes By Hearing does (`B01___01_Matthew_____ENGESVN2DA.mp3`:
+ * A for the Old Testament, B for the New, the book's place, then the chapter).
+ * A file of no single chapter (an introduction, a whole book) is none.
+ */
+export function audioChapterOf(uri: string): { book: string; chapter: number; format: 'mp3' | 'm4a' | 'wav' } | null {
+  const name = uri.split('/').pop() ?? '';
+  const format = AUDIO_FORMATS[/\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ''];
+  if (!format) return null;
+  const fcbh = /^([AB])(\d{2})_+(\d{1,3})_/i.exec(name);
+  if (fcbh) {
+    const book = BOOKS[(fcbh[1]!.toUpperCase() === 'B' ? NT_FIRST : 0) + Number(fcbh[2]) - 1];
+    const chapter = Number(fcbh[3]);
+    return book && chapter > 0 && (fcbh[1]!.toUpperCase() === 'A' ? BOOKS.indexOf(book) < NT_FIRST : true) ? { book, chapter, format } : null;
+  }
+  const own = /^([0-9A-Z]{3})[ _.-]*0*(\d{1,3})\.[a-z0-9]+$/i.exec(name);
+  const book = own?.[1]?.toUpperCase();
+  const chapter = Number(own?.[2]);
+  return book && BOOKS.includes(book) && chapter > 0 ? { book, chapter, format } : null;
+}
+
+/** One chapter's recording in a release. */
+export interface AudioChapterFile { book: string; chapter: number; format: 'mp3' | 'm4a' | 'wav'; file: DblFile }
+
+/**
+ * The chapter files of the publication to take from an audio release: the
+ * one with the most chapters, in canon order, each chapter once. Null when
+ * no publication has a chapter's recording.
+ */
+export function audioFiles(publications: Record<string, DblFile[]>): { publication: string; chapters: AudioChapterFile[] } | null {
+  let best: ReturnType<typeof audioFiles> = null;
+  for (const [publication, files] of Object.entries(publications)) {
+    const seen = new Set<string>();
+    const chapters: AudioChapterFile[] = [];
+    for (const file of files) {
+      const c = audioChapterOf(file.fileURI);
+      if (!c || seen.has(`${c.book} ${c.chapter}`)) continue;
+      seen.add(`${c.book} ${c.chapter}`);
+      chapters.push({ ...c, file });
+    }
+    if (!chapters.length || (best && best.chapters.length >= chapters.length)) continue;
+    chapters.sort((a, b) => BOOKS.indexOf(a.book) - BOOKS.indexOf(b.book) || a.chapter - b.chapter);
+    best = { publication, chapters };
+  }
+  return best;
+}
+
+/** A DBL part: a text Bible, a text Bible with its recording (`<text>-<audio>`: a part's name may hold no `+`, `import_run_parts`), or a recording alone. */
+export function dblPart(part: string): { text?: string; audio?: string; lone?: string } {
+  const [a, b] = part.toLowerCase().split('-');
+  return b ? { text: a!, audio: b } : { lone: a! };
+}
+
+/** One chapter's recording as the run keeps it: `[hash, format]`. */
+export type KeptChapter = [string, string];
+
+/**
+ * A book's document with its recordings added: each chapter the release has
+ * a recording of names it by hash (the organization's file store keeps it;
+ * DBL's links last minutes). A recording of a chapter the text lacks is a
+ * chapter of its own; a book with no text is recordings only.
+ */
+export function withAudio(book: string, doc: SourceBookDoc | null, audio: Record<string, KeptChapter>): SourceBookDoc {
+  const chapters = new Map<number, SourceBookDoc['chapters'][number]>((doc?.chapters ?? []).map((c) => [c.chapter, { ...c }]));
+  for (const [where, [hash, format]] of Object.entries(audio)) {
+    const m = /^([0-9A-Z]{3}) (\d+)$/.exec(where);
+    if (!m || m[1] !== book) continue;
+    const n = Number(m[2]);
+    const c = chapters.get(n) ?? { chapter: n };
+    chapters.set(n, { ...c, audio: { hash, format } });
+  }
+  return withDeps<SourceBookDoc>({ format: 'sourceBook@1', book, chapters: [...chapters.values()].sort((a, b) => a.chapter - b.chapter), deps: [] });
 }

@@ -8335,7 +8335,11 @@
       "removeKeyHelp": "LangQuest tana goge maɓallin DBL na ƙungiyarku. Littafi Mai Tsarki da kuka wallafa suna zama a ɗakin karatunku.",
       "buildingBody": "LangQuest tana gina Littafi Mai Tsarki a kan sabarta. Kuna iya rufe wannan, kuma zai ci gaba. Ku dawo don wallafa su.",
       "progress": "Littafi Mai Tsarki da aka gama: {{done, number}} cikin {{total, number}}",
-      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su."
+      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su.",
+      "audio": "Sauti",
+      "addAudio": "Ƙara sauti: {{name}}",
+      "audioHelp": "Yi alama don kawo wannan rikodin tare da Littafi Mai Tsarki. Mutane za su ji shi tare da rubutun.",
+      "audioAloneHelp": "Yi alama don kawo wannan rikodin. Maɓallinka ba ya buɗe rubutunsa a DBL."
     }
   },
   "moves": {

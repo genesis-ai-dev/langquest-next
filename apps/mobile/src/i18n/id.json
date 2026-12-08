@@ -7957,7 +7957,11 @@
       "removeKeyHelp": "LangQuest menghapus kunci DBL organisasi Anda. Alkitab yang sudah Anda terbitkan tetap di perpustakaan.",
       "buildingBody": "LangQuest sedang menyiapkan Alkitab di servernya. Anda boleh menutup ini, prosesnya tetap berjalan. Kembalilah untuk menerbitkannya.",
       "progress": "Alkitab selesai: {{done, number}} dari {{total, number}}",
-      "publishHelp": "Menambahkan Alkitab ini ke perpustakaan organisasi Anda. Organisasi lain tidak mendapatkannya."
+      "publishHelp": "Menambahkan Alkitab ini ke perpustakaan organisasi Anda. Organisasi lain tidak mendapatkannya.",
+      "audio": "Audio",
+      "addAudio": "Tambah audio: {{name}}",
+      "audioHelp": "Centang untuk membawa rekaman ini bersama Alkitab. Orang mendengarnya bersama teks.",
+      "audioAloneHelp": "Centang untuk membawa rekaman ini. Kunci Anda tidak membuka teksnya di DBL."
     }
   },
   "moves": {
