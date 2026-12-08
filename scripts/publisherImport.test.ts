@@ -1,5 +1,5 @@
 // The script only builds SQL; what staff and admins may do is held by server/publisherImportSmoke.sql.
-import { importerOf, IMPORTERS, languagesOf, parseArgs } from './publisher-import';
+import { ebibleAll, importerOf, IMPORTERS, languagesOf, parseArgs } from './publisher-import';
 
 describe('npm run publisher-import (decisions.md 174)', () => {
   it('reads the command, the organization, the importer and where to work', () => {
@@ -34,5 +34,20 @@ describe('npm run publisher-import (decisions.md 174)', () => {
     expect(languagesOf('aquifer-notes', 'all')).toEqual(['eng', 'arb', 'fra', 'hin', 'ind', 'por', 'rus', 'spa', 'swh', 'zht']);
     expect(() => languagesOf('fia', 'all')).toThrow(/Name fia's languages/);
     for (const bad of [undefined, '', 'English', "eng'); drop table x; --", 'eng,,FRA']) expect(() => languagesOf('aquifer-notes', bad)).toThrow();
+  });
+
+  it('asks for the first languages eBible.org has a Bible for that no run took, read from its list when asked, naming the importer', async () => {
+    expect(importerOf('ebible')).toBe('ebible');
+    expect(IMPORTERS['ebible']).toMatchObject({ source: 'ebible.org', langquestOnly: true });
+    const asked: { url: string; agent: string | null }[] = [];
+    const csv = '"languageCode","translationId","title","downloadable","OTbooks","NTbooks"\n"fra","fraLSG","Louis Segond","True","39","27"\n"aai","aai","Tur","True","0","27"\n"zzz","zzzNT","Gone","False","0","27"\n"aai","aai2","Tur 2","True","0","27"\n';
+    const fake = (async (url: string, init?: RequestInit) => {
+      asked.push({ url, agent: new Headers(init?.headers).get('user-agent') });
+      return new Response(csv);
+    }) as typeof fetch;
+    expect(await ebibleAll(new Set(), fake)).toEqual(['aai', 'fra']);
+    expect(await ebibleAll(new Set(['aai']), fake)).toEqual(['fra']);
+    await expect(ebibleAll(new Set(['aai', 'fra']), fake)).rejects.toThrow(/in a run already/);
+    expect(asked[0]).toEqual({ url: 'https://ebible.org/Scriptures/translations.csv', agent: expect.stringMatching(/^LangQuest-Importer\//) });
   });
 });
