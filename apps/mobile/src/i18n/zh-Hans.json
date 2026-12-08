@@ -1372,7 +1372,8 @@
       "turnedOnWith": "已打开{{name}}和{{related}}",
       "wordSetChosen": "{{name}}现在使用{{language}}",
       "wordSetOff": "已为此团队关闭{{name}}",
-      "relatedOn_other": "{{count, number}} 项相关资源已打开"
+      "relatedOn_other": "{{count, number}} 项相关资源已打开",
+      "dictionaryChosen": "{{name}}现在使用{{language}}"
     },
     "page": {
       "title": "帮助他们的资料",
@@ -6949,7 +6950,12 @@
       "dictionaryGaps_other": "在{{language}}中，{{name}} 有 {{count, number}} 篇文章。每段经文显示与其经文有关的文章。",
       "dictionaryUseHelp": "团队获得这种语言的这本词典。",
       "dictionaryOffHelp": "团队不再获得这本词典。",
-      "dictionaryRowHelp": "为团队的词典选择这种语言。这一行显示它有多少篇文章。"
+      "dictionaryRowHelp": "为团队的词典选择这种语言。这一行显示它有多少篇文章。",
+      "titleMany": "{{name}} 应提供哪些语言？",
+      "useSized": "使用{{language}} · {{size}}",
+      "dictionaryManyUseHelp": "团队会获得每种已勾选语言的这本词典。每部手机都会下载全部。",
+      "dictionaryRowHelpMany": "为团队的词典勾选这种语言。这一行显示它有多少篇文章，以及每部手机要下载多少。",
+      "subMany_other": "它有 {{count, number}} 种语言。勾选 {{team}} 团队懂的每种语言。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8289,5 +8295,15 @@
     "restoreHelp": "为所有人恢复该语言，与之前一样。",
     "removedHelp": "管理员移除的语言。点按一个即可打开。管理员可以恢复它。",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "我会的语言",
+    "help": "审阅时，这些语言的辅助材料和圣经排在前面。",
+    "add": "添加{{name}}",
+    "addHelp": "把此语言加入你会的语言。",
+    "remove": "移除{{name}}",
+    "removeHelp": "把此语言从列表中移除。",
+    "other": "其他语言",
+    "otherHelp": "你未在“我 → 我会的语言”中选择的语言的辅助材料和圣经。"
   }
 }

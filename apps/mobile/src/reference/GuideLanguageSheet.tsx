@@ -3,7 +3,10 @@
 // own language picked when the set has it, else English. Each language says
 // how many passages it covers, so the gaps show before anyone chooses. FIA's
 // key words are chosen the same way, each language saying how many words it
-// has (decision 172), and notes on verses, how many notes.
+// has (decision 172), and notes on verses, how many notes. A dictionary
+// may come in several languages at once (Caleb, 2026-12-07), so each person
+// reads it in one they know: its languages are ticked, each saying how much
+// a phone downloads, and the button says the total.
 import { useState } from 'react';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
@@ -12,9 +15,10 @@ import { GhostBtn, PrimaryBtn, Sheet } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { RadioRow } from '../admin/admin';
 import { guideShortName, languageLabel } from '../admin/adminModel';
+import { formatBytes } from '../i18n/format';
 import { space } from '../ui/theme';
 import { setKindOf, suggestedMember, type GuideSet, type SetKind, type SetMember } from './guideSets';
-import { readerLanguage, sameLanguage } from './languages';
+import { languagesLine, readerLanguage, sameLanguage } from './languages';
 
 export function GuideLanguageSheet(props: {
   set: GuideSet;
@@ -26,10 +30,18 @@ export function GuideLanguageSheet(props: {
   prefer?: string;
   busy?: boolean;
   onUse: (m: SetMember) => void;
+  /** For a dictionary: use every language ticked. */
+  onUseMany?: (ms: SetMember[]) => void;
   /** Offered when the set is on: stop offering it to the team. */
   onOff?: () => void;
   onClose: () => void;
 }) {
+  if (props.onUseMany && setKindOf(props.set) === 'dictionary') return <ManyLanguagesSheet {...props} onUseMany={props.onUseMany} />;
+  return <OneLanguageSheet {...props} />;
+}
+
+/** A set's one language for the team, picked from its languages. */
+function OneLanguageSheet(props: Parameters<typeof GuideLanguageSheet>[0]) {
   const { set } = props;
   const reader = readerLanguage();
   const [language, setLanguage] = useState(() => suggestedMember(set, props.prefer ?? reader, props.chosen).language);
@@ -73,6 +85,37 @@ export function GuideLanguageSheet(props: {
           questions: () => t('reference.setLanguage.questionsGaps', gaps), pictures: () => t('reference.setLanguage.picturesGaps', gaps), dictionary: () => t('reference.setLanguage.dictionaryGaps', gaps), guide: () => t('reference.setLanguage.gaps', gaps)
         })}
       </Text>
+    </Sheet>
+  );
+}
+
+/** A dictionary's languages, ticked: each with its articles and its download size, the total on the button. */
+function ManyLanguagesSheet(props: Parameters<typeof GuideLanguageSheet>[0] & { onUseMany: (ms: SetMember[]) => void }) {
+  const { set } = props;
+  const reader = readerLanguage();
+  const [ticked, setTicked] = useState<readonly string[]>(() =>
+    props.chosen.length ? props.chosen.map((m) => m.language) : [suggestedMember(set, props.prefer ?? reader).language]);
+  const picked = set.members.filter((m) => ticked.includes(m.language));
+  const short = guideShortName(set.name);
+  const same = picked.length === props.chosen.length && picked.every((m) => props.chosen.some((c) => c.language === m.language));
+  const total = picked.every((m) => m.bytes !== undefined) ? picked.reduce((n, m) => n + m.bytes!, 0) : null;
+  const language = languagesLine(picked.map((m) => m.language));
+  const toggle = (l: string) => setTicked((now) => (now.includes(l) ? now.filter((x) => x !== l) : [...now, l]));
+  return (
+    <Sheet visible title={t('reference.setLanguage.titleMany', { name: short })} sub={t('reference.setLanguage.subMany', { count: set.members.length, team: props.team })} onClose={props.onClose}
+      footer={<>
+        <PrimaryBtn label={same ? t('reference.setLanguage.keep', { language }) : total !== null ? t('reference.setLanguage.useSized', { language, size: formatBytes(total) }) : t('reference.setLanguage.use', { language })}
+          disabled={!picked.length} busy={props.busy} help={same ? t('reference.setLanguage.keepHelp') : t('reference.setLanguage.dictionaryManyUseHelp')}
+          onPress={() => (same ? props.onClose() : props.onUseMany(picked))} />
+        {props.onOff ? <GhostBtn label={t('reference.setLanguage.off', { name: short })} disabled={props.busy} help={t('reference.setLanguage.dictionaryOffHelp')} onPress={props.onOff} /> : null}
+      </>}>
+      {set.members.map((m) => (
+        <HelpRow key={m.language} of="reference.setLanguage">
+          <RadioRow many icon="globe" label={languageLabel(m.language)} on={ticked.includes(m.language)} onPress={() => toggle(m.language)}
+            help={t('reference.setLanguage.dictionaryRowHelpMany')}
+            sub={[t('reference.dictionary.articles', { count: m.passages }), m.bytes !== undefined ? formatBytes(m.bytes) : '', sameLanguage(m.language, reader) ? t('reference.setLanguage.yours') : ''].filter(Boolean).join(' · ')} />
+        </HelpRow>
+      ))}
     </Sheet>
   );
 }

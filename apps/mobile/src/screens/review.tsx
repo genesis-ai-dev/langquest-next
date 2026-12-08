@@ -84,6 +84,9 @@ import { contractsFor } from '../shell/screenContracts';
 import { AgainBtn, BigMic, DashedRow, PlayChip, SpeakBtn } from '../reviewing/reviewVoice';
 import { checkName } from '../admin/adminModel';
 import { useCheckHelpRows, type HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { knownFirst } from '../reference/knownModel';
+import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
 import { DictionaryPane } from '../helps/lazyDictionary';
 import { useDictionaries } from '../helps/useDictionaries';
 import { BackgroundSheet, BigChoices, Centre, DecideCard, MomentList, OutcomePill, QuestionCard, QuestionDots, SkipBtn, StepStrip } from '../reviewing/review';
@@ -188,6 +191,10 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const hint = useHoldHint(actorId);
   // The check's helps (decision 91), and a Bible one of them opens in Background.
   const helps = useCheckHelpRows(ctx, v?.state, kindId);
+  // The languages the reviewer knows first (Me → Languages I know); the rest wait under Other languages.
+  const { knows } = useKnownLanguages(actorId);
+  const helpsByKnown = useMemo(() => knownFirst(helps, (h) => h.language, knows), [helps, knows]);
+  const [otherHelps, setOtherHelps] = useState(false);
   // The team's dictionaries, when this check shows them (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md).
   const dictionaries = useDictionaries(ctx);
   const [bible, setBible] = useState<string | null>(null);
@@ -393,6 +400,21 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   // How many notes each row has, beside it.
   const counts = rowCounts(notes, version.takeId);
   const countOf = (key: string) => { const n = counts.get(key) ?? 0; return { count: n, label: t('review.feedback.countLabel', { count: n }) }; };
+  const helpRow = (h: CheckHelpRow, last: boolean) => {
+    const sent = helpNotesFor(v.p, h.help);
+    return (
+      <HelpRow key={h.key} of="review.checkHelp">
+        <Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
+          {...('words' in h.open ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
+          help={makes ? helpRowHelp(h) : t('review.hold.andHold', { help: helpRowHelp(h) })} onPress={() => openHelp(h)} last={last && !sent.length}
+          {...(makes ? {} : {
+            hold: { label: t('common.addNote'), onHold: () => noteHelp(h) },
+            right: <View style={styles.rowRight}><NoteCount {...countOf(`help:${h.help}`)} /><Ico name="right" size={22} color={C.muted} /></View>
+          })} />
+        {sent.length ? <View style={styles.helpNotes}><NotesUnder ctx={ctx} p={v.p} notes={sent} onReply={replyOn} /></View> : null}
+      </HelpRow>
+    );
+  };
   const openStep = (stepId: string) => { if (guideItem) usage.open(guideItem); ctx.go('study_step', { unitId: v.unitId, languageId: v.languageId, stepId }); };
   const openStudy = () => { if (guideItem) usage.open(guideItem); ctx.go('study_guide', { unitId: v.unitId, languageId: v.languageId }); };
   // What goes with the verdict, said where it is sent.
@@ -643,21 +665,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         <>
           <SectionLabel label={t('checks.forCheck', { check })} />
           <Group>
-            {helps.map((h, i) => {
-              const sent = helpNotesFor(v.p, h.help);
-              return (
-                <HelpRow key={h.key} of="review.checkHelp">
-                  <Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
-                    {...('words' in h.open ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
-                    help={makes ? helpRowHelp(h) : t('review.hold.andHold', { help: helpRowHelp(h) })} onPress={() => openHelp(h)} last={i === helps.length - 1 && !sent.length}
-                    {...(makes ? {} : {
-                      hold: { label: t('common.addNote'), onHold: () => noteHelp(h) },
-                      right: <View style={styles.rowRight}><NoteCount {...countOf(`help:${h.help}`)} /><Ico name="right" size={22} color={C.muted} /></View>
-                    })} />
-                  {sent.length ? <View style={styles.helpNotes}><NotesUnder ctx={ctx} p={v.p} notes={sent} onReply={replyOn} /></View> : null}
-                </HelpRow>
-              );
-            })}
+            {/* The languages the reviewer knows first; the others wait under Other languages (2026-12-04-each-person-sees-their-languages-first). */}
+            {helpsByKnown.mine.map((h, i) => helpRow(h, i === helpsByKnown.mine.length - 1 && !helpsByKnown.other.length))}
+            {helpsByKnown.other.length ? (
+              <OtherLanguagesRow count={helpsByKnown.other.length} open={otherHelps} onPress={() => setOtherHelps((x) => !x)} last={!otherHelps} />
+            ) : null}
+            {otherHelps ? helpsByKnown.other.map((h, i) => helpRow(h, i === helpsByKnown.other.length - 1)) : null}
           </Group>
         </>
       ) : null}

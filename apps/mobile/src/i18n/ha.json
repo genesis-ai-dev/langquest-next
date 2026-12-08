@@ -1406,7 +1406,8 @@
       "wordSetChosen": "{{name}} yanzu suna cikin {{language}}",
       "wordSetOff": "An kashe {{name}} ga wannan tawaga",
       "relatedOn_one": "An kunna abu {{count, number}} mai alaƙa",
-      "relatedOn_other": "An kunna abubuwa {{count, number}} masu alaƙa"
+      "relatedOn_other": "An kunna abubuwa {{count, number}} masu alaƙa",
+      "dictionaryChosen": "{{name}} yanzu yana cikin {{language}}"
     },
     "page": {
       "title": "Abin da ke taimaka musu",
@@ -7258,7 +7259,13 @@
       "dictionaryGaps_other": "A cikin {{language}}, {{name}} yana da maƙalu {{count, number}}. Kowane nassi yana nuna maƙalun ayoyinsa.",
       "dictionaryUseHelp": "Ƙungiyar tana samun wannan ƙamus a wannan harshe.",
       "dictionaryOffHelp": "Ƙungiyar ta daina samun wannan ƙamus.",
-      "dictionaryRowHelp": "Yana zaɓar wannan harshe don ƙamus ɗin ƙungiya. Layin yana faɗin maƙalu nawa yake da su."
+      "dictionaryRowHelp": "Yana zaɓar wannan harshe don ƙamus ɗin ƙungiya. Layin yana faɗin maƙalu nawa yake da su.",
+      "titleMany": "A waɗanne harsuna {{name}} zai kasance?",
+      "useSized": "Yi amfani da {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Ƙungiyar tana samun wannan ƙamus a kowane harshe da aka yi wa alama. Kowace waya tana sauke su duka.",
+      "dictionaryRowHelpMany": "Yana yi wa wannan harshe alama don ƙamus na ƙungiyar. Layin yana faɗin labarai nawa yake da su da girman abin da kowace waya ke saukewa.",
+      "subMany_one": "Yana zuwa a harshe {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani.",
+      "subMany_other": "Yana zuwa a harsuna {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -8667,5 +8674,15 @@
     "restoreHelp": "Yana dawo da harshen ga kowa, kamar yadda yake.",
     "removedHelp": "Harsunan da mai gudanarwa ya cire. Taɓa ɗaya don buɗe shi. Mai gudanarwa zai iya dawo da shi.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Harsunan da na sani",
+    "help": "Taimako da Littafi Mai Tsarki a waɗannan harsuna suna fara bayyana idan kana dubawa.",
+    "add": "Ƙara {{name}}",
+    "addHelp": "Yana ƙara wannan harshe cikin harsunan da ka sani.",
+    "remove": "Cire {{name}}",
+    "removeHelp": "Yana cire wannan harshe daga jerin.",
+    "other": "Wasu harsuna",
+    "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
   }
 }
