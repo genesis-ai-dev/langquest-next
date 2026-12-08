@@ -35,7 +35,7 @@ function language() {
   const input = (me: string, extra: Partial<PathInput> = {}): PathInput => ({
     p: derivePassage(state(), 'luk15'), kinds: deriveKinds(state()), me,
     name: (id) => ({ akol: 'Akol', ayen: 'Ayen', lead: 'Mary' })[id] ?? id,
-    when: () => 'Tuesday', ...extra
+    when: () => 'Tuesday', language: 'Dinka', ...extra
   });
   return { emit, run, state, record, input };
 }
@@ -52,13 +52,14 @@ describe('the passage path (decision 71)', () => {
     const team = teamSteps(l.input('akol'));
     expect(team.map((t) => `${t.name}|${t.status}`)).toEqual([
       "Peer check|once you're done",
-      'Back translation · make it|same time', 'Back translation · check it|after it is made',
+      'Record Dinka to English back translation|same time', 'Review Dinka to English back translation|after it is made',
       'Community check|after the peer check',
       'Consultant check|after the community check',
       'Final approval|after the consultant check'
     ]);
     expect(team[1]!.together).toBe(true);
-    // Back translation is two rows, make it and check it, and neither is a peer review (LAN-234).
+    // Back translation is two rows, record it and review it, each named by its two languages, and neither is a
+    // peer review (LAN-234; Caleb Koster, 2026-12-07).
     expect(team.map((t) => t.part)).toEqual([undefined, 'make', 'check', undefined, undefined, undefined]);
     expect(team[4]!.checkpoint).toBe(true);
     // "Check it" is on the consultant's step and kind, as the consultant check's own row is, yet each row is

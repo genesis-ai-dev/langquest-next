@@ -17,7 +17,7 @@ import type { Hlc } from './hlc';
  */
 
 /** A kind that makes new content instead of judging (back translation, ADR-015). */
-interface ProducesSpec {
+export interface ProducesSpec {
   /** "back translation" */
   what: string;
   /** "English" */
@@ -26,6 +26,14 @@ interface ProducesSpec {
   action: string;
   /** The kind that reviews what it makes: "consultant". */
   checkedBy: string;
+  /**
+   * The step whose newest content this one is made from: a back translation
+   * of a back translation, Kabwa to Swahili to English
+   * (docs/decisions/2026-12-04-back-translation-in-stages.md). None: the
+   * version. An app from before it makes from the version; it is read only
+   * when it names another step that makes content.
+   */
+  from?: string;
 }
 
 export interface QuestionSpec {
@@ -128,6 +136,16 @@ export type RecordEvents = {
     requestId?: string;
     /** Evidence (a retelling, a session recording) or, for outcome `recorded`, the content itself. */
     artifacts?: Card[];
+    /**
+     * The content it is about, by its review id
+     * (docs/decisions/2026-12-04-back-translation-in-stages.md). On a back
+     * translation: the back translation it was made from. On a check that
+     * needs changes: the back translation to fix, when the reviewer sends the
+     * fix to the back translator and not to the translator. An app from
+     * before it never reads it; it is read only when it names content on the
+     * record.
+     */
+    of?: string;
   };
   /** Comply or explain (CORE-2): a step set aside, a checkpoint moved past, a version kept despite feedback. */
   'v1.DepartureRecorded': {

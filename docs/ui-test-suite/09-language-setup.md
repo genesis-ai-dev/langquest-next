@@ -1702,7 +1702,7 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Checks → "Add a check". Tap "Retelling".
-2. "Add a check" → under "Something else" type "Elder check" → "Add this
+2. "Add a check" → under "Something else" type "Elder check" → "Add Elder
    check".
 3. Remove both.
 

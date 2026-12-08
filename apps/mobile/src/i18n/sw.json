@@ -4041,8 +4041,10 @@
       },
       "thenTheTeam": "Kisha timu",
       "teamHears": "Kisha timu inaweza kukisikia",
-      "makeIt": "{{what}} · kuifanya",
-      "checkIt": "{{what}} · kuikagua"
+      "makeIt": "Rekodi {{what}} kutoka {{from}} kwenda {{into}}",
+      "checkIt": "Kagua {{what}} kutoka {{from}} kwenda {{into}}",
+      "checkItInSentence": "ukaguzi wa {{what}} kutoka {{from}} kwenda {{into}}",
+      "madeName": "{{what}} kutoka {{from}} kwenda {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4120,6 +4122,7 @@
       "main": {
         "hearFeedback": "Sikia maoni",
         "backTranslate": "Fanya tafsiri rejeshi",
+        "again": "{{action}} tena",
         "doCheck": "Fanya {{check}}",
         "study": "Jifunze",
         "record": "Rekodi",
@@ -6344,12 +6347,11 @@
       "asked": "{{name}} ameomba",
       "playDirections": "Cheza maelekezo yao",
       "toCompare": "{{kind}} ya kulinganisha",
-      "madeForCheckBt": "Imetengenezwa kwa ukaguzi huu: {{into}} kwa maneno ya mtafsiri wa tafsiri rejeshi mwenyewe. Linganisha maana yake na chanzo.",
-      "madeForCheck": "Imetengenezwa kwa ukaguzi huu: {{into}} kwa maneno ya aliyeitengeneza mwenyewe. Linganisha maana yake na chanzo.",
       "aRecording": "rekodi",
       "compareFrom": "{{who}} · kutoka Toleo la {{n}} · {{when}}",
       "madeFromOlder": "Imetengenezwa kutoka Toleo la {{from}} — unakagua Toleo la {{now}}. Angalia kilichobadilika.",
       "playThe": "Cheza {{what}}",
+      "playMadeFrom": "Cheza {{language}} iliyotumika kuitengeneza",
       "playTheRecording": "Cheza rekodi",
       "noRecording": "Hakuna rekodi iliyoambatishwa.",
       "btNote": "Dokezo la mtafsiri wa tafsiri rejeshi",
@@ -6443,6 +6445,11 @@
       "onRecordWithAnswer": "Inaingia kwenye kumbukumbu pamoja na jibu lako",
       "nameHearsWithAnswer": "{{name}} anaisikia pamoja na jibu lako",
       "whatShouldChange": "Nini kibadilike?",
+      "goesTo": "Inaenda kwa {{name}}",
+      "goesToTitle": "Nani atairekebisha?",
+      "goesToHelp": "Hufungua nani anabadilisha: mtafsiri, au aliyetengeneza kile ukaguzi huu unachosikiliza.",
+      "goesToVersionHelp": "Mtafsiri hurekebisha toleo.",
+      "goesToBtHelp": "Wanakitengeneza tena.",
       "sayWhatTheySaidMine": "Sema walichosema. Kinaingia kwenye kumbukumbu.",
       "sayWhatTheySaid": "Sema walichosema. {{name}} atakisikia.",
       "sayInYourWordsMine": "Sema kwa maneno yako. Kinaingia kwenye kumbukumbu.",
@@ -6728,6 +6735,9 @@
     "listenTo": "Sikiliza Toleo la {{n}}",
     "madeFrom": "Sehemu zako zilitengenezwa kutoka Toleo la {{n}}",
     "madeFromBody": "Toleo la {{n}} limetoka sasa, na kuchapisha kunaweka {{what}} yako pamoja nalo. Sikiliza tena na urudie sehemu yoyote iliyobadilika.",
+    "noSource": "Inasubiri {{step}}",
+    "nothingForPart": "Hakuna {{language}} kwa sehemu hii",
+    "feedbackFrom": "{{name}} anaomba marekebisho · {{check}}",
     "openYour": "Fungua {{what}} yako",
     "yourWhat": "{{what}} yako, {{said}}",
     "loadingParts": "Inapakia sehemu zako…",
@@ -7539,6 +7549,7 @@
     "sameTime": "wakati mmoja",
     "openHelp": "Watu, maswali, kilicho kwenye skrini yao na visaidizi",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "Swali {{count, number}}",
     "questionsCount_other": "Maswali {{count, number}}",
     "helpsCount_one": "Kisaidizi {{count, number}}",
@@ -7560,6 +7571,7 @@
     },
     "gone": "Ukaguzi huu haumo tena kwenye kaguzi za lugha",
     "checkOf": "Ukaguzi wa {{n}} · {{language}}",
+    "stepOf": "Hatua {{n}} · {{language}}",
     "people": "Watu",
     "questions": "Maswali",
     "helps": "Visaidizi",
@@ -7611,6 +7623,7 @@
     "addThisHelp": "Huongeza ukaguzi huu baada ya nyingine.",
     "newCheckHelp": "Jina la ukaguzi mpya, ikiwa si mojawapo ya hizi.",
     "addCheckHelp": "Chagua ukaguzi ambao shirika lako linaujua, au taja mpya.",
+    "addThis": "Ongeza {{name}}",
     "draftDoneHelp": "Huhifadhi kaguzi hizi kwa lugha mpya na kurudi.",
     "removePersonHelp": "Humwondoa kwenye ukaguzi huu. Ongeza watu humrudisha.",
     "addPeopleHelp": "Chagua nani anafanya ukaguzi huu. Asipochaguliwa mtu, yeyote anaweza.",
@@ -7682,7 +7695,6 @@
     "checkedAtPickHelp": "Ukaguzi huu unakisikiliza.",
     "ownCheck": "Ukaguzi wake wenyewe",
     "ownCheckHelp": "Inaongeza ukaguzi mara baada ya huu unaokisikiliza.",
-    "ownCheckName": "Ukaguzi wa {{name}}",
     "undoHelp": "Hutendua badiliko lako la mwisho kwa kaguzi. Gusa tena kurudi nyuma zaidi.",
     "removeAsk": "Ondoa {{check}}?",
     "into": {
@@ -7695,6 +7707,28 @@
       "unlisted": "Haipo? Tumia jina kama ulivyoliandika.",
       "anotherHelp": "Hutafuta lugha nyingine katika orodha ya lugha.",
       "saved": "{{check}}: kwa {{language}}"
+    },
+    "madeFrom": {
+      "row": "Imetengenezwa kutoka",
+      "rowHelp": "Hufungua watu wanakitengeneza kutoka nini: toleo, au kile hatua iliyotangulia ilichotengeneza.",
+      "version": "Toleo",
+      "pickHelp": "Watu hukitengeneza kutoka hiki.",
+      "saved": "{{check}}: kutoka {{what}}",
+      "savedVersion": "{{check}}: kutoka kwenye toleo"
+    },
+    "step": {
+      "checks": "Kagua kitu",
+      "checksHelp": "Mtu husikiliza na kusema kama ni kizuri.",
+      "makes": "Tengeneza kitu",
+      "makesHelp": "Mtu hutengeneza rekodi mpya kutoka hatua iliyotangulia, kwa lugha unayochagua. Ina ukaguzi wake."
+    },
+    "hears": {
+      "row": "Cha kukagua",
+      "rowHelp": "Hufungua kile watu wanachokagua hapa: toleo, au kile hatua iliyotangulia ilichotengeneza, pamoja na toleo.",
+      "pickHelp": "Watu hukagua kile hatua hiyo ilichotengeneza, pamoja na toleo.",
+      "versionHelp": "Watu hukagua toleo tu.",
+      "saved": "Cha kukagua: {{what}}",
+      "savedVersion": "Cha kukagua: toleo"
     },
     "peopleWhenInvited": "Wachague unapowaalika"
   },

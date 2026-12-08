@@ -27,7 +27,7 @@ import type { LanguageState } from './state';
  * Bump it when `passage.ts` or this file changes what a line says;
  * `linesVersion.test.ts` holds it to a hash of both files' text.
  */
-export const LINES_VERSION = 1;
+export const LINES_VERSION = 2;
 
 /** What a passage's place in a list reads: a part of `PassageState`, so a derived passage can stand in for its line. */
 export interface PassageGlance {
@@ -40,6 +40,8 @@ export interface PassageGlance {
   next?: Pick<FlowStepStatus, 'step' | 'index'>;
   openRequests: RequestView[];
   awaitingResponse: ReviewView[];
+  /** Feedback on a step's content (a back translation) nobody answered (PassageState `madeFeedback`). */
+  madeFeedback: ReviewView[];
 }
 
 export interface PassageLine extends PassageGlance {
@@ -101,6 +103,7 @@ export function passageLine(s: PassageState, raw: Raw = emptyRaw()): PassageLine
     ...(s.next ? { next: { step: s.next.step, index: s.next.index } } : {}),
     openRequests: s.openRequests,
     awaitingResponse: s.awaitingResponse,
+    madeFeedback: s.madeFeedback,
     reviewed: s.reviews.length > 0,
     draftsBy,
     people: [...people].sort(),
@@ -235,6 +238,12 @@ export function highlightsOf(
       if (mine && !asked.has(unitId)) out.push({ id: `draft-${unitId}`, kind: 'draft', unitId, hlc: mine });
       if (line.latest?.by !== actorId) continue;
       for (const r of line.awaitingResponse) out.push({ id: `resp-${unitId}-${r.id}`, kind: 'respond', unitId, review: r, hlc: r.hlc });
+    }
+  }
+  // Feedback on a back translation is for whoever made it, who makes it again as a check (docs/decisions/2026-12-04-back-translation-in-stages.md).
+  if (opts.canReview) {
+    for (const unitId of worked) {
+      for (const r of lines.get(unitId).madeFeedback ?? []) if (r.about?.by === actorId) out.push({ id: `resp-${unitId}-${r.id}`, kind: 'respond', unitId, review: r, hlc: r.hlc });
     }
   }
   const rank = (h: Highlight) => (h.kind === 'record' || h.kind === 'review' || h.kind === 'produce' ? 0 : h.kind === 'draft' ? 1 : 2);
