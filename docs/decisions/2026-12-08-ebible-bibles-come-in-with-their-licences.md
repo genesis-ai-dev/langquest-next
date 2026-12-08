@@ -53,15 +53,21 @@ line in the Terms of Use. What was chosen:
   runs past English's chapters in many places (the Psalms' titles,
   Malachi 3), so this does not take it as English. A Bible that still fits
   none is left out and logged.
-- **A language a part, one run for all.** As `aquifer-bibles`, a part is a
-  language and a step one Bible. LangQuest staff ask for every language in
-  one run (`request langquest ebible all` reads eBible's list for them), so
-  an `ebible` run takes up to 2,000 languages; every other importer still
-  takes 40. A step keeps eBible's list for ten minutes, so a schedule reads
-  its 0.7 MB once, not once a Bible. Requests name the importer
+- **A language a part, a run at a time.** As `aquifer-bibles`, a part is a
+  language and a step one Bible. A run takes 40 languages at most and holds
+  at most 200 items in a 64 KB cursor, as every run does, so eBible's
+  languages come in runs of up to 40 languages and 120 Bibles: staff ask
+  for the first (`request langquest ebible all`), and each time one is
+  published the Worker asks for the next, as the same person, until every
+  language eBible has is in a run (`continueEbible`). A failed run stops
+  the chain; asking for `all` again goes on from there. The Worker tries
+  for an hour after a run is published, so a failed try is tried again. A
+  step keeps eBible's list for ten minutes, so a schedule reads its 0.7 MB
+  once, not once a Bible. Requests name the importer
   (`LangQuest-Importer/1.0`); eBible refuses some unnamed scripts.
 - **What is new.** The daily look compares each Bible's id and the date
-  eBible last changed it (`<id>@<date>`) with the published run's.
+  eBible last changed it (`<id>@<date>`) with the published run's. What it
+  finds may now be 64 KB, not 8 KB: eBible rebuilds many Bibles on one day.
 
 Cost: about 15 million verses, near 2.4 GB of text in `library_documents`
 before Postgres compresses it (the table held 1.1 GB of text on
@@ -71,7 +77,9 @@ The Terms of Use gained a line (`TERMS_VERSION` 2026-12-08): each Bible
 and help has its own licence, and the person using it follows it. A team's
 own translation is its organization's, under its licence.
 
-Rejected: only open licences (337 whole Bibles or New Testaments in 194
+Rejected: one run of every language (up to 2,000): its cursor and list of
+items would pass the limits every run keeps, and publishing 1,300 items
+would be one long transaction. Only open licences (337 whole Bibles or New Testaments in 194
 languages); Caleb's answers removed the reason to stop there. Only the
 languages teams use: fewer rows, but a team that adds a language would
 find no Bible until staff ran it again. Changing `numberingOf` for every
