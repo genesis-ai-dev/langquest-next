@@ -305,7 +305,8 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
       // A source's books (and their timings), a collection's guides and a set of notes' books load
       // when a passage reads them; only the numbering comes along. FIA's English guides alone are
       // 1,525 documents (65 MB); English study notes are 66 books (13 MB).
-      const deps = doc.format === 'source@1' || doc.format === 'collection@1' || doc.format === 'helps@1' ? [doc.versification] : doc.deps;
+      // A dictionary's parts and book indexes too: English's Bible dictionary is 100 documents (11 MB).
+      const deps = doc.format === 'source@1' || doc.format === 'collection@1' || doc.format === 'helps@1' || doc.format === 'dictionary@1' ? [doc.versification] : doc.deps;
       for (const d of deps) if (!seen.has(d)) next.add(d);
     }
     want = [...next];

@@ -31,10 +31,10 @@ import { switchWords } from '../nearby/switchWords';
  * does teammates' work the server refused whole when this phone delivered it, with the server's
  * reason (section 6).
  *
- * The Share nearby switch itself is in the sheet the header's Share nearby button opens
- * (NearbySwitchCard, docs/decisions/2026-11-30-share-nearby-in-every-header.md); the row here says
- * what it is doing. A phone with a cover has no switch, and shares from Share nearby after a press
- * each time. Each teammate, what this phone holds of their work and until when it shares with them
+ * Share nearby's two switches, Automatically and Meeting, are on Share nearby, which the header's
+ * Share nearby button opens (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md);
+ * the row here says what they are doing. A phone with a cover has neither, and shares from Share
+ * nearby after a press each time. Each teammate, what this phone holds of their work and until when it shares with them
  * while LangQuest is open are on Share nearby, not here
  * (docs/decisions/2026-11-30-teammates-on-share-nearby.md).
  */
@@ -42,7 +42,7 @@ export function NearbyRow(props: { ctx: Ctx }) {
   const { ctx } = props;
   const { offered, whyNot } = useNearbyOffered(ctx);
   const letIn = useLetInOffered(ctx);
-  // The Share nearby switch, on and off here as on Work, and online too, so it can be turned on before leaving (2026-11-29).
+  // What Share nearby's switches are doing, Automatically or a meeting (2026-12-04).
   const sw = useNearbySwitch(ctx);
   const words = nearbyRowWords(whyNot, letIn);
   // Give LangQuest to a new person, where Share nearby shows it: a new person may be let in and an install file exists (`joinRows`).

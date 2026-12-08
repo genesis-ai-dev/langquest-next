@@ -149,9 +149,9 @@ account's installs from `first_seen` to `last_seen` plus a few minutes, for
 example). Say what you matched, and say "a person" only when no own account,
 robot or developer explains every run. The refused email runs from before
 2026-12-02 were named this way once (LAN-354,
-`supabase/migrations/20261207150000_name_robot_email_runs.sql`): a run took
-the ignored account whose install lived at most an hour (the robot's) and was
-open within 10 minutes of it.
+`supabase/migrations/20261208030000_name_robot_email_runs.sql`): a run took
+the one ignored account whose install lived at most an hour (the robot's) and
+was open within 10 minutes of it.
 
 ## Delivery
 

@@ -2122,6 +2122,51 @@ Expected:
 
 ---
 
+### SETUP-084 An admin brings in Bibles from the Digital Bible Library with the organization's key
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+An admin who manages reference material gives the organization's DBL key on
+Reference Material, picks Bibles the key opens, and publishes them into the
+organization's own library
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
+
+Preconditions (in addition to the global ones):
+- The Worker talks to the stand-in for DBL (`e2e/fixtures/fakeDbl.ts`,
+  which the test starts): it refuses a key whose API key starts with
+  REFUSE, and lists sample Bibles, two in Swahili licensed to the
+  organization, and two recordings: one in Swahili, one in Maasai, a
+  language with no text Bible.
+
+Steps:
+1. Org home → Setup → "Reference material". Tap "Digital Bible Library".
+2. Type the API key "REFUSE-0000-0000" and any secret key. Tap "Check and
+   save the key".
+3. Type the API key "LQTEST-KEY-AB12" and a secret key. Tap "Check and save
+   the key".
+4. Type "maasai" in the search box. Then type "swahili". Tick "Sample
+   Swahili Bible", then "Add audio: Sample Swahili Audio Bible", then
+   "Sample Kiswahili New Version". Tap "Import 2 Bibles".
+5. Let the Worker's import tick run until the run is ready. Open the sheet
+   again.
+6. Tap "Publish 2 items". Close the sheet.
+
+Expected:
+- The row says "Add your organization's DBL key".
+- After step 2: "DBL did not accept this key. Check both keys and try
+  again." Nothing is kept.
+- After step 3: "Key saved", "Key ending AB12", and the list with "Sample
+  Swahili Bible" first, "Swahili · Sample Bible Society · Licensed to you".
+- In step 4: "Sample Maasai Audio Bible" alone, "Audio · Maasai · Sample
+  Audio Society · Open to all"; "Add audio: Sample Swahili Audio Bible"
+  shows only after "Sample Swahili Bible" is ticked.
+- After step 4: "Waiting to start" or "Importing".
+- After step 5: both Bibles, each "2 books", and no "Share with other
+  organizations" switch.
+- After step 6: "Published 2 items", and "Sample Swahili Bible" in the
+  organization's library.
+
+---
+
 ## The guide editor
 
 ### SETUP-056 Write a guide and publish it

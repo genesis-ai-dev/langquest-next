@@ -45,7 +45,7 @@ import { draftKey, EMPTY_NOTE, isNoteDraft, isRecord } from '../drafts/draftMode
 import { useDraft } from '../drafts/useDraft';
 import { SavedMark } from '../ui/SavedMark';
 import { usePassageKeyWords } from '../keyTerms/usePassageKeyWords';
-import { KeyTermSheet, KeyWordSheet } from '../keyTerms/lazySheets';
+import { AddWordRows, KeyTermSheet, KeyWordSheet } from '../keyTerms/lazySheets';
 import { KeyTermTiles } from '../keyTerms/KeyTermTiles';
 import { ourWord, type OurWord } from '../keyTerms/model';
 import type { ListenHooks } from '../recording/useListenLoop';
@@ -618,6 +618,8 @@ export function AddWordSheet(props: {
   const from = taken && taken.term.toLowerCase() === word.toLowerCase() ? taken : null;
   const say = useMemo(() => (word.length > 1 ? othersSay(others.languages, { termId: from?.termId ?? '', term: word }) : []), [others.languages, word, from?.termId]);
   const ready = !!word && (!!hash || !!rendering.trim());
+  // The row in Key Words the new word goes in (AddWordRows.tsx), if one is picked.
+  const [inRow, setInRow] = useState<string | null>(null);
   async function save() {
     const state = ctx.language.state;
     if (!state || busy || !ready) return;
@@ -626,12 +628,17 @@ export function AddWordSheet(props: {
     setBusy(true);
     try {
       // TERM-6: the word, how the language says it (said, typed or both), recorded as its first adjustment.
-      await ctx.act(commands(state, indexesFor(state)).defineKeyTerm({
-        commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), termId: from?.termId ?? `kt-${Crypto.randomUUID()}`, term, gloss, unitScope: book ? [book] : [],
+      const termId = from?.termId ?? `kt-${Crypto.randomUUID()}`;
+      const c = commands(state, indexesFor(state));
+      await ctx.act([...c.defineKeyTerm({
+        commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), termId, term, gloss, unitScope: book ? [book] : [],
         // i18n-ignore: the term's first note is stored in the event log
         rendering, note: rendering.trim() ? `First rendering: ${rendering.trim()}.` : 'Said in a voice note.',
         ...(hash ? { blobHash: hash } : {}), ...(duringTakeId ? { duringTakeId } : {})
-      }), t('reference.keyWords.added', { term: word }));
+      }),
+      // With the row picked in Key Words, in the same write (docs/decisions/2026-12-07-key-words-in-rows.md).
+      ...(inRow ? c.joinKeyTermRow({ commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), rowId: inRow, termIds: [termId], joined: true }) : [])
+      ], t('reference.keyWords.added', { term: word }));
       await draft.clear();
       props.onClose();
     } catch { /* ctx.act said what went wrong */ }
@@ -656,6 +663,7 @@ export function AddWordSheet(props: {
       ) : null}
       <Field value={term} onChangeText={(x) => put({ term: x })} placeholder={t('reference.keyWords.wordPlaceholder')} />
       <Field value={gloss} onChangeText={(x) => put({ gloss: x })} placeholder={t('reference.keyWords.meaningPlaceholder')} autoCapitalize="sentences" />
+      {word.length > 1 ? <AddWordRows ctx={ctx} typed={word} rendering={rendering} language={v.language} picked={inRow} onPick={setInRow} /> : null}
       {word.length > 1 ? (
         <>
           {v.unitId && props.rows !== undefined ? <WhereItIs rows={props.rows} book={bookOf(v.title)} word={word} bibleName={props.bibleName} missing={t('common.loading')} max={3} /> : null}

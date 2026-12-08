@@ -48,7 +48,7 @@ import { bibleDetail } from '../sources/bibleBrainAdmin';
 import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
 import { chooseSetLanguage, guideSets, hideSet, originOf, patternOf, setKeyOf, setKindOf, setReach, type GuideSet, type ReferenceSay, type SetMember } from '../reference/guideSets';
-import { docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
+import { docInLanguages, docLanguage, inLanguages, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
 import { memberIn } from '../reference/languageChoices';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
@@ -592,6 +592,10 @@ function wordsLine(x: HelpItem): string {
 /** "16,923 notes", "15,882 questions" or "1,054 pictures": a set's, in the language chosen (nothing while it is off); a single set's own. Nothing for other notes. */
 function notesLine(x: HelpItem): string {
   const count = x.set ? x.set.reach.reduce((n, m) => Math.max(n, m.passages), 0) : x.doc.format === 'helps@1' ? helpsSize(x.doc) : 0;
+  if (x.kind === 'dictionary') {
+    const articles = x.set ? count : x.doc.format === 'dictionary@1' ? x.doc.words.length : 0;
+    return articles ? t('reference.dictionary.articles', { count: articles }) : '';
+  }
   return count ? helpsCount(x.kind === 'questions' ? 'questions' : x.kind === 'pictures' ? 'pictures' : 'notes', count) : '';
 }
 
@@ -839,7 +843,7 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
  */
 function inTeamLanguage(x: HelpItem, languages: readonly string[]): boolean {
   if (x.on || x.set) return true;
-  return inLanguages(x.kind === 'source' ? (x.doc as SourceDoc).language : docLanguage(x.doc), languages);
+  return docInLanguages(x.doc, languages);
 }
 
 /** "FIA study guides (English)" for a team that reads English: "FIA study guides". */

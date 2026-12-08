@@ -30,10 +30,29 @@ export function docLanguage(doc: LibraryDoc | null | undefined): string | null {
   if (!doc) return null;
   switch (doc.format) {
     case 'source@1': case 'study@1': case 'study@2': return doc.language || null;
-    case 'collection@1': case 'material@1': case 'helps@1': return doc.language || null;
+    case 'collection@1': case 'material@1': case 'helps@1': case 'dictionary@1': return doc.language || null;
     case 'flow@1': case 'template@1': case 'template@2': case 'names@1': return doc.language || null;
     default: return null;
   }
+}
+
+/**
+ * The codes a library document's words go by: its own, then its
+ * languoid's when that is another (Aquifer's "zht", then "cmn"), so a team
+ * that reads Mandarin finds material its publisher wrote by script
+ * (decision 2026-12-07-imported-material-links-to-its-languoid). None
+ * when it says no language.
+ */
+export function docCodes(doc: LibraryDoc | null | undefined): string[] {
+  const own = docLanguage(doc);
+  const languoid = doc && 'languoid' in doc ? doc.languoid?.code : undefined;
+  return [own, languoid].filter((c, i, all): c is string => !!c && all.findIndex((x) => x && sameLanguage(x, c)) === i);
+}
+
+/** Is a library document, by its own code or its languoid's, in one of these languages? Material that says none is. */
+export function docInLanguages(doc: LibraryDoc | null | undefined, languages: readonly (string | null | undefined)[]): boolean {
+  const codes = docCodes(doc);
+  return !codes.length || codes.some((c) => languages.some((l) => sameLanguage(l, c)));
 }
 
 /** "English", "English and French", or "Language not given" when material says nothing. */
