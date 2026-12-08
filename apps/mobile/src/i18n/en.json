@@ -3795,7 +3795,9 @@
         "noteCount": "The number on its corner counts its notes."
       },
       "addNoteHelp": "Say or type a note on this part. It stays with the study.",
-      "answerHelp": "Say or type your answer. It stays with the study."
+      "answerHelp": "Say or type your answer. It stays with the study.",
+      "notInYours": "No guide in {{wanted}} for this passage. It shows {{shown}}.",
+      "notInYoursHelp": "This passage has no guide in your language, so the guide in another language shows. Me → Languages I know holds your languages."
     },
     "preview": {
       "linksHelp": "Underlined words open their picture, map or meaning."
@@ -7266,7 +7268,9 @@
       "dictionaryManyUseHelp": "The team gets this dictionary in each language ticked. Each phone downloads all of them.",
       "dictionaryRowHelpMany": "Ticks this language for the team's dictionary. The line says how many articles it has and how much each phone downloads.",
       "subMany_one": "It comes in {{count, number}} language. Tick each one {{team}}'s team knows.",
-      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows."
+      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows.",
+      "guideManyUseHelp": "The team gets these guides in each language ticked. Each person reads a passage's guide in a language they know.",
+      "guideRowHelpMany": "Ticks this language for the team's guides. The line says how many passages have one."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

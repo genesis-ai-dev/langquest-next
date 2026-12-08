@@ -3795,7 +3795,9 @@
         "noteCount": "Namba kwenye kona yake inahesabu madokezo yake."
       },
       "addNoteHelp": "Sema au andika dokezo kwenye sehemu hii. Linabaki na somo.",
-      "answerHelp": "Sema au andika jibu lako. Linabaki na somo."
+      "answerHelp": "Sema au andika jibu lako. Linabaki na somo.",
+      "notInYours": "Hakuna mwongozo wa {{wanted}} kwa kifungu hiki. Unaonyesha {{shown}}.",
+      "notInYoursHelp": "Kifungu hiki hakina mwongozo katika lugha yako, kwa hiyo mwongozo wa lugha nyingine unaonekana. Mimi → Lugha ninazozijua ina lugha zako."
     },
     "preview": {
       "linksHelp": "Maneno yaliyopigiwa mstari hufungua picha, ramani au maana yake."
@@ -7266,7 +7268,9 @@
       "dictionaryManyUseHelp": "Timu inapata kamusi hii katika kila lugha iliyowekwa alama. Kila simu inapakua zote.",
       "dictionaryRowHelpMany": "Inaweka alama kwenye lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi na kila simu inapakua kiasi gani.",
       "subMany_one": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua.",
-      "subMany_other": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua."
+      "subMany_other": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua.",
+      "guideManyUseHelp": "Timu inapata miongozo hii katika kila lugha iliyowekwa alama. Kila mtu anasoma mwongozo wa kifungu katika lugha anayoijua.",
+      "guideRowHelpMany": "Inaweka alama lugha hii kwa miongozo ya timu. Mstari unasema vifungu vingapi vina mmoja."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",

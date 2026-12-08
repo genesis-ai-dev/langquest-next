@@ -6,6 +6,8 @@ import type { Ctx } from '../shell/ctx';
 import { useLibraryDocs } from '../library/useLibrary';
 import { chosenOnly } from '../reference/guideSets';
 import { teamLanguage } from '../reference/languages';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { uniqueCodes } from '../reference/knownModel';
 import { guideOffer, type Offered } from '../reference/offered';
 import { bestGuide, guideFromDoc, passageVerses, type GuideSource } from './guideMatch';
 import type { StudyGuide } from './guides';
@@ -63,8 +65,12 @@ export function useStudyGuideSet(
     return out;
   }, [ctx.org.state, state, unitIds]);
   const sel = state?.template?.value;
-  // Among guides that fit as well, the one in the team's reference language (decision 84).
-  const reads = teamLanguage(ctx.org.state, state, ctx.language.languageId);
+  // Among guides that fit, the one in a language this person knows (Me → Languages I know), in their order, then the
+  // team's reference language (decision 84). A team can offer a set in several languages (Caleb, 2026-12-08), so
+  // two people on one team can each read FIA in their own; where theirs has no guide, the team's language shows.
+  const team = teamLanguage(ctx.org.state, state, ctx.language.languageId);
+  const { chosen } = useKnownLanguages(ctx.session.actorId);
+  const reads = useMemo(() => uniqueCodes([...chosen, team]), [chosen, team]);
   const hashes = useMemo(() => [...new Set([...offered.values()].flatMap((o) => [...o.recommended, ...o.own].map((s) => s.hash)))], [offered]);
   // Nothing to match, nothing to load: the prefetch on the web, or a screen with no passage yet.
   const online = ctx.language.online !== false;
