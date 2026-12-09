@@ -645,9 +645,10 @@ web browsing, app interactions beyond diagnostics, other personal info.
 Play Console's "US export laws" is a declaration that the app complies, not a
 questionnaire, so its wording does not change; what it covers does. From
 phase 3 the Android app has its own encrypted protocol between phones,
-besides HTTPS: X25519MLKEM768 key agreement (ML-KEM-768 and X25519, with the
-X25519-only opening kept for an older phone), HKDF and HMAC with SHA-256 and
-Ed25519 signatures (`@noble/post-quantum`, `@noble/curves`, `@noble/hashes`,
+besides HTTPS: X25519 key agreement (from 2026-12-09, X25519MLKEM768, which is
+ML-KEM-768 and X25519 together, when both phones have it, and X25519 alone with
+an older phone), HKDF and HMAC with SHA-256 and Ed25519 signatures
+(`@noble/curves`, `@noble/hashes` and, from 2026-12-09, `@noble/post-quantum`,
 code inside the app), and
 AES-256-GCM for every frame and file (the module, on Android's own
 `javax.crypto`), all published standard algorithms, used to protect the
@@ -725,7 +726,7 @@ this block.
       "error": ["code", "errorId", "fatal", "name", "where"],
       "expected": ["code", "count", "name", "where"],
       "fill": ["event", "headKb", "ms", "msToMap", "passages", "reason", "rows", "why"],
-      "nearby": ["adv", "aim", "alone", "awakeWorkMin", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "card", "cardsConnect", "cardsKeep", "cardsRecordings", "cardsSettings", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hostedForRun", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "limit", "link", "localNet", "maxMeetMs", "maxUnmatched", "maybe", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "tap", "taps", "upCode", "viaDirect", "waitMs", "waitingMine", "waitingTheirs", "why"],
+      "nearby": ["adv", "aim", "alone", "awakeWorkMin", "batteryEnd", "batterySec", "batteryStart", "batteryUsed", "busy", "bye", "card", "cardsConnect", "cardsKeep", "cardsRecordings", "cardsSettings", "clockOff", "code", "copyDocsCut", "copyDocsKept", "copyDocsMissing", "copyDocsRefused", "copyDocsUnreadable", "copyFilled", "copyNo", "copyNos", "copyParts", "copyWhole", "cutBackups", "direct", "docsCapped", "docsKept", "docsMissing", "docsRefused", "docsUnreadable", "done", "echoed", "end", "error", "event", "events", "exchangeLeft", "exchangeNoPieces", "exchangeOlder", "exchanged", "fallbacks", "farAhead", "fileFails", "files", "filesCapped", "granted", "greets", "heard", "heldAllowMs", "heldAudioMs", "heldFeatureMs", "heldOfferedMs", "heldRadiosMs", "heldReadyMs", "heldRestMs", "heldSwitchMs", "hostedForRun", "hotspot", "keyRefused", "levelMs", "libGot", "libHeld", "libServed", "libTheirs", "limit", "link", "localNet", "maxMeetMs", "maxUnmatched", "maybe", "mlkem", "mlkemRetried", "mode", "ms", "newerApp", "noAnswer", "noRoom", "older", "openMin", "overBudget", "pauseMin", "pipeFails", "plugged", "refusal", "refused", "restPieces", "restRadio", "restStart", "restStopped", "restUnwelcome", "role", "scanMin", "sent", "served", "sessions", "startingMs", "stop", "strangers", "syncMin", "tap", "taps", "upCode", "viaDirect", "waitMs", "waitingMine", "waitingTheirs", "why"],
       "load": ["checkpoint", "events", "foldMs", "fromSnapshot", "ms", "readMs", "reason", "staleCheckpointSeq"],
       "open": ["cold", "loadMs", "ms", "pulled", "sessions", "snapshotMs", "syncs"],
       "snapshot": ["bytes", "chunks", "ms", "outcome", "repeats", "resumedChunks", "savedChunks", "seq", "why", "writeMs"],

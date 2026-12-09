@@ -1,5 +1,4 @@
 import { createHmac, hkdfSync } from 'node:crypto';
-import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import {
   base64urlEncode, concatBytes, isCounted, issueInviteLink, joinPassBody, NEARBY_CERTIFICATE_MS, NEARBY_OPENING_BYTES, NEARBY_OPENING_HYBRID_I_BYTES, NEARBY_OPENING_HYBRID_R_BYTES, nearbyBytes, newcomerProfileId, openingMaskInput, revocationText, utf8Encode,
   withMyHolding, type HoldingEntry, type RevocationList, type WorkerLink
@@ -8,7 +7,7 @@ import * as v from '../../core/test/nearbyVectors';
 import { nearbyDayOf } from '../src/nearbyKeep';
 import { arrangePlan, mayHandOn, NEARBY_OPEN_FILE_BYTES, type NearbySessionReport } from '../src/nearbySession';
 import { NEARBY_UNITS_HELD_MESSAGE } from '../src/nearbyWire';
-import { attemptKeysOf, checkOpeningHybridI, checkOpeningHybridR, checkOpeningI, checkOpeningR, findTagOf, makeOpeningHybridI, makeOpeningHybridR, makeOpeningI, makeOpeningR, openingKeyHybridOf, openingKeyOf, sessionKeysHybridOf, sessionKeysOf, type NearbyHybridCrypto } from '../src/nearbyOpening';
+import { attemptKeysOf, checkOpeningHybridI, checkOpeningHybridR, checkOpeningI, checkOpeningR, findTagOf, makeOpeningHybridI, makeOpeningHybridR, makeOpeningI, makeOpeningR, openingKeyHybridOf, openingKeyOf, sessionKeysHybridOf, sessionKeysOf } from '../src/nearbyOpening';
 import type { NearbyCrypto } from '../src/nearbyLink';
 import { parseMessage, encodeMessage, type Message } from '../src/nearbyWire';
 import { FakeServer } from '../src/testing/fakeServer';
@@ -16,7 +15,7 @@ import { fakeSha256, fakeSigner, memoryNearbyAir, memoryNearbyPair, type MemoryF
 import type { NearbyLink } from '../src/nearbyLink';
 import { OfflineError, type EventStore } from '../src/types';
 import { LANG, NOW, ORG, STORES, pageOf, teammate, wallClock, worker, type Teammate } from './nearbyFixtures';
-import { keys, newTime, record, SALT, sessionFor, settled, testPhone, unit, type TestPhone } from './nearbyKit';
+import { keys, newTime, record, SALT, sessionFor, settled, testPhone, unit, withMlkem, type TestPhone } from './nearbyKit';
 
 /**
  * A session between two phones on memory links (docs/nearby-sync-plan.md 5.3, 5.12).
@@ -1135,6 +1134,120 @@ describe.each(STORES)('a session on the %s store', (_name, make) => {
       expect(rf.ended).toEqual({ how: 'done' });
     });
 
+    // 2026-12-09, the fixes to PR 986: a new phone must treat a bad X25519MLKEM768 opening as an older phone treats a bad
+    // X25519 one (zero bytes and the same close), and each Hello must say what the phone can take, so the room knows which
+    // opening to offer that teammate next time.
+    describe('the X25519MLKEM768 opening', () => {
+      const hybrid = (seen = new Set<string>()) => ({ kSess: keys.kSess, salt: SALT, kFind: keys.kFind, seen, form: 'x25519mlkem768' as const });
+      const offerOf = (crypto: NearbyCrypto, kSess = keys.kSess) => {
+        const c = withMlkem(crypto);
+        return makeOpeningHybridI(c, openingKeyHybridOf(c, kSess), SALT).bytes;
+      };
+      const changed = (bytes: Uint8Array, at: number) => {
+        const out = bytes.slice();
+        out[at] = out[at]! ^ 0x01;
+        return out;
+      };
+      /** A new phone that answers alone, its close timed. */
+      const newResponder = (b: TestPhone, link: NearbyLink, seen = new Set<string>()) => {
+        let closedAt = -1;
+        const close = link.close.bind(link);
+        link.close = async () => { if (closedAt < 0) closedAt = time.now(); return close(); };
+        const started = time.now();
+        const s = sessionFor(b, 'r', link, time, { crypto: withMlkem(b.who.crypto), opening: hybrid(seen) });
+        return { done: s.run(), closedAfter: () => closedAt - started };
+      };
+
+      const cases: [string, (pair: MemoryNearbyPair) => Promise<void>][] = [
+        ['an offer under a wrong key', async (pair) => { await pair.a.sendOpening(offerOf(fakeSigner('x'), new Uint8Array(32).fill(9))); }],
+        ['an offer with one byte of its ML-KEM key changed', async (pair) => { await pair.a.sendOpening(changed(offerOf(fakeSigner('x')), NEARBY_OPENING_BYTES + 100)); }],
+        ['an offer with one byte of its X25519 key changed', async (pair) => { await pair.a.sendOpening(changed(offerOf(fakeSigner('x')), 40)); }],
+        ['an offer with its tag changed', async (pair) => { await pair.a.sendOpening(changed(offerOf(fakeSigner('x')), NEARBY_OPENING_HYBRID_I_BYTES - 1)); }],
+        ['random bytes the size of an offer', async (pair) => { await pair.a.sendOpening(fakeSigner('noise').randomBytes(NEARBY_OPENING_HYBRID_I_BYTES)); }],
+        ['the first 80 bytes of an offer, and no more', async (pair) => { await pair.a.sendOpening(offerOf(fakeSigner('x')).slice(0, NEARBY_OPENING_BYTES)); }],
+        ['an offer whose rest comes after the deadline', async (pair) => {
+          const offer = offerOf(fakeSigner('x'));
+          await pair.a.sendOpening(offer.slice(0, NEARBY_OPENING_BYTES));
+          void time.sleep(3_500).then(() => pair.a.sendOpening(offer.slice(NEARBY_OPENING_BYTES))).catch(() => undefined);
+        }],
+        ['a silent connection', async () => undefined]
+      ];
+      it.each(cases)('%s draws zero bytes from a new phone, and the same close as an older one gives', async (_label, act) => {
+        const [, b] = await two();
+        const pair = pairOf();
+        const responder = newResponder(b, pair.b);
+        await act(pair);
+        const [report] = await settled(time, responder.done);
+        expect(report.ended).toEqual({ how: 'silent' });
+        expect(pair.sent.b).toEqual({ opening: 0, frames: [] });
+        expect(responder.closedAfter()).toBe(3_000);
+      });
+
+      it('a replayed offer draws zero bytes from a new phone, though the first drew an answer', async () => {
+        const [a, b] = await two();
+        const seen = new Set<string>();
+        const first = pairOf();
+        let recorded: Uint8Array | null = null;
+        const send = first.a.sendOpening.bind(first.a);
+        first.a.sendOpening = async (bytes) => { recorded = bytes; return send(bytes); };
+        await settled(time, sessionFor(a, 'i', first.a, time, { crypto: withMlkem(a.who.crypto), opening: hybrid() }).run(), sessionFor(b, 'r', first.b, time, { crypto: withMlkem(b.who.crypto), opening: hybrid(seen) }).run());
+        expect(first.sent.b.opening).toBe(NEARBY_OPENING_HYBRID_R_BYTES);
+        const again = pairOf();
+        const responder = newResponder(b, again.b, seen);
+        await again.a.sendOpening(recorded!);
+        const [report] = await settled(time, responder.done);
+        expect(report.ended).toEqual({ how: 'silent' });
+        expect(again.sent.b.opening).toBe(0);
+        expect(responder.closedAfter()).toBe(3_000);
+      });
+
+      it('an answer that does not check is no session: the new phone that offered says nothing and closes', async () => {
+        const [a] = await two();
+        const pair = pairOf();
+        const s = sessionFor(a, 'i', pair.a, time, { crypto: withMlkem(a.who.crypto), opening: hybrid() }).run();
+        await time.runFor(10);
+        await pair.b.receiveOpening(NEARBY_OPENING_HYBRID_I_BYTES, 1000);
+        await pair.b.sendOpening(fakeSigner('noise').randomBytes(NEARBY_OPENING_HYBRID_R_BYTES));
+        const [report] = await settled(time, s);
+        expect(report.ended).toEqual({ how: 'silent' });
+        expect(pair.sent.a.frames).toEqual([]);
+      });
+
+      it('each Hello says what the phone can take, whichever opening the session used, and each side records the other\'s', async () => {
+        const [a, b] = await two();
+        // Two new phones, opening with X25519, as the room's try at once after a lost offer does.
+        const x = pairOf();
+        const [ra, rb] = await run(a, b, x, { crypto: withMlkem(a.who.crypto) }, { crypto: withMlkem(b.who.crypto), opening: hybrid() });
+        expect([x.sent.a.opening, x.sent.b.opening]).toEqual([NEARBY_OPENING_BYTES, NEARBY_OPENING_BYTES]);
+        expect([ra.peerMlkem, rb.peerMlkem, ra.mlkem, rb.mlkem]).toEqual([true, true, undefined, undefined]);
+        // Two new phones with X25519MLKEM768.
+        const both = pairOf();
+        const [rc, rd] = await run(a, b, both, { crypto: withMlkem(a.who.crypto), opening: hybrid() }, { crypto: withMlkem(b.who.crypto), opening: hybrid() });
+        expect([rc.peerMlkem, rd.peerMlkem, rc.mlkem, rd.mlkem]).toEqual([true, true, true, true]);
+        // An older phone connects to a new one: the new one learns it cannot; the older one records nothing of it.
+        const old = pairOf();
+        const [re, rf] = await run(a, b, old, {}, { crypto: withMlkem(b.who.crypto), opening: hybrid() });
+        expect([re.peerMlkem, rf.peerMlkem, re.mlkem, rf.mlkem]).toEqual([undefined, false, undefined, undefined]);
+      });
+
+      it('a link a QR code began opens with X25519 alone, though the phone has ML-KEM-768', async () => {
+        const [a, b] = await two();
+        const pinned = pairOf();
+        const [report] = await settled(time, sessionFor(a, 'i', pinned.a, time, { crypto: withMlkem(a.who.crypto), opening: { ...hybrid(), pin: new Uint8Array(32) } }).run());
+        expect(report.ended).toEqual({ how: 'no-answer' });
+        expect(pinned.sent.a.opening).toBe(NEARBY_OPENING_BYTES);
+        // A responder the code drew reads an offer as a stranger's opening.
+        const drawn = pairOf();
+        const c = withMlkem(b.who.crypto);
+        const responder = sessionFor(b, 'r', drawn.b, time, { crypto: c, opening: { ...hybrid(), drawn: { nonce: new Uint8Array(32).fill(3), eph: c.x25519Pair() } } }).run();
+        await drawn.a.sendOpening(offerOf(a.who.crypto));
+        const [silent] = await settled(time, responder);
+        expect(silent.ended).toEqual({ how: 'silent' });
+        expect(drawn.sent.b.opening).toBe(0);
+        expect(silent.peerMlkem).toBeUndefined();
+      });
+    });
+
     it('hands on only a key the server gave, above the session\'s, from a phone that has seen what made it', () => {
       expect(mayHandOn({ gen: 5, direct: true, certOrgSeq: 3 }, 4, 3)).toBe(true);
       expect(mayHandOn({ gen: 5, direct: false, certOrgSeq: 3 }, 4, 3)).toBe(false);
@@ -1229,24 +1342,6 @@ describe('the memory link holds a phone\'s order rules', () => {
     await expect(pair.a.send(new Uint8Array([1]))).rejects.toThrow(/dropped/);
   });
 });
-
-/** The phone's ML-KEM-768, on a fleet signer, so a test runs the same calls `phoneCryptoOf` does. */
-function withMlkem(base: NearbyCrypto): NearbyHybridCrypto {
-  const seedLen = ml_kem768.lengths.seed;
-  const coinsLen = ml_kem768.lengths.msgRand;
-  if (seedLen !== 64 || coinsLen !== 32) throw new Error('ML-KEM-768 lengths are not FIPS 203.');
-  return {
-    ...base,
-    mlkem768: {
-      pair: () => {
-        const { secretKey, publicKey } = ml_kem768.keygen(base.randomBytes(seedLen));
-        return { secret: secretKey, public: publicKey };
-      },
-      encapsulate: (publicKey, coins) => ml_kem768.encapsulate(publicKey, coins),
-      decapsulate: (cipherText, secret) => ml_kem768.decapsulate(cipherText, secret)
-    }
-  };
-}
 
 async function signedList(list: RevocationList) {
   const text = revocationText(list);

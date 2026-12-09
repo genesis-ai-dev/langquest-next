@@ -1,5 +1,5 @@
 import { Diagnostics, MemoryDiagStore, sanitizeDiag } from '../src/diagnostics';
-import { addSynced, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
+import { addSynced, emptyRoomTally, emptySyncedTally, nearbyCodeOf, NEARBY_BATTERY_SEC_CAP, NEARBY_DIAG_SCHEMA, NEARBY_ROOM_MS_CAP, roomDiagOf, sessionDiagOf, withBatteryOf, type NearbyDiagInput } from '../src/nearbyDiag';
 import { NEARBY_PASS_USED_UP, type NearbySessionReport } from '../src/nearbySession';
 import { FakeServer } from '../src/testing/fakeServer';
 import { fakeSigner, memoryNearbyAir, type MemoryFiles, type MemoryNearbyAir } from '../src/testing/memoryNearbyLink';
@@ -41,6 +41,16 @@ describe('nearby diagnostics: the fields', () => {
     const room = clean({ t: { event: 'room', stop: 'asked', mode: 'run', aim: 'one', card: 'recordings', localNet: 'denied' }, n: { ms: 1, cardsRecordings: 1, cardsKeep: 2, cardsConnect: 0, cardsSettings: 1, awakeWorkMin: 4 } });
     expect(room?.t).toMatchObject({ mode: 'run', aim: 'one', card: 'recordings', localNet: 'denied' });
     expect(room?.n).toMatchObject({ cardsRecordings: 1, cardsKeep: 2, awakeWorkMin: 4 });
+  });
+
+  // docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md: how many sessions use the X25519MLKEM768 opening, and how
+  // often an offer of it meets an older phone, through the allowlist as the server keeps it.
+  it('says a session\'s keys came from X25519MLKEM768, and a room counts those and the offers tried again with X25519', () => {
+    expect(clean(sessionDiagOf({ ...report, mlkem: true }, 1_000, 'open'))?.n).toMatchObject({ mlkem: 1 });
+    expect(clean(sessionDiagOf(report, 1_000, 'open'))?.n).not.toHaveProperty('mlkem');
+    const tally = { ...emptyRoomTally(), sessions: 3, done: 2, mlkem: 2, mlkemRetried: 1 };
+    expect(clean(roomDiagOf(tally, 'asked', 1_000, null))?.n).toMatchObject({ sessions: 3, done: 2, mlkem: 2, mlkemRetried: 1, noAnswer: 0 });
+    expect(clean(roomDiagOf(emptyRoomTally(), 'asked', 1_000, null))?.n).not.toHaveProperty('mlkemRetried');
   });
 
   // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: how often the limit while LangQuest is open leaves

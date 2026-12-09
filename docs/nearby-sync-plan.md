@@ -2341,7 +2341,9 @@ a raw X25519 key, whose top bit is always clear, look random. A responder keeps 
 checks the HMAC first, and runs X25519 only after that passes. JavaScript does all of this
 with `@noble/hashes` and `@noble/curves`, and ML-KEM-768 with `@noble/post-quantum`, so
 native still never sees `kSess`, and the size is checked before anything is allocated.
-`memoryNearbyPair` mirrors the opening, so the fleet runs it too.
+`memoryNearbyPair` mirrors the opening, so the fleet runs it too: the fleet's phones open
+with the 80-byte form, and the room's tests (`packages/sync/test/nearbyRoom.test.ts`) run
+both forms, with an older phone among new ones.
 
 A stranger gets silence. Wrong bytes, a repeat and no bytes at all get the same thing:
 nothing, then a close at a short random deadline set from JavaScript. Such a connection
@@ -2354,8 +2356,13 @@ to `npm run diag`.
 
 The 80-byte opening's form is frozen for the life of the app, because a phone that cannot open it
 never reaches Hello's "get a newer app". A later form gets a new `info`, and a responder tries
-every form it knows. An initiator that can speak X25519MLKEM768 offers that form first, and
-uses this 80-byte form on the next attempt when the peer never answers
+every form it knows. An initiator that can speak X25519MLKEM768 offers that form first. An
+older phone reads the offer as a stranger's opening and says nothing, so the room connects to
+the same teammate again at once with this 80-byte form, with no back-off. After that it
+offers the form the teammate's Hello says it takes: Hello's `can` holds `opening-mlkem768`
+on a phone that takes X25519MLKEM768, whichever form its session used. With no Hello since
+an offer got no answer, the room uses the 80-byte form with that teammate for ten minutes
+(`mlkemAgainMs`), then offers X25519MLKEM768 again
 (`docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md`).
 Everything else is negotiated in Hello. Which discovery key to use follows from the
 advert, since each phone advertises under one key: the initiator uses the generation it
@@ -2382,8 +2389,11 @@ is an ML-KEM-768 encapsulation key. The responder sends
 `nonce_r || masked(ciphertext || eph_r) || tag`, 1168 bytes. The mask is
 HKDF-SHA256 under the hybrid `kOpen`, of the share's length. The tag is the
 same construction as above, under `kOpen` from info
-`lq-nearby-open-x25519mlkem768-v1`. A responder tries the 80-byte opening
-first.
+`lq-nearby-open-x25519mlkem768-v1`. A responder reads 80 bytes first. When they
+check as the 80-byte opening, it answers with that form. When they do not, it reads
+the rest of a hybrid opening before the same deadline. Anything that does not check
+gets the same silence and the same close as on an older phone, so a stranger learns
+nothing more from a new phone. A link a QR code began stays on the 80-byte form.
 
 ```
 th  = SHA-256(utf8('lq-nearby-th-x25519mlkem768-v1\n') || share_i || share_r || nonce_i || nonce_r)

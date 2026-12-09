@@ -1,8 +1,12 @@
-import { createHash, diffieHellman, createPrivateKey, createPublicKey, hkdfSync, randomBytes } from 'node:crypto';
+import { createHash, decapsulate, diffieHellman, encapsulate, createPrivateKey, createPublicKey, hkdfSync, randomBytes } from 'node:crypto';
 import {
   base64urlDecode, base64urlEncode, checkChain, discoveryKeyAt, eventDigest, isBase64url, nearbyBytes, newcomerProfileId
 } from '@langquest-next/core/nearby';
-import { attemptKeysOf, checkOpeningI, makeOpeningI, makeOpeningR, openingKeyOf, sessionKeysOf, type NearbyCrypto } from '@langquest-next/sync/nearby';
+import {
+  attemptKeysOf, checkOpeningHybridI, checkOpeningHybridR, checkOpeningI, makeOpeningHybridI, makeOpeningHybridR, makeOpeningI, makeOpeningR, openingKeyHybridOf, openingKeyOf,
+  sessionKeysHybridOf, sessionKeysOf, type NearbyCrypto, type NearbyHybridCrypto
+} from '@langquest-next/sync/nearby';
+import { withMlkem } from '../../../packages/sync/test/nearbyKit';
 import { fakeSigner } from '../../../packages/sync/src/testing/memoryNearbyLink';
 import * as v from '../../../packages/core/test/nearbyVectors';
 import { base64url, fromBase64url, nobleSha256, nobleVerify, phoneCryptoOf, publicKeyOf, signWith } from '../src/nearby/nearbyCryptoModel';
@@ -172,5 +176,68 @@ describe('HMAC, HKDF and X25519', () => {
     const bytes = random(1000);
     expect(hex(phone.sha256(bytes))).toBe(createHash('sha256').update(bytes).digest('hex'));
     expect(phone.randomBytes(7).length).toBe(7);
+  });
+});
+
+// 2026-12-09 (PR 986 and its fixes): the phone's ML-KEM-768 is `@noble/post-quantum` 0.7.1. OpenSSL 3.5's (FIPS 203), in
+// Node, is the other side here: the same key from the same seed, and each opens what the other closed.
+describe('ML-KEM-768, against OpenSSL', () => {
+  /** The phone's crypto, keeping every draw of its random bytes. */
+  const drawing = () => {
+    const draws: Uint8Array[] = [];
+    const crypto = phoneCryptoOf(SEED, (n) => { const out = random(n); draws.push(out); return out; }) as NearbyHybridCrypto;
+    return { crypto, draws };
+  };
+  const opensslKeyOf = (seed: Uint8Array) => createPrivateKey({ key: Buffer.from(seed), format: 'raw-seed', asymmetricKeyType: 'ml-kem-768' });
+
+  it('makes the key OpenSSL makes from the same 64-byte seed', () => {
+    for (let n = 0; n < 4; n++) {
+      const { crypto, draws } = drawing();
+      const pair = crypto.mlkem768.pair();
+      expect(draws.map((d) => d.length)).toEqual([64]);
+      expect([pair.public.length, pair.secret.length]).toEqual([1184, 2400]);
+      expect(hex(pair.public)).toBe(Buffer.from(createPublicKey(opensslKeyOf(draws[0]!)).export({ format: 'jwk' }).pub as string, 'base64url').toString('hex'));
+    }
+  });
+
+  it('opens what OpenSSL encapsulates to it, and OpenSSL opens what it encapsulates', () => {
+    const { crypto, draws } = drawing();
+    const pair = crypto.mlkem768.pair();
+    const key = opensslKeyOf(draws[0]!);
+    for (let n = 0; n < 4; n++) {
+      const sent = encapsulate(createPublicKey(key));
+      expect(hex(crypto.mlkem768.decapsulate(new Uint8Array(sent.ciphertext), pair.secret))).toBe(Buffer.from(sent.sharedKey).toString('hex'));
+      const mine = crypto.mlkem768.encapsulate(pair.public, random(32));
+      expect(hex(mine.sharedSecret)).toBe(Buffer.from(decapsulate(key, Buffer.from(mine.cipherText))).toString('hex'));
+    }
+  });
+
+  it('refuses keys, ciphertexts and coins of the wrong length', () => {
+    const { crypto } = drawing();
+    const pair = crypto.mlkem768.pair();
+    expect(() => crypto.mlkem768.encapsulate(pair.public.slice(1), random(32))).toThrow();
+    expect(() => crypto.mlkem768.encapsulate(pair.public, random(31))).toThrow();
+    expect(() => crypto.mlkem768.decapsulate(random(1087), pair.secret)).toThrow();
+    expect(() => crypto.mlkem768.decapsulate(random(1088), pair.secret.slice(1))).toThrow();
+  });
+
+  it('opens the same X25519MLKEM768 session keys as a fleet phone on the other side, either way round', () => {
+    const fleet = withMlkem(fakeSigner('other side'));
+    const kSess = new Uint8Array(32).fill(4);
+    const salt = new Uint8Array([1, 2, 3]);
+    for (const [i, r] of [[phone, fleet], [fleet, phone]] as const) {
+      const ic = i as NearbyHybridCrypto;
+      const rc = r as NearbyHybridCrypto;
+      const kOpen = openingKeyHybridOf(ic, kSess);
+      const oi = makeOpeningHybridI(ic, kOpen, salt);
+      const seenI = checkOpeningHybridI(rc, kOpen, salt, oi.bytes)!;
+      const or = makeOpeningHybridR(rc, kOpen, salt, oi.bytes, seenI.ek);
+      const seenR = checkOpeningHybridR(ic, kOpen, salt, oi.bytes, or.bytes)!;
+      const t = { shareI: oi.share, shareR: or.share, nonceI: oi.nonce, nonceR: or.nonce };
+      const mine = sessionKeysHybridOf(ic, kSess, { secret: oi.secret, kemSecret: oi.kemSecret }, { eph: seenR.eph, kem: seenR.cipherText }, t);
+      const theirs = sessionKeysHybridOf(rc, kSess, { secret: or.secret, kemShared: or.kemShared }, { eph: seenI.eph, kem: seenI.ek }, t);
+      expect(mine).not.toBeNull();
+      expect(mine).toEqual(theirs);
+    }
   });
 });

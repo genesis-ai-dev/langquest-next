@@ -1,7 +1,8 @@
+import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { newCommandId, type LanguageState } from '@langquest-next/core';
 import { base64urlEncode, bytesToHex, summaryOf, summaryText, type Holdings, type NearbyPeople, type WantedFile } from '@langquest-next/core/nearby';
 import { nearbyFirstDayWithin, nearbyGreetDue, nearbyKeepOf, type NearbyKeep } from '../src/nearbyKeep';
-import type { NearbyLink } from '../src/nearbyLink';
+import type { NearbyCrypto, NearbyLink } from '../src/nearbyLink';
 import { channelKeysOf } from '../src/nearbyOpening';
 import { filesFingerprint } from '../src/nearbyPartners';
 import { NearbySession, type NearbyFileMoves, type NearbyRole, type NearbySessionOptions, type NearbySessionReport } from '../src/nearbySession';
@@ -87,6 +88,24 @@ export async function unit(p: TestPhone, unitId: string) {
   return p.client.append('v1.UnitAdded', { unitId, parentUnitId: null, kind: 'passage', label: unitId, order: unitId });
 }
 
+/**
+ * A phone that can open with X25519MLKEM768: ML-KEM-768 from `@noble/post-quantum`, as `phoneCryptoOf` runs it, with the
+ * key seed from the phone's own `randomBytes` and the coins passed in.
+ */
+export function withMlkem<T extends NearbyCrypto>(base: T): T & Required<Pick<NearbyCrypto, 'mlkem768'>> {
+  return {
+    ...base,
+    mlkem768: {
+      pair: () => {
+        const { secretKey, publicKey } = ml_kem768.keygen(base.randomBytes(ml_kem768.lengths.seed!));
+        return { secret: secretKey, public: publicKey };
+      },
+      encapsulate: (publicKey, coins) => ml_kem768.encapsulate(publicKey, coins),
+      decapsulate: (cipherText, secret) => ml_kem768.decapsulate(cipherText, secret)
+    }
+  };
+}
+
 /** One generation's keys, as every phone holding `DISCOVERY` works them out. */
 export const keys = channelKeysOf(fakeSigner('kdf'), DISCOVERY);
 
@@ -169,6 +188,10 @@ export function roomFor(
     arrange?: boolean;
     /** While this says so, the room answers a teammate's opening `busy`, as one already in a session does. */
     busy?: () => boolean;
+    /** A build that opens with X25519MLKEM768: its room and its sessions have ML-KEM-768 (2026-12-09). */
+    mlkem?: boolean;
+    /** The link each session gets, in place of the pipe as it came: a radio that loses bytes, say. */
+    pipe?: (link: NearbyLink, role: NearbyRole) => NearbyLink;
   } = {}
 ): TestRoom {
   const radio = air.radio(p.who.deviceId, o.caps, o.knobs);
@@ -183,16 +206,18 @@ export function roomFor(
       return nearbyGreetDue(await p.keep.met(nearbyFirstDayWithin(now, within)), now, within);
     }
   };
+  const crypto = o.mlkem ? withMlkem(p.who.crypto) : p.who.crypto;
   const room = new NearbyRoom({
-    radio, crypto: p.who.crypto, keys: () => keys.current, facts, idleLimitMs: 300_000, waitLimitMs: 1_800_000, stopWhenLevel: false,
+    radio, crypto, keys: () => keys.current, facts, idleLimitMs: 300_000, waitLimitMs: 1_800_000, stopWhenLevel: false,
     radios: () => ({ directByName: false, band5: false, hotspot: false, joinHotspot: false }), find: FIND, report: (e) => events.push(e),
     openSession: (args) => {
       const generations: NearbyGenerations = {
         sessionGen: args.gen, mine: () => keys.current, orgSeqHere: () => o.orgSeqHere ?? 0,
         keep: async (handed) => { keys.current = { ...keys.current, ...handed, direct: false }; }
       };
-      return sessionFor(p, args.role, args.link, time, {
-        opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
+      return sessionFor(p, args.role, o.pipe ? o.pipe(args.link, args.role) : args.link, time, {
+        crypto,
+        opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}), ...(args.form ? { form: args.form } : {}) },
         older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: o.busy ? () => !o.busy!() && args.onOpened!() : args.onOpened } : {}),
         otherWaiting: args.otherWaiting, generations, ...(within !== undefined ? { notesMetForMs: within } : {}),
