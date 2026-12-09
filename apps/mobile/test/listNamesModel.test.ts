@@ -2,8 +2,8 @@
 // (src/reference/listNamesModel.ts, Caleb 2026-12-09: "RMY, CAK ... should
 // really use the language names").
 import { describe, expect, it } from 'vitest';
-import { addListNames, forgetAsked, listName, listNamesVersion, namesFromRows, subscribeListNames, takeWanted } from '../src/reference/listNamesModel';
-import { languageLabel } from '../src/admin/adminModel';
+import { addListNames, forgetAsked, keptListName, listName, listNamesVersion, namesFromRows, subscribeListNames, takeWanted } from '../src/reference/listNamesModel';
+import { knownLanguageLabel, languageLabel } from '../src/admin/adminModel';
 
 describe("the language list's names", () => {
   it("takes a language's name before a dialect's, never a family's", () => {
@@ -52,5 +52,15 @@ describe("the language list's names", () => {
     addListNames({ eng: 'Not English' });
     expect(languageLabel('eng')).toBe('English');
     expect(languageLabel('qqd')).toBe('QQD');
+  });
+
+  it('asks for no name a search only matches on', () => {
+    // Why: Bible Brain's list has some 2,000 languages; naming each for search would make every phone read them all.
+    takeWanted();
+    expect(knownLanguageLabel('qqe')).toBe('QQE');
+    expect(keptListName('qqe')).toBeNull();
+    expect(takeWanted()).toEqual([]);
+    addListNames({ qqe: 'Qqe Language' });
+    expect(knownLanguageLabel('qqe')).toBe('Qqe Language');
   });
 });

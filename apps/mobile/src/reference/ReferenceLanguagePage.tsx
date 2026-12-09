@@ -18,7 +18,7 @@ import { Ico, SearchField } from '../ui/kit';
 import { txt } from '../ui/textStyles';
 import { LanguoidPicker } from '../org/languoidPicker';
 import { Question, RadioRow } from '../admin/admin';
-import { guideShortName, joinAnd, languageLabel } from '../admin/adminModel';
+import { guideShortName, joinAnd, knownLanguageLabel, languageLabel } from '../admin/adminModel';
 import { C, radius, space, type as T } from '../ui/theme';
 import { useBibleBrainBibles } from '../sources/useBibleBrainBibles';
 import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
@@ -74,7 +74,8 @@ export function ReferenceLanguagePage(props: {
   // Typing finds the languages listed here and every one Bible Brain has Bibles in by their own names too, offline as well.
   const bibleLanguages = useBibleBrainLanguages(searching);
   const offered = useMemo(() => [
-    ...props.choices.map((c) => ({ code: c.language, names: namesOf(label(c.language)) })),
+    // Names to find them by: only the listed ones' are asked for, not every one of the library's thousand.
+    ...props.choices.map((c) => ({ code: c.language, names: namesOf(found[c.language] ?? knownLanguageLabel(c.language)) })),
     ...(bibleLanguages ? offeredBibleLanguages(bibleLanguages).filter((l) => !props.choices.some((c) => sameLanguage(c.language, l.code))) : [])
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the choices' languages, Bible Brain's list and the list's names say when it changes
   ], [props.choices.map((c) => c.language).join(), bibleLanguages, names]);
@@ -121,9 +122,12 @@ export function ReferenceLanguagePage(props: {
         unlisted={t('reference.language.unlisted')} unreachable={t('reference.language.unreachable')}
         onPick={(h) => {
           if (!h) return;
-          setFound({ ...found, [h.code]: h.name });
-          // Every screen names it by the list's name from now on.
-          if (!h.id.startsWith('offered:') && !listName(h.code)) addListNames({ [h.code]: h.name });
+          // A match from the language list brings its name: this page and every screen name it by it from now on. A
+          // listed language found offline by its code keeps the name the app gives it.
+          if (!h.id.startsWith('offered:')) {
+            setFound({ ...found, [h.code]: h.name });
+            if (!listName(h.code)) addListNames({ [h.code]: h.name });
+          }
           if (!kept.some((k) => sameLanguage(k, h.code))) setKept([...kept, h.code]);
           if (!on(h.code)) props.onChange([...props.value, h.code]);
           setQ('');

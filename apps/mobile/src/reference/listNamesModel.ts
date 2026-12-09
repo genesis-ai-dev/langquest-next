@@ -35,6 +35,11 @@ export function listName(code: string): string | null {
   return null;
 }
 
+/** The language list's name for a code if this phone keeps it, without asking for it (for search names, not shown). */
+export function keptListName(code: string): string | null {
+  return names.get(code.toLowerCase()) ?? null;
+}
+
 /** The codes noted and not yet asked for, which are then counted as asked. */
 export function takeWanted(): string[] {
   const out = [...wanted].filter((c) => !names.has(c) && !asked.has(c));
