@@ -305,9 +305,17 @@ export function stepTitle(kindIds: readonly string[], kinds: readonly KindDef[])
   return joinAnd(kindIds.map((id, i) => (i === 0 ? plainKind(id, kinds).step : plainKind(id, kinds).stepLater)), false);
 }
 
-/** Who usually does a step, as a short line ("Another translator"). */
+/**
+ * Who usually does a step, as a short line ("Another translator"). Checks made
+ * at the same time are each named, as the flow's title names them (decision
+ * 91): "Another translator and a back-translator".
+ */
 export function stepWho(kindIds: readonly string[], kinds: readonly KindDef[]): string {
-  return kindIds.length ? plainKind(kindIds[0]!, kinds).who : '';
+  const locale = currentLocale();
+  return joinAnd(kindIds.map((id, i) => {
+    const who = plainKind(id, kinds).who;
+    return i === 0 ? who : who.charAt(0).toLocaleLowerCase(locale) + who.slice(1);
+  }));
 }
 
 /** The checks a flow makes before approval (an approval-only step is not a check). */

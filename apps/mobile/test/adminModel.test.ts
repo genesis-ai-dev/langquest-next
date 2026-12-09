@@ -2,6 +2,8 @@
 // decision 71, demo ADR-039): which of the four questions are answered, how
 // a template, a flow and a role read to an admin who knows nothing about the
 // model, and the small sums behind the screens.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_KINDS, FLOWS, foldOrg, HlcClock, ORG_STREAM, PRIVILEGES,
@@ -13,6 +15,7 @@ import {
   languageLabel, languageTranslators, moveTo, plainRoleChoices, readableRef, readiness, recordExamples, recordKind, recordSummary,
   ROLE_SWITCHES, scopeLabel, scopeOfBooks, stepTitle, stepWho, switchState, translatorsOf
 } from '../src/admin/adminModel';
+import { addCatalog, showLanguage } from '../src/i18n';
 
 let seq = 0;
 const clock = new HlcClock('dev1', () => 1_700_000_000_000 + seq * 1000);
@@ -128,12 +131,27 @@ describe('who checks, in plain words', () => {
 
   it('lists who does each step, with a lock on the one that must pass', () => {
     expect(flowWho(steps('standard_bible'), DEFAULT_KINDS)).toEqual([
-      { label: 'Another translator', lock: false }, { label: 'The community', lock: false },
+      { label: 'Another translator and a back-translator', lock: false }, { label: 'The community', lock: false },
       { label: 'A consultant', lock: true }, { label: 'You approve', lock: false }
     ]);
+    // Each check the title names has its person in the list (decision 91).
+    expect(flowWho(steps('oral_review'), DEFAULT_KINDS)[0]!.label).toBe('The community and someone retells it');
     expect(stepTitle(['peer', 'bt'], DEFAULT_KINDS)).toBe('Peer check and back translation');
     expect(stepTitle(['elder'], [{ id: 'elder', name: 'Elder Review', description: '', usualReviewer: 'The elders' }])).toBe('Elder Review');
     expect(stepWho(['elder'], [{ id: 'elder', name: 'Elder Review', description: '', usualReviewer: 'The elders' }])).toBe('The elders');
+  });
+
+  it('names the back-translator in the French list, as the French title names the back translation', () => {
+    addCatalog('fr', JSON.parse(readFileSync(join(__dirname, '../src/i18n/fr.json'), 'utf8')) as object);
+    showLanguage('fr');
+    try {
+      expect(flowTitle(steps('standard_bible'), DEFAULT_KINDS)).toContain('rétrotraduction');
+      expect(flowWho(steps('standard_bible'), DEFAULT_KINDS).map((s) => s.label)).toEqual([
+        'Un autre traducteur et un rétrotraducteur', 'La communauté', 'Un consultant', 'Vous approuvez'
+      ]);
+    } finally {
+      showLanguage('en');
+    }
   });
 
   it('moves a dragged step by the cards it crossed, never past the ends', () => {
