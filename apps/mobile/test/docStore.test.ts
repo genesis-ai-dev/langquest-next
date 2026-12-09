@@ -248,6 +248,67 @@ describe('loadDocs', () => {
     expect([...out.keys()]).toEqual([t.hash]);
     expect(fake.get).toHaveBeenCalledTimes(1);
   });
+
+  // New language's hooks asked for every shared template twice at once, and on a slow tablet held its first page (2026-12-09).
+  it('reads asking at once for the same documents ask the server once, and each is given them', async () => {
+    const s = await store();
+    const v = await s.prepareDoc(versification);
+    const t = await s.prepareDoc(timing(v.hash));
+    const again = await store();
+    const bodies: Record<string, string> = { [t.hash]: t.text, [v.hash]: v.text };
+    fake.get.mockImplementation(async (_org, hashes) => ({ data: hashes.filter((h) => bodies[h]).map((h) => ({ hash: h, body: bodies[h]! })), error: null }));
+    const [a, b] = await Promise.all([again.loadDocs('org1', [t.hash]), again.loadDocs('org1', [t.hash, v.hash], { deps: false })]);
+    expect([...a.keys()].sort()).toEqual([t.hash, v.hash].sort());
+    expect([...b.keys()].sort()).toEqual([t.hash, v.hash].sort());
+    // Each hash asked once: the second read waited for the first's.
+    expect(fake.get.mock.calls.flatMap(([, hashes]) => hashes).sort()).toEqual([t.hash, v.hash].sort());
+    // Another organization asks for itself: the server gives each only what it may read.
+    fake.get.mockClear();
+    fake.disk.clear();
+    const third = await store();
+    fake.get.mockImplementation(async (org, hashes) => ({ data: org === 'org1' ? hashes.map((h) => ({ hash: h, body: bodies[h]! })) : [], error: null }));
+    const [mine, theirs] = await Promise.all([third.loadDocs('org1', [v.hash]), third.loadDocs('org2', [v.hash])]);
+    expect(fake.get).toHaveBeenCalledTimes(2);
+    expect([mine.size, theirs.size]).toEqual([1, 0]);
+  });
+
+  it('reads asking at once for a document on disk read its file once', async () => {
+    const s = await store();
+    const v = await s.prepareDoc(versification);
+    await s.keepNewDoc('org1', v.text, v.hash);
+    const again = await store();
+    fake.reads = [];
+    const [a, b, c] = await Promise.all([again.loadDocs('org1', [v.hash]), again.heldDoc(v.hash), again.loadDocs('org1', [v.hash])]);
+    expect([a.size, c.size]).toEqual([1, 1]);
+    expect(b).toMatchObject({ code: 'eng' });
+    expect(fake.reads).toEqual([`${v.hash}.json`]);
+    expect(fake.get).not.toHaveBeenCalled();
+  });
+
+  it('a refusal reaches every read waiting on it, and a read after it asks again', async () => {
+    const s = await store();
+    const v = await s.prepareDoc(versification);
+    const again = await store();
+    fake.get.mockRejectedValueOnce(new Error('offline'));
+    const both = await Promise.allSettled([again.loadDocs('org1', [v.hash]), again.loadDocs('org1', [v.hash])]);
+    expect(both.map((r) => r.status)).toEqual(['rejected', 'rejected']);
+    expect(fake.get).toHaveBeenCalledTimes(1);
+    fake.get.mockResolvedValueOnce({ data: [{ hash: v.hash, body: v.text }], error: null });
+    expect((await again.loadDocs('org1', [v.hash])).size).toBe(1);
+    expect(fake.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks a hundred at a time, one request after another, and none after a refusal', async () => {
+    const again = await store();
+    const many = Array.from({ length: 150 }, (_, i) => sha(`missing ${i}`));
+    fake.get.mockResolvedValue({ data: [], error: null });
+    expect((await again.loadDocs('org1', many)).size).toBe(0);
+    expect(fake.get.mock.calls.map(([, hashes]) => hashes.length)).toEqual([100, 50]);
+    fake.get.mockReset();
+    fake.get.mockRejectedValue(new Error('offline'));
+    await expect(again.loadDocs('org1', many)).rejects.toThrow('offline');
+    expect(fake.get).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('a browser that cannot keep files (LAN-194)', () => {
