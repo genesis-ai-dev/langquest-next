@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Babu nassosi tukuna",
-      "line": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
+      "line_one": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
+      "line_other": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
       "recorded": "An naɗa",
       "done": "An gama",
       "label": "Ci gaba",

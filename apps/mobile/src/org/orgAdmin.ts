@@ -92,10 +92,10 @@ export function sumProgress(list: HomeProgress[]): HomeProgress {
   return list.reduce((a, p) => ({ total: a.total + p.total, recorded: a.recorded + p.recorded, done: a.done + p.done }), { total: 0, recorded: 0, done: 0 });
 }
 
-/** "12 of 260 recorded · 3 done", or "No passages yet". */
+/** "12 of 260 recorded · 3 done", or "No passages yet". The done count chooses the plural form ("1 listo", "2 listos"). */
 export function progressLine(p: HomeProgress): string {
   return p.total === 0 ? t('org.progress.none')
-    : t('org.progress.line', { recorded: formatNumber(p.recorded), total: formatNumber(p.total), done: formatNumber(p.done) });
+    : t('org.progress.line', { count: p.done, recorded: formatNumber(p.recorded), total: formatNumber(p.total), done: formatNumber(p.done) });
 }
 
 // ---- members -----------------------------------------------------------------------
