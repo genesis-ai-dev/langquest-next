@@ -643,13 +643,7 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-09 (Caleb Koster): +1 KB, under 1 KB past it in production, for videos off until an admin turns them on and
 // the Videos on phones row for FIA's guides (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
 // amended): the same bytes the first visit's budget took, below. Main's 578 KB and this branch's 1 KB, added when both merged.
-// 2026-12-09 (Caleb Koster): +2 KB, 1,149 bytes past it in production with main at e8ba6031, for any restart keeping
-// the open page, a store update too (docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md, amended
-// 2026-12-09): the kept value's person and store build (shell/reopenKept.ts), the screens a restart never reopens and
-// the longer wait after a store update, in the chunk read once when the app starts (reopenTake.ts, reopenModel.ts).
-// Phones keep the page on each move (useKeepOpenPage.ts); a browser carries only an empty stub. A first visit stays
-// within its own budget (300 bytes left). Main's 579 KB and this branch's 2 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 581 * 1024;
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 579 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
