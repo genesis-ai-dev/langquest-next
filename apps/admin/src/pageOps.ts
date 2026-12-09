@@ -382,15 +382,15 @@ Object.assign(RENDER, {
           { h: 'Status', v: (v) => '<span class="' + (v.status === 'waiting' ? 'warn' : v.status === 'granted' ? 'good' : 'bad') + '">' + esc(v.status) + '</span>' + (v.decidedAt ? '<br><small>' + when(v.decidedAt) + '</small>' : '') },
           { h: '', v: (v) => v.status === 'waiting' ? '<button data-ver="' + esc(v.id) + '" data-decision="grant">Grant</button> <button data-ver="' + esc(v.id) + '" data-decision="decline">Decline</button>' : '' }
         ], d.verifications)) +
-      // Languages the language list lacks (docs/languoids.md): search the list first; it may be there under another name.
+      // Languages someone asked to add (docs/languoids.md): in the list at once, pending; search it first, it may be there under another name.
       '<h3>Language requests</h3>' + (!d.languageRequests ? '<p class="muted">Could not read them (the database lacks diag.languoid_requests).</p>'
-        : '<p class="muted">Search the language list at /languages first, by each name: it may be there already. Then npm run language-requests -- found &lt;request&gt; &lt;code&gt; --hosted links it to that one. Add puts the language in the list as it was sent; the organization\'s app then links it.</p>' +
+        : '<p class="muted">Each is in the language list already, marked pending, and teams may link to it. Search the list at /languages by each name first. When it is there under another name, npm run language-requests -- found &lt;request&gt; &lt;code&gt; --hosted merges it into that one, and the apps link to that one. Add confirms it as sent. Decline takes it out of the list, and the apps unlink it.</p>' +
         table([
-          { h: 'Language', v: (r) => esc(r.name) + (r.otherNames.length ? '<br><small>also ' + esc(r.otherNames.join(', ')) + '</small>' : '') },
+          { h: 'Language', v: (r) => esc(r.name) + (r.languoidCode ? ' <code>' + esc(r.languoidCode) + '</code>' : '') + (r.otherNames.length ? '<br><small>also ' + esc(r.otherNames.join(', ')) + '</small>' : '') },
           { h: 'Where', v: (r) => esc(r.place || '–') + (r.country ? ' <small>' + esc(r.country) + '</small>' : '') },
-          { h: 'Organization', v: (r) => esc(r.orgName || r.orgId) + '<br><small>' + short(r.orgId) + '</small>' },
+          { h: 'Linked', n: true, v: (r) => num(r.links) },
           { h: 'Asked', v: (r) => when(r.createdAt) },
-          { h: 'Status', v: (r) => '<span class="' + (r.status === 'waiting' ? 'warn' : r.status === 'declined' ? 'bad' : 'good') + '">' + esc(r.status) + '</span>' + (r.languoidCode ? ' <code>' + esc(r.languoidCode) + '</code>' : '') + (r.decidedAt ? '<br><small>' + when(r.decidedAt) + '</small>' : '') },
+          { h: 'Status', v: (r) => '<span class="' + (r.status === 'waiting' ? 'warn' : r.status === 'declined' ? 'bad' : 'good') + '">' + esc(r.status === 'waiting' ? 'pending' : r.status) + '</span>' + (r.foundCode ? ' into <code>' + esc(r.foundCode) + '</code>' : '') + (r.decidedAt ? '<br><small>' + when(r.decidedAt) + '</small>' : '') },
           { h: '', v: (r) => r.status === 'waiting' ? '<button data-langreq="' + esc(r.id) + '" data-decision="add">Add</button> <button data-langreq="' + esc(r.id) + '" data-decision="decline">Decline</button>' : '' }
         ], d.languageRequests)) +
       '<h3>Accounts deleted, by week</h3>' + table([{ h: 'Week of', v: (w) => esc(w.week) }, { h: 'Deleted', n: true, v: (w) => num(w.n) }], d.deletions.slice().reverse()) +
@@ -581,7 +581,7 @@ async function perform(action, button, opts) {
     const body = await post(action);
     const said = action.kind === 'run' ? (body.result === 'started' ? 'Started ' + action.key + '.' : action.key + ' was ' + body.result + '; nothing started.')
       : action.kind === 'verification' ? 'Blue check ' + body.result + '.'
-      : action.kind === 'language-request' ? (body.result === 'added' ? 'Added to the language list. The organization\'s app links it.' : 'Declined.')
+      : action.kind === 'language-request' ? (body.result === 'added' ? 'Confirmed. It is no longer pending.' : 'Declined. The apps unlink it.')
       : action.kind === 'tutorials-publish' ? num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
       : action.kind === 'tutorial-note' ? (body.result === 'instructed' ? 'Sent. Claude starts the change at its next fix run, ' + fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
       : action.kind === 'user-issue-note' ? (body.run === 'started' ? 'Sent. ' + STARTS_SAID : 'Sent. Claude reads it at the next run of the watch, ' + watchSaid() + '.')
@@ -671,7 +671,7 @@ document.addEventListener('click', (e) => {
   const ver = e.target.closest && e.target.closest('[data-ver]');
   if (ver && confirm((ver.dataset.decision === 'grant' ? 'Grant' : 'Decline') + ' this blue check?')) perform({ kind: 'verification', id: ver.dataset.ver, decision: ver.dataset.decision }, ver);
   const lr = e.target.closest && e.target.closest('[data-langreq]');
-  if (lr && confirm(lr.dataset.decision === 'add' ? 'Add this language to the language list? Search for it first: it may be there under another name.' : 'Decline this language?')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
+  if (lr && confirm(lr.dataset.decision === 'add' ? 'Confirm this language as sent? Search the list for it first: it may be there under another name.' : 'Decline this language? It leaves the list, and the apps unlink it.')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
 });
 
 // ---- feedback on the tutorial videos (decisions.md 186): a yes, a no with why, or the suggestion edited; a note for the next look ----

@@ -1,15 +1,17 @@
-// Languages the language list lacks, sent by organizations from a language's
-// page and decided by LangQuest staff (docs/languoids.md, "A missing
-// language"). Staff search the list for each name first (the web app's
-// /languages, or the app): a language is often there under another name.
+// Languages someone asked to add to the language list from a search
+// (docs/languoids.md, "A missing language"). Each is in the list at once,
+// pending, and teams may link to it; LangQuest staff then decide. Staff
+// search the list for each name first (the web app's /languages, or the
+// app): a language is often there under another name.
 //
-//   npm run language-requests -- list [waiting|added|found|declined|withdrawn]
-//                                 every request: organization, names, where, who asked
+//   npm run language-requests -- list [waiting|added|found|declined]
+//                                 every request: names, where, how many languages link to it, who asked
 //   npm run language-requests -- found <request id> <code or languoid id>
-//                                 it is in the list already: the organization links to that one
+//                                 it is in the list already: merged into that one, and the apps link to it
 //   npm run language-requests -- add <request id> [--dialect] [--parent <code or languoid id>]
-//                                 added to the list as sent, under a family or language when given
+//                                 confirmed as sent, under a family or language when given
 //   npm run language-requests -- decline <request id>
+//                                 out of the list: the apps unlink it
 //
 // Add --hosted to work on the hosted project (after `npx supabase login` and
 // `npx supabase link`); without it, the local database (--workdir <dir> for a
@@ -48,7 +50,7 @@ export function parseArgs(argv: readonly string[]): Args {
   };
 }
 
-const STATUSES = ['waiting', 'added', 'found', 'declined', 'withdrawn'];
+const STATUSES = ['waiting', 'added', 'found', 'declined'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -85,8 +87,8 @@ function operator(): string {
 }
 
 interface ListRow {
-  id: string; org_id: string; org_name: string | null; language_id: string; name: string; other_names: string[]; place: string; country: string | null;
-  requested_by: string | null; status: string; languoid_code: string | null; created_at: string; decided_at: string | null; decided_by: string | null;
+  id: string; name: string; other_names: string[]; place: string; country: string | null; requested_by: string | null; status: string;
+  languoid_id: string | null; languoid_code: string | null; links: number; found_code: string | null; created_at: string; decided_at: string | null; decided_by: string | null;
 }
 
 function list(args: Args): void {
@@ -96,18 +98,18 @@ function list(args: Args): void {
   if (args.json) { console.log(JSON.stringify(rows, null, 2)); return; }
   if (!rows.length) { console.log('No requests.'); return; }
   for (const r of rows) {
-    console.log(`\n${r.name}  ${r.status.toUpperCase()}${r.languoid_code ? `  ${r.languoid_code}` : ''}`);
+    console.log(`\n${r.name}  ${r.status === 'waiting' ? 'PENDING' : r.status.toUpperCase()}${r.languoid_code ? `  ${r.languoid_code}` : ''}`);
     if (r.other_names.length) console.log(`  also called ${r.other_names.join(', ')}`);
     console.log(`  spoken in ${r.place || 'no place given'}${r.country ? ` (${r.country})` : ''}`);
-    console.log(`  for ${r.org_name ?? r.org_id} (${r.org_id}), language ${r.language_id}`);
+    console.log(`  ${r.links} organization language${r.links === 1 ? '' : 's'} linked to it`);
     console.log(`  asked by ${r.requested_by ?? 'someone with no name'} on ${r.created_at}`);
-    if (r.decided_at) console.log(`  ${r.status} ${r.decided_at} by ${r.decided_by}`);
+    if (r.decided_at) console.log(`  ${r.status}${r.found_code ? ` into ${r.found_code}` : ''} ${r.decided_at} by ${r.decided_by}`);
     console.log(`  request ${r.id}`);
   }
 }
 
 const REFUSED: Record<string, string> = {
-  not_found: 'No request has that id.', not_waiting: 'That request is not waiting for staff.',
+  not_found: 'No request has that id.', not_waiting: 'That request is not waiting for staff.', bad_level: 'A language or a dialect only.',
   no_languoid: 'The language list has no language or dialect with that code or id.', no_parent: 'The language list has nothing with that code or id.'
 };
 
@@ -122,18 +124,18 @@ function run(args: Args): string | null {
     case 'found': {
       const [row] = query<{ answer: string }>(
         `select public.languoid_request_found(${requestId(args.target)}, ${languoidSql(args.languoid, 'the language it is')}, ${quoted(operator(), 'your name', 200)}) as answer`, args);
-      return answer(row, 'found', 'Found: the organization\'s app links its language to that one.');
+      return answer(row, 'found', 'Merged into that one: the apps link their languages to it.');
     }
     case 'add': {
       const parent = args.parent ? languoidSql(args.parent, 'the family or language it belongs to') : 'null';
       const [row] = query<{ answer: string }>(
         `select public.languoid_request_add(${requestId(args.target)}, ${quoted(operator(), 'your name', 200)}, ${parent}, '${args.dialect ? 'dialect' : 'language'}') as answer`, args);
-      return answer(row, 'added', 'Added to the language list: the organization\'s app links its language to it. `list added` shows its code.');
+      return answer(row, 'added', 'Confirmed: it is no longer pending.');
     }
     case 'decline': {
       const [row] = query<{ answer: string }>(
         `select public.languoid_request_decline(${requestId(args.target)}, ${quoted(operator(), 'your name', 200)}) as answer`, args);
-      return answer(row, 'declined', 'Declined: its language stays unlinked, and it may be sent again.');
+      return answer(row, 'declined', 'Declined: it is out of the list, and the apps unlink it.');
     }
     default:
       throw new Error('Use: list [status] | found <request id> <code or id> | add <request id> [--dialect] [--parent <code or id>] | decline <request id>  [--hosted] [--json] [--workdir <dir>]');

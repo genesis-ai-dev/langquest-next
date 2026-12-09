@@ -162,12 +162,23 @@ linked, and whoever may rename it links it there, or links it again.
 
 ## A missing language
 
-A language the list lacks is sent to LangQuest from its page (decision
-2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request): the link
-sheet's "Not in the list? Ask LangQuest to add it" sends its name, its
-other names and where people speak it (`languoid_request_send`, into
-`languoid_requests`; nothing in any organization's log). Staff look on the
-ops dashboard (Support, Language requests) or with the script:
+Every search of the whole list ends with "Not found? Ask to add "…""
+(decision 2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request;
+`LanguoidPicker`, `LanguoidAsk.tsx`). The form sends its name, its other
+names and where people speak it (`languoid_request_send`, into
+`languoid_requests`; nothing in any organization's log). The languoid is in
+the list at once: the name, the other names as aliases, the place as the
+property `spoken_in`, the asker as `creator_id`, and a `langquest` source
+row as its code (`x-rasuwa-tamang`, `languoid_code()`). The search picks it.
+Until staff decide it is pending: `search_languoids` returns `pending` true
+and the app marks it "Pending", and anyone may link to it. A Glottolog
+release leaves such a languoid alone: it has no glottocode.
+`search_languoids` finds it by that code, and returns it in the
+`glottocode` column when there is no glottocode, so older builds link it
+too.
+
+Staff look on the ops dashboard (Support, Language requests) or with the
+script:
 
 ```
 npm run language-requests -- list waiting --hosted
@@ -177,16 +188,12 @@ npm run language-requests -- decline <request id> --hosted
 ```
 
 Search the list for each name first (`/languages`): a language is often
-there under another name, and `found` links to that one. `add` writes a
-languoid with the name, the other names as aliases, the place as the
-property `spoken_in`, the country as a `languoid_region` row, the asker as
-`creator_id`, and a `langquest` source row as its code (`x-rasuwa-tamang`,
-`languoid_code()`). A Glottolog release leaves such a languoid alone: it has
-no glottocode. `search_languoids` finds it by that code, and returns it in
-the `glottocode` column when there is no glottocode. Once a request is
-answered, the phone of someone who may link the language writes its
-`LanguageCodeSet` (`useLinkAnsweredRequests`); the language's page says
-"LangQuest is adding it to the list" while it waits.
+there under another name. `found` merges the pending languoid into that one
+(retired, with the property `merged_into`; its name becomes an alias of
+that one). `add` confirms it. `decline` retires it. The phones of people who
+may link a language read `languoid_states()` for languages linked to an
+`x-` code and write its `LanguageCodeSet`: to the one it was merged into, or
+unlinked, code kept, when declined (`useRelinkLanguoids`).
 
 ## Interface languages (proposed, not built)
 

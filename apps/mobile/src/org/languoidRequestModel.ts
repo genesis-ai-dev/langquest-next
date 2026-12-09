@@ -1,51 +1,67 @@
-// A language the language list lacks, sent to LangQuest to add
+// A language the language list lacks, asked for from any search of the list
 // (docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md).
-// Whoever may link a language sends its name, its other names and where
-// people speak it from the language's page; LangQuest staff add it to the
-// list (or find it there under another name); the app then links the
-// language to it, written by a phone of someone who may link it. Pure, so it
-// can be tested; useLanguoidRequests.ts reads and sends.
-import { languageInfo, mayRenameLanguage, type OrgState } from '@langquest-next/core';
+// The language goes into the list at once, pending, so anyone may link to it;
+// LangQuest staff then confirm it, merge it into a language the list has
+// already, or decline it. A phone of someone who may link a language links it
+// again after a merge, or unlinks it after a no. Pure, so it can be tested;
+// languoidAsk.ts sends and reads.
+import { liveLanguages, mayRenameLanguage, type OrgState } from '@langquest-next/core';
+import type { LanguoidHit } from './languoidModel';
 
-export type LanguoidRequestStatus = 'waiting' | 'added' | 'found' | 'declined' | 'withdrawn';
-
-/** A language's latest request, as `languoid_requests_of` answers it. */
-export interface LanguoidRequest {
+/** Where a languoid stands, as `languoid_states` answers it. */
+export interface LanguoidState {
   id: string;
-  languageId: string;
+  /** The languoid's own name: the name someone asked for. */
   name: string;
-  otherNames: string[];
-  place: string;
-  country: string | null;
-  status: LanguoidRequestStatus;
-  createdAt: string;
-  decidedAt: string | null;
-  /** The languoid to link, once it is in the list. */
-  languoid: { id: string; name: string; code: string } | null;
+  state: 'listed' | 'pending' | 'merged' | 'gone';
+  /** The languoid it was merged into, when `merged`. */
+  merged: { id: string; code: string; name: string } | null;
 }
 
-const STATUSES = new Set<string>(['waiting', 'added', 'found', 'declined', 'withdrawn']);
-const str = (v: unknown): v is string => typeof v === 'string';
+const STATES = new Set<string>(['listed', 'pending', 'merged', 'gone']);
+const str = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
-/** The server's answer, with anything the app cannot read left out. */
-export function parseLanguoidRequests(data: unknown): LanguoidRequest[] {
+export function parseLanguoidStates(data: unknown): LanguoidState[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((r: Record<string, unknown>) => {
-    if (!r || !str(r.id) || !str(r.languageId) || !str(r.name) || !str(r.status) || !STATUSES.has(r.status) || !str(r.createdAt)) return [];
-    const l = r.languoid as Record<string, unknown> | null | undefined;
-    const languoid = l && str(l.id) && str(l.name) && str(l.code) && l.code ? { id: l.id, name: l.name, code: l.code } : null;
-    return [{
-      id: r.id, languageId: r.languageId, name: r.name,
-      otherNames: Array.isArray(r.otherNames) ? r.otherNames.filter(str) : [],
-      place: str(r.place) ? r.place : '', country: str(r.country) ? r.country : null,
-      status: r.status as LanguoidRequestStatus, createdAt: r.createdAt, decidedAt: str(r.decidedAt) ? r.decidedAt : null, languoid
-    }];
+    if (!r || !str(r.id) || !str(r.name) || !str(r.state) || !STATES.has(r.state)) return [];
+    const merged = r.state === 'merged' && str(r.merged_id) && str(r.merged_code) && str(r.merged_name)
+      ? { id: r.merged_id, code: r.merged_code.toLowerCase(), name: r.merged_name } : null;
+    if (r.state === 'merged' && !merged) return [];
+    return [{ id: r.id, name: r.name, state: r.state as LanguoidState['state'], merged }];
   });
 }
 
-/** The language's latest request, if it has one. */
-export function requestOf(requests: readonly LanguoidRequest[], languageId: string): LanguoidRequest | null {
-  return requests.find((r) => r.languageId === languageId) ?? null;
+/**
+ * The code LangQuest gives a language it adds starts "x-"
+ * (docs/languoids.md); only a language linked to one of those can be
+ * pending, merged or declined, so only those are asked about.
+ */
+export function mayBePending(code: string): boolean {
+  return code.toLowerCase().startsWith('x-');
+}
+
+/** The languoids of the organization's languages to ask about. */
+export function languoidsToCheck(org: OrgState | null): string[] {
+  return [...new Set(liveLanguages(org).flatMap((l) => (l.languoidId && mayBePending(l.code) ? [l.languoidId] : [])))].sort();
+}
+
+/**
+ * What the app writes for this person: each language linked to a languoid
+ * LangQuest merged (linked to the one it was merged into) or declined
+ * (unlinked; its name and code stay), when this person may link it.
+ */
+export interface Relink { languageId: string; name: string; from: string; code: string; languoidId: string | null; to: string | null }
+
+export function relinksToWrite(org: OrgState | null, states: readonly LanguoidState[], actorId: string): Relink[] {
+  const byId = new Map(states.map((s) => [s.id, s]));
+  return liveLanguages(org).flatMap((l): Relink[] => {
+    const s = l.languoidId ? byId.get(l.languoidId) : undefined;
+    if (!s || (s.state !== 'merged' && s.state !== 'gone') || !mayRenameLanguage(org, actorId, l.languageId)) return [];
+    return s.merged
+      ? [{ languageId: l.languageId, name: l.name, from: s.name, code: s.merged.code, languoidId: s.merged.id, to: s.merged.name }]
+      : [{ languageId: l.languageId, name: l.name, from: s.name, code: l.code, languoidId: null, to: null }];
+  });
 }
 
 /**
@@ -63,17 +79,15 @@ export function otherNamesOf(typed: string, name: string): string[] {
   }).slice(0, 20);
 }
 
-/**
- * The links the app writes for this person: each language whose request
- * LangQuest answered with a languoid, that is still unlinked, and that this
- * person may link. A language linked meanwhile, by anyone, is left as it is.
- */
-export function linksToWrite(requests: readonly LanguoidRequest[], org: OrgState | null, actorId: string): { languageId: string; name: string; picked: { id: string; code: string } }[] {
-  if (!org) return [];
-  return requests.flatMap((r) => {
-    if ((r.status !== 'added' && r.status !== 'found') || !r.languoid) return [];
-    const info = languageInfo(org, r.languageId);
-    if (!info || info.languoidId || !mayRenameLanguage(org, actorId, r.languageId)) return [];
-    return [{ languageId: r.languageId, name: info.name, picked: { id: r.languoid.id, code: r.languoid.code } }];
-  });
+/** Why a request was not sent. */
+export type AskRefusal = 'tooMany' | 'badName' | 'offline';
+
+/** The server's answer to a request: the pending language to pick, or why not. */
+export function askAnswer(data: unknown): { ok: true; hit: LanguoidHit } | { ok: false; reason: AskRefusal } {
+  const a = data as { ok?: unknown; reason?: unknown; languoid?: { id?: unknown; name?: unknown; code?: unknown } } | null;
+  const l = a?.languoid;
+  if (a?.ok === true && l && str(l.id) && str(l.name) && str(l.code)) {
+    return { ok: true, hit: { id: l.id, name: l.name, dialect: false, parentName: null, alsoCalled: null, code: l.code.toLowerCase(), pending: true } };
+  }
+  return { ok: false, reason: a?.reason === 'too_many' ? 'tooMany' : a?.ok === undefined ? 'offline' : 'badName' };
 }

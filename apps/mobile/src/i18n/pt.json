@@ -1001,7 +1001,7 @@
       "addedNotOffered": "{{language}} adicionado a {{org}}. Ofereça {{offers}} em Material de referência quando estiver on-line.",
       "called": "Como se chama o idioma?",
       "namePlaceholder": "ex.: Hadiyya",
-      "unlisted": "Não está? Continue mesmo assim. Ele é adicionado sem vínculo. Na página dele, você pode vinculá-lo mais tarde ou pedir à LangQuest para adicioná-lo à lista.",
+      "unlisted": "Não está lá? Continue assim mesmo. Ele é adicionado sem ligação, e você pode ligá-lo mais tarde na página dele.",
       "unreachable": "Você ainda pode adicioná-lo. Ele é adicionado sem ligação; ligue-o na página dele quando estiver com internet.",
       "codeLabel": "O código dele, se tiver",
       "codePlaceholder": "ex.: hdy",
@@ -5248,40 +5248,29 @@
       "changeHelp": "Desfaz a escolha, para escolher outro da lista."
     },
     "request": {
-      "askLink": "Não está na lista? Peça à LangQuest para adicioná-lo",
-      "askedLink": "Enviado à LangQuest: ver o pedido",
-      "askLinkHelp": "Envia à LangQuest o nome e onde as pessoas o falam, para adicioná-lo à lista de idiomas.",
       "title": "Pedir à LangQuest para adicioná-lo",
-      "sub": "A LangQuest adiciona-o à lista de idiomas. Depois, o aplicativo o vincula.",
       "itsName": "O nome",
       "otherNames": "Outros nomes",
       "otherNamesPlaceholder": "Um nome em cada linha",
       "place": "Onde as pessoas o falam",
       "placePlaceholder": "Aldeia, distrito ou país",
       "send": "Enviar à LangQuest",
-      "sendHelp": "Envia isto à LangQuest. Você pode retirar o pedido enquanto ele espera.",
-      "sent": "{{name}} foi enviado à LangQuest.",
-      "sentTitle": "Enviado à LangQuest",
-      "waiting": "Enviado em {{date}}",
-      "waitingBody": "A LangQuest adiciona-o à lista de idiomas. Depois, o aplicativo o vincula.",
-      "withdraw": "Retirar o pedido",
-      "withdrawHelp": "Retira o pedido. A LangQuest não adiciona o idioma.",
-      "withdrawn": "O pedido foi retirado.",
+      "sendHelp": "Envia isto para a LangQuest. O idioma entra na lista na hora, marcado como pendente.",
       "notSent": "Não enviado",
-      "declined": "A LangQuest não o adicionou",
-      "declinedBody": "Procure de novo na lista por outro dos seus nomes. Ou envie de novo com mais detalhes.",
-      "linked": "{{name}} agora está na lista de idiomas e está vinculado.",
-      "notLinkedAsked": "Ainda não vinculado: a LangQuest está adicionando-o à lista",
       "refused": {
-        "waiting": "Já há um pedido à espera para este idioma.",
-        "tooMany": "A sua organização enviou muitos pedidos hoje. Tente amanhã.",
+        "tooMany": "Você enviou muitos pedidos hoje. Tente de novo amanhã.",
         "badName": "Escreva o nome.",
         "offline": "Conecte-se à internet e tente de novo."
       },
       "itsNameHelp": "O nome do idioma, como os seus falantes o dizem.",
       "otherNamesHelp": "Outros nomes que as pessoas usam para ele, um em cada linha. A LangQuest procura cada um na lista.",
-      "placeHelp": "Onde as pessoas o falam: uma aldeia, um distrito ou um país."
-    }
+      "placeHelp": "Onde as pessoas o falam: uma aldeia, um distrito ou um país.",
+      "row": "Não encontrou? Pedir para adicionar \"{{name}}\"",
+      "rowHelp": "Abre um formulário curto. A LangQuest adiciona o idioma à lista na hora, marcado como pendente. Depois a LangQuest o verifica.",
+      "relinked": "A LangQuest encontrou {{name}} na lista como {{linked}}. Agora está vinculado a {{linked}}.",
+      "unlinked": "A LangQuest não adicionou {{linked}} à lista. {{name}} não está mais vinculado."
+    },
+    "pending": "Pendente"
   },
   "recording": {
     "parts": {

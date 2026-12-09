@@ -456,15 +456,16 @@ export interface Support {
    */
   verifications: VerificationRow[] | null;
   /**
-   * Languages the language list lacks, sent by the organizations that work in them, and the last month's answers
-   * (docs/languoids.md): the organization and the language, never who asked. Missing before migration 20261208231500.
+   * Languages someone asked to add to the language list, pending until staff decide, and the last month's answers
+   * (docs/languoids.md): the language and how many organization languages link to it, never who asked. Missing before
+   * migration 20261208231500.
    */
   languageRequests?: LanguageRequestRow[] | null;
 }
 
 export interface LanguageRequestRow {
-  id: string; orgId: string; orgName: string | null; name: string; otherNames: string[]; place: string; country: string | null;
-  status: 'waiting' | 'added' | 'found' | 'declined'; createdAt: string; decidedAt: string | null; languoidId: string | null; languoidCode: string | null;
+  id: string; name: string; otherNames: string[]; place: string; country: string | null; links: number;
+  status: 'waiting' | 'added' | 'found' | 'declined'; createdAt: string; decidedAt: string | null; languoidCode: string | null; foundCode: string | null;
 }
 
 export interface VerificationRow {
@@ -481,7 +482,7 @@ export function supportAlerts(s: Support, now = Date.now()): Alert[] {
   const waiting = (s.verifications ?? []).filter((v) => v.status === 'waiting').length;
   if (waiting) out.push({ level: 'watch', key: 'blue-check-waiting', ...many(waiting), text: `${plural(waiting, 'organization')} waiting for a blue check (Support, Blue check requests).` });
   const languages = (s.languageRequests ?? []).filter((r) => r.status === 'waiting').length;
-  if (languages) out.push({ level: 'watch', key: 'language-request-waiting', ...many(languages), text: `${plural(languages, 'language')} waiting to be added to the language list (Support, Language requests).` });
+  if (languages) out.push({ level: 'watch', key: 'language-request-waiting', ...many(languages), text: `${plural(languages, 'pending language')} waiting for a check (Support, Language requests).` });
   if (s.reports.open > 0 && hours >= REPORT_DUE_HOURS) {
     out.push({ level: 'problem', key: 'content-report-due', text: `A content report has waited ${Math.round(hours)} hours; the Terms promise action within 24 (npm run moderation -- --hosted).` });
   } else if (s.reports.staffOnly > 0) {

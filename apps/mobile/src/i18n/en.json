@@ -980,7 +980,7 @@
       "addedNotOffered": "{{language}} added to {{org}}. Offer {{offers}} under Reference material once you are online.",
       "called": "What is the language called?",
       "namePlaceholder": "e.g. Hadiyya",
-      "unlisted": "Not there? Continue anyway. It is added unlinked. From its page, you can link it later or ask LangQuest to add it to the list.",
+      "unlisted": "Not there? Continue anyway. It is added unlinked, and you can link it from its page later.",
       "unreachable": "You can still add it. It is added unlinked; link it from its page once you are online.",
       "codeLabel": "Its code, if it has one",
       "codePlaceholder": "e.g. hdy",
@@ -5079,40 +5079,29 @@
       "changeHelp": "Unpicks it, to choose another from the list."
     },
     "request": {
-      "askLink": "Not in the list? Ask LangQuest to add it",
-      "askedLink": "Sent to LangQuest: see the request",
-      "askLinkHelp": "Sends its name and where people speak it to LangQuest, to add it to the language list.",
       "title": "Ask LangQuest to add it",
-      "sub": "LangQuest adds it to the language list. Then the app links it.",
       "itsName": "Its name",
       "otherNames": "Other names",
       "otherNamesPlaceholder": "One name on each line",
       "place": "Where people speak it",
       "placePlaceholder": "Village, district or country",
       "send": "Send to LangQuest",
-      "sendHelp": "Sends this to LangQuest. You can take it back while it waits.",
-      "sent": "{{name}} is sent to LangQuest.",
-      "sentTitle": "Sent to LangQuest",
-      "waiting": "Sent on {{date}}",
-      "waitingBody": "LangQuest adds it to the language list. Then the app links it.",
-      "withdraw": "Take back the request",
-      "withdrawHelp": "Takes the request back. LangQuest does not add the language.",
-      "withdrawn": "The request is taken back.",
+      "sendHelp": "Sends this to LangQuest. The language goes into the list at once, marked pending.",
       "notSent": "Not sent",
-      "declined": "LangQuest did not add it",
-      "declinedBody": "Search the list again for another of its names. Or send it again with more detail.",
-      "linked": "{{name}} is now in the language list, and it is linked.",
-      "notLinkedAsked": "Not linked yet: LangQuest is adding it to the list",
       "refused": {
-        "waiting": "A request for this language waits already.",
-        "tooMany": "Your organization sent many requests today. Try again tomorrow.",
+        "tooMany": "You sent many requests today. Try again tomorrow.",
         "badName": "Give its name.",
         "offline": "Connect to the internet, then try again."
       },
       "itsNameHelp": "The language's own name, as its speakers say it.",
       "otherNamesHelp": "Other names people use for it, one on each line. LangQuest searches the list for each.",
-      "placeHelp": "Where people speak it: a village, a district or a country."
-    }
+      "placeHelp": "Where people speak it: a village, a district or a country.",
+      "row": "Not found? Ask to add \"{{name}}\"",
+      "rowHelp": "Opens a short form. LangQuest adds the language to the list at once, marked pending. Then LangQuest checks it.",
+      "relinked": "LangQuest found {{name}} in the list as {{linked}}. It is linked to {{linked}} now.",
+      "unlinked": "LangQuest did not add {{linked}} to the list. {{name}} is not linked now."
+    },
+    "pending": "Pending"
   },
   "recording": {
     "parts": {
