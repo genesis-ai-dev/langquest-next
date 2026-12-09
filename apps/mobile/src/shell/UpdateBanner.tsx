@@ -1,11 +1,11 @@
 import * as Updates from 'expo-updates';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { noteExpected } from '../diagnostics/report';
 import { C, radius, space, type as T } from '../ui/theme';
-import { updateFailure, updateStatus } from './updateStatus';
+import { updateFailureNote, updateStatus } from './updateStatus';
 import { lookForUpdate } from './updatesHeld';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
@@ -40,8 +40,15 @@ export function UpdateBanner() {
   const u = Updates.useUpdates();
   const status = updateStatus(u);
   const pending = u.isUpdatePending;
-  const failure = updateFailure(u);
-  useEffect(() => { if (failure) noteExpected('update check', failure); }, [failure]);
+  // Each failure counted once: expo-updates hands the same error over again, a new object, on every
+  // change of its state (a download's progress, the next check starting).
+  const failure = updateFailureNote(u);
+  const noted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!failure || failure.key === noted.current) return;
+    noted.current = failure.key;
+    noteExpected(failure.where, failure.error, failure.code);
+  }, [failure]);
 
   const check = useCallback(() => lookForUpdate(), []);
 
@@ -51,8 +58,9 @@ export function UpdateBanner() {
       if (state !== 'active') return;
       // Nothing to look for once a bundle is already waiting to be launched.
       if (pending) return;
-      // Offline or the update server is away: expected, and the banner shows it.
-      void check().catch((e: unknown) => noteExpected('update check', e));
+      // Offline or the update server is away: expected, and counted once, from expo-updates' own
+      // state (`checkError`, above), which the same failure also sets.
+      void check().catch(() => {});
     });
     return () => sub.remove();
   }, [check, pending]);

@@ -1,0 +1,90 @@
+# LangQuest's small copies of the films it offers (scripts/video-copies.ts,
+# docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md,
+# amended 2026-12-08). FIA's films are 26 MB a minute; a phone keeps a
+# 360-line copy of about 3 MB a minute. ffmpeg makes each copy here, once, and
+# the repository's `video-copies` release keeps it, named by its SHA-256, with
+# manifest.json naming the copies by the film's address. The importer
+# (`aquifer-dict`) copies them into LangQuest's file store from there.
+#
+# No production key: it writes only to this repository's release. Each
+# Monday it copies films the Video Bible Dictionary added; a person can run
+# it at any time (Run workflow).
+name: video-copies
+
+on:
+  schedule:
+    - cron: '20 9 * * 1'
+  workflow_dispatch:
+    inputs:
+      max:
+        description: At most this many films in one run
+        default: '200'
+      films:
+        description: More films by id (a2635,a2661), for FIA's guides, which the seed names when they have no copy
+        default: ''
+  # A change to how copies are made is tried on a pull request without writing to the release.
+  pull_request:
+    paths:
+      - scripts/video-copies.ts
+      - .github/workflows/video-copies.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: video-copies
+  cancel-in-progress: false
+
+jobs:
+  copies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: .node-version, cache: npm }
+      - run: npm ci
+      - name: ffmpeg
+        run: |
+          for try in 1 2 3; do
+            timeout 300 bash -c 'sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg' && exit 0
+            echo "::warning::Installing ffmpeg did not finish within 5 minutes (try $try of 3); trying again."
+          done
+          exit 1
+      # Made once: a pre-release, so it is never the repository's latest.
+      - name: The video-copies release
+        if: github.event_name != 'pull_request'
+        run: |
+          gh release view video-copies --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create video-copies --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Video copies for phones" \
+              --notes "LangQuest's small copies of the films it offers, for phones (scripts/video-copies.ts). Named by SHA-256; manifest.json names them by the film's address."
+      - name: What the release has
+        if: github.event_name != 'pull_request'
+        run: gh release download video-copies --repo "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/release" -p manifest.json || true
+      # On a pull request: two films only, to see the copies are made.
+      - name: Make the copies
+        env:
+          FILMS: ${{ inputs.films || '' }}
+        run: npx tsx scripts/video-copies.ts --manifest "$RUNNER_TEMP/release/manifest.json" --out "$RUNNER_TEMP/out" --max "${{ github.event_name == 'pull_request' && '2' || inputs.max || '200' }}" --films "$FILMS"
+      # The copies first, one at a time (all at once met GitHub's secondary rate limit, 2026-12-08), each only if the
+      # release does not hold it yet (a file is named by its SHA-256), then the manifest that names them.
+      - name: Put them in the release
+        if: github.event_name != 'pull_request'
+        run: |
+          shopt -s nullglob
+          have=$(gh release view video-copies --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')
+          upload() {
+            for try in 1 2 3 4 5; do
+              gh release upload video-copies --repo "$GITHUB_REPOSITORY" "$1" --clobber && return 0
+              echo "upload of $(basename "$1") failed (try $try); waiting $((try * 60)) s"; sleep $((try * 60))
+            done
+            return 1
+          }
+          for f in "$RUNNER_TEMP"/out/*.mp4 "$RUNNER_TEMP"/out/*.jpg; do
+            if grep -qxF "$(basename "$f")" <<< "$have"; then continue; fi
+            upload "$f"
+            sleep 2
+          done
+          if [ -f "$RUNNER_TEMP/out/manifest.json" ]; then upload "$RUNNER_TEMP/out/manifest.json"; fi

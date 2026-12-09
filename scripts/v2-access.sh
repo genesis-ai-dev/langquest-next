@@ -38,7 +38,7 @@ alter role v2_reader set default_transaction_read_only = on;
 grant usage on schema public to v2_reader;
 grant select (id, username, email) on public.profile to v2_reader;
 SQL
-npx supabase db query --linked --project-ref "$ref" --workdir "$work" -f "$work/role.sql" > /dev/null
+npx supabase db query --workdir "$work" -f "$work/role.sql" --remote="$ref" --yes > /dev/null
 echo "✓ v2_reader can read v2's usernames and emails, and nothing else"
 
 # On stdin, not as an argument, which npx would write to npm's debug log.

@@ -6,6 +6,7 @@ import { handleHelpAudio } from './helpAudio';
 import { handleTutorialVideo } from './tutorialVideos';
 import { FIXES_PATH, handleTutorialPicture, handleTutorialReview, PICTURE_PATH, PICTURES_PATH, REVIEW_PATH, type ReviewDeps } from './tutorialReview';
 import { handleOrgExports, type ExportDeps } from './orgExports';
+import { handleDbl, type DblDoorDeps } from './dbl';
 import { FILMED_PATH, handleTutorialFilmed, type FilmedDeps } from './tutorialFilmed';
 import { handleUserIssues, USER_ISSUES_PATH, type UserIssuesDeps } from './userIssues';
 import { CARD_QUESTIONS_PATH, handleCardQuestions, type CardQuestionsDeps } from './cardQuestions';
@@ -49,6 +50,8 @@ export interface ApiDeps {
   tutorialFilmed?: FilmedDeps;
   /** The organization export's door (`/api/orgs/:org/exports`, `/api/org-exports/`, orgExports.ts, decisions.md 206); without it those routes answer 503. */
   orgExports?: ExportDeps;
+  /** The Digital Bible Library door (`/api/orgs/:org/dbl/`, dbl.ts): an organization's key and the Bibles it opens; without it those routes answer 503. */
+  dbl?: DblDoorDeps;
   /** The watch for user issues (`/api/user-issues`, userIssues.ts); without it that route answers 503. */
   userIssues?: UserIssuesDeps;
   /** Questions from the ops dashboard's cards (`/api/card-questions`, cardQuestions.ts); without it that route answers 503. */
@@ -133,6 +136,9 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   if (url.pathname === '/api/languoids') {
     return deps.languoids ? handleLanguoids(request, deps.languoids) : json(503, { error: 'The language list is not set up here.' });
   }
+  if (/^\/api\/orgs\/[^/]+\/dbl\//.test(url.pathname)) {
+    return deps.dbl ? handleDbl(request, deps.dbl) : json(503, { error: 'The Digital Bible Library is not set up here.' });
+  }
   if (/^\/api\/orgs\/[^/]+\/exports(\/|$)/.test(url.pathname) || url.pathname.startsWith('/api/org-exports/')) {
     return deps.orgExports ? handleOrgExports(request, deps.orgExports) : json(503, { error: 'Exports are not set up here.' });
   }
@@ -147,14 +153,15 @@ async function answer(request: Request, deps: ApiDeps): Promise<Response> {
   }
   const token = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
   // The membership read starts while the session is checked, not after it: from a Worker far from the database
-  // (East Africa) each is a round trip of about a third of a second (LAN-319). Its answer is used only once
-  // the session is known to be live, for that same person.
+  // (East Africa, Asia) each is a round trip of 0.2 to 0.8 s (LAN-319). Its answer is used only once the session
+  // is known to be live, and for that same person.
   const early: { profileId?: string; orgs?: Promise<string[]> } = {};
   const profileId = token ? await deps.profileOf(token, (id) => {
+    const orgs = deps.orgsOf(id);
+    // Awaited below when it is used, where a failure answers 502; an unused one is not left unhandled.
+    orgs.catch(() => undefined);
     early.profileId = id;
-    early.orgs = deps.orgsOf(id);
-    // Awaited below when it is used; a failure there answers 502, and an unused one is not left unhandled.
-    early.orgs.catch(() => undefined);
+    early.orgs = orgs;
   }) : null;
   if (!profileId) return json(401, { error: 'Sign in again.' });
   let out: OrgReportsResponse | null;

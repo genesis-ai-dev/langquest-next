@@ -72,9 +72,9 @@ export type Identity = { profileId: string; aal?: string | undefined };
  *
  * `alongside` is told the token's person once the token is verified, before
  * the session check, so a caller can start its own read while the check is
- * on its way: far from the database each is a round trip of about a third
- * of a second (LAN-319). Nothing it starts may be answered before this
- * resolves to an identity.
+ * on its way: far from the database each is a round trip of 0.2 to 0.8 s
+ * (LAN-319). Nothing it starts may be answered before this resolves to an
+ * identity.
  */
 export function cachedIdentityOf(
   verify: (token: string) => Promise<Verified>,

@@ -271,6 +271,9 @@ export interface KeepAsk {
   confirm: string;
   /** What help mode says of that button. */
   help: string;
+  /** The recordings' size and the room, as numbers: the sheet adds a book's videos to them. */
+  bytes: number;
+  room: number | null;
 }
 
 /**
@@ -299,7 +302,8 @@ export function keepAsk(name: string, count: number, cost: GroupCost, fromTeamma
   return {
     title: t('offline.group.keepTitle', { name }), size, what: t('offline.group.keepWhat', { count }), lines,
     confirm: size ? t('offline.group.downloadButtonSize', { size }) : t('offline.group.downloadButton'),
-    help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp')
+    help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'),
+    bytes, room: cost.room
   };
 }
 

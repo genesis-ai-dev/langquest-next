@@ -48,3 +48,7 @@ stream must keep files, or shared words move to a stream of their own).
 Amended (2026-12-03, Caleb Koster): a shared word can now have a recording,
 kept in the organization's files (`<org>/_org/<hash>.<ext>`); see
 `docs/decisions/2026-12-03-shared-key-words-are-recorded.md`.
+
+Amended (2026-12-07, Caleb Koster): words that mean the same thing are now
+one row, not links between two words; old links read as rows of two. See
+`docs/decisions/2026-12-07-key-words-in-rows.md`.

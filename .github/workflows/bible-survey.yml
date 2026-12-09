@@ -45,7 +45,11 @@ concurrency:
 jobs:
   # The first 40 Bibles Bible Brain lists, in a few minutes: a survey that
   # misreads Bible Brain shows here, not five hours later.
+  # Not on Dependabot's own runs: GitHub gives them none of the repository's
+  # secrets, so its weekly bump of the actions pinned here would always say
+  # "Needs you" with the key in place. A person's push to that branch runs it.
   sample:
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -57,7 +61,7 @@ jobs:
           echo "::error title=Needs you%3A Bible Brain key::The Bible survey has no BIBLE_BRAIN_ACCESS_KEY. Run npm run secrets -- production, which copies it from .env.production. https://github.com/${{ github.repository }}/blob/main/docs/breaking-up-the-bible.md#bibles-from-bible-brain"
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       - name: Survey 40 Bibles
@@ -88,7 +92,7 @@ jobs:
           echo "::error title=Needs you%3A Bible Brain key::The Bible survey has no BIBLE_BRAIN_ACCESS_KEY. Run npm run secrets -- production, which copies it from .env.production. https://github.com/${{ github.repository }}/blob/main/docs/breaking-up-the-bible.md#bibles-from-bible-brain"
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       # Where the last run stopped; a run with --only or --full starts afresh.
@@ -128,7 +132,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
       - name: Every chapter of the listed Bibles

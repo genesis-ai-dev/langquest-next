@@ -143,7 +143,8 @@ export interface NewcomerHooks {
   pictures(p: [number, number]): void;
   granted(): void;
   /** Something moved on the link once let in: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it (`joinFilesGot`). */
-  progress(p: { rest: boolean; files: number }): void;
+  /** `ready`: backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09). */
+  progress(p: { rest: boolean; files: number; ready: boolean }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
@@ -165,7 +166,8 @@ export interface NewcomerOutcome {
  * Before that, on the same link, the work newer than the copy and the files follow (2026-11-24,
  * `ownLanguage`); the record is marked as soon as the copy is whole (`copyWhole`), so a phone that
  * dies during those steps sets the person at its next start (`wholeAtStart`). The join is recorded
- * in field diagnostics, queued until the person is set and online.
+ * in field diagnostics, queued until the person is set and online; a join that let nobody in is
+ * recorded by the inviter alone (2026-12-04).
  */
 export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: string, worn: boolean, hooks: NewcomerHooks): Promise<NewcomerOutcome> {
   if (await phoneNotEmpty(worn)) return { report: null, ready: false, why: 'not-empty' };
@@ -203,7 +205,7 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r) }); },
+    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true }); },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
@@ -261,9 +263,10 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     // Closed before the person is set: the app opens the language as them from here.
     (own as OwnLanguage | null)?.close();
     own = null;
-    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14).
+    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14). A newcomer never let in
+    // has no organization to file it under and no person to send it, so it writes none: the inviter's record says why (2026-12-04).
     const where = clients as NewcomerClients | null;
-    nearbyDiagFor(where?.orgId ?? '', where?.languageId ?? '')(sessionDiagOf(report, Date.now() - began, 'join'));
+    if (where && report.join?.granted) nearbyDiagFor(where.orgId, where.languageId)(sessionDiagOf(report, Date.now() - began, 'join'));
     // Whoever a checked chain named in the steps after the copy, people let in offline whose work came, by name (review item 12).
     const named = granted as LocalPerson | null;
     if (named && report.names.length > 0) await noteChainNames(named.profileId, report.names).catch((x: unknown) => noteExpected('join: chain names', x));
@@ -379,7 +382,7 @@ function stopGiveApp(radio: PhoneRadio): Promise<void> {
  * one-time secret and a pin on this phone's opening, no pass or key), take the first link and only
  * it, run the session as the inviter under this person's pass, and serve the starting copy over it,
  * then, after a whole copy, the ordinary steps (2026-11-24): this phone's newer work, the work it
- * carries and the files. The join counts as a meeting and is recorded in field diagnostics.
+ * carries and the files. The join notes the day met, as a tapped share does, and is recorded in field diagnostics.
  * A code nobody used dies at `codeMs`, and at once when `stopped` settles (the person stopped or
  * left). The radio and the group come down whatever happens.
  *
@@ -422,6 +425,10 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
   const findKey = await findKeyFor(o.actorId, o.orgId, o.languageId);
   if (!got.ok || !findKey) return { report: null, why: 'no-certificate' };
   const { crypto, chain, deviceId, signer } = got.pieces;
+  // The library files of the work the new person was given, as this phone's kept passages know them (2026-12-09).
+  const keptLibrary = o.kept?.length
+    ? await import('./nearbyLibraryNeeds.native').then((m) => m.libraryKeysOf(o.kept!)).catch((e: unknown) => { noteExpected('let in: work library', e); return new Set<string>(); })
+    : new Set<string>();
   if (!hooks.still()) return { report: null, why: 'stopped' };
   const secret = random(16);
   const drawn = drawOpening(crypto);
@@ -466,7 +473,8 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
     const [revoked, gate, openOrgs, switchOn] = await Promise.all([readRevoked(o.orgId), nearbyGateFor(o.orgId, o.org, orgSeqHere), nearbyOpenOrgs(o.actorId), nearbyOpenSwitch()]);
     const certOrgSeq = certOrgSeqOf(chain);
     const sharesOpen = openOrgs.has(o.orgId);
-    // Where this phone may share while LangQuest is open, the join is a meeting, as Share nearby's are (decision 230 as amended).
+    // Where this phone may share while LangQuest is open, the join notes the day met, as a share tapped for on Share nearby does
+    // (decision 230 as amended, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
     const notesMet = notesMetOf({ feature: sharesOpen, switchOn, worn: o.worn });
     const { moves } = o.language;
     const session = new NearbySession({
@@ -484,8 +492,10 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
         // Both are on, or this phone could not let anyone in (letInModel.ts); never `nearby_open`, which an older build would
         // read as sharing quietly by default (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
         features: ['nearby', 'nearby_join'],
-        // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
+        // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md),
+        // and its guides' files and chapters, the only library files this phone offers on the join besides key words (2026-12-09).
         ...(o.kept?.length ? { kept: o.kept } : {}),
+        keptLibrary,
         // The role was chosen before the code was shown; the tap only says yes or no.
         tap: async (who) => ((await hooks.tap({ name: who.name, profileId: who.profileId, pictures: who.pictures })) ? o.roleId : null),
         // On the clock Hello checks with, as the session that signs the link does (`nearbyHelloNow`).

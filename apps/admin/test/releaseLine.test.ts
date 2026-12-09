@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { RLINE_CSS, RLINE_HTML, RLINE_LOGIC } from '../src/pageReleaseLine';
 import { RLINE_SCRIPT } from '../src/pageReleaseLineDraw';
+import { RLERR_CSS, RLERR_SCRIPT } from '../src/pageReleaseLineErr';
 import { START_SCRIPT } from '../src/pageStart';
 import { ASK_SCRIPT } from '../src/pageAsk';
 import { page } from '../src/page';
@@ -11,7 +12,7 @@ type Merge = Record<string, unknown> & { n: number; t: string; ti: string; s: st
 interface Filters { q: string; areas: Set<string>; subs: Set<string>; who: Set<string>; where: Set<string>; how: Set<string>; issue: Set<string>; db: boolean }
 
 /** The line's pure parts, as the page runs them (pageReleaseLine.ts RLINE_LOGIC). */
-const logic = new Function(`${RLINE_LOGIC}; return { RL_H, rlWhere, rlLife, rlPack, rlMaxZoom, rlPlace, rlErrHours, rlDur, rlMatches };`)() as {
+const logic = new Function(`${RLINE_LOGIC}; return { RL_H, rlWhere, rlLife, rlPack, rlMaxZoom, rlPlace, rlErrHours, rlErrKindsIn, rlErrAsk, rlDur, rlMatches };`)() as {
   RL_H: number;
   rlWhere: (m: Record<string, unknown>) => string;
   rlLife: (m: Record<string, unknown>, issues: Record<string, { createdAt: string }>, now: number) => Life;
@@ -19,6 +20,8 @@ const logic = new Function(`${RLINE_LOGIC}; return { RL_H, rlWhere, rlLife, rlPa
   rlMaxZoom: (times: number[], cardWidth: number, spanHours: number) => number;
   rlPlace: <T>(list: T[], xs: Map<T, number>, rows: number, cardWidth: number, score: (m: T) => number) => { placed: Map<T, { r: number; left: number }>; hidden: T[] };
   rlErrHours: (kinds: { id: string; s: [number, number, number][] }[], chosen: Set<string>, h0: number) => Map<number, number>;
+  rlErrKindsIn: (kinds: { id: string; label: string; group: string; s: [number, number, number][] }[], chosen: Set<string>, h0: number, a: number, b: number) => { id: string; label: string; group: string; v: number }[];
+  rlErrAsk: (id: string) => { part: string; metric: string; key: string } | null;
   rlDur: (ms: number) => string;
   rlMatches: (m: Merge, f: Filters, whoKey: (w: { kind: string; name: string }) => string) => boolean;
 };
@@ -123,6 +126,32 @@ describe('failures by hour', () => {
     expect(map.get(h0 + 30 * H)).toBe(7);
     expect([...map.values()].reduce((x, y) => x + y, 0)).toBe(55);
   });
+
+  it('says which chosen kinds a bar holds, most first, and they add up to the bar', () => {
+    const h0 = Date.parse('2026-11-01T00:00:00Z');
+    const kinds = [
+      { id: 'clients.errors.TypeError · sync', label: 'TypeError · sync', group: 'Errors', s: [[0, 48, 24], [30, 5, 1]] as [number, number, number][] },
+      { id: 'worker.server_errors.blobs_get', label: 'File downloads', group: 'Requests that failed on the server', s: [[30, 9, 1], [31, 4, 1]] as [number, number, number][] },
+      { id: 'jobs.failed.projection', label: 'Projection', group: 'Job runs that failed', s: [[30, 100, 1]] as [number, number, number][] }
+    ];
+    const chosen = new Set(['clients.errors.TypeError · sync', 'worker.server_errors.blobs_get']);
+    // A 3-hour bar from hour 30: the server's 13 first, then the 5 errors; the job is not chosen.
+    expect(logic.rlErrKindsIn(kinds, chosen, h0, h0 + 30 * H, h0 + 33 * H).map((k) => [k.label, k.v])).toEqual([['File downloads', 13], ['TypeError · sync', 5]]);
+    // A bar in a spread day holds its part of the day; a bar with nothing chosen holds no kinds.
+    expect(logic.rlErrKindsIn(kinds, chosen, h0, h0 + 6 * H, h0 + 12 * H)).toEqual([{ id: kinds[0]!.id, label: 'TypeError · sync', group: 'Errors', v: 12 }]);
+    expect(logic.rlErrKindsIn(kinds, chosen, h0, h0 + 40 * H, h0 + 46 * H)).toEqual([]);
+    const map = logic.rlErrHours(kinds, chosen, h0);
+    for (let t = 0; t < 36; t += 6) {
+      const bar = [...map].filter(([h]) => h >= h0 + t * H && h < h0 + (t + 6) * H).reduce((x, [, v]) => x + v, 0);
+      expect(logic.rlErrKindsIn(kinds, chosen, h0, h0 + t * H, h0 + (t + 6) * H).reduce((x, k) => x + k.v, 0)).toBeCloseTo(bar, 6);
+    }
+  });
+
+  it('asks the detail panel for a kind’s part, number and key, a key with dots kept whole', () => {
+    expect(logic.rlErrAsk('clients.shown_failures.sync · E-7K2Q01 · a.b')).toEqual({ part: 'clients', metric: 'shown_failures', key: 'sync · E-7K2Q01 · a.b' });
+    expect(logic.rlErrAsk('cron.failed.')).toEqual({ part: 'cron', metric: 'failed', key: '' });
+    expect(logic.rlErrAsk('bad')).toBeNull();
+  });
 });
 
 describe('durations', () => {
@@ -174,7 +203,7 @@ describe('the line on the page', () => {
     expect(RLINE_SCRIPT).toContain("post({ kind: 'issue-info', issues: part })");
   });
 
-  it('shows nothing on hover: no tooltips, no hover boxes, no box over its PR and LAN numbers', async () => {
+  it('shows nothing on hover over a change: no tooltips, no hover boxes, no box over its PR and LAN numbers', async () => {
     for (const src of [RLINE_HTML, RLINE_SCRIPT]) {
       expect(src).not.toMatch(/\stitle="|data-tip=|data-hv|hvAttr\(|data-help/);
       expect(src).not.toContain('mouseover');
@@ -183,8 +212,16 @@ describe('the line on the page', () => {
     expect(html).toContain("[contenteditable],#rline';");
   });
 
+  it('shows what a failure bar holds on hover, in the charts’ box, and opens its records in the detail panel on a tap', () => {
+    expect(RLINE_SCRIPT).toContain('data-rl-eb="');
+    expect(RLINE_SCRIPT).toContain('rlErrOpen(+eb.dataset.rlEb, +eb.dataset.rlEw)');
+    expect(RLERR_SCRIPT).toContain("hvOn('#rl-can [data-rl-eb]', rlErrTip);");
+    expect(RLERR_SCRIPT).toContain("api('/ops/api/' + encodeURIComponent(x.ask.part) + '/detail' + q)");
+    expect(RLERR_SCRIPT).not.toMatch(/\stitle="|data-tip=|data-hv|hvAttr\(|mouseover/);
+  });
+
   it('gives no element a style attribute, which the page’s rules refuse', () => {
-    for (const src of [RLINE_HTML, RLINE_SCRIPT]) expect(src).not.toMatch(/style="/);
+    for (const src of [RLINE_HTML, RLINE_SCRIPT, RLERR_SCRIPT]) expect(src).not.toMatch(/style="/);
   });
 
   it('lights a tapped change and its line and dims the rest, and every class it styles starts with rl', () => {

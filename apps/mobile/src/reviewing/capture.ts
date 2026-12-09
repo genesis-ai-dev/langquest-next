@@ -10,7 +10,7 @@ import {
   type RequestView, type ReviewView, type SourcedQuestion, type Version
 } from '@langquest-next/core';
 import { currentLanguage, t } from '../i18n';
-import { formatClock } from '../i18n/format';
+import { formatClock, nameInSentence } from '../i18n/format';
 import { partLabel } from '../recording/model';
 import type { Unheard } from '../audio/clipReachModel';
 
@@ -183,7 +183,7 @@ export function kindLabel(name: string): string {
  * happened..."): lower case in English, as it is in other languages.
  */
 export function kindInSentence(name: string): string {
-  return currentLanguage() === 'en' ? name.toLowerCase() : name;
+  return currentLanguage() === 'en' ? nameInSentence(name) : name;
 }
 
 /** The question the Decide stage asks, by kind (the shipped kinds; anything else asks whether it is clear). */

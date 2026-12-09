@@ -24,9 +24,12 @@ tags:
     visible:
       id: "me-account"
     timeout: 20000
+# Centred: with the page at its top, a row at its foot sits under the down
+# arrow, which takes the tap and scrolls the page instead (MoreBelow.tsx).
 - scrollUntilVisible:
     element: "Sign out"
     direction: DOWN
+    centerElement: true
     timeout: 20000
 - tapOn: "Sign out"
 # No header and no tabs, but its ? (decision 71, every screen explains
@@ -51,6 +54,7 @@ tags:
 - scrollUntilVisible:
     element: "Sign out"
     direction: DOWN
+    centerElement: true
     timeout: 20000
 - tapOn: "Sign out"
 - extendedWaitUntil:

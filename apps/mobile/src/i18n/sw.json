@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Bado hakuna vifungu",
-      "line": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
+      "line_one": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} kimekamilika",
+      "line_other": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
       "recorded": "Vimerekodiwa",
       "done": "Vimekamilika",
       "label": "Maendeleo",
@@ -1406,7 +1407,8 @@
       "wordSetChosen": "{{name}} sasa yako kwa {{language}}",
       "wordSetOff": "{{name}} yamezimwa kwa timu hii",
       "relatedOn_one": "Nyenzo {{count, number}} inayohusiana imewashwa",
-      "relatedOn_other": "Nyenzo {{count, number}} zinazohusiana zimewashwa"
+      "relatedOn_other": "Nyenzo {{count, number}} zinazohusiana zimewashwa",
+      "dictionaryChosen": "{{name}} sasa iko katika {{language}}"
     },
     "page": {
       "title": "Kinachowasaidia",
@@ -2905,6 +2907,7 @@
       "updated": "Yamesasishwa {{date}}",
       "intro": "LangQuest ni kwa ajili ya timu za tafsiri kurekodi, kukagua na kupanga kazi zao. Kwa kufungua akaunti au kuingia, unakubali masharti haya. Lazima uwe na umri wa miaka 18 au zaidi. Tumia akaunti yako mwenyewe na uweke nenosiri lako siri.",
       "yourWork": "Unachorekodi na kuandika ni sehemu ya kazi ya shirika lako, inayoshirikiwa chini ya leseni yake. Wanachama wa shirika lako wanaweza kukiona.",
+      "licenses": "Biblia na misaada mingine katika LangQuest zina leseni zake. Wewe unawajibika kufuata leseni ya kila moja unayotumia.",
       "notAllowedTitle": "Hairuhusiwi",
       "notAllowedLead": "Usirekodi, usiandike wala usishiriki:",
       "rules": {
@@ -3694,7 +3697,6 @@
       "photo": "Picha",
       "illustration": "Mchoro",
       "video": "Video",
-      "filmsOnWeb": "Kwa sasa filamu zinacheza katika programu ya wavuti.",
       "notLoaded": "Haijapakia. Angalia mtandao wako.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Fungua {{title}} kwa ukubwa kamili",
@@ -3793,10 +3795,17 @@
         "noteCount": "Namba kwenye kona yake inahesabu madokezo yake."
       },
       "addNoteHelp": "Sema au andika dokezo kwenye sehemu hii. Linabaki na somo.",
-      "answerHelp": "Sema au andika jibu lako. Linabaki na somo."
+      "answerHelp": "Sema au andika jibu lako. Linabaki na somo.",
+      "notInYours": "Hakuna mwongozo wa {{wanted}} kwa kifungu hiki. Unaonyesha {{shown}}.",
+      "notInYoursHelp": "Kifungu hiki hakina mwongozo katika lugha yako, kwa hiyo mwongozo wa lugha nyingine unaonekana. Mimi → Lugha ninazozijua ina lugha zako."
     },
     "preview": {
       "linksHelp": "Maneno yaliyopigiwa mstari hufungua picha, ramani au maana yake."
+    },
+    "video": {
+      "play": "Cheza {{title}}",
+      "playHelp": "Inacheza video: kutoka kifaa hiki ikiwa imepakuliwa, la sivyo kupitia intaneti.",
+      "cannotPlay": "Haiwezi kucheza sasa"
     }
   },
   "passage": {
@@ -4037,8 +4046,10 @@
       },
       "thenTheTeam": "Kisha timu",
       "teamHears": "Kisha timu inaweza kukisikia",
-      "makeIt": "{{what}} · kuifanya",
-      "checkIt": "{{what}} · kuikagua"
+      "makeIt": "Rekodi {{what}} kutoka {{from}} kwenda {{into}}",
+      "checkIt": "Kagua {{what}} kutoka {{from}} kwenda {{into}}",
+      "checkItInSentence": "ukaguzi wa {{what}} kutoka {{from}} kwenda {{into}}",
+      "madeName": "{{what}} kutoka {{from}} kwenda {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4116,6 +4127,7 @@
       "main": {
         "hearFeedback": "Sikia maoni",
         "backTranslate": "Fanya tafsiri rejeshi",
+        "again": "{{action}} tena",
         "doCheck": "Fanya {{check}}",
         "study": "Jifunze",
         "record": "Rekodi",
@@ -4919,6 +4931,16 @@
         "someStay_one": "Havihifadhiwi tena, isipokuwa kifungu {{count, number}} ambacho ni kazi yako.",
         "someStay_other": "Havihifadhiwi tena, isipokuwa vifungu {{count, number}} ambavyo ni kazi yako."
       }
+    },
+    "videos": {
+      "title": "Video",
+      "sub_one": "Video {{count, number}} · dakika {{minutes}}",
+      "sub_other": "Video {{count, number}} · dakika {{minutes}}",
+      "switchHelp": "Inapakua video pia. Kifaa hiki kinahifadhi chaguo lako. Video ambazo hazijapakuliwa zinacheza ukiwa na mtandao."
+    },
+    "room": {
+      "free": "Kifaa hiki: {{room}} wazi",
+      "uses": "Inatumia {{percent}}"
     }
   },
   "moderation": {
@@ -6340,12 +6362,11 @@
       "asked": "{{name}} ameomba",
       "playDirections": "Cheza maelekezo yao",
       "toCompare": "{{kind}} ya kulinganisha",
-      "madeForCheckBt": "Imetengenezwa kwa ukaguzi huu: {{into}} kwa maneno ya mtafsiri wa tafsiri rejeshi mwenyewe. Linganisha maana yake na chanzo.",
-      "madeForCheck": "Imetengenezwa kwa ukaguzi huu: {{into}} kwa maneno ya aliyeitengeneza mwenyewe. Linganisha maana yake na chanzo.",
       "aRecording": "rekodi",
       "compareFrom": "{{who}} · kutoka Toleo la {{n}} · {{when}}",
       "madeFromOlder": "Imetengenezwa kutoka Toleo la {{from}} — unakagua Toleo la {{now}}. Angalia kilichobadilika.",
       "playThe": "Cheza {{what}}",
+      "playMadeFrom": "Cheza {{language}} iliyotumika kuitengeneza",
       "playTheRecording": "Cheza rekodi",
       "noRecording": "Hakuna rekodi iliyoambatishwa.",
       "btNote": "Dokezo la mtafsiri wa tafsiri rejeshi",
@@ -6439,6 +6460,11 @@
       "onRecordWithAnswer": "Inaingia kwenye kumbukumbu pamoja na jibu lako",
       "nameHearsWithAnswer": "{{name}} anaisikia pamoja na jibu lako",
       "whatShouldChange": "Nini kibadilike?",
+      "goesTo": "Inaenda kwa {{name}}",
+      "goesToTitle": "Nani atairekebisha?",
+      "goesToHelp": "Hufungua nani anabadilisha: mtafsiri, au aliyetengeneza kile ukaguzi huu unachosikiliza.",
+      "goesToVersionHelp": "Mtafsiri hurekebisha toleo.",
+      "goesToBtHelp": "Wanakitengeneza tena.",
       "sayWhatTheySaidMine": "Sema walichosema. Kinaingia kwenye kumbukumbu.",
       "sayWhatTheySaid": "Sema walichosema. {{name}} atakisikia.",
       "sayInYourWordsMine": "Sema kwa maneno yako. Kinaingia kwenye kumbukumbu.",
@@ -6724,6 +6750,9 @@
     "listenTo": "Sikiliza Toleo la {{n}}",
     "madeFrom": "Sehemu zako zilitengenezwa kutoka Toleo la {{n}}",
     "madeFromBody": "Toleo la {{n}} limetoka sasa, na kuchapisha kunaweka {{what}} yako pamoja nalo. Sikiliza tena na urudie sehemu yoyote iliyobadilika.",
+    "noSource": "Inasubiri {{step}}",
+    "nothingForPart": "Hakuna {{language}} kwa sehemu hii",
+    "feedbackFrom": "{{name}} anaomba marekebisho · {{check}}",
     "openYour": "Fungua {{what}} yako",
     "yourWhat": "{{what}} yako, {{said}}",
     "loadingParts": "Inapakia sehemu zako…",
@@ -6785,7 +6814,9 @@
       "notes": "Madokezo",
       "notesHint": "Madokezo ya timu kuhusu kifungu hiki.",
       "earlier": "Za awali",
-      "earlierHint": "Kila kitu kilichorekodiwa kwa kifungu hiki hadi sasa: matoleo, maoni na madokezo."
+      "earlierHint": "Kila kitu kilichorekodiwa kwa kifungu hiki hadi sasa: matoleo, maoni na madokezo.",
+      "dictionary": "Kamusi",
+      "dictionaryHint": "Tafuta maneno ya kifungu hiki katika kamusi za lugha hii."
     },
     "notPublished": "Haijachapishwa: {{reason}}",
     "versionPublished": "Toleo la {{n}} limechapishwa.",
@@ -6850,7 +6881,8 @@
       "questions": "Seti ya maswali",
       "pictures": "Picha",
       "other": "Nyenzo",
-      "words": "Maneno muhimu"
+      "words": "Maneno muhimu",
+      "dictionary": "Kamusi"
     },
     "facts": {
       "oldTestament": "Agano la Kale",
@@ -7155,7 +7187,9 @@
       "howSays": "Jinsi {{language}} inavyosema",
       "allHelp": "Hufungua orodha ya kila neno muhimu katika lugha hii.",
       "typeHelp": "Andika jinsi {{language}} inavyolisema.",
-      "addYourWord": "Ongeza neno lenu"
+      "addYourWord": "Ongeza neno lenu",
+      "inRow": "Weka neno la {{language}} katika safu mlalo hii",
+      "inRowHelp": "Ukiongeza neno, linaingia katika safu mlalo hii pamoja na maneno haya."
     },
     "notes": {
       "noteOnRef": "Dokezo kwenye {{verse}}",
@@ -7248,7 +7282,20 @@
       "questionsOffHelp": "Timu inaacha kupata maswali haya.",
       "picturesOffHelp": "Timu inaacha kupata picha hizi.",
       "questionsRowHelp": "Huchagua lugha hii kwa maswali ya timu. Mstari wa maandishi unaonyesha ina maswali mangapi.",
-      "picturesRowHelp": "Huchagua lugha hii kwa vichwa vya picha za timu. Mstari wa maandishi unaonyesha ina picha ngapi."
+      "picturesRowHelp": "Huchagua lugha hii kwa vichwa vya picha za timu. Mstari wa maandishi unaonyesha ina picha ngapi.",
+      "dictionaryGaps_one": "Kwa {{language}}, {{name}} ina makala {{count, number}}. Kila kifungu kinaonyesha makala za mistari yake.",
+      "dictionaryGaps_other": "Kwa {{language}}, {{name}} ina makala {{count, number}}. Kila kifungu kinaonyesha makala za mistari yake.",
+      "dictionaryUseHelp": "Timu inapata kamusi hii kwa lugha hii.",
+      "dictionaryOffHelp": "Timu inaacha kupata kamusi hii.",
+      "dictionaryRowHelp": "Inachagua lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi.",
+      "titleMany": "{{name}} iwe katika lugha zipi?",
+      "useSized": "Tumia {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Timu inapata kamusi hii katika kila lugha iliyowekwa alama. Kila simu inapakua zote.",
+      "dictionaryRowHelpMany": "Inaweka alama kwenye lugha hii kwa kamusi ya timu. Mstari unasema ina makala ngapi na kila simu inapakua kiasi gani.",
+      "subMany_one": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua.",
+      "subMany_other": "Inakuja katika lugha {{count, number}}. Weka alama kwenye kila lugha ambayo timu ya {{team}} inaijua.",
+      "guideManyUseHelp": "Timu inapata miongozo hii katika kila lugha iliyowekwa alama. Kila mtu anasoma mwongozo wa kifungu katika lugha anayoijua.",
+      "guideRowHelpMany": "Inaweka alama lugha hii kwa miongozo ya timu. Mstari unasema vifungu vingapi vina mmoja."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7302,6 +7349,29 @@
       "seePictures_other": "Tazama picha {{count, number}}",
       "readQuestionsHelp": "Hufungua kila swali kwenye kifungu hiki, mstari kwa mstari, kila moja na jibu lake.",
       "seePicturesHelp": "Hufungua kila picha kwenye kifungu hiki, mstari kwa mstari, kila moja na kichwa chake. Picha zinatoka kwenye intaneti."
+    },
+    "dictionary": {
+      "articles_one": "makala {{count, number}}",
+      "articles_other": "makala {{count, number}}",
+      "articlesSub_one": "makala {{count, number}} kwenye kifungu hiki",
+      "articlesSub_other": "makala {{count, number}} kwenye kifungu hiki",
+      "inAll_one": "Katika kamusi {{count, number}}",
+      "inAll_other": "Katika kamusi {{count, number}}",
+      "none": "Hakuna makala kwenye mistari hii",
+      "lookUp": "Tafuta neno",
+      "lookUpHelp": "Inafungua utafutaji katika kamusi za kifungu hiki.",
+      "searchPlaceholder": "Andika neno",
+      "searchAnother": "Tafuta neno jingine",
+      "searchHelp": "Inapata maneno yanayoanza na unachoandika au yanayokibeba, katika kila kamusi hapa.",
+      "openHelp": "Inafungua makala hii.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Inaonyesha makala zote za kifungu hiki.",
+      "verses": "Mistari katika makala hii",
+      "addWord": "Ongeza kwenye maneno yetu muhimu",
+      "addWordHelp": "Inafanya neno hili kuwa moja ya maneno muhimu ya timu. Neno muhimu linabaki na kiungo chake kwa makala hii.",
+      "lookItUp": "Itafute",
+      "lookItUpHelp": "Inafungua makala za neno hili katika kamusi za timu.",
+      "noArticle": "Hakuna makala yenye neno hili. Gusa ili kutafuta."
     }
   },
   "sources": {
@@ -7494,6 +7564,7 @@
     "sameTime": "wakati mmoja",
     "openHelp": "Watu, maswali, kilicho kwenye skrini yao na visaidizi",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "Swali {{count, number}}",
     "questionsCount_other": "Maswali {{count, number}}",
     "helpsCount_one": "Kisaidizi {{count, number}}",
@@ -7515,6 +7586,7 @@
     },
     "gone": "Ukaguzi huu haumo tena kwenye kaguzi za lugha",
     "checkOf": "Ukaguzi wa {{n}} · {{language}}",
+    "stepOf": "Hatua {{n}} · {{language}}",
     "people": "Watu",
     "questions": "Maswali",
     "helps": "Visaidizi",
@@ -7566,6 +7638,7 @@
     "addThisHelp": "Huongeza ukaguzi huu baada ya nyingine.",
     "newCheckHelp": "Jina la ukaguzi mpya, ikiwa si mojawapo ya hizi.",
     "addCheckHelp": "Chagua ukaguzi ambao shirika lako linaujua, au taja mpya.",
+    "addThis": "Ongeza {{name}}",
     "draftDoneHelp": "Huhifadhi kaguzi hizi kwa lugha mpya na kurudi.",
     "removePersonHelp": "Humwondoa kwenye ukaguzi huu. Ongeza watu humrudisha.",
     "addPeopleHelp": "Chagua nani anafanya ukaguzi huu. Asipochaguliwa mtu, yeyote anaweza.",
@@ -7601,7 +7674,8 @@
         "guideText": "Maandishi ya mwongozo",
         "terms": "Maneno muhimu",
         "notes": "Madokezo",
-        "earlier": "Matoleo ya awali"
+        "earlier": "Matoleo ya awali",
+        "dictionary": "Kamusi"
       },
       "allHidden": "Vyote vimefichwa",
       "onHelp": "Kiko kwenye skrini yao. Gusa ili kukificha.",
@@ -7620,7 +7694,8 @@
       "someOf": "{{n, number}} kati ya {{total, number}}",
       "openHelp": "Inafungua swichi kwa kila sehemu yake.",
       "notesFrom": "Madokezo yaliyoongezwa wakati wa",
-      "earlierFrom": "Matoleo na maoni kutoka"
+      "earlierFrom": "Matoleo na maoni kutoka",
+      "dictionary": "Kamusi"
     },
     "peopleOpenHelp": "Inafungua anayefanya ukaguzi huu.",
     "questionsOpenHelp": "Inafungua maswali wanayojibu.",
@@ -7635,7 +7710,6 @@
     "checkedAtPickHelp": "Ukaguzi huu unakisikiliza.",
     "ownCheck": "Ukaguzi wake wenyewe",
     "ownCheckHelp": "Inaongeza ukaguzi mara baada ya huu unaokisikiliza.",
-    "ownCheckName": "Ukaguzi wa {{name}}",
     "undoHelp": "Hutendua badiliko lako la mwisho kwa kaguzi. Gusa tena kurudi nyuma zaidi.",
     "removeAsk": "Ondoa {{check}}?",
     "into": {
@@ -7648,6 +7722,28 @@
       "unlisted": "Haipo? Tumia jina kama ulivyoliandika.",
       "anotherHelp": "Hutafuta lugha nyingine katika orodha ya lugha.",
       "saved": "{{check}}: kwa {{language}}"
+    },
+    "madeFrom": {
+      "row": "Imetengenezwa kutoka",
+      "rowHelp": "Hufungua watu wanakitengeneza kutoka nini: toleo, au kile hatua iliyotangulia ilichotengeneza.",
+      "version": "Toleo",
+      "pickHelp": "Watu hukitengeneza kutoka hiki.",
+      "saved": "{{check}}: kutoka {{what}}",
+      "savedVersion": "{{check}}: kutoka kwenye toleo"
+    },
+    "step": {
+      "checks": "Kagua kitu",
+      "checksHelp": "Mtu husikiliza na kusema kama ni kizuri.",
+      "makes": "Tengeneza kitu",
+      "makesHelp": "Mtu hutengeneza rekodi mpya kutoka hatua iliyotangulia, kwa lugha unayochagua. Ina ukaguzi wake."
+    },
+    "hears": {
+      "row": "Cha kukagua",
+      "rowHelp": "Hufungua kile watu wanachokagua hapa: toleo, au kile hatua iliyotangulia ilichotengeneza, pamoja na toleo.",
+      "pickHelp": "Watu hukagua kile hatua hiyo ilichotengeneza, pamoja na toleo.",
+      "versionHelp": "Watu hukagua toleo tu.",
+      "saved": "Cha kukagua: {{what}}",
+      "savedVersion": "Cha kukagua: toleo"
     },
     "peopleWhenInvited": "Wachague unapowaalika"
   },
@@ -8247,6 +8343,59 @@
       "newsTitle": "Kuna kipya kwenye Bible Aquifer",
       "rowNews": "Kuna kipya kwenye Bible Aquifer tangu uletaji wako wa mwisho",
       "newsLine": "Kwenye maktaba yako · kuna kipya kwenye Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Inafungua Digital Bible Library: leta Biblia ambazo shirika lako linaruhusiwa kutumia huko, kwa ufunguo wa DBL wa shirika lako.",
+      "noKeyLine": "Ongeza ufunguo wa DBL wa shirika lako",
+      "keyLine": "Ufunguo unaoishia na {{end}}",
+      "importingLine": "Inaleta · Biblia {{done, number}} kati ya {{total, number}}",
+      "newsLine_one": "DBL ina toleo jipya la Biblia {{count, number}}",
+      "newsLine_other": "DBL ina toleo jipya la Biblia {{count, number}}",
+      "newsBody": "Zimewekewa alama hapa chini. Zilete ili kupata toleo jipya.",
+      "licensed": "Mna leseni",
+      "open": "Wazi kwa wote",
+      "books_one": "Kitabu {{count, number}}",
+      "books_other": "Vitabu {{count, number}}",
+      "keyIntro": "Leta Biblia ambazo {{org}} linaruhusiwa kutumia katika Digital Bible Library. Andika ufunguo wa DBL wa shirika lako. LangQuest inaukagua kwa DBL na kuuhifadhi salama. Hakuna anayeweza kuuona tena.",
+      "keyWhere": "Katika DBL, fungua My account, kisha My organizations. Fungua shirika lako, kisha Roles, kisha Generate API key.",
+      "token": "Ufunguo wa API",
+      "tokenHelp": "Ufunguo wa API ambao DBL ilitengeneza kwa shirika lako.",
+      "secret": "Ufunguo wa siri",
+      "secretHelp": "Ufunguo wa siri ambao DBL ilionyesha pamoja na ufunguo wa API.",
+      "saveKey": "Kagua na uhifadhi ufunguo",
+      "saveKeyHelp": "LangQuest inauliza DBL kama ufunguo unafanya kazi, kisha inauhifadhi kwa shirika lako.",
+      "savedTitle": "Ufunguo umehifadhiwa",
+      "keepKey": "Baki na ufunguo uliopo",
+      "keepKeyHelp": "Inafunga fomu hii. LangQuest inabaki na ufunguo ilio nao.",
+      "refused": "DBL haikukubali ufunguo huu. Kagua funguo zote mbili ujaribu tena.",
+      "badKey": "Huu si ufunguo wa DBL. Nakili tena funguo zote mbili kutoka DBL.",
+      "noKey": "Shirika lako halina ufunguo wa DBL sasa. Uandike tena.",
+      "intro": "Weka alama kwenye Biblia za kuleta katika maktaba ya {{org}}. LangQuest inazitengeneza kwenye seva yake. Kisha unazikagua na kuzichapisha. Zinabaki katika shirika lako.",
+      "loading": "Inaomba Biblia zako kutoka DBL",
+      "none": "Ufunguo wako haufungui maandiko yoyote ya Biblia",
+      "noneSub": "Omba leseni katika DBL kutoka kwa Chama cha Biblia au mchapishaji. Kisha urudi.",
+      "search": "Tafuta Biblia kwa jina au lugha",
+      "searchHelp": "Andika sehemu ya jina la Biblia, lugha yake, au anayetoa leseni.",
+      "chosen_one": "Biblia · {{count, number}} imechaguliwa, hadi {{max, number}}",
+      "chosen_other": "Biblia · {{count, number}} zimechaguliwa, hadi {{max, number}}",
+      "bibleHelp": "Weka alama ili kuleta Biblia hii katika maktaba yako.",
+      "updateHelp": "Biblia hii iko katika maktaba yako. Ilete tena ili kupata toleo jipya zaidi kutoka DBL.",
+      "start_one": "Leta Biblia {{count, number}}",
+      "start_other": "Leta Biblia {{count, number}}",
+      "pickOne": "Chagua Biblia",
+      "startHelp": "LangQuest inaanza kutengeneza Biblia. Kila moja inachukua dakika chache, na inaendelea hata ukifunga hapa.",
+      "changeKey": "Badilisha ufunguo",
+      "changeKeyHelp": "Andika ufunguo mpya wa DBL kwa shirika lako.",
+      "removeKey": "Ondoa ufunguo",
+      "removeKeyHelp": "LangQuest inafuta ufunguo wa DBL wa shirika lako. Biblia ulizochapisha zinabaki katika maktaba yako.",
+      "buildingBody": "LangQuest inatengeneza Biblia kwenye seva yake. Unaweza kufunga hapa, nayo inaendelea. Rudi kuzichapisha.",
+      "progress": "Biblia zilizokamilika: {{done, number}} kati ya {{total, number}}",
+      "publishHelp": "Inaongeza Biblia hizi katika maktaba ya shirika lako. Mashirika mengine hayazipati.",
+      "audio": "Sauti",
+      "addAudio": "Ongeza sauti: {{name}}",
+      "audioHelp": "Weka alama ili kuleta rekodi hii pamoja na Biblia. Watu wanaisikia pamoja na maandishi.",
+      "audioAloneHelp": "Weka alama ili kuleta rekodi hii. Ufunguo wako haufungui maandishi yake katika DBL."
     }
   },
   "moves": {
@@ -8475,15 +8624,9 @@
       "linkShared": "Unganisha na neno la pamoja",
       "linkSharedHelp": "Huunganisha neno hili na neno la pamoja la lugha nyingine.",
       "linkOwnWordHelp": "Huunganisha neno hili na neno ambalo shirika linashiriki, kwa mfano neno la Kinepali.",
-      "inLanguage": "Maneno katika {{language}}",
-      "noneInLanguage": "Hakuna neno la {{language}} lililounganishwa na neno hili.",
       "linkOwn": "Unganisha neno la {{language}}",
       "linkOwnHelp": "Huunganisha mojawapo ya maneno muhimu ya {{language}} na neno hili.",
-      "openLinkHelp": "Hufungua kiungo hiki: maelezo yake, na Ondoa kiungo.",
-      "suggested": "Limependekezwa",
-      "through": "kupitia {{words}}",
-      "accept": "Unganisha",
-      "acceptHelp": "Hutengeneza kiungo na {{word}}."
+      "openLinkHelp": "Hufungua safu mlalo hii: maneno yake na maelezo yake."
     },
     "pick": {
       "title": "Unganisha {{word}} na",
@@ -8492,8 +8635,6 @@
       "none": "Hakuna neno la kuunganisha."
     },
     "link": {
-      "title": "{{a}} na {{b}}",
-      "open": "Fungua {{word}}",
       "openHelp": "Hufungua neno la pamoja: maana yake na viungo vyake vingine.",
       "noNotes": "Hakuna maelezo kuhusu kiungo hiki.",
       "sayNote": "Sema maelezo",
@@ -8503,7 +8644,7 @@
       "addNote": "Ongeza maelezo",
       "addNoteHelp": "Huhifadhi maelezo kuhusu kiungo hiki.",
       "remove": "Ondoa kiungo",
-      "removeHelp": "Huondoa kiungo kati ya maneno haya mawili. Maelezo yake yanabaki kwenye historia."
+      "removeHelp": "Huondoa {{word}} kwenye safu mlalo hii. Maneno mengine yanabaki yameunganishwa. Maelezo yanabaki kwenye historia."
     },
     "toast": {
       "added": "{{word}} limeongezwa.",
@@ -8539,31 +8680,32 @@
     "orgList": "Orodha ya shirika",
     "new": "Mpya",
     "newHelp": "Inaongeza neno kuu kwa {{language}}. Kila lugha katika shirika inaweza kuliunganisha.",
-    "swap": "Badilisha safu",
-    "swapHelp": "Inaweka lugha ya kushoto upande wa kulia, na lugha ya kulia upande wa kushoto.",
-    "leftTitle": "Safu ya kushoto",
-    "rightTitle": "Safu ya kulia",
-    "leftHelp": "Inachagua lugha ya safu ya kushoto.",
-    "rightHelp": "Inachagua lugha ya safu ya kulia.",
     "languageHelp": "Inaonyesha maneno ya {{language}} katika safu hii.",
     "search": "Tafuta maneno makuu",
     "all": "Yote",
-    "allHelp": "Inaonyesha kila neno la safu ya kushoto.",
+    "allHelp": "Huonyesha kila safu mlalo.",
     "noLink": "Hakuna kiungo",
-    "noLinkHelp": "Inaonyesha maneno tu yasiyo na neno la {{language}} lililounganishwa.",
+    "noLinkHelp": "Huonyesha safu mlalo zenye safuwima tupu tu.",
     "empty": "Hakuna maneno makuu kwa {{language}}",
     "allLinked": "Kila neno lina kiungo.",
     "openHelp": "Inafungua neno hili: maana yake, viungo vyake na maelezo yake.",
     "plus": "Unganisha neno la {{language}} na {{word}}",
     "plusHelp": "Inaunganisha neno la {{language}} na neno hili, au inaongeza jipya.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Tafuta neno",
     "findOrAdd": "Tafuta au ongeza neno",
     "linkHelp": "Inaunganisha neno hili na {{word}}.",
     "unlinkHelp": "Inaondoa kiungo na {{word}}.",
     "add": "Ongeza \"{{word}}\"",
     "addHelp": "Inaongeza neno kwa {{language}} na kuliunganisha na {{word}}.",
-    "noWords": "Bado hakuna maneno ya {{language}}."
+    "noWords": "Bado hakuna maneno ya {{language}}.",
+    "columnTitle": "Safuwima {{n}}",
+    "columnHelp": "Huchagua lugha ya safuwima hii. Lugha iliyo katika safuwima nyingine hubadilishana nafasi na hii.",
+    "addColumn": "Ongeza safuwima",
+    "addColumnHelp": "Huongeza safuwima kwa lugha moja zaidi.",
+    "removeColumn": "Ondoa safuwima hii",
+    "removeColumnHelp": "Huondoa safuwima hii kwenye jedwali. Maneno hayabadiliki.",
+    "inRows": "Katika safu mlalo {{n}}",
+    "inRowsHelp": "Namba inaonyesha ni safu mlalo ngapi zina neno hili."
   },
   "orgRemove": {
     "button": "Ondoa shirika",
@@ -8586,5 +8728,27 @@
     "restoreHelp": "Inarudisha lugha kwa wote, kama ilivyokuwa.",
     "removedHelp": "Lugha ambazo msimamizi aliondoa. Gusa moja kuifungua. Msimamizi anaweza kuirejesha.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Lugha ninazozijua",
+    "help": "Misaada na Biblia katika lugha hizi zinaonekana kwanza unapokagua.",
+    "add": "Ongeza {{name}}",
+    "addHelp": "Inaongeza lugha hii kwenye lugha unazozijua.",
+    "remove": "Ondoa {{name}}",
+    "removeHelp": "Inaondoa lugha hii kwenye orodha.",
+    "other": "Lugha nyingine",
+    "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
+  },
+  "videoDownloads": {
+    "section": "Video",
+    "title": "Video kwenye simu",
+    "person": "Kila mtu anachagua",
+    "personSub": "Imewashwa hadi mtu aizime",
+    "always": "Pakua kila wakati",
+    "alwaysSub": "Kila simu inapakua video za vifungu inavyohifadhi",
+    "never": "Usipakue kamwe",
+    "neverSub": "Video zinacheza tu ukiwa na mtandao",
+    "help": "Huchagua kama simu za timu zinapakua video pamoja na vifungu zinavyohifadhi.",
+    "saved": "Video kwenye simu: {{choice}}"
   }
 }

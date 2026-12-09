@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
-  "packageManager": "npm@11.19.1",
+  "packageManager": "npm@11.21.3",
   "devEngines": {
     "runtime": { "name": "node", "version": "^24.15.0", "onFail": "warn" },
     "packageManager": { "name": "npm", "version": "^11.0.0", "onFail": "warn" }
@@ -27,7 +27,7 @@
     "lint": "eslint --max-warnings=0 apps/mobile/App.tsx apps/mobile/src packages/core/src packages/sync/src server apps/web/worker apps/admin/src packages/v2-import/src",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:integration": "node scripts/with-local-keys.mjs vitest run packages/sync/test/integration.test.ts",
+    "test:integration": "REQUIRE_STACK=1 node scripts/with-local-keys.mjs vitest run packages/sync/test/integration.test.ts packages/v2-import/test/pass.integration.test.ts",
     "test:old-sync": "node scripts/old-sync-tests.mjs",
     "db:test": "node scripts/db-test.mjs",
     "test:web-smoke": "bash -c \"source e2e/env.sh && playwright test -c e2e/web-smoke.config.ts\"",
@@ -38,7 +38,7 @@
     "server-calls": "node scripts/server-calls.mjs",
     "ship": "npm run ship -w mobile --",
     "db:check": "scripts/db-check.sh",
-    "db:apply": "supabase db push --linked",
+    "db:apply": "supabase db push --remote",
     "web:deploy": "npm run build -w web && node scripts/cloudflare-deploy.mjs apps/web/wrangler.jsonc",
     "web:deploy:preview": "npm run build:preview -w web && node scripts/cloudflare-deploy.mjs apps/web/wrangler.jsonc preview",
     "email:deploy": "npm run email:typecheck && node scripts/cloudflare-deploy.mjs apps/invite-email/wrangler.jsonc",
@@ -87,35 +87,33 @@
     "@axe-core/playwright": "^4.14.1",
     "@dotenvx/dotenvx": "^2.38.2",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^24.19.4",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
-    "eas-cli": "^27.11.0",
+    "eas-cli": "^28.2.0",
     "eslint": "10.16.0",
     "eslint-plugin-boundaries": "7.4.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",
     "fast-check": "^4.11.0",
-    "postgres": "^3.4.9",
-    "supabase": "^2.122.1",
+    "postgres": "^4.2.0",
+    "supabase": "^3.5.0",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "typescript-eslint": "8.74.0",
     "vitest": "^5.1.0",
-    "wrangler": "^4.169.0"
+    "wrangler": "^4.171.0"
   },
   "overrides": {
     "eas-cli": {
       "typescript": "$typescript",
-      "minimatch@5": "5.1.9",
-      "nanoid@3": "3.3.20"
+      "ws@8": "8.23.1"
     },
-    "joi": "17.13.9",
-    "node-forge": "1.4.3",
-    "tar": "7.5.22",
+    "node-forge": "1.4.4",
+    "tar": "7.5.24",
     "typed-rest-client": {
       "qs": "6.17.1"
     }

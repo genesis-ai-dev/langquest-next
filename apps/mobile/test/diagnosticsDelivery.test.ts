@@ -1,0 +1,77 @@
+/**
+ * Delivering field diagnostics, and the tallies that wait in memory (diagnostics/diagnostics.ts).
+ * Why these tests: a delivery that failed left no trace (`catch {}`), so a phone that never
+ * delivered looked like a phone with nothing to say; and an hour's tally lived only in memory,
+ * so a phone the system killed in the background lost it.
+ */
+import type { DiagRecord } from '@langquest-next/sync';
+
+const env = vi.hoisted(() => ({
+  appState: [] as ((state: string) => void)[],
+  meta: new Map<string, string>()
+}));
+
+vi.mock('react-native', () => ({
+  Platform: { OS: 'web', constants: {} },
+  AppState: { addEventListener: (_type: string, fn: (state: string) => void) => { env.appState.push(fn); return { remove: () => undefined }; } }
+}));
+vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
+vi.mock('expo-file-system', () => ({ Paths: {} }));
+vi.mock('expo-updates', () => ({}));
+vi.mock('../src/build/webBuild', () => ({ BUILD_ID: 'abc1234' }));
+vi.mock('../src/diagnostics/storeBuild', () => ({ storeBuild: () => undefined }));
+vi.mock('../src/storage/store', async () => {
+  const { MemoryDiagStore } = await import('@langquest-next/sync');
+  const diag = new MemoryDiagStore();
+  return {
+    getDiagStore: async () => diag,
+    getStore: async () => ({ meta: async (k: string) => env.meta.get(k), setMeta: async (k: string, v: string) => { env.meta.set(k, v); } })
+  };
+});
+
+const { diagnostics, flushDiagnostics, setDiagnosticsDelivery, closeTalliesWhenHidden } = await import('../src/diagnostics/diagnostics');
+
+/** What PostgREST answers when the request never got out. */
+const unreached = { message: 'TypeError: Network request failed', details: '', hint: '', code: '' };
+
+describe('delivering diagnostics', () => {
+  it('a delivery that fails is counted, and the next one that goes carries the count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const sent: DiagRecord[][] = [];
+      let tries = 0;
+      setDiagnosticsDelivery({
+        signedIn: async () => true,
+        send: async (_context, records) => {
+          tries++;
+          if (tries === 1) return { error: unreached };
+          sent.push(records as DiagRecord[]);
+          return { error: null };
+        }
+      });
+      await flushDiagnostics();
+      expect(tries).toBe(1);
+      // At most one attempt every ten minutes.
+      vi.setSystemTime(Date.now() + 11 * 60_000);
+      await flushDiagnostics();
+      const expected = sent.flat().filter((r) => r.kind === 'expected');
+      expect(expected).toEqual([expect.objectContaining({ t: { where: 'diagnostics delivery', name: 'Error', code: 'offline' }, n: { count: 1 } })]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('open tallies are closed when the app leaves the screen, so a kill does not lose them', async () => {
+    closeTalliesWhenHidden();
+    closeTalliesWhenHidden();
+    expect(env.appState).toHaveLength(1);
+    diagnostics.expected('pending request count', 'PostgrestError', 'offline');
+    const before = await diagnostics.pendingCount();
+    env.appState[0]!('active');
+    await diagnostics.settle();
+    expect(await diagnostics.pendingCount()).toBe(before);
+    env.appState[0]!('background');
+    await diagnostics.settle();
+    expect(await diagnostics.pendingCount()).toBe(before + 1);
+  });
+});

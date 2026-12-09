@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { changedFiles, eventRange, JOBS, RULES, scopeFor, SHARED } from './ci-scope.mjs';
+import { changedFiles, eventRange, JOBS, RULES, scopeFor, SHARED, workerServerFiles } from './ci-scope.mjs';
 
 /**
  * Which guardrails jobs a pull request needs, from the files that it
@@ -59,8 +59,22 @@ describe('the jobs that changed files need', () => {
       'apps/mobile/modules/nearby-link/expo-module.config.json',
     ])
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native', 'ios-native']);
-    expect(needs('apps/mobile/modules/microphone-energy/android/src/main/java/x.kt')).toEqual(['web-smoke', 'ui-web']);
-    expect(needs('apps/mobile/modules/microphone-energy/ios/Level.swift')).toEqual(['web-smoke', 'ui-web']);
+  });
+
+  it('the microphone module compiles its Kotlin or builds the iPhone app with its Swift, and its plugin and the app\'s config run both', () => {
+    // Before 2026-12-04 these compiled nothing on a pull request: the recording pipeline's native code met a compiler only in the store build.
+    expect(needs('apps/mobile/modules/microphone-energy/android/src/main/java/x.kt')).toEqual(['web-smoke', 'ui-web', 'android-native']);
+    expect(needs('apps/mobile/modules/microphone-energy/ios/Level.swift')).toEqual(['web-smoke', 'ui-web', 'ios-native']);
+    for (const file of [
+      'apps/mobile/modules/microphone-energy/plugin/src/index.ts',
+      'apps/mobile/modules/microphone-energy/expo-module.config.json',
+      'apps/mobile/plugins/withAndroidAppIcons.js',
+      'apps/mobile/app.json',
+      'apps/mobile/app.config.js',
+    ])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native', 'ios-native']);
+    // The module's TypeScript is the app's: the browser jobs alone.
+    expect(needs('apps/mobile/modules/microphone-energy/src/index.ts')).toEqual(['web-smoke', 'ui-web']);
   });
 
   it('the http-pings module compiles its Kotlin and keeps the browser jobs', () => {
@@ -69,6 +83,17 @@ describe('the jobs that changed files need', () => {
       'apps/mobile/modules/http-pings/android/build.gradle',
       'apps/mobile/modules/http-pings/expo-module.config.json',
       'apps/mobile/modules/http-pings/package.json',
+    ])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
+  });
+
+  it('the disguise-launcher module compiles its Kotlin and keeps the browser jobs', () => {
+    for (const file of [
+      'apps/mobile/modules/disguise-launcher/android/src/main/java/expo/modules/disguiselauncher/LauncherEntries.kt',
+      'apps/mobile/modules/disguise-launcher/android/src/main/AndroidManifest.xml',
+      'apps/mobile/modules/disguise-launcher/android/build.gradle',
+      'apps/mobile/modules/disguise-launcher/expo-module.config.json',
+      'apps/mobile/modules/disguise-launcher/package.json',
     ])
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
   });
@@ -93,6 +118,21 @@ describe('the jobs that changed files need', () => {
     expect(needs('apps/web/worker/index.ts', 'e2e/ui/home.spec.ts')).toEqual(['web-smoke', 'ui-web']);
     expect(needs('server/inviteChecksSmoke.sql')).toEqual(['server']);
     expect(needs('server/inviteChecksSmoke.sql', 'apps/mobile/App.tsx')).toEqual(SHARED);
+  });
+
+  it('what the Worker imports from server/ also runs the browser jobs, which serve that Worker', () => {
+    const imported = workerServerFiles() as string[];
+    // apps/web/worker/jobs.ts imports server/jobRuns; cardQuestions.ts imports server/cardQuestions, which imports more.
+    expect(imported).toEqual(expect.arrayContaining(['server/jobRuns.ts', 'server/cardQuestions.ts', 'server/linear.ts']));
+    expect(imported).not.toContain('server/v2.ts');
+    expect(imported.every((f) => f.startsWith('server/'))).toBe(true);
+    expect(needs('server/jobRuns.ts')).toEqual(SHARED);
+    expect(needs('server/v2.ts')).toEqual(['server']);
+  });
+
+  it('the v2 import runs the server job, where its pass test meets a real database', () => {
+    expect(needs('packages/v2-import/src/target.ts', 'packages/v2-import/test/pass.integration.test.ts')).toEqual(['server']);
+    expect(needs('eslint.config.mjs', 'apps/invite-email/src/index.ts')).toEqual([]);
   });
 
   it('the module and the app\'s dependencies are matched ahead of the dependency rule and the app rule', () => {

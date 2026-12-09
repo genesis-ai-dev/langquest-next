@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Wala pang mga sipi",
-      "line": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line_one": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line_other": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
       "recorded": "Na-record",
       "done": "Tapos na",
       "label": "Pag-usad",
@@ -1406,7 +1407,8 @@
       "notInLibrary": "Wala pa sa iyong aklatan",
       "turnedOnWith": "Na-on ang {{name}} at {{related}}",
       "wordSetChosen": "Nasa {{language}} na ang {{name}}",
-      "wordSetOff": "Naka-off ang {{name}} para sa pangkat na ito"
+      "wordSetOff": "Naka-off ang {{name}} para sa pangkat na ito",
+      "dictionaryChosen": "Nasa {{language}} na ngayon ang {{name}}"
     },
     "page": {
       "title": "Ang tumutulong sa kanila",
@@ -2905,6 +2907,7 @@
       "updated": "Na-update noong {{date}}",
       "intro": "Ang LangQuest ay para sa mga pangkat ng pagsasalin upang i-record, repasuhin at ayusin ang kanilang gawain. Sa paggawa ng account o pag-sign in, sumasang-ayon ka sa mga tuntuning ito. Dapat ay 18 taong gulang ka o higit pa. Gamitin ang sarili mong account at panatilihing pribado ang iyong password.",
       "yourWork": "Bahagi ng gawain ng iyong organisasyon ang nire-record at isinusulat mo, ibinabahagi sa ilalim ng lisensiya nito. Nakikita ito ng mga miyembro ng iyong organisasyon.",
+      "licenses": "Ang mga Bibliya at iba pang tulong sa LangQuest ay may sariling lisensya. Ikaw ang may pananagutang sumunod sa lisensya ng bawat isa na ginagamit mo.",
       "notAllowedTitle": "Hindi pinapayagan",
       "notAllowedLead": "Huwag mag-record, sumulat o magbahagi ng:",
       "rules": {
@@ -3694,7 +3697,6 @@
       "photo": "Litrato",
       "illustration": "Ilustrasyon",
       "video": "Video",
-      "filmsOnWeb": "Sa web app lang muna nagpe-play ang mga video.",
       "notLoaded": "Hindi na-load. Tingnan ang iyong koneksiyon.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buksan ang {{title}} sa buong laki",
@@ -3793,10 +3795,17 @@
         "noteCount": "Binibilang ng numero sa sulok nito ang mga tala nito."
       },
       "addNoteHelp": "Sabihin o i-type ang tala sa bahaging ito. Nananatili ito sa pag-aaral.",
-      "answerHelp": "Sabihin o i-type ang iyong sagot. Nananatili ito sa pag-aaral."
+      "answerHelp": "Sabihin o i-type ang iyong sagot. Nananatili ito sa pag-aaral.",
+      "notInYours": "Walang gabay sa {{wanted}} para sa talatang ito. Ipinapakita ang {{shown}}.",
+      "notInYoursHelp": "Walang gabay sa iyong wika ang talatang ito, kaya ang gabay sa ibang wika ang lumalabas. Nasa Ako → Mga wikang alam ko ang iyong mga wika."
     },
     "preview": {
       "linksHelp": "Binubuksan ng mga salitang may salungguhit ang kanilang larawan, mapa o kahulugan."
+    },
+    "video": {
+      "play": "I-play ang {{title}}",
+      "playHelp": "Pinapatugtog ang video: mula sa device na ito kung na-download, kung hindi ay sa internet.",
+      "cannotPlay": "Hindi ma-play ngayon"
     }
   },
   "passage": {
@@ -4037,8 +4046,10 @@
       },
       "thenTheTeam": "Saka ang pangkat",
       "teamHears": "Saka ito maririnig ng pangkat",
-      "makeIt": "{{what}} · gawin",
-      "checkIt": "{{what}} · suriin"
+      "makeIt": "I-record ang {{what}} mula {{from}} patungong {{into}}",
+      "checkIt": "Suriin ang {{what}} mula {{from}} patungong {{into}}",
+      "checkItInSentence": "pagsusuri ng {{what}} mula {{from}} patungong {{into}}",
+      "madeName": "{{what}} mula {{from}} patungong {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4116,6 +4127,7 @@
       "main": {
         "hearFeedback": "Pakinggan ang puna",
         "backTranslate": "Gawan ito ng balik-salin",
+        "again": "{{action}} ulit",
         "doCheck": "Gawin ang {{check}}",
         "study": "Mag-aral",
         "record": "Mag-record",
@@ -4919,6 +4931,16 @@
         "someStay_one": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo.",
         "someStay_other": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo."
       }
+    },
+    "videos": {
+      "title": "Mga video",
+      "sub_one": "{{count, number}} video · {{minutes}} min",
+      "sub_other": "{{count, number}} na video · {{minutes}} min",
+      "switchHelp": "Dina-download din ang mga video. Itinatago ng device na ito ang pinili mo. Ang mga video na hindi na-download ay napapatugtog kapag may koneksyon."
+    },
+    "room": {
+      "free": "Device na ito: {{room}} bakante",
+      "uses": "Gumagamit ng {{percent}}"
     }
   },
   "moderation": {
@@ -6340,12 +6362,11 @@
       "asked": "Nagtanong si {{name}}",
       "playDirections": "I-play ang kanilang mga tagubilin",
       "toCompare": "{{kind}} na ihahambing",
-      "madeForCheckBt": "Ginawa para sa pagsusuring ito: {{into}} sa sariling salita ng gumawa ng balik-salin. Ihambing ang kahulugan nito sa pinagmulan.",
-      "madeForCheck": "Ginawa para sa pagsusuring ito: {{into}} sa sariling salita ng gumawa. Ihambing ang kahulugan nito sa pinagmulan.",
       "aRecording": "isang rekording",
       "compareFrom": "{{who}} · mula sa Bersiyon {{n}} · {{when}}",
       "madeFromOlder": "Ginawa mula sa Bersiyon {{from}} — Bersiyon {{now}} ang nirerepaso mo. Tingnan ang nagbago.",
       "playThe": "I-play ang {{what}}",
+      "playMadeFrom": "I-play ang {{language}} na pinagmulan nito",
       "playTheRecording": "I-play ang rekording",
       "noRecording": "Walang nakalakip na rekording.",
       "btNote": "Tala ng gumawa ng balik-salin",
@@ -6439,6 +6460,11 @@
       "onRecordWithAnswer": "Mapupunta ito sa tala kasama ng iyong sagot",
       "nameHearsWithAnswer": "Maririnig ito ni {{name}} kasama ng iyong sagot",
       "whatShouldChange": "Ano ang dapat baguhin?",
+      "goesTo": "Mapupunta kay {{name}}",
+      "goesToTitle": "Sino ang magbabago nito?",
+      "goesToHelp": "Binubuksan kung sino ang magbabago nito: ang tagasalin, o ang gumawa ng pinakikinggan ng pagsusuring ito.",
+      "goesToVersionHelp": "Babaguhin ng tagasalin ang bersiyon.",
+      "goesToBtHelp": "Gagawin nila itong muli.",
       "sayWhatTheySaidMine": "Sabihin ang sinabi nila. Mapupunta ito sa tala.",
       "sayWhatTheySaid": "Sabihin ang sinabi nila. Maririnig ito ni {{name}}.",
       "sayInYourWordsMine": "Sabihin ito sa sarili mong salita. Mapupunta ito sa tala.",
@@ -6724,6 +6750,9 @@
     "listenTo": "Pakinggan ang Bersiyon {{n}}",
     "madeFrom": "Ginawa ang iyong mga bahagi mula sa Bersiyon {{n}}",
     "madeFromBody": "Lumabas na ang Bersiyon {{n}}, at kapag nag-publish ka, isasama rito ang iyong {{what}}. Makinig ulit at ulitin ang anumang bahaging nagbago.",
+    "noSource": "Hinihintay ang {{step}}",
+    "nothingForPart": "Walang {{language}} para sa bahaging ito",
+    "feedbackFrom": "Humihingi ng pagbabago si {{name}} · {{check}}",
     "openYour": "Buksan ang iyong {{what}}",
     "yourWhat": "Ang iyong {{what}}, {{said}}",
     "loadingParts": "Nilo-load ang iyong mga bahagi…",
@@ -6785,7 +6814,9 @@
       "notes": "Mga tala",
       "notesHint": "Ang mga tala ng pangkat sa siping ito.",
       "earlier": "Dati",
-      "earlierHint": "Lahat ng na-record para sa siping ito sa ngayon: mga bersiyon, puna at tala."
+      "earlierHint": "Lahat ng na-record para sa siping ito sa ngayon: mga bersiyon, puna at tala.",
+      "dictionary": "Diksiyonaryo",
+      "dictionaryHint": "Hanapin ang mga salita ng talatang ito sa mga diksiyonaryo ng wika."
     },
     "notPublished": "Hindi na-publish: {{reason}}",
     "versionPublished": "Na-publish ang Bersiyon {{n}}.",
@@ -6850,7 +6881,8 @@
       "questions": "Hanay ng tanong",
       "pictures": "Mga larawan",
       "other": "Materyales",
-      "words": "Mahahalagang salita"
+      "words": "Mahahalagang salita",
+      "dictionary": "Diksiyonaryo"
     },
     "facts": {
       "oldTestament": "Lumang Tipan",
@@ -7155,7 +7187,9 @@
       "howSays": "Kung paano ito sinasabi sa {{language}}",
       "allHelp": "Binubuksan ang listahan ng bawat mahalagang salita sa wikang ito.",
       "typeHelp": "I-type kung paano ito sinasabi sa {{language}}.",
-      "addYourWord": "Idagdag ang iyong salita"
+      "addYourWord": "Idagdag ang iyong salita",
+      "inRow": "Ilagay ang salitang {{language}} sa hilerang ito",
+      "inRowHelp": "Kapag idinagdag mo ang salita, mapupunta ito sa hilerang ito kasama ng mga salitang ito."
     },
     "notes": {
       "noteOnRef": "Tala sa {{verse}}",
@@ -7248,7 +7282,20 @@
       "questionsOffHelp": "Hindi na matatanggap ng pangkat ang mga tanong na ito.",
       "picturesOffHelp": "Hindi na matatanggap ng pangkat ang mga larawang ito.",
       "questionsRowHelp": "Pinipili ang wikang ito para sa mga tanong ng pangkat. Sinasabi ng linya kung ilang tanong ang mayroon ito.",
-      "picturesRowHelp": "Pinipili ang wikang ito para sa mga pamagat ng larawan ng pangkat. Sinasabi ng linya kung ilang larawan ang mayroon ito."
+      "picturesRowHelp": "Pinipili ang wikang ito para sa mga pamagat ng larawan ng pangkat. Sinasabi ng linya kung ilang larawan ang mayroon ito.",
+      "dictionaryGaps_one": "Sa {{language}}, may {{count, number}} artikulo ang {{name}}. Ipinapakita ng bawat talata ang mga artikulo sa mga bersikulo nito.",
+      "dictionaryGaps_other": "Sa {{language}}, may {{count, number}} artikulo ang {{name}}. Ipinapakita ng bawat talata ang mga artikulo sa mga bersikulo nito.",
+      "dictionaryUseHelp": "Natatanggap ng team ang diksiyonaryong ito sa wikang ito.",
+      "dictionaryOffHelp": "Hihinto ang team sa pagtanggap ng diksiyonaryong ito.",
+      "dictionaryRowHelp": "Pinipili ang wikang ito para sa diksiyonaryo ng team. Sinasabi ng linya kung ilang artikulo mayroon ito.",
+      "titleMany": "Sa anong mga wika dapat ang {{name}}?",
+      "useSized": "Gamitin ang {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Natatanggap ng koponan ang diksiyonaryong ito sa bawat wikang may tsek. Dina-download ng bawat telepono ang lahat.",
+      "dictionaryRowHelpMany": "Nilalagyan ng tsek ang wikang ito para sa diksiyonaryo ng koponan. Sinasabi ng linya kung ilan ang artikulo nito at gaano karami ang dina-download ng bawat telepono.",
+      "subMany_one": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
+      "subMany_other": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
+      "guideManyUseHelp": "Natatanggap ng team ang mga gabay na ito sa bawat wikang may tsek. Binabasa ng bawat tao ang gabay ng isang talata sa wikang alam niya.",
+      "guideRowHelpMany": "Tsine-tsek ang wikang ito para sa mga gabay ng team. Sinasabi ng linya kung ilang talata ang may gabay."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7302,6 +7349,29 @@
       "seePictures_other": "Tingnan ang {{count, number}} larawan",
       "readQuestionsHelp": "Binubuksan ang bawat tanong sa siping ito, talata bawat talata, kasama ang sagot nito.",
       "seePicturesHelp": "Binubuksan ang bawat larawan sa siping ito, talata bawat talata, kasama ang pamagat nito. Galing sa internet ang mga larawan."
+    },
+    "dictionary": {
+      "articles_one": "{{count, number}} artikulo",
+      "articles_other": "{{count, number}} artikulo",
+      "articlesSub_one": "{{count, number}} artikulo sa talatang ito",
+      "articlesSub_other": "{{count, number}} artikulo sa talatang ito",
+      "inAll_one": "Sa {{count, number}} diksiyonaryo",
+      "inAll_other": "Sa {{count, number}} diksiyonaryo",
+      "none": "Walang artikulo sa mga talatang ito",
+      "lookUp": "Maghanap ng salita",
+      "lookUpHelp": "Binubuksan ang paghahanap sa mga diksiyonaryo sa talatang ito.",
+      "searchPlaceholder": "Mag-type ng salita",
+      "searchAnother": "Maghanap ng ibang salita",
+      "searchHelp": "Hinahanap ang mga salitang nagsisimula o may laman ng tina-type mo, sa bawat diksiyonaryo rito.",
+      "openHelp": "Binubuksan ang artikulong ito.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Ipinapakita ang lahat ng artikulo sa talatang ito.",
+      "verses": "Mga talata sa artikulong ito",
+      "addWord": "Idagdag sa aming mga susing salita",
+      "addWordHelp": "Ginagawang isa sa mga susing salita ng team ang salitang ito. Nananatili ang link ng susing salita sa artikulong ito.",
+      "lookItUp": "Hanapin ito",
+      "lookItUpHelp": "Binubuksan ang mga artikulo para sa salitang ito sa mga diksiyonaryo ng team.",
+      "noArticle": "Walang artikulong may ganitong salita. I-tap para maghanap."
     }
   },
   "sources": {
@@ -7494,6 +7564,7 @@
     "sameTime": "sabay",
     "openHelp": "Ang mga tao nito, mga tanong, ang nasa screen nila at mga tulong",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} tanong",
     "questionsCount_other": "{{count, number}} tanong",
     "helpsCount_one": "{{count, number}} tulong",
@@ -7515,6 +7586,7 @@
     },
     "gone": "Hindi na ito isa sa mga pagsusuri ng wika",
     "checkOf": "Pagsusuri {{n}} · {{language}}",
+    "stepOf": "Hakbang {{n}} · {{language}}",
     "people": "Mga tao",
     "questions": "Mga tanong",
     "helps": "Mga tulong",
@@ -7566,6 +7638,7 @@
     "addThisHelp": "Idinadagdag ang pagsusuring ito pagkatapos ng iba.",
     "newCheckHelp": "Ang pangalan ng bagong pagsusuri, kapag wala ito sa mga ito.",
     "addCheckHelp": "Pumili ng pagsusuring alam ng iyong organisasyon, o pangalanan ang bago.",
+    "addThis": "Idagdag ang {{name}}",
     "draftDoneHelp": "Pinapanatili ang mga pagsusuring ito para sa bagong wika at bumabalik.",
     "removePersonHelp": "Inaalis sila sa pagsusuring ito. Ibinabalik sila ng Magdagdag ng mga tao.",
     "addPeopleHelp": "Piliin kung sino ang gagawa ng pagsusuring ito. Kapag walang napili, maaaring gawin ito ng sinuman.",
@@ -7601,7 +7674,8 @@
         "guideText": "Teksto ng gabay",
         "terms": "Mahahalagang salita",
         "notes": "Mga tala",
-        "earlier": "Mga naunang bersiyon"
+        "earlier": "Mga naunang bersiyon",
+        "dictionary": "Diksiyonaryo"
       },
       "allHidden": "Nakatago lahat",
       "onHelp": "Nasa kanilang screen. I-tap para itago ito.",
@@ -7620,7 +7694,8 @@
       "someOf": "{{n, number}} sa {{total, number}}",
       "openHelp": "Nagbubukas ng switch para sa bawat bahagi nito.",
       "notesFrom": "Mga talang idinagdag habang",
-      "earlierFrom": "Mga bersiyon at puna mula sa"
+      "earlierFrom": "Mga bersiyon at puna mula sa",
+      "dictionary": "Diksiyonaryo"
     },
     "peopleOpenHelp": "Binubuksan kung sino ang gumagawa ng pagsusuring ito.",
     "questionsOpenHelp": "Binubuksan ang mga tanong na sasagutin nila.",
@@ -7635,7 +7710,6 @@
     "checkedAtPickHelp": "Nakikinig dito ang pagsusuring ito.",
     "ownCheck": "Sariling pagsusuri",
     "ownCheckHelp": "Nagdaragdag ng pagsusuri kasunod mismo nito na nakikinig dito.",
-    "ownCheckName": "Pagsusuri sa {{name}}",
     "undoHelp": "Binabawi ang huli mong pagbabago sa mga pagsusuri. I-tap ulit para bumalik pa.",
     "removeAsk": "Alisin ang {{check}}?",
     "into": {
@@ -7648,6 +7722,28 @@
       "unlisted": "Wala roon? Gamitin ang pangalan ayon sa pagkaka-type mo.",
       "anotherHelp": "Naghahanap ng ibang wika sa listahan ng mga wika.",
       "saved": "{{check}}: sa {{language}}"
+    },
+    "madeFrom": {
+      "row": "Ginawa mula sa",
+      "rowHelp": "Binubuksan kung saan ito ginagawa ng mga tao: ang bersiyon, o ang ginawa ng naunang hakbang.",
+      "version": "Ang bersiyon",
+      "pickHelp": "Ginagawa ito ng mga tao mula rito.",
+      "saved": "{{check}}: mula sa {{what}}",
+      "savedVersion": "{{check}}: mula sa bersiyon"
+    },
+    "step": {
+      "checks": "Suriin ang isang bagay",
+      "checksHelp": "May nakikinig at nagsasabi kung mabuti ito.",
+      "makes": "Gumawa ng isang bagay",
+      "makesHelp": "May gumagawa ng bagong recording mula sa naunang hakbang, sa wikang pipiliin mo. May sarili itong pagsusuri."
+    },
+    "hears": {
+      "row": "Ano ang susuriin",
+      "rowHelp": "Binubuksan kung ano ang sinusuri ng mga tao rito: ang bersiyon, o ang ginawa ng naunang hakbang, kasama ang bersiyon.",
+      "pickHelp": "Sinusuri ng mga tao ang ginawa ng hakbang na iyon, kasama ang bersiyon.",
+      "versionHelp": "Ang bersiyon lang ang sinusuri ng mga tao.",
+      "saved": "Ano ang susuriin: {{what}}",
+      "savedVersion": "Ano ang susuriin: ang bersiyon"
     },
     "peopleWhenInvited": "Piliin sila habang nag-iimbita ka"
   },
@@ -8247,6 +8343,59 @@
       "newsTitle": "May bago sa Bible Aquifer",
       "rowNews": "May bago sa Bible Aquifer mula nang huli kang mag-import",
       "newsLine": "Nasa iyong aklatan · may bago sa Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Binubuksan ang Digital Bible Library: dalhin ang mga Bibliyang puwedeng gamitin doon ng inyong organisasyon, gamit ang sariling DBL key ng inyong organisasyon.",
+      "noKeyLine": "Idagdag ang DBL key ng inyong organisasyon",
+      "keyLine": "Key na nagtatapos sa {{end}}",
+      "importingLine": "Ini-import · {{done, number}} sa {{total, number}} Bibliya",
+      "newsLine_one": "May mas bagong bersyon ang DBL ng {{count, number}} Bibliya",
+      "newsLine_other": "May mas bagong bersyon ang DBL ng {{count, number}} Bibliya",
+      "newsBody": "Naka-tsek na ang mga ito sa ibaba. I-import ang mga ito para makuha ang bagong bersyon.",
+      "licensed": "May lisensya kayo",
+      "open": "Bukas sa lahat",
+      "books_one": "{{count, number}} aklat",
+      "books_other": "{{count, number}} aklat",
+      "keyIntro": "Dalhin ang mga Bibliyang puwedeng gamitin ng {{org}} sa Digital Bible Library. Ilagay ang DBL key ng inyong organisasyon. Sinusuri ito ng LangQuest sa DBL at iniingatan. Wala nang makakakita nito ulit.",
+      "keyWhere": "Sa DBL, buksan ang My account, tapos ang My organizations. Buksan ang inyong organisasyon, tapos ang Roles, tapos ang Generate API key.",
+      "token": "API key",
+      "tokenHelp": "Ang API key na ginawa ng DBL para sa inyong organisasyon.",
+      "secret": "Secret key",
+      "secretHelp": "Ang secret key na ipinakita ng DBL kasama ng API key.",
+      "saveKey": "Suriin at i-save ang key",
+      "saveKeyHelp": "Tinatanong ng LangQuest sa DBL kung gumagana ang key, tapos iniingatan ito para sa inyong organisasyon.",
+      "savedTitle": "Na-save ang key",
+      "keepKey": "Panatilihin ang kasalukuyang key",
+      "keepKeyHelp": "Isinasara ang form na ito. Pinapanatili ng LangQuest ang key na mayroon ito.",
+      "refused": "Hindi tinanggap ng DBL ang key na ito. Suriin ang dalawang key at subukan ulit.",
+      "badKey": "Hindi ito DBL key. Kopyahin ulit ang dalawang key mula sa DBL.",
+      "noKey": "Wala nang DBL key ang inyong organisasyon. Ilagay ito ulit.",
+      "intro": "I-tsek ang mga Bibliyang dadalhin sa library ng {{org}}. Binubuo ng LangQuest ang mga ito sa server nito. Pagkatapos, sinusuri at inilalathala ninyo ang mga ito. Mananatili ang mga ito sa inyong organisasyon.",
+      "loading": "Hinihingi sa DBL ang inyong mga Bibliya",
+      "none": "Walang tekstong Bibliya na binubuksan ang inyong key",
+      "noneSub": "Humingi ng lisensya sa DBL sa isang Bible Society o publisher. Tapos bumalik dito.",
+      "search": "Hanapin ang Bibliya ayon sa pangalan o wika",
+      "searchHelp": "I-type ang bahagi ng pangalan ng Bibliya, ng wika nito, o ng nagbibigay ng lisensya.",
+      "chosen_one": "Mga Bibliya · {{count, number}} ang napili, hanggang {{max, number}}",
+      "chosen_other": "Mga Bibliya · {{count, number}} ang napili, hanggang {{max, number}}",
+      "bibleHelp": "I-tsek para dalhin ang Bibliyang ito sa inyong library.",
+      "updateHelp": "Nasa inyong library na ang Bibliyang ito. I-import ulit para makuha ang pinakabagong bersyon mula sa DBL.",
+      "start_one": "I-import ang {{count, number}} Bibliya",
+      "start_other": "I-import ang {{count, number}} Bibliya",
+      "pickOne": "Pumili ng Bibliya",
+      "startHelp": "Sinisimulan ng LangQuest ang pagbuo ng mga Bibliya. Ilang minuto ang bawat isa, at tuloy ito kahit isara ninyo ito.",
+      "changeKey": "Palitan ang key",
+      "changeKeyHelp": "Maglagay ng bagong DBL key para sa inyong organisasyon.",
+      "removeKey": "Alisin ang key",
+      "removeKeyHelp": "Binubura ng LangQuest ang DBL key ng inyong organisasyon. Mananatili sa library ang mga Bibliyang nailathala na ninyo.",
+      "buildingBody": "Binubuo ng LangQuest ang mga Bibliya sa server nito. Puwede ninyo itong isara, at tuloy ito. Bumalik para ilathala ang mga ito.",
+      "progress": "Tapos na ang Bibliya: {{done, number}} sa {{total, number}}",
+      "publishHelp": "Idinadagdag ang mga Bibliyang ito sa library ng inyong organisasyon. Hindi ito makukuha ng ibang organisasyon.",
+      "audio": "Audio",
+      "addAudio": "Idagdag ang audio: {{name}}",
+      "audioHelp": "Lagyan ng tsek para dalhin ang recording na ito kasama ng Bibliya. Naririnig ito ng mga tao kasama ng teksto.",
+      "audioAloneHelp": "Lagyan ng tsek para dalhin ang recording na ito. Hindi binubuksan ng iyong key ang teksto nito sa DBL."
     }
   },
   "moves": {
@@ -8475,15 +8624,9 @@
       "linkShared": "Iugnay sa pinagsasaluhang salita",
       "linkSharedHelp": "Iniuugnay ang salitang ito sa pinagsasaluhang salita sa ibang wika.",
       "linkOwnWordHelp": "Iniuugnay ang salitang ito sa salitang ibinabahagi ng organisasyon, halimbawa isang salita sa Nepali.",
-      "inLanguage": "Mga salita sa {{language}}",
-      "noneInLanguage": "Walang salita sa {{language}} na nakaugnay sa salitang ito.",
       "linkOwn": "Iugnay ang salita sa {{language}}",
       "linkOwnHelp": "Iniuugnay ang isa sa mga susing salita sa {{language}} sa salitang ito.",
-      "openLinkHelp": "Binubuksan ang ugnay na ito: ang mga tala, at Alisin ang ugnay.",
-      "suggested": "Mungkahi",
-      "through": "sa pamamagitan ng {{words}}",
-      "accept": "Iugnay",
-      "acceptHelp": "Ginagawa ang ugnay sa {{word}}."
+      "openLinkHelp": "Binubuksan ang hilerang ito: ang mga salita at mga tala nito."
     },
     "pick": {
       "title": "Iugnay ang {{word}} sa",
@@ -8492,8 +8635,6 @@
       "none": "Walang salitang maiuugnay."
     },
     "link": {
-      "title": "{{a}} at {{b}}",
-      "open": "Buksan ang {{word}}",
       "openHelp": "Binubuksan ang pinagsasaluhang salita: ang kahulugan at iba pang ugnay nito.",
       "noNotes": "Walang tala sa ugnay na ito.",
       "sayNote": "Sabihin ang tala",
@@ -8503,7 +8644,7 @@
       "addNote": "Idagdag ang tala",
       "addNoteHelp": "Sine-save ang tala sa ugnay na ito.",
       "remove": "Alisin ang ugnay",
-      "removeHelp": "Inaalis ang ugnay ng dalawang salita. Nananatili sa kasaysayan ang mga tala nito."
+      "removeHelp": "Inaalis ang {{word}} sa hilerang ito. Nananatiling naka-link ang ibang salita. Nananatili ang mga tala sa kasaysayan."
     },
     "toast": {
       "added": "Naidagdag ang {{word}}.",
@@ -8539,31 +8680,32 @@
     "orgList": "Listahan ng organisasyon",
     "new": "Bago",
     "newHelp": "Nagdadagdag ng susing salita sa {{language}}. Maaaring mag-link dito ang bawat wika sa organisasyon.",
-    "swap": "Pagpalitin ang mga column",
-    "swapHelp": "Inilalagay ang wika sa kaliwa sa kanan, at ang wika sa kanan sa kaliwa.",
-    "leftTitle": "Kaliwang column",
-    "rightTitle": "Kanang column",
-    "leftHelp": "Pinipili ang wika ng kaliwang column.",
-    "rightHelp": "Pinipili ang wika ng kanang column.",
     "languageHelp": "Ipinapakita ang mga salitang {{language}} sa column na ito.",
     "search": "Maghanap ng susing salita",
     "all": "Lahat",
-    "allHelp": "Ipinapakita ang bawat salita sa kaliwang column.",
+    "allHelp": "Ipinapakita ang bawat hilera.",
     "noLink": "Walang link",
-    "noLinkHelp": "Ipinapakita lamang ang mga salitang walang naka-link na salitang {{language}}.",
+    "noLinkHelp": "Ipinapakita lang ang mga hilerang may kolum na walang laman.",
     "empty": "Walang susing salita sa {{language}}",
     "allLinked": "May link ang bawat salita.",
     "openHelp": "Binubuksan ang salitang ito: ang kahulugan, mga link at mga tala nito.",
     "plus": "I-link ang isang salitang {{language}} sa {{word}}",
     "plusHelp": "Nili-link ang isang salitang {{language}} sa salitang ito, o nagdadagdag ng bago.",
-    "pickSub": "{{left}} → {{right}}",
     "find": "Maghanap ng salita",
     "findOrAdd": "Maghanap o magdagdag ng salita",
     "linkHelp": "Nili-link ang salitang ito sa {{word}}.",
     "unlinkHelp": "Inaalis ang link sa {{word}}.",
     "add": "Idagdag ang \"{{word}}\"",
     "addHelp": "Idinadagdag ang salita sa {{language}} at nili-link ito sa {{word}}.",
-    "noWords": "Wala pang salitang {{language}}."
+    "noWords": "Wala pang salitang {{language}}.",
+    "columnTitle": "Kolum {{n}}",
+    "columnHelp": "Pinipili ang wika ng kolum na ito. Ang wikang nasa ibang kolum ay makikipagpalit ng puwesto rito.",
+    "addColumn": "Magdagdag ng kolum",
+    "addColumnHelp": "Nagdadagdag ng kolum para sa isa pang wika.",
+    "removeColumn": "Alisin ang kolum na ito",
+    "removeColumnHelp": "Inaalis ang kolum na ito sa talahanayan. Hindi nagbabago ang mga salita.",
+    "inRows": "Nasa {{n}} hilera",
+    "inRowsHelp": "Ipinapakita ng numero kung ilang hilera ang may salitang ito."
   },
   "orgRemove": {
     "button": "Alisin ang organisasyon",
@@ -8586,5 +8728,27 @@
     "restoreHelp": "Ibinabalik ang wika sa lahat, gaya ng dati.",
     "removedHelp": "Ang mga wikang inalis ng isang admin. I-tap ang isa para buksan ito. Maibabalik ito ng isang admin.",
     "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Mga wikang alam ko",
+    "help": "Unang lumalabas ang mga tulong at Bibliya sa mga wikang ito kapag nagrerepaso ka.",
+    "add": "Idagdag ang {{name}}",
+    "addHelp": "Idinadagdag ang wikang ito sa mga wikang alam mo.",
+    "remove": "Alisin ang {{name}}",
+    "removeHelp": "Inaalis ang wikang ito sa listahan.",
+    "other": "Ibang mga wika",
+    "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
+  },
+  "videoDownloads": {
+    "section": "Mga video",
+    "title": "Mga video sa telepono",
+    "person": "Bawat tao ang pipili",
+    "personSub": "Bukas hanggang patayin ng tao",
+    "always": "Laging i-download",
+    "alwaysSub": "Dina-download ng bawat telepono ang mga video ng mga talatang itinatago nito",
+    "never": "Huwag kailanman i-download",
+    "neverSub": "Napapatugtog lang ang mga video kapag may koneksyon",
+    "help": "Pinipili kung ida-download ng mga telepono ng team ang mga video kasama ng mga talatang itinatago nila.",
+    "saved": "Mga video sa telepono: {{choice}}"
   }
 }

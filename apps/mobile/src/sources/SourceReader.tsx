@@ -99,9 +99,11 @@ export function SourceView(props: SourceReaderProps & {
     resolve: (i) => {
       const part = src?.plan?.parts[i];
       const ch = src?.chapters.find((c) => c.chapter === part?.chapter);
-      if (!ch) return Promise.reject(new PlayError(t('sources.reader.noAudioForChapter')));
+      if (!ch) return Promise.reject(new PlayError(t('sources.reader.noAudioForChapter'), 'no_audio'));
       return ch.resolve();
     },
+    local: (i) => !!src?.chapters.find((c) => c.chapter === src.plan?.parts[i]?.chapter)?.local,
+    language: { orgId: ctx.language.orgId, languageId: props.languageId },
     ...(props.listen ? { listen: props.listen } : {}),
     onPlayed: () => { if (option) props.onPlayed?.(option); }
   });

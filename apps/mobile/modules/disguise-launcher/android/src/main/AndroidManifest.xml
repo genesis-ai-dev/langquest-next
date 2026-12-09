@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Android starts the app with this after an update (LauncherEntries.kt says why). Not
+         exported: the broadcast goes to this app alone, from the system. -->
+    <receiver
+      android:name="expo.modules.disguiselauncher.AppUpdatedReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

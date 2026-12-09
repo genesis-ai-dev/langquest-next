@@ -16,7 +16,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseTransport } from '@langquest-next/sync';
 import { foldStream, workerBlobs } from '@langquest-next/sync/server';
 import { check } from './dbError';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { writeExport, type ExportDeps, type ExportRequest } from './orgExportJob';
 import { Parts, ZipWriter } from './orgExportZip';
 
@@ -31,7 +32,9 @@ if (!key || !apiUrl) {
   console.error('SUPABASE_SERVICE_ROLE_KEY and API_URL are required');
   process.exit(1);
 }
-const record = process.env['LANGQUEST_JOB'] === 'org-export' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'org-export' ? recordCrashes('org_export', url, key, started) : noJobRuns;
 const service = createClient(url, key, { auth: { persistSession: false } });
 const transport = new SupabaseTransport(service);
 const files = workerBlobs(apiUrl, key);
@@ -120,23 +123,27 @@ async function runOne(row: Claimed): Promise<{ files: number; missing: number; b
   }
 }
 
-const started = Date.now();
 let ok = 0;
 let failed = 0;
 let totalFiles = 0;
+let totalMissing = 0;
 let totalBytes = 0;
 let fatal: unknown;
+/** The first export that failed: its class (`sigterm` when stopped) and its organization, for the run. */
+let firstFailure: { errorClass: string; orgId: string } | undefined;
 try {
   for (let row = await claim(service); row && !stopping; row = await claim(service)) {
     try {
       const r = await runOne(row);
       ok += 1;
       totalFiles += r.files;
+      totalMissing += r.missing;
       totalBytes += r.bytes;
       console.log(`export ${row.id}: ${r.files} files, ${r.missing} missing, ${r.bytes} bytes`);
     } catch (e) {
       failed += 1;
       const code = stopping ? 'stopped' : errorClassOf(e);
+      firstFailure ??= { errorClass: stopping ? 'sigterm' : code, orgId: row.org_id };
       console.error(`export ${row.id} failed: ${code}: ${e instanceof Error ? e.message : String(e)}`);
       await service.from('org_exports').update({ status: 'failed', error: code, finished_at: new Date().toISOString() }).eq('id', row.id);
     }
@@ -144,13 +151,16 @@ try {
 } catch (e) {
   fatal = e;
 }
+// As the other container jobs: an error when nothing was made, partial when some was, `sigterm` when stopped.
 await record({
   job: 'org_export', startedAt: started, ms: Date.now() - started,
-  outcome: fatal !== undefined ? 'error' : failed > 0 ? 'partial' : 'ok',
-  n: { exports: ok, failed, files: totalFiles, bytes: totalBytes },
-  ...(fatal !== undefined ? { errorClass: errorClassOf(fatal) } : {})
+  outcome: fatal !== undefined ? 'error' : failed > 0 || stopping ? (ok > 0 ? 'partial' : 'error') : 'ok',
+  n: { exports: ok, failed, files: totalFiles, missing: totalMissing, bytes: totalBytes },
+  ...(fatal !== undefined ? { errorClass: errorClassOf(fatal), ...(firstFailure ? { orgId: firstFailure.orgId } : {}) }
+    : firstFailure ? firstFailure
+    : stopping ? { errorClass: 'sigterm' } : {})
 });
-console.log(`org export: ${ok} made, ${failed} failed, ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`org export: ${ok} made, ${failed} failed, ${totalMissing} files missing, ${Math.round((Date.now() - started) / 1000)} s`);
 if (fatal !== undefined) {
   console.error(`failed: ${fatal instanceof Error ? fatal.message : String(fatal)}`);
   process.exit(1);

@@ -72,13 +72,21 @@ export interface KeyValueStore {
  * A Keystore entry that cannot be read (Android drops the key behind it, for
  * one, after some restores) reads as absent: the person signs in again, and
  * a hand-over waits for their next sign-in (decisions.md 60), rather than the
- * app failing at every request.
+ * app failing at every request. `onUnreadable` hears each such read, so
+ * diagnostics can say why a sign-in went (secureStorage.ts).
  */
-export function secureKeyValue(secure: SecureBackend, legacy: Pick<KeyValueStore, 'getItem' | 'removeItem'>): KeyValueStore {
+export function secureKeyValue(
+  secure: SecureBackend,
+  legacy: Pick<KeyValueStore, 'getItem' | 'removeItem'>,
+  onUnreadable: (error: unknown) => void = () => {}
+): KeyValueStore {
   const countKey = (key: string) => `${encodeKey(key)}.n`;
   const partKey = (key: string, i: number) => `${encodeKey(key)}.${i}`;
   const known = new Map<string, string | null>();
-  const read = (key: string) => secure.get(key).catch(() => null);
+  const read = (key: string) => secure.get(key).catch((e: unknown) => {
+    try { onUnreadable(e); } catch { /* telling never changes what was read */ }
+    return null;
+  });
 
   async function count(key: string): Promise<number | null> {
     const raw = await read(countKey(key));
