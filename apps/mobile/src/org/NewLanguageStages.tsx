@@ -24,15 +24,17 @@ function useStill(): boolean | null {
 
 const NATIVE = Platform.OS !== 'web';
 
-/** The six stages down one path, each coming in after the one before. */
-export function StagesPath() {
+/** The six stages down one path, each coming in after the one before; `onShown` once all six are in. */
+export function StagesPath(props: { onShown?: () => void }) {
   const still = useStill();
   const shown = useRef(STAGES.map(() => new Animated.Value(0))).current;
+  const onShown = useRef(props.onShown);
+  onShown.current = props.onShown;
   useEffect(() => {
     if (still === null) return;
-    if (still) { shown.forEach((v) => v.setValue(1)); return; }
+    if (still) { shown.forEach((v) => v.setValue(1)); onShown.current?.(); return; }
     const run = Animated.stagger(260, shown.map((v) => Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE })));
-    run.start();
+    run.start(({ finished }) => { if (finished) onShown.current?.(); });
     return () => run.stop();
   }, [still, shown]);
   return (

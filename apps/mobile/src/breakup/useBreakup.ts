@@ -6,9 +6,10 @@
 // ADR-042). Pure parts are in model.ts.
 import { followerItemId, isTemplateDoc, languageName, libraryItemView, orgLanguages, recommendedFor, verseNumbering, type SourceDoc, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { libraryChoices, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
 import type { Ctx } from '../shell/ctx';
+import { LibraryWaitContext } from '../library/libraryWaitContext';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { sharedName } from '../library/labelsModel';
@@ -33,6 +34,8 @@ interface UserRow {
  */
 export function useTemplateUsers(ctx: Ctx) {
   const orgId = ctx.language.orgId;
+  // New language's overview asks for nothing yet (library/libraryWaitContext.ts).
+  const waiting = useContext(LibraryWaitContext);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const refresh = useCallback(async () => {
     try {
@@ -44,7 +47,7 @@ export function useTemplateUsers(ctx: Ctx) {
       noteExpected('template users', e);
     }
   }, [orgId]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (!waiting) void refresh(); }, [refresh, waiting]);
   const open = ctx.language.state?.template?.value;
   const openId = ctx.language.languageId;
   const users = useMemo(() => {

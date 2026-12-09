@@ -3,7 +3,8 @@
 // a row on the language's reference material, for whoever manages it, and a
 // sheet of the three choices (Caleb, 2026-12-07): always, never (no switch for
 // anyone), or each person chooses on their phone, on until they turn it off.
-import { newCommandId, VIDEO_DOWNLOADS, type EventSpec, type VideoDownloads } from '@langquest-next/core';
+// Until an admin chooses, it is never (Caleb, 2026-12-09).
+import { newCommandId, VIDEO_DOWNLOADS, videoDownloadsOf, type EventSpec, type VideoDownloads } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
 import { HelpRow } from '../helpMode/helpBadge';
@@ -21,7 +22,7 @@ const SUB: Record<VideoDownloads, () => string> = {
 
 export function VideoDownloadsRow(props: { ctx: Ctx; may: boolean }) {
   const { ctx } = props;
-  const now: VideoDownloads = ctx.language.state?.videoDownloads?.value ?? 'person';
+  const now: VideoDownloads = videoDownloadsOf(ctx.language.state);
   const [open, setOpen] = useState(false);
   const choose = async (to: VideoDownloads) => {
     setOpen(false);
