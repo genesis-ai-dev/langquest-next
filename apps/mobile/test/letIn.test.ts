@@ -2,7 +2,7 @@ import { emptyOrgState } from '@langquest-next/core';
 import { GIVE_IDLE_MS } from '../src/nearby/giveAppModel';
 import { NEARBY_PASS_USED_UP } from '@langquest-next/sync/nearby';
 import {
-  codeLeft, codeShown, COPY_SHOWN_MAX, copyShown, LET_IN_CODE_MS, LET_IN_GIVE_CODE_MS, LET_IN_START, LET_IN_USED_UP, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesLine, letInGuideFilesWent, letInReducer, letInRoles,
+  codeLeft, codeShown, COPY_SHOWN_MAX, copyShown, LET_IN_CODE_MS, LET_IN_GIVE_CODE_MS, LET_IN_START, LET_IN_USED_UP, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesLine, letInGuideFilesWent, letInReady, letInReducer, letInRoles,
   letInWhyNot, type LetInAction, type LetInCopyReady, type LetInState
 } from '../src/nearby/letInModel';
 import { letInPermit } from '../src/nearby/letInPermitModel';
@@ -166,17 +166,31 @@ describe('the screen', () => {
   const run = (...actions: LetInAction[]): LetInState => actions.reduce(letInReducer, LET_IN_START);
   const up: LetInAction[] = [{ t: 'role', roleId: 'translator' }, { t: 'host' }, { t: 'showing', uri: 'langquestnext://join?v=1', until: 120_000 }, { t: 'connected' }, { t: 'asked', name: 'Nyibol', pictures: [1, 2] }];
 
-  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: the inviter may pick a book the new person will work on,
-  // with the role, before the code; New code keeps it, as it keeps the role.
+  // docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md: the inviter picks a book the new person will work on,
+  // with the role, before the code; New code keeps it, as it keeps the role. Since 2026-12-09 it is a choice made every time.
   it('takes a book to work on with the role, before the code, keeps it for a new code, and lets it be cleared', () => {
-    expect(LET_IN_START.workBook).toBeNull();
-    expect(run({ t: 'work', bookId: 'LUK' }).workBook).toBe('LUK');
-    expect(run({ t: 'work', bookId: 'LUK' }, { t: 'work', bookId: null }).workBook).toBeNull();
+    expect(LET_IN_START).toMatchObject({ workBook: null, workChosen: false });
+    expect(run({ t: 'work', bookId: 'LUK' })).toMatchObject({ workBook: 'LUK', workChosen: true });
+    expect(run({ t: 'work', bookId: 'LUK' }, { t: 'work', bookId: null })).toMatchObject({ workBook: null, workChosen: true });
     // Once the code is up, the choice is made.
     expect(run({ t: 'role', roleId: 'translator' }, { t: 'host' }, { t: 'work', bookId: 'LUK' }).workBook).toBeNull();
     const again = run({ t: 'work', bookId: 'LUK' }, ...up, { t: 'answered', yes: false }, { t: 'ended', why: 'refused' }, { t: 'new-code' });
     expect(again).toMatchObject({ stage: { t: 'choose' }, roleId: 'translator', workBook: 'LUK' });
     expect(run(...up, { t: 'answered', yes: false }, { t: 'ended', why: 'refused' }, { t: 'work', bookId: 'MRK' }).workBook).toBe('MRK');
+  });
+
+  // Carl, 2026-12-09: the join brings the chosen book's guides and no other's, so the inviter cannot overlook the choice.
+  it('shows the code only once a role and what they will work on are chosen, where there is a book to offer', () => {
+    expect(letInReady(LET_IN_START, true)).toBe(false);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }), true)).toBe(false);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }), false)).toBe(true);
+    expect(letInReady(run({ t: 'work', bookId: 'LUK' }), true)).toBe(false);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }, { t: 'work', bookId: null }), true)).toBe(true);
+    expect(letInReady(run({ t: 'role', roleId: 'translator' }, { t: 'work', bookId: 'LUK' }), true)).toBe(true);
+    // After someone came in, the next person's work is chosen again; the role stays.
+    const done = run({ t: 'work', bookId: 'LUK' }, ...up, { t: 'answered', yes: true }, { t: 'ended', why: 'done' }, { t: 'new-code' });
+    expect(done).toMatchObject({ stage: { t: 'choose' }, roleId: 'translator', workBook: null, workChosen: false });
+    expect(letInReady(done, true)).toBe(false);
   });
 
   it('shows nothing until a role is chosen and Show the code pressed', () => {
@@ -277,6 +291,8 @@ describe('the screen', () => {
     expect(letInGuideFilesWent({ ended: done, libraryFiles: { served: 0 } })).toBe(false);
     // The link dropped during the steps after a whole copy: the screen says done, and the rest reach them later.
     expect(letInGuideFilesWent({ ended: { how: 'dropped' }, libraryFiles: { served: 2 } })).toBe(false);
+    // The new phone stopped it, as Start now does once backups are next (2026-12-09): the guide files before them went.
+    expect(letInGuideFilesWent({ ended: { how: 'heard', reason: 'stopped' }, libraryFiles: { served: 2 } })).toBe(true);
     expect(letInEndOf({ ended: { how: 'dropped' }, versionsDiffer: false, clockOff: false, join: { granted: true, refused: null, exchange: true } })).toBe('done');
   });
 
