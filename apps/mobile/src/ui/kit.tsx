@@ -33,6 +33,7 @@ import { useReduceMotion } from './useReduceMotion';
 import { MoreBelow } from './MoreBelow';
 import { useMoreBelow } from './useMoreBelow';
 import { useKeyboardCover } from './useKeyboardCover';
+import { sheetBack } from './keyboardBack';
 import { kindIcon } from './kindIcon';
 import { txt } from './textStyles';
 import { FooterHeightContext } from './useLayout';
@@ -1121,7 +1122,7 @@ export function Sheet(props: { visible: boolean; title: string; sub?: string; on
   // The toast shows on the sheet on top, as the screen's would be hidden under it (toastLayer.ts).
   const onTop = useSheetOnTop(props.visible);
   return (
-    <Modal visible={props.visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={props.onBack ?? props.onClose}>
+    <Modal visible={props.visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={sheetBack(props.onBack ?? props.onClose)}>
       <HelpHost id={host}>
       <KeyboardSafe style={[{ flex: 1 }, wide && styles.dialogFrame]}>
         {/* help-ignore: the darkened backdrop; tapping outside the sheet closes it, as everywhere */}
