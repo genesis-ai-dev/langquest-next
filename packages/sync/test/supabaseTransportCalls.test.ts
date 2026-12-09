@@ -120,7 +120,11 @@ describe('SupabaseTransport.watch', () => {
         return channel;
       }
     };
+    // The realtime client reads the saved sign-in when asked (setAuth); the test says when that read ends.
+    const signIn: { reads: number; done: () => void } = { reads: 0, done: () => undefined };
+    let read = new Promise<void>((resolve) => { signIn.done = () => resolve(); });
     const supabase = {
+      realtime: { setAuth: () => { signIn.reads++; return read; } },
       channel: (name: string, config: unknown) => {
         state.name = name;
         state.config = config;
@@ -128,13 +132,40 @@ describe('SupabaseTransport.watch', () => {
       },
       removeChannel: async (c: unknown) => { state.removed.push(c); }
     } as unknown as SupabaseClient;
-    return { transport: new SupabaseTransport(supabase), state, channel };
+    const signedIn = () => { signIn.done(); read = Promise.resolve(); };
+    return { transport: new SupabaseTransport(supabase), state, channel, signIn, signedIn };
   }
 
-  it('listens on the stream channel, passes pokes and connection state on, and leaves the channel when stopped', () => {
-    const { transport, state, channel } = realtime();
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('joins the channel only after the saved sign-in is read, so the join does not go as no one', async () => {
+    const { transport, state, signIn, signedIn } = realtime();
+    const stop = transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
+    await settle();
+    expect(signIn.reads).toBe(1);
+    expect(state.name).toBeUndefined();
+    signedIn();
+    await settle();
+    expect(state.name).toBe('events:o/s');
+    stop();
+  });
+
+  it('never joins when stopped before the sign-in is read', async () => {
+    const { transport, state, signedIn } = realtime();
+    const stop = transport.watch('o', 's', { onPoke: () => undefined, onStatus: () => undefined });
+    stop();
+    signedIn();
+    await settle();
+    expect(state.name).toBeUndefined();
+    expect(state.removed).toEqual([]);
+  });
+
+  it('listens on the stream channel, passes pokes and connection state on, and leaves the channel when stopped', async () => {
+    const { transport, state, channel, signedIn } = realtime();
+    signedIn();
     const seen: (string | boolean)[] = [];
     const stop = transport.watch('o', 's', { onPoke: () => seen.push('poke'), onStatus: (up) => seen.push(up) });
+    await settle();
     expect(state.name).toBe('events:o/s');
     // Private: only someone who may read the stream hears its pokes (decisions.md 117).
     expect(state.config).toEqual({ config: { private: true } });
