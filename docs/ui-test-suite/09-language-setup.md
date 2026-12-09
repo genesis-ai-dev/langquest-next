@@ -616,7 +616,7 @@ Steps:
 1. Org home → "New language" → "Start". Type "Lima {run}" in "Its name"
    and tap "Continue".
 2. Read "Which languages do …".
-3. Tap "Another language" and search "French".
+3. Type "French" in "Search for a language" under the list.
 4. Tap "Continue". Choose the Bible and FIA passages as in SETUP-010.
 
 Expected:
@@ -628,6 +628,11 @@ Expected:
   · {n} Bibles · {n} other guides or notes · Book names".
 - The app's own language is marked as yours and chosen first when it has
   anything; otherwise English (decision 84).
+- At most the ten languages with the most to read are listed, with those
+  chosen. Each shows its name, never a bare code like "RMY" (Caleb
+  2026-12-09).
+- The search finds any language in the language list, each with what it
+  has, or "Nothing in this language yet".
 - Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
   guides in English · Change". The closed "Study guides" row says "FIA's
   study guides in English · 1 of {n}"; opened, that row is ticked (decision

@@ -7538,8 +7538,6 @@
     "chipHelp": "The language of their Bibles and study guides. Tap to change it.",
     "change": "Change",
     "rowHelp": "Adds this language for the team’s Bibles and guides, or takes it away. The line says what it has.",
-    "listed": "Only languages with Bibles or study guides are listed.",
-    "noMatch": "No language by that name has Bibles or study guides yet.",
     "setWords_one": "{{name}} ({{count, number}} word)",
     "setWords_other": "{{name}} ({{count, number}} words)",
     "bookNames": "Book names"

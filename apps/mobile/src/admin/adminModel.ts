@@ -8,6 +8,7 @@
 // (test/adminModel.test.ts). The words are in the language showing (LAN-42):
 // whole catalog sentences, never English grammar put together here.
 import { canonIndex } from '../templates/contentTemplatesModel';
+import { listName } from '../reference/listNamesModel';
 import {
   bookIdOf, languagePeople, PRIVILEGES, templateBooks,
   type KindDef, type OrgState, type Privilege, type TemplateDoc
@@ -498,7 +499,7 @@ export function firstName(name: string): string {
 /** Names of the languages Bibles and guides are written in, for lines like "Amharic and English Bibles"; else the code. */
 export function languageLabel(code: string | null | undefined): string {
   if (!code) return '';
-  return appLanguageName(code) ?? displayName(code) ?? code.toUpperCase();
+  return appLanguageName(code) ?? displayName(code) ?? listName(code) ?? code.toUpperCase();
 }
 
 /** The app's own name for a language code, in the language showing; null for a code the app does not name itself. */

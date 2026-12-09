@@ -7,11 +7,11 @@ import type { LanguoidSearch } from '../org/useLanguoids';
 import { useLanguoidSearch } from '../org/useLanguoids';
 import { offeredHits, type OfferedLanguage } from './offeredLanguagesModel';
 
-/** A search shaped like the world list's, for org/languoidPicker.tsx; `offered` is null while it loads. */
-export function useOfferedLanguageSearch(query: string, offered: readonly OfferedLanguage[] | null, enabled = true): LanguoidSearch {
+/** A search shaped like the world list's, for org/languoidPicker.tsx; `offered` is null while it loads; `all` keeps the world's other matches. */
+export function useOfferedLanguageSearch(query: string, offered: readonly OfferedLanguage[] | null, enabled = true, all = false): LanguoidSearch {
   const world = useLanguoidSearch(query, enabled);
   const q = query.trim();
-  const hits = useMemo(() => (enabled && offered ? offeredHits(offered, world.hits, q) : []), [enabled, offered, world.hits, q]);
+  const hits = useMemo(() => (enabled && offered ? offeredHits(offered, world.hits, q, all) : []), [enabled, offered, world.hits, q, all]);
   const status: LanguoidSearch['status'] = !enabled || q.length < 2 ? 'idle'
     : hits.length ? (world.status === 'searching' ? 'searching' : 'found')
       : world.status === 'searching' || offered === null ? 'searching'

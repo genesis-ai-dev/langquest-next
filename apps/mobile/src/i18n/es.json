@@ -7869,8 +7869,6 @@
     "chipHelp": "El idioma de sus Biblias y guías de estudio. Toque para cambiarlo.",
     "change": "Cambiar",
     "rowHelp": "Agrega este idioma para las Biblias y guías del equipo, o lo quita. La línea dice qué hay en él.",
-    "listed": "Solo aparecen los idiomas con Biblias o guías de estudio.",
-    "noMatch": "Ningún idioma con ese nombre tiene Biblias ni guías de estudio todavía.",
     "setWords_one": "{{name}} ({{count, number}} palabra)",
     "setWords_many": "{{name}} ({{count, number}} palabras)",
     "setWords_other": "{{name}} ({{count, number}} palabras)",

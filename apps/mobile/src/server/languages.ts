@@ -24,6 +24,15 @@ export function languoidsByCode(codes: readonly string[]) {
     .eq('name', 'iso639-3').eq('active', true).in('unique_identifier', [...codes]);
 }
 
+/**
+ * The language list's names for these codes, ISO 639-3 ("cak") or glottocodes (a dialect with no ISO code, picked
+ * from the list), with each languoid's level (reference/listNamesModel.ts).
+ */
+export function languoidNamesByCode(codes: readonly string[]) {
+  return supabase.from('languoid_source').select('unique_identifier, languoid!inner(name, level, active)')
+    .in('name', ['iso639-3', 'glottolog']).eq('active', true).in('unique_identifier', [...codes]);
+}
+
 export function languoidName(id: string) {
   return supabase.from('languoid').select('name').eq('id', id).maybeSingle();
 }

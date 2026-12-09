@@ -172,6 +172,13 @@ linked, and whoever may rename it links it there, or links it again. Not
 built yet: sending a missing language to us as a request (agreed
 2026-10-07).
 
+A language's name on any screen is the app's own, else the platform's, else
+this list's (`apps/mobile/src/reference/listNamesModel.ts`): the app reads the
+names of the codes it cannot name from `languoid_source` (iso639-3 and glottolog, a
+language's name before a dialect's, never a family's) and keeps them on the
+phone, so the library's Bibles in some 1,000 languages show names, not codes
+(docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md).
+
 ## Interface languages (proposed, not built)
 
 v2 marked the languoids its interface was translated into with `ui_ready`.

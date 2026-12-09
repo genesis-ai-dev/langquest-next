@@ -403,7 +403,7 @@ test('SETUP-019 The languages a new team\'s translators use, right after its nam
   await expectOnScreen(page, '1 of 6 · Language', `Which languages do ${name}'s translators use?`);
   await expectNotOnScreen(page, 'reads best');
   await expectOnScreen(page, 'English', /FIA guides for \d+ passages?.*Book names/);
-  await text(page, 'Another language').click();
+  // Any other language is typed in the search under the list (Caleb 2026-12-09), with what it has.
   await page.getByPlaceholder('Search for a language').fill('French');
   await expectOnScreen(page, /French/);
   await primary(page).click();

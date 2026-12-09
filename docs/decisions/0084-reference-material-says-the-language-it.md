@@ -133,3 +133,9 @@ language struck through, then the one shown. With one language ticked,
 nothing changes. A team's change of reference language still moves a set
 that has one language, and leaves a set with several as it is
 (docs/decisions/2026-12-04-each-person-sees-their-languages-first.md).
+
+Amended (2026-12-09, Caleb Koster): the reference language page lists the
+ten languages with the most to read, and its search finds any language in
+the language list, each saying what it has; languages the app cannot name
+take the language list's name
+(docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md).
