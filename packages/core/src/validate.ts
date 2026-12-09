@@ -233,7 +233,8 @@ export function validateEvent(e: AnyEvent): string | null {
         str('kindId', 'name') ?? optStr('description', 'usualReviewer') ??
         optBool('withholdsContext') ??
         (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy') ??
-        (isObject(p['produces']) && p['produces']['from'] !== undefined && !nonEmpty(p['produces']['from']) ? 'produces.from must be a non-empty string' : null)
+        (isObject(p['produces']) && p['produces']['from'] !== undefined && !nonEmpty(p['produces']['from']) ? 'produces.from must be a non-empty string' : null) ??
+        (isObject(p['produces']) && p['produces']['languoid'] !== undefined && !languoidRef(p['produces']['languoid']) ? 'produces.languoid needs a languoid id and its code' : null)
       );
     case 'v1.ReviewTeamDefined':
       return str('teamId', 'name');
@@ -418,6 +419,11 @@ const nonEmpty = (v: unknown) => typeof v === 'string' && v !== '';
 
 function produces(v: unknown): boolean {
   return isObject(v) && ['what', 'into', 'action', 'checkedBy'].every((k) => nonEmpty(v[k]));
+}
+
+/** A languoid and its code (`LanguoidRef`): the code as a language linked to it goes by, ISO 639-3 or a glottocode. */
+function languoidRef(v: unknown): boolean {
+  return isObject(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
 }
 
 function guest(v: unknown): boolean {
