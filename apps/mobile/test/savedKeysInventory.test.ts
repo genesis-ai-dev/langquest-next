@@ -39,6 +39,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'guide-files:wants:': 'own',
   'text:': { server: 'Bible Brain text is streamed under its licence and never passed on' },
   'biblebrain:': { server: 'Bible Brain\'s answers are its own and never passed on' },
+  // Names from the language list for codes the app cannot name (reference/useListNames.ts, 2026-12-09).
+  'languageListNames.v1': { server: 'language names are read from the language list once online; until then a code shows' },
   // The person's own, which every new phone starts without.
   // Whether videos download on this phone, where the admin lets each person choose (study/videoChoice.ts).
   'videos-download:': 'own',
