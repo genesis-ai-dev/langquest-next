@@ -16,6 +16,15 @@ export function sameCodes(code: string): string[] {
   return [c, ...(SAME.find((g) => g.includes(c)) ?? []).filter((x) => x !== c)];
 }
 
+/**
+ * ISO 639-3 codes to ask Bible Brain about, each once, in the order given, so
+ * the languages a page lists first are answered first (LAN-382: sorted by
+ * code, English waited behind every code before it).
+ */
+export function askOrder(codes: readonly string[]): string[] {
+  return [...new Set(codes.map((c) => c.toLowerCase()).filter((c) => /^[a-z]{3}$/.test(c)))];
+}
+
 /** Do two codes name the same language for a reader? */
 export function sameLanguage(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return false;

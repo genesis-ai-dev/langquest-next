@@ -24,8 +24,8 @@ import { useBibleBrainLanguages } from '../sources/useBibleBrainLanguages';
 import { offeredBibleLanguages } from './biblesModel';
 import { namesOf, withoutEmpty } from './offeredLanguagesModel';
 import { useOfferedLanguageSearch } from './useOfferedLanguageSearch';
-import { biblesFor, type LanguageChoice } from './languageChoices';
-import { readerLanguage, sameCodes, sameLanguage } from './languages';
+import { biblesFor, codesToCount, type LanguageChoice } from './languageChoices';
+import { readerLanguage, sameLanguage } from './languages';
 
 /** "FIA guides for 294 passages · FIA key words (302 words) · 21 Bibles", or that nothing is in it yet. */
 function whatIsThere(c: LanguageChoice, bibles: number): string {
@@ -70,7 +70,10 @@ export function ReferenceLanguagePage(props: {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the choices' languages and Bible Brain's list say when it changes
   ], [props.choices.map((c) => c.language).join(), bibleLanguages]);
   const typed = useOfferedLanguageSearch(q, offered, searching);
-  const bibleBrain = useBibleBrainBibles([...props.choices.flatMap((c) => sameCodes(c.language)), ...typed.hits.slice(0, 12).map((h) => h.code)]);
+  const lead = props.first ? props.choices.filter((c) => props.first!.some((f) => sameLanguage(c.language, f))) : [];
+  const ordered = [...lead, ...props.choices.filter((c) => !lead.includes(c))];
+  // Bible Brain's count for the languages typed, then the rows listed first and the ones chosen, not every row (LAN-382).
+  const bibleBrain = useBibleBrainBibles([...typed.hits.slice(0, 12).map((h) => h.code), ...codesToCount(ordered, props.value)]);
   // A language found by typing that turns out to have no Bible that opens, and nothing else, goes.
   const search = withoutEmpty(typed, (code) => !props.choices.some((c) => sameLanguage(c.language, code)) && bibleBrain.get(code)?.length === 0);
   /** What a language found by typing has: a listed one's line, else its Bibles once Bible Brain says. */
@@ -80,8 +83,6 @@ export function ReferenceLanguagePage(props: {
     const n = bibleBrain.get(code)?.length;
     return n === undefined ? null : t('referenceLanguage.bibles', { count: n });
   };
-  const lead = props.first ? props.choices.filter((c) => props.first!.some((f) => sameLanguage(c.language, f))) : [];
-  const ordered = [...lead, ...props.choices.filter((c) => !lead.includes(c))];
   const on = (code: string) => props.value.some((v) => sameLanguage(v, code));
   // Tick as many as the team reads; the last one cannot go.
   const toggle = (code: string) => {

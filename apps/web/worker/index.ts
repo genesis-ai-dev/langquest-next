@@ -11,7 +11,7 @@ import { serviceClient, type Env } from './env';
 import { claimsVerifier, sessionLiveCheck } from './identity';
 import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
-import { RequestTally, routeClass, untimed, watchIgnored } from './requestTally';
+import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
 import { DbError } from '../../../server/dbError';
 import { PLAN_TRIES } from '../../../server/userIssues';
@@ -130,8 +130,6 @@ let sessionLive: ((sessionId: string) => Promise<boolean>) | null = null;
 let identityOfCached: ((token: string) => Promise<Identity | null>) | null = null;
 let globalViewerOnCached: ((profileId: string, aal: string | undefined) => Promise<boolean>) | null = null;
 let orgsOfCached: ((profileId: string) => Promise<string[]>) | null = null;
-/** The accounts the watch for user issues leaves out, kept in the isolate (requestTally.ts `watchIgnored`). */
-let watchIgnoredCached: ((profileId: string) => Promise<boolean>) | null = null;
 const tokenCache = new TtlCache<TokenRecord>(MAX_ENTRIES);
 /** GitHub's signing keys, kept in the isolate (githubOidc.ts). */
 let githubOidcCached: ReturnType<typeof githubOidc> | null = null;
@@ -183,7 +181,7 @@ export default {
       flushTally(env, ctx);
       throw e;
     }
-    if (route) tally.add(route, response.status, untimed.has(request) ? undefined : Date.now() - began);
+    if (route) tally.add(route, response.status, Date.now() - began);
     flushTally(env, ctx);
     // The built page gets its headers from the `_headers` file; what the Worker answers itself (the routes in
     // wrangler's run_worker_first) never passes through it, so it is given the same three here.
@@ -389,18 +387,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       });
       return globalViewerOnCached(who.profileId, who.aal);
     },
-    bible: {
-      key: env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => ctx.waitUntil(p),
-      // The team's own accounts' Bible requests are counted, not timed (requestTally.ts `untimed`, LAN-382).
-      caller: async (profileId) => {
-        watchIgnoredCached ??= watchIgnored(async () => {
-          const { data, error } = await serviceClient(env).rpc('watch_ignored_profiles');
-          if (error) throw new Error(`watch_ignored_profiles: ${error.message}`);
-          return Array.isArray(data) ? data.filter((x): x is string => typeof x === 'string') : [];
-        });
-        if (await watchIgnoredCached(profileId)) untimed.add(request);
-      }
-    },
+    bible: { key: env.BIBLE_BRAIN_ACCESS_KEY, cache: caches.default, waitUntil: (p) => ctx.waitUntil(p) },
     languoids: {
       load: async () => {
         const { data, error } = await serviceClient(env).rpc('languoid_explorer');

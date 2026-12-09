@@ -74,12 +74,6 @@ export interface BibleDeps {
   key: string | undefined;
   /** The profile a Supabase access token belongs to, or null. */
   profileOf(token: string): Promise<string | null>;
-  /**
-   * Told who asks, once signed in, beside the answer's work: the Worker leaves the requests of the accounts
-   * the watch for user issues leaves out (Google Play's pre-launch robot, Claude's test account) untimed
-   * (requestTally.ts `untimed`, LAN-382). The answer waits for it, never fails for it.
-   */
-  caller?: (profileId: string) => Promise<void>;
   fetch?: (url: string, init?: RequestInit) => Promise<Response>;
   cache?: ResponseCache | null;
   waitUntil?: (p: Promise<unknown>) => void;
@@ -204,7 +198,6 @@ export async function handleBible(request: Request, deps: BibleDeps): Promise<Re
   const key = deps.key?.trim();
   if (!key) return json(503, { error: 'Bible Brain is not set up on this server yet.' });
 
-  const told = deps.caller?.(profileId).catch(() => undefined);
   const bible = new BibleBrain(key, deps);
   try {
     if (route.name === 'file') return await bible.file(route.fileset, route.book, route.chapter);
@@ -214,8 +207,6 @@ export async function handleBible(request: Request, deps: BibleDeps): Promise<Re
     if (e instanceof Answer) return bible.respond(e.status, { error: e.message }, 0);
     console.error('bible:', e instanceof Error ? e.message : 'failed');
     return bible.respond(502, { error: 'Bible Brain did not answer just now. Try again.' }, 0);
-  } finally {
-    await told;
   }
 }
 

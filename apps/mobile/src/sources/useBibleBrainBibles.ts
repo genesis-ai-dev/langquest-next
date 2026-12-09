@@ -3,9 +3,11 @@
 // a count beside a language says, so the number is what opens when the
 // language is chosen. Bible Brain's language search counts Bibles our key
 // cannot open (English 51 where 20 open), so its number is used for order
-// only. A few languages are asked at a time, each once a session; the client
+// only. A few languages are asked at a time, in the order given (the
+// languages a page lists first come first), each once a session; the client
 // keeps each answer on the phone, so the counts show offline once seen.
 import { useEffect, useMemo, useState } from 'react';
+import { askOrder } from '../reference/languageCodesModel';
 import type { BibleSummary } from './bibleBrain';
 import { bibleBrain } from './store';
 
@@ -24,7 +26,7 @@ function biblesIn(code: string): Promise<BibleSummary[] | null> {
 
 /** Bible Brain's Bibles for each ISO 639-3 code it has answered for; other codes are left out. */
 function useBibleBrainLists(codes: readonly string[]): ReadonlyMap<string, readonly BibleSummary[]> {
-  const key = [...new Set(codes.map((c) => c.toLowerCase()).filter((c) => /^[a-z]{3}$/.test(c)))].sort().join(',');
+  const key = askOrder(codes).join(',');
   const [found, setFound] = useState<ReadonlyMap<string, readonly BibleSummary[]>>(() => new Map());
   useEffect(() => {
     if (!bibleBrain || !key) return;

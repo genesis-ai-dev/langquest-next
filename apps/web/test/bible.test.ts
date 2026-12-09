@@ -177,31 +177,6 @@ describe('the Bible routes', () => {
     for (const text of seen) expect(text).not.toContain(KEY);
   });
 
-  it('tells the Worker who asks, once signed in, and answers before it only after it was told (LAN-382)', async () => {
-    const { up } = setup();
-    const told: string[] = [];
-    let release!: () => void;
-    const held = new Promise<void>((r) => { release = r; });
-    const deps: ApiDeps = {
-      profileOf: async (t) => (t === 'good' ? 'p1' : null),
-      reports: async () => null,
-      bible: { key: KEY, fetch: up.fetch, cache: new MemoryCache(), now: () => NOW, caller: async (p) => { await held; told.push(p); } }
-    };
-    const ask = (token: string | null) => handleApi(new Request('https://next.langquest.org/api/bible/bibles?lang=eng', token ? { headers: { authorization: `Bearer ${token}` } } : {}), deps);
-    expect((await ask(null)).status).toBe(401);
-    let answered = false;
-    const pending = ask('good').then((r) => { answered = true; return r; });
-    await new Promise((r) => setTimeout(r, 10));
-    expect(answered).toBe(false);
-    release();
-    expect((await pending).status).toBe(200);
-    expect(told).toEqual(['p1']);
-    // A caller that fails never fails the answer.
-    const failing: ApiDeps = { ...deps, bible: { ...deps.bible!, caller: async () => { throw new Error('down'); } } };
-    const res = await handleApi(new Request('https://next.langquest.org/api/bible/bibles?lang=eng', { headers: { authorization: 'Bearer good' } }), failing);
-    expect(res.status).toBe(200);
-  });
-
   it('refuses a missing or bad token before anything else, and never calls Bible Brain', async () => {
     const { up, call } = setup();
     expect((await call('/api/bible/bibles?lang=eng', null)).status).toBe(401);

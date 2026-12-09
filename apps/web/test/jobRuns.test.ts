@@ -1,7 +1,7 @@
 import { CRASHED, CRASHED_RECORDED, errorClassOf, jobRunSink, postJobRun, type JobRun } from '../../../server/jobRuns';
 import { recordCrashes, type CrashDeps } from '../../../server/jobCrash';
 import { emailFailureClass, recordEmailRun, relayRefusal, WAIT_MS, type RpcClient } from '../../../supabase/functions/_shared/jobRun';
-import { RequestTally, routeClass, untimed, watchIgnored } from '../worker/requestTally';
+import { RequestTally, routeClass } from '../worker/requestTally';
 
 const run: JobRun = { job: 'push_delivery', startedAt: Date.parse('2026-10-15T12:00:00Z'), ms: 1234.6, outcome: 'partial', n: { sent: 3, failed: 1 } };
 
@@ -237,40 +237,6 @@ describe('the Worker request tally', () => {
     expect(routeClass('GET', '/api/bible-x')).toBe('other');
     expect(routeClass('GET', '/api/help-audio/en/index.json')).toBe('other');
     expect(routeClass('GET', '/index.html')).toBeNull();
-  });
-
-  it('counts a request of the team\'s own accounts but gives it no time (LAN-382)', () => {
-    let now = 0;
-    const tally = new RequestTally(() => now);
-    const robot = new Request('https://next.langquest.org/api/bible/bibles?lang=aai');
-    const person = new Request('https://next.langquest.org/api/bible/bibles?lang=aak');
-    untimed.add(robot);
-    for (const r of [robot, person]) tally.add('bible', 200, untimed.has(r) ? undefined : 2_400);
-    now = 61_000;
-    expect(tally.take()?.n).toEqual({ bible_2xx: 2, bible_lt10s: 1 });
-  });
-
-  it('knows the accounts the watch leaves out, kept ten minutes, and counts nobody out when it cannot ask', async () => {
-    let now = 0;
-    let loads = 0;
-    let list: string[] | Error = ['review', 'claude'];
-    const ours = watchIgnored(async () => { loads++; if (list instanceof Error) throw list; return list; }, () => now);
-    expect(await Promise.all([ours('review'), ours('person')])).toEqual([true, false]);
-    expect(loads).toBe(1);
-    now = 9 * 60_000;
-    list = ['claude'];
-    expect(await ours('review')).toBe(true);
-    expect(loads).toBe(1);
-    now = 11 * 60_000;
-    expect(await ours('review')).toBe(false);
-    expect(loads).toBe(2);
-    now = 22 * 60_000;
-    list = new Error('down');
-    expect(await ours('claude')).toBe(false);
-    now = 22 * 60_000 + 61_000;
-    list = ['claude'];
-    expect(await ours('claude')).toBe(true);
-    expect(loads).toBe(4);
   });
 
   it('becomes a job run at most once a minute, counts only', () => {

@@ -89,6 +89,21 @@ export function biblesFor(c: LanguageChoice, bibleBrain: ReadonlyMap<string, rea
   return c.bibles + more.size;
 }
 
+/** How many of the reference language page's rows, from the top, count Bible Brain's Bibles too. */
+export const ROWS_COUNTED = 24;
+
+/**
+ * The codes whose Bible Brain list the reference language page asks for, in
+ * the page's order: the rows it lists first and the languages chosen. Every
+ * row asked at once was several hundred languages (over 350 from aai to hun
+ * on 2026-12-09), each a call to Bible Brain on a new day, sorted by code,
+ * so the rows at the top got their count last (LAN-382). A row past these counts the library's Bibles alone
+ * (`biblesFor`); typing its name asks Bible Brain for it.
+ */
+export function codesToCount(ordered: readonly LanguageChoice[], chosen: readonly string[], rows = ROWS_COUNTED): string[] {
+  return [...new Set([...ordered.slice(0, rows).map((c) => c.language), ...chosen].flatMap((code) => sameCodes(code)))];
+}
+
 /** Does anything wait in this language? */
 export const hasMaterial = (c: LanguageChoice | undefined) => !!c && (c.sets.length > 0 || c.words.length > 0 || c.bibles > 0 || c.other > 0);
 

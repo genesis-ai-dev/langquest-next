@@ -263,9 +263,7 @@ reports) and `20261016010000_diag_jobs.sql`, the server's own jobs:
   limit's refusal, and the time taken as `<route>_lt100ms`, `_lt1s`,
   `_lt10s` or `_over10s`; routes include `device` and `links`, the two
   rate-limited ones, `bible`, Bible Brain through the Worker, whose answers
-  not yet cached wait on Faith Comes By Hearing (a request of an account in
-  `ops.watch_ignored`, such as Google Play's pre-launch robot, counts its
-  status but no time: LAN-382), and `ops`, the ops
+  not yet cached wait on Faith Comes By Hearing, and `ops`, the ops
   dashboard), invitation email (`invite_email`, from
   `send-invite`, with the email service's code), Forgot password email
   (`password_reset_email`, from `password-reset`, likewise, and `askedV2`
