@@ -318,7 +318,7 @@ describe("a book's download line tells the truth", () => {
     expect(keepAsk('Luke', 97, cost, false)).toEqual({
       title: 'Download Luke for offline?', size: '240 MB', what: 'Recordings for 97 passages',
       lines: ["Their reference material comes too. Its size isn't known until it arrives.", 'This device has room for 3 GB.'],
-      confirm: 'Download · 240 MB',
+      confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB,
       help: "Keeps every passage's recordings and reference material on this device, so they work without a connection."
     });
     expect(keepAsk('Luke', 1, cost, false).what).toBe('Recordings for 1 passage');

@@ -3580,7 +3580,6 @@
       "photo": "Foto",
       "illustration": "Ilustrasi",
       "video": "Video",
-      "filmsOnWeb": "Untuk sementara film diputar di aplikasi web.",
       "notLoaded": "Belum dimuat. Periksa koneksi Anda.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buka {{title}} ukuran penuh",
@@ -3683,6 +3682,11 @@
     },
     "preview": {
       "linksHelp": "Kata yang bergaris bawah membuka gambar, peta, atau artinya."
+    },
+    "video": {
+      "play": "Putar {{title}}",
+      "playHelp": "Memutar video: dari perangkat ini jika sudah diunduh, jika tidak lewat internet.",
+      "cannotPlay": "Tidak bisa diputar sekarang"
     }
   },
   "passage": {
@@ -4760,6 +4764,15 @@
         "letGo": "Tidak lagi disimpan. Audionya mungkin dihapus untuk memberi ruang.",
         "someStay_other": "Tidak lagi disimpan, kecuali {{count, number}} perikop yang merupakan pekerjaan Anda."
       }
+    },
+    "videos": {
+      "title": "Video",
+      "sub_other": "{{count, number}} video · {{minutes}} mnt",
+      "switchHelp": "Mengunduh videonya juga. Perangkat ini menyimpan pilihan Anda. Video yang belum diunduh diputar dengan koneksi."
+    },
+    "room": {
+      "free": "Perangkat ini: {{room}} kosong",
+      "uses": "Memakai {{percent}}"
     }
   },
   "moderation": {
@@ -8344,5 +8357,17 @@
     "removeHelp": "Menghapus bahasa ini dari daftar.",
     "other": "Bahasa lain",
     "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
+  },
+  "videoDownloads": {
+    "section": "Video",
+    "title": "Video di ponsel",
+    "person": "Setiap orang memilih",
+    "personSub": "Aktif sampai orang itu mematikannya",
+    "always": "Selalu unduh",
+    "alwaysSub": "Setiap ponsel mengunduh video dari perikop yang disimpannya",
+    "never": "Jangan pernah unduh",
+    "neverSub": "Video hanya diputar dengan koneksi",
+    "help": "Memilih apakah ponsel tim mengunduh video bersama perikop yang mereka simpan.",
+    "saved": "Video di ponsel: {{choice}}"
   }
 }

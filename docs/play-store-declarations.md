@@ -194,6 +194,13 @@ already in the app's merged manifest (from `expo-updates`) and is a normal
 permission the person is never asked for, so no Play Console answer
 changes.
 
+`expo-video` (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md)
+plays the Video Bible Dictionary's films on the phone, from the copy kept on
+the phone or streamed from LangQuest's file store, as recordings stream
+already. It adds no permission (its config plugin is not used, so no
+background playback or picture in picture), collects nothing and sends
+nothing, so no data type and no Play Console answer changes.
+
 `expo-keep-awake` (decisions.md 106) keeps the screen on while the
 microphone is recording, so a hands-free session is not ended by the
 screen timeout. Share nearby uses it too: its page while it looks for
@@ -696,7 +703,7 @@ this block.
     "@react-native-async-storage/async-storage", "@react-navigation/native",
     "@react-navigation/native-stack", "@supabase/supabase-js", "d3-geo", "expo", "expo-audio",
     "expo-alternate-app-icons", "expo-application", "expo-battery", "expo-camera", "expo-crypto", "expo-dev-client", "expo-document-picker", "expo-file-system", "expo-keep-awake", "expo-localization", "expo-network",
-    "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates",
+    "expo-notifications", "expo-screen-orientation", "expo-secure-store", "expo-sqlite", "expo-status-bar", "expo-updates", "expo-video",
     "html-to-image", "i18n-iso-countries", "i18next", "lucide-react-native", "onnxruntime-web", "react", "react-dom", "react-i18next", "react-native", "react-native-qrcode-svg",
     "react-native-safe-area-context", "react-native-screens", "react-native-svg",
     "react-native-url-polyfill", "react-native-view-shot", "react-native-web", "topojson-client", "world-atlas"
