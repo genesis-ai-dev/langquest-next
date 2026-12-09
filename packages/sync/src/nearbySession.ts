@@ -108,8 +108,13 @@ export interface NearbyFileMoves {
   reference?: {
     /** Of these, the ones here that no recording in any language on this phone names (`keptIdsAnywhere`), so none is passed on as a library file. */
     held(hashes: readonly string[]): Promise<string[]>;
-    /** Of these, the ones not here at all. */
-    lacking(files: readonly LibraryFile[]): LibraryFile[];
+    /**
+     * Of these, the ones not here that this phone takes (2026-12-09): a guide's file only when a kept passage of its
+     * own needs it, a source's chapter only when one wants it, and a key-word list's audio unless it wears a cover.
+     * `join`: a newcomer's on its join, from an inviter whose Hello names `join-work-set` and whose `lib-held` named
+     * only the files of the passages it gave the newcomer to work on, and key words: every one not here.
+     */
+    lacking(files: readonly LibraryFile[], o?: { join?: boolean }): LibraryFile[];
     /** Where to read one to serve it, if `held` still says so. */
     serve(file: LibraryFile): Promise<{ uri: string; size: number } | null>;
     /**
@@ -125,8 +130,8 @@ export interface NearbyFileMoves {
     links?: {
       /** Of these addresses, the ones whose file is here. */
       held(urls: readonly string[]): Promise<string[]>;
-      /** Of these addresses, the ones whose file is not here: those a kept passage needs first. */
-      lacking(urls: readonly string[]): Promise<string[]>;
+      /** Of these addresses, the ones whose file is not here that a kept passage needs, or with `join` (as `lacking`'s) every one. */
+      lacking(urls: readonly string[], o?: { join?: boolean }): Promise<string[]>;
       serve(url: string): Promise<{ uri: string; size: number } | null>;
       /** Of these addresses, those not here whose source refused them, and when by this phone's clock (2026-12-01). */
       refused?(urls: readonly string[]): Promise<readonly { url: string; at: number }[]>;
@@ -305,6 +310,12 @@ export interface NearbyJoinInviter {
    * `NEARBY_GRANT_KEPT_MAX`.
    */
   kept?: readonly string[];
+  /**
+   * The library files of `kept` this phone may offer on the join, by the key `lib-held` names each by: a guide's file's
+   * or a source chapter's hash, or the SHA-256 of a study file's address (`libraryLinkKey`). Its `lib-held` names only
+   * these and key words' audio (`JOIN_WORK_SET_ABILITY`, 2026-12-09). Absent, none but key words.
+   */
+  keptLibrary?: ReadonlySet<string>;
 }
 
 /**
@@ -481,7 +492,11 @@ export interface NearbySessionReport {
   sent: { batches: number; claims: number; events: number; skipped: number };
   /** `wanted`: over a pipe with `files-when-wanted`, what each phone said it wanted (review P3); absent otherwise. */
   /** `capped`: this phone stopped asking at its limit of file bytes for the session (`fileBytes`, 2026-11-25). */
-  files: { got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean } };
+  files: {
+    got: number; served: number; answeredNo: number; toldNo: number; failed: number; noRoom: boolean; cutBackups: boolean; capped: boolean; wanted?: { mine: boolean; theirs: boolean };
+    /** On a newcomer's join, the first backup is next: the files of the work it was given are in (2026-12-09). */
+    backupsBegan?: true;
+  };
   holdings: { taken: number; dropped: number; sent: number };
   /** A sender said it could not send all it knows of: older work will come from the server. */
   older: boolean;
@@ -665,6 +680,16 @@ export const UNITS_HELD_ABILITY = 'units-held';
  * older newcomer sends it. A newcomer names it, and `files` with it, before the grant.
  */
 export const JOIN_EXCHANGE_ABILITY = 'join-exchange';
+/**
+ * On a QR link (Carl, 2026-12-09): the inviter's `lib-held` names only the library files of the
+ * passages it gave the newcomer to work on (`NearbyJoinInviter.keptLibrary`) and key words' audio,
+ * so the join brings that book's guides and no other's. A newcomer whose inviter names it takes all
+ * of them, as its kept passages' (`reference.lacking`'s `join`), since its app has not yet worked out
+ * what they need; with an older inviter it takes only what any phone takes. A newcomer's files then
+ * bring its source chapters before backups, and its report says when backups begin
+ * (`files.backupsBegan`), once its work's files are in.
+ */
+export const JOIN_WORK_SET_ABILITY = 'join-work-set';
 
 /**
  * `joinDirect` is true only when both Hellos list `JOIN_DIRECT_ABILITY`: a phone on older
@@ -1239,7 +1264,8 @@ export class NearbySession {
       ...(opt.files && opt.arrange && !join ? [FILES_WHEN_WANTED_ABILITY] : []),
       ...(libraryFiles ? [LIBRARY_FILES_ABILITY, LINKS_REFUSED_ABILITY] : []),
       ...(opt.files?.unitsHeld && opt.keep.noteUnitsHeld && !join ? [UNITS_HELD_ABILITY] : []),
-      ...(exchange ? [JOIN_EXCHANGE_ABILITY] : [])
+      ...(exchange ? [JOIN_EXCHANGE_ABILITY] : []),
+      ...(exchange && libraryFiles ? [JOIN_WORK_SET_ABILITY] : [])
     ];
   }
 
@@ -2367,7 +2393,12 @@ export class NearbySession {
       this.libraryLinks = links;
       const linksHere = reference.links ? new Set(await reference.links.held([...links.values()])) : new Set<string>();
       const keysHere = [...links].filter(([, url]) => linksHere.has(url)).map(([key]) => key);
-      return [...await reference.held([...named.files.keys()]), ...keysHere].sort();
+      const held = [...await reference.held([...named.files.keys()]), ...keysHere];
+      // An inviter offers only the work it gave the newcomer, and key words (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
+      const join = opt.join?.as === 'inviter' ? opt.join : null;
+      if (!join) return held.sort();
+      const work = join.keptLibrary ?? new Set<string>();
+      return held.filter((k) => work.has(k) || named.files.get(k)?.kind === 'words').sort();
     });
     // The addresses its documents name that their source refused, newest first, for a teammate that can take them (2026-12-01).
     const refusals = this.myCan.includes(LINKS_REFUSED_ABILITY) && !!this.theirHello?.can.includes(LINKS_REFUSED_ABILITY);
@@ -2498,13 +2529,16 @@ export class NearbySession {
     this.askedFiles = asked;
     // Library files after what this person needs and reviews, before backups (Carl, 2026-11-24: small files first), and only those the other said it holds.
     const reference = opt.files!.reference;
+    // A newcomer whose inviter offered only the work it gave them takes all of it (`JOIN_WORK_SET_ABILITY`, 2026-12-09).
+    const newcomerJoin = opt.join?.as === 'newcomer';
+    const joinWork = newcomerJoin && !!this.theirHello?.can.includes(JOIN_WORK_SET_ABILITY) ? { join: true } : undefined;
     const library = this.libraryFiles && reference
-      ? reference.lacking([...this.libraryFiles.values()].filter((f) => this.theirLibrary.has(f.hash))).map((f): WantedFile => ({ hash: f.hash, format: f.format, group: 'reference' }))
+      ? reference.lacking([...this.libraryFiles.values()].filter((f) => this.theirLibrary.has(f.hash)), joinWork).map((f): WantedFile => ({ hash: f.hash, format: f.format, group: 'reference' }))
       : [];
     // Then what documents name by address (FIA's), on the other's word, what a kept passage needs first.
     const keyOf = new Map([...(this.libraryLinks ?? [])].map(([key, url]) => [url, key]));
     const links = this.libraryLinks && reference?.links
-      ? (await reference.links.lacking([...this.libraryLinks].filter(([key]) => this.theirLibrary.has(key)).map(([, url]) => url)))
+      ? (await reference.links.lacking([...this.libraryLinks].filter(([key]) => this.theirLibrary.has(key)).map(([, url]) => url), joinWork))
         .flatMap((url): WantedFile[] => {
           const key = keyOf.get(url);
           const format = libraryLinkFormat(url);
@@ -2513,10 +2547,22 @@ export class NearbySession {
       : [];
     // A source's chapter audio last, after backups (Carl, 2026-11-24): large, and the phone can play it from the web meanwhile.
     const sourceAudio = new Set([...(this.libraryFiles?.values() ?? [])].filter((f) => f.kind === 'source').map((f) => f.hash));
-    const inOrder = [
-      ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
-      ...recordings.filter((f) => f.group === 'backup'), ...library.filter((f) => sourceAudio.has(f.hash))
-    ];
+    // On a newcomer's join its book's chapters come before backups (Carl, 2026-12-09): the person works offline, and
+    // whatever comes before backups is in when the new phone offers to start (`files.backupsBegan`).
+    const inOrder = newcomerJoin
+      ? [
+        ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
+        ...library.filter((f) => sourceAudio.has(f.hash)), ...recordings.filter((f) => f.group === 'backup')
+      ]
+      : [
+        ...recordings.filter((f) => f.group !== 'backup'), ...library.filter((f) => !sourceAudio.has(f.hash)), ...links,
+        ...recordings.filter((f) => f.group === 'backup'), ...library.filter((f) => sourceAudio.has(f.hash))
+      ];
+    const backupsBegin = () => {
+      if (!newcomerJoin || report.files.backupsBegan) return;
+      report.files.backupsBegan = true;
+      opt.onProgress?.(report);
+    };
     const wanted = asked.size === 0 ? inOrder : [...inOrder.filter((f) => asked.has(f.hash)), ...inOrder.filter((f) => !asked.has(f.hash))];
     const theirs = new Set(this.holdings.get(report.peer!.installKey)?.files ?? []);
     let backupsFrom: number | null = null;
@@ -2529,6 +2575,7 @@ export class NearbySession {
         stop: (file) => {
           if (!asked.has(file.hash) && this.overFileBytes()) return true;
           if (file.group !== 'backup') return false;
+          backupsBegin();
           backupsFrom ??= opt.time.now();
           if (!opt.otherWaiting?.() || opt.time.now() - backupsFrom < tune.backupLimitMs) return false;
           report.files.cutBackups = true;
@@ -2545,6 +2592,7 @@ export class NearbySession {
       if (file.group === 'backup') {
         // Holdings say whether this partner has one, so a wanted list of thousands does not cost thousands of `no`s.
         if (!theirs.has(file.hash)) continue;
+        backupsBegin();
         backupsFrom ??= opt.time.now();
         if (opt.otherWaiting?.() && opt.time.now() - backupsFrom >= tune.backupLimitMs) {
           report.files.cutBackups = true;
