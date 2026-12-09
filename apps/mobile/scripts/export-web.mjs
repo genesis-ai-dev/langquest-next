@@ -627,7 +627,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (FIRST_VISIT_BUDGET_BYTES, below, says what).
 // Main's 567 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged, and
 // 1 KB more: the merged production export came out a few hundred bytes past the sum.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 572 * 1024;
+// 2026-12-09 (Carl Sauder): +1 KB, 944 bytes past it in production, for "They will work on" chosen every time and Start
+// now on the new phone (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md): their English
+// lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
+// visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
+// (guideFilesOfUnit) was left out.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the

@@ -143,7 +143,8 @@ export interface NewcomerHooks {
   pictures(p: [number, number]): void;
   granted(): void;
   /** Something moved on the link once let in: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it (`joinFilesGot`). */
-  progress(p: { rest: boolean; files: number }): void;
+  /** `ready`: backups are next, so what the person needs to start is here (`files.backupsBegan`, 2026-12-09). */
+  progress(p: { rest: boolean; files: number; ready: boolean }): void;
   /** Asked again after each await: false stops the join (the screen closed or went to the background). */
   still(): boolean;
   /** The join's session while it runs, then null, so leaving the screen stops it (5.8: radios stop on blur). */
@@ -204,7 +205,7 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     port: joinOnlyPort(() => Date.now()), keep: joinOnlyKeep(),
     opening: { kSess: qrSessionKeyOf(crypto, secret), salt: QR_SALT, kFind: new Uint8Array(32), pin },
     time,
-    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r) }); },
+    onProgress: (r) => { if (r.join?.granted) hooks.progress({ rest: r.join.exchange, files: joinFilesGot(r), ready: r.files.backupsBegan === true }); },
     join: {
       as: 'newcomer', idSalt: asked.idSalt, profileId: asked.profileId, name: asked.name,
       pictures: hooks.pictures,
@@ -424,6 +425,10 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
   const findKey = await findKeyFor(o.actorId, o.orgId, o.languageId);
   if (!got.ok || !findKey) return { report: null, why: 'no-certificate' };
   const { crypto, chain, deviceId, signer } = got.pieces;
+  // The library files of the work the new person was given, as this phone's kept passages know them (2026-12-09).
+  const keptLibrary = o.kept?.length
+    ? await import('./nearbyLibraryNeeds.native').then((m) => m.libraryKeysOf(o.kept!)).catch((e: unknown) => { noteExpected('let in: work library', e); return new Set<string>(); })
+    : new Set<string>();
   if (!hooks.still()) return { report: null, why: 'stopped' };
   const secret = random(16);
   const drawn = drawOpening(crypto);
@@ -487,8 +492,10 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
         // Both are on, or this phone could not let anyone in (letInModel.ts); never `nearby_open`, which an older build would
         // read as sharing quietly by default (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md).
         features: ['nearby', 'nearby_join'],
-        // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
+        // What the new person will work on, chosen with the role (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md),
+        // and its guides' files and chapters, the only library files this phone offers on the join besides key words (2026-12-09).
         ...(o.kept?.length ? { kept: o.kept } : {}),
+        keptLibrary,
         // The role was chosen before the code was shown; the tap only says yes or no.
         tap: async (who) => ((await hooks.tap({ name: who.name, profileId: who.profileId, pictures: who.pictures })) ? o.roleId : null),
         // On the clock Hello checks with, as the session that signs the link does (`nearbyHelloNow`).

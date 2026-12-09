@@ -84,3 +84,5 @@ long enough that they leave before the person is set, or the field's join
 records (`exchangeNoPieces`, decision 235 as amended) show the idle language
 failing to open on phones; then the person is set first and the exchange
 moves to the first session after, which needs the inviter to stay in a room.
+
+Amended (2026-12-09, Carl Sauder): on the join's link the inviter's `lib-held` names only the library files of the passages it gave the new person, and key words' audio (`join-work-set`), so the join brings that book's guides and no other's; with "Nothing for now" it brings none. Backups and takes waiting for review still go, after what the person works on, and the book's chapter audio now comes before backups. Once backups are next the new phone offers Start now, which stops the session and sets the person, the copy being whole, since the person cannot use the app until the join ends (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).
