@@ -77,10 +77,14 @@ tags:
     direction: DOWN
     timeout: 20000
 - takeScreenshot: JRN-008-add-a-check
+# Centred, or at the page's top: seen only in part, its card sat under the
+# header and the iPhone's tap on its middle missed it (run of 2026-12-09,
+# after the Checks list was drawn again with arrows, 3aec9cffa).
 - scrollUntilVisible:
     element: "1\\. Peer check"
     direction: UP
     timeout: 20000
+    centerElement: true
 - tapOn: "1\\. Peer check"
 # A check's people are on a page of their own (decision 130).
 - tapOn: "People, .*"
