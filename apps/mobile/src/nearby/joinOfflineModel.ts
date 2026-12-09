@@ -155,9 +155,10 @@ export type JoinStage =
    * Let in: the starting copy comes. `parts`: anything that moved on the link, counted as the copy
    * comes. `rest`: the copy is whole, and the newest work and the guides' files follow on the same
    * link (`join-exchange`); `files`, the files taken on it so far (`joinFilesGot`), the count the
-   * inviter's screen shows as sent (2026-12-03).
+   * inviter's screen shows as sent (2026-12-03). `ready`: backups of teammates' recordings are next, so
+   * what the person needs to start is here, and the screen offers to start now (2026-12-09).
    */
-  | { t: 'copying'; parts: number; rest: boolean; files: number }
+  | { t: 'copying'; parts: number; rest: boolean; files: number; ready?: true }
   /**
    * Let in, the copy not whole: any teammate on the same versions can finish it, or the server once it answers.
    * `otherVersion`: a teammate met while looking runs another version of the app, which can never finish it.
@@ -183,8 +184,11 @@ export type JoinAction =
   | { t: 'other-version' }
   | { t: 'asked'; pictures: [number, number] }
   | { t: 'granted' }
-  /** Something moved on the link: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it. */
-  | { t: 'part'; rest: boolean; files: number }
+  /**
+   * Something moved on the link: `rest`, the copy is whole and the steps after it run; `files`, the files taken on it;
+   * `ready`, backups began (`files.backupsBegan`).
+   */
+  | { t: 'part'; rest: boolean; files: number; ready?: boolean }
   /** `guideFilesCame`: the session that ended said guide pictures and audio came (`joinGuideFilesCame`). */
   | { t: 'copied'; whole: boolean; guideFilesCame?: boolean }
   /** The server answered while the copy is left to finish: the person is set, and the server fills in the rest. */
@@ -223,7 +227,8 @@ export function joinReducer(s: JoinStage, a: JoinAction): JoinStage {
       if (!a.rest && !s.rest) return { ...s, parts: s.parts + 1 };
       // After the copy only the files are counted: the same screen when none came, since the session reports every message.
       const files = Math.max(s.files, a.files);
-      return s.rest && files === s.files ? s : { ...s, rest: true, files };
+      const ready = s.ready === true || a.ready === true;
+      return s.rest && files === s.files && ready === (s.ready === true) ? s : { ...s, rest: true, files, ...(ready ? { ready: true as const } : {}) };
     }
     case 'copied':
       if (!a.whole) return { t: 'unfinished' };
@@ -250,13 +255,14 @@ export function joinFilesGot(r: { files: { got: number }; libraryFiles: { got: n
 }
 
 /**
- * Whether guide pictures and audio came in the session that ended: it ran to its end, and its
+ * Whether guide pictures and audio came in the session that ended: it ran to its end, or on to the
+ * backups that follow them (`files.backupsBegan`, where Start now stops a join, 2026-12-09), and its
  * library files step brought at least one (docs/nearby-sync-plan.md 5.12, Library files). On the
  * join's link that step runs only after a whole copy, when both phones run a build from 2026-11-24
  * (`join-exchange`, `library-files`); a teammate met while looking runs it after finishing a copy.
  */
-export function joinGuideFilesCame(r: { ended: { how: string }; libraryFiles: { got: number } | null } | null): boolean {
-  return r?.ended.how === 'done' && (r.libraryFiles?.got ?? 0) > 0;
+export function joinGuideFilesCame(r: { ended: { how: string }; files?: { backupsBegan?: true }; libraryFiles: { got: number } | null } | null): boolean {
+  return (r?.ended.how === 'done' || r?.files?.backupsBegan === true) && (r.libraryFiles?.got ?? 0) > 0;
 }
 
 /**
