@@ -76,7 +76,7 @@ import {
 } from '@langquest-next/core';
 import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc, withFiaFiles } from './fia-adapter';
 import { fetchFiaFiles, fiaFileOf, FILES_ORG, uploadFiaFiles, type FiaFile, type FiaFileOf } from './fia-files';
-import { copiesNamed, copiesRelease, fiaFilmOf, filmId, guideFilms, readVideoCopies, type FiaFilmOf } from './fia-films';
+import { filmsWithoutCopies, guideFilms, keepCopies, type FiaFilmOf } from './fia-films';
 import { FIA_WORDS_ABOUT, fiaKeyWordList, fiaTermLanguages } from './fia-terms';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compareCollections, compareReport, liveGuidesToRead, type CollectionChange, type CompareReport } from './seed-compare';
@@ -242,7 +242,7 @@ function versificationDoc(code: string, name: string): VersificationDoc {
 }
 
 /** Every `pericope_*.json` in the directories, by pericope id; a later directory's copy wins. */
-function fiaFiles(dirs: string[]): Map<string, unknown> {
+export function fiaFiles(dirs: string[]): Map<string, unknown> {
   const out = new Map<string, unknown>();
   for (const dir of dirs) {
     if (!existsSync(dir)) throw new Error(`no FIA directory at ${dir}`);
@@ -640,7 +640,7 @@ export async function publishedDoc(db: SupabaseClient, itemId: string): Promise<
 }
 
 /** Published documents by hash, fifty to a request. */
-async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Promise<Map<string, LibraryDoc>> {
+export async function publishedDocs(db: SupabaseClient, hashes: readonly string[]): Promise<Map<string, LibraryDoc>> {
   const out = new Map<string, LibraryDoc>();
   for (let i = 0; i < hashes.length; i += 50) {
     const { data, error } = await db.from('library_documents').select('hash, body').in('hash', hashes.slice(i, i + 50));
@@ -813,24 +813,12 @@ async function main(argv: string[]) {
   let films: FiaFilmOf | undefined;
   const copyFiles: FiaFile[] = [];
   if (kept) {
-    const release = copiesRelease();
     const shown = guideFilms((only.length ? onlyItems(probe, only) : probe).documents);
-    const known = fiaFilmOf(await readVideoCopies(release));
-    const named = copiesNamed(shown, known, release);
-    const got = await fetchFiaFiles([...named.keys()], kept.dir, { log: (l) => console.log(l) });
-    // A copy that did not come, or came with other bytes than the manifest says, is left out: its film plays from FIA's address.
-    const whole = new Set([...named].filter(([u, hash]) => got.index.get(u)?.sha256 === hash).map(([u]) => u));
-    for (const u of whole) copyFiles.push(got.index.get(u)!);
-    films = (url) => {
-      const c = known(url);
-      return c && whole.has(`${release.replace(/\/$/, '')}/${c.mp4.hash}.mp4`) ? c : undefined;
-    };
-    const without = [...shown].filter((u) => !films!(u));
-    console.log(`fia films: ${shown.size} in the guides, ${shown.size - without.length} with a phone copy`);
-    if (without.length) {
-      const ids = [...new Set(without.map((u) => filmId(u) ?? u))].sort();
-      console.warn(`${without.length} films have no phone copy yet and play only online: ${ids.join(', ')}. To make their copies, run:\n  gh workflow run video-copies.yml -R genesis-ai-dev/langquest-next -f films=${ids.join(',')}\nthen seed again.`);
-    }
+    const got = await keepCopies(shown, kept.dir, { log: (l) => console.log(l) });
+    films = got.films;
+    copyFiles.push(...got.copyFiles);
+    console.log(`fia films: ${shown.size} in the guides, ${shown.size - got.without.length} with a phone copy`);
+    if (got.without.length) console.warn(filmsWithoutCopies(got.without));
   }
   const all = buildLibrary({ ...options, keep, ...(kept ? { fiaFiles: fiaFileOf(kept.index), ...(films ? { films } : {}) } : {}) });
   if (argv.includes('--sources')) {
