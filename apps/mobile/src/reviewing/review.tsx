@@ -18,6 +18,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { ModalCover } from '../ui/ModalCover';
+import { sheetBack } from '../ui/keyboardBack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AudioClip } from '../audio/audioClip';
 import type { Ctx } from '../shell/ctx';
@@ -578,7 +579,7 @@ export function TallSheet(props: { title: string; onClose: () => void; children:
   const wide = useLayout().kind !== 'phone';
   const host = useHelpHost(true);
   return (
-    <Modal visible transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={props.onClose}>
+    <Modal visible transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={sheetBack(props.onClose)}>
       <HelpHost id={host}>
       <View style={[{ flex: 1 }, wide && styles.dialogFrame]}>
         {/* help-ignore: the darkened backdrop; tapping outside the sheet closes it, as everywhere */}

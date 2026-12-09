@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  accessToken, bannerPath, channelAbout, channelFull, CHANNELS, consentUrl, countingCalls, exchangeCode, languageOfChannel, myChannel, outOfQuota, placeInPlaylist, playlistFor,
+  accessToken, bannerPath, channelAbout, channelFull, CHANNELS, consentUrl, exchangeCode, languageOfChannel, myChannel, outOfQuota, placeInPlaylist, playlistFor,
   readState, retire, setHome, signState, uploadVideo, WORDS, YouTubeError, type Fetch
 } from '../../../server/youtube';
 
@@ -117,35 +117,6 @@ describe('Connect', () => {
     f.calls.length = 0;
     await setHome(f, 'at', 'es');
     expect(f.calls.filter((c) => c.method !== 'GET')).toMatchObject([{ method: 'DELETE', url: expect.stringContaining('/channelSections?id=s30') }]);
-  });
-});
-
-describe("what spends YouTube's day", () => {
-  // Why: since 2026-11-14 the publish job puts up about 23 new versions a day, and its runs could not say what spent the units (LAN-295).
-  it('counts each YouTube call by kind, and the units of all but the uploads', async () => {
-    const sections = [{ id: 's1', snippet: { type: 'multipleChannels', title: 'old', position: 0 }, contentDetails: { channels: ['UCold'] } }];
-    const f = google((c) => {
-      if (c.url.includes('/channelSections?part=snippet,contentDetails&mine=true')) return Response.json({ items: sections });
-      if (c.url.includes('/playlists?part=snippet&mine=true')) return Response.json({ items: [{ id: 'PLtodos', snippet: { title: 'Todos' } }] });
-      if (c.url.includes('/channelSections?part=snippet,contentDetails')) return Response.json({ id: 's2' });
-      if (c.url.includes('upload_id=u1')) return Response.json({ id: 'NEWvideo000' });
-      if (c.url.startsWith('https://www.googleapis.com/upload/youtube/v3/videos?')) {
-        return new Response(null, { status: 200, headers: { location: 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=u1' } });
-      }
-      if (c.url.startsWith('https://oauth2.googleapis.com/token')) return Response.json({ access_token: 'at' });
-      return undefined;
-    });
-    const youtube = countingCalls(f);
-    await accessToken(youtube.fetcher, CLIENT, '1//refresh');
-    await setHome(youtube.fetcher, 'at', 'es');
-    await uploadVideo(youtube.fetcher, 'at', { title: 't', description: 'd', language: 'es', file: { body: new Uint8Array(1), bytes: 1 }, replacing: true, synthetic: true });
-    // The home page: two reads, the channels' first row put over the old one, then its second row and the playlist's row made.
-    expect(youtube.counts).toEqual({
-      yt_channelSections_get: 1, yt_playlists_get: 1, yt_channelSections_put: 1, yt_channelSections_post: 2,
-      yt_upload_videos_post: 1, yt_upload_videos_put: 1, yt_units: 2 + 3 * 50
-    });
-    // Every call still reaches YouTube, Google's sign-in too, which is not counted.
-    expect(f.calls).toHaveLength(8);
   });
 });
 

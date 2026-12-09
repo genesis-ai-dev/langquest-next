@@ -11,7 +11,7 @@
 // every one ahead of it.
 // A file that no rule below names runs the shared jobs (SHARED: every job
 // but `android-native` and `ios-native`, which compile the nearby module's
-// Kotlin and Swift, and the http-pings module's Kotlin, and run only for
+// Kotlin and Swift, and the http-pings and disguise-launcher modules' Kotlin, and run only for
 // those modules and the dependencies they compile against). Any error
 // runs every job: this never fails a run. The nightly run and a manual run
 // run every job.
@@ -109,6 +109,9 @@ export const RULES = [
   // 2026-12-02-android-requests-ping-their-connection): every file of it
   // compiles that Kotlin.
   { pattern: /^apps\/mobile\/modules\/http-pings\//, jobs: [...APP, 'android-native'] },
+  // So is the disguise-launcher module (Android only, decisions.md 171,
+  // amended 2026-12-09), which puts the launcher entries right after an update.
+  { pattern: /^apps\/mobile\/modules\/disguise-launcher\//, jobs: [...APP, 'android-native'] },
   { pattern: /^apps\/mobile\/package\.json$|^package-lock\.json$/, jobs: [...SHARED, 'android-native', 'ios-native'] },
   // What the iPhone app's ONNX Runtime pods come from (the microphone
   // module's podspec, its vendor folder and the plugin that puts them in the

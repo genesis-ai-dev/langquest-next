@@ -583,3 +583,29 @@ test('SETUP-083 An update\'s restart opens New language again on the same page, 
   await expectOnScreen(page, '1 of 6 · Language');
   await expect(field(page, 'Its name')).toHaveValue('');
 });
+
+// On a slow Android tablet the six steps came 8 s after the tap: every later step's library reads started with them,
+// several of them twice (decision 146, amended 2026-12-09).
+test('SETUP-085 New language draws its six steps before it reads the library, then reads each list and document once', async ({ page }) => {
+  const w = world();
+  await openAs(page, w, 'ADMIN');
+  await orgHome(page, w);
+  const lists: string[] = [];
+  const documents: string[] = [];
+  page.on('request', (r) => {
+    const body = () => JSON.parse(r.postData() ?? '{}') as { p_kind?: string; p_offset?: number; p_hashes?: string[] };
+    if (r.url().includes('/rpc/library_shared_items')) lists.push(`${body().p_kind} from ${body().p_offset}`);
+    else if (r.url().includes('/rpc/library_get_documents')) documents.push(...(body().p_hashes ?? []));
+  });
+  await text(page, 'New language').click();
+  await expectOnScreen(page, '6 steps', 'Language', 'Content', 'Divide into sections', 'Reference material', 'Review flow', 'People');
+  expect([...lists, ...documents]).toEqual([]);
+  // Once all six are in, the later steps' reads start without Start: each kind's list once, each document once.
+  await expect.poll(() => lists.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await expect.poll(() => new Set(lists).size, { timeout: 15_000 }).toBeGreaterThanOrEqual(5);
+  await page.waitForLoadState('networkidle');
+  expect(lists.length).toBe(new Set(lists).size);
+  expect(documents.length).toBe(new Set(documents).size);
+  await primary(page).click();
+  await expectOnScreen(page, '1 of 6 · Language');
+});

@@ -70,6 +70,15 @@ except a Bible source's books and a collection's guides: only their
 numbering comes, and each book or guide is fetched by its own hash when a
 passage reads it (`loadDocs`; decisions.md 71, amended 2026-10-11).
 
+A phone reads each document once at a time: screens and hooks asking for
+the same document while it is being read from disk or fetched from the
+server are given that read (`library/docStore.ts`), and hooks asking for
+the same kind's list of what others share are given one read of it
+(`library/sharedLists.ts`). A screen can hold its library reads back until
+its first page is drawn by giving `LibraryWaitContext`
+(`library/libraryWaitContext.ts`); New language does, until its six steps
+are in (decision 146, amended 2026-12-09).
+
 ## Moving an item to another organization
 
 An organization can hand an item it controls to another organization to host

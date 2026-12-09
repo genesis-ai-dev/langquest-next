@@ -240,6 +240,9 @@ export function useJoinOffline(): JoinOfflineHandle {
     again: () => { setCode(heldJoinCode()); dispatch({ t: 'again', code: heldJoinCode() !== null }); },
     look: () => { void look(); },
     stopLooking: () => { attempt.current += 1; void stopRoom(); dispatch({ t: 'look-stopped' }); },
+    // Stops the join once what the person needs is here (2026-12-09): the copy is whole, so the person is set, as when
+    // they leave; the backups still to come wait for a later session.
+    startNow: () => { joining.current?.stop(); },
     openSettings: openNearbySettings
   }), [join, look, stopRoom]);
   return useMemo(() => ({ stage, pictures, stale, inBuild: radio !== null, actions }), [stage, pictures, stale, radio, actions]);

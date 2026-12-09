@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { publishTutorials, type Channel, type Due, type PublishReport, type Up } from '../../../server/tutorialPublisher';
-import { brandOf, channelAbout, CHANNELS } from '../../../server/youtube';
+import { brandOf, channelAbout, CHANNELS, WORDS } from '../../../server/youtube';
 
 /** The publish job (server/tutorialPublisher.ts, decisions.md 180) against a YouTube that answers by address. */
 
-const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, outOfQuota: false, channelsFull: 0, firstError: null });
+const fresh = (): PublishReport => ({ branded: 0, brandFailed: 0, held: 0, due: 0, published: 0, replaced: 0, failed: 0, incomplete: 0, tidied: 0, homeRows: 0, outOfQuota: false, channelsFull: 0, firstError: null });
 const video = (tutorial: string, over: Partial<Due> = {}): Due => ({
   tutorial, language: 'es', sha256: 'a'.repeat(64), title: tutorial, description: 'd', playlist: 'Traductores', bytes: 5,
   channelId: CHANNELS.es, replaces: null, ...over
 });
 
-type Section = { id: string; snippet: { type: string; position: number; title?: string }; contentDetails: { channels?: string[]; playlists?: string[] } };
+type Section = { id: string; snippet: { type: string; position?: number; title?: string }; contentDetails: { channels?: string[]; playlists?: string[] } };
 
 /**
  * `uploads`: how many the project may put up before YouTube's day is out; `perChannel`: how many each
@@ -232,7 +232,7 @@ describe('the publish job', () => {
     const yt = youtube({ sections: rows });
     const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: null };
     const d = deps([video('record-a-passage')], yt, undefined, [es]);
-    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1 });
+    expect(await publishTutorials(d.deps, fresh())).toMatchObject({ branded: 1, brandFailed: 0, held: 3, published: 1, homeRows: 3 });
     expect(yt.calls.slice(1, 9)).toEqual([
       'GET /youtube/v3/channels', 'POST /upload/youtube/v3/channelBanners/insert', 'PUT /youtube/v3/channels',
       'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections', 'POST /youtube/v3/channelSections'
@@ -255,6 +255,27 @@ describe('the publish job', () => {
     expect(again.calls).toEqual([
       'POST https://oauth2.googleapis.com/token', 'GET /youtube/v3/channelSections', 'GET /youtube/v3/playlists', 'GET /youtube/v3/commentThreads', 'GET /youtube/v3/commentThreads'
     ]);
+  });
+
+  // Why: a run that put up no video still spent YouTube's whole day on the home pages' 120 rows, put
+  // again each run though they were laid out, so a day held 23 new versions where it had held 56 (LAN-295).
+  it.each([
+    ['YouTube counts its places from 1', (place: number) => ({ position: place + 1 })],
+    ['YouTube answers no place', () => ({})]
+  ])('leaves a home page already laid out as it is when %s', async (_, placed) => {
+    const others = (Object.keys(CHANNELS) as (keyof typeof CHANNELS)[]).filter((l) => l !== 'es').map((l) => CHANNELS[l]);
+    const title = WORDS.es.otherChannels;
+    const laidOut = [
+      { type: 'multipleChannels', title, channels: others.slice(0, 8) },
+      { type: 'multipleChannels', title, channels: others.slice(8) },
+      { type: 'singlePlaylist', playlists: ['PLtrad'] }
+    ];
+    const rows = laidOut.map(({ type, title: name, ...ids }, place) =>
+      ({ id: `row${place}`, snippet: { type, ...(name ? { title: name } : {}), ...placed(place) }, contentDetails: ids }) as Section);
+    const yt = youtube({ sections: rows });
+    const es: Channel = { channelId: CHANNELS.es, language: 'es', branded: await brandOf('es', BANNER) };
+    expect(await publishTutorials(deps([], yt, undefined, [es]).deps, fresh())).toMatchObject({ homeRows: 0, firstError: null });
+    expect(yt.calls.filter((c) => c.endsWith('/channelSections'))).toEqual(['GET /youtube/v3/channelSections']);
   });
 
   it('gives a playlist the run made its row on the home page before the run ends (decision 192)', async () => {

@@ -25,7 +25,7 @@ pw=$(openssl rand -hex 24)   # hex, so the URL needs no escaping
 
 sql=$(mktemp); trap 'rm -f "$sql"' EXIT
 printf "alter role diag_reader with login password '%s';\n" "$pw" > "$sql"
-npx supabase db query --linked -f "$sql" > /dev/null
+npx supabase db query -f "$sql" --remote --yes > /dev/null
 echo "✓ diag_reader can log in on $ref"
 
 # On stdin, not as an argument, which npx would write to npm's debug log.

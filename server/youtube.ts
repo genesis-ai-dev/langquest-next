@@ -177,37 +177,6 @@ export const outOfQuota = (e: unknown) => e instanceof YouTubeError && /quota|ra
  */
 export const channelFull = (e: unknown) => e instanceof YouTubeError && e.reason === 'uploadLimitExceeded';
 
-/**
- * A fetch that counts the YouTube calls made through it, for the publish
- * job's run (server/tutorialPublish.ts): each resource and method, as
- * `yt_channelSections_put`, and `yt_units`, what YouTube's table of costs
- * gives these calls (a read 1, a write 50). A video's upload is counted
- * (`yt_upload_videos_post`) but not in the units: YouTube counts uploads
- * against a day's limit of its own (decisions.md 180). Why: on 2026-10-30 a
- * run put up 56 videos, 52 of them new versions, before the day's 10,000
- * units ran out; since 2026-11-14 a run puts up about 23 new versions, though
- * a new version's own calls cost about 150, and the job could not say what
- * spends the rest (LAN-295).
- */
-export function countingCalls(fetcher: Fetch): { fetcher: Fetch; counts: Record<string, number> } {
-  const counts: Record<string, number> = {};
-  const add = (key: string, by: number) => { counts[key] = (counts[key] ?? 0) + by; };
-  return {
-    counts,
-    fetcher: (input, init) => {
-      const url = new URL(input);
-      const call = /^\/(upload\/)?youtube\/v3\/([A-Za-z]+)/.exec(url.pathname);
-      if (url.hostname === 'www.googleapis.com' && call) {
-        const method = (init?.method ?? 'GET').toLowerCase();
-        const upload = call[1] !== undefined;
-        add(`yt_${upload ? 'upload_' : ''}${call[2]}_${method}`, 1);
-        if (!upload || call[2] !== 'videos') add('yt_units', method === 'get' ? 1 : 50);
-      }
-      return fetcher(input, init);
-    }
-  };
-}
-
 async function answer<T>(response: Response): Promise<T> {
   if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T;
   const body = (await response.json().catch(() => null)) as { error?: string | { errors?: { reason?: string; location?: string }[]; status?: string } } | null;
@@ -296,7 +265,7 @@ export async function revoke(fetcher: Fetch, token: string): Promise<void> {
   });
 }
 
-interface Section { id: string; snippet: { type: string; title?: string; position: number }; contentDetails?: { channels?: string[]; playlists?: string[] } }
+interface Section { id: string; snippet: { type: string; title?: string; position?: number }; contentDetails?: { channels?: string[]; playlists?: string[] } }
 interface Row { type: 'multipleChannels' | 'singlePlaylist'; title?: string; ids: string[] }
 
 /**
@@ -317,13 +286,23 @@ const rowsOf = <T>(all: T[], most: number): T[][] => {
  * the fewest even rows of at most CHANNEL_ROW, then a row for each of the channel's playlists in HOME_ORDER,
  * everyone's first. Only the rows that differ are put or taken away, so a
  * channel already laid out costs 2 units of the day's 10,000; each row put
- * or taken away costs 50. A playlist with no video yet has no row until it
- * has one. Rows people added by hand in Studio give way to these.
+ * or taken away costs 50 (`wrote` is told of each). A playlist with no video
+ * yet has no row until it has one. Rows people added by hand in Studio give
+ * way to these.
+ *
+ * A row is the same when its kind, title and channels or playlist are, at
+ * the same place in YouTube's order. The number YouTube answers as its
+ * `position` is not compared: on 2026-11-12 and 11-16 a run of the publish
+ * job that put up no video and changed no channel's look still spent the
+ * day's 10,000 units, about 50 for each of the 120 rows of all the channels,
+ * so the rows were put again each run though they were laid out; a day then
+ * held about 23 new versions where it had held 56 (LAN-295).
  */
-export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage): Promise<'made' | 'updated'> {
+export async function setHome(fetcher: Fetch, token: string, language: ChannelLanguage, wrote?: () => void): Promise<'made' | 'updated'> {
+  // In YouTube's order; a section answered without a place keeps the order YouTube answered it in.
   const have = ((await answer<{ items?: Section[] }>(
     await fetcher(`${API}/channelSections?part=snippet,contentDetails&mine=true`, { headers: json(token) }))).items ?? [])
-    .sort((a, b) => a.snippet.position - b.snippet.position);
+    .sort((a, b) => (a.snippet.position ?? 0) - (b.snippet.position ?? 0));
   const lists = await playlistsOf(fetcher, token);
   const want: Row[] = [
     ...rowsOf((Object.keys(CHANNELS) as ChannelLanguage[]).filter((l) => l !== language).map((l) => CHANNELS[l]), CHANNEL_ROW)
@@ -333,16 +312,17 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       return id ? [{ type: 'singlePlaylist', ids: [id] }] : [];
     })
   ];
-  const same = (row: Row, section: Section, position: number) =>
-    section.snippet.type === row.type && section.snippet.position === position && (row.title === undefined || section.snippet.title === row.title) &&
+  const same = (row: Row, section: Section) =>
+    section.snippet.type === row.type && (row.title === undefined || section.snippet.title === row.title) &&
     JSON.stringify((row.type === 'multipleChannels' ? section.contentDetails?.channels : section.contentDetails?.playlists) ?? []) === JSON.stringify(row.ids);
   let made = false;
   for (let position = 0; position < Math.max(want.length, have.length); position += 1) {
     const row = want[position];
     const section = have[position];
-    if (row && section && same(row, section, position)) continue;
+    if (row && section && same(row, section)) continue;
     if (!row) {
       await answer(await fetcher(`${API}/channelSections?id=${encodeURIComponent(section!.id)}`, { method: 'DELETE', headers: json(token) }));
+      wrote?.();
       continue;
     }
     const body = {
@@ -351,6 +331,7 @@ export async function setHome(fetcher: Fetch, token: string, language: ChannelLa
       contentDetails: row.type === 'multipleChannels' ? { channels: row.ids } : { playlists: row.ids }
     };
     await answer(await fetcher(`${API}/channelSections?part=snippet,contentDetails`, { method: section ? 'PUT' : 'POST', headers: json(token), body: JSON.stringify(body) }));
+    wrote?.();
     made ||= !section;
   }
   return made ? 'made' : 'updated';
