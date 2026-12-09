@@ -358,12 +358,17 @@ someone may give the app one of ten icons, five calculators and five
 notepads, and a code of 4 to 12 digits. From then on the app opens on a
 working calculator or notepad, and the code typed there opens LangQuest.
 `expo-alternate-app-icons` changes the icon: on Android it turns one of ten
-`<activity-alias>` launcher entries on and the usual one off (made by
+`<activity-alias>` launcher entries on and LangQuest's own entry off (made by
 `./plugins/withAndroidAppIcons`, which runs only the package's Android steps,
-labels each "Calculator" or "Notes" in the phone's language and copies the
-app's link filters onto each; since 2026-11-05 it holds the icon list itself,
-so the iPhone build's embedded settings carry none, and Android's manifest is
-the same as before). It needs no permission,
+labels each "Calculator" or "Notes" in the phone's language and leaves
+every link with the app's own activity, which stays on; since 2026-11-05 it
+holds the icon list itself, so the iPhone build's embedded settings carry
+none). Since 2026-12-09 a small Android module (`modules/disguise-launcher`)
+puts right, as an update lands, the entries an older build left on a
+disguised phone, so LangQuest's icon does not show beside the disguise's
+(on an app that was force-stopped, until it is next opened; decisions.md
+171, amended 2026-12-09); it listens only for the system's
+own "this app was updated" broadcast. It needs no permission,
 and only the person changes it, from inside the app, and can change it back
 there (Deceptive Behavior: changes to the home screen with the user's
 knowledge and consent, easily reversed). The code is kept on the phone as a
