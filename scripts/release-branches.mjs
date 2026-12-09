@@ -34,7 +34,7 @@
 //                                                           start Claude on copies whose checks failed
 //   node scripts/release-branches.mjs conflict-note --branch <copy branch> --pr <n>
 //                                                           without Claude: name the files in conflict
-//   node scripts/release-branches.mjs finish-copy --branch <copy branch> --pr <n> --start <commit>
+//   node scripts/release-branches.mjs finish-copy --branch <copy branch> --pr <n> --start <commit> [--denied <n>]
 //                                                           after Claude: push its commits, comment, and
 //                                                           turn on auto-merge, or try again within the hour
 //
@@ -115,8 +115,16 @@ export const CLAUDE_LABEL = 'copy-claude';
 export const CONFLICT_LABEL = 'copy-conflict';
 /** The label of a copy that is still not finished, or still fails its checks, after Claude's tries: a person fixes it. */
 export const PERSON_LABEL = 'copy-needs-person';
+/**
+ * The label of a copy whose last Claude run was not allowed to run a command
+ * it needed (npm ci, the guardrails): its tries then check nothing, and the
+ * fix is in the workflow, not in the copy. The ops dashboard says so.
+ */
+export const BLOCKED_LABEL = 'copy-claude-blocked';
 /** How many times the hourly run starts Claude again on a copy before a person must finish it. */
 export const FIX_TRIES = 3;
+/** How long one Claude run may take: release-copy-conflict.yml's timeout-minutes. */
+export const CLAUDE_MINUTES = 60;
 /** The repository_dispatch event that starts Claude on a copy with a conflict (startClaude). */
 export const DISPATCH_EVENT = 'release-copy';
 /** How the hourly run's comment on a try for failed checks starts. */
@@ -141,10 +149,14 @@ export const RESULTS = ['copied', 'copied in part', 'left out'];
  * CLAUDE_LABEL on a copy with a conflict does not mean that Claude is on it:
  * GitHub runs no pull_request workflow on a pull request with a conflict,
  * so the label started nothing (PR 347, 2026-11-06), and the hourly run
- * starts Claude through a repository_dispatch instead (startClaude).
+ * starts Claude through a repository_dispatch instead (startClaude). That
+ * Claude runs for up to an hour (the workflow's timeout), so within the
+ * hour after the last try (`sinceTry`, in minutes) Claude is on it: on
+ * 2026-11-06 a run started by hand at 03:25 UTC sent Claude to PR 347, and
+ * the hourly run at 03:26 counted that try as failed.
  */
-export function nextForCopy({ labels, gate, tries, conflicting = false }) {
-  if (labels.includes(PERSON_LABEL) || (labels.includes(CLAUDE_LABEL) && !conflicting)) return 'none';
+export function nextForCopy({ labels, gate, tries, conflicting = false, sinceTry = Infinity }) {
+  if (labels.includes(PERSON_LABEL) || (labels.includes(CLAUDE_LABEL) && (!conflicting || sinceTry < CLAUDE_MINUTES))) return 'none';
   if (!labels.includes(CONFLICT_LABEL) && gate !== 'FAILURE' && !conflicting) return 'none';
   return tries < FIX_TRIES ? 'try' : 'person';
 }
@@ -308,8 +320,23 @@ export function mergesToCopy(merges, rebuildShas) {
  */
 export function mergeName(message) {
   const m = /^Merge pull request #(\d+) from \S+[^\n]*(?:\r?\n\s*([^\n]+))?/.exec(message);
-  return m ? { pr: Number(m[1]), title: m[2]?.trim() || null, label: `#${m[1]}${m[2]?.trim() ? ` ${m[2].trim()}` : ''}` }
-    : { pr: null, title: null, label: message.split('\n', 1)[0] };
+  const title = m?.[2] ? withoutIssueIds(m[2]) : '';
+  return m ? { pr: Number(m[1]), title: title || null, label: `#${m[1]}${title ? ` ${title}` : ''}` }
+    : { pr: null, title: null, label: withoutIssueIds(message.split('\n', 1)[0]) };
+}
+
+/**
+ * A copy names no Linear issue (docs/decisions/2026-11-24-a-merge-closes-the-issues-it-fixes.md):
+ * Linear's GitHub integration moves an issue a newly opened pull request names to In Progress,
+ * and an issue the merge on main had already sent to Deploying or Live stayed there. The copy
+ * names its merge on main ("#382"), which names the issue.
+ */
+export function withoutIssueIds(text) {
+  return String(text)
+    .replace(/\s*\(\s*LAN-\d+(?:\s*,\s*LAN-\d+)*\s*\)/gi, '')
+    .replace(/\bLAN-\d+\b:?\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** The commits a copy pull request carries, from its body's list (`- <sha> #<pr> <title>`), oldest first. */
@@ -317,9 +344,13 @@ export function commitsOfCopy(body) {
   return [...(body ?? '').matchAll(/^- ([0-9a-f]{40})\b/gm)].map((m) => m[1]);
 }
 
+// spawnSync stops at 1 MB of output by default and then gives no status, which read as a failed
+// command: release/ios's log of messages passed 1 MB on 2026-11-21 and every copy's finish failed (#611, #612).
+const MAX_OUTPUT = 256 * 1024 * 1024;
+
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', ...opts });
-  if (r.status !== 0 && !opts.allowFail) throw new Error(`${cmd} ${args.join(' ')}: ${r.stderr || r.stdout}`);
+  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: MAX_OUTPUT, ...opts });
+  if (r.status !== 0 && !opts.allowFail) throw new Error(`${cmd} ${args.join(' ')}: ${r.error?.message ?? (r.stderr || r.stdout)}`);
   return r;
 }
 const git = (...args) => run('git', args).stdout.trim();
@@ -357,13 +388,32 @@ function makeLabel(name) {
     [CLAUDE_LABEL]: ['5319E7', 'A copy onto a release branch that Claude examines, finishes or fixes'],
     [CONFLICT_LABEL]: ['D93F0B', 'A copy onto a release branch that Claude has not finished'],
     [PERSON_LABEL]: ['B60205', 'A copy onto a release branch that a person must fix'],
+    [BLOCKED_LABEL]: ['B60205', 'The copy workflow did not let Claude run a command it needed'],
   }[name];
   run('gh', ['label', 'create', name, '--force', '--color', color, '--description', description]);
 }
 
-/** Commit main's release machinery onto HEAD, when the branch's differs. */
+/** The decision files a text cites by path, as scripts/decisions.test.ts reads citations. */
+export function citedDecisions(text) {
+  const names = [...text.matchAll(/decisions\/((?:\d{4}-\d{2}-\d{2}|\d{4})-[a-z0-9-]*[a-z0-9])/g)].map((m) => `docs/decisions/${m[1]}.md`);
+  return [...new Set(names)].sort();
+}
+
+/**
+ * Commit main's release machinery onto HEAD, when the branch's differs, with
+ * the decisions it cites by path that the branch lacks. A release branch
+ * takes no merge that changes only docs, so a decision newer than the branch
+ * is not on it, and scripts/decisions.test.ts fails a copy whose machinery
+ * cites one: from 2026-11-18 to 11-22, 26 copies failed `unit` on
+ * release-copy-conflict.yml's citation of the decision of 2026-11-20. A
+ * decision is a doc, and no phone build holds it.
+ */
 function takeMachinery() {
   git('checkout', 'origin/main', '--', ...MACHINERY);
+  const text = MACHINERY.map((f) => readFileSync(resolve(root, f), 'utf8')).join('\n');
+  const lacking = citedDecisions(text).filter((f) => !existsSync(resolve(root, f))
+    && run('git', ['cat-file', '-e', `origin/main:${f}`], { allowFail: true }).status === 0);
+  if (lacking.length) git('checkout', 'origin/main', '--', ...lacking);
   if (run('git', ['diff', '--cached', '--quiet'], { allowFail: true }).status !== 0) {
     git('commit', '--quiet', '-m', "Take the release branches' workflows and scripts from main (decisions.md 155)");
   }
@@ -545,8 +595,10 @@ function fixFailedCopies(platform, fresh = { pushed: new Set(), labelled: new Se
     if (!commitOfCopy(pr.headRefName) || (fresh.labelled.has(pr.number) && !conflicting)) continue;
     const labels = (pr.labels ?? []).map((l) => l.name);
     const gate = fresh.pushed.has(pr.number) ? null : (pr.statusCheckRollup ?? []).filter((c) => c.name === 'gate').at(-1)?.conclusion ?? null;
-    const tries = (pr.comments ?? []).filter((c) => isTry(c.body)).length;
-    const step = nextForCopy({ labels, gate, tries, conflicting });
+    const tried = (pr.comments ?? []).filter((c) => isTry(c.body));
+    const tries = tried.length;
+    const sinceTry = tried.length ? (Date.now() - Date.parse(tried.at(-1).createdAt)) / 60000 : Infinity;
+    const step = nextForCopy({ labels, gate, tries, conflicting, sinceTry });
     const unfinished = labels.includes(CONFLICT_LABEL);
     if (step === 'try') {
       const why = unfinished ? `${UNFINISHED_NOTE}, so Claude tries again`
@@ -643,8 +695,14 @@ export function conflictNote(sha, base, files, after = []) {
   ].join('\n');
 }
 
-/** Whether HEAD already carries a copy of `sha` (git cherry-pick -x names it). */
-const copied = (sha) => git('log', '--format=%B', 'HEAD').includes(`cherry picked from commit ${sha}`);
+/**
+ * Whether `ref` already carries a copy of `sha` (git cherry-pick -x names it). Git searches the
+ * messages, so the answer does not grow with the branch's history (2026-11-21, #611, #612).
+ */
+export function copiedOn(sha, ref = 'HEAD', cwd = root) {
+  return run('git', ['log', '-1', '--format=%H', '--fixed-strings', `--grep=cherry picked from commit ${sha}`, ref], { cwd }).stdout.trim() !== '';
+}
+const copied = (sha) => copiedOn(sha);
 
 /** Try the next copy again on this branch to find the files in conflict, then put it back and comment once. */
 function noteConflict(branch, pr) {
@@ -692,7 +750,7 @@ function pushCopy(branch, start) {
  * failed), the copy is labelled CONFLICT_LABEL alone, and the hourly run
  * starts Claude again (fixFailedCopies).
  */
-function finishCopy(branch, pr, start, file = RESULT_FILE) {
+function finishCopy(branch, pr, start, denied = 0, file = RESULT_FILE) {
   if (!commitOfCopy(branch)) throw new Error(`${branch} is not a copy branch`);
   const view = JSON.parse(run('gh', ['pr', 'view', pr, '--json', 'state,body']).stdout);
   if (view.state !== 'OPEN') return console.log(`#${pr}: ${String(view.state).toLowerCase()}, so there is nothing to finish`);
@@ -707,6 +765,12 @@ function finishCopy(branch, pr, start, file = RESULT_FILE) {
     || git('status', '--porcelain', '--untracked-files=no') !== '';
   let outcome = midway ? { done: false, why: 'Claude left changes that are not committed' }
     : copyResult({ listed: commitsOfCopy(view.body), names, result, onBranch: copied });
+  // A refused command no longer holds a copy back (2026-11-21): the release branch takes a copy only
+  // when its guardrails gate passes (.github/rulesets/release.json), so the tests run on every copy
+  // whatever Claude could run. Holding copies back for a refused command left checked copies
+  // unfinished four times in two days (#578, #588, #590, #595, #597). The count is only logged.
+  if (denied > 0) console.log(`#${pr}: Claude was refused ${denied} npm, npx or node command(s); the gate still runs the tests`);
+  run('gh', ['pr', 'edit', pr, '--remove-label', BLOCKED_LABEL], { allowFail: true });
   const head = git('rev-parse', 'HEAD');
   if (head !== start) {
     // Pushed even when not finished, so that the next try starts from Claude's commits.
@@ -740,7 +804,7 @@ async function main() {
   const opt = (name) => rest[rest.indexOf(`--${name}`) + 1];
   if (command === 'tidy') return tidy();
   if (command === 'conflict-note') return noteConflict(opt('branch'), opt('pr'));
-  if (command === 'finish-copy') return finishCopy(opt('branch'), opt('pr'), opt('start'));
+  if (command === 'finish-copy') return finishCopy(opt('branch'), opt('pr'), opt('start'), rest.includes('--denied') ? Number(opt('denied')) || 0 : 0);
   if (command !== 'after-merge') throw new Error('usage: release-branches.mjs after-merge --platform <p> --old <fp> --new <fp> --sha <commit> | tidy | conflict-note | finish-copy');
   const platform = opt('platform');
   const sha = opt('sha');
