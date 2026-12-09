@@ -1067,12 +1067,15 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 577 * 1024;
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
 // Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
+// Raised by 1 KB with Expo SDK 58.1.1 (Carl Sauder, 2026-12-09), 77 bytes past it in production, where main stood at
+// the budget to the byte: 61 bytes in @expo/metro-runtime's entry chunk and 16 in the main one, Expo's own code.
 // Raised by 4 KB with names from the language list (Caleb Koster, 2026-12-09,
 // docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md): 3 KB past it in production.
 // languageLabel, which every screen calls, asks the list's names kept on the phone (reference/listNamesModel.ts),
 // and every screen's host draws again when they come (reference/useListNames.ts); the read itself loads when a name
 // is first missing.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 346 * 1024;
+// Main's 343 KB and this branch's 4 KB (names from the language list), added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 347 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

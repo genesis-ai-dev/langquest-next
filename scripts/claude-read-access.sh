@@ -29,7 +29,7 @@ token=$(openssl rand -hex 32)
 
 sql=$(mktemp); trap 'rm -f "$sql"' EXIT
 printf "alter role claude_reader with login password '%s';\nalter role agent_reader with login password '%s';\n" "$claude_pw" "$agent_pw" > "$sql"
-npx supabase db query --linked -f "$sql" > /dev/null
+npx supabase db query -f "$sql" --remote --yes > /dev/null
 echo "✓ claude_reader and agent_reader can log in on $ref"
 
 # On stdin, not as an argument, which npx would write to npm's debug log.
