@@ -47,6 +47,11 @@ create index languoid_requests_waiting on public.languoid_requests (created_at) 
 alter table public.languoid_requests enable row level security;
 revoke all on table public.languoid_requests from public, anon, authenticated;
 grant all on table public.languoid_requests to service_role;
+-- Whether a languoid is pending is shown to everyone who searches the list,
+-- signed in or not (search_languoids, security invoker): those two columns
+-- only, never who asked or what they wrote.
+grant select (languoid_id, status) on table public.languoid_requests to anon, authenticated;
+create policy languoid_requests_status on public.languoid_requests for select to anon, authenticated using (true);
 
 -- ---- a languoid's code --------------------------------------------------------------
 
@@ -63,7 +68,7 @@ grant execute on function public.languoid_code to anon, authenticated, service_r
 
 -- Whether the languoid waits for staff: its request has not been decided.
 create or replace function public.languoid_pending(p_languoid uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
+returns boolean language sql stable security invoker set search_path = '' as $$
   select exists (select 1 from public.languoid_requests r where r.languoid_id = p_languoid and r.status = 'waiting');
 $$;
 grant execute on function public.languoid_pending to anon, authenticated, service_role;

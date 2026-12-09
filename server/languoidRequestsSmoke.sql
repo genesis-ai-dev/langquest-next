@@ -58,6 +58,15 @@ do $$ declare v jsonb; v_l uuid := (select id from smoke_ids where what = 'rasuw
   if v->>'existing' <> 'true' or (v->'languoid'->>'id')::uuid <> v_l then raise exception 'the same name again: %', v; end if;
   if (select state from public.languoid_states(array[v_l])) <> 'pending' then raise exception 'state pending'; end if;
 end $$;
+-- Signed out, the list's search marks it pending too, and the rest of a request stays hidden.
+set local role anon;
+select pg_temp.as_caller(null);
+do $$ declare v text; begin
+  if not exists (select 1 from public.search_languoids('rasuwa') s where s.pending) then raise exception 'signed out: pending'; end if;
+  begin select requested_by::text into v from public.languoid_requests limit 1;
+    raise exception 'signed out read who asked';
+  exception when insufficient_privilege then null; end;
+end $$;
 reset role;
 do $$ declare v_l uuid := (select id from smoke_ids where what = 'rasuwa'); begin
   if (select count(*) from public.languoid_requests where languoid_id = v_l) <> 1 then raise exception 'one request'; end if;
