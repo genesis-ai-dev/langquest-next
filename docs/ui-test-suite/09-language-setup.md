@@ -277,7 +277,7 @@ Expected:
 - Locally the language list returns nothing, so the test checks the sheet
   and that "Link it" stays disabled; picking an entry runs on preview.
 
-### SETUP-085 Ask to add a language the list lacks from its search; others find it pending
+### SETUP-086 Ask to add a language the list lacks from its search; others find it pending
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (e2e/ui/09-language-setup-missing.spec.ts)
 
 Preconditions (in addition to the global ones):

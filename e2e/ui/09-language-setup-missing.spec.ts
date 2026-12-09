@@ -1,6 +1,6 @@
 // SETUP: a language the language list lacks, asked for from a search of the
 // list (docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md,
-// docs/ui-test-suite/09-language-setup.md SETUP-085). An admin's search finds
+// docs/ui-test-suite/09-language-setup.md SETUP-086). An admin's search finds
 // nothing and asks to add it; it is in the list at once, pending, and is
 // linked; another search finds it marked pending; staff merge it into the
 // language the list has (as the ops dashboard and the script do, with the
@@ -52,7 +52,7 @@ async function staffMerge(name: string, into: string, glottocode: string): Promi
   expect(await service('rpc/languoid_request_found', { p_request: row.id, p_languoid: l!.id, p_by: 'ui test' })).toBe('found');
 }
 
-test('SETUP-085 Ask to add a language the list lacks from its search; others find it pending; staff merge it', async ({ page }) => {
+test('SETUP-086 Ask to add a language the list lacks from its search; others find it pending; staff merge it', async ({ page }) => {
   const w = world();
   const name = 'Rasuwa Tamang';
   // Glottolog's name for it; the code changes each run, so the test runs again on the same database.
