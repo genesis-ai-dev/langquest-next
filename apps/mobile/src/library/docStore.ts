@@ -144,9 +144,27 @@ export async function docText(hash: string): Promise<string | null> {
   return (await hashOf(text)) === hash ? text : null;
 }
 
+/**
+ * Documents being read from disk into memory, by hash, and being fetched from the server, by
+ * organization and hash (the server gives only what an organization may read): a second read of one
+ * waits for the first. New language's hooks asked for every shared template twice, and read them
+ * from disk again each time another read finished.
+ */
+const diskReads = new Map<string, Promise<LibraryDoc | null>>();
+const serverReads = new Map<string, Promise<LibraryDoc | null>>();
+
+/** A document from disk, kept in memory: one read of each at a time. */
+function readHeld(hash: string): Promise<LibraryDoc | null> {
+  const under = diskReads.get(hash);
+  if (under) return under;
+  const read = fromDisk(hash).finally(() => diskReads.delete(hash));
+  diskReads.set(hash, read);
+  return read;
+}
+
 /** A document this phone holds, from memory or disk, never the server. */
 export async function heldDoc(hash: string): Promise<LibraryDoc | null> {
-  return memory.get(hash) ?? (await fromDisk(hash));
+  return memory.get(hash) ?? (await readHeld(hash));
 }
 
 /**
@@ -278,32 +296,19 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
     const missing: string[] = [];
     for (const h of want) {
       seen.add(h);
-      const doc = memory.get(h) ?? (await fromDisk(h));
+      const doc = memory.get(h) ?? (await readHeld(h));
       if (doc) out.set(h, doc);
       else missing.push(h);
     }
     // One refusal is enough to know the server is away this time.
-    for (let i = 0; i < missing.length && !failed; i += 100) {
-      let rows: { hash: string; body: string }[];
-      try {
-        const { data, error, status } = await server.getDocuments(orgId, missing.slice(i, i + 100));
-        if (error) throw serverError(error, status);
-        rows = (data ?? []) as { hash: string; body: string }[];
-      } catch (e) {
-        failed ??= e instanceof Error ? e : new Error(String(e));
-        continue;
-      }
-      for (const row of rows) {
-        const doc = await admit(row.hash, row.body);
-        if (!doc) continue;
-        out.set(row.hash, doc);
-        // The copy on disk is for being offline. A browser that cannot write files still shows every
-        // document from memory; stopping here showed one Bible of many on New language's step 4 (LAN-194).
-        if (!diskRefused) {
-          await toDisk(row.hash, row.body).catch((e: unknown) => {
-            diskRefused = true;
-            noteExpected('library documents on disk', e);
-          });
+    if (missing.length && !failed) {
+      const fetched = fromServer(orgId, missing);
+      for (let i = 0; i < missing.length; i++) {
+        try {
+          const doc = await fetched[i]!;
+          if (doc) out.set(missing[i]!, doc);
+        } catch (e) {
+          failed ??= e instanceof Error ? e : new Error(String(e));
         }
       }
     }
@@ -323,6 +328,54 @@ export async function loadDocs(orgId: string, hashes: (string | null | undefined
   if (out.size) notify();
   if (failed) throw failed;
   return out;
+}
+
+/**
+ * Each hash from the server, a hundred to a request, one request after another; a hash another read
+ * is already fetching is that read's. After a refusal the rest are not asked: one is enough to know
+ * the server is away this time. Null for a hash the server does not give this organization.
+ */
+function fromServer(orgId: string, hashes: readonly string[]): Promise<LibraryDoc | null>[] {
+  const key = (h: string) => `${orgId}|${h}`;
+  const mine = hashes.filter((h) => !serverReads.has(key(h)));
+  const settle = new Map<string, { resolve: (doc: LibraryDoc | null) => void; reject: (e: unknown) => void }>();
+  for (const h of mine) {
+    const read = new Promise<LibraryDoc | null>((resolve, reject) => settle.set(h, { resolve, reject }));
+    serverReads.set(key(h), read);
+    void read.then(() => serverReads.delete(key(h)), () => serverReads.delete(key(h)));
+  }
+  if (mine.length) {
+    void (async () => {
+      let refused: unknown = null;
+      for (let i = 0; i < mine.length; i += 100) {
+        const batch = mine.slice(i, i + 100);
+        if (refused) { for (const h of batch) settle.get(h)!.reject(refused); continue; }
+        try {
+          const { data, error, status } = await server.getDocuments(orgId, batch);
+          if (error) throw serverError(error, status);
+          const got = new Map<string, LibraryDoc>();
+          for (const row of (data ?? []) as { hash: string; body: string }[]) {
+            const doc = await admit(row.hash, row.body);
+            if (!doc) continue;
+            got.set(row.hash, doc);
+            // The copy on disk is for being offline. A browser that cannot write files still shows every
+            // document from memory; stopping here showed one Bible of many on New language's step 4 (LAN-194).
+            if (!diskRefused) {
+              await toDisk(row.hash, row.body).catch((e: unknown) => {
+                diskRefused = true;
+                noteExpected('library documents on disk', e);
+              });
+            }
+          }
+          for (const h of batch) settle.get(h)!.resolve(got.get(h) ?? null);
+        } catch (e) {
+          refused = e;
+          for (const h of batch) settle.get(h)!.reject(e);
+        }
+      }
+    })();
+  }
+  return hashes.map((h) => serverReads.get(key(h))!);
 }
 
 function notify() {
