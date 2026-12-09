@@ -2191,6 +2191,27 @@ Expected:
 
 ---
 
+### SETUP-085 New language draws its six steps before it reads the library, then reads each list and document once
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+New language's later steps read the library (what other organizations share,
+their documents, Bible Brain's lists) only once its six steps are on
+screen, and each list and document once (decision 146, amended
+2026-12-09). On a slow Android tablet the six steps came 8 s after the tap.
+
+Steps:
+1. Org home → "New language", watching the requests to the server.
+2. Wait for the six steps to come in, then tap Start.
+
+Expected:
+- The six steps show with no library request made yet.
+- Once they are in, the shared lists of templates, flows, reference
+  material, book names and numberings are asked for, each once, and no
+  document is asked for twice.
+- Start opens "1 of 6 · Language".
+
+---
+
 ## The guide editor
 
 ### SETUP-056 Write a guide and publish it

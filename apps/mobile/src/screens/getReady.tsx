@@ -776,7 +776,10 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
   const rendered = terms.filter((term) => term.renderings.length > 0).length;
   const found = search.found.length + ownNotes.length + (showTerms ? 1 : 0);
   const go = (to: Parameters<Ctx['go']>[0], params: Record<string, string>) => { setAdding(false); ctx.go(to, params); };
-  const hasVideos = useDictionaries(ctx).some((d) => d.dict.kind === 'videos');
+  // Films come with a video dictionary and with FIA's guides (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
+  // amended 2026-12-09): either one on shows the row, so the admin can turn them on.
+  const dictionaryVideos = useDictionaries(ctx).some((d) => d.dict.kind === 'videos');
+  const hasVideos = dictionaryVideos || h.items.some((x) => x.on && x.kind === 'guide' && x.doc.format === 'collection@1' && patternOf(x.doc) === 'FIA');
   return (
     <Screen header={<Header title={t('org.language.referenceMaterial')} sub={lang} onBack={ctx.back} />} bodyStyle={{ gap: space.sm }}
       footer={h.may ? <PrimaryBtn label={t('getReady.page.addMore')} icon="plus" help={t('getReady.page.addMoreHelp')} onPress={() => setAdding(true)} /> : undefined}>
