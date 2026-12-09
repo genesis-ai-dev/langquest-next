@@ -605,7 +605,8 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // merged.
 // Release copy (2026-12-09): +1 KB for Share nearby's Starting… that says when it is slow (#977) and +2 KB for
 // supabase-js 2.120.0 (#948), as main raised it, without the budget main's one switch with cards took.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
+// +5 KB with a step's language linked to the language list (#971): main raised it 4 KB and 1 KB more.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 554 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1020,7 +1021,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
 // order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
 // Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
 // merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
+// +4 KB with a step's language linked to the language list (#971): the rule for two steps in one language, the read of
+// each team language's languoid and the Language sheet's sections.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 330 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
