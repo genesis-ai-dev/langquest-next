@@ -129,6 +129,21 @@ if (platform === 'android') for (const dev of devices) {
   }));
 }
 
+// The on-screen keyboard shows while the run lasts, as on a phone, even on an
+// emulator with a hardware keyboard (CI's, hw.keyboard=yes), and is put back as
+// it was. Android 16 leaves it off there, and Maestro's hideKeyboard is a
+// plain Back: with no keyboard up, it closed the sheet the flow was typing in
+// (P0-coordinator-ask-override, JRN-006, PASS-068, ACCT-057 and
+// P0-signout-handover on an Android 16.1 emulator, 2026-12-09).
+if (platform === 'android') for (const dev of devices) {
+  const setting = (...a) => spawnSync('adb', ['-s', dev, 'shell', 'settings', ...a], { encoding: 'utf8' });
+  const was = setting('get', 'secure', 'show_ime_with_hard_keyboard').stdout.trim();
+  setting('put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  process.on('exit', () => {
+    if (was && was !== 'null') setting('put', 'secure', 'show_ime_with_hard_keyboard', was); else setting('delete', 'secure', 'show_ime_with_hard_keyboard');
+  });
+}
+
 // Reduce Motion on in the simulator while the run lasts, as Android's zero
 // animation scales are, and put back as it was. XCUITest reads the screen once
 // the app is idle, and a toast's bar running down kept it busy until the toast
