@@ -177,7 +177,13 @@ ends with the same results as a book's (section 3), in the same words.
 
 Where it differs from the plan above:
 
-- **A section's round mark stays one tap**, as a chapter's does; only a book's download opens the sheet.
+- **A section's round mark stayed one tap**, as a chapter's does; only a book's download opened the sheet. Since
+  2026-12-09 it takes the book's flow (Carl: My Book In French's sections downloaded at once, with none of a book's
+  sheets): its tap opens the size sheet, with the videos row, then the download's sheet while it runs, keeps it for
+  later offline with nobody near, offers a teammate's phone in range that holds what the section lacks, and opens a
+  download under way again (`useGroupDownload`, `sectionTapOf`). One mark still does it all: it asks to let the
+  passages go only once every one is kept. The outline's map shows a save from a teammate's phone once, over all its
+  sections (`NearbySaveBar`).
 - **A server download has no "No room" result.** Room is checked before it starts, as before (the size sheet), and a
   download short of room mid-way shows as files still to come.
 - **"One at a time" says which book runs**, in a toast, but does not offer to open it: the toast has no button.
