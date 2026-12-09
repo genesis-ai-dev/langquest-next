@@ -49,8 +49,12 @@ export interface NearbyFetchFile {
 export interface NearbyStudyLinks {
   /** Of these addresses, the ones whose file is here. */
   held(urls: readonly string[]): string[];
-  /** Of these addresses, the ones whose file is not here: those a kept passage needs first. */
-  lacking(urls: readonly string[]): string[];
+  /**
+   * Of these addresses, the ones whose file is not here that a kept passage needs (2026-12-09). `join`: a newcomer's on
+   * its join, from an inviter that offered only its work's (`join-work-set`): every one not here, which `stage` then
+   * takes as a kept passage's.
+   */
+  lacking(urls: readonly string[], o?: { join?: boolean }): string[];
   /** Where to read one to serve it. */
   serve(url: string): { uri: string; size: number } | null;
   /** Where one lands, or null when it would leave too little room, or overrun the room kept for files no kept passage needs. */
@@ -555,9 +559,16 @@ class LanguageNearbyFiles implements NearbyFilesPart {
     return { stagingUri, maxBytes: MAX_FILE_BYTES, minFreeBytes: limits.minFreeBytes };
   }
 
-  /** Does a kept passage of this phone want this library file: its guide's, or a source chapter it lacks? */
+  /**
+   * The files of the work an inviter gave this newcomer on its join (`lacking`'s `join`), worked out once its session's
+   * step 7 begins; null in any other session.
+   */
+  private joinWork: ReadonlySet<string> | null = null;
+
+  /** Does a kept passage of this phone want this library file: its guide's, a source chapter it lacks, or its join's work's? */
   private libraryNeeded(hash: string): boolean {
-    return (this.platform.guideFilesWanted?.().has(hash) ?? false) || (this.platform.sourceAudioWanted?.().has(hash) ?? false);
+    return (this.platform.guideFilesWanted?.().has(hash) ?? false) || (this.platform.sourceAudioWanted?.().has(hash) ?? false)
+      || (this.joinWork?.has(hash) ?? false);
   }
 
   /** Library files here no kept passage needs (`libraryFilesKept`), to go before teammates' recordings; none while that cannot be said. */
@@ -587,7 +598,7 @@ class LanguageNearbyFiles implements NearbyFilesPart {
   private linksOf(links: NearbyStudyLinks): NonNullable<NonNullable<NearbyFileMoves['reference']>['links']> {
     return {
       held: async (urls) => links.held(urls),
-      lacking: async (urls) => links.lacking(urls),
+      lacking: async (urls, o) => links.lacking(urls, o),
       serve: async (url) => links.serve(url),
       ...(links.refused ? { refused: async (urls: readonly string[]) => links.refused!(urls) } : {}),
       ...(links.noteRefused ? { noteRefused: async (list: readonly { url: string; at: number }[]) => links.noteRefused!(list) } : {})
@@ -733,16 +744,27 @@ class LanguageNearbyFiles implements NearbyFilesPart {
           this.heldNow = new Set(held);
           return held;
         },
-        lacking: (wanted: readonly LibraryFile[]) => {
+        lacking: (wanted: readonly LibraryFile[], o?: { join?: boolean }) => {
           const present = this.here();
           const sources = this.platform.sourceAudioWanted?.() ?? new Set<string>();
           const guides = this.platform.guideFilesWanted?.() ?? new Set<string>();
           // A new session works out the spare room again.
           this.spareLeft = undefined;
-          // A source's chapter only when a kept passage wants it. A phone under a cover takes only its kept
-          // passages' guide files and chapters, so a search finds no more than its own work asks for.
+          // On a newcomer's join, what the inviter offered is the work it gave them, and key words: all of it, and the
+          // work's files as its kept passages' (no spare room), since the app has not yet worked out what they need.
+          if (o?.join) {
+            const missing = wanted.filter((f) => !present.has(f.hash));
+            this.joinWork = new Set(missing.filter((f) => f.kind !== 'words').map((f) => f.hash));
+            return missing;
+          }
+          this.joinWork = null;
+          // A guide's file only when a kept passage of this phone's needs it, on every phone (Carl, 2026-12-09: a phone
+          // that keeps one book is not filled with the others' guides); a source's chapter only when one wants it; a
+          // key-word list's audio, which no passage names, within the spare room, and none under a cover, so a search
+          // finds no more than its own work asks for.
           const worn = this.platform.worn?.() === true;
-          const missing = wanted.filter((f) => !present.has(f.hash) && (f.kind === 'source' ? sources.has(f.hash) : !worn || guides.has(f.hash)));
+          const takes = (f: LibraryFile) => (f.kind === 'source' ? sources.has(f.hash) : f.kind === 'words' ? !worn : guides.has(f.hash));
+          const missing = wanted.filter((f) => !present.has(f.hash) && takes(f));
           // What kept passages' guides need first (2026-11-24 review, item 20).
           return [...missing.filter((f) => guides.has(f.hash)), ...missing.filter((f) => !guides.has(f.hash))];
         },
