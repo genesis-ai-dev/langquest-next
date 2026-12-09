@@ -89,6 +89,20 @@ describe('back translation in stages', () => {
     expect(validateEvent({ ...k!, payload: { ...(k!.payload as object), produces: { ...made, from: '' } } } as AnyEvent)).toMatch(/from must be/);
   });
 
+  it("takes a step's language linked to the language list, and refuses a link without its id or code", () => {
+    const l = language();
+    swahili(l, 'sw1');
+    const [k] = l.events.filter((x) => x.type === 'v1.ReviewKindDefined' && (x.payload as { produces?: unknown }).produces);
+    const made = (k!.payload as EventPayloads['v1.ReviewKindDefined']).produces!;
+    const withLink = (languoid: unknown) => validateEvent({ ...k!, payload: { ...(k!.payload as object), produces: { ...made, languoid } } } as AnyEvent);
+    const id = 'db0ae9dd-35f5-4f04-8f2e-e014c7fb0110';
+    expect(withLink({ id, code: 'swh' })).toBeNull();
+    expect(withLink({ id, code: 'kabw1234' })).toBeNull();
+    for (const bad of [{ id }, { code: 'swh' }, { id: 'swh', code: 'swh' }, { id, code: 'SWH' }, { id, code: '' }, 'swh', null]) {
+      expect(withLink(bad), JSON.stringify(bad)).toMatch(/languoid needs/);
+    }
+  });
+
   it('a step names the step it is made from', () => {
     const kinds = deriveKinds(language().state());
     expect(madeFromStep(kinds, EN)).toBe(SW);
