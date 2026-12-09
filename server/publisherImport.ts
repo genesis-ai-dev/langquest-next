@@ -43,7 +43,7 @@ import { uwCredit, uwNotesBook, uwNotesSet, uwQuestionsBook, uwQuestionsSet, uwW
 import { bibleBook, biblesIn, bibleSource, chapterAudio, lastVersesOfDoc, numberingOf, NUMBERINGS, timingBook, type BibleEdition, type BibleMeta, type Numbering } from './aquiferBibles';
 import { DblBusy, DblPreparing, DblRefused, entryDetails, entryFiles, type DblDeps, type DblDetails, type DblKey } from './dblApi';
 import { audioFiles, dblLanguage, dblPart, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio, type AudioChapterFile, type KeptChapter } from './dblBibles';
-import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, lexiconEntry, lexiconVerses, type AquiferDictionary } from './aquiferDict';
+import { AQUIFER_DICTIONARIES, dictEntry, dictionaryDocs, DICT_REPOS, lexiconEntry, lexiconVerses, VIDEO_COPIES_RELEASE, videoCopiesOf, videoEntry, videoSource, type AquiferDictionary, type VideoCopies, type VideoCopy } from './aquiferDict';
 import { pictureOfRow, ubsLexiconList, ubsPicture, ubsPictureBooks, ubsPictureBooksIn, ubsPicturesSet, ubsPictureTitles, ubsTerms, UBS_LEXICONS, UBS_PICTURES, type UbsLexicon, type UbsPicture } from './aquiferUbs';
 
 /** What a step was given: the run, as `import_run_next` answers it. */
@@ -115,8 +115,15 @@ export interface ImportDeps {
    * Worker's R2 bucket), named by its SHA-256: a DBL recording, whose links
    * last minutes.
    */
-  keepFile?: (orgId: string, hash: string, bytes: Uint8Array, format: string) => Promise<void>;
+  keepFile?: (orgId: string, hash: string, bytes: Uint8Array | KeptStream, format: string) => Promise<void>;
+  /** Whether the organization's files hold this one already: a film copied for one language is not copied again for the next. */
+  hasFile?: (orgId: string, hash: string, format: string) => Promise<boolean>;
+  /** Where LangQuest's small copies of films are (`VIDEO_COPIES_RELEASE` unless set: a test's, or the local stack's). */
+  videoCopies?: string;
 }
+
+/** A file kept as it arrives, its length known first (R2 needs it): a film's copy is too big to hold whole in a Worker. */
+export interface KeptStream { body: ReadableStream<Uint8Array>; length: number }
 
 /** The importers there are, and what each is called where a person reads it. */
 export const IMPORTER_WORKS: Record<string, string> = {
@@ -520,7 +527,12 @@ export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, r
   if (!keys.length) return { items: [] };
   const lists = { ...(run.cursor.at?.part === lang ? run.cursor.at.lists ?? {} : {}) };
   const next = keys.find((k) => !(k in lists));
-  if (next) {
+  if (next && AQUIFER_DICTIONARIES[next].kind === 'videos') {
+    const item = await videoDictionary(sb, deps, run, lang, next);
+    if (item === undefined) return { at: { part: lang, books: {}, lists } };
+    lists[next] = item;
+    if (keys.some((k) => !(k in lists))) return { at: { part: lang, books: {}, lists } };
+  } else if (next) {
     const docs = new RunDocs(sb, run.id);
     const d = AQUIFER_DICTIONARIES[next];
     const lexicon = d.kind === 'lexicon';
@@ -543,6 +555,73 @@ export async function importDictLanguage(sb: SupabaseClient, deps: ImportDeps, r
   const items = keys.flatMap((k) => (lists[k] ? [lists[k]!] : []));
   if (items.length) await rpc(sb, 'import_run_put_part', { p_run: run.id, p_part: lang, p_ids: releaseIds(editions, lang, DICT_REPOS) });
   return { items };
+}
+
+/** Films copied into the file store a step: each is about 3 MB, read from the release and written to R2 as it arrives. */
+export const VIDEOS_PER_STEP = 12;
+
+/** LangQuest's small copies of films (`VideoCopies`); null while there is no list, and then films play from their own address. */
+async function videoCopies(deps: ImportDeps): Promise<VideoCopies | null> {
+  try {
+    return videoCopiesOf(await getJson<unknown>(deps, `${(deps.videoCopies ?? VIDEO_COPIES_RELEASE).replace(/\/$/, '')}/manifest.json`));
+  } catch (e) {
+    console.warn(`video copies: ${(e as Error).message}`);
+    return null;
+  }
+}
+
+/**
+ * Copy into the organization's files (`<org>/_org/<hash>.<ext>`) the films'
+ * copies and still pictures it lacks, `VIDEOS_PER_STEP` films at most.
+ * Answers how many are left: a film copied for one language is there for the next.
+ */
+async function copyVideos(deps: ImportDeps, orgId: string, copies: readonly VideoCopy[]): Promise<number> {
+  if (!deps.keepFile || !deps.hasFile) throw new Error('this importer has no file store to keep films in');
+  const base = (deps.videoCopies ?? VIDEO_COPIES_RELEASE).replace(/\/$/, '');
+  let copied = 0;
+  let left = 0;
+  for (const c of copies) {
+    const files = [{ ...c.mp4, format: 'mp4' }, ...(c.jpg ? [{ ...c.jpg, format: 'jpg' }] : [])];
+    const missing: typeof files = [];
+    for (const f of files) if (!(await deps.hasFile(orgId, f.hash, f.format))) missing.push(f);
+    if (!missing.length) continue;
+    if (copied >= VIDEOS_PER_STEP) { left++; continue; }
+    for (const f of missing) {
+      const res = await deps.fetch(`${base}/${f.hash}.${f.format}`);
+      if (res.status === 429) throw new SourceBusy('video copies: HTTP 429');
+      if (!res.ok || !res.body) throw new Error(`a film's copy ${f.hash}.${f.format}: HTTP ${res.status}`);
+      if (deps.meter) deps.meter.requests = (deps.meter.requests ?? 0) + 1;
+      await deps.keepFile(orgId, f.hash, { body: res.body, length: f.bytes }, f.format);
+    }
+    copied++;
+  }
+  return left;
+}
+
+/**
+ * One language's video dictionary: its films' copies kept in the
+ * organization's files first, over as many steps as that takes, then its
+ * articles. Answers the item, null when the language has none, or undefined
+ * while films are still to copy.
+ */
+async function videoDictionary(sb: SupabaseClient, deps: ImportDeps, run: OpenRun, lang: string, key: AquiferDictionary): Promise<ImportedItem | null | undefined> {
+  const d = AQUIFER_DICTIONARIES[key];
+  const f = await folder(deps, run.source, d.repo, lang);
+  if (!f) return null;
+  const articles: AquiferArticle[] = [];
+  for await (const a of f.eachArticle()) articles.push(a);
+  const copies = await videoCopies(deps);
+  const copyOf = (a: AquiferArticle) => { const src = videoSource(a); return src ? copies?.videos[src.url] : undefined; };
+  const wanted = [...new Map(articles.flatMap((a) => { const c = copyOf(a); return c ? [[c.mp4.hash, c] as const] : []; })).values()];
+  if (wanted.length && (await copyVideos(deps, run.orgId, wanted)) > 0) return undefined;
+  const folderUrl = raw(run.source, d.repo, `${lang}/json`);
+  const entries = articles.map((a) => videoEntry(a, folderUrl, copyOf(a))).filter((e): e is NonNullable<typeof e> => !!e);
+  articles.length = 0;
+  const docs = new RunDocs(sb, run.id);
+  const made = await dictionaryDocs(key, lang, await englishVersification(sb, docs), entries, (doc) => docs.put(doc));
+  const item = made ? { itemId: made.itemId, kind: 'material' as const, name: made.name, description: made.description, docHash: await docs.put(withLanguoid(made.dict, await languoidOf(sb, lang))), count: made.dict.words.length, language: lang } : null;
+  await docs.flush();
+  return item;
 }
 
 /**
@@ -1000,13 +1079,17 @@ export async function importStep(sb: SupabaseClient, deps: ImportDeps, run: Open
 /**
  * Steps until `budgetMs` has gone or no run is open: what the Worker's
  * schedule runs. A run keeps its step until it is over or time is up; then
- * it is let go, for the next schedule to take up.
+ * it is let go, for the next schedule to take up. `budgetBytes` and
+ * `budgetRequests` are a Worker's share of the source; a build on a local
+ * stack, where no next schedule comes, passes `Infinity` for both.
  */
-export async function runImports(sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES): Promise<{ steps: number; errors: number; firstError?: unknown }> {
+export async function runImports(
+  sb: SupabaseClient, deps: ImportDeps, budgetMs: number, budgetBytes = IMPORT_BYTES, budgetRequests = IMPORT_REQUESTS
+): Promise<{ steps: number; errors: number; firstError?: unknown }> {
   const now = deps.now ?? Date.now;
   const until = now() + budgetMs;
   const metered: ImportDeps = { ...deps, meter: deps.meter ?? { bytes: 0 } };
-  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= IMPORT_REQUESTS;
+  const spent = () => now() >= until || metered.meter!.bytes >= budgetBytes || (metered.meter!.requests ?? 0) >= budgetRequests;
   let steps = 0, errors = 0;
   let firstError: unknown;
   while (!spent()) {

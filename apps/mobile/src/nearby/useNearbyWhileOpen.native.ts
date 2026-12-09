@@ -1,6 +1,6 @@
 import type { NearbyCadenceState, NearbyRoom, NearbyRoomEvent } from '@langquest-next/sync/nearby';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import type { NativeCapabilities } from '../../modules/nearby-link';
 import { noteChainNames } from '../account/chainNames';
@@ -30,6 +30,7 @@ import { openHeldOf, OpenWaitTally, type OpenHeld, type OpenPiecesWhy, type Open
 import { nearbyOwner } from './nearbyOwner';
 import { findRecordDue } from './nearbyDiagModel';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
+import { onPromptAnswered, promptsAnswered } from './nearbyPromptAnswered';
 import { nearbyLibraryOf } from './nearbyLibrary.native';
 import { copySourceOf } from './nearbyCopySource';
 import { roomCopyTargetFor } from './nearbyCopyTarget.native';
@@ -102,6 +103,28 @@ function onRunningNow(hear: () => void): () => void {
 /** The quiet room runs now. */
 export function useWhileOpenNow(): boolean {
   return useSyncExternalStore(onRunningNow, () => runningNow);
+}
+
+// What holds the room while it waits to run, as its wait record names it (`openHeldOf`): Share nearby's "Starting…" says
+// the room rests and tries again rather than spin on (startingLookModel.ts, 2026-12-08). Kept joined, so it compares.
+let heldNow: string | null = null;
+const heldListeners = new Set<() => void>();
+
+function setHeldNow(held: string | null): void {
+  if (heldNow === held) return;
+  heldNow = held;
+  for (const hear of heldListeners) hear();
+}
+
+function onHeldNow(hear: () => void): () => void {
+  heldListeners.add(hear);
+  return () => { heldListeners.delete(hear); };
+}
+
+/** What holds the quiet room now; null while it runs, or is not meant to (`openHeldOf`). */
+export function useWhileOpenHeld(): readonly OpenHeld[] | null {
+  const held = useSyncExternalStore(onHeldNow, () => heldNow);
+  return useMemo(() => (held === null ? null : held.split(',') as OpenHeld[]), [held]);
 }
 
 /**
@@ -258,6 +281,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   // The app lock stands in front of every screen and keeps them running: the mode waits behind it (decision 253).
   const locked = showsLock(useAppLock());
   const held = useHeld();
+  // A permission answered on Share nearby's page, which holds no radios: its question was no reason to read again (2026-12-08).
+  const answered = useSyncExternalStore(onPromptAnswered, promptsAnswered);
   const share = useShareRun();
   const [kept, setKept] = useState<{ orgs: ReadonlySet<string>; on: boolean } | null>(null);
   const [answers, setAnswers] = useState<PermissionAnswers | null>(null);
@@ -269,7 +294,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   useEffect(() => { setRestUntil(restsUntil.get(resting) ?? 0); }, [resting]);
   const { os, sdk } = phoneSystem();
 
-  // Read again on coming to the front and after a nearby screen closes, where the person may have granted or turned something on.
+  // Read again on coming to the front, after a nearby screen closes and once a permission is answered, where the person may
+  // have granted or turned something on.
   useEffect(() => {
     if (!radio || !active || screenOpen) return;
     let live = true;
@@ -279,7 +305,7 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
     checkNearbyPermissions().then((a) => { if (live) setAnswers(a); }).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then((f) => { if (live) setFacts(f); }).catch((e: unknown) => noteExpected('nearby: capabilities', e));
     return () => { live = false; };
-  }, [radio, actorId, active, screenOpen, held]);
+  }, [radio, actorId, active, screenOpen, held, answered]);
   // A radio turned on from Android's quick settings leaves the app in front: read again while one is off (2026-12-01).
   useRadiosRecheck(radio, facts, os, active && !screenOpen, setFacts);
   // A tapped share whose time ran out while LangQuest was away ends as it comes back.
@@ -331,6 +357,8 @@ export function useNearbyWhileOpen(ctx: Ctx): void {
   // a phone let in offline shared nothing for 21 minutes and nothing said why (2026-11-25).
   const running = useWhileOpenNow();
   const waitHeld = openHeldOf(inputs, running)?.join(',') ?? null;
+  useEffect(() => { setHeldNow(waitHeld); }, [waitHeld]);
+  useEffect(() => () => { setHeldNow(null); }, []);
   useEffect(() => {
     const record = waits.current.note(Date.now(), waitHeld === null ? null : (waitHeld.split(',') as OpenHeld[]));
     if (record) nearbyDiagFor(orgId, languageId)(record);

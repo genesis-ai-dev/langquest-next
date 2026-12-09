@@ -3696,7 +3696,6 @@
       "photo": "Photo",
       "illustration": "Illustration",
       "video": "Video",
-      "filmsOnWeb": "Films play in the web app for now.",
       "notLoaded": "Not loaded. Check your connection.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Open {{title}} full size",
@@ -3801,6 +3800,11 @@
     },
     "preview": {
       "linksHelp": "Underlined words open their picture, map or meaning."
+    },
+    "video": {
+      "play": "Play {{title}}",
+      "playHelp": "Plays the video: from this device when it is downloaded, else over the internet.",
+      "cannotPlay": "Can't play now"
     }
   },
   "passage": {
@@ -4926,6 +4930,16 @@
         "someStay_one": "No longer kept, except {{count, number}} passage that is your work.",
         "someStay_other": "No longer kept, except {{count, number}} passages that are your work."
       }
+    },
+    "videos": {
+      "title": "Videos",
+      "sub_one": "{{count, number}} video · {{minutes}} min",
+      "sub_other": "{{count, number}} videos · {{minutes}} min",
+      "switchHelp": "Downloads the videos too. This device keeps your choice. Videos that are not downloaded play with a connection."
+    },
+    "room": {
+      "free": "This device: {{room}} free",
+      "uses": "Uses {{percent}}"
     }
   },
   "moderation": {
@@ -8723,5 +8737,17 @@
     "removeHelp": "Takes this language off the list.",
     "other": "Other languages",
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
+  },
+  "videoDownloads": {
+    "section": "Videos",
+    "title": "Videos on phones",
+    "person": "Each person chooses",
+    "personSub": "On until a person turns it off",
+    "always": "Always download",
+    "alwaysSub": "Every phone downloads the videos of the passages it keeps",
+    "never": "Never download",
+    "neverSub": "Videos play only with a connection",
+    "help": "Chooses whether the team's phones download videos with the passages they keep.",
+    "saved": "Videos on phones: {{choice}}"
   }
 }

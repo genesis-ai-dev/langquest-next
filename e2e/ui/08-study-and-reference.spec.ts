@@ -582,6 +582,9 @@ test('STUDY-026 Adjust or add a rendering, with why', async ({ page }) => {
   await expect(text(page, `Recorded as part of ${world().passages['P-SUBMITTED'].label}, and tied to your draft.`)).toBeVisible();
   await expect(button(page, 'Add your word')).toBeDisabled();
   await field(page, 'New word (optional)').fill('ijuru ry\'Imana');
+  // "heaven" has a word already (STUDY-016's "ijuru"), so a new one says
+  // Instead of it or As well as (docs/decisions/2026-12-02-key-word-change-flags.md).
+  await page.getByRole('radio', { name: /^As well as/ }).locator('visible=true').first().click();
   await field(page, 'When to use it').fill('Only for God\'s dwelling');
   await speakInto(page, 'Say why', 4000);
   await button(page, 'Add your word').click();

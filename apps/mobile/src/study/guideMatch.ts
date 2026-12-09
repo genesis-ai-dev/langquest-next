@@ -79,9 +79,13 @@ export function guideFromDoc(id: string, doc: StudyDoc | StudyDoc2, opts: { phon
         media: r.media.map((m) => {
           const file = mediaFile(m.file, fileKindOf(m.kind), phone);
           const noPhoneCopy = m.kind === 'video' && !!m.file.hash && !m.file.lowHash;
+          // A film's still picture, length and phone copy's size (FIA's films name these beside their address).
+          const film = m.kind === 'video'
+            ? { ...(m.file.poster ? { poster: m.file.poster } : {}), ...(m.file.seconds ? { seconds: m.file.seconds } : {}), ...(m.file.lowBytes ? { bytes: m.file.lowBytes } : {}) }
+            : {};
           return {
             id: m.id, kind: m.kind, title: m.title, caption: m.caption,
-            ...(m.file.url ? { url: m.file.url } : {}), ...(file ? { file } : {}), ...(noPhoneCopy ? { noPhoneCopy } : {})
+            ...(m.file.url ? { url: m.file.url } : {}), ...(file ? { file } : {}), ...(noPhoneCopy ? { noPhoneCopy } : {}), ...film
           };
         })
       } : {})

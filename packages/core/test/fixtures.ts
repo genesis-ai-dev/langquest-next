@@ -271,6 +271,8 @@ export function buildRecordFixture(): AnyEvent[] {
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'grc', added: true });
   emit('dE', 'lead2', 'v1.ReferenceLanguageAdded', { language: 'grc', added: false });
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'hbo', added: true });
+  emit('dA', 'lead', 'v1.VideoDownloadsSet', { downloads: 'never' });
+  emit('dE', 'lead2', 'v1.VideoDownloadsSet', { downloads: 'always' });
   emit('dA', 'lead', 'v1.ReferenceSet', { itemId: 'langquest.source.esv', state: 'inherit' });
   emit('dA', 'lead', 'v1.ReferenceLanguageSet', { language: 'fra' });
   emit('dE', 'lead2', 'v1.ReferenceLanguageSet', { language: 'swa' });

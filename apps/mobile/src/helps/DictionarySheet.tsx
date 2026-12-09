@@ -13,6 +13,7 @@ import { t } from '../i18n';
 import { useLibraryDocs } from '../library/useLibrary';
 import { articleIn, articleRefs, partFor, searchAll, type DictionaryHere } from '../reference/dictionaryModel';
 import { StepPreview } from '../study/ui';
+import { VideoPlayer } from '../study/lazyVideoPlayer';
 import { GhostBtn, Group, PrimaryBtn, Row, SearchField, SectionLabel, Sheet } from '../ui/kit';
 import { Text } from '../ui/text';
 import { txt } from '../ui/textStyles';
@@ -70,7 +71,8 @@ export function DictionarySheet(props: {
         )
       ) : !article ? <Text style={txt.smMuted}>{parts.error || t('common.loading')}</Text> : (
         <View style={{ gap: space.md }}>
-          <StepPreview text={article.body} onOpenRef={(ref) => { if (dict?.dict.words.some((w) => w.id === ref)) open({ itemId: dict.itemId, id: ref }); }} />
+          {article.video ? <VideoPlayer orgId={props.orgId} film={article.video} title={article.headword} /> : null}
+          {article.body ? <StepPreview text={article.body} onOpenRef={(ref) => { if (dict?.dict.words.some((w) => w.id === ref)) open({ itemId: dict.itemId, id: ref }); }} /> : null}
           {refs.length ? (
             <View style={{ gap: space.xs }}>
               <SectionLabel label={t('reference.dictionary.verses')} />

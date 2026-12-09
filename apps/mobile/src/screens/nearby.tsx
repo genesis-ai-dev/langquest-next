@@ -39,6 +39,8 @@ import { formatTime } from '../i18n/format';
 import { lastFailedWords, lastSharedWords, quietWords, teammateSub } from '../nearby/carryWords';
 import type { QuietLine } from '../nearby/quietUntilModel';
 import { useNearby, useQuietUntil } from '../nearby/useNearby';
+import { useStartingLook } from '../nearby/useStartingLook';
+import { STARTING_WORDS } from '../nearby/startingLookModel';
 import type { NearbyActions, NearbySessionLine, NearbyView, TeammateState } from '../nearby/nearbyRunModel';
 import type { NearbyCard } from '../nearby/nearbyCardsModel';
 import type { ReadyToCarry } from '../nearby/readyToCarryModel';
@@ -251,6 +253,9 @@ function Cards(props: { cards: readonly NearbyCard[]; actions: NearbyActions; wh
 /** What stands between the person and their teammates now, or how sharing goes. */
 function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: NearbyActions; who: (p: string | null) => string }) {
   const { stage, view } = props;
+  // A spinner is for a wait that ends (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): "Starting…" that
+  // lasts past a whole start says so, and looking for teammates, which lasts as long as the switch is on, does not spin.
+  const startingLook = useStartingLook(stage.t === 'starting');
   switch (stage.t) {
     case 'unavailable':
       return (
@@ -311,7 +316,7 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
             </View>
           ) : stage.level ? null : (
             <View style={styles.line}>
-              <ActivityIndicator color={C.primary} />
+              <Ico name="nearby" size={22} color={C.primary} />
               <Text style={[txt.body, { flex: 1 }]}>{t('nearby.looking')}</Text>
             </View>
           )}
@@ -323,8 +328,8 @@ function StageCard(props: { stage: NearbyStage; view: NearbyView; actions: Nearb
       return (
         <Card>
           <View style={styles.line}>
-            <ActivityIndicator color={C.primary} />
-            <Text style={[txt.body, { flex: 1 }]}>{t('nearby.starting')}</Text>
+            {startingLook === 'starting' ? <ActivityIndicator color={C.primary} /> : <Ico name="clock" size={22} color={TINT.amberText} />}
+            <Text style={[txt.body, { flex: 1 }]}>{t(STARTING_WORDS[startingLook])}</Text>
           </View>
         </Card>
       );
