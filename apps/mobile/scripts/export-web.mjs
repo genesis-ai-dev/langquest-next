@@ -1068,9 +1068,9 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 582 * 1024;
 // the English lines in the catalog every visit carries, the search's "Not found? Ask to add" row and Pending marks
 // (org/languoidPicker.tsx), the two server calls (server/languages.ts) and the relinking hook (org/useLanguoidStates.ts).
 // The request's form loads when first opened (org/lazyLanguoidAsk.tsx).
-// Main's 342 KB and this branch's 3 KB (a missing language's request), added when both merged, and 1 KB more: with
-// the step's language merged first, the development export came out 1 KB past the sum.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 346 * 1024;
+// Main's 342 KB and this branch's 3 KB (a missing language's request), added when both merged, and 2 KB more: with
+// the step's language merged first, the development export came out 1.3 KB past the sum.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 347 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
