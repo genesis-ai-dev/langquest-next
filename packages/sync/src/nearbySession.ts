@@ -500,7 +500,7 @@ export interface NearbySessionReport {
   refusedTag: string | null;
   /** This session's keys came from X25519MLKEM768. Absent, from X25519 alone (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md). */
   mlkem?: true;
-  /** On a phone that offers X25519MLKEM768, whether the teammate's Hello said it does too (`OPENING_MLKEM768_ABILITY`). Absent before Hello. */
+  /** On a phone that takes X25519MLKEM768, whether the teammate's Hello said it does too (`OPENING_MLKEM768_ABILITY`). Absent before Hello. */
   peerMlkem?: boolean;
   /** Their hello said a range this build shares nothing with: get a newer app from a teammate or the store. */
   newerAppNeeded: boolean;
@@ -1181,7 +1181,6 @@ export class NearbySession {
 
   // ---- step 1: the opening -----------------------------------------------------
 
-  /** The hybrid opening, or nothing when this phone speaks X25519 only, or this link is a QR link. */
   /**
    * This phone takes X25519MLKEM768 on a room's link, whichever opening this session used: what its Hello says, and when it
    * reads the teammate's (2026-12-09). An initiator that opened with X25519, because the room tried it at once after an offer
@@ -1192,6 +1191,7 @@ export class NearbySession {
     return this.crypto.mlkem768 !== undefined && pin === undefined && drawn === undefined;
   }
 
+  /** The hybrid opening, or nothing when this phone speaks X25519 only, or this link is a QR link. */
   private hybridKem(): NearbyMlKem768 | undefined {
     const { form, pin, drawn } = this.opt.opening;
     if (form !== 'x25519mlkem768' || pin !== undefined || drawn !== undefined) return undefined;
