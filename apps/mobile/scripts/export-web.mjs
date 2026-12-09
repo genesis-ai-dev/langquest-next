@@ -603,7 +603,20 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Main's 527 KB and this branch's 2 KB, added when both merged.
 // Main's 2 KB (a guide set in several languages) and this branch's 17 KB (steps that make something), added when both
 // merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
+// 2026-12-08 (Carl Sauder): +1 KB for Share nearby's Starting… that says when it is slow
+// (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): its two English lines, startingLookModel.ts and the
+// web's stub, all in Share nearby's own chunk. The first visit does not grow.
+// Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, Carl Sauder, 2026-12-08): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), 1,569 bytes in the entry chunk and nothing in any other.
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// 2026-12-09 (Carl Sauder): +1 KB, 944 bytes past it in production, for "They will work on" chosen every time and Start
+// now on the new phone (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md): their English
+// lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
+// visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
+// (guideFilesOfUnit) was left out.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 554 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1018,7 +1031,16 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 546 * 1024;
 // order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
 // Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
 // merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
+// Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, Carl Sauder, 2026-12-08), 642 bytes past it in
+// production: 1,569 bytes in the entry chunk, nearly all of it the new global.clientInfo that every client's settings
+// pass through (appendClientInfo, its checks and their messages), which the app does not use and cannot leave out.
+// lucide-react-native 1.87.0's redrawn icons change the files the app imports by 29 bytes; the QR code is Android only.
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): about 3 KB past it in the development
+// export. The rule for when two steps are in one language and the new step's linked language
+// (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
+// language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 332 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
