@@ -1,5 +1,5 @@
 import { Keyboard, Platform } from 'react-native';
-import { backPutsKeyboardAway } from './keyboardModel';
+import { backPutsKeyboardAway } from './keyboardBackModel';
 
 // When the keyboard last went away; null while it is up or before it has been seen.
 let hidAt: number | null = null;
@@ -15,7 +15,8 @@ function followKeyboard() {
 /**
  * A sheet's Back on Android (its Modal's onRequestClose), keyboard first:
  * with the keyboard up, Back puts the keyboard away and leaves the sheet as
- * it is, with what was typed in it (backPutsKeyboardAway in keyboardModel.ts).
+ * it is, with what was typed in it (keyboardBackModel.ts). A browser's is
+ * keyboardBack.web.ts.
  * Android 15 and the Back gesture already do this. On Android 16 a Back that
  * comes as a key (TalkBack's Back, a Back key, Maestro's hideKeyboard) hid
  * the keyboard on its press and reached the sheet on its release, because
