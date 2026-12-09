@@ -40,7 +40,8 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
   // Matching 97 passages on every change took most of half a second each time. The first state is
   // taken at once, so nothing waits when the language opens.
   const slow = useSlowly(state, FOLLOW_MS);
-  const { guides, lookedUp } = useStudyGuideSet(ctx, unitIds, { state: slow ?? state });
+  const guideSet = useStudyGuideSet(ctx, unitIds, { state: slow ?? state });
+  const { guides, lookedUp } = guideSet;
   const online = ctx.language.online !== false;
   const { orgId, languageId } = ctx.language;
   // The list names every file the kept passages need only once the language has counted what it keeps (the
@@ -49,7 +50,8 @@ export function StudyPrefetch(props: { ctx: Ctx }) {
   // Their videos' phone copies and still pictures too, where videos download on this phone
   // (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
   const videosOn = useVideoChoice(ctx).on;
-  const videos = useVideosAhead(ctx, STUDY_FILES_OFFLINE ? unitIds : [], videosOn);
+  // The guides' films too: the guides are looked up here already, so the finder does not look them up again.
+  const videos = useVideosAhead(ctx, STUDY_FILES_OFFLINE ? unitIds : [], videosOn, guideSet);
   const complete = wishListWhole({ open: !!state, counted: keptOffline !== null, unitIds, lookedUp }) && videos.ready;
   useEffect(() => {
     if (!STUDY_FILES_OFFLINE) return;

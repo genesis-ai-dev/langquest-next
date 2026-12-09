@@ -19,6 +19,9 @@ on:
       max:
         description: At most this many films in one run
         default: '200'
+      films:
+        description: More films by id (a2635,a2661), for FIA's guides, which the seed names when they have no copy
+        default: ''
   # A change to how copies are made is tried on a pull request without writing to the release.
   pull_request:
     paths:
@@ -62,7 +65,9 @@ jobs:
         run: gh release download video-copies --repo "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/release" -p manifest.json || true
       # On a pull request: two films only, to see the copies are made.
       - name: Make the copies
-        run: npx tsx scripts/video-copies.ts --manifest "$RUNNER_TEMP/release/manifest.json" --out "$RUNNER_TEMP/out" --max "${{ github.event_name == 'pull_request' && '2' || inputs.max || '200' }}"
+        env:
+          FILMS: ${{ inputs.films || '' }}
+        run: npx tsx scripts/video-copies.ts --manifest "$RUNNER_TEMP/release/manifest.json" --out "$RUNNER_TEMP/out" --max "${{ github.event_name == 'pull_request' && '2' || inputs.max || '200' }}" --films "$FILMS"
       # The copies first, one at a time (all at once met GitHub's secondary rate limit, 2026-12-08), each only if the
       # release does not hold it yet (a file is named by its SHA-256), then the manifest that names them.
       - name: Put them in the release

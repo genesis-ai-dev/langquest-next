@@ -41,3 +41,21 @@ a switch on every passage (Caleb asked for one choice, not one a passage).
 Reverse if: teams ask to choose videos a passage at a time, or phones need
 videos the person turned off (then the person's choice moves to the person
 stream).
+
+Amended (2026-12-08, Caleb Koster): the films FIA's study guides show count
+as a passage's videos too, under the same choice. Caleb asked on 2026-12-08
+for FIA's films "in a similar way" to the dictionary's. FIA's API names each
+film's 720-line, 480-line and original files where it names a picture's
+500-pixel one, and the seed read only that size, so every film was left out
+of LangQuest's FIA guides. FIA's store has 100 films; the Video Bible
+Dictionary names 95 of them, by the same 720-line addresses. Now the seed
+(`scripts/fia-films.ts`) names each guide film's phone copy, from the same
+`video-copies` release, beside FIA's address (`lowHash`, `lowBytes`,
+`poster`, `seconds`, `StudyFilmFile`), and puts the copies in
+`langquest/_org` with FIA's other files. A phone counts and keeps a kept
+passage's guide films with its dictionary's (`guideFilmsOf`,
+`useKeptVideos.ts`), and a film both show is one file. A film with no copy
+yet plays from FIA's address; the seed names those films and the command
+that makes their copies (`video-copies.yml`, input `films`). A phone looks
+for a kept passage's films whether or not the team has a dictionary of
+videos, since its guides may show them.

@@ -12,7 +12,10 @@
 // Only films not in the manifest yet are made; the manifest is written last,
 // so it never names a copy that is not in the release.
 //
-//   npx tsx scripts/video-copies.ts --manifest <the release's manifest.json, if any> --out <dir> [--max 200] [--only a186,a1269]
+// FIA's guides show films too (scripts/fia-films.ts), by the same addresses; `--films a2635,a2661`
+// adds films FIA has that the Video Bible Dictionary does not name yet, which the seed lists.
+//
+//   npx tsx scripts/video-copies.ts --manifest <the release's manifest.json, if any> --out <dir> [--max 200] [--only a186,a1269] [--films a2635,a2661]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -20,6 +23,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { videoCopiesOf, videoSource, type VideoCopies } from '../server/aquiferDict';
 import { contentFiles, type AquiferArticle, type AquiferMetadata } from '../server/fiaAquifer';
+import { filmUrl } from './fia-films';
 
 /** The repository whose films are copied, and its languages (Aquifer's catalog, 2026-12-08). */
 const REPO = 'https://raw.githubusercontent.com/BibleAquifer/VideoBibleDictionary/main';
@@ -72,7 +76,9 @@ async function main() {
   mkdirSync(work, { recursive: true });
   // `--only a186,a1269`: those films alone (a film's folder in its address), to try a change on a few.
   const only = arg('only')?.split(',').map((x) => `/${x.trim()}/`);
-  const wanted = [...(await films())].filter((u) => !manifest.videos[u] && (!only || only.some((o) => u.includes(o)))).sort();
+  // Films named outright: by id ("a2635") or by address.
+  const more = (arg('films') ?? '').split(',').map((x) => x.trim()).filter(Boolean).map((x) => (/^a\d+$/.test(x) ? filmUrl(x) : x)).filter((u) => /^https:\/\//.test(u));
+  const wanted = [...new Set([...(await films()), ...more])].filter((u) => !manifest.videos[u] && (!only || only.some((o) => u.includes(o)))).sort();
   console.log(`${wanted.length} film${wanted.length === 1 ? '' : 's'} to copy; ${Object.keys(manifest.videos).length} copied before`);
   let made = 0;
   for (const url of wanted.slice(0, max)) {

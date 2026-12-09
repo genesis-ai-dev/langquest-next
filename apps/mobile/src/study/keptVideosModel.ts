@@ -22,6 +22,30 @@ export function videoFilesOf(entries: readonly (DictionaryEntry | null | undefin
   return [...out.values()];
 }
 
+/**
+ * The phone copies a passage's study guides' films name (FIA's films, and a team's own with a
+ * phone copy), each once. A film with no phone copy is left out: a phone never keeps a film whole.
+ */
+export function guideFilmsOf(guides: readonly { resources: readonly { media?: readonly { kind: string; file?: { hash: string; format: string }; noPhoneCopy?: boolean; poster?: string; seconds?: number; bytes?: number }[] }[] }[]): VideoFile[] {
+  const out = new Map<string, VideoFile>();
+  for (const g of guides) {
+    for (const r of g.resources) {
+      for (const m of r.media ?? []) {
+        if (m.kind !== 'video' || m.noPhoneCopy || !m.file || m.file.format !== 'mp4' || !HASH.test(m.file.hash) || out.has(m.file.hash)) continue;
+        out.set(m.file.hash, { hash: m.file.hash, format: 'mp4', bytes: m.bytes ?? 0, seconds: m.seconds ?? 0, ...(m.poster && HASH.test(m.poster) ? { poster: m.poster } : {}) });
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/** One passage's films from its dictionaries and its guides, each once (a film both show is one file). */
+export function sameFilmsOnce(...lists: readonly (readonly VideoFile[])[]): VideoFile[] {
+  const out = new Map<string, VideoFile>();
+  for (const list of lists) for (const f of list) if (!out.has(f.hash)) out.set(f.hash, f);
+  return [...out.values()];
+}
+
 /** How many videos, how long and how big, those already here left out of the size: what a download sheet says. */
 export interface VideoCost { count: number; seconds: number; bytes: number }
 export function videoCost(byUnit: ReadonlyMap<string, readonly VideoFile[]>, here: (hash: string) => boolean): VideoCost {
