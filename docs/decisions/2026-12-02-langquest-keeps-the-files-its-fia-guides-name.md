@@ -121,3 +121,11 @@ it and kept in `langquest/_org` like the guide's other files, so a phone can
 keep it with a passage where the admin lets videos download
 (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
 amended the same day). The film itself, at FIA's sizes, is still never kept.
+
+Amended (2026-12-09, Caleb Koster): the guides published before the film
+change get their films without a re-seed. `npm run library:fia-films`
+(`scripts/fia-films-add.ts`) reads FIA's media items from its API and adds
+each film, with LangQuest's phone copy, to the published guides for its
+passages. Nothing else in a guide changes. A full re-seed needs a full,
+current download of FIA's material, or it publishes older text and
+recordings than the guides have now.
