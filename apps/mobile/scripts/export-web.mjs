@@ -616,7 +616,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
 // visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
 // (guideFilesOfUnit) was left out.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 554 * 1024;
+// 2026-12-09 (Carl Sauder): +3 KB with New language's six steps drawn before its library reads start: 2,338 bytes, 1,932
+// of them the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk New language
+// holding its reads back until its six steps are in.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 557 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1040,7 +1043,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 554 * 1024;
 // export. The rule for when two steps are in one language and the new step's linked language
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 332 * 1024;
+// Raised by 2 KB with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09): 1,932 bytes
+// in the library code a first visit already loads. One read of a kind's shared list for every hook asking at once
+// (library/sharedLists.ts), one read of a document at a time (library/docStore.ts), and the reads holding back under
+// LibraryWaitContext (library/libraryWaitContext.ts).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 334 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
