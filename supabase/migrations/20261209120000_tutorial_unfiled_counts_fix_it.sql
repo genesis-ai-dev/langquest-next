@@ -1,9 +1,12 @@
--- The ops dashboard's "not in Linear yet" on the Tutorial videos page counts what the comments job files
--- (LAN-331). As in 20261114010000_tutorial_fixes.sql, and: `unfiled` counts each accepted suggestion that
--- waits for a Linear issue as ops_suggestions_to_file (20261121223000_tutorial_fix_in_app.sql) picks it,
--- a code change or any suggestion an admin asked to fix in the app. It counted code changes only, so a
--- Fix it on an instruction or a screen change waited for Linear and the dashboard did not show it: in
--- production the nightly job kept 5 waiting while the dashboard said 4.
+-- The dashboard's "not in Linear yet" counts every suggestion that waits for Linear (LAN-331).
+--
+-- Since 20261121223000_tutorial_fix_in_app.sql, the comments job files two kinds of accepted
+-- suggestion in Linear (ops_suggestions_to_file): a code change, and any suggestion an admin
+-- asked to fix in the app (Fix it, `app_asked_at`). The dashboard still counted only the first,
+-- so a Fix it on an instruction or a screen change waited without a count.
+--
+-- diag.ops_tutorial_feedback is restated whole from 20261114010000_tutorial_fixes.sql, with
+-- `unfiled` read as ops_suggestions_to_file reads it.
 create or replace function diag.ops_tutorial_feedback() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -21,7 +24,7 @@ language sql stable security definer set search_path = '' as $$
     'waiting', (select count(*) from ops.tutorial_inputs where looked_at is null),
     'open', (select count(*) from ops.tutorial_suggestions where decision is null),
     'unfiled', (select count(*) from ops.tutorial_suggestions
-      where (kind = 'code' or app_asked_at is not null) and decision = 'accepted' and issue is null),
+                where (kind = 'code' or app_asked_at is not null) and decision = 'accepted' and issue is null),
     'toFix', (select count(*) from ops.tutorial_suggestions s where ops.tutorial_fixable(s) and s.fix_state is null),
     'fixing', (select count(*) from ops.tutorial_suggestions where fix_state = 'working'),
     'toMerge', (select count(*) from ops.tutorial_suggestions where fix_state = 'open'),

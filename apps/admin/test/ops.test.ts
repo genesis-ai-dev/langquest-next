@@ -503,7 +503,7 @@ describe('feedback on the tutorial videos (decisions.md 186)', () => {
     expect(feedbackAlerts(feedback({ open: 1 }))).toEqual([{ level: 'watch', key: 'suggestions-wait', text: '1 suggestion for the tutorial videos waits for a yes or no (Tutorial videos).' }]);
     expect(feedbackAlerts(feedback({ open: 4, unfiled: 2 }))).toEqual([
       { level: 'watch', key: 'suggestions-wait', count: 4, text: '4 suggestions for the tutorial videos wait for a yes or no (Tutorial videos).' },
-      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted code changes not in Linear yet (Tutorial videos).' }
+      { level: 'watch', key: 'changes-not-filed', count: 2, text: '2 accepted changes to the app not in Linear yet (Tutorial videos).' }
     ]);
   });
 

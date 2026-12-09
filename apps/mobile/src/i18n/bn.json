@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "এখনও কোনো অংশ নেই",
-      "line": "{{total}}-এর মধ্যে {{recorded}}টি রেকর্ড হয়েছে · {{done}}টি শেষ",
+      "line_one": "{{total}}-এর মধ্যে {{recorded}}টি রেকর্ড হয়েছে · {{done}}টি শেষ",
+      "line_other": "{{total}}-এর মধ্যে {{recorded}}টি রেকর্ড হয়েছে · {{done}}টি শেষ",
       "recorded": "রেকর্ড হয়েছে",
       "done": "হয়ে গেছে",
       "label": "অগ্রগতি",
