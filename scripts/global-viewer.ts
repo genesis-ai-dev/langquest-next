@@ -49,8 +49,16 @@ export function email(value: string | undefined): string {
   return quoted(value, 'an email', 320);
 }
 
+/**
+ * What `supabase db query` takes after the SQL for the hosted project: the
+ * linked project, and `--yes`. CLI 3 asks before any change to a hosted
+ * project and cannot ask where its output is read, as here; `--hosted` on
+ * the command line is the person's yes.
+ */
+export const HOSTED = ['--remote', '--yes'];
+
 function query<T>(sql: string, hosted: boolean): T[] {
-  const r = spawnSync('npx', ['supabase', 'db', 'query', hosted ? '--linked' : '--local', '-o', 'json', sql], { encoding: 'utf8' });
+  const r = spawnSync('npx', ['supabase', 'db', 'query', '-o', 'json', sql, ...(hosted ? HOSTED : [])], { encoding: 'utf8' });
   if (r.error) throw new Error(`could not run the Supabase CLI: ${r.error.message}`);
   if (r.status !== 0) {
     const out = r.stderr.trim() || r.stdout.trim();
