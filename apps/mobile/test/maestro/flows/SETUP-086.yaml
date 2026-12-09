@@ -17,6 +17,21 @@ tags:
       EMAIL: ${ADMIN_EMAIL}
       PASSWORD: ${ADMIN_PASSWORD}
 - runFlow: ../common/welcome-skip.yaml
+# ADMIN is also a Translator in the second organization, which the phone may
+# open first (no Manage there): open the first one, where ADMIN is the admin.
+- extendedWaitUntil:
+    visible:
+      id: "tab-me"
+    timeout: 60000
+- runFlow:
+    when:
+      notVisible:
+        id: "tab-manage"
+    commands:
+      - tapOn:
+          id: "tab-me"
+      - tapOn: "Switch Organization"
+      - tapOn: "${ORG_NAME}.*"
 - extendedWaitUntil:
     visible:
       id: "tab-manage"
