@@ -218,7 +218,7 @@ function MediaImage(props: { item: StudyMedia; orgId?: string | null; whole?: bo
   const it = props.item;
   if (it.kind === 'video') {
     return <VideoPlayer orgId={props.orgId} title={it.title}
-      film={{ ...(it.url ? { url: it.url } : {}), ...(it.file ? { hash: it.file.hash, format: it.file.format } : {}) }} />;
+      film={{ ...(it.url ? { url: it.url } : {}), ...(it.file ? { hash: it.file.hash, format: it.file.format } : {}), ...(it.poster ? { poster: it.poster } : {}), ...(it.seconds ? { seconds: it.seconds } : {}) }} />;
   }
   return <PictureImage {...props} />;
 }

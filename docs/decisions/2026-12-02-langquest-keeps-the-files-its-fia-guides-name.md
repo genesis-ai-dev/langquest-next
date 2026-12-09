@@ -114,3 +114,10 @@ says, for guides published before this and for other sources.
 Reverse if: Word Collective asks us not to serve their files; FIA commits to
 keeping every version at a stable address; or the files kept for old
 versions cost enough to matter (more than a few dollars a month).
+
+Amended (2026-12-08, Caleb Koster): a film no longer stays at FIA's address
+alone. Its address stays, and LangQuest's 360-line phone copy is named beside
+it and kept in `langquest/_org` like the guide's other files, so a phone can
+keep it with a passage where the admin lets videos download
+(docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
+amended the same day). The film itself, at FIA's sizes, is still never kept.

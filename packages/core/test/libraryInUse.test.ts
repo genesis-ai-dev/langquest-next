@@ -384,6 +384,12 @@ describe('libraryFilesOf: the files a document names that may go between phones'
     expect(libraryFilesOf(docs.get(h('1'))!)).toEqual([]);
     expect(mediaFileOf({ url: 'https://x' }, 'audio', true)).toBeUndefined();
   });
+
+  it('gives a phone a film\'s phone copy when the film itself is only an address (FIA\'s films, 2026-12-08), and a browser none', () => {
+    const film = { url: 'https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4', lowHash: H('c'), format: 'mp4' };
+    expect(mediaFileOf(film, 'video', true)).toEqual({ hash: H('c'), format: 'mp4' });
+    expect(mediaFileOf(film, 'video', false)).toBeUndefined();
+  });
 });
 
 // 2026-11-24: FIA's guides name their media by address; a phone keeps them by address, and passes them on on a teammate's word.

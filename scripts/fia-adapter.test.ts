@@ -123,6 +123,23 @@ describe('FIA guides with the files LangQuest keeps', () => {
     expect(validateDoc(out)).toBeNull();
   });
 
+  it('keeps a film FIA names by its sizes, with LangQuest\'s phone copy beside its address', () => {
+    // FIA's films have a 720-line and a 480-line file and no 500-pixel one: reading only that left every film out (until 2026-12-08).
+    const json = JSON.parse(JSON.stringify(GEN_P2)) as { pericope: { mediaItems: { edges: { node: { mediaAssets: { edges: { node: { id: string; assetType: { id: string }; attachment: unknown } }[] } } }[] } } };
+    const asset = json.pericope.mediaItems.edges[0]!.node.mediaAssets.edges[0]!.node;
+    const url = 'https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4';
+    asset.assetType.id = 'video';
+    asset.attachment = { urlOriginal: 'https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/original.mp4', url720p: url, url480p: url.replace('720p', '480p') };
+    const study1 = fiaStudyDoc(json, 'eng', ENG)!;
+    expect(study1.resources[0]!.media![0]).toMatchObject({ kind: 'video', url });
+    const copy = { mp4: { hash: 'c'.repeat(64), bytes: 3_200_000 }, jpg: { hash: 'd'.repeat(64), bytes: 20_000 }, seconds: 66.9 };
+    const withCopy = withFiaFiles(study1, fileOf, (u) => (u === url ? copy : undefined));
+    expect(withCopy.resources[0]!.media![0]!.file).toEqual({ url, format: 'mp4', lowHash: copy.mp4.hash, lowBytes: copy.mp4.bytes, poster: copy.jpg.hash, seconds: 67 });
+    expect(validateDoc(withCopy)).toBeNull();
+    // With no copy yet, the film plays from FIA's address alone.
+    expect(withFiaFiles(study1, fileOf).resources[0]!.media![0]!.file).toEqual({ url, format: 'mp4' });
+  });
+
   it('leaves out a key word FIA has not put into the guide\'s language, which study@2 cannot name', () => {
     // FIA's "jews" (t77) has a Chinese translation with no word in it (December 2026): no title, no term, no body.
     const untranslated = {
