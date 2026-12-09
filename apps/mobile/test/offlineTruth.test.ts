@@ -1,7 +1,7 @@
 // Nearby sync's words, which a phone loads at start: a book says files come from a teammate's phone in them.
 import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
-import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, workKept } from '../src/sync/offlineModel';
+import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, sectionTapOf, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import { waitingHere } from '../src/sync/uploadsModel';
 
@@ -356,6 +356,22 @@ describe("a book's download line tells the truth", () => {
     // Not opened at once: the fresh answer opens it, and where it does not fit nothing opens.
     expect(keepShownAfter(null, false, fresh)).toEqual({ ask: fresh, open: true });
     expect(keepShownAfter(null, false, null)).toBeNull();
+  });
+
+  // Carl, 2026-12-09: an outline section's round mark takes a book's flow, one tap where the book's card has two buttons.
+  it('gives an outline section\'s one mark the tap a book\'s card leads with', () => {
+    const none = { follow: false, teammate: false, download: false, letGo: false, why: false };
+    expect(sectionTapOf(none)).toBeNull();
+    // Some passages not kept: the download, which opens the size sheet, though some are kept and could be let go.
+    expect(sectionTapOf({ ...none, download: true, letGo: true, why: true })).toBe('download');
+    // Every passage kept: letting them go, as before.
+    expect(sectionTapOf({ ...none, letGo: true, why: true })).toBe('letGo');
+    // Offline, a teammate's phone in range that holds what the section lacks, before the download kept for later.
+    expect(sectionTapOf({ ...none, teammate: true, download: true })).toBe('teammate');
+    // A download under way opens its sheet again, whatever else could be done.
+    expect(sectionTapOf({ follow: true, teammate: true, download: true, letGo: true, why: true })).toBe('follow');
+    // Nothing to do but say why (the language still filling in, say).
+    expect(sectionTapOf({ ...none, why: true })).toBe('why');
   });
 
   it('says why there is no size to say: not worked out, recordings here already, or none made yet', () => {
