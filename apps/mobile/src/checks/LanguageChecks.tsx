@@ -23,6 +23,8 @@ import { useCheckChoices, type FlowEntry } from '../admin/useChoices';
 import { teamLanguages } from '../reference/languages';
 import { addRow, checkedBy, moveRow, newMaker, rowNumbers, rowsOf, setCheckpoint, type CheckRow } from './model';
 import { outputLanguage, reviewLabel } from './stepNames';
+import { firstFreeLanguage, referenceChoice, stepLanguageOf } from './stepLanguageModel';
+import { useLanguoidLinks } from '../org/useLanguoids';
 import { useDraftAware } from './useDraftAware';
 import { useChecksUndo } from './useChecksUndo';
 import { UndoRedo } from '../ui/undoRedo';
@@ -355,6 +357,9 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
   const [flows, setFlows] = useState(false);
   const canManage = ctx.session.can('manage_flows');
   const startFlow = useHelpSpot(t('checks.flows.start'), t('checks.flows.startHelp'), canManage ? () => setFlows(true) : undefined);
+  const teamCodes = teamLanguages(ctx.org.state, state, languageId);
+  // A new step that makes something is made in one of these, linked to the language list when it answered.
+  const links = useLanguoidLinks(teamCodes, canManage);
   if (!state) return null;
   // A save is a step on the header's Undo (useChecksUndo hears it).
   const save = (next: CheckRow[], before: EventSpec[] = []) => void saveRows(ctx, next, t('checks.saved', { language }), before);
@@ -395,12 +400,12 @@ export function ChecksContent({ ctx, undo, startFrom = true }: { ctx: Ctx; undo:
       }} onMaker={(name) => {
         setAdding(false);
         // Made in a team language no other step makes something in yet; its page changes it.
-        const used = new Set(known.map((k) => k.produces?.into).filter(Boolean));
-        const team = teamLanguages(ctx.org.state, state, languageId).map(languageLabel);
-        const into = team.find((n) => !used.has(n)) ?? team[0] ?? language;
+        const used = known.flatMap((k) => (k.produces ? [stepLanguageOf(k.produces)] : []));
+        const made = firstFreeLanguage(teamCodes.map((c) => referenceChoice(c, languageLabel(c), links)), used, language);
+        const into = made.name;
         // Its own check is named for the work: "Review Swahili to English back translation".
         const added = newMaker({
-          name, into, kinds: known, rows,
+          name, into, ...(made.languoid ? { languoid: made.languoid } : {}), kinds: known, rows,
           names: { check: (from) => reviewLabel({ name, from: outputLanguage(known, from, language), into }), action: t('work.what.recordIt') }
         });
         const c = commands(state, indexesFor(state));
