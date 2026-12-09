@@ -68,11 +68,23 @@ jobs:
         env:
           FILMS: ${{ inputs.films || '' }}
         run: npx tsx scripts/video-copies.ts --manifest "$RUNNER_TEMP/release/manifest.json" --out "$RUNNER_TEMP/out" --max "${{ github.event_name == 'pull_request' && '2' || inputs.max || '200' }}" --films "$FILMS"
-      # The copies first, then the manifest that names them.
+      # The copies first, one at a time (all at once met GitHub's secondary rate limit, 2026-12-08), each only if the
+      # release does not hold it yet (a file is named by its SHA-256), then the manifest that names them.
       - name: Put them in the release
         if: github.event_name != 'pull_request'
         run: |
           shopt -s nullglob
-          files=("$RUNNER_TEMP"/out/*.mp4 "$RUNNER_TEMP"/out/*.jpg)
-          if [ ${#files[@]} -gt 0 ]; then gh release upload video-copies --repo "$GITHUB_REPOSITORY" "${files[@]}" --clobber; fi
-          if [ -f "$RUNNER_TEMP/out/manifest.json" ]; then gh release upload video-copies --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/out/manifest.json" --clobber; fi
+          have=$(gh release view video-copies --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name')
+          upload() {
+            for try in 1 2 3 4 5; do
+              gh release upload video-copies --repo "$GITHUB_REPOSITORY" "$1" --clobber && return 0
+              echo "upload of $(basename "$1") failed (try $try); waiting $((try * 60)) s"; sleep $((try * 60))
+            done
+            return 1
+          }
+          for f in "$RUNNER_TEMP"/out/*.mp4 "$RUNNER_TEMP"/out/*.jpg; do
+            if grep -qxF "$(basename "$f")" <<< "$have"; then continue; fi
+            upload "$f"
+            sleep 2
+          done
+          if [ -f "$RUNNER_TEMP/out/manifest.json" ]; then upload "$RUNNER_TEMP/out/manifest.json"; fi
