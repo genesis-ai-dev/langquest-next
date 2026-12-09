@@ -10,7 +10,7 @@
 -- later.
 --
 -- validate_payload is restated whole from
--- 20261208180000_back_translation_in_stages.sql, plus this field.
+-- 20261208190500_video_downloads.sql, plus this field.
 -- scripts/record-parity-sql.ts holds it to core.
 
 create or replace function public.validate_payload(p_type text, p jsonb)
@@ -511,6 +511,8 @@ begin
       if not public._is_str(p->'language') then return 'language must be a non-empty string'; end if;
       if (p->>'language') !~ '^[a-z0-9-]{2,40}$' then return 'language must be a language code'; end if;
       if not public._is_bool(p->'added') then return 'added must be a boolean'; end if;
+    when 'v1.VideoDownloadsSet' then
+      if not public._is_one_of(p->'downloads', array['always', 'never', 'person']) then return 'downloads must be one of always, never, person'; end if;
     when 'v1.PassageReferenceLinked' then
       if not (public._is_str(p->'unitId') and public._is_str(p->'itemId')) then return 'unitId, itemId must be non-empty strings'; end if;
       if not public._is_bool(p->'linked') then return 'linked must be a boolean'; end if;
