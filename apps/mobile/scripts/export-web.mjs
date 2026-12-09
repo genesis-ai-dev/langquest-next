@@ -608,7 +608,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // web's stub, all in Share nearby's own chunk. The first visit does not grow.
 // Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, 2026-12-08): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what), in the entry chunk.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 553 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1026,7 +1029,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
 // Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, 2026-12-08): 1,569 bytes in the entry chunk, nearly
 // all of it the new global.clientInfo that every client's settings pass through, which the app does not use and cannot
 // leave out.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 328 * 1024;
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the rule for when two steps are in one
+// language (checks/stepLanguageModel.ts), the read of each team language's languoid (org/useLanguoids.ts) and the
+// Language sheet's sections (checks/IntoSheet.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 332 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
