@@ -20,8 +20,12 @@ const listeners = new Set<() => void>();
 let version = 0;
 let onWant: (() => void) | null = null;
 
-/** A code worth asking the list for: three letters, or a glottocode. */
-const askable = (code: string) => /^[a-z]{3}$/.test(code) || /^[a-z]{4}\d{4}$/.test(code);
+/**
+ * A code worth asking the list for: three letters, a glottocode, or a code LangQuest gave a language it added to the
+ * list ("x-rasuwa-tamang": a pending language someone asked for, PR 980).
+ */
+const askable = (code: string) =>
+  /^[a-z]{3}$/.test(code) || /^[a-z]{4}\d{4}$/.test(code) || /^x-[a-z0-9-]{2,60}$/.test(code);
 
 /** The language list's name for a code, if this phone has it; else the code is noted to be asked for. */
 export function listName(code: string): string | null {

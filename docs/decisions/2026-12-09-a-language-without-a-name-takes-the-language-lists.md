@@ -20,11 +20,14 @@ still be listed at the top".
   name, else the platform's, else the language list's
   (`reference/listNamesModel.ts`), else the code. A code it cannot name is
   noted; `useListNames` (called by every screen's host in `App.tsx`) reads
-  the noted codes' names from `languoid_source` (ISO 639-3 codes and
-  glottocodes; a language's name before a
+  the noted codes' names from `languoid_source` (ISO 639-3 codes,
+  glottocodes, and the `langquest` codes "x-..." of a language someone asked
+  to add, pending or added; a language's name before a
   dialect's, never a family's), keeps them on the phone (AsyncStorage), and
   the screen draws again. Offline, a name seen once still shows; a name
-  never seen shows the code until the phone is online.
+  never seen shows the code until the phone is online. A phone keeps only
+  names a screen showed, not the whole list: a search's matches are named
+  from the names the phone already keeps (`knownLanguageLabel`).
 - **The reference language page lists ten, then searches everything.**
   `ReferenceLanguagePage` (New language steps 1 and 4, Get ready) lists the
   ten languages with the most to read (`TOP_LANGUAGES`, the order

@@ -26,7 +26,10 @@ describe("the language list's names", () => {
     expect(listName('qqa')).toBeNull();
     expect(listName('qqa')).toBeNull();
     expect(listName('x-rasuwa-tamang')).toBeNull();
-    expect(takeWanted()).toEqual(['qqa']);
+    expect(listName('en-US')).toBeNull();
+    // A pending language someone asked to add (PR 980) has a LangQuest code
+    // ("x-" and its name), and its name comes from the list too.
+    expect(takeWanted()).toEqual(['qqa', 'x-rasuwa-tamang']);
     expect(takeWanted()).toEqual([]);
     const v = listNamesVersion();
     addListNames({ qqa: 'Qqa Language' });
