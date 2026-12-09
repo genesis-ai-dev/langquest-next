@@ -280,3 +280,66 @@ test('REV-063 By default needs changes from that check goes to the translator', 
   await shot(trans.page, '16-translator-hears-it', primary(trans.page));
   await trans.context.close();
 });
+
+test("REV-064 A step's language: the organization's languages first, then the team's, and an unlinked one is linked later", async ({ page }) => {
+  test.setTimeout(240_000); // ceiling: sets up the steps through the real server before the screens
+  const w = world();
+  await englishToo(w);
+  // Preconditions: the team also reads Swahili, and the English step's language was typed as "Anglais" (not linked).
+  const c = await langAs(w, 'COORD');
+  await act(c, () => [{ type: 'v1.ReferenceLanguageAdded', payload: { language: 'swh', added: true } }] as never, 'COORD: the team reads Swahili too');
+  await act(c, (s) => commands(s).defineKind({
+    commandId: id(), kindId: 'back_translation', name: MAKER, description: '', usualReviewer: '',
+    produces: { what: MAKER, into: 'Anglais', action: 'Record it', checkedBy: 'back_translation_check', from: 'bt' }
+  }), 'COORD: the English step says Anglais, typed');
+
+  await open(page, w, 'COORD');
+  await languagePage(page, w, 'Alpha');
+  await languageChecks(page);
+  await visible(page.getByRole('button', { name: new RegExp(`^\\d+\\. ${MAKER}, Anglais$`) })).first().click();
+  await visible(page.getByRole('button', { name: /^Language/ })).first().click();
+
+  // The organization's own languages first, under its name; then the team's reference languages; the one it has
+  // now, not linked, last, with a way to link it.
+  const bravo = visible(sheet(page).getByRole('radio', { name: 'Bravo' })).first();
+  const english = visible(sheet(page).getByRole('radio', { name: 'English' })).first();
+  const swahili = visible(sheet(page).getByRole('radio', { name: 'Swahili' })).first();
+  const anglais = visible(sheet(page).getByRole('radio', { name: 'Anglais' })).first();
+  const linkIt = visible(sheet(page).getByRole('button', { name: 'Link it' })).first();
+  await expect(bravo).toBeVisible();
+  await expect(visible(sheet(page).getByText(w.orgName, { exact: true })).first()).toBeVisible();
+  await expect(visible(sheet(page).getByText('Reference material', { exact: true })).first()).toBeVisible();
+  await expect(english).toBeVisible();
+  await expect(swahili).toBeVisible();
+  await expect(anglais).toHaveAttribute('aria-checked', 'true');
+  await expect(anglais).toContainText('Not linked yet');
+  await expect(linkIt).toBeVisible();
+  // Bravo comes before the reference languages.
+  expect((await bravo.boundingBox())!.y).toBeLessThan((await english.boundingBox())!.y);
+  await shot(page, 'L2-language-sheet', bravo, [english, swahili], [anglais, linkIt]);
+
+  // Link it: a search of the language list for its name, which keeps the name.
+  await linkIt.click();
+  await expect(visible(sheet(page).getByPlaceholder('Its name or code')).first()).toHaveValue('Anglais');
+  if (SHOTS) {
+    // Only where the stack has the language list loaded (CI leaves it out): pick English for it.
+    // The match the search found, below the languages offered: English, also called anglais.
+    const hit = visible(sheet(page).getByRole('radio', { name: /^English/ }).filter({ hasText: /also called/ })).first();
+    await expect(hit).toBeVisible();
+    await shot(page, 'L3-link-it', visible(sheet(page).getByPlaceholder('Its name or code')), hit);
+    await hit.click();
+    await expect.poll(async () => (await langAs(w, 'COORD')).getState().reviewKinds['back_translation']?.value.produces?.languoid?.code).toBe('eng');
+    await expect(visible(page.getByRole('button', { name: /^Language/ })).first()).toContainText('Anglais');
+    await visible(page.getByRole('button', { name: /^Language/ })).first().click();
+    await expect(visible(sheet(page).getByRole('radio', { name: 'English' })).first()).toHaveAttribute('aria-checked', 'true');
+    await shot(page, 'L4-linked', visible(sheet(page).getByRole('radio', { name: 'English' })));
+  }
+  await closeSheet(page);
+
+  // An organization's language is a step's language too.
+  await visible(page.getByRole('button', { name: /^Language/ })).first().click();
+  await visible(sheet(page).getByRole('radio', { name: 'Bravo' })).first().click();
+  await expect(visible(page.getByRole('button', { name: /^Language/ })).first()).toContainText('Bravo');
+  await expect.poll(async () => (await langAs(w, 'COORD')).getState().reviewKinds['back_translation']?.value.produces?.into).toBe('Bravo');
+  await expectNothingRefused(page, w);
+});
