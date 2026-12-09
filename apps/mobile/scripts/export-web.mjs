@@ -622,7 +622,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (reference/VideoDownloadsRow.tsx), the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and
 // 21 lines in each of the 16 catalogs.
 // Main's 551 KB and this branch's 16 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 567 * 1024;
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// Main's 567 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged, and
+// 1 KB more: the merged production export came out a few hundred bytes past the sum.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 572 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1048,7 +1053,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 567 * 1024;
 // every visit runs, and 21 English lines in the catalog every visit carries. The player (study/lazyVideoPlayer.tsx) and
 // finding a book's videos (study/videosAhead.tsx) load when they are needed.
 // Main's 328 KB and this branch's 10 KB (9 KB, and 1 KB more with an earlier merge), added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 338 * 1024;
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): about 3 KB past it in the development
+// export. The rule for when two steps are in one language and the new step's linked language
+// (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
+// language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
+// Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 342 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
