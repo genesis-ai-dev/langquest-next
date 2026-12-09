@@ -667,7 +667,9 @@
     },
     "progress": {
       "none": "Todavía no hay pasajes",
-      "line": "{{recorded}} de {{total}} grabados · {{done}} listos",
+      "line_one": "{{recorded}} de {{total}} grabados · {{done}} listo",
+      "line_many": "{{recorded}} de {{total}} grabados · {{done}} listos",
+      "line_other": "{{recorded}} de {{total}} grabados · {{done}} listos",
       "recorded": "Grabados",
       "done": "Listos",
       "label": "Avance",
