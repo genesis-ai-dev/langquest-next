@@ -616,8 +616,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
 // visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
 // (guideFilesOfUnit) was left out.
-
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 554 * 1024;
+// 2026-12-09 (Carl Sauder): +1 KB for an outline section's download mark in a book's flow (sync/offline.tsx useGroupDownload,
+// sync/offlineModel.ts sectionTapOf, and the section's teammate offer and save bar in screens/map.tsx).
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 555 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1041,7 +1042,8 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 554 * 1024;
 // export. The rule for when two steps are in one language and the new step's linked language
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 332 * 1024;
+// Raised by 1 KB with an outline section's download mark in a book's flow (Carl Sauder, 2026-12-09, docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md amended): the flow the book's card and the section's mark now share (useGroupDownload), the mark's tap order (sectionTapOf) and the section's teammate offer and save bar.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 333 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
