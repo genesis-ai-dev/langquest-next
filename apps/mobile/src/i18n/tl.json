@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Wala pang mga sipi",
-      "line": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line_one": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line_other": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
       "recorded": "Na-record",
       "done": "Tapos na",
       "label": "Pag-usad",
