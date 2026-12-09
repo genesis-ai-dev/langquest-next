@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "अझै कुनै खण्ड छैन",
-      "line": "{{total}} मध्ये {{recorded}} रेकर्ड भएको · {{done}} सकियो",
+      "line_one": "{{total}} मध्ये {{recorded}} रेकर्ड भएको · {{done}} सकियो",
+      "line_other": "{{total}} मध्ये {{recorded}} रेकर्ड भएको · {{done}} सकिए",
       "recorded": "रेकर्ड भएको",
       "done": "सकियो",
       "label": "प्रगति",
