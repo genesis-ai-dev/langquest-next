@@ -131,8 +131,10 @@ first iPhone build with it goes to review.
 `apps/mobile/app.json` says `ITSAppUsesNonExemptEncryption: false`, which was
 true while iPhones carried only HTTPS and the sign-out lock. From phase 5 an
 iPhone also has Share nearby's protocol between phones, as Android has had
-since phase 3: X25519 key agreement, HKDF and HMAC with SHA-256 and Ed25519
-signatures in JavaScript (`@noble/curves`, `@noble/hashes`), and AES-256-GCM
+since phase 3: X25519MLKEM768 key agreement (ML-KEM-768 and X25519, with the
+X25519-only opening kept for an older phone), HKDF and HMAC with SHA-256 and
+Ed25519 signatures in JavaScript (`@noble/post-quantum`, `@noble/curves`,
+`@noble/hashes`), and AES-256-GCM
 for every frame and file in the module (Apple's CryptoKit), all published
 standard algorithms protecting the team's own data. Play's "Encryption"
 section names the classification the developer must confirm (mass-market,

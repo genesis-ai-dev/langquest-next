@@ -403,6 +403,17 @@ export async function summaryOf(summaryText: string, sha256: Sha256): Promise<st
 /** Exactly this many raw bytes each way: nonce, masked key, tag. Frozen for the life of the app, because a phone that cannot open it never reaches Hello. */
 export const NEARBY_OPENING_BYTES = 80;
 
+/** ML-KEM-768 encapsulation key and ciphertext, FIPS 203 Table 3. The X25519 half of a hybrid share is 32 bytes. */
+export const MLKEM768_EK_BYTES = 1184;
+export const MLKEM768_CT_BYTES = 1088;
+
+/**
+ * The X25519MLKEM768 opening (draft-ietf-tls-ecdhe-mlkem): nonce, masked share, 16-byte tag.
+ * `i` masks an encapsulation key and an X25519 public key (1216). `r` masks a ciphertext and an X25519 public key (1120).
+ */
+export const NEARBY_OPENING_HYBRID_I_BYTES = 32 + MLKEM768_EK_BYTES + 32 + 16;
+export const NEARBY_OPENING_HYBRID_R_BYTES = 32 + MLKEM768_CT_BYTES + 32 + 16;
+
 const label = (text: string) => utf8Encode(text);
 
 /** What the HMAC under `kOpen` masks a role's ephemeral key with. `nonces` is `nonce_i`, and for `r` then `nonce_r`. */

@@ -2339,9 +2339,9 @@ stop reflection, and binding `i`'s opening stops reuse of a recorded reply. The 
 a raw X25519 key, whose top bit is always clear, look random. A responder keeps each
 `nonce_i` seen under the current salt in memory and treats a repeat as a stranger. It
 checks the HMAC first, and runs X25519 only after that passes. JavaScript does all of this
-with `@noble/hashes` and `@noble/curves`, so native still never sees `kSess`, and the size
-is checked before anything is allocated. `memoryNearbyPair` mirrors the opening, so the
-fleet runs it too.
+with `@noble/hashes` and `@noble/curves`, and ML-KEM-768 with `@noble/post-quantum`, so
+native still never sees `kSess`, and the size is checked before anything is allocated.
+`memoryNearbyPair` mirrors the opening, so the fleet runs it too.
 
 A stranger gets silence. Wrong bytes, a repeat and no bytes at all get the same thing:
 nothing, then a close at a short random deadline set from JavaScript. Such a connection
@@ -2352,9 +2352,11 @@ screen says to ask for a new code. Both sides count these locally in the diagnos
 allowlist (open refused, no answer), because a phone silent to its peer must not be silent
 to `npm run diag`.
 
-The opening's form is frozen for the life of the app, because a phone that cannot open it
-never reaches Hello's "get a newer app". A later form gets a new `info`, a responder tries
-every form it knows, and an initiator sends the oldest form any supported build speaks.
+The 80-byte opening's form is frozen for the life of the app, because a phone that cannot open it
+never reaches Hello's "get a newer app". A later form gets a new `info`, and a responder tries
+every form it knows. An initiator that can speak X25519MLKEM768 offers that form first, and
+uses this 80-byte form on the next attempt when the peer never answers
+(`docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md`).
 Everything else is negotiated in Hello. Which discovery key to use follows from the
 advert, since each phone advertises under one key: the initiator uses the generation it
 matched and the responder its own newest. So neither the opening nor Hello carries a `gen`.
@@ -2372,6 +2374,24 @@ Wi-Fi link of attempt n (its place in the arranged plan, from 0):
   ok  = HKDF-SHA256(ikm = Wi-Fi i to r || Wi-Fi r to i, salt = '', info = 'lq-nearby-attempt-v1\n' || decimal n, 64 bytes)
   i to r = ok[0..32], r to i = ok[32..64]
 ```
+
+A phone that also speaks ML-KEM-768 offers a second opening, X25519MLKEM768
+(draft-ietf-tls-ecdhe-mlkem), and still accepts the 80-byte opening above. The
+initiator sends `nonce_i || masked(ek || eph_i) || tag`, 1264 bytes, where `ek`
+is an ML-KEM-768 encapsulation key. The responder sends
+`nonce_r || masked(ciphertext || eph_r) || tag`, 1168 bytes. The mask is
+HKDF-SHA256 under the hybrid `kOpen`, of the share's length. The tag is the
+same construction as above, under `kOpen` from info
+`lq-nearby-open-x25519mlkem768-v1`. A responder tries the 80-byte opening
+first.
+
+```
+th  = SHA-256(utf8('lq-nearby-th-x25519mlkem768-v1\n') || share_i || share_r || nonce_i || nonce_r)
+ss  = ML-KEM-768 shared secret || X25519(my ephemeral private, their ephemeral public)  // refuse an all-zero X25519 result
+okm = HKDF-SHA256(ikm = ss || kSess, salt = th, info = 'lq-nearby-keys-x25519mlkem768-v1', 128 bytes)
+```
+
+Ed25519 is not part of this opening. The channel keys are the same slices of `okm` as above.
 
 Each attempt's link has keys of its own, because every link starts its nonces at counter 0:
 a link secured for an attempt that was then abandoned, and the goodbye it seals as it closes,

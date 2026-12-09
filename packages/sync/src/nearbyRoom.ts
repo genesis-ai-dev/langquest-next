@@ -79,6 +79,11 @@ export interface NearbyRoomSessionArgs {
   radios: Radios;
   onOpened?: () => boolean;
   otherWaiting: () => boolean;
+  /**
+   * The tag this attempt is for, so a hybrid offer that got no answer can use the X25519 opening
+   * next time (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md). The session itself ignores it.
+   */
+  retryKey?: string;
 }
 
 export interface NearbyRoomSession {
@@ -1006,7 +1011,7 @@ export class NearbyRoom {
       return;
     }
     const session = this.opt.openSession({
-      role: 'i', link, salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, ...(h.alone ? {} : { heardTag: tag }),
+      role: 'i', link, salt: base64urlDecode(seen.salt) ?? NONE, kSess: gen.kSess, kFind: gen.kFind, gen: gen.gen, older: seen.scan > 0, retryKey: tag, ...(h.alone ? {} : { heardTag: tag }),
       radios: this.opt.radios(this.caps), otherWaiting: () => waiting
     });
     this.session = session;
