@@ -28,7 +28,7 @@ import { GiveAppScreen } from '../nearby/GiveAppScreen';
 import { ChosenPicture } from '../auth/patternPad';
 import { apkStep, installFileRow, joinRows, letInVersionsWords, type ApkStep } from '../nearby/carriedApkModel';
 import { joinGuideFilesLine, joinName, type JoinEnd, type NotEmptyWhy } from '../nearby/joinOfflineModel';
-import { codeLeft, letInBooks, letInGuideFilesLine, type LetInCopyReady, type LetInEnd, type LetInStage, type LetInWhyNot } from '../nearby/letInModel';
+import { codeLeft, letInBooks, letInGuideFilesLine, letInReady, type LetInCopyReady, type LetInEnd, type LetInStage, type LetInWhyNot } from '../nearby/letInModel';
 import { useJoinOffline } from '../nearby/useJoinOffline';
 import { useCarriedApk } from '../nearby/useCarriedApk';
 import { useLetIn, useLetInOffered } from '../nearby/useLetIn';
@@ -511,37 +511,37 @@ function TwoPictures(props: { pictures: [number, number] }) {
  */
 /**
  * What the new person will work on, chosen with the role before the code
- * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md): one book, or nothing.
- * Its passages are kept offline on their phone, so the recordings this phone holds go with the
- * starting copy, where before the Map on their phone called them not there. Optional, and only
- * where the language has a book with passages.
+ * (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md): one book, or nothing for now.
+ * Its passages are kept offline on their phone, so the join brings this phone's recordings of it and
+ * its guides' pictures and audio, and no other book's guides (2026-12-09). Chosen every time, as the
+ * role is (`letInReady`), and only where the language has a book with passages.
  */
-function WorkSetChoice(props: { ctx: Ctx; bookId: string | null; onChoose: (bookId: string | null) => void }) {
-  const { ctx, bookId, onChoose } = props;
+function WorkSetChoice(props: { books: ReturnType<typeof letInBooks>; bookId: string | null; chosen: boolean; onChoose: (bookId: string | null) => void }) {
+  const { books, bookId, chosen, onChoose } = props;
   const [open, setOpen] = useState(false);
-  const books = useMemo(() => letInBooks(ctx.language.state, ctx.language.lines), [ctx.language.state, ctx.language.lines]);
   if (books.length === 0) return null;
-  const chosen = books.find((b) => b.key === bookId) ?? null;
+  const book = chosen ? books.find((b) => b.key === bookId) ?? null : null;
   const pick = (id: string | null) => { onChoose(id); setOpen(false); };
   const mark = (on: boolean) => (on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View />);
+  const label = book ? book.name : chosen ? t('nearby.letIn.workNothing') : t('nearby.letIn.workNone');
   return (
     <>
       <SectionLabel label={t('nearby.letIn.workTitle')} />
       <Group>
         <HelpRow of="nearby.letInWork">
-          <Row icon="book" label={chosen ? chosen.name : t('nearby.letIn.workNone')} sub={t('nearby.letIn.workSub')} help={t('nearby.letIn.workHelp')}
+          <Row icon="book" label={label} sub={t('nearby.letIn.workSub')} help={t('nearby.letIn.workHelp')}
             onPress={() => setOpen(true)} last />
         </HelpRow>
       </Group>
       <Sheet visible={open} title={t('nearby.letIn.workSheet')} onClose={() => setOpen(false)}>
         <Group>
-          {/* A choice, not a way somewhere: a check on the chosen one, as the role's rows draw it. */}
-          <Row label={t('nearby.letIn.workNothing')} role="radio" selected={bookId === null} checked={bookId === null} right={mark(bookId === null)}
-            help={t('nearby.letIn.workHelp')} onPress={() => pick(null)} />
+          {/* A choice, not a way somewhere: a check on the chosen one, as the role's rows draw it, and none until one is chosen. */}
+          <Row label={t('nearby.letIn.workNothing')} sub={t('nearby.letIn.workNothingSub')} role="radio" selected={chosen && bookId === null}
+            checked={chosen && bookId === null} right={mark(chosen && bookId === null)} help={t('nearby.letIn.workHelp')} onPress={() => pick(null)} />
           {books.map((b, i) => (
             <HelpRow key={b.key} of="nearby.letInWorkBook">
               <Row label={b.name} sub={t('nearby.letIn.workRecorded', { recorded: b.recorded, total: b.total })} role="radio"
-                selected={bookId === b.key} checked={bookId === b.key} right={mark(bookId === b.key)} help={t('nearby.letIn.workHelp')}
+                selected={chosen && bookId === b.key} checked={chosen && bookId === b.key} right={mark(chosen && bookId === b.key)} help={t('nearby.letIn.workHelp')}
                 onPress={() => pick(b.key)} last={i === books.length - 1} />
             </HelpRow>
           ))}
@@ -555,6 +555,8 @@ export function LetSomeoneIn(ctx: Ctx) {
   const { whyNot, roles, state, code, secondsLeft, worn, permit, actions, daysLeft, copyReady } = useLetIn(ctx);
   const apk = useCarriedApk();
   const { stage } = state;
+  const books = useMemo(() => letInBooks(ctx.language.state, ctx.language.lines), [ctx.language.state, ctx.language.lines]);
+  const ready = letInReady(state, books.length > 0);
   const running = stage.t === 'starting' || stage.t === 'showing' || stage.t === 'connected' || stage.t === 'copying';
   // Away while a code is up or a phone is on the line, so the code and the one tap stay in view.
   const between = whyNot !== 'not-in-build' && (whyNot !== null || stage.t === 'choose' || stage.t === 'ended' || stage.t === 'done');
@@ -572,7 +574,7 @@ export function LetSomeoneIn(ctx: Ctx) {
       </>
     );
   } else if (whyNot === null && (stage.t === 'choose' || stage.t === 'ended')) {
-    footer = <PrimaryBtn label={stage.t === 'ended' ? t('nearby.letIn.newCode') : t('nearby.letIn.show')} icon="qr" disabled={!state.roleId}
+    footer = <PrimaryBtn label={stage.t === 'ended' ? t('nearby.letIn.newCode') : t('nearby.letIn.show')} icon="qr" disabled={!ready}
       help={t('nearby.letIn.showHelp')} onPress={actions.show} />;
   } else if (whyNot === null && stage.t === 'done') {
     footer = <GhostBtn label={t('nearby.letIn.another')} icon="plus" help={t('nearby.letIn.anotherHelp')} onPress={actions.newCode} />;
@@ -627,7 +629,7 @@ export function LetSomeoneIn(ctx: Ctx) {
             </>
           ) : null}
           {stage.t === 'choose' && roles.length === 1 ? <Text style={txt.sm}>{t('nearby.letIn.asRole', { role: roles[0]!.name })}</Text> : null}
-          {stage.t === 'choose' || stage.t === 'ended' ? <WorkSetChoice ctx={ctx} bookId={state.workBook} onChoose={actions.work} /> : null}
+          {stage.t === 'choose' || stage.t === 'ended' ? <WorkSetChoice books={books} bookId={state.workBook} chosen={state.workChosen} onChoose={actions.work} /> : null}
           {/* How long this phone can still let people in, and a warning under 30 days (Carl, 2026-11-24): its pass ends with its window. */}
           {(stage.t === 'choose' || stage.t === 'ended' || stage.t === 'done') && daysLeft ? (
             daysLeft.warn
@@ -652,7 +654,7 @@ export function LetSomeoneIn(ctx: Ctx) {
               <Text style={txt.smMuted}>{t('nearby.letIn.whatGoes')}</Text>
             </Card>
           ) : null}
-          {stage.t === 'copying' ? <Copying stage={stage} /> : null}
+          {stage.t === 'copying' ? <Copying stage={stage} book={state.workBook ? books.find((b) => b.key === state.workBook)?.name ?? null : null} /> : null}
           {stage.t === 'done' ? (
             <Banner icon="check" tone="green" title={t('nearby.letIn.done', { name: stage.name })} body={t('nearby.letIn.doneLine')} />
           ) : null}
@@ -714,9 +716,11 @@ export function GiveApp(ctx: Ctx) {
  * pictures and audio follow on the same link, which no bar measures, with the files sent so far:
  * the new phone counts the same files as received (2026-12-03).
  */
-function Copying(props: { stage: Extract<LetInStage, { t: 'copying' }> }) {
-  const { stage } = props;
-  const text = stage.rest ? t('nearby.letIn.copyRest', { name: stage.name, n: stage.files }) : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
+function Copying(props: { stage: Extract<LetInStage, { t: 'copying' }>; book: string | null }) {
+  const { stage, book } = props;
+  // The chosen book's guides go too, and no other's (2026-12-09).
+  const rest = book ? t('nearby.letIn.copyRestBook', { name: stage.name, book, n: stage.files }) : t('nearby.letIn.copyRest', { name: stage.name, n: stage.files });
+  const text = stage.rest ? rest : t('nearby.letIn.copying', { name: stage.name, n: stage.parts });
   return (
     <Card>
       <Text style={txt.body}>{text}</Text>
@@ -776,6 +780,8 @@ export function JoinOffline(ctx: Ctx) {
   else if (stage.t === 'unfinished') footer = <PrimaryBtn label={t('nearby.join.look')} icon="search" help={t('nearby.join.lookHelp')} onPress={actions.look} />;
   else if (stage.t === 'looking') footer = <GhostBtn label={t('nearby.join.stopLooking')} help={t('nearby.join.stopLookingHelp')} onPress={actions.stopLooking} />;
   else if (stage.t === 'not-empty' || stage.t === 'not-in-build') footer = <GhostBtn label={t('nearby.join.back')} help={t('nearby.join.backHelp')} onPress={() => ctx.go('sign_in')} />;
+  // What the person needs is here, and backups follow: they may start now and leave those for later (2026-12-09).
+  else if (stage.t === 'copying' && stage.ready) footer = <PrimaryBtn label={t('nearby.join.startNow')} icon="arrowR" help={t('nearby.join.startNowHelp')} onPress={actions.startNow} />;
   return (
     <Screen header={<Header title={t('screens.join_offline')} onBack={() => ctx.go('sign_in')} />} footer={footer}>
       <NearbyIntro icon="people" text={t('nearby.join.intro')} />
@@ -801,7 +807,9 @@ export function JoinOffline(ctx: Ctx) {
           <Text style={txt.body}>{t('nearby.join.compare')}</Text>
         </Card>
       ) : null}
-      {stage.t === 'copying' ? <Waiting text={stage.rest ? t('nearby.join.copyRest', { n: stage.files }) : t('nearby.join.copying', { n: stage.parts })} /> : null}
+      {stage.t === 'copying' ? (
+        <Waiting text={stage.ready ? t('nearby.join.copyReady', { n: stage.files }) : stage.rest ? t('nearby.join.copyRest', { n: stage.files }) : t('nearby.join.copying', { n: stage.parts })} />
+      ) : null}
       {stage.t === 'unfinished' ? <Banner icon="info" tone="amber" title={t('nearby.join.unfinished')} body={t('nearby.join.unfinishedLine')} /> : null}
       {stage.t === 'looking' ? <Waiting text={t('nearby.join.looking')} /> : null}
       {(stage.t === 'unfinished' || stage.t === 'looking') && stage.otherVersion

@@ -119,7 +119,12 @@ export function guideFilesLacking(unitId: string): string[] {
   return files.filter((f) => !store?.has(f.hash)).map((f) => f.hash);
 }
 
-/** Every kept passage's guide files by hash: a teammate's phone is asked for these first, and a covered phone for these alone. */
+/** A kept passage's guide files by hash, here or not: what this phone offers a newcomer given that passage (2026-12-09). */
+export function guideFilesOfUnit(unitId: string): string[] {
+  return (wanted.get(unitId) ?? []).map((f) => f.hash);
+}
+
+/** Every kept passage's guide files by hash: a teammate's phone is asked for these first, and the only ones any phone takes (2026-12-09). */
 export function guideFilesWanted(): ReadonlySet<string> {
   return new Set([...wanted.values()].flat().map((f) => f.hash));
 }
