@@ -154,7 +154,7 @@ device's `cursors` table with `max(server_seq)` on the server. To clear:
 ## Checking the server
 
 From a checkout linked to the hosted project (`npx supabase link`; the main
-checkout is): `npx supabase db query --linked -o json "select …"`. Compare
+checkout is): `npx supabase db query -o json "select …" --remote --read-only`. Compare
 secrets by hash, never print them. Staff views: `npm run moderation -- --hosted`,
 `npm run diag -- --hosted`.
 

@@ -87,6 +87,17 @@ describe('the jobs that changed files need', () => {
       expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
   });
 
+  it('the disguise-launcher module compiles its Kotlin and keeps the browser jobs', () => {
+    for (const file of [
+      'apps/mobile/modules/disguise-launcher/android/src/main/java/expo/modules/disguiselauncher/LauncherEntries.kt',
+      'apps/mobile/modules/disguise-launcher/android/src/main/AndroidManifest.xml',
+      'apps/mobile/modules/disguise-launcher/android/build.gradle',
+      'apps/mobile/modules/disguise-launcher/expo-module.config.json',
+      'apps/mobile/modules/disguise-launcher/package.json',
+    ])
+      expect(needs(file), file).toEqual(['web-smoke', 'ui-web', 'android-native']);
+  });
+
   it('what the ONNX Runtime pods come from compiles the whole iPhone app', () => {
     for (const file of [
       'apps/mobile/modules/microphone-energy/MicrophoneEnergy.podspec',
