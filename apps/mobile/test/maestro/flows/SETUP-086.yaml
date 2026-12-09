@@ -30,7 +30,7 @@ tags:
     commands:
       - tapOn:
           id: "tab-me"
-      - tapOn: "Switch Organization"
+      - tapOn: "Switch Organization.*"
       - tapOn: "${ORG_NAME}.*"
 - extendedWaitUntil:
     visible:
@@ -63,7 +63,7 @@ tags:
 - extendedWaitUntil:
     visible: "What will .* translate\\?"
     timeout: 20000
-- tapOn: "The Bible"
+- tapOn: "The Bible.*"
 - tapOn:
     id: "primary-action"
 - extendedWaitUntil:
