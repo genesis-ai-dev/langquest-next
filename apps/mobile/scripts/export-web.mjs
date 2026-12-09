@@ -632,7 +632,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
 // visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
 // (guideFilesOfUnit) was left out.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
+// 2026-12-09 (Caleb Koster): +2 KB, 1,149 bytes past it in production with main at e8ba6031, for any restart keeping
+// the open page, a store update too (docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md, amended
+// 2026-12-09): the kept value's person and store build (shell/reopenKept.ts), the screens a restart never reopens and
+// the longer wait after a store update, in the chunk read once when the app starts (reopenTake.ts, reopenModel.ts).
+// Phones keep the page on each move (useKeepOpenPage.ts); a browser carries only an empty stub. A first visit stays
+// within its own budget (300 bytes left). 899 bytes are left.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 575 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
