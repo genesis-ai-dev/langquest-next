@@ -2123,6 +2123,32 @@ Expected:
 
 ---
 
+### SETUP-086 The app stops part way through New language and opens there again
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android · Run: Auto
+
+A phone keeps the open page on each move, so any restart opens it again: a
+store update, a crash, the phone turned off
+(docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md,
+amended 2026-12-09). A browser keeps its page in the address instead.
+
+Preconditions (in addition to the global ones):
+- None.
+
+Steps:
+1. Org home → "New language" → Start. Type the name "Reopen Kilo".
+   Continue, Continue.
+2. Tap "The Bible", then Continue.
+3. Stop the app (no warning, as a store update stops it), then open it.
+4. Tap Back.
+5. ✕, then "Leave".
+
+Expected:
+- After the app opens: New language, "2 of 6 · Content", with "Reopen
+  Kilo" under its title, not My Work.
+- Back: "What will Reopen Kilo translate?", "The Bible" picked.
+
+---
+
 ### SETUP-084 An admin brings in Bibles from the Digital Bible Library with the organization's key
 Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 

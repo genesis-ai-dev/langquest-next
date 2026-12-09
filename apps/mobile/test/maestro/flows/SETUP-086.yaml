@@ -1,0 +1,106 @@
+# SETUP-086 The app stops part way through New language (a store update, a
+# crash, the phone turned off) and opens there again, with the answers
+# (docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md,
+# amended 2026-12-09). Phones keep the open page on each move; a browser
+# does not, so this is a phone flow.
+appId: com.frontierrnd.langquestnext
+name: "SETUP-086 New language opens again after the app stops"
+tags:
+  - setup
+  # Run alone with this tag.
+  - reopen
+---
+- runFlow: ../common/launch.yaml
+- runFlow:
+    file: ../common/sign-in.yaml
+    env:
+      EMAIL: ${ADMIN_EMAIL}
+      PASSWORD: ${ADMIN_PASSWORD}
+- runFlow: ../common/welcome-skip.yaml
+- extendedWaitUntil:
+    visible:
+      id: "tab-manage"
+    timeout: 60000
+- tapOn:
+    id: "tab-manage"
+- extendedWaitUntil:
+    visible: "New language"
+    timeout: 30000
+- tapOn: "New language"
+# Its six steps, then Start.
+- extendedWaitUntil:
+    visible: "6 steps"
+    timeout: 20000
+- tapOn:
+    id: "primary-action"
+- tapOn: "Its name"
+- inputText: "Reopen Kilo"
+- hideKeyboard
+- tapOn:
+    id: "primary-action"
+- extendedWaitUntil:
+    visible: "Which languages do .*translators use\\?"
+    timeout: 20000
+- tapOn:
+    id: "primary-action"
+- extendedWaitUntil:
+    visible: "What will .* translate\\?"
+    timeout: 20000
+- tapOn: "The Bible"
+- tapOn:
+    id: "primary-action"
+- extendedWaitUntil:
+    visible: "2 of 6 · Content"
+    timeout: 20000
+- takeScreenshot: SETUP-086-1-before-stop
+# The app stops with no warning, as a store update stops it, and is opened again.
+- stopApp
+- launchApp:
+    clearState: false
+- runFlow:
+    when:
+      true: ${DEV_CLIENT == 'true'}
+    commands:
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - openLink: ${DEV_CLIENT_URL}
+            - runFlow:
+                when:
+                  visible: "Open"
+                commands:
+                  - tapOn: "Open"
+      - runFlow:
+          when:
+            visible: "New development server"
+          commands:
+            - tapOn: "http://127.0.0.1.*"
+      - runFlow:
+          when:
+            visible: "Toggle element inspector"
+          commands:
+            - back
+      - runFlow:
+          when:
+            visible: "Close"
+          commands:
+            - tapOn: "Close"
+# The same step of New language, with its name: not My Work.
+- extendedWaitUntil:
+    visible: "2 of 6 · Content"
+    timeout: 60000
+- assertVisible: "Reopen Kilo"
+- takeScreenshot: SETUP-086-2-after-start
+# Back keeps the earlier answer: The Bible is still chosen.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "What will Reopen Kilo translate\\?"
+    timeout: 20000
+- assertVisible:
+    text: ".*The Bible.*"
+    checked: true
+# Leave forgets it, so later flows meet New language fresh.
+- tapOn:
+    id: "header-close"
+- tapOn: "Leave"
