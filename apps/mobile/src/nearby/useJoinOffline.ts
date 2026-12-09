@@ -8,13 +8,13 @@ export interface JoinOfflineHandle {
   /** The code was scanned over two minutes ago: the inviter's phone has likely made it useless. */
   stale: boolean;
   inBuild: boolean;
-  actions: { join(name: string): void; again(): void; look(): void; stopLooking(): void; openSettings(): Promise<void> };
+  actions: { join(name: string): void; again(): void; look(): void; stopLooking(): void; startNow(): void; openSettings(): Promise<void> };
 }
 
 const NOTHING = (): void => undefined;
 const NOT_HERE: JoinOfflineHandle = {
   stage: { t: 'not-in-build' }, pictures: null, stale: false, inBuild: false,
-  actions: { join: NOTHING, again: NOTHING, look: NOTHING, stopLooking: NOTHING, openSettings: async () => undefined }
+  actions: { join: NOTHING, again: NOTHING, look: NOTHING, stopLooking: NOTHING, startNow: NOTHING, openSettings: async () => undefined }
 };
 
 /**
