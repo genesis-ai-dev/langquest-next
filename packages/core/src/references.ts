@@ -77,6 +77,13 @@ export interface ReferenceWorkEvents {
 export type VideoDownloads = 'always' | 'never' | 'person';
 export const VIDEO_DOWNLOADS: readonly VideoDownloads[] = ['always', 'never', 'person'];
 
+/**
+ * The admin's choice of whether phones download videos. Until an admin chooses, phones download none
+ * (Caleb, 2026-12-09): a team that has FIA guides or a video dictionary does not start downloading
+ * films when they come, and its admin turns them on.
+ */
+export const videoDownloadsOf = (state: Pick<ReferenceState, 'videoDownloads'> | undefined): VideoDownloads => state?.videoDownloads?.value ?? 'never';
+
 export interface ReferenceState {
   /** itemId -> the language's say. */
   languageReferences: Record<string, Register<LanguageRecommendation>>;
@@ -88,7 +95,7 @@ export interface ReferenceState {
   referenceLanguage?: Register<string>;
   /** language -> added (`v1.ReferenceLanguageAdded`); absent in older snapshots. */
   referenceLanguagesAdded?: Record<string, Register<boolean>>;
-  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (each person chooses), and in older snapshots. */
+  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (no phone downloads them, `videoDownloadsOf`), and in older snapshots. */
   videoDownloads?: Register<VideoDownloads>;
 }
 
