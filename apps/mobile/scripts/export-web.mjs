@@ -634,7 +634,13 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (guideFilesOfUnit) was left out.
 // 2026-12-09 (Carl Sauder): +2 KB, 1,284 bytes past it in production, where main had 11 bytes left: an outline section's
 // download mark in a book's flow, the first visit's growth below (1,295 bytes), which every chunk counts too.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 575 * 1024;
+// 2026-12-09 (Carl Sauder): +3 KB with New language's six steps drawn before its library reads start, 1,831 bytes past
+// it in the development export, where main had 507 bytes left: 2,338 bytes, 1,932 of them the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what), and in the org chunk New language holding its reads back until its six
+// steps are in. The production export, which CI measures, was not built here: the third KB is room for it.
+// Main's 575 KB (an outline section's download mark) and this branch's 3 KB (New language's six steps first), added
+// when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 578 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1073,7 +1079,14 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 575 * 1024;
 // production: 1,295 bytes in the main chunk, where the Map and its download parts are (sync/offline.tsx): the flow the
 // book's card and the section's mark now share (useGroupDownload), the mark's tap order (sync/offlineModel.ts
 // sectionTapOf), and each section's teammate offer and the outline's save bar, plain stubs on the web (screens/map.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 344 * 1024;
+// Raised by 2 KB with New language's six steps drawn before its library reads start (Carl Sauder, 2026-12-09), 480
+// bytes past it in the development export, where main had 1,452 bytes left: 1,932 bytes in the library code a first
+// visit already loads, so none of it can load later. One read of a kind's shared list for every hook asking at once
+// (library/sharedLists.ts), one read of a document at a time from disk and from the server (library/docStore.ts), and
+// the reads holding back under LibraryWaitContext (library/libraryWaitContext.ts). New language is in the org chunk.
+// Main's 344 KB (an outline section's download mark) and this branch's 2 KB (New language's six steps first), added
+// when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 346 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
