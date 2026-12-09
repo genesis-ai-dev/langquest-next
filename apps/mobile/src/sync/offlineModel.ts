@@ -362,6 +362,18 @@ export function noRoomWords(bytes: number, room: number): string {
   return t('map.joinSentences', { first: t('offline.group.noRoom'), next: t('offline.group.noRoomNeeds', { size: formatBytes(bytes), room: formatBytes(room) }) });
 }
 
+/**
+ * What an outline section's round mark does at a tap: one mark where a book's card has two buttons, in the order the card
+ * leads with (Carl, 2026-12-09). A download under way, from the server or a teammate's phone, opens its sheet; offline, a
+ * teammate in range whose phone holds what the section lacks brings it; else the download, in the book's flow (its size
+ * sheet, or "Get when possible", or why it cannot run now); once every passage is kept, letting them go; else what the
+ * passages' state says at a tap. Null: the mark does nothing.
+ */
+export type SectionTap = 'follow' | 'teammate' | 'download' | 'letGo' | 'why';
+export function sectionTapOf(can: Readonly<Record<SectionTap, boolean>>): SectionTap | null {
+  return (['follow', 'teammate', 'download', 'letGo', 'why'] as const).find((k) => can[k]) ?? null;
+}
+
 /** A group's two lines, as one spoken label: a first line that already ends a sentence ("Checking this device…") takes no second stop. */
 export function groupSpoken(look: GroupLook): string {
   return /[.…!?。]$/.test(look.title.trim()) ? [look.title, look.sub].join(' ') : t('map.joinSentences', { first: look.title, next: look.sub });
