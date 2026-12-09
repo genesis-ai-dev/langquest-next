@@ -55,9 +55,19 @@ export type Message =
    * `soon`, from 2026-11-24 and only between phones whose Hellos name `files-when-wanted` (review P3): this phone wants
    * the link that moves files now (it takes a starting copy). Without it from either, the link waits for `wants`.
    */
-  | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean; awdl?: boolean; joinDirect?: boolean }; soon?: boolean }
-  /** After the events, between phones whose Hellos name `files-when-wanted` (review P3): whether this phone wants files; the link that moves them comes up only if either does. */
-  | { t: 'wants'; files: boolean }
+  /**
+   * From 2026-12-08, one switch (docs/decisions/2026-12-08-share-nearby-is-one-switch.md): `run`, this phone's person
+   * tapped to share now; `hostsForRun`, under the switch this phone makes a hotspot for a partner whose `run` says so,
+   * though it makes none otherwise; `joinsInRun`, under the switch this phone would join a partner's Wi-Fi once its person
+   * taps. An older phone drops them, and a plan uses them only when both sides' say so.
+   */
+  | { t: 'arrange'; summary: string; radios: { directByName: boolean; band5: boolean; hotspot: boolean; joinHotspot: boolean; awdl?: boolean; joinDirect?: boolean; run?: boolean; hostsForRun?: boolean; joinsInRun?: boolean }; soon?: boolean }
+  /**
+   * After the events, between phones whose Hellos name `files-when-wanted` (review P3): whether this phone wants files; the
+   * link that moves them comes up only if either does. `count`, from 2026-12-08: about how many recordings this phone
+   * would take from the other and give it, for the card that asks a person to tap when no Wi-Fi link could carry them.
+   */
+  | { t: 'wants'; files: boolean; count?: number }
   | ({ t: 'host'; attempt?: number /* the place in the arranged plan; the session refuses a host without it */ } & HostDetails)
   | { t: 'ready' }
   /** `vector` and `holdings` (counters) are by install key. */
@@ -196,8 +206,11 @@ function read(t: string, o: Raw): Message | null | undefined {
     }
     case 'you-first': case 'ready': case 'holdings-end': case 'files-done': case 'done':
       return { t };
-    case 'wants':
-      return typeof o['files'] === 'boolean' ? { t, files: o['files'] } : null;
+    case 'wants': {
+      const count = o['count'];
+      if (typeof o['files'] !== 'boolean' || !optionalIs(count, (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0)) return null;
+      return { t, files: o['files'], ...optional('count', count as number | undefined) };
+    }
     case 'discovery-key': {
       // `handedKeyHolds` judges the number and the key, and a failure there ends nothing.
       const { gen, key } = o;
@@ -206,13 +219,17 @@ function read(t: string, o: Raw): Message | null | undefined {
     case 'arrange': {
       const r = o['radios'];
       if (!isRaw(r) || !isSummary(o['summary'])) return null;
-      const { directByName, band5, hotspot, joinHotspot, awdl, joinDirect } = r;
+      const { directByName, band5, hotspot, joinHotspot, awdl, joinDirect, run, hostsForRun, joinsInRun } = r;
       if (typeof directByName !== 'boolean' || typeof band5 !== 'boolean' || typeof hotspot !== 'boolean' || typeof joinHotspot !== 'boolean') return null;
-      if (!optionalIs(awdl, (v) => typeof v === 'boolean') || !optionalIs(joinDirect, (v) => typeof v === 'boolean')) return null;
+      const flag = (v: unknown) => optionalIs(v, (x) => typeof x === 'boolean');
+      if (!flag(awdl) || !flag(joinDirect) || !flag(run) || !flag(hostsForRun) || !flag(joinsInRun)) return null;
       const soon = o['soon'];
       if (!optionalIs(soon, (v) => typeof v === 'boolean')) return null;
       return {
-        t, summary: o['summary'], radios: { directByName, band5, hotspot, joinHotspot, ...optional('awdl', awdl as boolean | undefined), ...optional('joinDirect', joinDirect as boolean | undefined) },
+        t, summary: o['summary'], radios: {
+          directByName, band5, hotspot, joinHotspot, ...optional('awdl', awdl as boolean | undefined), ...optional('joinDirect', joinDirect as boolean | undefined),
+          ...optional('run', run as boolean | undefined), ...optional('hostsForRun', hostsForRun as boolean | undefined), ...optional('joinsInRun', joinsInRun as boolean | undefined)
+        },
         ...optional('soon', soon as boolean | undefined)
       };
     }

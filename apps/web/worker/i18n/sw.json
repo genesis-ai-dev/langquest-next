@@ -35,6 +35,8 @@
     "stopAt": "■ Acha · kwenye {{at}} · {{length}}",
     "clipAt": "🎙 Kwenye {{at}} · sekunde {{seconds}}",
     "removeClip": "Ondoa kipande kwenye {{at}}",
+    "verse": "Mstari {{verse}}",
+    "clipComment": "Maoni kuhusu kipande kwenye {{at}}",
     "chooseFirst": "Chagua Nzuri au Inahitaji marekebisho kwanza.",
     "nameFirst": "Andika jina lako kwanza. Jina lolote linafaa.",
     "sendingClip": "Inatuma kipande cha sauti {{n}} kati ya {{total}}…",
@@ -81,6 +83,7 @@
     "in30": "Baada ya siku 30",
     "in90": "Baada ya siku 90",
     "inYear": "Baada ya mwaka mmoja",
+    "mustEnd": "Tokeni inayoweza kubadilisha mipangilio inaisha ndani ya mwaka mmoja.",
     "copyNow": "Nakili tokeni hii sasa.",
     "notShownAgain": "Haitaonyeshwa tena.",
     "copyToken": "Nakili tokeni",
@@ -117,7 +120,7 @@
     "unverified": "haijathibitishwa",
     "selfNamed": "Hivyo ndivyo programu inavyojiita. LangQuest haiwezi kuthibitisha hilo, kwa hiyo idhinisha tu programu uliyoiomba kuunganisha sasa hivi.",
     "itAsks": "Inaomba",
-    "writesUnticked": "Chochote kinachoandika kwa niaba yako (ukaguzi, matoleo yaliyochapishwa, thamani za nje) kinaanza bila alama: kiwekee alama tu kama programu inakihitaji.",
+    "writesUnticked": "Chochote kinachoandika kwa niaba yako (ukaguzi, matoleo yaliyochapishwa, thamani za nje, mipangilio) kinaanza bila alama: kiwekee alama tu kama programu inakihitaji.",
     "approve": "Idhinisha",
     "deny": "Kataa",
     "denied": "Imekataliwa. Programu haipati chochote.",
@@ -130,7 +133,12 @@
       "read": "Soma kila kifungu kilichoshirikiwa kwa ukaguzi, pamoja na matoleo na ukaguzi wake",
       "review": "Rekodi ukaguzi kwa niaba yako: maoni ya wasikilizaji, au hatua ya ukaguzi katika mtiririko, pamoja na maoni au ujumbe wa sauti",
       "release": "Sema toleo limechapishwa wapi (linapatikana katika programu au tovuti), au limeondolewa",
-      "externalValues": "Hifadhi thamani za programu yenyewe pamoja na lugha zako, kwa niaba yako. LangQuest inazihifadhi na haizitumii kamwe"
+      "externalValues": "Hifadhi thamani za programu yenyewe pamoja na lugha zako, kwa niaba yako. LangQuest inazihifadhi na haizitumii kamwe",
+      "manageLanguages": "Ongeza lugha, badilisha jina, msimbo, nchi na lengo la lugha, na weka lugha katika makundi, kwa niaba yako",
+      "manageTemplates": "Tengeneza na badilisha violezo vya maudhui, na chagua kiolezo cha maudhui cha lugha, kwa niaba yako",
+      "manageFlows": "Tengeneza na badilisha mitiririko ya ukaguzi, na badilisha kaguzi za lugha, kwa niaba yako",
+      "manageReference": "Ongeza na badilisha nyenzo za marejeo, na chagua kile ambacho timu ya kila lugha inapewa, kwa niaba yako",
+      "manageKeyWords": "Ongeza na badilisha maneno muhimu, sehemu zake, maneno muhimu ya pamoja ya shirika na viungo kati ya maneno, kwa niaba yako"
     }
   },
   "videos": {

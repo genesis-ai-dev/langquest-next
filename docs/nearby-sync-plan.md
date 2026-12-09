@@ -999,8 +999,9 @@ protocol version.
   general sentence covers the address, because a phone cannot read this about itself: some
   phones keep the same Wi-Fi address, so someone with equipment nearby could recognise this
   phone.
-- **Ready to carry.** It says whether this phone holds everything it knows of, or how much
-  is missing and why: no room, a file nobody in range has, pulled changes that can be
+- **Ready to carry.** It says whether this phone holds all the team's work it knows of (the words
+  said "everything" until 2026-12-08, though guides and Bible text, which now come last, were never
+  counted), or how much is missing and why: no room, a file nobody in range has, pulled changes that can be
   shared only after this phone next reaches the server, or "This phone holds as much of
   Sam's work as it can. The rest stays on Sam's phone until someone reaches the internet."
   A file this phone knows the server has stored is never missing, whatever an older
@@ -1045,8 +1046,8 @@ protocol version.
   `blur` event and on going to the background, and on a phone with no disguise they resume
   from the vector. The hotspot's join dialog counts as leaving the app, so the hook ignores
   that one pause, as the recorder's `askingForMicrophone` does, or the fallback would cancel
-  itself. A disguised phone never sees that dialog and ignores no pause. The upload bar is
-  hidden on this screen, since its tap would push Sync over it.
+  itself. A disguised phone never sees that dialog and ignores no pause. The upload bar was
+  hidden on this screen, since its tap would push Sync over it; since 2026-12-03 there is no upload bar.
 - **A start has 20 seconds** (`NEARBY_START_MS`). Reading this phone's summary waits on the
   language's turn, and a turn held by work that never settled left "Starting…" up with no
   button on two emulators (2026-11-09; what held it was not found). Past the deadline the
@@ -1103,7 +1104,12 @@ protocol version.
   calls `stopAll`, releases keep-awake and shows Look again. That stop latches: going to the
   background and back does not restart the radios, and only Look again or reopening the
   screen does, or on a disguised phone only a press. A latecomer asks a teammate to tap it, and
-  the stopped screen says so. Let
+  the stopped screen says so. (Since 2026-12-04 only a disguised phone stops this way: a phone
+  with no cover keeps the switch's timing and lets the screen sleep after its meetup, 15.22.
+  Later that day the page stopped running a room on such a phone; a meeting keeps the screen on
+  and ends itself ten minutes after the last transfer, its bound in place of the idle limit,
+  15.23. Since 2026-12-08 a share a person tapped for on a card does, ending itself once up to
+  date and within 30 minutes, 15.24.) Let
   someone in has the same limit, taking down the group and hiding the QR unless a join is
   under way. So a phone pocketed with its screen on does not broadcast through a market, and
   the screen can time out, which brings back the background stop and decision 171's lock.
@@ -1462,7 +1468,7 @@ of the step before: `have`, `holdings-end`, `events-done`, `files-done`.
 | 4. Have | The best link | Each sends `have`. The side with the newer revocation list sends `revoked`. | Each side now knows what the other lacks, and nothing else: `have` moves no entry. If a newer list names this partner, the session ends. |
 | 5. Holdings | A link that can move files | Each sends `holdings` for entries where its counter is newer than the other's, then `holdings-end`. | Drops what does not verify, and writes holdings once. |
 | 6. Events | Same link | Each sends one `batch` per batch the other has not counted, lowest number first per signer, then `claims` pages, then `events-done`. | Nothing is merged. Each entry has moved only on the manifests that passed. |
-| 7. Files | A link that can move files | Each asks with `file-ask`, in the order of section 5.6. The other sends the file natively or answers `file-no`. Each sends `files-done` when it wants no more. | Backups may be cut by the asker (section 5.11). |
+| 7. Files | A link that can move files | Each asks with `file-ask`, in the order of section 5.6. The other sends the file natively or answers `file-no`. Each sends `files-done` when it wants no more. | Backups may be cut by the asker (section 5.11). A file the asker's own end refused (too big for the room left, a write that failed) is given up at once, and the sender's `file-no` for it, which can come after the asker's `files-done`, is dropped in any later step (Carl, 2026-12-02; before, it ended the session in step 8 as a protocol error). |
 | 8. Done | Same link | Each sends `holdings` for its own entry if it changed, then `done`. On the other's `done` it merges and sends `final`, and on the other's `final`, `bye` with `done`. | Each records both final summaries in `nearbyPeers`. |
 
 ```ts
@@ -1516,7 +1522,12 @@ item 9) says a phone answers `copy-ask` `shared`: the rows of the Bibles other o
 share that its team reads (Documents a language uses, below). `docs-after-events` (2026-11-24,
 review P4) says a phone takes documents after the events on a link that moves no files, and
 serves the other's asks until its `done`; when both say it on the Bluetooth pipe, both do, else
-documents come before Have. `files-when-wanted` (2026-11-24, review P3) says a phone over the
+documents come before Have. `docs-after-files` (2026-12-07, LAN-388) says a phone asks, where
+`docs-after-events` puts the documents, only for the few its language is set up with
+(`docsThisLanguageSetsUp`), and for the rest of its list after the files, on any link; then each
+says `done` once it has asked all it will, answers asks until the other's, and only after both
+says its holding, ended by `holdings-end`. Both must say it (Documents a language uses, In the
+order of what matters, below). `files-when-wanted` (2026-11-24, review P3) says a phone over the
 Bluetooth pipe arranges the link that moves files before the events but brings it up only after
 them, if either phone's `wants` says files should move (it lacks a recording it needs or
 reviews, a backup the other holds or a library file its kept passages need, or holds a file the
@@ -2495,6 +2506,23 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   came short, or a guide one teammate read online, reaches the rest. While one phone asks, it
   answers the other's asks, so two phones asking at once both go on. Phones whose summaries are
   equal do not meet for documents alone: they come with the next exchange.
+- **In the order of what matters** (2026-12-07, LAN-388,
+  docs/decisions/2026-12-07-a-session-sends-the-work-first-and-the-library-last.md). Between
+  phones that say `docs-after-files`, a session asks, where it asked for every document, only for
+  the few its language is set up with (`docsThisLanguageSetsUp`): what the language names, such as
+  its templates, flow, book names and the items it chose, and what those refer to, such as a
+  template's numbering, but nothing below a guide collection, a Bible, study notes or a
+  dictionary, whose guides, books and parts a screen reads one passage at a time. Usually none is
+  lacking. The rest of the list, those first, comes after the files, over whatever link the files
+  left: over the Bluetooth pipe with its share, over Wi-Fi with no share. So a session goes:
+  Hello, a starting copy if one is wanted, the events both ways, the documents the language is set
+  up with, `wants` and the link that moves files, holdings, the recordings and library files in
+  5.6's order (asked for, needed, open for review, a team's guide pictures and audio, backups,
+  Bible chapter audio), the rest of the documents, `done`, holdings, the passages held whole and
+  `final`. On 2026-12-07 a teammate's new takes came over the pipe again and again, and
+  their recordings never did: FIA's guides and the Bibles' books went over the pipe before either
+  phone said it wanted files, up to a minute a session, and each session was cut by then. Over
+  Wi-Fi they had gone before the events, with no limit. An older teammate's sessions go as before.
 - **Again after the events** (2026-11-24, review item 15). Documents are asked for before Have,
   from the state as it was, so an event in the session can name a template, flow, book names or
   material no ask covered. Once the events are in, a phone works out what it lacks again
@@ -2508,7 +2536,9 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   does not meet for ever. A later run meets the pair for documents only with new work or once
   it is due (`dueAfterMs`), and a phone that stops at "Up to date" (a disguised one) may be gone
   before the second session. Over the pipe between phones that say `docs-after-events` the
-  documents come after the events, so an event in the session that names one is covered then.
+  documents come after the events, so an event in the session that names one is covered then;
+  between phones that say `docs-after-files` the rest come after the files on any link, so it is
+  covered then too.
 - **A gap per teammate** (2026-11-24, review P3). A room meets a teammate it finished with less
   than `partnerGapMs` (2.5 minutes) ago only when files wait either way (`hasWhatIWant`,
   `wantsWhatIHave`) or documents do (`docsAgain`): a review mark alone waits. The room's summary
@@ -2540,7 +2570,11 @@ to disk only, so a walk over FIA's 1,525 English guides (65 MB) never holds them
   the back-off. A cut session that moved anything (events committed, a file got or served) starts
   the back-off and the count again; after `cutAgainMax` (3) cut sessions in a row that moved
   nothing, the pair waits for its summaries as before. A `busy` answer counts no try. Both phones
-  see a cut, so the tags say who connects. `NearbyRoom.ask` clears the asked teammate's back-off,
+  see a cut, so the tags say who connects. A session this phone's room cut for a recording
+  (`hold(true)`, review P2) ends `bye` `stopped` said, which `cutPartway` does not count, so from
+  2026-12-07 (LAN-388) the room counts that one too (`cutForRecording`): before, only the teammate
+  counted it, and where the tags said the recording phone connects, the two met again only after
+  `waitToConnectMs`. `NearbyRoom.ask` clears the asked teammate's back-off,
   so "Try again" on the Map does not wait out the cut it tries again.
 - **A phone's own reasons** (2026-11-30,
   docs/decisions/2026-11-30-a-phones-own-reasons-to-meet-stand.md). Under an advert heard before
@@ -2661,7 +2695,14 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   every source chapter the sources keep) are spare: a teammate's comes only within
   `LIBRARY_SPARE_BYTES` (256 MB) of them, and when the phone is short of room they go after level
   1 and before teammates' recordings (review item 24). A phone that cannot say treats none as
-  spare.
+  spare. No `lib-held` says a file's size, so a file is asked for with what is left of its room
+  as its `maxBytes`, and the radio refuses one bigger (`FILE_TOO_BIG`). That one waits too
+  (`libraryFiles.short`), and its room, the spare 256 MB, the study folder's spare room or its
+  512 MB, takes no more that session (`NearbyFileMoves.tooBig`, `NearbyStudyLinks.tooBig`), since
+  the room left is then smaller than a file: before (Carl, 2026-12-02), a phone let in offline
+  was refused 258 of its teammate's library files one ask at a time and counted each as failed,
+  with 15 GB free. One over the most any file may be (50 MB, or 8 MB by address) is still a
+  failed file and leaves its room as it was.
 - **Ahead of time** (review item 20). A team's own guide's files, named by hash, are fetched for
   kept passages while online (`study/guideFilesAhead.ts`), counted among the passage's study files
   so it is not called ready without them, and an open guide shows a picture or plays audio that
@@ -2670,12 +2711,19 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   could use, and how many it got and served. Field diagnostics record them (`libHeld`, `libTheirs`,
   `libGot`, `libServed`), and the documents a session topped up (`docsKept` and the rest).
 - **On screen** (2026-11-24). Share nearby counts what came, apart from recordings, only when any
-  did: "Guide pictures and audio received" (`guideFilesIn`). A starting copy carries none, but
+  did: "Guide pictures and audio, and Bible audio, received" (`guideFilesIn`; from 2026-12-08 the
+  words name the Bible audio a library source's chapters bring, which this count always included),
+  and "Guides, notes and Bible text received" (`docsIn`, the documents a session topped up,
+  2026-12-08). Since the documents come at a session's end (In the order of what matters), their
+  line is what moves then: it counts each as it is kept (`LibraryDocsAsk.onKept`), so the session's
+  last minute does not look stuck after the recordings. A starting copy carries none, but
   since 2026-11-24 the join's link brings them after a whole copy when both phones run a build
   from then (`join-exchange`, `library-files`). So Let someone in once the person is in
   (`letInGuideFilesLine`), and the new phone's progress screen once the copy is left to finish
-  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come the
-  first time the new person uses Share nearby with a teammate over Wi-Fi, only when none came on
+  or whole (`joinGuideFilesLine`), each say in one line that guide pictures and audio come
+  later, in a Meeting with a teammate (from 2026-12-08: not "over Wi-Fi", which people cannot
+  see; a Meeting always brings them, and Automatically between two Android phones may bring
+  them sooner), only when none came on
   the link: the session did not end done, or its library files step moved none
   (`letInGuideFilesWent`, `joinGuideFilesCame`). While the copy comes the progress screen says
   nothing of them, since they may yet come on the link. When some came, neither says anything:
@@ -4008,7 +4056,11 @@ it does today (decision 54).
      never who (decision 235). The inviter's record goes with the rest of its queue; the
      newcomer's waits in its queue until its person is set and it is online. A quiet room's
      finished session that moved a copy writes its own record rather than adding to the room's
-     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`).
+     sums (`docs/diagnostics.md`, `20261124233000_diag_nearby_join.sql`). From 2026-12-04 a join
+     that ended before Hello still says `granted` 0, one between apps on other versions says
+     `copyNo` `versions`, and one this phone stopped before the grant says why as a `refusal`:
+     `used-up`, `said-no` or `no-tap`. A newcomer never let in writes no record, having no
+     organization to file it under; the inviter's says why.
 
    `adoptStartingCopy` writes it in one commit with the cursor at 0, a marker,
    `startingCopy:<org>/<stream>` (section 5.1), and `nearbyClaimed` set to the copy's
@@ -4041,6 +4093,16 @@ it does today (decision 54).
    copy is whole. Then, while the newest work and the guides' files follow on the same link
    (`join.exchange`), the screen says so over a moving bar, since nothing measures them. No
    message changes: the newcomer's screen still counts parts.
+
+   From then on both screens count files (Carl, 2026-12-03): Let someone in "Files sent: 12"
+   (`letInFilesSent`: the report's `files.served` and `libraryFiles.served`), and the
+   newcomer's "You have the starting copy… Files received: 12" (`joinFilesGot`: `files.got` and
+   `libraryFiles.got`), which counts nothing else from then on. Before, the newcomer's "Parts"
+   went on counting every message that moved, and the inviter's screen counted nothing, so
+   the two never agreed. Each side counts a file once it has gone or come whole, so they
+   differ only by one on its way, or one the newcomer found broken (`files.failed`). The bar
+   still moves without a share: the inviter cannot know how many files the newcomer will
+   ask for, since what it takes depends on its room. No message changes.
 5. **Working.** The app runs with a *local person*: an actor id and no server session, in
    `secureStorage` (`src/server/localPerson.ts`). Only one per install, because a local
    person cannot sign out and Sign In is unreachable for them.
@@ -4680,8 +4742,10 @@ codes, one after the other, as Let someone in shows two pictures.
      name typed, but it can grant nothing without an inviter's chain to the root keys, so the
      finder opens one link a run and none behind a cover (review, 2026-11-20).
    - **Fallbacks.** The page's fourth step: open LangQuest, and if it does not find the
-     teammate's phone, come back and tap Join (`/join`, which opens the app with the link). And
-     the code on the carrier's screen.
+     teammate's phone, come back and tap Join (`/join`, which opens the app with the link). A
+     Join tapped before the carrier shows the code comes back to the page at a note (`/#wait`,
+     shown by CSS `:target`) saying to wait for Let them in and Show the code, then tap Join
+     again, where it was a bare "Not found" (2026-12-02). And the code on the carrier's screen.
    - **What it costs.** Anyone on the group, which needs code 1, can read the join link, as
      anyone could photograph the code before. The inviter's one tap with the two pictures still
      decides (14.1, 3).
@@ -4899,18 +4963,21 @@ two modes: `screen` (today's Share nearby) and `open` (this). Share nearby openi
 `screen`, which starts a fresh run as today; closing it switches back. Progress stays in the
 owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
 
-**What the `open` mode does differently from the screen:**
+**What the `open` mode does differently from the screen** (since 2026-12-04, on a phone with no cover, the
+`screen` column is a meeting, turned on with its own switch, not the page; 15.23; since 2026-12-08 it is a
+share a person tapped for on a card, mode `run`, and the `open` column offers taps, makes a hotspot for a
+partner that tapped, and limits files and the screen by the battery: 15.24):
 
 | | Share nearby (`screen`) | While open (`open`) |
 | --- | --- | --- |
 | Starts | On opening (on a disguised phone, on a press) | By itself, when the gate opens |
 | Asks for permissions | Yes, after a line saying why | Never |
-| Keeps the screen awake | From Find on | Never: the screen going off ends it |
+| Keeps the screen awake | From Find on; with no cover since 2026-12-04, through the meetup and while it shares (15.22); a meeting, the whole meeting (15.23) | While it shares with a teammate, up to ten minutes a session (since 2026-12-04, 15.22); else never, and the screen going off ends it |
 | Taps ("A teammate may be nearby") | Yes | Never. Two iPhones, which only meet by a tap, wait for Share nearby |
 | Hotspot | Hosts, and joins after a system dialog | Neither: Wi-Fi Direct only, or events over Bluetooth |
-| An iPhone joins Wi-Fi | After a system prompt | Never: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`) |
-| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes) | Keeps advertising; scans in short bursts; no idle stop |
-| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct; otherwise events only |
+| An iPhone joins Wi-Fi | After a system prompt | Never an Android's: events over Bluetooth, audio waits (`radiosFor` gains `quiet`, as it has `worn`). Two iPhones use Apple's direct Wi-Fi once such a link came up on the phone (since 2026-12-04, 15.22) |
+| When "Up to date" | Listening bursts, then stops at the idle limit (5 minutes); with no cover since 2026-12-04, the switch's timing and no idle stop (15.22); a meeting looks all the time until it ends (15.23) | Keeps advertising; scans in short bursts; no idle stop |
+| What moves | Events, then needed files, open for review, backups | The same between two Androids on Wi-Fi Direct, and two iPhones on Apple's Wi-Fi once answered (15.22); otherwise events only. About 100 MB of files a session on battery, no limit on power (since 2026-12-04) |
 | A starting copy (2026-11-24, review items 6 and 26) | Given on Android, to a teammate whose read gate passes; taken whenever this person's copy is missing, short or lost | The same: an Android gives one only to a phone that asks, and a person let in offline takes one whenever theirs is missing, short or lost |
 | Shows | Progress, teammates, What was shared | Nothing while it runs; section 15.4's fold after |
 
@@ -4924,7 +4991,12 @@ owner's own store, read by Share nearby alone, so nothing ticks in `ctx`.
   how a teammate who arrives finds it, and scans in bursts (a starting guess of 6 seconds a
   minute, an argument from JavaScript like every other tunable). The idle limit exists on the
   screen so a pocketed phone with its screen kept on stops broadcasting; here the screen is never
-  kept on, so the screen going off is the limit.
+  kept on, so the screen going off is the limit. (Since 2026-12-04 it is kept on while a session
+  runs, ten minutes at most, and Share nearby with no cover lets the screen sleep after its
+  meetup in place of its idle limit: 15.22. A meeting, since later that day, keeps the screen on
+  and ends ten minutes after the last transfer: 15.23. Since 2026-12-08 the switch keeps it on
+  while it shares or a card waits, ten minutes from each and never below a fifth of the battery,
+  and a tapped share for its whole run: 15.24.)
 - **A session cut short resumes.** If the screen goes off during a transfer, the room stops as
   it does on `blur`, and the next run resumes from the vector. Needed files and files open for
   review go first, so what matters most moves in the shortest meetings.
@@ -4971,6 +5043,15 @@ mode; Share nearby stays.
 **Diagnostics** (decision 235). The room's record gains `mode: 'screen' | 'open'` and, for
 `open`, the minutes the gate was open and the minutes spent scanning, with no teammate named.
 That is what tells us in the field what the mode costs and whether it meets anyone.
+
+From 2026-12-04 (decision 235 as amended) the mode also says what an audit found it left out.
+Find failing natively writes a `find` record with its code and `mode` `open`, at most once an
+hour for each code in a language (`findRecordDue`), since each failure rests the room a minute
+and it tries again; the room it stopped carries the code. Its finished sessions' sums also hold
+what a session's own record says beside what moved (`refused`, `overBudget`, `keyRefused`,
+`farAhead`, `noRoom`, `clockOff`, `older`, `cutBackups`), so a full phone or a teammate's wrong
+clock shows in this mode too, and the room keeps the last `upCode`, why Wi-Fi Direct did not
+come up. A start that failed says `stop` `failed` with the module's code.
 
 **As built** (phase 10, 2026-11-23). Where the code differs from the draft above:
 
@@ -5049,6 +5130,10 @@ It is the phone's whole drain over the run, the screen and other apps included, 
 over many runs and phones, not one.
 
 ### 15.8 Security
+
+(Since 2026-12-08 a tap on a card renews the 14-day window for the teammates it names, on the phone
+that tapped, and an Android under the switch hosts a hotspot for a partner that tapped: 15.24 says
+what holds them.)
 
 What gets weaker, and what holds it:
 
@@ -5369,7 +5454,8 @@ decision is `docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md`. What i
   looking, sharing with a teammate, up to date. Allow asks for what is missing there, after the
   line says why (`useNearbySwitch.native.ts`). The quiet room tells the line what it sees through
   `useQuietRun`, the screen's reducer kept outside any screen; while Share nearby's own room runs,
-  the line says what that room sees instead (`runShownOf`, `nearby/screenRunNow.ts`).
+  the line says what that room sees instead (`runShownOf`, `nearby/screenRunNow.ts`; since
+  2026-12-04 there is one room, 15.23).
 - **Only offline.** Online nothing starts. A room already running goes on for
   `NEARBY_ONLINE_GRACE_MS` (a minute) after the phone comes online, and while a session is under way
   (`offlineForSharing`), so one bar of signal at a meetup does not cut a session.
@@ -5418,7 +5504,10 @@ added:
   the room starts and after each session, and forgets them when it stops.
 - **The offer.** `holdersOf` names, for each passage not held whole here, the teammate in range
   heard last who holds it. A book offers the teammate who holds most of its missing passages
-  (`bookOfferOf`, `NearbySaveBar` under the book's download), and a chapter's tile and a passage's
+  (`bookOfferOf`, `NearbySaveBar` under the book's download), and its tap saves the whole book, every
+  passage kept and asked for, as the server's download keeps the whole book (2026-12-03: a save of
+  only the passages that teammate held said Matthew was on the phone with most of its study files
+  never asked for), and a chapter's tile and a passage's
   row show a button that saves it (`PassageSaveButton`) in place of the download button. None while
   the language fills in (decisions.md 147), none for a language other than the open one, none on
   the web.
@@ -5428,9 +5517,27 @@ added:
   echoed; with a cadence, a meetup begins. `NearbyFilesPlatform.asked` gives the save's passages,
   whose files (`forScope`) a session asks for first, outside `fileBytes`. The ask ends when a
   session with that teammate ends done or moves a file; `NearbyRoom.letGo` ends it and that session.
+  A session reads what the save names when it begins, so the room is asked only once every passage
+  of the save is worked out (its guide looked up, its reference audio worked out, and the library
+  files they lack known, `useLibraryNeedsWatch`), or 30 seconds after the tap (`saveAskDue`,
+  `NEARBY_SAVE_SETTLE_MS`, 2026-12-02). A session that began before the ask ends the save only
+  when every file came or room ran out; otherwise the save waits and asks the room again.
 - **What it says.** `nearbySaveModel.ts`: waiting, moving (the files here of all, every recording
-  counted, sent to the server or not), then done, partial (the teammate did not hold all of it),
-  gone (out of range mid-way, or two minutes waiting for a teammate not heard), or no room. A save
+  counted, sent to the server or not, and still checking while a passage is not worked out), then
+  done, partial (the teammate did not hold all of it),
+  gone (two minutes waiting for a teammate not heard), or no room. Done and partial, offline, where
+  a passage has reference audio that cannot come now, say the Bible audio comes once the phone is
+  online, since Bible Brain audio never moves between phones (`bibleAudioLater`,
+  `saveDownloadWords`, 2026-12-03). A session with the teammate that
+  ends short of done, whatever it moved, puts the save back to waiting, and the room is asked again
+  for that teammate, which a session that moved a recording had answered: a cut is no word on range
+  (2026-12-02, Carl's offline save of Matthew read "went out of range" with the phones inches apart).
+  Heard means heard: the room says its list of teammates again every `seenAgainMs` (30 s) while
+  anyone is on it, though the list is the same, and the teammate of a session under way counts as
+  heard now, since the room stops scanning for a session (`heardWithSession`). Before, the store
+  heard a teammate only when the list changed or a session ended, so a save waiting on one in range
+  read gone two minutes on, and offers left the Map after two minutes. A save tapped while a session
+  with that teammate moves files begins moving (`meetingWith`). A save
   whose files all came is done whatever brought them. Stop lets go of the passages the save kept.
   An outcome stays ten minutes, or until closed.
 - **What a book waiting for its files says** (2026-11-30,
@@ -5471,7 +5578,8 @@ The decision is `docs/decisions/2026-11-30-share-nearby-in-every-header.md`. Wha
   the radios find comes from whichever room holds them, the quiet one or Share nearby's own
   (`NearbyRoom.radiosOn` and its `radios` event, kept in `nearby/radiosNow.ts`): off while paused at
   "Up to date", held for audio, resting or stopped. Sharing, too, is whichever room runs (`runShownOf`):
-  Share nearby's own while it runs (`nearby/screenRunNow.ts`), else the quiet one. Before 2026-12-01 it
+  Share nearby's own while it runs (`nearby/screenRunNow.ts`), else the quiet one (since 2026-12-04, the one
+  sharing room, and a tap opens Share nearby with no sheet: 15.23). Before 2026-12-01 it
   read the quiet room alone, so a phone taking a teammate's files on Share nearby showed no green dot. A tap opens a sheet, Experimental beside its title: the switch's card
   (`shell/NearbySwitchCard.native.tsx`) with its line, or, when it needs something now
   (`switchNeedOf`), one paragraph of its line and why the phone will ask (`nearby.switchNeed.joined`;
@@ -5548,7 +5656,13 @@ decision 230).
   cover writes none.
 - **The row:** under the name, "Last shared today at 3:10 PM", "Last shared Nov 28, 3:10 PM" or
   "Last shared: unknown" (`lastSharedWords`). An amber line follows for a try after that which did
-  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." Then come
+  not finish (`lastFailedWords`), or this run's "Did not finish. It will try again." A session cut
+  once all its work had gone across (`workDone`: every change and file either phone wanted, both
+  ways, with none failed, capped, cut or short of room, or no file wanted) counts as finished, and
+  this run's line says "Changes and recordings shared. The rest finishes next time." in grey
+  (`nearby.state.shared`, teammate state `shared`; 2026-12-08, the decision amended), since the
+  rest of the documents come after the recordings. What was shared says the same in place of how
+  the connection ended. Then come
   what this phone holds of their work (`teammateSub`) and the until-when line. The row's help is
   `nearby.last.help`, and `nearby.carry.teamHelp` is gone. On a phone with a cover, the row says
   only what it holds.
@@ -5586,6 +5700,252 @@ reference chapter, which came from Bible Brain, and some for FIA study files the
 - **Tests.** `sourceDownload.test.ts` (Bible Brain offline), `studyFiles.test.ts` (kept across a
   restart, a teammate's word), `nearbyStudyFiles.test.ts` (no reason to meet), `nearbyWire.test.ts`
   (the field's checks) and `libraryFiles.test.ts` (between two phones, by key only).
+
+### 15.22 The switch and Share nearby differ less (2026-12-04)
+
+The decision is `docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md`. An audit
+that day listed how the switch's room and Share nearby's page differed (15.6's table), with
+nothing telling a person. Four differences went, the words say what is left, and two untrue
+statements were fixed.
+
+- **Share nearby keeps the switch's timing.** `roomLimitsFor(false)` gives the page's room on a
+  phone with no cover `NEARBY_OPEN_CADENCE` and no idle stop, with its taps. Keep-awake follows
+  `screenKeptAwake(cadenceStep, sharing)`, read at each tick and at each session's start and end
+  (`useNearby.native.ts`): on through the meetup and while a session runs, off once it is steady
+  or asleep with nothing moving, so the phone's own screen timeout ends the room as the screen
+  going off ends the switch's. A worn phone's limits are as they were (`runLimitMs`,
+  `stopWhenLevel`, the idle limit, keep-awake from start to stop).
+- **The switch keeps the screen on while it shares.** `useNearbyWhileOpen.native.ts` keeps the
+  screen awake under its own tag from a room's `session` event to its `ended`, and for
+  `NEARBY_OPEN_AWAKE_MS` (ten minutes) at most (`openKeptAwake`, read at each tick), and lets go
+  at every stop.
+- **No file limit on power.** `nearbyBattery.native.ts` keeps whether the phone was on power as
+  last heard (`nearbyPluggedNow`), from each reading and from `expo-battery`'s state events; each
+  of the switch's sessions takes `fileBytes` from `openFileBytesOf`, none on power. A phone that
+  cannot say counts as on battery.
+- **Apple's direct Wi-Fi under the switch.** Any session whose link was `awdl` writes the phone's
+  `nearbyAwdl` flag (`noteAwdlLink`, in `nearbyRoomOf`'s report, so both rooms write it). The
+  switch's room reads it as it starts and passes `radiosFor` `{ awdlAnswered }`: with it, an
+  iPhone's `arrange` says `awdl`, so two iPhones that both have it move files over Apple's Wi-Fi.
+  It never says `joinDirect` or a hotspot. The flag is the phone's own (no time, no teammate).
+- **Words.** `nearby.switch.help` names the recordings that still wait for Share nearby and says
+  the screen stays on while it shares. From 2026-12-08, with Meeting, Automatically's words name
+  only what people know: changes, recordings, an iPhone or an Android phone, Meeting and the
+  charger. They do not say Bluetooth, Wi-Fi or Wi-Fi Direct, which people cannot see, nor guides,
+  their pictures and audio, or Bible audio, which people do not think of as the team's work.
+  `nearby.auto.sub` names the case people meet most: recordings between an iPhone and an Android
+  phone wait for a Meeting (an earlier "some files may wait" said nothing a person could act on,
+  and "some recordings" read as if all the team's work were held back). `nearby.switch.help` says
+  changes go between any two phones; recordings go by themselves between two Android phones most
+  of the time (when Wi-Fi Direct connects) and between two iPhones once each has shared in a
+  Meeting with another iPhone (`nearbyAwdl`); between an iPhone and an Android phone they wait for
+  a Meeting; off the charger only so many go each time (`NEARBY_OPEN_FILE_BYTES`), and the rest
+  next time or in a Meeting. Guide pictures and audio, backups and Bible audio wait in the same
+  cases, and What was shared names them when they come. `nearby.meeting.help` says every
+  recording comes across between any two phones, not that the phones join each other's Wi-Fi.
+  `nearby.transfer.cappedSub` says the limit holds off the charger. All 16 catalogs.
+- **The switches by name** (2026-12-08). People see two switches, Automatically and Meeting, and
+  no switch called Share nearby, so a line that tells them what to turn on, or that speaks of
+  either, names them as the screen does: "a teammate with Automatically or Meeting on" where
+  "with Share nearby on" was (`nearby.looking`, `copy.lost`, `copy.short`, `letIn.end.droppedAfter`,
+  `droppedDocs`, `copyShort`, `join.unfinishedLine`, `join.looking`), since either switch shares
+  changes and a starting copy; "turn on Meeting with a teammate" where a line is about recordings
+  (`carry.onlyHereHelp`, `letIn.guideFiles`, `join.guideFiles`), since only a Meeting moves them
+  between any two phones; and "Automatically" and "Meeting" for the switches where a line said
+  "sharing automatically" or "a meeting" (`carry.quiet*`, `transfer.cappedSub`, `button.help`,
+  `button.inMeeting`, `connectHelpAll`). Share nearby stays the name of the page. Lines the phone's
+  own settings or questions explain (permissions, a radio off, Give the app's Wi-Fi network) still
+  say Bluetooth and Wi-Fi. All 16 catalogs.
+- **Untrue statements.** Share nearby's permission banner uses `permissionWordsOf(worn)`: the
+  switch's words on a phone with no cover, which reaches the question only with the switch on
+  (`stageOf`), the page's own on a worn one. The privacy policy's Sharing nearby paragraph
+  (`apps/mobile/public/privacy.html`) says iPhones share too, when the radios run, and what a
+  phone keeps of its meetings, and no longer names Hold teammates' recordings.
+- **Still different, on purpose:** the hotspot and an iPhone joining an Android's Wi-Fi only on
+  the page, taps only on the page, and the 14-day window renewed only there (15.8).
+  Since 2026-12-04 these are a meeting's, not the page's, and the page runs no room of its own on a
+  phone with no cover (15.23). Since 2026-12-08 they are a tapped share's, and the switch offers
+  taps (15.24).
+- **Tests.** `nearbyRunModel.test.ts` holds the page's limits, both keep-awake rules, the file
+  limit and `radiosFor` with and without the flag; `shareNearbyModel.test.ts` the banner's words;
+  `savedKeysInventory.test.ts` the new key. Nothing was run on a phone.
+
+### 15.23 Two switches, Automatically and Meeting, and Share nearby a view (2026-12-04)
+
+(Since 2026-12-08 one switch again, Share nearby, with cards in place of Meeting: 15.24.)
+
+The decision is `docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md`. Opening
+Share nearby put the phone in another mode (15.22's page room); now full speed is a switch of its
+own, and the page only shows. A phone with a cover is as it was (decision 231): no switch, no
+meeting, the page's own room after a press.
+
+- **One sharing room.** `useNearbyWhileOpen.native.ts` runs the open language's room while
+  Automatically or a meeting is on (`switchOn: kept.on || meeting` in the gate), in one of two ways
+  (`SharingMode`): `open`, Automatically's, as before (the cadence, the 100 MB limit off the
+  charger, no taps, no hotspot, the screen on only while it shares, `openKeptAwake`), and
+  `meeting`, built by `nearbyRoomOf` with mode `screen`: `roomLimitsFor(false, 'screen')` gives no
+  cadence (it looks all the time), no idle stop, no stop at "Up to date", taps, the hotspot, an
+  iPhone joining an Android's Wi-Fi and no file limit, and the screen is kept on for the whole
+  meeting (`sharingKeptAwake`). The way changes only between sessions: a session under way keeps
+  the room it began in. A meeting with Automatically on notes the days teammates were met
+  (`notesMetOf`, 15.8); with it off, none.
+- **The meeting.** `meetingModel.ts` (`NEARBY_MEETING_MS`, ten minutes; `meetingAfter`,
+  `meetingOver`, `movedAnything`) and its store, `nearbyMeeting.ts`, in memory for the whole app.
+  The room tells it each session's start and end and its own stop (`meetingHeard`); a session that
+  moved events, recordings or the library's files pushes its end to ten minutes after, and nothing
+  ends it during a session. It is checked at its time, at each tick of the room and as LangQuest
+  comes back to the front. `shell/NearbyWhileOpen.native.tsx` ends it under a cover and for another
+  person. Android's own questions and the hotspot's join, which take LangQuest to the back for a
+  moment, do not stop the room (`askingForNearby`, `joiningHotspot`).
+- **What the room sees** goes into `sharingRunNow.ts` through `nearbyRunReducer`, for the page,
+  the header's button and Sync's row (`useSharingRun`, `useMeeting`, `useSharingNoted` in
+  `useSharingRun.ts`). As the room stops, who is in range and the session under way go and the
+  sessions it had stay; another language or person forgets them (`forgetSharingRun`). The page's
+  Connect reaches the running room (`sharingTap`, `sharingTapper`); only a meeting's room has taps.
+  `nearby/screenRunNow.ts`, `runShownOf` and `screenKeptAwake` are gone.
+- **Share nearby's page** (`screens/nearby.tsx`). Its first card has the two switches, with no
+  icon, which only narrowed their words (Carl): Automatically (`nearby.auto.row`,
+  `nearby.auto.sub`, `nearby.switch.help`, `nearby-switch`) and Meeting (`nearby.meeting.row`,
+  `nearby.meeting.help`, its line "On until {time}" while on, `nearby-meeting`). Experimental sits
+  beside the "With teammates" heading above them, as it sat beside the sheet's title; on the
+  Automatically row it pushed the word onto two lines on an iPhone. `useNearby.native.ts` runs a room only on a phone with a
+  cover; with none it shows the sharing room (`run = worn ? own : sharing`), claims no radios, and
+  `setMeeting` turns the meeting on and off. `stageOf` says off only with neither switch on. A
+  phone with the organization's certificate but no key for the language says `no-key`, where the
+  header's sheet said "not here yet".
+- **The header's button** (`shell/HeaderNearby.native.tsx`) opens Share nearby, with no sheet
+  (`shell/NearbySwitchCard.native.tsx` is gone, and with it `switchNeedOf` and the sheet's words).
+  Its look is `nearbyButtonLookOf(on || meeting, …)`; a meeting adds a badge at the disc's bottom left,
+  the Meeting switch's people in the brand's purple, the size of the internet's badge at the bottom
+  right, and its spoken name is `nearby.button.inMeeting`. Its handle is
+  `{ on, meeting, line, radiosOn }` (`sameNearbyButton`).
+- **Words**, in all 16 catalogs: the two switches; the switch's help, its off line, the header's
+  help, the teammates' lines (`quietUntil`, `quietSoon`, `quietLapsed`: "Turn on Meeting
+  together"), the file limit's lines and seven lines that said "with Share nearby open" now say
+  "on". Names: Automatically and Meeting in English; Carl liked none offered and had no better one.
+- **Diagnostics** record a meeting's room as `screen` and Automatically's as `open`, as they recorded
+  the page's room and the switch's; nothing new is recorded, and a meeting is not kept on the phone.
+- **Store answers.** The App Review notes and Play's App access instructions say to turn on Meeting
+  (`docs/app-store-declarations.md`, `docs/play-store-declarations.md`); no data or permission answer
+  changes.
+- **Tests.** `meetingModel.test.ts` holds the meeting's ten minutes, a session's push, the store's
+  timer and the sharing room's store; `nearbyRunModel.test.ts` the meeting's limits and
+  `sharingKeptAwake`; `shareNearbyModel.test.ts` the stages with a meeting alone, the button's
+  handle and the words that went; `carryWords.test.ts` the teammates' lines. Nothing was run on a
+  phone.
+
+### 15.24 One switch, Share nearby, and cards (2026-12-08)
+
+The decision is `docs/decisions/2026-12-08-share-nearby-is-one-switch.md`. Automatically and Meeting
+are one switch again, Share nearby, turned on once; after that the phone asks the person for something
+only when a card says it must, and a card's button shares at full speed for a while and ends by itself.
+The thresholds are starting guesses, tuned from the field records below. A phone with a cover is as it
+was (decision 231): no switch, no card, the page's own room after a press.
+
+- **The switch.** One row on Share nearby's page (`nearby.switch.row`, `nearby.switch.sub`,
+  `nearby.switch.help`, `nearby-switch`); `stageOf` says off with it off. `useNearbyWhileOpen.native.ts`
+  runs the one room while it is on, in mode `open`, or `run` while a share a person tapped for is under
+  way (`SharingMode`); the way changes only between sessions. Turning it on asks the phone's questions
+  and then, on an iPhone, Local Network (`askLocalNetwork`, `LocalNetwork.swift`): the phone advertises
+  a one-time `_nlink._tcp` service and browses for it, a yes when it sees itself, a no when iOS refuses
+  the browse, unknown after a minute. The answer is kept (`nearbyLocalNet`) and checked for five seconds
+  as each room starts, so a change in Settings is seen; a yes lets two iPhones use Apple's Wi-Fi under
+  the switch (`awdlAnswered`). Android answers `granted` and is never asked.
+- **The cards** (`nearbyCardsModel.ts`, its store `nearbyCards.ts`, `useNearbyCards`):
+  - *Recordings*: a session ended with recordings no link could carry (sync's `files.waiting`, below).
+    Where this person's tap would bring a link up, "Recordings to share with Sam: 12" and Share
+    recordings; where only the teammate's would, the card asks the person to ask them; an iPhone whose
+    Local Network was refused is sent to its settings, since every Wi-Fi link needs it. It goes when a
+    later session with them gets all the work across, or once they have been out of range ten minutes
+    (`NEARBY_CARD_GONE_MS`).
+  - *Keep sharing*: a teammate in range whose 14-day window ends within three days or has ended
+    (`quietLineOf`), on their row under Teammates. Two or more: one card at the top, Keep sharing with
+    everyone here.
+  - *Connect*: a phone that never answered, on "A teammate may be nearby", once for all on an iPhone.
+
+  None for a teammate a share under way was tapped for. The cards sit under the switch, where the
+  header's button sends the person: it shows `needs` (attention's amber dot) for any card but one that
+  waits on the teammate's tap (`needsYouOf`).
+- **A tapped share** (`shareRunModel.ts`, its store `shareRun.ts`). A card's button starts one for the
+  teammates the card names (`keys`); another card's adds its teammates. It runs the room in mode `run`:
+  no cadence and no idle stop, taps, the hotspot, an iPhone joining an Android's Wi-Fi, no limit on
+  files, the screen kept on throughout (`sharingKeptAwake`), and Hello takes its teammates whatever
+  their certificate's age and notes the day met (`tappedFor`), so a tap renews the window as a meeting
+  did; the room greets only them. It ends itself two minutes after it is up to date with them
+  (`NEARBY_RUN_LEVEL_MS`), ten minutes after the last session that moved anything, or after it began if
+  none has (`NEARBY_RUN_QUIET_MS`), and at most 30 minutes after it began (`NEARBY_RUN_MAX_MS`), never
+  during a session. Stop ends it, and so do the switch turned off, a cover, and another person,
+  organization or language (`shell/NearbyWhileOpen.native.tsx`). It is kept in memory only. Share
+  nearby shows "Sharing at full speed with Sam" and the time it ends by at the latest; the header's
+  button wears the people badge and says so (`nearby.button.inShare`).
+- **Under the switch, for a tap** (sync). `arrange`'s radios say `hostsForRun` (an Android that can host
+  a hotspot) and `joinsInRun` (would join a partner's Wi-Fi once its own person taps), and a tapped side
+  says `run`. `arrangePlan` adds a hotspot attempt when one side hosts for a run and the other is in one
+  and can join a hotspot; an iPhone in a run already joins an Android's Wi-Fi Direct group by name. A
+  session hosting such a hotspot ends at 15 minutes (`hostForRunMs`, `NEARBY_HOST_FOR_RUN_MS`) and says
+  `hostedForRun`. Where no link could move files, `wants` carries a `count` (wanted files the other is
+  known to hold, and files held here it is not), and the report says `files.waiting`
+  `{ mine, theirs, tap }`, `tap` whose tap would bring a link up (`here`, `there`, `either`, none).
+- **The battery** (`openFilesOf`, `openKeptAwake`, `nearbyBatteryLastHeard`). Under the switch a
+  session asks for files with no limit on the charger or at half the battery and above, as a tapped
+  share does; with the 100 MB limit from half down to a fifth; below a fifth, 25 MB of recordings
+  alone (`files` without `reference`). The screen stays on while a session is under way or a card
+  waits, ten minutes from each, and never below a fifth off the charger.
+- **Words**, in all 16 catalogs: the switch's row, line and help; the cards and their buttons; the tapped
+  share's lines and Stop; the header's `needs` and `inShare`; the teammates' lines ("Tap Keep sharing
+  when you are together"); every line that said "Automatically or Meeting" says "Share nearby"; guide
+  pictures and audio come "from a teammate's phone nearby". The `nearby.auto`, `nearby.meeting` and
+  `nearby.button.inMeeting` keys are gone.
+- **Diagnostics** (`docs/diagnostics.md`, migration `20261208120000_diag_nearby_one_switch.sql`): mode
+  `run`; a room's `card`, `aim`, `localNet`, `cardsRecordings`, `cardsKeep`, `cardsConnect`,
+  `cardsSettings` and `awakeWorkMin`; a session's `waitingMine`, `waitingTheirs`, `tap`, `limit` and
+  `hostedForRun`. How often each card comes up, which tier limits files, and how long the screen is
+  kept on are what the starting guesses are tuned from.
+- **Security** (15.8):
+  - A tap exempts only the certificate's age, and only on the phone that tapped: the chain, revocation,
+    proof, tag and membership checks stand (`checkHello`). A taken phone cannot renew itself, since the
+    other side holds it to the window unless that side's own person taps for it. Keep sharing with
+    everyone here takes every teammate the card names, which may include a phone whose removal this
+    phone has not heard of yet; a meeting took them alike. Accepted.
+  - The hotspot under the switch comes up only for a partner that passed Hello and says `run`. An app
+    changed to say `run` always can make an Android it meets host a hotspot in each session, 15
+    minutes at most each: battery, and the hotspot's server listening on every network (15.22) for
+    that long. Accepted while sharing nearby is in test; if `hostedForRun` shows it, a phone could
+    count the hotspots it made for one partner.
+  - The Local Network check puts a random name of the app's Bonjour type on the local network for up
+    to a minute at turn-on and five seconds as each room starts; its listener refuses every connection,
+    and the name says nothing of the person.
+- **Store answers.** The App Review notes and Play's App access instructions say to turn on Share
+  nearby, and the App Review notes that recordings between an iPhone and an Android go by a card; the
+  privacy policy says what a tapped share does and the hotspot made for one; the
+  `NSLocalNetworkUsageDescription` and `NSBonjourServices` rows say the question comes at turn-on. No
+  data, permission, content or audience answer changes.
+- **Tests.** Sync: `nearbyWire.test.ts` (the new radios and `count`), `nearbySession.test.ts` (a
+  hotspot only for a partner that tapped, a tapped teammate passing with an old certificate and its
+  day noted, files waiting and whose tap), `nearbyDiag.test.ts`. App: `shareRunModel.test.ts`,
+  `nearbyCardsModel.test.ts`, `nearbyRunModel.test.ts` (the battery tiers, the screen, the radios),
+  `shareNearbyModel.test.ts`, `carryWords.test.ts`, and `nearbyNative.test.ts` for the new native
+  function. `meetingModel.ts`, `nearbyMeeting.ts` and their test are gone. Not yet run on a phone:
+  the Local Network check, the hotspot for a tap and the cards.
+- **Found on a phone (2026-12-08).** An Android offline that turned the switch on and allowed nearby
+  devices on Share nearby's page showed "Starting…" for good. The page asks, but holds no radios
+  without a cover (since 15.23), and the room reads the permissions only on coming to the front, a
+  change to the switch or a nearby screen letting the radios go; Android's question is no leaving
+  (`askingForNearby`), nor an iPhone's. So the page saw the permission and the room never did. Each
+  phone's ask now says it was answered (`nearbyPromptAnswered.ts`), and the room reads again
+  (`nearbyPromptAnswered.test.ts`). A look for the same fault elsewhere found three more, now
+  fixed: the header's button, shown on that page too, kept its "needs you" dot; and Share nearby's
+  page and Let someone in kept saying Wi-Fi was off once it was turned on from Android's quick
+  settings, which leave the app in front (the header and the room read again since 2026-12-01).
+  `nearbyReadsAgain.test.ts` holds every nearby hook to it: one that keeps the permissions and asks
+  none hears each answer, and one that keeps the radios reads them again while one is off.
+- **Looking and starting (2026-12-08).** Looking for teammates under the switch lasts as long as the
+  switch is on, so it shows the steady Share nearby mark, not a spinner, and says the phone shares by
+  itself when a teammate comes close (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md).
+  "Starting…" keeps its spinner for a whole start; still up after `NEARBY_SLOW_START_MS` it says it is
+  taking longer, or, where the room rests after a failed start (`useWhileOpenHeld`), that it stopped for
+  a moment and tries again within a minute (`startingLookModel.ts`, `startingLookModel.test.ts`). The
+  room's wait records already say what held it for a minute or more.
 
 ## 16. Sources
 

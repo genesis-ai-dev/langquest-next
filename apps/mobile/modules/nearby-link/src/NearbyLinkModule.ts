@@ -158,6 +158,12 @@ export interface NearbyLinkNative extends NativeModule<NearbyLinkEvents> {
    * JavaScript, so there it only answers.
    */
   askPermission(): Promise<boolean>;
+  /**
+   * An iPhone's Local Network question (2026-12-08): asks it the first time, by looking for this phone's own one-time
+   * Bonjour service, and answers once the person has, or `unknown` by the deadline. Once answered it asks nothing and
+   * answers at once. Android has no such question and answers `granted` at once; the app asks only on an iPhone.
+   */
+  askLocalNetwork(deadlineMs: number): Promise<'granted' | 'denied' | 'unknown'>;
   configureLinks(tunables: NativeLinkTunables): Promise<void>;
   /** `scanKeys` is every key's 32 bytes end to end, newest first. `payload` is tag, summary and echo, 14 bytes; `r` 2. */
   startFind(kFind: Uint8Array, scanKeys: Uint8Array, payload: Uint8Array, r: Uint8Array, tunables: NativeFindTunables): Promise<void>;

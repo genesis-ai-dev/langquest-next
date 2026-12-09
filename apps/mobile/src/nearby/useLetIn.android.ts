@@ -3,12 +3,13 @@ import { nearbyKeepOf, type NearbySession } from '@langquest-next/sync/nearby';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import type { NativeCapabilities } from '../../modules/nearby-link';
 import { noteChainNames } from '../account/chainNames';
 import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { useAppCovered } from '../shell/useAppCovered';
 import { takeGiveHandOver } from './giveHandOver';
-import { codeShown, LET_IN_START, letInCodeMs, letInEndOf, letInGuideFilesWent, letInReducer, letInRoles, letInWhyNot, workSetOf, type LetInCopyReady, type LetInWhyNot } from './letInModel';
+import { codeShown, LET_IN_START, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesWent, letInReducer, letInRoles, letInWhyNot, workSetOf, type LetInCopyReady, type LetInWhyNot } from './letInModel';
 import { letInPermit } from './letInPermitModel';
 import { copyReadAgain, LET_IN_COPY_READ_MS, letInDaysLeft, passesUntil, passInEffect, radiosMayRun, readCopyReady, type PassShape } from './nearbyModel';
 import { letInWithPass } from './nearbyJoin.android';
@@ -20,6 +21,7 @@ import { joinPassesFor } from './nearbyPhone.native';
 import { useFocus } from './useNearby.native';
 import { nearbyOwner } from './nearbyOwner';
 import { useRadioClaim } from './useRadioClaim';
+import { useRadiosRecheck } from './useRadiosRecheck.native';
 import type { LetInHandle } from './useLetIn';
 
 const KEEP_AWAKE = 'nearby-let-in';
@@ -45,7 +47,8 @@ export function useLetIn(ctx: Ctx): LetInHandle {
   const [state, dispatch] = useReducer(letInReducer, LET_IN_START);
   const [passes, setPasses] = useState<PassShape[] | undefined>(undefined);
   const [answers, setAnswers] = useState<PermissionAnswers | undefined>(undefined);
-  const [wifiOn, setWifiOn] = useState<boolean | undefined>(undefined);
+  const [facts, setFacts] = useState<NativeCapabilities | null>(null);
+  const wifiOn = facts?.wifiOn;
   const [now, setNow] = useState(() => Date.now());
   /** People this phone let in under each pass (2026-11-24, review item 7), and whether it can give a whole copy (item 5). */
   const [used, setUsed] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -75,7 +78,7 @@ export function useLetIn(ctx: Ctx): LetInHandle {
       setPasses(held);
     }).catch((e: unknown) => { noteExpected('let in: pass', e); setPasses([]); });
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('let in: permissions', e));
-    radio?.facts().then((f) => setWifiOn(f.wifiOn)).catch((e: unknown) => noteExpected('let in: capabilities', e));
+    radio?.facts().then(setFacts).catch((e: unknown) => noteExpected('let in: capabilities', e));
     readCopy();
   }, [actorId, orgId, languageId, radio, nearbyLanguage, readCopy]);
   useEffect(refresh, [refresh]);
@@ -100,6 +103,9 @@ export function useLetIn(ctx: Ctx): LetInHandle {
     });
     return () => sub.remove();
   }, [refresh]);
+  // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while a
+  // radio is off, read again until it is on, as Share nearby does, or "Wi-Fi is off" stayed with no button (2026-12-08).
+  useRadiosRecheck(radio, facts, 'android', focused && onScreen, setFacts);
 
   // The pass is checked on the clock Hello and the session that signs the link check it with, which setting the date back does not move.
   const passNow = helloNow(ctx);
@@ -214,7 +220,7 @@ export function useLetIn(ctx: Ctx): LetInHandle {
             dispatch({ t: 'asked', name: who.name, pictures: who.pictures });
           }),
           progress: (r) => {
-            if (r.copyServed.parts > 0) dispatch({ t: 'copy', parts: r.copyServed.parts, progress: r.copyServed.progress ?? null, rest: r.join?.exchange === true });
+            if (r.copyServed.parts > 0) dispatch({ t: 'copy', parts: r.copyServed.parts, progress: r.copyServed.progress ?? null, rest: r.join?.exchange === true, files: letInFilesSent(r) });
           },
           turnedAway: () => dispatch({ t: 'turned-away' }),
           still

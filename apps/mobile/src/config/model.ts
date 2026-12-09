@@ -7,13 +7,14 @@
 // TERM-1..6, FLOW-1..4.
 import {
   CommandError, commands, CUSTOM_FLOW, deriveFlow, flowTemplate, formatQuestionField, formatRef, languageName, materialView, parseQuestionField,
-  parseRef, PRIVILEGES, SEED_ROLES, unitAncestry,
+  helpsSize, parseRef, PRIVILEGES, SEED_ROLES, unitAncestry,
   type EventSpec, type FlowDoc, type FlowSelection, type FlowStep, type KeyTermView, type KindDef, type LibraryDoc, type MaterialDoc,
   type MaterialView, type OrgState, type Privilege, type LanguageState, type QuestionSpec, type Scope
 } from '@langquest-next/core';
 import { deriveKinds } from '../i18n/coreText';
 import { t } from '../i18n';
 import { docLanguage, languagesLine } from '../reference/languages';
+import { helpsCount, refKindLabel, refKindOf } from '../reference/model';
 
 // ---- roles (ORG-3, ORG-4) ----------------------------------------------------------
 
@@ -461,6 +462,8 @@ export function libraryMaterialLine(doc: LibraryDoc | null, versificationName: s
       return { type: 'study', line: line(t('config.libraryLine.studyGuide'), language, where, t('config.libraryLine.steps', { count: doc.steps.length }), ...(doc.ref ? v : [])) };
     }
     case 'source@1': return { type: 'material', line: line(t('config.libraryLine.bible'), language, doc.abbreviation) };
+    case 'helps@1': return { type: 'material', line: line(refKindLabel(refKindOf(doc) ?? 'note'), language, helpsCount(doc.kind, helpsSize(doc)), ...v) };
+    case 'dictionary@1': return { type: 'material', line: line(refKindLabel('dictionary'), language, t('reference.dictionary.articles', { count: doc.words.length })) };
     default: return { type: 'material', line: t('config.libraryLine.notReference') };
   }
 }

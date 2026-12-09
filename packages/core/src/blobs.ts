@@ -33,13 +33,15 @@ export interface BlobRef {
 const VOICE_NOTE_FIELD: Partial<Record<EventType, string>> = {
   'v1.ReviewRecorded': 'commentBlobHash',
   'v1.RequestMade': 'noteBlobHash',
+  'v2.RequestMade': 'noteBlobHash',
   'v1.DepartureRecorded': 'reasonBlobHash',
   'v1.NoteAdded': 'blobHash',
   'v1.ResponseRecorded': 'blobHash',
   'v1.KeyTermAudioRenderingAdded': 'blobHash',
   'v1.KeyTermAdjusted': 'blobHash',
   'v1.MaterialFieldSet': 'blobHash',
-  'v1.KeyTermLinkNoted': 'blobHash'
+  'v1.KeyTermLinkNoted': 'blobHash',
+  'v1.KeyTermRowNoted': 'blobHash'
 };
 
 /**
@@ -284,6 +286,8 @@ function collectRefs(state: LanguageState): Map<string, BlobRef> {
   }
   // A voice note on a link from a word to a shared word (sharedKeyTerms.ts) belongs to no passage.
   for (const n of Object.values(state.sharedLinks?.notes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
+  // So does a voice note on a row (docs/decisions/2026-12-07-key-words-in-rows.md).
+  for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash && !out.has(n.blobHash)) out.set(n.blobHash, { hash: n.blobHash, format: voice(n.blobHash), unitId: '' });
   for (const [takeId, r] of Object.entries(state.responses)) {
     const unitId = state.takes[takeId]?.unitId ?? '';
     if (r.blobHash && !out.has(r.blobHash)) out.set(r.blobHash, { hash: r.blobHash, format: voice(r.blobHash), unitId });
@@ -404,6 +408,8 @@ function audioIndex(state: Pick<LanguageState, 'materials' | 'keyTerms' | 'share
     if (scope.length === 0) everywhere.push(n.blobHash);
     else for (const unitId of scope) add(byScope, unitId, n.blobHash);
   }
+  // A voice note on a row has no word of its own to follow: every phone of the language keeps it.
+  for (const n of Object.values(state.sharedLinks?.rowNotes ?? {})) if (n.blobHash) everywhere.push(n.blobHash);
   return { own, byScope, everywhere };
 }
 

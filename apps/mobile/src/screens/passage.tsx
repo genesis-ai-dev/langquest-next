@@ -15,7 +15,7 @@ import { isEarlierSection } from '../breakup/earlierSections';
 import { Faces, PeopleLine } from '../checks/parts';
 import { checkName, stepTitle } from '../admin/adminModel';
 import {
-  newCommandId, CommandError, canDeleteVersion, checkPeople, commands, draftsBy, questionsForKind, recordTimeline,
+  newCommandId, CommandError, canDeleteVersion, checkPeople, commands, draftsBy, languageName, questionsForKind, recordTimeline,
   type Commands, type EventSpec, type FlowStepStatus, type KindState, type KindStatus, type PassageNote, type QuestionSpec, type ReviewView
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -47,6 +47,7 @@ import {
   hasWords, keepInput, keepPageInput, noteInput, overrideInput, skipInput, undoneText
 } from '../passage/recordInputsModel';
 import { VersionsPage } from '../passage/versions';
+import { AskVersionPage } from '../passage/askVersion';
 import { deleteVersion } from '../passage/deleteVersion';
 import { deletesAny } from '../passage/versionsModel';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
@@ -69,10 +70,12 @@ import { requestIsMine, sendToInput, teamNameIn } from '../passage/sendTarget';
 import { feedbackSource, isJustNow, kindInSentence, outcomeText, passageCrumbs, versionTitle, viaText, when, type PassageView } from '../passage/passageView';
 import { usePassage } from '../passage/usePassage';
 import { PassageOfflineBar } from '../sync/offline';
+import { PassageKeyMarks } from '../keyTerms/KeyMarks';
 import { noteExpected, reportError } from '../diagnostics/report';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { authoredText, recordTarget } from '../moderation/reportTargets';
 import { useReviewDrafts } from '../reviewing/useReviewDrafts';
+import { namedRecording, typedWords } from '../reviewing/capture';
 import { UsedLine } from '../sources/used';
 import { contractsFor } from '../shell/screenContracts';
 import { originWords } from '../nearby/nearbyHistoryModel';
@@ -261,7 +264,9 @@ export function PassageRecord(ctx: Ctx) {
     if (link?.kind === 'version') goRef.current('version_detail', { ...at, takeId: link.id });
     else if (link?.kind === 'review') goRef.current('review_detail', { ...at, reviewId: link.id });
   }, [reportedParam, !!v]); // eslint-disable-line react-hooks/exhaustive-deps -- once per arrival with the param; v is new on every draw
-  useHardwareBack(page !== 'path', () => setPage('path'));
+  // The version Ask for review was tapped on (docs/decisions/2026-12-02-ask-for-review-on-any-version.md): the ask page is about it.
+  const [askTakeId, setAskTakeId] = useState<string | null>(null);
+  useHardwareBack(page !== 'path', () => { if (page === 'ask' && askTakeId) { setAskTakeId(null); setPage('versions'); } else setPage('path'); });
   const [historyShown, setHistoryShown] = useState(HISTORY_STEP);
   // Which of the checks that happen next the ask page sends (decision 91): the first, unless another is picked.
   const [askKindId, setAskKindId] = useState<string | null>(null);
@@ -327,12 +332,12 @@ export function PassageRecord(ctx: Ctx) {
     setTimeout(fn, SHEET_GAP_MS);
   };
   /** One tap: the kind goes to whoever usually does it, with Undo (ADR-029). */
-  const sendTo = (kindId: string, questions: QuestionSpec[] = []) => {
+  const sendTo = (kindId: string, questions: QuestionSpec[] = [], takeId?: string) => {
     const target = targets[kindId];
-    if (!target) return go('ask_someone', { what: 'review', kindId });
+    if (!target) return go('ask_someone', { what: 'review', kindId, ...(takeId ? { takeId } : {}) });
     setOpenStepId(null);
     const label = sendTargetLabel(target, ctx.name);
-    void perform(ctx, (c) => c.ask({ ...sendToInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId, kindId, target }), ...(questions.length ? { questions } : {}) }),
+    void perform(ctx, (c) => c.ask({ ...sendToInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId, kindId, target }), ...(questions.length ? { questions } : {}), ...(takeId ? { takeId } : {}) }),
       sentText(target, label, ctx.language.online === false));
   };
   /** Carry out a move the record's models decided (recordModel.ts `RecordMove`). */
@@ -362,7 +367,8 @@ export function PassageRecord(ctx: Ctx) {
     p, kinds, me, name: ctx.name, teamName,
     study: studyPathInfo(study),
     latestSeconds,
-    latestVerses: p.latest ? versesHeld(p.latest.cardHashes) : null
+    latestVerses: p.latest ? versesHeld(p.latest.cardHashes) : null,
+    language: languageName(ctx.org.state, languageId)
   });
   const steps = pathSteps(pathInput);
   const team = teamSteps(pathInput);
@@ -472,6 +478,20 @@ export function PassageRecord(ctx: Ctx) {
         </View>
         {sheets}
       </Screen>
+    );
+  }
+
+  // ---- Ask for review on one version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md) ----
+  const askVersion = page === 'ask' && askTakeId ? p.versions.find((x) => x.takeId === askTakeId) : undefined;
+  if (askVersion) {
+    const back = () => { setAskTakeId(null); setPage('versions'); };
+    return (
+      <>
+        <AskVersionPage ctx={ctx} v={v} version={askVersion} targets={targets} onClose={back}
+          send={(kindId, questions) => { back(); sendTo(kindId, questions, askVersion.takeId); }}
+          someoneElse={(kindId) => { back(); go('ask_someone', { what: 'review', kindId, takeId: askVersion.takeId }); }} />
+        {sheets}
+      </>
     );
   }
 
@@ -588,7 +608,8 @@ export function PassageRecord(ctx: Ctx) {
     return (
       <>
         <VersionsPage ctx={ctx} v={v} canRecord={can.record} go={go} onBack={() => setPage('path')} history={history} pick={picking}
-          {...(nextKind && can.ask ? { ask: { label: askForLabel(nextKind.kindId, kinds, p), onPress: () => setPage('ask') } } : {})} />
+          {...(can.ask && p.flow.steps.length > 0 ? { onAsk: (takeId: string) => { setAskTakeId(takeId); setPage('ask'); } } : {})}
+          mayAsk={(by) => by === me || asker} />
         {sheets}
       </>
     );
@@ -610,6 +631,8 @@ export function PassageRecord(ctx: Ctx) {
     <Screen page={page} header={<Header title={v.title} sub={v.language} onBack={ctx.back} />} footer={footer}>
       {/* Whether this passage comes along without a connection, and the button that takes it along, first (decisions.md 61, 166). */}
       <PassageOfflineBar ctx={ctx} unitId={unitId} />
+      {/* A key word here has a new word, said after the newest version (docs/decisions/2026-12-02-key-word-change-flags.md). */}
+      <PassageKeyMarks ctx={ctx} v={v} {...(can.record ? { onRecord: recordOrPick } : {})} />
       {waiting ? <Text style={[txt.sm, { color: TINT.amberText }]}>{waiting}</Text> : null}
       {held ? (
         <View style={{ gap: space.sm }}>
@@ -1125,6 +1148,10 @@ export function ReviewDetail(ctx: Ctx) {
     </Card>
   ) : null;
 
+  // "Who is listening?" said aloud: one of the review's recordings, which where names (LAN-374).
+  const placeText = typedWords(review.place);
+  const whoClip = review.artifacts?.[(namedRecording(review.place) ?? 0) - 1];
+
   if (answerable && keepPage) {
     return <KeepPage ctx={ctx} v={v} review={review} source={source} onBack={() => setKeepPage(false)} />;
   }
@@ -1155,7 +1182,7 @@ export function ReviewDetail(ctx: Ctx) {
           </View>
         </Authored>
         {/* Which part, help or verse it was about (decisions.md 149). */}
-        <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} />
+        <CheckNotes ctx={ctx} v={v} reviewId={review.id} kindId={review.kindId} onRecordPart={(part) => ctx.go('workspace', { ...params, reviewId: review.id, part })} />
         {answers.length > 0 ? (
           <Disclosure icon="help" title={t('passage.review.theirAnswers')} summary={t('passage.review.answers', { count: answers.length })}
             {...ctx.details(`review:${unitId}:${languageId}:${review.id}:questions`)}>
@@ -1206,13 +1233,14 @@ export function ReviewDetail(ctx: Ctx) {
         </Text>
       ) : null}
       {makes && artifacts ? <Authored ctx={ctx} by={review.by}>{artifacts}</Authored> : null}
-      {review.people || review.place || request ? (
+      {review.people || placeText || request ? (
         <View style={styles.badges}>
           {review.people ? <Badge label={t('passage.review.people', { count: review.people })} /> : null}
-          {review.place ? <Badge label={review.place} /> : null}
+          {placeText ? <Badge label={placeText} /> : null}
           {request ? <Badge tone="brand" label={t('passage.review.askedBy', { name: request.by ? ctx.name(request.by, true) : t('passage.path.someoneInSentence') })} /> : null}
         </View>
       ) : null}
+      {whoClip ? <Authored ctx={ctx} by={review.by}><PlayRow ctx={ctx} hashes={[whoClip.hash]} label={t('passage.review.playWho')} /></Authored> : null}
       {version ? (
         <Group>
           <Row icon="mic" label={makes ? t('passage.review.madeFrom', { version: versionTitle(version.n) }) : t('passage.review.reviewed', { version: versionTitle(version.n) })}
@@ -1319,7 +1347,9 @@ export function AskSomeone(ctx: Ctx) {
   const send = async () => {
     if (!ready) return;
     setBusy(true);
-    const ok = await perform(ctx, (c) => c.ask(askInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, what, model, picks, channel, note, noteHash, questions })),
+    // From a version's Ask for review: the check hears that version (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
+    const takeId = what === 'review' ? ctx.params['takeId'] : undefined;
+    const ok = await perform(ctx, (c) => c.ask({ ...askInput({ commandId: newCommandId(ctx.session.actorId, newId()), unitId: v.unitId, what, model, picks, channel, note, noteHash, questions }), ...(takeId ? { takeId } : {}) }),
     askDoneText(model, ctx.language.online === false));
     setBusy(false);
     if (ok) ctx.go('passage_record', { unitId: v.unitId, languageId: v.languageId, asked: String(Date.now()) });

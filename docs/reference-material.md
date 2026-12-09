@@ -15,12 +15,54 @@ reference material review and design" (2026-10-05).
   verse timings (`timing@1`), guides (`study@1`, `study@2`, `collection@1`)
   and notes (`material@1`, kind `note`, plus the in-app materials of
   decision 26). Shapes and validation: `packages/core/src/libraryDocs.ts`.
+- **Notes on verses are a set of books**
+  (`docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`,
+  `packages/core/src/helpDocs.ts`). Study notes such as Aquifer Open Study
+  Notes are one item a language: a `helps@1` that lists a `helpBook@1` for
+  each book (a big book may come in parts by chapter), each book a list of
+  notes placed by verse (`"3:16"`, `"3:16-18"`, `"3:36-4:2"`, a chapter's or
+  the book's introduction). A phone holds the set and fetches only the book
+  a passage it opens is in, by its hash, and keeps it for offline. In the
+  app a set is a note for translators: it reaches every passage of a book it
+  has, it reaches a team only when chosen for it (like a key-word list), its
+  languages are one row with a language to choose (`AOSN|notes`), and on
+  What helps here its card shows the first note on the passage, how many
+  there are, and **Read the notes**, which lists them verse by verse with
+  the introduction first and the set's licence at the end
+  (`helps/NotesSheet.tsx`). A set of questions shows each question over its
+  answer. A set of pictures (UBS Images,
+  `docs/decisions/2026-12-03-ubs-pictures-are-a-set-on-verses.md`) has a row
+  for each run of verses a picture shows, the picture by its web address: its
+  card says how many pictures the passage has and what they show, and **See
+  the pictures** shows each picture once, whole, over its title. The pictures
+  load from the web when the sheet opens; they are not kept for offline.
+- **Dictionaries are their own kind**
+  (`docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md`,
+  `packages/core/src/dictionaryDocs.ts`). A Bible dictionary, a lexicon of
+  the original words, or a dictionary of videos is one item a language: a
+  `dictionary@1` holding its words (for search), its articles in parts
+  (`dictionaryPart@1`) and an index a book of the verses each article names
+  (`dictionaryBook@1`). A phone fetches only the index of a passage's book
+  and the parts holding the articles there, or the part of a word it looked
+  up. It is chosen with its language as notes are (`AOBD|dictionary`). It
+  meets key words twice: an article can be added to the team's key words,
+  which keep its id, and a key word looks itself up (`lookUp`: the article
+  it came from, then the same spelling or Strong's number). The app's card
+  and sheets come in their own change.
 - **Three levels decide what is offered** (`packages/core/src/references.ts`):
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or
   follows the organization (`v1.ReferenceSet`); translators choose for
-  themselves on their device and may explore any Bible online. Every option
-  says whether it has audio and whether it can be kept offline.
+  themselves on their device and may explore any Bible online. More Bibles
+  lists the Bibles of the team's reference languages, one language at a
+  time: a chip for each at the top, the app's language first when it is one
+  of them, then the main one, then each one the team added. The first chip
+  shows first. Each language is asked by every code it is written
+  with (Swahili: `swa` and `swh`). Every option says whether it has audio
+  and whether it can be kept offline, and every list of Bibles to choose from
+  says what each Bible holds by testament ("Audio only · Old Testament
+  only"). In a passage's Bible list, a Bible with nothing for the passage's
+  book says "nothing for this passage" (LAN-381).
 - **Coordinates place material on passages.** A passage's verse range comes
   from its unit id (`libraryUnitRange`), never its label; material lines up
   through the versification engine, or by template node for outline
@@ -59,19 +101,56 @@ reference material review and design" (2026-10-05).
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
   `v1.KeyTermItemSet`); History lists every change.
-- **Shared key words belong to the organization, and each language links
-  its own words to them** (`docs/decisions/2026-11-30-shared-key-words.md`,
-  `sharedKeyTerms.ts`). Reference material → Shared key words lists them, a
-  section per language (the English list first), and whoever fills in key
-  words for the whole organization adds one (`v1.OrgKeyTermDefined`) or
-  takes it out of the list. A shared word's page shows its meaning, its links
-  to shared words in other languages (`v1.OrgKeyTermLinked`) and, with a
-  language open, that language's words linked to it. A language's word's
-  page has Links: its links to shared words (`v1.KeyTermSharedLinked`), the
-  links a chain suggests (Link accepts one; a chain never makes a link), and
-  Link to a shared word. A link opens a sheet with its notes, written or, on
-  a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
-  Add note and Remove link.
+- **Shared key words belong to the organization, and words that mean the
+  same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,
+  `docs/decisions/2026-12-07-key-words-in-rows.md`, `sharedKeyTerms.ts`).
+  Reference material → Shared key words opens Key Words in columns
+  (`docs/decisions/2026-12-01-key-words-in-two-columns.md`): a column for
+  each language, two or more (a shared language, or, from a language's helps
+  page, its own words), each head its language's picker, + after the last
+  column for one more, Search, All and No link, one table line for each row
+  with its words as pills, and + in every cell to put a word in the row or
+  add a new word. The table slides to the side with no snap. A column's
+  language box finds a language by name: the languages in use, any other in
+  the language list (online), or a name typed in as a language of its own
+  (`docs/decisions/2026-12-03-shared-words-in-any-language.md`); New's
+  Another language does the same. The first word saved in a language the
+  app has no name for names it for the organization
+  (`v1.OrgKeyTermLanguageNamed`). Whoever fills
+  in key words for the whole organization adds a shared word with New
+  (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A
+  shared word's page and a language's word's page show the rows the word
+  is in as a small table (`v1.OrgKeyTermRowJoined`, `v1.KeyTermRowJoined`),
+  and Link to a shared word. A line opens the row: its words, its notes,
+  written or, in a language, spoken (`v1.OrgKeyTermRowNoted`,
+  `v1.KeyTermRowNoted`), Add note and Remove link. The key word's sheet over
+  the recorder shows the same table, and Add a key word shows the rows a
+  typed word is in, with + to put the new word in one. Links made before
+  rows (`v1.OrgKeyTermLinked`, `v1.KeyTermSharedLinked`) read as rows of two.
+- **A shared word can be said aloud**
+  (`docs/decisions/2026-12-03-shared-key-words-are-recorded.md`). New, and
+  Say a new word under + on a row, have Say the word beside the typed word;
+  a word's page has Say the word until it has a recording, then ▶
+  (`v1.OrgKeyTermRecordingSet`). A word in a language with no writing may be
+  only said: its pill in the list shows a waveform and the recording's length
+  in place of the word, plays on a tap (■ stops it and goes back to the
+  start), and opens the word's page when pressed and held. The file is
+  the organization's (`<org>/_org/<hash>.<ext>`): the phone that recorded it
+  sends it, and another phone fetches it on the first tap. With the open
+  language on the right, Say a new word says or types the team's word for
+  the row instead.
+- **A new word said instead of an older one marks the versions recorded
+  before it** (`docs/decisions/2026-12-02-key-word-change-flags.md`, core
+  `keyTermChanges.ts`, `apps/mobile/src/keyTerms/keyMarksModel.ts`). A
+  written word added beside older ones says "Instead of" one of them or
+  "As well as" (`v1.KeyTermWordReplaced`, with the passages the word's page
+  lists whose newest version may say the older word). Each such passage's
+  newest version, while older than the change, has a key mark: the amber
+  key in the book list and My Work, and an amber row on the passage that
+  opens Before, Now (with why) and the version, with Record again or Keep
+  Version N (`v1.KeyTermUseKept`, an optional reason kept as a note on the
+  key word). The word's page filters "Older word" and asks one teammate to
+  record them again; Key Words counts them on the team's word.
 - **Timings join any text to any recording.** A `timing@1` names the
   recording by SHA-256 and lists each verse's start and end, so any text in
   the same versification can be highlighted against it. Order of preference
@@ -88,6 +167,45 @@ reference material review and design" (2026-10-05).
   review add `v1.ReferencesUsed`: what was offered, and which items were
   opened or played. It is the record, not the work, so it never leaves the
   organization (decision 38).
+
+## Bibles from Bible Aquifer
+
+Bible Aquifer's open Bibles (CC0, CC BY, CC BY-SA) are library sources in
+LangQuest's own library, shared for every organization to follow, brought
+in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
+`server/aquiferBibles.ts`,
+`docs/decisions/2026-12-03-open-bibles-come-from-aquifer.md`): 33 Bibles in
+19 languages, the seven LangQuest offers itself left out. What we hold to:
+
+- Each is a `source@1` with a `sourceBook@1` a book, its numbering found in
+  its own text, and its licence and credit shown with its text and audio.
+- Text and recordings may be kept offline, as their licences allow.
+- A chapter's recording is an MP3 on Aquifer's server
+  (`cdn.aquifer.bible`), kept by its address: a phone fetches it when a
+  passage plays or is kept; a browser plays it through the Worker
+  (`/api/source-audio`, decision 201). Verse timings are not made yet.
+- Add a Bible's **From LangQuest** list shows the Bibles in the team's
+  languages first, then the rest by language and name; with more than eight,
+  a field finds one by its name, language or language code
+  (`reference/biblesModel.ts`).
+
+## Bibles from eBible.org
+
+Every Bible eBible.org lets anyone share is a library source in LangQuest's
+own library, shared for every organization to follow, brought in by the
+`ebible` importer (`docs/publisher-imports.md`, `server/ebibleBibles.ts`,
+`docs/decisions/2026-12-08-ebible-bibles-come-in-with-their-licences.md`):
+public domain, CC0 and Creative Commons licences, non-commercial and
+no-derivatives ones too. What we hold to:
+
+- Each is a `source@1` with a `sourceBook@1` a book, its words and
+  punctuation as eBible has them, its numbering found in its own text.
+- Its copyright, licence and its page on eBible show with its text, as
+  the licence asks. LangQuest never sells it.
+- Text may be kept offline, as every licence taken allows.
+- eBible's copies of Bibles LangQuest offers already stay out.
+- Each Bible and help has its own licence; the Terms of Use say the person
+  using it follows it.
 
 ## Bible Brain
 
@@ -141,6 +259,10 @@ How the Worker reads FCBH (`apps/web/worker/bible.ts`):
   answers 200 for our key (403 when it does not), probed once with the first
   chapter of its testament (or with the chapter asked for, on the audio
   route) and cached a day.
+- **Every call to FCBH has 20 seconds** (`DBP_LIMIT_MS`), its body
+  included; a call that takes longer answers 502, like any other FCBH
+  failure. The app's client holds each request to its own 2-minute limit
+  (`limitedFetch`).
 - **Caching** uses the Workers Cache API under our own URLs, never the
   caller's token or the key: a day for languages, Bibles, text, timestamps,
   copyright and the offline probe; up to three hours for an audio link

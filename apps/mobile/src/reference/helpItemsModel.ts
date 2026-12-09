@@ -4,13 +4,15 @@
 // words, decision 172), and what a search of the list finds. Pure, so it is
 // tested (test/helpItemsModel.test.ts); the screen's hook only gathers the
 // inputs.
-import type { LanguageState, LibraryDoc, LibraryItemView, OrgState } from '@langquest-next/core';
+import type { LanguageState, LibraryDoc, LibraryItemView, OrgState, SourceDoc } from '@langquest-next/core';
 import { t } from '../i18n';
+import type { BibleSummary } from '../sources/bibleBrain';
+import { providerName } from './biblesModel';
 import { languageLabel } from '../admin/adminModel';
 import { sourceLine, type SharedItem } from '../library/model';
-import { guideSets, isWordSet, originOf, patternOf, setKeyOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
+import { guideSets, originOf, patternOf, setKeyOf, setKindOf, setReach, suggestedMember, type GuideSet, type ReferenceSay, type SetMember } from './guideSets';
 import { memberIn } from './languageChoices';
-import { docLanguage, sameLanguage } from './languages';
+import { docInLanguages, docLanguage, sameLanguage } from './languages';
 import { refKindLabel, refKindOf, type RecState, type RefKind } from './model';
 
 export interface HelpItem {
@@ -28,6 +30,8 @@ export interface HelpItem {
   from: string | null;
   /** A guide set in several languages (FIA), chosen as one with its language (decision 84), and what of it reaches the team. */
   set?: { set: GuideSet; reach: SetMember[] };
+  /** A Bible Brain Bible not in the library yet: published there (Add a Bible's way) when turned on, as New language does (LAN-194). */
+  bibleBrain?: { bibleId: string };
   /**
    * Where it comes from and the method it follows ("langquest|FIA"): items
    * with the same family go together, as FIA's guides and FIA's key words
@@ -52,6 +56,23 @@ export interface HelpItemsInput {
   reader: string;
   /** Shared documents are still arriving. */
   guidesIncoming: boolean;
+  /** Bible Brain's Bibles in the team's languages, as far as it has answered: the same Bibles New language offers. */
+  bibleBrain?: readonly BibleSummary[];
+}
+
+/** A Bible Brain Bible as its listing: what it is called and has, before it is in the library. No books, so it is never read as one. */
+export function bibleBrainListing(b: BibleSummary): SourceDoc {
+  const only = (x: { OT?: string; NT?: string }) => ({ ...(x.OT ? { OT: x.OT } : {}), ...(x.NT ? { NT: x.NT } : {}) });
+  return {
+    format: 'source@1', name: b.name, abbreviation: b.abbreviation || b.bibleId, language: b.language, versification: '',
+    provider: { kind: 'biblebrain', bibleId: b.bibleId, text: only(b.text), audio: only(b.audio) },
+    offline: 'stream', copyright: {}, books: [], deps: []
+  };
+}
+
+/** The Bible Brain editions these documents are, by id. */
+function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
+  return new Set(docs.flatMap((d) => (d?.format === 'source@1' && d.provider.kind === 'biblebrain' ? [d.provider.bibleId] : [])));
 }
 
 /**
@@ -68,15 +89,26 @@ export function guidesArriving(loaded: boolean, docsPending: boolean, failed: bo
 /** By name, examples last; never by on or off, so a row stays put when it is switched. */
 const rank = (h: HelpItem) => (/example/i.test(h.name) ? 1 : 0);
 
-/** A guide collection or key-word list in one language that follows a method (one language of a set). */
+/** A guide collection, key-word list or set of notes in one language that follows a method (one language of a set). */
 const patterned = (doc: LibraryDoc) =>
-  (doc.format === 'collection@1' || (doc.format === 'material@1' && doc.kind === 'key_terms')) && !!patternOf(doc);
+  (doc.format === 'collection@1' || doc.format === 'helps@1' || doc.format === 'dictionary@1' || (doc.format === 'material@1' && doc.kind === 'key_terms')) && !!patternOf(doc);
 
 /** "langquest|FIA", from a set's key ("langquest|FIA|words") or an item's origin and method. */
 function familyOf(origin: string, doc: LibraryDoc): string | undefined {
-  const pattern = doc.format === 'collection@1' || doc.format === 'material@1' ? patternOf(doc) : null;
+  const pattern = doc.format === 'collection@1' || doc.format === 'material@1' || doc.format === 'helps@1' || doc.format === 'dictionary@1' ? patternOf(doc) : null;
   return pattern ? `${origin}|${pattern}` : undefined;
 }
+
+/**
+ * Whether an item reaches a team only when chosen for it: a Bible, a
+ * key-word list, or a set of notes on verses (each book a download of its
+ * own). A guide or a single note reaches the team unless hidden there.
+ */
+export const reachesWhenChosen = (kind: RefKind, doc: LibraryDoc | null | undefined): boolean =>
+  kind === 'source' || kind === 'words' || doc?.format === 'helps@1' || doc?.format === 'dictionary@1';
+
+/** The kind of a set's row: its members'. */
+const SET_KIND: Record<ReturnType<typeof setKindOf>, RefKind> = { guide: 'guide', words: 'words', notes: 'note', questions: 'questions', pictures: 'pictures', dictionary: 'dictionary' };
 
 export function helpItems(i: HelpItemsInput): HelpItem[] {
   const out: HelpItem[] = [];
@@ -92,17 +124,18 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
     const doc = first.itemId ? i.doc(i.itemOf(first.itemId)?.current) : i.doc(first.shared?.latest_hash);
     const heldFrom = set.members.map((m) => (m.itemId ? i.itemOf(m.itemId)?.subscription?.sourceOrgName ?? i.itemOf(m.itemId)?.copiedFrom?.orgName : m.shared?.org_name)).find(Boolean) ?? null;
     if (!doc) continue;
-    out.push({ key: `set:${set.key}`, itemId: null, shared: null, name: set.name, kind: isWordSet(set) ? 'words' : 'guide', doc, on: reach.length > 0,
-      owner: heldFrom ? t('getReady.helps.fromOrg', { org: heldFrom }) : '', from: heldFrom, set: { set, reach }, family: set.key.replace(/\|words$/, '') });
+    out.push({ key: `set:${set.key}`, itemId: null, shared: null, name: set.name, kind: SET_KIND[setKindOf(set)], doc, on: reach.length > 0,
+      owner: heldFrom ? t('getReady.helps.fromOrg', { org: heldFrom }) : '', from: heldFrom, set: { set, reach }, family: set.key.replace(/\|(words|notes|questions|pictures|dictionary)$/, '') });
   }
   for (const it of i.items) {
     const doc = i.doc(it.current);
     const kind = refKindOf(doc);
-    if (!doc || !kind || kind === 'questions') continue;
+    // A question set placed on verses (helps@1) is a row; an older question list in the library is not reference material.
+    if (!doc || !kind || (kind === 'questions' && doc.format !== 'helps@1')) continue;
     if (setKeys.has(setKeyOf(originOf(it), doc) ?? '')) continue;
     if (i.guidesIncoming && patterned(doc)) continue;
-    // A Bible or a key-word list reaches the team when chosen for it; a guide or note in the library reaches it unless hidden here (reference/offered.ts).
-    const on = kind === 'source' || kind === 'words' ? i.offered.has(it.itemId) : say[it.itemId]?.value !== 'hidden';
+    // A Bible, a key-word list or a set of notes reaches the team when chosen for it; a guide or note in the library reaches it unless hidden here (reference/offered.ts).
+    const on = reachesWhenChosen(kind, doc) ? i.offered.has(it.itemId) : say[it.itemId]?.value !== 'hidden';
     const following = it.source === 'subscription' && it.subscription?.active ? it.subscription.sourceOrgName : null;
     const family = familyOf(originOf(it), doc);
     out.push({ key: it.itemId, itemId: it.itemId, shared: null, name: it.name, kind, doc, on, owner: sourceLine(it), from: following, ...(family ? { family } : {}) });
@@ -110,16 +143,23 @@ export function helpItems(i: HelpItemsInput): HelpItem[] {
   for (const s of i.others) {
     const doc = i.doc(s.latest_hash);
     const kind = refKindOf(doc);
-    if (!doc || (kind !== 'source' && kind !== 'guide' && kind !== 'words')) continue;
+    if (!doc || !kind || (kind !== 'source' && kind !== 'guide' && kind !== 'words' && doc.format !== 'helps@1' && doc.format !== 'dictionary@1')) continue;
     if (setKeys.has(setKeyOf(s.org_id, doc) ?? '')) continue;
     if (i.guidesIncoming && patterned(doc)) continue;
-    // Another organization's guides and key words in a language the team may read: the language's own or the reader's.
-    const lang = docLanguage(doc);
-    if (kind !== 'source' && lang && !sameLanguage(lang, i.reads) && !sameLanguage(lang, i.reader)) continue;
+    // Another organization's guides, key words and sets of notes in a language the team may read: the language's own or the reader's.
+    if (kind !== 'source' && !docInLanguages(doc, [i.reads, i.reader])) continue;
     const family = familyOf(s.org_id, doc);
     out.push({ key: `shared:${s.org_id}/${s.item_id}`, itemId: null, shared: s, name: s.name, kind, doc, on: false, owner: t('getReady.helps.fromOrg', { org: s.org_name }), from: s.org_name, ...(family ? { family } : {}) });
   }
   out.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  // After the library's and the shared Bibles, Bible Brain's that neither has: the list holds every Bible New language offered (LAN-194).
+  const held = bibleBrainIdsOf([...i.items.map((it) => i.doc(it.current)), ...i.others.map((s) => i.doc(s.latest_hash))]);
+  for (const b of i.bibleBrain ?? []) {
+    if (held.has(b.bibleId)) continue;
+    held.add(b.bibleId);
+    out.push({ key: `biblebrain:${b.bibleId}`, itemId: null, shared: null, name: b.name, kind: 'source', doc: bibleBrainListing(b), on: false,
+      owner: providerName('biblebrain'), from: null, bibleBrain: { bibleId: b.bibleId } });
+  }
   return out;
 }
 
@@ -145,6 +185,7 @@ function aboutOf(doc: LibraryDoc): string {
     case 'material@1': return `${doc.title} ${doc.body ?? ''} ${doc.source ?? ''}`;
     case 'source@1': return `${doc.name} ${doc.abbreviation}`;
     case 'study@1': case 'study@2': return `${doc.title} ${doc.source}`;
+    case 'helps@1': case 'dictionary@1': return `${doc.title} ${doc.description ?? ''} ${doc.source}`;
     default: return '';
   }
 }
@@ -198,13 +239,14 @@ export interface HelpSections {
   bibles: HelpItem[];
   guides: HelpItem[];
   words: HelpItem[];
-  /** Notes for translators and other material. */
+  /** Notes for translators, questions and pictures on verses, and other material. */
   notes: HelpItem[];
   /** While searching: what the organization does not have yet, last, by kind (`inLibrary`). */
   notYet: HelpItem[];
 }
 
-const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 4 };
+// A set of questions or pictures on verses lists with the notes (unfoldingWord's Translation Questions, UBS's pictures).
+const SECTION: Record<RefKind, number> = { source: 0, guide: 1, words: 2, note: 3, other: 3, questions: 3, pictures: 3, dictionary: 3 };
 
 /**
  * The list's sections, by kind. A search (`notYetApart`) lists what the
@@ -264,7 +306,7 @@ export function turnOnWith(h: HelpItem, items: readonly HelpItem[], language: st
  * what the language hid follows the organization again (a Bible only when
  * the organization recommends it), else it is recommended here.
  */
-export function turnOnSay(itemId: string, kind: RefKind, r: RecState): ReferenceSay {
-  const chosenOnly = kind === 'source' || kind === 'words';
+export function turnOnSay(itemId: string, kind: RefKind, r: RecState, doc?: LibraryDoc | null): ReferenceSay {
+  const chosenOnly = reachesWhenChosen(kind, doc);
   return { itemId, state: r.language === 'hidden' && (r.org || !chosenOnly) ? 'inherit' : 'recommended' };
 }

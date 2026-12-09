@@ -138,6 +138,12 @@ public final class NearbyLinkModule: Module, RadioEvents {
       self.run(promise) { self.kit().askPermission() }
     }
 
+    // iOS's Local Network question, asked when Share nearby is turned on (2026-12-08), and its answer: `granted`, `denied`
+    // or `unknown`. Once answered it asks nothing and answers at once.
+    AsyncFunction("askLocalNetwork") { (deadlineMs: Double, promise: Promise) in
+      self.run(promise) { LocalNetwork.ask(deadlineMs: Int64(deadlineMs)) }
+    }
+
     AsyncFunction("configureLinks") { (tunables: [String: Any], promise: Promise) in
       self.run(promise) {
         self.linkTune.set(FindTunables.links(tunables))

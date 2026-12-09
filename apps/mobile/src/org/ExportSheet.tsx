@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
+import { noteExpected } from '../diagnostics/report';
 import { formatBytes, formatDay } from '../i18n/format';
 import { Banner, Ico, PrimaryBtn, ProgressBar, Row, Sheet, SmallBtn } from '../ui/kit';
 import { Text } from '../ui/text';
@@ -43,7 +44,7 @@ export function ExportSheet(props: {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
-    try { setItems(await listExports(orgId)); } catch { /* the next look tries again */ }
+    try { setItems(await listExports(orgId)); } catch (e) { noteExpected('org export: list', e); /* the next look tries again */ }
   }, [orgId]);
   const open = isOpen(items[0]);
   useEffect(() => {
@@ -60,7 +61,8 @@ export function ExportSheet(props: {
       await startExport(orgId, ids);
       props.toast(t('orgExport.started'));
       await refresh();
-    } catch {
+    } catch (e) {
+      noteExpected('org export: start', e);
       props.toast(t('orgExport.problem'), 'problem');
     } finally {
       setBusy(false);
@@ -69,7 +71,8 @@ export function ExportSheet(props: {
   async function download(id: string) {
     try {
       window.open(await exportLink(orgId, id), '_self');
-    } catch {
+    } catch (e) {
+      noteExpected('org export: link', e);
       props.toast(t('orgExport.problem'), 'problem');
     }
   }

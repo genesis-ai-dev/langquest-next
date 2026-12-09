@@ -105,6 +105,17 @@ describe('what can help a language\'s team', () => {
     expect(theirs[0]).toMatchObject({ on: false, from: 'Other', itemId: null, key: 'shared:other/x.fra' });
   });
 
+  it('offers a shared guide by its languoid too: Aquifer\'s Traditional Chinese to a team that reads Mandarin', () => {
+    // decision 2026-12-07-imported-material-links-to-its-languoid
+    const others = [shared('x.zht', 'Their Chinese guide', H('8'), 'other'), shared('x.old', 'Their older Chinese guide', H('9'), 'other')];
+    const guides: Record<string, LibraryDoc> = {
+      [H('8')]: { ...fia('zht', 3), pattern: undefined, title: 'Their Chinese guide', languoid: { id: '00000000-0000-4000-8000-000000000c01', code: 'cmn' } },
+      [H('9')]: { ...fia('zht', 3), pattern: undefined, title: 'Their older Chinese guide' }
+    };
+    const out = helpItems(input({ others, doc: (h) => (h ? guides[h] ?? docs[h] ?? null : null), reads: 'cmn' }));
+    expect(out.filter((h) => h.shared).map((h) => h.name)).toEqual(['Their Chinese guide']);
+  });
+
   it('skips shared notes (only Bibles and guides are shared in) and documents not yet here', () => {
     const others = [shared('n', 'A shared note', H('4'), 'other'), shared('gone', 'Missing', H('9'), 'other')];
     expect(helpItems(input({ others })).some((h) => h.shared)).toBe(false);
@@ -277,5 +288,37 @@ describe('FIA\'s key words beside its guides', () => {
     const guides = out.find((h) => h.kind === 'guide')!;
     expect(turnOnWith(kw, out, 'fra', 'eng')).toEqual([]);
     expect(turnOnWith({ ...guides, on: false }, out, 'fra', 'eng').map((p) => [p.item.key, p.member?.language])).toEqual([['set:langquest|FIA|words', 'fra']]);
+  });
+});
+
+// A ready language's Reference material holds every Bible New language offered: Bible Brain's too (LAN-194).
+describe('Bible Brain\'s Bibles beside the library\'s', () => {
+  const summary = (bibleId: string, name: string, audio = false) => ({
+    bibleId, name, abbreviation: bibleId, language: 'eng', languageName: 'English',
+    text: { NT: `${bibleId}N_ET` }, audio: audio ? { NT: `${bibleId}N2DA` } : {}, timestamps: { OT: false, NT: false }
+  });
+  const held = (bibleId: string): LibraryDoc => ({
+    format: 'source@1', name: 'Held', abbreviation: 'H', language: 'eng', versification: H('e'),
+    provider: { kind: 'biblebrain', bibleId }, offline: 'stream', copyright: {}, books: [], deps: []
+  });
+
+  it('lists Bible Brain\'s after the rest, off, once each, leaving out one the library or another organization already has', () => {
+    const out = helpItems(input({
+      others: [shared('bible.engkjv', 'King James Version', H('8'))],
+      doc: (h) => (h === H('8') ? held('ENGKJV') : h ? docs[h] ?? null : null),
+      bibleBrain: [summary('ENGWEB', 'World English Bible', true), summary('ENGKJV', 'King James Version'), summary('ENGWEB', 'World English Bible', true), summary('ENGESV', 'English Standard Version')]
+    }));
+    const brain = out.filter((h) => h.bibleBrain);
+    expect(brain.map((h) => h.key)).toEqual(['biblebrain:ENGWEB', 'biblebrain:ENGESV']);
+    expect(out.slice(-2)).toEqual(brain);
+    expect(brain.every((h) => !h.on && h.kind === 'source' && !inLibrary(h))).toBe(true);
+    expect(brain[0]!.doc).toMatchObject({ format: 'source@1', language: 'eng', books: [], provider: { kind: 'biblebrain', bibleId: 'ENGWEB', audio: { NT: 'ENGWEBN2DA' } } });
+  });
+
+  it('puts them under Bibles, and with what is not in the library while searching', () => {
+    const out = helpItems(input({ bibleBrain: [summary('ENGWEB', 'World English Bible')] }));
+    expect(helpSections(out, false).bibles.map((h) => h.key)).toEqual(['biblebrain:ENGWEB']);
+    expect(helpSections(out, true).notYet.map((h) => h.key)).toEqual(['biblebrain:ENGWEB']);
+    expect(searchHelps(out, 'world english', null).map((h) => h.key)).toEqual(['biblebrain:ENGWEB']);
   });
 });

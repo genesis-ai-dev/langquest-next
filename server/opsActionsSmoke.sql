@@ -17,7 +17,7 @@ reset role;
 savepoint every_name;
 set local role service_role;
 do $$ declare a text; begin
-  foreach a in array array['card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on',
+  foreach a in array array['agent_lesson_remove', 'card_question', 'feedback_done', 'feedback_new', 'feedback_seen', 'filming_off', 'filming_on',
     'issue_claim', 'issue_close', 'issue_info', 'issue_release', 'issue_states', 'line_resolved', 'line_shown', 'quiet_ok',
     'quiet_ok_undo', 'replies_seen', 'reply_none', 'reply_open', 'reply_posted', 'roadmap_item', 'roadmap_suggestion', 'run_job',
     'suggestion_accepted', 'suggestion_edited', 'suggestion_fix', 'suggestion_rejected', 'tutorial_note', 'tutorials_publish',
@@ -84,19 +84,30 @@ reset role;
 
 -- Quiet installs by account: an account with two quiet phones and one that still reports, one with
 -- a browser gone quiet (left out), one with no other device that reports, and one that nothing reports for.
+-- Account a's second OnePlus8Pro ran beside the quiet one for weeks: two phones, so the quiet one counts.
+-- Account d reinstalled on its tablet and its iPhone (LAN-315): a newer install on the same kind of
+-- device replaced each old one, so only the tablet's newest install, quiet too, counts.
 insert into auth.users (id, email) values
   ('0d000000-0000-0000-0000-00000000000a', 'quiet-a@example.org'),
   ('0d000000-0000-0000-0000-00000000000b', 'quiet-b@example.org');
-insert into diag.installs (install_id, profile_id, context, last_seen) values
-  ('qa-1', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '5 days'),
-  ('qa-2', '0d000000-0000-0000-0000-00000000000a', '{"os":"ios"}', now() - interval '6 days'),
-  ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '1 hour'),
-  ('qa-old', '0d000000-0000-0000-0000-00000000000a', '{"os":"android"}', now() - interval '40 days'),
-  ('qb-1', '0d000000-0000-0000-0000-00000000000b', '{"os":"android","model":"Pixel 5"}', now() - interval '4 days'),
-  ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '1 hour'),
-  ('qb-web', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '4 days'),
-  ('qc-1', 'quiet-alone', '{"os":"android"}', now() - interval '4 days');
+insert into diag.installs (install_id, profile_id, context, first_seen, last_seen) values
+  ('qa-1', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '25 days', now() - interval '5 days'),
+  ('qa-2', '0d000000-0000-0000-0000-00000000000a', '{"os":"ios"}', now() - interval '20 days', now() - interval '6 days'),
+  ('qa-3', '0d000000-0000-0000-0000-00000000000a', '{"os":"android","model":"OnePlus8Pro"}', now() - interval '20 days', now() - interval '1 hour'),
+  ('qa-old', '0d000000-0000-0000-0000-00000000000a', '{"os":"android"}', now() - interval '50 days', now() - interval '40 days'),
+  ('qb-1', '0d000000-0000-0000-0000-00000000000b', '{"os":"android","model":"Pixel 5"}', now() - interval '10 days', now() - interval '4 days'),
+  ('qb-2', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '10 days', now() - interval '1 hour'),
+  ('qb-web', '0d000000-0000-0000-0000-00000000000b', '{"os":"web"}', now() - interval '10 days', now() - interval '4 days'),
+  ('qc-1', 'quiet-alone', '{"os":"android"}', now() - interval '10 days', now() - interval '4 days'),
+  ('qd-1', 'quiet-reinstalls', '{"os":"android","model":"KB1004S"}', now() - interval '12 days', now() - interval '10 days'),
+  ('qd-2', 'quiet-reinstalls', '{"os":"android","model":"KB1004S"}', now() - interval '10 days', now() - interval '6 days'),
+  ('qd-3', 'quiet-reinstalls', '{"os":"android","model":"KB1004S"}', now() - interval '6 days', now() - interval '4 days'),
+  ('qd-4', 'quiet-reinstalls', '{"os":"ios"}', now() - interval '9 days', now() - interval '5 days'),
+  ('qd-5', 'quiet-reinstalls', '{"os":"ios"}', now() - interval '5 days', now() - interval '1 hour');
 do $$ declare v jsonb := diag.ops_quiet_accounts(); before int := (v->>'count')::int; a jsonb; begin
+  select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = 'quiet-reinstalls';
+  assert (a->>'quiet')::int = 1 and a->'devices' = '{"KB1004S":1}'::jsonb,
+    'a reinstall replaces the old install on the same kind of device: only the newest quiet one counts';
   select x into a from jsonb_array_elements(v->'accounts') x where x->>'profile' = '0d000000-0000-0000-0000-00000000000a';
   assert (a->>'quiet')::int = 2, 'two quiet installs: not the one past 30 days, not the one that reports';
   assert (a->>'reporting')::int = 1, 'one install still reports';

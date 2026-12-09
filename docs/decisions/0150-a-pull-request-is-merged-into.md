@@ -111,3 +111,30 @@ before a push, moved from AGENTS.md to `CONTRIBUTING.md`, since they bind
 people and agents alike; a new job gets its row there. AGENTS.md keeps the
 steps an agent takes before it pushes
 (`docs/decisions/2026-11-19-each-doc-answers-one-question.md`).
+
+Amended (2026-12-04, Carl Sauder): four holes closed, and the web budget
+fails one job.
+- **The v2 import.** A change to `packages/v2-import` runs `server`, where
+  its pass test now meets the local database (`npm run test:integration`).
+  Before, no CI job ran that test, and the import's database adapters were
+  tested nowhere, though `server/v2.ts` runs the import every 15 minutes.
+- **Server code the Worker imports.** A `server/` file that the Worker in
+  `apps/web` imports, itself or through another server file, runs the
+  browser jobs as well as `server`. The browser jobs serve that Worker, and
+  Workers Builds deploys it on merge, yet such a change ran only the SQL
+  smokes. The set is read from the imports (`workerServerFiles` in
+  `scripts/ci-scope.mjs`), so a new import needs no rule.
+- **The microphone module and the app's native config.** The microphone
+  module's Kotlin runs `android-native`, which now compiles it, and its Swift
+  runs `ios-native`, whose iPhone build compiles it. Its config plugin, and
+  the app's plugins, `app.json` and `app.config.js`, which `expo prebuild`
+  runs into both native projects, run both. Before, none of these compiled
+  on a pull request: the recording pipeline's native code met a compiler
+  only in the store build after merge. `android-native` still compiles
+  modules, not the whole app, and `eas.json` runs no native job, since no
+  job here reads it.
+- **The web bundle budget.** The `ui-web` shards build the development
+  export without the budget (`NO_WEB_BUDGET=1`); `web-smoke`'s production
+  export, the bigger of the two, holds it. A bundle over the budget was
+  the commonest red pull request run (about 60 from 2026-11-13 to 12-04),
+  and each one failed five jobs, four of them before any test ran.

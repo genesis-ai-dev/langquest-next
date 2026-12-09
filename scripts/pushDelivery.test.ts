@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { deliverPushes } from '../server/pushDelivery';
+import { deliverPushes, pushFailureClass, UNAUTHORIZED_EVERY_MS, unauthorizedRunDue, type PushCounts } from '../server/pushDelivery';
 
 /**
  * Just enough of supabase-js for deliverPushes: the claim, tokens, receipts,
@@ -74,6 +74,28 @@ describe('push delivery (decisions.md 68) leaves what support needs (diag.inbox_
       return to === 'ta' ? Response.json({ data: { status: 'ok', id: 't1' } }) : new Response('no', { status: 400 });
     });
     expect(updates).toEqual([{ values: { pushed_at: expect.any(String), push_lease_until: null }, id: 'n1' }]);
+  });
+});
+
+describe('a push_delivery run that did not do all its work says why (diag.jobs)', () => {
+  const none: PushCounts = {
+    claimed: 0, sent: 0, noToken: 0, failed: 0, failHttp4xx: 0, failHttp5xx: 0, failTimeout: 0, failUnreachable: 0, failTicket: 0,
+    unregistered: 0, receipts: 0, receiptErrors: 0, receiptsError: 0
+  };
+
+  it('names the failure most sends ended in, or the receipts it could not read, and nothing for a clean pass', () => {
+    expect(pushFailureClass({ ...none, claimed: 3, sent: 3 })).toBeNull();
+    expect(pushFailureClass({ ...none, claimed: 4, sent: 1, failed: 3, failTimeout: 1, failHttp5xx: 2 })).toBe('http_5xx');
+    expect(pushFailureClass({ ...none, claimed: 2, sent: 1, failed: 1, failUnreachable: 1 })).toBe('unreachable');
+    expect(pushFailureClass({ ...none, claimed: 2, sent: 2, receiptsError: 1 })).toBe('receipts_unread');
+  });
+
+  it('leaves an unauthorized call\'s run at most once a minute, so strangers cannot fill diag.job_runs', () => {
+    const at = 9_000_000_000_000;
+    expect(unauthorizedRunDue(at)).toBe(true);
+    expect(unauthorizedRunDue(at + 1_000)).toBe(false);
+    expect(unauthorizedRunDue(at + UNAUTHORIZED_EVERY_MS - 1)).toBe(false);
+    expect(unauthorizedRunDue(at + UNAUTHORIZED_EVERY_MS)).toBe(true);
   });
 });
 

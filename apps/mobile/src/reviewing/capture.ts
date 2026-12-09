@@ -5,12 +5,12 @@
 // the screen walks through (REV-0, ADR-029). No React and
 // no I/O here, so it is tested directly (test/reviewCapture.test.ts).
 import {
-  notePart, noteHelp, replyOf,
+  clockMs, notePart, noteHelp, replyOf,
   type Card, type KindDef, type NoteAnchor, type PassageState,
   type RequestView, type ReviewView, type SourcedQuestion, type Version
 } from '@langquest-next/core';
 import { currentLanguage, t } from '../i18n';
-import { formatClock } from '../i18n/format';
+import { formatClock, nameInSentence } from '../i18n/format';
 import { partLabel } from '../recording/model';
 import type { Unheard } from '../audio/clipReachModel';
 
@@ -183,7 +183,7 @@ export function kindLabel(name: string): string {
  * happened..."): lower case in English, as it is in other languages.
  */
 export function kindInSentence(name: string): string {
-  return currentLanguage() === 'en' ? name.toLowerCase() : name;
+  return currentLanguage() === 'en' ? nameInSentence(name) : name;
 }
 
 /** The question the Decide stage asks, by kind (the shipped kinds; anything else asks whether it is clear). */
@@ -219,19 +219,25 @@ export function firstOpenAt(questions: SourcedQuestion[], answers: Answers, skip
   return questions.findIndex((q) => !canLeave(q, answers, skipped, voice));
 }
 
-/** "0:14", as the record writes it (stored answers and note anchors); screens show formatClock. */
-export function clockMs(ms: number): string {
-  const s = Math.max(0, Math.round(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** "0:14", as the record writes it (stored answers and note anchors); screens show formatClock. Core holds it, for the server too. */
+export { clockMs, partAt } from '@langquest-next/core';
+
+/** Typed words, a clip said aloud, or both, as the record keeps them: the clip is recording `n` of the review. */
+function namedClip(typed: string | undefined, clip: VoiceAnswer, n: number): string {
+  // i18n-ignore: stored in the event log (decision 71 amendment); storedAnswerText shows it
+  const said = `Said aloud · ${clockMs(clip.durationMs)} · recording ${n}`;
+  const words = typed?.trim();
+  return words ? `${words} (${said.charAt(0).toLowerCase()}${said.slice(1)})` : said;
 }
 
 /**
  * What a review carries for its answers and clips. Answers stay words (the
  * record's `answers` are text); an answer said aloud is one of the review's
  * recordings, and its answer names it ("Said aloud · 0:14 · recording 1"),
- * so the record reads the same everywhere. Recordings go in a fixed order:
- * answers said aloud (question order), notes at moments (by time), then the
- * retelling.
+ * so the record reads the same everywhere. "Who is listening?" said aloud
+ * is named the same way in `place` (LAN-374). Recordings go in a fixed
+ * order: answers said aloud (question order), notes at moments (by time),
+ * the retelling, then who is listening.
  */
 export function reviewCapture(c: {
   questions: SourcedQuestion[];
@@ -239,28 +245,47 @@ export function reviewCapture(c: {
   voice: Record<string, VoiceAnswer>;
   moments: (VoiceAnswer & { atMs: number })[];
   evidence?: VoiceAnswer | null;
-}): { answers: Answers; artifacts: Card[] } {
+  place?: string;
+  whoSaid?: VoiceAnswer | null;
+}): { answers: Answers; artifacts: Card[]; place: string } {
   const artifacts: Card[] = [];
   const out: Answers = { ...c.answers };
   for (const q of c.questions) {
     const v = c.voice[q.q.id];
     if (!v) continue;
     artifacts.push({ hash: v.hash, durationMs: v.durationMs, format: v.format });
-    // i18n-ignore: stored in the event log as the answer (decision 71 amendment); storedAnswerText shows it
-    const said = `Said aloud · ${clockMs(v.durationMs)} · recording ${artifacts.length}`;
-    const typed = out[q.q.id]?.trim();
-    out[q.q.id] = typed ? `${typed} (${said.charAt(0).toLowerCase()}${said.slice(1)})` : said;
+    out[q.q.id] = namedClip(out[q.q.id], v, artifacts.length);
   }
   for (const m of [...c.moments].sort((a, b) => a.atMs - b.atMs)) {
     artifacts.push({ hash: m.hash, durationMs: m.durationMs, format: m.format, atMs: Math.max(0, Math.round(m.atMs)) });
   }
   if (c.evidence) artifacts.push({ hash: c.evidence.hash, durationMs: c.evidence.durationMs, format: c.evidence.format });
-  return { answers: out, artifacts };
+  let place = c.place?.trim() ?? '';
+  if (c.whoSaid) {
+    artifacts.push({ hash: c.whoSaid.hash, durationMs: c.whoSaid.durationMs, format: c.whoSaid.format });
+    place = namedClip(place, c.whoSaid, artifacts.length);
+  }
+  return { answers: out, artifacts, place };
 }
 
 const SAID_ALOUD = /^Said aloud · (\d+):(\d{2}) · recording (\d+)$/;
 const TYPED_AND_SAID = /^([\s\S]*) \(said aloud · (\d+):(\d{2}) · recording (\d+)\)$/;
 const clockOf = (m: string, s: string) => (Number(m) * 60 + Number(s)) * 1000;
+
+/** The review recording a stored text names ("... recording 3" is 3), counted from 1, or undefined when it names none. */
+export function namedRecording(stored: string | undefined): number | undefined {
+  if (!stored) return undefined;
+  const said = SAID_ALOUD.exec(stored);
+  if (said) return Number(said[3]);
+  const both = TYPED_AND_SAID.exec(stored);
+  return both ? Number(both[4]) : undefined;
+}
+
+/** The typed words of a stored text, without the recording it names: "" when it was only said aloud. */
+export function typedWords(stored: string | undefined): string {
+  if (!stored || SAID_ALOUD.test(stored)) return '';
+  return TYPED_AND_SAID.exec(stored)?.[1] ?? stored;
+}
 
 /**
  * A stored answer in the language showing: "Yes" and "No", and an answer
@@ -317,12 +342,16 @@ export interface AnchorLook {
   help?: (key: string) => string | undefined;
   /** Who wrote the note a reply answers. */
   author?: (noteId: string) => string | undefined;
+  /** A verse ("15:20") as the passage names it ("20"); docs/decisions/2026-12-03-a-note-says-what-it-is-on.md. */
+  verse?: (key: string) => string | undefined;
+  /** A study step's title. */
+  step?: (guideId: string, stepId: string) => string | undefined;
 }
 
 /**
  * What a note is about, as the demo says it: "Verse 4", "Key term · Shepherd",
  * "Whole passage", and for what a check shows (decisions.md 149) "Part 2 · 0:04",
- * a help's name, or "Reply to Tom".
+ * "Part 2 · 0:04 · Verse 20", a help's name, "Study · Step 1", or "Reply to Tom".
  */
 export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
   const reply = replyOf(anchor);
@@ -333,7 +362,7 @@ export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
   const part = notePart(anchor);
   if (part) {
     const n = look.partN?.(part.takeId, part.part);
-    return summaryLine([n ? partLabel(n - 1) : t('review.capture.anchor.aPart'), part.at]);
+    return summaryLine([n ? partLabel(n - 1) : t('review.capture.anchor.aPart'), part.at, part.verse && verseText(part.verse, look)]);
   }
   const help = noteHelp(anchor);
   if (help) return t('review.capture.anchor.help', { help: look.help?.(help) ?? t('review.capture.anchor.aHelp') });
@@ -345,8 +374,16 @@ export function noteAnchorText(anchor: NoteAnchor, look: AnchorLook): string {
       const n = look.versionN(anchor.takeId);
       return n ? t('review.capture.anchor.version', { n }) : t('review.capture.anchor.aVersion');
     }
-    case 'study': return t('review.capture.anchor.study');
+    case 'study': {
+      const step = look.step?.(anchor.guideId, anchor.stepId);
+      return step ? t('review.capture.anchor.studyStep', { step }) : t('review.capture.anchor.study');
+    }
   }
+}
+
+/** "Verse 20" for the verse of a part a note is on. */
+export function verseText(key: string, look: Pick<AnchorLook, 'verse'>): string {
+  return t('review.capture.anchor.verse', { verse: look.verse?.(key) ?? key });
 }
 
 /** A reply to a note (decisions.md 149): on what the note is on, answering it, so an app from before replies shows it there. */
@@ -375,22 +412,6 @@ export function momentIn(hashes: readonly string[], lengths: ReadonlyMap<string,
   return before + (at ? clockToMs(at) ?? 0 : 0);
 }
 
-/**
- * The part playing `ms` into a version whose parts last `lengths` (in order),
- * and how far into that part: where a note from the big player goes
- * (decisions.md 149). Past the end is the last part; lengths not known yet
- * put it on the first.
- */
-export function partAt(lengths: readonly number[], ms: number): { index: number; atMs: number } {
-  if (lengths.length === 0 || lengths.every((l) => !(l > 0))) return { index: 0, atMs: Math.max(0, ms) };
-  let start = 0;
-  for (let i = 0; i < lengths.length; i++) {
-    const end = start + Math.max(0, lengths[i] ?? 0);
-    if (ms < end || i === lengths.length - 1) return { index: i, atMs: Math.max(0, Math.min(ms, end) - start) };
-    start = end;
-  }
-  return { index: 0, atMs: 0 };
-}
 
 // ---- a session that already happened (REV-6) ------------------------------------------------------
 

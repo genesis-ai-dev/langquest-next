@@ -186,8 +186,13 @@ export function groupLook(
   // book just downloaded read "Not on this device" with nothing to say it had been asked for (Carl, 2026-11-23).
   const waiting = g.count - g.toKeep.length - g.ready;
   const counted = { here: g.ready, total: g.count };
+  // Kept only as the person's work (asked of them, or worked on), none chosen: online the header says so and counts
+  // those. A phone signed in again downloads them unasked, and "Downloading for offline · 3 of 28" read as the whole book
+  // downloading before anything was asked for (Carl, 2026-12-02).
+  const own = g.chosen.length === 0 ? { here: g.ready, total: g.count - g.toKeep.length } : null;
   const { title: here, tone } = waiting > 0
-    ? o.downloading && !o.offline ? { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
+    ? o.downloading && !o.offline ? own ? { title: t('offline.group.downloadingOwn', own), tone: 'downloading' as const }
+      : { title: t('offline.passage.downloadingCount', counted), tone: 'downloading' as const }
       // Only a phone says it, so its words are nearby sync's, which the web does not carry.
       : fromTeammate && o.wait?.t === 'coming' ? { title: t('nearby.wait.comingFrom', { ...counted, name: o.wait.name }), tone: 'downloading' as const }
       : fromTeammate && !o.wait && o.teammateMoving ? { title: t('nearby.transfer.coming', counted), tone: 'downloading' as const }
@@ -196,6 +201,7 @@ export function groupLook(
       : fromTeammate && o.wait?.t === 'nobody' ? { title: t('offline.group.statusNoTeammate', counted), tone: 'waiting' as const }
       : fromTeammate ? { title: t('offline.group.statusTeammate', counted), tone: 'waiting' as const }
       : o.offline ? { title: t('offline.group.statusConnect', counted), tone: 'waiting' as const }
+      : own ? { title: t('offline.group.statusWaitingOwn', own), tone: 'waiting' as const }
       : { title: t('offline.group.statusWaiting', counted), tone: 'waiting' as const }
     : g.ready === 0 ? { title: t('offline.group.statusNone'), tone: 'plain' as const }
     : g.ready === g.count ? { title: t('offline.onDevice'), tone: 'ready' as const }
@@ -265,6 +271,9 @@ export interface KeepAsk {
   confirm: string;
   /** What help mode says of that button. */
   help: string;
+  /** The recordings' size and the room, as numbers: the sheet adds a book's videos to them. */
+  bytes: number;
+  room: number | null;
 }
 
 /**
@@ -293,7 +302,8 @@ export function keepAsk(name: string, count: number, cost: GroupCost, fromTeamma
   return {
     title: t('offline.group.keepTitle', { name }), size, what: t('offline.group.keepWhat', { count }), lines,
     confirm: size ? t('offline.group.downloadButtonSize', { size }) : t('offline.group.downloadButton'),
-    help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp')
+    help: t(fromTeammate ? 'offline.group.keepFromTeammateHelp' : 'offline.group.keepHelp'),
+    bytes, room: cost.room
   };
 }
 
@@ -326,6 +336,29 @@ export function groupProgress(g: GroupOffline, unitIds: readonly string[], count
 /** Would this much audio fit in the room the device has to spare (`BlobStore.roomBytes`)? A device that cannot say (`null`) is not held back. */
 export function fits(bytes: number, room: number | null): boolean {
   return room === null || bytes <= room;
+}
+
+/**
+ * The sheet a book's Download opens at once, from the size worked out before the tap: only when that size is known and
+ * fits, since otherwise the tap must ask before it can say anything true. Asking again took seconds while the person's
+ * own passages came down, the tap seemed to do nothing, and the sheet came up late (Carl, 2026-12-02).
+ */
+export function keepAskAtOnce(name: string, count: number, cost: GroupCost | null, fromTeammate: boolean): KeepAsk | null {
+  return cost && cost.bytes !== null && fits(cost.bytes, cost.room) ? keepAsk(name, count, cost, fromTeammate) : null;
+}
+
+/** A book's size sheet, and whether it is open. */
+export type KeepShown = { ask: KeepAsk; open: boolean } | null;
+
+/**
+ * What the size sheet shows once the size and room asked again at the tap come back (`fresh`, null where the passages no
+ * longer fit, which a toast has said). Opened at once: while it is still open it says the fresh answer, or closes where
+ * they no longer fit; kept or cancelled meanwhile, it stays closed. Not opened at once: it opens with the fresh answer.
+ */
+export function keepShownAfter(shown: KeepShown, openedAtOnce: boolean, fresh: KeepAsk | null): KeepShown {
+  if (!openedAtOnce) return fresh ? { ask: fresh, open: true } : shown;
+  if (!shown?.open) return shown;
+  return fresh ? { ask: fresh, open: true } : { ...shown, open: false };
 }
 
 /** What a tap says when the passages would not fit: asked again at the tap, since room changes. */

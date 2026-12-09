@@ -42,6 +42,22 @@ ids are read for that match only, never its rows. A languoid's glottocode
 is a `languoid_source` row (`name = 'glottolog'`), which is how the next
 release finds the row it made.
 
+### Material's languoid
+
+Imported library material names its languoid too (decision
+2026-12-07-imported-material-links-to-its-languoid): an item's top
+document carries `languoid: { id, code }` beside the `language` its source
+wrote. Every importer finds it with `server/languoidLink.ts`
+(`languoidsFor`, `languoidOf`, `withLanguoid`): one read of
+`languoid_source` (name `iso639-3`) for the codes asked, a language before a
+dialect and never a family, after `LANGUOID_CODES` files a macrolanguage
+under the language most people mean by it ("nep" is Nepali, `npi`, not
+Glottolog's Eastern Pahari family) and Aquifer's Mandarin by script ("zht",
+"zhs") under `cmn`, and a code ISO 639-3 retired under the one it went into
+(Chungmboko, "cug", is Chung, `cnq`). The app takes either code where it asks whether
+material is in a language a team reads (`docCodes`, `docInLanguages` in
+`apps/mobile/src/reference/languages.ts`).
+
 ## Loading a Glottolog release
 
 On a developer's stack `npm run db:start` and `npm run db:reset` load the

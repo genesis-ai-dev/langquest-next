@@ -8,15 +8,16 @@ import type { LucideIcon } from './icons';
 import {
   ArrowLeftRight, ArrowRight, ArrowRightLeft, Ban, BookOpen, Briefcase, Building2, Camera, ChartColumn, Check, ChevronDown, ChevronLeft,
   ChevronRight, ChevronUp, CircleHelp, ClipboardList, Clock, Cloud, CloudCheck, CloudOff, Download, Filter, Flag, Folder, Globe, History,
-  House, Image, Inbox, LayoutTemplate, Link, Lock, LockOpen, Printer, Copy, MapIcon, MapPin, MessageCircle, MessageSquareText, Mic, Pause, Pencil,
+  House, Image, Inbox, LayoutTemplate, Link, Lock, LockOpen, Printer, Copy, MapIcon, MapPin, MessageCircle, MessageSquareText, Mic, AudioWaveform, Pause, Pencil,
   Play, Plus, QrCode, RotateCcw, Scissors, Search, Settings, Share2, SkipForward, Sparkles, Square, Star, StickyNote,
   ThumbsUp, Trash2, Undo2, Redo2, Upload, User, Users, Video, Volume2, Workflow, X, Bell, Headphones, Layers, Info,
   ArrowLeft, ArrowUp, ArrowDown, Send, KeyRound, List, Smartphone, GripVertical, SlidersHorizontal, CircleCheck, TriangleAlert,
-  ChevronsUpDown, CloudAlert, CloudDownload, FileText, Eye, EyeOff, Menu, Bug, Lightbulb, Ellipsis, MessageCirclePlus, Reply, Ear
+  ChevronsUpDown, CloudAlert, CloudDownload, FileText, Eye, EyeOff, Menu, Bug, Lightbulb, Ellipsis, MessageCirclePlus, Reply, Ear, Pointer
 } from './icons';
 import { Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Easing, Modal, Platform, Pressable, ScrollView, type ScrollViewInstance, type StyleProp, StyleSheet, Switch, type SwitchInstance, TextInput, type TextStyle, View, type ViewInstance, type ViewStyle } from 'react-native';
 import { Text } from './text';
+import { useHold, type HoldSpec } from './useHold';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { KindState } from '@langquest-next/core';
 import type { HelpSpot } from '../helpMode/helpContext';
@@ -29,6 +30,8 @@ import { markedParts } from './textMatch';
 import { C, measure, onColor, radius, space, target, TINT, type as T } from './theme';
 import { useLayout, useOpenDetail } from './useLayout';
 import { useReduceMotion } from './useReduceMotion';
+import { MoreBelow } from './MoreBelow';
+import { useMoreBelow } from './useMoreBelow';
 import { useKeyboardCover } from './useKeyboardCover';
 import { kindIcon } from './kindIcon';
 import { txt } from './textStyles';
@@ -63,8 +66,12 @@ const ICONS = {
   bug: Bug, idea: Lightbulb,
   // A note on what a check shows, and an answer to one (decisions.md 149).
   noteOn: MessageCirclePlus, reply: Reply,
+  // A finger holding a row: hold to add a note (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
+  hold: Pointer,
   // A part tried in Clean up and kept as recorded (decision 179).
-  ear: Ear
+  ear: Ear,
+  // A shared word that is only said, in a language with no writing (docs/decisions/2026-12-03-shared-key-words-are-recorded.md).
+  wave: AudioWaveform
 } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 
@@ -148,6 +155,8 @@ export function Screen(props: {
   useLayoutEffect(() => {
     if (page !== undefined) body.current?.scrollTo({ y: 0, animated: false });
   }, [page]);
+  // A page longer than the screen shows a down arrow at its foot until the person scrolls (MoreBelow.tsx).
+  const more = useMoreBelow(body);
   return (
     <KeyboardSafe style={[styles.screen, helpOn && { paddingBottom: HELP_FOOT_ROOM }]}>
       {props.header}
@@ -156,10 +165,11 @@ export function Screen(props: {
           <View style={[{ flex: 1 }, column, props.bodyStyle]}>{props.children}</View>
         ) : (
           <ScrollView ref={body} style={{ flex: 1 }} contentContainerStyle={[styles.body, column, props.bodyStyle]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={!!props.scrollBar}
-            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held}>
+            persistentScrollbar={!!props.scrollBar} scrollEnabled={!held} {...more.scrollProps}>
             <ScrollHoldContext.Provider value={setHeld}>{props.children}</ScrollHoldContext.Provider>
           </ScrollView>
         )}
+        {props.fixed ? null : <MoreBelow show={more.show} onPress={more.scrollDown} />}
       </HelpClip>
       {props.footer ? (
         <View style={[styles.footer, { paddingBottom: space.md }]}
@@ -228,9 +238,15 @@ export function Header(props: {
   // button, before the screen's own button and the ?. In a split, the list pane leaves them to the open screen's header,
   // as it does the ?.
   const extraNode = useContext(HeaderExtraContext);
-  const [extraWidth, setExtraWidth] = useState(0);
+  // They are the same in every header: a new screen's header starts from the width the last one on a phone measured,
+  // so it is drawn from its first frame in the shape it keeps, not moved once measured (2026-12-02).
+  const [extraWidth, setExtraWidth] = useState(() => (centred ? extraWidthSeen : 0));
+  const onExtraLayout = (width: number) => {
+    if (centred) extraWidthSeen = width;
+    setExtraWidth(width);
+  };
   const extra = extraNode && !(layout.role === 'list' && openBeside)
-    ? <View style={[styles.headerExtra, { gap: centred ? space.sm : space.md }]} onLayout={(e) => setExtraWidth(e.nativeEvent.layout.width)}>{extraNode}</View> : null;
+    ? <View style={[styles.headerExtra, { gap: centred ? space.sm : space.md }]} onLayout={(e) => onExtraLayout(e.nativeEvent.layout.width)}>{extraNode}</View> : null;
   // While help is on, Back explains itself like every other part; the ? is the way out.
   const back = useHelpSpot(props.close ? t('common.close') : t('common.back'), props.backHelp ?? (props.close ? t('help.details.close') : t('help.details.back')), props.onBack);
   const crumbs = props.crumbs && props.crumbs.length > 0 && wide ? (
@@ -244,7 +260,8 @@ export function Header(props: {
       ))}
     </ScrollView>
   ) : null;
-  const [actionWidth, setActionWidth] = useState(0);
+  // The screen's own button is at least one round button wide until it is measured.
+  const [actionWidth, setActionWidth] = useState(() => (props.action ? target.min : 0));
   const action = props.action ? <View onLayout={(e) => setActionWidth(e.nativeEvent.layout.width)}>{props.action}</View> : null;
   const backBtn = (
     <Pressable testID={props.close ? 'header-close' : 'header-back'} onPress={back.onPress} accessibilityRole="button" accessibilityLabel={props.close ? t('common.close') : t('common.back')}
@@ -264,7 +281,8 @@ export function Header(props: {
   // A worded button, or several buttons, beside the title would leave the title a sliver:
   // the title takes its own line under the buttons (decisions.md 139). The header's own buttons count with the screen's
   // (2026-11-30): with the Share nearby button and the sync status, most task screens on a phone have several.
-  if (centred && (worded(props.action) || actionWidth + extraWidth > WIDE_ACTION)) {
+  // What is not drawn takes no room, whatever it measured before.
+  if (centred && (worded(props.action) || (action ? actionWidth : 0) + (extra ? extraWidth : 0) > WIDE_ACTION)) {
     return (
       <View style={styles.headerCentredTall}>
         <View style={styles.headerTop}>
@@ -316,6 +334,9 @@ export const HELP_FOOT_ROOM = 52 + space.sm * 2;
 
 /** Wider than one round button and its gap: two buttons, or a mark and a button. */
 const WIDE_ACTION = 64;
+
+/** The width the app's own header buttons (`HeaderExtraContext`) last measured in a phone's header, for the next header's first frame. */
+let extraWidthSeen = 0;
 
 /** Whether a header's action carries words (a worded button or a badge), alone or among others. */
 function worded(node: ReactNode): boolean {
@@ -469,6 +490,8 @@ export function Row(props: {
    * pressable row, not inside it: a button in a button is read as one by a screen reader and fails axe.
    */
   action?: ReactNode;
+  /** A hold on the row as well as its tap, such as adding a note on it (useHold.ts); a screen reader gets it as a named action. */
+  hold?: HoldSpec;
 }) {
   const state = {
     ...(props.selected !== undefined ? { selected: props.selected } : props.current ? { selected: true } : {}),
@@ -478,6 +501,8 @@ export function Row(props: {
   };
   const spot = useHelpSpot(props.label, props.help ?? props.sub, props.onPress);
   const onPress = spot.onPress;
+  // Help mode explains the row on a tap; a hold then does nothing.
+  const hold = useHold(spot.id ? undefined : props.hold);
   const right = props.right ?? (props.role === 'switch' ? (
     // Drawn only: the row takes the tap and speaks as the switch.
     <View style={touches.none} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -513,7 +538,9 @@ export function Row(props: {
       aria-current={props.current ? true : undefined}
       // The web reads only aria-*: a radio, checkbox or switch says whether it is on.
       aria-checked={props.role === 'radio' ? !!(props.selected ?? props.current) : props.role === 'switch' || props.role === 'checkbox' ? props.checked === true : undefined}
-      style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}>
+      {...hold.press}
+      style={({ pressed }) => [...rowStyle, pressed && !props.hold && styles.pressed]}>
+      {props.hold ? <HoldFillAt at={hold.fill} /> : null}
       {body}
       <HelpBadge spot={spot} inset />
     </Pressable>
@@ -525,6 +552,12 @@ export function Row(props: {
       <View style={styles.rowAction}>{props.action}</View>
     </View>
   );
+}
+
+/** How far a hold on a row has gone, as a fill from the left behind its content (useHold.ts; ui/hold.tsx draws the same). */
+function HoldFillAt(props: { at: Animated.Value }) {
+  const width = props.at.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  return <Animated.View style={[touches.none, styles.holdFill, { width }]} />;
 }
 
 /** `text` with what matches `query` in bold dark type, or `text` as it is. */
@@ -1268,6 +1301,7 @@ const styles = StyleSheet.create({
   orDivider: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
   orRule: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: C.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: target.row, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: C.card },
+  holdFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: '#DDD0FA' },
   rowWithAction: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card },
   rowBeside: { flex: 1, minWidth: 0, backgroundColor: 'transparent', paddingRight: space.sm },
   rowAction: { paddingRight: space.lg },

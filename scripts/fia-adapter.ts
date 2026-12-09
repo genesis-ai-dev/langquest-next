@@ -11,12 +11,21 @@
  * resources as media, then maps, then terms. FIA numbers verses as English
  * Bibles do, so every guide names the English versification.
  *
+ * With LangQuest keeping FIA's files (`--fia-files`, scripts/fia-files.ts), `withFiaFiles` makes
+ * the guide a `study@2` that names each file by hash beside FIA's address
+ * (docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md).
+ *
  * Pure: JSON in, document out. `scripts/library-seed.ts` reads the files.
  */
-import { formatRef, usfmOf, withDeps, type StudyDoc, type StudyResourceDoc } from '@langquest-next/core';
+import { formatRef, usfmOf, withDeps, type MediaRef, type StudyDoc, type StudyDoc2, type StudyFilmFile, type StudyResourceDoc } from '@langquest-next/core';
+import type { FiaFileOf } from './fia-files';
+import type { FiaFilmOf } from './fia-films';
 
-/** FIA's licence and holder, as its Aquifer releases state them (github.com/BibleAquifer/FIATranslationGuide). */
-export const FIA_ATTRIBUTION = '© 2025 Word Collective, CC BY-SA 4.0';
+/** FIA's holder, and its licence as its Aquifer releases state them (github.com/BibleAquifer/FIATranslationGuide). */
+export const FIA_CREDIT = '© 2025 Word Collective';
+export const FIA_ATTRIBUTION = `${FIA_CREDIT}, CC BY-SA 4.0`;
+/** The same licence as LangQuest names it (core license.ts): a guide adapted from FIA's keeps it. */
+export const FIA_LICENSE = 'CC-BY-SA-4.0';
 
 const FIA_ABOUT =
   'FIA takes the team through six steps for each passage, in audio and text, before anyone drafts: Familiarize, then Internalize, then Articulate. Each step asks you to listen to the passage again. Answers and notes the team adds stay with the passage, so reviewers can see the study behind the draft.';
@@ -69,7 +78,8 @@ interface FiaPericopeJson {
     mediaAssets: Edges<{
       id: string;
       assetType: { id: string };
-      attachment: { url500: string };
+      /** A picture's sizes (`ImageAttachment`) or a film's (`VideoAttachment`, which has no `url500`). */
+      attachment: { url500?: string | null; url720p?: string | null; url480p?: string | null; urlOriginal?: string | null } | null;
       mediaAssetTranslations: Edges<ByLanguage & { title: string; description: string | null }>;
     }>;
   }>;
@@ -92,6 +102,16 @@ export function fiaPericope(json: unknown): FiaPericopeJson {
  * into fewer languages than the steps, so those fall back to English, then
  * to whatever there is (the app falls back to the first).
  */
+/**
+ * A film's address: its 720-line file, the one the Video Bible Dictionary names too, so both find
+ * LangQuest's one phone copy of it (`scripts/fia-films.ts`); else its 480-line file, else the original.
+ * FIA's films have no 500-pixel size; reading only that left every film out of LangQuest's guides
+ * until 2026-12-08.
+ */
+export function filmAddress(a: { url720p?: string | null; url480p?: string | null; urlOriginal?: string | null; url500?: string | null } | null | undefined): string | undefined {
+  return a?.url720p || a?.url480p || a?.urlOriginal || a?.url500 || undefined;
+}
+
 const inLanguage = <T extends ByLanguage>(edges: Edges<T>, lang: string): T | undefined => {
   const nodes = edges.edges.map((e) => e.node);
   return nodes.find((n) => n.language.id === lang) ?? nodes.find((n) => n.language.id === 'eng') ?? nodes[0];
@@ -149,7 +169,9 @@ export function fiaStudyDoc(json: unknown, lang: string, englishVersification: s
       ref: `m${node.id}`, kind: 'media', title: t?.title ?? 'Pictures', ...(t?.description ? { description: t.description } : {}),
       media: node.mediaAssets.edges.map(({ node: a }) => {
         const at = inLanguage(a.mediaAssetTranslations, lang);
-        return { id: a.id, kind: a.assetType.id === 'video' ? 'video' : 'photo', title: at?.title ?? '', caption: at?.description ?? '', url: a.attachment.url500 };
+        const film = a.assetType.id === 'video';
+        const url = (film ? filmAddress(a.attachment) : a.attachment?.url500) ?? undefined;
+        return { id: a.id, kind: film ? 'video' : 'photo', title: at?.title ?? '', caption: at?.description ?? '', ...(url ? { url } : {}) };
       })
     };
   });
@@ -185,6 +207,55 @@ export function fiaStudyDoc(json: unknown, lang: string, englishVersification: s
     steps,
     resources: [...media, ...maps, ...termResources],
     terms,
+    deps: []
+  });
+}
+
+/**
+ * An FIA guide as `study@2`: each step recording, picture, map and term recording LangQuest keeps
+ * (`fileOf`) named by hash beside FIA's address, so a phone plays LangQuest's copy and FIA's
+ * address stands in only when that cannot come. A file LangQuest does not keep stays at the
+ * address alone, and a film at its address with LangQuest's phone copy beside it (`filmOf`); a picture or map with no address at all is left out, as `study@2` names
+ * every one by address or hash. So is a key word FIA has not put into the guide's language, which
+ * has no word there (FIA's "israel" and "jews" in Chinese and Indonesian, "sacrifice" in French,
+ * December 2026): `study@2` names every row and every glossary entry, and a link to it in the text
+ * reads as plain words (apps/mobile/src/study/guideMatch.ts `glossaryEntryOf`). FIA's licence and
+ * credit are said outright, as the guide editor reads them (apps/mobile/src/guides/draftModel.ts).
+ */
+export function withFiaFiles(doc: StudyDoc, fileOf: FiaFileOf, filmOf: FiaFilmOf = () => undefined): StudyDoc2 {
+  const ref = (url: string, seconds?: number): MediaRef => {
+    const f = fileOf(url);
+    return { url, ...(f ? { hash: f.hash, format: f.format } : {}), ...(seconds !== undefined ? { seconds } : {}) };
+  };
+  // A film stays at FIA's address; LangQuest's phone copy of it, when there is one, is named beside it with its size,
+  // length and still picture, so a phone can keep it with the passage where the admin lets videos download
+  // (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended 2026-12-08).
+  const film = (url: string): StudyFilmFile => {
+    const c = filmOf(url);
+    return { url, format: 'mp4', ...(c ? { lowHash: c.mp4.hash, lowBytes: c.mp4.bytes, ...(c.jpg ? { poster: c.jpg.hash } : {}), ...(c.seconds ? { seconds: Math.round(c.seconds) } : {}) } : {}) };
+  };
+  return withDeps<StudyDoc2>({
+    format: 'study@2',
+    title: doc.title,
+    pattern: doc.pattern,
+    about: doc.about,
+    source: doc.source,
+    language: doc.language,
+    ref: doc.ref,
+    versification: doc.versification,
+    license: FIA_LICENSE,
+    credit: FIA_CREDIT,
+    steps: doc.steps.map((s) => ({
+      id: s.id, title: s.title, ...(s.phase ? { phase: s.phase } : {}), ...(s.purpose !== undefined ? { purpose: s.purpose } : {}), text: s.text,
+      ...(s.audio?.url ? { audio: ref(s.audio.url, s.audio.seconds) } : {})
+    })),
+    resources: doc.resources.filter((r) => r.title).map((r) => ({
+      ref: r.ref, kind: r.kind, title: r.title, ...(r.description ? { description: r.description } : {}),
+      ...(r.media ? {
+        media: r.media.flatMap((m) => (m.url ? [{ id: m.id, kind: m.kind, title: m.title, caption: m.caption, file: m.kind === 'video' ? film(m.url) : ref(m.url) }] : []))
+      } : {})
+    })),
+    terms: doc.terms.filter((t) => t.term).map((t) => ({ id: t.id, term: t.term, ...(t.hint ? { hint: t.hint } : {}), body: t.body, ...(t.audioUrl ? { audio: ref(t.audioUrl) } : {}) })),
     deps: []
   });
 }

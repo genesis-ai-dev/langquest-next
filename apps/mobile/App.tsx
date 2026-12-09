@@ -18,6 +18,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { Ctx } from './src/shell/ctx';
 import { DevMenu } from './src/shell/DevMenu';
 import { UpdateBanner } from './src/shell/UpdateBanner';
+import { LanguageRemovedBanner, OrgRemovedBanner } from './src/org/lazyRemoval';
 import { useFirstLaunchUpdate } from './src/shell/useFirstLaunchUpdate';
 import { useUpdateAtStart } from './src/shell/useUpdateAtStart';
 import { AppVersionPrompt } from './src/appVersion/AppVersionPrompt';
@@ -54,7 +55,6 @@ import * as Work from './src/screens/work';
 import { lazyScreen } from './src/shell/lazyScreens';
 import { StorageGate } from './src/web/storageGate';
 import { SyncEffects } from './src/sync/SyncEffects';
-import { UploadBar } from './src/sync/uploads';
 import { SyncStatusContext } from './src/sync/useSyncStatus';
 import { deriveSession, foldsSettled, homeScreenFor, tabsFor, type TabId } from './src/shell/session';
 import { onAuthChange, savedSignIn, serverConfigError } from './src/server/auth';
@@ -68,6 +68,7 @@ import { useFirstContact } from './src/nearby/useFirstContact';
 import type { FirstContactView } from './src/session/firstContactModel';
 import { noteAuthEvent } from './src/diagnostics/authDiag';
 import { nearbyAfterAuthEvent } from './src/nearby/nearbySignOut';
+import { useNearbyButton } from './src/nearby/useNearbySwitch';
 import { watchRenewals } from './src/server/renewalWatch';
 import { watchStoppedRequests } from './src/server/stoppedRequests';
 import { C, space } from './src/ui/theme';
@@ -117,8 +118,6 @@ import { useAppLockSignOut } from './src/shell/useAppLockSignOut';
 // What the base folders need from folders above them (decisions.md 105), once, before anything draws.
 wireBase();
 const IS_DEV = __DEV__;
-/** Screens that record: the upload bar shows there, but tapping it does not leave mid-take. */
-const RECORDING_SCREENS: readonly ScreenId[] = ['workspace', 'review_capture', 'back_translation'];
 
 // Screens that load the first time they are opened (src/shell/lazyScreens.tsx): one loader per module.
 const loadChecks = () => import('./src/screens/checks');
@@ -224,8 +223,9 @@ function hostFor(id: ScreenId) {
     const ready = usePassageReady(ctx, props.route.params);
     if (!ctx) return null;
     if (pane && props.route.key === pane.key) return <PaneEmpty spec={pane.empty} />;
-    // A passage's screen waits the moment it takes to bring the passage in from the phone's disk.
-    if (ready === 'waiting') return <View style={styles.root} accessibilityLabel={t('common.loading')} />;
+    // A passage's screen waits the moment it takes to bring the passage in from the phone's disk, on the ground every
+    // screen has, so it does not flash white as it slides in (2026-12-02).
+    if (ready === 'waiting') return <View style={styles.screenGround} accessibilityLabel={t('common.loading')} />;
     // Offline, a passage the first download has not reached yet shows what its line knows (decisions.md 147).
     if (ready === 'notHere') return <PassageNotHere ctx={ctx} unitId={props.route.params?.['unitId'] ?? ''} />;
     // One boundary per screen (error-tracking): a crash in a study guide
@@ -577,8 +577,8 @@ function OrgWork(props: Who & {
   const acceptTerms = useCallback((actorId = props.actorId) => recordUserEvent(actorId, 'v1.TermsAccepted'), [props.actorId]);
   const openDev = useCallback(() => setDevOpen(true), []);
   const inboxView = useMemo(
-    () => ({ updates: inbox.updates, unread: inbox.unread, unreadStale: inbox.unreadStale, isRead: inbox.isRead, markRead: inbox.markRead }),
-    [inbox.updates, inbox.unread, inbox.unreadStale, inbox.isRead, inbox.markRead]
+    () => ({ updates: inbox.updates, unread: inbox.unread, unreadStale: inbox.unreadStale, waiting: inbox.waiting, isRead: inbox.isRead, markRead: inbox.markRead, seeAll: inbox.seeAll }),
+    [inbox.updates, inbox.unread, inbox.unreadStale, inbox.waiting, inbox.isRead, inbox.markRead, inbox.seeAll]
   );
   const { data: welcomeData, refresh: refreshWelcome } = welcomeBack;
   const welcomeView = useMemo(() => (hasWelcome(welcomeData) ? { data: welcomeData, refresh: refreshWelcome } : null), [welcomeData, refreshWelcome]);
@@ -629,23 +629,24 @@ function OrgWork(props: Who & {
   const showLink = showsGlobalViewerLink(globalViewer, !!org.state?.org);
   const viewingName = session.viewingAsGlobalViewer ? org.state?.org?.value.name ?? '' : '';
   const navPush = nav.push;
-  // The upload bar opens Sync from wherever it is shown, as chrome, like a tab (decisions.md 166).
+  // The header's sync cloud and Share nearby open their screens from wherever they are, as chrome, like a tab (decisions.md 166).
   const openChrome = useCallback((screen: ScreenId, params?: Record<string, string>) => {
     if (navRef.isReady() && navRef.getCurrentRoute()?.name !== screen) navPush(params ? { screen, params } : { screen });
   }, [navPush]);
-  // The bar says what waits to upload: Sync and offline opens with Uploads open (docs/decisions/2026-11-18-sync-and-offline-one-screen.md).
-  const openSync = useCallback(() => openChrome('sync_status', { open: 'uploads' }), [openChrome]);
   // Every header also has the sync status and then the Share nearby button, on a phone where the switch exists, which
   // open Sync and offline and Share nearby from wherever they are, as chrome. They come before the screen's own button
   // (the bell) and the ? (docs/decisions/2026-11-30-share-nearby-in-every-header.md).
   const statusShown = props.signedIn && homeScreenFor(session) !== 'intent_chooser' && !!languageId;
+  // The Share nearby button is read here once for every header, and again when the screen on top changes: a header
+  // drawn for a new screen has it from its first frame, so its title does not move as the screen opens (2026-12-02).
+  const nearbyButton = useNearbyButton(ctx, nav.current.key);
   const headerExtra = useMemo(() => (!showLink && !statusShown ? null : (
     <>
       {showLink ? <GlobalViewerLink orgName={viewingName} onPress={() => openChrome('global_viewer')} /> : null}
       {statusShown ? <SyncIndicator ctx={ctx} language={language} org={org} onPress={() => openChrome('sync_status')} /> : null}
-      {statusShown ? <HeaderNearby ctx={ctx} onOpen={() => openChrome('share_nearby')} /> : null}
+      {statusShown ? <HeaderNearby ctx={ctx} state={nearbyButton} onOpen={() => openChrome('share_nearby')} /> : null}
     </>
-  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org]);
+  )), [showLink, viewingName, openChrome, statusShown, ctx, language, org, nearbyButton]);
   // Phone, tablet or desktop by the window's width alone (decisions.md 55).
   const { width } = useWindowDimensions();
   const kind = layoutKind(width);
@@ -726,11 +727,11 @@ function OrgWork(props: Who & {
             {/* Its own box, so the native stack ends where the tab bar begins
                 rather than drawing screens underneath it. */}
             <View style={{ flex: 1, overflow: 'hidden' }}>
-            {/* What waits on this device to upload, over every screen but Sync itself (decisions.md 166), Share
-                nearby and Give the app, where its tap would push Sync over the radios (docs/nearby-sync-plan.md 5.8, 14.5). It goes only as
-                the top route changes, so it never moves the screen below it while someone uses it. */}
-            {screen === 'sync_status' || screen === 'share_nearby' || screen === 'give_app' ? null
-              : <UploadBar ctx={ctx} screenKey={nav.current.key ?? screen} onOpen={RECORDING_SCREENS.includes(screen) ? null : openSync} />}
+            {/* The open organization is removed: who did it, Switch Organization and Restore, above every tab's screen
+                (docs/decisions/2026-12-03-an-admin-removes-an-organization.md). */}
+            {showTabs ? <OrgRemovedBanner org={ctx.org} actorId={props.actorId} name={ctx.name} onSwitch={() => openChrome('org_switcher')} toast={ctx.toast} /> : null}
+            {/* The open language is removed: who did it, and Restore (docs/decisions/2026-12-03-an-admin-removes-a-language.md). */}
+            {showTabs ? <LanguageRemovedBanner org={ctx.org} languageId={ctx.language.languageId} actorId={props.actorId} name={ctx.name} toast={ctx.toast} /> : null}
             <NavigationContainer ref={navRef} onReady={nav.onReady} onStateChange={nav.onStateChange}
               documentTitle={{ formatter: (_options, route) => (route ? titleFor(route.name as ScreenId) : 'LangQuest') }}>
               <Stack.Navigator
@@ -778,6 +779,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.card },
   pane: { borderRightWidth: StyleSheet.hairlineWidth, borderColor: C.border, backgroundColor: C.bg },
   paneEmpty: { flex: 1, backgroundColor: C.bg, justifyContent: 'center' },
+  screenGround: { flex: 1, backgroundColor: C.bg },
   waiting: { flex: 1, alignItems: 'center', justifyContent: 'center' }
 });
 

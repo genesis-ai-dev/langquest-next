@@ -918,18 +918,19 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Alpha's page → "Reference material". Tap the row "FIA study guides".
-2. In the sheet, tap "French", then "Use French".
-3. Open the row again; choose "English", "Use English".
+2. In the sheet, tick "French", then tap "Use English and French".
+3. Open the row again; untick "French", tap "Use English".
 
 Expected:
 - The page is "Reference material" (decision 138; it was "What helps
   them").
 - The guide set shows as one row, "FIA study guides", its source and
   language, and how many passages it covers.
-- The sheet asks "Which language should FIA be in?" with "It comes in 5
-  languages. Choose the one Alpha's team reads best.", "Keep English" and
-  "Don't offer FIA".
-- Toast "FIA study guides are now in French", then "… in English",
+- The sheet asks "Which languages should FIA be in?" with "It comes in 5
+  languages. Tick each one Alpha's team knows.", "Keep English" and
+  "Don't offer FIA"; each language is a tick box (decision 84, amended
+  2026-12-08).
+- Toast "FIA study guides are now in English and French", then "… in English",
   neither with Undo: choosing the language again in the same sheet (step 3)
   is the way back.
 - On a ready language the reference-language page (decision 84) opens
@@ -1701,7 +1702,7 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Checks → "Add a check". Tap "Retelling".
-2. "Add a check" → under "Something else" type "Elder check" → "Add this
+2. "Add a check" → under "Something else" type "Elder check" → "Add Elder
    check".
 3. Remove both.
 
@@ -2067,29 +2068,103 @@ Preconditions (in addition to the global ones):
   "ruach {run}" to both.
 
 Steps:
-1. Org home → Setup → Reference material → "Shared key words".
-2. "New shared word". Keep "English". Type "spirit {run}" and the meaning
+1. Org home → Setup → Reference material → "Shared key words". The screen
+   is "Key Words", "Organization list".
+2. "New". Keep "English". Type "spirit {run}" and the meaning
    "The Spirit of God". Tap "Save".
-3. "New shared word". Tap "More languages", then "Nepali". Type
-   "आत्मा {run}". Tap "Save".
-4. Tap "आत्मा {run}". Tap "Link to a shared word". Tap "spirit {run}".
-5. Alpha's Reference material → Alpha's own words ("… with a Alpha word") →
+3. "New". Tap "More languages", then "Nepali". Type "आत्मा {run}". Tap
+   "Save".
+4. In the two columns (English, Nepali), tap + on the row of
+   "spirit {run}". Tap "आत्मा {run}". Close the picker.
+5. Tap the pill "आत्मा {run}" in that row.
+6. Alpha's Reference material → Alpha's own words ("… with a Alpha word") →
    "ruach {run}". Tap "Link to a shared word". Tap "आत्मा {run}".
-6. On the suggested "spirit {run}", tap "Link".
-7. Tap the link to "आत्मा {run}". Type the note "Closer to breath {run}". Tap
+7. On the suggested "spirit {run}", tap "Link".
+8. Tap the link to "आत्मा {run}". Type the note "Closer to breath {run}". Tap
    "Add note".
 
 Expected:
-- Toasts "spirit {run} is added." and "आत्मा {run} is added."; the list has an
-  English and a Nepali section.
-- Toast "आत्मा {run} and spirit {run} are linked."; "spirit {run}" shows under
-  Links.
+- Toasts "spirit {run} is added." and "आत्मा {run} is added."; the list has
+  an English and a Nepali column.
+- Toast "spirit {run} and आत्मा {run} are linked."; the row of
+  "spirit {run}" shows "आत्मा {run}" and still shows +.
+- The page of "आत्मा {run}" shows "spirit {run}" under Links.
 - On "ruach {run}": toast "ruach {run} and आत्मा {run} are linked.", and
   "spirit {run}" shows as "Suggested", "through आत्मा {run}" (a chain never
   makes a link).
 - After "Link": toast "ruach {run} and spirit {run} are linked."
 - The note shows on the link with toast "The note is saved.". Everything is
   sent, and nothing is refused.
+
+### SETUP-083 An update's restart opens New language again on the same page, with its answers
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+New language is kept on the phone as it is set up, and the update line's
+restart reopens the page that was open
+(docs/decisions/2026-12-03-an-update-keeps-the-page-and-new-language.md).
+
+Preconditions (in addition to the global ones):
+- A newer build of the app is waiting (on the web, `/version.json` names
+  another build).
+
+Steps:
+1. Org home → "New language" → Start. Type the name "Juliett {run}".
+   Continue, Continue.
+2. Tap "The Bible", then Continue.
+3. Tap the update line at the top.
+4. After the restart, tap Back.
+5. ✕, then "Leave". Open "New language" again.
+
+Expected:
+- After the restart: New language, "2 of 6 · Content", "Bibles number
+  verses differently", with "Juliett {run}" under its title.
+- Back: "What will Juliett {run} translate?", "The Bible" picked.
+- After Leave, New language opens on its six steps again.
+
+---
+
+### SETUP-084 An admin brings in Bibles from the Digital Bible Library with the organization's key
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+An admin who manages reference material gives the organization's DBL key on
+Reference Material, picks Bibles the key opens, and publishes them into the
+organization's own library
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
+
+Preconditions (in addition to the global ones):
+- The Worker talks to the stand-in for DBL (`e2e/fixtures/fakeDbl.ts`,
+  which the test starts): it refuses a key whose API key starts with
+  REFUSE, and lists sample Bibles, two in Swahili licensed to the
+  organization, and two recordings: one in Swahili, one in Maasai, a
+  language with no text Bible.
+
+Steps:
+1. Org home → Setup → "Reference material". Tap "Digital Bible Library".
+2. Type the API key "REFUSE-0000-0000" and any secret key. Tap "Check and
+   save the key".
+3. Type the API key "LQTEST-KEY-AB12" and a secret key. Tap "Check and save
+   the key".
+4. Type "maasai" in the search box. Then type "swahili". Tick "Sample
+   Swahili Bible", then "Add audio: Sample Swahili Audio Bible", then
+   "Sample Kiswahili New Version". Tap "Import 2 Bibles".
+5. Let the Worker's import tick run until the run is ready. Open the sheet
+   again.
+6. Tap "Publish 2 items". Close the sheet.
+
+Expected:
+- The row says "Add your organization's DBL key".
+- After step 2: "DBL did not accept this key. Check both keys and try
+  again." Nothing is kept.
+- After step 3: "Key saved", "Key ending AB12", and the list with "Sample
+  Swahili Bible" first, "Swahili · Sample Bible Society · Licensed to you".
+- In step 4: "Sample Maasai Audio Bible" alone, "Audio · Maasai · Sample
+  Audio Society · Open to all"; "Add audio: Sample Swahili Audio Bible"
+  shows only after "Sample Swahili Bible" is ticked.
+- After step 4: "Waiting to start" or "Importing".
+- After step 5: both Bibles, each "2 books", and no "Share with other
+  organizations" switch.
+- After step 6: "Published 2 items", and "Sample Swahili Bible" in the
+  organization's library.
 
 ---
 

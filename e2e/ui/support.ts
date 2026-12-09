@@ -108,6 +108,20 @@ export async function waitForApp(page: Page): Promise<void> {
 }
 
 /**
+ * Load the app at `path`, once more when the runner's network changed under
+ * the load (net::ERR_NETWORK_CHANGED, SETUP-072 on the nightly of 2026-12-03).
+ * Any other failure throws at once.
+ */
+async function loadApp(page: Page, path: string): Promise<void> {
+  try {
+    await page.goto(path);
+  } catch (error) {
+    if (!String(error).includes('net::ERR_NETWORK_CHANGED')) throw error;
+    await page.goto(path);
+  }
+}
+
+/**
  * Open the app signed in as `who`, in a language (default Alpha), at `path`.
  * The session goes in before the first load, the way the app keeps it.
  */
@@ -118,7 +132,7 @@ export async function openAs(page: Page, world: UiWorld, who: AccountKey, opts: 
   await page.addInitScript((entries) => {
     for (const [k, v] of Object.entries(entries)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
   }, browserStateFor(world, who, opts.language ?? 'A'));
-  await page.goto(opts.path ?? '/');
+  await loadApp(page, opts.path ?? '/');
   await waitForApp(page);
 }
 
@@ -133,7 +147,7 @@ export async function deviceFor(browser: Browser, world: UiWorld, who: AccountKe
 /** Open the app signed out, on Sign In. */
 export async function openSignedOut(page: Page): Promise<void> {
   await noHotReload(page.context());
-  await page.goto('/');
+  await loadApp(page, '/');
   await expect(page.getByText('Create Account', { exact: true }).first()).toBeVisible({ timeout: 120_000 });
 }
 
@@ -194,21 +208,6 @@ export async function expectToast(page: Page, message: string | RegExp): Promise
 /** Whole visible text of the page, whitespace collapsed. */
 export async function screenText(page: Page): Promise<string> {
   return (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-}
-
-/**
- * The screen's visible text without the upload bar above it. The bar sits
- * above every screen and says "All uploaded" until the next one (decisions.md
- * 166), so a screen's heading need not start the page.
- */
-export async function screenBelowBar(page: Page): Promise<string> {
-  const [all, bar] = await page.evaluate(() => [
-    document.body.innerText,
-    (document.querySelector('[data-testid="upload-bar"]') as HTMLElement | null)?.innerText ?? ''
-  ]);
-  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
-  const [whole, above] = [squash(all), squash(bar)];
-  return above && whole.startsWith(above) ? whole.slice(above.length).trimStart() : whole;
 }
 
 /** Ask the app to sync now, as pulling down or Sync now does, through the same screen a person uses. */

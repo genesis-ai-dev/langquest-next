@@ -10,7 +10,7 @@ import { studyComing } from '../study/studyFiles';
 import { referenceComing } from '../sources/referenceCounts';
 import { useSlowly } from '../ui/useSlowly';
 import { keptOfflineMap } from './offlineText';
-import { fits, groupLook, groupOffline, groupProgress, keepAsk, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
+import { fits, groupLook, groupOffline, groupProgress, keepAsk, keepAskAtOnce, letGoWords, noRoomWords, workKept, type GroupCost, type GroupLook, type KeepAsk } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
 import { useSyncStatus } from './useSyncStatus';
 import { isOffline } from './uploadsModel';
@@ -82,11 +82,15 @@ export interface GroupOffer {
   remove: { run: () => void; stay: number } | null;
   /** How many passages the group has: none, and it shows nothing. */
   count: number;
+  /** The passages a download would keep: those not kept yet. */
+  toKeep: readonly string[];
   /**
-   * For a screen that asks before it downloads (a book's, `KeepSheet`): asks the size again, as a tap does, and
-   * says what the download would bring; null, with a toast that says why, when it would not fit (Carl, 2026-11-25).
+   * For a screen that asks before it downloads (a book's, `KeepSheet`): what the download would bring, `now` from the
+   * size worked out before the tap where it is known and fits (`keepAskAtOnce`), and `fresh` once the size and room are
+   * asked again, as a tap does; `fresh` is null, with a toast that says why, when it would not fit (Carl, 2026-11-25).
+   * Null, said in a toast, while another book downloads.
    */
-  ask: (name: string) => Promise<KeepAsk | null>;
+  ask: (name: string) => { now: KeepAsk | null; fresh: Promise<KeepAsk | null> } | null;
   /** Keeps the passages not kept yet, with their reference material: what the sheet's Download does. */
   keep: () => void;
   /** Once a download is asked for: how many of the files its kept passages need are here, or still counting (`groupProgress`). */
@@ -148,11 +152,12 @@ export function useGroupOffline(ctx: Ctx, unitIds: readonly string[], sized: boo
   const { orgId, languageId } = ctx.language;
   const toKeep = g.toKeep;
   return {
-    look, onPress, remove, count: unitIds.length,
-    ask: async (name) => {
+    look, onPress, remove, count: unitIds.length, toKeep,
+    ask: (name) => {
       if (!mayStartDownload(ctx, name)) return null;
-      const now = await check();
-      return now ? keepAsk(name, g.toKeep.length, now, fromTeammate) : null;
+      const count = g.toKeep.length;
+      const fresh = check().then((now) => (now ? keepAsk(name, count, now, fromTeammate) : null));
+      return { now: keepAskAtOnce(name, count, answer, fromTeammate), fresh };
     },
     keep: () => { void keepNow(); },
     progress: groupProgress(g, unitIds, counted),

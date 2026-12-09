@@ -24,7 +24,9 @@
   // (worker/timings.ts), expired device grants, webhook catch-up. Every five:
   // the job tick, which starts the projection pass and the v2 import in the
   // job container (worker/jobs.ts, decisions.md 141; jobsModel.ts JOB_TICK).
-  "triggers": { "crons": ["*/10 * * * *", "*/5 * * * *"] },
+  // Every minute: the import tick, which builds organizations' imports
+  // (worker/index.ts IMPORT_TICK, decision 174 amended 2026-12-04).
+  "triggers": { "crons": ["*/10 * * * *", "*/5 * * * *", "* * * * *"] },
   // The app's web export (npm run export:web in apps/mobile, decisions.md
   // 57): the page, its bundles, version.json and _headers. Only /api/*,
   // /apk/* (carried builds, worker/apk.ts: an APK is past Cloudflare's

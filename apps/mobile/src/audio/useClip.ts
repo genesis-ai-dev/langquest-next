@@ -17,7 +17,8 @@ import { clipsAvailable } from './clipsAvailable';
 import { playerInRow, registerPlayback, setSessionAudioMode, stopAudioPlayback } from './audioSession';
 import { t } from '../i18n';
 import { noteExpected, reportError } from '../diagnostics/report';
-import { countAudio } from './audioTally';
+import { classifyTransferFailure } from '@langquest-next/sync';
+import { countAudio, countLoadFail, noteRefused } from './audioTally';
 import { PlayWait } from './playWait';
 import type { LanguageHandle } from '../sync/useLanguage';
 import { cardSeconds } from './clipTime';
@@ -37,6 +38,12 @@ export interface Clip {
   elapsed: number;
   total: number;
   toggle: () => void;
+  /**
+   * Play, as toggle does, with the wait the tap already started: for a file
+   * fetched on the tap before it can play (another language's word,
+   * helps.tsx), so the link's time is part of the play's wait.
+   */
+  playWaited: (wait: PlayWait) => void;
   stop: () => void;
   seekTo: (seconds: number) => void;
   back10: () => void;
@@ -127,7 +134,7 @@ export function useClip(language: LanguageHandle, hashes: string[], opts?: {
       uri = (ref && lang.blobs.uriFor(ref)) || undefined;
       if (!uri && ref && lang.state && isStored(lang.state, hash)) {
         try { uri = await (wait.current ? wait.current.link(lang.blobs.streamUri(ref)) : lang.blobs.streamUri(ref)); } catch (err) {
-          noteExpected('simple clip stream', err);
+          noteExpected('simple clip stream', err, classifyTransferFailure(err));
           countAudio(lang, 'streamFail');
           if (generation.current === run) { wants.current = false; setPlaying(false); setError(t('common.audioCouldNotLoad')); }
           return;
@@ -147,11 +154,11 @@ export function useClip(language: LanguageHandle, hashes: string[], opts?: {
         if (status.error) {
           wants.current = false; p.remove(); player.current = null; setPlaying(false); clearNowPlaying(owner);
           setError(t('common.audioCouldNotLoad'));
-          countAudio(lang, 'playFail');
+          countLoadFail(lang, 'simple clip load', status); // i18n-ignore: log label
           return;
         }
         // The browser would not start it without a tap: it waits there, for Play to go on from it.
-        if (status.refused) { wants.current = false; setPlaying(false); tellNowPlaying(owner, hash, { ...status, playing: false }); countAudio(lang, 'playFail'); return; }
+        if (status.refused) { wants.current = false; setPlaying(false); tellNowPlaying(owner, hash, { ...status, playing: false }); noteRefused('simple clip refused'); return; } // i18n-ignore: log label
         if (status.playing) heard(lang);
         if (status.duration > 0) setClipLength(status.duration);
         setAt(status.currentTime);
@@ -168,15 +175,15 @@ export function useClip(language: LanguageHandle, hashes: string[], opts?: {
     }
   }
 
-  async function toggle() {
-    if (opts?.disabled || !available) return;
-    if (wants.current) { halt(); return; }
+  async function toggle(handed?: PlayWait) {
+    if (opts?.disabled || !available) { handed?.end(); return; }
+    if (wants.current) { handed?.end(); halt(); return; }
     stopAudioPlayback();
     unlockRecordingPlayer();
     const run = ++generation.current;
     wants.current = true;
     wait.current?.end();
-    wait.current = new PlayWait();
+    wait.current = handed ?? new PlayWait();
     setSounding(false);
     setPlaying(true);
     setError('');
@@ -232,6 +239,6 @@ export function useClip(language: LanguageHandle, hashes: string[], opts?: {
 
   return {
     playing, loading: playing && !sounding, available, error, elapsed, total,
-    toggle: () => void toggle(), stop: halt, seekTo: (s) => void seekTo(s), back10: () => void seekTo(elapsed - 10)
+    toggle: () => void toggle(), playWaited: (w) => void toggle(w), stop: halt, seekTo: (s) => void seekTo(s), back10: () => void seekTo(elapsed - 10)
   };
 }

@@ -19,7 +19,8 @@
 # decisions.md 53); LINEAR_API_KEY is an EAS variable on `production`. A failed
 # job reports nothing: the deploy watchdog routine finds the issue left in
 # Deploying.
-# The typecheck and unit tests (the same as the pre-push hook) run first.
+# First it makes sure the commit passed the typecheck and unit tests (the
+# pre-push hook's): GitHub's merge queue run of it did, or they run here.
 # This workflow is the only way to make a store build (decisions.md 156),
 # and a carried build, apart from the store build's jobs (the carried_* jobs
 # below, docs/nearby-sync-plan.md 14.4).
@@ -56,18 +57,25 @@ concurrency:
 # file". Builds take theirs from eas.json.
 defaults:
   tools:
-    node: '24.22.3'
+    node: '24.23.0'
 
 jobs:
+  # The typecheck and unit tests run here only when GitHub cannot show that
+  # guardrails passed this very commit (scripts/deploy-tested.mjs, decisions.md
+  # 164, amended 2026-12-04). Main takes commits only through the merge
+  # queue, whose run passed it, so running them again here cost six of a
+  # deploy's ten minutes. No clear yes, or no answer, runs them as before.
   checks:
-    name: Typecheck and tests
+    name: Typecheck and tests, unless GitHub passed this commit
     environment: production
     steps:
       - uses: eas/checkout
-      - uses: eas/install_node_modules
-      - name: Typecheck and tests
+      - name: Typecheck and tests, unless guardrails passed this commit on GitHub
         run: |
+          set -eo pipefail
           cd ../..
+          if node scripts/deploy-tested.mjs --sha "$(git rev-parse HEAD)"; then exit 0; fi
+          npm ci --include=dev
           npm run --silent typecheck
           npx vitest run --reporter=dot
   fingerprint:

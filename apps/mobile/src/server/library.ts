@@ -20,6 +20,30 @@ export function sharedItems(kind: string, query: string | null = null, limit = 2
   return supabase.rpc('library_shared_items', { p_kind: kind, p_query: query, p_limit: limit, p_offset: offset });
 }
 
+/** The most rows `library_shared_items` answers in one call. */
+export const SHARED_PAGE = 200;
+/** Pages read at most: 5,000 items of one kind is far more than the library shares. */
+const SHARED_PAGES = 25;
+
+/**
+ * Every item organizations share of one kind, read a page at a time. One
+ * call answers at most 200, and the library shares more than that of some
+ * kinds (eBible's and Aquifer's open Bibles), so a single page left the rest
+ * out by name. A failed page fails the whole read: a list cut short is never
+ * kept as the whole.
+ */
+export async function allSharedItems(kind: string): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
+  const out: unknown[] = [];
+  for (let page = 0; page < SHARED_PAGES; page++) {
+    const { data, error } = await sharedItems(kind, null, SHARED_PAGE, page * SHARED_PAGE);
+    if (error) return { data: null, error: { message: error.message } };
+    const rows = (data ?? []) as unknown[];
+    out.push(...rows);
+    if (rows.length < SHARED_PAGE) break;
+  }
+  return { data: out, error: null };
+}
+
 /** Newer versions of the items this organization pinned. */
 export function updates(orgId: string) {
   return supabase.rpc('library_updates', { p_org: orgId });

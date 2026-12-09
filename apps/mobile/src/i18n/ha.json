@@ -1,6 +1,8 @@
 {
   "common": {
     "loading": "Ana lodawa…",
+    "moreBelow": "Gungura ƙasa",
+    "moreBelowHelp": "Yana nuna sauran shafin.",
     "done": "An gama",
     "save": "Ajiye",
     "saving": "Ana ajiyewa…",
@@ -1245,7 +1247,11 @@
       "mya": "Burmanci",
       "tpi": "Tok Pisin",
       "bis": "Bislama",
-      "tgl": "Tagalog"
+      "tgl": "Tagalog",
+      "zlm": "Malayanci",
+      "grc": "Tsohon Girkanci",
+      "guj": "Gujarati",
+      "heb": "Ibrananci"
     },
     "helps": {
       "bibles_one": "Littafi Mai Tsarki na {{languages}}",
@@ -1359,14 +1365,7 @@
       "keepItHelp": "Yana riƙe abin da suke fassarawa yanzu, ya koma baya."
     },
     "media": {
-      "both": "Sauti da rubutu",
-      "audio": "Sauti",
-      "text": "Rubutu",
-      "listed": "An lissafa",
-      "bothInline": "sauti da rubutu",
-      "audioInline": "sauti",
-      "textInline": "rubutu",
-      "listedInline": "an lissafa"
+      "listed": "An lissafa"
     },
     "helps": {
       "fromOrg": "Daga {{org}}",
@@ -1407,7 +1406,8 @@
       "wordSetChosen": "{{name}} yanzu suna cikin {{language}}",
       "wordSetOff": "An kashe {{name}} ga wannan tawaga",
       "relatedOn_one": "An kunna abu {{count, number}} mai alaƙa",
-      "relatedOn_other": "An kunna abubuwa {{count, number}} masu alaƙa"
+      "relatedOn_other": "An kunna abubuwa {{count, number}} masu alaƙa",
+      "dictionaryChosen": "{{name}} yanzu yana cikin {{language}}"
     },
     "page": {
       "title": "Abin da ke taimaka musu",
@@ -2749,7 +2749,8 @@
       "removePartHelp": "Yana cire haɗinsa.",
       "linkPartHelp": "Ku zaɓi sashe na samfuri: masu fassara za su samu shi a can, a kowane harshe da ke amfani da samfurin.",
       "useInReviewsHelp": "Masu bita da ke yin {{kind}} a wannan harshe suna samun waɗannan tambayoyi.",
-      "pickPartHelp": "Yana haɗa wannan sashe: masu fassara za su samu shi a can."
+      "pickPartHelp": "Yana haɗa wannan sashe: masu fassara za su samu shi a can.",
+      "books": "Littattafai"
     },
     "keyTerms": {
       "noLanguageRendering": "Babu kalmar {{language}} tukuna",
@@ -2905,6 +2906,7 @@
       "updated": "An sabunta {{date}}",
       "intro": "LangQuest na tawagogin fassara ne don naɗawa, yin bita da tsara aikinsu. Ta buɗe asusu ko shiga, kun yarda da waɗannan sharuɗɗa. Dole ne ku kai shekara 18 ko fiye. Ku yi amfani da asusunku kuma ku ɓoye kalmar sirrinku.",
       "yourWork": "Abin da kuka naɗa da rubutawa wani ɓangare ne na aikin ƙungiyarku, ana raba shi a ƙarƙashin lasisinta. Membobin ƙungiyarku za su iya ganinsa.",
+      "licenses": "Littattafan Baibul da sauran taimako a LangQuest suna da nasu lasisi. Kai ke da alhakin bin lasisin kowanne da kake amfani da shi.",
       "notAllowedTitle": "Ba a yarda ba",
       "notAllowedLead": "Kada ku naɗa, rubuta ko raba:",
       "rules": {
@@ -3598,7 +3600,7 @@
         "offline": "Babu haɗi. Duk abin da kake yi ana ajiye shi a wannan na'ura kuma zai tafi da kansa idan ka dawo kan intanet.",
         "refused": "Sabar ba ta karɓar canje-canje daga wannan na'ura. Aikinka yana nan a ajiye.",
         "tooOld": "Wannan manhaja ta tsufa da yawa don karɓar sauye-sauyen ƙungiyarka. Sabunta ta daga shago.",
-        "toReceive": "Rikodin wasu da wannan na'ura har yanzu take saukewa.",
+        "toReceive": "Fayilolin da wannan na'ura har yanzu take saukewa don nassoshinta: rikodi, jagororin nazari da sautin bayani.",
         "signIn": "Your sign-in could not be renewed yet. Changes wait on this device and send once it works."
       },
       "details": "Cikakkun bayanai",
@@ -3622,6 +3624,8 @@
       "down": {
         "count_one": "Naɗi {{count, number}} don karɓa",
         "count_other": "Naɗe-naɗe {{count, number}} don karɓa",
+        "files_one": "Fayiloli {{count, number}} don karɓa",
+        "files_other": "Fayiloli {{count, number}} don karɓa",
         "offline": "Za a duba sabon aiki idan kun dawo kan intanet"
       }
     },
@@ -3692,7 +3696,6 @@
       "photo": "Hoto",
       "illustration": "Zane",
       "video": "Bidiyo",
-      "filmsOnWeb": "A yanzu fina-finai suna kunnuwa a manhajar yanar gizo.",
       "notLoaded": "Ba a loda ba. Ku duba haɗin intanet.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buɗe {{title}} a cikakken girma",
@@ -3791,10 +3794,17 @@
         "noteCount": "Lambar da ke kusurwarsa tana ƙidaya bayanansa."
       },
       "addNoteHelp": "Ku faɗi ko ku rubuta bayani a kan wannan sashe. Yana zama tare da nazarin.",
-      "answerHelp": "Ku faɗi ko ku rubuta amsarku. Tana zama tare da nazarin."
+      "answerHelp": "Ku faɗi ko ku rubuta amsarku. Tana zama tare da nazarin.",
+      "notInYours": "Babu jagora a {{wanted}} don wannan nassi. Yana nuna {{shown}}.",
+      "notInYoursHelp": "Wannan nassi ba shi da jagora a harshenka, don haka jagora a wani harshe yana bayyana. Ni → Harsunan da na sani yana ɗauke da harsunanka."
     },
     "preview": {
       "linksHelp": "Kalmomin da aka ja layi a ƙarƙashinsu suna buɗe hotonsu, taswirarsu ko ma'anarsu."
+    },
+    "video": {
+      "play": "Kunna {{title}}",
+      "playHelp": "Yana kunna bidiyon: daga wannan na’urar idan an sauke shi, in ba haka ba ta intanet.",
+      "cannotPlay": "Ba za a iya kunnawa yanzu ba"
     }
   },
   "passage": {
@@ -4035,8 +4045,10 @@
       },
       "thenTheTeam": "Sannan tawagar",
       "teamHears": "Sannan tawagar za ta iya jin sa",
-      "makeIt": "{{what}} · yin ta",
-      "checkIt": "{{what}} · duba ta"
+      "makeIt": "Naɗa {{what}} daga {{from}} zuwa {{into}}",
+      "checkIt": "Duba {{what}} daga {{from}} zuwa {{into}}",
+      "checkItInSentence": "duban {{what}} daga {{from}} zuwa {{into}}",
+      "madeName": "{{what}} daga {{from}} zuwa {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4114,6 +4126,7 @@
       "main": {
         "hearFeedback": "Ji sharhin",
         "backTranslate": "Yi fassarar baya",
+        "again": "{{action}} kuma",
         "doCheck": "Yi {{check}}",
         "study": "Nazari",
         "record": "Naɗa",
@@ -4283,6 +4296,7 @@
       "noReviews": "Babu bita a kan wannan nassi tukuna.",
       "madeInto": "{{what}} ({{into}})",
       "playRecording": "Kunna naɗin",
+      "playWho": "Su wa ke sauraro",
       "parts_one": "Sashe {{count, number}}",
       "parts_other": "Sassa {{count, number}}",
       "madeRecorded": "An naɗa {{what}}",
@@ -4394,7 +4408,9 @@
       "editVersionHelp": "Yana fara sabon daftari daga wannan siga. Sigar kanta tana zama yadda take.",
       "partHelp": "Yana kunna wannan sashe shi kaɗai.",
       "deleteVersionHelp": "Yana goge wannan siga ga kowa. Binciken da aka riga aka yi a kanta yana nan a tarihi amma ba a ƙirga shi kuma.",
-      "doneHelp": "Yana buɗe kallo na ƙarshe na wannan daftari, don ku gama shi ku aika shi zuwa dubawarsa ta gaba."
+      "doneHelp": "Yana buɗe kallo na ƙarshe na wannan daftari, don ku gama shi ku aika shi zuwa dubawarsa ta gaba.",
+      "askForReview": "Nemi bita",
+      "askForReviewHelp": "Yana aika wannan juyi zuwa dubawa. An zaɓi dubawa ta gaba ga wannan juyi; za ka iya zaɓar wata."
     },
     "partNotes": {
       "title": "Bayanai a kan {{part}}",
@@ -4457,7 +4473,7 @@
     "sync": {
       "toSend_one": "{{count, number}} da za a aika",
       "toSend_other": "{{count, number}} da za a aika",
-      "receiving": "ana karɓar rikodi"
+      "receiving": "ana karɓar fayiloli"
     },
     "join": {
       "wantsToJoin": "{{name}} na son shiga",
@@ -4670,6 +4686,10 @@
       "manage": {
         "title": "Zaɓi abin da za a gudanar",
         "sub": "Harshe, membobi ko tsari zai buɗe a nan."
+      },
+      "keyWord": {
+        "title": "Zaɓi kalma",
+        "sub": "Ma'anarta da haɗinta suna buɗewa a nan."
       }
     },
     "license": {
@@ -4756,7 +4776,7 @@
       "refused": "Jan gajimare mai gargaɗi: sabar ta ƙi wani abu. Taɓa don ganin menene, da abin da za a yi.",
       "tooOld": "Gajimare mai launin ruwan ɗorawa da kibiya ƙasa: wannan manhaja ta tsufa da yawa don karɓar sauye-sauyen ƙungiyarka. Taɓa don sabunta ta.",
       "withWaiting": "{{standing}} Lambar ita ce yawan abubuwan da ke jiran a aika.",
-      "withReceiving": "{{standing}} Zoben yana juyawa yayin da ake sauke rikodin wasu zuwa wannan na’urar. Babu abin da ke jiran a aika."
+      "withReceiving": "{{standing}} Zoben yana juyawa yayin da ake sauke fayiloli zuwa wannan na’urar. Babu abin da ke jiran a aika."
     }
   },
   "offline": {
@@ -4865,6 +4885,7 @@
       "unsent": "Wasu naɗe-naɗe ba su aiku ba tukuna daga na'urar da ta yi su.",
       "referenceMissing": "Ba za a iya sauke wani sautin bincike yanzu ba. Ana iya saurarensa idan akwai intanet.",
       "stillToCome": "Wasu fayiloli ba su iso ba tukuna.",
+      "cardTitle": "Ajiya don amfani ba intanet",
       "downloadButton": "Sauke",
       "downloadButtonSize": "Sauke · {{size}}",
       "keepTitle": "A sauke {{name}} don amfani ba intanet?",
@@ -4885,6 +4906,8 @@
       "nothingYet": "Kayan bincike yanzu, naɗe-naɗe yayin da ake yin su.",
       "statusNone": "Ba a wannan na'ura ba",
       "statusWaiting": "Ana jiran saukewa · {{here, number}} cikin {{total, number}}",
+      "statusWaitingOwn": "Ana jiran saukar nassosinku · {{here, number}} cikin {{total, number}}",
+      "downloadingOwn": "Ana saukar nassosinku · {{here, number}} cikin {{total, number}}",
       "statusConnect": "Ku haɗa intanet don kammala saukewa · {{here, number}} cikin {{total, number}}",
       "statusTeammate": "Ana jiran wayar abokin aiki · {{here, number}} cikin {{total, number}}",
       "statusSome_one": "{{ready}} cikin {{count, number}} a wannan na'ura",
@@ -4907,6 +4930,16 @@
         "someStay_one": "Ba a adana su yanzu, sai dai nassi {{count, number}} da yake aikinku.",
         "someStay_other": "Ba a adana su yanzu, sai dai nassosi {{count, number}} da suke aikinku."
       }
+    },
+    "videos": {
+      "title": "Bidiyo",
+      "sub_one": "Bidiyo {{count, number}} · minti {{minutes}}",
+      "sub_other": "Bidiyo {{count, number}} · minti {{minutes}}",
+      "switchHelp": "Yana sauke bidiyoyin ma. Wannan na’urar tana adana zaɓinka. Bidiyon da ba a sauke ba suna kunnuwa da haɗi."
+    },
+    "room": {
+      "free": "Wannan na’urar: {{room}} babu komai",
+      "uses": "Yana amfani da {{percent}}"
     }
   },
   "moderation": {
@@ -6303,6 +6336,7 @@
         "version": "Siga ta {{n}}",
         "aVersion": "Wata siga",
         "study": "Nazari",
+        "studyStep": "Nazari · {{step}}",
         "replyTo": "Amsa wa {{name}}",
         "reply": "Wata amsa",
         "aPart": "Wani sashe",
@@ -6327,12 +6361,11 @@
       "asked": "Roƙon {{name}}",
       "playDirections": "Kunna umarninsu",
       "toCompare": "{{kind}} don kwatantawa",
-      "madeForCheckBt": "An yi don wannan dubawa: {{into}} da kalmomin mai fassarar baya. Ku kwatanta ma'anarsa da asali.",
-      "madeForCheck": "An yi don wannan dubawa: {{into}} da kalmomin wanda ya yi shi. Ku kwatanta ma'anarsa da asali.",
       "aRecording": "wani naɗi",
       "compareFrom": "{{who}} · daga Siga ta {{n}} · {{when}}",
       "madeFromOlder": "An yi daga Siga ta {{from}} — kuna bitar Siga ta {{now}}. Ku duba abin da ya canja.",
       "playThe": "Kunna {{what}}",
+      "playMadeFrom": "Kunna {{language}} da aka yi ta daga shi",
       "playTheRecording": "Kunna naɗin",
       "noRecording": "Ba a haɗa naɗi ba.",
       "btNote": "Bayanin mai fassarar baya",
@@ -6426,6 +6459,11 @@
       "onRecordWithAnswer": "Yana shiga tarihi tare da amsarku",
       "nameHearsWithAnswer": "Zai kai ga {{name}} tare da amsarku",
       "whatShouldChange": "Me ya kamata a gyara?",
+      "goesTo": "Zai je wa {{name}}",
+      "goesToTitle": "Wa zai gyara shi?",
+      "goesToHelp": "Yana buɗe wanda zai canza shi: mai fassara, ko wanda ya yi abin da wannan dubawa ke saurara.",
+      "goesToVersionHelp": "Mai fassara zai gyara sigar.",
+      "goesToBtHelp": "Za su sake yin sa.",
       "sayWhatTheySaidMine": "Ku faɗi abin da suka faɗa. Yana shiga tarihi.",
       "sayWhatTheySaid": "Ku faɗi abin da suka faɗa. Zai kai ga {{name}}.",
       "sayInYourWordsMine": "Ku faɗe shi da kalmominku. Yana shiga tarihi.",
@@ -6437,6 +6475,10 @@
       "removeRetelling": "Cire sake faɗin",
       "recordListenerRetelling": "Naɗa sake faɗin mai sauraro",
       "whoSheetSub": "Ba dole ba. Yana shiga tarihi tare da wannan bita.",
+      "sayWhoListens": "Faɗi su wa ke sauraro da kuma ina",
+      "sayWhoListened": "Faɗi su wa suka saurara da kuma ina",
+      "sayWhoReviewed": "Faɗi wa ya duba shi da kuma ina",
+      "whoRecorded": "An faɗa da baki",
       "whoMadeIt": "Wa ya yi shi — misali Okello Joseph",
       "whoReviewedIt": "Wa ya yi bitarsa — misali Peter Lual",
       "wherePlaceholder": "A ina — misali cocin Bor, bayan ibada",
@@ -6452,7 +6494,6 @@
       "recordSummary": "Naɗa taƙaitawa",
       "retellSub": "Ku roƙi wanda ya saurara ya sake faɗinsa da kalmominsa. Yana tafiya tare da bitarku.",
       "tapRecordRetelling": "Taɓa ku naɗa sake faɗin",
-      "noteAt": "Bayani a {{time}}",
       "noteAtSubMine": "Ku faɗi abin da kuka lura a nan. Yana shiga tarihi tare da bitarku.",
       "noteAtSub": "Ku faɗi abin da kuka lura a nan. Zai kai ga {{name}} tare da bitarku.",
       "skipTitle": "A bar wannan tambaya ba amsa?",
@@ -6531,27 +6572,21 @@
       "needsChangesHelp": "Sannan ku faɗi abin da ya kamata a gyara.",
       "bgLine": {
         "passage": "Nassin",
-        "study": "nazarin tawagar",
         "notes": "bayanai",
         "yourNotes": "bayananku",
         "theirNotes": "bayanan {{name}}",
-        "keyWords": "muhimman kalmomi",
         "earlier": "dubawar baya"
       },
       "chips": {
         "passage": "Nassi",
-        "guide": "Jagora",
         "notes": "Bayanai",
         "terms": "Muhimman kalmomi",
         "earlier": "Na baya",
         "passageHelp": "Yana nuna nassin a Littafi Mai Tsarki da mai fassara ya yi amfani da shi.",
-        "guideHelp": "Yana nuna nazarin tawagar a kan wannan nassi.",
         "notesHelp": "Yana nuna bayanan da aka bari a kan wannan nassi.",
-        "termsHelp": "Yana nuna muhimman kalmomin da aka haɗa da wannan siga.",
         "earlierHelp": "Yana nuna kowace siga da abin da aka faɗa game da kowacce."
       },
       "noNotes": "Babu bayanai a kan wannan nassi tukuna.",
-      "noTerms": "Ba a haɗa muhimman kalmomi da wannan siga ba.",
       "theirWord": "Kalmarsu: {{word}}",
       "noWordYet": "Babu kalmarsu tukuna",
       "noAudioChapter": "Babu sauti don wannan babi.",
@@ -6643,17 +6678,49 @@
       "gripHelp": "Ku ja sama ko ƙasa don matsar da wannan mataki."
     },
     "notesOn": {
-      "addOn": "Ƙara bayani a kan {{what}}",
-      "addOnHelp": "Yana ƙara bayani a kan wannan, da murya ko rubutu. Yana tafiya tare da bitarku.",
       "noteOn": "Bayani a kan {{what}}",
       "reply": "Amsa",
       "replyHelp": "Yana amsa bayanin {{name}}. Amsarku tana bayyana a ƙarƙashinsa.",
       "replyTitle": "Amsa wa {{name}}",
-      "withReview": "Tare da bitarku",
-      "removeFrom": "Cire bayaninku: {{what}}",
       "goWith_one": "Bayani {{count, number}} yana tafiya tare da bitarku",
       "goWith_other": "Bayanai {{count, number}} suna tafiya tare da bitarku",
-      "added": "An ƙara a bitarku."
+      "added": "An ƙara a bitarku.",
+      "onPartHelp": "Yana sa bayanin a kan wannan sashen rikodin.",
+      "onVerseHelp": "Yana sa bayanin a kan wannan ayar sashen. Sake taɓa shi don sa shi a kan dukan sashen.",
+      "openHelp": "Yana buɗe abin da bayanin yake a kai."
+    },
+    "hold": {
+      "tip": "Riƙe don ƙara bayani",
+      "tipHelp": "Riƙe layi don ƙara bayani a kansa. Taɓa nan don ajiye wannan.",
+      "line": "Riƙe kowane abu don ƙara bayani",
+      "lineHelp": "Riƙe sashe, muhimmiyar kalma, matakin nazari ko wani abu a nan yana ƙara bayani a kansa. Bayananku suna tafiya tare da bitarku.",
+      "andHold": "{{help}} Riƙe shi don ƙara bayani a kansa.",
+      "changeHelp": "Yana ƙara bayani game da abin da ya canja. Yana tafiya tare da bitarku.",
+      "wholePart": "Dukan sashen",
+      "showAllWords_one": "Nuna dukan muhimman kalmomi {{count, number}}",
+      "showAllWords_other": "Nuna dukan muhimman kalmomi {{count, number}}",
+      "findWord": "Nemi muhimmiyar kalma",
+      "noWordFound": "Babu muhimmiyar kalma mai “{{q}}”",
+      "studyAnswered_one": "Nazari · an amsa mataki {{count, number}}",
+      "studyAnswered_other": "Nazari · an amsa matakai {{count, number}}",
+      "theirWord": "Kalmarsu",
+      "saysIt": "{{name}} yana faɗa",
+      "openWord": "Buɗe muhimmiyar kalmar",
+      "openStep": "Buɗe matakin"
+    },
+    "feedback": {
+      "title": "Ra’ayoyi",
+      "toggleHelp": "Yana nuna ko ɓoye dukan bayanan da kuka yi a wannan bitar. Suna tafiya tare da bitarku.",
+      "recording": "Rikodi",
+      "study": "Nazari",
+      "change": "Abin da ya canja",
+      "replies": "Amsoshi",
+      "groupCount": "{{group}} {{count, number}}",
+      "edit": "Canja bayaninku: {{what}}",
+      "editHelp": "Yana buɗe bayaninku don ku canja shi ko ku cire shi.",
+      "editTitle": "Bayaninku",
+      "countLabel_one": "Bayani {{count, number}} a bitarku",
+      "countLabel_other": "Bayanai {{count, number}} a bitarku"
     }
   },
   "backTranslation": {
@@ -6682,6 +6749,9 @@
     "listenTo": "Saurari Siga ta {{n}}",
     "madeFrom": "An yi sassanku ne daga Siga ta {{n}}",
     "madeFromBody": "Siga ta {{n}} ta fito yanzu, kuma wallafawa za ta haɗa {{what}} ɗinku da ita. Ku sake saurara ku sake yin kowane sashe da ya canja.",
+    "noSource": "Ana jiran {{step}}",
+    "nothingForPart": "Babu {{language}} na wannan sashe",
+    "feedbackFrom": "{{name}} yana neman gyara · {{check}}",
     "openYour": "Buɗe {{what}} ɗinku",
     "yourWhat": "{{what}} ɗinku, {{said}}",
     "loadingParts": "Ana loda sassanku…",
@@ -6743,7 +6813,9 @@
       "notes": "Bayanai",
       "notesHint": "Bayanan tawagar game da wannan nassi.",
       "earlier": "Na baya",
-      "earlierHint": "Duk abin da aka naɗa don wannan nassi zuwa yanzu: sigogi, sharhi da bayanai."
+      "earlierHint": "Duk abin da aka naɗa don wannan nassi zuwa yanzu: sigogi, sharhi da bayanai.",
+      "dictionary": "Ƙamus",
+      "dictionaryHint": "Nemi kalmomin wannan nassi a cikin ƙamus na harshen."
     },
     "notPublished": "Ba a wallafa ba: {{reason}}",
     "versionPublished": "An wallafa Siga ta {{n}}.",
@@ -6806,8 +6878,10 @@
       "guide": "Jagorar nazari",
       "note": "Bayani ga masu fassara",
       "questions": "Rukunin tambayoyi",
+      "pictures": "Hotuna",
       "other": "Kaya",
-      "words": "Muhimman kalmomi"
+      "words": "Muhimman kalmomi",
+      "dictionary": "Ƙamus"
     },
     "facts": {
       "oldTestament": "Tsohon Alkawari",
@@ -6882,6 +6956,8 @@
       "bibleHelp": "Yana nuna abin da yake da shi kafin ku ƙara shi.",
       "fromLangQuestHelp": "Yana nuna Littattafai Masu Tsarki da LangQuest yake da su a shirye don a bi.",
       "searchHelp": "Ku rubuta sunan harshe ko lambarsa don nemo Littattafai Masu Tsarkinsa.",
+      "readySearchPlaceholder": "Sunan Littafi Mai Tsarki ko harshe",
+      "readySearchHelp": "Ku rubuta sunan Littafi Mai Tsarki, ko sunan harshe ko lambarsa.",
       "listed": "Harsunan da ke da Littafi Mai Tsarki a Bible Brain kaɗai ake nunawa.",
       "noMatch": "Babu harshe mai wannan suna da ke da Littafi Mai Tsarki a Bible Brain.",
       "unreachable": "Neman harshe yana buƙatar haɗin intanet a karon farko."
@@ -7110,7 +7186,9 @@
       "howSays": "Yadda {{language}} ke faɗin sa",
       "allHelp": "Yana buɗe jerin dukan muhimman kalmomi a wannan harshe.",
       "typeHelp": "Ku rubuta yadda {{language}} yake faɗinta.",
-      "addYourWord": "Ƙara kalmarku"
+      "addYourWord": "Ƙara kalmarku",
+      "inRow": "Saka kalmar {{language}} a wannan layi",
+      "inRowHelp": "Idan ka ƙara kalmar, za ta shiga wannan layi tare da waɗannan kalmomin."
     },
     "notes": {
       "noteOnRef": "Bayani a kan {{verse}}",
@@ -7188,7 +7266,35 @@
       "wordsOffHelp": "Tawagar ba za ta ƙara samun waɗannan muhimman kalmomi ba.",
       "wordsRowHelp": "Yana zaɓar wannan harshe don muhimman kalmomin tawagar. Layin yana faɗin kalmomi nawa ne a cikinsa.",
       "wordsGaps_one": "A {{language}}, {{name}} yana da kalma {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su.",
-      "wordsGaps_other": "A {{language}}, {{name}} yana da kalmomi {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su."
+      "wordsGaps_other": "A {{language}}, {{name}} yana da kalmomi {{count, number}}. Kowane nassi yana nuna waɗanda yake amfani da su.",
+      "notesGaps_one": "A {{language}}, {{name}} yana da bayani {{count, number}}. Kowane nassi yana nuna bayanai a kan ayoyinsa.",
+      "notesGaps_other": "A {{language}}, {{name}} yana da bayanai {{count, number}}. Kowane nassi yana nuna bayanai a kan ayoyinsa.",
+      "notesUseHelp": "Tawagar tana samun waɗannan bayanai a wannan harshe.",
+      "notesOffHelp": "Tawagar ba za ta ƙara samun waɗannan bayanai ba.",
+      "notesRowHelp": "Yana zaɓar wannan harshe don bayanan tawagar. Layin yana faɗin bayanai nawa ne a cikinsa.",
+      "questionsGaps_one": "A {{language}}, {{name}} yana da tambaya {{count, number}}. Kowane nassi yana nuna tambayoyi a kan ayoyinsa.",
+      "questionsGaps_other": "A {{language}}, {{name}} yana da tambayoyi {{count, number}}. Kowane nassi yana nuna tambayoyi a kan ayoyinsa.",
+      "picturesGaps_one": "A {{language}}, {{name}} yana da hoto {{count, number}}. Kowane nassi yana nuna hotuna a kan ayoyinsa.",
+      "picturesGaps_other": "A {{language}}, {{name}} yana da hotuna {{count, number}}. Kowane nassi yana nuna hotuna a kan ayoyinsa.",
+      "questionsUseHelp": "Tawagar tana samun waɗannan tambayoyi a wannan harshe.",
+      "picturesUseHelp": "Tawagar tana samun waɗannan hotuna, da sunayensu a wannan harshe.",
+      "questionsOffHelp": "Tawagar ba za ta ƙara samun waɗannan tambayoyi ba.",
+      "picturesOffHelp": "Tawagar ba za ta ƙara samun waɗannan hotuna ba.",
+      "questionsRowHelp": "Yana zaɓar wannan harshe don tambayoyin tawagar. Layin yana faɗin tambayoyi nawa ne a cikinsa.",
+      "picturesRowHelp": "Yana zaɓar wannan harshe don sunayen hotunan tawagar. Layin yana faɗin hotuna nawa ne a cikinsa.",
+      "dictionaryGaps_one": "A cikin {{language}}, {{name}} yana da maƙala {{count, number}}. Kowane nassi yana nuna maƙalun ayoyinsa.",
+      "dictionaryGaps_other": "A cikin {{language}}, {{name}} yana da maƙalu {{count, number}}. Kowane nassi yana nuna maƙalun ayoyinsa.",
+      "dictionaryUseHelp": "Ƙungiyar tana samun wannan ƙamus a wannan harshe.",
+      "dictionaryOffHelp": "Ƙungiyar ta daina samun wannan ƙamus.",
+      "dictionaryRowHelp": "Yana zaɓar wannan harshe don ƙamus ɗin ƙungiya. Layin yana faɗin maƙalu nawa yake da su.",
+      "titleMany": "A waɗanne harsuna {{name}} zai kasance?",
+      "useSized": "Yi amfani da {{language}} · {{size}}",
+      "dictionaryManyUseHelp": "Ƙungiyar tana samun wannan ƙamus a kowane harshe da aka yi wa alama. Kowace waya tana sauke su duka.",
+      "dictionaryRowHelpMany": "Yana yi wa wannan harshe alama don ƙamus na ƙungiyar. Layin yana faɗin labarai nawa yake da su da girman abin da kowace waya ke saukewa.",
+      "subMany_one": "Yana zuwa a harshe {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani.",
+      "subMany_other": "Yana zuwa a harsuna {{count, number}}. Yi alama a kan kowanne da ƙungiyar {{team}} ta sani.",
+      "guideManyUseHelp": "Ƙungiyar tana samun waɗannan jagorori a kowane harshe da aka yi wa alama. Kowane mutum yana karanta jagorar nassi a harshen da ya sani.",
+      "guideRowHelpMany": "Yana yi wa wannan harshe alama don jagororin ƙungiyar. Layin yana faɗin nassosi nawa ne suke da ɗaya."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7206,6 +7312,10 @@
       "steps_other": "Matakai {{count, number}}",
       "notesSub_one": "Bayani {{count, number}} a wannan nassi",
       "notesSub_other": "Bayanai {{count, number}} a wannan nassi",
+      "questionsSub_one": "Tambaya {{count, number}} a wannan nassi",
+      "questionsSub_other": "Tambayoyi {{count, number}} a wannan nassi",
+      "picturesSub_one": "Hoto {{count, number}} a wannan nassi",
+      "picturesSub_other": "Hotuna {{count, number}} a wannan nassi",
       "wholePassage": "Dukan nassin",
       "keyWords": "Muhimman kalmomi",
       "keyWordsSub_one": "{{count, number}} a waɗannan ayoyi",
@@ -7219,7 +7329,49 @@
       "fromOwn": "Daga ɗakin karatun ƙungiyarku"
     },
     "words_one": "kalma {{count, number}}",
-    "words_other": "kalmomi {{count, number}}"
+    "words_other": "kalmomi {{count, number}}",
+    "notesCount_one": "bayani {{count, number}}",
+    "notesCount_other": "bayanai {{count, number}}",
+    "picturesCount_one": "hoto {{count, number}}",
+    "picturesCount_other": "hotuna {{count, number}}",
+    "studyNotes": {
+      "introduction": "Gabatarwa",
+      "none": "Babu bayani a kan waɗannan ayoyi",
+      "questionsNone": "Babu tambaya a kan waɗannan ayoyi",
+      "picturesNone": "Babu hoto a kan waɗannan ayoyi",
+      "read_one": "Karanta bayanin",
+      "read_other": "Karanta bayanai {{count, number}}",
+      "readHelp": "Yana buɗe kowane bayani a kan wannan nassi, aya bayan aya.",
+      "readQuestions_one": "Karanta tambayar",
+      "readQuestions_other": "Karanta tambayoyi {{count, number}}",
+      "seePictures_one": "Duba hoton",
+      "seePictures_other": "Duba hotuna {{count, number}}",
+      "readQuestionsHelp": "Yana buɗe kowace tambaya a kan wannan nassi, aya bayan aya, kowacce da amsarta.",
+      "seePicturesHelp": "Yana buɗe kowane hoto a kan wannan nassi, aya bayan aya, kowanne da sunansa. Hotunan suna zuwa daga intanet."
+    },
+    "dictionary": {
+      "articles_one": "maƙala {{count, number}}",
+      "articles_other": "maƙalu {{count, number}}",
+      "articlesSub_one": "maƙala {{count, number}} a kan wannan nassi",
+      "articlesSub_other": "maƙalu {{count, number}} a kan wannan nassi",
+      "inAll_one": "A cikin ƙamus {{count, number}}",
+      "inAll_other": "A cikin ƙamusai {{count, number}}",
+      "none": "Babu maƙala a kan waɗannan ayoyi",
+      "lookUp": "Nemi kalma",
+      "lookUpHelp": "Yana buɗe bincike a cikin ƙamusan wannan nassi.",
+      "searchPlaceholder": "Rubuta kalma",
+      "searchAnother": "Nemi wata kalma",
+      "searchHelp": "Yana nemo kalmomin da suka fara da abin da ka rubuta ko suke ɗauke da shi, a kowane ƙamus a nan.",
+      "openHelp": "Yana buɗe wannan maƙala.",
+      "more": "+ {{count, number}}",
+      "moreHelp": "Yana nuna duk maƙalun wannan nassi.",
+      "verses": "Ayoyin wannan maƙala",
+      "addWord": "Ƙara cikin mahimman kalmominmu",
+      "addWordHelp": "Yana mai da wannan kalma ɗaya daga cikin mahimman kalmomin ƙungiya. Mahimmiyar kalmar tana riƙe da haɗinta da wannan maƙala.",
+      "lookItUp": "Nemo ta",
+      "lookItUpHelp": "Yana buɗe maƙalun wannan kalma a cikin ƙamusan ƙungiya.",
+      "noArticle": "Babu maƙalar da ke da wannan kalma. Taɓa don nema."
+    }
   },
   "sources": {
     "listSeparator": ", ",
@@ -7241,7 +7393,8 @@
       "offline": "ba intanet ✓",
       "audioStreams": "sauti ta intanet",
       "needsConnection": "yana buƙatar intanet",
-      "builtIn": "na ciki"
+      "builtIn": "na ciki",
+      "nothingHere": "babu komai don wannan nassi"
     },
     "player": {
       "couldNotPlay": "An kasa kunna sautin."
@@ -7361,6 +7514,7 @@
       "notRemoved": "Ba a cire ba. Ku sake gwadawa.",
       "addHelp": "Yana ƙara shi a Littattafai Masu Tsarki naku don wannan harshe, a wannan na'ura.",
       "bibleHelp": "Yana buɗe shi don karantawa da jin babi, kafin ku ƙara shi.",
+      "languageHelp": "Yana nuna Littattafai Masu Tsarki a wannan harshe.",
       "bookHelp": "Yana nuna babi na wannan littafi.",
       "chapterHelp": "Yana nuna babi na {{n, number}} don karantawa da ji.",
       "nextChapterHelp": "Yana nunawa da kunna babin da ke bayan wannan.",
@@ -7409,6 +7563,7 @@
     "sameTime": "lokaci ɗaya",
     "openHelp": "Mutane, tambayoyi, abin da ke allon su da abubuwan taimako",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "Tambaya {{count, number}}",
     "questionsCount_other": "Tambayoyi {{count, number}}",
     "helpsCount_one": "Abin taimako {{count, number}}",
@@ -7430,6 +7585,7 @@
     },
     "gone": "Wannan ba ya cikin dubawar harshen yanzu",
     "checkOf": "Dubawa ta {{n}} · {{language}}",
+    "stepOf": "Mataki {{n}} · {{language}}",
     "people": "Mutane",
     "questions": "Tambayoyi",
     "helps": "Abubuwan taimako",
@@ -7481,6 +7637,7 @@
     "addThisHelp": "Yana ƙara wannan dubawa bayan sauran.",
     "newCheckHelp": "Sunan sabuwar dubawa, idan ba ɗaya daga cikin waɗannan ba ce.",
     "addCheckHelp": "Ku zaɓi dubawar da ƙungiyarku ta sani, ko ku sa sunan sabuwa.",
+    "addThis": "Ƙara {{name}}",
     "draftDoneHelp": "Yana riƙe waɗannan dubawa don sabon harshen, ya koma baya.",
     "removePersonHelp": "Yana cire su daga wannan dubawa. Ƙara mutane yana mayar da su.",
     "addPeopleHelp": "Ku zaɓi wanda zai yi wannan dubawa. Idan ba a zaɓi kowa ba, kowa zai iya.",
@@ -7516,7 +7673,8 @@
         "guideText": "Rubutun jagora",
         "terms": "Muhimman kalmomi",
         "notes": "Bayanai",
-        "earlier": "Sigogin baya"
+        "earlier": "Sigogin baya",
+        "dictionary": "Ƙamus"
       },
       "allHidden": "An ɓoye duka",
       "onHelp": "Yana kan allon su. Taɓa don ɓoye shi.",
@@ -7535,7 +7693,8 @@
       "someOf": "{{n, number}} cikin {{total, number}}",
       "openHelp": "Yana buɗe maɓalli ga kowane sashe nasa.",
       "notesFrom": "Bayanan da aka ƙara a lokacin",
-      "earlierFrom": "Sigogi da ra'ayoyi daga"
+      "earlierFrom": "Sigogi da ra'ayoyi daga",
+      "dictionary": "Ƙamus"
     },
     "peopleOpenHelp": "Yana buɗe waɗanda ke yin wannan dubawa.",
     "questionsOpenHelp": "Yana buɗe tambayoyin da suke amsawa.",
@@ -7550,7 +7709,6 @@
     "checkedAtPickHelp": "Wannan dubawa tana sauraron sa.",
     "ownCheck": "Dubawa ta kanta",
     "ownCheckHelp": "Yana ƙara dubawa nan da nan bayan wannan da ke sauraron sa.",
-    "ownCheckName": "Dubawar {{name}}",
     "undoHelp": "Yana janye canjinku na ƙarshe ga dubawa. Ku sake taɓawa don komawa baya sosai.",
     "removeAsk": "Cire {{check}}?",
     "into": {
@@ -7563,6 +7721,28 @@
       "unlisted": "Ba ya nan? Ku yi amfani da sunan yadda kuka rubuta shi.",
       "anotherHelp": "Yana nemo wani harshe a jerin harsuna.",
       "saved": "{{check}}: zuwa {{language}}"
+    },
+    "madeFrom": {
+      "row": "An yi daga",
+      "rowHelp": "Yana buɗe abin da mutane ke yin sa daga gare shi: sigar, ko abin da wani mataki na baya ya yi.",
+      "version": "Sigar",
+      "pickHelp": "Mutane suna yin sa daga wannan.",
+      "saved": "{{check}}: daga {{what}}",
+      "savedVersion": "{{check}}: daga sigar"
+    },
+    "step": {
+      "checks": "Duba wani abu",
+      "checksHelp": "Wani yana saurara kuma yana faɗin ko yana da kyau.",
+      "makes": "Yi wani abu",
+      "makesHelp": "Wani yana yin sabon naɗi daga matakin da ya gabata, a cikin harshen da kuka zaɓa. Yana da dubawarsa."
+    },
+    "hears": {
+      "row": "Abin da za a duba",
+      "rowHelp": "Yana buɗe abin da mutane ke dubawa a nan: sigar, ko abin da wani mataki na baya ya yi, tare da sigar.",
+      "pickHelp": "Mutane suna duba abin da wannan matakin ya yi, tare da sigar.",
+      "versionHelp": "Mutane suna duba sigar kawai.",
+      "saved": "Abin da za a duba: {{what}}",
+      "savedVersion": "Abin da za a duba: sigar"
     },
     "peopleWhenInvited": "Ku zaɓe su yayin gayyata"
   },
@@ -7730,6 +7910,39 @@
       "openPageHelp": "Yana buɗe shafin {{term}}, inda za ku iya canza kalmarku.",
       "saidIn": "An faɗa a {{where}}",
       "usedIn": "An yi amfani da ita a {{where}}"
+    },
+    "marks": {
+      "label": "Kalmar mabuɗi ta canza",
+      "rowHelp": "Mabuɗin yana nufin wata kalmar mabuɗi a nan tana da sabuwar kalma, kuma sabon juzu'i ya tsufa. Buɗe nassin don kwatanta.",
+      "passageHelp": "Wata kalmar mabuɗi a nan tana da sabuwar kalma. Wannan juzu'in ya tsufa. Taɓa don kwatanta.",
+      "before": "Kafin",
+      "now": "Yanzu",
+      "saidWord": "Kalmar da aka faɗa",
+      "playWord": "Kunna kalmar",
+      "recordAgain": "Sake rikodi",
+      "recordAgainHelp": "Yana buɗe na'urar rikodi. Yi rikodin sabon juzu'i da sabuwar kalmar.",
+      "keep": "Ajiye Juzu'i {{n}}",
+      "keepHelp": "Yana ajiye wannan juzu'in yadda yake. Alamar mabuɗi za ta tafi. Kana iya faɗin dalili.",
+      "keepConfirm": "Ajiye",
+      "keepConfirmHelp": "Yana ajiye juzu'in kuma ya cire alamar mabuɗi. Dalilinka zai zama bayani a kan kalmar mabuɗi.",
+      "kept": "An ajiye Juzu'i {{n}}.",
+      "typeWhy": "Ko rubuta dalili (ba dole ba ne)",
+      "instead": "A maimakon",
+      "insteadHelp": "Sabuwar kalmar tana maye gurbin wannan kalmar. Juzu'in da aka yi rikodi kafin yanzu za su sami alamar mabuɗi.",
+      "asWell": "Tare da",
+      "asWellHelp": "Ƙungiyar tana amfani da kalmomin biyu. Babu juzu'in da zai sami alamar mabuɗi.",
+      "olderWord": "Tsohuwar kalma {{n, number}}",
+      "olderWordHelp": "Yana nuna nassosin da sabon juzu'insu ya tsufa fiye da sabuwar kalmar.",
+      "askAgain": "Nemi a sake rikodi · {{n, number}}",
+      "askAgainHelp": "Yana roƙon mutum ɗaya ya sake rikodin waɗannan nassosi da sabuwar kalmar.",
+      "askTitle": "Wa zai sake rikodinsu?",
+      "askSub": "Nassosi: {{n, number}}",
+      "askPersonHelp": "Yana roƙon wannan mutumin ya sake rikodin kowane nassi.",
+      "asked": "An roƙi {{name}} ya sake rikodi. Nassosi: {{n, number}}.",
+      "askedBadge": "An roƙa · {{name}}",
+      "count": "Alamomin mabuɗi: {{n, number}}",
+      "countHelp": "Mabuɗin da lambar suna nuna nassosi nawa ne ke da juzu'in da ya tsufa fiye da sabuwar kalmar.",
+      "typeWhyHelp": "Dalilin da ya sa kake ajiye wannan juzu'in. Zai zama bayani a kan kalmar mabuɗi."
     }
   },
   "clusters": {
@@ -7959,7 +8172,6 @@
     "allForTeammates": "{{words}} (don abokan aiki)",
     "uploading": "Ana ɗorawa",
     "allUploaded": "An ɗora komai",
-    "barHelp": "Yana buɗe abin da aka adana a wannan na'ura yana jiran ɗorawa, da lokacin da aka ɗora abubuwa.",
     "savedHere": "An adana a wannan na'ura",
     "lastUpload": "Ɗorawa ta ƙarshe: {{when}}",
     "waitingTitle": "Yana jiran ɗorawa",
@@ -8081,7 +8293,9 @@
       "publish_other": "Wallafa abubuwa {{count, number}}",
       "publishHelp": "Yana ƙara su a ɗakin karatunka a matsayin na ƙungiyarka, an raba su idan ka zaɓa.",
       "setAside": "Kada a wallafa wannan shigowa",
-      "setAsideHelp": "Yana jefar da abin da wannan shigowa ta shirya. Ɗakin karatunka zai kasance yadda yake."
+      "setAsideHelp": "Yana jefar da abin da wannan shigowa ta shirya. Ɗakin karatunka zai kasance yadda yake.",
+      "people_one": "mutum {{count, number}}",
+      "people_other": "mutane {{count, number}}"
     },
     "done": {
       "title_one": "An wallafa abu {{count, number}}",
@@ -8117,6 +8331,70 @@
       "title_one": "Sababbi ko sabuntattun jagorori {{count, number}}",
       "title_other": "Sababbi ko sabuntattun jagorori {{count, number}}",
       "body": "Tushen ya ƙara su ko ya canza su tun shigowarka ta ƙarshe. An zaɓi harsunansu a ƙasa. Shigo da su don kawo su."
+    },
+    "notes": {
+      "name": "Aquifer Open Study Notes",
+      "intro": "Kawo Aquifer Open Study Notes zuwa ɗakin karatu na {{org}} daga Bible Aquifer, inda aka wallafa su. Bayanai ne a kan ayoyin kowane littafi, tare da gabatarwar kowane littafi da jerin mutanen Littafi Mai Tsarki. Zaɓi harsuna. LangQuest yana shirya su a sabar sa, sannan kai ka duba ka wallafa su.",
+      "languageHelp": "Yi alama don kawo bayanan nazari a wannan harshe.",
+      "updateHelp": "Wannan harshe yana cikin ɗakin karatunka tun tuni. Sake shigo da shi yana kawo sababbin bayanai a matsayin sabon juyi.",
+      "startHelp": "LangQuest yana fara shirya bayanan. Kowane harshe yana ɗaukar mintuna kaɗan, kuma aikin zai ci gaba bayan ka rufe nan.",
+      "buildingBody": "LangQuest yana shirya bayanan a sabar sa. Za ka iya rufe nan, aikin zai ci gaba. Ka dawo ka wallafa su.",
+      "newsTitle": "Akwai sabon abu a Bible Aquifer",
+      "rowNews": "Akwai sabon abu a Bible Aquifer tun shigowarka ta ƙarshe",
+      "newsLine": "A ɗakin karatunka · akwai sabon abu a Bible Aquifer"
+    },
+    "dbl": {
+      "name": "Digital Bible Library",
+      "rowHelp": "Yana buɗe Digital Bible Library: kawo Littafi Mai Tsarki da ƙungiyarku za ta iya amfani da su a can, da maɓallin DBL na ƙungiyarku.",
+      "noKeyLine": "Ƙara maɓallin DBL na ƙungiyarku",
+      "keyLine": "Maɓalli mai ƙarewa da {{end}}",
+      "importingLine": "Ana shigowa · Littafi Mai Tsarki {{done, number}} cikin {{total, number}}",
+      "newsLine_one": "DBL tana da sabon juyin Littafi Mai Tsarki {{count, number}}",
+      "newsLine_other": "DBL tana da sabon juyin Littattafai Masu Tsarki {{count, number}}",
+      "newsBody": "An yi musu alama a ƙasa. Shigo da su don samun sabon juyin.",
+      "licensed": "An ba ku lasisi",
+      "open": "A buɗe ga kowa",
+      "books_one": "Littafi {{count, number}}",
+      "books_other": "Littattafai {{count, number}}",
+      "keyIntro": "Kawo Littafi Mai Tsarki da {{org}} za ta iya amfani da su a Digital Bible Library. Shigar da maɓallin DBL na ƙungiyarku. LangQuest tana duba shi da DBL kuma tana adana shi lafiya. Ba wanda zai iya sake ganinsa.",
+      "keyWhere": "A DBL, buɗe My account, sannan My organizations. Buɗe ƙungiyarku, sannan Roles, sannan Generate API key.",
+      "token": "Maɓallin API",
+      "tokenHelp": "Maɓallin API da DBL ta yi wa ƙungiyarku.",
+      "secret": "Maɓallin sirri",
+      "secretHelp": "Maɓallin sirri da DBL ta nuna tare da maɓallin API.",
+      "saveKey": "Duba kuma adana maɓallin",
+      "saveKeyHelp": "LangQuest tana tambayar DBL ko maɓallin yana aiki, sannan ta adana shi don ƙungiyarku.",
+      "savedTitle": "An adana maɓallin",
+      "keepKey": "Riƙe maɓallin da ke akwai",
+      "keepKeyHelp": "Yana rufe wannan fom. LangQuest tana riƙe maɓallin da take da shi.",
+      "refused": "DBL ba ta karɓi wannan maɓallin ba. Duba maɓallan biyu kuma sake gwadawa.",
+      "badKey": "Wannan ba maɓallin DBL ba ne. Sake kwafar maɓallan biyu daga DBL.",
+      "noKey": "Ƙungiyarku ba ta da maɓallin DBL yanzu. Sake shigar da shi.",
+      "intro": "Yi wa Littafi Mai Tsarki alama don kawo su cikin ɗakin karatu na {{org}}. LangQuest tana gina su a kan sabarta. Sannan ku duba su kuma ku wallafa su. Suna zama a ƙungiyarku.",
+      "loading": "Ana tambayar DBL Littattafanku Masu Tsarki",
+      "none": "Maɓallinku ba ya buɗe kowane rubutun Littafi Mai Tsarki",
+      "noneSub": "Nemi lasisi a DBL daga Ƙungiyar Littafi Mai Tsarki ko mawallafi. Sannan ku dawo.",
+      "search": "Nemo Littafi Mai Tsarki da suna ko harshe",
+      "searchHelp": "Rubuta wani ɓangare na sunan Littafi Mai Tsarki, harshensa, ko mai ba da lasisi.",
+      "chosen_one": "Littafi Mai Tsarki · an zaɓi {{count, number}}, har zuwa {{max, number}}",
+      "chosen_other": "Littafi Mai Tsarki · an zaɓi {{count, number}}, har zuwa {{max, number}}",
+      "bibleHelp": "Yi masa alama don kawo wannan Littafi Mai Tsarki cikin ɗakin karatunku.",
+      "updateHelp": "Wannan Littafi Mai Tsarki yana cikin ɗakin karatunku. Sake shigo da shi don samun sabon juyi daga DBL.",
+      "start_one": "Shigo da Littafi Mai Tsarki {{count, number}}",
+      "start_other": "Shigo da Littattafai Masu Tsarki {{count, number}}",
+      "pickOne": "Zaɓi Littafi Mai Tsarki",
+      "startHelp": "LangQuest ta fara gina Littafi Mai Tsarki. Kowanne yana ɗaukar mintuna kaɗan, kuma yana ci gaba bayan kun rufe wannan.",
+      "changeKey": "Canza maɓallin",
+      "changeKeyHelp": "Shigar da sabon maɓallin DBL don ƙungiyarku.",
+      "removeKey": "Cire maɓallin",
+      "removeKeyHelp": "LangQuest tana goge maɓallin DBL na ƙungiyarku. Littafi Mai Tsarki da kuka wallafa suna zama a ɗakin karatunku.",
+      "buildingBody": "LangQuest tana gina Littafi Mai Tsarki a kan sabarta. Kuna iya rufe wannan, kuma zai ci gaba. Ku dawo don wallafa su.",
+      "progress": "Littafi Mai Tsarki da aka gama: {{done, number}} cikin {{total, number}}",
+      "publishHelp": "Yana ƙara waɗannan Littafi Mai Tsarki a ɗakin karatu na ƙungiyarku. Sauran ƙungiyoyi ba sa samun su.",
+      "audio": "Sauti",
+      "addAudio": "Ƙara sauti: {{name}}",
+      "audioHelp": "Yi alama don kawo wannan rikodin tare da Littafi Mai Tsarki. Mutane za su ji shi tare da rubutun.",
+      "audioAloneHelp": "Yi alama don kawo wannan rikodin. Maɓallinka ba ya buɗe rubutunsa a DBL."
     }
   },
   "moves": {
@@ -8317,14 +8595,8 @@
       "help": "Yana buɗe muhimman kalmomin da ƙungiyar take rabawa, misali jerin Turanci da kalmomin Nepali. Kowane harshe yana haɗa nasa kalmomin da su."
     },
     "list": {
-      "sub": "Kowane harshe",
       "search": "Nemi kalma ta tare",
-      "new": "Sabuwar kalma ta tare",
-      "newHelp": "Yana ƙara muhimmiyar kalma da kowane harshe a ƙungiyar zai iya haɗawa da ita.",
-      "empty": "Babu muhimman kalmomi na tare",
-      "emptySub": "Ƙara kalmomin da ƙungiyar take aiki da su, misali jerin Turanci. Sa'an nan kowane harshe yana haɗa nasa kalmomin da su.",
-      "emptySubView": "Mutumin da yake ƙara muhimman kalmomi domin ƙungiyar duka yana ƙara su.",
-      "openHelp": "Yana buɗe wannan kalmar: ma'anarta, mahaɗanta da bayani kan su."
+      "new": "Sabuwar kalma ta tare"
     },
     "edit": {
       "title": "Canza {{word}}",
@@ -8351,15 +8623,9 @@
       "linkShared": "Haɗa da kalma ta tare",
       "linkSharedHelp": "Yana haɗa wannan kalmar da kalma ta tare a wani harshe.",
       "linkOwnWordHelp": "Yana haɗa wannan kalmar da kalmar da ƙungiyar take rabawa, misali kalmar Nepali.",
-      "inLanguage": "Kalmomi a {{language}}",
-      "noneInLanguage": "Babu kalmar {{language}} da aka haɗa da wannan kalmar.",
       "linkOwn": "Haɗa kalmar {{language}}",
       "linkOwnHelp": "Yana haɗa ɗaya daga cikin muhimman kalmomin {{language}} da wannan kalmar.",
-      "openLinkHelp": "Yana buɗe wannan mahaɗin: bayaninsa, da Cire mahaɗi.",
-      "suggested": "Shawara",
-      "through": "ta hanyar {{words}}",
-      "accept": "Haɗa",
-      "acceptHelp": "Yana yin mahaɗi da {{word}}."
+      "openLinkHelp": "Yana buɗe wannan layi: kalmominsa da bayanansa."
     },
     "pick": {
       "title": "Haɗa {{word}} da",
@@ -8368,8 +8634,6 @@
       "none": "Babu kalmar da za a haɗa."
     },
     "link": {
-      "title": "{{a}} da {{b}}",
-      "open": "Buɗe {{word}}",
       "openHelp": "Yana buɗe kalma ta tare: ma'anarta da sauran mahaɗanta.",
       "noNotes": "Babu bayani kan wannan mahaɗin.",
       "sayNote": "Faɗi bayani",
@@ -8379,7 +8643,7 @@
       "addNote": "Ƙara bayani",
       "addNoteHelp": "Yana ajiye bayanin kan wannan mahaɗin.",
       "remove": "Cire mahaɗi",
-      "removeHelp": "Yana cire mahaɗin tsakanin kalmomin biyu. Bayaninsa suna nan a tarihi."
+      "removeHelp": "Yana cire {{word}} daga wannan layi. Sauran kalmomin suna nan a haɗe. Bayanan suna nan a tarihi."
     },
     "toast": {
       "added": "An ƙara {{word}}.",
@@ -8388,6 +8652,102 @@
       "linked": "An haɗa {{a}} da {{b}}.",
       "unlinked": "An cire mahaɗin.",
       "noted": "An ajiye bayanin."
+    },
+    "language": {
+      "find": "Nemo harshe",
+      "findHelp": "Rubuta sunan harshe. Harsunan da ake amfani da su suna fara bayyana, sannan jerin harsuna.",
+      "unlisted": "Ba ya cikin jerin? Ƙara sunan da ka rubuta.",
+      "unreachable": "Nema yana buƙatar haɗin intanet. Zaɓi harshe a sama, ko ƙara sunan da ka rubuta.",
+      "addTyped": "Ƙara “{{name}}” a matsayin harshe",
+      "addTypedHelp": "Yana ƙara harshe da sunan da ka rubuta. Yi amfani da shi idan jerin harsuna ba su da shi.",
+      "anotherHelp": "Yana nemo kowane harshe a jerin harsuna, ko yana ƙara sunan da ka rubuta."
+    },
+    "say": {
+      "record": "Faɗi kalmar",
+      "play": "Kunna {{word}}",
+      "pause": "Dakatar da {{word}}",
+      "playHelp": "Yana kunna kalmar kamar yadda wani ya faɗe ta.",
+      "newWord": "Faɗi sabuwar kalma",
+      "newWordHelp": "Yana ƙara sabuwar kalmar {{language}} da rikodi, kuma ya haɗa ta da {{word}}.",
+      "name": "Kalmar da aka nadi {{length}}",
+      "stop": "Dakatar da {{word}}",
+      "pillHelp": "Yana kunna kalmar. Taɓa kuma don dakatarwa. Danna ka riƙe don buɗe kalmar.",
+      "open": "Buɗe {{word}}"
     }
+  },
+  "wordColumns": {
+    "orgList": "Jerin ƙungiya",
+    "new": "Sabo",
+    "newHelp": "Yana ƙara babbar kalma a {{language}}. Kowane harshe a ƙungiyar zai iya haɗa da ita.",
+    "languageHelp": "Yana nuna kalmomin {{language}} a wannan ginshiƙi.",
+    "search": "Nemi manyan kalmomi",
+    "all": "Duka",
+    "allHelp": "Yana nuna kowane layi.",
+    "noLink": "Babu haɗi",
+    "noLinkHelp": "Yana nuna layukan da ke da ginshiƙi maras komai kawai.",
+    "empty": "Babu manyan kalmomi a {{language}}",
+    "allLinked": "Kowace kalma tana da haɗi.",
+    "openHelp": "Yana buɗe wannan kalma: ma'anarta, haɗinta da bayanai a kansu.",
+    "plus": "Haɗa kalmar {{language}} da {{word}}",
+    "plusHelp": "Yana haɗa kalmar {{language}} da wannan kalma, ko yana ƙara sabuwa.",
+    "find": "Nemi kalma",
+    "findOrAdd": "Nemi ko ƙara kalma",
+    "linkHelp": "Yana haɗa wannan kalma da {{word}}.",
+    "unlinkHelp": "Yana cire haɗin da {{word}}.",
+    "add": "Ƙara \"{{word}}\"",
+    "addHelp": "Yana ƙara kalmar a {{language}} kuma yana haɗa ta da {{word}}.",
+    "noWords": "Babu kalmomin {{language}} tukuna.",
+    "columnTitle": "Ginshiƙi na {{n}}",
+    "columnHelp": "Yana zaɓar harshen wannan ginshiƙi. Harshen da ke cikin wani ginshiƙi zai musanya wuri da wannan.",
+    "addColumn": "Ƙara ginshiƙi",
+    "addColumnHelp": "Yana ƙara ginshiƙi don ƙarin harshe ɗaya.",
+    "removeColumn": "Cire wannan ginshiƙi",
+    "removeColumnHelp": "Yana cire wannan ginshiƙi daga tebur. Kalmomin ba sa canzawa.",
+    "inRows": "A layuka {{n}}",
+    "inRowsHelp": "Lambar tana nuna layuka nawa ke da wannan kalma."
+  },
+  "orgRemove": {
+    "button": "Cire ƙungiya",
+    "buttonHelp": "Yana cire wannan ƙungiyar ga duk membobinta. Ba a goge komai ba. Mai gudanarwa zai iya dawo da ita.",
+    "ask": "A cire {{name}}?",
+    "done": "An cire {{name}}",
+    "banner": "{{person}} ya cire {{name}}",
+    "switchHelp": "Yana buɗe jerin ƙungiyoyinka don ka buɗe wata.",
+    "restore": "Dawo da shi",
+    "restoreHelp": "Yana dawo da ƙungiyar ga duk membobinta, kamar yadda take.",
+    "restored": "An dawo da {{name}}",
+    "removed": "An cire",
+    "removedHelp": "Ƙungiyoyin da mai gudanarwa ya cire. Taɓa ɗaya don buɗe ta. Mai gudanarwa zai iya dawo da ita.",
+    "where": "{{switchOrg}} → {{removed}} → {{restore}}",
+    "removedLine": "{{person}} · {{date}}"
+  },
+  "languageRemove": {
+    "button": "Cire harshe",
+    "buttonHelp": "Yana cire wannan harshen ga duk membobin ƙungiyar. Ba a goge komai ba. Mai gudanarwa zai iya dawo da shi.",
+    "restoreHelp": "Yana dawo da harshen ga kowa, kamar yadda yake.",
+    "removedHelp": "Harsunan da mai gudanarwa ya cire. Taɓa ɗaya don buɗe shi. Mai gudanarwa zai iya dawo da shi.",
+    "where": "{{manage}} → {{removed}} → {{restore}}"
+  },
+  "known": {
+    "row": "Harsunan da na sani",
+    "help": "Taimako da Littafi Mai Tsarki a waɗannan harsuna suna fara bayyana idan kana dubawa.",
+    "add": "Ƙara {{name}}",
+    "addHelp": "Yana ƙara wannan harshe cikin harsunan da ka sani.",
+    "remove": "Cire {{name}}",
+    "removeHelp": "Yana cire wannan harshe daga jerin.",
+    "other": "Wasu harsuna",
+    "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
+  },
+  "videoDownloads": {
+    "section": "Bidiyo",
+    "title": "Bidiyo a wayoyi",
+    "person": "Kowane mutum ya zaɓa",
+    "personSub": "A kunne har sai mutum ya kashe shi",
+    "always": "A sauke koyaushe",
+    "alwaysSub": "Kowace waya tana sauke bidiyon nassosin da take ajiyewa",
+    "never": "Kada a taɓa saukewa",
+    "neverSub": "Bidiyo suna kunnuwa ne kawai da haɗi",
+    "help": "Yana zaɓar ko wayoyin ƙungiyar za su sauke bidiyo tare da nassosin da suke ajiyewa.",
+    "saved": "Bidiyo a wayoyi: {{choice}}"
   }
 }

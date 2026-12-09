@@ -1,14 +1,16 @@
 import * as Updates from 'expo-updates';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import { t } from '../i18n';
 import { noteExpected } from '../diagnostics/report';
 import { C, radius, space, type as T } from '../ui/theme';
-import { updateFailure, updateStatus } from './updateStatus';
+import { updateFailureNote, updateStatus } from './updateStatus';
 import { lookForUpdate } from './updatesHeld';
 import { isRecording } from '../recording/recorderState';
 import { useIsRecording } from '../recording/useIsRecording';
+import { flushDrafts } from '../drafts/flushDrafts';
+import { keepPageForRestart } from './reopen';
 
 /**
  * One line at the top of the app saying where an OTA update has got to, and
@@ -16,6 +18,9 @@ import { useIsRecording } from '../recording/useIsRecording';
  * silent and the swap happens at an arbitrary later cold start. A check or
  * download that failed shows nothing (decisions.md 166): diagnostics hear
  * why, and the next return to the app looks again.
+ *
+ * Its restart opens the app again on the page it was on, with what was being
+ * typed (shell/reopen.ts, drafts/flushDrafts.ts).
  *
  * While a take is being recorded or saved, the ready line goes quiet and
  * restarts nothing: a restart would cut the take off (UI audit, finding 26).
@@ -35,8 +40,15 @@ export function UpdateBanner() {
   const u = Updates.useUpdates();
   const status = updateStatus(u);
   const pending = u.isUpdatePending;
-  const failure = updateFailure(u);
-  useEffect(() => { if (failure) noteExpected('update check', failure); }, [failure]);
+  // Each failure counted once: expo-updates hands the same error over again, a new object, on every
+  // change of its state (a download's progress, the next check starting).
+  const failure = updateFailureNote(u);
+  const noted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!failure || failure.key === noted.current) return;
+    noted.current = failure.key;
+    noteExpected(failure.where, failure.error, failure.code);
+  }, [failure]);
 
   const check = useCallback(() => lookForUpdate(), []);
 
@@ -46,15 +58,22 @@ export function UpdateBanner() {
       if (state !== 'active') return;
       // Nothing to look for once a bundle is already waiting to be launched.
       if (pending) return;
-      // Offline or the update server is away: expected, and the banner shows it.
-      void check().catch((e: unknown) => noteExpected('update check', e));
+      // Offline or the update server is away: expected, and counted once, from expo-updates' own
+      // state (`checkError`, above), which the same failure also sets.
+      void check().catch(() => {});
     });
     return () => sub.remove();
   }, [check, pending]);
 
   const recording = useIsRecording();
+  // The restart keeps the page and what is being typed first, so the app comes back where the person was (shell/reopen.ts).
   const onPress = useCallback(() => {
-    if (status?.action === 'restart' && !isRecording()) void Updates.reloadAsync().catch((e: unknown) => noteExpected('update reload', e));
+    if (status?.action !== 'restart' || isRecording()) return;
+    void (async () => {
+      await flushDrafts();
+      await keepPageForRestart();
+      await Updates.reloadAsync();
+    })().catch((e: unknown) => noteExpected('update reload', e));
   }, [status?.action]);
 
   if (!status) return null;

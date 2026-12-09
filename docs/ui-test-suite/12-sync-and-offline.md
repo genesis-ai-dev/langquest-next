@@ -13,7 +13,7 @@ display name.
 
 The screen (docs/decisions/2026-11-18-sync-and-offline-one-screen.md):
 - It is titled "Sync and offline". It opens from Me's "Sync and offline"
-  row, the header's sync icon, the upload bar, and Sign out's "See what is
+  row, the header's sync icon, and Sign out's "See what is
   waiting". "Sync" below is short for it. Me has no other Sync row.
 - First a status card: a strip with this phone on the left and the cloud
   on the right, then the status word ("Live", "Connected", "Offline", "Not
@@ -767,7 +767,7 @@ Steps:
 
 Expected:
 - Step 1: no update banner at all (decision 166). Offline is shown where it
-  belongs: the sync icon, and the upload bar when anything waits.
+  belongs: the sync icon, with its number when anything waits.
 - Step 2: the app checks again; a download shows "Downloading update…",
   then "Update ready — tap to restart".
 
@@ -832,9 +832,10 @@ Expected:
   (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md);
   the web, where this test runs, never can.
 - Step 2: the toast ends "Your team gets it when this device is connected."
-  The upload bar says "{n} passage(s) waiting to upload · Offline", the
-  sync icon's number (the recording and its version are one passage), and
-  never "Uploading". On Sync and offline, Uploads says the same, and P-Q4's row
+  The sync icon says "Offline, {n} to send" (the recording and its version
+  are one passage), and no bar above the screen says it
+  (docs/decisions/2026-12-03-the-sync-cloud-alone-says-what-waits-to-upload.md).
+  Nothing says "Uploading". On Sync and offline, Uploads says the same, and P-Q4's row
   "0 of {n} recording(s) uploaded".
 - Step 3: "Downloads" says "Checks for new work when back online" (or "{n}
   recordings to receive", the files this device already knows it must

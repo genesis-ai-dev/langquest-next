@@ -2,13 +2,17 @@
 // ReviewQuestion, ReviewDecide, ReviewSayWhy and the agreed "Background,
 // open"): the three-step strip under the header, the dots that count
 // questions, a question in a card with a speaker, the two big Decide cards,
-// and Background as one sheet with chips (Passage, Guide, Notes, Key words,
-// Earlier). The Passage chip is the Bible the translator used: a player
+// and Background as one sheet with chips (Passage, Notes, Earlier; the study
+// and the key words are rows on Listen since 2026-12-03,
+// docs/decisions/2026-12-03-a-note-says-what-it-is-on.md). The Passage chip is the Bible the translator used: a player
 // with a Bible picker, Back 10 s and Note (a note on the verse playing), and
 // the passage's verses with the team's notes marked in amber with their
 // author. Built from kit.tsx and theme tokens; every press goes through the
 // kit or useHelpSpot (with its HelpBadge) so help mode explains it.
-import { commands, replyOf, termNotesFor, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { firstKnown, knownFirst } from '../reference/knownModel';
+import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
+import { commands, replyOf, usedOn, type KindDef, type NoteAnchor, type PassageNote, type Shows, type SourcedQuestion } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -30,7 +34,6 @@ import { when } from '../passage/passageView';
 import { Authored, ReportFlag } from '../moderation/reportSheet';
 import { recordTarget } from '../moderation/reportTargets';
 import { clockMs, questionSource, YES_NO, yesNoLabel, type Stage, type StageId } from './capture';
-import { TeamStudyPart } from './parts';
 import { EarlierPane, VerseDot, VerseDots } from '../helps/reference';
 import { offersFor } from '../sources/model';
 import { useNoteStep } from '../checks/useNoteStep';
@@ -45,7 +48,7 @@ import { draftKey, EMPTY_NOTE, isNoteDraft } from '../drafts/draftModel';
 import { useDraft } from '../drafts/useDraft';
 import { SavedMark } from '../ui/SavedMark';
 import type { BackgroundData } from './reviewText';
-import { NotedRow, NotesUnder } from './notesOn';
+import { NotesUnder } from './notesOn';
 import { a11yState } from '../ui/a11yModel';
 
 // ---- the strip of steps ----------------------------------------------------------------------
@@ -155,12 +158,13 @@ export function OutcomePill(props: { label: string }) {
 
 // ---- Background ------------------------------------------------------------------------------
 
-type Tab = 'passage' | 'guide' | 'notes' | 'terms' | 'earlier';
+type Tab = 'passage' | 'notes' | 'earlier';
 
 /**
  * Background as one sheet: chips switch between the passage in the Bible
- * the translator used, the team's study, notes, key words and earlier
- * checks. Leaving for a key term or the study closes the sheet first.
+ * the translator used, notes and earlier checks. The key words and the
+ * team's study are on Listen itself, a row each, so a hold notes them
+ * (docs/decisions/2026-12-03-a-note-says-what-it-is-on.md).
  */
 export function BackgroundSheet(props: {
   ctx: Ctx;
@@ -173,12 +177,8 @@ export function BackgroundSheet(props: {
   usage: Usage;
   kind: (id: string) => KindDef;
   onClose: () => void;
-  onOpenTerm: (termId: string) => void;
-  onOpenStep: (stepId: string) => void;
-  onOpenStudy: () => void;
   onMoreBibles: () => void;
-  /** A note on a key word, or a reply to a note (decisions.md 149): the screen's note sheet opens over this one. */
-  onNote: (anchor: NoteAnchor, title: string, where: string) => void;
+  /** A reply to a note (decisions.md 149): the screen's note sheet opens over this one. */
   onReply: (n: PassageNote) => void;
   /** A note on a verse, written here: it goes with the review. */
   onAddNote: (anchor: NoteAnchor, c: { text: string; hash: string | null }) => void;
@@ -192,9 +192,7 @@ export function BackgroundSheet(props: {
   const bibleShown = shows.bibleAudio || shows.bibleText || !!props.bible;
   const chips: { id: Tab; label: string; help: string; count?: number }[] = [
     ...(bibleShown ? [{ id: 'passage' as const, label: t('review.simple.chips.passage'), help: t('review.simple.chips.passageHelp') }] : []),
-    ...(data.study && (shows.guideAudio || shows.guideText) ? [{ id: 'guide' as const, label: t('review.simple.chips.guide'), help: t('review.simple.chips.guideHelp') }] : []),
     ...(shows.notes ? [{ id: 'notes' as const, label: t('review.simple.chips.notes'), help: t('review.simple.chips.notesHelp'), count: data.notes.length }] : []),
-    ...(shows.terms ? [{ id: 'terms' as const, label: t('review.simple.chips.terms'), help: t('review.simple.chips.termsHelp'), count: data.terms.length }] : []),
     ...(shows.earlier ? [{ id: 'earlier' as const, label: t('review.simple.chips.earlier'), help: t('review.simple.chips.earlierHelp'), count: v.p.versions.length + data.earlier.length }] : [])
   ];
   const [tabState, setTab] = useState<Tab>('passage');
@@ -211,32 +209,10 @@ export function BackgroundSheet(props: {
           hear={shows.bibleAudio || !!props.bible} read={shows.bibleText || !!props.bible}
           {...(props.bible ? { bible: props.bible } : {})} />
       ) : null}
-      {tab === 'guide' && data.study ? (
-        <Group><TeamStudyPart ctx={ctx} study={data.study} onOpenStep={props.onOpenStep} onOpenStudy={props.onOpenStudy} /></Group>
-      ) : null}
       {tab === 'notes' ? (
         data.notes.length === 0 ? <Text style={[txt.smMuted, styles.empty]}>{t('review.simple.noNotes')}</Text> : (
           // Newest first, each with Reply and its replies under it (decisions.md 149); a reply whose note is not shown here stands alone.
           <NotesUnder ctx={ctx} p={v.p} notes={[...topNotes(data.notes)].reverse()} label={data.anchor} older={data.olderVersion} onReply={props.onReply} />
-        )
-      ) : null}
-      {tab === 'terms' ? (
-        data.terms.length === 0 ? <Text style={[txt.smMuted, styles.empty]}>{t('review.simple.noTerms')}</Text> : (
-          <Group>
-            {data.terms.map((term, i) => {
-              const rendering = term.renderings.at(-1)?.rendering;
-              return (
-                <HelpRow key={term.termId} of="review.termRow">
-                  <NotedRow last={i === data.terms.length - 1}
-                    row={<Row icon="key" label={term.term} sub={rendering ? t('review.simple.theirWord', { word: rendering }) : t('review.simple.noWordYet')}
-                      help={t('passage.version.termHelp')} last onPress={() => props.onOpenTerm(term.termId)} />}
-                    note={{ label: t('review.notesOn.addOn', { what: term.term }), help: t('review.notesOn.addOnHelp'),
-                      onPress: () => props.onNote({ kind: 'term', termId: term.termId }, t('review.notesOn.noteOn', { what: term.term }), term.term) }}
-                    notes={<NotesUnder ctx={ctx} p={v.p} notes={termNotesFor(v.p, term.termId)} onReply={props.onReply} />} />
-                </HelpRow>
-              );
-            })}
-          </Group>
         )
       ) : null}
       {/* Every version and what was said about each, as the recorder shows them (decision 91). */}
@@ -272,7 +248,11 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const [openVerse, setOpenVerse] = useState<string | null>(null);
   // A verse tapped where audio can't jump to it: Note then notes that verse.
   const [picked, setPicked] = useState<string | null>(null);
-  const option = passage.options.find((o) => o.itemId === (chosen ?? theirs)) ?? passage.options[0];
+  // The languages the reviewer knows first (Me → Languages I know): the translator's Bible when the reviewer knows its language, else one they know.
+  const { knows } = useKnownLanguages(ctx.session.actorId);
+  const byKnown = useMemo(() => knownFirst(passage.options, (o) => o.language, knows), [passage.options, knows]);
+  const [otherBibles, setOtherBibles] = useState(false);
+  const option = (chosen ? passage.options.find((o) => o.itemId === chosen) : undefined) ?? firstKnown(passage.options, theirs, knows);
   const src = usePassageSource(ctx, option, passage);
   const plan = src?.plan ?? null;
   const signature = `${option?.itemId ?? ''}:${passage.ref}:${plan?.parts.length ?? 0}`;
@@ -283,6 +263,8 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
       const ch = src?.chapters.find((c) => c.chapter === part?.chapter);
       return ch ? ch.resolve() : Promise.reject(new Error(t('review.simple.noAudioChapter')));
     },
+    local: (i) => !!src?.chapters.find((c) => c.chapter === plan?.parts[i]?.chapter)?.local,
+    language: { orgId: ctx.language.orgId, languageId: v.languageId },
     onPlayed: () => { if (option) usage.open(option.itemId); }
   });
   const verseNotes = useMemo(() => {
@@ -302,6 +284,14 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
   const note = useHelpSpot(t('review.simple.note'), t('review.simple.noteHelp'), noteHere);
   const pick = useHelpSpot(t('review.simple.chooseBible'), t('review.simple.chooseBibleHelp'), () => setPicking((x) => !x));
 
+  const bibleRow = (o: (typeof passage.options)[number]) => (
+    <HelpRow key={o.itemId} of="review.bible">
+      <Row label={o.abbreviation} role="radio" selected={o.itemId === option?.itemId}
+        sub={o.itemId !== theirs ? o.name : props.translatorIsYou ? t('review.simple.youUsedIt', { bible: o.name }) : t('review.simple.nameUsedIt', { bible: o.name, name: props.translator })}
+        right={o.itemId === option?.itemId ? <Ico name="check" size={20} color={C.primary} /> : <View />} help={t('review.simple.bibleRowHelp')}
+        onPress={() => { setChosen(o.itemId); usage.open(o.itemId); setPicking(false); }} />
+    </HelpRow>
+  );
   if (!passage.range) {
     return <Text style={[txt.smMuted, styles.empty]}>{t('review.simple.noVerses')}</Text>;
   }
@@ -335,14 +325,9 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
         </View>
         {picking ? (
           <View style={styles.pickList}>
-            {passage.options.map((o, i) => (
-              <HelpRow key={o.itemId} of="review.bible">
-                <Row label={o.abbreviation} role="radio" selected={o.itemId === option?.itemId}
-                  sub={o.itemId !== theirs ? o.name : props.translatorIsYou ? t('review.simple.youUsedIt', { bible: o.name }) : t('review.simple.nameUsedIt', { bible: o.name, name: props.translator })}
-                  right={o.itemId === option?.itemId ? <Ico name="check" size={20} color={C.primary} /> : <View />} help={t('review.simple.bibleRowHelp')}
-                  onPress={() => { setChosen(o.itemId); usage.open(o.itemId); setPicking(false); }} />
-              </HelpRow>
-            ))}
+            {byKnown.mine.map(bibleRow)}
+            {byKnown.other.length ? <OtherLanguagesRow count={byKnown.other.length} open={otherBibles} onPress={() => setOtherBibles((x) => !x)} /> : null}
+            {otherBibles ? byKnown.other.map(bibleRow) : null}
             {read ? <Row icon="plus" label={t('review.simple.moreBibles')} sub={t('review.simple.moreBiblesSub')} onPress={props.onMoreBibles} last /> : null}
           </View>
         ) : null}

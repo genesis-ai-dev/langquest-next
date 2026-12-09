@@ -364,6 +364,8 @@ begin
   -- The language's audio and the audio no language claimed.
   if (v->'audio'->>'takes')::int <> 4 or (v->'audio'->>'micRefused')::int <> 1 then raise exception 'audio: %', v->'audio'; end if;
   if (v->'load'->>'staleCheckpoints')::int <> 1 or (v->'load'->>'readMs')::int <> 10 then raise exception 'load: %', v->'load'; end if;
+  -- Sync timings come from syncs that reached the server (2026-12-04): the one here failed, so it has none.
+  if (v->'sync'->>'okCount')::int <> 0 or v->'sync'->>'p95Ms' is not null or (v->'sync'->>'phoneBound')::int <> 0 then raise exception 'sync timings: %', v->'sync'; end if;
   if (v->>'diagDropped')::int <> 7 or (v->'device'->>'lostFiles')::int <> 1 then raise exception 'device: %', v; end if;
   if jsonb_array_length(v->'auth') <> 2 or (v->'expected'->0->>'count')::int <> 12 then raise exception 'auth and expected: %', v; end if;
 end $$;
@@ -386,6 +388,9 @@ begin
   if not exists (select 1 from jsonb_array_elements(v->'silent') x where x->>'profileId' = 'dg_lead') then
     raise exception 'org_summary should name members never heard from: %', v->'silent';
   end if;
+  if jsonb_typeof(v->'quiet') is distinct from 'array' then raise exception 'org_summary should list members quiet in the window: %', v; end if;
+  -- Our own accounts, by id only, for the report to mark ("Who hit it").
+  perform * from diag.our_accounts();
   v := diag.person('dg_t1', interval '1 day');
   if jsonb_typeof(v->'dg_dT2'->'auth') is distinct from 'array' or jsonb_typeof(v->'dg_dT2'->'orgs') is distinct from 'array' then raise exception 'person: %', v; end if;
 end $$;

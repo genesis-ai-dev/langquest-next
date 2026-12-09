@@ -585,14 +585,17 @@ test('NOORG-020 A request that is not sent', async ({ page }) => {
 
 // ---- When an admin answers ---------------------------------------------------------------
 
-/** Open "{name} wants to join" on an admin's My Work, behind "n more for you" when other requests come first. */
+/**
+ * Open "{name} wants to join" on an admin's My Work, behind "n more for you" when other requests come first.
+ * The request rows show before a fresh device's language has arrived, under the "Get … ready" card, and that
+ * card changes when the pull lands, moving the rows: a tap then can miss the row (LAN-326, one nightly in 19).
+ * So wait for the language before the row is tapped.
+ */
 async function openRequest(page: Page, name: string) {
-  // A fresh device draws My Work before its language has arrived, and the card above this list comes when the
-  // pull lands. A tap on the row during that redraw was lost on a busy runner: My Work stayed open (LAN-326).
-  await languageArrived(page);
   const row = text(page, `${name} wants to join`);
   const more = text(page, /^\d+ more for you$/);
   await expect(row.or(more)).toBeVisible({ timeout: 90_000 });
+  await languageArrived(page);
   if (!await row.isVisible()) await more.click();
   await expect(row).toBeVisible({ timeout: 30_000 });
   return row;

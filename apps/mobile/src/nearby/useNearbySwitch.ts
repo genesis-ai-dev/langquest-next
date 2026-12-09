@@ -10,6 +10,6 @@ export function useNearbySwitch(_ctx: Ctx): NearbySwitchHandle | null {
 }
 
 /** The header's Share nearby button: none on the web, which does not share nearby. */
-export function useNearbyButton(_ctx: Ctx): NearbyButtonState | null {
+export function useNearbyButton(_ctx: Ctx, _again?: unknown): NearbyButtonState | null {
   return null;
 }

@@ -5,7 +5,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportError } from '../diagnostics/report';
+import { draftWriteFailed } from './draftFailure';
 import { hasContent, parseDraft, serializeDraft } from './draftModel';
+import { onFlush } from './flushDrafts';
 import type { SaveStatus } from '../ui/savedModel';
 
 const WRITE_AFTER_MS = 400;
@@ -45,7 +47,7 @@ export function useDraft<T>(key: string | null, empty: T, valid: (x: unknown) =>
       else await AsyncStorage.removeItem(k);
       if (latest.current === v) setStatus(hasContent(v) ? 'saved' : 'idle');
     } catch (e) {
-      reportError('draft: write', e);
+      draftWriteFailed('draft: write', k, e); // i18n-ignore: log label
       setStatus('failed');
     }
   }, []);
@@ -89,6 +91,11 @@ export function useDraft<T>(key: string | null, empty: T, valid: (x: unknown) =>
   useEffect(() => () => {
     if (timer.current && key) { clearTimeout(timer.current); timer.current = null; void write(key, latest.current); }
   }, [key, write]);
+
+  // An update's restart writes what is waiting first (flushDrafts.ts).
+  useEffect(() => onFlush(async () => {
+    if (timer.current && key) { clearTimeout(timer.current); timer.current = null; await write(key, latest.current); }
+  }), [key, write]);
 
   const clear = useCallback(async () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }

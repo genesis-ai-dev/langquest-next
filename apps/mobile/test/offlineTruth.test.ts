@@ -1,7 +1,7 @@
 // Nearby sync's words, which a phone loads at start: a book says files come from a teammate's phone in them.
 import '../src/nearby/nearbyWords';
 import { saysOffline } from '../src/sync/networkWake';
-import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, letGoWords, noRoomWords, offlineLook, referenceUnits, workKept } from '../src/sync/offlineModel';
+import { fillBanner, fits, groupLook, groupOffline, groupProgress, groupSpoken, keepAsk, keepAskAtOnce, keepShownAfter, letGoWords, noRoomWords, offlineLook, referenceUnits, workKept } from '../src/sync/offlineModel';
 import type { KeptOffline } from '../src/sync/offlineText';
 import { waitingHere } from '../src/sync/uploadsModel';
 
@@ -180,6 +180,21 @@ describe("a book's download line tells the truth", () => {
     expect(groupLook(some, online)).toMatchObject({ title: '1 of 3 on this device', tone: 'plain' });
   });
 
+  // Carl, 2026-12-02: signed in again on a reinstalled phone, Matthew's header said "Downloading for offline" before he
+  // had asked for anything. What came were the passages kept as his work, which come unasked: it says so, and counts those.
+  it('says the passages coming unasked are the person’s own, and counts those', () => {
+    const own = groupOffline(ids, counted({ 'GEN.1': kept({ reason: 'worked', ready: true }), 'GEN.2': kept({ reason: 'asked' }) }), new Set());
+    expect(groupLook(own, { ...online, downloading: true })).toMatchObject({ title: 'Downloading your passages · 1 of 2', tone: 'downloading', tap: 'keep' });
+    expect(groupLook(own, online)).toMatchObject({ title: 'Waiting to download your passages · 1 of 2', tone: 'waiting' });
+    // Offline, why it waits comes first, as before.
+    expect(groupLook(own, { ...online, offline: true }).title).toBe('Connect to finish downloading · 1 of 3');
+    // Once they are here, the header counts the book's passages on this device, as before.
+    expect(groupLook(groupOffline(ids, counted({ 'GEN.1': kept({ reason: 'worked', ready: true }) }), new Set()), online).title).toBe('1 of 3 on this device');
+    // A passage the person chose: the download is theirs, counted over the book.
+    const chose = groupOffline(ids, counted({ 'GEN.1': kept({ reason: 'worked' }), 'GEN.2': kept({}) }), new Set(['GEN.2']));
+    expect(groupLook(chose, { ...online, downloading: true }).title).toBe('Downloading for offline · 0 of 3');
+  });
+
   it('says where the passages stand as none, some or all, the same words a passage uses', () => {
     expect(groupLook(none, online).title).toBe('Not on this device');
     expect(groupLook(some, online).title).toBe('1 of 3 on this device');
@@ -303,7 +318,7 @@ describe("a book's download line tells the truth", () => {
     expect(keepAsk('Luke', 97, cost, false)).toEqual({
       title: 'Download Luke for offline?', size: '240 MB', what: 'Recordings for 97 passages',
       lines: ["Their reference material comes too. Its size isn't known until it arrives.", 'This device has room for 3 GB.'],
-      confirm: 'Download · 240 MB',
+      confirm: 'Download · 240 MB', bytes: 240 * MB, room: 3 * 1024 * MB,
       help: "Keeps every passage's recordings and reference material on this device, so they work without a connection."
     });
     expect(keepAsk('Luke', 1, cost, false).what).toBe('Recordings for 1 passage');
@@ -314,6 +329,33 @@ describe("a book's download line tells the truth", () => {
       lines: expect.arrayContaining(["They come from teammates' phones when you meet, or from the internet once you're online."]),
       help: expect.stringMatching(/^Keeps every passage's recordings and reference material on this phone\./)
     });
+  });
+
+  // Carl, 2026-12-02: while his own passages came down, a tap on Download took seconds to open the sheet, since it asked
+  // the size and room again first. The size the button shows opens it at once; the fresh answer follows.
+  it('opens the sheet at once from the size worked out before the tap, only where it is known and fits', () => {
+    const cost = { bytes: 240 * MB, files: 120, here: 0, room: 3 * 1024 * MB };
+    expect(keepAskAtOnce('Luke', 97, cost, false)).toEqual(keepAsk('Luke', 97, cost, false));
+    // Not worked out yet, or worked out as not there to say: the tap asks first, as before.
+    expect(keepAskAtOnce('Luke', 97, null, false)).toBeNull();
+    expect(keepAskAtOnce('Luke', 97, { ...cost, bytes: null, files: null }, false)).toBeNull();
+    // Short of room: the tap asks again, since room changes, and says why if it still does not fit.
+    expect(keepAskAtOnce('Luke', 97, { ...cost, room: 100 * MB }, false)).toBeNull();
+  });
+
+  it('says the size asked again in the open sheet, closes it where it no longer fits, and never reopens it', () => {
+    const before = keepAsk('Luke', 97, { bytes: 240 * MB, files: 120, here: 0, room: null }, false);
+    const fresh = keepAsk('Luke', 97, { bytes: 238 * MB, files: 119, here: 1, room: null }, false);
+    const open = { ask: before, open: true };
+    expect(keepShownAfter(open, true, fresh)).toEqual({ ask: fresh, open: true });
+    // No longer fits (a toast says why): the sheet closes, its words staying while it slides away.
+    expect(keepShownAfter(open, true, null)).toEqual({ ask: before, open: false });
+    // Kept or cancelled before the answer came: it stays closed.
+    const closed = { ask: before, open: false };
+    expect(keepShownAfter(closed, true, fresh)).toBe(closed);
+    // Not opened at once: the fresh answer opens it, and where it does not fit nothing opens.
+    expect(keepShownAfter(null, false, fresh)).toEqual({ ask: fresh, open: true });
+    expect(keepShownAfter(null, false, null)).toBeNull();
   });
 
   it('says why there is no size to say: not worked out, recordings here already, or none made yet', () => {

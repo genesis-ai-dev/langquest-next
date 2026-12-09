@@ -1,7 +1,9 @@
+import { classifyTransferFailure } from '@langquest-next/sync';
 import type { NearbyStudyLinks } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths, type Directory } from 'expo-file-system';
 import { noteExpected } from '../diagnostics/report';
+import { timedTransfer } from '../diagnostics/diagnostics';
 import { wornNow } from '../shell/appCovered';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
 import { onStudyFiles, refusedBy, studyFolder } from './studyFiles';
@@ -197,6 +199,17 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     if (left <= 0 || (!needed && wornNow())) return null;
     return { stagingUri: new File(dir, studyFolder.nameOf(url) + STAGING).uri, maxBytes: Math.min(STUDY_LINK_MAX_BYTES, left), minFreeBytes: RECORDING_RESERVE_BYTES };
   },
+  // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after, each one an ask. Once
+  // one is bigger than the room left, that room takes no more until a session works it out again (`lacking`).
+  tooBig: (url) => {
+    const needed = neededNow().has(url);
+    const left = needed ? neededWordLeft : Math.min(wordLeft, spareLeft);
+    // Only when the room left, not the most a teammate's file may be, was what it went over.
+    if (left >= STUDY_LINK_MAX_BYTES) return false;
+    if (needed) neededWordLeft = 0;
+    else wordLeft = 0;
+    return true;
+  },
   adopt: async (url, stagingUri, size) => {
     const dir = studyFolder.dir();
     if (!dir) return;
@@ -272,7 +285,7 @@ async function recheck(): Promise<void> {
       }
       const staged = new File(dir, name + CHECKING);
       let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
+      const download = async () => {
         if (staged.exists) staged.delete();
         await Promise.race([
           File.downloadFileAsync(url, staged),
@@ -281,7 +294,13 @@ async function recheck(): Promise<void> {
         const dest = new File(dir, name);
         if (dest.exists) dest.delete();
         staged.move(dest);
-        studyFolder.present.set(name, dest.uri);
+        return { bytes: dest.size, uri: dest.uri };
+      };
+      try {
+        // Tallied as the study files' own fetches are (studyFiles.ts), under the open language.
+        const where = studyFolder.tallyAs();
+        const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
+        studyFolder.present.set(name, uri);
         sizes.delete(name);
         urls.delete(url);
         changed = true;
@@ -290,7 +309,7 @@ async function recheck(): Promise<void> {
         if (refusedBy(e)) {
           dropGiven(dir, url, urls);
           changed = true;
-        } else noteExpected('study files: a teammate\'s, fetched again', e);
+        } else noteExpected('study files: a teammate\'s, fetched again', e, classifyTransferFailure(e));
         try { if (staged.exists) staged.delete(); } catch { /* next launch */ }
       } finally {
         clearTimeout(timer);

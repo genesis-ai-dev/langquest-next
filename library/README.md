@@ -113,6 +113,111 @@ last seeded:
 npm run library:seed -- --only langquest.flow.spoken_oral --dry-run
 ```
 
+`--check-files` asks for every file the guides and key-word lists name
+(step audio, pictures, maps, key-word recordings) before anything is
+published, and needs the network even with `--dry-run`. FIA deletes a
+step's recording when it publishes a newer version of it, so an address
+that loaded when the guides were fetched can answer 403 by the time they are
+published. If any file does not load, the seed prints how many, by answer,
+kind and language, writes every one with the guides that name it to
+`$TMPDIR/langquest-seed-files-<time>.tsv`, and publishes nothing. Run it
+again without `--check-files` to publish anyway.
+
+```sh
+npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --check-files
+```
+
+`--compare` reads the version of each guide collection published now at
+`SUPABASE_URL` and compares it, guide by guide, with the one the seed would
+publish. It stops, publishing nothing, if a step that names a recording now
+would name none, or a passage would be left out, and lists every one in
+`$TMPDIR/langquest-seed-compare-<time>.tsv`. A phone plays a step's
+recording from the file it kept under that step's address, so a step left
+without one goes silent even where the recording was downloaded (FIA's API
+gave Luke 1:5–25's revised English steps 2 to 5 none on 2026-12-02). What
+else changed it counts: guides changed, recordings moved or gained, steps
+whose text changed. It reads with the service role key, so against a hosted
+project it needs `--hosted`, even with `--dry-run`. Run it again without
+`--compare` to publish anyway. Before a hosted FIA re-seed, run both on a
+dry run.
+
+A passage FIA's material lacks is not left out when a guide for it is
+published now: before building, the seed reads each FIA collection's
+published version at `SUPABASE_URL` and keeps every guide whose verses no
+passage of FIA's material covers (`scripts/seed-carry.ts`,
+docs/decisions/2026-12-03-the-seed-keeps-a-published-fia-guide-fias-api-cannot-give.md).
+FIA's API answered Numbers 5:5–10, 5:11–31 and 20:1–13 with an error in
+every language on 2026-12-02. The seed names each guide it keeps. A guide a
+passage of FIA's material overlaps gives way to FIA's own. A dry run that
+cannot reach the database says so and keeps none.
+
+```sh
+npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --compare --check-files
+```
+
+When a run has already published a version without such a guide, the
+version published now no longer has it. `--keep-from <hash>` (repeatable,
+one per collection) names an earlier published version of an FIA
+collection the run builds, and the seed keeps that collection's guides from
+it instead. On 2026-12-03 English was published by a seed from before
+keeping, without the three Numbers guides; the version before it,
+`67f9f474e35d4f48e948371eb36045890bc9ce1a4ab43401494fadcc4b708a26`, has
+them. A hash that is no published version of a collection the run builds
+stops the run.
+
+```sh
+npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-2026-12 --only langquest.fia.eng --keep-from 67f9f474e35d4f48e948371eb36045890bc9ce1a4ab43401494fadcc4b708a26 --compare
+```
+
+`--fia-files <dir>` keeps FIA's files for LangQuest
+(docs/decisions/2026-12-02-langquest-keeps-the-files-its-fia-guides-name.md,
+`scripts/fia-files.ts`). The seed downloads every step recording, picture,
+map and key-word recording that FIA's guides and key words name into the
+folder. Each file is named by its SHA-256, and `index.json` maps each
+address to its file, so a second run downloads only what is new. A film
+stays at FIA's address, with LangQuest's 360-line phone copy named beside it
+(`scripts/fia-films.ts`): the seed reads the `video-copies` release's
+`manifest.json` (or `VIDEO_COPIES_URL`), brings each copy and still picture
+into the folder, and puts them in R2 with the rest. It names the films that
+have no copy yet, with the command that makes them
+(`gh workflow run video-copies.yml -f films=<ids>`). The guides become `study@2`, which names each file by hash
+beside FIA's address, and the key words name their recordings the same way.
+Before anything is published, every file not yet in R2 goes to
+`langquest/_org/<sha256>.<ext>`. It goes through the Worker at `API_URL`
+(`http://127.0.0.1:8787` locally, `npm run web:dev`) with the service role
+key. The Worker serves LangQuest's copy to a person whose organization may
+read a guide that names it.
+
+A file that does not download (FIA answers 403 for a version it deleted)
+stops the run, with every such file listed in
+`$TMPDIR/langquest-seed-fia-files-<time>.tsv`; run it again to try them
+again. `--allow-missing-files` publishes those at FIA's address alone, and
+`--check-files` does not ask for them again (a kept guide may name a file
+FIA has since deleted, as Numbers 5:11–31 and 20:1–13 did). With
+`--dry-run` the files download and nothing is uploaded. One English passage
+is about 20 MB, mostly step and key-word recordings. With `--hosted` the
+seed will not publish FIA's guides or key words without `--fia-files`.
+
+```sh
+npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --fia-terms ../fia/output/terms.json --only langquest.fia.eng --only langquest.fia-words.eng --fia-files ../fia/output/files
+```
+
+Publish FIA's guides with their files to a hosted project only once phones
+run a build that moves a file kept by FIA's address over to its hash
+(`adoptKept` in `apps/mobile/src/study/guideFilesAhead.native.ts`) and
+stops keeping an address that has a hash (`studyUrls` in
+`apps/mobile/src/study/studyFiles.ts`). An older build keeps both. It
+downloads LangQuest's copy of every file of every passage it keeps, as well
+as the copy it kept by address.
+
+Apply the migration that indexes the files each document names
+(`supabase/migrations/20261202180000_library_document_files.sql`,
+`npm run db:apply`) before that, too; `npm run db:check` says whether the
+hosted project is behind `main`. Without it the server's check never looks
+at key-word lists, so the Worker refuses a key-word recording named by hash
+and the app falls back to FIA's address, and every read of a guide file
+searches the text of every guide the organization may read.
+
 The sources need the network (even with `--dry-run`) and Faith Comes By
 Hearing's key in the environment; without the key only `bsb-fs` is built.
 Load the key inside the command so it is never shown, and never put it in a
@@ -134,6 +239,28 @@ the chapter's MP3 is left out.
 Seeding a hosted project needs its service role key and the owner's
 go-ahead. The script refuses a non-local `SUPABASE_URL` unless it is given
 `--hosted`; never put the key in a file here.
+
+Publish to a hosted project from `main`, up to date. The seed fetches
+`main` and refuses to publish to a hosted project from a checkout that lacks
+a change `main` has made to what it builds or publishes: the seed and the
+scripts it imports, `packages/core/src`, the Worker upload and `library/`
+(`SEED_PATHS` in `scripts/seed-guards.ts`). A dry run is not refused, so a
+branch can be tried against the hosted project first. The seed also stops on
+an option it does not know, or one left without its value. A seed from
+before these checks ignores an option it does not know: on 2026-12-03 one
+from 2026-11-25, on another branch, published English's FIA guides without
+`--fia-files` or the guides it keeps.
+
+With `--hosted` (and `--dry-run --hosted`), the seed will not publish
+FIA's guide collections (`langquest.fia.<language>`) without `--fia-dir`,
+or its key-word lists (`langquest.fia-words.<language>`) without
+`--fia-terms`. Without them they are built from the one passage in
+`library/fia` (Genesis 2:4–25) and published as the next version of
+collections that hold every passage, and the server moves every
+organization that follows them with automatic updates to that one passage.
+Nor will it publish either without `--fia-files`: guides that name FIA's
+addresses alone stop playing when FIA publishes a newer version. To publish
+other items, name them with `--only`.
 
 Publish `bsb-fs` with the hashes from `bsb-audio.json` to a hosted project
 only once phones run a build that moves a chapter downloaded by its address
