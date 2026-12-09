@@ -56,3 +56,5 @@ docs/book-download-plan.md, section 9.
 Reverse if: people open the sheet and wait on it where they used to go on working (the
 sheet then opens only for a teammate's phone), or "Get when possible" reads as a
 promise that the book will arrive by a certain time.
+
+Amended (2026-12-09, Carl Sauder): an outline section's round mark takes a book's flow, where it had stayed one tap that downloaded at once. Carl found a language of his own outline (My Book In French) whose sections had none of what a book's Offline storage card offers: the size sheet first, the sheet that follows the download, "Get when possible" offline, and a teammate's phone in range. One hook now holds the flow for the book's card and the section's mark (`useGroupDownload`, `sync/offline.tsx`); the mark stays one mark, which leads as the card does (`sectionTapOf`): a download under way opens its sheet, then a teammate's phone, then the download, and letting the passages go only once every one is kept. The outline's map shows a save from a teammate's phone once, over all its sections (docs/book-download-plan.md, section 9).
