@@ -17,6 +17,10 @@ export function guideFileCounts(_unitId: string): { here: number; total: number 
   return { here: 0, total: 0 };
 }
 
+export function guideFilesOfUnit(_unitId: string): string[] {
+  return [];
+}
+
 export function guideFilesWanted(): ReadonlySet<string> {
   return new Set();
 }

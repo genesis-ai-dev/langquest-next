@@ -556,6 +556,9 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     // The files of the work it carried and of its own unsent recording, over the same link.
     expect(s.n.p.files.here.has(unsent)).toBe(true);
     expect(s.n.p.files.here.has(carried)).toBe(true);
+    // They are backups, which come last: the newcomer said when they began, so the new phone could offer to start (2026-12-09).
+    expect(rn.files.backupsBegan).toBe(true);
+    expect(ri.files.backupsBegan).toBeUndefined();
     // The join in field diagnostics, on both phones (item 14): granted, the steps after the copy, and what the copy was.
     expect(sessionDiagOf(rn, 1, 'join')).toMatchObject({ t: { event: 'session', mode: 'join', role: 'i', end: 'done' }, n: { granted: 1, exchanged: 1, copyWhole: 1 } });
     const inviterRecord = sessionDiagOf(ri, 1, 'join');
@@ -566,15 +569,19 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
   // The review of 2026-11-24, T1 (joinParity): a phone that joined offline does what its inviter's does. After the join, the
   // newcomer holds the documents the language uses and the files they name that the inviter's phone holds, and knows each
   // came from the library, so it passes them on in turn.
-  it('after the join the newcomer holds the inviter\'s documents and the guide and key-word files they name, as library files', async () => {
+  // Carl, 2026-12-09: of the guides' files, only those of the work the inviter gave them (`keptLibrary`), and key words.
+  it('after the join the newcomer holds the inviter\'s documents, and the guide files of its work and the key-word files they name, as library files', async () => {
     server.attester = worker.attestRows;
     const s = await setUp({ inviter: { kept: true }, newcomer: { kept: true }, exchange: true });
     const fileOf = (name: string) => bytesToHex(fakeSha256(new TextEncoder().encode(`file ${name}`)));
-    const [audio, picture, word] = ['step audio', 'map', 'word audio'].map(fileOf) as [string, string, string];
+    const [audio, picture, word, other] = ['step audio', 'map', 'word audio', 'another book\'s map'].map(fileOf) as [string, string, string, string];
     const guide = {
       format: 'study@2', title: 'Clean water', links: [], deps: [],
       steps: [{ id: 's1', title: 'Listen', text: 'Water at dawn.', audio: { hash: audio, format: 'm4a' } }],
-      resources: [{ ref: 'MRK 1:1', kind: 'media', title: 'Map', media: [{ id: 'm', kind: 'map', title: 'Map', caption: '', file: { hash: picture, format: 'jpg' } }] }],
+      resources: [
+        { ref: 'MRK 1:1', kind: 'media', title: 'Map', media: [{ id: 'm', kind: 'map', title: 'Map', caption: '', file: { hash: picture, format: 'jpg' } }] },
+        { ref: 'LUK 1:1', kind: 'media', title: 'Map', media: [{ id: 'o', kind: 'map', title: 'Map', caption: '', file: { hash: other, format: 'jpg' } }] }
+      ],
       terms: []
     };
     const words = { format: 'material@1', kind: 'key_terms', title: 'Words', source: 'team', pattern: 'FIA', deps: [], terms: [{ id: 'w', term: 'water', gloss: '', audio: { hash: word, format: 'm4a' } }] };
@@ -597,7 +604,9 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     };
     const inviterDocs = shelfDocs([guide, words]);
     const newcomerDocs = shelfDocs([]);
-    const origins = { inviter: new Set([audio, picture, word]), newcomer: new Set<string>() };
+    const origins = { inviter: new Set([audio, picture, word, other]), newcomer: new Set<string>() };
+    // Whether the newcomer took what the inviter offered as its work's (`join-work-set`), each time it asked.
+    const newcomerAsked: boolean[] = [];
     const withLibraryFiles = (p: TestPhone, mine: Set<string>) => {
       const at = (x: string) => `${p.who.deviceId}/${x}`;
       // As the language's file moves do: a file no recording of this language names is not served as one.
@@ -606,14 +615,14 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
       p.files.serveFile = async (f) => (named(f.hash) ? serveFile(f) : { no: 'not-referenced' });
       p.files.reference = {
         held: async (hashes) => hashes.filter((x) => p.files.here.has(x) && s.shelf.has(at(x)) && mine.has(x)),
-        lacking: (files) => files.filter((f) => !p.files.here.has(f.hash)),
+        lacking: (files, o) => { if (p === s.n.p) newcomerAsked.push(o?.join === true); return files.filter((f) => !p.files.here.has(f.hash)); },
         serve: async (f) => (p.files.here.has(f.hash) && mine.has(f.hash) ? { uri: at(f.hash), size: s.shelf.get(at(f.hash))!.length } : null)
       };
       // A library file that lands is one this phone knows came from the library.
       const landed = p.files.landed.bind(p.files);
       p.files.landed = async (file, uri, size) => { await landed(file, uri, size); if (file.group === 'reference') mine.add(file.hash); };
     };
-    for (const [x, name] of [[audio, 'step audio'], [picture, 'map'], [word, 'word audio']] as const) {
+    for (const [x, name] of [[audio, 'step audio'], [picture, 'map'], [word, 'word audio'], [other, 'another book\'s map']] as const) {
       s.shelf.set(`${s.a.who.deviceId}/${x}`, new TextEncoder().encode(`file ${name}`));
       s.a.p.files.here.add(x);
     }
@@ -622,7 +631,7 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     const inviterLibrary = { org: () => s.a.org.getState(), language: () => s.a.p.client.getState() as LanguageState, docs: inviterDocs };
     const target = { ...s.n.target, docs: newcomerDocs };
     const join = {
-      i: s.join.i,
+      i: { ...s.join.i, keptLibrary: new Set([audio, picture]) },
       n: {
         ...s.join.n, target,
         exchange: {
@@ -648,8 +657,11 @@ describe.each(STORES)('letting someone in, on the %s store', (_name, make) => {
     // The files they name, over the same link, each kept as a library file it may pass on.
     for (const x of [audio, picture, word]) expect(s.n.p.files.here.has(x)).toBe(true);
     expect(origins.newcomer).toEqual(new Set([audio, picture, word]));
-    expect(rn.libraryFiles).toMatchObject({ got: 3 });
-    expect(ri.libraryFiles).toMatchObject({ served: 3 });
+    // Not another book's: the inviter did not offer it.
+    expect(s.n.p.files.here.has(other)).toBe(false);
+    expect(newcomerAsked).toEqual([true]);
+    expect(rn.libraryFiles).toMatchObject({ got: 3, theirs: 3 });
+    expect(ri.libraryFiles).toMatchObject({ served: 3, held: 3 });
   });
 
   // How the app runs it (nearbyJoin.android.ts `ownLanguage`): after the copy the newcomer opens its language as the app does,

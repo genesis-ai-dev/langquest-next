@@ -560,7 +560,7 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     // A document naming this language's recording, or another's, gets nothing.
     expect(await reference.serve({ hash: MINE, format: 'm4a' })).toBeNull();
     expect(await reference.serve({ hash: OTHER_LANGUAGE, format: 'm4a' })).toBeNull();
-    expect(reference.lacking([{ hash: GUIDE, format: 'jpg' }, { hash: H('7'), format: 'jpg' }])).toEqual([{ hash: H('7'), format: 'jpg' }]);
+    expect(reference.lacking([{ hash: GUIDE, format: 'jpg' }, { hash: H('7'), format: 'm4a', kind: 'words' }])).toEqual([{ hash: H('7'), format: 'm4a', kind: 'words' }]);
     session.close();
   });
 
@@ -585,15 +585,33 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
     session.close();
   });
 
-  it('a phone under a cover takes no team guide file (decision 171), and still serves what it holds', async () => {
+  // Carl, 2026-12-09: a phone that keeps one book is not filled with the others' guides; under a cover since decision 171.
+  it('no phone takes a guide file its kept passages do not need; key words\' audio only without a cover; it still serves what it holds', async () => {
     const worn = { now: true };
     const { session, moves, files, origins } = await setUp({ worn: () => worn.now });
     files.put(GUIDE, MB);
     await origins.add([GUIDE]);
-    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }])).toEqual([]);
+    const words = { hash: H('8'), format: 'm4a', kind: 'words' as const };
+    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }, words])).toEqual([]);
     expect(await moves.reference!.serve({ hash: GUIDE, format: 'jpg' })).not.toBeNull();
     worn.now = false;
-    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }])).toEqual([{ hash: H('7'), format: 'jpg' }]);
+    expect(moves.reference!.lacking([{ hash: H('7'), format: 'jpg' }, words])).toEqual([words]);
+    session.close();
+  });
+
+  it('on a newcomer\'s join it takes every file the inviter offered, the work\'s as its kept passages\' and key words within the spare room', async () => {
+    const { session, moves, files, origins } = await setUp({ libraryFilesKept: () => new Set() });
+    files.put(H('6'), LIBRARY_SPARE_BYTES);
+    await origins.add([H('6')]);
+    const offered = [{ hash: H('7'), format: 'jpg' }, { hash: H('9'), format: 'mp3', kind: 'source' as const }, { hash: H('8'), format: 'm4a', kind: 'words' as const }, { hash: H('6'), format: 'jpg' }];
+    expect(moves.reference!.lacking(offered, { join: true })).toEqual(offered.slice(0, 3));
+    // The spare room is full: the work's files still come, as a kept passage's; key words wait.
+    expect(await moves.fetchFile({ hash: H('7'), format: 'jpg', group: 'reference' })).not.toBeNull();
+    expect(await moves.fetchFile({ hash: H('9'), format: 'mp3', group: 'reference' })).not.toBeNull();
+    expect(await moves.fetchFile({ hash: H('8'), format: 'm4a', group: 'reference' })).toBeNull();
+    // The next session is no join: the work's files are spare again until the app says a kept passage needs them.
+    expect(moves.reference!.lacking(offered)).toEqual([offered[2]]);
+    expect(await moves.fetchFile({ hash: H('7'), format: 'jpg', group: 'reference' })).toBeNull();
     session.close();
   });
 
@@ -609,13 +627,14 @@ describe('nearby files: library files (5.12, 2026-11-24)', () => {
   });
 
   // The 2026-11-24 review (item 20): a team's guide files are known by passage now.
-  it('a kept passage\'s guide files are asked for first, and are the only ones a phone under a cover takes', async () => {
+  it('a kept passage\'s guide files are asked for first, and are the only guide files any phone takes', async () => {
     const worn = { now: false };
     const { session, moves } = await setUp({ guideFilesWanted: () => new Set([H('7')]), worn: () => worn.now });
-    const files = [{ hash: H('6'), format: 'jpg' }, { hash: H('7'), format: 'jpg' }];
-    expect(moves.reference!.lacking(files)).toEqual([files[1], files[0]]);
+    const words = { hash: H('5'), format: 'm4a', kind: 'words' as const };
+    const files = [{ hash: H('6'), format: 'jpg' }, words, { hash: H('7'), format: 'jpg' }];
+    expect(moves.reference!.lacking(files)).toEqual([files[2], words]);
     worn.now = true;
-    expect(moves.reference!.lacking(files)).toEqual([files[1]]);
+    expect(moves.reference!.lacking(files)).toEqual([files[2]]);
     session.close();
   });
 
