@@ -48,7 +48,9 @@ tags:
     timeout: 20000
 - tapOn:
     id: "primary-action"
-- tapOn: "Its name"
+# By its testID: on an iPhone a tap on the label left the field empty.
+- tapOn:
+    id: "new-language-name"
 - inputText: "Reopen Kilo"
 - hideKeyboard
 - tapOn:
