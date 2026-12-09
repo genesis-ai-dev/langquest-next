@@ -82,7 +82,7 @@ export const VIDEO_DOWNLOADS: readonly VideoDownloads[] = ['always', 'never', 'p
  * (Caleb, 2026-12-09): a team that has FIA guides or a video dictionary does not start downloading
  * films when they come, and its admin turns them on.
  */
-export const videoDownloadsOf = (state: Pick<ReferenceState, 'videoDownloads'> | undefined): VideoDownloads => state?.videoDownloads?.value ?? 'never';
+export const videoDownloadsOf = (state: Pick<ReferenceState, 'videoDownloads'> | null | undefined): VideoDownloads => state?.videoDownloads?.value ?? 'never';
 
 export interface ReferenceState {
   /** itemId -> the language's say. */

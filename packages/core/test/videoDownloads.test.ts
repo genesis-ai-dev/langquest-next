@@ -3,6 +3,7 @@ import { videoDownloadsOf } from '../src';
 describe('whether phones download videos', () => {
   it('is never until an admin chooses (Caleb, 2026-12-09)', () => {
     expect(videoDownloadsOf(undefined)).toBe('never');
+    expect(videoDownloadsOf(null)).toBe('never');
     expect(videoDownloadsOf({})).toBe('never');
   });
 
