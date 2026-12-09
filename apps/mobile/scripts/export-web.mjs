@@ -177,7 +177,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // the same words and rows' model as the first visit's raise below, which every chunk counts too.
 // Raised by 2 KB with the app lock (Caleb Koster, 2026-11-16, LAN-255), 35 bytes past then with main
 // merged in (the Map's download card, LAN-253): the first visit's raise below, which every chunk counts too.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 120 * 1024;
+// Raised by 23 KB with the release copy of main's changes (2026-12-09), 22 KB past then: the first
+// visit's raise below, key words' tiles and sheet, the requests' time limit, the OS network state,
+// the down arrow and the web storage pool, which every chunk counts too.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 143 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -261,7 +264,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 120 * 1024;
 // grouping in the key terms model, the recorder's listen hooks in the clip player, and their English
 // words in the catalog every visit carries. They show on the recording screen as it opens; the word's
 // sheet loads when first opened (keyTerms/lazySheets.tsx).
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 112 * 1024;
+// Raised by 12 KB with the release copy of main's changes (2026-12-09), 11 KB past then: the
+// requests' time limit (packages/sync/src/requestLimit.ts, sessionSafeFetch), the OS network
+// state's model, the down arrow on long pages, the launch spinner, the web storage pool and the
+// words they add to the catalog every visit carries.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 124 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
