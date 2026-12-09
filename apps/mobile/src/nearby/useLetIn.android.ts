@@ -9,7 +9,7 @@ import { noteExpected } from '../diagnostics/report';
 import type { Ctx } from '../shell/ctx';
 import { useAppCovered } from '../shell/useAppCovered';
 import { takeGiveHandOver } from './giveHandOver';
-import { codeShown, LET_IN_START, letInCodeMs, letInEndOf, letInFilesSent, letInGuideFilesWent, letInReducer, letInRoles, letInWhyNot, workSetOf, type LetInCopyReady, type LetInWhyNot } from './letInModel';
+import { codeShown, LET_IN_START, letInCodeMs, letInBooks, letInEndOf, letInFilesSent, letInGuideFilesWent, letInReady, letInReducer, letInRoles, letInWhyNot, workSetOf, type LetInCopyReady, type LetInWhyNot } from './letInModel';
 import { letInPermit } from './letInPermitModel';
 import { copyReadAgain, LET_IN_COPY_READ_MS, letInDaysLeft, passesUntil, passInEffect, radiosMayRun, readCopyReady, type PassShape } from './nearbyModel';
 import { letInWithPass } from './nearbyJoin.android';
@@ -188,7 +188,9 @@ export function useLetIn(ctx: Ctx): LetInHandle {
     const org = orgState.current;
     // The book the new person will work on: its passages, kept offline on their phone (2026-11-25).
     const kept = state.workBook ? workSetOf(ctx.language.state, ctx.language.lines, state.workBook) : [];
-    if (!radio || !roleId || !pass || !open || !org || whyNot !== null) return;
+    // What they will work on is chosen before the code, as the role is (2026-12-09).
+    const ready = letInReady({ roleId, workChosen: state.workChosen }, letInBooks(ctx.language.state, ctx.language.lines).length > 0);
+    if (!radio || !roleId || !ready || !pass || !open || !org || whyNot !== null) return;
     const mine = ++attempt.current;
     const still = () => mine === attempt.current && gate.current;
     if (!gate.current) return;
@@ -245,7 +247,7 @@ export function useLetIn(ctx: Ctx): LetInHandle {
       answer.current = null;
       deactivateKeepAwake(KEEP_AWAKE).catch((e: unknown) => noteExpected('let in: keep awake', e));
     }
-  }, [state.roleId, state.workBook, ctx.language, ctx.org, radio, pass, whyNot, actorId, orgId, languageId, worn, refresh]);
+  }, [state.roleId, state.workBook, state.workChosen, ctx.language, ctx.org, radio, pass, whyNot, actorId, orgId, languageId, worn, refresh]);
 
   const actions = useMemo(() => ({
     choose: (roleId: string) => dispatch({ t: 'role', roleId }),
