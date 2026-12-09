@@ -657,7 +657,7 @@
     },
     "progress": {
       "none": "Belum ada perikop",
-      "line": "{{recorded}} dari {{total}} direkam · {{done}} selesai",
+      "line_other": "{{recorded}} dari {{total}} direkam · {{done}} selesai",
       "recorded": "Direkam",
       "done": "Selesai",
       "label": "Perkembangan",

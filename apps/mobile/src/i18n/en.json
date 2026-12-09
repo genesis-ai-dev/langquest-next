@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "No passages yet",
-      "line": "{{recorded}} of {{total}} recorded · {{done}} done",
+      "line_one": "{{recorded}} of {{total}} recorded · {{done}} done",
+      "line_other": "{{recorded}} of {{total}} recorded · {{done}} done",
       "recorded": "Recorded",
       "done": "Done",
       "label": "Progress",

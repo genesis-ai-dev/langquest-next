@@ -667,7 +667,9 @@
     },
     "progress": {
       "none": "Ainda não há passagens",
-      "line": "{{recorded}} de {{total}} gravadas · {{done}} prontas",
+      "line_one": "{{recorded}} de {{total}} gravadas · {{done}} pronta",
+      "line_many": "{{recorded}} de {{total}} gravadas · {{done}} prontas",
+      "line_other": "{{recorded}} de {{total}} gravadas · {{done}} prontas",
       "recorded": "Gravadas",
       "done": "Prontas",
       "label": "Progresso",

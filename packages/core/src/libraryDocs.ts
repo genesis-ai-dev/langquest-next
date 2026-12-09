@@ -580,8 +580,12 @@ export function guideSetOf(doc: LibraryDoc): string | null {
 export interface LibraryFile {
   hash: string;
   format: string;
-  /** A source's chapter audio (`sourceBook@1`): it moves only for chapters a phone's kept passages want, after backups. */
-  kind?: 'source';
+  /**
+   * `source`: a source's chapter audio (`sourceBook@1`): it moves only for chapters a phone's kept passages want, after
+   * backups. `words`: a key-word list's audio (`material@1`), which no passage names: it moves within the spare room
+   * (2026-12-09). Left out: a guide's file (`study@2`), which a phone takes only for its kept passages.
+   */
+  kind?: 'source' | 'words';
 }
 
 /** What a stored file is when the document does not say: audio is the recorder's m4a, pictures JPEG, films MP4. */

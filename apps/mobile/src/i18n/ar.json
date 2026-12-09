@@ -682,7 +682,12 @@
     },
     "progress": {
       "none": "لا توجد مقاطع بعد",
-      "line": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_zero": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_one": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_two": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_few": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_many": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
+      "line_other": "{{recorded}} من {{total}} مُسجَّلة · {{done}} مكتملة",
       "recorded": "مُسجَّل",
       "done": "مكتمل",
       "label": "التقدّم",

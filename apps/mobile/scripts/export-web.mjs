@@ -627,12 +627,17 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // (FIRST_VISIT_BUDGET_BYTES, below, says what).
 // Main's 567 KB and that branch's 4 KB (a step's language linked to the language list), added when both merged, and
 // 1 KB more: the merged production export came out a few hundred bytes past the sum.
+// 2026-12-09 (Carl Sauder): +1 KB, 944 bytes past it in production, for "They will work on" chosen every time and Start
+// now on the new phone (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md): their English
+// lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
+// visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
+// (guideFilesOfUnit) was left out.
 // Raised by 10 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
 // Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
 // the request's form (org/LanguoidAsk.tsx, a chunk that loads when first opened), the pending marks and the relinking
 // after staff decide (org/useLanguoidStates.ts), and the request's lines in each of the 16 catalogs.
-// Main's 572 KB and this branch's 10 KB (a missing language's request), added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 582 * 1024;
+// Main's 573 KB and this branch's 10 KB (a missing language's request), added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 583 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1063,14 +1068,17 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 582 * 1024;
 // export. The rule for when two steps are in one language and the new step's linked language
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
+// Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
+// Raised by 1 KB with Expo SDK 58.1.1 (Carl Sauder, 2026-12-09), 77 bytes past it in production, where main stood at
+// the budget to the byte: 61 bytes in @expo/metro-runtime's entry chunk and 16 in the main one, Expo's own code.
 // Raised by 3 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
 // Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
 // the English lines in the catalog every visit carries, the search's "Not found? Ask to add" row and Pending marks
 // (org/languoidPicker.tsx), the two server calls (server/languages.ts) and the relinking hook (org/useLanguoidStates.ts).
 // The request's form loads when first opened (org/lazyLanguoidAsk.tsx).
-// Main's 342 KB and this branch's 3 KB (a missing language's request), added when both merged, and 2 KB more: with
+// Main's 343 KB and this branch's 3 KB (a missing language's request), added when both merged, and 2 KB more: with
 // the step's language merged first, the development export came out 1.3 KB past the sum.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 347 * 1024;
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 348 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

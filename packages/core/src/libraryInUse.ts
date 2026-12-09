@@ -72,7 +72,7 @@ export function libraryFilesOf(doc: LibraryDoc): LibraryFile[] {
       for (const t of doc.terms ?? []) add(mediaFileOf(t.audio, 'audio', true), true);
       break;
     case 'material@1':
-      for (const w of doc.terms ?? []) if (!w.audio?.url) add(mediaFileOf(w.audio, 'audio', false), true);
+      for (const w of doc.terms ?? []) if (!w.audio?.url) { const f = mediaFileOf(w.audio, 'audio', false); add(f ? { ...f, kind: 'words' } : undefined, true); }
       break;
     case 'sourceBook@1':
       // As the app keeps a chapter it downloads (sources/offlineModel.ts `audioFormatOf`): MP3 unless the document says m4a or wav.
@@ -134,9 +134,9 @@ export function libraryLinksOf(doc: LibraryDoc): string[] {
 /**
  * The shape of `nearbyDocHeadOf`'s heads, which a phone keeps on disk (review P6): raised whenever
  * what it or `docHeadOf` puts in a head changes, so heads kept by an older build are read again.
- * 2: a guide set's `set` (review P13).
+ * 2: a guide set's `set` (review P13). 3: a key-word list's audio says `kind: 'words'` (2026-12-09).
  */
-export const NEARBY_HEAD_VERSION = 2;
+export const NEARBY_HEAD_VERSION = 3;
 
 export function nearbyDocHeadOf(doc: LibraryDoc): DocHead {
   let files: LibraryFile[];

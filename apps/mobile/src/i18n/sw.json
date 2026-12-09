@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Bado hakuna vifungu",
-      "line": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
+      "line_one": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} kimekamilika",
+      "line_other": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
       "recorded": "Vimerekodiwa",
       "done": "Vimekamilika",
       "label": "Maendeleo",
