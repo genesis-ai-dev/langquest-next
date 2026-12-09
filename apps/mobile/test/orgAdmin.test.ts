@@ -2,6 +2,8 @@
 // who is listed where (ORG-5), what an admin may grant (ORG-6), what a role
 // or scope change writes and how Undo puts it back (ORG-7, CORE-5), what a
 // new language adds (ORG-2), and review teams (FLOW-5).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BIBLE_BOOKS, emptyLanguageState, foldLanguage, foldOrg, HlcClock, languageInfo, languageName, languageProgress, ORG_STREAM, selectFlowSpecs,
@@ -9,6 +11,7 @@ import {
   type AnyEvent, type EventPayloads, type EventSpec, type EventType, type FlowDoc, type LibraryItemView, type OrgState, type TemplateDoc,
   type VersificationDoc
 } from '@langquest-next/core';
+import { addCatalog, showLanguage } from '../src/i18n';
 import type { LibraryChoice } from '../src/templates/contentTemplatesModel';
 import {
   addLanguage, assignableLevels, booksInScope, changeMembership, grantableLanguages, grantFloor, groupBelow, inviteScope, mayGrantAt, memberEntries,
@@ -263,5 +266,18 @@ describe('progress (ORG-1)', () => {
   it('says recorded and done, summed across languages', () => {
     expect(progressLine({ total: 0, recorded: 0, done: 0 })).toBe('No passages yet');
     expect(progressLine(sumProgress([{ total: 260, recorded: 12, done: 3 }, { total: 1000, recorded: 1, done: 0 }]))).toBe('13 of 1,260 recorded · 3 done');
+  });
+
+  it('says one done passage in the singular (LAN-392)', () => {
+    addCatalog('es', JSON.parse(readFileSync(join(import.meta.dirname, '../src/i18n/es.json'), 'utf8')) as Record<string, unknown>);
+    showLanguage('es');
+    try {
+      expect(progressLine({ total: 40, recorded: 5, done: 1 })).toBe('5 de 40 grabados · 1 listo');
+      expect(progressLine({ total: 40, recorded: 5, done: 2 })).toBe('5 de 40 grabados · 2 listos');
+      expect(progressLine({ total: 40, recorded: 5, done: 0 })).toBe('5 de 40 grabados · 0 listos');
+    } finally {
+      showLanguage('en');
+    }
+    expect(progressLine({ total: 40, recorded: 5, done: 1 })).toBe('5 of 40 recorded · 1 done');
   });
 });
