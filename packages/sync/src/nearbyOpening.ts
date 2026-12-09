@@ -1,16 +1,20 @@
 import {
-  base64urlDecode, base64urlEncode, bytesToHex, concatBytes, NEARBY_OPENING_BYTES, openingMaskInput, openingTagInputI, openingTagInputR, transcriptInput, utf8Encode
+  base64urlDecode, base64urlEncode, bytesToHex, concatBytes, MLKEM768_CT_BYTES, MLKEM768_EK_BYTES, NEARBY_OPENING_BYTES, NEARBY_OPENING_HYBRID_I_BYTES, NEARBY_OPENING_HYBRID_R_BYTES, openingMaskInput, openingTagInputI, openingTagInputR, transcriptInput, utf8Encode
 } from '@langquest-next/core/nearby';
-import type { NearbyCrypto } from './nearbyLink';
+import type { NearbyCrypto, NearbyMlKem768 } from './nearbyLink';
 
 /**
  * The keys and first bytes of a channel (docs/nearby-sync-plan.md 5.12, Session keys).
- * Nothing readable goes out until the other side proves it holds `kSess`, so each opening
- * is exactly 80 raw bytes with no type or version, and every byte looks random. Its form is
- * frozen for the life of the app: a phone that cannot open it never reaches Hello.
+ * Nothing readable goes out until the other side proves it holds `kSess`. The X25519 opening
+ * is exactly 80 raw bytes with no type or version, and every byte looks random. That form is
+ * frozen: a phone that cannot open it never reaches Hello. X25519MLKEM768 is a later opening,
+ * longer, under another `info` (docs/decisions/2026-12-09-nearby-session-keys-add-mlkem768.md).
+ * Nothing here keeps, logs or sends a private key.
  */
 
 export type NearbyCryptoLike = Pick<NearbyCrypto, 'sha256' | 'hmacSha256' | 'hkdfSha256' | 'x25519Pair' | 'x25519' | 'randomBytes'>;
+/** A `NearbyCrypto` that can run ML-KEM-768. The X25519 opening does not ask for it. */
+export type NearbyHybridCrypto = NearbyCryptoLike & { mlkem768: NearbyMlKem768 };
 
 const NONE = new Uint8Array(0);
 const NONCE_BYTES = 32;
@@ -124,6 +128,154 @@ export function sessionKeysOf(crypto: NearbyCryptoLike, kSess: Uint8Array, mine:
   if (ss.every((b) => b === 0)) return null;
   const th = crypto.sha256(transcriptInput(t.ephI, t.ephR, t.nonceI, t.nonceR));
   const okm = crypto.hkdfSha256(concatBytes(ss, kSess), th, 'lq-nearby-keys-v1', 128);
+  return {
+    th: bytesToHex(th),
+    first: { iToR: okm.slice(0, 32), rToI: okm.slice(32, 64) },
+    wifi: { iToR: okm.slice(64, 96), rToI: okm.slice(96, 128) }
+  };
+}
+
+// ---- X25519MLKEM768 ----------------------------------------------------------------
+
+/** `kOpen` for the hybrid opening. A classical opening was keyed with `lq-nearby-open-v1`, so the two tags never meet. */
+export const HYBRID_OPEN_INFO = 'lq-nearby-open-x25519mlkem768-v1';
+/** Session keys from the hybrid shared secret. The classical schedule stays `lq-nearby-keys-v1`. */
+export const HYBRID_KEYS_INFO = 'lq-nearby-keys-x25519mlkem768-v1';
+const HYBRID_TH = 'lq-nearby-th-x25519mlkem768-v1\n';
+const HYBRID_I_SHARE = MLKEM768_EK_BYTES + EPH_BYTES;
+const HYBRID_R_SHARE = MLKEM768_CT_BYTES + EPH_BYTES;
+const KEM_SS_BYTES = 32;
+
+/**
+ * The mask for a share longer than one HMAC. HKDF-SHA256 under `kOpen`, of the share's length.
+ * The info names the role, the salt and the nonces, as the classical mask's input does, and no secret.
+ */
+function hybridMask(crypto: NearbyCryptoLike, kOpen: Uint8Array, role: 'i' | 'r', salt: Uint8Array, length: number, ...nonces: Uint8Array[]): Uint8Array {
+  const info = `lq-nearby-eph-${role}-x25519mlkem768-v1\n${bytesToHex(salt)}\n${nonces.map((n) => bytesToHex(n)).join('\n')}`;
+  return crypto.hkdfSha256(kOpen, NONE, info, length);
+}
+
+export const openingKeyHybridOf = (crypto: Pick<NearbyCrypto, 'hkdfSha256'>, kSess: Uint8Array): Uint8Array => crypto.hkdfSha256(kSess, NONE, HYBRID_OPEN_INFO, KEY_BYTES);
+
+/** What `i` keeps from its hybrid opening. `kemSecret` is the decapsulation key and is not sent. */
+export interface NearbyHybridOpeningI {
+  bytes: Uint8Array;
+  nonce: Uint8Array;
+  secret: Uint8Array;
+  eph: Uint8Array;
+  /** Encapsulation key || X25519 public, the X25519MLKEM768 client share. */
+  share: Uint8Array;
+  ek: Uint8Array;
+  kemSecret: Uint8Array;
+}
+
+/** What `r` keeps. `kemShared` is the ML-KEM shared secret from encapsulation and is not sent. */
+export interface NearbyHybridOpeningR {
+  bytes: Uint8Array;
+  nonce: Uint8Array;
+  secret: Uint8Array;
+  eph: Uint8Array;
+  /** Ciphertext || X25519 public, the X25519MLKEM768 server share. */
+  share: Uint8Array;
+  cipherText: Uint8Array;
+  kemShared: Uint8Array;
+}
+
+export interface NearbyHybridSeenI {
+  nonce: Uint8Array;
+  eph: Uint8Array;
+  share: Uint8Array;
+  ek: Uint8Array;
+}
+
+export interface NearbyHybridSeenR {
+  nonce: Uint8Array;
+  eph: Uint8Array;
+  share: Uint8Array;
+  cipherText: Uint8Array;
+}
+
+/** `i`'s hybrid opening: ML-KEM-768 encapsulation key, then its X25519 public key, masked. */
+export function makeOpeningHybridI(crypto: NearbyHybridCrypto, kOpen: Uint8Array, salt: Uint8Array): NearbyHybridOpeningI {
+  const nonce = crypto.randomBytes(NONCE_BYTES);
+  const eph = crypto.x25519Pair();
+  const kem = crypto.mlkem768.pair();
+  if (eph.public.length !== EPH_BYTES || kem.public.length !== MLKEM768_EK_BYTES) throw new Error('X25519MLKEM768 share is the wrong length.');
+  const share = concatBytes(kem.public, eph.public);
+  const masked = xor(share, hybridMask(crypto, kOpen, 'i', salt, share.length, nonce));
+  const bytes = concatBytes(nonce, masked, tag(crypto, kOpen, openingTagInputI(salt, nonce, masked)));
+  if (bytes.length !== NEARBY_OPENING_HYBRID_I_BYTES) throw new Error('X25519MLKEM768 opening is the wrong length.');
+  return { bytes, nonce, secret: eph.secret, eph: eph.public, share, ek: kem.public, kemSecret: kem.secret };
+}
+
+/** `i`'s hybrid opening as `r` reads it: the HMAC before the share is used. */
+export function checkOpeningHybridI(crypto: NearbyCryptoLike, kOpen: Uint8Array, salt: Uint8Array, bytes: Uint8Array): NearbyHybridSeenI | null {
+  if (bytes.length !== NEARBY_OPENING_HYBRID_I_BYTES) return null;
+  const nonce = bytes.slice(0, NONCE_BYTES);
+  const masked = bytes.slice(NONCE_BYTES, NONCE_BYTES + HYBRID_I_SHARE);
+  if (!sameBytes(bytes.slice(NONCE_BYTES + HYBRID_I_SHARE), tag(crypto, kOpen, openingTagInputI(salt, nonce, masked)))) return null;
+  const share = xor(masked, hybridMask(crypto, kOpen, 'i', salt, masked.length, nonce));
+  return { nonce, eph: share.slice(MLKEM768_EK_BYTES), share, ek: share.slice(0, MLKEM768_EK_BYTES) };
+}
+
+/** `r`'s reply. Encapsulation uses `ek` from `i`'s share and 32 coins from `randomBytes`. */
+export function makeOpeningHybridR(crypto: NearbyHybridCrypto, kOpen: Uint8Array, salt: Uint8Array, openingI: Uint8Array, ek: Uint8Array): NearbyHybridOpeningR {
+  if (ek.length !== MLKEM768_EK_BYTES) throw new Error('ML-KEM-768 encapsulation key is 1184 bytes.');
+  const nonceI = openingI.slice(0, NONCE_BYTES);
+  const nonce = crypto.randomBytes(NONCE_BYTES);
+  const eph = crypto.x25519Pair();
+  const enc = crypto.mlkem768.encapsulate(ek, crypto.randomBytes(KEM_SS_BYTES));
+  if (eph.public.length !== EPH_BYTES || enc.cipherText.length !== MLKEM768_CT_BYTES || enc.sharedSecret.length !== KEM_SS_BYTES) throw new Error('X25519MLKEM768 reply is the wrong length.');
+  const share = concatBytes(enc.cipherText, eph.public);
+  const masked = xor(share, hybridMask(crypto, kOpen, 'r', salt, share.length, nonceI, nonce));
+  const bytes = concatBytes(nonce, masked, tag(crypto, kOpen, openingTagInputR(salt, openingI, nonce, masked)));
+  if (bytes.length !== NEARBY_OPENING_HYBRID_R_BYTES) throw new Error('X25519MLKEM768 reply is the wrong length.');
+  return { bytes, nonce, secret: eph.secret, eph: eph.public, share, cipherText: enc.cipherText, kemShared: enc.sharedSecret };
+}
+
+export function checkOpeningHybridR(crypto: NearbyCryptoLike, kOpen: Uint8Array, salt: Uint8Array, openingI: Uint8Array, bytes: Uint8Array): NearbyHybridSeenR | null {
+  if (bytes.length !== NEARBY_OPENING_HYBRID_R_BYTES) return null;
+  const nonceI = openingI.slice(0, NONCE_BYTES);
+  const nonce = bytes.slice(0, NONCE_BYTES);
+  const masked = bytes.slice(NONCE_BYTES, NONCE_BYTES + HYBRID_R_SHARE);
+  if (!sameBytes(bytes.slice(NONCE_BYTES + HYBRID_R_SHARE), tag(crypto, kOpen, openingTagInputR(salt, openingI, nonce, masked)))) return null;
+  const share = xor(masked, hybridMask(crypto, kOpen, 'r', salt, masked.length, nonceI, nonce));
+  return { nonce, eph: share.slice(MLKEM768_CT_BYTES), share, cipherText: share.slice(0, MLKEM768_CT_BYTES) };
+}
+
+/**
+ * Session keys from the X25519MLKEM768 shared secret: ML-KEM shared secret, then the X25519 shared secret,
+ * then `kSess`, through the same HKDF the classical opening uses. Null on an all-zero X25519 result,
+ * a key X25519 will not take, or an ML-KEM result that is not 32 bytes. `kemShared` is the responder's,
+ * from encapsulation; the initiator decapsulates `theirs.kem` instead.
+ */
+export function sessionKeysHybridOf(
+  crypto: NearbyHybridCrypto,
+  kSess: Uint8Array,
+  mine: { secret: Uint8Array; kemSecret?: Uint8Array; kemShared?: Uint8Array },
+  theirs: { eph: Uint8Array; kem: Uint8Array },
+  t: { shareI: Uint8Array; shareR: Uint8Array; nonceI: Uint8Array; nonceR: Uint8Array }
+): NearbySessionKeys | null {
+  let x: Uint8Array;
+  try {
+    x = crypto.x25519(mine.secret, theirs.eph);
+  } catch {
+    return null;
+  }
+  if (x.length !== EPH_BYTES || x.every((b) => b === 0)) return null;
+  let kem: Uint8Array;
+  if (mine.kemShared) {
+    kem = mine.kemShared;
+  } else if (mine.kemSecret && theirs.kem.length === MLKEM768_CT_BYTES) {
+    try {
+      kem = crypto.mlkem768.decapsulate(theirs.kem, mine.kemSecret);
+    } catch {
+      return null;
+    }
+  } else return null;
+  if (kem.length !== KEM_SS_BYTES) return null;
+  const th = crypto.sha256(concatBytes(utf8Encode(HYBRID_TH), t.shareI, t.shareR, t.nonceI, t.nonceR));
+  const okm = crypto.hkdfSha256(concatBytes(kem, x, kSess), th, HYBRID_KEYS_INFO, 128);
   return {
     th: bytesToHex(th),
     first: { iToR: okm.slice(0, 32), rToI: okm.slice(32, 64) },

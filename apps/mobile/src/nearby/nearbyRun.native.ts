@@ -278,6 +278,8 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
   const certOrgSeq = certOrgSeqOf(pieces.chain);
   // The switch's room notes no day: it must not keep a taken phone in by itself. A tapped share notes the day of those it was for.
   const notesMetForMs = mode !== 'open' ? a.notesMetForMs : undefined;
+  // A hybrid offer that got no answer: the next attempt with that tag uses the X25519 opening.
+  const classicalNext = new Set<string>();
   return new NearbyRoom({
     radio, crypto: pieces.crypto, keys: () => ({ gen: key.gen, key: key.key, floor: key.floor }),
     // A file gained since two teammates finished makes them meet again, as no summary says it (2026-11-25).
@@ -304,10 +306,14 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         orgSeqHere: () => pieces.orgSeqHere,
         keep: async (handed) => { key = await keepHandedKey(actorId, orgId, languageId, handed) ?? key; }
       };
-      return new NearbySession({
+      const offerHybrid = args.role !== 'i' || args.retryKey === undefined || !classicalNext.has(args.retryKey);
+      const session = new NearbySession({
         role: args.role, link: args.link, crypto: pieces.crypto, orgId, languageId, deviceId: pieces.deviceId, chain: pieces.chain,
         signer: pieces.signer, rootKeys: ROOT_KEYS, gate: pieces.gate, port: client, keep,
-        opening: { kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}) },
+        opening: {
+          kSess: args.kSess, salt: args.salt, kFind: args.kFind, ...(args.seen ? { seen: args.seen } : {}),
+          ...(offerHybrid ? { form: 'x25519mlkem768' as const } : {})
+        },
         generations, older: args.older, ...(args.heardTag !== undefined ? { heardTag: args.heardTag } : {}),
         ...(args.onOpened ? { onOpened: args.onOpened } : {}), otherWaiting: args.otherWaiting,
         arrange: { radio, radios: args.radios }, time, onProgress: a.progress,
@@ -319,6 +325,14 @@ export function nearbyRoomOf(a: NearbyRoomArgs): NearbyRoom {
         // has no limit (docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md).
         ...filesFor(mode, moves)
       });
+      return {
+        stop: () => session.stop(),
+        run: async () => {
+          const report = await session.run();
+          if (offerHybrid && args.role === 'i' && args.retryKey !== undefined && report.ended.how === 'no-answer') classicalNext.add(args.retryKey);
+          return report;
+        }
+      };
     }
   });
 }

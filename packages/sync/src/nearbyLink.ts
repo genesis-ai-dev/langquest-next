@@ -167,6 +167,17 @@ export interface HostedGroup {
   takeDown(): Promise<void>;
 }
 
+/**
+ * ML-KEM-768 (FIPS 203), with randomness the caller passes in.
+ * A decapsulation key stays on this phone: nothing here is logged or sent.
+ */
+export interface NearbyMlKem768 {
+  /** Encapsulation key (`public`, 1184 bytes) and decapsulation key (`secret`, 2400). */
+  pair(): { secret: Uint8Array; public: Uint8Array };
+  encapsulate(publicKey: Uint8Array, coins: Uint8Array): { cipherText: Uint8Array; sharedSecret: Uint8Array };
+  decapsulate(cipherText: Uint8Array, secret: Uint8Array): Uint8Array;
+}
+
 /** What sync may not import: a platform's crypto, an argument to `NearbySession` and `SyncClient` (decision 104). */
 export interface NearbyCrypto {
   /** This install's key. */
@@ -178,5 +189,7 @@ export interface NearbyCrypto {
   hkdfSha256(ikm: Uint8Array, salt: Uint8Array, info: string, length: number): Uint8Array;
   x25519Pair(): { secret: Uint8Array; public: Uint8Array };
   x25519(secret: Uint8Array, theirPublic: Uint8Array): Uint8Array;
+  /** Set on a build that can offer X25519MLKEM768. Absent, this phone speaks X25519 only. */
+  mlkem768?: NearbyMlKem768;
   randomBytes(size: number): Uint8Array;
 }
