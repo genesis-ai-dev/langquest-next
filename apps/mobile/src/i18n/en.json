@@ -3696,7 +3696,6 @@
       "photo": "Photo",
       "illustration": "Illustration",
       "video": "Video",
-      "filmsOnWeb": "Films play in the web app for now.",
       "notLoaded": "Not loaded. Check your connection.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Open {{title}} full size",
@@ -3795,10 +3794,17 @@
         "noteCount": "The number on its corner counts its notes."
       },
       "addNoteHelp": "Say or type a note on this part. It stays with the study.",
-      "answerHelp": "Say or type your answer. It stays with the study."
+      "answerHelp": "Say or type your answer. It stays with the study.",
+      "notInYours": "No guide in {{wanted}} for this passage. It shows {{shown}}.",
+      "notInYoursHelp": "This passage has no guide in your language, so the guide in another language shows. Me → Languages I know holds your languages."
     },
     "preview": {
       "linksHelp": "Underlined words open their picture, map or meaning."
+    },
+    "video": {
+      "play": "Play {{title}}",
+      "playHelp": "Plays the video: from this device when it is downloaded, else over the internet.",
+      "cannotPlay": "Can't play now"
     }
   },
   "passage": {
@@ -4039,8 +4045,10 @@
       },
       "thenTheTeam": "Then the team",
       "teamHears": "Then the team can hear it",
-      "makeIt": "{{what}} · make it",
-      "checkIt": "{{what}} · check it"
+      "makeIt": "Record {{from}} to {{into}} {{what}}",
+      "checkIt": "Review {{from}} to {{into}} {{what}}",
+      "checkItInSentence": "review of the {{from}} to {{into}} {{what}}",
+      "madeName": "{{from}} to {{into}} {{what}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4118,6 +4126,7 @@
       "main": {
         "hearFeedback": "Hear the feedback",
         "backTranslate": "Back-translate it",
+        "again": "{{action}} again",
         "doCheck": "Do the {{check}}",
         "study": "Study",
         "record": "Record",
@@ -4921,6 +4930,16 @@
         "someStay_one": "No longer kept, except {{count, number}} passage that is your work.",
         "someStay_other": "No longer kept, except {{count, number}} passages that are your work."
       }
+    },
+    "videos": {
+      "title": "Videos",
+      "sub_one": "{{count, number}} video · {{minutes}} min",
+      "sub_other": "{{count, number}} videos · {{minutes}} min",
+      "switchHelp": "Downloads the videos too. This device keeps your choice. Videos that are not downloaded play with a connection."
+    },
+    "room": {
+      "free": "This device: {{room}} free",
+      "uses": "Uses {{percent}}"
     }
   },
   "moderation": {
@@ -6342,12 +6361,11 @@
       "asked": "{{name}} asked",
       "playDirections": "Play their directions",
       "toCompare": "{{kind}} to compare",
-      "madeForCheckBt": "Made for this check: {{into}} in the back translator's own words. Compare its meaning with the source.",
-      "madeForCheck": "Made for this check: {{into}} in the maker's own words. Compare its meaning with the source.",
       "aRecording": "a recording",
       "compareFrom": "{{who}} · from Version {{n}} · {{when}}",
       "madeFromOlder": "Made from Version {{from}} — you're reviewing Version {{now}}. Check what changed.",
       "playThe": "Play the {{what}}",
+      "playMadeFrom": "Play the {{language}} it was made from",
       "playTheRecording": "Play the recording",
       "noRecording": "No recording attached.",
       "btNote": "Back translator's note",
@@ -6441,6 +6459,11 @@
       "onRecordWithAnswer": "It goes on the record with your answer",
       "nameHearsWithAnswer": "{{name}} hears it with your answer",
       "whatShouldChange": "What should change?",
+      "goesTo": "Goes to {{name}}",
+      "goesToTitle": "Who changes it?",
+      "goesToHelp": "Opens who changes it: the translator, or whoever made what this check listens to.",
+      "goesToVersionHelp": "The translator changes the version.",
+      "goesToBtHelp": "They make it again.",
       "sayWhatTheySaidMine": "Say what they said. It goes on the record.",
       "sayWhatTheySaid": "Say what they said. {{name}} will hear it.",
       "sayInYourWordsMine": "Say it in your words. It goes on the record.",
@@ -6726,6 +6749,9 @@
     "listenTo": "Listen to Version {{n}}",
     "madeFrom": "Your parts were made from Version {{n}}",
     "madeFromBody": "Version {{n}} is out now, and publishing puts your {{what}} with it. Listen again and redo any part that changed.",
+    "noSource": "Waiting for {{step}}",
+    "nothingForPart": "No {{language}} for this part",
+    "feedbackFrom": "{{name}} asks for changes · {{check}}",
     "openYour": "Open your {{what}}",
     "yourWhat": "Your {{what}}, {{said}}",
     "loadingParts": "Loading your parts…",
@@ -7266,7 +7292,9 @@
       "dictionaryManyUseHelp": "The team gets this dictionary in each language ticked. Each phone downloads all of them.",
       "dictionaryRowHelpMany": "Ticks this language for the team's dictionary. The line says how many articles it has and how much each phone downloads.",
       "subMany_one": "It comes in {{count, number}} language. Tick each one {{team}}'s team knows.",
-      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows."
+      "subMany_other": "It comes in {{count, number}} languages. Tick each one {{team}}'s team knows.",
+      "guideManyUseHelp": "The team gets these guides in each language ticked. Each person reads a passage's guide in a language they know.",
+      "guideRowHelpMany": "Ticks this language for the team's guides. The line says how many passages have one."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7535,6 +7563,7 @@
     "sameTime": "same time",
     "openHelp": "Its people, questions, what's on their screen and helps",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} question",
     "questionsCount_other": "{{count, number}} questions",
     "helpsCount_one": "{{count, number}} help",
@@ -7556,6 +7585,7 @@
     },
     "gone": "This is no longer one of the language's checks",
     "checkOf": "Check {{n}} · {{language}}",
+    "stepOf": "Step {{n}} · {{language}}",
     "people": "People",
     "questions": "Questions",
     "helps": "Helps",
@@ -7607,6 +7637,7 @@
     "addThisHelp": "Adds this check after the others.",
     "newCheckHelp": "A new check's name, when it is none of these.",
     "addCheckHelp": "Choose a check your organization knows, or name a new one.",
+    "addThis": "Add {{name}}",
     "draftDoneHelp": "Keeps these checks for the new language and goes back.",
     "removePersonHelp": "Takes them off this check. Add people puts them back.",
     "addPeopleHelp": "Choose who does this check. With nobody chosen, anyone can.",
@@ -7678,7 +7709,6 @@
     "checkedAtPickHelp": "This check listens to it.",
     "ownCheck": "A check of its own",
     "ownCheckHelp": "Adds a check right after this one that listens to it.",
-    "ownCheckName": "{{name}} check",
     "undoHelp": "Takes back your last change to the checks. Tap again to go further back.",
     "removeAsk": "Remove {{check}}?",
     "into": {
@@ -7691,6 +7721,28 @@
       "unlisted": "Not there? Use the name as you typed it.",
       "anotherHelp": "Finds another language in the language list.",
       "saved": "{{check}}: into {{language}}"
+    },
+    "madeFrom": {
+      "row": "Made from",
+      "rowHelp": "Opens what people make it from: the version, or what an earlier step made.",
+      "version": "The version",
+      "pickHelp": "People make it from this.",
+      "saved": "{{check}}: made from {{what}}",
+      "savedVersion": "{{check}}: made from the version"
+    },
+    "step": {
+      "checks": "Check something",
+      "checksHelp": "Someone listens and says if it is good.",
+      "makes": "Make something",
+      "makesHelp": "Someone makes a new recording from an earlier step, in a language you choose. It gets a check of its own."
+    },
+    "hears": {
+      "row": "What to check",
+      "rowHelp": "Opens what people check here: the version, or what an earlier step made, with the version.",
+      "pickHelp": "People check what that step made, with the version.",
+      "versionHelp": "People check the version only.",
+      "saved": "What to check: {{what}}",
+      "savedVersion": "What to check: the version"
     },
     "peopleWhenInvited": "Choose them as you invite"
   },
@@ -8685,5 +8737,17 @@
     "removeHelp": "Takes this language off the list.",
     "other": "Other languages",
     "otherHelp": "Helps and Bibles in languages you did not choose under Me → Languages I know."
+  },
+  "videoDownloads": {
+    "section": "Videos",
+    "title": "Videos on phones",
+    "person": "Each person chooses",
+    "personSub": "On until a person turns it off",
+    "always": "Always download",
+    "alwaysSub": "Every phone downloads the videos of the passages it keeps",
+    "never": "Never download",
+    "neverSub": "Videos play only with a connection",
+    "help": "Chooses whether the team's phones download videos with the passages they keep.",
+    "saved": "Videos on phones: {{choice}}"
   }
 }

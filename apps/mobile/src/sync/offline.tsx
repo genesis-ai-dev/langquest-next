@@ -12,10 +12,10 @@
 import { languageName, offlineByUnit, unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
-import { Card, GhostBtn, Header, HelpInfo, Ico, MovingBar, PrimaryBtn, ProgressBar, Screen, Sheet, SmallBtn, type IconName } from '../ui/kit';
+import { Card, GhostBtn, Header, HelpInfo, Ico, MovingBar, PrimaryBtn, ProgressBar, Screen, Sheet, SmallBtn, Toggle, type IconName } from '../ui/kit';
 import { HelpBadge } from '../helpMode/helpBadge';
 import { isOffline } from './uploadsModel';
 import { useHelpSpot } from '../helpMode/useHelpMode';
@@ -33,6 +33,12 @@ import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
 import { usePassageWait } from '../nearby/usePassageWait';
 import { DownloadSheet } from './DownloadSheet';
 import { useServerDownload } from './useBookDownload';
+import type { VideoDownloads } from '@langquest-next/core';
+import { formatBytes, formatNumber, formatPercent } from '../i18n/format';
+import { useVideosAhead } from '../study/videosAhead';
+import { useVideoChoice } from '../study/useVideoChoice';
+import { shareOfRoom, videoCost, type VideoCost } from '../study/keptVideosModel';
+import { useRoom } from './useRoom';
 
 /**
  * Where one passage stands, from what this device has counted and nothing
@@ -203,13 +209,18 @@ function RemoveSheet(props: { name: string; stay: number; visible: boolean; onCl
  * (Carl, 2026-11-25). The size is asked again at the tap, as before, so it
  * is the size now.
  */
-function KeepSheet(props: { ask: KeepAsk | null; visible: boolean; onClose: () => void; onKeep: () => void }) {
+function KeepSheet(props: { ask: KeepAsk | null; videos: KeepVideos | null; visible: boolean; onClose: () => void; onKeep: () => void }) {
   const ask = props.ask;
+  const v = props.videos && props.videos.cost.count > 0 && props.videos.admin !== 'never' ? props.videos : null;
+  // The videos count in the button's size and the room's share while they come (Caleb, 2026-12-07).
+  const total = (ask?.bytes ?? 0) + (v?.on ? v.cost.bytes : 0);
+  const room = useRoom(ask?.room ?? null);
+  const confirm = ask && v?.on && total > 0 ? t('offline.group.downloadButtonSize', { size: formatBytes(total) }) : ask?.confirm ?? '';
   return (
     <Sheet visible={props.visible} title={ask?.title ?? ''} onClose={props.onClose}
       footer={ask ? (
         <View style={{ gap: space.sm }}>
-          <PrimaryBtn label={ask.confirm} icon="download" onPress={() => { props.onClose(); props.onKeep(); }} help={ask.help} />
+          <PrimaryBtn label={confirm} icon="download" onPress={() => { props.onClose(); props.onKeep(); }} help={ask.help} />
           <GhostBtn label={t('common.cancel')} onPress={props.onClose} full help={t('offline.group.keepCancelHelp')} />
         </View>
       ) : undefined}>
@@ -220,9 +231,50 @@ function KeepSheet(props: { ask: KeepAsk | null; visible: boolean; onClose: () =
             <Text style={[txt.body, { fontWeight: '700' }]}>{ask.what}</Text>
           </View>
           {ask.lines.map((line) => <Text key={line} style={txt.body}>{line}</Text>)}
+          {v ? <VideosRow videos={v} /> : null}
+          <RoomLine bytes={total} room={room} />
         </>
       ) : null}
     </Sheet>
+  );
+}
+
+const NO_UNITS: readonly string[] = [];
+
+/** A book's videos in its download sheet: how many, how long, how big, and this person's switch where the admin lets each choose. */
+export interface KeepVideos { cost: VideoCost; admin: VideoDownloads; on: boolean; set: (on: boolean) => void }
+
+function VideosRow(props: { videos: KeepVideos }) {
+  const { cost, admin, on, set } = props.videos;
+  const minutes = Math.max(1, Math.round(cost.seconds / 60));
+  const sub = t('offline.videos.sub', { count: cost.count, minutes: formatNumber(minutes) });
+  return (
+    <View testID="keep-videos" style={styles.videosRow}>
+      <View style={[styles.tile, { backgroundColor: TINT.amber }]}><Ico name="video" size={22} color={TINT.amberText} /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={[txt.body, { fontWeight: '700' }]}>{t('offline.videos.title')}</Text>
+        <Text style={txt.smMuted}>{sub}</Text>
+      </View>
+      {cost.bytes > 0 ? <Text style={[txt.body, { fontWeight: '700', color: on ? C.dark : C.muted }]}>{formatBytes(cost.bytes)}</Text> : null}
+      {admin === 'person' ? <Toggle testID="keep-videos-switch" on={on} onToggle={() => set(!on)} label={t('offline.videos.title')} help={t('offline.videos.switchHelp')} /> : null}
+    </View>
+  );
+}
+
+/** This device's free room and the part of it the download takes, as words and a bar; nothing where the room is not known. */
+function RoomLine(props: { bytes: number; room: number | null }) {
+  const share = shareOfRoom(props.bytes, props.room);
+  if (share === null || props.room === null) return null;
+  const free = t('offline.room.free', { room: formatBytes(props.room) });
+  const uses = t('offline.room.uses', { percent: formatPercent(share) });
+  return (
+    <View testID="keep-room" style={{ gap: space.xs }} accessible accessibilityLabel={t('shell.a11y.labelDetail', { label: free, detail: uses })}>
+      <View style={styles.roomWords}>
+        <Text style={txt.sm}>{free}</Text>
+        <Text style={[txt.sm, { fontWeight: '700' }]}>{uses}</Text>
+      </View>
+      <ProgressBar value={Math.max(share, 2)} color={share >= 50 ? TINT.amberText : C.primary} height={8} />
+    </View>
   );
 }
 
@@ -326,6 +378,12 @@ export function GroupOfflineBar(props: {
   // The latest tap's: an answer to an earlier one never changes the sheet.
   const asking = useRef(0);
   const [tallest, setTallest] = useState(0);
+  // The videos of the passages a download keeps (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md).
+  // Only a phone keeps study files (study/studyFiles.ts STUDY_FILES_OFFLINE): a browser plays videos only online.
+  const films = useVideosAhead(props.ctx, Platform.OS === 'web' ? NO_UNITS : props.group.toKeep);
+  const choice = useVideoChoice(props.ctx);
+  const store = props.ctx.language.blobs.store;
+  const videos: KeepVideos = { cost: videoCost(films.byUnit, (h) => !!store?.has(h)), ...choice };
   if (props.group.count === 0) return null;
   const testID = props.testID ?? 'group-offline';
   // A download that can run asks first; one that cannot says why at the tap, as before. The sheet opens at once from the
@@ -372,7 +430,8 @@ export function GroupOfflineBar(props: {
         </Card>
       ) : null}
       {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={removing} onClose={() => setRemoving(false)} onRemove={remove.run} /> : null}
-      <KeepSheet ask={keeping?.ask ?? null} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
+      {films.finder}
+      <KeepSheet ask={keeping?.ask ?? null} videos={videos} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
         onKeep={() => props.group.startDownload(props.name)} />
       {server ? (
         <DownloadSheet visible={server.sheet} what={props.name} words={server.words} state={server.state} parts={server.parts}
@@ -531,5 +590,7 @@ const styles = StyleSheet.create({
   progress: { flexGrow: 1, flexBasis: 160, minHeight: 48, justifyContent: 'center' },
   /** How much data a download brings, said large in the sheet that asks first. */
   keepSize: { fontSize: T.display, lineHeight: 38, fontWeight: '800', color: C.dark },
+  videosRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.border },
+  roomWords: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
   keyLine: { flexDirection: 'row', alignItems: 'center', gap: space.md }
 });

@@ -3580,7 +3580,6 @@
       "photo": "Foto",
       "illustration": "Ilustrasi",
       "video": "Video",
-      "filmsOnWeb": "Untuk sementara film diputar di aplikasi web.",
       "notLoaded": "Belum dimuat. Periksa koneksi Anda.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buka {{title}} ukuran penuh",
@@ -3677,10 +3676,17 @@
         "noteCount": "Angka di sudutnya menunjukkan jumlah catatannya."
       },
       "addNoteHelp": "Ucapkan atau ketik catatan pada bagian ini. Catatan ini tetap bersama studi.",
-      "answerHelp": "Ucapkan atau ketik jawaban Anda. Jawaban ini tetap bersama studi."
+      "answerHelp": "Ucapkan atau ketik jawaban Anda. Jawaban ini tetap bersama studi.",
+      "notInYours": "Tidak ada panduan dalam {{wanted}} untuk perikop ini. Yang tampil {{shown}}.",
+      "notInYoursHelp": "Perikop ini tidak punya panduan dalam bahasa Anda, jadi panduan dalam bahasa lain tampil. Saya → Bahasa yang saya kuasai menyimpan bahasa Anda."
     },
     "preview": {
       "linksHelp": "Kata yang bergaris bawah membuka gambar, peta, atau artinya."
+    },
+    "video": {
+      "play": "Putar {{title}}",
+      "playHelp": "Memutar video: dari perangkat ini jika sudah diunduh, jika tidak lewat internet.",
+      "cannotPlay": "Tidak bisa diputar sekarang"
     }
   },
   "passage": {
@@ -3910,8 +3916,10 @@
       },
       "thenTheTeam": "Lalu tim",
       "teamHears": "Lalu tim bisa mendengarnya",
-      "makeIt": "{{what}} · buat",
-      "checkIt": "{{what}} · periksa"
+      "makeIt": "Rekam {{what}} dari {{from}} ke {{into}}",
+      "checkIt": "Periksa {{what}} dari {{from}} ke {{into}}",
+      "checkItInSentence": "pemeriksaan {{what}} dari {{from}} ke {{into}}",
+      "madeName": "{{what}} dari {{from}} ke {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -3988,6 +3996,7 @@
       "main": {
         "hearFeedback": "Dengarkan masukan",
         "backTranslate": "Terjemahkan balik",
+        "again": "{{action}} lagi",
         "doCheck": "Lakukan {{check}}",
         "study": "Studi",
         "record": "Rekam",
@@ -4755,6 +4764,15 @@
         "letGo": "Tidak lagi disimpan. Audionya mungkin dihapus untuk memberi ruang.",
         "someStay_other": "Tidak lagi disimpan, kecuali {{count, number}} perikop yang merupakan pekerjaan Anda."
       }
+    },
+    "videos": {
+      "title": "Video",
+      "sub_other": "{{count, number}} video · {{minutes}} mnt",
+      "switchHelp": "Mengunduh videonya juga. Perangkat ini menyimpan pilihan Anda. Video yang belum diunduh diputar dengan koneksi."
+    },
+    "room": {
+      "free": "Perangkat ini: {{room}} kosong",
+      "uses": "Memakai {{percent}}"
     }
   },
   "moderation": {
@@ -6076,12 +6094,11 @@
       "asked": "{{name}} meminta",
       "playDirections": "Putar petunjuk mereka",
       "toCompare": "{{kind}} untuk dibandingkan",
-      "madeForCheckBt": "Dibuat untuk pemeriksaan ini: {{into}} dengan kata-kata penerjemah balik sendiri. Bandingkan maknanya dengan sumber.",
-      "madeForCheck": "Dibuat untuk pemeriksaan ini: {{into}} dengan kata-kata pembuatnya sendiri. Bandingkan maknanya dengan sumber.",
       "aRecording": "sebuah rekaman",
       "compareFrom": "{{who}} · dari Versi {{n}} · {{when}}",
       "madeFromOlder": "Dibuat dari Versi {{from}} — Anda sedang memeriksa Versi {{now}}. Periksa apa yang berubah.",
       "playThe": "Putar {{what}}",
+      "playMadeFrom": "Putar {{language}} asalnya",
       "playTheRecording": "Putar rekaman",
       "noRecording": "Tidak ada rekaman terlampir.",
       "btNote": "Catatan penerjemah balik",
@@ -6170,6 +6187,11 @@
       "onRecordWithAnswer": "Ini masuk ke riwayat bersama jawaban Anda",
       "nameHearsWithAnswer": "{{name}} mendengarnya bersama jawaban Anda",
       "whatShouldChange": "Apa yang perlu diubah?",
+      "goesTo": "Untuk {{name}}",
+      "goesToTitle": "Siapa yang mengubahnya?",
+      "goesToHelp": "Membuka siapa yang mengubahnya: penerjemah, atau orang yang membuat apa yang didengarkan pemeriksaan ini.",
+      "goesToVersionHelp": "Penerjemah mengubah versinya.",
+      "goesToBtHelp": "Mereka membuatnya lagi.",
       "sayWhatTheySaidMine": "Sebutkan apa yang mereka katakan. Ini masuk ke riwayat.",
       "sayWhatTheySaid": "Sebutkan apa yang mereka katakan. {{name}} akan mendengarnya.",
       "sayInYourWordsMine": "Katakan dengan kata-kata Anda. Ini masuk ke riwayat.",
@@ -6448,6 +6470,9 @@
     "listenTo": "Dengarkan Versi {{n}}",
     "madeFrom": "Bagian-bagian Anda dibuat dari Versi {{n}}",
     "madeFromBody": "Versi {{n}} sudah keluar, dan menerbitkan akan menyertakan {{what}} Anda dengan versi itu. Dengarkan lagi dan ulangi bagian yang berubah.",
+    "noSource": "Menunggu {{step}}",
+    "nothingForPart": "Tidak ada {{language}} untuk bagian ini",
+    "feedbackFrom": "{{name}} meminta perubahan · {{check}}",
     "openYour": "Buka {{what}} Anda",
     "yourWhat": "{{what}} Anda, {{said}}",
     "loadingParts": "Memuat bagian-bagian Anda…",
@@ -6956,7 +6981,9 @@
       "useSized": "Pakai {{language}} · {{size}}",
       "dictionaryManyUseHelp": "Tim mendapat kamus ini dalam setiap bahasa yang dicentang. Setiap ponsel mengunduh semuanya.",
       "dictionaryRowHelpMany": "Mencentang bahasa ini untuk kamus tim. Barisnya menyebut jumlah artikelnya dan berapa banyak yang diunduh setiap ponsel.",
-      "subMany_other": "Tersedia dalam {{count, number}} bahasa. Centang setiap bahasa yang diketahui tim {{team}}."
+      "subMany_other": "Tersedia dalam {{count, number}} bahasa. Centang setiap bahasa yang diketahui tim {{team}}.",
+      "guideManyUseHelp": "Tim mendapat panduan ini dalam setiap bahasa yang dicentang. Setiap orang membaca panduan perikop dalam bahasa yang ia kuasai.",
+      "guideRowHelpMany": "Mencentang bahasa ini untuk panduan tim. Baris ini menyebut berapa perikop yang punya panduan."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7205,6 +7232,7 @@
     "sameTime": "bersamaan",
     "openHelp": "Orang, pertanyaan, yang ada di layar mereka, dan alat bantunya",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_other": "{{count, number}} pertanyaan",
     "helpsCount_other": "{{count, number}} alat bantu",
     "addCheck": "Tambah pemeriksaan",
@@ -7224,6 +7252,7 @@
     },
     "gone": "Ini bukan lagi salah satu pemeriksaan bahasa ini",
     "checkOf": "Pemeriksaan {{n}} · {{language}}",
+    "stepOf": "Langkah {{n}} · {{language}}",
     "people": "Orang",
     "questions": "Pertanyaan",
     "helps": "Alat bantu",
@@ -7274,6 +7303,7 @@
     "addThisHelp": "Menambahkan pemeriksaan ini setelah yang lain.",
     "newCheckHelp": "Nama pemeriksaan baru, jika bukan salah satu dari ini.",
     "addCheckHelp": "Pilih pemeriksaan yang sudah dikenal organisasi Anda, atau beri nama yang baru.",
+    "addThis": "Tambahkan {{name}}",
     "draftDoneHelp": "Menyimpan pemeriksaan ini untuk bahasa baru dan kembali.",
     "removePersonHelp": "Mengeluarkan orang ini dari pemeriksaan ini. Tambah orang mengembalikannya.",
     "addPeopleHelp": "Pilih siapa yang melakukan pemeriksaan ini. Jika tidak ada yang dipilih, siapa pun boleh.",
@@ -7345,7 +7375,6 @@
     "checkedAtPickHelp": "Pemeriksaan ini mendengarkannya.",
     "ownCheck": "Pemeriksaan tersendiri",
     "ownCheckHelp": "Menambahkan pemeriksaan tepat setelah ini yang mendengarkannya.",
-    "ownCheckName": "Pemeriksaan {{name}}",
     "undoHelp": "Membatalkan perubahan terakhir Anda pada pemeriksaan. Ketuk lagi untuk mundur lebih jauh.",
     "removeAsk": "Hapus {{check}}?",
     "into": {
@@ -7358,6 +7387,28 @@
       "unlisted": "Tidak ada? Gunakan nama seperti yang Anda ketik.",
       "anotherHelp": "Mencari bahasa lain di daftar bahasa.",
       "saved": "{{check}}: ke dalam {{language}}"
+    },
+    "madeFrom": {
+      "row": "Dibuat dari",
+      "rowHelp": "Membuka dari apa orang membuatnya: versinya, atau apa yang dibuat langkah sebelumnya.",
+      "version": "Versinya",
+      "pickHelp": "Orang membuatnya dari ini.",
+      "saved": "{{check}}: dari {{what}}",
+      "savedVersion": "{{check}}: dari versinya"
+    },
+    "step": {
+      "checks": "Periksa sesuatu",
+      "checksHelp": "Seseorang mendengarkan dan mengatakan apakah sudah baik.",
+      "makes": "Buat sesuatu",
+      "makesHelp": "Seseorang membuat rekaman baru dari langkah sebelumnya, dalam bahasa yang Anda pilih. Langkah ini punya pemeriksaannya sendiri."
+    },
+    "hears": {
+      "row": "Yang diperiksa",
+      "rowHelp": "Membuka apa yang diperiksa orang di sini: versinya, atau apa yang dibuat langkah sebelumnya, bersama versinya.",
+      "pickHelp": "Orang memeriksa apa yang dibuat langkah itu, bersama versinya.",
+      "versionHelp": "Orang hanya memeriksa versinya.",
+      "saved": "Yang diperiksa: {{what}}",
+      "savedVersion": "Yang diperiksa: versinya"
     },
     "peopleWhenInvited": "Pilih orangnya saat mengundang"
   },
@@ -8306,5 +8357,17 @@
     "removeHelp": "Menghapus bahasa ini dari daftar.",
     "other": "Bahasa lain",
     "otherHelp": "Bantuan dan Alkitab dalam bahasa yang tidak Anda pilih di Saya → Bahasa yang saya kuasai."
+  },
+  "videoDownloads": {
+    "section": "Video",
+    "title": "Video di ponsel",
+    "person": "Setiap orang memilih",
+    "personSub": "Aktif sampai orang itu mematikannya",
+    "always": "Selalu unduh",
+    "alwaysSub": "Setiap ponsel mengunduh video dari perikop yang disimpannya",
+    "never": "Jangan pernah unduh",
+    "neverSub": "Video hanya diputar dengan koneksi",
+    "help": "Memilih apakah ponsel tim mengunduh video bersama perikop yang mereka simpan.",
+    "saved": "Video di ponsel: {{choice}}"
   }
 }

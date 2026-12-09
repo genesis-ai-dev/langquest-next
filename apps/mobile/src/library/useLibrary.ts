@@ -7,10 +7,10 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Ctx } from '../shell/ctx';
 import { t } from '../i18n';
-import { noteExpected } from '../diagnostics/report';
+import { noteExpected, reportError } from '../diagnostics/report';
 import * as server from '../server/library';
 import { cachedDoc, flushOutbox, heldDoc, keepNewDoc, loadDocs, onDocs, prepareDoc } from './docStore';
-import { adoptError } from './failureModel';
+import { adoptError, uploadRefusal } from './failureModel';
 import { copyOps, followOps, mayWriteLibrary, newItemId, publishOps, readRetryMs, subscribeOps, type LibraryOp, type SharedItem } from './model';
 import { SHARED_TEAMMATE_PREFIX } from './sharedKeys';
 
@@ -40,7 +40,11 @@ export function useLibrary(ctx: Ctx) {
     const itemId = c.itemId ?? newItemId(c.name, Crypto.randomUUID());
     await run(publishOps(library ?? {}, { itemId, kind: c.kind, name: c.name, description: c.description, docHash: hash, ...(c.note ? { note: c.note } : {}) }));
     // Offline, the document waits in the outbox; the server finishes when it arrives.
-    void flushOutbox(orgId).catch((e: unknown) => noteExpected('library upload', e));
+    void flushOutbox(orgId).catch((e: unknown) => {
+      const refused = uploadRefusal(e);
+      if (refused) noteExpected('library upload', e, refused);
+      else reportError('library upload', e);
+    });
     return { itemId, docHash: hash };
   }, [orgId, library, run]);
 

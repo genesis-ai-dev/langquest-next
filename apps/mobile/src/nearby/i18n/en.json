@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Experimental",
     "withTeammates": "With teammates",
-    "withTeammatesLine": "With no internet, phones near each other can still share work. Sharing fast uses the battery, so there are two ways to share.",
+    "withTeammatesLine": "With no internet, phones near each other can still share work. Turn on Share nearby once, and it shares by itself.",
     "newPerson": "A new person",
     "newPersonLine": "Give a new person the app, then let them join the team from this phone.",
     "step": "{{n}}. {{label}}",
@@ -55,7 +55,9 @@
     "lookAgainHelp": "Turns on Bluetooth and Wi-Fi again to find teammates nearby.",
     "findError": "Bluetooth stopped working ({{code}}). Turn Bluetooth off and on again.",
     "starting": "Starting…",
-    "looking": "Looking for teammates. Ask them to turn on Share nearby too.",
+    "startingSlow": "Starting is taking longer than usual. Share nearby keeps trying.",
+    "startingRetry": "Share nearby stopped for a moment. It tries again within a minute.",
+    "looking": "Shares by itself when a teammate comes close. Ask them to turn on Share nearby too.",
     "upToDate": "Up to date",
     "upToDateLine": "This phone is up to date with everyone nearby.",
     "sharingWith": "Sharing with {{name}}",
@@ -65,19 +67,21 @@
       "maybe": "A teammate may be nearby",
       "exchanging": "Sharing now",
       "done": "Up to date",
+      "shared": "Changes and recordings shared. The rest finishes next time.",
       "missed": "Did not finish. It will try again."
     },
     "connect": "Connect",
     "connectHelp": "Connects to this phone. Use it when a teammate is nearby but the phones have not found each other.",
-    "connectHelpAll": "Connects to every teammate's phone nearby that has not found this one. One tap covers them all until the meeting ends or the screen goes off.",
+    "connectHelpAll": "Connects to every teammate's phone nearby that has not found this one. One tap covers them all until the screen goes off.",
     "came": {
       "title": "What was shared",
       "changesIn": "Changes received: {{n}}",
       "changesOut": "Changes sent: {{n}}",
       "filesIn": "Recordings received: {{n}}",
       "filesOut": "Recordings sent: {{n}}",
-      "guideFilesIn": "Guide pictures and audio received: {{n}}",
-      "guideFilesShort": "Guide pictures and audio that did not fit: {{n}}",
+      "guideFilesIn": "Guide pictures and audio, and Bible audio, received: {{n}}",
+      "guideFilesShort": "Guide pictures and audio, and Bible audio, that did not fit: {{n}}",
+      "docsIn": "Guides, notes and Bible text received: {{n}}",
       "refused": "Changes not taken: {{n}}",
       "filesFailed": "Recordings that did not arrive: {{n}}",
       "noRoom": "This phone ran out of room for recordings.",
@@ -101,7 +105,9 @@
     "farAhead": "{{name}}'s phone has a date far in the future. Their work waits until it reaches the server.",
     "olderFromServer": "Older work will come from the server.",
     "switch": {
-      "help": "Turn on to share work with teammates' phones near you by itself, on any screen, while LangQuest is open and this phone has no internet. With internet it does nothing. It stops when the screen goes off, but it keeps the screen on while it shares with a teammate, for up to ten minutes. For the first minutes it looks for teammates often, then less, to save the battery. Some recordings wait for a meeting, where phones can join each other's Wi-Fi: between an iPhone and an Android phone, between two iPhones until each has shared recordings in a meeting once, and between Android phones whose Wi-Fi Direct does not connect. Without internet for longer than two weeks, turn on Meeting together at least every two weeks to keep it going.",
+      "help": "Turn on once to share work with teammates' phones near you by itself, on any screen, while LangQuest is open and this phone has no internet. With internet it does nothing. Changes go between any two phones, and recordings too whenever the two phones can make a fast connection. When recordings need you, a card here says so, with a button that shares at full speed until you are up to date. The screen stays on while it shares, for up to ten minutes, unless the battery is low. Off the charger it sends fewer recordings each time, and with the battery low only your team's recordings. Without internet for longer than two weeks, tap Keep sharing with each teammate at least every two weeks to keep it going.",
+      "row": "Share nearby",
+      "sub": "Shares with teammates' phones near you by itself, while LangQuest is open and there is no internet.",
       "off": "Off. Turn it on to share work with teammates' phones near you.",
       "offOnline": "Off. It shares only while this phone has no internet.",
       "permission": "On, but it cannot share yet. Give permission now.",
@@ -112,9 +118,31 @@
       "on": "On. Shares with teammates nearby while LangQuest is open.",
       "upToDateWith": "Up to date with {{name}}",
       "offTitle": "Share nearby is off",
-      "offLine": "Turn on Automatically or Meeting above.",
+      "offLine": "Turn it on above.",
       "onlineTitle": "This phone has internet",
       "onlineLine": "Your work goes through the internet now. Share nearby starts when this phone has none."
+    },
+    "cards": {
+      "recordings": "Recordings to share with {{name}}: {{n}}",
+      "recordingsHere": "They need a faster connection. Tap Share recordings while {{name}} is near you.",
+      "recordingsThere": "They need a faster connection. Ask {{name}} to tap Share recordings on their phone.",
+      "recordingsSettings": "They need a faster connection, which needs Local Network. Allow it for LangQuest in the iPhone's settings.",
+      "shareRecordings": "Share recordings",
+      "shareRecordingsHelp": "Shares at full speed with this teammate until you are up to date: the screen stays on and recordings go both ways. It stops by itself.",
+      "settingsHelp": "Opens LangQuest's settings, where you turn on Local Network.",
+      "keep": "Keep sharing",
+      "keepHelp": "Shares at full speed with this teammate now, so Share nearby goes on sharing with them by itself for two more weeks.",
+      "all": "Sharing by itself with teammates here is ending",
+      "allLine": "Tap while you are together, so it goes on by itself for two more weeks.",
+      "keepAll": "Keep sharing with everyone here",
+      "keepAllHelp": "Shares at full speed with every teammate here now, so Share nearby goes on sharing with them by itself for two more weeks."
+    },
+    "share": {
+      "title": "Sharing at full speed with {{name}}",
+      "titleAll": "Sharing at full speed with teammates here",
+      "line": "The screen stays on. It stops by itself when you are up to date, by {{time}} at the latest.",
+      "stop": "Stop",
+      "stopHelp": "Stops sharing at full speed. Share nearby goes on sharing by itself."
     },
     "button": {
       "off": "Share nearby: off",
@@ -124,8 +152,9 @@
       "waiting": "Share nearby: on, waiting until there is no internet",
       "resting": "Share nearby: on, resting to save the battery",
       "attention": "Share nearby: on, needs your attention",
-      "help": "Shows whether Share nearby is on, with a small people badge during a meeting. Tap it to open Share nearby, where you turn it on or off.",
-      "inMeeting": "{{state}}, in a meeting"
+      "needs": "Share nearby: on, needs you",
+      "help": "Shows whether Share nearby is on and what it is doing. An amber dot means something needs you, and a small people badge that it shares at full speed. Tap it to open Share nearby.",
+      "inShare": "{{state}}, sharing at full speed"
     },
     "switchNeed": {
       "location": "Android calls finding nearby phones \"location\". LangQuest does not record where you are. It uses this only to find teammates' phones while LangQuest is open.",
@@ -161,14 +190,14 @@
       "cutTitle": "Stopped sharing with {{name}}'s phone",
       "cutSub": "This phone tries again by itself while the two are close.",
       "cappedTitle": "The rest comes the next time this phone meets {{name}}'s phone",
-      "cappedSub": "Sharing automatically off the charger, each time the phones meet brings about 100 MB. Try again or a meeting brings the rest now.",
+      "cappedSub": "Off the charger with the battery under half, each time the phones meet brings about 100 MB. Try again, or plug in the phone, to bring the rest now.",
       "help": "Whether files for this book are coming from a teammate's phone nearby now, and when the last came, or why they stopped.",
       "retryHelp": "Asks {{name}}'s phone for the rest of this book now, with no limit, while the two phones stay close.",
       "coming": "Coming from a teammate's phone · {{here, number}} of {{total, number}}"
     },
     "carry": {
       "title": "What this phone holds",
-      "everything": "This phone holds everything it knows of.",
+      "everything": "This phone holds all the team's work it knows of.",
       "missing": "Recordings missing: {{n}}",
       "coming": "Still coming from teammates nearby: {{n}}",
       "elsewhere": "This phone holds as much of {{name}}'s work as it can. The rest stays on {{name}}'s phone until someone reaches the internet.",
@@ -181,11 +210,11 @@
       "sinceOnline": "This phone has their work up to {{when}}",
       "notSinceOnline": "This phone has none of their work from after you were last online",
       "teamTitle": "Teammates",
-      "quietUntil": "Shares automatically until {{day}}",
-      "quietSoon": "Turn on Meeting together before {{day}} to keep sharing automatically",
-      "quietLapsed": "Not sharing automatically. Turn on Meeting together.",
+      "quietUntil": "Shares by itself until {{day}}",
+      "quietSoon": "Stops sharing by itself on {{day}}. Tap Keep sharing when you are together.",
+      "quietLapsed": "No longer shares with them by itself. Tap Keep sharing when you are together.",
       "onlyHere": "Recordings only on this phone: {{n}}",
-      "onlyHereHelp": "Your recordings that no teammate's phone holds, as far as this phone knows. Share nearby with a teammate so they are on two phones."
+      "onlyHereHelp": "Your recordings that no teammate's phone holds, as far as this phone knows. Stay near a teammate with Share nearby on so they are on two phones."
     },
     "last": {
       "okToday": "Last shared today at {{time}}",
@@ -252,7 +281,7 @@
       "copyRest": "{{name}} has the starting copy. Sending the newest work, and guide pictures and audio… Files sent: {{n, number}}",
       "done": "{{name}} is in",
       "doneLine": "They can work now. Their account is made when their phone, or a teammate's carrying their work, reaches the internet.",
-      "guideFiles": "Guide pictures and audio reach them later, the first time they use Share nearby with a teammate over Wi-Fi.",
+      "guideFiles": "Guide pictures and audio reach them later, from a teammate's phone nearby.",
       "another": "Let someone else in",
       "anotherHelp": "Starts again with a new code.",
       "turnedAway": "Another phone tried this code and was turned away.",
@@ -375,7 +404,7 @@
       "otherVersionLine": "Their phone cannot finish your starting copy. A teammate on the same version can, or the internet will.",
       "whole": "You are in",
       "installFile": "This phone no longer needs the install file. You can delete it, unless you will pass it on.",
-      "guideFiles": "Guide pictures and audio come later, the first time you use Share nearby with a teammate over Wi-Fi.",
+      "guideFiles": "Guide pictures and audio come later, from a teammate's phone nearby.",
       "scan": "Scan a new code",
       "scanHelp": "Opens the scanner for a new code from your teammate's phone.",
       "back": "Back to Sign In",
@@ -502,16 +531,6 @@
       "passageComingNone": "Coming from {{name}}'s phone",
       "passageNearNone": "{{name}}'s phone is nearby but doesn't have these",
       "passageNobodyNone": "Waiting for a teammate who has it, or a connection"
-    },
-    "auto": {
-      "row": "Automatically",
-      "sub": "For every day, while LangQuest is open. Saves the battery, so some recordings wait for a meeting."
-    },
-    "meeting": {
-      "row": "Meeting",
-      "sub": "For when you get together. Shares everything fast and keeps the screen on, then turns itself off.",
-      "until": "On until {{time}}. It stays on ten minutes after the last thing comes across.",
-      "help": "Turn on when you are with teammates, to share at full speed. The screen stays on, it looks for teammates all the time, Connect reaches a phone that has not found this one, and phones can join each other's Wi-Fi so every recording comes across. It works with or without Automatically, on any screen, and only while this phone has no internet. It turns off by itself ten minutes after the last thing comes across, or ten minutes after you turn it on if nothing does. Locking the phone pauses it."
     }
   },
   "offline": {

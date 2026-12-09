@@ -232,7 +232,9 @@ export function validateEvent(e: AnyEvent): string | null {
       return (
         str('kindId', 'name') ?? optStr('description', 'usualReviewer') ??
         optBool('withholdsContext') ??
-        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy')
+        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy') ??
+        (isObject(p['produces']) && p['produces']['from'] !== undefined && !nonEmpty(p['produces']['from']) ? 'produces.from must be a non-empty string' : null) ??
+        (isObject(p['produces']) && p['produces']['languoid'] !== undefined && !languoidRef(p['produces']['languoid']) ? 'produces.languoid needs a languoid id and its code' : null)
       );
     case 'v1.ReviewTeamDefined':
       return str('teamId', 'name');
@@ -280,6 +282,7 @@ export function validateEvent(e: AnyEvent): string | null {
         oneOf('outcome', ['looks_good', 'needs_changes', 'recorded']) ??
         oneOf('via', ['app', 'link', 'logged']) ??
         optStr('comment', 'commentBlobHash', 'place', 'givenBy', 'requestId') ??
+        (p['of'] === undefined || nonEmpty(p['of']) ? null : 'of must be a non-empty string') ??
         optStrRecord('answers') ?? optStrRecord('skipped') ??
         (p['people'] === undefined || (typeof p['people'] === 'number' && p['people'] >= 0) ? null : 'people must be a number') ??
         (p['artifacts'] === undefined ? null : cards('artifacts')) ??
@@ -373,6 +376,8 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('language') ?? (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code');
     case 'v1.ReferenceLanguageAdded':
       return str('language') ?? (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code') ?? bool('added');
+    case 'v1.VideoDownloadsSet':
+      return oneOf('downloads', ['always', 'never', 'person']);
     case 'v1.PassageReferenceLinked':
       return str('unitId', 'itemId') ?? bool('linked');
     case 'v1.ReferencesUsed':
@@ -416,6 +421,11 @@ const nonEmpty = (v: unknown) => typeof v === 'string' && v !== '';
 
 function produces(v: unknown): boolean {
   return isObject(v) && ['what', 'into', 'action', 'checkedBy'].every((k) => nonEmpty(v[k]));
+}
+
+/** A languoid and its code (`LanguoidRef`): the code as a language linked to it goes by, ISO 639-3 or a glottocode. */
+function languoidRef(v: unknown): boolean {
+  return isObject(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
 }
 
 function guest(v: unknown): boolean {

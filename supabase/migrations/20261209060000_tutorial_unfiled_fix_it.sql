@@ -1,12 +1,9 @@
--- The ops dashboard counts every accepted suggestion that waits for Linear (LAN-331).
---
--- The comments job and the Worker file in Linear what public.ops_suggestions_to_file gives them: an
--- accepted code change, and any accepted suggestion an admin asked to fix in the app with Fix it
--- (`app_asked_at`, 20261121223000_tutorial_fix_in_app.sql). The dashboard's `unfiled` still counted
--- only the code changes, so a Fix it on an instruction, a script, a screen or the voice waited unseen:
--- the line said 4 while the job held 5.
---
--- As in 20261114010000_tutorial_fixes.sql, and: `unfiled` counts what ops_suggestions_to_file gives.
+-- The ops dashboard's "not in Linear yet" on the Tutorial videos page counts what the comments job files
+-- (LAN-331). As in 20261114010000_tutorial_fixes.sql, and: `unfiled` counts each accepted suggestion that
+-- waits for a Linear issue as ops_suggestions_to_file (20261121223000_tutorial_fix_in_app.sql) picks it,
+-- a code change or any suggestion an admin asked to fix in the app. It counted code changes only, so a
+-- Fix it on an instruction or a screen change waited for Linear and the dashboard did not show it: in
+-- production the nightly job kept 5 waiting while the dashboard said 4.
 create or replace function diag.ops_tutorial_feedback() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(

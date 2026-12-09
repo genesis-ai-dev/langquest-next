@@ -22,7 +22,9 @@ export const LANGUOID_CODES: Readonly<Record<string, string>> = {
   // Aquifer's Mandarin, by script: Traditional and Simplified characters.
   zht: 'cmn', zhs: 'cmn',
   // Macrolanguages, as the language most people mean by each.
-  zho: 'cmn', nep: 'npi', swa: 'swh', ara: 'arb', fas: 'pes', msa: 'zsm'
+  zho: 'cmn', nep: 'npi', swa: 'swh', ara: 'arb', fas: 'pes', msa: 'zsm',
+  // Codes ISO 639-3 retired into another, which the world's list files the language under: Chungmboko (eBible's "cug") is Chung.
+  cug: 'cnq'
 };
 
 /** The ISO 639-3 code the world's list files a source's code under ("zht" is "cmn"). */

@@ -2,9 +2,10 @@ import { canonicalJson, validateDoc, type SourceBookDoc } from '@langquest-next/
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { buildWaiting } from '../../../scripts/publisher-import';
 import { BOOKS } from '../../../server/fiaAquifer';
 import {
-  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
+  AQUIFER_CATALOG, BOOKS_PER_STEP, checkImports, importStep, IMPORT_BYTES, IMPORT_REQUESTS, MAX_DOC_BYTES, MAX_TRIES, publishStaffImports, RATE_LIMIT_WAIT_SECONDS, releaseChanges, runImports, type CheckJob, type ImportedItem, type OpenRun
 } from '../../../server/publisherImport';
 
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
@@ -117,7 +118,8 @@ describe('publisher import steps', () => {
   it('counts a try before making it, leaves a failing part for later, and fails the run after three', async () => {
     const db = fakeDb(run());
     const out = await runImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch }, 60_000);
-    expect(out).toEqual({ steps: 1, errors: 1 });
+    // The first failure itself, for the Worker's run to name (worker_cron).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 503/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 1 } });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
     expect(await importStep(db.sb, { fetch: fakeGitHub().fetch }, run({ cursor: { tries: MAX_TRIES } }))).toBeNull();
@@ -127,7 +129,8 @@ describe('publisher import steps', () => {
   it('gives the try back and waits ten minutes when GitHub says too many requests', async () => {
     const db = fakeDb(run({ cursor: { tries: 2 } }));
     const out = await runImports(db.sb, { fetch: fakeGitHub({ status: 429 }).fetch }, 60_000);
-    expect(out).toEqual({ steps: 1, errors: 1 });
+    // The step's own error comes back with the count, so the run is named by it (a 429 here).
+    expect(out).toEqual({ steps: 1, errors: 1, firstError: expect.objectContaining({ message: expect.stringMatching(/HTTP 429$/) }) });
     expect(db.last('import_run_save')).toMatchObject({ p_cursor: { tries: 2 }, p_lease_seconds: RATE_LIMIT_WAIT_SECONDS });
     expect(db.calls.some((c) => c.fn === 'import_run_fail')).toBe(false);
   });
@@ -138,6 +141,15 @@ describe('publisher import steps', () => {
     const out = await runImports(db.sb, { fetch: fakeGitHub().fetch, now: () => (t += 1000) }, 2500);
     expect(out.steps).toBe(2);
     expect(db.last('import_run_save')).toMatchObject({ p_lease_seconds: 60 });
+  });
+
+  it('builds a waiting import to its end on a local stack, though a step reads past a schedule\'s share (LAN-295)', async () => {
+    // As English FIA: its one step takes the source past a Worker's share, and a local stack has no next schedule.
+    const db = fakeDb(run());
+    const out = await buildWaiting(db.sb, { fetch: fakeGitHub().fetch, meter: { bytes: IMPORT_BYTES - 1, requests: IMPORT_REQUESTS - 1 } });
+    expect(out).toMatchObject({ steps: 3, errors: 0 });
+    expect((db.last('import_run_finish')!['p_manifest'] as ImportedItem[]).map((i) => i.itemId)).toEqual(['fia.eng']);
+    expect(db.calls.some((c) => c.fn === 'import_publish_staff_runs')).toBe(true);
   });
 
   it('looks at the source of each published import and saves what is new; a language the source dropped finds nothing', async () => {
@@ -154,7 +166,7 @@ describe('publisher import steps', () => {
 
   it('counts a look that fails, and goes on to the next', async () => {
     const db = fakeDb(null, [{ orgId: 'org-wc', importer: 'fia', source: 'BibleAquifer', parts: { eng: [] } }]);
-    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(db.sb, { fetch: fakeGitHub({ fail: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
     expect(db.calls.some((c) => c.fn === 'import_check_save')).toBe(false);
   });
 });
@@ -274,7 +286,7 @@ describe('publisher import steps: Aquifer Open Study Notes', () => {
     expect(db.last('import_check_save')).toEqual({ p_org: 'langquest', p_importer: 'aquifer-notes', p_found: { eng: { added: 1, updated: 1 } } });
     // A catalog that does not answer is a failed look, tried again another day.
     const down = fakeDb(null, [job({ eng: [] })]);
-    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1 });
+    expect(await checkImports(down.sb, { fetch: fakeAquifer({ catalogDown: true }).fetch })).toEqual({ checked: 0, errors: 1, firstError: expect.any(Error) });
   });
 });
 

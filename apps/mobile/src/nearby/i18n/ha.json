@@ -2,7 +2,7 @@
   "nearby": {
     "experimental": "Na gwaji",
     "withTeammates": "Tare da abokan aiki",
-    "withTeammatesLine": "Ba tare da intanet ba, wayoyin da ke kusa da juna za su iya raba aiki. Raba da sauri yana cin batir, shi ya sa akwai hanyoyi biyu na rabawa.",
+    "withTeammatesLine": "Ba tare da intanet ba, wayoyin da ke kusa da juna za su iya raba aiki. Ka kunna Raba da na kusa sau ɗaya, kuma zai riƙa rabawa da kansa.",
     "newPerson": "Sabon mutum",
     "newPersonLine": "Ka ba sabon mutum manhajar, sannan ka bar shi ya shiga tawagar daga wannan waya.",
     "step": "{{n}}. {{label}}",
@@ -55,7 +55,9 @@
     "lookAgainHelp": "Yana sake kunna Bluetooth da Wi-Fi don nemo abokan aiki na kusa.",
     "findError": "Bluetooth ya daina aiki ({{code}}). Kashe Bluetooth sannan ka sake kunna shi.",
     "starting": "Ana farawa…",
-    "looking": "Ana neman abokan aiki. Ka ce su ma su kunna Raba da na kusa.",
+    "startingSlow": "Farawa yana ɗaukar lokaci fiye da yadda aka saba. Raba da na kusa yana ci gaba da ƙoƙari.",
+    "startingRetry": "Raba da na kusa ya tsaya na ɗan lokaci. Zai sake gwadawa cikin minti ɗaya.",
+    "looking": "Yana raba da kansa idan abokin aiki ya zo kusa. Ka ce su ma su kunna Raba da na kusa.",
     "upToDate": "Komai sabo ne",
     "upToDateLine": "Wannan waya ta yi daidai da duk wanda ke kusa.",
     "sharingWith": "Ana rabawa da {{name}}",
@@ -65,19 +67,21 @@
       "maybe": "Wataƙila wani abokin aiki yana kusa",
       "exchanging": "Ana rabawa yanzu",
       "done": "Komai sabo ne",
+      "shared": "An raba canje-canje da naɗe-naɗe. Sauran zai kammala a gaba.",
       "missed": "Bai gama ba. Zai sake gwadawa."
     },
     "connect": "Haɗa",
     "connectHelp": "Yana haɗawa da wannan waya. Yi amfani da shi idan abokin aiki yana kusa amma wayoyin ba su sami juna ba.",
-    "connectHelpAll": "Yana haɗawa da duk wayoyin abokan aiki na kusa da ba su sami wannan ba. Taɓawa ɗaya ta isa ga duka har sai taron ya ƙare ko allon ya kashe.",
+    "connectHelpAll": "Yana haɗawa da duk wayoyin abokan aiki na kusa da ba su sami wannan ba. Taɓawa ɗaya ta isa ga duka har sai allon ya kashe.",
     "came": {
       "title": "Abin da aka raba",
       "changesIn": "Canje-canjen da aka karɓa: {{n}}",
       "changesOut": "Canje-canjen da aka aika: {{n}}",
       "filesIn": "Naɗe-naɗen da aka karɓa: {{n}}",
       "filesOut": "Naɗe-naɗen da aka aika: {{n}}",
-      "guideFilesIn": "Hotuna da sautukan jagorori da aka karɓa: {{n}}",
-      "guideFilesShort": "Hotuna da sautukan jagorori da ba su sami wuri ba: {{n}}",
+      "guideFilesIn": "Hotuna da sautukan jagorori, da sautukan Littafi Mai Tsarki, da aka karɓa: {{n}}",
+      "guideFilesShort": "Hotuna da sautukan jagorori, da sautukan Littafi Mai Tsarki, da ba su sami wuri ba: {{n}}",
+      "docsIn": "Jagorori, bayanai da rubutun Littafi Mai Tsarki da aka karɓa: {{n}}",
       "refused": "Canje-canjen da ba a karɓa ba: {{n}}",
       "filesFailed": "Naɗe-naɗen da ba su iso ba: {{n}}",
       "noRoom": "Wannan waya ta cika, babu sauran wuri don naɗe-naɗe.",
@@ -101,7 +105,9 @@
     "farAhead": "Wayar {{name}} tana da kwanan wata mai nisa a nan gaba. Aikinsu zai jira har sai ya iso sabar.",
     "olderFromServer": "Tsohon aiki zai zo daga sabar.",
     "switch": {
-      "help": "Ka kunna shi don raba aiki da kansa da wayoyin abokan aiki da ke kusa da kai, a kowane shafi, yayin da LangQuest ke buɗe kuma wannan waya ba ta da intanet. Idan akwai intanet, ba ya yin komai. Yana tsayawa idan allon ya kashe, amma yana barin allon a kunne yayin da yake raba da abokin aiki, har zuwa mintuna goma. A mintuna na farko yana neman abokan aiki sau da yawa, sannan ƙasa da haka, don adana batir. Wasu naɗe-naɗe suna jiran taro, inda wayoyi za su iya shiga Wi-Fi na juna: tsakanin iPhone da wayar Android, tsakanin iPhone biyu har sai kowanne ya raba naɗe-naɗe a taro sau ɗaya, da kuma tsakanin wayoyin Android waɗanda Wi-Fi Direct ɗinsu ba ya haɗuwa. Idan ba ku da intanet fiye da makonni biyu, ku kunna Taro tare aƙalla duk bayan makonni biyu don ya ci gaba.",
+      "help": "Ka kunna shi sau ɗaya don raba aiki da kansa da wayoyin abokan aiki da ke kusa da kai, a kowane shafi, yayin da LangQuest ke buɗe kuma wannan waya ba ta da intanet. Idan akwai intanet, ba ya yin komai. Canje-canje suna wucewa tsakanin kowace waya biyu, haka ma naɗe-naɗe duk lokacin da wayoyin biyu suka iya yin haɗi mai sauri. Idan naɗe-naɗe suna buƙatar ka, wani kati a nan zai faɗa, tare da maɓallin da ke rabawa da cikakken gudu har komai ya zama sabo. Allon yana kasancewa a kunne yayin da yake rabawa, har zuwa mintuna goma, sai dai idan batir ya yi ƙasa. Idan ba a caji wayar ba yana aika naɗe-naɗe kaɗan a kowane lokaci, kuma idan batir ya yi ƙasa, naɗe-naɗen ƙungiyarka kawai. Idan ba ku da intanet fiye da makonni biyu, ka taɓa Ci gaba da rabawa tare da kowane abokin aiki aƙalla duk bayan makonni biyu don ya ci gaba.",
+      "row": "Raba da na kusa",
+      "sub": "Yana raba da kansa da wayoyin abokan aiki da ke kusa da kai, yayin da LangQuest ke buɗe kuma babu intanet.",
       "off": "A kashe. Ka kunna shi don raba aiki da wayoyin abokan aiki da ke kusa da kai.",
       "offOnline": "A kashe. Yana raba ne kawai yayin da wannan waya ba ta da intanet.",
       "permission": "A kunne, amma ba zai iya rabawa ba tukuna. Ka ba da izini yanzu.",
@@ -112,9 +118,31 @@
       "on": "A kunne. Yana raba wa abokan aiki na kusa yayin da LangQuest ke buɗe.",
       "upToDateWith": "Ta yi daidai da {{name}}",
       "offTitle": "Raba da na kusa yana a kashe",
-      "offLine": "Ka kunna Da kansa ko Taro a sama.",
+      "offLine": "Ka kunna shi a sama.",
       "onlineTitle": "Wannan waya tana da intanet",
       "onlineLine": "Yanzu aikinka yana bi ta intanet. Raba da na kusa yana farawa idan wannan waya ba ta da intanet."
+    },
+    "cards": {
+      "recordings": "Naɗe-naɗen da za a raba da {{name}}: {{n}}",
+      "recordingsHere": "Suna buƙatar haɗi mai sauri. Ka taɓa Raba naɗe-naɗe yayin da {{name}} ke kusa da kai.",
+      "recordingsThere": "Suna buƙatar haɗi mai sauri. Ka ce wa {{name}} ya taɓa Raba naɗe-naɗe a wayarsa.",
+      "recordingsSettings": "Suna buƙatar haɗi mai sauri, wanda ke buƙatar Local Network. Ka ba LangQuest izini a saitunan iPhone.",
+      "shareRecordings": "Raba naɗe-naɗe",
+      "shareRecordingsHelp": "Yana rabawa da cikakken gudu da wannan abokin aiki har komai ya zama sabo: allon yana kasancewa a kunne kuma naɗe-naɗe suna wucewa ta ɓangarorin biyu. Yana tsayawa da kansa.",
+      "settingsHelp": "Yana buɗe saitunan LangQuest, inda kake kunna Local Network.",
+      "keep": "Ci gaba da rabawa",
+      "keepHelp": "Yana rabawa da cikakken gudu da wannan abokin aiki yanzu, don Raba da na kusa ya ci gaba da rabawa da shi da kansa na ƙarin makonni biyu.",
+      "all": "Rabawa da kansa da abokan aikin da ke nan yana gab da ƙarewa",
+      "allLine": "Ka taɓa yayin da kuke tare, don ya ci gaba da kansa na ƙarin makonni biyu.",
+      "keepAll": "Ci gaba da rabawa da duk waɗanda ke nan",
+      "keepAllHelp": "Yana rabawa da cikakken gudu da kowane abokin aikin da ke nan yanzu, don Raba da na kusa ya ci gaba da rabawa da su da kansa na ƙarin makonni biyu."
+    },
+    "share": {
+      "title": "Ana rabawa da cikakken gudu da {{name}}",
+      "titleAll": "Ana rabawa da cikakken gudu da abokan aikin da ke nan",
+      "line": "Allon yana kasancewa a kunne. Yana tsayawa da kansa idan komai ya zama sabo, kuma ba zai wuce {{time}} ba.",
+      "stop": "Dakatar",
+      "stopHelp": "Yana dakatar da rabawa da cikakken gudu. Raba da na kusa yana ci gaba da rabawa da kansa."
     },
     "button": {
       "off": "Raba da na kusa: a kashe",
@@ -124,8 +152,9 @@
       "waiting": "Raba da na kusa: a kunne, yana jira har sai babu intanet",
       "resting": "Raba da na kusa: a kunne, yana nema lokaci-lokaci don adana batir",
       "attention": "Raba da na kusa: a kunne, yana buƙatar kulawarka",
-      "help": "Yana nuna ko Raba da na kusa yana kunne, da ƙaramar alamar mutane yayin taro. Ka taɓa shi don buɗe Raba da na kusa, inda kake kunna shi ko kashe shi.",
-      "inMeeting": "{{state}}, a cikin taro"
+      "needs": "Raba da na kusa: a kunne, yana buƙatar ka",
+      "help": "Yana nuna ko Raba da na kusa yana kunne da abin da yake yi. Ɗigo mai launin ruwan ɗorawa yana nufin akwai abin da ke buƙatar ka, ƙaramar alamar mutane kuma tana nufin yana rabawa da cikakken gudu. Ka taɓa shi don buɗe Raba da na kusa.",
+      "inShare": "{{state}}, ana rabawa da cikakken gudu"
     },
     "switchNeed": {
       "location": "Android tana kiran neman wayoyin da ke kusa \"wuri\". LangQuest ba ya rubuta inda kake. Yana amfani da wannan ne kawai don nemo wayoyin abokan aiki yayin da LangQuest ke buɗe.",
@@ -161,14 +190,14 @@
       "cutTitle": "An daina rabawa da wayar {{name}}",
       "cutSub": "Wannan wayar za ta sake gwadawa da kanta muddin wayoyin biyu suna kusa.",
       "cappedTitle": "Sauran za su zo lokaci na gaba da wannan waya ta haɗu da wayar {{name}}",
-      "cappedSub": "Idan yana raba da kansa ba a caji wayar, duk lokacin da wayoyin suka haɗu suna kawo kusan 100 MB. Sake gwadawa ko taro yana kawo sauran yanzu.",
+      "cappedSub": "Idan ba a caji wayar ba kuma batir ya yi ƙasa da rabi, duk lokacin da wayoyin suka haɗu suna kawo kusan 100 MB. Sake gwadawa, ko saka wayar a caji, yana kawo sauran yanzu.",
       "help": "Ko fayilolin wannan littafi suna zuwa yanzu daga wayar wani abokin aiki da ke kusa da kuma lokacin da na ƙarshe ya zo, ko dalilin da suka tsaya.",
       "retryHelp": "Yana roƙon wayar {{name}} sauran wannan littafi yanzu, ba tare da iyaka ba, muddin wayoyin biyu suna kusa.",
       "coming": "Yana zuwa daga wayar abokin aiki · {{here, number}} cikin {{total, number}}"
     },
     "carry": {
       "title": "Abin da wannan waya ke ɗauke da shi",
-      "everything": "Wannan waya tana riƙe da duk abin da ta sani.",
+      "everything": "Wannan waya tana riƙe da duk aikin ƙungiyar da ta sani.",
       "missing": "Naɗe-naɗen da ba su nan: {{n}}",
       "coming": "Har yanzu suna zuwa daga abokan aiki na kusa: {{n}}",
       "elsewhere": "Wannan waya tana riƙe da iyakar aikin {{name}} da za ta iya. Sauran yana nan a wayar {{name}} har sai wani ya sami intanet.",
@@ -181,11 +210,11 @@
       "sinceOnline": "Wannan waya na da aikinsu har zuwa {{when}}",
       "notSinceOnline": "Wannan waya ba ta da aikinsu tun lokacin da ka haɗa da intanet na ƙarshe",
       "teamTitle": "Abokan aiki",
-      "quietUntil": "Tana raba da kanta har zuwa {{day}}",
-      "quietSoon": "Ku kunna Taro tare kafin {{day}} don ci gaba da raba da kanta",
-      "quietLapsed": "Ba ta raba da kanta yanzu. Ku kunna Taro tare.",
+      "quietUntil": "Yana raba da kansa har zuwa {{day}}",
+      "quietSoon": "Zai daina rabawa da kansa a {{day}}. Ka taɓa Ci gaba da rabawa idan kuna tare.",
+      "quietLapsed": "Ba ya rabawa da shi da kansa yanzu. Ka taɓa Ci gaba da rabawa idan kuna tare.",
       "onlyHere": "Naɗe-naɗen da ke wannan waya kawai: {{n}}",
-      "onlyHereHelp": "Naɗe-naɗenka da babu wayar abokin aiki da ke riƙe da su, iyakar sanin wannan waya. Raba da na kusa tare da abokin aiki don su kasance a waya biyu."
+      "onlyHereHelp": "Naɗe-naɗenka da babu wayar abokin aiki da ke riƙe da su, iyakar sanin wannan waya. Ka zauna kusa da abokin aikin da ya kunna Raba da na kusa don su kasance a waya biyu."
     },
     "last": {
       "okToday": "An raba na ƙarshe yau da {{time}}",
@@ -252,7 +281,7 @@
       "copyRest": "{{name}} ya samu kwafin farko. Ana aika sabon aiki, da hotuna da sautukan jagorori… Fayilolin da aka aika: {{n, number}}",
       "done": "{{name}} ya shiga",
       "doneLine": "Zai iya aiki yanzu. Za a buɗe asusunsa idan wayarsa, ko ta abokin aikin da ke ɗauke da aikinsa, ta sami intanet.",
-      "guideFiles": "Hotuna da sautukan jagorori za su iso masa daga baya, a karon farko da ya yi amfani da Raba da na kusa tare da abokin aiki ta Wi-Fi.",
+      "guideFiles": "Hotuna da sautukan jagorori za su iso masa daga baya, daga wayar abokin aiki da ke kusa.",
       "another": "Shigar da wani daban",
       "anotherHelp": "Yana sake farawa da sabuwar lamba.",
       "turnedAway": "Wata waya ta gwada wannan lambar kuma an ƙi karɓar ta.",
@@ -375,7 +404,7 @@
       "otherVersionLine": "Wayarsa ba za ta iya kammala kwafinka na farko ba. Abokin aiki mai siga iri ɗaya zai iya, ko intanet.",
       "whole": "Ka shiga",
       "installFile": "Wannan waya ba ta buƙatar fayil ɗin girkawa kuma. Za ka iya goge shi, sai dai idan za ka ba wani.",
-      "guideFiles": "Hotuna da sautukan jagorori za su zo daga baya, a karon farko da ka yi amfani da Raba da na kusa tare da abokin aiki ta Wi-Fi.",
+      "guideFiles": "Hotuna da sautukan jagorori za su zo daga baya, daga wayar abokin aiki da ke kusa.",
       "scan": "Karanta sabuwar lamba",
       "scanHelp": "Yana buɗe kyamarar karanta lamba don sabuwar lamba daga wayar abokin aikinka.",
       "back": "Koma Shiga",
@@ -502,16 +531,6 @@
       "passageComingNone": "Suna zuwa daga wayar {{name}}",
       "passageNearNone": "Wayar {{name}} tana kusa amma ba ta da waɗannan",
       "passageNobodyNone": "Ana jiran abokin aiki da ke da shi, ko intanet"
-    },
-    "auto": {
-      "row": "Da kansa",
-      "sub": "Don kowace rana, yayin da LangQuest ke buɗe. Yana adana batir, don haka wasu naɗe-naɗe suna jiran taro."
-    },
-    "meeting": {
-      "row": "Taro",
-      "sub": "Don lokacin da kuka haɗu. Yana raba komai da sauri kuma yana barin allo a kunne, sannan ya kashe kansa.",
-      "until": "A kunne har zuwa {{time}}. Yana kasancewa a kunne mintuna goma bayan abu na ƙarshe ya wuce.",
-      "help": "Ka kunna shi idan kana tare da abokan aiki, don raba da cikakken gudu. Allon yana kasancewa a kunne, yana neman abokan aiki koyaushe, Haɗa yana kaiwa ga wayar da ba ta sami wannan ba, kuma wayoyi za su iya shiga Wi-Fi na juna don kowane naɗi ya wuce. Yana aiki ko Da kansa yana kunne ko a'a, a kowane shafi, kuma sai dai idan wannan waya ba ta da intanet. Yana kashe kansa mintuna goma bayan abu na ƙarshe ya wuce, ko mintuna goma bayan ka kunna shi idan babu abin da ya wuce. Kulle wayar yana dakatar da shi na ɗan lokaci."
     }
   },
   "offline": {

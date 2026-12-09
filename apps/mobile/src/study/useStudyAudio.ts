@@ -1,7 +1,12 @@
-// Playing a study's audio (study/ui.tsx).
+// Playing a study's audio (study/ui.tsx). Plays of a file, their failures
+// and their waits for sound go on the `audio` tally (audioTally.ts,
+// playWait.ts); the stand-in clock is not a play.
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { registerPlayback, setSessionAudioMode, stopAudioPlayback } from '../audio/audioSession';
+import { countAudio, type AudioLanguage } from '../audio/audioTally';
+import { PlaybackError, playerErrorCode } from '../audio/playerErrorModel';
+import { PlayWait } from '../audio/playWait';
 import { onStudyFiles, studyRevision, studyUri } from './studyFiles';
 import { studySourceNow, type StudySource } from './studyFilesModel';
 import { noteExpected } from '../diagnostics/report';
@@ -27,10 +32,14 @@ export interface StudyAudio {
  * would say it plays (UI audit, finding 36). The file is only fetched on the
  * first Play, to spare field data.
  */
-export function useStudyAudio(address: string | undefined, estimate: number): StudyAudio {
+export function useStudyAudio(address: string | undefined, estimate: number, language?: AudioLanguage | null): StudyAudio {
   // Told when a study file arrives, so an open guide takes up the phone's copy without being reopened.
   useSyncExternalStore(onStudyFiles, studyRevision, studyRevision);
   const player = useRef<AudioPlayer | null>(null);
+  /** The tap on Play waiting for sound, and where its time goes (playWait.ts). */
+  const wait = useRef<PlayWait | null>(null);
+  const languageRef = useRef(language);
+  languageRef.current = language;
   const [playing, setPlaying] = useState(false);
   // The phone's copy when the passage is kept offline (studyFiles.ts), else the web; not switched while it plays.
   const [src, setSrc] = useState<StudySource>(() => ({ address, url: studyUri(address) }));
@@ -46,13 +55,13 @@ export function useStudyAudio(address: string | undefined, estimate: number): St
   // Where the simulated clock started from, so a seek while playing moves it.
   const base = useRef({ at: 0, from: 0 });
 
-  useEffect(() => registerPlayback(() => { player.current?.pause(); setPlaying(false); }), []);
+  useEffect(() => registerPlayback(() => { wait.current?.end(); wait.current = null; player.current?.pause(); setPlaying(false); }), []);
   useEffect(() => {
     setFailed(false);
     setPlaying(false);
     setTime(0);
     setDuration(estimate);
-    return () => { player.current?.remove(); player.current = null; };
+    return () => { wait.current?.end(); wait.current = null; player.current?.remove(); player.current = null; };
   }, [url]); // eslint-disable-line react-hooks/exhaustive-deps -- a new source starts over; the estimate only matters until the file says its length
 
   useEffect(() => {
@@ -68,6 +77,7 @@ export function useStudyAudio(address: string | undefined, estimate: number): St
 
   /** The file could not load or play: stopped at `from`, and the next Play tries again. */
   const fallBack = (from = now.current.time) => {
+    wait.current?.end(); wait.current = null;
     player.current?.remove();
     player.current = null;
     setTime(from);
@@ -86,6 +96,14 @@ export function useStudyAudio(address: string | undefined, estimate: number): St
     }
     setFailed(false);
     setPlaying(true);
+    // Where it plays from, for the notes: an address on the web (FIA's, which may refuse a superseded file), or a copy on this device.
+    const from = /^https?:/i.test(url ?? '') ? 'web' : 'kept';
+    countAudio(languageRef.current, 'plays');
+    wait.current?.end();
+    const waiting = new PlayWait();
+    wait.current = waiting;
+    // A web address streams: its link is already known, so it adds no link time.
+    if (from === 'web') void waiting.link(Promise.resolve());
     try {
       await setSessionAudioMode({ allowsRecording: false, playsInSilentMode: true });
       let p = player.current;
@@ -95,7 +113,13 @@ export function useStudyAudio(address: string | undefined, estimate: number): St
         player.current = created;
         created.addListener('playbackStatusUpdate', (st) => {
           if (player.current !== created) return;
-          if (st.error) { fallBack(); return; }
+          if (st.error) {
+            countAudio(languageRef.current, 'playFail');
+            noteExpected('study audio: load', new PlaybackError(playerErrorCode(st)), from);
+            fallBack();
+            return;
+          }
+          if (st.playing && wait.current) { wait.current.heard(languageRef.current); wait.current = null; }
           if (st.duration > 0) setDuration(st.duration);
           if (st.isLoaded) setTime(st.currentTime);
           if (st.didJustFinish) setPlaying(false);
@@ -104,14 +128,17 @@ export function useStudyAudio(address: string | undefined, estimate: number): St
       } else if (p.duration > 0 && p.currentTime >= p.duration - 0.1) {
         await p.seekTo(0);
       }
+      wait.current?.played();
       p.play();
     } catch (e) {
       // Offline or a bad file: expected in the field, and the bar says so.
-      noteExpected('study audio: play', e);
+      countAudio(languageRef.current, 'playFail');
+      noteExpected('study audio: play', e, from);
       fallBack();
     }
   }
   function pause() {
+    wait.current?.end(); wait.current = null;
     player.current?.pause();
     setPlaying(false);
   }

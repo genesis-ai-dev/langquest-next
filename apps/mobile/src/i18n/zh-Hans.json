@@ -3580,7 +3580,6 @@
       "photo": "照片",
       "illustration": "插图",
       "video": "视频",
-      "filmsOnWeb": "影片目前只能在网页版中播放。",
       "notLoaded": "未加载。请检查网络连接。",
       "standIn": "{{kind}}：{{title}}",
       "openFullSize": "以原尺寸打开{{title}}",
@@ -3677,10 +3676,17 @@
         "noteCount": "角上的数字是它的备注数量。"
       },
       "addNoteHelp": "对这一部分说或写一条备注。它会跟着学习内容。",
-      "answerHelp": "说出或写下你的回答。它会跟着学习内容。"
+      "answerHelp": "说出或写下你的回答。它会跟着学习内容。",
+      "notInYours": "此经段没有{{wanted}}指南，显示{{shown}}。",
+      "notInYoursHelp": "此经段没有你的语言的指南，所以显示另一种语言的指南。“我 → 我会的语言”保存你的语言。"
     },
     "preview": {
       "linksHelp": "带下划线的词可以打开对应的图片、地图或意思。"
+    },
+    "video": {
+      "play": "播放{{title}}",
+      "playHelp": "播放视频：已下载则从本设备播放，否则通过网络播放。",
+      "cannotPlay": "现在无法播放"
     }
   },
   "passage": {
@@ -3910,8 +3916,10 @@
       },
       "thenTheTeam": "然后由团队检查",
       "teamHears": "然后团队就能听到",
-      "makeIt": "{{what}} · 制作",
-      "checkIt": "{{what}} · 检查"
+      "makeIt": "录制从{{from}}到{{into}}的{{what}}",
+      "checkIt": "检查从{{from}}到{{into}}的{{what}}",
+      "checkItInSentence": "检查从{{from}}到{{into}}的{{what}}",
+      "madeName": "从{{from}}到{{into}}的{{what}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -3988,6 +3996,7 @@
       "main": {
         "hearFeedback": "听反馈",
         "backTranslate": "回译",
+        "again": "再次{{action}}",
         "doCheck": "做{{check}}",
         "study": "学习",
         "record": "录音",
@@ -4755,6 +4764,15 @@
         "letGo": "不再保存。它们的音频可能会被删除以腾出空间。",
         "someStay_other": "不再保存，但属于你工作的 {{count, number}} 个经段除外。"
       }
+    },
+    "videos": {
+      "title": "视频",
+      "sub_other": "{{count, number}} 个视频 · {{minutes}} 分钟",
+      "switchHelp": "同时下载视频。本设备会记住你的选择。未下载的视频在联网时播放。"
+    },
+    "room": {
+      "free": "本设备：可用 {{room}}",
+      "uses": "占用 {{percent}}"
     }
   },
   "moderation": {
@@ -6076,12 +6094,11 @@
       "asked": "{{name}}请求的",
       "playDirections": "播放他们的说明",
       "toCompare": "要对比的{{kind}}",
-      "madeForCheckBt": "为这项检查制作：回译人用自己的话说的{{into}}。请把它的意思与源文本对比。",
-      "madeForCheck": "为这项检查制作：制作人用自己的话说的{{into}}。请把它的意思与源文本对比。",
       "aRecording": "一段录音",
       "compareFrom": "{{who}} · 根据第 {{n}} 版 · {{when}}",
       "madeFromOlder": "根据第 {{from}} 版制作——你正在审核第 {{now}} 版。请看看改了什么。",
       "playThe": "播放{{what}}",
+      "playMadeFrom": "播放它所依据的{{language}}",
       "playTheRecording": "播放录音",
       "noRecording": "没有附带录音。",
       "btNote": "回译人的备注",
@@ -6170,6 +6187,11 @@
       "onRecordWithAnswer": "它会和你的回答一起写进记录",
       "nameHearsWithAnswer": "{{name}}会和你的回答一起听到",
       "whatShouldChange": "应该改什么？",
+      "goesTo": "发给{{name}}",
+      "goesToTitle": "由谁修改？",
+      "goesToHelp": "打开由谁来修改：译者，或制作这项检查所听内容的人。",
+      "goesToVersionHelp": "译者修改这个版本。",
+      "goesToBtHelp": "他们会重新制作。",
       "sayWhatTheySaidMine": "说说他们说了什么。它会写进记录。",
       "sayWhatTheySaid": "说说他们说了什么。{{name}}会听到。",
       "sayInYourWordsMine": "用你自己的话说。它会写进记录。",
@@ -6448,6 +6470,9 @@
     "listenTo": "听第 {{n}} 版",
     "madeFrom": "你的各段是根据第 {{n}} 版做的",
     "madeFromBody": "现在已经有第 {{n}} 版了，发布后你的{{what}}会和它放在一起。请再听一遍，把有变化的段重新做一遍。",
+    "noSource": "等待{{step}}",
+    "nothingForPart": "这一段没有{{language}}",
+    "feedbackFrom": "{{name}}要求修改 · {{check}}",
     "openYour": "打开你的{{what}}",
     "yourWhat": "你的{{what}}，{{said}}",
     "loadingParts": "正在加载你的各段……",
@@ -6956,7 +6981,9 @@
       "useSized": "使用{{language}} · {{size}}",
       "dictionaryManyUseHelp": "团队会获得每种已勾选语言的这本词典。每部手机都会下载全部。",
       "dictionaryRowHelpMany": "为团队的词典勾选这种语言。这一行显示它有多少篇文章，以及每部手机要下载多少。",
-      "subMany_other": "它有 {{count, number}} 种语言。勾选 {{team}} 团队懂的每种语言。"
+      "subMany_other": "它有 {{count, number}} 种语言。勾选 {{team}} 团队懂的每种语言。",
+      "guideManyUseHelp": "团队会收到每种勾选语言的这些指南。每个人用自己会的语言阅读经段的指南。",
+      "guideRowHelpMany": "为团队的指南勾选此语言。这一行显示有多少经段有指南。"
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7205,6 +7232,7 @@
     "sameTime": "同时",
     "openHelp": "人员、问题、他们屏幕上的内容和帮助资料",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}，{{language}}",
     "questionsCount_other": "{{count, number}} 个问题",
     "helpsCount_other": "{{count, number}} 份帮助资料",
     "addCheck": "添加一项检查",
@@ -7224,6 +7252,7 @@
     },
     "gone": "这项检查已不属于这个语言",
     "checkOf": "第 {{n}} 项检查 · {{language}}",
+    "stepOf": "第 {{n}} 步 · {{language}}",
     "people": "人员",
     "questions": "问题",
     "helps": "帮助资料",
@@ -7274,6 +7303,7 @@
     "addThisHelp": "在其他检查之后添加这项检查。",
     "newCheckHelp": "新检查的名称，如果不是这些中的任何一种。",
     "addCheckHelp": "选择你的机构已有的检查，或者为新检查命名。",
+    "addThis": "添加{{name}}",
     "draftDoneHelp": "为新语言保留这些检查，然后返回。",
     "removePersonHelp": "把他从这项检查中移除。“添加人员”可以加回来。",
     "addPeopleHelp": "选择谁来做这项检查。如果没有选人，任何人都可以做。",
@@ -7345,7 +7375,6 @@
     "checkedAtPickHelp": "这项检查会听它。",
     "ownCheck": "单独的检查",
     "ownCheckHelp": "在这项之后紧接着添加一项检查来听它。",
-    "ownCheckName": "{{name}}检查",
     "undoHelp": "撤销你对检查的上一个改动。再点一次可以继续往回。",
     "removeAsk": "移除{{check}}？",
     "into": {
@@ -7358,6 +7387,28 @@
       "unlisted": "找不到？按你输入的名称使用。",
       "anotherHelp": "在语言列表中查找另一种语言。",
       "saved": "{{check}}：译成{{language}}"
+    },
+    "madeFrom": {
+      "row": "依据",
+      "rowHelp": "打开大家依据什么制作它：版本，或前面某个步骤制作的内容。",
+      "version": "版本",
+      "pickHelp": "大家依据这个制作它。",
+      "saved": "{{check}}：依据{{what}}",
+      "savedVersion": "{{check}}：依据版本"
+    },
+    "step": {
+      "checks": "检查某样东西",
+      "checksHelp": "有人听，并说它好不好。",
+      "makes": "制作某样东西",
+      "makesHelp": "有人用你选的语言，根据前面的一个步骤制作新的录音。它有自己的检查。"
+    },
+    "hears": {
+      "row": "要检查的内容",
+      "rowHelp": "打开大家在这里检查的内容：版本，或前面某个步骤制作的内容，连同版本。",
+      "pickHelp": "大家检查那个步骤制作的内容，连同版本。",
+      "versionHelp": "大家只检查版本。",
+      "saved": "要检查的内容：{{what}}",
+      "savedVersion": "要检查的内容：版本"
     },
     "peopleWhenInvited": "邀请时再选人"
   },
@@ -8306,5 +8357,17 @@
     "removeHelp": "把此语言从列表中移除。",
     "other": "其他语言",
     "otherHelp": "你未在“我 → 我会的语言”中选择的语言的辅助材料和圣经。"
+  },
+  "videoDownloads": {
+    "section": "视频",
+    "title": "手机上的视频",
+    "person": "每个人自己选",
+    "personSub": "开启，直到本人关闭",
+    "always": "始终下载",
+    "alwaysSub": "每部手机都下载其保存经文的视频",
+    "never": "从不下载",
+    "neverSub": "视频只能在联网时播放",
+    "help": "选择团队的手机是否随保存的经文下载视频。",
+    "saved": "手机上的视频：{{choice}}"
   }
 }

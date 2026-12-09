@@ -104,3 +104,10 @@ Android's Wi-Fi, no limit on files) until ten minutes after the last
 transfer, with Automatically on or off. Share nearby's page no longer runs
 its own room on a phone with no cover; it shows the one room the two switches
 run (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+
+Amended (2026-12-08, Carl Sauder): one switch again, named Share nearby, in
+place of Automatically and Meeting; turning it on asks an iPhone's Local
+Network question too. Full speed is a share started from a card on Share
+nearby, which ends by itself, and the switch's room offers taps and makes a
+hotspot for a partner that tapped
+(docs/decisions/2026-12-08-share-nearby-is-one-switch.md).

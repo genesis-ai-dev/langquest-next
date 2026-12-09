@@ -10,17 +10,19 @@ import { nearbyRadio } from './nearbyLink.native';
 import { onRadios, radiosOnNow } from './radiosNow';
 import { askingForNearby, checkNearbyPermissions, phoneSystem } from './nearbyPermissions';
 import { permissionsStateOf, radiosOffOf, type PermissionAnswers } from './nearbyPermissionsModel';
+import { onPromptAnswered, promptsAnswered } from './nearbyPromptAnswered';
 import { nearbyButtonOf, sameNearbyButton, switchLineOf, type NearbyButtonState, type NearbySwitchHandle } from './shareNearbyModel';
 import { useFocus, useNearbyOffered } from './useNearby.native';
 import { useRadiosRecheck } from './useRadiosRecheck.native';
-import { useMeeting, useSharingRun } from './useSharingRun';
+import { needsYouOf } from './nearbyCardsModel';
+import { useNearbyCards, useShareRun, useSharingRun } from './useSharingRun';
 
 /**
  * Sharing nearby for Sync's Share nearby row and the header's button
  * (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md,
- * docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md): whether Automatically is on, whether a
- * meeting is, and the line saying what sharing does (`switchLineOf`). Both switches are on Share nearby itself, which
- * the button opens. Null where it has no row: the web, no radio, a Global Viewer, a phone that wears a cover (which
+ * docs/decisions/2026-12-08-share-nearby-is-one-switch.md): whether the switch is on, whether a share the person
+ * tapped for is under way, whether a card waits on them, and the line saying what sharing does (`switchLineOf`). The
+ * switch and the cards are on Share nearby itself, which the button opens. Null where it has no row: the web, no radio, a Global Viewer, a phone that wears a cover (which
  * shares only after a press each time on Share nearby, decision 231), Share nearby unable to run here, or the
  * organization without `nearby` as last heard. It reads the phone's permissions and radios without a prompt, again on
  * coming back to the screen or to the front, and asks for nothing. The one sharing room (useNearbyWhileOpen.native.ts)
@@ -59,7 +61,7 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
   const offline = isOffline(ctx.language.online);
   // The one sharing room: Share nearby's page on a phone with no cover runs none of its own (2026-12-04).
   const run = useSharingRun();
-  const meeting = useMeeting() !== null;
+  const sharing = useShareRun() !== null;
   // Filled or pale on the header's button: whichever room holds the radios says it (radiosNow.ts).
   const radiosOn = useSyncExternalStore(onRadios, radiosOnNow);
   const usable = !!radio && !readOnly && !worn && offered && whyNot === null;
@@ -68,6 +70,8 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
   const [facts, setFacts] = useState<NativeCapabilities | null>(null);
   const [heard, setHeard] = useState(0);
   useEffect(() => onNearbyHeld(() => setHeard((n) => n + 1)), []);
+  // A permission answered on Share nearby's page, which shows this button too: the read under its question is skipped below.
+  const answered = useSyncExternalStore(onPromptAnswered, promptsAnswered);
 
   const read = useCallback(() => {
     if (worn) return;
@@ -80,10 +84,10 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
     checkNearbyPermissions().then(setAnswers).catch((e: unknown) => noteExpected('nearby: permissions', e));
     radio.facts().then(setFacts).catch((e: unknown) => noteExpected('nearby: capabilities', e));
   }, [radio, usable, actorId, worn]);
-  useEffect(read, [read, heard, offline, again]);
+  useEffect(read, [read, heard, offline, again, answered]);
   useFocus(read);
   // Back from the phone's settings, where the person may have allowed or turned something on. Not back from Android's own
-  // question, which takes the app to the background: Share nearby reads its answer itself, and a check made under it may be stale.
+  // question, which takes the app to the background: a check made under it may be stale, and its answer is read above.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active' && !askingForNearby()) read(); });
     return () => sub.remove();
@@ -93,12 +97,15 @@ function useSwitchState(ctx: Ctx, again?: unknown) {
   const on = kept?.on === true;
   // Wi-Fi turned on from Android's quick settings leaves the app in front, so none of the reads above sees it: while the
   // line can say a radio is off (on and offline), read again until it is on (2026-12-01).
-  useRadiosRecheck(usable ? radio : null, facts, os, (on || meeting) && offline && !worn, setFacts);
+  useRadiosRecheck(usable ? radio : null, facts, os, on && offline && !worn, setFacts);
+  // What waits on the person: the header's button says it ("needs you"). Only while the switch is on, which runs the room.
+  const cards = useNearbyCards(facts?.scanResponse === false);
+  const needsYou = on && needsYouOf(cards);
 
   const permissions = answers ? permissionsStateOf(sdk, answers, os) : null;
   const radiosOff = facts ? radiosOffOf(facts, os) : null;
-  const line = switchLineOf({ on: on || meeting, offline, permissions, radiosOff, run });
+  const line = switchLineOf({ on, offline, permissions, radiosOff, run });
   const orgOn = !!kept && kept.actorId === actorId && kept.orgs.has(orgId);
-  const handle: NearbySwitchHandle | null = usable && orgOn ? { on, meeting, line, radiosOn } : null;
+  const handle: NearbySwitchHandle | null = usable && orgOn ? { on, sharing, needsYou, line, radiosOn } : null;
   return { handle, known: kept !== null && kept.actorId === actorId, orgOn, worn, radio: !!radio, offered, whyNot };
 }

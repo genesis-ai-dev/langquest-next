@@ -5,7 +5,7 @@
 // was taken from, its spelling or its Strong's number. Pure: no React, so it
 // is tested (test/dictionaryModel.test.ts).
 import {
-  dictionaryBookFor, entriesOnPassage, findWords, lookUp, parseRef, partsOf,
+  dictionaryBookFor, entriesOnPassage, findWords, lookUp, parseRef, partsOf, searchForm,
   type DictionaryDoc, type DictionaryEntry, type DictionaryWord, type LibraryDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 
@@ -30,7 +30,7 @@ export function dictionaryBooks(dicts: readonly DictionaryHere[], range: VerseRa
   return out;
 }
 
-/** A dictionary's articles on the passage, most verses first; [] for a book it has no index of; null while the index loads. */
+/** A dictionary's articles on the passage, most verses first (a lexicon's, its rarest words first); [] for a book it has no index of; null while the index loads. */
 export function articlesHere(d: DictionaryHere, book: string | undefined, range: VerseRange | null, passageV11n: VersificationDoc | null, get: Get): DictionaryWord[] | null {
   if (!range || !book) return [];
   const doc = get(book);
@@ -38,8 +38,13 @@ export function articlesHere(d: DictionaryHere, book: string | undefined, range:
   if (doc.format !== 'dictionaryBook@1') return [];
   const ids = entriesOnPassage(doc, range, passageV11n, (get(d.dict.versification) as VersificationDoc | null) ?? null);
   const byId = new Map(d.dict.words.map((w) => [w.id, w]));
-  return ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  const words = ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  // A lexicon names every word of the passage: its rarest words first, as "and" and "the" help no one.
+  return d.dict.kind === 'lexicon' ? words.map((w, i) => ({ w, i })).sort((a, b) => (a.w.n ?? Infinity) - (b.w.n ?? Infinity) || a.i - b.i).map(({ w }) => w) : words;
 }
+
+/** A word as a list shows it: a lexicon's original word with its short meaning ("ξαίνω · to comb wool"). */
+export const wordLabel = (w: Pick<DictionaryWord, 'w' | 'g'>, kind?: DictionaryDoc['kind']): string => (kind === 'videos' ? `▶ ${w.w}` : w.g ? `${w.w} · ${w.g}` : w.w);
 
 /** The part document that holds an article. */
 export const partFor = (dict: DictionaryDoc, id: string): string | null => partsOf(dict, [id])[0] ?? null;
@@ -53,13 +58,15 @@ export function articleIn(part: LibraryDoc | null | undefined, id: string): Dict
 /** An article as a search result: its dictionary and its word. */
 export interface Found { itemId: string; name: string; word: DictionaryWord }
 
-/** The words typed, in every dictionary: each dictionary's best first, then the next. */
+/** The words typed, in every dictionary: those that are exactly what was typed (as a word or its meaning) first, then each dictionary's best, then the next. */
 export function searchAll(dicts: readonly DictionaryHere[], typed: string, max = 40): Found[] {
   if (!typed.trim()) return [];
   const per = dicts.map((d) => findWords(d.dict, typed, max).map((word) => ({ itemId: d.itemId, name: d.name, word })));
   const out: Found[] = [];
   for (let i = 0; out.length < max && per.some((list) => i < list.length); i++) for (const list of per) if (list[i] && out.length < max) out.push(list[i]!);
-  return out;
+  const q = searchForm(typed);
+  const exact = (f: Found) => [f.word.w, ...(f.word.f ?? []), ...(f.word.g ? [f.word.g] : [])].some((x) => searchForm(x) === q);
+  return [...out.filter(exact), ...out.filter((f) => !exact(f))];
 }
 
 /**

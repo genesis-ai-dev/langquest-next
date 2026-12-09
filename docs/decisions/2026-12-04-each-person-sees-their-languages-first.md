@@ -51,3 +51,9 @@ the study guide's language follow the same list.
 Reverse if: reviewers say they miss material that waits under Other
 languages; then show every help again in one list, with each one's
 language beside its name.
+
+Amended (2026-12-08, Caleb Koster): the study guide's language now follows
+the list. An admin can tick several languages for a guide set (FIA), and
+each phone shows the guide in the first language its person knows, else
+the team's, with a mark when the person's language has no guide for the
+passage (decision 84, amended the same day).

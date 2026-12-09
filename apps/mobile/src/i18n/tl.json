@@ -3696,7 +3696,6 @@
       "photo": "Litrato",
       "illustration": "Ilustrasyon",
       "video": "Video",
-      "filmsOnWeb": "Sa web app lang muna nagpe-play ang mga video.",
       "notLoaded": "Hindi na-load. Tingnan ang iyong koneksiyon.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buksan ang {{title}} sa buong laki",
@@ -3795,10 +3794,17 @@
         "noteCount": "Binibilang ng numero sa sulok nito ang mga tala nito."
       },
       "addNoteHelp": "Sabihin o i-type ang tala sa bahaging ito. Nananatili ito sa pag-aaral.",
-      "answerHelp": "Sabihin o i-type ang iyong sagot. Nananatili ito sa pag-aaral."
+      "answerHelp": "Sabihin o i-type ang iyong sagot. Nananatili ito sa pag-aaral.",
+      "notInYours": "Walang gabay sa {{wanted}} para sa talatang ito. Ipinapakita ang {{shown}}.",
+      "notInYoursHelp": "Walang gabay sa iyong wika ang talatang ito, kaya ang gabay sa ibang wika ang lumalabas. Nasa Ako → Mga wikang alam ko ang iyong mga wika."
     },
     "preview": {
       "linksHelp": "Binubuksan ng mga salitang may salungguhit ang kanilang larawan, mapa o kahulugan."
+    },
+    "video": {
+      "play": "I-play ang {{title}}",
+      "playHelp": "Pinapatugtog ang video: mula sa device na ito kung na-download, kung hindi ay sa internet.",
+      "cannotPlay": "Hindi ma-play ngayon"
     }
   },
   "passage": {
@@ -4039,8 +4045,10 @@
       },
       "thenTheTeam": "Saka ang pangkat",
       "teamHears": "Saka ito maririnig ng pangkat",
-      "makeIt": "{{what}} · gawin",
-      "checkIt": "{{what}} · suriin"
+      "makeIt": "I-record ang {{what}} mula {{from}} patungong {{into}}",
+      "checkIt": "Suriin ang {{what}} mula {{from}} patungong {{into}}",
+      "checkItInSentence": "pagsusuri ng {{what}} mula {{from}} patungong {{into}}",
+      "madeName": "{{what}} mula {{from}} patungong {{into}}"
     },
     "quote": "“{{text}}”",
     "journey": {
@@ -4118,6 +4126,7 @@
       "main": {
         "hearFeedback": "Pakinggan ang puna",
         "backTranslate": "Gawan ito ng balik-salin",
+        "again": "{{action}} ulit",
         "doCheck": "Gawin ang {{check}}",
         "study": "Mag-aral",
         "record": "Mag-record",
@@ -4921,6 +4930,16 @@
         "someStay_one": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo.",
         "someStay_other": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo."
       }
+    },
+    "videos": {
+      "title": "Mga video",
+      "sub_one": "{{count, number}} video · {{minutes}} min",
+      "sub_other": "{{count, number}} na video · {{minutes}} min",
+      "switchHelp": "Dina-download din ang mga video. Itinatago ng device na ito ang pinili mo. Ang mga video na hindi na-download ay napapatugtog kapag may koneksyon."
+    },
+    "room": {
+      "free": "Device na ito: {{room}} bakante",
+      "uses": "Gumagamit ng {{percent}}"
     }
   },
   "moderation": {
@@ -6342,12 +6361,11 @@
       "asked": "Nagtanong si {{name}}",
       "playDirections": "I-play ang kanilang mga tagubilin",
       "toCompare": "{{kind}} na ihahambing",
-      "madeForCheckBt": "Ginawa para sa pagsusuring ito: {{into}} sa sariling salita ng gumawa ng balik-salin. Ihambing ang kahulugan nito sa pinagmulan.",
-      "madeForCheck": "Ginawa para sa pagsusuring ito: {{into}} sa sariling salita ng gumawa. Ihambing ang kahulugan nito sa pinagmulan.",
       "aRecording": "isang rekording",
       "compareFrom": "{{who}} · mula sa Bersiyon {{n}} · {{when}}",
       "madeFromOlder": "Ginawa mula sa Bersiyon {{from}} — Bersiyon {{now}} ang nirerepaso mo. Tingnan ang nagbago.",
       "playThe": "I-play ang {{what}}",
+      "playMadeFrom": "I-play ang {{language}} na pinagmulan nito",
       "playTheRecording": "I-play ang rekording",
       "noRecording": "Walang nakalakip na rekording.",
       "btNote": "Tala ng gumawa ng balik-salin",
@@ -6441,6 +6459,11 @@
       "onRecordWithAnswer": "Mapupunta ito sa tala kasama ng iyong sagot",
       "nameHearsWithAnswer": "Maririnig ito ni {{name}} kasama ng iyong sagot",
       "whatShouldChange": "Ano ang dapat baguhin?",
+      "goesTo": "Mapupunta kay {{name}}",
+      "goesToTitle": "Sino ang magbabago nito?",
+      "goesToHelp": "Binubuksan kung sino ang magbabago nito: ang tagasalin, o ang gumawa ng pinakikinggan ng pagsusuring ito.",
+      "goesToVersionHelp": "Babaguhin ng tagasalin ang bersiyon.",
+      "goesToBtHelp": "Gagawin nila itong muli.",
       "sayWhatTheySaidMine": "Sabihin ang sinabi nila. Mapupunta ito sa tala.",
       "sayWhatTheySaid": "Sabihin ang sinabi nila. Maririnig ito ni {{name}}.",
       "sayInYourWordsMine": "Sabihin ito sa sarili mong salita. Mapupunta ito sa tala.",
@@ -6726,6 +6749,9 @@
     "listenTo": "Pakinggan ang Bersiyon {{n}}",
     "madeFrom": "Ginawa ang iyong mga bahagi mula sa Bersiyon {{n}}",
     "madeFromBody": "Lumabas na ang Bersiyon {{n}}, at kapag nag-publish ka, isasama rito ang iyong {{what}}. Makinig ulit at ulitin ang anumang bahaging nagbago.",
+    "noSource": "Hinihintay ang {{step}}",
+    "nothingForPart": "Walang {{language}} para sa bahaging ito",
+    "feedbackFrom": "Humihingi ng pagbabago si {{name}} · {{check}}",
     "openYour": "Buksan ang iyong {{what}}",
     "yourWhat": "Ang iyong {{what}}, {{said}}",
     "loadingParts": "Nilo-load ang iyong mga bahagi…",
@@ -7266,7 +7292,9 @@
       "dictionaryManyUseHelp": "Natatanggap ng koponan ang diksiyonaryong ito sa bawat wikang may tsek. Dina-download ng bawat telepono ang lahat.",
       "dictionaryRowHelpMany": "Nilalagyan ng tsek ang wikang ito para sa diksiyonaryo ng koponan. Sinasabi ng linya kung ilan ang artikulo nito at gaano karami ang dina-download ng bawat telepono.",
       "subMany_one": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
-      "subMany_other": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}."
+      "subMany_other": "Dumarating ito sa {{count, number}} wika. Lagyan ng tsek ang bawat wikang alam ng koponan ng {{team}}.",
+      "guideManyUseHelp": "Natatanggap ng team ang mga gabay na ito sa bawat wikang may tsek. Binabasa ng bawat tao ang gabay ng isang talata sa wikang alam niya.",
+      "guideRowHelpMany": "Tsine-tsek ang wikang ito para sa mga gabay ng team. Sinasabi ng linya kung ilang talata ang may gabay."
     },
     "passageText": {
       "bar": "{{passage}} · {{bible}}",
@@ -7535,6 +7563,7 @@
     "sameTime": "sabay",
     "openHelp": "Ang mga tao nito, mga tanong, ang nasa screen nila at mga tulong",
     "cardA11y": "{{n}}. {{title}}",
+    "cardIntoA11y": "{{n}}. {{title}}, {{language}}",
     "questionsCount_one": "{{count, number}} tanong",
     "questionsCount_other": "{{count, number}} tanong",
     "helpsCount_one": "{{count, number}} tulong",
@@ -7556,6 +7585,7 @@
     },
     "gone": "Hindi na ito isa sa mga pagsusuri ng wika",
     "checkOf": "Pagsusuri {{n}} · {{language}}",
+    "stepOf": "Hakbang {{n}} · {{language}}",
     "people": "Mga tao",
     "questions": "Mga tanong",
     "helps": "Mga tulong",
@@ -7607,6 +7637,7 @@
     "addThisHelp": "Idinadagdag ang pagsusuring ito pagkatapos ng iba.",
     "newCheckHelp": "Ang pangalan ng bagong pagsusuri, kapag wala ito sa mga ito.",
     "addCheckHelp": "Pumili ng pagsusuring alam ng iyong organisasyon, o pangalanan ang bago.",
+    "addThis": "Idagdag ang {{name}}",
     "draftDoneHelp": "Pinapanatili ang mga pagsusuring ito para sa bagong wika at bumabalik.",
     "removePersonHelp": "Inaalis sila sa pagsusuring ito. Ibinabalik sila ng Magdagdag ng mga tao.",
     "addPeopleHelp": "Piliin kung sino ang gagawa ng pagsusuring ito. Kapag walang napili, maaaring gawin ito ng sinuman.",
@@ -7678,7 +7709,6 @@
     "checkedAtPickHelp": "Nakikinig dito ang pagsusuring ito.",
     "ownCheck": "Sariling pagsusuri",
     "ownCheckHelp": "Nagdaragdag ng pagsusuri kasunod mismo nito na nakikinig dito.",
-    "ownCheckName": "Pagsusuri sa {{name}}",
     "undoHelp": "Binabawi ang huli mong pagbabago sa mga pagsusuri. I-tap ulit para bumalik pa.",
     "removeAsk": "Alisin ang {{check}}?",
     "into": {
@@ -7691,6 +7721,28 @@
       "unlisted": "Wala roon? Gamitin ang pangalan ayon sa pagkaka-type mo.",
       "anotherHelp": "Naghahanap ng ibang wika sa listahan ng mga wika.",
       "saved": "{{check}}: sa {{language}}"
+    },
+    "madeFrom": {
+      "row": "Ginawa mula sa",
+      "rowHelp": "Binubuksan kung saan ito ginagawa ng mga tao: ang bersiyon, o ang ginawa ng naunang hakbang.",
+      "version": "Ang bersiyon",
+      "pickHelp": "Ginagawa ito ng mga tao mula rito.",
+      "saved": "{{check}}: mula sa {{what}}",
+      "savedVersion": "{{check}}: mula sa bersiyon"
+    },
+    "step": {
+      "checks": "Suriin ang isang bagay",
+      "checksHelp": "May nakikinig at nagsasabi kung mabuti ito.",
+      "makes": "Gumawa ng isang bagay",
+      "makesHelp": "May gumagawa ng bagong recording mula sa naunang hakbang, sa wikang pipiliin mo. May sarili itong pagsusuri."
+    },
+    "hears": {
+      "row": "Ano ang susuriin",
+      "rowHelp": "Binubuksan kung ano ang sinusuri ng mga tao rito: ang bersiyon, o ang ginawa ng naunang hakbang, kasama ang bersiyon.",
+      "pickHelp": "Sinusuri ng mga tao ang ginawa ng hakbang na iyon, kasama ang bersiyon.",
+      "versionHelp": "Ang bersiyon lang ang sinusuri ng mga tao.",
+      "saved": "Ano ang susuriin: {{what}}",
+      "savedVersion": "Ano ang susuriin: ang bersiyon"
     },
     "peopleWhenInvited": "Piliin sila habang nag-iimbita ka"
   },
@@ -8685,5 +8737,17 @@
     "removeHelp": "Inaalis ang wikang ito sa listahan.",
     "other": "Ibang mga wika",
     "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
+  },
+  "videoDownloads": {
+    "section": "Mga video",
+    "title": "Mga video sa telepono",
+    "person": "Bawat tao ang pipili",
+    "personSub": "Bukas hanggang patayin ng tao",
+    "always": "Laging i-download",
+    "alwaysSub": "Dina-download ng bawat telepono ang mga video ng mga talatang itinatago nito",
+    "never": "Huwag kailanman i-download",
+    "neverSub": "Napapatugtog lang ang mga video kapag may koneksyon",
+    "help": "Pinipili kung ida-download ng mga telepono ng team ang mga video kasama ng mga talatang itinatago nila.",
+    "saved": "Mga video sa telepono: {{choice}}"
   }
 }

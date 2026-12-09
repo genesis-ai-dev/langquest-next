@@ -1204,6 +1204,87 @@ Expected:
 - Step 6: under "Notes from Peer check" the notes read "Part 1 · Verse {n}" and "Key word · mercy". "mercy" opens the key word's page with "kind heart".
 - Step 7: the workspace opens with Part 1 chosen: "Record Part 1 again" is on.
 
+### REV-061 A step makes something from an earlier step, and a check of its own checks it
+Roles: COORD, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- Alpha's back translation says into Swahili.
+- On a passage nobody has recorded, TRANS published Version 1 (three parts), and TREV made its Swahili back translation, one piece for each part.
+
+Steps:
+1. COORD: open Alpha, then its checks, and tap "Edit".
+2. Tap "Add a check". Under "Something else" type "Back translation", tap "Make something", then "Add Back translation".
+3. Tap "Made from", then close the sheet. Go back to the list.
+4. Tap "Review Swahili to English back translation", then "What to check", then close the sheet.
+5. REV: open the passage, tap "Record Swahili to English back translation", then "Record it".
+
+Expected:
+- Step 1: each card shows by its icon what people do there, a microphone to make something and a magnifying glass to check something, with an arrow down to each step and none between checks done at the same time. The "Back translation" card shows "Swahili", what goes in, "The version" with "Alpha", and which check hears it, "Consultant check" (docs/decisions/2026-12-04-back-translation-in-stages.md).
+- Step 2: the sheet has "Check something" and "Make something", and the button reads "Add Back translation". The new step's page opens with "Made from" "Back translation" with "Swahili", "Language" "English" and "Checked at" "Review Swahili to English back translation".
+- Step 3: the sheet offers "The version" with "Alpha" and "Back translation" with "Swahili". On the list, the second "Back translation" card shows "English" (in from "Back translation" with "Swahili", heard at "Review Swahili to English back translation"), and "Review Swahili to English back translation" (in from "Back translation" with "English") comes right after it, before "Community check".
+- Step 4: the check's page has "What to check" with "Back translation" and "English"; its sheet offers "The version", "Back translation" with "Swahili" and "Back translation" with "English", which is on.
+- Step 5: the passage's rows read "Record Alpha to Swahili back translation", "Review Alpha to Swahili back translation", "Record Swahili to English back translation" and "Review Swahili to English back translation". The player above the parts reads "Swahili · Version 1 · part 1" and plays the Swahili piece for part 1, with "Trevor · drag back and forth as often as you like".
+- Nothing is refused by the server.
+
+### REV-062 Needs changes goes to the translator, or to whoever made what the check hears
+Roles: TREV, REV · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- Alpha's back translation says into Swahili, then a second "Back translation" into English is made from it, with "Review Swahili to English back translation" after it, both right after the step with Back translation.
+- On a passage nobody has recorded, TRANS published Version 1 (three parts). TREV made the Swahili back translation and REV made the English one from it.
+
+Steps:
+1. TREV: open the passage, tap "Review Swahili to English back translation", then "Review it now".
+2. Go on to Decide and tap "Needs changes".
+3. Tap "Goes to Tom".
+4. Tap "Rita Reviewer". Tap "Or type it", type "Verse 3 is missing in the English.", tap "Send feedback".
+5. REV: open the passage and tap "Record it again".
+
+Expected:
+- Step 1: Listen plays the English and "Play the Swahili it was made from", each named by its language.
+- Step 2: "What should change?" reads "Say it in your words. Tom will hear it." and has the small link "Goes to Tom".
+- Step 3: the sheet "Who changes it?" has "Tom Translator" (Version 1) on, and "Rita Reviewer" (Back translation).
+- Step 4: the line reads "Say it in your words. Rita will hear it." and the link "Goes to Rita". Sending shows "Feedback sent to Rita Reviewer". On the server the review names the English (`of`), and TRANS has no feedback to answer.
+- Step 5: the workspace shows "Trevor Both asks for changes · Review Swahili to English back translation" with "Verse 3 is missing in the English." above the parts, which still play the Swahili.
+- Nothing is refused by the server.
+
+### REV-063 By default needs changes from that check goes to the translator
+Roles: TREV, TRANS · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Preconditions:
+- As REV-062.
+
+Steps:
+1. TREV: open the passage, tap "Review Swahili to English back translation", then "Review it now", go on to Decide and tap "Needs changes".
+2. Tap "Or type it", type "Verse 3 is missing.", tap "Send feedback".
+3. TRANS: open the passage.
+
+Expected:
+- Step 2: "Feedback sent to Tom Translator". On the server TRANS answers it, and nobody else has feedback to answer.
+- Step 3: the main button reads "Hear the feedback".
+- Nothing is refused by the server.
+
+### REV-064 A step's language: the organization's languages first, then the team's, and an unlinked one is linked later
+Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-12-08 (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): a step's language is kept as an organization's language is, linked to the language list when the list has it.
+
+Preconditions:
+- As REV-061, with the English step and its check. The team also reads Swahili. The English step's language was typed as "Anglais" and is not linked.
+
+Steps:
+1. COORD: open Alpha's Checks, open "Back translation" (Anglais), tap "Language".
+2. Tap "Link it".
+3. Where the stack has the language list: pick English.
+4. Open "Language" again and pick "Bravo".
+
+Expected:
+- Step 1: under the organization's name, Bravo (not Alpha, the step's own language); under "Reference material", English and Swahili; last, "Anglais", picked, with "Not linked yet", and "Link it".
+- Step 2: the search field holds "Anglais".
+- Step 3: the step keeps the name "Anglais" and is linked to English (`produces.languoid.code` is "eng"); English is picked in the sheet.
+- Step 4: the Language row reads Bravo.
+- Nothing is refused by the server.
+
 ### REV-070 A reviewer who knows French sees French helps and the French Bible first
 Roles: REV, COORD, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 

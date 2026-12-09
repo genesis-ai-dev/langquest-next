@@ -16,7 +16,7 @@ export type NearbyStage =
   | { t: 'unavailable'; why: NearbyWhyNot }
   /** A phone that wears a cover waits for a press, warns before any prompt, or says why it stopped. `NearbyCoverNotes` speaks. */
   | { t: 'cover'; stopped: NearbyStop | null }
-  /** Automatically is off and no meeting is on: nothing runs, and the screen says how to turn either on. */
+  /** Share nearby is off: nothing runs, and the screen says how to turn it on. */
   | { t: 'off' }
   /** The phone has internet: the switch shares only without, so nothing runs. */
   | { t: 'online' }
@@ -35,16 +35,15 @@ export type NearbyStage =
 /**
  * The switches come before the radios and the phone's questions, and the phone's questions before
  * the internet: a permission is granted once, best before the person is where there is none, and
- * a radio matters only offline (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md). Either
- * Automatically or a meeting on is sharing on
- * (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md). A phone that wears a cover
- * has neither, but shares only offline too.
+ * a radio matters only offline (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md), and one
+ * switch turns it on (docs/decisions/2026-12-08-share-nearby-is-one-switch.md). A phone that wears a
+ * cover has none, but shares only offline too.
  */
 export function stageOf(v: NearbyView): NearbyStage {
   if (v.whyNot !== null) return { t: 'unavailable', why: v.whyNot };
   if (v.worn && (v.needsPress || v.permissions.step.t === 'warn')) return { t: 'cover', stopped: v.stopped };
   if (!v.worn && v.switchOn === null) return { t: 'unavailable', why: 'loading' };
-  if (!v.worn && !v.switchOn && v.meetingUntil === null) return { t: 'off' };
+  if (!v.worn && !v.switchOn) return { t: 'off' };
   const step = v.permissions.step;
   if (step.t === 'explain') return { t: 'permission', reason: step.reason, permissions: step.permissions };
   if (step.t === 'settings') return { t: 'settings' };
@@ -89,7 +88,7 @@ export function nearbyRowWords(whyNot: NearbyWhyNot | null, letIn: LetInWhyNot |
 // ---- the Share nearby switch (docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md) ----
 
 /**
- * What the switch's line reads: whether sharing is on (Automatically or a meeting), the internet, the phone's
+ * What the switch's line reads: whether Share nearby is on, the internet, the phone's
  * permissions and radios read without a prompt (null: not read yet), and what the one sharing room sees.
  */
 export interface SwitchFacts {
@@ -143,15 +142,17 @@ export function switchLineOf(f: SwitchFacts): SwitchLine {
 }
 
 /**
- * Sharing nearby as the header's button and Sync's row show it (useNearbySwitch): the Automatically switch, a meeting,
- * and what the one sharing room does. Both are turned on and off on Share nearby
- * (docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md).
+ * Sharing nearby as the header's button and Sync's row show it (useNearbySwitch): the one switch, a share a person
+ * tapped for, what waits on them, and what the one sharing room does. The switch and the cards are on Share nearby
+ * (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
  */
 export interface NearbySwitchHandle {
-  /** Automatically is on. */
+  /** Share nearby is on. */
   on: boolean;
-  /** A meeting is on. */
-  meeting: boolean;
+  /** A share a person tapped for is under way (shareRun.ts): the button wears a small badge. */
+  sharing: boolean;
+  /** A card on Share nearby waits on this person (`needsYouOf`). */
+  needsYou: boolean;
   line: SwitchLine;
   /** The radios are finding now, whichever room holds them (radiosNow.ts), for the header button's look. */
   radiosOn: boolean;
@@ -159,22 +160,24 @@ export interface NearbySwitchHandle {
 
 /**
  * The Share nearby button in every header (docs/decisions/2026-11-30-share-nearby-in-every-header.md): what it shows of
- * sharing at a glance, Automatically or a meeting on alike (a meeting adds a small people badge). Purple says it works now or
- * soon; grey that it does not. `off`; `cannot`, the organization has `nearby` but this phone cannot share here
- * (`nearbyButtonOf`), drawn as off; `waiting`, on with internet, when nothing runs, grey with a slash and the internet's
- * mark; `resting`, on and offline with the radios off between their runs (`radiosOn`), pale; `on`, the radios finding,
- * filled; `sharing` with a teammate now; `attention`, on with a permission or a radio missing, which Share nearby, the
- * page it opens, says and fixes.
+ * sharing at a glance (a share a person tapped for adds a small badge). Purple says it works now or soon; grey that it
+ * does not. `off`; `cannot`, the organization has `nearby` but this phone cannot share here (`nearbyButtonOf`), drawn
+ * as off; `waiting`, on with internet, when nothing runs, grey with a slash and the internet's mark; `resting`, on and
+ * offline with the radios off between their runs (`radiosOn`), pale; `on`, the radios finding, filled; `sharing` with a
+ * teammate now; `attention`, on with a permission or a radio missing, which Share nearby, the page it opens, says and
+ * fixes; `needs`, on with a card that waits on the person (recordings to share, a teammate the switch stops taking,
+ * Connect), drawn like `attention` (docs/decisions/2026-12-08-share-nearby-is-one-switch.md). A session under way
+ * shows before a card: the card may be what it settles.
  */
-export type NearbyButtonLook = 'off' | 'cannot' | 'waiting' | 'resting' | 'on' | 'sharing' | 'attention';
+export type NearbyButtonLook = 'off' | 'cannot' | 'waiting' | 'resting' | 'on' | 'sharing' | 'attention' | 'needs';
 
-export function nearbyButtonLookOf(on: boolean, line: SwitchLine, radiosOn: boolean): NearbyButtonLook {
+export function nearbyButtonLookOf(on: boolean, line: SwitchLine, radiosOn: boolean, needsYou = false): NearbyButtonLook {
   if (!on) return 'off';
   switch (line.t) {
     case 'sharing': return 'sharing';
     case 'online': return 'waiting';
     case 'permission': case 'settings': case 'radios': return 'attention';
-    default: return radiosOn ? 'on' : 'resting';
+    default: return needsYou ? 'needs' : radiosOn ? 'on' : 'resting';
   }
 }
 
@@ -209,13 +212,13 @@ export function sameNearbyButton(a: NearbyButtonState | null, b: NearbyButtonSta
   if (a.t === 'cannot' || b.t === 'cannot') return a.t === 'cannot' && b.t === 'cannot' && a.why === b.why;
   const x = a.handle;
   const y = b.handle;
-  return x.on === y.on && x.meeting === y.meeting && x.radiosOn === y.radiosOn && JSON.stringify(x.line) === JSON.stringify(y.line);
+  return x.on === y.on && x.sharing === y.sharing && x.needsYou === y.needsYou && x.radiosOn === y.radiosOn && JSON.stringify(x.line) === JSON.stringify(y.line);
 }
 
-/** The button's spoken name by catalog key, one for each look; in a meeting it is said within `nearby.button.inMeeting`. */
+/** The button's spoken name by catalog key, one for each look; while a tapped share runs it is said within `nearby.button.inShare`. */
 export const NEARBY_BUTTON_WORDS = {
   off: 'nearby.button.off', cannot: 'nearby.button.cannot', waiting: 'nearby.button.waiting', resting: 'nearby.button.resting', on: 'nearby.button.on',
-  sharing: 'nearby.button.sharing', attention: 'nearby.button.attention'
+  sharing: 'nearby.button.sharing', attention: 'nearby.button.attention', needs: 'nearby.button.needs'
 } as const satisfies Record<NearbyButtonLook, string>;
 
 /** The switch's line by catalog key. `level` with one teammate and `sharing` take a name. */
@@ -245,8 +248,8 @@ export const PERMISSION_WORDS = {
 } as const satisfies Record<PermissionReason, string>;
 
 /**
- * Why the phone will ask, on Share nearby with Automatically or a meeting on. Both share while LangQuest is open, so
- * where a covered phone's words say "while this screen is open" (PERMISSION_WORDS) these say so.
+ * Why the phone will ask, on Share nearby with the switch on. It shares while LangQuest is open, so where a covered
+ * phone's words say "while this screen is open" (PERMISSION_WORDS) these say so.
  */
 export const SWITCH_PERMISSION_WORDS = {
   location: 'nearby.switchNeed.location',
@@ -259,7 +262,7 @@ export const SWITCH_PERMISSION_WORDS = {
 
 /**
  * Why the phone will ask, on Share nearby's own screen (2026-12-04). On a phone with no cover the screen asks only once
- * Automatically or a meeting is on (`stageOf`), and both share on every screen, so a line saying the permission is used
+ * the switch is on (`stageOf`), and it shares on every screen, so a line saying the permission is used
  * "only while this screen is open" was untrue there. A phone that wears a cover has neither and shares only from this
  * screen after a press (decision 231), so its line still says this screen.
  */
@@ -306,6 +309,7 @@ export const TEAMMATE_WORDS = {
   maybe: 'nearby.state.maybe',
   exchanging: 'nearby.state.exchanging',
   done: 'nearby.state.done',
+  shared: 'nearby.state.shared',
   missed: 'nearby.state.missed'
 } as const satisfies Record<TeammateState, string>;
 
@@ -334,11 +338,11 @@ export function endedWords(how: string) {
 
 /**
  * Sessions worth a line: one with a known teammate, or one where something moved, guide pictures
- * and audio among it. A played-back advert or a stranger's connection moves nothing and names
+ * and audio and the library's documents among it. A played-back advert or a stranger's connection moves nothing and names
  * nobody, and draws no line (section 8).
  */
 export function linesShown(sessions: readonly NearbySessionLine[]): NearbySessionLine[] {
-  const moved = (l: NearbySessionLine) => l.eventsIn + l.eventsOut + l.filesIn + l.filesOut + l.guideFilesIn + l.guideFilesShort + l.refused + l.filesFailed > 0;
+  const moved = (l: NearbySessionLine) => l.eventsIn + l.eventsOut + l.filesIn + l.filesOut + l.guideFilesIn + l.guideFilesShort + l.docsIn + l.refused + l.filesFailed > 0;
   return sessions.filter((l) => l.profileId !== null || moved(l)).reverse();
 }
 

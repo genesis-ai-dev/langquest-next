@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { noteExpected } from '../diagnostics/report';
-import { lookAtStart } from './updatesHeld';
+import { lookAtStart, noteEmergencyLaunch } from './updatesHeld';
 
 /**
  * The look for an over-the-air update at each start, once `ready` (the first launch's own wait is
@@ -12,10 +11,13 @@ import { lookAtStart } from './updatesHeld';
  */
 export function useUpdateAtStart(ready: boolean): void {
   const looked = useRef(false);
+  // An update that crashed at launch, so the phone runs the store build's own: said once, at start.
+  useEffect(() => { noteEmergencyLaunch(); }, []);
   useEffect(() => {
     if (!ready || looked.current) return;
     looked.current = true;
     // Offline or the update server is away: expected, and the banner shows nothing for it (decisions.md 166).
-    void lookAtStart().catch((e: unknown) => noteExpected('update check', e));
+    // Counted once, by the banner, from expo-updates' own state, which the same failure sets.
+    void lookAtStart().catch(() => {});
   }, [ready]);
 }

@@ -11,3 +11,6 @@ export async function startingCopyHere(): Promise<boolean> {
 export async function lookForUpdate(): Promise<void> {}
 
 export async function lookAtStart(): Promise<void> {}
+
+/** A browser takes no over-the-air update, so none crashes at launch. */
+export function noteEmergencyLaunch(): void {}

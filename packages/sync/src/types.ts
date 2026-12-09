@@ -473,6 +473,16 @@ export class NotAuthorizedError extends Error {
   override name = 'NotAuthorizedError';
 }
 
+/**
+ * The server has no such function (PostgREST's PGRST202): a database older
+ * than the call. Optional calls throw it rather than answer null (nothing
+ * there), so a phone that falls back can say why (`fill` `no_rpc`,
+ * decisions.md 147).
+ */
+export class MissingRpcError extends Error {
+  override name = 'MissingRpcError';
+}
+
 /** The server refuses this client's protocol version; the app must upgrade. */
 export class ClientTooOldError extends Error {
   override name = 'ClientTooOldError';
