@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Babu nassosi tukuna",
-      "line": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
+      "line_one": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
+      "line_other": "An naɗa {{recorded}} cikin {{total}} · an gama {{done}}",
       "recorded": "An naɗa",
       "done": "An gama",
       "label": "Ci gaba",
@@ -3696,7 +3697,6 @@
       "photo": "Hoto",
       "illustration": "Zane",
       "video": "Bidiyo",
-      "filmsOnWeb": "A yanzu fina-finai suna kunnuwa a manhajar yanar gizo.",
       "notLoaded": "Ba a loda ba. Ku duba haɗin intanet.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buɗe {{title}} a cikakken girma",
@@ -3801,6 +3801,11 @@
     },
     "preview": {
       "linksHelp": "Kalmomin da aka ja layi a ƙarƙashinsu suna buɗe hotonsu, taswirarsu ko ma'anarsu."
+    },
+    "video": {
+      "play": "Kunna {{title}}",
+      "playHelp": "Yana kunna bidiyon: daga wannan na’urar idan an sauke shi, in ba haka ba ta intanet.",
+      "cannotPlay": "Ba za a iya kunnawa yanzu ba"
     }
   },
   "passage": {
@@ -4926,6 +4931,16 @@
         "someStay_one": "Ba a adana su yanzu, sai dai nassi {{count, number}} da yake aikinku.",
         "someStay_other": "Ba a adana su yanzu, sai dai nassosi {{count, number}} da suke aikinku."
       }
+    },
+    "videos": {
+      "title": "Bidiyo",
+      "sub_one": "Bidiyo {{count, number}} · minti {{minutes}}",
+      "sub_other": "Bidiyo {{count, number}} · minti {{minutes}}",
+      "switchHelp": "Yana sauke bidiyoyin ma. Wannan na’urar tana adana zaɓinka. Bidiyon da ba a sauke ba suna kunnuwa da haɗi."
+    },
+    "room": {
+      "free": "Wannan na’urar: {{room}} babu komai",
+      "uses": "Yana amfani da {{percent}}"
     }
   },
   "moderation": {
@@ -8723,5 +8738,17 @@
     "removeHelp": "Yana cire wannan harshe daga jerin.",
     "other": "Wasu harsuna",
     "otherHelp": "Taimako da Littafi Mai Tsarki a harsunan da ba ka zaɓa ba a Ni → Harsunan da na sani."
+  },
+  "videoDownloads": {
+    "section": "Bidiyo",
+    "title": "Bidiyo a wayoyi",
+    "person": "Kowane mutum ya zaɓa",
+    "personSub": "A kunne har sai mutum ya kashe shi",
+    "always": "A sauke koyaushe",
+    "alwaysSub": "Kowace waya tana sauke bidiyon nassosin da take ajiyewa",
+    "never": "Kada a taɓa saukewa",
+    "neverSub": "Bidiyo suna kunnuwa ne kawai da haɗi",
+    "help": "Yana zaɓar ko wayoyin ƙungiyar za su sauke bidiyo tare da nassosin da suke ajiyewa.",
+    "saved": "Bidiyo a wayoyi: {{choice}}"
   }
 }

@@ -90,7 +90,10 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       break;
     case 'v1.ReviewKindDefined': {
       const made = { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'consultant' };
-      variants.push({ ...p, produces: { ...made, from: 'bt' } }, { ...p, produces: { ...made, from: '' } }, { ...p, produces: { ...made, from: 7 } }, { ...p, produces: { ...made, from: null } });
+      variants.push({ ...p, produces: { ...made, from: 'bt' } }, { ...p, produces: { ...made, from: '' } }, { ...p, produces: { ...made, from: 7 } }, { ...p, produces: { ...made, from: null } },
+        ...[{ id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'eng' }, { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'stan1293' }, { id: 'x', code: 'eng' },
+          { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'ENG' }, { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1' }, { code: 'eng' }, 'eng', null, []]
+          .map((languoid) => ({ ...p, produces: { ...made, languoid } })));
       break;
     }
     case 'v1.RecordingAdded':
@@ -119,6 +122,9 @@ const broken: AnyEvent[] = events.flatMap((e) => {
       break;
     case 'v1.ReferenceSet':
       variants.push({ ...p, state: 'pinned' });
+      break;
+    case 'v1.VideoDownloadsSet':
+      variants.push({ ...p, downloads: 'sometimes' }, { ...p, downloads: true }, {});
       break;
     case 'v1.ReferenceLanguageAdded':
       variants.push({ ...p, language: '' }, { ...p, language: 'Greek' }, { ...p, language: 'x' }, { ...p, added: 'yes' });

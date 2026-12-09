@@ -2,9 +2,9 @@ import { canonicalJson, dictionaryBookFor, entriesOnPassage, findWords, parseRef
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { alignedRows, dictEntry, dictionaryDocs, inParts, lexiconEntry, lexiconVerses, shortId } from '../../../server/aquiferDict';
+import { alignedRows, dictEntry, dictionaryDocs, inParts, lexiconEntry, lexiconVerses, shortId, videoCopiesOf, videoEntry, videoSource } from '../../../server/aquiferDict';
 import type { AquiferArticle } from '../../../server/fiaAquifer';
-import { AQUIFER_CATALOG, importStep, jsonArrayItems, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
+import { AQUIFER_CATALOG, importStep, jsonArrayItems, VIDEOS_PER_STEP, type ImportedItem, type KeptStream, type OpenRun } from '../../../server/publisherImport';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -220,5 +220,102 @@ describe('Aquifer lexicons: the import', () => {
     expect(dict.books.map((b) => b.book)).toEqual(['LUK', 'MAT']);
     expect(dict.words.map((w) => [w.w, w.n])).toEqual([['καί', 2], ['ξαίνω', 2]]);
     expect(dict.title).toBe('UBS Dictionary of the Greek New Testament (Chinese (Simplified))');
+  });
+});
+
+// A video dictionary's article, as Aquifer writes it: the film's address, its picture in the folder, how long it is.
+const goat = article('a183', 'Adult and Kid Goat',
+  "<h3>Video Content</h3>\n<p><a href='https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4'><img src='thumbnails/a183_720p_thumbnail.jpg' /></a> (67 seconds)</p><p align='center'><a href='https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4'>link</a></p>",
+  [['42013010', '42013017']]);
+const wilderness = article('282080', 'Wilderness',
+  "<p><a href='https://cdn.aquifer.bible/aquifer-content/resources/VideoBibleDictionary/ENG/Wilderness.mp4'><img src='https://cdn.aquifer.bible/aquifer-content/resources/VideoBibleDictionary/Thumbnails/Wilderness.jpg' /></a> (56 seconds)</p>");
+const GOAT = 'https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4';
+
+describe('Aquifer video dictionary', () => {
+  it('finds an article\'s film, its length and its picture, made a whole address when it is the folder\'s own', () => {
+    expect(videoSource(goat, 'https://raw.githubusercontent.com/BibleAquifer/VideoBibleDictionary/main/eng/json'))
+      .toEqual({ url: GOAT, seconds: 67, still: 'https://raw.githubusercontent.com/BibleAquifer/VideoBibleDictionary/main/eng/json/thumbnails/a183_720p_thumbnail.jpg' });
+    expect(videoSource(wilderness)).toEqual({ url: 'https://cdn.aquifer.bible/aquifer-content/resources/VideoBibleDictionary/ENG/Wilderness.mp4', seconds: 56,
+      still: 'https://cdn.aquifer.bible/aquifer-content/resources/VideoBibleDictionary/Thumbnails/Wilderness.jpg' });
+    expect(videoSource(article('1', 'Nothing', '<p>No film.</p>'))).toBeNull();
+  });
+
+  it('keeps a film by its address, and by LangQuest\'s copy and still picture once there is one', () => {
+    const plain = videoEntry(goat, 'https://example.org/eng/json')!;
+    expect(plain).toEqual({ id: 'a183', headword: 'Adult and Kid Goat', body: '', refs: ['LUK 13:10-17'],
+      video: { url: GOAT, format: 'mp4', seconds: 67, poster: 'https://example.org/eng/json/thumbnails/a183_720p_thumbnail.jpg' } });
+    const copy = { mp4: { hash: 'a'.repeat(64), bytes: 3_720_604 }, jpg: { hash: 'b'.repeat(64), bytes: 21_000 }, seconds: 67.5 };
+    expect(videoEntry(goat, 'https://example.org/eng/json', copy)!.video).toEqual({ url: GOAT, format: 'mp4', seconds: 67, lowHash: 'a'.repeat(64), lowBytes: 3_720_604, poster: 'b'.repeat(64) });
+    const part = { format: 'dictionaryPart@1', entries: [videoEntry(goat, 'https://example.org/eng/json', copy)!], deps: [] };
+    expect(validateDoc(part)).toBeNull();
+  });
+
+  it('reads the copies list, leaving out an entry that is not whole', () => {
+    expect(videoCopiesOf({ format: 'other' })).toBeNull();
+    expect(videoCopiesOf({ format: 'videoCopies@1', videos: { [GOAT]: { mp4: { hash: 'a'.repeat(64), bytes: 9 } }, 'http://x/a.mp4': { mp4: { hash: 'a'.repeat(64), bytes: 9 } }, [`${GOAT}?`]: { mp4: { hash: 'nope', bytes: 9 } } } }))
+      .toEqual({ format: 'videoCopies@1', videos: { [GOAT]: { mp4: { hash: 'a'.repeat(64), bytes: 9 } } } });
+  });
+});
+
+describe('Aquifer video dictionary: the import', () => {
+  it('copies each film\'s copy into the file store once, over as many steps as it takes, then builds the dictionary', async () => {
+    const films = Array.from({ length: VIDEOS_PER_STEP + 2 }, (_, i) => article(`a${i}`, `Film ${i}`,
+      `<p><a href='https://s3.example/videos/a${i}/720p.mp4'><img src='thumbnails/a${i}.jpg' /></a> (${30 + i} seconds)</p>`, [['42013010', '42013017']]));
+    const copies = { format: 'videoCopies@1', videos: Object.fromEntries(films.map((_, i) => [`https://s3.example/videos/a${i}/720p.mp4`,
+      { mp4: { hash: sha(`mp4 ${i}`), bytes: 1000 + i }, jpg: { hash: sha(`jpg ${i}`), bytes: 10 } }])) };
+    const files: Record<string, unknown> = {
+      'BibleAquifer/VideoBibleDictionary/main/eng/metadata.json': { scripture_burrito: { ingredients: { 'json/001.content.json': {} } } },
+      'BibleAquifer/VideoBibleDictionary/main/eng/json/001.content.json': films
+    };
+    const catalog = { editions: [{ resource_code: 'VideoBibleDictionary', language: 'eng', release_tag: 'v2026-11-19', article_count: films.length }] };
+    const fetched: string[] = [];
+    const fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === AQUIFER_CATALOG) return new Response(JSON.stringify(catalog));
+      if (url === 'https://copies.example/manifest.json') return new Response(JSON.stringify(copies));
+      if (url.startsWith('https://copies.example/')) { fetched.push(url.slice('https://copies.example/'.length)); return new Response('bytes'); }
+      const body = files[url.replace('https://raw.githubusercontent.com/', '')];
+      return body ? new Response(JSON.stringify(body)) : new Response('404', { status: 404 });
+    }) as typeof globalThis.fetch;
+    const kept = new Set<string>();
+    const deps = {
+      fetch, videoCopies: 'https://copies.example',
+      hasFile: async (orgId: string, hash: string, format: string) => kept.has(`${orgId}/${hash}.${format}`),
+      keepFile: async (orgId: string, hash: string, bytes: Uint8Array | KeptStream, format: string) => {
+        expect(bytes instanceof Uint8Array ? bytes.length : bytes.length).toBeGreaterThan(0);
+        if (!(bytes instanceof Uint8Array)) await bytes.body.cancel();
+        kept.add(`${orgId}/${hash}.${format}`);
+      }
+    };
+    const calls: { fn: string; args: Record<string, unknown> }[] = [];
+    const bodies = new Map<string, string>();
+    const sb = {
+      from: languoidTable().from,
+      rpc: async (fn: string, args: Record<string, unknown>) => {
+        calls.push({ fn, args });
+        if (fn === 'library_docs_for_publisher') return { data: [{ hash: sha(canonicalJson(V11N)), body: canonicalJson(V11N), is_current: true }], error: null };
+        if (fn === 'import_run_put_documents') return { data: (args['p_bodies'] as string[]).map((b) => { bodies.set(sha(b), b); return sha(b); }), error: null };
+        return { data: true, error: null };
+      }
+    } as unknown as SupabaseClient;
+    let r: OpenRun | null = { id: 'run-v', orgId: 'langquest', importer: 'aquifer-dict', source: 'BibleAquifer', options: { languages: ['eng'] }, cursor: {}, done: 0, total: null };
+    const steps: OpenRun[] = [];
+    while (r) { r = await importStep(sb, deps, r); if (r) steps.push(r); }
+    // A step copies VIDEOS_PER_STEP films and their pictures; the next the rest, then builds.
+    expect(fetched).toHaveLength(films.length * 2);
+    expect(new Set(fetched).size).toBe(films.length * 2);
+    expect(kept.has(`langquest/${sha('mp4 0')}.mp4`)).toBe(true);
+    expect(steps[0]!.cursor.at?.part).toBe('eng');
+    const manifest = calls.filter((c) => c.fn === 'import_run_finish').at(-1)!.args['p_manifest'] as ImportedItem[];
+    expect(manifest.map((i) => [i.itemId, i.count])).toEqual([['vbd.eng', films.length]]);
+    const dict = JSON.parse(bodies.get(manifest[0]!.docHash)!) as DictionaryDoc;
+    expect(dict.kind).toBe('videos');
+    const part = JSON.parse(bodies.get(dict.parts[0]!.doc)!) as DictionaryPartDoc;
+    expect(part.entries.find((e) => e.id === 'a0')!.video).toEqual({ url: 'https://s3.example/videos/a0/720p.mp4', format: 'mp4', seconds: 30, lowHash: sha('mp4 0'), lowBytes: 1000, poster: sha('jpg 0') });
+    // A second language's import finds the films kept already and copies none.
+    fetched.length = 0;
+    r = { id: 'run-w', orgId: 'langquest', importer: 'aquifer-dict', source: 'BibleAquifer', options: { languages: ['eng'] }, cursor: {}, done: 0, total: null };
+    while (r) r = await importStep(sb, deps, r);
+    expect(fetched).toEqual([]);
   });
 });

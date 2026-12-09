@@ -338,6 +338,19 @@ export interface MediaRef {
 }
 
 /**
+ * A guide's media file. A film also names its phone copy's size and its still picture
+ * (`lowBytes`, `poster`, as a dictionary's video does): what a phone downloads to keep it, said
+ * before it does, and what it shows before it plays. FIA's films name only their address and
+ * LangQuest's phone copy (scripts/fia-adapter.ts `withFiaFiles`).
+ */
+export interface StudyFilmFile extends MediaRef {
+  /** The still picture's hash (or `https://` address). */
+  poster?: string;
+  /** The size of the phone's copy (`lowHash`) in bytes. */
+  lowBytes?: number;
+}
+
+/**
  * A study guide an organization writes (the guide editor), or FIA's
  * material carried with its media as blobs: `study@1` plus a hash beside
  * every URL, callout kinds, a license and credit, and placement by template
@@ -357,7 +370,7 @@ export interface StudyDoc2 {
   license?: string;
   credit?: string;
   steps: { id: string; title: string; phase?: string; purpose?: string; text: string; audio?: MediaRef }[];
-  resources: { ref: string; kind: 'media' | 'map' | 'term'; title: string; description?: string; media?: { id: string; kind: 'photo' | 'map' | 'illustration' | 'video'; title: string; caption: string; file: MediaRef }[] }[];
+  resources: { ref: string; kind: 'media' | 'map' | 'term'; title: string; description?: string; media?: { id: string; kind: 'photo' | 'map' | 'illustration' | 'video'; title: string; caption: string; file: StudyFilmFile }[] }[];
   terms: { id: string; term: string; hint?: string; body: string; audio?: MediaRef }[];
   deps: string[];
 }
@@ -567,8 +580,12 @@ export function guideSetOf(doc: LibraryDoc): string | null {
 export interface LibraryFile {
   hash: string;
   format: string;
-  /** A source's chapter audio (`sourceBook@1`): it moves only for chapters a phone's kept passages want, after backups. */
-  kind?: 'source';
+  /**
+   * `source`: a source's chapter audio (`sourceBook@1`): it moves only for chapters a phone's kept passages want, after
+   * backups. `words`: a key-word list's audio (`material@1`), which no passage names: it moves within the spare room
+   * (2026-12-09). Left out: a guide's file (`study@2`), which a phone takes only for its kept passages.
+   */
+  kind?: 'source' | 'words';
 }
 
 /** What a stored file is when the document does not say: audio is the recorder's m4a, pictures JPEG, films MP4. */
@@ -583,8 +600,9 @@ const MEDIA_FORMAT = /^[a-z0-9]{2,5}$/;
  * go between phones (`libraryFilesOf`) read the same one.
  */
 export function mediaFileOf(ref: MediaRef | undefined, kind: MediaFileKind, phone: boolean): LibraryFile | undefined {
+  // A phone's copy stands alone too: FIA's films are an address and LangQuest's copy, never the film by hash.
+  if (phone && ref?.lowHash) return { hash: ref.lowHash, format: MEDIA_DEFAULT[kind] };
   if (!ref?.hash) return undefined;
-  if (phone && ref.lowHash) return { hash: ref.lowHash, format: MEDIA_DEFAULT[kind] };
   const f = ref.format?.toLowerCase().replace(/^jpeg$/, 'jpg');
   return { hash: ref.hash, format: f && MEDIA_FORMAT.test(f) ? f : MEDIA_DEFAULT[kind] };
 }

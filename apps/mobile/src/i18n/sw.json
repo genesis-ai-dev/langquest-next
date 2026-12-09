@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Bado hakuna vifungu",
-      "line": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
+      "line_one": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} kimekamilika",
+      "line_other": "{{recorded}} kati ya {{total}} vimerekodiwa · {{done}} vimekamilika",
       "recorded": "Vimerekodiwa",
       "done": "Vimekamilika",
       "label": "Maendeleo",
@@ -3696,7 +3697,6 @@
       "photo": "Picha",
       "illustration": "Mchoro",
       "video": "Video",
-      "filmsOnWeb": "Kwa sasa filamu zinacheza katika programu ya wavuti.",
       "notLoaded": "Haijapakia. Angalia mtandao wako.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Fungua {{title}} kwa ukubwa kamili",
@@ -3801,6 +3801,11 @@
     },
     "preview": {
       "linksHelp": "Maneno yaliyopigiwa mstari hufungua picha, ramani au maana yake."
+    },
+    "video": {
+      "play": "Cheza {{title}}",
+      "playHelp": "Inacheza video: kutoka kifaa hiki ikiwa imepakuliwa, la sivyo kupitia intaneti.",
+      "cannotPlay": "Haiwezi kucheza sasa"
     }
   },
   "passage": {
@@ -4926,6 +4931,16 @@
         "someStay_one": "Havihifadhiwi tena, isipokuwa kifungu {{count, number}} ambacho ni kazi yako.",
         "someStay_other": "Havihifadhiwi tena, isipokuwa vifungu {{count, number}} ambavyo ni kazi yako."
       }
+    },
+    "videos": {
+      "title": "Video",
+      "sub_one": "Video {{count, number}} · dakika {{minutes}}",
+      "sub_other": "Video {{count, number}} · dakika {{minutes}}",
+      "switchHelp": "Inapakua video pia. Kifaa hiki kinahifadhi chaguo lako. Video ambazo hazijapakuliwa zinacheza ukiwa na mtandao."
+    },
+    "room": {
+      "free": "Kifaa hiki: {{room}} wazi",
+      "uses": "Inatumia {{percent}}"
     }
   },
   "moderation": {
@@ -8723,5 +8738,17 @@
     "removeHelp": "Inaondoa lugha hii kwenye orodha.",
     "other": "Lugha nyingine",
     "otherHelp": "Misaada na Biblia katika lugha ambazo hukuchagua kwenye Mimi → Lugha ninazozijua."
+  },
+  "videoDownloads": {
+    "section": "Video",
+    "title": "Video kwenye simu",
+    "person": "Kila mtu anachagua",
+    "personSub": "Imewashwa hadi mtu aizime",
+    "always": "Pakua kila wakati",
+    "alwaysSub": "Kila simu inapakua video za vifungu inavyohifadhi",
+    "never": "Usipakue kamwe",
+    "neverSub": "Video zinacheza tu ukiwa na mtandao",
+    "help": "Huchagua kama simu za timu zinapakua video pamoja na vifungu zinavyohifadhi.",
+    "saved": "Video kwenye simu: {{choice}}"
   }
 }

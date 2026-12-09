@@ -608,10 +608,31 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // page (screens/nearby.tsx, in the screen's own chunk) and the header button's "needs you" look. The first visit stays
 // within its budget.
 // Main's 546 KB and this branch's 2 KB, added when both merged.
+// Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, Carl Sauder, 2026-12-08), 796 bytes past it in
+// production with main at 60efb0d4: the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), 1,569
+// bytes in the entry chunk and nothing in any other, which main's 772 bytes left could not hold. 1,252 bytes are left.
 // 2026-12-08 (Carl Sauder): +1 KB, 240 bytes past it, for Share nearby's Starting… that says when it is slow
 // (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): its two English lines, startingLookModel.ts and the
 // web's stub, all in Share nearby's own chunk. The first visit does not grow.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
+// Main's 1 KB (Share nearby's Starting…) and this branch's 2 KB (supabase-js 2.120.0), added when both merged.
+// Raised by 16 KB with the video dictionary and the admin's choice whether phones download videos (Caleb Koster,
+// 2026-12-08, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md), 14 KB past it in
+// production: the browser's player and its film tile (study/VideoPlayer.web.tsx, VideoTile.tsx, useVideoSource.ts),
+// finding a book's videos (study/useKeptVideos.ts), the admin's row and sheet on Reference material
+// (reference/VideoDownloadsRow.tsx), the first visit's growth (FIRST_VISIT_BUDGET_BYTES, below, says what), and
+// 21 lines in each of the 16 catalogs.
+// Main's 551 KB and this branch's 16 KB, added when both merged.
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the first visit's growth
+// (FIRST_VISIT_BUDGET_BYTES, below, says what).
+// Main's 567 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged, and
+// 1 KB more: the merged production export came out a few hundred bytes past the sum.
+// 2026-12-09 (Carl Sauder): +1 KB, 944 bytes past it in production, for "They will work on" chosen every time and Start
+// now on the new phone (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md): their English
+// lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
+// visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
+// (guideFilesOfUnit) was left out.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1026,7 +1047,26 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 549 * 1024;
 // order of languages (study/guideMatch.ts), which every visit that opens a passage carries.
 // Main's 2 KB (a guide set in several languages) and this branch's 12 KB (steps that make something), added when both
 // merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 326 * 1024;
+// Raised by 2 KB with supabase-js 2.120.0 (Dependabot's app group, Carl Sauder, 2026-12-08), 642 bytes past it in
+// production: 1,569 bytes in the entry chunk, nearly all of it the new global.clientInfo that every client's settings
+// pass through (appendClientInfo, its checks and their messages), which the app does not use and cannot leave out.
+// lucide-react-native 1.87.0's redrawn icons change the files the app imports by 29 bytes; the QR code is Android only.
+// 2026-12-08 (Caleb Koster): +9 KB with the video dictionary and the admin's choice whether phones download videos
+// (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md), about 8 KB past it in the development
+// export: the videos row, the free room and its bar in a book's download sheet (sync/offline.tsx, useRoom.ts,
+// study/keptVideosModel.ts), this phone's choice (study/videoChoice.ts, useVideoChoice.ts), the new event in the fold
+// every visit runs, and 21 English lines in the catalog every visit carries. The player (study/lazyVideoPlayer.tsx) and
+// finding a book's videos (study/videosAhead.tsx) load when they are needed.
+// Main's 328 KB and this branch's 10 KB (9 KB, and 1 KB more with an earlier merge), added when both merged.
+// Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
+// docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): about 3 KB past it in the development
+// export. The rule for when two steps are in one language and the new step's linked language
+// (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
+// language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
+// Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
+// Raised by 1 KB with Expo SDK 58.1.1 (Carl Sauder, 2026-12-09), 77 bytes past it in production, where main stood at
+// the budget to the byte: 61 bytes in @expo/metro-runtime's entry chunk and 16 in the main one, Expo's own code.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 343 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;

@@ -58,7 +58,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.BookNamesSelected` | itemId, docHash, language, names | register; the library book names (one set per language) this language uses, every name carried in; a book's own `BookNameSet` stays on top (decision 193) |
 | `v1.FlowSelected` | flowId, itemId, docHash, name | register; the selector emits kinds and `FlowStepSet` under `<flowId>/` |
 | `v1.FlowStepSet` / `v1.FlowStepRemoved` | stepId, order, kindIds[], checkpoint / stepId | register per step; removal is add-wins; kinds in one step run in parallel, a checkpoint is the only gate |
-| `v1.ReviewKindDefined` | kindId, name, description?, usualReviewer?, withholdsContext?, produces? {what, into, action, checkedBy, from?}; `from` is the step whose newest content it is made from (none: the version; docs/decisions/2026-12-04-back-translation-in-stages.md) | register per kind; overrides the shipped kind of the same id |
+| `v1.ReviewKindDefined` | kindId, name, description?, usualReviewer?, withholdsContext?, produces? {what, into, languoid?, action, checkedBy, from?}; `from` is the step whose newest content it is made from (none: the version; docs/decisions/2026-12-04-back-translation-in-stages.md); `languoid` {id, code} links `into` to the language list (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md) | register per kind; overrides the shipped kind of the same id |
 | `v1.ReviewTeamDefined` / `v1.ReviewTeamMemberSet` / `v1.ReviewTeamKindSet` | teamId, name / teamId, profileId, member / teamId, kindId (null = any) | register per team, per (team, profile), per team |
 | `v1.RecordingAdded` | recordingId, unitId, cards[{hash, durationMs}], kind | grow-only set; one event per id, earliest wins (decisions.md 75) |
 | `v1.TakeComposed` / `v1.TakeArchived` | takeId, unitId, cardHashes[], parentTakeId / takeId | grow-only set, one event per id, earliest wins (decisions.md 75) / flag, add-wins |
@@ -87,6 +87,7 @@ when the databases were reset (decision 63); nothing older survives.
 | `v1.ReferenceSet` | itemId, state (recommended, hidden, inherit) | register per item; the language's say on a library item (decision 62) |
 | `v1.ReferenceLanguageSet` | language | register; the language the team's reference material is in, before which `sourceCode` stands (decision 84) |
 | `v1.ReferenceLanguageAdded` | language, added | register per language; another language the team's reference material may be in, beside the main one (decision 130) |
+| `v1.VideoDownloadsSet` | downloads (always, never, person) | register; whether the team's phones download videos with the passages they keep; none set is `person`: each person chooses on their phone, on until they turn it off (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md) |
 | `v1.PassageReferenceLinked` | unitId, itemId, linked | register per (unit, item) |
 | `v1.ReferencesUsed` | unitId, takeId? or reviewId?, items[] | grow-only |
 | `v1.BlobStored` / `v1.BlobInvalidated` | hash, size / hash, reason | register per hash (LWW by clock); server-only. On the organization stream, the organization's own files (`OrgState.files`). |

@@ -40,6 +40,10 @@ export interface StudyMedia {
   /** A film with no phone copy yet: the original is all there is. */
   noPhoneCopy?: boolean;
   duration?: string;
+  /** A film's still picture (hash or address), its length, and its phone copy's size: what a tile shows and a download counts. */
+  poster?: string;
+  seconds?: number;
+  bytes?: number;
 }
 
 /** Something a step's text links to by `ref` ("m387" pictures, "c47" a map, "t63" a glossary term). */

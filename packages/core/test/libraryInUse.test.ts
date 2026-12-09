@@ -356,7 +356,7 @@ describe('libraryFilesOf: the files a document names that may go between phones'
       { id: 'a', term: 'a', gloss: '', audio: { hash: H('8'), format: 'm4a' } },
       { id: 'b', term: 'b', gloss: '', audio: { hash: H('9'), url: 'https://fia.bible/t.mp3' } }
     ] } as unknown as LibraryDoc;
-    expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a' }]);
+    expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a', kind: 'words' }]);
   });
 
   it('takes a source book\'s chapter audio by its hash, as the app keeps it, marked as a source\'s', () => {
@@ -375,7 +375,7 @@ describe('libraryFilesOf: the files a document names that may go between phones'
     } as unknown as LibraryDoc;
     expect(libraryFilesOf(guide)).toEqual([{ hash: H('1'), format: 'webm' }, { hash: H('3'), format: 'webm' }]);
     const words = { format: 'material@1', kind: 'key_terms', terms: [{ id: 'a', term: 'a', gloss: '', audio: { hash: H('4'), format: 'webm' } }] } as unknown as LibraryDoc;
-    expect(libraryFilesOf(words)).toEqual([{ hash: H('4'), format: 'webm' }]);
+    expect(libraryFilesOf(words)).toEqual([{ hash: H('4'), format: 'webm', kind: 'words' }]);
   });
 
   it('never a file of another format, a name that is not a hash, or anything of a document that names none', () => {
@@ -383,6 +383,12 @@ describe('libraryFilesOf: the files a document names that may go between phones'
     expect(libraryFilesOf(odd)).toEqual([]);
     expect(libraryFilesOf(docs.get(h('1'))!)).toEqual([]);
     expect(mediaFileOf({ url: 'https://x' }, 'audio', true)).toBeUndefined();
+  });
+
+  it('gives a phone a film\'s phone copy when the film itself is only an address (FIA\'s films, 2026-12-08), and a browser none', () => {
+    const film = { url: 'https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4', lowHash: H('c'), format: 'mp4' };
+    expect(mediaFileOf(film, 'video', true)).toEqual({ hash: H('c'), format: 'mp4' });
+    expect(mediaFileOf(film, 'video', false)).toBeUndefined();
   });
 });
 

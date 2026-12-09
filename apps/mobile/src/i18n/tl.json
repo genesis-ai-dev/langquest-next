@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "Wala pang mga sipi",
-      "line": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line_one": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
+      "line_other": "{{recorded}} sa {{total}} ang na-record · {{done}} ang tapos na",
       "recorded": "Na-record",
       "done": "Tapos na",
       "label": "Pag-usad",
@@ -3696,7 +3697,6 @@
       "photo": "Litrato",
       "illustration": "Ilustrasyon",
       "video": "Video",
-      "filmsOnWeb": "Sa web app lang muna nagpe-play ang mga video.",
       "notLoaded": "Hindi na-load. Tingnan ang iyong koneksiyon.",
       "standIn": "{{kind}}: {{title}}",
       "openFullSize": "Buksan ang {{title}} sa buong laki",
@@ -3801,6 +3801,11 @@
     },
     "preview": {
       "linksHelp": "Binubuksan ng mga salitang may salungguhit ang kanilang larawan, mapa o kahulugan."
+    },
+    "video": {
+      "play": "I-play ang {{title}}",
+      "playHelp": "Pinapatugtog ang video: mula sa device na ito kung na-download, kung hindi ay sa internet.",
+      "cannotPlay": "Hindi ma-play ngayon"
     }
   },
   "passage": {
@@ -4926,6 +4931,16 @@
         "someStay_one": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo.",
         "someStay_other": "Hindi na itinatago, maliban sa {{count, number}} siping gawain mo."
       }
+    },
+    "videos": {
+      "title": "Mga video",
+      "sub_one": "{{count, number}} video · {{minutes}} min",
+      "sub_other": "{{count, number}} na video · {{minutes}} min",
+      "switchHelp": "Dina-download din ang mga video. Itinatago ng device na ito ang pinili mo. Ang mga video na hindi na-download ay napapatugtog kapag may koneksyon."
+    },
+    "room": {
+      "free": "Device na ito: {{room}} bakante",
+      "uses": "Gumagamit ng {{percent}}"
     }
   },
   "moderation": {
@@ -8723,5 +8738,17 @@
     "removeHelp": "Inaalis ang wikang ito sa listahan.",
     "other": "Ibang mga wika",
     "otherHelp": "Mga tulong at Bibliya sa mga wikang hindi mo pinili sa Ako → Mga wikang alam ko."
+  },
+  "videoDownloads": {
+    "section": "Mga video",
+    "title": "Mga video sa telepono",
+    "person": "Bawat tao ang pipili",
+    "personSub": "Bukas hanggang patayin ng tao",
+    "always": "Laging i-download",
+    "alwaysSub": "Dina-download ng bawat telepono ang mga video ng mga talatang itinatago nito",
+    "never": "Huwag kailanman i-download",
+    "neverSub": "Napapatugtog lang ang mga video kapag may koneksyon",
+    "help": "Pinipili kung ida-download ng mga telepono ng team ang mga video kasama ng mga talatang itinatago nila.",
+    "saved": "Mga video sa telepono: {{choice}}"
   }
 }

@@ -28,6 +28,8 @@ export const DICTIONARY_KINDS: readonly DictionaryKind[] = ['articles', 'lexicon
 export interface DictionaryVideo extends MediaRef {
   /** The still picture's address (`https://`) or hash. */
   poster?: string;
+  /** The size of the phone's copy (`lowHash`) in bytes: what a phone downloads to keep it, said before it does. */
+  lowBytes?: number;
 }
 
 /** One article. */
@@ -268,6 +270,7 @@ function videoError(v: unknown): string | null {
   if (v['hash'] !== undefined && !isHash(v['hash'])) return 'a video\'s hash is a SHA-256';
   if (v['lowHash'] !== undefined && !isHash(v['lowHash'])) return 'a video\'s phone copy is a SHA-256';
   if (v['seconds'] !== undefined && !(typeof v['seconds'] === 'number' && v['seconds'] >= 0)) return 'a video\'s length is seconds';
+  if (v['lowBytes'] !== undefined && !(Number.isInteger(v['lowBytes']) && (v['lowBytes'] as number) > 0)) return 'a video\'s phone copy has a size in bytes';
   const poster = v['poster'];
   if (poster !== undefined && !(isHash(poster) || (typeof poster === 'string' && /^https:\/\/\S+$/.test(poster)))) return 'a video\'s still picture is an https address or a hash';
   if (!optStr(v['format'])) return 'a video\'s format is text';

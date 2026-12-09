@@ -60,11 +60,22 @@ export interface ReferenceWorkEvents {
    * beside English, say. Register per language.
    */
   'v1.ReferenceLanguageAdded': { language: string; added: boolean };
+  /**
+   * Whether the team's phones download videos with the passages they keep
+   * (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md):
+   * always, never (no switch for anyone), or as each person chooses on their
+   * phone, on until they turn it off. Register.
+   */
+  'v1.VideoDownloadsSet': { downloads: VideoDownloads };
   /** An admin places an item on one passage by hand, or hides a match there. Register per passage and item. */
   'v1.PassageReferenceLinked': { unitId: string; itemId: string; linked: boolean };
   /** What was in front of the person for a version (`takeId`) or a review (`reviewId`); exactly one of the two. Grow-only. */
   'v1.ReferencesUsed': { unitId: string; takeId?: string; reviewId?: string; items: UsedReference[] };
 }
+
+/** Whether phones download videos: always, never, or as each person chooses (`v1.VideoDownloadsSet`). */
+export type VideoDownloads = 'always' | 'never' | 'person';
+export const VIDEO_DOWNLOADS: readonly VideoDownloads[] = ['always', 'never', 'person'];
 
 export interface ReferenceState {
   /** itemId -> the language's say. */
@@ -77,6 +88,8 @@ export interface ReferenceState {
   referenceLanguage?: Register<string>;
   /** language -> added (`v1.ReferenceLanguageAdded`); absent in older snapshots. */
   referenceLanguagesAdded?: Record<string, Register<boolean>>;
+  /** Whether phones download videos (`v1.VideoDownloadsSet`); absent until set (each person chooses), and in older snapshots. */
+  videoDownloads?: Register<VideoDownloads>;
 }
 
 export function emptyReferenceState(): ReferenceState {
@@ -104,6 +117,11 @@ export function applyReferenceEvent(state: ReferenceState, e: EventEnvelope): vo
       const p = e.payload as ReferenceWorkEvents['v1.ReferenceLanguageAdded'];
       const added = (state.referenceLanguagesAdded ??= {});
       if (later(added[p.language], e)) added[p.language] = { value: p.added, hlc: e.hlc, eventId: e.id };
+      break;
+    }
+    case 'v1.VideoDownloadsSet': {
+      const p = e.payload as ReferenceWorkEvents['v1.VideoDownloadsSet'];
+      if (later(state.videoDownloads, e)) state.videoDownloads = { value: p.downloads, hlc: e.hlc, eventId: e.id };
       break;
     }
     case 'v1.PassageReferenceLinked': {
