@@ -19,7 +19,8 @@
 #           projection pass in its job container (docs/testing.md),
 #           in four shards of two browsers each (see ui-web below).
 # android-native: the nearby link's Kotlin (apps/mobile/modules/nearby-link)
-#           and the http-pings module's (apps/mobile/modules/http-pings)
+#           and the http-pings and disguise-launcher modules'
+#           (apps/mobile/modules/http-pings, apps/mobile/modules/disguise-launcher)
 #           compiled in the Android project that `expo prebuild` makes, their
 #           JUnit tests and Android lint; only when a module, the app's
 #           package.json or the root lockfile changes (docs/nearby-sync-plan.md
@@ -477,10 +478,12 @@ jobs:
       # compiles its Kotlin before a store build either. And the microphone
       # module's Kotlin (the recording pipeline), which has no JUnit tests
       # yet: compiled only, so a change to it fails here and not first in the
-      # store build after merge (decisions.md 150, amended 2026-12-04).
-      - name: Compile the nearby, http-pings and microphone modules, run the JUnit tests and lint
+      # store build after merge (decisions.md 150, amended 2026-12-04). And the
+      # disguise-launcher module (Android only, decisions.md 171, amended
+      # 2026-12-09), whose JUnit tests hold what an update turns on and off.
+      - name: Compile the nearby, http-pings, disguise-launcher and microphone modules, run the JUnit tests and lint
         working-directory: apps/mobile/android
-        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :microphone-energy:compileReleaseKotlin
+        run: ./gradlew --no-daemon --stacktrace :nearby-link:compileReleaseKotlin :nearby-link:testDebugUnitTest :nearby-link:lintDebug :http-pings:compileReleaseKotlin :http-pings:testDebugUnitTest :http-pings:lintDebug :disguise-launcher:compileReleaseKotlin :disguise-launcher:testDebugUnitTest :disguise-launcher:lintDebug :microphone-energy:compileReleaseKotlin
       - name: Keep the test and lint reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -491,6 +494,8 @@ jobs:
             apps/mobile/modules/nearby-link/android/build/test-results
             apps/mobile/modules/http-pings/android/build/reports
             apps/mobile/modules/http-pings/android/build/test-results
+            apps/mobile/modules/disguise-launcher/android/build/reports
+            apps/mobile/modules/disguise-launcher/android/build/test-results
           if-no-files-found: ignore
 
   ios-native:
