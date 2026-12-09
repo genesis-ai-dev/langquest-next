@@ -1264,6 +1264,27 @@ Expected:
 - Step 3: the main button reads "Hear the feedback".
 - Nothing is refused by the server.
 
+### REV-064 A step's language: the organization's languages first, then the team's, and an unlinked one is linked later
+Roles: COORD · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+Decided 2026-12-08 (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): a step's language is kept as an organization's language is, linked to the language list when the list has it.
+
+Preconditions:
+- As REV-061, with the English step and its check. The team also reads Swahili. The English step's language was typed as "Anglais" and is not linked.
+
+Steps:
+1. COORD: open Alpha's Checks, open "Back translation" (Anglais), tap "Language".
+2. Tap "Link it".
+3. Where the stack has the language list: pick English.
+4. Open "Language" again and pick "Bravo".
+
+Expected:
+- Step 1: under the organization's name, Bravo (not Alpha, the step's own language); under "Reference material", English and Swahili; last, "Anglais", picked, with "Not linked yet", and "Link it".
+- Step 2: the search field holds "Anglais".
+- Step 3: the step keeps the name "Anglais" and is linked to English (`produces.languoid.code` is "eng"); English is picked in the sheet.
+- Step 4: the Language row reads Bravo.
+- Nothing is refused by the server.
+
 ### REV-070 A reviewer who knows French sees French helps and the French Bible first
 Roles: REV, COORD, ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
