@@ -19,6 +19,8 @@ const INVENTORY: Record<string, 'join' | 'nearby' | 'own' | 'no-key' | { server:
   'profile-directory': 'join',
   'chain-names:': 'nearby',
   'library-shared:material': 'nearby',
+  // Every other kind's list of what other organizations share (library/sharedLists.ts): only reference material's is carried.
+  'library-shared:': { server: 'other organizations\' shared templates, flows, numberings and book names are listed by the server alone; nearby carries only reference material\'s list' },
   'library-shared-teammate:': 'nearby',
   'library-labels:': 'nearby',
   'library-labels-teammate:': 'nearby',
