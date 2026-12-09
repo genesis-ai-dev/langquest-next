@@ -2,7 +2,10 @@
 // who is listed where (ORG-5), what an admin may grant (ORG-6), what a role
 // or scope change writes and how Undo puts it back (ORG-7, CORE-5), what a
 // new language adds (ORG-2), and review teams (FLOW-5).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { addCatalog, showLanguage } from '../src/i18n';
 import {
   BIBLE_BOOKS, emptyLanguageState, foldLanguage, foldOrg, HlcClock, languageInfo, languageName, languageProgress, ORG_STREAM, selectFlowSpecs,
   selectTemplateSpecs,
@@ -263,5 +266,26 @@ describe('progress (ORG-1)', () => {
   it('says recorded and done, summed across languages', () => {
     expect(progressLine({ total: 0, recorded: 0, done: 0 })).toBe('No passages yet');
     expect(progressLine(sumProgress([{ total: 260, recorded: 12, done: 3 }, { total: 1000, recorded: 1, done: 0 }]))).toBe('13 of 1,260 recorded · 3 done');
+  });
+
+  it('says one done passage in the singular, in French and Spanish (LAN-393)', () => {
+    const words = (code: string) => JSON.parse(readFileSync(join(__dirname, `../src/i18n/${code}.json`), 'utf8')) as object;
+    addCatalog('fr', words('fr'));
+    showLanguage('fr');
+    try {
+      expect(progressLine({ total: 4, recorded: 2, done: 1 })).toMatch(/· 1 terminé$/);
+      expect(progressLine({ total: 4, recorded: 3, done: 2 })).toMatch(/· 2 terminés$/);
+    } finally {
+      showLanguage('en');
+    }
+    addCatalog('es', words('es'));
+    showLanguage('es');
+    try {
+      expect(progressLine({ total: 4, recorded: 2, done: 1 })).toMatch(/· 1 listo$/);
+      expect(progressLine({ total: 4, recorded: 3, done: 2 })).toMatch(/· 2 listos$/);
+    } finally {
+      showLanguage('en');
+    }
+    expect(progressLine({ total: 4, recorded: 2, done: 1 })).toBe('2 of 4 recorded · 1 done');
   });
 });
