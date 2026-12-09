@@ -640,7 +640,10 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // steps are in. The production export, which CI measures, was not built here: the third KB is room for it.
 // Main's 575 KB (an outline section's download mark) and this branch's 3 KB (New language's six steps first), added
 // when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 578 * 1024;
+// 2026-12-09 (Caleb Koster): +1 KB, under 1 KB past it in production, for videos off until an admin turns them on and
+// the Videos on phones row for FIA's guides (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
+// amended): the same bytes the first visit's budget took, below. Main's 578 KB and this branch's 1 KB, added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 579 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1081,7 +1084,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 578 * 1024;
 // visit already loads, so none of it can load later. One read of a kind's shared list for every hook asking at once
 // (library/sharedLists.ts), one read of a document at a time from disk and from the server (library/docStore.ts), and
 // the reads holding back under LibraryWaitContext (library/libraryWaitContext.ts). New language is in the org chunk.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 345 * 1024;
+// Raised by 1 KB with videos off until an admin turns them on, and the Videos on phones row for FIA's guides
+// (Caleb Koster, 2026-12-09, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended):
+// under 1 KB past it. `videoDownloadsOf` in the core every visit carries, and the reference page's check for an FIA guide set.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 346 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
