@@ -667,7 +667,9 @@
     },
     "progress": {
       "none": "Pas encore de passages",
-      "line": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
+      "line_one": "{{recorded}} sur {{total}} enregistrés · {{done}} terminé",
+      "line_many": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
+      "line_other": "{{recorded}} sur {{total}} enregistrés · {{done}} terminés",
       "recorded": "Enregistrés",
       "done": "Terminés",
       "label": "Progression",
