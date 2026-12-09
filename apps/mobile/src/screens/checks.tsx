@@ -4,7 +4,7 @@
 // 'language'`, or New language's draft with `draft: '1'`); `CheckEditor` is
 // one check. Every change saves as it is made; the list's header Undo takes a
 // save back, one made here too, and removing a check asks first (decision 134).
-import { newCommandId, checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, checkShows, checkShowsSpecs, commands, deriveFlow, formatQuestionField, kindOf, languageName, languagePeople, madeFromStep, materialsFor, membershipsOf, questionsForKind, RECORD_STEP, scopeCovers, shownFrom, type CheckHelp, type EventSpec, type LanguageState, type OrgState, type LibraryDoc, type ProducesSpec, type QuestionSpec, type ShownWhat } from '@langquest-next/core';
+import { newCommandId, checkHelps, checkHelpSpecs, checkPeople, checkPeopleSpecs, checkShows, checkShowsSpecs, commands, deriveFlow, formatQuestionField, kindOf, languageName, languagePeople, madeFromStep, materialsFor, membershipsOf, orgName, questionsForKind, RECORD_STEP, scopeCovers, shownFrom, type CheckHelp, type EventSpec, type LanguageState, type OrgState, type LibraryDoc, type ProducesSpec, type QuestionSpec, type ShownWhat } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -37,6 +37,7 @@ import { setParts } from '../checks/showActions';
 import { isAudio, partsOf, type ShowPart } from '../checks/showsModel';
 import { useDraftAware } from '../checks/useDraftAware';
 import { IntoSheet } from '../checks/IntoSheet';
+import { orgChoices, sameAsSaved, stepLanguageOf, withStepLanguage, type StepLanguage } from '../checks/stepLanguageModel';
 
 // ---- shared parts ------------------------------------------------------------------------
 
@@ -207,16 +208,16 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
     void saveRows(ctx, next, t('checks.saved', { language }), before);
   }
   /** The language a step that makes something makes it in (decisions.md 146): a back translation's. */
-  function setInto(into: string) {
+  function setInto(into: StepLanguage) {
     const s = ctx.language.state;
-    if (!s || !kind.produces || into === kind.produces.into) return;
+    if (!s || !kind.produces || sameAsSaved(into, stepLanguageOf(kind.produces))) return;
     const c = commands(s, indexesFor(s));
-    const produces = { ...kind.produces, into };
+    const produces = withStepLanguage(kind.produces, into);
     const specs = [...c.defineKind({
       commandId: newCommandId(ctx.session.actorId, Crypto.randomUUID()), kindId, name: kind.name, description: kind.description, usualReviewer: kind.usualReviewer,
       ...(kind.withholdsContext ? { withholdsContext: true } : {}), produces
     }), ...renameOwnCheck(s, produces)];
-    void ctx.act(specs, t('checks.into.saved', { check: name, language: into })).catch(() => {});
+    void ctx.act(specs, t('checks.into.saved', { check: name, language: into.name })).catch(() => {});
   }
   /**
    * Its check's name follows its languages while it is still the name the app gave it ("Review Swahili to English
@@ -392,7 +393,8 @@ function OneCheck({ ctx }: { ctx: Ctx }) {
       </Sheet>
 
       {kind.produces ? (
-        <IntoSheet visible={choosingInto} check={name} current={kind.produces.into} languages={teamLanguages(ctx.org.state, state, languageId)}
+        <IntoSheet visible={choosingInto} check={name} current={stepLanguageOf(kind.produces)} languages={teamLanguages(ctx.org.state, state, languageId)}
+          org={orgChoices(ctx.org.state, languageId)} orgName={orgName(ctx.org.state) ?? ''}
           onClose={() => setChoosingInto(false)} onPick={(into) => { setChoosingInto(false); setInto(into); }} />
       ) : null}
 
