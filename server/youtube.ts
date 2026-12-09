@@ -177,6 +177,37 @@ export const outOfQuota = (e: unknown) => e instanceof YouTubeError && /quota|ra
  */
 export const channelFull = (e: unknown) => e instanceof YouTubeError && e.reason === 'uploadLimitExceeded';
 
+/**
+ * A fetch that counts the YouTube calls made through it, for the publish
+ * job's run (server/tutorialPublish.ts): each resource and method, as
+ * `yt_channelSections_put`, and `yt_units`, what YouTube's table of costs
+ * gives these calls (a read 1, a write 50). A video's upload is counted
+ * (`yt_upload_videos_post`) but not in the units: YouTube counts uploads
+ * against a day's limit of its own (decisions.md 180). Why: on 2026-10-30 a
+ * run put up 56 videos, 52 of them new versions, before the day's 10,000
+ * units ran out; since 2026-11-14 a run puts up about 23 new versions, though
+ * a new version's own calls cost about 150, and the job could not say what
+ * spends the rest (LAN-295).
+ */
+export function countingCalls(fetcher: Fetch): { fetcher: Fetch; counts: Record<string, number> } {
+  const counts: Record<string, number> = {};
+  const add = (key: string, by: number) => { counts[key] = (counts[key] ?? 0) + by; };
+  return {
+    counts,
+    fetcher: (input, init) => {
+      const url = new URL(input);
+      const call = /^\/(upload\/)?youtube\/v3\/([A-Za-z]+)/.exec(url.pathname);
+      if (url.hostname === 'www.googleapis.com' && call) {
+        const method = (init?.method ?? 'GET').toLowerCase();
+        const upload = call[1] !== undefined;
+        add(`yt_${upload ? 'upload_' : ''}${call[2]}_${method}`, 1);
+        if (!upload || call[2] !== 'videos') add('yt_units', method === 'get' ? 1 : 50);
+      }
+      return fetcher(input, init);
+    }
+  };
+}
+
 async function answer<T>(response: Response): Promise<T> {
   if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T;
   const body = (await response.json().catch(() => null)) as { error?: string | { errors?: { reason?: string; location?: string }[]; status?: string } } | null;
