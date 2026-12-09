@@ -1064,7 +1064,11 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
 // Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 342 * 1024;
+// Raised by 1 KB with videos off until an admin turns them on, and the Videos on phones row for FIA's guides
+// (Caleb Koster, 2026-12-09, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended):
+// under 1 KB past it. `videoDownloadsOf` in the core every visit carries, and the reference page's check for an FIA guide set.
+// Main's 342 KB and this branch's 1 KB, added when both merged.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 343 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
