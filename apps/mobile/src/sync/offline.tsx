@@ -11,7 +11,7 @@
 // in the field that none of it came along.
 import { languageName, offlineByUnit, unitTitle, type UnitOffline } from '@langquest-next/core';
 import { deriveKinds, passageSummary } from '../i18n/coreText';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
 import type { Ctx } from '../shell/ctx';
@@ -23,7 +23,7 @@ import { txt } from '../ui/textStyles';
 import { t } from '../i18n';
 import { C, onColor, pressedShade, radius, space, TINT, type as T } from '../ui/theme';
 import { keptOfflineMap, sentences, type KeptOffline } from './offlineText';
-import { fillBanner, groupSpoken, keepShownAfter, offlineLook, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
+import { fillBanner, groupSpoken, keepShownAfter, offlineLook, sectionTapOf, type FillSeen, type GroupLook, type KeepAsk, type KeepShown, type OfflineLook } from './offlineModel';
 import { useReferenceRevision } from './useOfflineSummary';
 import { WaveArrow } from './transit';
 import { a11yState } from '../ui/a11yModel';
@@ -33,6 +33,8 @@ import { useNearbyCanRun } from '../nearby/useNearbyCanRun';
 import { usePassageWait } from '../nearby/usePassageWait';
 import { DownloadSheet } from './DownloadSheet';
 import { useServerDownload } from './useBookDownload';
+import type { ServerDownloadView } from './useBookDownload.native';
+import type { WaitReason } from './bookDownloadModel';
 
 /**
  * Where one passage stands, from what this device has counted and nothing
@@ -311,40 +313,16 @@ export function GroupStatusLine(props: { group: GroupOffer; lead: string; testID
 export function GroupOfflineBar(props: {
   ctx: Ctx; group: GroupOffer; name: string; testID?: string;
   /** Offline, a teammate in range whose phone holds what this book lacks: the download comes from it (map/NearbySave.native.tsx). */
-  teammate?: { label: string; help: string; onPress: () => void } | null;
+  teammate?: TeammateOffer | null;
   /** A save from a teammate's phone under way for this book: the progress bar opens its sheet again. */
   openDownload?: (() => void) | null;
 }) {
-  const { look, onPress, remove, progress, via } = props.group;
-  // The download from the server under way for this book, or its result: its line and its sheet (docs/book-download-plan.md).
-  const server = useServerDownload(props.ctx, props.name);
+  const { look, remove, progress } = props.group;
+  const testID = props.testID ?? 'group-offline';
+  const { server, download, later, sheets } = useGroupDownload(props.ctx, props.group, props.name, testID);
   const [removing, setRemoving] = useState(false);
-  // What the sheet says stays while it slides away, so it does not empty first.
-  const [keeping, setKeeping] = useState<KeepShown>(null);
-  // One sheet for one tap: where the size is not known before the tap it is asked first, which takes a moment.
-  const pending = useRef(false);
-  // The latest tap's: an answer to an earlier one never changes the sheet.
-  const asking = useRef(0);
   const [tallest, setTallest] = useState(0);
   if (props.group.count === 0) return null;
-  const testID = props.testID ?? 'group-offline';
-  // A download that can run asks first; one that cannot says why at the tap, as before. The sheet opens at once from the
-  // size the button shows, and says the size and room asked again when they come (Carl, 2026-12-02: while his own passages
-  // came down the tap took seconds to answer).
-  const ask = () => {
-    if (pending.current) return;
-    const asked = props.group.ask(props.name);
-    if (!asked) return;
-    const id = ++asking.current;
-    const atOnce = asked.now !== null;
-    if (asked.now) setKeeping({ ask: asked.now, open: true });
-    else pending.current = true;
-    void asked.fresh.then((fresh) => { if (asking.current === id) setKeeping((shown) => keepShownAfter(shown, atOnce, fresh)); })
-      .finally(() => { if (!atOnce) pending.current = false; });
-  };
-  // Offline with nobody to deliver it now: kept, and it comes when a teammate who has it is near, or online (Carl, 2026-12-01).
-  const later = via === 'later' && look.blocked === null;
-  const download = (look.tap === 'keep' || look.blocked !== null) && onPress ? (later ? () => props.group.getWhenPossible(props.name) : look.tap === 'keep' ? ask : onPress) : null;
   // "Download", never "Download the rest": the header says how much is here, and beside "Stop keeping" the longer words
   // did not fit a phone's row, so it wrapped and the passages moved (Carl, 2026-11-23).
   const label = later ? t('offline.bookDownload.getWhenPossible')
@@ -372,30 +350,103 @@ export function GroupOfflineBar(props: {
         </Card>
       ) : null}
       {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={removing} onClose={() => setRemoving(false)} onRemove={remove.run} /> : null}
-      <KeepSheet ask={keeping?.ask ?? null} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
-        onKeep={() => props.group.startDownload(props.name)} />
-      {server ? (
-        <DownloadSheet visible={server.sheet} what={props.name} words={server.words} state={server.state} parts={server.parts}
-          onHide={server.hide} onStop={server.stop} onDone={server.dismiss} testID={`${testID}-sheet`} />
-      ) : null}
+      {sheets}
     </>
   );
 }
 
+/** Offline, a teammate in range whose phone holds what a book or section lacks: the download from it (map/useBookTeammate.native.ts). */
+export type TeammateOffer = { label: string; help: string; onPress: () => void };
+
 /**
- * The same button as a round mark, at the end of an outline section's label
- * (lessons, stories): it downloads the section's passages for offline. Its
- * spoken label names the section; the size is asked at the tap. Once every
- * passage is kept, a tap asks before letting them go.
+ * What a book's or an outline section's download does at a tap, and the sheets it opens: one flow for the book's card
+ * and the section's round mark (Carl, 2026-12-09: a section's mark downloaded at once, with no size sheet, no
+ * sheet to follow it and no "Get when possible", as a book's did before 2026-12-01). A download that can run asks first,
+ * in the size sheet; offline with nobody to bring it now, it is kept and comes later; one that cannot run says why.
  */
-export function GroupDownloadButton(props: { ctx: Ctx; unitIds: readonly string[]; name: string; testID?: string }) {
-  const { look, onPress, remove: keptRemove } = useGroupOffline(props.ctx, props.unitIds, false);
+function useGroupDownload(ctx: Ctx, group: GroupOffer, name: string, testID: string): {
+  server: ServerDownloadView | null;
+  /** The download's tap: the size sheet, "Get when possible", or why it cannot run now. Null where nothing is to download. */
+  download: (() => void) | null;
+  /** Offline with nobody to deliver it now: a tap keeps it, and it comes when a teammate who has it is near, or online. */
+  later: boolean;
+  sheets: ReactNode;
+} {
+  const { look, onPress, via } = group;
+  // The download from the server under way for this book or section, or its result: its line and its sheet (docs/book-download-plan.md).
+  const server = useServerDownload(ctx, name);
+  // What the sheet says stays while it slides away, so it does not empty first.
+  const [keeping, setKeeping] = useState<KeepShown>(null);
+  // One sheet for one tap: where the size is not known before the tap it is asked first, which takes a moment.
+  const pending = useRef(false);
+  // The latest tap's: an answer to an earlier one never changes the sheet.
+  const asking = useRef(0);
+  // The sheet opens at once from the size the button shows, and says the size and room asked again when they come (Carl,
+  // 2026-12-02: while his own passages came down the tap took seconds to answer).
+  const ask = () => {
+    if (pending.current) return;
+    const asked = group.ask(name);
+    if (!asked) return;
+    const id = ++asking.current;
+    const atOnce = asked.now !== null;
+    if (asked.now) setKeeping({ ask: asked.now, open: true });
+    else pending.current = true;
+    void asked.fresh.then((fresh) => { if (asking.current === id) setKeeping((shown) => keepShownAfter(shown, atOnce, fresh)); })
+      .finally(() => { if (!atOnce) pending.current = false; });
+  };
+  // Offline with nobody to deliver it now: kept, and it comes when a teammate who has it is near, or online (Carl, 2026-12-01).
+  const later = via === 'later' && look.blocked === null;
+  const download = (look.tap === 'keep' || look.blocked !== null) && onPress ? (later ? () => group.getWhenPossible(name) : look.tap === 'keep' ? ask : onPress) : null;
+  const sheets = (
+    <>
+      <KeepSheet ask={keeping?.ask ?? null} visible={!!keeping?.open} onClose={() => setKeeping((k) => k && { ...k, open: false })}
+        onKeep={() => group.startDownload(name)} />
+      {server ? (
+        <DownloadSheet visible={server.sheet} what={name} words={server.words} state={server.state} parts={server.parts}
+          onHide={server.hide} onStop={server.stop} onDone={server.dismiss} testID={`${testID}-sheet`} />
+      ) : null}
+    </>
+  );
+  return { server, download, later, sheets };
+}
+
+/**
+ * The same download as a round mark, at the end of an outline section's label
+ * (lessons, stories), for the section's passages. One mark, one tap, where a
+ * book's card has two buttons: a download under way opens its sheet, offline
+ * a teammate's phone in range brings the passages, else it downloads what is
+ * left in the book's flow (`useGroupDownload`: the size sheet first, its
+ * sheet while it runs, "Get when possible" offline), and once every passage
+ * is kept it asks before letting them go. Its spoken label names the
+ * section; the size is asked at the tap.
+ */
+export function GroupDownloadButton(props: {
+  ctx: Ctx; unitIds: readonly string[]; name: string; testID?: string;
+  /** Offline, a teammate in range whose phone holds what this section lacks (map/useBookTeammate.native.ts). */
+  teammate?: TeammateOffer | null;
+  /** A save from a teammate's phone under way for this section: a tap opens its sheet again. */
+  openDownload?: (() => void) | null;
+  /** Why its kept passages wait, offline (`useBookTeammate`). */
+  wait?: WaitReason | null | undefined;
+}) {
+  const group = useGroupOffline(props.ctx, props.unitIds, false, props.wait);
+  const { look, remove: keptRemove, progress } = group;
+  const { server, download, later, sheets } = useGroupDownload(props.ctx, group, props.name, props.testID ?? 'group-download');
   const [asking, setAsking] = useState(false);
-  // One mark, one tap: it downloads what is left first, and asks to remove only once every passage is kept.
+  // It asks to remove only once every passage is kept: before that, a tap downloads what is left.
   const remove = look.tap === 'letGo' ? keptRemove : null;
-  const press = remove ? () => setAsking(true) : onPress;
-  const label = t('shell.a11y.labelDetail', { label: props.name, detail: groupSpoken(look) });
-  const spot = useHelpSpot(label, look.help, press);
+  const teammate = props.teammate ?? null;
+  // A download under way, from the server or a teammate's phone: the tap opens its sheet, as the book's progress bar does.
+  const following = server && (progress || server.state.running) ? server.open : props.openDownload ?? null;
+  const letGo = remove ? () => setAsking(true) : null;
+  const tap = sectionTapOf({ follow: !!following, teammate: !!teammate, download: !!download, letGo: !!letGo, why: !!group.onPress });
+  const press = tap ? { follow: following, teammate: teammate?.onPress ?? null, download, letGo, why: group.onPress ?? null }[tap] : null;
+  const getLater = tap === 'download' && later;
+  const detail = tap === 'teammate' && teammate ? teammate.label : getLater ? t('offline.bookDownload.getWhenPossible') : groupSpoken(look);
+  const help = tap === 'follow' ? t('offline.group.progressHelp') : tap === 'teammate' && teammate ? teammate.help
+    : getLater ? t('offline.bookDownload.getWhenPossibleHelp') : look.blocked ?? look.help;
+  const label = t('shell.a11y.labelDetail', { label: props.name, detail });
+  const spot = useHelpSpot(label, help, press ?? undefined);
   if (props.unitIds.length === 0) return null;
   return (
     <>
@@ -405,6 +456,7 @@ export function GroupDownloadButton(props: { ctx: Ctx; unitIds: readonly string[
         <HelpBadge spot={spot} />
       </Pressable>
       {remove ? <RemoveSheet name={props.name} stay={remove.stay} visible={asking} onClose={() => setAsking(false)} onRemove={remove.run} /> : null}
+      {sheets}
     </>
   );
 }
