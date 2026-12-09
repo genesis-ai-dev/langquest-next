@@ -17,7 +17,7 @@ import {
   subscriptionItemId, templateBooks, type EventSpec, type LanguageProgress, type LibraryDoc, type LibraryKind, type License, type Scope, type ScopeLevel, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ConfirmDelete } from '../ui/ConfirmDelete';
 import { Pressable, View } from 'react-native';
 import { Text } from '../ui/text';
@@ -41,6 +41,7 @@ import { txt } from '../ui/textStyles';
 import { useOpenDetail, useOrgInChrome } from '../ui/useLayout';
 import { edgeFor } from '../shell/flow';
 import { loadDocs } from '../library/docStore';
+import { LibraryWaitContext } from '../library/libraryWaitContext';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { itemName } from '../library/labelsModel';
@@ -1574,8 +1575,23 @@ export function InviteQr(ctx: Ctx) {
  *     that can put them on its checks
  * It is listed in the organization's stream first; its own stream then
  * starts with the template, its checks and what it is offered.
+ *
+ * The library reads the later steps need wait until the six steps are on
+ * screen, or a page past them is open (library/libraryWaitContext.ts):
+ * started with the overview, they held it 8 s on a slow Android tablet.
  */
 export function NewLanguage(ctx: Ctx) {
+  const [waiting, setWaiting] = useState(true);
+  const ready = useCallback(() => setWaiting(false), []);
+  return (
+    <LibraryWaitContext.Provider value={waiting}>
+      <NewLanguageSteps ctx={ctx} libraryReady={ready} />
+    </LibraryWaitContext.Provider>
+  );
+}
+
+/** New language's pages; `libraryReady` lets the library reads start. */
+function NewLanguageSteps({ ctx, libraryReady }: { ctx: Ctx; libraryReady: () => void }) {
   const state = ctx.language.state;
   const lib = useLibrary(ctx);
   // A Bible Brain Bible ticked on Reference material is numbered in LangQuest's English versification when added.
@@ -1740,6 +1756,9 @@ export function NewLanguage(ctx: Ctx) {
     actorId: ctx.session.actorId, orgId: ctx.language.orgId, where: clusterFirst ? 'cluster' : fromCluster ?? 'one', w: wizard, entered,
     translate: tq, checks: snap?.draft ?? null
   });
+  // Past the overview (Start, or a set-up kept on this phone opening on a later page), the library reads start.
+  const pastOverview = kept.loaded && step > 0;
+  useEffect(() => { if (pastOverview) libraryReady(); }, [pastOverview, libraryReady]);
   // Leaving the invite page, the last step, finishes it: nothing is left to come back to.
   const finished = useRef(false);
   finished.current = !!created;
@@ -1793,7 +1812,7 @@ export function NewLanguage(ctx: Ctx) {
     return (
       <Screen header={<Header title={t('org.home.newLanguage')} sub={t('org.newLanguage.stagesCount', { count: 6 })} onBack={ctx.back} close />} bodyStyle={bodyStyle} page={page}
         footer={<PrimaryBtn label={t('org.newLanguage.start')} icon="right" help={t('org.newLanguage.startHelp')} onPress={() => setStep(1)} />}>
-        <StagesPath />
+        <StagesPath onShown={libraryReady} />
       </Screen>
     );
   }
