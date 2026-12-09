@@ -88,6 +88,7 @@ import { useBible } from '../helps/useBible';
 import { useOtherLanguageTerms } from '../reference/useOtherLanguageTerms';
 import { LanguageChecks } from '../checks/LanguageChecks';
 import { IntoSheet } from '../checks/IntoSheet';
+import { orgChoices, sameAsSaved, stepLanguageOf, withStepLanguage } from '../checks/stepLanguageModel';
 import { HelpRow } from '../helpMode/helpBadge';
 import { addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from '../flows/model';
 import {
@@ -875,12 +876,13 @@ function LibraryFlowEditor({ ctx }: { ctx: Ctx }) {
         onRemove={() => { if (open === null) return; change(steps.filter((_, j) => j !== open)); setOpen(null); }}
         onInto={(k) => { setOpen(null); setIntoFor(k); }} />
       {intoFor?.produces ? (
-        <IntoSheet visible check={intoFor.name} current={intoFor.produces.into} languages={[readerLanguage(), 'eng']}
+        <IntoSheet visible check={intoFor.name} current={stepLanguageOf(intoFor.produces)} languages={[readerLanguage(), 'eng']}
+          org={orgChoices(ctx.org.state)} orgName={orgName(ctx)}
           onClose={() => setIntoFor(null)}
           onPick={(into) => {
             const k = intoFor;
             setIntoFor(null);
-            if (k.produces && into !== k.produces.into) edit({ added: [...added.filter((a) => a.id !== k.id), { ...k, produces: { ...k.produces, into } }] });
+            if (k.produces && !sameAsSaved(into, stepLanguageOf(k.produces))) edit({ added: [...added.filter((a) => a.id !== k.id), { ...k, produces: withStepLanguage(k.produces, into) }] });
           }} />
       ) : null}
       <Sheet visible={pickFor !== null} title={pickFor === 'new' ? t('config.flowEditor.addStep') : t('config.flowEditor.addAlongside')} sub={t('config.flowEditor.kindsSub')} onClose={() => setPickFor(null)}>
