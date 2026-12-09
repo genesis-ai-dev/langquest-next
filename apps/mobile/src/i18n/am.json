@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "እስካሁን ክፍሎች የሉም",
-      "line": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
+      "line_one": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውኗል",
+      "line_other": "ከ{{total}} {{recorded}} ተቀርጿል · {{done}} ተከናውነዋል",
       "recorded": "ተቀርጿል",
       "done": "ተከናውኗል",
       "label": "እድገት",

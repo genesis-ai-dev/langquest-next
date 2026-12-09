@@ -657,7 +657,7 @@
     },
     "progress": {
       "none": "ยังไม่มีตอน",
-      "line": "อัดแล้ว {{recorded}} จาก {{total}} · เสร็จ {{done}}",
+      "line_other": "อัดแล้ว {{recorded}} จาก {{total}} · เสร็จ {{done}}",
       "recorded": "อัดแล้ว",
       "done": "เสร็จแล้ว",
       "label": "ความคืบหน้า",
