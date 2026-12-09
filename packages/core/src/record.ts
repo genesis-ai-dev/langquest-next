@@ -1,5 +1,6 @@
 import type { Card } from './events';
 import type { Hlc } from './hlc';
+import type { LanguoidRef } from './libraryDocs';
 
 /**
  * The passage record (UX demo `domain/record.ts`, ADR-004..016).
@@ -20,8 +21,16 @@ import type { Hlc } from './hlc';
 export interface ProducesSpec {
   /** "back translation" */
   what: string;
-  /** "English" */
+  /** "English": the language's name, as it was picked or typed. */
   into: string;
+  /**
+   * That language in the language list (docs/languoids.md), as an
+   * organization's language links to it: its languoid and code. None: only
+   * the name is known (typed, or picked offline), and the step's Language
+   * sheet links it later (docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md).
+   * An app from before it reads only `into`.
+   */
+  languoid?: LanguoidRef;
   /** The button: "Back-translate it". */
   action: string;
   /** The kind that reviews what it makes: "consultant". */
@@ -311,12 +320,15 @@ export const studyMarkKey = (unitId: string, guideId: string, stepId: string): s
  */
 export const LISTENER_KIND = 'listener';
 
+/** English in the language list: production's languoid (docs/languoids.md keeps v2's ids) and its ISO 639-3 code. */
+const ENGLISH: LanguoidRef = { id: 'fd3b1f58-0d2e-4798-b593-a51f7a37a2c1', code: 'eng' };
+
 /** The demo's REVIEW_KINDS. An org renames or adds kinds with v1.ReviewKindDefined. */
 export const DEFAULT_KINDS: KindDef[] = [
   { id: 'peer', name: 'Peer Review', usualReviewer: 'Another translator',
     description: 'Another translator listens for accuracy and natural speech.' },
   { id: 'bt', name: 'Back Translation', usualReviewer: 'A bilingual speaker', withholdsContext: true,
-    produces: { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'consultant' },
+    produces: { what: 'back translation', into: 'English', languoid: ENGLISH, action: 'Back-translate it', checkedBy: 'consultant' },
     description: "A bilingual speaker records the passage back into English, in their own words. It's new content, not a verdict: the Consultant Check uses it to compare meaning." },
   { id: 'community', name: 'Community Check', usualReviewer: 'Community members',
     description: 'Play it for people in the community and capture what they understood.' },

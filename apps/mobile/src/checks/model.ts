@@ -3,7 +3,7 @@
 // flow step that holds two kinds, like Peer check and back translation).
 // The list is what the Checks screen shows and edits; `stepsOf` turns it
 // back into the flow steps `saveFlowSteps` writes. Pure, so tests hold it.
-import type { KindDef } from '@langquest-next/core';
+import type { KindDef, LanguoidRef } from '@langquest-next/core';
 
 export interface CheckRow {
   kindId: string;
@@ -169,6 +169,8 @@ export function newMaker(o: {
   name: string;
   /** The language it is made in. */
   into: string;
+  /** That language in the language list, when it is linked. */
+  languoid?: LanguoidRef;
   kinds: readonly KindDef[];
   rows: readonly CheckRow[];
   /**
@@ -192,7 +194,7 @@ export function newMaker(o: {
   const name = o.name.trim();
   const step: KindDef = {
     id, name, description: '', usualReviewer: '',
-    produces: { what: name, into: o.into, action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
+    produces: { what: name, into: o.into, ...(o.languoid ? { languoid: o.languoid } : {}), action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
   };
   const check: KindDef = { id: checkId, name: o.names.check(from), description: '', usualReviewer: '' };
   return {
