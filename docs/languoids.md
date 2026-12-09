@@ -59,6 +59,17 @@ Glottolog's Eastern Pahari family) and Aquifer's Mandarin by script ("zht",
 material is in a language a team reads (`docCodes`, `docInLanguages` in
 `apps/mobile/src/reference/languages.ts`).
 
+### A step's language
+
+A step that makes something (a back translation) links the language it is
+made in the same way (decision
+2026-12-08-a-steps-language-links-to-the-language-list):
+`produces.languoid: { id, code }` beside the name in `produces.into`, or no
+link when the name was typed or picked offline. Its Language sheet offers
+the organization's languages, then the team's reference languages (linked by
+one read of `languoid_source` for their codes, `useLanguoidLinks`), then the
+search, and links an unlinked one later.
+
 ## Loading a Glottolog release
 
 On a developer's stack `npm run db:start` and `npm run db:reset` load the

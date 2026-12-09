@@ -5,6 +5,7 @@
 // tested; languoidPicker.tsx does the searching. Language names are
 // Glottolog's data and are shown as they are; the words around them are the
 // app's, in the language showing.
+import type { LanguoidRef } from '@langquest-next/core';
 import { t } from '../i18n';
 
 /** One row of the SQL search_languoids. */
@@ -87,4 +88,34 @@ export function nameAfterPick(typed: string, filled: string | null, hit: Pick<La
  */
 export function languoidQuery(name: string, filled: string | null): string {
   return filled !== null && fold(name) !== fold(filled) && fold(name).includes(fold(filled)) ? filled : name;
+}
+
+/** One row of the language list's `languoid_source`, with its languoid's level, as `languoidsByCode` reads it. */
+export interface CodeRow {
+  unique_identifier: string;
+  languoid_id: string;
+  languoid: { level: string; active: boolean } | { level: string; active: boolean }[] | null;
+}
+
+/**
+ * Each code's languoid, from the rows read for the codes and the codes a
+ * reader takes for them (`swa` is found as `swh`): a language before a
+ * dialect, never a family, the code itself before another.
+ */
+export function linksFromRows(codes: readonly string[], rows: readonly CodeRow[], alike: (code: string) => string[]): Record<string, LanguoidRef> {
+  const best = new Map<string, { ref: LanguoidRef; rank: number }>();
+  for (const r of rows) {
+    const l = Array.isArray(r.languoid) ? r.languoid[0] : r.languoid;
+    if (!l?.active || (l.level !== 'language' && l.level !== 'dialect')) continue;
+    const code = r.unique_identifier.toLowerCase();
+    const rank = l.level === 'language' ? 0 : 1;
+    const had = best.get(code);
+    if (!had || rank < had.rank) best.set(code, { ref: { id: r.languoid_id, code }, rank });
+  }
+  const out: Record<string, LanguoidRef> = {};
+  for (const code of codes) {
+    const hit = alike(code).map((c) => best.get(c)).find(Boolean);
+    if (hit) out[code] = hit.ref;
+  }
+  return out;
 }

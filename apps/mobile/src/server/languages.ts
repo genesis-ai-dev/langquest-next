@@ -14,6 +14,16 @@ export function searchLanguoids(query: string, limit: number) {
   return supabase.rpc('search_languoids', { search_query: query, result_limit: limit, levels: ['language', 'dialect'] });
 }
 
+/**
+ * The languoids the language list files these ISO 639-3 codes under, with
+ * each one's level (a step's language links to one, decision
+ * 2026-12-08-a-steps-language-links-to-the-language-list).
+ */
+export function languoidsByCode(codes: readonly string[]) {
+  return supabase.from('languoid_source').select('unique_identifier, languoid_id, languoid!inner(level, active)')
+    .eq('name', 'iso639-3').eq('active', true).in('unique_identifier', [...codes]);
+}
+
 export function languoidName(id: string) {
   return supabase.from('languoid').select('name').eq('id', id).maybeSingle();
 }

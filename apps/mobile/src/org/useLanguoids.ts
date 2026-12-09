@@ -1,7 +1,9 @@
 // Searching languoids and naming one (org/languoidPicker.tsx).
 import { useEffect, useState } from 'react';
-import { languoidHits, type LanguoidHit, type LanguoidRow } from './languoidModel';
-import { languoidName, searchLanguoids } from '../server/languages';
+import { languoidHits, linksFromRows, type CodeRow, type LanguoidHit, type LanguoidRow } from './languoidModel';
+import { languoidName, languoidsByCode, searchLanguoids } from '../server/languages';
+import type { LanguoidRef } from '@langquest-next/core';
+import { sameCodes } from '../reference/languageCodesModel';
 import { LANGUOID_RESULTS } from './languoidModel';
 
 export interface LanguoidSearch {
@@ -57,4 +59,24 @@ export function useLanguoidName(id: string | null): string | null {
     return () => { live = false; };
   }, [id]);
   return name && name.id === id ? name.name : null;
+}
+
+/**
+ * The languoid of each code ("swh"), read online once the codes are known;
+ * none for a code the list lacks, and none at all offline. A step's
+ * language picked from them is linked; picked without, it is linked later.
+ */
+export function useLanguoidLinks(codes: readonly string[], enabled = true): Record<string, LanguoidRef> {
+  const key = [...new Set(codes.map((c) => c.toLowerCase()))].sort().join(',');
+  const [links, setLinks] = useState<{ key: string; links: Record<string, LanguoidRef> }>({ key: '', links: {} });
+  useEffect(() => {
+    if (!enabled || !key) return;
+    let live = true;
+    const wanted = key.split(',');
+    languoidsByCode([...new Set(wanted.flatMap(sameCodes))]).then(({ data, error }) => {
+      if (live && !error) setLinks({ key, links: linksFromRows(wanted, (data ?? []) as CodeRow[], sameCodes) });
+    }, () => undefined);
+    return () => { live = false; };
+  }, [key, enabled]);
+  return links.key === key ? links.links : {};
 }
