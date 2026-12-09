@@ -632,7 +632,9 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // lines and the join model's few lines, in Share nearby's own chunk. The let-in model's are in the shared chunk a first
 // visit loads, which stays within its own budget with no bytes left, once the web's stub of a native-only lookup
 // (guideFilesOfUnit) was left out.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
+// 2026-12-09 (Carl Sauder): +2 KB, 1,284 bytes past it in production, where main had 11 bytes left: an outline section's
+// download mark in a book's flow, the first visit's growth below (1,295 bytes), which every chunk counts too.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 575 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1064,7 +1066,12 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 573 * 1024;
 // (checks/stepLanguageModel.ts), and the read of each team language's languoid (org/useLanguoids.ts), which the
 // language's Checks list carries; the Language sheet's sections and Link it (checks/IntoSheet.tsx).
 // Main's 338 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 342 * 1024;
+// Raised by 1 KB with an outline section's download mark in a book's flow (Carl Sauder, 2026-12-09,
+// docs/decisions/2026-12-01-a-books-download-says-how-it-goes-and-how-it-ended.md amended), 340 bytes past it in
+// production: 1,295 bytes in the main chunk, where the Map and its download parts are (sync/offline.tsx): the flow the
+// book's card and the section's mark now share (useGroupDownload), the mark's tap order (sync/offlineModel.ts
+// sectionTapOf), and each section's teammate offer and the outline's save bar, plain stubs on the web (screens/map.tsx).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 343 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
