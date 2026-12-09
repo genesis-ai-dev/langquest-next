@@ -76,3 +76,5 @@ Amended (2026-12-04, Carl Sauder): the 100 MB a session holds only on battery.
 A phone on power asks for files with no limit while LangQuest is open, as on
 Share nearby, since the limit was there for the battery
 (docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md).
+
+Amended (2026-12-09, Carl Sauder): the choice of what the new person will work on is required, as the role is: Show the code waits for a book or "Nothing for now" wherever the language has a book to offer, since an inviter overlooked it and the join then sent every book's guides. The join brings the chosen book's guide pictures and audio with its recordings, and no other book's; Let someone else in clears the choice (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).
