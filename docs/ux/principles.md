@@ -61,6 +61,12 @@ short:
   different (tabs, filters) keep a number each. A new control gets its line
   (`help`, or a Row's `sub`) and a new list its `HelpRow` when it is built;
   `apps/mobile/test/helpParts.ts` holds both.
+- **A spinner is for a wait that ends**
+  (docs/decisions/2026-12-08-a-spinner-is-for-a-wait-that-ends.md): it says
+  the wait is short, so one that turns for minutes reads as a hung phone. A
+  state that lasts (Share nearby looking for teammates) shows a steady mark
+  and says what will happen, and a wait that outlasts what it should says so
+  instead of spinning on.
 - **What you make needs no saving** (decision 127): nothing asks "Leave
   without saving?". What someone makes (a recording, a review, a
   note, an editor's changes) is kept as they go, only for them, and a small
