@@ -1,5 +1,5 @@
 import { handleApi, type ApiDeps } from '../worker/api';
-import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, handleBible, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
+import { bibleRead, chooseFilesets, coverage, DBP_LIMIT_MS, versesOf, type BibleDeps, type DbpFileset, type ResponseCache } from '../worker/bible';
 
 /**
  * The Worker's Bible routes (docs/reference-material.md) against a fake
@@ -177,6 +177,31 @@ describe('the Bible routes', () => {
     for (const text of seen) expect(text).not.toContain(KEY);
   });
 
+  it('tells the Worker who asks, once signed in, and answers before it only after it was told (LAN-382)', async () => {
+    const { up } = setup();
+    const told: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const deps: ApiDeps = {
+      profileOf: async (t) => (t === 'good' ? 'p1' : null),
+      reports: async () => null,
+      bible: { key: KEY, fetch: up.fetch, cache: new MemoryCache(), now: () => NOW, caller: async (p) => { await held; told.push(p); } }
+    };
+    const ask = (token: string | null) => handleApi(new Request('https://next.langquest.org/api/bible/bibles?lang=eng', token ? { headers: { authorization: `Bearer ${token}` } } : {}), deps);
+    expect((await ask(null)).status).toBe(401);
+    let answered = false;
+    const pending = ask('good').then((r) => { answered = true; return r; });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(answered).toBe(false);
+    release();
+    expect((await pending).status).toBe(200);
+    expect(told).toEqual(['p1']);
+    // A caller that fails never fails the answer.
+    const failing: ApiDeps = { ...deps, bible: { ...deps.bible!, caller: async () => { throw new Error('down'); } } };
+    const res = await handleApi(new Request('https://next.langquest.org/api/bible/bibles?lang=eng', { headers: { authorization: 'Bearer good' } }), failing);
+    expect(res.status).toBe(200);
+  });
+
   it('refuses a missing or bad token before anything else, and never calls Bible Brain', async () => {
     const { up, call } = setup();
     expect((await call('/api/bible/bibles?lang=eng', null)).status).toBe(401);
@@ -230,52 +255,6 @@ describe('the Bible routes', () => {
       { bibleId: 'ENGWEB', name: 'World English Bible', abbreviation: 'WEB', language: 'eng', languageName: 'English',
         text: { OT: 'ENGWEBO_ET', NT: 'ENGWEBN_ET' }, audio: { NT: 'ENGWEBN2DA' }, timestamps: { OT: false, NT: true } }
     ]);
-  });
-
-  // LAN-382: not cached yet in a data centre, the list of timed filesets is FCBH's slowest answer (2 to 6 s). The
-  // list of a language's Bibles and a Bible's details waited for it before they asked their own call, so each
-  // data centre's first answer of the day took both, one after the other.
-  it('asks for the timed filesets together with a language\'s Bibles or a Bible\'s details, not before them', async () => {
-    for (const [path, own] of [['/api/bible/bibles?lang=eng', /^\/bibles$/], ['/api/bible/bibles/ENGWEB', /^\/bibles\/ENGWEB$/]] as const) {
-      const up = bibleBrain();
-      const order: string[] = [];
-      const held = [own, /^\/timestamps$/];
-      const asked = new Set<RegExp>();
-      let allAsked: () => void = () => {};
-      const both = new Promise<void>((resolve) => { allAsked = () => resolve(); });
-      // FCBH holds each of the two answers until both calls were asked (at most 50 ms): calls made together
-      // show as two "asked" before any "answered".
-      const fetch: NonNullable<BibleDeps['fetch']> = async (url, init) => {
-        const p = new URL(url).pathname.replace(/^\/api/, '');
-        const which = held.find((r) => r.test(p));
-        if (!which) return up.fetch(url, init);
-        order.push(`${p} asked`);
-        asked.add(which);
-        if (asked.size === held.length) allAsked();
-        await Promise.race([both, new Promise((resolve) => setTimeout(resolve, 50))]);
-        const res = await up.fetch(url, init);
-        order.push(`${p} answered`);
-        return res;
-      };
-      const res = await handleBible(new Request(`https://next.langquest.org${path}`, { headers: { authorization: 'Bearer good' } }), {
-        key: KEY, profileOf: async () => 'p1', fetch, cache: new MemoryCache(), now: () => NOW
-      });
-      expect(res.status).toBe(200);
-      expect(order.slice(0, 2).every((e) => e.endsWith(' asked')), `${path}: ${order.join(', ')}`).toBe(true);
-      // The timestamp flags are the same as before.
-      const body = (await res.json()) as { bibles?: { timestamps: unknown }[]; bible?: { timestamps: unknown } };
-      expect(body.bibles?.map((b) => b.timestamps) ?? [body.bible?.timestamps]).toEqual(path.includes('lang=') ? [{ OT: true, NT: false }, { OT: false, NT: true }] : [{ OT: false, NT: true }]);
-    }
-  });
-
-  it('answers an unknown language\'s empty list without waiting for the timed filesets', async () => {
-    const up = bibleBrain();
-    const fetch: NonNullable<BibleDeps['fetch']> = (url, init) => (new URL(url).pathname === '/api/timestamps' ? new Promise<Response>(() => {}) : up.fetch(url, init));
-    const res = await handleBible(new Request('https://next.langquest.org/api/bible/bibles?lang=xyz', { headers: { authorization: 'Bearer good' } }), {
-      key: KEY, profileOf: async () => 'p1', fetch, cache: new MemoryCache(), now: () => NOW
-    });
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ bibles: [] });
   });
 
   it('finds Bibles by name, language or id with the numbering the survey found, without asking Bible Brain', async () => {

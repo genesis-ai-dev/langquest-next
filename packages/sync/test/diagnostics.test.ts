@@ -102,6 +102,31 @@ describe('classifyTransferFailure', () => {
     expect(classifyTransferFailure(new Error('hash mismatch for 413abc: got 404def'))).toBe('hash');
   });
 
+  it("reads a link the platform dropped or cancelled as offline (OkHttp, iOS)", () => {
+    // Why (audit, 2026-12-04): Android's dropped links were counted as `other`, so a weak link looked like a fault.
+    for (const text of ['unexpected end of stream on https://x.example/...', 'stream was reset: CANCEL', 'Socket closed', 'Canceled', 'cancelled']) {
+      expect(classifyTransferFailure(new Error(text))).toBe('offline');
+    }
+    expect(classifyTransferFailure(new Error('Download failed (404)'))).toBe('notFound');
+  });
+
+  it('a sign-in not renewed is offline for what the app does next, and its own class for the transfer tally', async () => {
+    // Why: it read as no signal while the radio was fine; but every caller that waits for the link must still wait.
+    const notRenewed = new Error('Network request failed: the sign-in could not be renewed yet');
+    const answered = new TypeError('Network request failed: sign-in renewal answered 503');
+    expect(classifyTransferFailure(notRenewed)).toBe('offline');
+    expect(classifyTransferFailure(answered)).toBe('offline');
+    expect(classifyTransferFailure(notRenewed, { unrenewed: true })).toBe('unrenewed');
+    expect(classifyTransferFailure(answered, { unrenewed: true })).toBe('unrenewed');
+    expect(classifyTransferFailure(new Error('Network request failed'), { unrenewed: true })).toBe('offline');
+    const store = new MemoryDiagStore();
+    const diag = new Diagnostics({ store, newId: () => 'u' });
+    diag.transfer('up', { orgId: 'o', streamId: 'p', bytes: 0, ms: 3, failure: classifyTransferFailure(notRenewed, { unrenewed: true }) });
+    diag.closeTallies();
+    await diag.settle();
+    expect(store.records[0]!.n).toMatchObject({ count: 1, failUnrenewed: 1 });
+  });
+
   // LAN-220: Android's OkHttp names a connection that dropped mid-answer so, and the chapter was given up as `other`
   // instead of asked for again once the connection was back.
   it("reads OkHttp's dropped connection as offline", () => {
@@ -258,12 +283,81 @@ describe('Diagnostics', () => {
     now.t += 3_600_000;
     diag.expected('held invite', 'Error', '42501');
     await diag.settle();
+    // The hour is over: its five close, stamped when it began, and the sixth starts the next hour's.
     expect(store.records).toHaveLength(1);
-    expect(store.records[0]).toMatchObject({ kind: 'expected', t: { where: 'held invite', name: 'Error', code: '42501' }, n: { count: 6 } });
+    expect(store.records[0]).toMatchObject({ kind: 'expected', at: 1000, t: { where: 'held invite', name: 'Error', code: '42501' }, n: { count: 5 } });
     diag.closeTallies();
     await diag.settle();
     expect(store.records.find((r) => r.kind === 'audio')).toMatchObject({ orgId: 'o', streamId: 'p', n: { takes: 1, takeMs: 4200, micRefused: 1 } });
     expect(store.records.find((r) => r.kind === 'expected' && r.t.code === 'PGRST301')?.n.count).toBe(1);
+    expect(store.records.filter((r) => r.kind === 'expected' && r.t.code === '42501').map((r) => [r.at, r.n.count])).toEqual([[1000, 5], [1000 + 3_600_000, 1]]);
+  });
+
+  it('closes a tally past its window before adding to it, so a sample hours later is not counted in an old hour', async () => {
+    // Why (audit, 2026-12-04): a tally closed only on its next sample, after adding it, and was stamped with that
+    // moment: an hour opened at 09:00 and next touched at 15:00 said 15:00 and held the 15:00 failure.
+    const { store, diag, now } = make();
+    diag.audio({ orgId: 'o', streamId: 'p' }, 'plays');
+    diag.transfer('down', { orgId: 'o', streamId: 'p', bytes: 10, ms: 5 });
+    now.t += 6 * 3_600_000;
+    diag.audio({ orgId: 'o', streamId: 'p' }, 'playFail');
+    diag.transfer('down', { orgId: 'o', streamId: 'p', bytes: 20, ms: 5, failure: 'offline' });
+    await diag.settle();
+    expect(store.records.map((r) => [r.kind, r.at, r.n])).toEqual([
+      ['audio', 1000, { plays: 1 }],
+      ['transfer', 1000, { count: 1, ms: 5, maxMs: 5, bytes: 10 }]
+    ]);
+    diag.closeTallies();
+    await diag.settle();
+    const late = 1000 + 6 * 3_600_000;
+    expect(store.records.slice(2).map((r) => [r.kind, r.at, r.n])).toEqual([
+      ['audio', late, { playFail: 1 }],
+      ['transfer', late, { count: 1, ms: 5, maxMs: 5, failOffline: 1 }]
+    ]);
+  });
+
+  it('closes a quiet tally on a timer at the end of its window', async () => {
+    // Why: a tally lived in memory until the next sample or delivery, so an app killed meanwhile lost it.
+    vi.useFakeTimers();
+    try {
+      const store = new MemoryDiagStore();
+      let n = 0;
+      const diag = new Diagnostics({ store, newId: () => `d${++n}`, tallyWindowMs: 60_000, hourlyWindowMs: 3_600_000 });
+      const opened = Date.now();
+      diag.transfer('up', { orgId: 'o', streamId: 'p', bytes: 1, ms: 1 });
+      diag.expected('held invite', 'Error', '42501');
+      await vi.advanceTimersByTimeAsync(59_999);
+      await diag.settle();
+      expect(store.records).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+      await diag.settle();
+      expect(store.records.map((r) => [r.kind, r.at])).toEqual([['transfer', opened]]);
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await diag.settle();
+      expect(store.records.map((r) => [r.kind, r.at])).toEqual([['transfer', opened], ['expected', opened]]);
+      // A tally closed by hand leaves no timer behind to write it twice.
+      diag.audio({}, 'plays');
+      diag.closeTallies();
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      await diag.settle();
+      expect(store.records.filter((r) => r.kind === 'audio')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('tallies expected failures by language when given one, and keeps the old call as it was', async () => {
+    // Why: `sync request` / `no_answer` said a request went unanswered, never in which language.
+    const { store, diag } = make();
+    diag.expected('sync request', 'pull', 'no_answer', { orgId: 'o', streamId: 'p' });
+    diag.expected('sync request', 'pull', 'no_answer', { orgId: 'o', streamId: 'q' });
+    diag.expected('sync request', 'pull', 'no_answer', { orgId: 'o', streamId: 'p' });
+    diag.expected('held invite', 'Error');
+    diag.closeTallies();
+    await diag.settle();
+    expect(store.records.map((r) => [r.orgId, r.streamId, r.t.where, r.n.count])).toEqual([
+      ['o', 'p', 'sync request', 2], ['o', 'q', 'sync request', 1], [undefined, undefined, 'held invite', 1]
+    ]);
   });
 
   it('adds how long plays waited for sound to the audio tally: how many, in all, and the longest', async () => {
@@ -306,13 +400,16 @@ describe('Diagnostics', () => {
     expect(diag.takeDropped()).toBe(0);
   });
 
-  it('survives a store that fails', async () => {
+  it('survives a store that fails, and counts what it lost', async () => {
+    // Why: a full disk lost records without a trace; `diagDropped` is how support learns the history has a hole.
     class FullDisk extends MemoryDiagStore {
       override async addDiag(): Promise<number> { throw new Error('disk full'); }
     }
     const diag = new Diagnostics({ store: new FullDisk(), newId: () => 'x' });
     expect(() => diag.record('load', {})).not.toThrow();
+    diag.record('load', {});
     await diag.settle();
+    expect(diag.takeDropped()).toBe(2);
   });
 });
 

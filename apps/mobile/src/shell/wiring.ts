@@ -1,4 +1,4 @@
-import { setDiagnosticsDelivery, timedTransfer } from '../diagnostics/diagnostics';
+import { closeTalliesWhenHidden, setDiagnosticsDelivery, timedTransfer } from '../diagnostics/diagnostics';
 import { noteExpected } from '../diagnostics/report';
 import { setHelpAudioReporting } from '../helpMode/helpAudio';
 import { currentSession } from '../server/auth';
@@ -9,7 +9,8 @@ import '../nearby/nearbyWordsAtStart';
 /**
  * What the base folders (decisions.md 105) need from folders above them,
  * handed over once at start: diagnostics delivers through the server, and
- * help mode tells diagnostics about its downloads. Called by App.tsx.
+ * help mode tells diagnostics about its downloads; and diagnostics closes its
+ * tallies when the app leaves the screen. Called by App.tsx.
  */
 export function wireBase(): void {
   setDiagnosticsDelivery({
@@ -17,4 +18,6 @@ export function wireBase(): void {
     send: (context, records) => ingestDiagnostics(context, records)
   });
   setHelpAudioReporting({ noteExpected, timedTransfer });
+  // A tally still open when the system kills the app would be lost: closed as the app leaves the screen.
+  closeTalliesWhenHidden();
 }

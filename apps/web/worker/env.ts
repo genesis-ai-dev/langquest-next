@@ -69,6 +69,14 @@ export interface Env {
    */
   BIBLE_BRAIN_ACCESS_KEY?: string;
   /**
+   * Where the Digital Bible Library's API is (server/dblApi.ts): DBL's own
+   * address unless set. The local stack points it at a stand-in that answers
+   * as DBL's documentation says (e2e/fixtures/fakeDbl.ts).
+   */
+  /** Where LangQuest's small copies of films are, when not the repository's `video-copies` release: the local stack's (e2e). */
+  VIDEO_COPIES_URL?: string;
+  DBL_API_URL?: string;
+  /**
    * What the database's poke sends (migration 20261013120000_api_webhooks.sql,
    * decisions.md 101). Optional: without it pokes are refused and webhooks
    * wait for the cron, at most ten minutes.

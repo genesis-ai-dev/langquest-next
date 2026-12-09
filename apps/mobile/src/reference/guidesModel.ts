@@ -28,7 +28,7 @@ export function kindFilterLabel(k: KindFilter): string {
 export interface GuideFilters { kind: KindFilter; language: string | null; book: string | null; covers: boolean }
 
 /** A set of questions or pictures placed on verses (unfoldingWord's Translation Questions, UBS's pictures), which lists as notes do; an older question list does not. */
-const versesQuestions = (r: RefItem) => (r.kind === 'questions' || r.kind === 'pictures') && r.doc?.format === 'helps@1';
+const versesQuestions = (r: RefItem) => ((r.kind === 'questions' || r.kind === 'pictures') && r.doc?.format === 'helps@1') || r.kind === 'dictionary';
 
 /** The items the screen lists: guides, notes, questions and pictures on verses, key-word lists (decision 172) and other material that are not archived. */
 export function guideItems(rows: RefItem[]): RefItem[] {
@@ -74,6 +74,8 @@ export function guideLine(r: RefItem, reaches: number | null): string {
   else if (doc?.format === 'material@1' && doc.kind === 'key_terms') parts.push(t('reference.words', { count: doc.terms?.length ?? 0 }));
   // A set of notes, questions or pictures says how many it has; it has the whole Bible, or most of it.
   else if (doc?.format === 'helps@1') parts.push(helpsCount(doc.kind, helpsSize(doc)));
+  // A dictionary says how many articles it has.
+  else if (doc?.format === 'dictionary@1') parts.push(t('reference.dictionary.articles', { count: doc.words.length }));
   else {
     const books = booksOf(doc);
     if (books.length) parts.push(books.length > 3 ? t('reference.guides.booksMore', { books: list(books.slice(0, 3)), more: formatNumber(books.length - 3) }) : list(books));

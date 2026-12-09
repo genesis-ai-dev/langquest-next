@@ -11,7 +11,7 @@ import { providerName } from '../reference/biblesModel';
 import { refKindOf } from '../reference/model';
 import { isWordSet, setName, type GuideSet } from '../reference/guideSets';
 import { memberIn } from '../reference/languageChoices';
-import { docLanguage, languagesLine, sameLanguage } from '../reference/languages';
+import { docInLanguages, docLanguage, languagesLine, sameLanguage } from '../reference/languages';
 import type { MaterialChoice } from './newLanguage';
 
 /** An item of this organization's own library, as the offers read it. */
@@ -70,7 +70,7 @@ function bibleBrainIdsOf(docs: readonly (LibraryDoc | null)[]): Set<string> {
 export function newLanguageOffers(input: OfferInput): { items: MaterialChoice[]; suggested: Set<string> } {
   const { own, others, sets, readsAll } = input;
   const reads = readsAll[0]!;
-  const inTeam = (doc: LibraryDoc | null) => !!doc && readsAll.some((l) => sameLanguage(docLanguage(doc) ?? 'eng', l));
+  const inTeam = (doc: LibraryDoc | null) => !!doc && (docLanguage(doc) ? docInLanguages(doc, readsAll) : readsAll.some((l) => sameLanguage('eng', l)));
   // A set's members are its one row, not rows of their own.
   const inSets = new Set(sets.flatMap((set) => set.members.map((m) => m.itemId ?? (m.shared ? sharedKey(m.shared) : ''))));
   const setRows: MaterialChoice[] = [...sets].sort((a, b) => fiaRank(a.name) - fiaRank(b.name)).flatMap((set) => {

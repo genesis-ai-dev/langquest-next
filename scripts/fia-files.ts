@@ -11,7 +11,7 @@
  * to `langquest/_org/<sha256>.<format>`, where the Worker finds it for a person whose
  * organization may read a guide that names it (apps/web/worker/blobs.ts `whereKept`).
  *
- * Films are left at FIA's address: phones show them from there and never keep them.
+ * Films are left at FIA's address, with LangQuest's phone copy beside each (scripts/fia-films.ts).
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';

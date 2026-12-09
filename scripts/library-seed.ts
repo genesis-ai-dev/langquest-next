@@ -76,6 +76,7 @@ import {
 } from '@langquest-next/core';
 import { FIA_ATTRIBUTION, fiaLanguages, fiaPericope, fiaStudyDoc, withFiaFiles } from './fia-adapter';
 import { fetchFiaFiles, fiaFileOf, FILES_ORG, uploadFiaFiles, type FiaFile, type FiaFileOf } from './fia-files';
+import { copiesNamed, copiesRelease, fiaFilmOf, filmId, guideFilms, readVideoCopies, type FiaFilmOf } from './fia-films';
 import { FIA_WORDS_ABOUT, fiaKeyWordList, fiaTermLanguages } from './fia-terms';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compareCollections, compareReport, liveGuidesToRead, type CollectionChange, type CompareReport } from './seed-compare';
@@ -258,7 +259,7 @@ function fiaFiles(dirs: string[]): Map<string, unknown> {
  * FIA guides by language, each kept in its language's collection when no passage of FIA's material covers
  * any of its verses (scripts/seed-carry.ts).
  */
-export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; examples?: boolean; fiaFiles?: FiaFileOf; keep?: ReadonlyMap<string, readonly (StudyDoc | StudyDoc2)[]> } = {}): SeedBuild {
+export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; examples?: boolean; fiaFiles?: FiaFileOf; films?: FiaFilmOf; keep?: ReadonlyMap<string, readonly (StudyDoc | StudyDoc2)[]> } = {}): SeedBuild {
   const documents = new Map<string, SeedDocument>();
   const items: SeedItem[] = [];
   const put = (doc: LibraryDoc): string => {
@@ -388,7 +389,7 @@ export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; exam
   for (const json of fiaFiles([DEFAULT_FIA_DIR, ...(opts.fiaDirs ?? [])]).values()) {
     for (const lang of fiaLanguages(json)) {
       const doc = fiaStudyDoc(json, lang.id, eng);
-      if (doc) addGuide(lang.id, lang.name, opts.fiaFiles ? withFiaFiles(doc, opts.fiaFiles) : doc);
+      if (doc) addGuide(lang.id, lang.name, opts.fiaFiles ? withFiaFiles(doc, opts.fiaFiles, opts.films) : doc);
     }
   }
   // A published guide FIA's material no longer gives (its API errored on the passage) stays, numbered
@@ -397,7 +398,7 @@ export function buildLibrary(opts: { fiaDirs?: string[]; fiaTerms?: string; exam
     for (const published of docs) {
       if (guides.get(lang)?.entries.some((e) => refsOverlap(e.ref, published.ref!))) continue;
       const doc = { ...published, versification: eng, deps: [] };
-      addGuide(lang, guides.get(lang)?.name ?? lang, doc.format === 'study@1' && opts.fiaFiles ? withFiaFiles(doc, opts.fiaFiles) : doc);
+      addGuide(lang, guides.get(lang)?.name ?? lang, doc.format === 'study@1' && opts.fiaFiles ? withFiaFiles(doc, opts.fiaFiles, opts.films) : doc);
     }
   }
   // The two guides written for the partner demo in FIA's format are not
@@ -807,7 +808,31 @@ async function main(argv: string[]) {
     }
     kept = { dir: fiaFilesDir, index: got.index };
   }
-  const all = buildLibrary({ ...options, keep, ...(kept ? { fiaFiles: fiaFileOf(kept.index) } : {}) });
+  // The films the guides show, with LangQuest's phone copy of each beside FIA's address (scripts/fia-films.ts):
+  // the copies come into the folder from the video-copies release and go to R2 with FIA's other files.
+  let films: FiaFilmOf | undefined;
+  const copyFiles: FiaFile[] = [];
+  if (kept) {
+    const release = copiesRelease();
+    const shown = guideFilms((only.length ? onlyItems(probe, only) : probe).documents);
+    const known = fiaFilmOf(await readVideoCopies(release));
+    const named = copiesNamed(shown, known, release);
+    const got = await fetchFiaFiles([...named.keys()], kept.dir, { log: (l) => console.log(l) });
+    // A copy that did not come, or came with other bytes than the manifest says, is left out: its film plays from FIA's address.
+    const whole = new Set([...named].filter(([u, hash]) => got.index.get(u)?.sha256 === hash).map(([u]) => u));
+    for (const u of whole) copyFiles.push(got.index.get(u)!);
+    films = (url) => {
+      const c = known(url);
+      return c && whole.has(`${release.replace(/\/$/, '')}/${c.mp4.hash}.mp4`) ? c : undefined;
+    };
+    const without = [...shown].filter((u) => !films!(u));
+    console.log(`fia films: ${shown.size} in the guides, ${shown.size - without.length} with a phone copy`);
+    if (without.length) {
+      const ids = [...new Set(without.map((u) => filmId(u) ?? u))].sort();
+      console.warn(`${without.length} films have no phone copy yet and play only online: ${ids.join(', ')}. To make their copies, run:\n  gh workflow run video-copies.yml -R genesis-ai-dev/langquest-next -f films=${ids.join(',')}\nthen seed again.`);
+    }
+  }
+  const all = buildLibrary({ ...options, keep, ...(kept ? { fiaFiles: fiaFileOf(kept.index), ...(films ? { films } : {}) } : {}) });
   if (argv.includes('--sources')) {
     const versifications = all.items.filter((it) => it.kind === 'versification').map((it) => {
       const body = all.documents.find((d) => d.hash === it.docHash)!.body as VersificationDoc;
@@ -854,6 +879,7 @@ async function main(argv: string[]) {
       const f = kept.index.get(u);
       if (f) named.set(f.sha256, f);
     }
+    for (const f of copyFiles) named.set(f.sha256, f);
     const api = process.env['API_URL'] ?? 'http://127.0.0.1:8787';
     if (isLocalUrl(api) !== isLocalUrl(url)) {
       throw new Error(`API_URL (${api}) must be the Worker in front of ${url}, where FIA's files go to ${FILES_ORG}/_org; nothing was published`);

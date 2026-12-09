@@ -1,0 +1,64 @@
+# Share nearby is one switch, turned on once, and asks the person only through cards
+
+Date: 2026-12-08 · By: Carl Sauder · Status: accepted
+
+Reason: supersedes docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md,
+and amends docs/decisions/2026-11-29-one-switch-for-sharing-nearby.md,
+docs/decisions/2026-12-04-the-switch-and-share-nearby-differ-less.md,
+docs/decisions/2026-11-23-share-while-langquest-is-open.md,
+docs/decisions/2026-11-25-text-goes-whole-and-recordings-go-by-want.md and
+docs/decisions/2026-11-30-share-nearby-in-every-header.md. With two switches,
+Automatically and Meeting, a person had to know which to turn on and when, and
+their words had to explain Bluetooth, Wi-Fi and guide files that people do not
+think about: they know the recordings they made, not when a radio is used
+(Carl, 2026-12-08). Carl asked whether the two could be one on/off switch, and
+chose a plan in which the switch is turned on once and the phone asks for
+something only when it is truly needed. He chose to keep the 14-day window,
+renewed by a tap, to have clear names, to drop a "Share now" button, and to
+build it all in one release, since sharing nearby is still in test and no phone
+in the field runs an older version that must keep working. Where only field
+records can set a number, it starts from a reasonable guess and is tuned once
+they come in. He chose:
+
+- **One switch, Share nearby,** in place of Automatically and Meeting. It shares
+  by itself on any screen while LangQuest is open and the phone has no internet,
+  as Automatically did. Turning it on asks every question the phone has at once:
+  Bluetooth (or Android's), and on an iPhone Local Network, which before came up
+  only once a link did.
+- **Cards say when the person is needed,** on Share nearby, and the header's
+  button says "needs you" while one waits: recordings that need a faster
+  connection than the switch makes by itself (an iPhone with an Android phone,
+  or Wi-Fi Direct that failed), with Share recordings, or a line asking the
+  teammate to tap where only their tap would help, or the iPhone's settings
+  where Local Network was refused; a teammate here whom the switch is about to
+  stop taking, with Keep sharing (one card for everyone here with two or more);
+  and Connect for a phone that never answered.
+- **A card's button shares at full speed for a while and ends by itself:** the
+  screen on, looking all the time, the hotspot and an iPhone joining an
+  Android's Wi-Fi, no limit on files, for the teammates the card names. It ends
+  two minutes after they are up to date, ten minutes after the last transfer,
+  and within 30 minutes, never during a session; Stop ends it sooner. It is what
+  Meeting did, without a switch to remember.
+- **The 14-day window stays, renewed by a tap.** A share a person tapped for
+  takes the teammates it names whatever their certificate's age and notes the
+  day met, on the phone that tapped; every other teammate is held to the window
+  as before, so a taken phone still cannot keep itself in.
+- **Under the switch an Android makes a hotspot for a teammate whose person
+  tapped,** for 15 minutes at most, so recordings between an iPhone and an
+  Android phone need one tap on either phone that can bring the link up, not a
+  switch on both.
+- **The battery sets the limits** (starting guesses): files with no limit on the
+  charger or at half the battery and above, about 100 MB a session down to a
+  fifth, and below a fifth 25 MB of recordings alone; the screen kept on while
+  the switch shares or a card waits, up to ten minutes, never below a fifth. A
+  recordings card goes ten minutes after its teammate leaves range.
+
+What was built, the security review and the field records that tune the
+numbers are docs/nearby-sync-plan.md 15.24.
+
+Reverse if: people ignore the cards and recordings between iPhones and Android
+phones wait for days (the field records' `cardsRecordings` against
+`waitingMine`), the screen kept on for cards or the battery tiers drain phones
+(`awakeWorkMin`, `limit`, the battery fields), teams let the window lapse
+because nobody taps Keep sharing, or the hotspot made for a tap is abused
+(`hostedForRun`).

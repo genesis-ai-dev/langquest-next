@@ -393,9 +393,27 @@ function makeLabel(name) {
   run('gh', ['label', 'create', name, '--force', '--color', color, '--description', description]);
 }
 
-/** Commit main's release machinery onto HEAD, when the branch's differs. */
+/** The decision files a text cites by path, as scripts/decisions.test.ts reads citations. */
+export function citedDecisions(text) {
+  const names = [...text.matchAll(/decisions\/((?:\d{4}-\d{2}-\d{2}|\d{4})-[a-z0-9-]*[a-z0-9])/g)].map((m) => `docs/decisions/${m[1]}.md`);
+  return [...new Set(names)].sort();
+}
+
+/**
+ * Commit main's release machinery onto HEAD, when the branch's differs, with
+ * the decisions it cites by path that the branch lacks. A release branch
+ * takes no merge that changes only docs, so a decision newer than the branch
+ * is not on it, and scripts/decisions.test.ts fails a copy whose machinery
+ * cites one: from 2026-11-18 to 11-22, 26 copies failed `unit` on
+ * release-copy-conflict.yml's citation of the decision of 2026-11-20. A
+ * decision is a doc, and no phone build holds it.
+ */
 function takeMachinery() {
   git('checkout', 'origin/main', '--', ...MACHINERY);
+  const text = MACHINERY.map((f) => readFileSync(resolve(root, f), 'utf8')).join('\n');
+  const lacking = citedDecisions(text).filter((f) => !existsSync(resolve(root, f))
+    && run('git', ['cat-file', '-e', `origin/main:${f}`], { allowFail: true }).status === 0);
+  if (lacking.length) git('checkout', 'origin/main', '--', ...lacking);
   if (run('git', ['diff', '--cached', '--quiet'], { allowFail: true }).status !== 0) {
     git('commit', '--quiet', '-m', "Take the release branches' workflows and scripts from main (decisions.md 155)");
   }

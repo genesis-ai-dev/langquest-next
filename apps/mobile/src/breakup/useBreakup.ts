@@ -15,6 +15,7 @@ import { sharedName } from '../library/labelsModel';
 import { noteExpected } from '../diagnostics/report';
 import { templateUsers } from '../server/library';
 import { bookNames } from '../server/languages';
+import { RpcError } from '../session/authOutcome';
 import { clashShown, groupNames, templateInNumbering, itemIdOf, knownUses, otherUses, usedInByNumbering, NUMBERING_ITEMS, wayOf, wayRows, type WayRow } from './model';
 
 interface UserRow {
@@ -36,7 +37,7 @@ export function useTemplateUsers(ctx: Ctx) {
   const refresh = useCallback(async () => {
     try {
       const { data, error } = await templateUsers(orgId);
-      if (error) throw new Error(error.message);
+      if (error) throw new RpcError(error);
       setRows((data ?? []) as UserRow[]);
     } catch (e) {
       // Offline: who else uses a template is not known, so a change is made as a copy (model.ts planChange).
@@ -190,7 +191,7 @@ export function useBookNameChoices(ctx: Ctx, book: string, open: boolean) {
     void (async () => {
       try {
         const { data, error } = await bookNames(orgId, book);
-        if (error) throw new Error(error.message);
+        if (error) throw new RpcError(error);
         if (live) setAnswer({ book, rows: (data ?? []) as { language_id: string; name: string }[] });
       } catch (e) {
         // Offline, or a server without it: only the Bibles' names are offered.

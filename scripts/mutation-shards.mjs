@@ -76,11 +76,16 @@ export function shardOf(files, index, count) {
   return shards[index - 1].files.sort();
 }
 
-/** stryker.config.json narrowed to one shard: its files, its incremental file, its reports. */
+/**
+ * stryker.config.json narrowed to one shard: its files, its incremental file, its reports.
+ * Without its `break`: the floor is a score over all of core, which `merge` checks, and one
+ * shard alone (passage.ts, say) may sit under it while core as a whole does not.
+ */
 export function shardConfig(base, files, index) {
   const dir = `reports/mutation/shard-${index}`;
   return {
     ...base,
+    thresholds: { ...base.thresholds, break: null },
     mutate: files,
     concurrency: CONCURRENCY,
     incrementalFile: `.stryker-tmp/incremental-${index}.json`,
@@ -106,6 +111,23 @@ export function mutationScore(report) {
   const detected = count.Killed + count.Timeout;
   const valid = detected + count.Survived + count.NoCoverage;
   return { ...count, score: valid ? Math.round((detected / valid) * 1000) / 10 : 0 };
+}
+
+/**
+ * Why a merged score fails the night, or null when it passes. A run that detected no mutant
+ * did not test anything: from 2026-11-11 to 2026-12-04 a stale workaround left every mutant
+ * running no test, and the nightly scored 0% and passed (decisions.md 167, amended
+ * 2026-12-04). Under `floor` (stryker.config.json's thresholds.break), core's tests notice
+ * fewer of its changes than they did when the floor was set.
+ */
+export function mutationVerdict(s, floor) {
+  if (s.Killed + s.Timeout === 0) {
+    return 'no mutant was killed: the tests never ran against the mutants (a runner or config fault, not weak tests)';
+  }
+  if (typeof floor === 'number' && s.score < floor) {
+    return `the score ${s.score}% is under the floor of ${floor}% (stryker.config.json thresholds.break)`;
+  }
+  return null;
 }
 
 function reportsUnder(dir) {
@@ -138,8 +160,12 @@ function merge(dir, out) {
   writeFileSync(out, JSON.stringify(merged));
   const s = mutationScore(merged);
   const line = `Mutation score over packages/core: ${s.score}% (${s.Killed} killed, ${s.Timeout} timed out, ${s.Survived} survived, ${s.NoCoverage} with no test reaching them; ${Object.keys(merged.files).length} files)`;
-  console.log(line);
-  if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n`, { flag: 'a' });
+  const floor = JSON.parse(readFileSync(path.join(ROOT, 'stryker.config.json'), 'utf8')).thresholds?.break;
+  const why = mutationVerdict(s, floor);
+  const said = why ? `${line}\nFailed: ${why}.` : line;
+  console.log(said);
+  if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, `${said}\n`, { flag: 'a' });
+  if (why) process.exit(1);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -6,8 +6,8 @@
 import { decodeHlc, derivePassage, unitTitle, type KindDef, type PassageState, type LanguageState, type ReviewView } from '@langquest-next/core';
 import { deriveKinds, kindOf, stepName } from '../i18n/coreText';
 import type { Ctx } from '../shell/ctx';
-import { currentLocale, t } from '../i18n';
-import { formatAgo, formatDay } from '../i18n/format';
+import { t } from '../i18n';
+import { formatAgo, formatDay, nameInSentence } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { typedWords } from '../reviewing/capture';
 
@@ -116,10 +116,11 @@ export function versionTitle(n: number): string {
 /**
  * A kind's name inside a sentence ("Ask for the community check"): the
  * languages the app speaks write these lower case mid-sentence, and a name
- * an organization typed is lowered the same way.
+ * an organization typed is lowered the same way, from its first letter, so a
+ * language's name in it keeps its capital (i18n/format.ts nameInSentence).
  */
 export function kindInSentence(name: string): string {
-  return name.toLocaleLowerCase(currentLocale());
+  return nameInSentence(name);
 }
 
 /** "A and B and C", in the language showing. */

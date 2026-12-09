@@ -165,7 +165,8 @@ export interface NewcomerOutcome {
  * Before that, on the same link, the work newer than the copy and the files follow (2026-11-24,
  * `ownLanguage`); the record is marked as soon as the copy is whole (`copyWhole`), so a phone that
  * dies during those steps sets the person at its next start (`wholeAtStart`). The join is recorded
- * in field diagnostics, queued until the person is set and online.
+ * in field diagnostics, queued until the person is set and online; a join that let nobody in is
+ * recorded by the inviter alone (2026-12-04).
  */
 export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: string, worn: boolean, hooks: NewcomerHooks): Promise<NewcomerOutcome> {
   if (await phoneNotEmpty(worn)) return { report: null, ready: false, why: 'not-empty' };
@@ -261,9 +262,10 @@ export async function joinWithCode(radio: PhoneRadio, code: JoinCode, name: stri
     // Closed before the person is set: the app opens the language as them from here.
     (own as OwnLanguage | null)?.close();
     own = null;
-    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14).
+    // Queued with the rest, and sent once the person is set and online (2026-11-24, review item 14). A newcomer never let in
+    // has no organization to file it under and no person to send it, so it writes none: the inviter's record says why (2026-12-04).
     const where = clients as NewcomerClients | null;
-    nearbyDiagFor(where?.orgId ?? '', where?.languageId ?? '')(sessionDiagOf(report, Date.now() - began, 'join'));
+    if (where && report.join?.granted) nearbyDiagFor(where.orgId, where.languageId)(sessionDiagOf(report, Date.now() - began, 'join'));
     // Whoever a checked chain named in the steps after the copy, people let in offline whose work came, by name (review item 12).
     const named = granted as LocalPerson | null;
     if (named && report.names.length > 0) await noteChainNames(named.profileId, report.names).catch((x: unknown) => noteExpected('join: chain names', x));
@@ -379,7 +381,7 @@ function stopGiveApp(radio: PhoneRadio): Promise<void> {
  * one-time secret and a pin on this phone's opening, no pass or key), take the first link and only
  * it, run the session as the inviter under this person's pass, and serve the starting copy over it,
  * then, after a whole copy, the ordinary steps (2026-11-24): this phone's newer work, the work it
- * carries and the files. The join counts as a meeting and is recorded in field diagnostics.
+ * carries and the files. The join notes the day met, as a tapped share does, and is recorded in field diagnostics.
  * A code nobody used dies at `codeMs`, and at once when `stopped` settles (the person stopped or
  * left). The radio and the group come down whatever happens.
  *
@@ -466,7 +468,8 @@ async function letInOn(onGive: boolean, o: Parameters<typeof letInWithPass>[0]):
     const [revoked, gate, openOrgs, switchOn] = await Promise.all([readRevoked(o.orgId), nearbyGateFor(o.orgId, o.org, orgSeqHere), nearbyOpenOrgs(o.actorId), nearbyOpenSwitch()]);
     const certOrgSeq = certOrgSeqOf(chain);
     const sharesOpen = openOrgs.has(o.orgId);
-    // Where this phone may share while LangQuest is open, the join is a meeting, as Share nearby's are (decision 230 as amended).
+    // Where this phone may share while LangQuest is open, the join notes the day met, as a share tapped for on Share nearby does
+    // (decision 230 as amended, docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
     const notesMet = notesMetOf({ feature: sharesOpen, switchOn, worn: o.worn });
     const { moves } = o.language;
     const session = new NearbySession({

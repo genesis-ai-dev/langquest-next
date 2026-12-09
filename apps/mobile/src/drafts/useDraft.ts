@@ -5,6 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportError } from '../diagnostics/report';
+import { draftWriteFailed } from './draftFailure';
 import { hasContent, parseDraft, serializeDraft } from './draftModel';
 import { onFlush } from './flushDrafts';
 import type { SaveStatus } from '../ui/savedModel';
@@ -46,7 +47,7 @@ export function useDraft<T>(key: string | null, empty: T, valid: (x: unknown) =>
       else await AsyncStorage.removeItem(k);
       if (latest.current === v) setStatus(hasContent(v) ? 'saved' : 'idle');
     } catch (e) {
-      reportError('draft: write', e);
+      draftWriteFailed('draft: write', k, e); // i18n-ignore: log label
       setStatus('failed');
     }
   }, []);

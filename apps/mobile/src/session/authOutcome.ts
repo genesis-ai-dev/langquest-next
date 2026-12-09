@@ -48,7 +48,7 @@ export const SERVER_CODE = /^(53|57|58|XX)|^PGRST00\d$|^(unexpected_failure|unav
 export function failureOutcome(e: unknown, code?: string): AuthOutcome {
   const status = statusOf(e);
   const name = e instanceof Error ? e.name : '';
-  if (code === 'offline' || code === 'network') return 'offline';
+  if (code === 'offline' || code === 'network' || code === 'unrenewed') return 'offline';
   if (name === 'OfflineError' || name === 'FunctionsFetchError') return 'offline';
   // Supabase Auth's "could not reach it": status 0, or none.
   if (name === 'AuthRetryableFetchError' && !status) return 'offline';

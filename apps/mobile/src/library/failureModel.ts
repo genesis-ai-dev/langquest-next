@@ -2,7 +2,23 @@
 // showing. Pure, so test/libraryFailure.test.ts holds it; useLibrary.ts calls it.
 import { CommandError } from '@langquest-next/core';
 import { t } from '../i18n';
-import { refusalKind } from '../diagnostics/refusalModel';
+import { refusalCode, refusalKind } from '../diagnostics/refusalModel';
+import { failureOutcome } from '../session/authOutcome';
+
+/**
+ * Why sending the documents made here failed (docStore.ts `flushOutbox`),
+ * when that is expected: `offline` with no connection, or the server's code
+ * when it refused a document. Null for anything else (the server in
+ * trouble, a document this device could not read, the server naming it
+ * differently): a fault to report. Both places that send them use it.
+ */
+export function uploadRefusal(e: unknown): string | null {
+  const code = refusalCode(e);
+  const outcome = failureOutcome(e, code);
+  if (outcome === 'offline') return 'offline';
+  if (outcome === 'server') return null;
+  return code ?? (outcome === 'rate_limited' ? 'rate_limited' : null);
+}
 
 /**
  * Why `library_adopt` refused, in the language showing: its known reasons

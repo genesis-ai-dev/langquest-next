@@ -27,16 +27,27 @@ The words iOS shows in each prompt are `ios.infoPlist` in `apps/mobile/app.json`
 | --- | --- | --- |
 | `NSMicrophoneUsageDescription` | the first build | Recording passages. |
 | `NSBluetoothAlwaysUsageDescription` | phase 5 | Share nearby finds teammates' phones over Bluetooth while its screen is open, and, from phase 10, while LangQuest is open and offline; since 2026-11-29 only with the Share nearby switch on and only offline (`docs/nearby-sync-plan.md` 15.6, 15.15). Asked once, after a line saying why, on Share nearby or under the switch's row (`askPermission`); the quiet room never asks and runs only once it was allowed. |
-| `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; the app cannot ask ahead. |
-| `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up. |
+| `NSLocalNetworkUsageDescription` | phase 5 | Share nearby moves work over Wi-Fi to the teammate's phone. iOS asks at the first such connection; since 2026-12-08 the app asks ahead, when the person turns Share nearby on, by looking for its own one-time Bonjour service (`LocalNetwork.swift`; `docs/nearby-sync-plan.md` 15.24). |
+| `NSBonjourServices`: `_nlink._tcp` | phase 5 | Two iPhones meet over Apple's own direct Wi-Fi as a Bonjour service of this type, under a one-time name, only while a link comes up; since 2026-12-08 also for up to a minute when Share nearby is turned on, and five seconds as its room starts, to ask and read the Local Network answer (the listener refuses every connection). |
 
 No background modes: the radios run only while LangQuest is open and in
 front and the phone is offline, with the Share nearby switch on (since
 2026-11-29, off until the person turns it on): on Share nearby, or quietly
-elsewhere (`docs/nearby-sync-plan.md` 15.6, 15.15). Quietly, an iPhone joins no
-Wi-Fi and moves only the team's changes over Bluetooth, so neither the local
-network prompt nor the hotspot join comes up, and no App Store Connect answer
-changes.
+elsewhere (`docs/nearby-sync-plan.md` 15.6, 15.15). Since 2026-12-04 the
+switch is named Automatically, and a second switch on Share nearby, Meeting,
+runs at full speed until ten minutes after the last transfer, as Share nearby's
+page did while open (15.23); a meeting runs only in front too, and its radios
+stop when the screen goes off. Quietly, an iPhone joins no
+Android's Wi-Fi and moves only the team's changes over Bluetooth with one, so
+the hotspot join never comes up. Since 2026-12-04 two iPhones quietly use
+Apple's own direct Wi-Fi once such a link has come up on the phone before
+(15.22), so the local network question was already answered yes and does not
+come up either. Since 2026-12-08 (docs/decisions/2026-12-08-share-nearby-is-one-switch.md, 15.24)
+there is one switch, Share nearby, and no Meeting: iOS's local network question
+comes up when the person turns it on, and a card on Share nearby starts a share
+at full speed for a while (an iPhone joining an Android's Wi-Fi among it), which
+ends by itself; it runs only in front too. No App Store Connect answer changes;
+the App Review notes below change.
 
 ## Capabilities
 
@@ -105,6 +116,16 @@ Diagnostics → Performance Data as Play lists App info and performance →
 Diagnostics (collected, used for App Functionality and Analytics, not for
 tracking) before the first iPhone build with it goes to review.
 
+From 2026-12-04 the account also keeps the languages a person says they know
+(Me → Languages I know), so their reviews show helps and Bibles in those
+languages first
+(docs/decisions/2026-12-04-each-person-sees-their-languages-first.md). Play
+lists it under App activity → Other user-generated content, which was already
+declared. Apple counts it under **User Content → Other User Content**: check
+that App Privacy lists it (collected, linked to the user, used for App
+Functionality, not for tracking), as it does for reviews and notes, before the
+first iPhone build with it goes to review.
+
 ## Encryption (export compliance)
 
 `apps/mobile/app.json` says `ITSAppUsesNonExemptEncryption: false`, which was
@@ -130,10 +151,16 @@ nearby --hosted`). The notes add: "Share nearby passes
 the team's work between phones with no internet, iPhone to iPhone or iPhone
 to Android. Sign in as the test account on two phones and open the same
 language on both. Turn the internet off on both (airplane mode, then
-Bluetooth and Wi-Fi back on), tap the Share nearby button at the top of the screen on both and turn it on: it
-shares only while a phone has no internet. On an iPhone, iOS asks for
-Bluetooth first, and for the local network when the phones first connect
-over Wi-Fi. Two iPhones find each other with no tap." (Until 2026-11-30 it
+Bluetooth and Wi-Fi back on), tap the Share nearby button at the top of the screen on both and turn on
+Share nearby: it shares only while a phone has no internet. On an iPhone, iOS asks for
+Bluetooth first, then for the local network. Two iPhones find each other with no tap.
+Between an iPhone and an Android phone, recordings wait for a tap: a card on Share
+nearby says so, and Share recordings sends them." (Until 2026-12-04 it said "turn it
+on", when the button opened a sheet with one switch; until 2026-12-08 "turn on Meeting",
+when Share nearby had two switches, Automatically and Meeting,
+docs/decisions/2026-12-04-a-meeting-switch-and-share-nearby-a-view.md; it has one switch again,
+docs/decisions/2026-12-08-share-nearby-is-one-switch.md.
+Until 2026-11-30 it
 added "between two iPhones, tap 'A teammate may be nearby' once"; an iPhone's
 name now carries what a tap stood in for.) A
 reviewer has one device, so attach a short video of two phones sharing.

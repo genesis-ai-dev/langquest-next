@@ -56,6 +56,34 @@ export function routeClass(method: string, path: string): RouteClass | null {
 }
 
 /**
+ * Requests counted but not timed: those of the accounts the watch for user issues leaves out
+ * (ops.watch_ignored). Google Play's pre-launch robot signs in as the store review account on every
+ * Android build and looks at every screen; on 2026-12-09 its one look at the reference language page asked
+ * about 150 languages' Bible lists at once, each a first ask of the day that waits on Bible Brain, and that
+ * minute alone made the Bible routes look slow to the ops dashboard (LAN-382). Their status still counts.
+ */
+export const untimed = new WeakSet<Request>();
+
+/**
+ * Whether a profile is one of the accounts the watch leaves out, from `load` (the ids), kept in the isolate
+ * for `keepMs`. A failed load counts nobody out, and is asked again after a minute.
+ */
+export function watchIgnored(load: () => Promise<readonly string[]>, now: () => number = Date.now, keepMs = 10 * 60_000): (profileId: string) => Promise<boolean> {
+  let ids: { set: ReadonlySet<string>; until: number } | null = null;
+  let loading: Promise<ReadonlySet<string>> | null = null;
+  return async (profileId) => {
+    if (!ids || ids.until <= now()) {
+      loading ??= load().then(
+        (list) => { ids = { set: new Set(list), until: now() + keepMs }; return ids.set; },
+        () => { ids = { set: new Set(), until: now() + 60_000 }; return ids.set; }
+      ).finally(() => { loading = null; });
+      return (await loading).has(profileId);
+    }
+    return ids.set.has(profileId);
+  };
+}
+
+/**
  * One per isolate. Each request adds to it; at most once a minute the
  * counts so far become a job run (`take`) and counting starts again. An
  * isolate that goes away with counts not taken loses them, which a tally
@@ -75,7 +103,7 @@ export class RequestTally {
 
   constructor(private readonly now: () => number = Date.now, private readonly everyMs = 60_000) {}
 
-  /** `ms` is left out for a step inside a request (`r2_put`), which has no time of its own. */
+  /** `ms` is left out for a step inside a request (`r2_put`), which has no time of its own, and for a request in `untimed`. */
   add(route: RouteClass, status: number, ms?: number): void {
     this.since ??= this.now();
     this.bump(`${route}_${statusClass(status)}`);

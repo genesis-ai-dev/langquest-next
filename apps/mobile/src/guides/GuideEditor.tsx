@@ -51,6 +51,7 @@ import { C, measure, radius, space, target, TINT, type as T } from '../ui/theme'
 import { SavedMark } from '../ui/SavedMark';
 import { UndoRedo, type UndoRedoProps } from '../ui/undoRedo';
 import { useUndoHistory } from '../drafts/useUndoHistory';
+import { draftWriteFailed } from '../drafts/draftFailure';
 import { forgetUndoHistory } from '../drafts/undoHistory';
 import { didEdit, redoStep, undoStep } from '../ui/undoModel';
 import { useSaveStatus } from '../ui/useSaveStatus';
@@ -164,7 +165,11 @@ export function GuideEditorScreen({ ctx }: { ctx: Ctx }) {
       if (!live) return;
       if (saved) { setDraft(saved.draft); setSavedAt(saved.savedAt); }
       setLooked(true);
-    }).catch(() => { if (live) setLooked(true); });
+    }).catch((e: unknown) => {
+      // The editor opens on the guide (or a new one) as if there were no draft: say why in the record.
+      reportError('guide draft: read', e);
+      if (live) setLooked(true);
+    });
     return () => { live = false; };
   }, [key, unowned, setDraft]);
   useEffect(() => {
@@ -196,7 +201,7 @@ export function GuideEditorScreen({ ctx }: { ctx: Ctx }) {
       pending.current = null;
       void saveDraft(key, draft).then(
         (at) => { if (round.current === n) { setSavedAt(at); setFailed(false); setWriting(false); } },
-        (e: unknown) => { reportError('guide draft: save', e); if (round.current === n) { setFailed(true); setWriting(false); } }
+        (e: unknown) => { draftWriteFailed('guide draft: save', key, e); if (round.current === n) { setFailed(true); setWriting(false); } } // i18n-ignore: log label
       );
     }, 600);
     return () => clearTimeout(timer);
@@ -204,7 +209,7 @@ export function GuideEditorScreen({ ctx }: { ctx: Ctx }) {
   useEffect(() => () => {
     const left = pending.current;
     pending.current = null;
-    if (left) void saveDraft(key, left).catch((e: unknown) => { reportError('guide draft: save', e); });
+    if (left) void saveDraft(key, left).catch((e: unknown) => { draftWriteFailed('guide draft: save', key, e); }); // i18n-ignore: log label
   }, [key]);
   const status = useSaveStatus(writing, savedAt !== null, failed);
   /** Published: the draft is forgotten, with any change still waiting to be kept, and its undo history. */

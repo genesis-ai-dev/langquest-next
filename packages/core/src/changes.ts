@@ -144,10 +144,13 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.KeyTermItemSet':
     case 'v1.KeyTermSharedLinked':
     case 'v1.KeyTermLinkNoted':
+    case 'v1.KeyTermRowJoined':
+    case 'v1.KeyTermRowNoted':
     case 'v1.KeyTermWordReplaced':
     case 'v1.KeyTermUseKept':
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
+    case 'v1.VideoDownloadsSet':
     case 'v1.PassageReferenceLinked':
     case 'v1.ReferencesUsed':
     case 'v1.BlobStored':
@@ -183,6 +186,8 @@ export function touchedBy(state: LanguageState, event: AnyEvent): Touch {
     case 'v1.OrgKeyTermLinkNoted':
     case 'v1.OrgKeyTermRecordingSet':
     case 'v1.OrgKeyTermLanguageNamed':
+    case 'v1.OrgKeyTermRowJoined':
+    case 'v1.OrgKeyTermRowNoted':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':

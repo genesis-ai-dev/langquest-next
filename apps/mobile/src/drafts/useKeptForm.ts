@@ -10,6 +10,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportError } from '../diagnostics/report';
+import { draftWriteFailed } from './draftFailure';
 import { parseDraft, serializeDraft } from './draftModel';
 import { onFlush } from './flushDrafts';
 
@@ -50,7 +51,7 @@ export function useKeptForm<T>(key: string | null, value: T | null, valid: (x: u
       else await AsyncStorage.setItem(key, v);
     }).catch((e: unknown) => {
       written.current = null;
-      reportError('kept form: write', e);
+      draftWriteFailed('kept form: write', key, e); // i18n-ignore: log label
     });
     return chain.current;
   }, [key]);
