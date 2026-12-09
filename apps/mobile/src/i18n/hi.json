@@ -662,7 +662,8 @@
     },
     "progress": {
       "none": "अभी कोई अंश नहीं",
-      "line": "{{total}} में से {{recorded}} रिकॉर्ड हुए · {{done}} पूरे",
+      "line_one": "{{total}} में से {{recorded}} रिकॉर्ड हुए · {{done}} पूरा",
+      "line_other": "{{total}} में से {{recorded}} रिकॉर्ड हुए · {{done}} पूरे",
       "recorded": "रिकॉर्ड हुए",
       "done": "पूरे",
       "label": "प्रगति",

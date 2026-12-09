@@ -2675,8 +2675,16 @@ starting copy, which comes before the person is set and partly over Bluetooth.
   for those it lacks that the other holds, as group `reference` (the native hash check holds),
   then those named by address, as group `link`; a source's chapters last, after backups. Of a
   team's guide files, those its kept passages' guides name come first (`guideFilesWanted`, review
-  item 20). A phone under a cover (decision 171) takes only what its kept passages need: their
-  guide files, FIA files and source chapters.
+  item 20). Since 2026-12-09 every phone takes only the guide files and FIA files its kept
+  passages need, as a phone under a cover (decision 171) did before, and a source's chapters
+  only for chapters they want; a key-word list's audio (`kind: 'words'`) comes within the spare
+  room, and not under a cover (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).
+  On a join, when both Hellos name `join-work-set`, the inviter's `lib-held` names only the
+  library files of the passages it gave the newcomer (`keptLibrary`, `libraryKeysOf`) and key
+  words' audio, and the newcomer, whose app has not yet worked out what its passages need, takes
+  all of them as its kept passages' (`lacking`'s `join`), outside the spare room. Its book's
+  chapters come before backups there, and its report says when backups begin
+  (`files.backupsBegan`), which is when its screen offers Start now.
 - **Serving.** A `file-ask` the language's recordings do not name falls through to a library
   file its documents name, in the format they say, only while it is here, is in the record of
   where library files came from, is not a teammate's recording marked here, and no `audio` row in
@@ -4005,7 +4013,13 @@ it does today (decision 54).
      confirmed recordings were in no purpose of a newcomer's (5.6), and their Map called them not
      on the phone. The passages around them are not added. This build offers a book; choosing
      passages one by one is left for later. An older inviter sends none, and an older newcomer
-     ignores the field.
+     ignores the field. Since 2026-12-09 the choice is required, as the role is: Show the code
+     waits for a book or "Nothing for now" wherever the language has a book to offer
+     (`letInReady`), and Let someone else in clears it. The join brings that book's guide
+     pictures and audio too, and no other book's (`keptLibrary`, step 7 above); Let someone in
+     names the book as they go (`letIn.copyRestBook`), and once backups are next the new phone
+     says what it needs to start is here and offers Start now, which stops the join and sets the
+     person (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md).
    - **The revocation list** (2026-11-24, review item 11). The grant carries the Worker's list
      as the inviter's phone holds it (`join-grant` `revoked`, exactly a `revoked` message's
      text, `kid` and signature). The newcomer checks it against the Worker's keys for the
