@@ -34,6 +34,7 @@ import { usePassageWait } from '../nearby/usePassageWait';
 import { DownloadSheet } from './DownloadSheet';
 import { useServerDownload } from './useBookDownload';
 import type { ServerDownloadView } from './useBookDownload.native';
+import type { WaitReason } from './bookDownloadModel';
 
 /**
  * Where one passage stands, from what this device has counted and nothing
