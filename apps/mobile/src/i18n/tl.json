@@ -7548,8 +7548,6 @@
     "chipHelp": "Ang wika ng kanilang mga Bibliya at gabay sa pag-aaral. I-tap para baguhin ito.",
     "change": "Baguhin",
     "rowHelp": "Idinadagdag o inaalis ang wikang ito para sa mga Bibliya at gabay ng pangkat. Sinasabi ng linya kung ano ang mayroon ito.",
-    "listed": "Ang mga wikang may Bibliya o gabay sa pag-aaral lang ang nakalista.",
-    "noMatch": "Wala pang wikang may ganiyang pangalan na may Bibliya o gabay sa pag-aaral.",
     "setWords_one": "{{name}} ({{count, number}} salita)",
     "setWords_other": "{{name}} ({{count, number}} salita)",
     "bookNames": "Mga pangalan ng aklat"
