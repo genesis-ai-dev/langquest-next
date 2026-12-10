@@ -240,12 +240,15 @@ const label = (b) => `Build ${b.build} (${b.platform === 'ios' ? 'iPhone' : 'And
  * Every call that phones may make: the calls in each store build's own
  * code, and each call on a line that a commit since the oldest build added
  * (an OTA update carries it). Reading the added lines instead of every
- * commit's whole tree keeps this to a few seconds.
+ * commit's whole tree keeps this to a few seconds. Only main's own commits
+ * are read (`--first-parent`, each merge as what it brought to main): a pull
+ * request merged with a merge commit brings its branch's commits too, and a
+ * call one of them added and a later one took out never reached a phone.
  */
 export function phoneCalls(oldest, builds, head = 'origin/main') {
   const byBuild = callsAtEach([...new Set([oldest, ...builds.map((b) => b.commit)])]);
   const added = new Map();
-  const log = git(['log', '-p', '--no-color', '--format=commit %H', `${oldest}..${head}`, ...GREP_PATHS]);
+  const log = git(['log', '-p', '--first-parent', '--diff-merges=first-parent', '--no-color', '--format=commit %H', `${oldest}..${head}`, ...GREP_PATHS]);
   let sha = null;
   for (const line of log.split('\n')) {
     if (line.startsWith('commit ')) sha = line.slice(7);
