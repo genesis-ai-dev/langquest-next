@@ -1115,7 +1115,10 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 593 * 1024;
 // and every screen's host draws again when they come (reference/useListNames.ts); the read itself loads when a name
 // is first missing.
 // Main's 352 KB and this branch's 4 KB (names from the language list), added when both merged.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 356 * 1024;
+// Raised by 3 KB with headings that stay in view and a part for each language on New language's Reference material
+// (Caleb Koster, 2026-12-10, decision 146 amended 2026-12-10): 2 KB past it in production. The kit's Disclosure,
+// which every screen draws, and Screen carry the sticky heading (ui/useStickyHead.ts, ui/useStickyScroll.ts).
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 359 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
