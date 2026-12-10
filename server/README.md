@@ -48,6 +48,9 @@ projection schedule beside it. Later changes are new migrations as before.
   holds `validate_payload`, `event_privilege` and `language_of_org_event` to
   core for every event type and its broken variants, and checks that the
   rows reach every family function.
+  `validate_payload`, `event_privilege`, `role_may_emit_event` and their
+  family functions are not granted to API roles: only functions that run as
+  their owner call them (`surfaceSmoke.sql`).
 
 `smoke.sql` exercises all of it; `npm run db:test` resets the db and runs it.
 

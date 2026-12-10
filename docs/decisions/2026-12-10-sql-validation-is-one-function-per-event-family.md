@@ -37,3 +37,5 @@ the inserts that follow.
 Reverse if: validation shows up in the time a push of 500 events takes, or
 branches still drop each other's rules within one family; then split that
 family further, or keep the rules as rows that one function reads.
+
+Amended (2026-12-10, Carl Sauder): `validate_payload`, `event_privilege` and `role_may_emit_event` are no longer granted to API roles either (`20261210143000_validation_not_for_api_roles.sql`). Keeping their grants while their families had none left a signed-in caller a function that only answered "permission denied"; only functions that run as their owner, and the parity check, call them. `server/surfaceSmoke.sql` holds it.

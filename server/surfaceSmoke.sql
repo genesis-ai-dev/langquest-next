@@ -98,3 +98,19 @@ do $$ declare v text; n int; begin
     raise exception 'known_events is for someone signed in';
   end if;
 end $$;
+
+-- 4. Checking an event at the door is for functions that run as their owner:
+-- validate_payload, event_privilege, role_may_emit_event and their family
+-- functions are not for API roles (20261210143000_validation_not_for_api_roles.sql).
+do $$ declare v text; n int; begin
+  select count(*) into n from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and (p.proname in ('validate_payload', 'event_privilege', 'role_may_emit_event')
+         or starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_'));
+  if n < 7 then raise exception 'expected the validation functions and their families, found %', n; end if;
+  select string_agg(p.proname, ', ' order by p.proname) into v from pg_proc p where p.pronamespace = 'public'::regnamespace
+    and (p.proname in ('validate_payload', 'event_privilege', 'role_may_emit_event')
+         or starts_with(p.proname, '_validate_payload_') or starts_with(p.proname, '_event_privilege_'))
+    and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+         or has_function_privilege('public', p.oid, 'execute'));
+  if v is not null then raise exception 'validation functions open to API roles: %', v; end if;
+end $$;
