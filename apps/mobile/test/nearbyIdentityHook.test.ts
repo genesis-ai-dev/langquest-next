@@ -3,7 +3,7 @@ import { MemoryStore } from '@langquest-next/sync';
 import { fakeWorker } from '../../../packages/sync/src/testing/memoryNearbyLink';
 
 /**
- * The path from the shell to the certificate call, drawn as the app draws it (App.tsx `OrgWork`,
+ * The path from the shell to the certificate call, drawn as the app draws it (src/shell/OrgWork.tsx,
  * src/sync/SyncEffects.tsx): `useGlobalViewer` reads get_user_state and hands it to the nearby flag,
  * and `useNearbyIdentity.native` asks the Worker once the organization is pulled and the flag says
  * nearby is on, in either order. React is a small stand-in here (state, refs, effects after the
