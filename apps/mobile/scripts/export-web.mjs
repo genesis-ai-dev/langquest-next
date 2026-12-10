@@ -625,7 +625,7 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // Raised by 4 KB with a step's language linked to the language list (Caleb Koster, 2026-12-08,
 // docs/decisions/2026-12-08-a-steps-language-links-to-the-language-list.md): the first visit's growth
 // (FIRST_VISIT_BUDGET_BYTES, below, says what).
-// Main's 567 KB and this branch's 4 KB (a step's language linked to the language list), added when both merged, and
+// Main's 567 KB and that branch's 4 KB (a step's language linked to the language list), added when both merged, and
 // 1 KB more: the merged production export came out a few hundred bytes past the sum.
 // 2026-12-09 (Carl Sauder): +1 KB, 944 bytes past it in production, for "They will work on" chosen every time and Start
 // now on the new phone (docs/decisions/2026-12-09-guide-files-go-only-to-phones-that-keep-the-book.md): their English
@@ -643,7 +643,12 @@ for (const name of fs.readdirSync(catalogs).filter((f) => f.endsWith('.json') &&
 // 2026-12-09 (Caleb Koster): +1 KB, under 1 KB past it in production, for videos off until an admin turns them on and
 // the Videos on phones row for FIA's guides (docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
 // amended): the same bytes the first visit's budget took, below. Main's 578 KB and this branch's 1 KB, added when both merged.
-const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 579 * 1024;
+// Raised by 10 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
+// Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the request's form (org/LanguoidAsk.tsx, a chunk that loads when first opened), the pending marks and the relinking
+// after staff decide (org/useLanguoidStates.ts), and the request's lines in each of the 16 catalogs.
+// Main's 579 KB and this branch's 10 KB (a missing language's request), added when both merged.
+const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 589 * 1024;
 // A first visit's cap rose to 5.75 MB when Global Viewers' read-only guard on
 // the recorder (decisions.md 158) took it past 5.7 MB by a few hundred bytes
 // (5.70 MB then): main had 50 bytes left, and a guard that refuses before the
@@ -1087,7 +1092,13 @@ const TOTAL_BUDGET_BYTES = 4.93 * 1024 * 1024 + 579 * 1024;
 // Raised by 1 KB with videos off until an admin turns them on, and the Videos on phones row for FIA's guides
 // (Caleb Koster, 2026-12-09, docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md, amended):
 // under 1 KB past it. `videoDownloadsOf` in the core every visit carries, and the reference page's check for an FIA guide set.
-const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 346 * 1024;
+// Raised by 3 KB with asking LangQuest to add a language the language list lacks from every search of it (Caleb
+// Koster, 2026-12-08 and 2026-12-09, docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md):
+// the English lines in the catalog every visit carries, the search's "Not found? Ask to add" row and Pending marks
+// (org/languoidPicker.tsx), the two server calls (server/languages.ts) and the relinking hook (org/useLanguoidStates.ts).
+// The request's form loads when first opened (org/lazyLanguoidAsk.tsx).
+// And 2 KB more: with the step's language merged first, the development export came out 1.3 KB past the sum.
+const FIRST_VISIT_BUDGET_BYTES = 3.94 * 1024 * 1024 + 351 * 1024;
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 let moved = 0;
