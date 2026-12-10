@@ -5418,7 +5418,8 @@
       "keptBy": "{{name}} testou Limpar em {{date}} e manteve a gravação como está.",
       "noisy": "Muito ruído de fundo",
       "noisyLabel": "{{part}}: muito ruído de fundo",
-      "noisyHelp": "Esta parte tem muito ruído de fundo. Toque para ver e limpar a parte."
+      "noisyHelp": "Esta parte tem muito ruído de fundo. Toque para ver e limpar a parte.",
+      "needsConnection": "Limpar precisa de conexão na primeira vez. Tente de novo quando tiver conexão."
     },
     "quoted": "“{{text}}”",
     "listening": "Ouvindo… {{time}}",

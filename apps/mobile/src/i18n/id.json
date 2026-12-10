@@ -5066,7 +5066,8 @@
       "keptBy": "{{name}} mencoba Bersihkan pada {{date}} dan menyimpan rekaman apa adanya.",
       "noisy": "Banyak suara latar",
       "noisyLabel": "{{part}}: banyak suara latar",
-      "noisyHelp": "Bagian ini punya banyak suara latar. Ketuk untuk melihatnya dan membersihkan bagian ini."
+      "noisyHelp": "Bagian ini punya banyak suara latar. Ketuk untuk melihatnya dan membersihkan bagian ini.",
+      "needsConnection": "Bersihkan perlu koneksi untuk pertama kali. Coba lagi saat ada koneksi."
     },
     "quoted": "“{{text}}”",
     "listening": "Mendengarkan… {{time}}",

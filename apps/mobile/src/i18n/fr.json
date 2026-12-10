@@ -5418,7 +5418,8 @@
       "keptBy": "{{name}} a essayé Nettoyer le {{date}} et a gardé l’enregistrement tel quel.",
       "noisy": "Beaucoup de bruit de fond",
       "noisyLabel": "{{part}} : beaucoup de bruit de fond",
-      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie."
+      "noisyHelp": "Cette partie a beaucoup de bruit de fond. Touchez pour le voir et nettoyer la partie.",
+      "needsConnection": "Nettoyer demande une connexion la première fois. Réessayez quand vous avez une connexion."
     },
     "quoted": "« {{text}} »",
     "listening": "Écoute… {{time}}",

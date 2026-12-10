@@ -11,8 +11,12 @@ import { Splitter, type HeardLevels } from './splitter';
 import { Chunks, ringFrames } from './chunks';
 import { frameScore, Resampler, SpeechChunks } from './speech';
 import { loadSpeechModel, type SpeechModel } from './speechModel.web';
+import { throwNotLoaded } from './notLoaded';
 
 export type { CleanedPart, VADConfig, MicrophoneEnergyModuleEvents } from './MicrophoneEnergyModule';
+
+/** Clean up's chunk; a browser with no connection cannot fetch it, and the failure says so (notLoaded.ts). */
+const cleanUpCode = () => import('./cleanUp.web').catch(throwNotLoaded);
 
 type Events = MicrophoneEnergyModuleEvents;
 const listeners = new Map<keyof Events, Set<(...args: never[]) => void>>();
@@ -284,13 +288,13 @@ export default {
   },
   /** Clean up (cleanUp.web.ts, decision 179), in a chunk of its own, loaded when a part is first cleaned. */
   async cleanUp(id: string, uri: string): Promise<CleanedPart> {
-    return (await import('./cleanUp.web')).cleanUp(id, uri, (done) => emit('onCleanUpProgress', { id, done }));
+    return (await cleanUpCode()).cleanUp(id, uri, (done) => emit('onCleanUpProgress', { id, done }));
   },
   async cleanUpMix(id: string, limitDb: number | null, keep: boolean): Promise<{ uri: string; format: 'wav' | 'm4a' }> {
-    return (await import('./cleanUp.web')).cleanUpMix(id, limitDb, keep);
+    return (await cleanUpCode()).cleanUpMix(id, limitDb, keep);
   },
   async cleanUpForget(id: string): Promise<void> {
-    (await import('./cleanUp.web')).cleanUpForget(id);
+    (await cleanUpCode()).cleanUpForget(id);
   },
   /** The web evens out loudness in the app (levelCopy.web.ts, decision 182), with no module call. */
   async level(): Promise<never> {

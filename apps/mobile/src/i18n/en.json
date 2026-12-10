@@ -5242,7 +5242,8 @@
       "keptBy": "{{name}} tried Clean up on {{date}} and kept the recording as it is.",
       "noisy": "Lots of background noise",
       "noisyLabel": "{{part}}: lots of background noise",
-      "noisyHelp": "This part has a lot of background noise. Tap to see it and to clean up the part."
+      "noisyHelp": "This part has a lot of background noise. Tap to see it and to clean up the part.",
+      "needsConnection": "Clean up needs a connection the first time. Try again when you have one."
     },
     "quoted": "“{{text}}”",
     "listening": "Listening… {{time}}",
