@@ -27,7 +27,24 @@ is decided where the others are. Events only one place builds and that need
 no fold (founding an organization, a role, membership with its Undo, shared
 words' recordings and rows) stay with that caller (`docs/ux/demo-parity.md`).
 
+Core also stops answering the app in English it must translate back. A
+passage's one-line state was decided twice: core's `passageSummary` built an
+English sentence the app could not use, so `i18n/coreText.ts` copied its
+whole decision tree to say it in the language showing, and the copies could
+disagree on which line a passage shows. Now core's `passageSummary`
+(`packages/core/src/passageSummary.ts`) returns which line it is and the ids
+it names, and the app only says it. A refusal was translated by matching
+core's English message, so rewording one in core silently showed the
+English: every `CommandError` core throws now carries a `code` from
+`COMMAND_REFUSALS` (`commands.ts`), and the app switches on it. The English
+stays as the message, for logs, the admin API's answer and tests; a
+CommandError the app makes itself is in the language showing and has no
+code. `KIND_STATE_LABEL`, English nothing read but the API's list of states,
+is now `KIND_STATES`.
+
 Reverse if: an organization event needs something core cannot hold (a
 server answer, the time), or callers start passing a fold they do not have
 only to satisfy the signature; then that event's builder goes back to the
-caller that has what it needs.
+caller that has what it needs. If server jobs or the API come to need core's
+words for a person (an email, a report), core gets one English renderer of
+these keys for them, still not one the app matches.

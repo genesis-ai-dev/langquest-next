@@ -20,6 +20,7 @@ export * from './sourceBibles';
 export * from './record';
 export * from './undo';
 export * from './passage';
+export * from './passageSummary';
 export * from './passageLines';
 export * from './passageParts';
 export * from './coverage';

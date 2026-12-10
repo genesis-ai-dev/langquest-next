@@ -1,4 +1,4 @@
-import { CommandError } from './commands';
+import { refusal } from './commands';
 import type { EventPayloads } from './events';
 import { KEY_TERM_FIELD_ID, RESERVED_KEY_TERM_FIELD_IDS, type KeyTermFieldKind } from './keyTermFields';
 import { libraryItemView, type LibraryItemState } from './library';
@@ -150,7 +150,7 @@ export function publishToLibrary(
   org: LibraryOrg,
   c: { itemId: string; kind: LibraryKind; name: string; description: string; docHash: string; note?: string; copiedFrom?: CopiedFrom }
 ): OrgEventSpec<'v1.LibraryItemDefined' | 'v1.LibraryVersionPublished'>[] {
-  if (itemOf(org, c.itemId)?.source === 'subscription') throw new CommandError('This follows another organization; copy it to change it.');
+  if (itemOf(org, c.itemId)?.source === 'subscription') throw refusal('followsAnother');
   const { docHash, note, ...item } = c;
   return [...defineLibraryItem(org, item), ...publishLibraryVersion(org, { itemId: c.itemId, kind: c.kind, docHash, ...(note ? { note } : {}) })];
 }
@@ -242,8 +242,8 @@ export function defineOrgKeyTermField(
   org: Org, c: { fieldId: string; name: string; kind: KeyTermFieldKind; options?: readonly { optionId: string; label: string }[] }
 ): OrgEventSpec<'v1.OrgKeyTermFieldDefined' | 'v1.OrgKeyTermFieldOptionSet'>[] {
   const name = c.name.trim();
-  if (!name) throw new CommandError('Name the field.');
-  if (!KEY_TERM_FIELD_ID.test(c.fieldId) || RESERVED_KEY_TERM_FIELD_IDS.includes(c.fieldId)) throw new CommandError('That field id cannot be used.');
+  if (!name) throw refusal('nameField');
+  if (!KEY_TERM_FIELD_ID.test(c.fieldId) || RESERVED_KEY_TERM_FIELD_IDS.includes(c.fieldId)) throw refusal('badFieldId');
   const options = (c.kind === 'choice' || c.kind === 'choices' ? c.options ?? [] : []).filter((o) => o.label.trim());
   const was = org?.keyTermFields?.defs[c.fieldId];
   return [
@@ -255,9 +255,9 @@ export function defineOrgKeyTermField(
 /** A new name for one of the organization's own fields. */
 export function renameOrgKeyTermField(org: Org, fieldId: string, name: string): OrgEventSpec<'v1.OrgKeyTermFieldDefined'>[] {
   const d = org?.keyTermFields?.defs[fieldId];
-  if (!d || d.kind.value === '') throw new CommandError('That field is not here.');
+  if (!d || d.kind.value === '') throw refusal('fieldNotHere');
   const next = name.trim();
-  if (!next) throw new CommandError('Name the field.');
+  if (!next) throw refusal('nameField');
   return next === d.name.value ? [] : [spec('v1.OrgKeyTermFieldDefined', { fieldId, name: next, kind: d.kind.value })];
 }
 
@@ -266,10 +266,10 @@ export function setOrgKeyTermFieldOption(
   org: Org, c: { fieldId: string; optionId: string; label: string; removed: boolean }, kind?: KeyTermFieldKind
 ): OrgEventSpec<'v1.OrgKeyTermFieldOptionSet'>[] {
   const d = org?.keyTermFields?.defs[c.fieldId];
-  if (!kind && !d?.kind.value) throw new CommandError('That field is not here.');
-  if (!KEY_TERM_FIELD_ID.test(c.optionId)) throw new CommandError('That choice id cannot be used.');
+  if (!kind && !d?.kind.value) throw refusal('fieldNotHere');
+  if (!KEY_TERM_FIELD_ID.test(c.optionId)) throw refusal('badChoiceId');
   const label = c.label.trim();
-  if (!label) throw new CommandError('Name the choice.');
+  if (!label) throw refusal('nameChoice');
   const was = d?.options[c.optionId]?.value;
   return was && was.label === label && was.removed === c.removed ? [] : [spec('v1.OrgKeyTermFieldOptionSet', { fieldId: c.fieldId, optionId: c.optionId, label, removed: c.removed })];
 }

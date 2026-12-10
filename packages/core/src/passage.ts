@@ -190,15 +190,8 @@ interface DepartureView extends Omit<Departure, 'eventId'> {
 
 export type KindState = 'todo' | 'asked' | 'suggestions' | 'addressed' | 'approved' | 'skipped' | 'locked';
 
-export const KIND_STATE_LABEL: Record<KindState, string> = {
-  todo: 'Not yet',
-  asked: 'Asked',
-  suggestions: 'Needs changes',
-  addressed: 'Feedback answered',
-  approved: 'Looks good',
-  skipped: 'Set aside',
-  locked: 'Waits for checkpoint'
-};
+/** Every state a kind of review can be in, in the order the API lists them. */
+export const KIND_STATES: readonly KindState[] = ['todo', 'asked', 'suggestions', 'addressed', 'approved', 'skipped', 'locked'];
 
 // Answered feedback is not a verdict: the check stays open until its reviewer
 // listens again and says it looks good (decided 2026-10-13, JRN-002/JRN-011).
@@ -813,29 +806,6 @@ export function usualTarget(
   else for (const r of Object.values(state.kindReviews)) if (r.kindId === kindId && r.via === 'app' && !withdrawnBy(state.withdrawnReviews, r.id, r)) did.add(r.by);
   const people = [...did].filter(ok);
   return people.length === 1 ? { profileId: people[0]! } : undefined;
-}
-
-/**
- * The one-line state of a passage, worded for the person looking. `name`
- * turns a profile id into a display name ("you" for the viewer).
- */
-export function passageSummary(s: Pick<PassageState, 'done' | 'recorded' | 'drafting' | 'awaitingResponse'> & { latest?: Pick<Version, 'n' | 'by'>; steps: { kinds: Pick<KindStatus, 'kindId' | 'state' | 'request'>[] }[]; next?: Pick<FlowStepStatus, 'step'> }, kinds: KindDef[], actorId: string, name: (id: string) => string): string {
-  if (s.done) return s.steps.length === 0 ? 'Recorded · done' : 'Done';
-  if (!s.recorded) return s.drafting ? 'Recording in progress' : 'Not started';
-  if (s.awaitingResponse.length) {
-    return feedbackIsMine(s, actorId) ? 'Feedback for you to answer' : `Waiting on ${name(s.latest?.by ?? '')} to answer feedback`;
-  }
-  const asked = s.steps.flatMap((st) => st.kinds).find((k) => k.state === 'asked');
-  if (asked) {
-    const kind = kinds.find((k) => k.id === asked.kindId)?.name ?? 'a review';
-    const r = asked.request;
-    if (r?.profileId === actorId || r?.team?.memberIds.includes(actorId)) return `Your turn: ${kind}`;
-    if (r?.team) return `Waiting on ${r.team.name || 'the review team'} · ${kind}`;
-    const who = r?.profileId ?? r?.guest?.name;
-    return `Waiting on ${who ? name(who) : 'a reviewer'} · ${kind}`;
-  }
-  if (s.next) return `Next: ${stepName(kinds, s.next.step)}`;
-  return `Version ${s.latest?.n ?? 1}`;
 }
 
 // ---- progress: several counts, not one number ------------------------------------

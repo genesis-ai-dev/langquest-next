@@ -1,4 +1,4 @@
-import { EXTERNAL_KEY_MAX, KIND_STATE_LABEL } from '@langquest-next/core';
+import { EXTERNAL_KEY_MAX, KIND_STATES } from '@langquest-next/core';
 import { LINK_DAYS, LINK_MAX_DAYS } from './links';
 import { UPLOADS_PER_HOUR, WRITES_PER_HOUR } from './org';
 import { ADMIN_TOKEN_DAYS, ADMIN_TOKEN_MAX_DAYS, SCOPE_TEXT, SCOPES, TOKEN_PREFIX } from './tokens';
@@ -208,7 +208,7 @@ function schemas(): Record<string, Schema> {
       name: text('Such as "Peer Review + Back Translation".'), complete: bool(), checkpoint: bool(),
       kinds: list(obj({
         kindId: text('What a review of this step sends as kindId.'), name: text(),
-        state: text(undefined, { enum: Object.keys(KIND_STATE_LABEL) }),
+        state: text(undefined, { enum: [...KIND_STATES] }),
         apiReviewCounts: bool('Whether a review through this API completes it: on an ordinary step that takes links, never on a checkpoint.')
       }))
     }),
