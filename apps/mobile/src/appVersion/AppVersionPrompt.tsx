@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
+import { formatDayYear } from '../i18n/format';
 import { GhostBtn, IconBtn, PrimaryBtn } from '../ui/kit';
 import { Text } from '../ui/text';
 import { C, radius, space, type as T } from '../ui/theme';
@@ -9,14 +10,26 @@ import type { Offer } from './appVersionModel';
 /**
  * Telling people to update (decisions.md 154). An older version than the
  * newest in the store shows a bar with Update, which opens the store page,
- * and a close button that hides it until a newer version comes out. Below
+ * and a close button that hides it until a newer version comes out. In the
+ * week before the minimum rises past this version, a bar says the day to
+ * update by, with Update and no close button
+ * (docs/decisions/2026-12-10-the-minimum-version-rises-by-itself.md). Below
  * the minimum, the whole screen says "Please update the app", and why:
  * the phone still sends its own work, but nothing new from the team reaches
  * it (syncGate.ts). Keep working closes the screen for this launch, and a
  * bar with Update stays.
  */
-export function AppVersionPrompt(props: { offer: Offer; onUpdate: () => void; onDismiss: () => void }) {
+export function AppVersionPrompt(props: { offer: Offer; updateBy: number | null; onUpdate: () => void; onDismiss: () => void }) {
   const [keptWorking, setKeptWorking] = useState(false);
+  // A week before the minimum rises past this version: the day to update by, with no close button.
+  if (props.offer === 'due' && props.updateBy !== null) {
+    return (
+      <View style={styles.bar} testID="update-due-bar">
+        <Text style={styles.barText}>{t('appVersion.due', { date: formatDayYear(props.updateBy) })}</Text>
+        <GhostBtn label={t('appVersion.update')} help={t('appVersion.updateHelp')} onPress={props.onUpdate} full={false} />
+      </View>
+    );
+  }
   if (props.offer === 'available') {
     return (
       <View style={styles.bar} testID="new-version-bar">

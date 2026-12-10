@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 import { noteExpected } from '../diagnostics/report';
 import { appVersions } from '../server/appVersions';
-import { dueToAsk, offerFor, storeUrl, versionsFromRows, type Offer, type PlatformVersions } from './appVersionModel';
+import { dueToAsk, offerFor, storeUrl, updateBy, versionsFromRows, type Offer, type PlatformVersions } from './appVersionModel';
 import { setBelowMinimum } from './syncGate';
 import { readVersionCache, saveDismissed, saveVersions } from './versionCache';
 
@@ -14,8 +14,9 @@ const PLATFORM = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.O
  * decisions.md 154), from the server's app_versions(), asked for when
  * someone is signed in, on start and when the app comes back to the
  * foreground, at most once an hour. Below the minimum, sync stops
- * (syncGate.ts). A browser always has the newest version, so it is never
- * told.
+ * (syncGate.ts); in the week before the minimum rises past this version, a
+ * bar says to update by that day (`updateBy`). A browser always has the
+ * newest version, so it is never told.
  */
 export function useAppVersion(signedIn: boolean) {
   const [versions, setVersions] = useState<PlatformVersions | null>(null);
@@ -52,7 +53,7 @@ export function useAppVersion(signedIn: boolean) {
     return () => sub.remove();
   }, [signedIn]);
 
-  const offer: Offer = PLATFORM ? offerFor({ running, versions, dismissed }) : 'none';
+  const offer: Offer = PLATFORM ? offerFor({ running, versions, dismissed, now: Date.now() }) : 'none';
   useEffect(() => { setBelowMinimum(offer === 'required'); }, [offer]);
 
   const dismiss = useCallback(() => {
@@ -64,5 +65,5 @@ export function useAppVersion(signedIn: boolean) {
     if (PLATFORM) void Linking.openURL(storeUrl(PLATFORM)).catch((e: unknown) => noteExpected('store page', e));
   }, []);
 
-  return { offer, dismiss, openStore, platform: PLATFORM };
+  return { offer, updateBy: offer === 'due' ? updateBy(running, versions) : null, dismiss, openStore, platform: PLATFORM };
 }

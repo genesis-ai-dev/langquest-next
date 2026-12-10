@@ -8494,6 +8494,7 @@
     "required": "Veuillez mettre à jour l’application",
     "requiredSub": "Vos enregistrements et modifications partent toujours vers votre équipe. Rien de nouveau de leur part n’arrive sur ce téléphone avant la mise à jour.",
     "requiredBar": "Mettez à jour pour recevoir le travail de votre équipe",
+    "due": "Mettez à jour avant le {{date}} pour continuer à recevoir le travail de votre équipe",
     "keepWorking": "Continuer à travailler",
     "keepWorkingHelp": "Ferme ceci pour l’instant. Vous pouvez continuer à enregistrer ; votre travail part toujours vers votre équipe."
   },

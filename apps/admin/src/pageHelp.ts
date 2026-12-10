@@ -156,6 +156,7 @@ export const HELP: Record<string, string> = {
   'Older update': 'Active installs running an earlier update for this runtime: not yet relaunched since the newest, or offline.',
   Embedded: 'Active installs running the update built into their store build: they have not downloaded one yet, or were rolled back to it.',
   Channel: 'Which release line: production, preview, or web for browsers.',
+  'Lowest version that may sync': 'Below it a phone sends its own work but receives nothing new from its team until it updates. It rises by itself to each store version 21 days after that version went live. It waits at a build that needs a newer iOS or Android than the builds below it, until a person raises it past by hand.',
   'Reducer and protocol, installs this week': 'The version of the app\'s data logic (reducer) and sync format (protocol) installs run. One older than the server\'s needs a store update.',
   Reducer: 'The version of the app\'s logic that turns work into what people see.',
   Protocol: 'The version of the format phones and the server sync in.',

@@ -3,7 +3,9 @@ import { compareVersions, offerFor, storeUrl, versionParts } from '../src/appVer
 
 // Telling people to update (appVersionModel.ts, decisions.md 154).
 
-const ios = (version: string | null, minVersion = '0') => ({ platform: 'ios' as const, version, minVersion });
+const ios = (version: string | null, minVersion = '0', nextMinVersion: string | null = null, nextMinAt: number | null = null) =>
+  ({ platform: 'ios' as const, version, minVersion, nextMinVersion, nextMinAt });
+const now = Date.UTC(2026, 11, 10);
 
 describe('versions', () => {
   it('compare as numbers, part by part', () => {
@@ -21,24 +23,31 @@ describe('versions', () => {
 
 describe('what a phone shows', () => {
   it('says a new version is available on an older version, until it is dismissed', () => {
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), dismissed: null })).toBe('available');
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), dismissed: '2026.1101.900' })).toBe('none');
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900'), dismissed: '2026.1101.900' })).toBe('available');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), dismissed: null, now })).toBe('available');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900'), dismissed: '2026.1101.900', now })).toBe('none');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900'), dismissed: '2026.1101.900', now })).toBe('available');
   });
 
   it('says nothing on the newest version or when nothing is known', () => {
-    expect(offerFor({ running: '2026.1101.900', versions: ios('2026.1101.900'), dismissed: null })).toBe('none');
-    expect(offerFor({ running: '2026.1101.900', versions: ios(null), dismissed: null })).toBe('none');
-    expect(offerFor({ running: '2026.1101.900', versions: null, dismissed: null })).toBe('none');
+    expect(offerFor({ running: '2026.1101.900', versions: ios('2026.1101.900'), dismissed: null, now })).toBe('none');
+    expect(offerFor({ running: '2026.1101.900', versions: ios(null), dismissed: null, now })).toBe('none');
+    expect(offerFor({ running: '2026.1101.900', versions: null, dismissed: null, now })).toBe('none');
   });
 
   it('requires an update below the minimum, dismissed or not', () => {
-    expect(offerFor({ running: '1.0.0', versions: ios('2026.1101.900', '2026.1022.1830'), dismissed: '2026.1101.900' })).toBe('required');
-    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900', '2026.1022.1830'), dismissed: null })).toBe('available');
+    expect(offerFor({ running: '1.0.0', versions: ios('2026.1101.900', '2026.1022.1830'), dismissed: '2026.1101.900', now })).toBe('required');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1101.900', '2026.1022.1830'), dismissed: null, now })).toBe('available');
+  });
+
+  it('says to update by the day the minimum rises past it, in the last week, dismissed or not', () => {
+    const soon = ios('2026.1201.900', '0', '2026.1101.900', now + 3 * 86_400_000);
+    expect(offerFor({ running: '2026.1022.1830', versions: soon, dismissed: '2026.1201.900', now })).toBe('due');
+    expect(offerFor({ running: '2026.1022.1830', versions: ios('2026.1201.900', '0', '2026.1101.900', now + 8 * 86_400_000), dismissed: null, now })).toBe('available');
+    expect(offerFor({ running: '2026.1101.900', versions: soon, dismissed: null, now })).toBe('available');
   });
 
   it('never stops a version that it cannot read', () => {
-    expect(offerFor({ running: null, versions: ios('2026.1101.900', '9999'), dismissed: null })).toBe('none');
+    expect(offerFor({ running: null, versions: ios('2026.1101.900', '9999'), dismissed: null, now })).toBe('none');
   });
 });
 
@@ -53,8 +62,8 @@ describe('the server rows and the saved answer', () => {
   it('picks this platform\'s row and renames min_version', async () => {
     const { versionsFromRows } = await import('../src/appVersion/appVersionModel');
     const rows = [{ platform: 'android', version: '2.0.0', min_version: '1.0.0' }, { platform: 'ios', version: null, min_version: '1.5.0' }];
-    expect(versionsFromRows(rows, 'ios')).toEqual({ platform: 'ios', version: null, minVersion: '1.5.0' });
-    expect(versionsFromRows(rows, 'android')).toEqual({ platform: 'android', version: '2.0.0', minVersion: '1.0.0' });
+    expect(versionsFromRows(rows, 'ios')).toEqual({ platform: 'ios', version: null, minVersion: '1.5.0', nextMinVersion: null, nextMinAt: null });
+    expect(versionsFromRows(rows, 'android')).toEqual({ platform: 'android', version: '2.0.0', minVersion: '1.0.0', nextMinVersion: null, nextMinAt: null });
     expect(versionsFromRows([], 'ios')).toBeNull();
     expect(versionsFromRows(null, 'ios')).toBeNull();
     expect(versionsFromRows([{ platform: 'ios', version: '1' }], 'ios')).toBeNull();
@@ -70,7 +79,7 @@ describe('the server rows and the saved answer', () => {
   it('trusts a saved answer only when it has the shape that was saved', async () => {
     const { parseCachedVersions } = await import('../src/appVersion/appVersionModel');
     const good = { platform: 'ios', version: '2.0.0', minVersion: '1.0.0' };
-    expect(parseCachedVersions(JSON.stringify({ versions: good }))).toEqual(good);
+    expect(parseCachedVersions(JSON.stringify({ versions: good }))).toEqual({ ...good, nextMinVersion: null, nextMinAt: null });
     expect(parseCachedVersions(null)).toBeNull();
     expect(parseCachedVersions('not json')).toBeNull();
     expect(parseCachedVersions('{"versions":null}')).toBeNull();

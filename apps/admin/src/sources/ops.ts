@@ -72,6 +72,61 @@ export interface Fleet {
   quiet: QuietAccounts | null;
   /** When the database made this count (every 10 minutes); absent before migration 20261117200000. */
   countedAt?: string;
+  /** Each platform's lowest version that may still sync (diag.ops_version_floor); null where the database lacks it. */
+  floors?: VersionFloor[] | null;
+}
+
+/**
+ * One platform's floor (migration *_version_floor.sql): the lowest version that may still sync, the
+ * version that becomes it next and when, and the build it waits at because that build needs a newer
+ * OS (`heldOs`) than the floor's own (`floorOs`), until a person raises it past by hand.
+ */
+export interface VersionFloor {
+  platform: 'ios' | 'android';
+  minVersion: string;
+  nextMinVersion: string | null;
+  nextMinAt: string | null;
+  heldBy: string | null;
+  heldOs: string | null;
+  floorOs: string | null;
+}
+
+/** How long before the floor rises the dashboard counts the phones it leaves behind (the app's bar shows as long: appVersionModel.ts). */
+export const FLOOR_NOTICE_MS = 7 * 24 * 3_600_000;
+
+/** A store version as numbers ('2026.1121.2103 (79)' → [2026, 1121, 2103]); null for anything else. */
+function versionNumbers(v: string): number[] | null {
+  const m = /^(\d+(?:\.\d+){0,2})(?:\s|$)/.exec(v.trim());
+  return m ? m[1]!.split('.').map(Number) : null;
+}
+
+/** Whether version a is older than b, as numbers part by part. */
+function olderThan(a: number[], b: number[]): boolean {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
+  return false;
+}
+
+/** The fleet's lines about the floors: where one waits for a person, and phones it leaves behind within a week. */
+function floorAlerts(f: Fleet, now: number): Alert[] {
+  const out: Alert[] = [];
+  for (const floor of f.floors ?? []) {
+    const os = floor.platform === 'ios' ? 'iOS' : 'Android';
+    const phones = floor.platform === 'ios' ? 'iPhones' : 'Android phones';
+    if (floor.heldBy) {
+      out.push({ level: 'watch', key: 'version-floor-held', subject: floor.platform, text: `The lowest ${os} version that may still sync waits at ${floor.minVersion}: build ${floor.heldBy} needs ${os} ${floor.heldOs ?? '?'}, and the builds below it ${floor.floorOs ?? '?'}, so ${phones} on an older ${os} could not update. Once few of them are left, raise server_config.min_version_${floor.platform} to ${floor.heldBy} in a migration, and it rises by itself again from there.` });
+    }
+    const next = floor.nextMinVersion ? versionNumbers(floor.nextMinVersion) : null;
+    const at = floor.nextMinAt ? Date.parse(floor.nextMinAt) : NaN;
+    if (!next || !Number.isFinite(at) || at - now > FLOOR_NOTICE_MS) continue;
+    const behind = f.builds.filter((b) => b.platform === floor.platform).filter((b) => {
+      const v = versionNumbers(b.version);
+      return v !== null && olderThan(v, next);
+    }).reduce((s, b) => s + b.week, 0);
+    if (behind > 0) {
+      out.push({ level: 'watch', key: 'version-floor-soon', subject: floor.platform, text: `${plural(behind, 'install')} heard from this week run an ${os} version below ${floor.nextMinVersion}, which becomes the lowest that may still sync on ${new Date(at).toISOString().slice(0, 10)}: from then they receive nothing new from their team until they update.` });
+    }
+  }
+  return out;
 }
 
 /** diag.ops_quiet_accounts(): `count` and `accounts` leave out the accounts a person marked not an issue. */
@@ -95,7 +150,7 @@ export const CRASH_ROLLBACK_SHARE = 0.02;
 /** A language's first download over this, without the wait for a connection, is slow (diag.ops_fleet counts them as `slow`). */
 export const FIRST_DOWNLOAD_SLOW_MS = 15 * 60_000;
 
-export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION): Alert[] {
+export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION, now = Date.now()): Alert[] {
   const out: Alert[] = [];
   const [latest, before] = f.updates.filter((u) => u.channel !== 'web');
   const crashFree = (u: Fleet['updates'][number]) => (u.installs ? 1 - u.crashed / u.installs : 1);
@@ -114,6 +169,7 @@ export function fleetAlerts(f: Fleet, reducer = REDUCER_VERSION): Alert[] {
     const slow = Math.max(1, num(recent.slow));
     out.push({ level: 'watch', key: 'first-download-slow', text: `${slow} of ${recent.count} first downloads of a language took over ${FIRST_DOWNLOAD_SLOW_MS / 60_000} minutes on ${recent.day}, without the time a phone waited with no connection.` });
   }
+  out.push(...floorAlerts(f, now));
   return out;
 }
 
@@ -875,7 +931,7 @@ export interface OpsSections {
 /** Every section above in one answer (db.ts withDiag); each statement fails alone, and a missing function turns off only its section. */
 export async function opsSections(query: Query): Promise<OpsSections> {
   const [fleet, rejected, arrivals, canary, pipeline, copies, people, orgs, eventsByDay, cron, dbdetail, push, pushRuns,
-    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons, languageRequests] = await Promise.all([
+    workerTotals, integrations, dispatch, support, deletions, feedbackOpen, limits, actions, verifications, tutorials, videofeedback, userissues, quiet, usernotes, userfixes, research, diagrams, records, tries, plans, order, userreports, nearby, steps, lessons, languageRequests, floors] = await Promise.all([
     part<Omit<Fleet, 'quiet'>>(query, FLEET_SQL),
     part<Safety['rejected']>(query, REJECTED_SQL),
     part<Safety['arrivals']>(query, ARRIVALS_SQL),
@@ -914,7 +970,8 @@ export async function opsSections(query: Query): Promise<OpsSections> {
     part<Nearby>(query, `select diag.ops_nearby() as v`),
     part<Record<string, IssueStep[]>>(query, `select diag.ops_user_issue_steps() as v`),
     part<AgentLesson[]>(query, `select diag.ops_agent_lessons() as v`),
-    part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`)
+    part<LanguageRequestRow[]>(query, `select diag.languoid_requests() as v`),
+    part<VersionFloor[]>(query, `select diag.ops_version_floor() as v`)
   ]);
 
   const routes = workerTotals.ok ? routeRows(workerTotals.value) : [];
@@ -924,7 +981,7 @@ export async function opsSections(query: Query): Promise<OpsSections> {
   const safetyParts = [rejected, arrivals, canary];
   return {
     fleet: build([fleet], 'Needs migration 20261117200000_ops_phone_counts.sql on this database.', () => {
-      const f: Fleet = { ...val(fleet), quiet: quiet.ok ? quietAccountsOf(quiet.value) : null };
+      const f: Fleet = { ...val(fleet), quiet: quiet.ok ? quietAccountsOf(quiet.value) : null, floors: floors.ok ? floors.value : null };
       return ok(f, fleetAlerts(f));
     }),
     safety: build(safetyParts, '', () => {
