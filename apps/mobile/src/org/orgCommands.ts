@@ -12,6 +12,11 @@ export function linkLanguageCode(org: Org, languageId: string, picked: { code: s
   return org.append('v1.LanguageCodeSet', { languageId, code: picked.code, languoidId: picked.id });
 }
 
+/** Unlink a language from the language list; it keeps `code` (languoidRequestModel.ts: LangQuest declined its languoid). */
+export function unlinkLanguageCode(org: Org, languageId: string, code: string): Promise<void> {
+  return org.append('v1.LanguageCodeSet', { languageId, code, languoidId: null });
+}
+
 /** Open the organization's license further. */
 export function setOrgLicense(org: Org, license: License): Promise<void> {
   return org.append('v1.LicenseSet', { license });

@@ -382,6 +382,17 @@ Object.assign(RENDER, {
           { h: 'Status', v: (v) => '<span class="' + (v.status === 'waiting' ? 'warn' : v.status === 'granted' ? 'good' : 'bad') + '">' + esc(v.status) + '</span>' + (v.decidedAt ? '<br><small>' + when(v.decidedAt) + '</small>' : '') },
           { h: '', v: (v) => v.status === 'waiting' ? '<button data-ver="' + esc(v.id) + '" data-decision="grant">Grant</button> <button data-ver="' + esc(v.id) + '" data-decision="decline">Decline</button>' : '' }
         ], d.verifications)) +
+      // Languages someone asked to add (docs/languoids.md): in the list at once, pending; search it first, it may be there under another name.
+      '<h3>Language requests</h3>' + (!d.languageRequests ? '<p class="muted">Could not read them (the database lacks diag.languoid_requests).</p>'
+        : '<p class="muted">Each is in the language list already, marked pending, and teams may link to it. Search the list at /languages by each name first. When it is there under another name, npm run language-requests -- found &lt;request&gt; &lt;code&gt; --hosted merges it into that one, and the apps link to that one. Add confirms it as sent. Decline takes it out of the list, and the apps unlink it.</p>' +
+        table([
+          { h: 'Language', v: (r) => esc(r.name) + (r.languoidCode ? ' <code>' + esc(r.languoidCode) + '</code>' : '') + (r.otherNames.length ? '<br><small>also ' + esc(r.otherNames.join(', ')) + '</small>' : '') },
+          { h: 'Where', v: (r) => esc(r.place || '–') + (r.country ? ' <small>' + esc(r.country) + '</small>' : '') },
+          { h: 'Linked', n: true, v: (r) => num(r.links) },
+          { h: 'Asked', v: (r) => when(r.createdAt) },
+          { h: 'Status', v: (r) => '<span class="' + (r.status === 'waiting' ? 'warn' : r.status === 'declined' ? 'bad' : 'good') + '">' + esc(r.status === 'waiting' ? 'pending' : r.status) + '</span>' + (r.foundCode ? ' into <code>' + esc(r.foundCode) + '</code>' : '') + (r.decidedAt ? '<br><small>' + when(r.decidedAt) + '</small>' : '') },
+          { h: '', v: (r) => r.status === 'waiting' ? '<button data-langreq="' + esc(r.id) + '" data-decision="add">Add</button> <button data-langreq="' + esc(r.id) + '" data-decision="decline">Decline</button>' : '' }
+        ], d.languageRequests)) +
       '<h3>Accounts deleted, by week</h3>' + table([{ h: 'Week of', v: (w) => esc(w.week) }, { h: 'Deleted', n: true, v: (w) => num(w.n) }], d.deletions.slice().reverse()) +
       '<h3>Done from this page</h3>' + table([{ h: 'When', v: (a) => when(a.at) }, { h: 'Who', v: (a) => short(a.profileId) }, { h: 'What', v: (a) => esc(a.action) + ' <code>' + esc(String(a.target).slice(0, 12)) + '</code>' },
         { h: 'Result', v: (a) => '<span class="' + (a.result === 'ok' ? 'good' : a.result === 'error' ? 'bad' : 'warn') + '">' + esc(a.result) + (a.detail ? ' · ' + esc(a.detail) : '') + '</span>' }], d.actions || []);
@@ -548,7 +559,7 @@ function sayAt(button, text, tone) {
 const BUSY = { run: 'Starting…', 'tutorials-publish': 'Publishing…', 'tutorial-note': 'Sending…', 'user-issue-note': 'Sending…', 'tutorial-suggestion': 'Saving…', 'tutorial-reply': 'Saving…', 'tutorial-filming': 'Saving…', 'tutorial-fix': 'Sending…', 'card-question': 'Sending…', 'line-resolve': 'Saving…', 'line-show': 'Saving…', 'issue-claim': 'Saving…', 'issue-close': 'Closing…' };
 /** The parts a tap changes, read again from their source when it is done (page.ts reread). */
 const AFTER = { 'tutorial-note': ['videos', 'ops'], 'tutorial-suggestion': ['videos', 'ops'], 'tutorial-fix': ['videos', 'ops'], 'tutorial-reply': ['videos', 'ops'], 'tutorial-filming': ['videos', 'ops'], 'tutorials-publish': ['videos', 'ops'],
-  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], verification: ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
+  'user-issue-note': ['ops', 'videos'], 'card-question': ['questions'], 'line-resolve': ['resolves'], 'line-show': ['resolves'], 'issue-claim': [], 'issue-close': ['ops'], 'agent-lesson-remove': ['ops'], 'quiet-account': ['ops'], verification: ['ops'], 'language-request': ['ops'], feedback: ['diag'], run: ['diag', 'container'] };
 /** Each part of the page a message to Claude shows on, drawn again from what the page holds. */
 function redrawSends() { for (const id of ['videos', 'userissues', 'userreports', 'research']) if (results[id]) show(id, results[id]); redrawAsks(); }
 /**
@@ -570,6 +581,7 @@ async function perform(action, button, opts) {
     const body = await post(action);
     const said = action.kind === 'run' ? (body.result === 'started' ? 'Started ' + action.key + '.' : action.key + ' was ' + body.result + '; nothing started.')
       : action.kind === 'verification' ? 'Blue check ' + body.result + '.'
+      : action.kind === 'language-request' ? (body.result === 'added' ? 'Confirmed. It is no longer pending.' : 'Declined. The apps unlink it.')
       : action.kind === 'tutorials-publish' ? num(action.items.length) + ' chosen. ' + (PUBLISHED[body.result] || body.result)
       : action.kind === 'tutorial-note' ? (body.result === 'instructed' ? 'Sent. Claude starts the change at its next fix run, ' + fixRunSaid() + '.' : 'Sent. Claude reads it at its next look (10:00 UTC).')
       : action.kind === 'user-issue-note' ? (body.run === 'started' ? 'Sent. ' + STARTS_SAID : 'Sent. Claude reads it at the next run of the watch, ' + watchSaid() + '.')
@@ -658,6 +670,8 @@ document.addEventListener('click', (e) => {
   }
   const ver = e.target.closest && e.target.closest('[data-ver]');
   if (ver && confirm((ver.dataset.decision === 'grant' ? 'Grant' : 'Decline') + ' this blue check?')) perform({ kind: 'verification', id: ver.dataset.ver, decision: ver.dataset.decision }, ver);
+  const lr = e.target.closest && e.target.closest('[data-langreq]');
+  if (lr && confirm(lr.dataset.decision === 'add' ? 'Confirm this language as sent? Search the list for it first: it may be there under another name.' : 'Decline this language? It leaves the list, and the apps unlink it.')) perform({ kind: 'language-request', id: lr.dataset.langreq, decision: lr.dataset.decision }, lr);
 });
 
 // ---- feedback on the tutorial videos (decisions.md 186): a yes, a no with why, or the suggestion edited; a note for the next look ----
