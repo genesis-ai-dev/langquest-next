@@ -343,7 +343,7 @@ function BibleDetailView(props: {
                   : <View />}
               </View>
             ) : null}
-            <SourceView ctx={ctx} unitId={props.unitId ?? ''} languageId={props.languageId ?? ''} passage={passage} option={option} chips={false} />
+            <SourceView ctx={ctx} languageId={props.languageId ?? ''} passage={passage} option={option} />
           </>
         )}
       </ScrollView>
