@@ -1700,8 +1700,8 @@ var PostgrestTransformBuilder = class extends PostgrestBuilder {
   *
   * This affects only the single request it is chained to. The JS caller has no
   * handle on the transaction: supabase-js does not group multiple queries into
-  * one transaction. For multi-statement transactional logic, use a
-  * [database function](/docs/guides/database/functions) (`supabase.rpc(...)`).
+  * one transaction. For multi-statement transactional logic, use a database
+  * function (`supabase.rpc(...)`).
   *
   * Sets the `Prefer: tx=rollback` header. See PostgREST's docs on transaction
   * preferences for the underlying mechanism.
@@ -4402,7 +4402,7 @@ Suggested solution: ${env.workaround}`;
 var websocket_factory_default = WebSocketFactory;
 
 // node_modules/@supabase/realtime-js/dist/module/lib/version.js
-var version = "2.120.0";
+var version = "2.119.2";
 
 // node_modules/@supabase/realtime-js/dist/module/lib/constants.js
 var DEFAULT_VERSION = `realtime-js/${version}`;
@@ -10445,7 +10445,7 @@ var StorageFileApi = class extends BaseApiClient {
     return query;
   }
 };
-var version2 = "2.120.0";
+var version2 = "2.119.2";
 var DEFAULT_HEADERS = { "X-Client-Info": `storage-js/${version2}` };
 var StorageBucketApi = class extends BaseApiClient {
   constructor(url, headers = {}, fetch$1, opts) {
@@ -12003,7 +12003,7 @@ var StorageClient = class extends StorageBucketApi {
 };
 
 // node_modules/@supabase/auth-js/dist/module/lib/version.js
-var version3 = "2.120.0";
+var version3 = "2.119.2";
 
 // node_modules/@supabase/auth-js/dist/module/lib/constants.js
 var AUTO_REFRESH_TICK_DURATION_MS = 30 * 1e3;
@@ -13393,7 +13393,7 @@ var GoTrueAdminApi = class {
    *
    * @remarks
    * **Important:** This is a server-side operation and does **not** trigger client-side
-   * [`onAuthStateChange`](/docs/reference/javascript/auth-onauthstatechange) listeners. The admin API has no connection to client state.
+   * `onAuthStateChange` listeners. The admin API has no connection to client state.
    *
    * To sync changes to the client after calling this method:
    * 1. On the client, call `supabase.auth.refreshSession()` to fetch the updated user data
@@ -13639,7 +13639,7 @@ var GoTrueAdminApi = class {
   }
   /**
    * Lists all OAuth clients with optional pagination.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
@@ -13679,7 +13679,7 @@ var GoTrueAdminApi = class {
   }
   /**
    * Creates a new OAuth client.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
@@ -13701,7 +13701,7 @@ var GoTrueAdminApi = class {
   }
   /**
    * Gets details of a specific OAuth client.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
@@ -13722,7 +13722,7 @@ var GoTrueAdminApi = class {
   }
   /**
    * Updates an existing OAuth client.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
@@ -13744,7 +13744,7 @@ var GoTrueAdminApi = class {
   }
   /**
    * Deletes an OAuth client.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
@@ -13764,7 +13764,7 @@ var GoTrueAdminApi = class {
   }
   /**
    * Regenerates the secret for an OAuth client.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * This function should only be called on a server. Never expose your `service_role` key in the browser.
    */
@@ -14984,7 +14984,7 @@ var GoTrueClient = class _GoTrueClient {
    *
    * **Most callers do not need to invoke this directly.** The client calls it
    * automatically during construction, and to react to sign-in events (including
-   * post-redirect events) you should subscribe to [`onAuthStateChange`](/docs/reference/javascript/auth-onauthstatechange) rather
+   * post-redirect events) you should subscribe to `onAuthStateChange` rather
    * than awaiting `initialize()`.
    *
    * You only need to call it manually when you have opted out of the automatic
@@ -15181,7 +15181,7 @@ var GoTrueClient = class _GoTrueClient {
    *
    * Be aware that if a user account exists in the system you may get back an
    * error message that attempts to hide this information from the user.
-   * This method has support for [PKCE](/docs/guides/auth/sessions/pkce-flow) via email signups. The PKCE flow cannot be used when autoconfirm is enabled.
+   * This method has support for PKCE via email signups. The PKCE flow cannot be used when autoconfirm is enabled.
    *
    * @returns A logged-in session if the server has "autoconfirm" ON
    * @returns A user if the server has "autoconfirm" OFF
@@ -15599,7 +15599,7 @@ var GoTrueClient = class _GoTrueClient {
   }
   /**
    * Log in an existing user via a third-party provider.
-   * This method supports the [PKCE flow](/docs/guides/auth/sessions/pkce-flow).
+   * This method supports the PKCE flow.
    *
    * @category Auth
    *
@@ -15643,7 +15643,7 @@ var GoTrueClient = class _GoTrueClient {
    * @exampleDescription Sign in with scopes and access provider tokens
    * If you need additional access from an OAuth provider, in order to access provider specific APIs in the name of the user, you can do this by passing in the scopes the user should authorize for your application. Note that the `scopes` option takes in **a space-separated list** of scopes.
    *
-   * Because OAuth sign-in often includes redirects, you should register an [`onAuthStateChange`](/docs/reference/javascript/auth-onauthstatechange) callback immediately after you create the Supabase client. This callback will listen for the presence of `provider_token` and `provider_refresh_token` properties on the `session` object and store them in local storage. The client library will emit these values **only once** immediately after the user signs in. You can then access them by looking them up in local storage, or send them to your backend servers for further processing.
+   * Because OAuth sign-in often includes redirects, you should register an `onAuthStateChange` callback immediately after you create the Supabase client. This callback will listen for the presence of `provider_token` and `provider_refresh_token` properties on the `session` object and store them in local storage. The client library will emit these values **only once** immediately after the user signs in. You can then access them by looking them up in local storage, or send them to your backend servers for further processing.
    *
    * Finally, make sure you remove them from local storage on the `SIGNED_OUT` event. If the OAuth provider supports token revocation, make sure you call those APIs either from the frontend or schedule them to be called on the backend.
    *
@@ -15687,7 +15687,7 @@ var GoTrueClient = class _GoTrueClient {
     });
   }
   /**
-   * Log in an existing user by exchanging an Auth Code issued during the [PKCE flow](/docs/guides/auth/sessions/pkce-flow).
+   * Log in an existing user by exchanging an Auth Code issued during the PKCE flow.
    *
    * @category Auth
    *
@@ -16136,7 +16136,7 @@ var GoTrueClient = class _GoTrueClient {
           ...((_h = options === null || options === void 0 ? void 0 : options.signInWithSolana) === null || _h === void 0 ? void 0 : _h.nonce) ? [`Nonce: ${options.signInWithSolana.nonce}`] : [],
           ...((_j = options === null || options === void 0 ? void 0 : options.signInWithSolana) === null || _j === void 0 ? void 0 : _j.requestId) ? [`Request ID: ${options.signInWithSolana.requestId}`] : [],
           ...((_l = (_k = options === null || options === void 0 ? void 0 : options.signInWithSolana) === null || _k === void 0 ? void 0 : _k.resources) === null || _l === void 0 ? void 0 : _l.length) ? [
-            "Resources:",
+            "Resources",
             ...options.signInWithSolana.resources.map((resource) => `- ${resource}`)
           ] : []
         ].join("\n");
@@ -18190,7 +18190,7 @@ var GoTrueClient = class _GoTrueClient {
     });
   }
   /**
-   * Sends a password reset request to an email address. This method supports the [PKCE flow](/docs/guides/auth/sessions/pkce-flow).
+   * Sends a password reset request to an email address. This method supports the PKCE flow.
    *
    * @param email The email address of the user.
    * @param options.redirectTo The URL to send the user to after they click the password reset link.
@@ -19535,7 +19535,7 @@ var GoTrueClient = class _GoTrueClient {
   }
   /**
    * Retrieves details about an OAuth authorization request.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    *
    * Returns authorization details including client info, scopes, and user information.
    * If the response includes only a redirect_url field, it means consent was already given - the caller
@@ -19566,7 +19566,7 @@ var GoTrueClient = class _GoTrueClient {
   }
   /**
    * Approves an OAuth authorization request.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    */
   async _approveAuthorization(authorizationId, options) {
     try {
@@ -19600,7 +19600,7 @@ var GoTrueClient = class _GoTrueClient {
   }
   /**
    * Denies an OAuth authorization request.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    */
   async _denyAuthorization(authorizationId, options) {
     try {
@@ -19634,7 +19634,7 @@ var GoTrueClient = class _GoTrueClient {
   }
   /**
    * Lists all OAuth grants that the authenticated user has authorized.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    */
   async _listOAuthGrants() {
     try {
@@ -19661,7 +19661,7 @@ var GoTrueClient = class _GoTrueClient {
   }
   /**
    * Revokes a user's OAuth grant for a specific client.
-   * Only relevant when the [OAuth 2.1 server](/docs/guides/auth/oauth-server) is enabled in Supabase Auth.
+   * Only relevant when the OAuth 2.1 server is enabled in Supabase Auth.
    */
   async _revokeOAuthGrant(options) {
     try {
@@ -20174,7 +20174,7 @@ var AuthClient = GoTrueClient_default;
 var AuthClient_default = AuthClient;
 
 // node_modules/@supabase/supabase-js/dist/index.mjs
-var version4 = "2.120.0";
+var version4 = "2.119.2";
 function _typeof3(o) {
   "@babel/helpers - typeof";
   return _typeof3 = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function(o$1) {
@@ -20283,8 +20283,7 @@ function formatClientEnvironment(environment) {
     ["framework-version", environment.frameworkVersion]
   ].filter(([, value]) => value).map(([key, value]) => `${key}=${value}`);
 }
-var CLIENT_INFO_HEADER = "X-Client-Info";
-var DEFAULT_HEADERS3 = { [CLIENT_INFO_HEADER]: [`supabase-js/${version4}`, ...formatClientEnvironment(detectClientEnvironment())].join("; ") };
+var DEFAULT_HEADERS3 = { "X-Client-Info": [`supabase-js/${version4}`, ...formatClientEnvironment(detectClientEnvironment())].join("; ") };
 var DEFAULT_GLOBAL_OPTIONS = { headers: DEFAULT_HEADERS3 };
 var DEFAULT_DB_OPTIONS = { schema: "public" };
 var DEFAULT_AUTH_OPTIONS = {
@@ -20443,55 +20442,8 @@ function checkTopLevelSchemaOption(options) {
   warnedTopLevelSchema = true;
   console.warn(`@supabase/supabase-js: The "schema" option must be nested under "db", e.g. createClient(url, key, { db: { schema: 'myschema' } }). A top-level "schema" is ignored and queries go to the default schema.`);
 }
-var isClientInfoHeader = (name) => name.toLowerCase() === CLIENT_INFO_HEADER.toLowerCase();
-var RESERVED_CLIENT_INFO_KEYS = /* @__PURE__ */ new Set([
-  "platform",
-  "platform-version",
-  "platform-architecture",
-  "runtime",
-  "runtime-version",
-  "framework",
-  "framework-version",
-  "features"
-]);
-function encodeClientInfoValue(value) {
-  return value.replace(/[^\x20-\x7e]|[;%]/gu, (char) => {
-    return Array.from(new TextEncoder().encode(char), (byte) => {
-      return "%" + byte.toString(16).toUpperCase().padStart(2, "0");
-    }).join("");
-  });
-}
-function clientInfoKeys(header) {
-  const keys = /* @__PURE__ */ new Set();
-  for (const segment of header.split(";").slice(1)) {
-    const key = segment.split("=")[0].trim().toLowerCase();
-    if (key) keys.add(key);
-  }
-  return keys;
-}
-function appendClientInfo(headers, callerHeaders, clientInfo) {
-  var _ref, _ref2;
-  const entries = Object.entries(clientInfo);
-  if (entries.length === 0) return headers;
-  const callerName = Object.keys(callerHeaders !== null && callerHeaders !== void 0 ? callerHeaders : {}).reverse().find(isClientInfoHeader);
-  const defaultName = Object.keys(headers).reverse().find(isClientInfoHeader);
-  let value = String((_ref = (_ref2 = callerName !== void 0 ? callerHeaders === null || callerHeaders === void 0 ? void 0 : callerHeaders[callerName] : void 0) !== null && _ref2 !== void 0 ? _ref2 : defaultName !== void 0 ? headers[defaultName] : void 0) !== null && _ref !== void 0 ? _ref : "");
-  const seen = clientInfoKeys(value);
-  for (const [key, raw] of entries) {
-    if (!/^[A-Za-z0-9_-]+$/.test(key)) throw new Error(`Invalid global.clientInfo key "${key}": expected only letters, numbers, underscores or hyphens.`);
-    if (RESERVED_CLIENT_INFO_KEYS.has(key.toLowerCase())) throw new Error(`Invalid global.clientInfo key "${key}": this parameter is reserved by the SDK.`);
-    if (seen.has(key.toLowerCase())) throw new Error(`Invalid global.clientInfo key "${key}": the X-Client-Info header already has this parameter.`);
-    if (typeof raw !== "string" || raw.trim() === "") throw new Error(`Invalid global.clientInfo value for "${key}": must be a non-empty string.`);
-    seen.add(key.toLowerCase());
-    value += `; ${key}=${encodeClientInfoValue(raw.trim())}`;
-  }
-  const result = {};
-  for (const [name, headerValue] of Object.entries(headers)) if (!isClientInfoHeader(name)) result[name] = headerValue;
-  result[CLIENT_INFO_HEADER] = value;
-  return result;
-}
 function applySettingDefaults(options, defaults) {
-  var _DEFAULT_GLOBAL_OPTIO, _globalOptions$header, _globalOptions$client, _ref3, _tracePropagationOpti, _ref4, _tracePropagationOpti2;
+  var _DEFAULT_GLOBAL_OPTIO, _globalOptions$header, _ref, _tracePropagationOpti, _ref2, _tracePropagationOpti2;
   const { db: dbOptions, auth: authOptions, realtime: realtimeOptions, global: globalOptions } = options;
   const { db: DEFAULT_DB_OPTIONS$1, auth: DEFAULT_AUTH_OPTIONS$1, realtime: DEFAULT_REALTIME_OPTIONS$1, global: DEFAULT_GLOBAL_OPTIONS$1 } = defaults;
   const tracePropagationOptions = normalizeTracePropagation(options.tracePropagation);
@@ -20501,10 +20453,10 @@ function applySettingDefaults(options, defaults) {
     auth: _objectSpread23(_objectSpread23({}, DEFAULT_AUTH_OPTIONS$1), authOptions),
     realtime: _objectSpread23(_objectSpread23({}, DEFAULT_REALTIME_OPTIONS$1), realtimeOptions),
     storage: {},
-    global: _objectSpread23(_objectSpread23(_objectSpread23({}, DEFAULT_GLOBAL_OPTIONS$1), globalOptions), {}, { headers: appendClientInfo(_objectSpread23(_objectSpread23({}, (_DEFAULT_GLOBAL_OPTIO = DEFAULT_GLOBAL_OPTIONS$1 === null || DEFAULT_GLOBAL_OPTIONS$1 === void 0 ? void 0 : DEFAULT_GLOBAL_OPTIONS$1.headers) !== null && _DEFAULT_GLOBAL_OPTIO !== void 0 ? _DEFAULT_GLOBAL_OPTIO : {}), (_globalOptions$header = globalOptions === null || globalOptions === void 0 ? void 0 : globalOptions.headers) !== null && _globalOptions$header !== void 0 ? _globalOptions$header : {}), globalOptions === null || globalOptions === void 0 ? void 0 : globalOptions.headers, (_globalOptions$client = globalOptions === null || globalOptions === void 0 ? void 0 : globalOptions.clientInfo) !== null && _globalOptions$client !== void 0 ? _globalOptions$client : {}) }),
+    global: _objectSpread23(_objectSpread23(_objectSpread23({}, DEFAULT_GLOBAL_OPTIONS$1), globalOptions), {}, { headers: _objectSpread23(_objectSpread23({}, (_DEFAULT_GLOBAL_OPTIO = DEFAULT_GLOBAL_OPTIONS$1 === null || DEFAULT_GLOBAL_OPTIONS$1 === void 0 ? void 0 : DEFAULT_GLOBAL_OPTIONS$1.headers) !== null && _DEFAULT_GLOBAL_OPTIO !== void 0 ? _DEFAULT_GLOBAL_OPTIO : {}), (_globalOptions$header = globalOptions === null || globalOptions === void 0 ? void 0 : globalOptions.headers) !== null && _globalOptions$header !== void 0 ? _globalOptions$header : {}) }),
     tracePropagation: {
-      enabled: (_ref3 = (_tracePropagationOpti = tracePropagationOptions === null || tracePropagationOptions === void 0 ? void 0 : tracePropagationOptions.enabled) !== null && _tracePropagationOpti !== void 0 ? _tracePropagationOpti : DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === null || DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === void 0 ? void 0 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1.enabled) !== null && _ref3 !== void 0 ? _ref3 : false,
-      respectSamplingDecision: (_ref4 = (_tracePropagationOpti2 = tracePropagationOptions === null || tracePropagationOptions === void 0 ? void 0 : tracePropagationOptions.respectSamplingDecision) !== null && _tracePropagationOpti2 !== void 0 ? _tracePropagationOpti2 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === null || DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === void 0 ? void 0 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1.respectSamplingDecision) !== null && _ref4 !== void 0 ? _ref4 : true
+      enabled: (_ref = (_tracePropagationOpti = tracePropagationOptions === null || tracePropagationOptions === void 0 ? void 0 : tracePropagationOptions.enabled) !== null && _tracePropagationOpti !== void 0 ? _tracePropagationOpti : DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === null || DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === void 0 ? void 0 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1.enabled) !== null && _ref !== void 0 ? _ref : false,
+      respectSamplingDecision: (_ref2 = (_tracePropagationOpti2 = tracePropagationOptions === null || tracePropagationOptions === void 0 ? void 0 : tracePropagationOptions.respectSamplingDecision) !== null && _tracePropagationOpti2 !== void 0 ? _tracePropagationOpti2 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === null || DEFAULT_TRACE_PROPAGATION_OPTIONS$1 === void 0 ? void 0 : DEFAULT_TRACE_PROPAGATION_OPTIONS$1.respectSamplingDecision) !== null && _ref2 !== void 0 ? _ref2 : true
     },
     accessToken: async () => ""
   };
@@ -20544,7 +20496,6 @@ var SupabaseClient = class {
   * - `storage` — Options passed along to the storage-js constructor.
   * - `global.fetch` — A custom fetch implementation.
   * - `global.headers` — Any additional headers to send with each network request.
-  * - `global.clientInfo` — Extra `key=value` parameters appended to the `X-Client-Info` header, for libraries built on supabase-js.
   *
   * @example Creating a client
   * ```js
