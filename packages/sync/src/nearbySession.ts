@@ -1,13 +1,13 @@
 import { CLOCK_AHEAD_TOLERANCE_MS, LINES_VERSION, NEARBY_PROTOCOL, pickProtocol, REDUCER_VERSION, type LibraryFile } from '@langquest-next/core';
 import {
-  base64urlEncode, bytesToHex, certificateSignedAt, labelKeysOf, libraryLinkFormat, utf8Encode, checkChain, handedKeyHolds, issueInviteLink, joinPictures, newcomerProfileId, type JoinPass, type WorkerLink, holdingsFilesHash, holdingsText, isBase64url, mergeHoldings, NEARBY_BUDGET, NEARBY_HOLDINGS_MAX_FILES, NEARBY_HOLDINGS_MAX_KEYS, type InviteLink, NEARBY_OPENING_BYTES, nearbyBytes, parseRevocationList, proofText, signedBy, summaryOf, summaryText, withMyHolding, type ChainLink, type ChainVerdict, type DiscoveryKey, type HoldingEntry, type Holdings, type RevocationList, type WantedFile
+  base64urlEncode, bytesToHex, certificateSignedAt, labelKeysOf, libraryLinkFormat, utf8Encode, checkChain, handedKeyHolds, issueInviteLink, joinPictures, newcomerProfileId, type JoinPass, type WorkerLink, holdingsFilesHash, holdingsText, isBase64url, mergeHoldings, NEARBY_BUDGET, NEARBY_HOLDINGS_MAX_FILES, NEARBY_HOLDINGS_MAX_KEYS, type InviteLink, NEARBY_OPENING_I_BYTES, NEARBY_OPENING_R_BYTES, nearbyBytes, parseRevocationList, proofText, signedBy, summaryOf, summaryText, withMyHolding, type ChainLink, type ChainVerdict, type DiscoveryKey, type HoldingEntry, type Holdings, type RevocationList, type WantedFile
 } from '@langquest-next/core/nearby';
 import { chainAsSigned, chainNameOf, type NearbyChainName, type NearbyGate, type NearbyIntake, type NearbyPage, type NearbyReceipt, type NearbySigned, type NearbySigner } from './nearbyIntake';
 import { nearbyCodeOf, type NearbyDiagCode } from './nearbyDiag';
 import { nearbyDayOf, nearbyFirstDayWithin, type NearbyKeep } from './nearbyKeep';
 import { CopyRefused, docsLackingOf, docsListOf, libraryFilesNamed, LibraryDocsSender, StartingCopySender, takeLabels, takeLibraryDocs, takeShared, takeStartingCopy, type CopyAsker, type CopyNoReason, type CopyProgress, type LibraryDocsAsk, type LibraryDocsTaken, type NearbyCopySource, type NearbyLibrary, type NearbyListedDocs, type StartingCopyTaken, type StartingCopyTarget } from './nearbyCopy';
 import type { HostDetails, HostOptions, NearbyCrypto, NearbyLink, NearbyRadio } from './nearbyLink';
-import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOf, type NearbySessionKeys } from './nearbyOpening';
+import { attemptKeysOf, checkOpeningI, checkOpeningR, findTagOf, makeOpeningI, makeOpeningR, openingKeyOf, openingPinOf, sameBytes, sessionKeysOfI, sessionKeysOfR, type NearbySessionKeys } from './nearbyOpening';
 import { encodeMessage, NEARBY_GRANT_KEPT_MAX, NEARBY_HOLDINGS_MESSAGE_FILES, NEARBY_LINKS_REFUSED_MAX, NEARBY_UNITS_HELD_MAX, NEARBY_UNITS_HELD_MESSAGE, parseMessage, type Message } from './nearbyWire';
 import { OfflineError, passIdOfChain } from './types';
 
@@ -1100,39 +1100,45 @@ export class NearbySession {
     return true;
   }
 
+  /** X25519MLKEM768, the only opening (docs/decisions/2026-12-10-nearby-opens-only-with-x25519mlkem768.md). A phone that cannot open it reads it as a stranger's and says nothing. */
   private async openAsInitiator(): Promise<NearbySessionKeys | null> {
-    const { kSess, salt } = this.opt.opening;
+    const { kSess, salt, pin } = this.opt.opening;
     const kOpen = openingKeyOf(this.crypto, kSess);
     const mine = makeOpeningI(this.crypto, kOpen, salt);
     await this.link.sendOpening(mine.bytes);
-    const reply = await this.link.receiveOpening(NEARBY_OPENING_BYTES, this.tune.replyMs);
+    const reply = await this.link.receiveOpening(NEARBY_OPENING_R_BYTES, this.tune.replyMs);
     if (reply === null) {
       this.report.ended = { how: 'no-answer' };
       return null;
     }
     const checked = checkOpeningR(this.crypto, kOpen, salt, mine.bytes, reply);
-    const { pin } = this.opt.opening;
     // On a QR link, only the opening the code pinned: a rogue group that learned the secret from a photo of the code gets silence.
     const theirs = checked && (!pin || sameBytes(openingPinOf(this.crypto, checked.eph, checked.nonce), pin)) ? checked : null;
-    const keys = theirs && sessionKeysOf(this.crypto, kSess, mine, theirs, { ephI: mine.eph, ephR: theirs.eph, nonceI: mine.nonce, nonceR: theirs.nonce });
+    const keys = theirs && sessionKeysOfI(this.crypto, kSess, mine, theirs);
     if (!keys) this.report.ended = { how: 'silent' };
     return keys;
   }
 
   private async openAsResponder(): Promise<NearbySessionKeys | null> {
-    const { kSess, salt, seen } = this.opt.opening;
+    const { kSess, salt, seen, drawn } = this.opt.opening;
     const { openCloseMinMs: low, openCloseMaxMs: high } = this.tune;
     const started = this.opt.time.now();
     const [a, b] = this.crypto.randomBytes(2);
     const deadline = low + ((a! * 256 + b!) % (Math.max(high, low) - low + 1));
-    const bytes = await this.link.receiveOpening(NEARBY_OPENING_BYTES, deadline);
+    const bytes = await this.link.receiveOpening(NEARBY_OPENING_I_BYTES, deadline);
     const kOpen = openingKeyOf(this.crypto, kSess);
     const theirs = bytes && checkOpeningI(this.crypto, kOpen, salt, bytes);
     const nonce = theirs ? base64urlEncode(theirs.nonce) : '';
     if (!bytes || !theirs || seen?.has(nonce)) return this.silence(started, deadline, bytes !== null);
     seen?.add(nonce);
-    const mine = makeOpeningR(this.crypto, kOpen, salt, bytes, this.opt.opening.drawn);
-    const keys = sessionKeysOf(this.crypto, kSess, mine, theirs, { ephI: theirs.eph, ephR: mine.eph, nonceI: theirs.nonce, nonceR: mine.nonce });
+    let mine: ReturnType<typeof makeOpeningR>;
+    try {
+      mine = makeOpeningR(this.crypto, kOpen, salt, bytes, theirs.ek, drawn);
+    } catch {
+      // An encapsulation key FIPS 203 refuses: the tag checked, so only a holder of `kSess` sent it, and still it gets silence.
+      return this.silence(started, deadline, true);
+    }
+    const keys = sessionKeysOfR(this.crypto, kSess, mine, theirs);
     if (!keys) return this.silence(started, deadline, true);
     await this.link.sendOpening(mine.bytes);
     return keys;
@@ -1144,7 +1150,7 @@ export class NearbySession {
     for (let more = heardBytes; more;) {
       const left = deadline - (this.opt.time.now() - started);
       if (left <= 0) break;
-      more = (await this.link.receiveOpening(NEARBY_OPENING_BYTES, left)) !== null;
+      more = (await this.link.receiveOpening(NEARBY_OPENING_I_BYTES, left)) !== null;
     }
     return null;
   }
