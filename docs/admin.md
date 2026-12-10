@@ -421,6 +421,7 @@ In the Cloudflare console (the LangQuest account): Workers & Pages >
 - Deploy command: `npm run admin:deploy`
 - Build variables and secrets: none
 - Build watch paths, include: `apps/admin/*`, `server/diagSignals.ts`,
+  `scripts/card-words.mjs`,
   `packages/core/*` (the page checks phones and snapshots against core's
   `REDUCER_VERSION`), `package.json`, `package-lock.json`,
   `scripts/cloudflare-deploy.mjs`

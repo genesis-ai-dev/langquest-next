@@ -7,6 +7,8 @@
  * the checks on what that look sends back. Pure: no database, no network.
  */
 
+import { DISGUISE } from '../scripts/watch-model.mjs';
+
 const INPUT_KINDS = ['comment', 'code', 'note'] as const;
 type InputKind = (typeof INPUT_KINDS)[number];
 /** script: what is said; screen: what is shown or tapped; voice: how it is said; code: the app itself; new: a video not made yet. */
@@ -196,11 +198,11 @@ const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;
 const CLEAR_KINDS: readonly SuggestionKind[] = ['script', 'screen', 'voice'];
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
 /**
- * The phone's disguise (decisions.md 171): a calculator or notepad in front of the app that a code opens. No video,
- * reply or suggestion shows or explains it (Caleb, 2026-10-29): a public how-to teaches anyone to see through it.
- * A look whose reply or suggestion names it is refused whole; a person answers such a comment.
+ * The phone's disguise (decisions.md 171, DISGUISE in scripts/watch-model.mjs, which the nightly look's script
+ * reads too): no video, reply or suggestion shows or explains it. A look whose reply or suggestion names it is
+ * refused whole; a person answers such a comment.
  */
-export const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
+export { DISGUISE };
 const noDisguise = (s: string, where: string): string => {
   if (DISGUISE.test(s)) throw new ReviewError(`${where}: never the phone's disguise (decisions.md 171)`);
   return s;

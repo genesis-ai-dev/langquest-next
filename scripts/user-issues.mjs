@@ -49,6 +49,7 @@ import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-sync.mjs';
 import { ask as askGate, post as postGate, parseArgs as readArgs, LOGS_URL } from './prod-read.mjs';
 import { oldPathsOf, pathsOf, runUrl } from './tutorial-review.mjs';
+import { ADDRESSES, DIAGRAM, EMAIL, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT, isClosedState } from './watch-model.mjs';
 import { decisionLines, ENDED, gate, gateInput, github as githubAs, graphql, LABELS, MERGE_MARK, modeHere, PICTURES, pictureOf, planNext, planOf, PROBE_TEST, readsOf, REPAIR_MAX, saysAskFirst, saysMerge, toDraft, toWaiting, TRIES, triesOf, verdictOf, withTry } from './agent-team.mjs';
 
 /** The steps to the screen of a display fix, as the manager writes them beside fix.json (never part of the change). */
@@ -59,12 +60,6 @@ export { oldPathsOf, pathsOf };
 export const API = process.env.USER_ISSUES_API ?? 'https://next.langquest.org/api/user-issues';
 /** What the Worker expects the token to be for (apps/web/worker/userIssues.ts USER_ISSUES_RULE). */
 export const AUDIENCE = 'https://next.langquest.org/api/user-issues';
-/** server/userIssues.ts FAMILIES (scripts/userIssues.test.ts holds them equal). */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops'];
-export const KEY = new RegExp(`^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]{1,290}$`);
-/** server/userIssues.ts ISSUE_LABEL and ISSUE_PREFIX. */
-export const LABEL = 'User issue';
-export const PREFIX = 'User issue: ';
 /** How much of what Claude writes goes on; the rest is cut. */
 export const LIMITS = { title: 100, summary: 4000, cause: 6000, comment: 3000, note: 300, keys: 20, line: 300 };
 /** Linear issues handed to Claude: every open one, and any changed in this many days. */
@@ -75,12 +70,11 @@ const OPS = 'https://next.langquest.org/ops-dashboard';
 const ISSUE_ID = new RegExp(`^${TEAM_KEY}-[0-9]{1,7}$`);
 /** A pull request of this repository, as Linear links it. */
 const PR_URL = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})(?:[/?#].*)?$/;
-const EMAIL = /[^\s@<>()[\]`,;:"']+@[^\s@<>()[\]`,;:"']+\.[A-Za-z]{2,}/g;
 
 // ---- what goes into Linear -----------------------------------------------------------------------
 
 /** No address ever goes into an issue, whoever wrote it. */
-export const redact = (text) => String(text ?? '').replace(EMAIL, '[address]');
+export const redact = (text) => String(text ?? '').replace(ADDRESSES, '[address]');
 
 /**
  * Words for the card kept in their lines, so a lead line, numbered steps and a block of code stay
@@ -289,8 +283,6 @@ export function linesOf(entry) {
   return { context: line(entry.context), problem: line(entry.problem), known: line(entry.known), solution: line(entry.solution) };
 }
 
-/** How many steps a diagram has, and the longest of a step's words (server/userIssues.ts DIAGRAM). */
-export const DIAGRAM = { min: 2, max: 6, text: 90, where: 20 };
 /**
  * An issue's small diagram for its card (docs/agent-team.md "An image on each card"): 2 to 6 steps of
  * { where, text, wrong }, each cut to its limit, addresses out. Null when Claude wrote none, or one
@@ -319,12 +311,6 @@ export function lookedOf(kind, verdict, issue, note = null, extra = {}) {
 }
 
 // ---- closed in Linear, and the pull requests on main -------------------------------------------
-
-/**
- * Closed for the watch: done (Live), canceled or a duplicate. Not Outage:
- * linear-sync moves an issue there when its deploy failed, so nothing is fixed.
- */
-export const isClosed = (state) => state?.type === 'completed' || ((state?.type === 'canceled' || state?.type === 'duplicate') && state?.name !== 'Outage');
 
 /**
  * The merges into main the checkout holds (`git log --merges`), newest first:
@@ -366,10 +352,10 @@ export function statesToSend(known, issues, merges) {
   for (const k of known) {
     const i = byId.get(k.issue);
     if (!i) continue;
-    const closed = isClosed(i.state);
+    const closed = isClosedState(i.state);
     if (closed === Boolean(k.closed) && i.state.name === k.state) continue;
     // Its title in Linear, for the ops dashboard: the team may rename it, and older rows have none.
-    const title = cut(String(i.title ?? '').replace(PREFIX, ''), 200) || null;
+    const title = cut(String(i.title ?? '').replace(ISSUE_PREFIX, ''), 200) || null;
     if (!closed) {
       out.push({ issue: k.issue, state: i.state.name, closed: false, closedAt: null, fixedBy: null, fixedAt: null, title });
       continue;
@@ -391,7 +377,7 @@ export function prioritiesToSend(known, issues) {
   const watched = new Set(known.map((k) => k.issue));
   const out = [];
   for (const i of issues) {
-    if (!watched.has(i.identifier) || isClosed(i.state) || !Number.isInteger(i.priority) || i.priority < 0 || i.priority > 4) continue;
+    if (!watched.has(i.identifier) || isClosedState(i.state) || !Number.isInteger(i.priority) || i.priority < 0 || i.priority > 4) continue;
     if (out.some((o) => o.issue === i.identifier)) continue;
     out.push({ issue: i.identifier, priority: i.priority });
   }
@@ -409,12 +395,18 @@ export function prioritiesToSend(known, issues) {
 /** At most this many new issues get a draft fix in one run; the rest are only filed. */
 export const FIX_MAX = 3;
 /**
+ * The watch's own scripts: every file the workflow copies before Claude runs (.github/workflows/user-issues.yml),
+ * so the steps after Claude run trusted copies, and their types. A self-merging fix must never change them.
+ * scripts/userIssues.test.ts holds every copied file to it.
+ */
+export const WATCH_SCRIPTS = /^scripts\/(user-issues(-[a-z]+)?|agent-team|agent-research|research-team|linear-sync|linear-client|gh|tutorial-review(-[a-z]+)?|watch-model|card-words|prod-read|prod-read-relay)\.(mjs|d\.mts)$/;
+/**
  * What a draft fix may never change: how the repository builds, tests and deploys, its packages,
  * its secrets, its agents' instructions, and the watch itself; nor may it add a picture or a recording.
  */
 export const FIX_REFUSED = [
   /^\.github\//, /^\.githooks\//, /(^|\/)\.env/, /(^|\/)package(-lock)?\.json$/, /(^|\/)\.npmrc$/,
-  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, /^scripts\/(user-issues|agent-team|agent-research|research-team|linear-sync|tutorial-review)\.mjs$/, /^\.user-issues\//,
+  /^\.(agents|claude|hermes)\//, /^(AGENTS|CLAUDE)\.md$/, WATCH_SCRIPTS, /^\.user-issues\//,
   /(^|\/)\.git(\/|$)/,
   // No pictures or recordings: a screenshot or voice note a person sent must never reach this public repository.
   /\.(jpe?g|png|webp|gif|heic|m4a|wav|mp3|mp4|mov)$/i
@@ -490,9 +482,6 @@ export function checkFix(raw) {
   return { summary, tests: cut(text(o.tests), FIX_LIMITS.tests), noFix: noFix || (summary ? '' : 'Claude wrote no summary of a change.'), answer: cut(lines(text(o.answer)), FIX_LIMITS.answer), linear, ...team, card: cardOf(o.card), lesson: lessonOf(o.lesson), ended: o.ended === true };
 }
 
-/** The longest rule the manager may learn from an admin's answer (server/userIssues.ts LESSON_MAX). */
-export const LESSON_MAX = 300;
-
 /**
  * The one general rule the manager learned from an admin's instruction (`lesson` in fix.json; 2026-12-04): one
  * line, addresses out, cut to LESSON_MAX. Kept only in a run with an instruction (fixOpen), for later runs.
@@ -529,7 +518,7 @@ export function choicesOf(raw) {
  */
 export function cardOf(raw) {
   if (!isObj(raw)) return null;
-  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - PREFIX.length) || null, ...linesOf(raw) };
+  const card = { title: cut(redact(text(raw.title)).replace(/\s+/g, ' ').trim(), LIMITS.title - ISSUE_PREFIX.length) || null, ...linesOf(raw) };
   return card.problem && card.solution ? card : null;
 }
 
@@ -546,9 +535,9 @@ export function cardText(card) {
 export function cardInLinear(issue, card) {
   const d = String(issue?.description ?? '');
   const at = d.indexOf(WATCH_SAW);
-  if (!card || at < 0 || !String(issue?.title ?? '').startsWith(PREFIX)) return null;
+  if (!card || at < 0 || !String(issue?.title ?? '').startsWith(ISSUE_PREFIX)) return null;
   const out = { description: `${cardText(card)}\n\n${d.slice(at)}` };
-  if (card.title && `${PREFIX}${card.title}` !== issue.title) out.title = `${PREFIX}${card.title}`;
+  if (card.title && `${ISSUE_PREFIX}${card.title}` !== issue.title) out.title = `${ISSUE_PREFIX}${card.title}`;
   return out.description === d && !out.title ? null : out;
 }
 
@@ -621,8 +610,6 @@ export function updateComment(pr, checks, instructed = true) {
 // the issue has, answers, and may change it. The answer goes back to the card through the Worker.
 
 const NOTE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** As the Worker reads an address (server/userIssues.ts EMAIL): wider than `redact`. */
-const ANY_ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 /** The ids in a list of instructions' ids, as the script wrote them; anything else is left out. */
 /**
@@ -630,7 +617,7 @@ const ANY_ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]+/;
  * decision, and the reasoning in Claude's words, each cut to what the Worker takes.
  */
 export function fixRecord(issue, { decision, reason = null, why = null, pr = null }, fix = {}, plan = {}, vet = null, pictures = null) {
-  const word = (v, max) => cut(String(v ?? '').replace(/\s+/g, ' '), max).replace(ANY_ADDRESS, '[address]') || null;
+  const word = (v, max) => cut(String(v ?? '').replace(/\s+/g, ' '), max).replace(EMAIL, '[address]') || null;
   return {
     // The screen without the change and, when there is a change, with it (base64 JPEG), as the picture job made them.
     ...(pictures?.before ? { before: pictures.before.toString('base64'), ...(pictures.after ? { after: pictures.after.toString('base64') } : {}) } : {}),
@@ -641,21 +628,18 @@ export function fixRecord(issue, { decision, reason = null, why = null, pr = nul
   };
 }
 
-/** The longest probe output kept: its last lines, where vitest says what passed and what failed (server/userIssues.ts PLAN_TEXT). */
-export const PROBE_MAX = 6000;
-
 /**
  * What the manager does next on an issue whose cause it did not prove yet, for the Worker (server/userIssues.ts
  * PlanRecord): `next: null` removes the plan, when the verdict is not `unconfirmed` and names no next step.
- * `probe` is what the manager's own test printed on main, in the local test world, its last PROBE_MAX characters.
+ * `probe` is what the manager's own test printed on main, in the local test world, its last PLAN_TEXT.probe characters (scripts/watch-model.mjs).
  */
 export function planRecord(issue, fix, probe = '', reason = null) {
   // A record that waits because the cause is not proven (also when the manager's job failed) always has a next step.
   const next = planNext(reason === 'unconfirmed' ? { ...fix, verdict: 'unconfirmed' } : fix);
   if (!next) return { issue, next: null };
-  const out = String(probe ?? '').replace(new RegExp(ANY_ADDRESS.source, 'g'), '[address]').trim();
+  const out = String(probe ?? '').replace(new RegExp(EMAIL.source, 'g'), '[address]').trim();
   const reads = readsOf(next.reads);
-  return { issue, next: next.do, steps: next.steps || null, inHours: next.inHours, probe: out ? out.slice(-PROBE_MAX) : null, reads: reads.length ? reads : null };
+  return { issue, next: next.do, steps: next.steps || null, inHours: next.inHours, probe: out ? out.slice(-PLAN_TEXT.probe) : null, reads: reads.length ? reads : null };
 }
 
 /** The most rows of each read Claude gets in reads.json, and the longest a cell may be. */
@@ -817,7 +801,7 @@ export function dropMergeClaims(answer) {
 export function noteAnswer(fix, result, extra = '') {
   const own = fix.answer || (result === 'changed' ? 'Claude changed the draft fix.' : result === 'answered' ? 'Claude changed nothing.' : '');
   const all = cut([own, redact(extra).replace(/\s+/g, ' ').trim()].filter(Boolean).join('\n\n'), FIX_LIMITS.answer);
-  return ANY_ADDRESS.test(all) ? all.replace(/@/g, ' at ') : all;
+  return EMAIL.test(all) ? all.replace(/@/g, ' at ') : all;
 }
 
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
@@ -1002,13 +986,13 @@ export function linearClient(key, fetchImpl = fetch) {
     async team() {
       const data = await gql(`query($key: String!, $label: String!) {
         teams(filter: { key: { eq: $key } }) { nodes { id } }
-        issueLabels(filter: { name: { eq: $label } }) { nodes { id team { key } } } }`, { key: TEAM_KEY, label: LABEL });
+        issueLabels(filter: { name: { eq: $label } }) { nodes { id team { key } } } }`, { key: TEAM_KEY, label: ISSUE_LABEL });
       const teamId = data.teams.nodes[0]?.id;
       if (!teamId) throw new LinearError(`Linear: no team ${TEAM_KEY}`);
       let labelId = data.issueLabels.nodes.find((l) => !l.team || l.team.key === TEAM_KEY)?.id;
       if (!labelId) {
         const made = await gql(`mutation($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { issueLabel { id } } }`, {
-          input: { teamId, name: LABEL, color: '#EB5757', description: 'Filed by the watch for user issues (docs/diagnostics.md)' }
+          input: { teamId, name: ISSUE_LABEL, color: '#EB5757', description: 'Filed by the watch for user issues (docs/diagnostics.md)' }
         });
         labelId = made.issueLabelCreate.issueLabel.id;
       }
@@ -1253,15 +1237,6 @@ export async function buildReads(key, ask) {
   return id ? [builds, await ask({ source: 'worker-build-log', build: id })] : [builds];
 }
 
-const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi;
-const PHONE_NUMBER = /\+\d[\d ().-]{6,}\d/g;
-
-/** A log line with personal data out once more (the log gate already did it for agent_reader; server/userIssues.ts maskLogLine does it a third time). */
-export const maskLine = (line) => redact(String(line ?? ''))
-  .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[jwt]')
-  .replace(/\bbearer\s+[^\s"',}]+/gi, 'Bearer [hidden]')
-  .replace(IPV4, '[ip]').replace(IPV6, '[ip]').replace(PHONE_NUMBER, '[number]');
 
 /** A read as words a person reads in a saved log: `worker-logs level=error minutes=120`. */
 export const askOf = (read) => Object.entries(read).map(([k, v]) => (k === 'source' ? v : `${k}=${v}`)).join(' ');
@@ -1271,7 +1246,7 @@ export function savedRead(read, answer) {
   if (!answer?.ok || !Array.isArray(answer.body?.lines)) {
     return { source: read.source, ask: askOf(read), note: cut(`No lines: ${String(answer?.body?.error ?? `the gate answered ${answer?.status ?? '?'}`)}`, 300), lines: [] };
   }
-  const lines = answer.body.lines.map(maskLine);
+  const lines = answer.body.lines.map(maskLogLine);
   const note = [answer.body.note, answer.body.truncated ? 'the newest only' : ''].filter(Boolean).join(' ');
   return { source: read.source, ask: askOf(read), note: note ? cut(note, 300) : null, lines };
 }
@@ -1282,7 +1257,7 @@ export function savedRead(read, answer) {
  * name it.
  */
 export function kindLogs(entry, shared, own) {
-  const facts = entry.server ? [{ source: 'watch', ask: 'what the watch saw', note: null, lines: JSON.stringify(entry.server, null, 1).split('\n').map(maskLine) }] : [];
+  const facts = entry.server ? [{ source: 'watch', ask: 'what the watch saw', note: null, lines: JSON.stringify(entry.server, null, 1).split('\n').map(maskLogLine) }] : [];
   return { key: entry.key, why: entry.why, logs: [...facts, ...shared, ...(Array.isArray(own) ? own : own ? [own] : [])] };
 }
 
@@ -1443,7 +1418,7 @@ async function file(dir) {
 
   for (const f of plan.file) {
     const kinds = f.keys.map((k) => kindOf.get(k));
-    const input = { teamId: team.teamId, labelIds: [team.labelId], title: `${PREFIX}${f.title}`, description: issueDescription(f, kinds, run), priority: f.priority };
+    const input = { teamId: team.teamId, labelIds: [team.labelId], title: `${ISSUE_PREFIX}${f.title}`, description: issueDescription(f, kinds, run), priority: f.priority };
     try {
       let issue;
       try {
@@ -1477,7 +1452,7 @@ async function file(dir) {
       await api.comment(issue.id, knownComment(k, kinds, run));
       // Pointed to again after it closed: the problem shows again, so it is open again, with every kind of it
       // (docs/decisions/2026-11-26-the-live-check-decides-and-linear-follows.md).
-      const reopen = isClosed(issue.state);
+      const reopen = isClosedState(issue.state);
       if (reopen) {
         const state = openState(issue.identifier, await api.reopen(issue.id));
         // The Worker takes each issue's state once.
@@ -1552,7 +1527,7 @@ async function file(dir) {
   for (const id of closedWithNotes(watch, opened)) {
     try {
       const issue = await api.issue(id);
-      if (!issue || !isClosed(issue.state)) continue;
+      if (!issue || !isClosedState(issue.state)) continue;
       opened.push(openState(issue.identifier, await api.reopen(issue.id)));
       await api.comment(issue.id, noteReopenComment(run));
       console.log(`reopened ${id}: an admin's instruction from the ops dashboard waits on it`);
@@ -2007,7 +1982,7 @@ async function fixOpen(dir, id) {
       return;
     }
     const branch = fixBranch(id);
-    const title = `${id}: ${String(issue.title ?? '').replace(PREFIX, '').slice(0, 120)}`;
+    const title = `${id}: ${String(issue.title ?? '').replace(ISSUE_PREFIX, '').slice(0, 120)}`;
     const message = `${title}
 
 ${fix.summary}
@@ -2166,7 +2141,7 @@ async function repairOpen({ id, issue, fix, checks, plan, input, decision, shots
   } catch (e) {
     return waitsNow(e instanceof Error ? e.message : String(e));
   }
-  const title = `${id}: ${String(issue.title ?? '').replace(PREFIX, '').slice(0, 120)}`;
+  const title = `${id}: ${String(issue.title ?? '').replace(ISSUE_PREFIX, '').slice(0, 120)}`;
   const message = `${title}
 
 ${fix.summary}

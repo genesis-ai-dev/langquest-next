@@ -1,3 +1,4 @@
+import { isClosedState } from '../scripts/watch-model.mjs';
 import type { Fetch } from './youtube';
 
 /**
@@ -31,9 +32,6 @@ export interface IssueInfo { issue: string; title: string; createdAt: string; st
 /** A pull request of this repository that Linear links to an issue (scripts/user-issues.mjs PR_URL). */
 const PR_LINK = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})/;
 
-/** Whether a status closes an issue for the watch: done, canceled or a duplicate, but not Outage (scripts/user-issues.mjs isClosed). */
-const isClosedState = (s: { name: string; type: string }) => s.type === 'completed' || ((s.type === 'canceled' || s.type === 'duplicate') && s.name !== 'Outage');
-
 export function linearIssues(fetcher: Fetch, key: string) {
   async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
     const res = await fetcher('https://api.linear.app/graphql', {
@@ -49,7 +47,7 @@ export function linearIssues(fetcher: Fetch, key: string) {
   return {
     /**
      * The team's issues by their ids (LAN-12), at most 100: each one's status, whether that status closes it
-     * (scripts/user-issues.mjs isClosed: done, canceled or a duplicate; not Outage), and when it closed.
+     * (isClosedState, scripts/watch-model.mjs: done, canceled or a duplicate; not Outage), and when it closed.
      */
     async states(identifiers: string[]): Promise<IssueState[]> {
       const numbers = numbersOf(identifiers);

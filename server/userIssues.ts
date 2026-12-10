@@ -1,3 +1,4 @@
+import { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT } from '../scripts/watch-model.mjs';
 import { REPOSITORY } from './tutorialFeedback';
 
 /**
@@ -12,21 +13,14 @@ import { REPOSITORY } from './tutorialFeedback';
  */
 
 /**
- * Where a kind comes from: the first part of its key. `ops`: a line of the
- * ops dashboard the records do not hold (apps/admin/src/alertKinds.ts), which
- * the app Worker reads from the dashboard's Worker for each watch.
+ * Where a kind comes from (FAMILIES), and a kind's key (KEY): its family, then
+ * the record's code-like tags. Both, with the other rules the watch's scripts
+ * share with this file (an issue's label and title, DIAGRAM, LESSON_MAX,
+ * PLAN_TEXT, EMAIL, maskLogLine), are scripts/watch-model.mjs's, so the script
+ * and the Worker read one copy.
  */
-export const FAMILIES = ['error', 'sync', 'transfer', 'auth', 'expected', 'audio', 'fill', 'device', 'slow', 'snapshot', 'job', 'worker', 'feedback', 'ops'] as const;
+export { DIAGRAM, EMAIL, FAMILIES, ISSUE_LABEL, ISSUE_PREFIX, KEY, LESSON_MAX, maskLogLine, PLAN_TEXT };
 export type Family = (typeof FAMILIES)[number];
-
-/**
- * A kind of problem, as the database names it: its family, then the record's
- * code-like tags (`error:TypeError@sign in:-`, `transfer:down:source:failOther`,
- * `job:projection:failing`, `feedback:<id>`). Diagnostics tags are code-like
- * tokens (packages/sync/src/diagnostics.ts DIAG_TOKEN), so a key never holds
- * what someone typed.
- */
-export const KEY = new RegExp(`^(${FAMILIES.join('|')}):[A-Za-z0-9 _.:()/#@-]{1,290}$`);
 
 /**
  * What the look decided about a kind. `filed`: a new Linear issue. `known`:
@@ -205,19 +199,12 @@ export interface AgentChoices {
   handled?: { at: string; issue: string; closed: string | null; decision: string | null; reason: string | null; verdict: string | null }[];
 }
 
-/** The longest rule the manager may learn from an admin's answer (ops.agent_lessons.text). */
-export const LESSON_MAX = 300;
-
 /** What a run did with an instruction: changed the draft fix (or wrote one), answered in words only, or neither. */
 export const NOTE_RESULTS = ['changed', 'answered', 'none'] as const;
 export type NoteResult = (typeof NOTE_RESULTS)[number];
 /** The longest answer a run sends back for an instruction. */
 export const ANSWER_MAX = 1000;
 
-/** The first line of a Linear issue's title the workflow files, so the team can tell them apart. */
-export const ISSUE_PREFIX = 'User issue: ';
-/** The Linear label every such issue carries (scripts/user-issues.mjs makes it when missing). */
-export const ISSUE_LABEL = 'User issue';
 
 // ---- what the workflow sends back (POST /api/user-issues) ----------------------------------------
 
@@ -225,8 +212,6 @@ const SHA = /^[0-9a-f]{40}$/;
 const ISSUE = /^[A-Z]{1,10}-[0-9]{1,7}$/;
 const ISSUE_URL = /^https:\/\/linear\.app\/[A-Za-z0-9/_.-]{1,300}$/;
 const RUN = new RegExp(`^https://github\\.com/${REPOSITORY.replace('/', '\\/')}/actions/runs/[0-9]{1,20}(/attempts/[0-9]{1,5})?$`);
-/** No address may ride along in a note: the database keeps none (docs/diagnostics.md). */
-export const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 export const LOOKED_MAX = { looked: 200, grew: 200, states: 100, notes: 60, fixes: 20, research: 70, handed: 10, tried: 10, diagrams: 20, plans: 20, priorities: 100 } as const;
 
 // ---- what the agent team did with an issue (docs/agent-team.md, scripts/agent-team.mjs) -----------
@@ -280,8 +265,7 @@ export interface PlanRecord { issue: string; next: string | null; steps: string 
 export const PLAN_READS = { count: 6, sql: 1500 } as const;
 /** A log a plan reads, as prod-read.mjs takes it: `--logs <source> name=value ...` (scripts/agent-team.mjs READS_LOGS). */
 export const PLAN_READS_LOGS = /^--logs [a-z][a-z-]{1,40}( [a-z_]{1,20}=[^\s;]{1,200}){0,8}$/;
-/** The longest of a plan's words, and its hours (scripts/agent-team.mjs NEXT_LIMITS and NEXT_HOURS). */
-export const PLAN_TEXT = { next: 300, steps: 600, probe: 6000 } as const;
+/** A plan's hours (scripts/agent-team.mjs NEXT_HOURS); the longest of its words is PLAN_TEXT (agent-team.mjs NEXT_LIMITS). */
 export const PLAN_HOURS = { min: 0.25, max: 168 } as const;
 /** After this many tries to prove the cause (hand-backs, ops_user_issue_tried counts them) the watch hands an issue back once a day, not each 2 hours (scripts/agent-team.mjs PLAN_TRIES). */
 export const PLAN_TRIES = 10;
@@ -291,8 +275,6 @@ export const FIX_PICTURE = /^\/9j\/[A-Za-z0-9+/]{100,200000}={0,2}$/;
 
 // ---- a small diagram on an issue's card (docs/agent-team.md "An image on each card") ----------------
 
-/** How many steps a diagram has, and the longest of a step's words. */
-export const DIAGRAM = { min: 2, max: 6, text: 90, where: 20 } as const;
 /**
  * One step of an issue's diagram: where it happens (Phone, Server), what
  * happens, and whether this is the step that goes wrong. Claude's words about
@@ -865,24 +847,9 @@ export interface SavedLogs { runUrl: string; logs: SavedLog[] }
 /** How much one run saves: kinds, reads for each kind, lines for each read, characters for each line, and bytes for each kind. */
 export const SAVED_LOGS_MAX = { kinds: 20, reads: 8, lines: 200, line: 600, bytes: 50_000 } as const;
 
-const EMAIL_ALL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const IPV4 = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
-const IPV6 = /\b(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}\b/gi;
-const PHONE = /\+\d[\d ().-]{6,}\d/g;
-
-/**
- * A saved log line with personal data taken out once more: the log gate already did it for agent_reader
- * (apps/admin/src/logsShared.ts redact); this is the second lock, as the lines stay 30 days. Emails, IP
- * addresses, phone numbers, JWTs and bearer tokens go. Ids, codes and times stay.
- */
-export function maskLogLine(line: string): string {
-  return line
-    .replace(EMAIL_ALL, '[email]')
-    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[jwt]')
-    .replace(/\bbearer\s+[^\s"',}]+/gi, 'Bearer [hidden]')
-    .replace(IPV4, '[ip]').replace(IPV6, '[ip]')
-    .replace(PHONE, '[number]');
-}
+// Each saved line is masked once more (maskLogLine, scripts/watch-model.mjs): the log gate already did it for
+// agent_reader (apps/admin/src/logsShared.ts redact), and the watch before it sent them; this is the last lock,
+// as the lines stay 30 days.
 
 /** The logs a run saves, checked, each line masked and cut. Throws a LookedError for what is wrong. */
 export function parseSavedLogs(input: unknown): SavedLogs {

@@ -39,6 +39,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // The workflow copies this file next to the script (docs/card-words.md): why Claude stopped, kept in the fix's note.
 import { CLAUDE_WHY, cardWordProblems, fixNote } from './card-words.mjs';
+// The phone's disguise (decisions.md 171), as server/tutorialFeedback.ts refuses it: no video shows or explains it.
+import { DISGUISE } from './watch-model.mjs';
 
 export const API = process.env.TUTORIAL_REVIEW_API ?? 'https://next.langquest.org/api/tutorial-review';
 /** What the Worker expects the token to be for (apps/web/worker/tutorialReview.ts REVIEW_RULE). */
@@ -386,8 +388,6 @@ export const FIXABLE = ['script', 'screen', 'voice', 'instruction'];
 export const FIX_LIMITS = { files: 20, bytes: 200_000, summary: 3000, noFix: 1000, already: 1000, why: 1000, plain: 300 };
 /** A fix's pull request that has not merged in this long is closed, and its fix failed. */
 export const OPEN_HOURS = 24;
-/** The phone's disguise (decisions.md 171, server/tutorialFeedback.ts DISGUISE): no video shows or explains it. */
-const DISGUISE = /\b(disguis\w*|calculators?|notepads?)\b/i;
 const VIDEO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?$/;

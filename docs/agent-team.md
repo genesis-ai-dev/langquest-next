@@ -435,7 +435,9 @@ flowchart LR
 3. The Worker keeps them (`POST /api/user-issues?logs=1`,
    `ops.user_issue_logs`). The log gate already took emails, IP addresses,
    phone numbers, tokens and long values out for agent_reader; the script
-   and the Worker (`maskLogLine`) take them out again. No log line goes to
+   and the Worker take them out again with the same `maskLogLine`
+   (`scripts/watch-model.mjs`, which also takes an address with a letter
+   outside ASCII before the @). No log line goes to
    Linear, a pull request or the job log, which says counts and keys only.
 4. Claude in the watch reads them in `evidence.logs`. The fix team reads
    every save of the issue's kinds, the newest first, in
@@ -562,3 +564,9 @@ box **Tell Claude what to do**
   only when it is a JPEG of a sane size.
 - An agent's word alone merges nothing: the verdict, the paths, the test and
   the reviewer's answer are each checked in code, and guardrails still run.
+- The steps after Claude, which hold the keys, run copies of the watch's
+  scripts made before Claude started (`.github/workflows/user-issues.yml`):
+  plain Node with no packages, so they need no `npm ci`, and each module
+  they share with the server (`scripts/watch-model.mjs`) is copied with
+  them. No fix may change those scripts (`WATCH_SCRIPTS` in
+  `scripts/user-issues.mjs`), and a test holds every copied file to it.
