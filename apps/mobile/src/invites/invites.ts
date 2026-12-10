@@ -5,6 +5,7 @@ import { parseInvite } from './inviteCode';
 import { RpcError } from '../session/authOutcome';
 import { noteExpected } from '../diagnostics/report';
 import { profileNames } from '../server/account';
+import { learnOrgBadge } from '../verified/orgBadges';
 import * as server from '../server/invites';
 
 /**
@@ -106,7 +107,10 @@ export async function previewInvite(token: string): Promise<InvitePreview | null
   // Counted by its code, so a pattern (every check refused, every one offline) reaches support.
   if (error) noteExpected('invite preview', error);
   if (error || !data) return null;
-  return data as InvitePreview;
+  const preview = data as InvitePreview;
+  // The card's blue check: a newcomer has no sign-in to ask org_badges with.
+  if (preview.orgId && preview.verified !== undefined) learnOrgBadge(preview.orgId, preview.verified);
+  return preview;
 }
 
 /**

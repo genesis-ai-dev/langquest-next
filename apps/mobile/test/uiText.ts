@@ -36,7 +36,7 @@ export const TEXT_PROPS = new Set([
 
 /** Calls whose string arguments never reach a person. */
 const QUIET_CALLS = new Set([
-  'noteExpected', 'reportError', 'reportFault', 'failureMessage', 'failure', 'require', 'describe', 'it', 'test', 'expect', 'addBreadcrumb',
+  'noteExpected', 'retriedRead', 'reportError', 'reportFault', 'failureMessage', 'failure', 'require', 'describe', 'it', 'test', 'expect', 'addBreadcrumb',
   'console.log', 'console.warn', 'console.error', 'console.info', 'console.debug',
   'AsyncStorage.getItem', 'AsyncStorage.setItem', 'AsyncStorage.removeItem', 'AsyncStorage.multiRemove',
   'Error', 'TypeError', 'RangeError', 'Symbol', 'RegExp', 'Intl.DateTimeFormat', 'Intl.NumberFormat',

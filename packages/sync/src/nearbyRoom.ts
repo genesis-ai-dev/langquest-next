@@ -59,6 +59,8 @@ interface Heard {
   firstAt: number;
   lastAt: number;
   echoed: boolean;
+  /** When it last echoed this phone's current or previous salt; null before it has. `echoed` goes as this phone's salt turns, this stays. */
+  echoedAt: number | null;
   tapped: boolean;
   offered: boolean;
   /** Summaries heard from it before its last session ended. A summary only moves on, so one of these is a response made before that session's work. */
@@ -496,14 +498,17 @@ export class NearbyRoom {
     // Its scan response came after all: the whole form says more than the advert did.
     this.heard.delete(`${ALONE_TAG}${seen.salt}`);
     const held = this.heard.get(seen.tag);
-    const h: Heard = held ?? { seen, alone: false, firstAt: this.now, lastAt: this.now, echoed: false, tapped: this.tappedAll, offered: false, heardBefore: [], stale: new Set() };
+    const h: Heard = held ?? { seen, alone: false, firstAt: this.now, lastAt: this.now, echoed: false, echoedAt: null, tapped: this.tappedAll, offered: false, heardBefore: [], stale: new Set() };
     h.seen = seen;
     if (!h.heardBefore.includes(seen.summary)) h.heardBefore = [...h.heardBefore, seen.summary].slice(-8);
     h.lastAt = this.now;
     // Under the generation it was heard on, against this phone's current or previous salt: a recording cannot answer a salt made after it.
     const kFind = this.gens[seen.scan]!.kFind;
     const echoes = [this.salts.current, this.salts.previous].some((salt) => salt !== null && findEchoOf(this.opt.crypto, kFind, salt, seen.r) === seen.echo);
-    if (echoes || this.scanOnly()) h.echoed = true;
+    if (echoes || this.scanOnly()) {
+      h.echoed = true;
+      h.echoedAt = this.now;
+    }
     this.heard.set(seen.tag, h);
     this.heardTags.add(seen.tag);
     this.timing.heardNow(seen.tag, this.now);
@@ -529,10 +534,13 @@ export class NearbyRoom {
     const seen: SeenPhone = {
       peer: heard.peer, salt: heard.salt, r: '', tag, summary: '', echo: '', connectable: heard.connectable, ...(heard.rssi !== undefined ? { rssi: heard.rssi } : {}), scan: heard.scan
     };
-    const h: Heard = this.heard.get(tag) ?? { seen, alone: true, firstAt: this.now, lastAt: this.now, echoed: false, tapped: this.tappedAll, offered: false, heardBefore: [''], stale: new Set() };
+    const h: Heard = this.heard.get(tag) ?? { seen, alone: true, firstAt: this.now, lastAt: this.now, echoed: false, echoedAt: null, tapped: this.tappedAll, offered: false, heardBefore: [''], stale: new Set() };
     h.seen = seen;
     h.lastAt = this.now;
-    if (this.scanOnly()) h.echoed = true;
+    if (this.scanOnly()) {
+      h.echoed = true;
+      h.echoedAt = this.now;
+    }
     this.heard.set(tag, h);
     this.aloneTags.add(tag);
     this.showTeammates();
@@ -567,8 +575,16 @@ export class NearbyRoom {
     return step === 'meetup' ? {} : cadence[step];
   }
 
+  /**
+   * Answers this phone: echoed now, tapped, or echoed within `tapAfterLapseMs` (2026-12-10), so a teammate whose echo lapsed as this
+   * phone's salt turned still shows until it answers the new salt. Only `echoed` or a tap connects.
+   */
+  private answers(h: Heard): boolean {
+    return h.echoed || h.tapped || (h.echoedAt !== null && this.now - h.echoedAt < this.tune.tapAfterLapseMs);
+  }
+
   private showTeammates(): void {
-    const seen = [...this.heard.values()].filter((h) => h.echoed || h.tapped).map((h) => ({ tag: h.seen.tag, key: this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`) ?? null, older: h.seen.scan > 0 }));
+    const seen = [...this.heard.values()].filter((h) => this.answers(h)).map((h) => ({ tag: h.seen.tag, key: this.keyOfTag.get(`${h.seen.scan}:${h.seen.tag}`) ?? null, older: h.seen.scan > 0 }));
     const text = JSON.stringify(seen);
     if (text === this.shown && (seen.length === 0 || this.now - this.shownAt < this.tune.seenAgainMs)) return;
     this.shown = text;
@@ -625,7 +641,10 @@ export class NearbyRoom {
       const echoed = h.echoed || h.tapped;
       // An iPhone hearing an iPhone: neither can see the other's echo, so waiting for one only delays the tap.
       const tapAfter = h.alone && this.advertAlone() ? this.tune.tapAfterAloneMs : this.tune.tapAfterMs;
-      if (!echoed && this.now - h.firstAt >= tapAfter) {
+      // One that echoed this run and lost it as this phone's salt turned waits from its last echo, and longer (2026-12-10):
+      // counted from when it was first heard, the tap came at once for a teammate met minutes before.
+      const waited = h.echoedAt === null ? this.now - h.firstAt >= tapAfter : this.now - h.echoedAt >= this.tune.tapAfterLapseMs;
+      if (!echoed && waited) {
         // While LangQuest is open nobody is looking to tap: passed over, and the room stays level.
         if (this.opt.taps === false) {
           this.passedOver.add(tag);

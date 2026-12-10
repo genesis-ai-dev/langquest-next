@@ -91,6 +91,13 @@ export interface NearbyRoomTunables {
   /** After this with no echo, the screen offers a tap. */
   tapAfterMs: number;
   /**
+   * The same for a phone that echoed this one earlier in the run and has not since (2026-12-10), counted from its last
+   * echo. This phone's salt turns every few minutes and at each start of Find, and a teammate listening in bursts at "Up
+   * to date", or in a session with another phone, echoes the new salt only when it next listens: it was met, so it gets
+   * time to answer before the person is asked to tap, and still shows meanwhile.
+   */
+  tapAfterLapseMs: number;
+  /**
    * The same for a phone heard by its advert alone on a phone whose own advert goes alone: an
    * iPhone hearing an iPhone, from which no echo can ever come, so only the tap would connect them
    * (Carl, 2026-11-19, after the first real-phone test). Long enough to be sure it is there.
@@ -124,7 +131,7 @@ export interface NearbyRoomTunables {
 }
 
 export const NEARBY_ROOM_DEFAULTS: NearbyRoomTunables = {
-  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
+  scanKeysMax: 16, formSaltsMax: 8, heardForMs: 30_000, seenAgainMs: 30_000, tapAfterMs: 60_000, tapAfterLapseMs: 300_000, tapAfterAloneMs: 10_000, waitToConnectMs: 20_000, retryMs: 15_000, retryMaxMs: 300_000, dueAfterMs: 30 * 60_000, scanOnlyConnects: true, docsAgainMax: 3,
   partnerGapMs: 150_000, cutAgainMax: 3
 };
 
