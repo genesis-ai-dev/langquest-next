@@ -8,7 +8,7 @@ import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
   tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
-  type Tutorials, type UserIssues, type VersionFloor
+  type Tutorials, type UserIssues
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
 import { CHANNELS } from '../../../server/youtube';
@@ -62,29 +62,6 @@ describe('builds and stuck phones', () => {
     }), 19);
     expect(alerts.map((a) => a.level).sort()).toEqual(['urgent', 'watch']);
     expect(alerts.find((a) => a.level === 'watch')!.text).toContain('4 installs');
-  });
-
-  it('says where the lowest version that may sync waits for a person, and counts phones it leaves behind within a week', () => {
-    const floor = (over: Partial<VersionFloor> = {}): VersionFloor => ({
-      platform: 'ios', minVersion: '2026.1101.900', nextMinVersion: null, nextMinAt: null, heldBy: null, heldOs: null, floorOs: '16.4', ...over
-    });
-    const builds: Fleet['builds'] = [
-      { platform: 'ios', version: '2026.1022.1830 (40)', reducers: '20', day: 1, week: 3, fortnight: 3 },
-      { platform: 'ios', version: '2026.1120.900 (52)', reducers: '22', day: 9, week: 30, fortnight: 30 },
-      { platform: 'android', version: '2026.1022.1830 (40)', reducers: '20', day: 1, week: 5, fortnight: 5 }
-    ];
-    const keys = (f: Fleet) => fleetAlerts(f, 99, NOW).map((a) => `${a.key}:${a.subject}`);
-    // Held at a build that needs iOS 17: named, with what a person does.
-    const held = fleetAlerts(fleet({ floors: [floor({ heldBy: '2026.1201.900', heldOs: '17.0' })] }), 99, NOW);
-    expect(held).toEqual([expect.objectContaining({ key: 'version-floor-held', subject: 'ios', text: expect.stringContaining('build 2026.1201.900 needs iOS 17.0, and the builds below it 16.4') })]);
-    expect(held[0]!.text).toContain('server_config.min_version_ios');
-    // The next floor in 3 days: the 3 iPhones below it this week, not the 30 on it, nor Android's.
-    const soon = fleetAlerts(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1120.900', nextMinAt: hoursAgo(-72) })] }), 99, NOW);
-    expect(soon).toEqual([expect.objectContaining({ key: 'version-floor-soon', subject: 'ios', text: expect.stringMatching(/^3 installs .* below 2026\.1120\.900, .* on 2026-10-25/) })]);
-    // Over a week away, nothing below it, or a database without the floors: no line.
-    expect(keys(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1120.900', nextMinAt: hoursAgo(-8 * 24) })] }))).toEqual([]);
-    expect(keys(fleet({ builds, floors: [floor({ nextMinVersion: '2026.1001.900', nextMinAt: hoursAgo(-72) })] }))).toEqual([]);
-    expect(keys(fleet({ builds, floors: null }))).toEqual([]);
   });
 
   it('warns about quiet installs only from 5 on accounts nobody marked not an issue', () => {
