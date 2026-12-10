@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../ui/text';
-import { firstName, roleWords, teamLabel, welcomeRoleFor, WELCOME_POINTS } from '../account/accountText';
+import { roleWords, teamLabel, welcomeRoleFor, WELCOME_POINTS } from '../account/accountText';
 import type { Ctx } from '../shell/ctx';
 import { t, Trans } from '../i18n';
 import { Banner, Disclosure, GhostBtn, Group, HelpTop, Ico, LinkBtn, PrimaryBtn, Row, Screen } from '../ui/kit';
@@ -20,7 +20,7 @@ import { signInName } from '../auth/accounts';
 import { highlightsOf, languageInfo, membershipsOf, unitTitle } from '@langquest-next/core';
 
 import { PersonAvatar } from '../ui/UserChip';
-import { personLook } from '../ui/people';
+import { firstName, personLook } from '../ui/people';
 import { reportError } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
 import { homeScreenFor } from '../shell/session';

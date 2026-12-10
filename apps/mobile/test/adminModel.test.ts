@@ -9,7 +9,7 @@ import {
 } from '@langquest-next/core';
 import {
   sameChecks,
-  askedAgo, dropIndex, firstName, flipSwitch, flowSub, flowTitle, flowWho, guideShortName, helpsSummary, invitedTo, joinAnd,
+  askedAgo, dropIndex, flipSwitch, flowSub, flowTitle, flowWho, guideShortName, helpsSummary, invitedTo, joinAnd,
   languageLabel, languageTranslators, moveTo, plainRoleChoices, readableRef, readiness, recordKind, recordSummary,
   ROLE_SWITCHES, scopeLabel, scopeOfBooks, stepTitle, stepWho, switchState, translatorsOf
 } from '../src/admin/adminModel';
@@ -203,8 +203,7 @@ describe('small words', () => {
     expect(askedAgo(undefined, now)).toBe('Asked to join');
   });
 
-  it('name people, languages and guides briefly', () => {
-    expect(firstName('Deng Garang')).toBe('Deng');
+  it('name languages and guides briefly', () => {
     expect(languageLabel('amh')).toBe('Amharic');
     // Bible Aquifer's codes for Chinese in each script.
     expect(languageLabel('zhs')).toBe('Chinese (Simplified)');

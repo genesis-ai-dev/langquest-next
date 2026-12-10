@@ -60,7 +60,7 @@ import { useHelpMode } from '../helpMode/useHelpMode';
 import { HelpRow } from '../helpMode/helpBadge';
 import { BigTop, CountBadge, DashedRow, IconTile, Pills, QuietLink, RadioRow } from '../admin/admin';
 import { inviteFailureText } from '../admin/inviteText';
-import { askedAgo, firstName, QUESTIONS, questionLabel } from '../admin/adminModel';
+import { askedAgo, QUESTIONS, questionLabel } from '../admin/adminModel';
 import { useCheckChoices } from '../admin/useChoices';
 import { clearDraft, setDraftAnswers, startDraft } from '../checks/draft';
 import { draftChanged } from '../checks/languageDraftModel';
@@ -87,7 +87,7 @@ import { namesFor } from '../templates/bookNamesModel';
 import { ReadyChecklist } from '../admin/ready';
 import { howItWorks, plainRoleHelp } from '../admin/readyText';
 import { usePendingRequests, usePlainRoles, useReadySummary } from '../admin/useReadySummary';
-import { personLook } from '../ui/people';
+import { firstName, personLook } from '../ui/people';
 import { PersonAvatar } from '../ui/UserChip';
 import { usePerson } from '../ui/usePerson';
 import { clusterEvents, clusterNamed, GROUPS_OPEN_UP_TO, languageGroups, newClusterId } from '../clusters/model';
@@ -575,7 +575,7 @@ function JoinRequest(ctx: Ctx) {
   // Only roles they may grant where the person is let in (decisions.md 75); with no scope yet, none.
   const roles = usePlainRoles(ctx, scope ?? { level: 'org' });
   const roleId = roles.choices.find((c) => c.id === choice)?.roleId ?? roles.others.find((r) => r.id === choice)?.id ?? null;
-  const first = firstName(who);
+  const first = firstName(who) || who;
   async function decide(accept: boolean) {
     if (busy || (accept && (!roleId || !scope))) return;
     setBusy(true);

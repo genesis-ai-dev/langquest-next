@@ -39,6 +39,7 @@ import { currentLocale, t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
 import { indexesFor } from '../sync/indexes';
 import { Banner, Field, GhostBtn, Header, Ico, IconBtn, PrimaryBtn, QuietLinks, Screen, SectionLabel, Sheet, type IconName } from '../ui/kit';
+import { firstName } from '../ui/people';
 import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import { passageCrumbs, type PassageView } from '../passage/passageView';
@@ -312,7 +313,7 @@ export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
     : rec.failureCount > 0 ? <SaveProblem message={rec.error || t('backTranslation.partNotSaved')} retryLabel={t('backTranslation.retrySaving')} busy={rec.busy} onRetry={() => void rec.retryFailed()} />
     : rec.error ? <RecorderProblem rec={rec} /> : null;
   const mine = of.by === me;
-  const who = ctx.name(of.by).split(' ')[0] ?? ctx.name(of.by);
+  const who = firstName(ctx.name(of.by));
   const partN = part ? part.index + 1 : null;
   const partVerse = part ? verseOf(part.index) : null;
   const partLabel = partN ? [t('backTranslation.part', { n: partN }), partVerse].filter(Boolean).join(' · ') : '';
@@ -391,7 +392,7 @@ export function BackTranslationBody({ ctx, v, kind, of, source: made }: {
                     {part && heardHashes.length ? (
                       <ClipPlayer language={ctx.language} hashes={heardHashes} listen={loop.hooks}
                         title={playerTitle}
-                        sub={made ? t('backTranslation.nameDrag', { name: ctx.name(made.by).split(' ')[0] ?? ctx.name(made.by) }) : mine ? t('backTranslation.youDrag') : t('backTranslation.nameDrag', { name: who })}
+                        sub={made ? t('backTranslation.nameDrag', { name: firstName(ctx.name(made.by)) }) : mine ? t('backTranslation.youDrag') : t('backTranslation.nameDrag', { name: who })}
                         onNote={(s) => setNoteAt(Math.round(s * 1000))} />
                     ) : part ? <Text style={[txt.smMuted, { textAlign: 'center' }]}>{t('backTranslation.nothingForPart', { language: heardLanguage })}</Text> : null}
                   </>

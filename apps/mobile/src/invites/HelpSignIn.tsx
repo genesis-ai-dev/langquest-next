@@ -7,6 +7,7 @@ import { canHelpSignIn, issueSignInCode } from './invites';
 import { APP_URL } from '../web/appUrl';
 import { signInUri } from './inviteCode';
 import { Banner, Card, Group, Ico, PrimaryBtn, Row, Sheet, Toggle } from '../ui/kit';
+import { firstName } from '../ui/people';
 import { txt } from '../ui/textStyles';
 import { noteExpected } from '../diagnostics/report';
 import { signInFailure } from '../org/model';
@@ -37,7 +38,7 @@ export function HelpSignIn(props: { memberId: string; who: string }) {
     return () => { active = false; };
   }, [props.memberId]);
   if (!may) return null;
-  const first = props.who.split(' ')[0] || props.who;
+  const first = firstName(props.who) || props.who;
   async function make() {
     setBusy(true);
     setError('');

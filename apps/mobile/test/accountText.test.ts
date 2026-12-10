@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Update } from '@langquest-next/core';
 import {
-  firstName, groupByRead, joinRequestIdOf, ownName, teamLabel, updateText, VISION_STEPS, welcomeRoleFor,
+  groupByRead, joinRequestIdOf, ownName, teamLabel, updateText, VISION_STEPS, welcomeRoleFor,
   WELCOME_POINTS
 } from '../src/account/accountText';
 
@@ -52,11 +52,6 @@ describe('inbox words', () => {
     expect(joinRequestIdOf(JSON.stringify(['org1', 'join', 'admin', 'req-9']))).toEqual({ orgId: 'org1', requestId: 'req-9' });
     expect(joinRequestIdOf('plain-id')).toBeNull();
     expect(joinRequestIdOf(JSON.stringify(['org1', 'task', 'admin', 'x']))).toBeNull();
-  });
-
-  it('uses first names', () => {
-    expect(firstName('Sarah Kim')).toBe('Sarah');
-    expect(firstName('You')).toBe('You');
   });
 });
 

@@ -6,6 +6,7 @@
 import { checkPeople, questionsForKind, type Commands, type OrgState, type PassageLines, type QuestionSpec } from '@langquest-next/core';
 import { checkName } from '../admin/adminModel';
 import { t } from '../i18n';
+import { firstName } from '../ui/people';
 import type { PassageView } from './passageView';
 import { sendTargetLabel, type NameFn } from './recordTextModel';
 import { usualTargetFor, type UsualTarget } from './sendTarget';
@@ -79,7 +80,7 @@ export function askModel(o: {
   // Nothing goes to someone without the app: the button says what it does (UI audit, finding 87).
   const buttonLabel = outside ? t('passage.ask.saveRequest')
     : chosen === TEAM && team ? t('passage.published.askTarget', { target })
-    : target ? t('passage.ask.askName', { name: target.split(' ')[0] }) : t('passage.ask.chooseSomeone');
+    : target ? t('passage.ask.askName', { name: firstName(target) }) : t('passage.ask.chooseSomeone');
   return { isRecord, kindId, check, title, usual, others, team, teamPeople, chosen, asked, outside, target, ready, buttonLabel };
 }
 

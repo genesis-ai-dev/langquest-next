@@ -448,11 +448,6 @@ export function askedAgo(createdAt: string | undefined, now: number): string {
   return d === 1 ? t('admin.asked.yesterday') : t('admin.asked.days', { count: d });
 }
 
-/** A person's first name, for "Let Deng in". */
-export function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] || name;
-}
-
 /** Names of the languages Bibles and guides are written in, for lines like "Amharic and English Bibles"; else the code. */
 export function languageLabel(code: string | null | undefined): string {
   if (!code) return '';

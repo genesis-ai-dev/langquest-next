@@ -26,6 +26,7 @@ import { HelpBadge, HelpClip, HelpHost, HelpRow } from '../helpMode/helpBadge';
 import { t } from '../i18n';
 import { formatClock, formatNumber } from '../i18n/format';
 import { Badge, Chip, ChipRow, Field, GhostBtn, Group, HelpInfo, HelpToggle, Ico, IconBtn, LinkBtn, PrimaryBtn, Row, type IconName } from '../ui/kit';
+import { firstName } from '../ui/people';
 import { txt } from '../ui/textStyles';
 import { useLayout } from '../ui/useLayout';
 import type { PassageView } from '../passage/passageView';
@@ -407,7 +408,7 @@ function BiblePassage(props: { ctx: Ctx; v: PassageView; takeId: string; transla
                   </VerseTap>
                   {notes.length ? (
                     <NotesBy open={open} label={open ? t('review.simple.hideNotes', { count: notes.length, verse: row.key }) : t('review.simple.showNotes', { count: notes.length, verse: row.key })}
-                      names={[...new Set(notes.map((n) => ctx.name(n.by).split(' ')[0]))].join(', ')} onPress={() => setOpenVerse(open ? null : row.key)} />
+                      names={[...new Set(notes.map((n) => firstName(ctx.name(n.by))))].join(', ')} onPress={() => setOpenVerse(open ? null : row.key)} />
                   ) : null}
                   {open ? notes.map((n) => (
                     <HelpRow key={n.id} of="review.verseNote">

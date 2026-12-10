@@ -6,6 +6,7 @@
 // in the language showing (LAN-42); the tests read it in English.
 import type { Role, Scope, Update } from '@langquest-next/core';
 import { t } from '../i18n';
+import { firstName } from '../ui/people';
 
 // ---- Inbox (INBOX-1) -------------------------------------------------------------------
 
@@ -22,10 +23,6 @@ interface UpdateWords {
   kindName: (kindId: string | undefined) => string;
   /** Does this kind make content (a back translation) rather than give a verdict? */
   produces?: (kindId: string) => boolean;
-}
-
-export function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
 }
 
 /** One update as the demo words it: a title, a line under it, and its icon. */
