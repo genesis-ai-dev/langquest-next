@@ -528,3 +528,73 @@ export function liveBoxes(s: LiveState, frames = LIVE_BARS, end = s.count, recor
 export function liveHeight(db: number): number {
   return Math.min(1, Math.max(0, (db + 60) / 54));
 }
+
+// ---- on screen: where the waveform's boxes, ×s and +s sit (LiveParts.tsx draws them) ----
+
+/** The × in a box's corner, and the + in room no box covers: their size on screen. */
+export const MARK_SIZE = 22;
+/** How near an edge a finger lands to take hold of it. */
+const EDGE_REACH = 16;
+/** A silence's box stands this far inside the parts' boxes beside it, so the two borders do not run together. */
+export const SILENCE_INSET = 2;
+/** A + shows only in room this wide on screen, so it never covers a box's edge; nearer, smaller room shows its own. */
+const ADD_ROOM = MARK_SIZE + 16;
+/** A silence's × shows only on a box this wide on screen, so it never lands on a part's. */
+export const SILENCE_X_ROOM = MARK_SIZE + 8;
+/** A box's key: a part's or a silence's, by its index. */
+export const boxKey = (b: Pick<LiveBox, 'index' | 'silence'>) => `${b.silence ? 's' : 'p'}${b.index}`;
+
+/** Where a box's sides are on screen; a silence's stand inside its parts'. */
+export function boxEdges(b: LiveBox, bw: number): [number, number] {
+  return b.silence ? [b.from * bw + SILENCE_INSET, b.to * bw - SILENCE_INSET] : [b.from * bw, b.to * bw];
+}
+
+/** How much of a box is on screen. */
+export function visibleWidth(b: LiveBox, bw: number, size: { w: number }): number {
+  const [x0, x1] = boxEdges(b, bw);
+  return Math.min(x1, size.w) - Math.max(x0, 0);
+}
+
+export type AddSpot = { gap: LiveGap; left: number; right: number; cx: number; cy: number };
+
+/** Where each gap's + sits: in the middle of the gap as far as it is on screen, on the row of the ×s, where there is room for it. */
+export function addSpots(gaps: LiveGap[], first: number, bw: number, size: { w: number; h: number }): AddSpot[] {
+  return gaps.flatMap((gap) => {
+    const left = Math.max(0, (gap.from - first) * bw), right = Math.min(size.w, (gap.to - first) * bw);
+    return right - left >= ADD_ROOM ? [{ gap, left, right, cx: (left + right) / 2, cy: size.h - MARK_SIZE / 2 - 4 }] : [];
+  });
+}
+
+/** Where a box's × sits: its bottom-right corner, or under the middle of a box too narrow for that. */
+export function dropSpot(x0: number, x1: number, size: { w: number; h: number }): { cx: number; cy: number } {
+  const right = Math.min(x1, size.w), left = Math.max(x0, 0);
+  const wide = right - left >= MARK_SIZE + 8;
+  return { cx: wide ? right - MARK_SIZE / 2 - 4 : (left + right) / 2, cy: size.h - MARK_SIZE / 2 - 4 };
+}
+
+export type Hit = { kind: 'drop'; index: number; silence?: boolean } | { kind: 'add'; gap: LiveGap } | { kind: 'box'; index: number; silence?: boolean } | { kind: 'edge'; index: number; edge: 'from' | 'to' } | { kind: 'pan' };
+
+/** What a finger landing at `x`, `y` takes hold of on a stopped waveform: a ×, a +, then a part's edge or box, then a silence's box. */
+export function hitTest(x: number, y: number, boxes: LiveBox[], bw: number, size: { w: number; h: number }, s: LiveState, silenceXs: LiveBox[], adds: AddSpot[]): Hit {
+  const done = boxes.filter((b) => !b.open && !b.silence);
+  const near = (cx: number, cy: number) => Math.hypot(x - cx, y - cy) <= MARK_SIZE / 2 + 8;
+  for (const b of [...done, ...silenceXs]) {
+    const { cx, cy } = dropSpot(...boxEdges(b, bw), size);
+    if (near(cx, cy)) return { kind: 'drop', index: b.index, ...(b.silence ? { silence: true } : {}) };
+  }
+  const add = adds.find((a) => near(a.cx, a.cy));
+  if (add) return { kind: 'add', gap: add.gap };
+  let best: { index: number; edge: 'from' | 'to'; d: number } | null = null;
+  for (const b of done) {
+    const reach = Math.min(EDGE_REACH, Math.max(6, ((b.to - b.from) * bw) / 3));
+    for (const edge of ['from', 'to'] as const) {
+      const d = Math.abs(x - (edge === 'from' ? b.from : b.to) * bw);
+      if (d <= reach && (!best || d < best.d) && s.parts[b.index]?.chunk) best = { index: b.index, edge, d };
+    }
+  }
+  if (best) return { kind: 'edge', index: best.index, edge: best.edge };
+  const inside = done.find((b) => x >= b.from * bw && x <= b.to * bw);
+  if (inside) return { kind: 'box', index: inside.index };
+  const silent = boxes.find((b) => b.silence && !b.open && x >= b.from * bw && x <= b.to * bw);
+  return silent ? { kind: 'box', index: silent.index, silence: true } : { kind: 'pan' };
+}
