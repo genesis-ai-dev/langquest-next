@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { FIELD_PROFILES, brokenCalls, callsAt, callsIn, missing, releaseBranch, schemaAfter, serverHere, serverOfMain } from './server-calls.mjs';
+import { FIELD_PROFILES, brokenCalls, callsAt, callsIn, missing, phoneCalls, releaseBranch, schemaAfter, serverHere, serverOfMain } from './server-calls.mjs';
 
 /** A release branch deploys no server, so its code's calls are on main's (decisions.md 155). */
 const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -114,5 +114,20 @@ describe('a broken call', () => {
     expect(brokenCalls({ byBuild, added: new Map([['from:old_view', 'abc']]) }, builds, server)).toEqual([
       { call: 'from:old_view', build: undefined, commit: 'abc' },
     ]);
+  });
+});
+
+describe('the calls an OTA update brought', () => {
+  // PR 980 merged with a merge commit; a commit on its branch added languoid_requests_of and a later one took it out.
+  const merge = '5f70c6709fdee451fa67bcae7c5c859b307d3ce2';
+  const known = (() => {
+    try { execFileSync('git', ['cat-file', '-e', `${merge}^{commit}`], { stdio: 'ignore' }); return true; } catch { return false; }
+  })();
+
+  it.skipIf(!known)('are what each merge brought to main, never what a merged branch added and took out again', () => {
+    const { added } = phoneCalls(`${merge}^1`, [], merge);
+    expect(added.has('rpc:languoid_request_send')).toBe(true);
+    expect(added.has('rpc:languoid_requests_of')).toBe(false);
+    expect(added.has('rpc:languoid_request_withdraw')).toBe(false);
   });
 });
