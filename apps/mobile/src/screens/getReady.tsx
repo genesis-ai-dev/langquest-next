@@ -14,7 +14,7 @@
 // question 1 alone, as "What to translate" from a ready language's page.
 import {
   newCommandId, commands, CUSTOM_FLOW, deriveFlow, keyTermFieldsFor, keyTermsFor, languageName, materialsFor,
-  followerItemId, goesWith, helpsSize, isTemplateDoc, recommendedFor, templateBooks,
+  goesWith, helpsSize, isTemplateDoc, templateBooks,
   type CollectionDoc, type EventSpec, type LibraryDoc, type SourceDoc
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -34,23 +34,15 @@ import { indexesFor } from '../sync/indexes';
 import { Badge, Banner, Chip, EmptyState, Group, Header, PrimaryBtn, QuietLinks, Row, Screen, SearchField, SectionLabel, Sheet } from '../ui/kit';
 import { useHardwareBack } from '../ui/useHardwareBack';
 import { txt } from '../ui/textStyles';
-import type { SharedItem } from '../library/model';
-import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
+import { useLibrary, useLibraryDocs } from '../library/useLibrary';
 import { booksInScope, LANGUAGE_SCOPES, languageScopeLabel, mayGrantAt, type LanguageScope } from '../org/orgAdmin';
-import { helpsCount, recState, sourceFacts } from '../reference/model';
+import { helpsCount, sourceFacts } from '../reference/model';
 import { mediaLine } from '../sources/model';
-import { useRecommend } from '../reference/useReference';
-import {
-  guidesArriving, helpItems, helpSections, inLibrary, matchesWords, reachesWhenChosen, relatedLinks, searchHelps, turnOnSay, turnOnWith, type HelpItem, type TurnOn
-} from '../reference/helpItemsModel';
-import { referenceFailure } from '../reference/failureModel';
-import { addBibleBrainSource } from '../reference/referenceActions';
-import { bibleDetail } from '../sources/bibleBrainAdmin';
-import { useBibleBrainSummaries } from '../sources/useBibleBrainBibles';
+import { helpSections, inLibrary, matchesWords, plainName, relatedLinks, searchHelps, type HelpItem } from '../reference/helpItemsModel';
+import { useHelpItems, useReferenceLanguageSave } from '../reference/useHelpItems';
 import { GuideLanguageSheet } from '../reference/GuideLanguageSheet';
-import { chooseSetLanguage, chooseSetLanguages, hideSet, patternOf, setKindOf, setReach, type ReferenceSay, type SetMember } from '../reference/guideSets';
-import { docInLanguages, docLanguage, languagesLine, languagesSays, readerLanguage, sameCodes, sameLanguage, teamLanguage, teamLanguages } from '../reference/languages';
-import { memberIn } from '../reference/languageChoices';
+import { patternOf } from '../reference/guideSets';
+import { docInLanguages, docLanguage, languagesLine, readerLanguage, teamLanguages } from '../reference/languages';
 import { ReferenceLanguageChip, ReferenceLanguagePage } from '../reference/ReferenceLanguagePage';
 import { useReferenceLanguages } from '../reference/useReferenceLanguages';
 import { failureMessage } from '../diagnostics/report';
@@ -60,7 +52,7 @@ import { BigTop, CheckRow, SwitchRow, ChoiceCard, DashedRow, InviteCode, Numbere
 import { useGroupInvite } from '../admin/useGroupInvite';
 import {
   sameChecks,
-  flowSub, flowTitle, flowWho, guideShortName, joinAnd, languageLabel, QUESTIONS, questionLabel, recordSummary, scopeOfBooks,
+  flowSub, flowTitle, flowWho, guideShortName, languageLabel, QUESTIONS, questionLabel, recordSummary, scopeOfBooks,
   type PlainRoleId } from '../admin/adminModel';
 import { shareInvite } from '../invites/shareInvite';
 import { ReadyChecklist } from '../admin/ready';
@@ -248,156 +240,6 @@ function RecordStep({ ctx, lang, header, next, only }: StepProps) {
 // ---- 2 What will help them? ----------------------------------------------------------------------
 
 /**
- * Everything that can help a language's team: the organization's Bibles,
- * guides, key words and notes, and the Bibles, guides and key words (in the
- * language its team reads) that other organizations share. On means
- * recommended to this language, as Bibles and Guides and Notes write it.
- * Turning one on turns on what goes with it (decision 172).
- */
-function useHelpItems(ctx: Ctx) {
-  const lib = useLibrary(ctx);
-  const org = ctx.org.state;
-  const state = ctx.language.state;
-  const languageId = ctx.language.languageId;
-  const shared = useSharedItems('material', lib.orgId);
-  const items = lib.items('material').filter((it) => it.current && !it.archived);
-  const others = shared.rows.filter((s) => s.latest_hash && !org?.library[followerItemId(org?.library ?? {}, s.org_id, s.item_id)]);
-  const docs = useLibraryDocs(lib.orgId, [...items.map((it) => it.current), ...others.map((s) => s.latest_hash)], { deps: false });
-  const rec = useRecommend(ctx);
-  const [busy, setBusy] = useState(false);
-  const offered = recommendedFor(org?.recommendations, state);
-  const reads = teamLanguage(org, state, languageId);
-  const languages = teamLanguages(org, state, languageId);
-  const reader = readerLanguage();
-  // Sibling languages arrive after the one already in the library (reference/helpItemsModel.ts).
-  const docsPending = others.some((s) => !!s.latest_hash && !docs.get(s.latest_hash));
-  const guidesIncoming = guidesArriving(shared.loaded, docsPending, !!docs.error);
-  // Bible Brain's Bibles in the team's languages, after the library's: the same Bibles New language offered (LAN-194).
-  const bibleBrain = useBibleBrainSummaries(languages.flatMap(sameCodes));
-  const versifications = useSharedItems('versification', lib.orgId);
-  const out = helpItems({
-    items, others, doc: docs.get, itemOf: lib.item, recommendations: org?.recommendations, state, offered, reads, reader, guidesIncoming, bibleBrain
-  });
-  const may = ctx.session.can('manage_reference');
-  const readsName = languageLabel(reads);
-  /**
-   * Its item in the library: another organization's is followed first, with automatic updates (copied when it may not be followed);
-   * a Bible Brain Bible is published there as Add a Bible publishes it.
-   */
-  const take = async (x: { itemId: string | null; shared: SharedItem | null; bibleBrain?: { bibleId: string } }) =>
-    x.itemId ?? (x.bibleBrain ? await addBibleBrainSource(lib, await bibleDetail(x.bibleBrain.bibleId), versifications.rows)
-      : await lib.adopt(x.shared!));
-  /** The says that turn on what goes with something turned on (decision 172): a set in the language `turnOnWith` chose, anything else as its switch would. */
-  async function withSays(plan: readonly TurnOn[]): Promise<ReferenceSay[]> {
-    const level = { kind: 'language' as const, languageId };
-    const now = ctx.language.state;
-    const says: ReferenceSay[] = [];
-    for (const { item, member } of plan) {
-      if (item.set && member) {
-        const itemId = await take(member);
-        const set = { ...item.set.set, members: item.set.set.members.map((x) => (x === member ? { ...x, itemId, shared: null } : x)) };
-        says.push(...chooseSetLanguage(set, itemId, now).says);
-      } else {
-        const itemId = await take(item);
-        says.push(turnOnSay(itemId, item.kind, recState(org?.recommendations, now, level, itemId), item.doc));
-      }
-    }
-    return says;
-  }
-  const withMessage = (h: HelpItem, plan: readonly TurnOn[]) =>
-    t('getReady.helps.turnedOnWith', { name: helpName(h, readsName), related: joinAnd(plan.map((p) => helpName(p.item, readsName))) });
-  async function toggle(h: HelpItem) {
-    if (busy || !may || !languageId) return;
-    setBusy(true);
-    try {
-      const itemId = await take(h);
-      const level = { kind: 'language' as const, languageId };
-      const r = recState(org?.recommendations, state, level, itemId);
-      // Turned on, what goes with it comes on too, in one step that its switch takes back (decisions 134, 172); off touches nothing else.
-      const plan = turnOnWith(h, out, docLanguage(h.doc), reader);
-      if (plan.length) {
-        await sayAll({ says: [turnOnSay(itemId, h.kind, r, h.doc), ...await withSays(plan)] }, withMessage(h, plan));
-        return;
-      }
-      // Off: a Bible, key-word list or set of notes stops being recommended here (hidden when the organization recommends it); a guide or note is hidden here.
-      // On: what was hidden follows the organization again, else it is recommended here.
-      const chosenOnly = reachesWhenChosen(h.kind, h.doc);
-      const action = h.on
-        ? (chosenOnly && !r.org ? 'inherit' : 'hide')
-        : (r.language === 'hidden' && (r.org || !chosenOnly) ? 'inherit' : 'recommend');
-      await rec.run(level, itemId, h.name, action);
-    } catch (e) {
-      ctx.toast(t('common.notSaved', { reason: referenceFailure('offer reference', e) }), 'problem'); // i18n-ignore: log label
-    } finally {
-      setBusy(false);
-    }
-  }
-  /** Language-stream writes for one set's says, in one step; the same row changes it back (decision 134). */
-  async function sayAll(plan: { says: ReferenceSay[] }, message: string) {
-    const specs = (list: ReferenceSay[]) => list.map((p) => ({ id: newCommandId(ctx.session.actorId, Crypto.randomUUID()), type: 'v1.ReferenceSet', payload: p } as EventSpec));
-    if (!plan.says.length) return;
-    try {
-      await ctx.act(specs(plan.says), message);
-    } catch {
-      // ctx.act has already said "Not saved" and why.
-    }
-  }
-  /**
-   * Offer a guide set (or FIA's key words) in one language: taken into the library first when it is another organization's,
-   * then the team's only language of it. Turned on, what goes with it comes on too, in this language as far as it can (decision 172).
-   */
-  async function chooseLanguage(h: HelpItem, m: SetMember) {
-    if (busy || !may || !languageId || !h.set) return;
-    setBusy(true);
-    try {
-      const itemId = await take(m);
-      const set = { ...h.set.set, members: h.set.set.members.map((x) => (x === m ? { ...x, itemId, shared: null } : x)) };
-      const now = ctx.language.state;
-      const plan = turnOnWith(h, out, m.language, reader);
-      const says = [...chooseSetLanguage(set, itemId, now).says, ...await withSays(plan)];
-      const message = plan.length ? withMessage(h, plan)
-        : setKindOf(set) !== 'guide' ? t('getReady.helps.wordSetChosen', { name: set.name, language: languageLabel(m.language) })
-        : t('getReady.helps.setChosen', { name: guideShortName(set.name), language: languageLabel(m.language) });
-      await sayAll({ says }, message);
-    } catch (e) {
-      ctx.toast(t('common.notSaved', { reason: referenceFailure('choose guide language', e) }), 'problem'); // i18n-ignore: log label
-    } finally {
-      setBusy(false);
-    }
-  }
-  /** Offer a dictionary (Caleb, 2026-12-07) or a guide set (2026-12-08) in each language ticked, each taken into the library first when it is another organization's. */
-  async function chooseLanguages(h: HelpItem, ms: SetMember[]) {
-    if (busy || !may || !languageId || !h.set || !ms.length) return;
-    setBusy(true);
-    try {
-      const taken = new Map<SetMember, string>();
-      for (const m of ms) taken.set(m, await take(m));
-      const set = { ...h.set.set, members: h.set.set.members.map((x) => (taken.has(x) ? { ...x, itemId: taken.get(x)!, shared: null } : x)) };
-      const plan = turnOnWith(h, out, ms[0]!.language, reader);
-      const says = [...chooseSetLanguages(set, [...taken.values()], ctx.language.state).says, ...await withSays(plan)];
-      const message = plan.length ? withMessage(h, plan) : (setKindOf(set) === 'guide'
-        ? t('getReady.helps.setChosen', { name: guideShortName(set.name), language: languagesLine(ms.map((m) => m.language)) })
-        : t('getReady.helps.dictionaryChosen', { name: set.name, language: languagesLine(ms.map((m) => m.language)) }));
-      await sayAll({ says }, message);
-    } catch (e) {
-      ctx.toast(t('common.notSaved', { reason: referenceFailure('choose guide language', e) }), 'problem'); // i18n-ignore: log label
-    } finally {
-      setBusy(false);
-    }
-  }
-  /** Stop offering a guide set to the team, in every language. */
-  async function setOff(h: HelpItem) {
-    if (busy || !may || !languageId || !h.set) return;
-    setBusy(true);
-    await sayAll(hideSet(h.set.set, ctx.language.state), setKindOf(h.set.set) !== 'guide'
-      ? t('getReady.helps.wordSetOff', { name: h.set.set.name })
-      : t('getReady.helps.setOff', { name: guideShortName(h.set.set.name) }));
-    setBusy(false);
-  }
-  return { items: out, toggle, chooseLanguage, chooseLanguages, setOff, busy, may, reads, languages, loading: guidesIncoming, get: docs.get };
-}
-
-/**
  * A guide set's row asks which language, including when the set is already
  * on. Turning it off is the sheet's own control ("Don't offer …"). A
  * patterned collection that is on is the same choice, never a switch off.
@@ -488,55 +330,21 @@ function ReferenceLanguageStep({ ctx, lang, header, back, onDone }: StepProps & 
   const state = ctx.language.state!;
   const org = ctx.org.state;
   const languageId = ctx.language.languageId;
-  const lib = useLibrary(ctx);
   // The languages the team's material may be in, the main one first (decision 130).
   const current = teamLanguages(org, state, languageId);
   const [picked, setPicked] = useState<string[] | null>(null);
   const values = picked ?? current;
-  const value = values[0]!;
   const refs = useReferenceLanguages(ctx, [...values, readerLanguage(), 'eng']);
   // The question names Bibles only for a language that translates one (LAN-143).
   const tplHash = state.template?.value?.docHash;
   const tpl = useLibraryDocs(ctx.language.orgId, [tplHash], { deps: false }).get(tplHash);
   const bible = tpl && isTemplateDoc(tpl) ? !!tpl.bible : undefined;
-  const may = ctx.session.can('manage_reference');
-  const [busy, setBusy] = useState(false);
+  const saving = useReferenceLanguageSave(ctx);
+  const { busy, may } = saving;
 
   async function save() {
     if (busy) return;
-    const moved = languagesSays(current, values).length > 0;
-    if (!may || !moved) { onDone(); return; }
-    setBusy(true);
-    const says: { type: 'v1.ReferenceLanguageSet' | 'v1.ReferenceLanguageAdded' | 'v1.ReferenceSet'; payload: object }[] = languagesSays(current, values);
-    try {
-      // A guide set follows the main language only.
-      for (const set of sameLanguage(value, current[0]) ? [] : refs.sets) {
-        // A set the team has follows the language; one it does not have stays off.
-        const reach = setReach(set, org?.recommendations, state);
-        const m = memberIn(set, value);
-        // A set the admin offers in several languages keeps them all (Caleb, 2026-12-08).
-        if (!m || reach.length !== 1 || sameLanguage(reach[0]!.language, value)) continue;
-        const itemId = m.itemId ?? await lib.adopt(m.shared!);
-        const held = { ...set, members: set.members.map((x) => (x === m ? { ...x, itemId, shared: null } : x)) };
-        const plan = chooseSetLanguage(held, itemId, ctx.language.state);
-        says.push(...plan.says.map((p) => ({ type: 'v1.ReferenceSet' as const, payload: p })));
-      }
-    } catch (e) {
-      ctx.toast(t('common.notSaved', { reason: referenceFailure('reference language', e) }), 'problem'); // i18n-ignore: log label
-      setBusy(false);
-      return;
-    }
-    const specs = (list: typeof says) => list.map((x) => ({ id: newCommandId(ctx.session.actorId, Crypto.randomUUID()), ...x } as EventSpec));
-    try {
-      // Choosing the earlier languages again changes it back (decision 134).
-      await ctx.act(specs(says), t('getReady.language.saved', { team: lang, language: joinAnd(values.map(languageLabel)) }));
-    } catch {
-      // ctx.act has already said "Not saved" and why.
-      setBusy(false);
-      return;
-    }
-    setBusy(false);
-    onDone();
+    if (await saving.save({ current, values, sets: refs.sets, team: lang })) onDone();
   }
 
   return (
@@ -598,11 +406,6 @@ function useHelpSearch(items: readonly HelpItem[]) {
   /** Nothing found: what was typed, or the filter. */
   const nothing = query.trim() ? t('common.nothingMatches', { query: query.trim() }) : t('reference.guides.nothingMatches');
   return { query, searching, found, goesWith, bar, below, nothing };
-}
-
-/** A help's name as its row shows it, for a toast: "FIA study guides", "FIA key words", without the team's language. */
-function helpName(x: HelpItem, reads: string): string {
-  return x.kind === 'guide' ? t('getReady.helps.namedGuides', { name: guideShortName(x.name) }) : plainName(x.name, reads);
 }
 
 /** "302 words": a key-word set's, in the language chosen (nothing while it is off); a single list's own. */
@@ -881,11 +684,6 @@ function HelpsPage({ ctx }: { ctx: Ctx }) {
 function inTeamLanguage(x: HelpItem, languages: readonly string[]): boolean {
   if (x.on || x.set) return true;
   return docInLanguages(x.doc, languages);
-}
-
-/** "FIA study guides (English)" for a team that reads English: "FIA study guides". */
-function plainName(name: string, reads: string): string {
-  return name.replace(new RegExp(`\\s*\\(${reads}\\)\\s*$`), '').trim() || name;
 }
 
 /** "From LangQuest" for one followed from or shared by another organization, else where it comes from. */
