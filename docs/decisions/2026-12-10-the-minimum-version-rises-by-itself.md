@@ -26,8 +26,8 @@ rebuild as its version (157), so the two stores never share one.
 - The app gives the date first, from the first time it hears of it.
   `app_versions()` also returns the version that becomes the floor next,
   and when. Once that floor passes a phone's version, the "New version
-  available" bar says "Update by <date> to keep getting your team's work",
-  so a phone that reaches the server only now and then still learns the
+  available" bar says "You will be required to update on <date>", so a
+  phone that reaches the server only now and then still learns the
   day three weeks ahead. In the last week the bar has no close button
   (`src/appVersion/appVersionModel.ts`, `due`). The phone saves the
   server's answer, so it shows the bar offline too; but only the server's

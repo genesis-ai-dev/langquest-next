@@ -889,8 +889,8 @@ Steps:
    then do it once more.
 
 Expected:
-- Step 1: a bar says "Update by <the day 19 days from now> to keep getting
-  your team's work", with "Update" and a close button.
+- Step 1: a bar says "You will be required to update on <the day 19 days
+  from now>", with "Update" and a close button.
 - Step 2: the bar says the day 6 days from now, and has no close button,
   closed before or not. Sync carries on.
 - Step 3: the store page opens.

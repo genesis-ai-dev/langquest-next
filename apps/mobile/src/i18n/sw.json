@@ -8135,7 +8135,7 @@
     "required": "Tafadhali sasisha programu",
     "requiredSub": "Rekodi na mabadiliko yako bado yanaenda kwa timu yako. Hakuna jipya kutoka kwao litakalofika kwenye simu hii hadi usasishe.",
     "requiredBar": "Sasisha ili upate kazi ya timu yako",
-    "due": "Sasisha kabla ya {{date}} ili uendelee kupata kazi ya timu yako",
+    "due": "Utahitajika kusasisha tarehe {{date}}",
     "grace": "Sasisha sasa ili uendelee kupata kazi ya timu yako",
     "keepWorking": "Endelea kufanya kazi",
     "keepWorkingHelp": "Hufunga hiki kwa sasa. Unaweza kuendelea kurekodi; kazi yako bado inaenda kwa timu yako."
