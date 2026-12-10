@@ -122,3 +122,20 @@ at a time, with a chip for each team language at the top, in the same order,
 in place of one section under the other. Bible Brain has dozens of English
 Bibles, and a section for each language put the Swahili ones below a long
 English list. A language found by a search gets a chip of its own.
+
+Amended (2026-12-08, Caleb Koster): a study guide set (FIA) may be offered
+to a team in several languages, ticked as a dictionary's are, in place of
+one. Reviewers on one team can know different languages, so each person
+reads a passage's guide in the first language they know (Me → Languages I
+know), else in the team's reference language. Where a passage has no guide
+in the person's language, the team's shows, with a mark: the person's
+language struck through, then the one shown. With one language ticked,
+nothing changes. A team's change of reference language still moves a set
+that has one language, and leaves a set with several as it is
+(docs/decisions/2026-12-04-each-person-sees-their-languages-first.md).
+
+Amended (2026-12-09, Caleb Koster): the reference language page lists the
+ten languages with the most to read, and its search finds any language in
+the language list, each saying what it has; languages the app cannot name
+take the language list's name
+(docs/decisions/2026-12-09-a-language-without-a-name-takes-the-language-lists.md).

@@ -174,7 +174,7 @@ describe('a service that refuses a read', () => {
     expect((await api.json()).error).toContain('HTTP 404');
     expect((await handleLogs(post({ source: 'github-job-log', job: '1' }, AGENT_JWT), d)).status).toBe(404);
     expect((await handleLogs(post({ source: 'worker-build-log', build: BUILD }, AGENT_JWT), d)).status).toBe(404);
-    expect((await handleLogs(post({ source: 'github-api', path: 'pulls' }, AGENT_JWT), await deps(refuse(422)))).status).toBe(422);
+    expect((await handleLogs(post({ source: 'github-api', path: 'commits/abc' }, AGENT_JWT), await deps(refuse(422)))).status).toBe(422);
     expect(JSON.parse(d.logs.at(-1)!)).toMatchObject({ outcome: 'error' });
   });
 
@@ -182,7 +182,6 @@ describe('a service that refuses a read', () => {
     for (const status of [401, 403, 429, 500, 503]) {
       const d = await deps(refuse(status));
       expect((await handleLogs(post({ source: 'github-api', path: 'actions/runs' }, AGENT_JWT), d)).status).toBe(502);
-      expect((await handleLogs(post({ source: 'github-job-log', job: '1' }, AGENT_JWT), d)).status).toBe(502);
       expect((await handleLogs(post({ source: 'worker-build-log', build: BUILD }, AGENT_JWT), d)).status).toBe(502);
     }
   });

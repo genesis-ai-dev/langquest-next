@@ -15,7 +15,7 @@ import { countEvent } from './changes';
  * events. Snapshots are tagged with this; a client only loads snapshots at
  * its own version.
  */
-export const REDUCER_VERSION = 27;
+export const REDUCER_VERSION = 28;
 
 // The revision and the change log live in changes.ts; re-exported for the callers that read them here.
 export { markChanged, stateRevision } from './changes';
@@ -375,6 +375,8 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
 
     case 'v1.KeyTermSharedLinked':
     case 'v1.KeyTermLinkNoted':
+    case 'v1.KeyTermRowJoined':
+    case 'v1.KeyTermRowNoted':
       applyLanguageSharedLinkEvent((state.sharedLinks ??= emptyLanguageSharedLinks()), event);
       break;
 
@@ -386,6 +388,7 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.ReferenceSet':
     case 'v1.ReferenceLanguageSet':
     case 'v1.ReferenceLanguageAdded':
+    case 'v1.VideoDownloadsSet':
     case 'v1.PassageReferenceLinked':
     case 'v1.ReferencesUsed':
       applyReferenceEvent(state, event);
@@ -442,6 +445,8 @@ export function applyLanguageEvent(state: LanguageState, event: AnyEvent): Langu
     case 'v1.OrgKeyTermLinkNoted':
     case 'v1.OrgKeyTermRecordingSet':
     case 'v1.OrgKeyTermLanguageNamed':
+    case 'v1.OrgKeyTermRowJoined':
+    case 'v1.OrgKeyTermRowNoted':
     case 'v1.LibraryItemDefined':
     case 'v1.LibraryVersionPublished':
     case 'v1.LibrarySharingSet':

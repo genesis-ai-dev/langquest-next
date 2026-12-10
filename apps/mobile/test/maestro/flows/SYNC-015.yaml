@@ -36,6 +36,13 @@ tags:
       id: "sync-ready"
     timeout: 10000
 - assertVisible: ".*12 passages on this device.*"
+# Centred: at the page's foot the fold sits under the down arrow, which takes
+# the tap and scrolls the page instead (MoreBelow.tsx; nights of 2026-12-03 to 07).
+- scrollUntilVisible:
+    element:
+      id: "sync-ready"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "sync-ready"
 - assertVisible: ".*All 12 kept passages are on this device\\..*"

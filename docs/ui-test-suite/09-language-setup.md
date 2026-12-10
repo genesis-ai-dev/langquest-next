@@ -277,6 +277,29 @@ Expected:
 - Locally the language list returns nothing, so the test checks the sheet
   and that "Link it" stays disabled; picking an entry runs on preview.
 
+### SETUP-086 Ask to add a language the list lacks from its search; others find it pending
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto (e2e/ui/09-language-setup-missing.spec.ts)
+
+Preconditions (in addition to the global ones):
+- A language "Rasuwa Tamang" added to ORG for this test, unlinked. The language list has no "Rasuwa Tamang".
+
+Steps:
+1. Open its page. Tap "Languages", then "They translate into".
+2. Tap "Not found? Ask to add "Rasuwa Tamang"" under the search.
+3. Type two other names, one a line, and where people speak it. Tap "Send to LangQuest".
+4. Tap "Link it".
+5. Open "They translate into" again. Search for "Western Tamang".
+6. Staff merge it into a language the list has under another name (the script's `found`, here with the service role).
+7. Open the language's page again.
+
+Expected:
+- The form "Ask LangQuest to add it" has "Its name" filled with the name searched for.
+- After sending: the search shows it "In the language list", marked "Pending", with the code X-RASUWA-TAMANG.
+- After linking: "They translate into" reads "Linked to Rasuwa Tamang · X-RASUWA-TAMANG" and is marked "Pending".
+- The search for "Western Tamang" finds it, "also called Western Tamang", marked "Pending".
+- After staff merge it: toast "LangQuest found Rasuwa Tamang in the list as {other name}. It is linked to
+  {other name} now."; "They translate into" reads "Linked to {other name} · {its glottocode}", with no "Pending".
+
 ### SETUP-009 Show a language on the public list
 Roles: ADMIN, LADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
 
@@ -616,7 +639,7 @@ Steps:
 1. Org home → "New language" → "Start". Type "Lima {run}" in "Its name"
    and tap "Continue".
 2. Read "Which languages do …".
-3. Tap "Another language" and search "French".
+3. Type "French" in "Search for a language" under the list.
 4. Tap "Continue". Choose the Bible and FIA passages as in SETUP-010.
 
 Expected:
@@ -628,6 +651,11 @@ Expected:
   · {n} Bibles · {n} other guides or notes · Book names".
 - The app's own language is marked as yours and chosen first when it has
   anything; otherwise English (decision 84).
+- At most the ten languages with the most to read are listed, with those
+  chosen. Each shows its name, never a bare code like "RMY" (Caleb
+  2026-12-09).
+- The search finds any language in the language list, each with what it
+  has, or "Nothing in this language yet".
 - Step 4: "What will help Lima {run}'s team?" under the chip "Bibles and
   guides in English · Change". The closed "Study guides" row says "FIA's
   study guides in English · 1 of {n}"; opened, that row is ticked (decision
@@ -918,18 +946,19 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Alpha's page → "Reference material". Tap the row "FIA study guides".
-2. In the sheet, tap "French", then "Use French".
-3. Open the row again; choose "English", "Use English".
+2. In the sheet, tick "French", then tap "Use English and French".
+3. Open the row again; untick "French", tap "Use English".
 
 Expected:
 - The page is "Reference material" (decision 138; it was "What helps
   them").
 - The guide set shows as one row, "FIA study guides", its source and
   language, and how many passages it covers.
-- The sheet asks "Which language should FIA be in?" with "It comes in 5
-  languages. Choose the one Alpha's team reads best.", "Keep English" and
-  "Don't offer FIA".
-- Toast "FIA study guides are now in French", then "… in English",
+- The sheet asks "Which languages should FIA be in?" with "It comes in 5
+  languages. Tick each one Alpha's team knows.", "Keep English" and
+  "Don't offer FIA"; each language is a tick box (decision 84, amended
+  2026-12-08).
+- Toast "FIA study guides are now in English and French", then "… in English",
   neither with Undo: choosing the language again in the same sheet (step 3)
   is the way back.
 - On a ready language the reference-language page (decision 84) opens
@@ -1701,7 +1730,7 @@ Preconditions (in addition to the global ones):
 
 Steps:
 1. Checks → "Add a check". Tap "Retelling".
-2. "Add a check" → under "Something else" type "Elder check" → "Add this
+2. "Add a check" → under "Something else" type "Elder check" → "Add Elder
    check".
 3. Remove both.
 
@@ -2119,6 +2148,72 @@ Expected:
   verses differently", with "Juliett {run}" under its title.
 - Back: "What will Juliett {run} translate?", "The Bible" picked.
 - After Leave, New language opens on its six steps again.
+
+---
+
+### SETUP-084 An admin brings in Bibles from the Digital Bible Library with the organization's key
+Roles: ADMIN · Priority: P1 · Platforms: iOS, Android, Web · Run: Auto
+
+An admin who manages reference material gives the organization's DBL key on
+Reference Material, picks Bibles the key opens, and publishes them into the
+organization's own library
+(docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
+
+Preconditions (in addition to the global ones):
+- The Worker talks to the stand-in for DBL (`e2e/fixtures/fakeDbl.ts`,
+  which the test starts): it refuses a key whose API key starts with
+  REFUSE, and lists sample Bibles, two in Swahili licensed to the
+  organization, and two recordings: one in Swahili, one in Maasai, a
+  language with no text Bible.
+
+Steps:
+1. Org home → Setup → "Reference material". Tap "Digital Bible Library".
+2. Type the API key "REFUSE-0000-0000" and any secret key. Tap "Check and
+   save the key".
+3. Type the API key "LQTEST-KEY-AB12" and a secret key. Tap "Check and save
+   the key".
+4. Type "maasai" in the search box. Then type "swahili". Tick "Sample
+   Swahili Bible", then "Add audio: Sample Swahili Audio Bible", then
+   "Sample Kiswahili New Version". Tap "Import 2 Bibles".
+5. Let the Worker's import tick run until the run is ready. Open the sheet
+   again.
+6. Tap "Publish 2 items". Close the sheet.
+
+Expected:
+- The row says "Add your organization's DBL key".
+- After step 2: "DBL did not accept this key. Check both keys and try
+  again." Nothing is kept.
+- After step 3: "Key saved", "Key ending AB12", and the list with "Sample
+  Swahili Bible" first, "Swahili · Sample Bible Society · Licensed to you".
+- In step 4: "Sample Maasai Audio Bible" alone, "Audio · Maasai · Sample
+  Audio Society · Open to all"; "Add audio: Sample Swahili Audio Bible"
+  shows only after "Sample Swahili Bible" is ticked.
+- After step 4: "Waiting to start" or "Importing".
+- After step 5: both Bibles, each "2 books", and no "Share with other
+  organizations" switch.
+- After step 6: "Published 2 items", and "Sample Swahili Bible" in the
+  organization's library.
+
+---
+
+### SETUP-085 New language draws its six steps before it reads the library, then reads each list and document once
+Roles: ADMIN · Priority: P2 · Platforms: iOS, Android, Web · Run: Auto
+
+New language's later steps read the library (what other organizations share,
+their documents, Bible Brain's lists) only once its six steps are on
+screen, and each list and document once (decision 146, amended
+2026-12-09). On a slow Android tablet the six steps came 8 s after the tap.
+
+Steps:
+1. Org home → "New language", watching the requests to the server.
+2. Wait for the six steps to come in, then tap Start.
+
+Expected:
+- The six steps show with no library request made yet.
+- Once they are in, the shared lists of templates, flows, reference
+  material, book names and numberings are asked for, each once, and no
+  document is asked for twice.
+- Start opens "1 of 6 · Language".
 
 ---
 

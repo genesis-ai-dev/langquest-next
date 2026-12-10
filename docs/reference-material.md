@@ -36,6 +36,19 @@ reference material review and design" (2026-10-05).
   card says how many pictures the passage has and what they show, and **See
   the pictures** shows each picture once, whole, over its title. The pictures
   load from the web when the sheet opens; they are not kept for offline.
+- **Dictionaries are their own kind**
+  (`docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md`,
+  `packages/core/src/dictionaryDocs.ts`). A Bible dictionary, a lexicon of
+  the original words, or a dictionary of videos is one item a language: a
+  `dictionary@1` holding its words (for search), its articles in parts
+  (`dictionaryPart@1`) and an index a book of the verses each article names
+  (`dictionaryBook@1`). A phone fetches only the index of a passage's book
+  and the parts holding the articles there, or the part of a word it looked
+  up. It is chosen with its language as notes are (`AOBD|dictionary`). It
+  meets key words twice: an article can be added to the team's key words,
+  which keep its id, and a key word looks itself up (`lookUp`: the article
+  it came from, then the same spelling or Strong's number). The app's card
+  and sheets come in their own change.
 - **Three levels decide what is offered** (`packages/core/src/references.ts`):
   the organization recommends library items (`v1.ReferenceRecommended`,
   organization stream); a language admin recommends more, hides some, or
@@ -88,14 +101,16 @@ reference material review and design" (2026-10-05).
   otherwise). A word's sheet and its page show the fields that are on, and
   whoever fills in key words sets their values (`v1.KeyTermValueSet`,
   `v1.KeyTermItemSet`); History lists every change.
-- **Shared key words belong to the organization, and each language links
-  its own words to them** (`docs/decisions/2026-11-30-shared-key-words.md`,
-  `sharedKeyTerms.ts`). Reference material → Shared key words opens Key
-  Words in two columns (`docs/decisions/2026-12-01-key-words-in-two-columns.md`):
-  a language on each side (a shared language, or, from a language's helps
-  page, its own words), Swap, Search, All and No link, one row for each word
-  on the left with the linked words of the right as pills, and + on every
-  row to link a word, accept a suggestion or add a new word. A side's
+- **Shared key words belong to the organization, and words that mean the
+  same thing are one row** (`docs/decisions/2026-11-30-shared-key-words.md`,
+  `docs/decisions/2026-12-07-key-words-in-rows.md`, `sharedKeyTerms.ts`).
+  Reference material → Shared key words opens Key Words in columns
+  (`docs/decisions/2026-12-01-key-words-in-two-columns.md`): a column for
+  each language, two or more (a shared language, or, from a language's helps
+  page, its own words), each head its language's picker, + after the last
+  column for one more, Search, All and No link, one table line for each row
+  with its words as pills, and + in every cell to put a word in the row or
+  add a new word. The table slides to the side with no snap. A column's
   language box finds a language by name: the languages in use, any other in
   the language list (online), or a name typed in as a language of its own
   (`docs/decisions/2026-12-03-shared-words-in-any-language.md`); New's
@@ -103,14 +118,15 @@ reference material review and design" (2026-10-05).
   app has no name for names it for the organization
   (`v1.OrgKeyTermLanguageNamed`). Whoever fills
   in key words for the whole organization adds a shared word with New
-  (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A shared word's page shows its meaning, its links
-  to shared words in other languages (`v1.OrgKeyTermLinked`) and, with a
-  language open, that language's words linked to it. A language's word's
-  page has Links: its links to shared words (`v1.KeyTermSharedLinked`), the
-  links a chain suggests (Link accepts one; a chain never makes a link), and
-  Link to a shared word. A link opens a sheet with its notes, written or, on
-  a language's link, spoken (`v1.KeyTermLinkNoted`, `v1.OrgKeyTermLinkNoted`),
-  Add note and Remove link.
+  (`v1.OrgKeyTermDefined`) or takes it out of the list on its page. A
+  shared word's page and a language's word's page show the rows the word
+  is in as a small table (`v1.OrgKeyTermRowJoined`, `v1.KeyTermRowJoined`),
+  and Link to a shared word. A line opens the row: its words, its notes,
+  written or, in a language, spoken (`v1.OrgKeyTermRowNoted`,
+  `v1.KeyTermRowNoted`), Add note and Remove link. The key word's sheet over
+  the recorder shows the same table, and Add a key word shows the rows a
+  typed word is in, with + to put the new word in one. Links made before
+  rows (`v1.OrgKeyTermLinked`, `v1.KeyTermSharedLinked`) read as rows of two.
 - **A shared word can be said aloud**
   (`docs/decisions/2026-12-03-shared-key-words-are-recorded.md`). New, and
   Say a new word under + on a row, have Say the word beside the typed word;
@@ -172,6 +188,24 @@ in by the `aquifer-bibles` importer (`docs/publisher-imports.md`,
   languages first, then the rest by language and name; with more than eight,
   a field finds one by its name, language or language code
   (`reference/biblesModel.ts`).
+
+## Bibles from eBible.org
+
+Every Bible eBible.org lets anyone share is a library source in LangQuest's
+own library, shared for every organization to follow, brought in by the
+`ebible` importer (`docs/publisher-imports.md`, `server/ebibleBibles.ts`,
+`docs/decisions/2026-12-08-ebible-bibles-come-in-with-their-licences.md`):
+public domain, CC0 and Creative Commons licences, non-commercial and
+no-derivatives ones too. What we hold to:
+
+- Each is a `source@1` with a `sourceBook@1` a book, its words and
+  punctuation as eBible has them, its numbering found in its own text.
+- Its copyright, licence and its page on eBible show with its text, as
+  the licence asks. LangQuest never sells it.
+- Text may be kept offline, as every licence taken allows.
+- eBible's copies of Bibles LangQuest offers already stay out.
+- Each Bible and help has its own licence; the Terms of Use say the person
+  using it follows it.
 
 ## Bible Brain
 

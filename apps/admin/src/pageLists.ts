@@ -443,15 +443,17 @@ export const QUEUE_CONTROLS = ['data-decision', 'data-sg', 'data-instruct', 'dat
  * warning or start a job early (Not an issue, Run now). A new control goes in one list or the other
  * (`test/meters.test.ts`).
  */
-export const FOLDED_CONTROLS = ['data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
+export const FOLDED_CONTROLS = ['data-shots', 'data-close-shots', 'data-quiet', 'data-ok', 'data-run', 'data-org', 'data-q', 'data-install', 'data-fb-id', 'data-shot', 'data-what', 'data-status',
   'data-mark', 'data-vzoom', 'data-vfit', 'data-vclose', 'data-voice', 'data-goto', 'data-range', 'data-key', 'data-lookup', 'data-h', 'data-s', 'data-t', 'data-l',
-  'data-kind', 'data-ver', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
+  'data-kind', 'data-ver', 'data-langreq', 'data-done', 'data-href', 'data-help', 'data-help-key', 'data-rday', 'data-text', 'data-copy-code', 'data-chart', 'data-tabgo', 'data-close-out', 'data-filming-cancel', 'data-on', 'data-ask-page', 'data-ask-title',
   'data-resolve', 'data-unresolve', 'data-square', 'data-sqi', 'data-claim-on', 'data-close-as', 'data-sm', 'data-sm-go',
   // The line of a user issue's folded card (pageIssues.ts foldCard), which opens the card.
   'data-fold',
   // The line of merges on the Releases page (pageReleaseLineDraw.ts): filters, zoom and the change to look at.
   'data-rl-a', 'data-rl-all', 'data-rl-clear', 'data-rl-g', 'data-rl-ga', 'data-rl-go', 'data-rl-goto', 'data-rl-h', 'data-rl-i', 'data-rl-k', 'data-rl-on', 'data-rl-s', 'data-rl-v',
   'data-rl-za', 'data-rl-zb', 'data-rl-zoom',
+  // A failure bar's panel (pageReleaseLineErr.ts): 50 more records of a kind, and its records as JSON.
+  'data-rl-emore', 'data-rl-ecopy',
   // The Roadmap page (pageRoadmap.ts): open, make, close and save an item, its state and picture, and a suggestion's answer.
   'data-rm-open', 'data-rm-new', 'data-rm-close', 'data-rm-state', 'data-rm-save', 'data-rm-nopic', 'data-rm-sug', 'data-rm-do', 'data-rm-pic', 'data-rm-json'];
 /** Whether a part's body holds a queue control (above). */

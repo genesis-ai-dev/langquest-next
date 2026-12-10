@@ -16,7 +16,7 @@
 // and that the confirmed address is someone who may speak for it.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { quoted, rowsOf } from './global-viewer';
+import { HOSTED, quoted, rowsOf } from './global-viewer';
 
 export interface Args {
   command: string;
@@ -46,8 +46,8 @@ export function requestId(value: string | undefined): string {
 }
 
 function query<T>(sql: string, args: Args): T[] {
-  const where = args.hosted ? ['--linked'] : ['--local', ...(args.workdir ? ['--workdir', args.workdir] : [])];
-  const r = spawnSync('npx', ['supabase', 'db', 'query', ...where, '-o', 'json', sql], { encoding: 'utf8' });
+  const where = args.hosted ? HOSTED : args.workdir ? ['--workdir', args.workdir] : [];
+  const r = spawnSync('npx', ['supabase', 'db', 'query', '-o', 'json', sql, ...where], { encoding: 'utf8' });
   if (r.error) throw new Error(`could not run the Supabase CLI: ${r.error.message}`);
   if (r.status !== 0) {
     const out = r.stderr.trim() || r.stdout.trim();

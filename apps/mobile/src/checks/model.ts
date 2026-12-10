@@ -3,6 +3,7 @@
 // flow step that holds two kinds, like Peer check and back translation).
 // The list is what the Checks screen shows and edits; `stepsOf` turns it
 // back into the flow steps `saveFlowSteps` writes. Pure, so tests hold it.
+import type { KindDef, LanguoidRef } from '@langquest-next/core';
 
 export interface CheckRow {
   kindId: string;
@@ -151,4 +152,84 @@ export function setSameTime(rows: readonly CheckRow[], i: number, others: readon
   });
   rest.splice(at, 0, ...step);
   return rest;
+}
+
+/**
+ * A new step that makes something, and a check of its own
+ * (docs/decisions/2026-12-04-back-translation-in-stages.md). A step either
+ * checks or makes; one that makes is made from what the last step in the list
+ * that makes something made (Kabwa to Swahili, then Swahili to English), or
+ * from the version when none does, and goes right after that step (and after
+ * its own check, when that comes next), before any check that must pass. Its
+ * check hears what it makes beside the version. Ids are new beside every kind
+ * there is.
+ */
+export function newMaker(o: {
+  /** Its name, as whoever adds it typed it: "Back translation". It is also what it makes. */
+  name: string;
+  /** The language it is made in. */
+  into: string;
+  /** That language in the language list, when it is linked. */
+  languoid?: LanguoidRef;
+  kinds: readonly KindDef[];
+  rows: readonly CheckRow[];
+  /**
+   * In the words of whoever adds it: its check's name, from the step it is made from (none: the version), as
+   * "Review Swahili to English back translation", and its button ("Record it").
+   */
+  names: { check: (from: string | undefined) => string; action: string };
+}): { kinds: KindDef[]; rows: CheckRow[]; id: string } {
+  const taken = [...o.kinds.map((k) => k.id), ...o.rows.map((r) => r.kindId)];
+  const id = freshId(o.name, taken);
+  const checkId = freshId(`${id}_check`, [...taken, id]);
+  const at = o.rows.map((r) => !!o.kinds.find((k) => k.id === r.kindId)?.produces).lastIndexOf(true);
+  const from = at >= 0 ? o.rows[at]!.kindId : undefined;
+  // After the step that row is in (the rows done at the same time as it stay together), and after its own check
+  // when that comes next.
+  let end = at < 0 ? o.rows.length : at + 1;
+  const pastStep = () => { while (end < o.rows.length && o.rows[end]!.together) end++; };
+  pastStep();
+  const checkedBy = from ? o.kinds.find((k) => k.id === from)?.produces?.checkedBy : undefined;
+  if (checkedBy && o.rows[end]?.kindId === checkedBy) { end++; pastStep(); }
+  const name = o.name.trim();
+  const step: KindDef = {
+    id, name, description: '', usualReviewer: '',
+    produces: { what: name, into: o.into, ...(o.languoid ? { languoid: o.languoid } : {}), action: o.names.action, checkedBy: checkId, ...(from ? { from } : {}) }
+  };
+  const check: KindDef = { id: checkId, name: o.names.check(from), description: '', usualReviewer: '' };
+  return {
+    id,
+    kinds: [step, check],
+    rows: [
+      ...o.rows.slice(0, end).map((r) => ({ ...r })),
+      { kindId: id, together: false, checkpoint: false }, { kindId: checkId, together: false, checkpoint: false },
+      ...o.rows.slice(end).map((r) => ({ ...r }))
+    ]
+  };
+}
+
+/** The steps that make something whose check is `checkId`: what that check hears beside the version. */
+export function checkedBy(kinds: readonly KindDef[], checkId: string): KindDef[] {
+  return kinds.filter((k) => k.produces?.checkedBy === checkId);
+}
+
+/**
+ * Which check hears `makerId` when `except` stops hearing it: every step that
+ * makes something has one. The first check after it in the list that hears no
+ * other step, else the first check after it, else none (the caller adds a
+ * check of its own).
+ */
+export function nextChecker(kinds: readonly KindDef[], rows: readonly CheckRow[], makerId: string, except: string): string | undefined {
+  const at = rows.findIndex((r) => r.kindId === makerId);
+  const after = rows.slice(at + 1).map((r) => r.kindId)
+    .filter((id) => id !== except && id !== makerId && !kinds.find((k) => k.id === id)?.produces);
+  return after.find((id) => checkedBy(kinds, id).length === 0) ?? after[0];
+}
+
+/** A kind id from a name: its letters and digits, numbered past any taken (config/model.ts newKindId, kept pure here). */
+function freshId(name: string, taken: readonly string[]): string {
+  const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'step';
+  const used = new Set(taken);
+  if (!used.has(base)) return base;
+  for (let n = 2; ; n++) if (!used.has(`${base}_${n}`)) return `${base}_${n}`;
 }

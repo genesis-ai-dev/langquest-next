@@ -5,7 +5,8 @@
 // cannot open (English 51 where 20 open), so its number is used for order
 // only. A few languages are asked at a time, each once a session; the client
 // keeps each answer on the phone, so the counts show offline once seen.
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
+import { LibraryWaitContext } from '../library/libraryWaitContext';
 import type { BibleSummary } from './bibleBrain';
 import { bibleBrain } from './store';
 
@@ -24,10 +25,12 @@ function biblesIn(code: string): Promise<BibleSummary[] | null> {
 
 /** Bible Brain's Bibles for each ISO 639-3 code it has answered for; other codes are left out. */
 function useBibleBrainLists(codes: readonly string[]): ReadonlyMap<string, readonly BibleSummary[]> {
+  // New language's overview asks for nothing yet (library/libraryWaitContext.ts).
+  const waiting = useContext(LibraryWaitContext);
   const key = [...new Set(codes.map((c) => c.toLowerCase()).filter((c) => /^[a-z]{3}$/.test(c)))].sort().join(',');
   const [found, setFound] = useState<ReadonlyMap<string, readonly BibleSummary[]>>(() => new Map());
   useEffect(() => {
-    if (!bibleBrain || !key) return;
+    if (!bibleBrain || !key || waiting) return;
     let live = true;
     const queue = key.split(',');
     const work = async () => {
@@ -40,7 +43,7 @@ function useBibleBrainLists(codes: readonly string[]): ReadonlyMap<string, reado
     };
     void Promise.all(Array.from({ length: AT_ONCE }, work));
     return () => { live = false; };
-  }, [key]);
+  }, [key, waiting]);
   return found;
 }
 

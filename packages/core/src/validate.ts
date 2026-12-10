@@ -103,6 +103,8 @@ export function validateEvent(e: AnyEvent): string | null {
   // Two different words (sharedKeyTerms.ts); a note says something, in words or a voice note.
   const twoWords = (a: string, b: string) => str(a, b) ?? (p[a] === p[b] ? `${b} must be another word` : null);
   const noteText = () => (typeof p['text'] === 'string' ? null : 'text must be a string');
+  // A row of key words: an id the app made, or a pair's row (`pairRowId`), at most 300 characters.
+  const rowId = () => ((p['rowId'] as string).length <= 300 ? null : 'rowId must be at most 300 characters');
   const nullableStr = (k: string) => (p[k] === null || (typeof p[k] === 'string' && p[k] !== '') ? null : `${k} must be a string or null`);
 
   switch (e.type) {
@@ -172,6 +174,10 @@ export function validateEvent(e: AnyEvent): string | null {
       return twoWords('termId', 'otherTermId') ?? bool('linked');
     case 'v1.OrgKeyTermLinkNoted':
       return str('noteId', 'text') ?? twoWords('termId', 'otherTermId');
+    case 'v1.OrgKeyTermRowJoined':
+      return str('rowId', 'termId') ?? rowId() ?? bool('joined');
+    case 'v1.OrgKeyTermRowNoted':
+      return str('noteId', 'rowId', 'text') ?? rowId();
     case 'v1.OrgKeyTermRecordingSet':
       // A recording, or none: an empty hash takes it off, with a duration of 0.
       return str('termId') ?? (p['blobHash'] === '' || hash(p['blobHash']) ? null : 'blobHash must be a SHA-256 hex digest or empty') ??
@@ -185,7 +191,10 @@ export function validateEvent(e: AnyEvent): string | null {
     case 'v1.LibraryVersionPublished':
       return libraryItem() ?? (hash(p['docHash']) ? null : 'docHash must be a SHA-256 hex digest') ?? optStr('note');
     case 'v1.LibrarySharingSet':
-      return libraryItem() ?? bool('shared') ?? bool('subscribable');
+      // A Bible from the Digital Bible Library is licensed to its organization alone
+      // (docs/decisions/2026-12-04-an-organization-brings-in-dbl-bibles-with-its-own-key.md).
+      return libraryItem() ?? bool('shared') ?? bool('subscribable') ??
+        (p['shared'] === true && String(p['itemId']).startsWith('dbl.') ? 'a Bible from the Digital Bible Library is licensed to its organization alone and cannot be shared' : null);
     case 'v1.LibraryItemArchived':
       return libraryItem() ?? bool('archived');
     case 'v1.LibrarySubscribed':
@@ -223,7 +232,9 @@ export function validateEvent(e: AnyEvent): string | null {
       return (
         str('kindId', 'name') ?? optStr('description', 'usualReviewer') ??
         optBool('withholdsContext') ??
-        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy')
+        (p['produces'] === undefined || produces(p['produces']) ? null : 'produces needs what, into, action, checkedBy') ??
+        (isObject(p['produces']) && p['produces']['from'] !== undefined && !nonEmpty(p['produces']['from']) ? 'produces.from must be a non-empty string' : null) ??
+        (isObject(p['produces']) && p['produces']['languoid'] !== undefined && !languoidRef(p['produces']['languoid']) ? 'produces.languoid needs a languoid id and its code' : null)
       );
     case 'v1.ReviewTeamDefined':
       return str('teamId', 'name');
@@ -271,6 +282,7 @@ export function validateEvent(e: AnyEvent): string | null {
         oneOf('outcome', ['looks_good', 'needs_changes', 'recorded']) ??
         oneOf('via', ['app', 'link', 'logged']) ??
         optStr('comment', 'commentBlobHash', 'place', 'givenBy', 'requestId') ??
+        (p['of'] === undefined || nonEmpty(p['of']) ? null : 'of must be a non-empty string') ??
         optStrRecord('answers') ?? optStrRecord('skipped') ??
         (p['people'] === undefined || (typeof p['people'] === 'number' && p['people'] >= 0) ? null : 'people must be a number') ??
         (p['artifacts'] === undefined ? null : cards('artifacts')) ??
@@ -350,6 +362,11 @@ export function validateEvent(e: AnyEvent): string | null {
         ((p['unitIds'] as string[]).length <= MAX_MARKED_PASSAGES ? null : `unitIds may name at most ${MAX_MARKED_PASSAGES} passages`);
     case 'v1.KeyTermUseKept':
       return str('takeId', 'termId', 'wordId');
+    case 'v1.KeyTermRowJoined':
+      return str('rowId', 'termId') ?? rowId() ?? bool('joined');
+    case 'v1.KeyTermRowNoted':
+      return str('noteId', 'rowId') ?? rowId() ?? noteText() ?? optStr('blobHash') ??
+        ((p['text'] as string).trim() !== '' || (typeof p['blobHash'] === 'string' && p['blobHash'] !== '') ? null : 'a note needs text or a voice note');
     case 'v1.KeyTermLinkNoted':
       return str('noteId') ?? twoWords('termId', 'sharedTermId') ?? noteText() ?? optStr('blobHash') ??
         ((p['text'] as string).trim() !== '' || (typeof p['blobHash'] === 'string' && p['blobHash'] !== '') ? null : 'a note needs text or a voice note');
@@ -359,6 +376,8 @@ export function validateEvent(e: AnyEvent): string | null {
       return str('language') ?? (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code');
     case 'v1.ReferenceLanguageAdded':
       return str('language') ?? (/^[a-z0-9-]{2,40}$/.test(p['language'] as string) ? null : 'language must be a language code') ?? bool('added');
+    case 'v1.VideoDownloadsSet':
+      return oneOf('downloads', ['always', 'never', 'person']);
     case 'v1.PassageReferenceLinked':
       return str('unitId', 'itemId') ?? bool('linked');
     case 'v1.ReferencesUsed':
@@ -402,6 +421,11 @@ const nonEmpty = (v: unknown) => typeof v === 'string' && v !== '';
 
 function produces(v: unknown): boolean {
   return isObject(v) && ['what', 'into', 'action', 'checkedBy'].every((k) => nonEmpty(v[k]));
+}
+
+/** A languoid and its code (`LanguoidRef`): the code as a language linked to it goes by, ISO 639-3 or a glottocode. */
+function languoidRef(v: unknown): boolean {
+  return isObject(v) && typeof v['id'] === 'string' && UUID.test(v['id']) && typeof v['code'] === 'string' && /^[a-z0-9]{3,8}$/.test(v['code']);
 }
 
 function guest(v: unknown): boolean {

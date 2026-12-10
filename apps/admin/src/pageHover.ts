@@ -75,6 +75,10 @@ function hvAttr(x, step, heads, lines, from, to) {
   return ' data-hv="' + esc(hvPack(x, step, heads, lines, from, to)) + '"';
 }
 
+/** Marks that fill the box themselves, [selector, show(mark, pointer event)]: a page file adds one with hvOn. */
+const hvOwn = [];
+function hvOn(sel, show) { hvOwn.push([sel, show]); }
+
 let hvNow = null;
 let hvLine = null;
 const hvRead = new WeakMap();
@@ -158,6 +162,7 @@ function hvPoint(e) {
     const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
     if (r.width) { hvShow(svg, hvIndex(hv, vb.x + ((e.clientX - r.left) / r.width) * vb.width)); return; }
   }
+  for (const [sel, show] of hvOwn) { const own = t && t.closest(sel); if (own) { show(own, e); return; } }
   const el = t && t.closest('svg [data-tip]');
   if (el) hvTip(el); else hvHide();
 }

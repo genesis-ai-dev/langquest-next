@@ -6,15 +6,17 @@
 // ADR-042). Pure parts are in model.ts.
 import { followerItemId, isTemplateDoc, languageName, libraryItemView, orgLanguages, recommendedFor, verseNumbering, type SourceDoc, type TemplateDoc, type VersificationDoc } from '@langquest-next/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { libraryChoices, STARTER_TEMPLATE, type LibraryChoice } from '../templates/contentTemplatesModel';
 import type { Ctx } from '../shell/ctx';
+import { LibraryWaitContext } from '../library/libraryWaitContext';
 import { useLibrary, useLibraryDocs, useSharedItems } from '../library/useLibrary';
 import { useLabels } from '../library/useLabels';
 import { sharedName } from '../library/labelsModel';
 import { noteExpected } from '../diagnostics/report';
 import { templateUsers } from '../server/library';
 import { bookNames } from '../server/languages';
+import { RpcError } from '../session/authOutcome';
 import { clashShown, groupNames, templateInNumbering, itemIdOf, knownUses, otherUses, usedInByNumbering, NUMBERING_ITEMS, wayOf, wayRows, type WayRow } from './model';
 
 interface UserRow {
@@ -32,18 +34,20 @@ interface UserRow {
  */
 export function useTemplateUsers(ctx: Ctx) {
   const orgId = ctx.language.orgId;
+  // New language's overview asks for nothing yet (library/libraryWaitContext.ts).
+  const waiting = useContext(LibraryWaitContext);
   const [rows, setRows] = useState<UserRow[] | null>(null);
   const refresh = useCallback(async () => {
     try {
       const { data, error } = await templateUsers(orgId);
-      if (error) throw new Error(error.message);
+      if (error) throw new RpcError(error);
       setRows((data ?? []) as UserRow[]);
     } catch (e) {
       // Offline: who else uses a template is not known, so a change is made as a copy (model.ts planChange).
       noteExpected('template users', e);
     }
   }, [orgId]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { if (!waiting) void refresh(); }, [refresh, waiting]);
   const open = ctx.language.state?.template?.value;
   const openId = ctx.language.languageId;
   const users = useMemo(() => {
@@ -190,7 +194,7 @@ export function useBookNameChoices(ctx: Ctx, book: string, open: boolean) {
     void (async () => {
       try {
         const { data, error } = await bookNames(orgId, book);
-        if (error) throw new Error(error.message);
+        if (error) throw new RpcError(error);
         if (live) setAnswer({ book, rows: (data ?? []) as { language_id: string; name: string }[] });
       } catch (e) {
         // Offline, or a server without it: only the Bibles' names are offered.

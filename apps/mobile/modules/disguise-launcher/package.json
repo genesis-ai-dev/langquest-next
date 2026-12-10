@@ -1,0 +1,10 @@
+{
+  "name": "disguise-launcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Puts a disguised Android phone's launcher entries right after an update from a build with expo-alternate-app-icons 8: .MainActivity back on, LangQuest's own icon off (decisions.md 171, amended 2026-12-09)",
+  "license": "UNLICENSED",
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

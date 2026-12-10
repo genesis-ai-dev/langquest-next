@@ -15,7 +15,7 @@ import { isEarlierSection } from '../breakup/earlierSections';
 import { Faces, PeopleLine } from '../checks/parts';
 import { checkName, stepTitle } from '../admin/adminModel';
 import {
-  newCommandId, CommandError, canDeleteVersion, checkPeople, commands, draftsBy, questionsForKind, recordTimeline,
+  newCommandId, CommandError, canDeleteVersion, checkPeople, commands, draftsBy, languageName, questionsForKind, recordTimeline,
   type Commands, type EventSpec, type FlowStepStatus, type KindState, type KindStatus, type PassageNote, type QuestionSpec, type ReviewView
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -367,7 +367,8 @@ export function PassageRecord(ctx: Ctx) {
     p, kinds, me, name: ctx.name, teamName,
     study: studyPathInfo(study),
     latestSeconds,
-    latestVerses: p.latest ? versesHeld(p.latest.cardHashes) : null
+    latestVerses: p.latest ? versesHeld(p.latest.cardHashes) : null,
+    language: languageName(ctx.org.state, languageId)
   });
   const steps = pathSteps(pathInput);
   const team = teamSteps(pathInput);

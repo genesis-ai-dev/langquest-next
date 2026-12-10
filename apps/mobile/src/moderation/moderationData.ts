@@ -1,6 +1,7 @@
 import { accountOutbox, queueAccountAction } from '../account/accountData';
 import { reportPayload, type OpenReport, type ReportReason, type ReportTarget } from './model';
 import * as server from '../server/moderation';
+import { RpcError } from '../session/authOutcome';
 
 // Reports and blocks reach the server through the account outbox, so they
 // are saved offline and sent when connected, like a profile name. Acting on
@@ -38,7 +39,7 @@ export async function sendReport(actorId: string, target: ReportTarget, reason: 
 /** Open reports this person may act on, in this organization. Needs the server. */
 export async function openReports(orgId: string): Promise<OpenReport[]> {
   const { data, error } = await server.orgContentReports(orgId);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
   return (data ?? []) as OpenReport[];
 }
 
@@ -51,12 +52,12 @@ export function reportsChanged(): void {
 /** Take something out of the record for everyone (`v1.Redacted`, appended by the server as the caller). */
 export async function removeContent(t: ReportTarget, reason: string): Promise<number> {
   const { data, error } = await server.removeContent(t, reason);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
   return Number(data ?? 0);
 }
 
 /** Looked at it and leaving it: closes every open report about it. */
 export async function dismissReports(t: ReportTarget): Promise<void> {
   const { error } = await server.dismissReports(t);
-  if (error) throw new Error(error.message);
+  if (error) throw new RpcError(error);
 }

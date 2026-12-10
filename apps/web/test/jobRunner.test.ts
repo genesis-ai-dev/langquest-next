@@ -17,7 +17,11 @@ vi.mock('cloudflare:workers', () => ({
     constructor(public ctx: unknown, public env: unknown) {}
   }
 }));
-vi.mock('../../../server/jobRuns', () => ({ jobRunSink: () => async (row: JobRun) => { rows.push(row); } }));
+// The rest of the module as it is: the exit codes and errorClassOf that jobsModel.ts reads.
+vi.mock('../../../server/jobRuns', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../server/jobRuns')>()),
+  jobRunSink: () => async (row: JobRun) => { rows.push(row); }
+}));
 const { JobRunner } = await import('../worker/jobs');
 
 /**
@@ -274,6 +278,30 @@ describe('the job runner object', () => {
     await o.alarm();
     expect(container.signals).toEqual([15]);
     expect(storage.alarm).toBe(Date.now() + HEARTBEAT_MS);
+  });
+
+  it('tells the tick whether a run it finds going is past its time limit', async () => {
+    // Why: the tick's job_starts run holds diag.jobs' `stale` off for a run going, never for a hung one (overdue).
+    const { container, object } = job('projection');
+    const o = object();
+    expect(await o.tick()).toBe('started');
+    vi.setSystemTime(Date.now() + JOBS.projection.timeLimitMs);
+    expect(await o.tick()).toBe('running');
+    vi.setSystemTime(Date.now() + 1);
+    expect(await o.tick()).toBe('overdue');
+    expect(container.starts).toHaveLength(1);
+  });
+
+  it('names a job its settings refuse, for the tick\'s run (jobsModel.ts startFailureClass)', async () => {
+    const saved = env.API_URL;
+    (env as { API_URL?: string }).API_URL = undefined;
+    try {
+      const { container, object } = job('blob-reconcile');
+      await expect(object().tick()).rejects.toThrow(/^not_configured: blob reconcile: API_URL not set/);
+      expect(container.starts).toHaveLength(0);
+    } finally {
+      env.API_URL = saved;
+    }
   });
 });
 

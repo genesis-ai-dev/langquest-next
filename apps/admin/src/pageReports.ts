@@ -6,8 +6,9 @@
  * issue, with what goes wrong, what Claude found and what happens next. The
  * open problems lead, the most important first, as the fix team takes them.
  * Linear keeps each issue's state: the page only reads it. The box to tell
- * Claude what to do stays on the issue's card on User issues, so each issue
- * has one talk. Plain JavaScript inside page.ts's script, like pageIssues.ts;
+ * Claude what to do is on the report's card too, with the issue's one talk:
+ * the same words and answers as on its card on User issues
+ * (docs/decisions/2026-12-08-a-card-shows-claudes-run-live.md). Plain JavaScript inside page.ts's script, like pageIssues.ts;
  * everything shown is escaped.
  */
 
@@ -20,6 +21,7 @@ export const REPORT_CSS = String.raw`
 .rpshots { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
 .rpshots p { margin: 0; }
 .rpnote { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.ibar a.ilink { font-size: 13.5px; font-weight: 600; color: var(--primary); }
 `;
 
 /** Pure: apps/admin/test/reports.test.ts runs these with new Function. */
@@ -84,7 +86,9 @@ let reportTabChosen = null;
 function reportCard(r, tab, ud, prs) {
   const at = reportTab(r);
   const row = r.issue && ud ? (ud.issues || []).find((x) => x.issue === r.issue) || null : null;
-  const way = row && at === 'open' ? issueWay(row, prs, ud.notes ? ud.notes[r.issue] : null, ud.fixes ? ud.fixes[r.issue] : null) : null;
+  // The issue's talk with Claude, with what this page sent and the server does not hold yet: the same talk as on its card on User issues.
+  const notes = ud ? notesWithSends(ud.notes, SENDS) : null;
+  const way = row && at === 'open' ? issueWay(row, prs, notes ? notes[r.issue] : null, ud.fixes ? ud.fixes[r.issue] : null) : null;
   const closed = /^(cancell?ed|duplicate)$/i.test(String(r.state || '')) ? r.state : r.fixedBy || /^live$/i.test(String(r.state || '')) ? 'Fixed' : 'Closed';
   const pill = {
     open: way ? [way.pill, way.level] : ['Open', 'you'],
@@ -98,14 +102,17 @@ function reportCard(r, tab, ud, prs) {
     '<span class="tag">' + (r.kind === 'idea' ? 'Idea' : 'Problem') + '</span>' +
     (prio && at === 'open' ? '<span class="tag' + (Number(r.priority) <= 2 ? ' bad' : '') + '">' + esc(prio) + '</span>' : '') +
     (r.verdict === 'known' ? '<span class="tag">Added to an issue the team had</span>' : '');
-  const shots = (r.screenshot ? '<p><button type="button" class="link" data-shot="' + esc(r.id) + '" data-what="screenshot">Show screenshot</button></p>' : '') +
-    (r.picture ? '<p><button type="button" class="link" data-shot="' + esc(r.id) + '" data-what="picture">Show picture</button></p>' : '') +
-    (r.voiceMs ? '<p>A voice note, ' + num(Math.max(1, Math.round(Number(r.voiceMs) / 1000))) + ' s: play it in <a href="#g/support">Support</a>.</p>' : '');
+  // The screenshot or picture is at the left of the card (pics), as on a prayer-robin card; a voice note is a line.
+  const shots = r.voiceMs ? '<p>A voice note, ' + num(Math.max(1, Math.round(Number(r.voiceMs) / 1000))) + ' s: play it in <a href="#g/support">Support</a>.</p>' : '';
   const said = (r.says ? '<blockquote class="rpsaid">' + esc(r.says) + '</blockquote>' : '') + (shots ? '<div class="rpshots">' + shots + '</div>' : '');
   const fixedIn = r.fixedBy ? prLink({ number: r.fixedBy }) : '';
   // Next on an open issue says what its card on User issues says: the pull request, Claude's plan to prove the
   // cause, the choice Claude needs, or what Claude says fixes it (pageIssues.ts userIssueCard).
   const record = r.issue && ud && ud.fixes ? ud.fixes[r.issue] || null : null;
+  // The picture: the screen before and after the issue's fix, the report's own screenshot first as Before (pageIssues.ts fixPictures).
+  const own = [{ id: r.id, screenshot: !!r.screenshot, picture: !!r.picture }];
+  const pics = r.issue && at === 'open' ? fixPictures(record, r.issue, !!fixFor(record, way ? way.pr : null), ud && ud.diagrams ? ud.diagrams[r.issue] : null, own)
+    : r.screenshot || r.picture ? fixPictures(null, '', false, null, own) : '';
   const openNext = () => {
     if (way && way.pr && way.pr.number) return prLink(way.pr) + (way.tab === 'merged' ? ' merged. ' + esc(r.issue) + ' is ' + esc(r.state || 'open') + ' in Linear.' : way.claude ? ' merges without a person when its checks pass.' : ' waits on its merge.');
     if (fixFor(record, null) && record.decision === 'none') return planGoing(record) ? planLine(record.plan) : noFixSaid(record);
@@ -123,7 +130,7 @@ function reportCard(r, tab, ud, prs) {
     card: 'report:' + r.id, tab: at, hidden: tab !== 'all' && at !== tab,
     tags, title: reportTitle(r),
     meta: ['Sent ' + when(r.at), r.screen ? 'from the screen ' + esc(r.screen) : '', r.os ? esc(r.os) : ''].filter(Boolean).join(' · '),
-    pill,
+    pill, pics,
     short: {
       lines: [
         ['Said', said],
@@ -131,9 +138,11 @@ function reportCard(r, tab, ud, prs) {
         ['Known', r.known && at === 'open' ? '<p>' + esc(r.known) + '</p>' : ''],
         ['Next', next]
       ],
-      bar: (r.issue && at === 'open' ? '<a class="button dark" href="' + esc(cardHref('userissues', r.issue)) + '">Tell Claude what to do</a>' : '') +
-        (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : '')
-    }
+      bar: (r.issue && safeLink(r.issueUrl) ? outLink(r.issueUrl, 'Open ' + esc(r.issue) + ' in Linear', 'button') : '') +
+        (r.issue && row ? '<a class="ilink" href="' + esc(cardHref('userissues', r.issue)) + '">Its card on User issues</a>' : '')
+    },
+    // Tell Claude what to do here, on the report: the box, the words sent, and Claude's work on them live (pageLive.ts).
+    talk: r.issue && notes ? issueTalk({ issue: r.issue, closedAt: r.closedAt }, notes, 'rp') : ''
   });
 }
 function userReportsHtml(d) {
@@ -153,7 +162,7 @@ function userReportsHtml(d) {
     REPORT_TABS.filter((x) => x[0] === 'all' || x[0] === 'open' || t.count[x[0]]).map((x) =>
       '<button type="button" data-rptab="' + x[0] + '" aria-pressed="' + (x[0] === t.tab) + '">' + esc(x[1]) + '<span class="count">' + num(t.count[x[0]]) + '</span></button>').join('') + '</div>' +
     '<div class="icards">' + reports.map((r) => reportCard(r, t.tab, ud, prs)).join('') + '</div>' +
-    '<p class="rpnote">Each problem is also a card on <a href="#g/userissues">User issues</a>, with the talk with Claude. Linear keeps each issue\'s state.</p></div>';
+    '<p class="rpnote">Each problem is also a card on <a href="#g/userissues">User issues</a>, with the same talk with Claude. Linear keeps each issue\'s state.</p></div>';
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-rptab]');

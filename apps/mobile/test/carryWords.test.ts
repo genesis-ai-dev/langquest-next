@@ -20,10 +20,11 @@ describe('the teammates\' words', () => {
     expect(teammateSub({ profileId: 'joe', seen: 'not-since-online', newestMs: null })).toBe('This phone has none of their work from after you were last online');
   });
 
-  it('says until when this phone shares with them while LangQuest is open, a nudge from three days before, and when it has stopped', () => {
-    expect(quietWords({ t: 'until', at: TUESDAY })).toBe(`Shares while LangQuest is open until ${formatDay(TUESDAY)}`);
-    expect(quietWords({ t: 'soon', at: TUESDAY })).toBe(`Open Share nearby together before ${formatDay(TUESDAY)} to keep sharing while LangQuest is open`);
-    expect(quietWords({ t: 'lapsed' })).toBe('Not sharing while LangQuest is open. Open Share nearby together.');
+  // 2026-12-08: Keep sharing, a share tapped for while together, renews the days (docs/decisions/2026-12-08-share-nearby-is-one-switch.md).
+  it('says until when the switch shares with them by itself, a nudge to tap Keep sharing from three days before, and when it has stopped', () => {
+    expect(quietWords({ t: 'until', at: TUESDAY })).toBe(`Shares by itself until ${formatDay(TUESDAY)}`);
+    expect(quietWords({ t: 'soon', at: TUESDAY })).toBe(`Stops sharing by itself on ${formatDay(TUESDAY)}. Tap Keep sharing when you are together.`);
+    expect(quietWords({ t: 'lapsed' })).toBe('No longer shares with them by itself. Tap Keep sharing when you are together.');
   });
 
   it('says when this phone last finished sharing with them, today by the time alone, or unknown, and a later try that did not finish', () => {
