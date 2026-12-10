@@ -21,7 +21,7 @@ const lib = (n: string) => readFileSync(new URL(`../../../library/versifications
 const systems = Object.fromEntries(NUMBERINGS.map((n) => [n, lastVersesOfDoc(JSON.parse(lib(`${n}.json`)) as { maxVerses: Record<string, (string | number)[]> })])) as Record<Numbering, LastVerses>;
 
 /** A zip archive as eBible packs one: each file deflated, or stored when `stored` names it. */
-function zip(files: Record<string, string>, stored: string[] = []): Uint8Array {
+function zip(files: Record<string, string>, stored: string[] = []): Uint8Array<ArrayBuffer> {
   const parts: Buffer[] = [];
   const dir: Buffer[] = [];
   let offset = 0;
@@ -205,7 +205,7 @@ function fakeEbible() {
     '"eng","engbsb","Berean Standard Bible","","","True","39","27","2026-01-01",""',
     '"aai","aai","Gone","","","True","0","27","2026-01-01",""'
   ].join('\n');
-  const files: Record<string, Uint8Array | string> = {
+  const files: Record<string, Uint8Array<ArrayBuffer> | string> = {
     'https://ebible.org/Scriptures/translations.csv': csv,
     'https://ebible.org/swhulb/copyright.htm': PD_PAGE,
     'https://ebible.org/Scriptures/swhulb_usfm.zip': zip({ '00-FRT.usfm': String.raw`\id FRT`, '08-RUT.usfm': RUTH, '42-MRK.usfm': MARK }),

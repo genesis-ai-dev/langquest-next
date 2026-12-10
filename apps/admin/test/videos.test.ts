@@ -134,10 +134,10 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
 
     const fix = (state: string, pr: number | null, hoursAgo: number, note: string | null = null) => ({ state, pr, at: at(hoursAgo), run: 'https://github.com/r/5', note });
     const record = videoBoard(input({ feedback: feedback({ suggestions: [
-      suggestion({ id: 'a', ...clear, fix: fix('merged', 480, 4) }),
+      suggestion({ ...clear, id: 'a', fix: fix('merged', 480, 4) }),
       suggestion({ id: 'b', decision: 'accepted', decidedAt: at(6), fix: fix('open', 481, 1) }),
       suggestion({ id: 'c', kind: 'instruction', detail: 'tap On this device', language: 'fr', decision: 'accepted', decidedAt: at(3), fix: fix('failed', 482, 2, 'It did not merge within 24 hours, so the pull request is closed.') }),
-      suggestion({ id: 'd', ...clear, fix: fix('unneeded', null, 3, 'Step 3 already says Language.') })
+      suggestion({ ...clear, id: 'd', fix: fix('unneeded', null, 3, 'Step 3 already says Language.') })
     ] }) }), NOW).changes;
     expect(record.map((c) => [c.pr, c.by, c.state, c.language])).toEqual([[481, 'admin', 'open', 'en'], [482, 'instruction', 'failed', 'fr'], [null, 'claude', 'unneeded', 'en'], [480, 'claude', 'merged', 'en']]);
     expect(record[0]).toMatchObject({ video: 'Record a passage', change: 'Say "Language" in full', link: 'https://github.com/genesis-ai-dev/langquest-next/pull/481' });
@@ -226,7 +226,7 @@ describe('each video\'s state (decisions.md 186, amended 2026-11-13 and 2026-11-
   });
 
   it('says a paused language whose connected channel has no video, and counts it on the language', () => {
-    const channel = (language: string) => ({ channelId: 'UC' + language, language, title: language, connectedAt: at(400), section: 'made' });
+    const channel = (language: string) => ({ channelId: 'UC' + language, language, title: language, connectedAt: at(400), section: 'made' }) as NonNullable<VideosInput['tutorials']>['channels'][number];
     const b = videoBoard(input({ films: [film(), film({ language: 'fr' })], tutorials: { channels: [channel('en'), channel('fr'), channel('tl')], waiting: [] } }), NOW);
     const empty = b.admin.filter((a) => a.kind === 'empty');
     // French has a video up, and Portuguese has no connected channel here: only Tagalog's channel is empty.

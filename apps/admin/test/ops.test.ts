@@ -8,7 +8,7 @@ import { expiryAlerts, expirySection, keptByHand } from '../src/sources/expiry';
 import {
   FLEET_SQL, currentFixes, withCards, dbDetailAlerts, feedbackAlerts, feedbackOf, fleetAlerts, NEARBY_FIND_FAILING_INSTALLS, nearbyAlerts, opsSections, routeRows, safetyAlerts, supportAlerts, tutorialAlerts,
   tutorialsOf, userIssueAlerts, userIssuesOf, workerAlerts, type DbDetail, type Feedback, type Fleet, type LagRow, type Nearby, type Pipeline, type QuietAccounts, type Safety,
-  type Tutorials, type UserIssues
+  type Support, type Tutorials, type UserIssues
 } from '../src/sources/ops';
 import { KINDS, watchKeyOf, watchLines } from '../src/alertKinds';
 import { CHANNELS } from '../../../server/youtube';
@@ -73,7 +73,7 @@ describe('builds and stuck phones', () => {
 });
 
 describe('sync and data safety', () => {
-  const safety = (over: Partial<Safety> = {}): Safety => ({ rejected: [], arrivals: [], canary: [], pipeline: null, ...over });
+  const safety = (over: Partial<Safety> = {}): Safety => ({ rejected: [], arrivals: [], canary: [], pipeline: null, copies: null, ...over });
   const day = { day: '2026-10-22', rejected: 0, installs: 0, notMember: 0, notAllowed: 0, notListed: 0, invalid: 0, clockAhead: 0, other: 0 };
 
   it('calls work refused as invalid urgent, since it may never arrive', () => {
@@ -145,7 +145,7 @@ describe('the app Worker and support', () => {
   });
 
   it('warns before a content report passes the 24 hours the Terms promise', () => {
-    const s = { reports: { open: 1, oldestAt: hoursAgo(21), staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null } };
+    const s: Support = { reports: { open: 1, oldestAt: hoursAgo(21), staffOnly: 0, resolvedWeek: 0 }, suspended: { total: 0, week: 0 }, deletions: [], feedbackOpen: { open: 0, oldestAt: null }, actions: [], verifications: null };
     expect(supportAlerts(s, NOW)[0]).toMatchObject({ level: 'problem' });
     expect(supportAlerts({ ...s, reports: { ...s.reports, oldestAt: hoursAgo(2) } }, NOW)).toEqual([]);
     expect(supportAlerts({ ...s, reports: { ...s.reports, oldestAt: hoursAgo(2), staffOnly: 1 } }, NOW)[0]).toMatchObject({ level: 'watch' });
@@ -319,8 +319,8 @@ describe('reading as diag_reader', () => {
     expect(s.fleet.state).toBe('ok');
     expect(s.safety.state).toBe('ok');
     // Before its migration the rest of the section still shows.
-    expect(s.safety.data!.copies).toBeNull();
-    expect(s.safety.data!.pipeline).toBeNull();
+    expect((s.safety.data as Safety).copies).toBeNull();
+    expect((s.safety.data as Safety).pipeline).toBeNull();
     expect(s.worker.state).toBe('ok');
     for (const id of ['people', 'cron', 'dbdetail', 'push', 'integrations', 'support', 'security'] as const) {
       expect(s[id]).toMatchObject({ state: 'off', setup: expect.stringContaining('20261023100000_ops_dashboard.sql') });
@@ -337,7 +337,7 @@ describe('reading as diag_reader', () => {
       ['rejNotMember', []], ['arrivalsSampled', []], ['fold_canary', []],
       ['ops_pipeline', { lagging: 2, lag: [{ ...row, languageId: 'a', passesSince: 12 }, { ...row, languageId: 'b', passesSince: 0 }], snapshots: { overdue: 0, oldReducer: 0, noCut: 0, worst: [] }, largest: [] }]
     ]));
-    expect(s.safety.data!.pipeline!.lag.map((l) => [l.languageId, l.left])).toEqual([['a', true], ['b', false]]);
+    expect((s.safety.data as Safety).pipeline!.lag.map((l) => [l.languageId, l.left])).toEqual([['a', true], ['b', false]]);
     expect(s.safety.alerts.map((a) => a.key)).toEqual(['projection-lag']);
   });
 

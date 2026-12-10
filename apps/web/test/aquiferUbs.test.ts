@@ -40,7 +40,7 @@ describe('the United Bible Societies\' lexicons', () => {
   it('makes an entry a key word: its words in the original languages with their verses, what it is, and links to the lexicon\'s other entries', () => {
     const t = ubsTerm(bear, 'UBSFaunaLexicon')!;
     expect(t).toMatchObject({ id: 'FAUNA:2.6', term: 'Bear', gloss: 'The bear known in biblical times was the Syrian Brown Bear Ursus arctos syriacus.' });
-    expect(t.links!.map((l) => l.ref)).toEqual(['1SA 17:34', '1SA 17:36', 'REV 13:2']);
+    expect(t.links!.map((l) => ('ref' in l ? l.ref : null))).toEqual(['1SA 17:34', '1SA 17:36', 'REV 13:2']);
     expect(t.body).toBe([
       '## References',
       '**Hebrew** דֹּב (dov): 1SA 17:34, 1SA 17:36',

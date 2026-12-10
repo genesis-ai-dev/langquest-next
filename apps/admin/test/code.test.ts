@@ -3,6 +3,7 @@ import { page } from '../src/page';
 import { CODE_LOGIC } from '../src/pageCode';
 import { EXPO_LOGIC } from '../src/pageExpo';
 import { commitTitle } from '../src/sources/github';
+import { pathBeside } from '../../../scripts/testFiles';
 
 interface Job { s: string; name: string; does: string; result: string; note: string; link: string | null }
 interface View { host: string; web: { s: string; text: string; same: boolean; newest: { title: string; pr: number | null }; runs: { title: string; pr: number | null } }; jobs: Job[]; counts: Record<string, number> }
@@ -58,7 +59,7 @@ describe('the web app and automatic jobs (pageCode.ts)', () => {
 
   it('has a plain name for each workflow in the repository', async () => {
     const { readdirSync } = await import('node:fs');
-    const files = readdirSync(new URL('../../../.github/workflows/', import.meta.url)).filter((f) => f.endsWith('.yml'));
+    const files = readdirSync(pathBeside('../../../.github/workflows/', import.meta.url)).filter((f) => f.endsWith('.yml'));
     for (const f of files) expect(logic.JOB_SAID[f], f).toBeTruthy();
   });
 
