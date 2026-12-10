@@ -115,6 +115,9 @@ describe('the Bibles screen', () => {
     // those on offer keep their offered code.
     expect(offeredHits(offered, [world('zul', 'Zulu')], 'zulu', true).map((h) => h.code)).toEqual(['zul']);
     expect(offeredHits(offered, [world('swa', 'Swahili'), world('swb', 'Maore Comorian')], 'sw', true).map((h) => h.code)).toEqual(['swh', 'swb']);
+    // A language someone asked to add keeps its "Pending" mark (PR 980).
+    const asked = { ...world('x-rasuwa-tamang', 'Rasuwa Tamang'), pending: true };
+    expect(offeredHits(offered, [asked], 'rasuwa', true)).toEqual([asked]);
   });
 
   it('describes a search result by text, audio and timings', () => {

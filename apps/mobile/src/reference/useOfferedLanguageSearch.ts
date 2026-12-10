@@ -17,5 +17,6 @@ export function useOfferedLanguageSearch(query: string, offered: readonly Offere
       : world.status === 'searching' || offered === null ? 'searching'
         : world.status === 'unreachable' && !offered.length ? 'unreachable'
           : 'none';
-  return { status, hits, query: world.query, retry: world.retry };
+  // A whole-list search (`all`) ends with "Not found? Ask to add" (org/languoidPicker.tsx), as every whole-list search does.
+  return { status, hits, query: world.query, retry: world.retry, requestable: all };
 }

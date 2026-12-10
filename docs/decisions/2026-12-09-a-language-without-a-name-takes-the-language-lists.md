@@ -39,7 +39,10 @@ still be listed at the top".
   has, or "Nothing in this language yet" once Bible Brain says it has no
   Bible. This replaces, for this page only, decision 84's amendment of
   2026-10-19 that narrowed the search to languages with something in them;
-  Add a Bible and More Bibles stay narrowed.
+  Add a Bible and More Bibles stay narrowed. As a whole-list search, it
+  ends with "Not found? Ask to add" (`requestable: all`;
+  docs/decisions/2026-12-08-a-missing-language-is-sent-to-langquest-as-a-request.md),
+  and a pending language keeps its "Pending" mark.
 
 Rejected: shipping a table of every ISO 639-3 name in the app (about 8,000
 names): it breaks the 64 KB file limit and the web budgets, and the names
