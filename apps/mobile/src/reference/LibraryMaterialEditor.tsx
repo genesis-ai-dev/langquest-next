@@ -15,7 +15,7 @@ import { sourceLine } from '../library/model';
 import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '../library/useLibrary';
 import { LanguageField } from './LanguageField';
 import { readerLanguage } from './languages';
-import { helpsCount } from './model';
+import { helpsCount, fieldLabel, libraryMaterialLine, libraryQuestions, parseRefLinks, type questionSetToReviews, referenceKindName } from './model';
 import { bookNameOf } from '../templates/contentTemplatesModel';
 import { draftKey } from '../drafts/draftModel';
 import {
@@ -30,7 +30,6 @@ import {
   versificationChoices, type VersificationChoice
 } from './materialModel';
 import { planQuestionSetReviews } from '../config/configCommands';
-import { fieldLabel, libraryMaterialLine, libraryQuestions, parseRefLinks, type questionSetToReviews, referenceKindName } from '../config/model';
 import { failure, listOf, versificationNameOf, withCount } from '../config/screenHelpers';
 import { Capped } from '../config/configParts';
 import { libraryAct } from '../library/libraryAct';

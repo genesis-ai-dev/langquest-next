@@ -5,7 +5,7 @@
 // no I/O, so the rules are tested in apps/mobile/test/helpsModel.test.ts.
 import { parseRef, type KeyTermView, type VerseRange } from '@langquest-next/core';
 import { markTerms } from '../recording/workspaceModel';
-import { termWords } from '../config/model';
+import { termSearchWords } from '../keyTerms/model';
 import type { VerseRow } from '../sources/model';
 import { t } from '../i18n';
 import type { Bible } from './BibleSheet';
@@ -115,7 +115,7 @@ interface WordHit {
  * found by ("Word (Logos)" is found by "word" and "logos").
  */
 export function wordHits(rows: readonly VerseRow[] | null, term: string): WordHit[] {
-  const words = termWords(term).map((w, i) => ({ termId: String(i), term: w }));
+  const words = termSearchWords(term).map((w, i) => ({ termId: String(i), term: w }));
   if (!rows || words.length === 0) return [];
   const out: WordHit[] = [];
   for (const row of rows) {

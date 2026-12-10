@@ -171,3 +171,10 @@ Amended (2026-12-10, Carl Sauder): the named commands stay, but the events
 (`packages/core/src/orgCommands.ts`), which the Worker's admin API and the
 library seed call too; the app's command only appends what core returns
 (docs/decisions/2026-12-10-core-builds-org-events-and-returns-keys-not-english.md).
+
+Amended (2026-12-10, Carl Sauder): `src/config/model.ts`, named above, is
+gone: its sections went to the folders that own them (`src/roles/model.ts`,
+`src/flows/model.ts` with a new kind's id in `src/flows/kindsModel.ts`,
+`src/reference/model.ts`, `src/keyTerms/model.ts`), as `roles/` and `flows/`
+already held the rest of those features. The rule it illustrates, pure
+models in the feature folder, is unchanged.

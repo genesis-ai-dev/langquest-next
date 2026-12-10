@@ -8,7 +8,8 @@
 // closing an editor leaves nothing behind; `v` keeps a draft whose only change
 // is a field emptied (hasContent would read it as nothing).
 import type { KindDef } from '@langquest-next/core';
-import type { DraftStep, QuestionDraft } from '../config/model';
+import type { DraftStep } from '../flows/model';
+import type { QuestionDraft } from '../reference/model';
 import type { TermDraft } from '../keyTerms/model';
 import type { VersificationChoice } from '../reference/materialModel';
 import type { TemplateForm } from '../templates/contentTemplatesModel';

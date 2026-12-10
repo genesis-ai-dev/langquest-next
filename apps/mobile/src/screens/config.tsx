@@ -15,8 +15,8 @@
 // Requirements ORG-3, ORG-4, ORG-8, TERM-1..6, FLOW-1..4.
 // ADR-002 (one model for reference), ADR-004 (done is read from the record),
 // ADR-005 (kinds arranged by the flow designer), ADR-016 (parallel kinds).
-// Pure reading lives in config/model.ts and the feature models (roles/, flows/,
-// keyTerms/, reference/materialModel.ts); the screens here lay it out. Roles
+// Pure reading lives in the feature models (roles/model.ts, flows/model.ts,
+// keyTerms/model.ts, reference/model.ts and materialModel.ts); the screens here lay it out. Roles
 // are drawn here; the other screens hand their ctx to a body in their feature
 // folder (flows/FlowsHomePage.tsx, flows/LibraryFlowEditor.tsx,
 // reference/ReferenceHomePage.tsx, the material editors in reference/,
@@ -39,8 +39,7 @@ import { SharedWordPage, SharedWordsPage } from '../keyTerms/lazyShared';
 import { LanguageChecks } from '../checks/LanguageChecks';
 import { HelpRow } from '../helpMode/helpBadge';
 import { newRoleId, defineRole } from '../config/configCommands';
-import { privilegesOn, roleDefinition, roleDirty, flipSwitch, ROLE_SWITCHES, switchState } from '../roles/model';
-import { holdersOf, levelLabel, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../config/model';
+import { privilegesOn, roleDefinition, roleDirty, flipSwitch, ROLE_SWITCHES, switchState, holdersOf, levelLabel, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../roles/model';
 import { FlowsHomePage } from '../flows/FlowsHomePage';
 import { LibraryFlowEditor } from '../flows/LibraryFlowEditor';
 import { ReferenceHomePage } from '../reference/ReferenceHomePage';

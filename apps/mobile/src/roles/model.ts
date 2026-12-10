@@ -1,10 +1,13 @@
 // Roles in plain words and what the role editor decides and writes (ORG-3,
 // ORG-4, demo ADR-039): the four plain choices of what someone will do and
-// the role each gives, a role's permissions as switches, whether the form
-// differs from the stored role, and the role definitions a save and its Undo
-// append. Pure: no React, so it is tested (test/rolesModel.test.ts,
-// test/adminModel.test.ts).
-import { PRIVILEGES, type OrgState, type Privilege, type Role } from '@langquest-next/core';
+// the role each gives, a role's permissions as switches, a fixed role's name,
+// whether the form differs from the stored role, the role definitions a save
+// and its Undo append, who holds a role at which level, and what each
+// permission lets them do. Pure: no React, so it is tested
+// (test/rolesModel.test.ts, test/adminModel.test.ts, test/configModel.test.ts).
+import {
+  languageName, PRIVILEGES, SEED_ROLES, type OrgState, type Privilege, type Role, type Scope
+} from '@langquest-next/core';
 import { t } from '../i18n';
 
 /** A role as the organization stores it. */
@@ -148,4 +151,111 @@ export function flipSwitch(privileges: readonly Privilege[], row: { privileges: 
   const next = new Set(privileges.filter((p) => !row.privileges.includes(p)));
   if (on) for (const p of row.privileges) next.add(p);
   return PRIVILEGES.filter((p) => next.has(p));
+}
+
+// ---- who holds a role, and what each permission lets them do (ORG-3, ORG-4) ----------
+
+/** The demo's permission names and what each one lets someone do (data.ts PRIVILEGE_DESC), in the language showing. */
+function privilegeInfo(p: Privilege): { label: string; desc: string } {
+  switch (p) {
+    case 'manage_structure': return { label: t('config.privileges.manageStructure.label'), desc: t('config.privileges.manageStructure.desc') };
+    case 'invite_members': return { label: t('config.privileges.inviteMembers.label'), desc: t('config.privileges.inviteMembers.desc') };
+    case 'manage_roles': return { label: t('config.privileges.manageRoles.label'), desc: t('config.privileges.manageRoles.desc') };
+    case 'manage_templates': return { label: t('config.privileges.manageTemplates.label'), desc: t('config.privileges.manageTemplates.desc') };
+    case 'shape_templates': return { label: t('config.privileges.shapeTemplates.label'), desc: t('config.privileges.shapeTemplates.desc') };
+    case 'manage_reference': return { label: t('config.privileges.manageReference.label'), desc: t('config.privileges.manageReference.desc') };
+    case 'manage_flows': return { label: t('config.privileges.manageFlows.label'), desc: t('config.privileges.manageFlows.desc') };
+    case 'manage_teams': return { label: t('config.privileges.manageTeams.label'), desc: t('config.privileges.manageTeams.desc') };
+    case 'assign_work': return { label: t('config.privileges.assignWork.label'), desc: t('config.privileges.assignWork.desc') };
+    case 'override_checkpoints': return { label: t('config.privileges.overrideCheckpoints.label'), desc: t('config.privileges.overrideCheckpoints.desc') };
+    case 'translate': return { label: t('config.privileges.translate.label'), desc: t('config.privileges.translate.desc') };
+    case 'fill_reference': return { label: t('config.privileges.fillReference.label'), desc: t('config.privileges.fillReference.desc') };
+    case 'send_to_reviewers': return { label: t('config.privileges.sendToReviewers.label'), desc: t('config.privileges.sendToReviewers.desc') };
+    case 'review': return { label: t('config.privileges.review.label'), desc: t('config.privileges.review.desc') };
+    case 'view_status': return { label: t('config.privileges.viewStatus.label'), desc: t('config.privileges.viewStatus.desc') };
+  }
+}
+
+/** Each permission's name and what it lets someone do, read when shown (so in the language showing). */
+export const PRIVILEGE_INFO = Object.fromEntries(PRIVILEGES.map((p) => [p, {
+  get label() { return privilegeInfo(p).label; },
+  get desc() { return privilegeInfo(p).desc; }
+}])) as Record<Privilege, { readonly label: string; readonly desc: string }>;
+
+type ViewLevel = Scope['level'];
+/** The level the roles are seen from, by name. */
+export function levelLabel(level: ViewLevel): string {
+  return level === 'org' ? t('config.levels.org') : t('config.levels.language');
+}
+
+/**
+ * Which home the roles screens are seen from (demo `roleViewLevel`): an
+ * explicit `level` param, a language when a `languageId` came along, else the
+ * highest scope this person manages.
+ */
+export function viewLevelFrom(params: Record<string, string>, adminScope: Scope | null): ViewLevel {
+  const level = params['level'];
+  if (level === 'org' || level === 'language') return level;
+  if (params['languageId']) return 'language';
+  return adminScope?.level === 'language' ? 'language' : 'org';
+}
+
+interface RoleRow {
+  roleId: string;
+  name: string;
+  privileges: Privilege[];
+  members: number;
+  /** Ships with every organization (the five fixed roles). */
+  builtIn: boolean;
+  /**
+   * Defined above the level it is seen from, so view only there (ORG-3).
+   * Every role lives in the organization, so seen from a language every
+   * role is inherited.
+   */
+  inherited: boolean;
+}
+
+interface RoleHolder {
+  profileId: string;
+  scope: Scope;
+  /** The membership itself, as Edit member opens it (`memberEntries` keys; UI audit, finding 97). */
+  entry: string;
+}
+
+/** Everyone holding a role, at any scope. */
+export function holdersOf(org: OrgState | null, roleId: string): RoleHolder[] {
+  const out: RoleHolder[] = [];
+  for (const [profileId, byScope] of Object.entries(org?.members ?? {})) {
+    for (const [key, m] of Object.entries(byScope)) {
+      if (m.removed.value || m.roleId.value !== roleId) continue;
+      out.push({ profileId, scope: m.scope, entry: `${profileId}|${key}` });
+    }
+  }
+  return out;
+}
+
+/** The roles as the Roles screen lists them: the shipped ones first, in their order, then the organization's own by name. */
+export function roleRows(org: OrgState | null, level: ViewLevel): RoleRow[] {
+  const seedOrder = SEED_ROLES.map((r) => r.roleId);
+  return Object.entries(org?.roles ?? {})
+    .filter(([, r]) => !r.retired && r.name.hlc !== '')
+    .map(([roleId, r]) => ({
+      roleId,
+      name: r.name.value,
+      privileges: r.privileges.value ?? [],
+      members: holdersOf(org, roleId).length,
+      builtIn: seedOrder.includes(roleId),
+      inherited: level !== 'org'
+    }))
+    .sort((a, b) => {
+      const ia = seedOrder.indexOf(a.roleId), ib = seedOrder.indexOf(b.roleId);
+      if (ia !== ib) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      return a.name.localeCompare(b.name);
+    });
+}
+
+/** The organization's name, or the language's name. */
+export function scopeName(scope: Scope, org: OrgState | null): string {
+  if (scope.level === 'org') return org?.org?.value.name ?? t('config.unnamedOrg');
+  return languageName(org, scope.languageId);
 }

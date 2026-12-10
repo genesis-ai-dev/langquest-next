@@ -23,10 +23,8 @@ import { SavedMark } from '../ui/SavedMark';
 import { HelpRow } from '../helpMode/helpBadge';
 import { fieldWrites, materialChanges, materialFieldIds, materialReady, materialScopeName, questionTypes } from './materialModel';
 import { defineMaterialEvents, lockMaterialEvents, newMaterialId, setMaterialFieldsEvents, recommendReference } from '../config/configCommands';
-import {
-  fieldLabel, materialDocFrom, materialItemId, newKindId, nextFieldId, questionDrafts, referenceKinds, referenceKindName, setKindName,
-  type QuestionDraft
-} from '../config/model';
+import { fieldLabel, materialDocFrom, materialItemId, nextFieldId, questionDrafts, referenceKinds, referenceKindName, setKindName, type QuestionDraft } from './model';
+import { newKindId } from '../flows/kindsModel';
 import { STEP, actCommand, openLanguageName, orgName, withCount } from '../config/screenHelpers';
 import { libraryAct } from '../library/libraryAct';
 

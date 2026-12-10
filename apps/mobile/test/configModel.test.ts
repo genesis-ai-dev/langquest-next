@@ -6,12 +6,11 @@ import {
   selectFlowSpecs, validateDoc, type AnyEvent, type EventPayloads, type EventSpec, type EventType, type FlowDoc, type MaterialDoc
 } from '@langquest-next/core';
 import { buildOrgFixture } from '../../../packages/core/test/fixtures';
-import {
-  draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUse, holdersOf, isFiaTerm, libraryMaterialLine,
-  libraryQuestions, matchesTerm, materialDocFrom, materialItemId, moveStep, newKindId, nextFieldId, parseRefLinks, PRIVILEGE_INFO,
-  questionCount, questionDrafts, questionSetToReviews, referenceKindName, referenceView, roleRows, scopeName, termsInPassage, termWords,
-  viewLevelFrom
-} from '../src/config/model';
+import { draftChanged, draftFromDoc, draftFromLanguage, flowDocFrom, flowLabel, flowUse, moveStep } from '../src/flows/model';
+import { holdersOf, PRIVILEGE_INFO, roleRows, scopeName, viewLevelFrom } from '../src/roles/model';
+import { isFiaTerm, matchesTerm, termsInPassage, termSearchWords } from '../src/keyTerms/model';
+import { libraryMaterialLine, libraryQuestions, materialDocFrom, materialItemId, nextFieldId, parseRefLinks, questionCount, questionDrafts, questionSetToReviews, referenceKindName, referenceView } from '../src/reference/model';
+import { newKindId } from '../src/flows/kindsModel';
 
 /** One language's stream, with a book and a passage. */
 function language() {
@@ -232,7 +231,7 @@ describe('key terms', () => {
     p.add('v1.KeyTermDefined', { termId: 'fia:t63', term: 'Sabbath', gloss: 'Day of rest', unitScope: [] });
     const s = p.state();
     const terms = Object.keys(s.keyTerms).map((termId) => ({ termId, ...s.keyTerms[termId]!, renderings: [], adjustments: [] }));
-    expect(termWords('Word (Logos)')).toEqual(['word', 'logos']);
+    expect(termSearchWords('Word (Logos)')).toEqual(['word', 'logos']);
     const here = termsInPassage(s, terms, 'luke15', 'In the beginning was the Word.');
     expect([...here].sort()).toEqual(['kt1', 'kt2']);
     expect([...termsInPassage(s, terms, 'luke15', 'Swordfish')].sort()).toEqual(['kt2']);

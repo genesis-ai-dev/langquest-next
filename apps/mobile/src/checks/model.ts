@@ -213,7 +213,7 @@ export function nextChecker(kinds: readonly KindDef[], rows: readonly CheckRow[]
   return after.find((id) => checkedBy(kinds, id).length === 0) ?? after[0];
 }
 
-/** A kind id from a name: its letters and digits, numbered past any taken (config/model.ts newKindId, kept pure here). */
+/** A kind id from a name: its letters and digits, numbered past any taken (flows/kindsModel.ts newKindId, kept pure here). */
 function freshId(name: string, taken: readonly string[]): string {
   const base = name.trim().toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'step';
   const used = new Set(taken);

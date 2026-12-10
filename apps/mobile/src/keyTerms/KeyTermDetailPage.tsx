@@ -41,10 +41,9 @@ import { bookOf } from '../recording/model';
 import { useBible } from '../helps/useBible';
 import { useOtherLanguageTerms } from '../reference/useOtherLanguageTerms';
 import { HelpRow } from '../helpMode/helpBadge';
-import { adjustDuringTake, adjustmentNote, adjustmentReady, termUsedIn, tieState, versionOfTake, termWords } from './model';
+import { adjustDuringTake, adjustmentNote, adjustmentReady, termUsedIn, tieState, versionOfTake, termWords, isFiaTerm } from './model';
 import { addKeyTermAudioEvents, adjustKeyTermEvents, linkKeyTermEvents } from '../config/configCommands';
 import { languageLabel } from '../reference/languages';
-import { isFiaTerm } from '../config/model';
 import { actCommand, listOf } from '../config/screenHelpers';
 
 export function KeyTermDetailPage({ ctx }: { ctx: Ctx }) {

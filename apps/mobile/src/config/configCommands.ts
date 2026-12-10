@@ -8,7 +8,7 @@ import { defineTermInput } from '../keyTerms/model';
 import { defineMaterialInput } from '../reference/materialModel';
 import type { OrgHandle } from '../sync/useOrg';
 import { appendOrgSpecs } from '../org/orgCommands';
-import { questionSetToReviews } from './model';
+import { questionSetToReviews } from '../reference/model';
 
 /** Save a role as defined (new, or a new version of an existing one). */
 export function defineRole(org: Pick<OrgHandle, 'append'>, role: EventPayloads['v1.RoleDefined']): Promise<void> {

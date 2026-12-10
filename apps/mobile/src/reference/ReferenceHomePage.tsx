@@ -17,7 +17,7 @@ import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '.
 import { materialScopeName, sortQuestionSets } from './materialModel';
 import { joinAnd } from '../i18n/format';
 import { languageLabel } from './languages';
-import { libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from '../config/model';
+import { libraryMaterialLine, questionCount, questionCountLabel, referenceKindName, referenceView, setKindName } from './model';
 import { openLanguageName, orgName, versificationNameOf, withCount } from '../config/screenHelpers';
 import { Capped, Intro } from '../config/configParts';
 import { SharedItems } from '../library/SharedItems';
