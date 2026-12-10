@@ -5078,7 +5078,31 @@
       "closest_other": "Ga mafi kusa guda {{count, number}}. Ku ƙara rubuta sunansa don a rage su.",
       "pickHelp": "Yana zaɓar wannan daga jerin harsuna.",
       "changeHelp": "Yana cire zaɓinsa, don zaɓar wani daga jerin."
-    }
+    },
+    "request": {
+      "title": "Roƙi LangQuest ya ƙara shi",
+      "itsName": "Sunansa",
+      "otherNames": "Wasu sunaye",
+      "otherNamesPlaceholder": "Suna ɗaya a kowane layi",
+      "place": "Inda mutane ke magana da shi",
+      "placePlaceholder": "Ƙauye, gunduma ko ƙasa",
+      "send": "Aika wa LangQuest",
+      "sendHelp": "Yana aika wannan zuwa LangQuest. Harshen yana shiga jerin nan take, da alamar ana jira.",
+      "notSent": "Ba a aika ba",
+      "refused": {
+        "tooMany": "Kun aika buƙatu da yawa yau. Ku sake gwadawa gobe.",
+        "badName": "Rubuta sunansa.",
+        "offline": "Haɗa da intanet, sannan ka sake gwadawa."
+      },
+      "itsNameHelp": "Sunan harshen, kamar yadda masu magana da shi ke faɗa.",
+      "otherNamesHelp": "Wasu sunayen da mutane ke amfani da su, suna ɗaya a kowane layi. LangQuest yana neman kowanne a cikin jerin.",
+      "placeHelp": "Inda mutane ke magana da shi: ƙauye, gunduma ko ƙasa.",
+      "row": "Ba a samu ba? Nemi a ƙara \"{{name}}\"",
+      "rowHelp": "Yana buɗe gajeren fom. LangQuest tana ƙara harshen cikin jerin nan take, da alamar ana jira. Sannan LangQuest ta duba shi.",
+      "relinked": "LangQuest ta samo {{name}} a cikin jerin a matsayin {{linked}}. Yanzu an haɗa shi da {{linked}}.",
+      "unlinked": "LangQuest ba ta ƙara {{linked}} cikin jerin ba. Yanzu ba a haɗa {{name}} ba."
+    },
+    "pending": "Ana jira"
   },
   "recording": {
     "parts": {
