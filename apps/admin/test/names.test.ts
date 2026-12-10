@@ -16,7 +16,9 @@ describe('the page’s style', () => {
   it('gives each plain class rule to one file: a second one in another file would quietly change the first one’s rows', async () => {
     // The page puts every file's CSS in one style element. Two files that both style ".mrow" on its own
     // made the Releases rows one word wide (the bell's list and the meter rows had the same class).
-    const files = readdirSync(new URL('../src/', import.meta.url)).filter((f) => /^page.*\.ts$/.test(f));
+    // The page's own style (pageBase.ts) is the base the parts build on, and pageVideos.ts restyles its .vrow, .mk
+    // and .vkey on purpose, so it is left out, as it was while it sat inside page.ts.
+    const files = readdirSync(new URL('../src/', import.meta.url)).filter((f) => /^page.*\.ts$/.test(f) && f !== 'pageBase.ts');
     const owners = new Map<string, Set<string>>();
     for (const f of files) {
       const mod = (await import('../src/' + f)) as Record<string, unknown>;
