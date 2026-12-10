@@ -17,7 +17,11 @@ import { fieldName, shownWrite, type ChoiceDraft } from './fieldsModel';
 import { inLanguage, inOrg } from './keyMarkWrites';
 
 const newFieldId = (): string => `f-${randomUUID()}`;
-export const newChoiceId = (): string => `o-${randomUUID()}`;
+
+/** A new choice's id. */
+export function newChoiceId(): string {
+  return `o-${randomUUID()}`;
+}
 
 /** The open language's commands, inside inLanguage's build, which runs only with a language open. */
 const languageCommands = (ctx: Ctx) => commands(ctx.language.state!, indexesFor(ctx.language.state!));

@@ -542,7 +542,9 @@ const ADD_ROOM = MARK_SIZE + 16;
 /** A silence's × shows only on a box this wide on screen, so it never lands on a part's. */
 export const SILENCE_X_ROOM = MARK_SIZE + 8;
 /** A box's key: a part's or a silence's, by its index. */
-export const boxKey = (b: Pick<LiveBox, 'index' | 'silence'>) => `${b.silence ? 's' : 'p'}${b.index}`;
+export function boxKey(b: Pick<LiveBox, 'index' | 'silence'>): string {
+  return `${b.silence ? 's' : 'p'}${b.index}`;
+}
 
 /** Where a box's sides are on screen; a silence's stand inside its parts'. */
 export function boxEdges(b: LiveBox, bw: number): [number, number] {
