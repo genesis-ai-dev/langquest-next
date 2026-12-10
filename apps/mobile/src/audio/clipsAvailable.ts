@@ -1,4 +1,4 @@
-// Whether a passage's cards can play now (audio/clipPlayer.tsx): each is on this
+// Whether a passage's cards can play now (audio/useClip.ts): each is on this
 // device, or every one is stored on the server and the language is online.
 // Every player asks here, so a play button and the screen around it agree.
 import { isStored } from '@langquest-next/core';
