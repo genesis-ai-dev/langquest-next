@@ -59,7 +59,9 @@ Invitations, join requests, profiles, durable user state, public discovery,
 and notification projections now have migrations and app consumers.
 See [the rollout checklist](../docs/invitation-rollout.md) before deployment.
 `accountSmoke.sql` uses isolated identifiers and rolls back its test writes.
-Run it locally, not against production without explicit authorization.
+Run it locally, after `npm run db:test` has filled the database
+(`docker exec -i supabase_db_langquest-next psql -U postgres -d postgres < server/accountSmoke.sql`),
+not against production without explicit authorization.
 
 `server/tsconfig.json` type-checks every TypeScript file here in
 `npm run typecheck`, the jobs among them: esbuild bundles them
