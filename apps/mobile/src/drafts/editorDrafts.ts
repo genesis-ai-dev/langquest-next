@@ -12,7 +12,7 @@ import type { DraftStep, QuestionDraft } from '../config/model';
 import type { TermDraft } from '../keyTerms/model';
 import type { VersificationChoice } from '../reference/materialModel';
 import type { TemplateForm } from '../templates/contentTemplatesModel';
-import { isRecord } from './draftModel';
+import { isBool, isRecord, isString, isStringList, isStringOrNull, listOf } from './draftModel';
 
 /** An editor's unfinished changes, and the version they were begun on (null for something new). */
 interface EditorDraft<F> {
@@ -33,13 +33,8 @@ export function draftBehind(draft: EditorDraft<unknown> | null, current: string 
 
 // ---- small guards ------------------------------------------------------------------
 
-const isString = (x: unknown): x is string => typeof x === 'string';
-const isStringOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string';
-const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
 const optional = (x: unknown, guard: (y: unknown) => boolean) => x === undefined || guard(x);
-const listOf = (guard: (y: unknown) => boolean) => (x: unknown): boolean => Array.isArray(x) && x.every(guard);
 const listOrNull = (guard: (y: unknown) => boolean) => (x: unknown): boolean => x === null || listOf(guard)(x);
-const isStringList = listOf(isString);
 
 /** A guard for an editor's stored draft, given one for its form; null (no draft) passes. */
 function draftOf<F>(isForm: (x: unknown) => x is F) {

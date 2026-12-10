@@ -66,3 +66,12 @@ export function isNoteDraft(x: unknown): x is NoteDraft {
 export function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === 'object' && x !== null && !Array.isArray(x);
 }
+
+// ---- small guards for a stored draft (editorDrafts.ts, a new language's, a review's) ----
+
+export const isString = (x: unknown): x is string => typeof x === 'string';
+export const isStringOrNull = (x: unknown): x is string | null => x === null || typeof x === 'string';
+export const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
+/** A list each of whose items passes `guard`. */
+export const listOf = (guard: (y: unknown) => boolean) => (x: unknown): boolean => Array.isArray(x) && x.every(guard);
+export const isStringList = listOf(isString);

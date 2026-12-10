@@ -8,7 +8,7 @@
 // Pure: screens/review.tsx builds a draft from its state and restores its
 // state from one with these.
 import type { Card, NoteAnchor } from '@langquest-next/core';
-import { isRecord } from '../drafts/draftModel';
+import { isBool, isRecord, isString, listOf } from '../drafts/draftModel';
 import type { Answers, Skips, StageId, VoiceAnswer } from './capture';
 
 /** A note said at a moment of the version, while listening (before decisions.md 149: still sent from older drafts). */
@@ -117,23 +117,16 @@ function isMap<T>(x: unknown, each: (v: unknown) => v is T): x is Record<string,
   return isRecord(x) && Object.values(x).every(each);
 }
 
-function isList<T>(x: unknown, each: (v: unknown) => v is T): x is T[] {
-  return Array.isArray(x) && x.every(each);
-}
-
-const isString = (x: unknown): x is string => typeof x === 'string';
-const isBool = (x: unknown): x is boolean => typeof x === 'boolean';
-
 /** A stored review draft this version can read; an earlier version's `also` (other passages, gone in decision 128) is left unread. */
 export function isReviewDraft(x: unknown): x is ReviewDraft {
   if (!isRecord(x)) return false;
   return typeof x['takeId'] === 'string' && STAGES.includes(x['stage'] as StageId) && isCount(x['qi'])
     && isMap(x['answers'], isString) && isMap(x['voice'], isVoice) && isMap(x['typing'], isBool) && isMap(x['skipped'], isString)
     && typeof x['comment'] === 'string' && (x['feedback'] === null || isVoice(x['feedback'])) && typeof x['typeFeedback'] === 'boolean'
-    && isList(x['moments'], isMoment) && (x['notes'] === undefined || isList(x['notes'], isReviewNote)) && isCount(x['people'])
+    && listOf(isMoment)(x['moments']) && (x['notes'] === undefined || listOf(isReviewNote)(x['notes'])) && isCount(x['people'])
     && typeof x['givenBy'] === 'string' && typeof x['place'] === 'string' && (x['evidence'] === null || isVoice(x['evidence']))
     && (x['whoSaid'] === undefined || x['whoSaid'] === null || isVoice(x['whoSaid']))
-    && isList(x['made'], isCard) && (x['played'] === undefined || isBool(x['played']))
+    && listOf(isCard)(x['made']) && (x['played'] === undefined || isBool(x['played']))
     && (x['saidForChange'] === undefined || isBool(x['saidForChange']));
 }
 
