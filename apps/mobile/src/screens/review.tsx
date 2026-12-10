@@ -34,7 +34,7 @@
 // the saved mark in the header. Back and ✕ leave and keep it; opening the
 // same review again brings it back where it was left; sending it drops it.
 import {
-  newCommandId, checkShows, commands, helpNotesFor, keyTermLinksFor, keyTermsFor, languageName, madeFromStep, newestContent, questionsForKind, RECORD_STEP, SHOWN,
+  newCommandId, checkShows, helpNotesFor, keyTermLinksFor, keyTermsFor, languageName, madeFromStep, newestContent, questionsForKind, RECORD_STEP, SHOWN,
   type Card as AudioCard, type EventSpec, type KindDef, type NoteAnchor, type PassageNote
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -76,6 +76,7 @@ import { spanName } from '../recording/verseModel';
 import type { StudyStepStatus } from '../study/progress';
 import { usePartVerses } from '../passage/useVerses';
 import { cardDurations } from '../recording/workspaceModel';
+import { reviewSentText, reviewSpecs } from '../reviewing/reviewSendModel';
 import {
   AnswerInput, Block, CompareCard, PeopleCounter, RequestBanner
 } from '../reviewing/parts';
@@ -462,76 +463,29 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
     if (!live || !v || !version || !kind || busy) return;
     const state = live;
     const commandId = newCommandId(ctx.session.actorId, Crypto.randomUUID());
-    const c = commands(state, indexesFor(state));
+    const idx = indexesFor(state);
     // What was said about what should change goes with Looks good only when the reviewer says so.
     const text = opts.withoutSaid ? '' : comment.trim();
     const commentHash = opts.withoutSaid ? null : feedback?.hash ?? null;
     const cleanA = cleanAnswers(questions, captured.answers);
     const cleanS = cleanSkips(questions, captured.answers, skipped);
-    const artifacts = captured.artifacts;
-    let specs: EventSpec[] = [];
-    let message: string;
+    let specs: EventSpec[];
     try {
-      if (!logged) {
-        specs = c.recordReview({
-          commandId, takeIds: [version.takeId], kindId: kind.id, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'app',
-          ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}),
-          ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}), ...(request ? { requestId: request.id } : {}),
-          ...(people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {}), ...(artifacts.length ? { artifacts } : {}),
-          ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
-        });
-        // The toast names the person in full, as before: the back translator when the fix goes to them, else the translator.
-        const name = ctx.name(fixing && outcome === 'needs_changes' ? fixing.by : version.by);
-        // Offline nothing has reached them yet: it says when it will (decisions.md 166).
-        const offline = ctx.language.online === false;
-        message = outcome === 'looks_good'
-          ? (mine ? t('review.screen.looksGoodOnRecord') : offline ? t('review.screen.looksGoodOffline', { name }) : t('review.screen.looksGoodSentTo', { name }))
-          : (toMine ? t('review.screen.feedbackOnRecord') : offline ? t('review.screen.feedbackOffline', { name }) : t('review.screen.feedbackSentTo', { name }));
-      } else {
-        // One passage, the one it is about (decision 128): another passage the session covered gets its own review there.
-        const who = !group && givenBy.trim() ? { givenBy: givenBy.trim() } : {};
-        const shared = {
-          ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}),
-          ...who, ...(group && people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {})
-        };
-        const req = requestFor(v.p, kind.id, actorId, { mineOnly: true });
-        specs = makes
-          ? c.produceContent({
-            commandId, fromTakeId: version.takeId, kindId: kind.id, cards: made, via: 'logged',
-            ...(text ? { note: text } : {}), ...(commentHash ? { noteBlobHash: commentHash } : {}), ...shared, ...(req ? { requestId: req.id } : {}),
-            ...(source && source.takeId === version.takeId ? { of: source.id } : {})
-          })
-          : c.recordReview({
-            commandId, takeIds: [version.takeId], kindId: kind.id, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'logged',
-            ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}), ...shared,
-            ...(artifacts.length ? { artifacts } : {}), ...(req ? { requestId: req.id } : {}),
-            ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
-          });
-        // A checkpoint clears only with approval given in the app (decision 72): the record says so where it was logged.
-        message = checkpoint && outcome === 'looks_good' ? t('review.screen.addedAtCheckpoint', { kind: check }) : t('review.screen.addedToRecord', { kind: check });
-      }
-      // Everything noted in this review goes with it, in the same batch, and names it (decisions.md 149).
-      const sent = specs.find((sp) => sp.type === 'v1.ReviewRecorded')?.payload as { reviewId: string } | undefined;
-      if (sent) {
-        specs = [...specs, ...notes.flatMap((n, i) => c.addNote({
-          commandId: `${commandId}:note:${i}`, unitId: v.unitId, anchor: n.anchor, kindId: kind.id, reviewId: sent.reviewId,
-          ...(n.text ? { text: n.text } : {}), ...(n.hash ? { blobHash: n.hash } : {})
-        }))];
-      }
-      // Each review of this passage names what its Background offered and what was opened.
-      const used = usage.items();
-      if (context && used.length) {
-        specs = [...specs, ...specs.flatMap((sp) => {
-          if (sp.type !== 'v1.ReviewRecorded') return [];
-          const p = sp.payload as { reviewId: string; takeId: string };
-          if (state.takes[p.takeId]?.unitId !== v.unitId) return [];
-          return c.referencesUsed({ commandId, unitId: v.unitId, reviewId: p.reviewId, items: used });
-        })];
-      }
+      specs = reviewSpecs(state, idx, {
+        commandId, unitId: v.unitId, kindId: kind.id, takeId: version.takeId, logged, outcome, text, commentHash, answers: cleanA, skipped: cleanS,
+        artifacts: captured.artifacts, place: captured.place, people, givenBy, group,
+        // Already happened answers a request made of this person only.
+        request: logged ? requestFor(v.p, kind.id, actorId, { mineOnly: true }) : request,
+        fixing, makes: !!makes, made, source, notes, used: context ? usage.items() : []
+      });
     } catch (e) {
       ctx.toast(t('review.screen.notSaved', { reason: logged ? failureMessage('add record: save', e) : failureMessage('review: send', e) }), 'problem');
       return;
     }
+    // The toast names the person in full, as before: the back translator when the fix goes to them, else the translator.
+    const message = reviewSentText({
+      logged, outcome, mine, toMine, offline: ctx.language.online === false, name: ctx.name(fixing && outcome === 'needs_changes' ? fixing.by : version.by), checkpoint, check
+    });
     setBusy(true);
     try {
       await ctx.act(specs, message);
