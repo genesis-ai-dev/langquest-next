@@ -174,8 +174,13 @@ npm run library:seed -- --dry-run --hosted --fia-dir ../fia/output/pericopes-202
 `scripts/fia-files.ts`). The seed downloads every step recording, picture,
 map and key-word recording that FIA's guides and key words name into the
 folder. Each file is named by its SHA-256, and `index.json` maps each
-address to its file, so a second run downloads only what is new. Films stay
-at FIA's address. The guides become `study@2`, which names each file by hash
+address to its file, so a second run downloads only what is new. A film
+stays at FIA's address, with LangQuest's 360-line phone copy named beside it
+(`scripts/fia-films.ts`): the seed reads the `video-copies` release's
+`manifest.json` (or `VIDEO_COPIES_URL`), brings each copy and still picture
+into the folder, and puts them in R2 with the rest. It names the films that
+have no copy yet, with the command that makes them
+(`gh workflow run video-copies.yml -f films=<ids>`). The guides become `study@2`, which names each file by hash
 beside FIA's address, and the key words name their recordings the same way.
 Before anything is published, every file not yet in R2 goes to
 `langquest/_org/<sha256>.<ext>`. It goes through the Worker at `API_URL`
@@ -195,6 +200,29 @@ seed will not publish FIA's guides or key words without `--fia-files`.
 
 ```sh
 npm run library:seed -- --dry-run --fia-dir ../fia/output/pericopes-2026-12 --fia-terms ../fia/output/terms.json --only langquest.fia.eng --only langquest.fia-words.eng --fia-files ../fia/output/files
+```
+
+### Films in the published FIA guides
+
+`npm run library:fia-films` adds FIA's films to the FIA guides published
+now, and changes nothing else in them (`scripts/fia-films-add.ts`). The
+guides published before 2026-12-08 have no film: the seed read only a
+picture's size. A full re-seed puts the films in, but it builds every
+guide again from a full download of FIA's material. This reads only FIA's
+media items now: from FIA's API with `FIA_ACCESS_KEY`, or from the
+pericopes in `--fia-dir`. It puts each film into each published guide for
+the film's passages, where FIA puts it among the pictures, with
+LangQuest's phone copy beside it. It puts the copies in R2 through the
+Worker at `API_URL`, then publishes each changed collection's new version.
+Steps, text, recordings, pictures, maps and key words stay as published,
+and the name, description and sharing of each collection stay too. It
+prints the same comparison as `--compare` and stops if a step would lose
+its recording. A second run publishes nothing new. `--only <itemId>` limits
+it to one collection; `--files <dir>` is where the copies download (a
+folder in `$TMPDIR` by default).
+
+```sh
+FIA_ACCESS_KEY=… npm run library:fia-films -- --dry-run --hosted
 ```
 
 Publish FIA's guides with their files to a hosted project only once phones

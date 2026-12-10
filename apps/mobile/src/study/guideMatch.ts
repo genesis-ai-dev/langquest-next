@@ -10,6 +10,7 @@ import {
   type CollectionDoc, type LibraryDoc, type MediaFileKind, type MediaRef, type LanguageState, type StudyDoc, type StudyDoc2, type TemplateDoc, type VerseRange, type VersificationDoc
 } from '@langquest-next/core';
 import type { GlossaryEntry, GuideOrigin, StudyFile, StudyGuide, StudyMediaKind } from './guides';
+import { sameLanguage } from '../reference/languageCodesModel';
 import { unitRange } from './range';
 
 /** A document that may hold guides: an item this organization has, or one another shares. `key` names it in guide ids. */
@@ -46,7 +47,7 @@ const secondsFor = (text: string) => Math.max(30, Math.round(text.length / 15));
  */
 export function guideFromDoc(id: string, doc: StudyDoc | StudyDoc2, opts: { phone?: boolean; origin?: GuideOrigin } = {}): StudyGuide {
   const phone = opts.phone ?? false;
-  const common = { id, pattern: doc.pattern, about: doc.about, source: doc.source, passage: doc.title, ...(opts.origin ? { origin: opts.origin } : {}) };
+  const common = { id, pattern: doc.pattern, about: doc.about, source: doc.source, passage: doc.title, ...(doc.language ? { language: doc.language } : {}), ...(opts.origin ? { origin: opts.origin } : {}) };
   if (doc.format === 'study@1') {
     return {
       ...common,
@@ -78,9 +79,13 @@ export function guideFromDoc(id: string, doc: StudyDoc | StudyDoc2, opts: { phon
         media: r.media.map((m) => {
           const file = mediaFile(m.file, fileKindOf(m.kind), phone);
           const noPhoneCopy = m.kind === 'video' && !!m.file.hash && !m.file.lowHash;
+          // A film's still picture, length and phone copy's size (FIA's films name these beside their address).
+          const film = m.kind === 'video'
+            ? { ...(m.file.poster ? { poster: m.file.poster } : {}), ...(m.file.seconds ? { seconds: m.file.seconds } : {}), ...(m.file.lowBytes ? { bytes: m.file.lowBytes } : {}) }
+            : {};
           return {
             id: m.id, kind: m.kind, title: m.title, caption: m.caption,
-            ...(m.file.url ? { url: m.file.url } : {}), ...(file ? { file } : {}), ...(noPhoneCopy ? { noPhoneCopy } : {})
+            ...(m.file.url ? { url: m.file.url } : {}), ...(file ? { file } : {}), ...(noPhoneCopy ? { noPhoneCopy } : {}), ...film
           };
         })
       } : {})
@@ -155,10 +160,13 @@ export function bestGuide(
   passage: { unitId?: string; range: VerseRange | null; versification: VersificationDoc | null },
   groups: GuideSource[][],
   get: Get,
-  language = 'eng'
+  language: string | readonly string[] = 'eng'
 ): { id: string; hash: string; shared: number; source: GuideSource } | null {
-  type Pick = { id: string; hash: string; shared: number; mine: boolean; source: GuideSource };
-  const better = (a: Pick, b: Pick | null) => !b || (a.mine !== b.mine ? a.mine : a.shared > b.shared);
+  // The languages to prefer, first best (Caleb, 2026-12-08): a guide in an earlier one wins over one that covers more.
+  const prefs = typeof language === 'string' ? [language] : language;
+  const rankOf = (l: string | undefined) => { const i = prefs.findIndex((p) => sameLanguage(p, l)); return i < 0 ? prefs.length : i; };
+  type Pick = { id: string; hash: string; shared: number; mine: number; source: GuideSource };
+  const better = (a: Pick, b: Pick | null) => !b || (a.mine !== b.mine ? a.mine < b.mine : a.shared > b.shared);
   for (const group of groups) {
     let best: Pick | null = null;
     for (const s of group) {
@@ -168,18 +176,18 @@ export function bestGuide(
         const v11n = get(doc.versification) as VersificationDoc | null;
         if (!v11n || !passage.range) continue;
         const top = studyEntriesFor({ range: passage.range, versification: passage.versification ?? v11n }, { doc: doc as CollectionDoc, versification: v11n })[0];
-        const pick = top ? { id: guideId(s.key, top.entry.ref), hash: top.entry.doc, shared: top.shared, mine: (doc as CollectionDoc).language === language, source: s } : null;
+        const pick = top ? { id: guideId(s.key, top.entry.ref), hash: top.entry.doc, shared: top.shared, mine: rankOf((doc as CollectionDoc).language), source: s } : null;
         if (pick && better(pick, best)) best = pick;
       } else if (doc.format === 'study@1') {
         const v11n = get(doc.versification) as VersificationDoc | null;
         const r = parseRef(doc.ref);
         if (!v11n || !r || !passage.range) continue;
         const n = sharedVerses({ doc: passage.versification ?? v11n, range: passage.range }, { doc: v11n, range: r });
-        const pick = { id: guideId(s.key, doc.ref), hash: s.hash, shared: n, mine: doc.language === language, source: s };
+        const pick = { id: guideId(s.key, doc.ref), hash: s.hash, shared: n, mine: rankOf(doc.language), source: s };
         if (n > 0 && better(pick, best)) best = pick;
       } else if (doc.format === 'study@2') {
         const n = study2Fit(passage, doc, get);
-        const pick = { id: guideId(s.key, doc.ref ?? 'guide'), hash: s.hash, shared: n, mine: doc.language === language, source: s };
+        const pick = { id: guideId(s.key, doc.ref ?? 'guide'), hash: s.hash, shared: n, mine: rankOf(doc.language), source: s };
         if (n > 0 && better(pick, best)) best = pick;
       }
     }

@@ -428,6 +428,7 @@ export function TermsPrivacy(ctx: Ctx) {
         <Text style={txt.xs}>{t('entry.terms.updated', { date: TERMS_VERSION })}</Text>
         <Text style={txt.bodyMuted}>{t('entry.terms.intro')}</Text>
         <Text style={txt.bodyMuted}>{t('entry.terms.yourWork')}</Text>
+        <Text style={txt.bodyMuted}>{t('entry.terms.licenses')}</Text>
       </Card>
       <Card>
         <Text style={txt.h3}>{t('entry.terms.notAllowedTitle')}</Text>

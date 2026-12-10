@@ -5,7 +5,7 @@ import { referencedBlobs } from '../src/blobs';
 import { filesNamedBy } from '../src/nearbyFilesNamed';
 import { foldLanguage } from '../src/reducer';
 import {
-  languageLinksOf, languageWordsLinkedTo, linkNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsToSend, suggestedSharedLinks
+  inOrgRow, keyTermRows, languageLinksOf, languageWordsLinkedTo, linkNotesOf, pairRowId, rowNotesOf, sharedKeyTerm, sharedKeyTerms, sharedLanguageName, sharedLinksOf, sharedRecordings, sharedRecordingsToSend, suggestedSharedLinks
 } from '../src/sharedKeyTerms';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 import { validateEvent } from '../src/validate';
@@ -239,5 +239,88 @@ describe('a shared word said aloud', () => {
     ], emptyOrgState());
     expect(mayWriteFiles(state, 'f', '_org')).toBe(true);
     expect(mayWriteFiles(state, 't', '_org')).toBe(false);
+  });
+});
+
+/**
+ * Why: Caleb (2026-12-04, from the Kabwa team's key terms sheet) wants the
+ * words on one row "all connected to the same entity", not a-b, a-c and b-c
+ * pairs, and said yes to rows on 2026-12-07. One word can mean two rows'
+ * things ("Emuuma" is vow and oath), so a row must never chain into another.
+ * People join and leave rows offline on many phones, so every phone folds
+ * them the same in any order; pairs linked before rows stay, as rows.
+ */
+describe('key words in rows', () => {
+  const kab = [
+    org('k1', 'v1.OrgKeyTermDefined', { termId: 'eng-vow', language: 'eng', term: 'vow', gloss: '' }, clock(1)),
+    org('k2', 'v1.OrgKeyTermDefined', { termId: 'eng-oath', language: 'eng', term: 'oath', gloss: '' }, clock(2)),
+    org('k3', 'v1.OrgKeyTermDefined', { termId: 'swh-nadhiri', language: 'swh', term: 'nadhiri', gloss: '' }, clock(3)),
+    org('k4', 'v1.OrgKeyTermDefined', { termId: 'swh-kiapo', language: 'swh', term: 'kiapo', gloss: '' }, clock(4)),
+    org('j1', 'v1.OrgKeyTermRowJoined', { rowId: 'r-vow', termId: 'eng-vow', joined: true }, clock(5)),
+    org('j2', 'v1.OrgKeyTermRowJoined', { rowId: 'r-vow', termId: 'swh-nadhiri', joined: true }, clock(6)),
+    org('j3', 'v1.OrgKeyTermRowJoined', { rowId: 'r-oath', termId: 'eng-oath', joined: true }, clock(7)),
+    org('j4', 'v1.OrgKeyTermRowJoined', { rowId: 'r-oath', termId: 'swh-kiapo', joined: true }, clock(8)),
+    org('j5', 'v1.OrgKeyTermRowNoted', { noteId: 'rn-1', rowId: 'r-vow', text: 'A promise made to God' }, clock(9))
+  ];
+
+  it('each word joins a row, one word may be in two rows, and no row chains into another', () => {
+    const s = foldOrg(kab, emptyOrgState());
+    expect(foldOrg([...kab].reverse(), emptyOrgState())).toEqual(s);
+    expect(keyTermRows(s.sharedKeyTerms)).toEqual([{ rowId: 'r-vow', termIds: ['eng-vow', 'swh-nadhiri'] }, { rowId: 'r-oath', termIds: ['eng-oath', 'swh-kiapo'] }]);
+    // The team's word Emuuma joins both rows in the language's own log.
+    const lang = foldLanguage(commands(base()).joinKeyTermRow({ commandId: 'c1', rowId: 'r-vow', termIds: ['kt-emuuma'], joined: true })
+      .concat(commands(base()).joinKeyTermRow({ commandId: 'c2', rowId: 'r-oath', termIds: ['kt-emuuma'], joined: true })).map((e) => at(e)), base());
+    const rows = keyTermRows(s.sharedKeyTerms, lang.sharedLinks).filter((r) => r.rowId.startsWith('r-'));
+    expect(rows.map((r) => r.termIds)).toEqual([['eng-vow', 'swh-nadhiri', 'kt-emuuma'], ['eng-oath', 'swh-kiapo', 'kt-emuuma']]);
+    // The organization alone does not see the language's word.
+    expect(keyTermRows(s.sharedKeyTerms).flatMap((r) => r.termIds)).not.toContain('kt-emuuma');
+    // Joining again changes nothing.
+    expect(commands(lang).joinKeyTermRow({ commandId: 'c3', rowId: 'r-vow', termIds: ['kt-emuuma'], joined: true })).toEqual([]);
+    expect(rowNotesOf(s.sharedKeyTerms, lang.sharedLinks, 'r-vow').map((x) => [x.text, x.org])).toEqual([['A promise made to God', true]]);
+  });
+
+  it('the later say of the two streams stands for one word in one row', () => {
+    const s = foldOrg(kab, emptyOrgState()).sharedKeyTerms;
+    // The language takes the organization's nadhiri out of the vow row, as it sees it; the organization keeps it.
+    const out = foldLanguage(commands(base()).joinKeyTermRow({ commandId: 'c1', rowId: 'r-vow', termIds: ['swh-nadhiri'], joined: false }).map((e) => at(e)), base());
+    expect(keyTermRows(s, out.sharedLinks).find((r) => r.rowId === 'r-vow')?.termIds).toEqual(['eng-vow']);
+    expect(inOrgRow(s, 'r-vow', 'swh-nadhiri')).toBe(true);
+    // A later say of the organization puts it back.
+    const again = foldOrg([...kab, org('j6', 'v1.OrgKeyTermRowJoined', { rowId: 'r-vow', termId: 'swh-nadhiri', joined: true }, '999999999999999:000000:dA')], emptyOrgState()).sharedKeyTerms;
+    expect(keyTermRows(again, out.sharedLinks).find((r) => r.rowId === 'r-vow')?.termIds).toEqual(['eng-vow', 'swh-nadhiri']);
+  });
+
+  it('a pair linked before rows is a row of its two words, and a third word can join it', () => {
+    const s = foldOrg(words, emptyOrgState()).sharedKeyTerms;
+    const rowId = pairRowId('npi-atma', 'eng-spirit');
+    expect(rowId).toBe(pairRowId('eng-spirit', 'npi-atma'));
+    expect(keyTermRows(s).map((r) => r.termIds)).toEqual([['eng-spirit', 'npi-atma'], ['eng-wind', 'npi-atma']]);
+    // Its notes are the row's.
+    expect(rowNotesOf(s, null, rowId).map((x) => x.text)).toEqual(['Used for the Holy Spirit']);
+    const third = foldLanguage(commands(base()).joinKeyTermRow({ commandId: 'c1', rowId, termIds: ['kt-logos'], joined: true }).map((e) => at(e)), base());
+    expect(keyTermRows(s, third.sharedLinks).find((r) => r.rowId === rowId)?.termIds).toEqual(['eng-spirit', 'npi-atma', 'kt-logos']);
+  });
+
+  it('checks the events at the door, and a row note may be a voice note the language keeps', () => {
+    const ok = (type: EventType, payload: unknown) => validateEvent({ ...at({ id: 'e', type, payload } as EventSpec), streamId: type.startsWith('v1.Org') ? '_org' : 'L1' } as AnyEvent);
+    expect(ok('v1.OrgKeyTermRowJoined', { rowId: 'r', termId: 't', joined: true })).toBeNull();
+    expect(ok('v1.OrgKeyTermRowJoined', { rowId: '', termId: 't', joined: true })).toMatch(/rowId/);
+    expect(ok('v1.OrgKeyTermRowJoined', { rowId: 'r'.repeat(301), termId: 't', joined: true })).toMatch(/rowId/);
+    expect(ok('v1.KeyTermRowJoined', { rowId: 'r', termId: 't', joined: 'yes' })).toMatch(/joined/);
+    expect(ok('v1.OrgKeyTermRowNoted', { noteId: 'n', rowId: 'r', text: '' })).toMatch(/text/);
+    expect(ok('v1.KeyTermRowNoted', { noteId: 'n', rowId: 'r', text: '' })).toMatch(/text or a voice note/);
+    expect(ok('v1.KeyTermRowNoted', { noteId: 'n', rowId: 'r', text: '', blobHash: HASH })).toBeNull();
+    const noted = foldLanguage(commands(base()).noteKeyTermRow({ commandId: 'c1', rowId: 'r', text: '', blobHash: HASH }).map((e) => at(e)), base());
+    expect(referencedBlobs(noted).has(HASH)).toBe(true);
+    expect(filesNamedBy({ type: 'v1.KeyTermRowNoted', payload: { noteId: 'x', rowId: 'r', text: '', blobHash: HASH } })).toEqual([{ hash: HASH }]);
+    expect(() => commands(base()).noteKeyTermRow({ commandId: 'c2', rowId: 'r', text: ' ' })).toThrow(CommandError);
+    for (const type of ['v1.OrgKeyTermRowJoined', 'v1.OrgKeyTermRowNoted'] as const) {
+      expect(ORG_EVENT_TYPES).toContain(type);
+      expect(EVENT_PRIVILEGE[type]).toBe('fill_reference');
+    }
+    for (const type of ['v1.KeyTermRowJoined', 'v1.KeyTermRowNoted'] as const) {
+      expect(ORG_EVENT_TYPES).not.toContain(type);
+      expect(EVENT_PRIVILEGE[type]).toBe('fill_reference');
+    }
   });
 });

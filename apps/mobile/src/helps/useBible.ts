@@ -41,9 +41,11 @@ export function useBible(ctx: Ctx, unitId: string | null, languageId: string | n
     resolve: (i) => {
       const part = plan?.parts[i];
       const ch = src?.chapters.find((c) => c.chapter === part?.chapter);
-      if (!ch) return Promise.reject(new PlayError(t('sources.reader.noAudioForChapter')));
+      if (!ch) return Promise.reject(new PlayError(t('sources.reader.noAudioForChapter'), 'no_audio'));
       return ch.resolve();
     },
+    local: (i) => !!src?.chapters.find((c) => c.chapter === plan?.parts[i]?.chapter)?.local,
+    language: languageId ? { orgId: ctx.language.orgId, languageId } : null,
     ...(opts.listen ? { listen: opts.listen } : {}),
     onPlayed: () => { if (option) usage?.open(option.itemId); }
   });

@@ -1,6 +1,6 @@
 import { evidenceAsked, LookedError, parseLooked, parseSavedLogs, type EvidenceAsk, type SavedLog, type SavedLogs, type IssueNotes, type Looked, type Media, type Phone, type ResearchContext, type Watch } from '../../../server/userIssues';
 import { REPOSITORY } from '../../../server/tutorialFeedback';
-import type { JobRun } from '../../../server/jobRuns';
+import { errorClassOf, type JobRun } from '../../../server/jobRuns';
 import type { GithubRun, OidcRule } from './githubOidc';
 
 /**
@@ -93,7 +93,7 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
     try {
       watch = await deps.watch();
     } catch (e) {
-      await deps.record({ job: 'user_issue_watch', startedAt: started, ms: deps.now() - started, outcome: 'error', errorClass: 'watch_failed' });
+      await deps.record({ job: 'user_issue_watch', startedAt: started, ms: deps.now() - started, outcome: 'error', errorClass: errorClassOf(e) });
       throw e;
     }
     await deps.record({
@@ -128,7 +128,14 @@ export async function handleUserIssues(request: Request, deps: UserIssuesDeps): 
   }
   // The run the token names is the run the workflow says it is.
   if (!looked.runUrl.includes(`/actions/runs/${run.runId}`)) return json(400, { error: 'runUrl: this run\'s address' });
-  const done = await deps.looked(looked);
+  let done: Awaited<ReturnType<UserIssuesDeps['looked']>>;
+  try {
+    done = await deps.looked(looked);
+  } catch (e) {
+    // What the workflow did was not kept: a look that failed, said as one (the 500 tells the workflow).
+    await deps.record({ job: 'user_issue_look', startedAt: started, ms: deps.now() - started, outcome: 'error', errorClass: errorClassOf(e) });
+    throw e;
+  }
   const verdicts = { filed: 0, known: 0, noise: 0, fixed: 0 };
   for (const l of looked.looked) verdicts[l.verdict] += 1;
   await deps.record({

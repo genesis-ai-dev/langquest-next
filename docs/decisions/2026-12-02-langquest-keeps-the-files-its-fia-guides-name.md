@@ -114,3 +114,18 @@ says, for guides published before this and for other sources.
 Reverse if: Word Collective asks us not to serve their files; FIA commits to
 keeping every version at a stable address; or the files kept for old
 versions cost enough to matter (more than a few dollars a month).
+
+Amended (2026-12-08, Caleb Koster): a film no longer stays at FIA's address
+alone. Its address stays, and LangQuest's 360-line phone copy is named beside
+it and kept in `langquest/_org` like the guide's other files, so a phone can
+keep it with a passage where the admin lets videos download
+(docs/decisions/2026-12-08-an-admin-chooses-whether-phones-download-videos.md,
+amended the same day). The film itself, at FIA's sizes, is still never kept.
+
+Amended (2026-12-09, Caleb Koster): the guides published before the film
+change get their films without a re-seed. `npm run library:fia-films`
+(`scripts/fia-films-add.ts`) reads FIA's media items from its API and adds
+each film, with LangQuest's phone copy, to the published guides for its
+passages. Nothing else in a guide changes. A full re-seed needs a full,
+current download of FIA's material, or it publishes older text and
+recordings than the guides have now.

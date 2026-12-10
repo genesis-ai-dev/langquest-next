@@ -18,7 +18,7 @@ An item is one of six kinds:
 | --- | --- | --- |
 | `template` | `template@1`, `template@2` (a Bible broken up book by book, decision 74) | Manage Content Templates |
 | `flow` | `flow@1` | Manage Review Flows |
-| `material` | `study@1`, `study@2`, `collection@1`, `material@1` (a key-word list is `material@1` of kind `key_terms`, decision 172), `helps@1` with a `helpBook@1` per book (notes on verses, `docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`) | Manage Reference Material (guides: Write a guide) |
+| `material` | `study@1`, `study@2`, `collection@1`, `material@1` (a key-word list is `material@1` of kind `key_terms`, decision 172), `helps@1` with a `helpBook@1` per book (notes on verses, `docs/decisions/2026-12-02-notes-on-verses-are-a-set-of-books.md`), `dictionary@1` with its `dictionaryPart@1` articles and a `dictionaryBook@1` index per book (dictionaries, lexicons and videos, `docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md`) | Manage Reference Material (guides: Write a guide) |
 | `versification` | `versification@1` (Copenhagen Alliance JSON) | Manage Content Templates |
 | `names` | `names@1` (a language's names for the Bible's books, decision 193) | Manage Content Templates |
 | `labels` | `labels@1` (what an organization's items are called in one language, decision 195) | Manage Org Structure |
@@ -69,6 +69,15 @@ The phone then fetches the version's document and what it depends on,
 except a Bible source's books and a collection's guides: only their
 numbering comes, and each book or guide is fetched by its own hash when a
 passage reads it (`loadDocs`; decisions.md 71, amended 2026-10-11).
+
+A phone reads each document once at a time: screens and hooks asking for
+the same document while it is being read from disk or fetched from the
+server are given that read (`library/docStore.ts`), and hooks asking for
+the same kind's list of what others share are given one read of it
+(`library/sharedLists.ts`). A screen can hold its library reads back until
+its first page is drawn by giving `LibraryWaitContext`
+(`library/libraryWaitContext.ts`); New language does, until its six steps
+are in (decision 146, amended 2026-12-09).
 
 ## Moving an item to another organization
 

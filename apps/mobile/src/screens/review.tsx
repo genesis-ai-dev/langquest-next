@@ -34,7 +34,7 @@
 // the saved mark in the header. Back and ✕ leave and keep it; opening the
 // same review again brings it back where it was left; sending it drops it.
 import {
-  newCommandId, checkShows, commands, helpNotesFor, keyTermLinksFor, keyTermsFor, languageName, notePart as notePartOf, questionsForKind, RECORD_STEP, SHOWN,
+  newCommandId, checkShows, commands, helpNotesFor, keyTermLinksFor, keyTermsFor, languageName, notePart as notePartOf, madeFromStep, newestContent, questionsForKind, RECORD_STEP, SHOWN,
   type Card as AudioCard, type EventSpec, type KindDef, type NoteAnchor, type PassageNote
 } from '@langquest-next/core';
 import * as Crypto from 'expo-crypto';
@@ -84,6 +84,11 @@ import { contractsFor } from '../shell/screenContracts';
 import { AgainBtn, BigMic, DashedRow, PlayChip, SpeakBtn } from '../reviewing/reviewVoice';
 import { checkName } from '../admin/adminModel';
 import { useCheckHelpRows, type HelpRow as CheckHelpRow } from '../checks/useCheckHelpRows';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { knownFirst } from '../reference/knownModel';
+import { OtherLanguagesRow } from '../reference/OtherLanguagesRow';
+import { DictionaryPane } from '../helps/lazyDictionary';
+import { useDictionaries } from '../helps/useDictionaries';
 import { BackgroundSheet, BigChoices, Centre, DecideCard, MomentList, OutcomePill, QuestionCard, QuestionDots, SkipBtn, StepStrip } from '../reviewing/review';
 import { backgroundLine } from '../reviewing/reviewText';
 import { useOfferedSources } from '../sources/useSourceChoice';
@@ -174,7 +179,9 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const [stageId, setStageId] = useState<StageId>('listen');
   const [qi, setQi] = useState(0);
   const [whyOn, setWhy] = useState(false);
-  const [sheet, setSheet] = useState<'background' | 'who' | 'details' | 'say' | 'retell' | null>(null);
+  // Needs changes sent to whoever made the back translation this check hears, not to the translator.
+  const [toBt, setToBt] = useState(false);
+  const [sheet, setSheet] = useState<'background' | 'who' | 'details' | 'say' | 'retell' | 'goesTo' | null>(null);
   // A note being written on a part, a help or another note (decisions.md 149).
   const [noting, setNoting] = useState<Noting | null>(null);
   // Everything noted while reviewing: part of the review, sent with the verdict (decisions.md 149).
@@ -186,6 +193,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const hint = useHoldHint(actorId);
   // The check's helps (decision 91), and a Bible one of them opens in Background.
   const helps = useCheckHelpRows(ctx, v?.state, kindId);
+  // The languages the reviewer knows first (Me → Languages I know); the rest wait under Other languages.
+  const { knows } = useKnownLanguages(actorId);
+  const helpsByKnown = useMemo(() => knownFirst(helps, (h) => h.language, knows), [helps, knows]);
+  const [otherHelps, setOtherHelps] = useState(false);
+  // The team's dictionaries, when this check shows them (docs/decisions/2026-12-07-dictionaries-are-a-kind-of-reference-material.md).
+  const dictionaries = useDictionaries(ctx);
   const [bible, setBible] = useState<string | null>(null);
   // A key-word list on the check (decision 172): its words on the passage, and how many the team has a word for.
   const [wordsOf, setWordsOf] = useState<string | null>(null);
@@ -210,8 +223,12 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const requestParam = ctx.params['requestId'];
   const request = useMemo(() => vp ? requestFor(vp, kindId, actorId, { ...(requestParam ? { requestId: requestParam } : {}), mineOnly: logged }) : undefined,
     [vp, kindId, actorId, requestParam, logged]);
+  // A back translation of a back translation, added to the record, is made from the newest that step made,
+  // and so from that one's version (docs/decisions/2026-12-04-back-translation-in-stages.md).
+  const fromStep = v && logged ? madeFromStep(v.kinds, kindId) : undefined;
+  const source = v && fromStep ? newestContent(v.p, fromStep) : undefined;
   // A check asked about one version hears that version, not the latest (docs/decisions/2026-12-02-ask-for-review-on-any-version.md).
-  const version = v ? versionFor(v.p, takeId ?? request?.takeId) : undefined;
+  const version = v ? versionFor(v.p, takeId ?? request?.takeId ?? source?.takeId) : undefined;
   // A version that cannot be heard on this device is not checked from here (LAN-317,
   // docs/decisions/2026-11-20-unheard-recordings-are-not-judged-or-changed.md): Listen says why and holds the way
   // forward, and a draft left at a question or at Decide opens on Listen until the recording plays here.
@@ -318,6 +335,13 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   const mine = version.by === actorId;
   // The translator's first name, for sentences about them; when it is you, the sentences say so themselves.
   const translator = ctx.name(version.by).split(' ')[0] ?? ctx.name(version.by);
+  // Needs changes goes to the translator: a back translation is taken as faithful, so what it gets wrong is
+  // the translation's. The less obvious way sends it to whoever made the back translation this check hears,
+  // to fix that (docs/decisions/2026-12-04-back-translation-in-stages.md).
+  const btHeard = !makes && context?.compare?.outcome === 'recorded' && context.compare.takeId === version.takeId ? context.compare : undefined;
+  const fixing = toBt ? btHeard : undefined;
+  const toMine = fixing ? fixing.by === actorId : mine;
+  const toName = fixing ? ctx.name(fixing.by).split(' ')[0] ?? ctx.name(fixing.by) : translator;
 
   // ---- notes on what this check shows (decisions.md 149; docs/decisions/2026-12-03-a-note-says-what-it-is-on.md) ----
   const lengths = cardDurations(v.state, v.unitId);
@@ -389,6 +413,21 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
   // How many notes each row has, beside it.
   const counts = rowCounts(notes, version.takeId);
   const countOf = (key: string) => { const n = counts.get(key) ?? 0; return { count: n, label: t('review.feedback.countLabel', { count: n }) }; };
+  const helpRow = (h: CheckHelpRow, last: boolean) => {
+    const sent = helpNotesFor(v.p, h.help);
+    return (
+      <HelpRow key={h.key} of="review.checkHelp">
+        <Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
+          {...('words' in h.open ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
+          help={makes ? helpRowHelp(h) : t('review.hold.andHold', { help: helpRowHelp(h) })} onPress={() => openHelp(h)} last={last && !sent.length}
+          {...(makes ? {} : {
+            hold: { label: t('common.addNote'), onHold: () => noteHelp(h) },
+            right: <View style={styles.rowRight}><NoteCount {...countOf(`help:${h.help}`)} /><Ico name="right" size={22} color={C.muted} /></View>
+          })} />
+        {sent.length ? <View style={styles.helpNotes}><NotesUnder ctx={ctx} p={v.p} notes={sent} onReply={replyOn} /></View> : null}
+      </HelpRow>
+    );
+  };
   const openStep = (stepId: string) => { if (guideItem) usage.open(guideItem); ctx.go('study_step', { unitId: v.unitId, languageId: v.languageId, stepId }); };
   const openStudy = () => { if (guideItem) usage.open(guideItem); ctx.go('study_guide', { unitId: v.unitId, languageId: v.languageId }); };
   // What goes with the verdict, said where it is sent.
@@ -440,14 +479,16 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           commandId, takeIds: [version.takeId], kindId: kind.id, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'app',
           ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}),
           ...(cleanA ? { answers: cleanA } : {}), ...(cleanS ? { skipped: cleanS } : {}), ...(request ? { requestId: request.id } : {}),
-          ...(people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {}), ...(artifacts.length ? { artifacts } : {})
+          ...(people > 0 ? { people } : {}), ...(captured.place ? { place: captured.place } : {}), ...(artifacts.length ? { artifacts } : {}),
+          ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
         });
-        const name = ctx.name(version.by);
+        // The toast names the person in full, as before: the back translator when the fix goes to them, else the translator.
+        const name = ctx.name(fixing && outcome === 'needs_changes' ? fixing.by : version.by);
         // Offline nothing has reached them yet: it says when it will (decisions.md 166).
         const offline = ctx.language.online === false;
         message = outcome === 'looks_good'
           ? (mine ? t('review.screen.looksGoodOnRecord') : offline ? t('review.screen.looksGoodOffline', { name }) : t('review.screen.looksGoodSentTo', { name }))
-          : (mine ? t('review.screen.feedbackOnRecord') : offline ? t('review.screen.feedbackOffline', { name }) : t('review.screen.feedbackSentTo', { name }));
+          : (toMine ? t('review.screen.feedbackOnRecord') : offline ? t('review.screen.feedbackOffline', { name }) : t('review.screen.feedbackSentTo', { name }));
       } else {
         // One passage, the one it is about (decision 128): another passage the session covered gets its own review there.
         const who = !group && givenBy.trim() ? { givenBy: givenBy.trim() } : {};
@@ -459,12 +500,14 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         specs = makes
           ? c.produceContent({
             commandId, fromTakeId: version.takeId, kindId: kind.id, cards: made, via: 'logged',
-            ...(text ? { note: text } : {}), ...(commentHash ? { noteBlobHash: commentHash } : {}), ...shared, ...(req ? { requestId: req.id } : {})
+            ...(text ? { note: text } : {}), ...(commentHash ? { noteBlobHash: commentHash } : {}), ...shared, ...(req ? { requestId: req.id } : {}),
+            ...(source && source.takeId === version.takeId ? { of: source.id } : {})
           })
           : c.recordReview({
             commandId, takeIds: [version.takeId], kindId: kind.id, outcome: outcome === 'needs_changes' ? 'needs_changes' : 'looks_good', via: 'logged',
             ...(text ? { comment: text } : {}), ...(commentHash ? { commentBlobHash: commentHash } : {}), ...shared,
-            ...(artifacts.length ? { artifacts } : {}), ...(req ? { requestId: req.id } : {})
+            ...(artifacts.length ? { artifacts } : {}), ...(req ? { requestId: req.id } : {}),
+            ...(fixing && outcome === 'needs_changes' ? { of: fixing.id } : {})
           });
         // A checkpoint clears only with approval given in the app (decision 72): the record says so where it was logged.
         message = checkpoint && outcome === 'looks_good' ? t('review.screen.addedAtCheckpoint', { kind: check }) : t('review.screen.addedToRecord', { kind: check });
@@ -620,7 +663,7 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         <ChangeCard ctx={ctx} title={t('review.screen.whatChangedIn', { n: version.n })} note={version.changeNote ?? t('review.screen.saidInVoiceNote')}
           {...(version.changeBlobHash ? { hash: version.changeBlobHash } : {})} {...(makes ? {} : { onHold: noteChange, count: countOf('change') })} />
       ) : null}
-      {context?.compare ? <CompareCard ctx={ctx} review={context.compare} kind={v.kind(context.compare.kindId)} version={version} /> : null}
+      {context?.compare ? <CompareCard ctx={ctx} review={context.compare} kind={v.kind(context.compare.kindId)} version={version} {...(context.madeFrom ? { madeFrom: context.madeFrom } : {})} /> : null}
       {/* The key words tied to this version and the study steps the team answered: a tap opens one, a hold notes it. */}
       {context && shows?.terms ? (
         <KeyWordRows links={context.links} count={countOf} onOpen={(termId) => ctx.go('key_term_detail', { termId, unitId: v.unitId, languageId: v.languageId })}
@@ -629,25 +672,22 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
       {context?.study && shows && (shows.guideAudio || shows.guideText) ? (
         <StudyRows ctx={ctx} study={context.study} count={countOf} onOpen={openStep} onOpenStudy={openStudy} {...(makes ? {} : { onHold: noteStep })} />
       ) : null}
+      {context && shows?.dictionary && dictionaries.length ? (
+        <>
+          <SectionLabel label={t('translate.chips.dictionary')} />
+          <Card><DictionaryPane ctx={ctx} unitId={v.unitId} /></Card>
+        </>
+      ) : null}
       {helps.length ? (
         <>
           <SectionLabel label={t('checks.forCheck', { check })} />
           <Group>
-            {helps.map((h, i) => {
-              const sent = helpNotesFor(v.p, h.help);
-              return (
-                <HelpRow key={h.key} of="review.checkHelp">
-                  <Row icon={h.icon} label={h.name} {...(h.sub ? { sub: h.sub } : 'words' in h.open && wordsLine(h.open.words) ? { sub: wordsLine(h.open.words)! } : {})}
-                    {...('words' in h.open ? { iconColor: TINT.amberText, iconBg: TINT.amber } : {})}
-                    help={makes ? helpRowHelp(h) : t('review.hold.andHold', { help: helpRowHelp(h) })} onPress={() => openHelp(h)} last={i === helps.length - 1 && !sent.length}
-                    {...(makes ? {} : {
-                      hold: { label: t('common.addNote'), onHold: () => noteHelp(h) },
-                      right: <View style={styles.rowRight}><NoteCount {...countOf(`help:${h.help}`)} /><Ico name="right" size={22} color={C.muted} /></View>
-                    })} />
-                  {sent.length ? <View style={styles.helpNotes}><NotesUnder ctx={ctx} p={v.p} notes={sent} onReply={replyOn} /></View> : null}
-                </HelpRow>
-              );
-            })}
+            {/* The languages the reviewer knows first; the others wait under Other languages (2026-12-04-each-person-sees-their-languages-first). */}
+            {helpsByKnown.mine.map((h, i) => helpRow(h, i === helpsByKnown.mine.length - 1 && !helpsByKnown.other.length))}
+            {helpsByKnown.other.length ? (
+              <OtherLanguagesRow count={helpsByKnown.other.length} open={otherHelps} onPress={() => setOtherHelps((x) => !x)} last={!otherHelps} />
+            ) : null}
+            {otherHelps ? helpsByKnown.other.map((h, i) => helpRow(h, i === helpsByKnown.other.length - 1)) : null}
           </Group>
         </>
       ) : null}
@@ -756,8 +796,8 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         <Text style={[styles.h1, styles.center]} accessibilityRole="header">{t('review.screen.whatShouldChange')}</Text>
         <Text style={[styles.lead, styles.center]}>
           {logged
-            ? (mine ? t('review.screen.sayWhatTheySaidMine') : t('review.screen.sayWhatTheySaid', { name: translator }))
-            : (mine ? t('review.screen.sayInYourWordsMine') : t('review.screen.sayInYourWords', { name: translator }))}
+            ? (toMine ? t('review.screen.sayWhatTheySaidMine') : t('review.screen.sayWhatTheySaid', { name: toName }))
+            : (toMine ? t('review.screen.sayInYourWordsMine') : t('review.screen.sayInYourWords', { name: toName }))}
         </Text>
       </View>
       <Centre>
@@ -780,6 +820,10 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
         <DashedRow tile icon="user" label={t('review.screen.recordListenerRetelling')} right={t('review.shared.optional')} help={t('review.screen.retellingHelp')} onPress={() => setSheet('retell')} />
       )}
       {goesWith}
+      {btHeard ? (
+        <LinkBtn label={t('review.screen.goesTo', { name: toName })} color={C.muted} style={{ alignSelf: 'center' }} help={t('review.screen.goesToHelp')}
+          onPress={() => setSheet('goesTo')} />
+      ) : null}
     </>
   );
 
@@ -812,6 +856,26 @@ function Capture(props: { ctx: Ctx; logged: boolean }) {
           onClose={() => { setSheet(null); setBible(null); }}
           onMoreBibles={() => afterSheet(() => ctx.go('bible_explore', { unitId: v.unitId, languageId: v.languageId }))}
           onReply={replyOn} onAddNote={addNote} />
+      ) : null}
+
+      {sheet === 'goesTo' && btHeard ? (
+        <Sheet visible title={t('review.screen.goesToTitle')} onClose={() => setSheet(null)}>
+          <Group>
+            {[false, true].map((bt) => {
+              const by = bt ? btHeard.by : version.by;
+              const on = toBt === bt;
+              return (
+                <HelpRow key={bt ? 'bt' : 'version'} of="review.goesTo">
+                  <Row icon={bt ? 'globe' : 'mic'}
+                    label={by === actorId ? t('checks.you') : ctx.name(by)} sub={bt ? checkName(btHeard.kindId, v.kinds) : versionTitle(version.n)}
+                    role="radio" selected={on} right={on ? <Ico name="check" size={20} color={C.primary} strokeWidth={3} /> : <View style={{ width: 20 }} />}
+                    help={bt ? t('review.screen.goesToBtHelp') : t('review.screen.goesToVersionHelp')} last={bt}
+                    onPress={() => { setToBt(bt); setSheet(null); }} />
+                </HelpRow>
+              );
+            })}
+          </Group>
+        </Sheet>
       ) : null}
 
       {sheet === 'who' ? (
@@ -913,8 +977,11 @@ function backgroundFor(v: PassageView, kindId: string, takeId: string, guide: St
   };
   const study = guide ? studyProgress(state, p, guide) : null;
   const compare = toCompareFor(p, v.kinds, kindId);
+  // What that content was itself made from, so a check of the English hears the Swahili it was said from.
+  const from = compare?.about ? p.reviews.find((r) => r.id === compare.about!.reviewId) : undefined;
+  const madeFrom = from ? { review: from, language: v.kind(from.kindId).produces?.into ?? checkName(from.kindId, v.kinds) } : undefined;
   const earlier = earlierReviews(p, v.kinds, kindId).filter((r) => earlierFrom(r.kindId));
-  return { terms, links, notes, anchor, olderVersion, study, compare, earlier };
+  return { terms, links, notes, anchor, olderVersion, study, compare, madeFrom, earlier };
 }
 
 // ---- Review by link (guest_review), as a preview ------------------------------------------------------

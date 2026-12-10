@@ -5,7 +5,7 @@ import {
 import { entryRows, FILE, type KeptLanguage } from './keptLanguage';
 import type { KeptLines } from './keptLines';
 import { NO_UNIT } from './serverCut';
-import { OfflineError, type EventStore, type KeptRecord, type SnapshotHead, type SnapshotRowsPage, type Transport, type WriteBatch } from './types';
+import { MissingRpcError, OfflineError, type EventStore, type KeptRecord, type SnapshotHead, type SnapshotRowsPage, type Transport, type WriteBatch } from './types';
 
 type Verdict = LanguageState['blobs'][string];
 
@@ -426,7 +426,9 @@ export class KeptFill {
    * names) or the fill reaches them.
    */
   private async refreshLines(meta: FillMeta): Promise<void> {
-    const head = await this.transport.snapshotHead!(this.orgId, this.streamId, this.reducerVersion, LINES_VERSION, false);
+    // A server rolled back to before the cut answers as one with no lines: the old lines stand.
+    const head = await this.transport.snapshotHead!(this.orgId, this.streamId, this.reducerVersion, LINES_VERSION, false)
+      .catch((err: unknown) => { if (err instanceof MissingRpcError) return null; throw err; });
     const lines = head?.lines;
     const cursor = await this.store.cursor(this.orgId, this.streamId);
     if (!lines || lines.seq < meta.linesSeq || lines.seq > cursor) return;

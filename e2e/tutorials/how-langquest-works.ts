@@ -196,7 +196,7 @@ export const howLangQuestWorks: Tutorial = {
     },
     {
       screen: 'passage_record',
-      part: (page) => [button(page, /^Peer check/), button(page, /^Back translation · check it/)],
+      part: (page) => [button(page, /^Peer check/), button(page, /^Review .+ back translation/)],
       say: 'Then the team checks it, one check after another. Reviewers give feedback, and the translator answers.'
     },
     {

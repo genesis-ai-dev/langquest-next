@@ -85,10 +85,12 @@ export function usualTargets(
 export function recordPathInput(o: {
   p: PassageState; kinds: KindDef[]; me: string; name: NameFn; teamName: (teamId: string) => string | undefined;
   study?: PathInput['study']; latestSeconds?: number; latestVerses?: string | null;
+  /** The language's name (pathModel.ts PathInput `language`). */ language?: string;
 }): PathInput {
   const { p } = o;
   return {
     p, kinds: o.kinds, me: o.me, name: o.name, when,
+    ...(o.language ? { language: o.language } : {}),
     study: o.study ?? null,
     latestSeconds: o.latestSeconds ?? 0,
     latestVerses: o.latestVerses ?? null,
@@ -166,9 +168,14 @@ export function recordModel(o: {
     return { id: 'check', kindId, produces, ...(requestId ? { requestId } : {}), ...button };
   };
 
+  // Feedback on what this person made at a step that makes something: they make it again (docs/decisions/2026-12-04-back-translation-in-stages.md).
+  const remake = can.review ? p.madeFeedback.find((r) => r.about?.by === me)?.about : undefined;
+
   let main: RecordMain | null = null;
   if (answersMine && feedbackReview) {
     main = { id: 'hearFeedback', label: t('passage.page.main.hearFeedback'), icon: 'listen', reviewId: feedbackReview.id };
+  } else if (remake) {
+    main = { id: 'check', kindId: remake.kindId, produces: true, label: t('passage.page.main.again', { action: doCheckButton(o.kind(remake.kindId), kinds).label }), icon: 'globe' };
   } else if (myCheck) {
     main = check(myCheck.k.kindId, myCheck.k.request?.id);
   } else if (lit?.kind === 'study') {
@@ -202,7 +209,8 @@ export function heldAtCheckpoint(p: PassageState, can: RecordCan, hasMain: boole
 /** The button that does a check now: "Do the peer check", or "Back-translate it" for a check that records. */
 export function doCheckButton(kind: KindDef, kinds: KindDef[]): { label: string; icon: IconName } {
   return kind.produces
-    ? { label: t('passage.page.main.backTranslate'), icon: 'globe' }
+    // A step that makes something says what it does: "Back-translate it", "Record it".
+    ? { label: kind.produces.action || t('passage.page.main.backTranslate'), icon: 'globe' }
     : { label: t('passage.page.main.doCheck', { check: kindInSentence(checkName(kind.id, kinds)) }), icon: 'check' };
 }
 

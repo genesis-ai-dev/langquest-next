@@ -4,6 +4,7 @@ import { handleApi } from './api';
 import type { OrgStub } from './agent/http';
 import { supabaseAgentStore } from './agent/store';
 import { sha256Hex } from './agent/tokens';
+import { ORG_STREAM } from '@langquest-next/core';
 import { r2Bucket } from './r2';
 import { r2ExportBucket, supabaseExportStore } from './orgExports';
 import { serviceClient, type Env } from './env';
@@ -12,13 +13,14 @@ import { publishLangQuestTimings } from './timings';
 import { checkImports, publishStaffImports, runImports } from '../../../server/publisherImport';
 import { RequestTally, routeClass } from './requestTally';
 import { errorClassOf, jobRunSink, type JobRun } from '../../../server/jobRuns';
+import { DbError } from '../../../server/dbError';
 import { PLAN_TRIES } from '../../../server/userIssues';
 import { dueWithNow, type Checked } from '../../../server/lineResolves';
 import { ownsResponse, withSecurityHeaders } from './securityHeaders';
 import { liveSessions } from './liveSessions';
 import { cachedBlobAccess, cachedGlobalViewerOn, cachedIdentityOf, cachedOrgsOf, MAX_ENTRIES, TtlCache, type Identity } from './isolateCache';
 import type { TokenRecord } from './agent/store';
-import { JOB_TICK, jobsDue } from './jobsModel';
+import { JOB_TICK, jobsDue, startsRun, type TickResult } from './jobsModel';
 import { checkStores, storeCheckDue } from './storeReleases';
 import { isOpsPath, toOps } from './ops';
 import { pokeInBatches } from './batches';
@@ -40,21 +42,14 @@ export { OpsActions } from './opsActions';
  */
 async function startJobs(env: Env, scheduledTime: number): Promise<JobRun> {
   const startedAt = Date.now();
-  const n = { started: 0, running: 0, disabled: 0, failed: 0 };
-  let firstError: unknown;
-  await Promise.all(jobsDue(scheduledTime).map(({ key, all }) =>
-    env.JOBS.get(env.JOBS.idFromName(key)).run(all ? { all } : {})
-      .then((r) => { n[r] += 1; })
-      .catch((e: unknown) => {
-        n.failed += 1;
-        firstError ??= e;
-        console.error(`job ${key} did not start`, e);
+  // In the order they were due, so the run's error class is the same first failure each time (jobsModel.ts startsRun).
+  const results = await Promise.all(jobsDue(scheduledTime).map(({ key, all }): Promise<TickResult> =>
+    env.JOBS.get(env.JOBS.idFromName(key)).tick(all ? { all } : {})
+      .then((answer) => ({ key, answer }), (error: unknown) => {
+        console.error(`job ${key} did not start`, error);
+        return { key, error };
       })));
-  return {
-    job: 'job_starts', startedAt, ms: Date.now() - startedAt, n,
-    outcome: n.failed === 0 ? 'ok' : n.failed < n.started + n.running + n.disabled + n.failed ? 'partial' : 'error',
-    ...(firstError ? { errorClass: errorClassOf(firstError) } : {})
-  };
+  return startsRun(results, startedAt, Date.now());
 }
 
 /** How long a schedule spends on imports: well inside a scheduled run's 15 minutes. */
@@ -75,17 +70,32 @@ const IMPORT_TICK = '* * * * *';
  * that are ready are published. A turn with nothing to do leaves no job run,
  * so the record holds a row a minute only while an import is building.
  */
+/** The media type of a file an import keeps (a DBL recording, a film's copy or its still picture), by its format. */
+const IMPORT_FILE_TYPES: Record<string, string> = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', jpg: 'image/jpeg' };
+
 async function importTurn(env: Env): Promise<JobRun | null> {
   const startedAt = Date.now();
   const n = { importSteps: 0, importFailed: 0, importsPublished: 0, importPublishFailed: 0 };
   const errors: unknown[] = [];
   // Organizations' imports of their own material (decisions.md 174).
-  await runImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }, IMPORT_BUDGET_MS).then((r) => {
+  await runImports(serviceClient(env), {
+    fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { dblBase: env.DBL_API_URL } : {}),
+    // A DBL recording or a film's copy, kept where the organization's guide files are; R2 checks the bytes against the hash.
+    keepFile: async (orgId, hash, bytes, format) => {
+      const [body, length] = bytes instanceof Uint8Array ? [bytes, bytes.length] : [bytes.body, bytes.length];
+      const { size } = await r2Bucket(env.BLOBS).put(`${orgId}/${ORG_STREAM}/${hash}.${format}`, body, length, hash, IMPORT_FILE_TYPES[format] ?? 'application/octet-stream');
+      const { error } = await serviceClient(env).rpc('record_blob', { p_org: orgId, p_stream: ORG_STREAM, p_hash: hash, p_size: size });
+      if (error) throw new Error(`record_blob: ${error.message}`);
+    },
+    hasFile: async (orgId, hash, format) => !!(await r2Bucket(env.BLOBS).head(`${orgId}/${ORG_STREAM}/${hash}.${format}`)),
+    ...(env.VIDEO_COPIES_URL ? { videoCopies: env.VIDEO_COPIES_URL } : {})
+  }, IMPORT_BUDGET_MS).then((r) => {
     n.importSteps = r.steps;
-    if (r.errors) throw new Error(`${r.errors} import step failed`);
+    // The first step's own error, so the run names what failed (its SQLSTATE, a source's status), not "Error".
+    if (r.errors) throw r.firstError ?? new Error(`${r.errors} import step failed`);
   }).catch((e: unknown) => { n.importFailed = 1; errors.push(e); console.error('imports', e); });
   // Then LangQuest's own runs that staff asked for, once ready: its organization has no admin in the app to publish them.
-  await publishStaffImports(serviceClient(env)).then((published) => {
+  await publishStaffImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((published) => {
     n.importsPublished = published;
     if (published) console.log(`imports: ${published} of LangQuest's runs published`);
   }).catch((e: unknown) => { n.importPublishFailed = 1; errors.push(e); console.error('import publish', e); });
@@ -203,10 +213,12 @@ export default {
     }
     const startedAt = Date.now();
     const n = { timingJobs: 0, timingsPublished: 0, timingsFailed: 0, importChecks: 0, importCheckFailed: 0, grantCleanupFailed: 0, webhookOrgs: 0, webhookCatchupFailed: 0, storeVersions: 0, storeCheckFailed: 0, appleStatus: 0, applePageStatus: 0, appleFound: 0, appleSource: 0, playStatus: 0, playRedirected: 0, playFound: 0 };
-    const errors: unknown[] = [];
-    const failed = (key: keyof typeof n, what: string) => (e: unknown) => {
+    // Each part's failure in a slot of its own, in the order below, so the run's error class is the first part's, not the first to finish.
+    const PARTS = ['timingsFailed', 'importCheckFailed', 'grantCleanupFailed', 'webhookCatchupFailed', 'storeCheckFailed'] as const;
+    const failures = new Map<number, unknown>();
+    const failed = (key: typeof PARTS[number], what: string) => (e: unknown) => {
       n[key] = 1;
-      errors.push(e);
+      failures.set(PARTS.indexOf(key), e);
       console.error(what, e);
     };
     const timings = publishLangQuestTimings(serviceClient(env)).then((r) => {
@@ -216,9 +228,9 @@ export default {
     }).catch(failed('timingsFailed', 'timings'));
     // Organizations' imports are built by the import tick, every minute (importTurn).
     // What is new at the sources of published imports, once a day each, for the importers' rows in the app.
-    const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init) }).then((r) => {
+    const checks = checkImports(serviceClient(env), { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { dblBase: env.DBL_API_URL } : {}) }).then((r) => {
       n.importChecks = r.checked;
-      if (r.errors) throw new Error(`${r.errors} import check failed`);
+      if (r.errors) throw r.firstError ?? new Error(`${r.errors} import check failed`);
     }).catch(failed('importCheckFailed', 'import checks'));
     // App requests for a token, a day after they lapsed: anyone may make one, so they must not pile up.
     const cleanup = supabaseAgentStore(serviceClient(env)).deleteGrantsExpiredBefore(new Date(Date.now() - 86_400_000).toISOString())
@@ -238,11 +250,14 @@ export default {
           if (problems.length) throw new Error(problems.join('; '));
         }).catch(failed('storeCheckFailed', 'store check'))
       : Promise.resolve();
-    const run = Promise.all([timings, checks, cleanup, catchUp, stores]).then((): JobRun => ({
-      job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
-      outcome: errors.length === 0 ? 'ok' : errors.length < 5 ? 'partial' : 'error',
-      ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
-    }));
+    const run = Promise.all([timings, checks, cleanup, catchUp, stores]).then((): JobRun => {
+      const errors = [...failures].sort(([a], [b]) => a - b).map(([, e]) => e);
+      return {
+        job: 'worker_cron', startedAt, ms: Date.now() - startedAt, n,
+        outcome: errors.length === 0 ? 'ok' : errors.length < 5 ? 'partial' : 'error',
+        ...(errors.length ? { errorClass: errorClassOf(errors[0]) } : {})
+      };
+    });
     ctx.waitUntil(run.then(jobRunSink(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY)));
     flushTally(env, ctx);
   }
@@ -449,6 +464,27 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
         return hash;
       }
     },
+    // The Digital Bible Library (dbl.ts): an organization's own key, kept in Vault, and the Bibles it opens.
+    dbl: {
+      profileOf,
+      mayImport: async (orgId, profileId) => {
+        const { data, error } = await serviceClient(env).rpc('org_privileges', { p_org: orgId, p_profile: profileId, p_language: null });
+        if (error) throw new Error(`org_privileges: ${error.message}`);
+        return Array.isArray(data) && data.includes('manage_reference');
+      },
+      keyOf: async (orgId) => {
+        const { data, error } = await serviceClient(env).rpc('dbl_key_for', { p_org: orgId });
+        if (error) throw new Error(`dbl_key_for: ${error.message}`);
+        const key = data as { token?: unknown; secret?: unknown } | null;
+        return key && typeof key.token === 'string' && typeof key.secret === 'string' ? { token: key.token, secret: key.secret } : null;
+      },
+      saveKey: async (orgId, profileId, key) => {
+        const { data, error } = await serviceClient(env).rpc('dbl_key_put', { p_org: orgId, p_by: profileId, p_token: key.token, p_secret: key.secret });
+        if (error) throw new Error(`dbl_key_put: ${error.message}`);
+        return String((data as { keyEnd?: unknown } | null)?.keyEnd ?? '');
+      },
+      dbl: { fetch: (input, init) => fetch(input, init), ...(env.DBL_API_URL ? { base: env.DBL_API_URL } : {}) }
+    },
     // The organization export (orgExports.ts, decisions.md 206): an admin asks, the job container builds one zip in R2.
     orgExports: {
       serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -484,12 +520,12 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       verify: githubOidcCached ??= githubOidc((input, init) => fetch(input, init)),
       state: async () => {
         const { data, error } = await serviceClient(env).rpc('ops_tutorial_review_state');
-        if (error) throw new Error(`ops_tutorial_review_state: ${error.message}`);
+        if (error) throw new DbError('ops_tutorial_review_state', error.code, `ops_tutorial_review_state: ${error.message}`);
         return data;
       },
       reviewed: async (review) => {
         const { data, error } = await serviceClient(env).rpc('ops_tutorial_reviewed', { p: review });
-        if (error) throw new Error(`ops_tutorial_reviewed: ${error.message}`);
+        if (error) throw new DbError('ops_tutorial_reviewed', error.code, `ops_tutorial_reviewed: ${error.message}`);
         return data;
       },
       fixes: async (limit) => {
@@ -622,7 +658,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
           return [];
         });
         const { data, error } = await serviceClient(env).rpc('ops_user_issue_watch', { p_lines: lines });
-        if (error) throw new Error(`ops_user_issue_watch: ${error.message}`);
+        if (error) throw new DbError('ops_user_issue_watch', error.code, `ops_user_issue_watch: ${error.message}`);
         // A resolved line whose problem went from the page ends, so it shows when the problem comes back
         // (docs/decisions/2026-11-24-a-resolved-line-comes-back-with-its-problem.md). A failure here never stops the watch.
         await Promise.resolve().then(async () => {
@@ -702,7 +738,7 @@ async function serve(request: Request, env: Env, ctx: ExecutionContext): Promise
       looked: async (looked) => {
         const { notes, fixes, research, report, handed, tried, diagrams, plans, priorities, ...rest } = looked;
         const { data, error } = await serviceClient(env).rpc('ops_user_issues_looked', { p: rest });
-        if (error) throw new Error(`ops_user_issues_looked: ${error.message}`);
+        if (error) throw new DbError('ops_user_issues_looked', error.code, `ops_user_issues_looked: ${error.message}`);
         // The agent team's record of each fix (docs/agent-team.md). Before its migration is there, the run goes on without it.
         const kept = fixes.length ? await serviceClient(env).rpc('ops_user_issue_fixes_done', { p: { runUrl: looked.runUrl, fixes } }) : null;
         if (kept?.error) console.error(`ops_user_issue_fixes_done: ${kept.error.code ?? 'unknown'}`);

@@ -5,6 +5,7 @@
 // tested; languoidPicker.tsx does the searching. Language names are
 // Glottolog's data and are shown as they are; the words around them are the
 // app's, in the language showing.
+import type { LanguoidRef } from '@langquest-next/core';
 import { t } from '../i18n';
 
 /** One row of the SQL search_languoids. */
@@ -17,6 +18,8 @@ export interface LanguoidRow {
   matched_alias_type: string | null;
   iso_code: string | null;
   glottocode: string | null;
+  /** Someone asked LangQuest to add it and staff have not checked it yet (absent from older servers). */
+  pending?: boolean | null;
 }
 
 /** A language someone may pick from the list. */
@@ -27,8 +30,10 @@ export interface LanguoidHit {
   parentName: string | null;
   /** The other name the search matched, when it was not the languoid's own. */
   alsoCalled: string | null;
-  /** What a language linked to it goes by: its ISO 639-3 code, else its glottocode. */
+  /** What a language linked to it goes by: its ISO 639-3 code, else its glottocode, else the code LangQuest gave it. */
   code: string;
+  /** Asked for and not yet checked by LangQuest (languoidRequestModel.ts): anyone may link to it, marked pending. */
+  pending?: boolean;
 }
 
 export function languoidHits(rows: readonly LanguoidRow[]): LanguoidHit[] {
@@ -38,7 +43,7 @@ export function languoidHits(rows: readonly LanguoidRow[]): LanguoidHit[] {
     // A code that matched says nothing a reader needs: the code is shown anyway.
     const other = r.matched_alias_name && r.matched_alias_type !== 'iso639-3' && r.matched_alias_type !== 'glottolog'
       && r.matched_alias_name.toLowerCase() !== r.name.toLowerCase() ? r.matched_alias_name : null;
-    return [{ id: r.id, name: r.name, dialect: r.level === 'dialect', parentName: r.parent_name, alsoCalled: other, code }];
+    return [{ id: r.id, name: r.name, dialect: r.level === 'dialect', parentName: r.parent_name, alsoCalled: other, code, pending: r.pending === true }];
   });
 }
 
@@ -83,4 +88,34 @@ export function nameAfterPick(typed: string, filled: string | null, hit: Pick<La
  */
 export function languoidQuery(name: string, filled: string | null): string {
   return filled !== null && fold(name) !== fold(filled) && fold(name).includes(fold(filled)) ? filled : name;
+}
+
+/** One row of the language list's `languoid_source`, with its languoid's level, as `languoidsByCode` reads it. */
+export interface CodeRow {
+  unique_identifier: string;
+  languoid_id: string;
+  languoid: { level: string; active: boolean } | { level: string; active: boolean }[] | null;
+}
+
+/**
+ * Each code's languoid, from the rows read for the codes and the codes a
+ * reader takes for them (`swa` is found as `swh`): a language before a
+ * dialect, never a family, the code itself before another.
+ */
+export function linksFromRows(codes: readonly string[], rows: readonly CodeRow[], alike: (code: string) => string[]): Record<string, LanguoidRef> {
+  const best = new Map<string, { ref: LanguoidRef; rank: number }>();
+  for (const r of rows) {
+    const l = Array.isArray(r.languoid) ? r.languoid[0] : r.languoid;
+    if (!l?.active || (l.level !== 'language' && l.level !== 'dialect')) continue;
+    const code = r.unique_identifier.toLowerCase();
+    const rank = l.level === 'language' ? 0 : 1;
+    const had = best.get(code);
+    if (!had || rank < had.rank) best.set(code, { ref: { id: r.languoid_id, code }, rank });
+  }
+  const out: Record<string, LanguoidRef> = {};
+  for (const code of codes) {
+    const hit = alike(code).map((c) => best.get(c)).find(Boolean);
+    if (hit) out[code] = hit.ref;
+  }
+  return out;
 }

@@ -53,6 +53,11 @@ jobsUrl.hostname = 'host.docker.internal';
 // The same for the Worker's own address (the v2 import puts files there), and
 // no v2 import here: a local stack has no v2 keys (npm run v2 imports by hand).
 // Production's nearby list is never trusted here: the local list, or none.
-config.vars = { ...config.vars, JOBS_SUPABASE_URL: jobsUrl.origin, JOBS_API_URL: 'http://host.docker.internal:8787', V2_IMPORT_ENABLED: 'false', NEARBY_CERT_KEYS: nearbyCertKeys ?? '' };
+// A local stack has no real Digital Bible Library key: the Worker talks to
+// the stand-in (e2e/fixtures/fakeDbl.ts) unless DBL_API_URL says otherwise.
+// The video dictionary's small copies (scripts/video-copies.ts) come from
+// VIDEO_COPIES_URL when set; without it the import keeps only the links.
+const dblApi = process.env['DBL_API_URL']?.trim() || 'http://127.0.0.1:8799/v1';
+config.vars = { ...config.vars, JOBS_SUPABASE_URL: jobsUrl.origin, JOBS_API_URL: 'http://host.docker.internal:8787', V2_IMPORT_ENABLED: 'false', NEARBY_CERT_KEYS: nearbyCertKeys ?? '', DBL_API_URL: dblApi, ...(process.env['VIDEO_COPIES_URL']?.trim() ? { VIDEO_COPIES_URL: process.env['VIDEO_COPIES_URL'].trim() } : {}) };
 writeFileSync(new URL('../apps/web/.wrangler.dev.jsonc', import.meta.url), JSON.stringify(config, null, 1));
 mkdirSync(new URL('../apps/mobile/dist', import.meta.url), { recursive: true });

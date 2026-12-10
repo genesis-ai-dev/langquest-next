@@ -1,7 +1,9 @@
+import { classifyTransferFailure } from '@langquest-next/sync';
 import type { NearbyStudyLinks } from '@langquest-next/sync/nearby';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths, type Directory } from 'expo-file-system';
 import { noteExpected } from '../diagnostics/report';
+import { timedTransfer } from '../diagnostics/diagnostics';
 import { wornNow } from '../shell/appCovered';
 import { RECORDING_RESERVE_BYTES } from '../sync/blobsModel';
 import { onStudyFiles, refusedBy, studyFolder } from './studyFiles';
@@ -95,6 +97,8 @@ export function looksLike(ext: string, b: Uint8Array): boolean {
 const neededNow = () => new Set([...studyFolder.wanted().values()].flat());
 /** Bytes left of the folder's room for files no kept passage needs, worked out as a session lists what it lacks. */
 let spareLeft = 0;
+/** On a newcomer's join, the addresses of the work its inviter gave it (`lacking`'s `join`), each taken as a kept passage's; else null. */
+let joinWork: ReadonlySet<string> | null = null;
 /** Bytes left for files on a teammate's word not yet fetched again that no kept passage needs: within the spare room. */
 let wordLeft = 0;
 /** Bytes left for files on a teammate's word that kept passages need (`STUDY_LINK_NEEDED_BYTES`). */
@@ -155,15 +159,17 @@ export function studyLinkRoom(): { spareLeft: number; wordLeft: number; neededWo
 
 export const nearbyStudyLinks: NearbyStudyLinks = {
   held: (urls) => (studyFolder.dir() ? urls.filter((u) => here(u) !== undefined) : []),
-  lacking: (urls) => {
+  lacking: (urls, o) => {
     const dir = studyFolder.dir();
     if (!dir) return [];
     const needed = neededNow();
     ({ spareLeft, wordLeft, neededWordLeft } = studyLinkRoom());
     const missing = urls.filter((u) => here(u) === undefined);
-    // Under a cover (decision 171), only what its own kept passages need: a search finds no more than its work asks for.
-    if (wornNow()) return missing.filter((u) => needed.has(u));
-    return [...missing.filter((u) => needed.has(u)), ...missing.filter((u) => !needed.has(u))];
+    // On a newcomer's join, what the inviter offered is the work it gave them: all of it, as a kept passage's (`stage`).
+    joinWork = o?.join ? new Set(missing) : null;
+    if (joinWork) return missing;
+    // Only what this phone's own kept passages need, on every phone (Carl, 2026-12-09; under a cover since decision 171).
+    return missing.filter((u) => needed.has(u));
   },
   neededLacking: (urls) => {
     if (!studyFolder.dir()) return false;
@@ -191,7 +197,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
     let free: number | null = null;
     try { free = Paths.availableDiskSpace; } catch { /* the room is not known: the spare share still bounds it */ }
     if (free !== null && free < RECORDING_RESERVE_BYTES) return null;
-    const needed = neededNow().has(url);
+    const needed = neededNow().has(url) || (joinWork?.has(url) ?? false);
     // What a kept passage needs has its own room; the rest share the spare room, and none comes under a cover.
     const left = needed ? neededWordLeft : Math.min(wordLeft, spareLeft);
     if (left <= 0 || (!needed && wornNow())) return null;
@@ -200,7 +206,7 @@ export const nearbyStudyLinks: NearbyStudyLinks = {
   // Carl, 2026-12-02: with the spare room nearly used, a phone's radio refused every file after, each one an ask. Once
   // one is bigger than the room left, that room takes no more until a session works it out again (`lacking`).
   tooBig: (url) => {
-    const needed = neededNow().has(url);
+    const needed = neededNow().has(url) || (joinWork?.has(url) ?? false);
     const left = needed ? neededWordLeft : Math.min(wordLeft, spareLeft);
     // Only when the room left, not the most a teammate's file may be, was what it went over.
     if (left >= STUDY_LINK_MAX_BYTES) return false;
@@ -283,7 +289,7 @@ async function recheck(): Promise<void> {
       }
       const staged = new File(dir, name + CHECKING);
       let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
+      const download = async () => {
         if (staged.exists) staged.delete();
         await Promise.race([
           File.downloadFileAsync(url, staged),
@@ -292,7 +298,13 @@ async function recheck(): Promise<void> {
         const dest = new File(dir, name);
         if (dest.exists) dest.delete();
         staged.move(dest);
-        studyFolder.present.set(name, dest.uri);
+        return { bytes: dest.size, uri: dest.uri };
+      };
+      try {
+        // Tallied as the study files' own fetches are (studyFiles.ts), under the open language.
+        const where = studyFolder.tallyAs();
+        const { uri } = await (where ? timedTransfer('down', { ...where, src: 'study' }, download) : download());
+        studyFolder.present.set(name, uri);
         sizes.delete(name);
         urls.delete(url);
         changed = true;
@@ -301,7 +313,7 @@ async function recheck(): Promise<void> {
         if (refusedBy(e)) {
           dropGiven(dir, url, urls);
           changed = true;
-        } else noteExpected('study files: a teammate\'s, fetched again', e);
+        } else noteExpected('study files: a teammate\'s, fetched again', e, classifyTransferFailure(e));
         try { if (staged.exists) staged.delete(); } catch { /* next launch */ }
       } finally {
         clearTimeout(timer);

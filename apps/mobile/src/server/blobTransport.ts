@@ -4,8 +4,9 @@ import { Platform } from 'react-native';
 import type { BlobStore } from '../sync/blobs';
 import { hashOf, mimeOf, type StoredFile } from '../storage/storedFile';
 import { timedTransfer, type TransferTimings } from '../diagnostics/diagnostics';
-import { limitedFetch, transferLimitMs } from './sessionSafeFetch';
-import { supabase } from './supabase';
+import { accessToken } from './accessToken';
+import { limitedDownload, limitedFetch, transferLimitMs } from './sessionSafeFetch';
+import { hasSavedSignIn, supabase } from './supabase';
 
 /**
  * Blob transfers through the app's Worker, which keeps them in Cloudflare R2
@@ -28,12 +29,9 @@ function objectPath(orgId: string, streamId: string, ref: StoredFile): string {
   return [orgId, streamId, `${ref.hash}.${ref.format}`].map(encodeURIComponent).join('/');
 }
 
-async function tokenOf(client: SupabaseClient): Promise<string> {
-  const { data, error } = await client.auth.getSession();
-  if (error) throw new Error(error.message);
-  const token = data.session?.access_token;
-  if (!token) throw new Error('Not signed in.');
-  return token;
+/** The token to send as: offline, not "Not signed in", while a saved sign-in waits to renew (accessToken.ts). */
+function tokenOf(client: SupabaseClient): Promise<string> {
+  return accessToken(client, () => hasSavedSignIn(client));
 }
 
 /**
@@ -138,9 +136,14 @@ async function uploadFromWeb(url: string, headers: Record<string, string>, ref: 
   return { status: res.status, body: await res.text() };
 }
 
-/** Web: the same verification as on disk, with the bytes kept only if their hash matches. */
+/**
+ * Web: the same verification as on disk, with the bytes kept only if their hash matches. Held to a
+ * limit that grows with the file, as the web's upload is (`limitedDownload`, from the answer's
+ * length), so a download on a dead connection fails, is tallied and is tried again rather than
+ * waiting for ever.
+ */
 async function downloadOnWeb(signedUrl: string, ref: StoredFile, store: BlobStore, timings: TransferTimings, lap: () => number): Promise<void> {
-  const res = await fetch(signedUrl);
+  const res = await limitedDownload(signedUrl);
   if (!res.ok) throw new Error(`Download failed (${res.status})`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   timings.fetchMs = lap();

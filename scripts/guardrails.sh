@@ -111,8 +111,10 @@ if ! source e2e/env.sh 2>/dev/null || ! docker ps --format '{{.Names}}' | grep -
   CI=true npm run db:start
 fi
 
-step "SQL smokes, parity and the client integration test (server)"
+step "SQL smokes, parity and the integration tests (server)"
 npm run --silent db:test
+# The reset dropped the library, which the v2 import's pass test reads (as the server job).
+npm run --silent library:seed > /dev/null
 npm run --silent test:integration
 npm run --silent test:old-sync
 

@@ -128,7 +128,7 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
   const run: Run = { tokens: new Map(), playlists: new Map(), tried: new Set(), full: new Set(), newPlaylists: new Map() };
   await tendChannels(deps, run, report);
   while (!report.outOfQuota && !deps.stopping() && run.tried.size < DAY_UPLOADS) {
-    const due = (await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId));
+    const due = inTurns((await deps.due(ASKED)).filter((v) => !run.tried.has(key(v)) && !run.full.has(v.channelId)));
     if (!due.length) break;
     await publishSome(deps, run, due, report);
   }
@@ -145,6 +145,31 @@ export async function publishTutorials(deps: PublisherDeps, report: PublishRepor
 }
 
 const key = (v: Due) => `${v.tutorial}/${v.language}/${v.sha256}`;
+
+/**
+ * The order the run tries what is due in (decisions.md 180, amended
+ * 2026-12-10). A video not on YouTube yet goes first, in the order
+ * `ops_tutorials_due` gives (English, then French, then the others by their
+ * place in the plan). A new version of a video already up then takes turns:
+ * each language's next one, in that same order of languages, then each
+ * language's second, and so on. In the order as given, the nightly English
+ * films took every one of YouTube's uploads for the day (about 23 by its
+ * units) from 2026-12-01 to 12-04, and no Spanish film went up for a week.
+ */
+export function inTurns(due: Due[]): Due[] {
+  const missing: Due[] = [];
+  const newer = new Map<string, Due[]>();
+  for (const video of due) {
+    if (video.replaces === null) missing.push(video);
+    else if (newer.has(video.language)) newer.get(video.language)!.push(video);
+    else newer.set(video.language, [video]);
+  }
+  const turns: Due[] = [];
+  for (let turn = 0; missing.length + turns.length < due.length; turn += 1) {
+    for (const videos of newer.values()) if (turn < videos.length) turns.push(videos[turn]!);
+  }
+  return [...missing, ...turns];
+}
 
 interface Run {
   /** Per channel: its access token (an hour's, asked again past 45 minutes) or why there is none. */

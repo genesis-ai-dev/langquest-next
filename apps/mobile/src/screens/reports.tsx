@@ -17,6 +17,7 @@ import type { Ctx } from '../shell/ctx';
 import { HelpBadge, HelpRow } from '../helpMode/helpBadge';
 import { useHelpSpot } from '../helpMode/useHelpMode';
 import { t, Trans } from '../i18n';
+import { noteExpected, reportError } from '../diagnostics/report';
 import { contractsFor } from '../shell/screenContracts';
 import { Chip, ChipRow, ChipWrap, EmptyState, Field, Header, IconBtn, Screen, SearchField, Sheet, SmallBtn } from '../ui/kit';
 import { txt } from '../ui/textStyles';
@@ -378,6 +379,9 @@ function SettingsPanel(props: { ctx: Ctx; row: LanguageRow; refresh: () => void 
       setStatus({ tone: 'green', text: t('reports.settings.saved') });
       props.refresh();
     } catch (e) {
+      // The client's reason is expected and said; anything else is a fault.
+      if (e instanceof NotSavedError) noteExpected('reports: language setting', e, e.reason);
+      else reportError('reports: language setting', e);
       setStatus({ tone: e instanceof NotSavedError && e.reason === 'offline' ? 'amber' : 'red', text: notSavedText(e) });
     } finally {
       setBusy('');

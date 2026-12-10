@@ -160,6 +160,11 @@ export function buildStep11Fixture(): AnyEvent[] {
   emit('dA', 'lead', 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: true, unitIds: ['u1', 'u2'] });
   emit('dB', 't1', 'v1.KeyTermUseKept', { takeId: 'take2', termId: 'kt-logos', wordId: 'rendering:c9' });
   emit('dC', 'r1', 'v1.KeyTermUseKept', { takeId: 'take2', termId: 'kt-logos', wordId: 'rendering:c9' });
+  // The word in a row with a shared word, a shared word taken out as the language sees it, and notes on the row (docs/decisions/2026-12-07-key-words-in-rows.md).
+  emit('dB', 't1', 'v1.KeyTermRowJoined', { rowId: 'row-word', termId: 'kt-logos', joined: true });
+  emit('dA', 'lead', 'v1.KeyTermRowJoined', { rowId: 'row-word', termId: 'npi-shabda', joined: false });
+  emit('dB', 't1', 'v1.KeyTermRowNoted', { noteId: 'rn-1', rowId: 'row-word', text: 'Our word for it' });
+  emit('dA', 'lead', 'v1.KeyTermRowNoted', { noteId: 'rn-2', rowId: 'row-word', text: '', blobHash: 'c'.repeat(64) });
 
   return events;
 }
@@ -225,6 +230,13 @@ export function buildRecordFixture(): AnyEvent[] {
   emit('api-tok1', 't1', 'v1.ExternalValueSet', { key: 'org.everylanguage.listening/playlist/7', data: { title: 'Luke for children', order: ['luke1'] } });
   emit('api-tok1', 't1', 'v1.ExternalValueSet', { key: 'org.everylanguage.listening/playlist/7', data: null });
   emit('dF', 'bt1', 'v1.ReviewRecorded', { reviewId: 'rv1', takeId: 'take2', kindId: 'bt', outcome: 'recorded', via: 'app', artifacts: [{ hash: 'b1', durationMs: 4000, format: 'wav' }], comment: 'Verse 3 was hard to say back.' });
+  // Back translation in stages (docs/decisions/2026-12-04-back-translation-in-stages.md): an English one made
+  // from the first, feedback a check sends to whoever made it, and two admins who set what a step is made from, offline.
+  emit('dA', 'lead', 'v1.ReviewKindDefined', { kindId: 'bt-en', name: 'Back translation into English', produces: { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'bt-en-check', from: 'bt' } });
+  emit('dE', 'lead2', 'v1.ReviewKindDefined', { kindId: 'bt-en', name: 'Back translation into English', produces: { what: 'back translation', into: 'English', action: 'Back-translate it', checkedBy: 'bt-en-check' } });
+  emit('dA', 'lead', 'v1.ReviewKindDefined', { kindId: 'bt-en-check', name: 'English check' });
+  emit('dF', 'bt2', 'v1.ReviewRecorded', { reviewId: 'rv-en', takeId: 'take2', kindId: 'bt-en', outcome: 'recorded', via: 'app', artifacts: [{ hash: 'b2', durationMs: 3000, atMs: 0 }], of: 'rv1' });
+  emit('dB', 't1', 'v1.ReviewRecorded', { reviewId: 'rv-en-check', takeId: 'take2', kindId: 'bt-en-check', outcome: 'needs_changes', via: 'app', comment: 'Verse 3 is missing.', of: 'rv-en' });
   emit('dB', 't1', 'v1.ReviewRecorded', { reviewId: 'rv2', takeId: 'take2', kindId: 'community', outcome: 'needs_changes', via: 'logged', comment: 'They heard shepherd as a hired herder.', people: 11, place: "Women's fellowship", answers: { x1: 'No' } });
   emit('dB', 't1', 'v1.DepartureRecorded', { departureId: 'd2', unitId: 'luke1', type: 'keep', reviewId: 'rv2', reason: 'The cattle-camp word is used for the owner already.' });
   emit('dA', 'lead', 'v1.DepartureRecorded', { departureId: 'd3', unitId: 'luke1', type: 'override', stepId: 'standard_bible/s3', reason: 'Consultant visit moved to next year.' });
@@ -259,6 +271,8 @@ export function buildRecordFixture(): AnyEvent[] {
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'grc', added: true });
   emit('dE', 'lead2', 'v1.ReferenceLanguageAdded', { language: 'grc', added: false });
   emit('dA', 'lead', 'v1.ReferenceLanguageAdded', { language: 'hbo', added: true });
+  emit('dA', 'lead', 'v1.VideoDownloadsSet', { downloads: 'never' });
+  emit('dE', 'lead2', 'v1.VideoDownloadsSet', { downloads: 'always' });
   emit('dA', 'lead', 'v1.ReferenceSet', { itemId: 'langquest.source.esv', state: 'inherit' });
   emit('dA', 'lead', 'v1.ReferenceLanguageSet', { language: 'fra' });
   emit('dE', 'lead2', 'v1.ReferenceLanguageSet', { language: 'swa' });
@@ -322,6 +336,8 @@ export function buildRecordFixture(): AnyEvent[] {
   raw('tie-ze', 't1', 'dB', `${tie}dA`, 'v1.KeyTermSharedLinked', { termId: 'kt-logos', sharedTermId: 'eng-word', linked: true });
   raw('tie-zf', 'lead', 'dA', `${tie}dB`, 'v1.KeyTermLinkNoted', { noteId: 'ln-tie', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'one' });
   raw('tie-zg', 't1', 'dB', `${tie}dB`, 'v1.KeyTermLinkNoted', { noteId: 'ln-tie', termId: 'kt-logos', sharedTermId: 'eng-word', text: 'two' });
+  raw('tie-row-a', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermRowJoined', { rowId: 'row-word', termId: 'kt-logos', joined: false });
+  raw('tie-row-b', 't1', 'dB', `${tie}dA`, 'v1.KeyTermRowJoined', { rowId: 'row-word', termId: 'kt-logos', joined: true });
   // A word said instead of another and taken back at one clock, and one version kept twice at one clock.
   raw('tie-zh', 'lead', 'dA', `${tie}dA`, 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: true, unitIds: ['u1'] });
   raw('tie-zi', 't1', 'dB', `${tie}dA`, 'v1.KeyTermWordReplaced', { termId: 'kt-logos', wordId: 'rendering:c9', replacedWordId: 'r1', replaced: false, unitIds: [] });
@@ -398,6 +414,10 @@ export function buildOrgFixture(): AnyEvent[] {
   raw('sk-c', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermDefined', { termId: 'eng-word', language: 'npi', term: 'Word', gloss: 'The Word' });
   raw('sk-d', 'dB', '001800000960560:000000:dB', 'v1.OrgKeyTermArchived', { termId: 'npi-shabda', archived: false });
   emit('v1.OrgKeyTermLinkNoted', { noteId: 'on-1', termId: 'eng-word', otherTermId: 'npi-shabda', text: 'Used in John 1' });
+  emit('v1.OrgKeyTermRowJoined', { rowId: 'row-word', termId: 'eng-word', joined: true });
+  emit('v1.OrgKeyTermRowJoined', { rowId: 'row-word', termId: 'npi-shabda', joined: true });
+  raw('sk-j', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermRowJoined', { rowId: 'row-word', termId: 'npi-shabda', joined: false });
+  emit('v1.OrgKeyTermRowNoted', { noteId: 'orn-1', rowId: 'row-word', text: 'Used in John 1' });
   emit('v1.OrgKeyTermRecordingSet', { termId: 'eng-word', blobHash: 'b'.repeat(64), format: 'm4a', durationMs: 1200 });
   raw('sk-r', 'dC', '001800000960560:000000:dB', 'v1.OrgKeyTermRecordingSet', { termId: 'npi-shabda', blobHash: '', format: 'm4a', durationMs: 0 });
   // A shared words' language from the language list, named twice at one clock (sharedKeyTerms.ts).

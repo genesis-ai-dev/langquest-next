@@ -584,8 +584,7 @@ do $$ begin
 end $$;
 
 -- The order the job puts them up in (migration *_tutorial_publish_order.sql): English, then French,
--- then the other languages' videos in turn, by their place in the plan. A video already up waits behind
--- every video not up yet (migration *_tutorial_due_in_turn.sql), so English's new version goes last.
+-- then the other languages' videos in turn, by their place in the plan.
 set local role service_role;
 select public.ops_youtube_connected('UCDdH4nGZOzkE4cAsk43qhog', 'fr', 'LangQuest - Français', '1//refresh-fr-0123456789', '0d000000-0000-0000-0000-0000000000aa', 'made');
 select public.ops_tutorial_made('key-words', 'es', repeat('f', 64), 'Palabras clave', 'Cómo marcar palabras.', 'Traductores', 5, 60, 9000000);
@@ -594,7 +593,7 @@ do $$ declare v jsonb; begin
     jsonb_build_array('key-words', 'es', repeat('f', 64))), '0d000000-0000-0000-0000-0000000000aa');
   v := public.ops_tutorials_due(10);
   assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'fr record-a-passage, es key-words, es record-a-passage, en record-a-passage', 'French, then the rest by place, then English''s new version: %', v;
+    = 'en record-a-passage, fr record-a-passage, es key-words, es record-a-passage', 'English, then French, then the rest by place: %', v;
 end $$;
 reset role;
 
@@ -714,39 +713,6 @@ do $$ begin
   perform public.ops_tutorials_up();
   raise exception 'a signed-in person read what is up';
 exception when insufficient_privilege then null;
-end $$;
-reset role;
-
--- New films of videos already up take turns across the languages, the longest wait first (migration
--- *_tutorial_due_in_turn.sql, decisions.md 180 amended 2026-12-06): a night that films most English videos
--- again no longer takes YouTube's whole day from French and Spanish. A video not up yet still goes first,
--- English first.
-set local role service_role;
-select public.ops_tutorial_made('key-words', 'en', repeat('0', 64), 'Key words', 'How to mark words.', 'Translators', 5, 60, 9000000, true);
-select public.ops_tutorial_published('key-words', 'en', repeat('0', 64), 'K3yW0rds0en', null);
-reset role;
-update ops.tutorial_videos set made_at = now() - interval '1 day'
-  where (tutorial, language, sha256) in (('key-words', 'en', repeat('0', 64)), ('record-a-passage', 'en', repeat('e', 64)),
-                                         ('trailer', 'es', repeat('9', 64)), ('find-your-way-around', 'es', repeat('3', 64)));
-set local role service_role;
--- New versions of two English videos and two Spanish ones that are up, and Create an account, new in English.
-select public.ops_tutorial_made('key-words', 'en', repeat('1', 64), 'Key words', 'How to mark words, again.', 'Translators', 5, 60, 9100000, true);
-select public.ops_tutorial_made('record-a-passage', 'en', repeat('8', 64), 'Record a passage', 'How to record, a third time.', 'Translators', 29, 77, 12200000, true);
-select public.ops_tutorial_made('trailer', 'es', repeat('2', 64), 'LangQuest Next · Escucha. Habla.', 'Cada uno merece un lugar seguro.', 'Todos', 0, 48, 5100000, true);
-select public.ops_tutorial_made('find-your-way-around', 'es', repeat('5', 64), 'Ubícate', 'Por dónde ir, otra vez.', 'Todos', 1, 40, 4100000, true);
-select public.ops_tutorial_made('create-an-account', 'en', repeat('d', 64), 'Create an account', 'How to sign up.', 'Everyone', 3, 30, 3000000, true);
-reset role;
--- The English versions were chosen a day ago, the Spanish ones three days ago.
-update ops.tutorial_videos set chosen_at = now() - interval '1 day' where language = 'en' and sha256 in (repeat('1', 64), repeat('8', 64));
-update ops.tutorial_videos set chosen_at = now() - interval '3 days' where language = 'es' and sha256 in (repeat('2', 64), repeat('5', 64));
-set local role service_role;
-do $$ declare v jsonb; begin
-  v := public.ops_tutorials_due(500);
-  assert (select string_agg((x->>'language') || ' ' || (x->>'tutorial'), ', ' order by n) from jsonb_array_elements(v) with ordinality t(x, n))
-    = 'en create-an-account, fr record-a-passage, es join-your-team, es key-words, es record-a-passage, '
-      'es trailer, en key-words, es find-your-way-around, en record-a-passage',
-    'videos not up first, English first; then new versions in turn, Spanish''s longer wait first: %', v;
-  assert (select count(*) from jsonb_array_elements(v) x where x->'replaces' <> 'null'::jsonb) = 4, 'four new versions replace one up: %', v;
 end $$;
 reset role;
 

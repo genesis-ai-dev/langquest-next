@@ -14,7 +14,8 @@ export function shownRows(): { what: ShownWhat; icon: IconName; label: string }[
     { what: 'guideText', icon: 'file', label: t('checks.shows.guideText') },
     { what: 'terms', icon: 'key', label: t('checks.shows.terms') },
     { what: 'notes', icon: 'chat', label: t('checks.shows.notes') },
-    { what: 'earlier', icon: 'clock', label: t('checks.shows.earlier') }
+    { what: 'earlier', icon: 'clock', label: t('checks.shows.earlier') },
+    { what: 'dictionary', icon: 'search', label: t('checks.shows.dictionary') }
   ];
 }
 
@@ -28,6 +29,7 @@ export function shortName(what: ShownWhat): string {
     case 'terms': return t('checks.shows.short.terms');
     case 'notes': return t('checks.shows.short.notes');
     case 'earlier': return t('checks.shows.short.earlier');
+    case 'dictionary': return t('checks.shows.short.dictionary');
   }
 }
 

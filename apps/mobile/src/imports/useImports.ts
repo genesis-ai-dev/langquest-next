@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { noteExpected } from '../diagnostics/report';
 import { useLibrary } from '../library/useLibrary';
-import { acceptImport, importRuns, orgImporters, requestImport, withdrawImport } from '../server/imports';
+import { acceptImport, importRuns, orgImporters, removeDblKey, requestImport, withdrawImport } from '../server/imports';
 import type { Ctx } from '../shell/ctx';
 import { isOpen, type ImportedItem, type Importer, type ImportRun } from './model';
 
@@ -41,7 +41,16 @@ export function useImports(ctx: Ctx, canManage: boolean) {
   }, [building, load]);
 
   async function start(importer: string, languages: string[]): Promise<StartAnswer> {
-    const { data, error } = await requestImport(orgId, importer, { languages });
+    return request(importer, { languages });
+  }
+
+  /** A Digital Bible Library run asks for Bibles by DBL's ids for them. */
+  async function startDbl(entries: string[]): Promise<StartAnswer> {
+    return request('dbl', { entries });
+  }
+
+  async function request(importer: string, options: Record<string, unknown>): Promise<StartAnswer> {
+    const { data, error } = await requestImport(orgId, importer, options);
     if (error) { noteExpected('import request', error); return 'offline'; }
     await load();
     const answer = data as { ok: boolean; reason?: StartAnswer };
@@ -66,5 +75,13 @@ export function useImports(ctx: Ctx, canManage: boolean) {
     return 'published';
   }
 
-  return { importers, runs, offline, refresh: load, start, stop, publish, item: lib.item };
+  /** The organization's DBL key leaves LangQuest, and the importer is turned off. */
+  async function removeKey(): Promise<boolean> {
+    const { data, error } = await removeDblKey(orgId);
+    if (error) { noteExpected('dbl key remove', error); return false; }
+    await load();
+    return data === 'removed' || data === 'none';
+  }
+
+  return { importers, runs, offline, refresh: load, start, startDbl, stop, publish, removeKey, item: lib.item };
 }

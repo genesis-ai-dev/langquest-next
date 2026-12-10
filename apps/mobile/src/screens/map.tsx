@@ -422,16 +422,20 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
   const [limits, setLimits] = useState<Record<string, number>>({});
   // Each section with its passages' ids, for the button that downloads them all (LAN-316).
   const sections = useMemo(() => outlineSections(props.entries).map(([name, list]) => ({ name, list, unitIds: list.map((e) => e.unitId) })), [props.entries]);
+  const all = useMemo(() => props.entries.map((e) => e.unitId), [props.entries]);
   return (
     <>
       <DownloadKeyLink />
+      {/* A save from a teammate's phone, a section's or a passage's: its sheet, or how the quiet room's sessions are doing,
+          once over all the sections, as over a book's chapters (Carl, 2026-12-09). */}
+      <NearbySaveBar ctx={props.ctx} languageId={props.languageId} unitIds={all} what={languageName(props.ctx.org.state, props.languageId)} />
       {sections.map(({ name, list, unitIds }, s) => {
         const limit = limits[name] ?? PAGE;
         const shown = list.slice(0, limit);
         return (
           <HelpRow key={name} of="map.section">
             <View style={{ gap: space.sm }}>
-              <SectionLabel label={name} action={<GroupDownloadButton ctx={props.ctx} unitIds={unitIds} name={name} testID={`download-section-${s}`} />} />
+              <SectionLabel label={name} action={<SectionDownload ctx={props.ctx} languageId={props.languageId} unitIds={unitIds} name={name} testID={`download-section-${s}`} />} />
               <Group>
                 {shown.map((e, i) => (
                   <HelpRow key={e.unitId} of="map.passage">
@@ -446,6 +450,18 @@ function OutlineMap(props: { ctx: Ctx; state: LanguageState; kinds: KindDef[]; l
         );
       })}
     </>
+  );
+}
+
+/**
+ * An outline section's download, the round mark beside its name, in a book's flow (Carl, 2026-12-09): offline, a
+ * teammate in range whose phone holds what the section lacks brings it, as a book's card offers (docs/book-download-plan.md).
+ */
+function SectionDownload(props: { ctx: Ctx; languageId: string; unitIds: readonly string[]; name: string; testID: string }) {
+  const teammate = useBookTeammate(props.ctx, props.languageId, props.unitIds, props.name);
+  return (
+    <GroupDownloadButton ctx={props.ctx} unitIds={props.unitIds} name={props.name} testID={props.testID}
+      teammate={teammate.offer} openDownload={teammate.openDownload} wait={teammate.wait} />
   );
 }
 

@@ -15,7 +15,8 @@
  * Run by hand it leaves no job run.
  */
 import { createClient } from '@supabase/supabase-js';
-import { errorClassOf, jobRunSink, noJobRuns } from './jobRuns';
+import { errorClassOf, noJobRuns } from './jobRuns';
+import { recordCrashes } from './jobCrash';
 import { chosenOnIntake, filmName, intakeCode, manifestName, takeInFilms, TUTORIALS_RELEASE, type Film, type IntakeReport } from './tutorialIntakeModel';
 
 const url = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
@@ -26,10 +27,11 @@ if (!key || !apiUrl) {
   console.error('SUPABASE_SERVICE_ROLE_KEY and API_URL are required');
   process.exit(1);
 }
-const record = process.env['LANGQUEST_JOB'] === 'tutorial-intake' ? jobRunSink(url, key) : noJobRuns;
+const started = Date.now();
+// In the job container an error nobody caught still leaves a run (server/jobCrash.ts).
+const record = process.env['LANGQUEST_JOB'] === 'tutorial-intake' ? recordCrashes('tutorial_intake', url, key, started) : noJobRuns;
 const service = createClient(url, key, { auth: { persistSession: false } });
 
-const started = Date.now();
 let stopping = false;
 process.once('SIGTERM', () => {
   stopping = true;

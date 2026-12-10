@@ -354,7 +354,12 @@ its playlists, everyone's first (`server/youtubePlaylists.ts`). The publish
 job brings the rows up to date each run, and a playlist a run makes gets its
 row at the end of that run. None of it shows while the channel's Home tab
 is off, a switch in YouTube Studio (Customization, Home tab) that the API
-cannot set; it was off on all 15 channels on 2026-11-01. Each run also puts
+cannot set; it was off on all 15 channels on 2026-11-01. YouTube's units
+let a day take about 23 uploads, so the order matters: a video not on
+YouTube yet goes first (English, then French, then the others), and new
+versions of videos already up take turns across the languages, English
+first in each turn (`inTurns` in `server/tutorialPublisher.ts`, decision
+180 amended 2026-12-10). Each run also puts
 every channel's playlists in order before its uploads (`tidyChannel` in
 `server/tutorialPublisher.ts`, decision 180 amended): each video's newest
 version in its playlist in the plan's order, no older version in one, and

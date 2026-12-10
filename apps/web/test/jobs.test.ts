@@ -1,7 +1,8 @@
 import {
-  AFTER, deadRun, entrypointFor, exitCodeOf, HEAP_LIMIT_MB, heartbeat, HEARTBEAT_MS, isJobKey, JOB_TICK, jobEnv, JOBS, jobsDue, refusedStart, retryAt,
-  START_RETRY_MS, START_TRIES, stillOwesWholeRead, STOPPED_EARLY
+  AFTER, deadRun, entrypointFor, exitCodeOf, goingState, HEAP_LIMIT_MB, heartbeat, HEARTBEAT_MS, isJobKey, JOB_TICK, jobEnv, JOBS, jobsDue, NOT_CONFIGURED,
+  refusedStart, retryAt, START_RETRY_MS, START_TRIES, startFailureClass, startsRun, stillOwesWholeRead, STOPPED_EARLY
 } from '../worker/jobsModel';
+import { CRASHED, CRASHED_RECORDED } from '../../../server/jobRuns';
 
 /**
  * The job runner's pure part (decision 141): which jobs a tick starts, what
@@ -157,6 +158,16 @@ describe('job runner', () => {
     expect(deadRun('v2-import', mark, 143, 5_000)).toMatchObject({ job: 'v2_import', errorClass: 'exit:143' });
   });
 
+  it('leaves no row after a crash the process recorded, and one after a crash it could not record or an exit no job means', () => {
+    // server/jobCrash.ts: an error nobody caught wrote its run (70), or the database did not take it (71).
+    expect(deadRun('fold-canary', mark, CRASHED_RECORDED, 5_000)).toBeNull();
+    expect(deadRun('fold-canary', mark, CRASHED, 5_000))
+      .toEqual({ job: 'fold_canary', startedAt: 1_000, ms: 4_000, outcome: 'error', errorClass: 'crashed' });
+    for (const exit of [3, 9, 42, 127]) expect(deadRun('projection', mark, exit, 5_000)?.errorClass, String(exit)).toBe(`exit:${exit}`);
+    // A crash failed on its own, as exit 1 does: a whole read it carried is the next night's.
+    expect(stillOwesWholeRead({ startedAt: 1_000, all: true }, CRASHED)).toBe(false);
+  });
+
   it('records a stop without an exit code, dated from the stop when the start was lost with the object', () => {
     expect(deadRun('projection', undefined, null, 5_000))
       .toEqual({ job: 'projection', startedAt: 5_000, ms: 0, outcome: 'error', errorClass: 'stopped' });
@@ -219,6 +230,43 @@ describe('job runner', () => {
     expect(refusedStart('projection', 1_000, 1_500, new Error('something else')).errorClass).toBe('start:failed');
     expect(refusedStart('projection', 1_000, 1_500, 'not an error').errorClass).toBe('start:failed');
     for (const e of [refused, new Error('x'), null]) expect(refusedStart('projection', 1, 2, e).errorClass).toMatch(/^[A-Za-z0-9_.:#/-]{1,80}$/);
+  });
+
+  it('says, for each job a tick met, whether a run is going within its time limit, so diag.jobs does not call it stale', () => {
+    const now = 10 * 3_600_000;
+    expect(goingState('v2-import', { startedAt: now - 4 * 3_600_000 }, now)).toBe('running');
+    expect(goingState('projection', { startedAt: now - JOBS.projection.timeLimitMs - 1 }, now)).toBe('overdue');
+    expect(goingState('projection', undefined, now)).toBe('running');
+    const run = startsRun([
+      { key: 'projection', answer: 'started' },
+      { key: 'v2-import', answer: 'running' },
+      { key: 'fold-canary', answer: 'overdue' },
+      { key: 'tutorial-publish', answer: 'disabled' }
+    ], 1_000, 1_250);
+    expect(run).toEqual({
+      job: 'job_starts', startedAt: 1_000, ms: 250, outcome: 'ok',
+      n: { started: 1, running: 2, overdue: 1, disabled: 1, failed: 0, started_projection: 1, running_v2_import: 1, overdue_fold_canary: 1 }
+    });
+    for (const k of Object.keys(run.n!)) expect(k).toMatch(/^[A-Za-z][A-Za-z0-9_]{0,39}$/);
+  });
+
+  it('names the job a tick could not start and why, the first in the order they were due', () => {
+    const refusal = new Error(`${NOT_CONFIGURED}: v2 import: API_URL, V2_SUPABASE_ANON_KEY not set on the Worker (npm run secrets)`);
+    const overloaded = Object.assign(new Error('Durable Object is overloaded'), { overloaded: true, retryable: false });
+    const run = startsRun([
+      { key: 'projection', error: overloaded },
+      { key: 'v2-import', error: refusal },
+      { key: 'blob-reconcile', answer: 'started' }
+    ], 0, 10);
+    expect(run).toMatchObject({ outcome: 'partial', errorClass: 'projection:overloaded', n: { failed: 2, failed_projection: 1, failed_v2_import: 1, started_blob_reconcile: 1 } });
+    // The same failures finishing the other way round say the same.
+    expect(startsRun([{ key: 'projection', error: overloaded }, { key: 'v2-import', error: refusal }], 0, 10).errorClass).toBe('projection:overloaded');
+    expect(startsRun([{ key: 'v2-import', error: refusal }], 0, 10)).toMatchObject({ outcome: 'error', errorClass: 'v2_import:not_configured' });
+    expect(startFailureClass('tutorial-publish', new Error('Maximum number of running container instances exceeded.'))).toBe('tutorial_publish:max_instances');
+    expect(startFailureClass('projection', Object.assign(new Error('x'), { name: 'DbError', op: 'list', code: '57014' }))).toBe('projection:list:57014');
+    expect(startFailureClass('projection', 'not an error')).toBe('projection:unknown');
+    // Only the refusal's own words count, never the message itself.
+    expect(startFailureClass('org-export', refusal)).toBe('org_export:not_configured');
   });
 
   it('names only the jobs the image has bundles for', () => {

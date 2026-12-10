@@ -36,6 +36,9 @@ import { useKeyWordLists } from '../keyTerms/useKeyWordLists';
 import { guideTermWord, ownTermId, ownWordOf, shortName, type KeyWordList } from '../keyTerms/listsModel';
 import { AddWordSheet } from '../helps/reference';
 import { a11yState } from '../ui/a11yModel';
+import { useKnownLanguages } from '../account/useKnownLanguages';
+import { languageLabel } from '../admin/adminModel';
+import { sameLanguage } from '../reference/languageCodesModel';
 
 /** ‹ 2/6 Setting the stage ▾ ›, and the sheet of every step it opens. */
 export function GuideNav(props: { ctx: Ctx; sp: StudyProgress; index: number; onIndex: (i: number) => void; sheetFooter?: React.ReactNode }) {
@@ -81,7 +84,7 @@ export function GuideStep(props: {
   const sections = useMemo(() => studySections(step.text), [step.text]);
   const hasAudio = !!(step.audio.url || step.audio.file);
   const { uri: audioUri, failed: notHere } = useStudyFileUri(ctx.language.orgId, step.audio.file, step.audio.url);
-  const audio = useStudyAudio(audioUri, step.audio.seconds);
+  const audio = useStudyAudio(audioUri, step.audio.seconds, ctx.language);
   const [selected, setSelected] = useState<string | null>(null);
   // A note or answer being added. Its draft is kept per part of the step, and one for the step's moments (whichever moment it is noted at).
   const [adding, setAdding] = useState<{ sectionId?: string; at?: string; quote: string; answer: boolean } | null>(null);
@@ -113,6 +116,7 @@ export function GuideStep(props: {
 
   return (
     <View style={{ gap: space.md }}>
+      <NotInYours ctx={ctx} guide={guide} />
       {props.spoken && hasAudio ? (
         <MiniPlayer title={t('study.guide.spoken')} sub={audio.failed ? t('study.guide.couldNotLoad') : notHere ? t('recording.player.notOnDeviceYet') : !audioUri ? t('study.guide.gettingRecording') : [shownClock(audio.playing || audio.time > 0 ? audio.time : audio.duration), lang].filter(Boolean).join(' · ')}
           playing={audio.playing} available={!audio.failed && !!audioUri} onToggle={audio.toggle} onBack10={() => audio.seek(audio.time - 10)} backDisabled={audio.time <= 0}
@@ -171,6 +175,34 @@ export function GuideStep(props: {
     </View>
   );
 }
+
+/**
+ * The guide is not in a language this person knows (Me → Languages I know):
+ * this passage has none in theirs, so the team's shows (Caleb, 2026-12-08).
+ * A mark, not words: their language struck through, then the one shown.
+ */
+function NotInYours(props: { ctx: Ctx; guide: StudyGuide }) {
+  const { chosen } = useKnownLanguages(props.ctx.session.actorId);
+  const shown = props.guide.language;
+  const wanted = chosen[0];
+  const label = wanted && shown ? t('study.guide.notInYours', { wanted: languageLabel(wanted), shown: languageLabel(shown) }) : '';
+  const spot = useHelpSpot(label, t('study.guide.notInYoursHelp'), undefined);
+  if (!wanted || !shown || chosen.some((c) => sameLanguage(c, shown))) return null;
+  return (
+    <View accessible accessibilityLabel={label} style={ms.mark}>
+      <Ico name="globe" size={16} color={TINT.amberText} />
+      <Text style={[txt.xsStrong, ms.struck]}>{languageLabel(wanted)}</Text>
+      <Ico name="arrowR" size={14} color={TINT.amberText} />
+      <Text style={[txt.xsStrong, { color: TINT.amberText }]}>{languageLabel(shown)}</Text>
+      <HelpBadge spot={spot} />
+    </View>
+  );
+}
+
+const ms = StyleSheet.create({
+  mark: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: space.md, paddingVertical: 6, borderRadius: radius.full, backgroundColor: TINT.amber },
+  struck: { color: TINT.amberText, textDecorationLine: 'line-through' }
+});
 
 /** Each callout kind's icon and tone; its word is study/ui's `calloutLabel`. */
 const CALLOUTS: Record<CalloutKind, { icon: IconName; tone: 'amber' | 'brand' | 'green' | 'gray' }> = {

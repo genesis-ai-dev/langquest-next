@@ -72,15 +72,15 @@ version in one, and every older version unlisted. A channel in order costs a
 few units of the day's 10,000; each thing put right costs 50, and the job
 run counts them (`tidied`).
 
-Amended (2026-12-06, the developer who merges LAN-300's fix): English first,
-then French, now holds only for a video not on YouTube yet. New versions of
-videos already up take turns across the languages, each language's longest
-wait first (`ops_tutorials_due`, migration `*_tutorial_due_in_turn.sql`).
-The videos are filmed again each night, and a night that changes most
-English films makes about 50 new English versions. The job's day ran out
-of units after about 23 uploads each morning, so from 2026-12-01 to 12-04
-every upload was English, and 60 French and Spanish versions waited for
-days (LAN-300). The order first chose English for the first full set, so
-that the languages that matter most got their videos soonest. A new version
-only replaces a video that people can already watch, so no language waits
-for another's.
+Amended (2026-12-10, Caleb Koster): English first, then French, starved the
+other languages once every language was filmed again each night (LAN-300).
+YouTube's units let the project put up about 23 videos a day, not 100. The
+nights of 2026-12-01 and 12-03 made about 50 new films in each language, so
+from 2026-12-01 to 12-04 all 23 a day were English, and no Spanish film went
+up for a week. Now a video not on YouTube yet still goes first, English,
+then French, then the others by their place in the plan. A new version of a
+video already up takes turns: each language's next one, English first in
+each turn, then each language's second, and so on
+(`server/tutorialPublisher.ts` `inTurns`). Each channel then gets new
+films each day, and a refilm of one language never waits behind another's
+whole night.

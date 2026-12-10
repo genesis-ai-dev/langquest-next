@@ -20,7 +20,7 @@ export interface ImportRun {
   id: string;
   importer: string;
   source: string;
-  options: { languages?: string[] };
+  options: { languages?: string[]; entries?: string[] };
   state: RunState;
   requestedAt: string;
   startedAt: string | null;
@@ -69,6 +69,7 @@ export const importedItemId = (importer: string, lang: string): string => (impor
 export function importerName(importer: string): string {
   if (importer === 'fia') return t('imports.fia.name');
   if (importer === 'aquifer-notes') return t('imports.notes.name');
+  if (importer === 'dbl') return t('imports.dbl.name');
   return importer;
 }
 
@@ -88,6 +89,7 @@ export function importerTexts(importer: string, org: string): { intro: string; l
 
 /** What one item a run made holds: FIA's guides, a set's notes, or its people. */
 export function importedLine(it: Pick<ImportedItem, 'itemId' | 'count'>): string {
+  if (it.itemId.startsWith('dbl.')) return t('imports.dbl.books', { count: it.count });
   if (it.itemId.startsWith('aosn-people.')) return t('imports.ready.people', { count: it.count });
   if (it.itemId.startsWith('aosn.')) return t('reference.notesCount', { count: it.count });
   return t('imports.ready.guides', { count: it.count });

@@ -45,6 +45,7 @@ import { OrgLine } from '../verified/VerifiedSeal';
 import { cachedDoc } from '../library/docStore';
 import { sourceLine, usesItem, type SharedItem } from '../library/model';
 import { useLibrary, useLibraryDocs, useLibraryUpdates, useSharedItems } from '../library/useLibrary';
+import { LookItUp } from '../helps/lazyDictionary';
 import { when } from '../passage/passageView';
 import { failureMessage } from '../diagnostics/report';
 import { LanguageField } from '../reference/LanguageField';
@@ -87,6 +88,7 @@ import { useBible } from '../helps/useBible';
 import { useOtherLanguageTerms } from '../reference/useOtherLanguageTerms';
 import { LanguageChecks } from '../checks/LanguageChecks';
 import { IntoSheet } from '../checks/IntoSheet';
+import { orgChoices, sameAsSaved, stepLanguageOf, withStepLanguage } from '../checks/stepLanguageModel';
 import { HelpRow } from '../helpMode/helpBadge';
 import { addPickedKind, copyFlowSpecs, currentFlowLine, flowEditorBase, flowEditorSeed, flowEditorStatus, knownKinds, newKindDef, usuallyFor, withAddedKinds } from '../flows/model';
 import {
@@ -874,12 +876,13 @@ function LibraryFlowEditor({ ctx }: { ctx: Ctx }) {
         onRemove={() => { if (open === null) return; change(steps.filter((_, j) => j !== open)); setOpen(null); }}
         onInto={(k) => { setOpen(null); setIntoFor(k); }} />
       {intoFor?.produces ? (
-        <IntoSheet visible check={intoFor.name} current={intoFor.produces.into} languages={[readerLanguage(), 'eng']}
+        <IntoSheet visible check={intoFor.name} current={stepLanguageOf(intoFor.produces)} languages={[readerLanguage(), 'eng']}
+          org={orgChoices(ctx.org.state)} orgName={orgName(ctx)}
           onClose={() => setIntoFor(null)}
           onPick={(into) => {
             const k = intoFor;
             setIntoFor(null);
-            if (k.produces && into !== k.produces.into) edit({ added: [...added.filter((a) => a.id !== k.id), { ...k, produces: { ...k.produces, into } }] });
+            if (k.produces && !sameAsSaved(into, stepLanguageOf(k.produces))) edit({ added: [...added.filter((a) => a.id !== k.id), { ...k, produces: withStepLanguage(k.produces, into) }] });
           }} />
       ) : null}
       <Sheet visible={pickFor !== null} title={pickFor === 'new' ? t('config.flowEditor.addStep') : t('config.flowEditor.addAlongside')} sub={t('config.flowEditor.kindsSub')} onClose={() => setPickFor(null)}>
@@ -1062,7 +1065,7 @@ function OfferedRows(props: { ctx: Ctx; languageId: string | null; offered: Map<
   }).length;
   const bibles = count(['source@1']);
   const guides = count(['study@1', 'study@2', 'collection@1']);
-  const notes = count(['material@1'], 'note') + count(['helps@1']);
+  const notes = count(['material@1'], 'note') + count(['helps@1', 'dictionary@1']);
   const open = ctx.language.languageId || null;
   return (
     <Group>
@@ -1828,6 +1831,8 @@ export function KeyTermDetail(ctx: Ctx) {
         <Text style={[txt.xsStrong, { color: C.primary }]}>{scopeTitles.length ? t('config.keyTerm.appearsIn', { places: listOf(scopeTitles) }) : t('config.keyTerm.everyPassage')}</Text>
       </Card>
 
+      {/* The team's dictionaries' articles for the word (decision 2026-12-07). */}
+      <LookItUp ctx={ctx} termId={term.termId} term={term.term} />
       {passageLabel ? (
         <WhereItIs rows={bible.rows} book={bookOf(passageLabel)} word={term.term} bibleName={bible.option?.abbreviation ?? ''} missing={bibleMissing(bible)}
           chip={<BibleChip ctx={ctx} bible={bible} />} />

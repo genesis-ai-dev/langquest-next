@@ -2,7 +2,7 @@ import type { AnyEvent, EventPayloads, EventType } from '../src/events';
 import { HlcClock } from '../src/hlc';
 import type { DocHead, LibraryDoc } from '../src/libraryDocs';
 import { docHeadOf, mediaFileOf } from '../src/libraryDocs';
-import { docsThisLanguageNames, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
+import { docsThisLanguageNames, docsThisLanguageSetsUp, labelKeysOf, libraryFilesOf, olderVersionsOf, libraryLinkFormat, libraryLinksOf, nearbyDocHeadOf, docsThisLanguageUses, guidesThisLanguageOffers, mayGoInStartingCopy, SHARED_DOCS_MAX, STARTING_COPY_FORMATS } from '../src/libraryInUse';
 import { foldOrg } from '../src/org';
 import { emptyLanguageState, type LanguageState } from '../src/state';
 
@@ -240,6 +240,53 @@ describe('docsThisLanguageUses', () => {
   });
 });
 
+// 2026-12-07 (LAN-388): a session asks for these right after the events and the rest of the list after the files, so a
+// language's guides and Bible books never hold up the recordings, and a template an event names still comes first.
+describe('docsThisLanguageSetsUp: the few documents a language is set up with', () => {
+  it('is what the language names and what those refer to, a template\'s numbering among them, all on the list', () => {
+    const setsUp = docsThisLanguageSetsUp(library, language(), get);
+    expect(setsUp).toEqual([...docsThisLanguageNames(library, language()), versification].sort());
+    const uses = new Set(docsThisLanguageUses(library, language(), get));
+    for (const x of setsUp) expect(uses.has(x)).toBe(true);
+  });
+
+  it('takes a collection or a Bible the language chose, but none of its guides or books, nor what the library only offers', () => {
+    const bible = h('81');
+    const book = h('82');
+    const timing = h('83');
+    const heads = new Map<string, DocHead>([
+      [bible, { format: 'source@1', refs: [versification, book, timing] }], [book, { format: 'sourceBook@1', refs: [] }], [timing, { format: 'timing@1', refs: [] }]
+    ]);
+    const read = (x: string) => heads.get(x) ?? get(x);
+    const s = language();
+    s.passageLinks = { ...s.passageLinks, u2: { 'fia-guides': reg(true) } };
+    const chose = org((emit) => {
+      item(emit, 'bible', 'material', bible);
+      emit('v1.ReferenceRecommended', { itemId: 'bible', recommended: true });
+    });
+    const both = { ...library, library: { ...library.library, ...chose.library }, recommendations: { ...library.recommendations, ...chose.recommendations } };
+    const setsUp = docsThisLanguageSetsUp(both, s, read);
+    expect(setsUp).toEqual(expect.arrayContaining([offeredGuides, bible]));
+    for (const below of [offeredStudy, book, timing]) expect(setsUp).not.toContain(below);
+    // Every one of them is still on the language's list, after the files.
+    expect(docsThisLanguageUses(both, s, read)).toEqual(expect.arrayContaining([offeredStudy, book, timing]));
+    // A collection the library only offers is not part of the language's setup.
+    expect(docsThisLanguageSetsUp(library, language(), get)).not.toContain(offeredGuides);
+  });
+
+  it('keeps a hash it cannot read, with nothing to walk, and leaves out a format this build cannot read through', () => {
+    expect(docsThisLanguageSetsUp(library, language(), () => null)).toEqual(docsThisLanguageNames(library, language()));
+    const later = h('9');
+    const s = language();
+    s.template = reg({ itemId: 'tpl', docHash: later, unitPrefix: 'x' });
+    s.templateHistory = {};
+    const only = new Map<string, LibraryDoc>([[later, { format: 'template@9', bible: { versification: h('0') } } as unknown as LibraryDoc]]);
+    const setsUp = docsThisLanguageSetsUp(library, s, (x) => (only.has(x) ? docHeadOf(only.get(x)!) : get(x)));
+    expect(setsUp).not.toContain(later);
+    expect(setsUp).not.toContain(h('0'));
+  });
+});
+
 describe('docHeadOf: what the walk keeps of a document', () => {
   it('keeps the format and what it refers to, and says when this build cannot read through it', () => {
     const tpl = docs.get(h('1'))!;
@@ -265,7 +312,7 @@ describe('mayGoInStartingCopy: an allowlist that fails closed', () => {
   });
 
   it('takes every format this build reads, publishers\' and sources\' among them (Carl, 2026-11-24)', () => {
-    expect([...STARTING_COPY_FORMATS].sort()).toEqual(['collection@1', 'flow@1', 'helpBook@1', 'helps@1', 'labels@1', 'material@1', 'names@1', 'source@1', 'sourceBook@1', 'study@1', 'study@2', 'template@1', 'template@2', 'timing@1', 'versification@1']);
+    expect([...STARTING_COPY_FORMATS].sort()).toEqual(['collection@1', 'dictionary@1', 'dictionaryBook@1', 'dictionaryPart@1', 'flow@1', 'helpBook@1', 'helps@1', 'labels@1', 'material@1', 'names@1', 'source@1', 'sourceBook@1', 'study@1', 'study@2', 'template@1', 'template@2', 'timing@1', 'versification@1']);
   });
 
   it('refuses a format made up for the test, and nothing at all', () => {
@@ -309,7 +356,7 @@ describe('libraryFilesOf: the files a document names that may go between phones'
       { id: 'a', term: 'a', gloss: '', audio: { hash: H('8'), format: 'm4a' } },
       { id: 'b', term: 'b', gloss: '', audio: { hash: H('9'), url: 'https://fia.bible/t.mp3' } }
     ] } as unknown as LibraryDoc;
-    expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a' }]);
+    expect(libraryFilesOf(words)).toEqual([{ hash: H('8'), format: 'm4a', kind: 'words' }]);
   });
 
   it('takes a source book\'s chapter audio by its hash, as the app keeps it, marked as a source\'s', () => {
@@ -328,7 +375,7 @@ describe('libraryFilesOf: the files a document names that may go between phones'
     } as unknown as LibraryDoc;
     expect(libraryFilesOf(guide)).toEqual([{ hash: H('1'), format: 'webm' }, { hash: H('3'), format: 'webm' }]);
     const words = { format: 'material@1', kind: 'key_terms', terms: [{ id: 'a', term: 'a', gloss: '', audio: { hash: H('4'), format: 'webm' } }] } as unknown as LibraryDoc;
-    expect(libraryFilesOf(words)).toEqual([{ hash: H('4'), format: 'webm' }]);
+    expect(libraryFilesOf(words)).toEqual([{ hash: H('4'), format: 'webm', kind: 'words' }]);
   });
 
   it('never a file of another format, a name that is not a hash, or anything of a document that names none', () => {
@@ -336,6 +383,12 @@ describe('libraryFilesOf: the files a document names that may go between phones'
     expect(libraryFilesOf(odd)).toEqual([]);
     expect(libraryFilesOf(docs.get(h('1'))!)).toEqual([]);
     expect(mediaFileOf({ url: 'https://x' }, 'audio', true)).toBeUndefined();
+  });
+
+  it('gives a phone a film\'s phone copy when the film itself is only an address (FIA\'s films, 2026-12-08), and a browser none', () => {
+    const film = { url: 'https://s3.amazonaws.com/cbbt-er.public/media/videos/a183/720p.mp4', lowHash: H('c'), format: 'mp4' };
+    expect(mediaFileOf(film, 'video', true)).toEqual({ hash: H('c'), format: 'mp4' });
+    expect(mediaFileOf(film, 'video', false)).toBeUndefined();
   });
 });
 

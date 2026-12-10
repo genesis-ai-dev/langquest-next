@@ -19,18 +19,27 @@ import { ORG_MATERIALIZER } from '../src/orgSession';
 
 /**
  * Runs against the local Supabase started by `npm run db:start`. Skipped when
- * it is not reachable so `npm test` stays green without Docker.
+ * it is not reachable so `npm test` stays green without Docker. Not under
+ * `npm run test:integration` (the CI server job, `npm run guardrails -- --all`),
+ * which sets REQUIRE_STACK=1: there a stack that does not answer fails the run,
+ * where a skip would pass it with no test run.
  */
 const URL = process.env['SUPABASE_URL'] ?? 'http://127.0.0.1:54421';
 const ANON = process.env['SUPABASE_ANON_KEY'] ?? '';
 const SERVICE = process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? '';
+const REQUIRED = process.env['REQUIRE_STACK'] === '1';
 
+/** Whether auth answers; when the stack is required, a busy runner gets about 20 s before that counts as no. */
 async function reachable(): Promise<boolean> {
-  try {
-    const res = await fetch(`${URL}/auth/v1/health`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
-  } catch {
-    return false;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(`${URL}/auth/v1/health`, { signal: AbortSignal.timeout(1500) });
+      if (res.ok) return true;
+    } catch {
+      // not answering yet
+    }
+    if (!REQUIRED || attempt >= 10) return false;
+    await new Promise((r) => setTimeout(r, 500)); // sleep: between health checks; nothing to wait on
   }
 }
 
@@ -134,6 +143,11 @@ async function putAs(worker: BlobDeps, user: { sb: SupabaseClient }, key: string
 }
 
 const up = ANON ? await reachable() : false;
+if (REQUIRED && !up) {
+  throw new Error(ANON
+    ? `REQUIRE_STACK=1, and the local Supabase at ${URL} did not answer /auth/v1/health: start it with npm run db:start`
+    : 'REQUIRE_STACK=1, and SUPABASE_ANON_KEY is not set: run through node scripts/with-local-keys.mjs (npm run test:integration does)');
+}
 
 /** The lead invites someone, and they redeem it as themselves: nobody is added without joining (decisions.md 75). */
 async function joinByInvite(lead: { sb: SupabaseClient }, who: { sb: SupabaseClient }, orgId: string, roleId: string, scope: Scope) {

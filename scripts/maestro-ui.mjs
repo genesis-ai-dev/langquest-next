@@ -5,7 +5,7 @@
  *   npm run test:ui:phone -- --platform ios|android [--device <udid|serial>]
  *     [--app build|dev] [--port 8095] [--tags p0,auth] [--exclude-tags rec]
  *     [--label run] [--reuse-world] [--flow <file>]... [--shards N]
- *     [--voice | --mic] [--wrapped]
+ *     [--voice | --mic] [--wrapped] [--quarantine]
  *
  * Flows a run cannot hold are skipped, and the run says which and why
  * (scripts/maestro-plan.mjs): flows tagged `voice` need a microphone signal
@@ -13,7 +13,8 @@
  * input already carries voice, as on a device with a person speaking),
  * `android-only` flows need Android (its airplane mode, or the disguise),
  * and `wrapped` flows
- * need a step from outside mid-run (--wrapped, and their headers say which).
+ * need a step from outside mid-run (--wrapped, and their headers say which),
+ * and `quarantine` flows fail without a product cause (--quarantine runs them).
  * Flows named with --flow run as asked.
  *
  * When Maestro's driver on the phone stops, the flow it stopped at and those
@@ -128,6 +129,21 @@ if (platform === 'android') for (const dev of devices) {
   }));
 }
 
+// The on-screen keyboard shows while the run lasts, as on a phone, even on an
+// emulator with a hardware keyboard (CI's, hw.keyboard=yes), and is put back as
+// it was. Android 16 leaves it off there, and Maestro's hideKeyboard is a
+// plain Back: with no keyboard up, it closed the sheet the flow was typing in
+// (P0-coordinator-ask-override, JRN-006, PASS-068, ACCT-057 and
+// P0-signout-handover on an Android 16.1 emulator, 2026-12-09).
+if (platform === 'android') for (const dev of devices) {
+  const setting = (...a) => spawnSync('adb', ['-s', dev, 'shell', 'settings', ...a], { encoding: 'utf8' });
+  const was = setting('get', 'secure', 'show_ime_with_hard_keyboard').stdout.trim();
+  setting('put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  process.on('exit', () => {
+    if (was && was !== 'null') setting('put', 'secure', 'show_ime_with_hard_keyboard', was); else setting('delete', 'secure', 'show_ime_with_hard_keyboard');
+  });
+}
+
 // Reduce Motion on in the simulator while the run lasts, as Android's zero
 // animation scales are, and put back as it was. XCUITest reads the screen once
 // the app is idle, and a toast's bar running down kept it busy until the toast
@@ -236,7 +252,7 @@ const flowsDir = join(root, 'apps/mobile/test/maestro');
 const flowFiles = readdirSync(join(flowsDir, 'flows')).filter((f) => f.endsWith('.yaml')).sort().map((f) => join(flowsDir, 'flows', f));
 
 // What this run cannot hold is skipped and said, not failed (scripts/maestro-plan.mjs).
-const skips = plannedSkips({ platform, voice: args.includes('--voice'), mic: args.includes('--mic'), wrapped: args.includes('--wrapped'), flows });
+const skips = plannedSkips({ platform, voice: args.includes('--voice'), mic: args.includes('--mic'), wrapped: args.includes('--wrapped'), quarantine: args.includes('--quarantine'), flows });
 const flowList = flowFiles.map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.yaml$/, ''), tags: flowTags(readFileSync(f, 'utf8')) }));
 for (const line of skipReport(skips, flowList)) console.log(line);
 // What was left out and why, for the nightly report (scripts/phone-tests.mjs).
