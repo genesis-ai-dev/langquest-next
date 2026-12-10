@@ -9,7 +9,7 @@
 // starts workers and gives a verdict with its change; a reviewer reads only
 // the change; then `gate` below decides, in code, whether the change merges
 // without a person or waits for a developer. No agent can change this file
-// (scripts/user-issues.mjs FIX_REFUSED), and the mode is a file on main.
+// (scripts/user-issues-fix.mjs FIX_REFUSED), and the mode is a file on main.
 //
 //   node scripts/agent-team.mjs review-needed <dir>
 //                                        writes yes=true|false to GITHUB_OUTPUT: whether the reviewer must read

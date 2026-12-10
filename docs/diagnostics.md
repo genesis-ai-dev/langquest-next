@@ -609,7 +609,7 @@ migration `20261118070000_user_issue_words.sql`). With a new issue Claude
 writes `context` (what the person was doing, and where), `problem` (what
 goes wrong) and `solution` (what fixes it, or what a person must decide),
 each at most 300 characters, in its own words: never what a person wrote,
-an id or an address (`linesOf` in `scripts/user-issues.mjs` cuts an address
+an id or an address (`linesOf` in `scripts/user-issues-text.mjs` cuts an address
 out, `parseLooked` refuses one). The database keeps them with the issue's
 kind, and the dashboard's card for the issue leads with them. A later look
 that sends none keeps them. An issue filed before this has none: its card
@@ -640,7 +640,7 @@ two more things and keeps them in `.user-issues/evidence` on the runner:
 | `GET /api/user-issues?phone=<install>&at=<time>` | `public.ops_user_issue_phone` | that phone's build, model and OS, and its records from three days before the time to an hour after, newest first, at most 400, without organization or stream ids |
 
 The phones are each problem's own and up to two of every other kind's, at
-most 12 a run (`scripts/user-issues.mjs` `evidencePlan`). Claude opens the
+most 12 a run (`scripts/user-issues-evidence.mjs` `evidencePlan`). Claude opens the
 pictures and the records before it judges, and says what they show. For a
 problem sent from help mode the script also writes that phone's half hour
 before the report into the issue, from the records alone (`phoneFacts`):

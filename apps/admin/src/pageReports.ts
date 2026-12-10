@@ -28,7 +28,7 @@ export const REPORT_CSS = String.raw`
 export const REPORT_LOGIC = String.raw`
 /** The tabs of the User reports page, in order. */
 const REPORT_TABS = [['open', 'Open'], ['waiting', 'Not in Linear yet'], ['idea', 'Ideas'], ['closed', 'Fixed or closed'], ['noise', 'Not a problem'], ['all', 'All']];
-/** Linear's priority names (scripts/user-issues.mjs PRIORITY_NAMES); 0 is none. */
+/** Linear's priority names (scripts/user-issues-fix.mjs PRIORITY_NAMES); 0 is none. */
 const REPORT_PRIORITY = ['', 'Urgent', 'High', 'Medium', 'Low'];
 /**
  * The tab of one report (sources/ops.ts UserReport). An idea never goes to Linear. A problem is open while

@@ -27,7 +27,9 @@ import { fileURLToPath } from 'node:url';
 import { TEAM_KEY } from './linear-client.mjs';
 import { runUrl } from './tutorial-review.mjs';
 import { modeHere } from './agent-team.mjs';
-import { call, linearClient, redact, stepsOf } from './user-issues.mjs';
+import { call } from './user-issues-evidence.mjs';
+import { linearClient } from './user-issues-linear.mjs';
+import { redact, stepsOf } from './user-issues-text.mjs';
 import { beatsFor, beatsMarkdown, BEATS, checkTeamReport, contextMarkdown, counts, factsMarkdown, gatherFacts, PRIORITY, reportFromScouts, sessionOf, teamItemDescription, TWINS } from './research-team.mjs';
 
 export const DECISIONS = ['recommend', 'watch', 'reject'];

@@ -28,7 +28,7 @@ export interface IssueState { issue: string; state: string; closed: boolean; clo
  */
 export interface IssueInfo { issue: string; title: string; createdAt: string; state: string; closed: boolean }
 
-/** A pull request of this repository that Linear links to an issue (scripts/user-issues.mjs PR_URL). */
+/** A pull request of this repository that Linear links to an issue (scripts/user-issues-text.mjs PR_URL). */
 const PR_LINK = /^https:\/\/github\.com\/genesis-ai-dev\/langquest-next\/pull\/([0-9]{1,8})/;
 
 export function linearIssues(fetcher: Fetch, key: string) {

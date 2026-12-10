@@ -385,7 +385,7 @@ or empty.
 }
 ```
 
-The script checks it (`checkDecisions` in `scripts/user-issues.mjs`): a key
+The script checks it (`checkDecisions` in `scripts/user-issues-text.mjs`): a key
 you were not handed, or one named twice, is dropped and comes back next run;
 an issue id is `LAN-` and a number; a fixed entry's `pr` must be a merge into
 main in this checkout; a title is cut at 100 characters, a summary at 4000, a

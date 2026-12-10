@@ -379,7 +379,7 @@ the issues with an admin's instruction. Then one order holds every other
 issue that waits for the fix team: the new issues, the plans whose time
 came, the research's, the issues Claude never tried, and once each the
 choices Claude asked a developer for before 2026-11-24 06:00 UTC (`again`)
-(`ops_user_issue_order()`, `orderToTake()` in `scripts/user-issues.mjs`).
+(`ops_user_issue_order()`, `orderToTake()` in `scripts/user-issues-fix.mjs`).
 A problem that a person sent from help mode in the app goes before every
 other issue, also when the watch added the report to an issue it filed for
 another kind (`sent`;
@@ -569,4 +569,6 @@ box **Tell Claude what to do**
   plain Node with no packages, so they need no `npm ci`, and each module
   they share with the server (`scripts/watch-model.mjs`) is copied with
   them. No fix may change those scripts (`WATCH_SCRIPTS` in
-  `scripts/user-issues.mjs`), and a test holds every copied file to it.
+  `scripts/user-issues-fix.mjs`), and tests hold every copied file to it and
+  every module a copied script imports to its copy list
+  (`scripts/trustedCopies.test.ts`).
