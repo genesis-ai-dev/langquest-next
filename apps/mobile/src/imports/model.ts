@@ -59,7 +59,7 @@ export function languageChoices(importer: string): { code: string; name: string 
   return [first!, ...rest.sort((a, b) => a.name.localeCompare(b.name))];
 }
 
-/** The library item a language of an import becomes (server/publisherImport.ts makes the same ids). */
+/** The library item a language of an import becomes (server/fiaAquifer.ts and server/aquiferNotes.ts make the same ids). */
 export const importedItemId = (importer: string, lang: string): string => (importer === 'aquifer-notes' ? `aosn.${lang}` : `fia.${lang}`);
 
 /** The importer's name in a row or a title ("FIA", "Aquifer Open Study Notes"). */
