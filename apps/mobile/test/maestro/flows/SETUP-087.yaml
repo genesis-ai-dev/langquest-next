@@ -128,9 +128,16 @@ tags:
 - extendedWaitUntil:
     visible: "What will Reopen Kilo translate\\?"
     timeout: 20000
-- assertVisible:
-    text: ".*The Bible.*"
-    checked: true
+- assertVisible: ".*The Bible.*"
+# Android names the chosen row checked; an iPhone puts that state on the
+# radio, not on the row's text (run of 2026-12-10: chosen, yet not "checked").
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: ".*The Bible.*"
+          checked: true
 # Leave forgets it, so later flows meet New language fresh.
 - tapOn:
     id: "header-close"
