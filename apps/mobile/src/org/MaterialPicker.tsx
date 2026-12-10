@@ -98,10 +98,12 @@ export function MaterialPicker(props: {
                   // A search opens every language with something found.
                   <Group style={CLIP}>
                     {parts.map((p, i) => (
-                      <LanguageRows key={p.language} kind={g.kind} part={p} last={i === parts.length - 1}
-                        open={searching || openParts.has(`${g.kind}:${p.language}`)} onToggle={() => togglePart(`${g.kind}:${p.language}`)}>
-                        {p.rows.map((x, j) => row(x, j === p.rows.length - 1))}
-                      </LanguageRows>
+                      <HelpRow key={p.language} of={`newLanguage.material.${g.kind}.languages`}>
+                        <LanguageRows kind={g.kind} part={p} last={i === parts.length - 1}
+                          open={searching || openParts.has(`${g.kind}:${p.language}`)} onToggle={() => togglePart(`${g.kind}:${p.language}`)}>
+                          {p.rows.map((x, j) => row(x, j === p.rows.length - 1))}
+                        </LanguageRows>
+                      </HelpRow>
                     ))}
                   </Group>
                 ) : rows.length ? (
