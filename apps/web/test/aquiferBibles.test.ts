@@ -5,7 +5,7 @@ import {
   bibleAbbreviation, bibleBook, bibleCredit, biblesIn, bibleSource, chapterAudio, isOpenLicence, isPartial, lastVersesOfDoc, numberingOf, timingBook, verseText, NEAR_VERSES,
   NUMBERINGS, type BibleEdition, type Numbering
 } from '../../../server/aquiferBibles';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { BOOKS } from '../../../server/fiaAquifer';
 
 const systems = Object.fromEntries(NUMBERINGS.map((n) => [n, lastVersesOfDoc(JSON.parse(readFileSync(new URL(`../../../library/versifications/${n}.json`, import.meta.url), 'utf8')) as { maxVerses: Record<string, (string | number)[]> })])) as Record<Numbering, LastVerses>;

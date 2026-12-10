@@ -12,7 +12,7 @@ import { lastVersesOfDoc, NUMBERINGS, type Numbering } from '../../../server/aqu
 import { dblAuthorization, listEntries, type DblEntry, type DblKey } from '../../../server/dblApi';
 import { audioChapterOf, audioFiles, dblLanguage, dblSource, numberingOfVrs, textFiles, usxBook, vrsLastVerses, withAudio } from '../../../server/dblBibles';
 import { checkImports, importStep, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const KEY: DblKey = { token: 'A1B2C3D4E5F6A7B8', secret: 'SeCrEt0123456789' };

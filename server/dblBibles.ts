@@ -14,7 +14,7 @@
  * are. Pure: text in, documents out.
  */
 import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
-import type { LastVerses } from '../scripts/bibleSurvey';
+import type { LastVerses } from './bibleNumberings';
 import { BOOKS } from './fiaAquifer';
 import { NUMBERINGS, type Numbering } from './aquiferBibles';
 import type { DblDetails, DblFile } from './dblApi';

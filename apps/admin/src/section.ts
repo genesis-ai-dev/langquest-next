@@ -14,7 +14,7 @@ import type { AlertKey, Recheck } from './alertKinds';
  * - `problem` (Fix soon): something is broken, but nobody loses work while it
  *   waits: a failed deploy, a job past its limit, a token about to expire.
  * - `watch`: worth a look; it may be nothing.
- * `problem` and `watch` are the same words as scripts/diagSignals.ts.
+ * `problem` and `watch` are the same words as server/diagSignals.ts.
  */
 export type Level = 'urgent' | 'problem' | 'watch';
 

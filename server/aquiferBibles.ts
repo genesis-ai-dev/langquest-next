@@ -15,7 +15,7 @@
  * text). Pure: JSON in, documents out.
  */
 import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/core';
-import { fits, lastVersesOf, SYSTEMS, type Difference, type LastVerses, type System } from '../scripts/bibleSurvey';
+import { fits, lastVersesOf, SYSTEMS, type Difference, type LastVerses, type System } from './bibleNumberings';
 import { BOOKS, type AquiferArticle } from './fiaAquifer';
 
 /** What Aquifer's catalog says of a Bible in one language. */

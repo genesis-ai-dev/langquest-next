@@ -13,7 +13,7 @@ import { csvRows, ebibleCatalog, ebibleChunk, ebibleLicence, ebiblesIn, ebibleSo
 import { continueEbible, ebibleCovered, EBIBLE_NEXT_MS, forgetEbibleCatalog, type EbibleRun } from '../../../server/ebibleImport';
 import { checkImports, importStep, publishStaffImports, type CheckJob, type ImportedItem, type OpenRun } from '../../../server/publisherImport';
 import { zipEntries, zipFile } from '../../../server/zipRead';
-import type { LastVerses } from '../../../scripts/bibleSurvey';
+import type { LastVerses } from '../../../server/bibleNumberings';
 import { languoidTable, LANGUOIDS } from './fakeLanguoids';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');

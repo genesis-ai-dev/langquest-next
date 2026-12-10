@@ -19,7 +19,7 @@ import { withDeps, type SourceBookDoc, type SourceDoc } from '@langquest-next/co
 import { BOOKS } from './fiaAquifer';
 import { SKIP_CHAR, TEXT_PARA, verseRange } from './dblBibles';
 import { NEAR_VERSES, NUMBERINGS, type Numbering } from './aquiferBibles';
-import type { LastVerses } from '../scripts/bibleSurvey';
+import type { LastVerses } from './bibleNumberings';
 
 const EBIBLE = 'https://ebible.org';
 /** eBible's list of Bibles. */

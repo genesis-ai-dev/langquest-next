@@ -1,4 +1,4 @@
-import { jobSignals, slowRpcs, type JobStat, type RpcStat } from '../../../../scripts/diagSignals';
+import { jobSignals, slowRpcs, type JobStat, type RpcStat } from '../../../../server/diagSignals';
 import { isMissing, type Query } from '../db';
 import { intervalMinutes, type AlertKey } from '../alertKinds';
 import { many, ok, off, type Alert, type Section } from '../section';

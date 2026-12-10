@@ -52,7 +52,7 @@ trouble, so add a new one to the rule or to `TROUBLE_OUTCOMES` in
 `scripts/diagSchema.test.ts`, which fails until it is in one.
 
 Every report line about a phone names its build the way support asks it
-(`buildLabel`, `scripts/diagSignals.ts`): `build 48 (2026.1030.1319) · OTA
+(`buildLabel`, `server/diagSignals.ts`): `build 48 (2026.1030.1319) · OTA
 update 01a1827 (production)`, or `no OTA update` when it runs the store
 build's own code. The update is cut to the seven characters the app shows
 under Sync, Details, so it matches what a person reads out. A phone from
@@ -372,7 +372,7 @@ the password.
 cannot read the event log, profiles, storage or anything else, and cannot
 delete.
 
-The report leads with **signals** (`scripts/diagSignals.ts`), ranked
+The report leads with **signals** (`server/diagSignals.ts`), ranked
 hypotheses drawn from the numbers:
 
 - **No snapshot for the current reducer**, or one far behind: every new
@@ -507,7 +507,7 @@ last 7 days into **kinds**, named by the records' code-like tags:
 | `audio` | `audio:saveFail`, `audio:playNotHere` | recording and playback failures; over 10 taps in an hour on a recording not yet on the phone |
 | `fill` | `fill:fallback:no_cut` | first downloads that fell back or started over |
 | `device` | `device:lostRecordings`, `device:uploadWaitingOverADay`, `device:diagDropped` | work lost or stuck on a phone; records a phone dropped past its 3000 |
-| `slow` | `slow:sync:phone`, `slow:audio:firstSound` | slowness, by the field report's limits (`scripts/diagSignals.ts`): a sync whose phone work passed 10 s or network 60 s, a language open over 5 s, a language folded again over 20 times a day, a checkpoint over 3 s, a first download over 15 minutes without the time offline, a fill over a day, one file over 2 minutes, a play that waited over 3 s for its first sound |
+| `slow` | `slow:sync:phone`, `slow:audio:firstSound` | slowness, by the field report's limits (`server/diagSignals.ts`): a sync whose phone work passed 10 s or network 60 s, a language open over 5 s, a language folded again over 20 times a day, a checkpoint over 3 s, a first download over 15 minutes without the time offline, a fill over a day, one file over 2 minutes, a play that waited over 3 s for its first sound |
 | `snapshot` | `snapshot:stale:redaction` | a server snapshot older than the phone needs |
 | `job` | `job:projection:failing` | a server job failing three times running, or stopped |
 | `worker` | `worker:blobs_get:5xx` | a Worker route answering 5xx at least 5 times in a day |

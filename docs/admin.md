@@ -119,7 +119,7 @@ the page loads to exactly one section.
 
 | Part | From | Needs |
 | --- | --- | --- |
-| Server jobs | `diag.jobs()`: projections, push delivery, the v2 import, the app Worker's cron and request counts, webhooks, invite email (`docs/diagnostics.md`). Alerts are the CLI's own (`scripts/diagSignals.ts` `jobSignals`). | `DIAG_DATABASE_URL` |
+| Server jobs | `diag.jobs()`: projections, push delivery, the v2 import, the app Worker's cron and request counts, webhooks, invite email (`docs/diagnostics.md`). Alerts are the CLI's own (`server/diagSignals.ts` `jobSignals`). | `DIAG_DATABASE_URL` |
 | Phones and browsers | `diag.records` and `diag.installs`, every install together: installs heard from, sync outcomes and error codes, errors and crashes with the latest code a person would read out, transfers and their failures, recording, sign-in trouble, each phone's latest state, builds in the field | `DIAG_DATABASE_URL` |
 | Database | size, connections, cache hits and deadlocks (`pg_stat_database`), RPC timings (`diag.rpc_stats()`), each counted since its own last reset (`diag.ops_counts_since()`) | `DIAG_DATABASE_URL` |
 | v2 import | `diag.v2_import_status()` | `DIAG_DATABASE_URL` |
@@ -420,7 +420,7 @@ In the Cloudflare console (the LangQuest account): Workers & Pages >
 - Build command: empty
 - Deploy command: `npm run admin:deploy`
 - Build variables and secrets: none
-- Build watch paths, include: `apps/admin/*`, `scripts/diagSignals.ts`,
+- Build watch paths, include: `apps/admin/*`, `server/diagSignals.ts`,
   `packages/core/*` (the page checks phones and snapshots against core's
   `REDUCER_VERSION`), `package.json`, `package-lock.json`,
   `scripts/cloudflare-deploy.mjs`

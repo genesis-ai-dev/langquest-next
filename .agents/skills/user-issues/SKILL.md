@@ -182,7 +182,7 @@ A key is the family, then the record's own code-like tags
   needs, so the phone pulls the whole log (`packages/sync/src/syncClient.ts`
   `recordSnapshot`); look at the snapshot job.
 - `slow:…`: slowness, by the limits of the field report
-  (`scripts/diagSignals.ts`). `slow:sync:phone` (the phone's own work over
+  (`server/diagSignals.ts`). `slow:sync:phone` (the phone's own work over
   10 s) and `slow:sync:network` (the network over 60 s);
   `slow:load:open:<checkpoint>` (opening a language over 5 s);
   `slow:refolds` (a language folded again over 20 times a day);
