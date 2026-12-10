@@ -1,5 +1,6 @@
 import KEPT from '../../expiry.json';
 import { appStoreKey, appStoreToken } from './appstore';
+import { githubHeaders, githubRepoUrl } from './githubApi';
 import { getJson, ok, type Alert, type Section } from '../section';
 
 /**
@@ -68,8 +69,8 @@ export async function expirySection(env: Env, fetcher: typeof fetch = fetch, now
   }
   if (env.ADMIN_GITHUB_TOKEN) {
     // A fine-grained token's end date comes back on every answer.
-    tries.push(fetcher(`https://api.github.com/repos/${env.GITHUB_REPO}`, {
-      headers: { authorization: `Bearer ${env.ADMIN_GITHUB_TOKEN}`, 'user-agent': 'langquest-ops-dashboard', accept: 'application/vnd.github+json' },
+    tries.push(fetcher(githubRepoUrl(env), {
+      headers: githubHeaders(env),
       signal: AbortSignal.timeout(10_000)
     }).then((r) => {
       const header = r.headers.get('github-authentication-token-expiration');

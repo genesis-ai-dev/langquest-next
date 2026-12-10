@@ -1,3 +1,4 @@
+import { UI_LANGUAGES, type UiLanguage } from '@langquest-next/core';
 import { CHANNELS, type ChannelLanguage } from '../../../../server/youtube';
 import type { AppFix, FeedbackInput, Picture, Suggestion } from '../../../../server/tutorialFeedback';
 import type { HeldFilm } from '../../../../server/tutorialIntakeModel';
@@ -244,8 +245,10 @@ export interface Videos {
 
 const REPO = 'https://github.com/genesis-ai-dev/langquest-next';
 /** The English name the dashboard gives a language where it is said in a sentence; Intl calls tl Filipino, the team says Tagalog. */
-const LANGUAGE_NAMES: Record<string, string> = { en: 'English', es: 'Spanish', pt: 'Portuguese', fr: 'French', ar: 'Arabic', sw: 'Swahili', ha: 'Hausa', am: 'Amharic',
-  hi: 'Hindi', bn: 'Bangla', ne: 'Nepali', id: 'Indonesian', th: 'Thai', my: 'Burmese', 'zh-Hans': 'Simplified Chinese', tl: 'Tagalog' };
+/** The names the cards give these app languages where core's English name (UI_LANGUAGES) is not the one they use. */
+const CARD_NAMES: Partial<Record<UiLanguage, string>> = { pt: 'Portuguese', bn: 'Bangla', 'zh-Hans': 'Simplified Chinese' };
+/** Each app language's name on a card: core's English name, or the cards' own where it differs (CARD_NAMES). */
+export const LANGUAGE_NAMES: Record<string, string> = Object.fromEntries(UI_LANGUAGES.map((l) => [l.code, CARD_NAMES[l.code] ?? l.english]));
 const pr = (n: number) => `${REPO}/pull/${n}`;
 /**
  * Why a fix stopped, for its card and its record: the reason and what to do (WHY_STOPPED), Claude's plain words when

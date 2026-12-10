@@ -1,6 +1,7 @@
 import { diagConnection, withDiag, type Query } from '../db';
 import { getJson, ok, type Alert, type Section } from '../section';
 import { expoSection } from './expo';
+import { githubHeaders, githubRepoUrl } from './githubApi';
 
 /**
  * Release health (docs/ops-dashboard-plan.md 5.7): one 14-day timeline of
@@ -75,11 +76,8 @@ export async function releasesSection(env: Env, fetcher: typeof fetch = fetch, n
   const notes: string[] = [];
   const note = (e: unknown) => { notes.push(e instanceof Error ? e.message : String(e)); };
   const since = new Date(now - 14 * 86_400_000).toISOString();
-  const gh = {
-    accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', 'user-agent': 'langquest-next-admin',
-    ...(env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${env.ADMIN_GITHUB_TOKEN}` } : {})
-  };
-  const api = `https://api.github.com/repos/${env.GITHUB_REPO}`;
+  const gh = githubHeaders(env);
+  const api = githubRepoUrl(env);
 
   const merges = getJson<{ sha: string; commit: { message: string; committer?: { date?: string } | null }; parents: unknown[] }[]>(fetcher,
     `${api}/commits?sha=main&since=${since}&per_page=100`, { headers: gh }, 'GitHub commits')

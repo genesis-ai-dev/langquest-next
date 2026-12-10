@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { causeOf, filmCauses, nightlyLanguages, screenName, videoBoard, videosSection, whyText, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
+import { causeOf, filmCauses, LANGUAGE_NAMES, nightlyLanguages, screenName, videoBoard, videosSection, whyText, type FilmRow, type StatusFile, type VideosInput } from '../src/sources/videos';
 
 const NOW = Date.parse('2026-11-14T12:00:00Z');
 const at = (hoursAgo: number) => new Date(NOW - hoursAgo * 3_600_000).toISOString();
@@ -431,5 +431,12 @@ describe('a change that failed, which a pull request of its own fixed (docs/deci
 
   it('without it, the change failed still waits on the admin', () => {
     expect(board({ fixedBy: null }).admin.find((a) => a.kind !== 'paused')).toMatchObject({ kind: 'fixFailed', who: 'you' });
+  });
+});
+
+describe('the app languages\' names on a card', () => {
+  it('are core\'s English names, but for the three the cards have always said their own way', () => {
+    expect(LANGUAGE_NAMES).toEqual({ en: 'English', es: 'Spanish', pt: 'Portuguese', fr: 'French', ar: 'Arabic', sw: 'Swahili', ha: 'Hausa', am: 'Amharic',
+      hi: 'Hindi', bn: 'Bangla', ne: 'Nepali', id: 'Indonesian', th: 'Thai', my: 'Burmese', 'zh-Hans': 'Simplified Chinese', tl: 'Tagalog' });
   });
 });

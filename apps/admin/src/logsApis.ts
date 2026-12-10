@@ -1,6 +1,7 @@
 import type { JobStatusRpc } from './sources/container';
 import { jsonSecret } from './jwt';
 import { appStoreKey as parseAppStoreKey, appStoreToken, type AppStoreKey } from './sources/appstore';
+import { githubHeaders, githubRepoUrl } from './sources/githubApi';
 import { googleToken, hourParams } from './sources/googleplay';
 import { getJson, head, maskPersonal, need, num, Refused, str, type LogAnswer } from './logsShared';
 
@@ -124,9 +125,7 @@ async function cloudflareApi(d: ApisDeps, body: Record<string, unknown>): Promis
 
 async function githubApi(d: ApisDeps, body: Record<string, unknown>): Promise<LogAnswer> {
   const path = pathOf(body.path);
-  return getAny(d, `https://api.github.com/repos/${d.env.GITHUB_REPO}/${path}`, {
-    accept: 'application/vnd.github+json', 'user-agent': 'langquest-next-admin', ...(d.env.ADMIN_GITHUB_TOKEN ? { authorization: `Bearer ${d.env.ADMIN_GITHUB_TOKEN}` } : {})
-  }, 'GitHub');
+  return getAny(d, `${githubRepoUrl(d.env)}/${path}`, githubHeaders(d.env), 'GitHub');
 }
 
 // ---- EAS ----
