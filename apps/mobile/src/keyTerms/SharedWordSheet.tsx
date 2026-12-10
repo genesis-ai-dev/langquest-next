@@ -15,7 +15,7 @@ import { Chip, ChipWrap, Field, GhostBtn, PrimaryBtn, SectionLabel, Sheet } from
 import { SharedWordClip } from './SharedWordPlay';
 import { sharedWordName, wordName } from './sharedName';
 import { sharedLanguageChoices } from './sharedModel';
-import { inOrg } from './sharedWrites';
+import { inOrg } from './keyMarkWrites';
 import { appendOrgSpecs } from '../org/orgCommands';
 import { SharedLanguageSearch } from './SharedLanguageSearch';
 import { languageNameToWrite, sharedLanguageLabel } from './sharedLanguageNames';

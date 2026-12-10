@@ -39,7 +39,8 @@ import { useKeyWordRows, type KeyWordRows } from './useKeyWordRows';
 import { SharedWordClip } from './SharedWordPlay';
 import { SharedWordSheet } from './SharedWordSheet';
 import { sharedLanguageLabel } from './sharedLanguageNames';
-import { inLanguage, inOrg, mayEditShared, newRowId, setInRow, type RowWord } from './sharedWrites';
+import { inLanguage, inOrg } from './keyMarkWrites';
+import { mayEditShared, newRowId, setInRow, type RowWord } from './sharedWrites';
 import { appendOrgSpecs } from '../org/orgCommands';
 import { RowTable } from './RowTable';
 

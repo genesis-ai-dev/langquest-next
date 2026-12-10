@@ -1,13 +1,12 @@
 // The writes the key word screens share (docs/decisions/2026-11-30-shared-key-words.md):
 // who may change the organization's shared words, put words in a row of
-// words that mean the same thing or take them out, and append to the organization's or the open language's
-// log, each saying what it did in a toast, or "Not saved" and why.
+// words that mean the same thing or take them out, each saying what it did in a toast, or "Not saved"
+// and why (keyMarkWrites.ts inLanguage, inOrg).
 import { randomUUID } from 'expo-crypto';
 import { commands, inOrgRow, newCommandId, pairRowId, privilegesFor, rowMemberKey, type EventSpec } from '@langquest-next/core';
 import type { Ctx } from '../shell/ctx';
-import { failureMessage } from '../diagnostics/report';
-import { t } from '../i18n';
 import { indexesFor } from '../sync/indexes';
+import { inLanguage, inOrg } from './keyMarkWrites';
 
 /** May this person change the organization's shared words: fill_reference at org scope, in a session that may change things. */
 export function mayEditShared(ctx: Ctx): boolean {
@@ -72,36 +71,6 @@ export async function setInRow(ctx: Ctx, rowId: string, words: readonly RowWord[
       ...(w.language.length ? commands(ctx.language.state!, indexesFor(ctx.language.state!)).joinKeyTermRow({ commandId: newCommandId(ctx.session.actorId, randomUUID()), rowId, termIds: w.language, joined }) : [])
     ], message);
   }
-  return true;
-}
-
-export async function inLanguage(ctx: Ctx, where: string, build: () => EventSpec[], message: string): Promise<boolean> {
-  let specs: EventSpec[];
-  try {
-    if (!ctx.language.state) throw new Error('no language open'); // i18n-ignore: a fault, not a refusal
-    specs = build();
-  } catch (e) {
-    ctx.toast(failureMessage(where, e), 'problem');
-    return false;
-  }
-  if (specs.length === 0) return true;
-  try {
-    await ctx.act(specs, message);
-    return true;
-  } catch {
-    // ctx.act has already said "Not saved" and why.
-    return false;
-  }
-}
-
-export async function inOrg(ctx: Ctx, where: string, write: () => Promise<void>, message: string): Promise<boolean> {
-  try {
-    await write();
-  } catch (e) {
-    ctx.toast(t('common.notSaved', { reason: failureMessage(where, e) }), 'problem');
-    return false;
-  }
-  if (message) ctx.toast(message);
   return true;
 }
 
