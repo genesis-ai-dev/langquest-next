@@ -17,5 +17,5 @@ export function useOfferedLanguageSearch(query: string, offered: readonly Offere
       : world.status === 'searching' || offered === null ? 'searching'
         : world.status === 'unreachable' && !offered.length ? 'unreachable'
           : 'none';
-  return { status, hits, query: world.query, retry: world.retry };
+  return { status, hits, query: world.query, retry: world.retry, requestable: false };
 }

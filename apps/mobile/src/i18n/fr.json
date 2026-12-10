@@ -5233,7 +5233,31 @@
       "closest_other": "Voici les {{count, number}} plus proches. Tapez une plus grande partie de son nom pour affiner.",
       "pickHelp": "Choisit celle-ci dans la liste des langues.",
       "changeHelp": "Annule ce choix, pour en choisir une autre dans la liste."
-    }
+    },
+    "request": {
+      "title": "Demander à LangQuest de l'ajouter",
+      "itsName": "Son nom",
+      "otherNames": "Autres noms",
+      "otherNamesPlaceholder": "Un nom par ligne",
+      "place": "Où on la parle",
+      "placePlaceholder": "Village, district ou pays",
+      "send": "Envoyer à LangQuest",
+      "sendHelp": "Envoie ceci à LangQuest. La langue entre dans la liste tout de suite, marquée en attente.",
+      "notSent": "Non envoyée",
+      "refused": {
+        "tooMany": "Vous avez envoyé beaucoup de demandes aujourd'hui. Réessayez demain.",
+        "badName": "Donnez son nom.",
+        "offline": "Connectez-vous à Internet, puis réessayez."
+      },
+      "itsNameHelp": "Le nom de la langue, comme ses locuteurs le disent.",
+      "otherNamesHelp": "Les autres noms qu'on lui donne, un par ligne. LangQuest cherche chacun dans la liste.",
+      "placeHelp": "Où on la parle : un village, un district ou un pays.",
+      "row": "Introuvable ? Demander d'ajouter « {{name}} »",
+      "rowHelp": "Ouvre un court formulaire. LangQuest ajoute la langue à la liste tout de suite, marquée en attente. Ensuite, LangQuest la vérifie.",
+      "relinked": "LangQuest a trouvé {{name}} dans la liste sous le nom {{linked}}. Elle est maintenant liée à {{linked}}.",
+      "unlinked": "LangQuest n'a pas ajouté {{linked}} à la liste. {{name}} n'est plus liée."
+    },
+    "pending": "En attente"
   },
   "recording": {
     "parts": {
